@@ -44,7 +44,7 @@ const said = (r: SaveResult, name: string): { text: string; bad?: boolean } => {
  * Everything here is local state: nothing in the project changes, whatever
  * becomes of the file. What is shown and what is saved are the same report.
  */
-export function ReportPanel({ candidate, busOnlyShown, onClose }: { candidate?: ReportInput['candidate']; busOnlyShown: boolean; onClose: () => void }) {
+export function ReportPanel({ candidate, onClose }: { candidate?: ReportInput['candidate']; onClose: () => void }) {
   const { project, dirty } = useProject();
   const [kind, setKind] = useState<Choice>('project');
   const [id, setId] = useState('');
@@ -63,8 +63,8 @@ export function ReportPanel({ candidate, busOnlyShown, onClose }: { candidate?: 
   const used = compared && !baseline ? candidate : undefined;
   const input = useMemo<ReportInput>(() => ({
     project, source: baseline ? { kind: 'baseline', label: baseline } : { kind: 'working', unsaved: dirty }, scope: kind === 'project' || kind === 'filtered' ? { kind: 'project' } : { kind, id: id || undefined },
-    filter: kind === 'filtered' ? { search, status, estimated } : NO_FILTER, breakdown, candidate: used, projectName: name, busOnlyShown, now: new Date(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-  }), [project, baseline, dirty, kind, id, search, status, estimated, breakdown, used, name, busOnlyShown]);
+    filter: kind === 'filtered' ? { search, status, estimated } : NO_FILTER, breakdown, candidate: used, projectName: name, now: new Date(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  }), [project, baseline, dirty, kind, id, search, status, estimated, breakdown, used, name]);
   const built = useMemo(() => buildReport(input), [input]);
   const report = 'report' in built ? built.report : undefined;
   const releases = useMemo(() => project.baselines.map((b) => ({ label: b.label, problem: exportProblem(b) })), [project.baselines]);

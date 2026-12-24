@@ -16,7 +16,7 @@ import type { Bus, Device, Frame, Message, Project, Realization, Signal } from '
 
 /** A project with nothing in it but what the test names. */
 const empty = (): Project => ({ ...sampleProject(), signals: [], subsystems: [{ id: 'SUB-1', name: 'Air data' }], messages: [], devices: [], buses: [], realizations: [], roles: {}, mappings: [], discreteLinks: [], connectors: [] });
-const signal = (id: string, name: string, latencyMs: number): Signal => ({ id, name, type: 'float', unit: 'kt', min: 0, max: 512, bandwidthHz: 10, maxRate: 10, latencyMs });
+const signal = (id: string, name: string, endToEndMs: number): Signal => ({ id, name, type: 'float', unit: 'kt', min: 0, max: 512, bandwidthHz: 10, maxRate: 10, latencyMs: 20, endToEndMs });
 const bus = (name: string, bitRate = 500_000): Bus => ({ ...sampleProject().buses.find((b) => b.name === 'CAN-A')!, name, id: `BUS-${name}`, bitRate });
 const device = (id: string, buses: string[], rateHz?: number): Device => ({ id, title: id, ports: buses.map((b) => ({ name: `P-${b}`, bus: b })), diagram: { x: 0, y: 0 }, ...(rateHz ? { sampling: { method: 'zoh', rateHz } } : {}) });
 const message = (id: string, signalIds: string[]): Message => ({ id, name: `Msg ${id}`, subsystemId: 'SUB-1', signalIds, requirements: [] });
@@ -90,7 +90,7 @@ describe('delay view', () => {
   });
 
   it('counts a late incomplete path under both, once in the total, and never as passing', () => {
-    expect(filterCounts(MIXED, view())).toEqual({ all: 7, late: 3, overloaded: 1, incomplete: 2, within: 2, estimated: 2 });
+    expect(filterCounts(MIXED, view())).toEqual({ all: 7, late: 3, overloaded: 1, incomplete: 2, within: 2, nolimit: 0, estimated: 2 });
     expect(filterRows(MIXED, view({ status: 'within' })).map((r) => r.key)).toEqual(['ok', 'est-ok']);
     expect(MIXED.filter((r) => r.status === 'incomplete' || r.status === 'overloaded').some(isWithin)).toBe(false);
     expect(filterRows(MIXED, view({ status: 'late', estimated: true })).map((r) => r.key)).toEqual(['est-late']);
@@ -157,7 +157,7 @@ describe('receiver delays on Timing', () => {
   });
 
   it('searches, filters and sorts to the figures of the model itself', () => {
-    const p = setDeviceSampling(setDeviceSampling(sampleProject(), 'FCC-A', { rateHz: 100 }), 'FCC-B', { rateHz: 50 });
+    const p = setDeviceSampling(setDeviceSampling(sampleProject(), 'FCC-A', { rateHz: 40 }), 'FCC-B', { rateHz: 50 });
     const model = receiverDelays(timingPaths(p));
     const late = model.filter((r) => r.receiver === 'FCC-A' && r.late && r.status !== 'overloaded');
     const tightest = Math.min(...late.map((r) => r.marginMs!));
@@ -217,13 +217,13 @@ describe('receiver delays on Timing', () => {
     expect(document.querySelector('.dl-detail')).toBeNull();
     fireEvent.click(details().find((b) => /to FCC-A on CAN-A/.test(b.getAttribute('aria-label')!))!);
     const fact = (label: string) => inPanel().getAllByText(label, { selector: '.dl-detail dt' })[0].nextElementSibling!.textContent!;
-    const [, method, send, access, frame, receive, rebuild, nominal, slowest, margin, status, nominalError, worstError] = cells;
+    const [, method, specified, access, frame, receive, rebuild, nominal, slowest, margin, status, nominalError, worstError] = cells;
     expect(`${fact('Sampling method')}${fact('Receiver rate')}`).toBe(method);
-    expect([fact('Transmit scheduling wait'), fact('Bus access wait'), fact('Receiver sampling wait'), fact('Reconstruction delay')]).toEqual([send, access, receive, rebuild]);
+    expect([fact('Specified delay'), fact('Wait for the bus'), fact('Receiver sampling wait'), fact('Reconstruction delay')]).toEqual([specified, access, receive, rebuild]);
     expect(inPanel().getAllByText('Transmission', { selector: '.dl-detail dt' })[0].nextElementSibling!.textContent).toBe(frame);
     expect(fact('Nominal modelled delay')).toBe(nominal);
     expect(slowest).toBe(`${fact('Slowest modelled delay')} of 20`);
-    expect(fact('Remaining latency budget')).toBe(margin);
+    expect(fact('Margin')).toBe(margin);
     expect(fact('Status').startsWith(status)).toBe(true);
     expect([fact('Average value error'), fact('Largest value error')]).toEqual([nominalError, worstError]);
   });

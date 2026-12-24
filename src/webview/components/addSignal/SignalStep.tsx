@@ -28,7 +28,8 @@ export function Definition({ signal: s }: { signal: Signal }) {
       ['ID', <span className="mono">{s.id}</span>], ['Type', typeLabel(s.type)], ['Range', rangeText(s)],
       ...(s.type === 'float' || s.type === 'uint' ? [['Resolution', s.resolution && `${s.resolution}${s.unit ? ' ' + s.unit : ''}`] as [string, string | undefined]] : []),
       ['Update', s.onChange ? 'On change, no periodic rate' : s.rateHz === undefined ? undefined : `${s.rateHz} Hz or faster`],
-      ['Maximum latency', s.latencyMs === undefined ? undefined : `${s.latencyMs} ms`],
+      ['Specified delay', s.latencyMs === undefined ? undefined : `${s.latencyMs} ms`],
+      ['End-to-end limit', s.endToEndMs === undefined ? undefined : `${s.endToEndMs} ms`],
     ]} />
   );
 }
@@ -93,7 +94,8 @@ export function SignalStep({ base, draft, edit, problems }: StepProps) {
               <ChipGroup label="Update mode" options={[{ value: 'periodic', label: 'Periodic' }, { value: 'change', label: 'On change' }]} value={f.update} onChange={(update) => set({ update })} />
               <div className="as-form as-gap">
                 {f.update === 'periodic' ? text('rateHz', 'Minimum update rate, Hz', { numeric: true }) : <p className="muted" style={{ fontSize: 13 }}>Sent when it changes. No periodic rate is stored.</p>}
-                {text('latencyMs', 'Maximum latency, ms, optional', { numeric: true, hint: 'From a new value at the publisher to its use at the receiver' })}
+                {text('latencyMs', 'Specified delay, ms, optional', { numeric: true, hint: 'Longest time from a new value in the publishing LRU until its message is in its output buffer' })}
+                {text('endToEndMs', 'End-to-end limit, ms, optional', { numeric: true, hint: 'From a new value at the publisher to its use at a receiver, the bus and the receiver included' })}
                 {text('staleMs', 'Stale after, ms, optional', { numeric: true })}
                 {text('valueOnLoss', 'Value on loss, optional', { hint: 'For example: mark invalid' })}
                 {text('validWhen', 'Valid when, optional')}

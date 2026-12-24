@@ -50,7 +50,7 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
   const spec: [boolean, string][] = [[!!s.description?.trim(), 'No description of what the signal is.']];
   if (numeric) spec.push([!!s.range, 'No functional range.'], [!!s.resolution, 'No required resolution.']);
   if (s.type === 'enum') spec.push([!!s.enumValues?.length, 'No enum values.']);
-  spec.push([s.onChange === true || s.rateHz !== undefined, 'No update rate.'], [s.latencyMs !== undefined, 'No latency limit.']);
+  spec.push([s.onChange === true || s.rateHz !== undefined, 'No update rate.'], [s.latencyMs !== undefined, 'No specified delay.']);
   const definition = make('definition', spec);
 
   const messages = trace.messages;
@@ -77,7 +77,8 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
           carriesChannels(i.bus) ? `No analog channel for it on ${i.bus.name}.` : `No bit position for it in ${m.name} on ${i.bus.name}.`,
         ]),
         ...impls.filter((i) => i.rateOk === false).map((i): [boolean, string] => [false, `Sent at ${i.sentHz} Hz on ${i.bus.name}; it needs ${s.rateHz} Hz.`]),
-        ...impls.filter((i) => i.timing?.late).map((i): [boolean, string] => [false, `Misses its latency limit on ${i.bus.name}.`]),
+        ...impls.filter((i) => i.timing?.late).map((i): [boolean, string] => [false, i.timing!.status === 'overloaded' ? `No limit can be put on its delay on ${i.bus.name}.` : `Misses its end-to-end limit on ${i.bus.name}.`]),
+        ...impls.filter((i) => i.timing?.slow).map((i): [boolean, string] => [false, `Updated too slowly on ${i.bus.name} for its specified delay of ${s.latencyMs} ms.`]),
         ...subscribersOf(p, m).map((d): [boolean, string] => [reached.has(d), `${d} receives ${m.name} but no bus carries it there.`]),
       ];
     }), { screen: 'messages', param: messages[0]?.id, label: messages.length ? `Open ${messages[0].name}` : 'Open Messages' });

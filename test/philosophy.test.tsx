@@ -23,7 +23,7 @@ describe('Philosophy', () => {
   it('follows a signal of the open project, and marks where the design falls short of the need', () => {
     const p = sampleProject();
     const at = linesFor(p, CAS)!;
-    expect(at.logical.map((x) => x.text)).toContain('Used within 20 ms');
+    expect(at.logical.map((x) => x.text)).toContain('Used within 40 ms');
     expect(at.physical.some((x) => x.text.startsWith('CAN-A: sent 50 times a second'))).toBe(true);
     p.realizations.find((r) => r.id === 'ICD-PHY-0301')!.frames[0].rateHz = 10;
     expect(linesFor(p, CAS)!.physical.find((x) => x.text.startsWith('CAN-A'))).toMatchObject({ tone: 'error' });

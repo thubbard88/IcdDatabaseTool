@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { busOnlySteps, errorBasis, errorSteps, errorText, marginSteps } from '../../lib/delayModel';
-import type { ReceiverDelay } from '../../lib/endToEndDelay';
+import { delaySteps, errorBasis, errorSteps, errorText, rateStep } from '../../lib/delayModel';
+import { slowText, type ReceiverDelay } from '../../lib/endToEndDelay';
 import { frameAddress, frameName, placeOf } from '../../lib/frames';
 import { Go } from '../../lib/router';
 import { publishersOf } from '../../lib/routing';
 import { samplingMethods } from '../../lib/sampling';
-import { marginText, outcomeTone, type TimingPath } from '../../lib/timing';
+import { delayText, marginText, outcomeTone, type TimingPath } from '../../lib/timing';
 import { applyPreview, compare, previewOf, type Candidate, type Preview } from '../../lib/timingCandidate';
 import { refOf, type PathRef } from '../../lib/timingSelection';
 import { STANDARD_RATES_HZ, whatIfFaster } from '../../lib/timingWhatIf';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
-import { NoError } from '../DelayTable';
+import { NoError, NoSpecifiedDelay } from '../DelayTable';
 import { ChipGroup, Columns, Panel } from '../ui';
 import { AffectedTable, CompareTable } from './CompareTable';
 import { DelayBars } from './DelayBars';
@@ -99,7 +99,7 @@ export function TimingLab({ result: r, note, finding, paths, onPick, onTrial }: 
     <>
       <Columns
         main={
-          <Panel title={`${signal.name} to ${receiver}`} note={`Limit ${signal.latencyMs} ms`}>
+          <Panel title={`${signal.name} to ${receiver}`} note={signal.endToEndMs === undefined ? 'No end-to-end limit' : `End-to-end limit ${signal.endToEndMs} ms`}>
             <div className="tl-lab">
               <div className="tl-meta">
                 <span>{subsystem ? `${subsystem} / ` : ''}<Go to="messages" param={message.id}>{message.name}</Go> <span className="mono muted">{message.id} / {realization.id}</span></span>
@@ -107,13 +107,15 @@ export function TimingLab({ result: r, note, finding, paths, onPick, onTrial }: 
                 <span>{frame.rateHz} Hz{frame.payloadBytes === undefined ? '' : `, ${frame.payloadBytes} bytes`}</span>
                 <span>{publishersOf(project, message).join(', ') || 'No publisher'} → {receiver}</span>
               </div>
+              {path.slow && <p className="callout error tl-note">{slowText(signal.latencyMs!, frame.rateHz)}</p>}
+              {path.specifiedMs === undefined && <p className="callout warn tl-note"><NoSpecifiedDelay signal={signal} text="Specified delay not set" />, so the delay is incomplete.</p>}
               {note && <p className="callout tl-note">{note} Choose another in the tables below.</p>}
               {path.receivers.length > 1 && <ChipGroup label="Receiving LRU" options={path.receivers} value={receiver} onChange={(x) => onPick({ ...ref, receiver: x })} />}
               <DelayBars rows={[{ label: `Current, ${frame.rateHz} Hz`, result: r }, { label: `Candidate, ${next.path.frame.rateHz} Hz`, result: next }]} />
               <CompareTable cmp={cmp} />
               <p className="tl-note secondary">
-                {r.byEstimate || next.byEstimate ? `The time on the bus is an estimate. ${path.bound.status === 'unknown' ? path.bound.reason : ''} A positive margin is not proven. ` : r.busMs ? 'The time on the bus is a proven bound. ' : ''}
-                Processing time inside either LRU is not included.
+                {r.byEstimate || next.byEstimate ? `The time on the bus is an estimate. ${path.bound.status === 'unknown' ? path.bound.reason : ''} The delay is not proven. ` : r.busMs ? 'The time on the bus is a proven bound. ' : ''}
+                Processing inside {receiver} is not included.
               </p>
               <div>{field
                 ? <Go to="messages" param={message.id} target={target}>Locate field</Go>
@@ -147,7 +149,7 @@ export function TimingLab({ result: r, note, finding, paths, onPick, onTrial }: 
               <p className="muted tl-note">The frame rate applies to every signal in the frame. The sample rate and method apply to everything {receiver} receives.</p>
 
               <div aria-live="polite" className="tl-form">
-                <p className={`tl-note ${outcomeTone(next)}`}><strong>{marginText(next)}</strong></p>
+                <p className={`tl-note ${outcomeTone(next) ?? ''}`}><strong>{next.limitMs === undefined ? delayText(next) : marginText(next)}</strong></p>
                 <p className={`tl-note ${cmp.candidate.load.over ? 'error' : 'secondary'}`}>{bus.name} load {cmp.candidate.load.pct.toFixed(2)}%{bus.loadLimitPct === undefined ? '' : `, ceiling ${bus.loadLimitPct}%`}</p>
                 {cmp.blocking.length > 0 && <div className="callout error"><strong>Not feasible, for exploring only</strong><ul className="tl-list">{cmp.blocking.map((x) => <li key={x}>{x}</li>)}</ul></div>}
               </div>
@@ -158,10 +160,10 @@ export function TimingLab({ result: r, note, finding, paths, onPick, onTrial }: 
               </div>
               {faster ? (
                 <div className="tl-note secondary">
-                  {faster.conflicts.length ? `${faster.rateHz} Hz would meet the limit on paper only. ${faster.conflicts.join(' ')}` : `${faster.rateHz} Hz is the ${path.late ? 'slowest standard rate that brings the known delay within the limit' : 'next standard rate'}, and ${bus.name} can take it.`}
+                  {faster.conflicts.length ? `${faster.rateHz} Hz would be enough on paper only. ${faster.conflicts.join(' ')}` : `${faster.rateHz} Hz is the ${path.slow || path.late ? `slowest standard rate that ${[path.slow && 'is often enough for the specified delay', path.late && !faster.path.late && 'brings the known delay within the end-to-end limit'].filter(Boolean).join(' and ')}` : 'next standard rate'}, and ${bus.name} can take it.`}
                   <div style={{ marginTop: 6 }}><button type="button" className="btn" onClick={() => change({ frame: String(faster.rateHz) })}>Try {faster.rateHz} Hz</button></div>
                 </div>
-              ) : <p className="tl-note secondary">No faster standard rate brings this path within its limit.</p>}
+              ) : <p className="tl-note secondary">{path.late ? 'No faster standard rate brings this path within its end-to-end limit.' : 'There is no faster standard rate to try.'}</p>}
               <p ref={status} role="status" tabIndex={-1} className="tl-note ok">{said ? 'Applied to the working copy as one edit. It is not saved yet. Undo takes it back.' : ''}</p>
             </div>
           </Panel>
@@ -175,10 +177,7 @@ export function TimingLab({ result: r, note, finding, paths, onPick, onTrial }: 
       )}
       <Panel title="Worked figures" note={`${signal.name} to ${receiver}, current settings`}>
         <div className="tl-worked">
-          <div className="stack">
-            <Steps title="Remaining latency budget, full path" steps={marginSteps(r)} />
-            <Steps title="Bus transfer only" steps={busOnlySteps(r)} />
-          </div>
+          <Steps title="End-to-end delay, slowest" steps={[...delaySteps(r), ...rateStep(path)]} />
           <Steps title="Value error from sampling" steps={basis ? errorSteps(r) : []}>
             <p className="tl-note secondary">{basis ? errorText(basis) : <NoError gap={r.errorGap} signal={signal.id} />}</p>
           </Steps>

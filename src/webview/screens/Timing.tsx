@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
-import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
+import { Page, PageHead, Panel } from '../components/ui';
 import { AnalogPathRows } from '../components/analog/AnalogPathRows';
-import { DELAY_EQUATIONS, NotConfigured } from '../components/DelayTable';
+import { DELAY_EQUATIONS, NoSpecifiedDelay, NotConfigured } from '../components/DelayTable';
 import { ReceiverDelays } from '../components/delays/ReceiverDelays';
 import { StudioTabs } from '../components/StudioTabs';
 import { RichText } from '../components/RichText';
 import { ReportPanel } from '../components/report/ReportPanel';
 import { PathChoices } from '../components/timing/PathChoices';
 import { Status } from '../components/timing/Status';
-import { analogDelays, limitedPaths } from '../lib/analogDelay';
+import { analogDelays, timedPaths } from '../lib/analogDelay';
 import { TimingLab, type Trial } from '../components/timing/TimingLab';
 import { TERMS } from '../lib/delayModel';
-import { receiverDelays, type Outcome } from '../lib/endToEndDelay';
+import { hasDelay, receiverDelays, slowText, type Outcome } from '../lib/endToEndDelay';
 import type { Target } from '../lib/router';
 import { frameSignals } from '../lib/frames';
 import { useForgetOther } from '../lib/review';
@@ -20,19 +20,13 @@ import { list, messageById, signalById } from '../lib/routing';
 import { addSamplingMethod, DEFAULT_METHOD, methodProblem, removeSamplingMethod, samplingMethods, updateSamplingMethod } from '../lib/sampling';
 import { delayFaults, errorFaults, faultSentence } from '../lib/inputFaults';
 import { analogOf, pathsOf } from '../lib/shared';
-import { busOnly, marginText, outcomeTone, untimed, type TimingPath } from '../lib/timing';
+import { delayText, marginText, outcomeTone, untimed, type TimingPath } from '../lib/timing';
 import { refKey, refOf, selectPath } from '../lib/timingSelection';
 import { pathKey } from '../lib/timingWhatIf';
 import { useProject } from '../model/store';
 import type { Project, SamplingMethod } from '../model/types';
 
-type Mode = 'wait' | 'bus';
-const MODES = [
-  { value: 'wait' as const, label: 'Full path' },
-  { value: 'bus' as const, label: 'Bus transfer only' },
-];
-
-const LEDE = 'How long each signal takes from publisher to receiver, against its latency limit. Computed from frame rates, bus settings, converter figures and the sampling of each LRU.';
+const LEDE = 'How long each signal takes from a new value at the publisher to its use at each receiver: the specified delay of the publisher, the wait for the bus, the transmission and the receiver’s sampling. Signals with an end-to-end limit are held against it.';
 
 /** "20 ms", "33.3 ms": whole numbers without a decimal. */
 const ms = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1)) + ' ms';
@@ -40,9 +34,9 @@ const ms1 = (n: number) => n.toFixed(1) + ' ms';
 
 const plainButton = { background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', fontWeight: 'inherit', textAlign: 'left' } as const;
 
-/** Signals on a bus or an analog link with nothing to be judged against. */
-const withoutLimit = (p: Project) => [...new Set(p.realizations.filter((r) => !r.example).flatMap((r) => [...r.frames.flatMap((f) => frameSignals(p, r, f).signalIds), ...(r.channels ?? []).map((c) => c.signalId)]))]
-  .map((id) => signalById(p, id)).filter((s) => !!s && s.latencyMs === undefined).map((s) => s!.name);
+/** Signals on a bus or an analog link whose delay is not worked out. */
+const withoutDelay = (p: Project) => [...new Set(p.realizations.filter((r) => !r.example).flatMap((r) => [...r.frames.flatMap((f) => frameSignals(p, r, f).signalIds), ...(r.channels ?? []).map((c) => c.signalId)]))]
+  .map((id) => signalById(p, id)).filter((s) => !!s && !hasDelay(s)).map((s) => s!.name);
 
 /** Starts afresh for each link followed and each data folder opened, so no selection or trial value outlives what it was for. */
 export function Timing({ param, target }: ScreenProps) {
@@ -52,8 +46,6 @@ export function Timing({ param, target }: ScreenProps) {
 
 function TimingScreen({ param, target }: ScreenProps) {
   const { project } = useProject();
-  const [mode, setMode] = useState<Mode>('wait');
-  const full = mode === 'wait';
   const [reporting, setReporting] = useState(target?.show === 'report');
   // Asked for again after it was closed.
   useEffect(() => { if (target?.show === 'report') setReporting(true); }, [target]);
@@ -61,8 +53,7 @@ function TimingScreen({ param, target }: ScreenProps) {
   const [trial, setTrial] = useState<Trial>();
   const paths = pathsOf(project);
   const delays = useMemo(() => receiverDelays(paths), [paths]);
-  /** Analog links have no bus time, so they are only in the full comparison. */
-  const analog = useMemo(() => limitedPaths(analogOf(project)), [project]);
+  const analog = useMemo(() => timedPaths(analogOf(project)), [project]);
   const analogRows = useMemo(() => analogDelays(analog), [analog]);
   /** The path chosen here, which takes over from the link. */
   const [picked, setPicked] = useState<Target>();
@@ -78,20 +69,25 @@ function TimingScreen({ param, target }: ScreenProps) {
   // The field the link came from, for the way back, while its signal is still the one shown.
   const field = !picked && target?.signal === result?.path.signal.id ? target?.field : undefined;
 
-  const outcome = (t: TimingPath) => (full ? t : busOnly(t));
-  const outcomes: Outcome[] = [...paths.map(outcome), ...(full ? analog : [])];
+  const outcomes: Outcome[] = [...paths, ...analog];
+  const limited = outcomes.filter((t) => t.limitMs !== undefined);
   const count = (test: (t: Outcome) => boolean) => outcomes.filter(test).length;
-  const over = count((t) => t.late);
+  const slow = [...paths, ...analog].filter((t) => t.slow).length;
+  const over = count((t) => t.late && t.status !== 'overloaded');
+  const stuck = count((t) => t.status === 'overloaded');
   const incomplete = count((t) => !t.late && t.status === 'incomplete');
-  const estimated = count((t) => !t.late && t.status === 'estimated');
+  const estimated = limited.filter((t) => !t.late && t.status === 'estimated').length;
   const parts = [
-    over ? <span key="o" className="error">{over} of {outcomes.length} paths over their limit</span> : undefined,
+    over ? <span key="o" className="error">{over} of {outcomes.length} paths over their end-to-end limit</span> : undefined,
+    stuck ? <span key="b" className="error">{stuck} of {outcomes.length} paths on an overloaded link</span> : undefined,
+    slow ? <span key="s" className="error">{slow} of {outcomes.length} paths updated too slowly for their specified delay</span> : undefined,
     incomplete ? <span key="i" className="warn">{incomplete} of {outcomes.length} paths incomplete</span> : undefined,
     estimated ? <span key="e" className="warn">{estimated} of {outcomes.length} paths within their limit by estimate only</span> : undefined,
-    outcomes.length && !over && !incomplete && !estimated ? <span key="a" className={full ? 'ok' : undefined}>{full ? `All ${outcomes.length} paths proven within their limit` : `Bus time is within the limit on all ${outcomes.length} paths`}</span> : undefined,
+    limited.length && !over && !stuck && !slow && !incomplete && !estimated ? <span key="a" className="ok">{limited.length === outcomes.length ? `All ${limited.length} paths proven within their end-to-end limit` : `All ${limited.length} paths with an end-to-end limit proven within it`}</span> : undefined,
+    limited.length < outcomes.length ? <span key="n" className="muted">{outcomes.length - limited.length} of {outcomes.length} paths without an end-to-end limit</span> : undefined,
   ].filter((x) => !!x);
   const skipped = untimed(project);
-  const unlimited = withoutLimit(project);
+  const unlimited = withoutDelay(project);
 
   return (
     <Page>
@@ -104,29 +100,26 @@ function TimingScreen({ param, target }: ScreenProps) {
       <PageHead title="Timing and latency" lede={LEDE}>
         <button type="button" className="btn" aria-expanded={reporting} onClick={() => setReporting(!reporting)}>Generate latency report</button>
       </PageHead>
-      {reporting && <ReportPanel candidate={trial} busOnlyShown={!full} onClose={() => setReporting(false)} />}
+      {reporting && <ReportPanel candidate={trial} onClose={() => setReporting(false)} />}
       {selection && 'problem' in selection && <PathChoices problem={selection.problem} choices={selection.choices} onPick={setPicked} />}
       {result && <TimingLab key={refKey(refOf(result))} result={result} note={selection && 'result' in selection ? selection.note : undefined} finding={target?.finding} paths={paths} onPick={setPicked} onTrial={setTrial} />}
 
       <Panel title="Signal paths" note={<span className="row">{parts}</span>}>
-        <ChipGroup label="What the margin in this table counts" options={MODES} value={mode} onChange={setMode} />
-        <p className={full ? 'secondary' : 'callout warn'} style={{ margin: '10px 0', fontSize: 13 }}>
-          {full
-            ? 'Limit minus the full delay to the slowest receiver, which is named.'
-            : 'Partial comparison: limit minus bus access and transmission only. It leaves out the waits at both ends, so it says nothing about end-to-end compliance. Only this table changes. The comparison above and the receiver table below still count the full path.'}
-          {!full && analog.length > 0 && ' Analog links have no bus time and are not listed here.'}
+        <p className="secondary" style={{ margin: '10px 0', fontSize: 13 }}>
+          The delay is to the slowest receiver, which is named. The margin is the end-to-end limit minus that delay, for signals that have a limit.
         </p>
         <div className="scroll-x tl-scroll" tabIndex={0} role="region" aria-label="Signal paths">
-          <table className="t" style={{ minWidth: 920 }}>
+          <table className="t" style={{ minWidth: 1000 }}>
             <thead>
               <tr>
                 <th scope="col">Signal</th>
                 <th scope="col">Path</th>
-                <th scope="col">{TERMS.send.label}</th>
+                <th scope="col">{TERMS.specified.label}</th>
                 <th scope="col">Bus access + transmission</th>
                 <th scope="col">Receiver sampling + reconstruction</th>
-                <th scope="col">Limit</th>
-                <th scope="col">{full ? TERMS.margin.label : 'Limit minus bus time'}</th>
+                <th scope="col">Slowest delay</th>
+                <th scope="col">End-to-end limit</th>
+                <th scope="col">{TERMS.margin.label}</th>
                 <th scope="col">Slowest receiver</th>
                 <th scope="col">Status</th>
               </tr>
@@ -136,7 +129,7 @@ function TimingScreen({ param, target }: ScreenProps) {
                 const isSel = !!result && pathKey(result.path) === pathKey(t);
                 const g = t.governing;
                 const s = g?.sampling;
-                const unset = t.results.find((r) => r.missing.length);
+                const unset = t.results.find((r) => r.sampling.missing.length);
                 return (
                   <tr key={pathKey(t)} className={isSel ? 'selected' : undefined} onClick={() => pick(t)} style={{ cursor: 'pointer' }}>
                     <th scope="row">
@@ -145,25 +138,26 @@ function TimingScreen({ param, target }: ScreenProps) {
                       </button>
                     </th>
                     <td>{t.bus.name} to {t.receivers.length ? t.receivers.join(', ') : 'no receiver'}</td>
-                    <td className="mono">{full ? ms(t.waitMs) : 'not counted'}</td>
+                    <td className="mono">{t.specifiedMs === undefined ? <NoSpecifiedDelay signal={t.signal} /> : ms(t.specifiedMs)}{t.slow && <div className="error" title={slowText(t.specifiedMs!, t.frame.rateHz)}>{t.frame.rateHz} Hz is too slow</div>}</td>
                     <td className="mono">{t.busMs === undefined ? <span className="error">No limit</span> : ms1(t.busMs)}</td>
-                    <td className="mono">{!full ? 'not counted' : !s ? 'No receiver' : unset ? <NotConfigured receiver={unset.receiver} text={unset.sampling.rateInvalid || (unset.sampling.choice.method && !unset.sampling.methodMs) ? 'Invalid input' : unset.sampling.rateHz ? 'Unknown method' : 'Not configured'} /> : ms1(s.sampleMs!.worst + s.methodMs!.worst)}</td>
-                    <td className="mono">{ms(t.limitMs)}</td>
-                    <td className="mono"><span className={full ? outcomeTone(t) : busOnly(t).late ? 'error' : undefined}>{marginText(outcome(t))}</span></td>
+                    <td className="mono">{!s ? 'No receiver' : unset ? <NotConfigured receiver={unset.receiver} text={unset.sampling.rateInvalid || (unset.sampling.choice.method && !unset.sampling.methodMs) ? 'Invalid input' : unset.sampling.rateHz ? 'Unknown method' : 'Not configured'} /> : ms1(s.sampleMs!.worst + s.methodMs!.worst)}</td>
+                    <td className="mono">{delayText(t)}</td>
+                    <td className="mono">{t.limitMs === undefined ? <span className="muted">Not set</span> : ms(t.limitMs)}</td>
+                    <td className="mono">{t.limitMs === undefined ? <span className="muted">—</span> : <span className={outcomeTone(t)}>{marginText(t)}</span>}</td>
                     <td>{!g ? 'None' : t.busMs === undefined ? 'Not known' : <>{g.receiver}{t.status === 'incomplete' && <span className="muted"> on known figures</span>}</>}</td>
-                    <td><Status outcome={outcome(t)} partial={!full} /></td>
+                    <td><Status outcome={t} /></td>
                   </tr>
                 );
               })}
-              {full && <AnalogPathRows paths={analog} />}
+              <AnalogPathRows paths={analog} />
               {outcomes.length === 0 && (
-                <tr><td colSpan={9} className="muted">No signal with a latency limit is carried on a bus.</td></tr>
+                <tr><td colSpan={10} className="muted">No signal with a specified delay is carried on a bus.</td></tr>
               )}
             </tbody>
           </table>
         </div>
         {skipped.length > 0 && <p className="warn" style={{ marginTop: 10, fontSize: 13 }}>Not timed: {[...new Set(skipped.map((x) => `${x.signal.name}, because ${x.reason}`))].join('; ')}.</p>}
-        {unlimited.length > 0 && <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>Not listed, because they have no latency limit: {list(unlimited)}.</p>}
+        {unlimited.length > 0 && <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>Not listed, because they have no specified delay: {list(unlimited)}.</p>}
       </Panel>
 
       <ReceiverDelays delays={delays} analog={analogRows} />

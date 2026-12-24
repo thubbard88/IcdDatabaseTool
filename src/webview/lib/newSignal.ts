@@ -30,12 +30,13 @@ export interface SignalForm {
   update: 'periodic' | 'change';
   rateHz: string;
   latencyMs: string;
+  endToEndMs: string;
   bandwidthHz: string;
   maxRate: string;
   enumValues: EnumRow[];
 }
 
-export const emptyForm = (): SignalForm => ({ name: '', description: '', type: 'float', unit: '', min: '', max: '', resolution: '', accuracy: '', update: 'periodic', rateHz: '', latencyMs: '', bandwidthHz: '', maxRate: '', enumValues: [] });
+export const emptyForm = (): SignalForm => ({ name: '', description: '', type: 'float', unit: '', min: '', max: '', resolution: '', accuracy: '', update: 'periodic', rateHz: '', latencyMs: '', endToEndMs: '', bandwidthHz: '', maxRate: '', enumValues: [] });
 
 export const isNumeric = (t: Signal['type']) => t === 'float' || t === 'uint';
 
@@ -96,7 +97,7 @@ export function formProblems(p: Project, f: SignalForm, was?: Signal): Problems 
   const made = was && bracketed(f.name) === bracketed(was.name) ? undefined : madeNameProblem(f.name);
   if (made) add('name', made);
 
-  const number = (field: 'min' | 'max' | 'resolution' | 'accuracy' | 'rateHz' | 'latencyMs' | 'bandwidthHz' | 'maxRate', label: string, positive = false) => {
+  const number = (field: 'min' | 'max' | 'resolution' | 'accuracy' | 'rateHz' | 'latencyMs' | 'endToEndMs' | 'bandwidthHz' | 'maxRate', label: string, positive = false) => {
     const n = readNumber(f[field]);
     if (n === undefined) return undefined;
     if (Number.isNaN(n)) { add(field, `${f[field].trim()} is not a number.`); return undefined; }
@@ -139,7 +140,8 @@ export function formProblems(p: Project, f: SignalForm, was?: Signal): Problems 
     if (f.enumValues.length && f.enumValues.every((v) => v.reserved)) add('enumValues', 'Add at least one value that is not reserved.');
   }
   if (f.update === 'periodic') number('rateHz', 'The update rate', true);
-  number('latencyMs', 'The latency limit', true);
+  number('latencyMs', 'The specified delay', true);
+  number('endToEndMs', 'The end-to-end limit', true);
   return out;
 }
 
@@ -160,6 +162,7 @@ export function signalOf(f: SignalForm, id: string): Signal {
     // A signal sent on change has no period, so none is made up for it.
     ...(f.update === 'change' ? { onChange: true } : { rateHz: readNumber(f.rateHz) }),
     latencyMs: readNumber(f.latencyMs),
+    endToEndMs: readNumber(f.endToEndMs),
   };
   const given = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && v !== ''));
   return { id, name: bracketed(f.name), type: f.type, ...given };

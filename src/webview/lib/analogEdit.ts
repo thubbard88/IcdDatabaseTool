@@ -353,7 +353,7 @@ export function describeValue(f: AnalogField, value: unknown): string {
 
 /** The field that holds a term of the delay or of the error budget. Undefined for one that is worked out. */
 export const DELAY_FIELDS: Partial<Record<string, string>> = {
-  update: 'updateRateHz', sourceTransfer: 'transferMs', sourceConvert: 'convertMs', settle: 'settleMs', sourceFilter: 'filter', sourceResponse: 'responseMs',
+  sourceTransfer: 'transferMs', sourceConvert: 'convertMs', settle: 'settleMs', sourceFilter: 'filter', 
   filter: 'filter', mux: 'muxMs', acquire: 'acquireMs', sample: 'sampleRateHz', convert: 'convertMs', transfer: 'transferMs', response: 'responseMs',
 };
 

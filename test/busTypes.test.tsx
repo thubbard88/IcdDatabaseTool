@@ -190,7 +190,7 @@ describe('a bus of a type the project defines', () => {
     expect(untimed(q).filter((x) => x.realization.messageId === M).map((x) => x.reason)[0]).toMatch(/does not give the overhead of a frame$/);
     const checks = runChecks(q);
     expect(checks.unassessed.map((x) => x.text).join(' ')).toMatch(/House bus does not say how frames are addressed/);
-    for (const rule of ['Every bus is under its load limit', 'Every frame ID set is valid and used once', 'Every signal with a latency limit is proven to arrive in time']) expect(checks.passing).not.toContain(rule);
+    for (const rule of ['Every bus is under its load limit', 'Every frame ID set is valid and used once', 'Every signal with an end-to-end limit is proven to arrive in time']) expect(checks.passing).not.toContain(rule);
     expect(proposeAssignment(using(bare, false), M).empty).toMatch(/House bus does not say how large a payload can be/);
   });
   it('has no delay when a schedule decides and nobody described it, though its load is known', () => {

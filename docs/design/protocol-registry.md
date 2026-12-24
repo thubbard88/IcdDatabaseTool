@@ -55,7 +55,7 @@ In an entry, a key that is left out is `unassessed`; a key set to `undefined` is
 | `conflict` | Why settings that can each be read still cannot be calculated with | `notAssessed`, which also covers unread and missing settings |
 | `address` | Noun, heading, example, what is allowed, how it is stored, when two collide, the one form to show it in, the integer in the header | `addressWords`, `frameId`, `addressProblem`, `addressChange`, `addressesClash`, `addressNormal`, `addressCode` |
 | `payload` | Largest size and why, the settings it rests on, a fixed size, legal sizes | `payloadRule`, `payloadLimit`, `payloadProblem`, `limitUnread` |
-| `wire` | Bits of one frame, in parts with a bit rate each | `wireParts`, `wireBits`, `sendMs` |
+| `wire` | Bits of one frame, in parts with a bit rate each, and on a serial link the bits each byte takes | `wireParts`, `wireBits`, `sendMs` |
 | `load` | Share of the bus in use, when that is not frame time times rate | `loadOf` |
 | `loadText` | Words behind the load figure | `loadText` |
 | `delay` | By priority, by schedule, or unknown and why | `delayRule`; the analysis is in `busBounds` |

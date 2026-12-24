@@ -30,7 +30,7 @@ describe('the signal', () => {
     expect(signalProblems(p, d)).toEqual([]);
     const s = signalOf(p, d)!;
     expect(valueCount(s)!.count).toBe(251);
-    expect(s).toMatchObject({ id: 'ICD-SIG-0672', min: 0, max: 25, rateHz: 20, latencyMs: 80, staleAfter: '150 ms', requirements: [{ id: 'AD-REQ-018', title: '' }] });
+    expect(s).toMatchObject({ id: 'ICD-SIG-0672', min: 0, max: 25, rateHz: 20, latencyMs: 80, endToEndMs: 100, staleAfter: '150 ms', requirements: [{ id: 'AD-REQ-018', title: '' }] });
     expect(signalOf(p, signal(d, { bandwidthHz: '' }))).not.toHaveProperty('bandwidthHz');
     expect(signalOf(p, signal(d, { bandwidthHz: '0' }))!.bandwidthHz).toBe(0);
     expect(signalProblems(p, signal(d, { bandwidthHz: '0' }))).toEqual([]);
@@ -38,7 +38,7 @@ describe('the signal', () => {
   });
   it.each<[string, Partial<SignalForm>, string]>([
     ['bounds in the wrong order', { min: '30' }, 'max'], ['no resolution', { resolution: '' }, 'resolution'], ['zero resolution', { resolution: '0' }, 'resolution'],
-    ['a bound that is not a number', { max: 'lots' }, 'max'], ['no rate', { rateHz: '' }, 'rateHz'], ['a zero latency', { latencyMs: '0' }, 'latencyMs'], ['no name', { name: ' ' }, 'name'],
+    ['a bound that is not a number', { max: 'lots' }, 'max'], ['no rate', { rateHz: '' }, 'rateHz'], ['a zero specified delay', { latencyMs: '0' }, 'latencyMs'], ['a zero limit', { endToEndMs: '0' }, 'endToEndMs'], ['no name', { name: ' ' }, 'name'],
   ])('refuses %s', (_n, change, at) => expect(fields(p, signal(logical(p), change))).toEqual([at]));
   it('sent on change has no rate, even one typed before', () => {
     const d = signal(logical(p), { update: 'change' });
@@ -387,8 +387,8 @@ describe('review', () => {
     expect(r.delays.map((x) => [x.receiver, x.result!.status])).toEqual([['FCC-A', 'bounded'], ['FCC-B', 'bounded']]);
     for (const { result: x } of r.delays) {
       expect(x!.frameMs).toBeCloseTo(0.13, 9);
-      expect(x!.worstMs).toBeCloseTo(60.13, 9);
-      expect(x!.marginMs).toBeCloseTo(19.87, 9);
+      expect(x!.worstMs).toBeCloseTo(80 + 0.13 + 10, 9);
+      expect(x!.marginMs).toBeCloseTo(9.87, 9);
     }
     expect(r.affected).toEqual([]);
     expect(r.unmapped).toEqual(['ADC-1', 'FCC-A', 'FCC-B']);
@@ -402,14 +402,14 @@ describe('review', () => {
     expect(x.status).toBe('incomplete');
     expect(x.marginMs).toBeUndefined();
     const staged = { ...onB(p), staged: [{ kind: 'sampling', device: 'FCC-B', method: 'zoh', rateHz: 100 }] as StagedEdit[] };
-    expect(reviewOf(p, complete(p, staged)).delays[1].result!.marginMs).toBeCloseTo(19.87, 9);
+    expect(reviewOf(p, complete(p, staged)).delays[1].result!.marginMs).toBeCloseTo(9.87, 9);
   });
   it('a missed limit and an overloaded bus are errors to accept, with existing signals listed', () => {
     const p = hardware();
-    const late = reviewOf(p, complete(p, signal(onB(p), { latencyMs: '55' })));
+    const late = reviewOf(p, complete(p, signal(onB(p), { endToEndMs: '85' })));
     expect(late.delays[0].result!.marginMs).toBeCloseTo(-5.13, 9);
     expect(late.added.find((x) => x.finding.rule === 'latency')).toMatchObject({ step: 4 });
-    const d = complete(p, signal(onB(p), { latencyMs: '55' }));
+    const d = complete(p, signal(onB(p), { endToEndMs: '85' }));
     expect(applyDraft(p, p, d)).toMatchObject({ ok: false, why: 'unaccepted' });
     expect(applyDraft(p, p, d, late.evidence).ok).toBe(true);
 

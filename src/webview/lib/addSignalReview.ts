@@ -6,7 +6,7 @@ import { checkRoutes, routeProblems, type RouteCheck } from './addSignalRoutes';
 import { busLoad } from './busLoad';
 import { compareDesigns, type ChangedItem } from './changes';
 import { runChecks, type Finding, type Unassessed } from './checks';
-import type { ReceiverDelay } from './endToEndDelay';
+import { hasDelay, type ReceiverDelay } from './endToEndDelay';
 import { busByName, deviceById, messageById, publishersOf, receiversOn, signalById } from './routing';
 import { missingParts } from './targets';
 import { timingPaths, untimed } from './timing';
@@ -56,7 +56,8 @@ function inputs(base: Project, d: Draft, step: StepId, check: RouteCheck): Recor
   if (step >= 4) {
     all['the signal’s type, range or resolution'] = encodingBasis(s);
     all['the update rate'] = JSON.stringify([s?.rateHz, s?.onChange]);
-    all['the maximum latency'] = String(s?.latencyMs);
+    all['the specified delay'] = String(s?.latencyMs);
+    all['the end-to-end limit'] = String(s?.endToEndMs);
     all['the chosen buses'] = check.buses.join();
     all['the bus settings'] = JSON.stringify(check.buses.map((b) => busByName(check.project, b)?.settings));
   }
@@ -133,7 +134,7 @@ export interface Review {
 
 const STEP_OF: Record<string, StepId> = {
   'unique-signal': 1, reference: 2, interface: 3, 'lone-device': 3, overlap: 4, payload: 4, encoding: 4, address: 4, 'address-reused': 4, rate: 4, 'rate-faster': 4,
-  membership: 4, 'not-carried': 3, 'bus-load': 4, latency: 4, 'delay-unlimited': 4,
+  membership: 4, 'not-carried': 3, 'bus-load': 4, latency: 4, 'specified-delay': 4, 'delay-unlimited': 4,
 };
 const stepOf = (f: Finding): StepId | undefined => STEP_OF[f.rule] ?? (f.rule.startsWith('routing-') ? (/publisher$|publishers$|subscriber$/.test(f.rule) ? 2 : 3) : undefined);
 /** A route keeps its subject when the reason it does not work changes, for example from not wired to not assigned. */
@@ -177,7 +178,7 @@ export function reviewOf(base: Project, d: Draft): Review {
     const [a, b] = [old.get(key), fresh.get(key)];
     const r = (b ?? a)!;
     if (r.path.signal.id === id && !a) return [];
-    return a?.status === b?.status && a?.knownMarginMs === b?.knownMarginMs ? [] : [{ key, label: `${r.path.signal.name} to ${r.receiver} on ${r.path.bus.name}`, before: a, after: b }];
+    return a?.status === b?.status && a?.knownDelayMs === b?.knownDelayMs && a?.limitMs === b?.limitMs ? [] : [{ key, label: `${r.path.signal.name} to ${r.receiver} on ${r.path.bus.name}`, before: a, after: b }];
   });
 
   const skipped = untimed(candidate);
@@ -185,7 +186,7 @@ export function reviewOf(base: Project, d: Draft): Review {
     const reached = message ? receiversOn(candidate, message, bus) : [];
     return check.routes.filter((r) => r.chosen.includes(bus) || reached.includes(r.receiver)).map((r) => {
       const result = after.find((x) => x.path.signal.id === id && x.path.bus.name === bus && x.receiver === r.receiver);
-      const why = result ? undefined : signal?.latencyMs === undefined ? 'No maximum latency is set, so there is no margin to judge.' : skipped.find((x) => x.signal.id === id && x.realization.bus === bus)?.reason.concat('.') ?? 'It is not delivered here yet.';
+      const why = result ? undefined : !signal || !hasDelay(signal) ? 'No specified delay is set, so the delay is not worked out.' : skipped.find((x) => x.signal.id === id && x.realization.bus === bus)?.reason.concat('.') ?? 'It is not delivered here yet.';
       return { receiver: r.receiver, bus, result, why };
     });
   });

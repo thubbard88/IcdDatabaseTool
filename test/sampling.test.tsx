@@ -6,7 +6,7 @@ import { App } from '../src/webview/App';
 import { runChecks } from '../src/webview/lib/checks';
 import { receiverDelays } from '../src/webview/lib/endToEndDelay';
 import { STANDARD_METHODS, addSamplingMethod, methodChoice, receiverSampling, removeSamplingMethod, samplingMethods, setDeviceSampling, valueError } from '../src/webview/lib/sampling';
-import { busOnly, timingPaths } from '../src/webview/lib/timing';
+import { timingPaths } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 
@@ -17,18 +17,19 @@ const casOnCan = (q: Project) => receiverDelays(timingPaths(q)).find((r) => r.pa
 describe('sampling methods', () => {
   it('offers the standard methods and defaults to zero-order hold', () => {
     expect(STANDARD_METHODS.map((m) => m.id)).toEqual(['zoh', 'foh', 'interp', 'predictive-foh', 'nearest']);
-    expect(methodChoice(p, fcc(p))).toMatchObject({ source: 'default', method: { id: 'zoh' } });
+    expect(methodChoice(p, fcc(p))).toMatchObject({ source: 'chosen', method: { id: 'zoh' } });
+    expect(methodChoice(p, p.devices.find((d) => d.id === 'FCC-B'))).toMatchObject({ source: 'default', method: { id: 'zoh' } });
     // One that no longer exists is flagged, not swapped for the default (#21).
     const gone = setDeviceSampling(p, 'FCC-A', { method: 'gone' });
     expect(methodChoice(gone, fcc(gone))).toEqual({ source: 'missing', id: 'gone', method: undefined });
   });
 
   it('with no rate set, the result is incomplete and only the known part is given', () => {
-    const t = timingPaths(p).find((x) => x.signal.id === 'ICD-SIG-0611' && x.bus.name === 'CAN-A')!;
+    const t = timingPaths(setDeviceSampling(p, 'FCC-A', { rateHz: null })).find((x) => x.signal.id === 'ICD-SIG-0611' && x.bus.name === 'CAN-A')!;
     expect(t).toMatchObject({ status: 'incomplete' });
     expect(t.marginMs).toBeUndefined();
     expect(t.governing!.sampling.sampleMs).toBeUndefined();
-    expect(t.knownMarginMs).toBeCloseTo(t.limitMs - t.waitMs - t.busMs!, 9);
+    expect(t.knownMarginMs).toBeCloseTo(t.limitMs! - t.specifiedMs! - t.busMs!, 9);
   });
 
   it('quantization delay is half a sample nominal and a whole sample worst case', () => {
@@ -54,17 +55,16 @@ describe('sampling methods', () => {
     const q = setDeviceSampling(p, 'FCC-A', { method: 'foh', rateHz: 100 });
     const r = casOnCan(q);
     const t = r.path;
-    expect(t.waitMs).toBe(20);
-    expect(r.nominalMs).toBeCloseTo(10 + t.frameMs + 5 + 20, 9);
+    expect(t.specifiedMs).toBe(20);
+    expect(r.nominalMs).toBeCloseTo(20 + t.frameMs + 5 + 20, 9);
     expect(r.worstMs).toBeCloseTo(20 + t.busMs! + 10 + 20, 9);
-    expect(r.marginMs).toBeCloseTo(t.limitMs - r.worstMs!, 9);
+    expect(r.marginMs).toBeCloseTo(t.limitMs! - r.worstMs!, 9);
     expect(r.nominalMs).toBeLessThan(r.worstMs!);
     // FCC-B has no rate, so the path stays open although FCC-A is known and governs.
     expect(t).toMatchObject({ status: 'incomplete', late: true, governing: { receiver: 'FCC-A' } });
     expect(t.marginMs).toBeUndefined();
     const both = timingPaths(setDeviceSampling(q, 'FCC-B', { rateHz: 100 })).find((x) => x.frame.id === t.frame.id && x.signal.id === t.signal.id)!;
     expect(both.marginMs).toBeCloseTo(r.marginMs!, 9);
-    expect(busOnly(t).marginMs).toBeCloseTo(t.limitMs - t.busMs!, 9);
     expect(runChecks(q).findings.length).toBeGreaterThanOrEqual(runChecks(p).findings.length);
   });
 
@@ -127,7 +127,7 @@ describe('sampling methods', () => {
 
 describe('sampling on screen', () => {
   it('sets an LRU\'s method and rate on Devices, and Timing shows nominal, worst case and the equations', () => {
-    window.location.hash = '#/devices/FCC-A';
+    window.location.hash = '#/devices/FCC-B';
     render(<App />);
     expect(screen.getByText(/Sample rate not configured\. Until it is set, delay to this LRU is incomplete/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Sampling method'), { target: { value: 'foh' } });
@@ -139,13 +139,12 @@ describe('sampling on screen', () => {
     // The figures are in the row's detail since #22.
     fireEvent.click(within(panel).getByRole('button', { name: /^Details of \[Calibrated Airspeed\] to FCC-A on CAN-A/ }));
     fireEvent.click(within(panel).getByRole('button', { name: /^Details of \[Calibrated Airspeed\] to FCC-B on CAN-A/ }));
-    const row = within(panel).getAllByRole('row').find((r) => /Slowest modelled delay/.test(r.textContent!) && /Received byFCC-A/.test(r.textContent!))!;
+    const row = within(panel).getAllByRole('row').find((r) => /Slowest modelled delay/.test(r.textContent!) && /Received byFCC-B/.test(r.textContent!))!;
     expect(row.textContent).toContain('First-order hold (FOH)');
     expect(row.textContent).toContain('100 Hz');
     expect(row.textContent).toContain('5.0 ms / 10.0 ms');
     expect(row.textContent).toContain('20.0 ms / 20.0 ms');
     expect(row.textContent).toMatch(/over/);
-    expect(within(panel).getAllByText('Sample rate not configured').length).toBeGreaterThan(0);
     const how = screen.getByRole('heading', { name: 'How it is computed' }).closest('section')!;
     expect(how.textContent).toMatch(/Assumptions\. Publisher and receiver clocks are not synchronised/);
     expect(how.querySelectorAll('.katex').length).toBeGreaterThan(5);

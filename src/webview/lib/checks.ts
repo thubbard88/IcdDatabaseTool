@@ -18,7 +18,7 @@ import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueO
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
-import type { ReceiverDelay } from './endToEndDelay';
+import { NO_SPECIFIED_DELAY, rateForDelay, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
 import { addressOf } from './targets';
 import { timingPaths, untimed, type TimingPath } from './timing';
 
@@ -241,8 +241,11 @@ function checksIn(p: Project): CheckReport {
     if (none.length) unassessed.push({ item: b.name, text: `${plural(none.length, 'frame')} of ${list([...new Set(none.map((x) => messageById(p, x.r.messageId)?.name ?? x.r.id))])} ${none.length === 1 ? 'has' : 'have'} no ${addressWords(b).noun}, so its use and priority are not checked.`, where: 'messages', gap: `${b.name} frame ID`, covers: none.map((x) => x.f.id) });
   }
 
-  // Rates, whether or not the signal has a latency limit
+  // Rates, whether or not the delay of the signal can be worked out
   const slow: Finding[] = [];
+  const late: Finding[] = [];
+  let held = 0;
+  let doubtful = false;
   const onChange = new Set<string>();
   let compared = 0;
   for (const r of p.realizations.filter((x) => !x.example)) {
@@ -260,6 +263,12 @@ function checksIn(p: Project): CheckReport {
         seen.add(id);
         const s = signalById(p, id);
         if (!s) continue;
+        // A signal sent on change is still sent only when its frame is.
+        if (s.latencyMs !== undefined && !(isPositive(s.latencyMs) && isPositive(f.rateHz))) doubtful = true;
+        else if (s.latencyMs !== undefined) {
+          held += 1;
+          if (tooSlow(s.latencyMs, f.rateHz)) late.push(finding('specified-delay', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `${name ? `In ${name}. ` : ''}${slowText(s.latencyMs, f.rateHz)}`, actual: `${f.rateHz} Hz, every ${Number((1000 / f.rateHz).toPrecision(5))} ms`, expected: `${rateForDelay(s.latencyMs)} or faster, every ${s.latencyMs} ms`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
+        }
         if (s.onChange) { onChange.add(s.name); continue; }
         if (!isPositive(s.rateHz)) continue;
         compared += 1;
@@ -273,6 +282,8 @@ function checksIn(p: Project): CheckReport {
   }
   if (slow.length) findings.push(...slow);
   else if (compared) passing.push('Every periodic signal is sent at least as fast as it needs');
+  if (late.length) findings.push(...late);
+  else if (held && !doubtful) passing.push('Every frame is sent often enough for the specified delay of its signals');
   if (onChange.size) unassessed.push({ item: 'Signals sent on change', text: `${list([...onChange])} ${onChange.size === 1 ? 'has' : 'have'} no fixed rate to compare with.`, where: 'signals', gap: 'on change', covers: [...onChange] });
 
   // Timing
@@ -292,32 +303,36 @@ function checksIn(p: Project): CheckReport {
       target: { realization: x.realization.id, frame: x.frame.id, signal: x.signal.id, ...(receiver ? { receiver } : {}) },
     })));
     const about = paths[0].realization.id;
-    timed += paths.length;
+    const limited = paths.filter((x) => x.limitMs !== undefined);
+    timed += limited.length;
     const stuck = paths.filter((x) => x.status === 'overloaded');
     if (stuck.length) findings.push(finding('delay-unlimited', about, { item, level: 'Error', where: 'timing', text: `No limit can be put on the delay. ${stuck[0].bound.status === 'overload' ? stuck[0].bound.reason : ''}`.trim(), devices: devicesOf(stuck), targets: compare(stuck) }));
     // A known part that is over the limit is late whatever is still missing, since the rest can only add.
     const late = paths.filter((x) => x.late && x.status !== 'overloaded');
     if (late.length) {
       const worst = Math.max(...late.map((x) => -x.knownMarginMs!));
-      const limits = [...new Set(late.map((x) => x.limitMs))];
+      const limits = [...new Set(late.map((x) => x.limitMs!))];
       const unset = [...new Set(late.flatMap(lateAt).filter((r) => r.missing.length).map((r) => r.receiver))];
       findings.push(finding('latency', about, {
         item, level: 'Error', where: 'timing', targets: compare(late),
         actual: `${fmt(worst)} ms over${unset.length ? ' or more' : ''}`, expected: limits.map((x) => `${x} ms`).join(', '),
-        text: `${plural(late.length, 'signal')} can arrive ${fmt(worst)} ms past ${limits.length === 1 ? `their ${limits[0]} ms limit` : 'their limits'}${late.some((x) => x.byEstimate) ? ', by estimate' : ''}.${unset.length ? ` The sampling of ${list(unset)} is not fully configured and can only add to this.` : ''}`,
+        text: `${plural(late.length, 'signal')} can arrive ${fmt(worst)} ms past ${limits.length === 1 ? `their ${limits[0]} ms end-to-end limit` : 'their end-to-end limits'}${late.some((x) => x.byEstimate) ? ', by estimate' : ''}.${unset.length ? ` The sampling of ${list(unset)} is not fully configured and can only add to this.` : ''}`,
         devices: devicesOf(late),
       }));
     }
-    const guess = paths.filter((x) => x.results.some((r) => r.status === 'estimated' && !r.late));
-    if (guess.length) unassessed.push({ item, where: 'timing', gap: `${about} estimate`, covers: guess.map((x) => x.signal.name), text: `${plural(guess.length, 'signal')} ${guess.length === 1 ? 'is' : 'are'} within the limit by estimate, not proven: every other frame is taken to go first once. ${guess[0].bound.status === 'unknown' ? guess[0].bound.reason : ''}`.trim() });
-    const nowhere = paths.filter((x) => !x.results.length && !x.late);
-    if (nowhere.length) unassessed.push({ item, where: 'routing', param: message.id, gap: `${about} no receiver`, covers: nowhere.map((x) => x.signal.name), text: `${plural(nowhere.length, 'signal')} with a latency limit ${nowhere.length === 1 ? 'reaches' : 'reach'} no receiver on this bus, so there is no end-to-end delay to judge.` });
-    for (const r of paths.flatMap((x) => x.results)) if (r.missing.length) waiting.set(r.receiver, [...(waiting.get(r.receiver) ?? []), r]);
-    if (paths.some((x) => x.status !== 'bounded' || x.late)) proven = false;
+    const guess = limited.filter((x) => x.results.some((r) => r.status === 'estimated' && !r.late));
+    if (guess.length) unassessed.push({ item, where: 'timing', gap: `${about} estimate`, covers: guess.map((x) => x.signal.name), text: `${plural(guess.length, 'signal')} ${guess.length === 1 ? 'is' : 'are'} within the end-to-end limit by estimate, not proven: every other frame is taken to go first once. ${guess[0].bound.status === 'unknown' ? guess[0].bound.reason : ''}`.trim() });
+    const nowhere = limited.filter((x) => !x.results.length && !x.late);
+    if (nowhere.length) unassessed.push({ item, where: 'routing', param: message.id, gap: `${about} no receiver`, covers: nowhere.map((x) => x.signal.name), text: `${plural(nowhere.length, 'signal')} with an end-to-end limit ${nowhere.length === 1 ? 'reaches' : 'reach'} no receiver on this bus, so there is no end-to-end delay to judge.` });
+    for (const r of paths.flatMap((x) => x.results)) if (r.sampling.missing.length) waiting.set(r.receiver, [...(waiting.get(r.receiver) ?? []), r]);
+    if (limited.some((x) => x.status !== 'bounded' || x.late)) proven = false;
   }
   // One entry for each LRU to fill in, however many signals wait for it.
   for (const [device, results] of waiting) {
-    unassessed.push({ item: device, where: 'devices', param: device, gap: `${device} ${results[0].missing.join(' ')}`, covers: results.map((r) => r.path.signal.name), text: `${list(results[0].missing)}. The delay of ${list([...new Set(results.map((r) => r.path.signal.name))])} to it is incomplete.` });
+    unassessed.push({ item: device, where: 'devices', param: device, gap: `${device} ${results[0].sampling.missing.join(' ')}`, covers: results.map((r) => r.path.signal.name), text: `${list(results[0].sampling.missing)}. The delay of ${list([...new Set(results.map((r) => r.path.signal.name))])} to it is incomplete.` });
+  }
+  for (const s of p.signals.filter((x) => !x.retiredBy && x.endToEndMs !== undefined && x.latencyMs === undefined && p.messages.some((m) => m.signalIds.includes(x.id)))) {
+    unassessed.push({ item: s.name, where: 'signals', param: s.id, gap: `${s.id} specified delay`, covers: [s.name], text: `${NO_SPECIFIED_DELAY}. It has an end-to-end limit of ${s.endToEndMs} ms, and its delay is incomplete without it.` });
   }
   const skipped = untimed(p);
   for (const reason of new Set(skipped.map((x) => x.reason))) {
@@ -327,7 +342,7 @@ function checksIn(p: Project): CheckReport {
   findings.push(...analog.findings, ...analogChains(p));
   unassessed.push(...analog.unassessed);
   passing.push(...analog.passing);
-  if (timed + analog.timed && proven && analog.proven && !skipped.length) passing.push('Every signal with a latency limit is proven to arrive in time');
+  if (timed + analog.timed && proven && analog.proven && !skipped.some((x) => x.signal.endToEndMs !== undefined)) passing.push('Every signal with an end-to-end limit is proven to arrive in time');
 
   // Buses
   const loaded = p.buses.filter(carriesFrames);

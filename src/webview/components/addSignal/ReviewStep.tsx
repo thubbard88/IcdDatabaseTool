@@ -16,9 +16,11 @@ const ms = (n: number) => `${n.toFixed(2)} ms`;
 
 /** The slowest delay, or what is known of it. Never a bare figure when a part is missing. */
 const delayText = (r: ReceiverDelay) => (r.worstMs !== undefined ? ms(r.worstMs) : r.status === 'overloaded' ? 'No limit' : r.knownMs ? `At least ${ms(r.knownMs.worst)}` : 'Not known');
-const marginText = (r: ReceiverDelay) => (r.marginMs !== undefined ? `${signedFigure(r.marginMs)} ms` : r.status === 'overloaded' ? 'No finite margin' : r.late ? `At least ${ms(-r.knownMarginMs!)} over` : 'Not known');
+/** Without a limit the delay is all there is to compare. */
+const resultText = (r: ReceiverDelay) => (r.limitMs === undefined ? delayText(r) : `${delayText(r)}, margin ${marginText(r)}`);
+const marginText = (r: ReceiverDelay) => (r.limitMs === undefined ? 'No limit set' : r.marginMs !== undefined ? `${signedFigure(r.marginMs)} ms` : r.status === 'overloaded' ? 'No finite margin' : r.late ? `At least ${ms(-r.knownMarginMs!)} over` : 'Not known');
 const parts = (r: ReceiverDelay): [string, string][] => [
-  ['Wait to transmit', ms(r.sendMs.worst)], ['Wait for the bus', r.accessMs ? ms(r.accessMs.worst) : 'No limit'], ['Time on the bus', ms(r.frameMs)],
+  ['Specified delay', r.specifiedMs === undefined ? 'Not set' : ms(r.specifiedMs)], ['Wait for the bus', r.accessMs ? ms(r.accessMs.worst) : 'No limit'], ['Time on the bus', ms(r.frameMs)],
   ['Wait for the receiver to read', r.sampling.sampleMs ? ms(r.sampling.sampleMs.worst) : 'Read rate not set'], ['Sampling method', r.sampling.methodMs ? `${r.sampling.methodAtLeast ? 'At least ' : ''}${ms(r.sampling.methodMs.worst)}` : 'Not known'],
 ];
 
@@ -52,7 +54,7 @@ export function ReviewStep({ base, draft, review: r, accepted, onAccept, onStep 
                   return (
                     <tr key={receiver + bus}>
                       <th scope="row">{receiver}</th><td>{bus}</td><td>{hz === undefined ? <span className="warn">Not set</span> : `${hz} Hz`}</td>
-                      {x ? <><td>{delayText(x)}</td><td>{x.limitMs} ms</td><td><span className={outcomeTone(x)}>{marginText(x)}</span></td><td>{STATUS_LABEL[x.status]}{x.missing.length > 0 && <div className="muted">{x.missing.join(' ')}</div>}</td></>
+                      {x ? <><td>{delayText(x)}</td><td>{x.limitMs === undefined ? 'Not set' : `${x.limitMs} ms`}</td><td><span className={outcomeTone(x)}>{marginText(x)}</span></td><td>{STATUS_LABEL[x.status]}{x.missing.length > 0 && <div className="muted">{x.missing.join(' ')}</div>}</td></>
                         : <td colSpan={4} className="warn">Not judged. {why}</td>}
                     </tr>
                   );
@@ -82,8 +84,8 @@ export function ReviewStep({ base, draft, review: r, accepted, onAccept, onStep 
           <Panel title="Other signals affected" note="Slowest delay and margin, before and after">
             <div className="scroll-x">
               <table className="t" aria-label="Other signals affected" style={{ minWidth: 560 }}>
-                <thead><tr><th scope="col">Path</th><th scope="col">Margin before</th><th scope="col">Margin after</th><th scope="col">Basis after</th></tr></thead>
-                <tbody>{r.affected.map((x) => <tr key={x.key}><th scope="row">{x.label}</th><td>{x.before ? marginText(x.before) : 'Not delivered'}</td><td>{x.after ? <span className={outcomeTone(x.after)}>{marginText(x.after)}</span> : <span className="error">No longer delivered</span>}</td><td>{x.after ? STATUS_LABEL[x.after.status] : ''}</td></tr>)}</tbody>
+                <thead><tr><th scope="col">Path</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Basis after</th></tr></thead>
+                <tbody>{r.affected.map((x) => <tr key={x.key}><th scope="row">{x.label}</th><td>{x.before ? resultText(x.before) : 'Not delivered'}</td><td>{x.after ? <span className={outcomeTone(x.after)}>{resultText(x.after)}</span> : <span className="error">No longer delivered</span>}</td><td>{x.after ? STATUS_LABEL[x.after.status] : ''}</td></tr>)}</tbody>
               </table>
             </div>
           </Panel>

@@ -52,16 +52,15 @@ describe('report panel', () => {
     expect([store().dirty, store().edits]).toEqual([false, 0]);
   });
 
-  it('takes the trial values from the screen without applying them, and says when bus-only was on show', async () => {
+  it('takes the trial values from the screen without applying them', async () => {
     const store = await mount(issueProject());
     expect(panel().getByText(/To add a comparison/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Frame rate, Hz'), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText('FCC-A sample rate, Hz'), { target: { value: '100' } });
     await waitFor(() => expect(panel().getByRole('columnheader', { name: 'With candidate' })).toBeTruthy());
-    expect(panel().getByRole('row', { name: /^FCC-A/ }).textContent).toMatch(/−11\.27 ms−1\.27 ms$/);
+    expect(panel().getByRole('row', { name: /^FCC-A/ }).textContent).toMatch(/−6\.27 ms\+8\.73 ms$/);
     fireEvent.click(panel().getByRole('checkbox', { name: /Compare with the candidate/ }));
     expect(panel().queryByRole('columnheader', { name: 'With candidate' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Bus transfer only' }));
-    await says(/was showing bus transfer only/);
     expect(store().dirty).toBe(false);
   });
 
@@ -98,7 +97,7 @@ describe('report panel inside the extension', () => {
     const bytes = new Uint8Array(Buffer.from(first.base64, 'base64'));
     expect(bytes.length).toBe(first.size);
     const pdf = readPdf(bytes);
-    expect(pdf.text).toContain('10 of 18 modelled paths are over the latency limit');
+    expect(pdf.text).toContain('6 of 18 modelled paths are over the end-to-end limit');
     expect(pdf.text).not.toContain('someone.private');
     post({ type: 'exported', id: first.id, outcome: 'cancelled' });
     await says(/was not saved, because you cancelled/);

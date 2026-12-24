@@ -468,6 +468,7 @@ export const ratesText = (rates: number[] | undefined) => (rates ?? []).map(rate
 export const requiredOf = (p: Project, messageId: string) => {
   const signals = (messageById(p, messageId)?.signalIds ?? []).flatMap((id) => p.signals.find((s) => s.id === id) ?? []);
   const rates = signals.flatMap((s) => (s.rateHz && !s.onChange ? [s.rateHz] : []));
-  const limits = signals.flatMap((s) => (s.latencyMs !== undefined ? [s.latencyMs] : []));
-  return { rateHz: rates.length ? Math.max(...rates) : undefined, latencyMs: limits.length ? Math.min(...limits) : undefined };
+  const limits = signals.flatMap((s) => (s.endToEndMs !== undefined ? [s.endToEndMs] : []));
+  const delays = signals.flatMap((s) => (s.latencyMs !== undefined ? [s.latencyMs] : []));
+  return { rateHz: rates.length ? Math.max(...rates) : undefined, latencyMs: delays.length ? Math.min(...delays) : undefined, endToEndMs: limits.length ? Math.min(...limits) : undefined };
 };

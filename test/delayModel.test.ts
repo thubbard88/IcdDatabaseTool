@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { runChecks } from '../src/webview/lib/checks';
-import { errorBasis, errorSteps, errorText, marginSteps } from '../src/webview/lib/delayModel';
+import { delaySteps, errorBasis, errorSteps, errorText, rateStep } from '../src/webview/lib/delayModel';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
-import { busCycleMs, busOnly, marginText, outcomeTone, timingPaths } from '../src/webview/lib/timing';
+import { busCycleMs, marginText, outcomeTone, timingPaths } from '../src/webview/lib/timing';
 import type { Project } from '../src/webview/model/types';
 import { CAS, fixture, overloaded, prioritised, REF, withSignal } from './timingFixture';
 
@@ -12,18 +12,27 @@ const step = (steps: [string, string][], label: string) => steps.find(([l]) => l
 
 describe('#21 fixture 1: 100 Hz zero-order hold receiver', () => {
   const r = at(fixture({ 'RX-1': { method: 'zoh', rateHz: 100 } }));
-  it('gives the nominal and slowest delay and both margins', () => {
+  it('gives the nominal and slowest delay and the margin', () => {
     expect(r.frameMs).toBeCloseTo(0.27, 9);
     expect(r.busMs!.worst).toBeCloseTo(1.3, 9);
     expect(r.accessMs!.worst).toBeCloseTo(1.03, 9);
-    expect(r.nominalMs).toBeCloseTo(15.27, 9);
+    expect(r.nominalMs).toBeCloseTo(20 + 0.27 + 5, 9);
     expect(r.worstMs).toBeCloseTo(31.3, 9);
     expect(r.marginMs).toBeCloseTo(-11.3, 9);
-    expect(busOnly(r.path).marginMs).toBeCloseTo(18.7, 9);
     expect(r).toMatchObject({ status: 'estimated', late: true });
   });
-  it('works the margin through with its own numbers', () => {
-    expect(step(marginSteps(r), 'Substituted')).toBe('20 − (20 + 1.3 + 10 + 0 × 20) = −11.30 ms');
+  it('works the delay and the margin through with their own numbers', () => {
+    expect(delaySteps(r)).toEqual([
+      ['Specified delay', '20 ms'],
+      ['Wait for the bus', '1.03 ms for other frames, by estimate'],
+      ['Transmission', '135 bits / 500000 bit/s = 0.27 ms'],
+      ['Receiver period', '1000 / 100 Hz = 10 ms'],
+      ['Reconstruction', '0 ms, Zero-order hold (ZOH)'],
+      ['End-to-end delay', '20 + 1.03 + 0.27 + 10 + 0 = 31.3 ms, by estimate'],
+      ['End-to-end limit', '20 ms'],
+      ['Margin', '20 − 31.3 = −11.30 ms'],
+    ]);
+    expect(rateStep(r.path)[0][1]).toBe('Sent every 20 ms, 1000 / 50 Hz. That fits in the specified delay of 20 ms');
   });
 });
 
@@ -72,7 +81,7 @@ describe('#21 fixture 3: value error', () => {
 
 describe('#21 fixture 4: missing and extreme inputs', () => {
   it('an unset rate is incomplete, not zero, and gives no pass', () => {
-    const roomy = at(withSignal(fixture({ 'RX-1': undefined }), { latencyMs: 500 }));
+    const roomy = at(withSignal(fixture({ 'RX-1': undefined }), { endToEndMs: 500 }));
     expect(roomy).toMatchObject({ status: 'incomplete', late: false });
     expect(roomy.marginMs).toBeUndefined();
     expect(roomy.worstMs).toBeUndefined();
@@ -98,7 +107,7 @@ describe('#21 fixture 4: missing and extreme inputs', () => {
   it('setting only the rate leaves the method as the labelled default', () => {
     const p = setDeviceSampling(fixture({ 'RX-1': undefined }), 'RX-1', { rateHz: 100 });
     expect(at(p).sampling.choice.source).toBe('default');
-    expect(step(marginSteps(at(p)), 'Delay coefficient k_w')).toBe('0 samples, Zero-order hold (ZOH), the default');
+    expect(step(delaySteps(at(p)), 'Reconstruction')).toBe('0 ms, Zero-order hold (ZOH), the default');
     expect(setDeviceSampling(p, 'RX-1', { rateHz: null }).devices.find((d) => d.id === 'RX-1')!.sampling).toBeUndefined();
   });
   it('no fastest change takes away the error only, and says where to set it', () => {
@@ -127,7 +136,7 @@ describe('#21 fixture 4: missing and extreme inputs', () => {
     expect(errorText(errorBasis(wild)!)).toContain('can move by up to 512 kt, its whole range, at 100000 kt/s');
   });
   it('exactly at the limit is zero, not late', () => {
-    const r = at(withSignal(fixture({ 'RX-1': { method: 'zoh', rateHz: 100 } }), { latencyMs: 31.3 }));
+    const r = at(withSignal(fixture({ 'RX-1': { method: 'zoh', rateHz: 100 } }), { endToEndMs: 31.3 }));
     expect(r.marginMs).toBe(0);
     expect(r.late).toBe(false);
     expect(marginText(r)).toBe('0.0 ms, exactly at the limit by estimate');
@@ -135,8 +144,8 @@ describe('#21 fixture 4: missing and extreme inputs', () => {
   it('overload has no slowest delay and no margin', () => {
     const r = at(overloaded(fixture()));
     expect(r).toMatchObject({ status: 'overloaded', late: true });
-    for (const x of [r.worstMs, r.nominalMs, r.marginMs, r.knownMarginMs, r.knownMs, r.busMs, r.path.busMs, r.path.marginMs, busOnly(r.path).marginMs]) expect(x).toBeUndefined();
-    expect(step(marginSteps(r), 'Result')).toMatch(/^No finite margin/);
+    for (const x of [r.worstMs, r.nominalMs, r.marginMs, r.knownMarginMs, r.knownMs, r.busMs, r.path.busMs, r.path.marginMs, r.knownDelayMs]) expect(x).toBeUndefined();
+    expect(step(delaySteps(r), 'End-to-end delay')).toBe('No finite delay');
   });
   it('uses the priority bound where there is one, not the one-pass estimate', () => {
     // Two higher-priority frames that recur while airspeed waits, so one pass is not enough.
@@ -147,7 +156,7 @@ describe('#21 fixture 4: missing and extreme inputs', () => {
     expect(r.busMs!.worst).toBeGreaterThan(busCycleMs(fast, fast.buses[0]) + 0.05);
   });
   it('a positive margin is a pass only when bounded', () => {
-    const roomy = withSignal(fixture(), { latencyMs: 500 });
+    const roomy = withSignal(fixture(), { endToEndMs: 500 });
     expect(marginText(at(roomy))).toMatch(/^\+.* ms, by estimate$/);
     expect(outcomeTone(at(roomy))).toBe('warn');
     expect(marginText(at(prioritised(roomy)))).toMatch(/^\+[\d.]+ ms$/);
@@ -156,22 +165,22 @@ describe('#21 fixture 4: missing and extreme inputs', () => {
 });
 
 describe('checks', () => {
-  const RULE = 'Every signal with a latency limit is proven to arrive in time';
+  const RULE = 'Every signal with an end-to-end limit is proven to arrive in time';
   it('lists only the receivers that are late', () => {
-    const p = withSignal(fixture({ 'RX-1': { method: 'zoh', rateHz: 200 }, 'RX-2': { method: 'zoh', rateHz: 25 } }), { latencyMs: 30 });
+    const p = withSignal(fixture({ 'RX-1': { method: 'zoh', rateHz: 200 }, 'RX-2': { method: 'zoh', rateHz: 25 } }), { endToEndMs: 30 });
     const f = runChecks(p).findings.find((x) => x.rule === 'latency')!;
     expect(f.id).toBe('latency:R-CAS');
     expect(f.targets.map((t) => t.target)).toEqual([{ ...REF, receiver: 'RX-2' }]);
     expect(f.devices).toEqual(['RX-2']);
   });
   it('an incomplete result is not assessed, with a way to the device', () => {
-    const report = runChecks(withSignal(prioritised(fixture({ 'RX-1': undefined })), { latencyMs: 500 }));
+    const report = runChecks(withSignal(prioritised(fixture({ 'RX-1': undefined })), { endToEndMs: 500 }));
     expect(report.unassessed.find((u) => u.where === 'devices')).toMatchObject({ item: 'RX-1', param: 'RX-1', text: expect.stringMatching(/not configured.*incomplete/) });
     expect(report.passing).not.toContain(RULE);
     expect(report.findings.some((f) => f.rule === 'latency')).toBe(false);
   });
   it('passes only when every result is bounded and in time', () => {
-    const p = withSignal(fixture(), { latencyMs: 500 });
+    const p = withSignal(fixture(), { endToEndMs: 500 });
     expect(runChecks(p).passing).not.toContain(RULE);
     expect(runChecks(prioritised(p)).passing).toContain(RULE);
   });

@@ -21,9 +21,9 @@ Where two layers disagree, there is something to fix. **Checks** and **Timing** 
 
 1. **Signals.** Press **New signal**. Five steps take you from what the value means, through the message that carries it and the LRUs that send and receive it, to its place in a frame on a bus. Messages, devices and buses that are missing are created on the way.
 2. **Buses, Devices, Discretes, Analog I/O, Connectors.** Complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Topology** draws the result.
-3. **Messages** and **Routing.** See each message bit by bit on every bus it is on. **Auto-assign from requirements** proposes a layout from the range, resolution, rate and latency of its signals. Routing shows who publishes and subscribes, and whether a bus joins them. It opens in Review, where nothing changes. Switch to Edit to choose roles, for one cell or several.
+3. **Messages** and **Routing.** See each message bit by bit on every bus it is on. **Auto-assign from requirements** proposes a layout from the range, resolution, rate and specified delay of its signals. Routing shows who publishes and subscribes, and whether a bus joins them. It opens in Review, where nothing changes. Switch to Edit to choose roles, for one cell or several.
 4. **Software.** For each LRU, enter the variable and software requirement for every signal it handles, or import them as CSV.
-5. **Checks** and **Timing.** Work through what does not add up. Try another rate in Timing before you apply it. Give a signal its fastest change, such as 10 kt/s, and Timing also shows how far its value can be off between two samples. Fix each problem, or accept a warning with a written reason.
+5. **Checks** and **Timing.** Work through what does not add up. Timing adds up the end-to-end delay of each signal: the delay specified for the publisher, the wait for the bus, the transmission and one period of the receiver. Where the signal has an end-to-end limit, the delay is held against it. Give a signal its fastest change, such as 10 kt/s, and Timing also shows how far its value can be off between two samples. Try another rate there before you apply it. Fix each problem, or accept a warning with a written reason.
 6. **Changes.** Review every value that differs from the last commit, and commit it with a message.
 7. **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project.
 8. **Requirements** and **Code.** Export requirement text, and C or C++ headers.
@@ -32,7 +32,7 @@ To look around first, open an empty folder and press **Load the example project*
 
 ![Checks: open problems, what each was compared with, and where to fix it](docs/screenshots/studio-review.png)
 
-![Timing: the delay of one signal against its limit, with a candidate rate to try](docs/screenshots/studio-timing.png)
+![Timing: the delay of one signal against its end-to-end limit, with a candidate rate to try](docs/screenshots/studio-timing.png)
 
 ## Install it
 
