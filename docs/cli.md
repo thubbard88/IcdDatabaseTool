@@ -69,7 +69,7 @@ Records are matched by their permanent IDs. A folder that was last saved by vers
 icd-workbench records <folder> --against <folder>
 ```
 
-A commit and a release of the workbench stay as they are for good. This compares the folder with an earlier state of it, such as the branch a pull request goes to, and says whether commits and releases were only added. The two folders can be in different data formats: records are compared as they are read, not file by file.
+A commit, a release and a released revision stay as they are for good. This compares the folder with an earlier state of it, such as the branch a pull request goes to, and says whether commits and releases were only added. The two folders can be in different data formats: records are compared as they are read, not file by file.
 
 | Finding | Level | What it means |
 |---|---|---|
@@ -79,6 +79,7 @@ A commit and a release of the workbench stay as they are for good. This compares
 | `release-order` | Error | The earlier releases are in another order, which decides what the latest one is |
 | `release-altered` | Error | A new release does not hold what its checksum says |
 | `release-label-reused` | Error | A new release has a label that is there already |
+| `revision-removed`, `revision-changed` | Error | A released revision of a message definition or an interface is gone, is not released any more, or differs in any field |
 | `old-name-changed` | Error | A device or bus in commits and releases of data format 1 now means another one |
 | `approval-removed`, `approval-changed` | Warning | An approval that was recorded is gone or different |
 
@@ -87,7 +88,7 @@ What it allows:
 - **An earlier release becomes Superseded** when a new one is there. The workbench writes that into the earlier release each time. It is listed under `allowed`.
 - **An approval is withdrawn.** The workbench then removes its record, so a withdrawal and a deletion look the same. It is reported, and fails only with `--fail-on error,warning`. A release has a copy of its approvals, and a change of that is an error.
 
-It does not look at the design, at accepted warnings, or at which approvals are needed. It does not show who made a change. `validate` says whether the commits still explain the design. [A project in Git](git.md) says what else a team has to set up.
+It does not look at the rest of the design, at accepted warnings, or at which approvals are needed. It does not show who made a change. `validate` says whether the commits still explain the design. [A project in Git](git.md) says what else a team has to set up.
 
 ### Write files
 
