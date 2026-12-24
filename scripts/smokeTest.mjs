@@ -21,7 +21,7 @@ const ws = path.join(out, 'workspace');
 if (fs.existsSync(ws)) { console.error(`${ws} is left from an earlier run. The test changes its data, so name a new folder.`); process.exit(1); }
 // npm and the editor's command line are .cmd files on Windows. Those start only through the shell, which takes one line of text.
 const call = (file, args, options) => (process.platform === 'win32'
-  ? execFileSync([file, ...args].map((x) => `"${x}"`).join(' '), { ...options, shell: true })
+  ? execFileSync([file, ...args].map((x) => (/^[\w.:\\/-]+$/.test(x) ? x : `"${x}"`)).join(' '), { ...options, shell: true })
   : execFileSync(file, args, options));
 call('npm', ['run', '--silent', 'sample-data', '--', path.join(ws, 'icd')], { cwd: root, stdio: 'inherit' });
 

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -24,7 +24,7 @@ let n = 0;
 /** Compiles the headers with every warning an error, runs `body` and returns what it printed. */
 function run(p: Project, buses: string[], lang: CodeLanguage, mode: StructMode, body: string): string {
   const at = join(dir, String(++n));
-  execFileSync('mkdir', ['-p', at]);
+  mkdirSync(at, { recursive: true });
   for (const bus of buses) writeFileSync(join(at, headerFileName(bus, lang)), header(p, bus, lang, mode).code);
   const unit = join(at, lang === 'c' ? 'use.c' : 'use.cpp');
   // Included twice, to show that it may be.
