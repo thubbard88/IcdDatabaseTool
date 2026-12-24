@@ -21,6 +21,7 @@
 - Topology shows what Routing asks for and no wiring delivers yet, as dashed lines with their messages listed below, and lists what each device publishes and subscribes to. Routing and Topology link to each other. Setting a role still wires nothing.
 - The Topology drawing shrinks to fit, and says so when there is more to scroll to.
 - Bus loading names every publisher of a message. It named only the first device, which hid the others.
+- Requirements, signal pages and New signal name every publisher of a message. They named only the first device. Where exactly one is needed, such as for an analog channel or a proposed software name, that is said first and nothing is filled in. The bus load says that a message with several publishers is counted once.
 - Discretes and Analog I/O lead to each other, and ask before deleting in the same way. An analog link can be deleted with its channels.
 
 - Every update has a name: a save marks each record it changes with who saved it and when, in the new file `people.json`. The name is a setting, or Git's `user.name`, or asked for once. It is a recorded name, not proof of identity.

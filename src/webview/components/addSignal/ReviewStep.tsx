@@ -1,4 +1,4 @@
-import { publisherOf } from '../../lib/addSignal';
+import { draftPublishers } from '../../lib/addSignal';
 import type { Draft } from '../../lib/addSignalFrames';
 import { loadText, type Followup, type Review, type StepId } from '../../lib/addSignalReview';
 import { kindLabel, showValue } from '../../lib/changes';
@@ -30,6 +30,7 @@ export function ReviewStep({ base, draft, review: r, accepted, onAccept, onStep 
     const f = p.realizations.find((x) => x.id === a?.realizationId)?.frames.find((x) => x.id === a?.frameId);
     return b && f ? [`${bus}, ${frameAddress(b, f) ?? 'no ID'} at ${f.rateHz} Hz`] : [];
   });
+  const publishers = draftPublishers(base, draft);
   const errors = r.added.filter((x) => x.finding.level === 'Error' && !x.was);
   const judged = r.delays.flatMap((d) => (d.result ? [d.result] : []));
   return (
@@ -41,7 +42,7 @@ export function ReviewStep({ base, draft, review: r, accepted, onAccept, onStep 
             <ul className="as-list">{r.blocking.map((x, i) => <li key={i}>{x.problem.text} <button type="button" className="sig-link" onClick={() => onStep(x.step)}>Go to step {x.step}</button></li>)}</ul>
           </div>
         )}
-        <Panel title="Delay at each receiver" note={`${publisherOf(base, draft)} publishes. ${frames.join('; ')}`}>
+        <Panel title="Delay at each receiver" note={`${list(publishers)} ${publishers.length > 1 ? 'publish' : 'publishes'}. ${frames.join('; ')}`}>
           <div className="scroll-x">
             <table className="t" aria-label="Delay at each receiver" style={{ minWidth: 640 }}>
               <thead><tr><th scope="col">Receiver</th><th scope="col">Bus</th><th scope="col">Read rate</th><th scope="col">Slowest delay</th><th scope="col">Limit</th><th scope="col">Margin</th><th scope="col">Basis</th></tr></thead>

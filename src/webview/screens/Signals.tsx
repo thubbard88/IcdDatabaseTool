@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
 import { AddSignal } from '../components/addSignal/AddSignal';
 import { CatalogueToolbar, SortHeader } from '../components/CatalogueControls';
@@ -19,7 +19,7 @@ import {
   type CatalogueRow, type GroupKey, type Implementation, type SignalTrace, type SortKey, type StatusFilter, type View,
 } from '../lib/signalCatalogue';
 import { useProject } from '../model/store';
-import { fillMappings, missingMappings, suggestFor } from '../lib/suggestMappings';
+import { fillMappings, heldBack, missingMappings, suggestFor } from '../lib/suggestMappings';
 import { AnalogImplementation } from '../components/analog/AnalogImplementation';
 import { AnalogTerms } from '../components/analog/AnalogDelayDetail';
 import { DelayTable } from '../components/DelayTable';
@@ -81,6 +81,7 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
   const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
   const unnamed = missingMappings(project);
+  const held = heldBack(project);
   const groups = arrange(rows, view, groupOrder(project, view.group));
   const shown = new Set(groups.flatMap((g) => g.rows.map((r) => r.signal.id))).size;
   const count = (status: StatusFilter) => rows.filter((r) =>
@@ -111,6 +112,7 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
           <button type="button" className="btn primary" onClick={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'signals' }, { view })}>New signal</button>
         </div>
       </div>
+      {held && <p className="callout warn">{held}</p>}
       {adding && (
         <NewSignal
           project={project}
@@ -483,6 +485,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
           <span className="with-hint"><button type="button" className="btn" onClick={suggest}>Suggest names</button><Hint of={HINTS.suggestNames} /></span>
           <span className="muted" style={{ fontSize: 13 }}>Suggest names fills empty boxes only. Clear every box in a row to unmap that device.</span>
           <span role="status" className="secondary" style={{ fontSize: 13 }}>{said}</span>
+          {heldBack(project, [s.id]) && <span className="warn" style={{ fontSize: 13 }}>{heldBack(project, [s.id])}</span>}
         </div>
       )}
     </Panel>
@@ -545,7 +548,7 @@ function ImplementationCard({ impl, signal }: { impl: Implementation; signal: Si
 }
 
 function FrameImplementation({ impl, signal }: { impl: Implementation; signal: Signal }) {
-  const { bus, realization: r, publisher } = impl;
+  const { bus, realization: r, publishers } = impl;
   const variable = (v: string | undefined) => (v ? <span className="mono">{v}</span> : <span className="warn">Not mapped</span>);
   const sent = impl.sentHz === undefined ? undefined
     : impl.rateOk === false ? <span className="error">{impl.sentHz} Hz, slower than the {signal.rateHz} Hz needed</span>
@@ -565,8 +568,9 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
 
       <div className="sig-chain">
         <div className="sig-node">
-          <div className="label">Publisher</div>
-          {publisher ? <><Go to="devices" param={publisher.device}>{publisher.device}</Go>{publisher.port ? <span className="muted"> · {publisher.port}</span> : null}<div>{variable(publisher.variable)}</div></> : <span className="warn">None</span>}
+          <div className="label">{publishers.length > 1 ? 'Publishers' : 'Publisher'}</div>
+          {publishers.length ? publishers.map((e) => <Fragment key={e.device}><Go to="devices" param={e.device}>{e.device}</Go>{e.port ? <span className="muted"> · {e.port}</span> : null}<div>{variable(e.variable)}</div></Fragment>) : <span className="warn">None</span>}
+          {publishers.length > 1 && <div className="error">It needs exactly one. Keep one on <Go to="routing" param={impl.message.id}>Routing</Go>.</div>}
         </div>
         <span className="sig-arrow" aria-hidden="true">→</span>
         <div className="sig-node">
@@ -599,7 +603,9 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
         <KeyValue rows={[
           ['Sent at', sent],
           ['Worst-case latency', latency ?? (signal.latencyMs === undefined ? 'No limit set' : r.example ? 'Not checked' : undefined)],
-          ['Publisher connector', publisher?.connector ? <Go to="connectors" param={publisher.device}>{publisher.device} {publisher.connector}</Go> : undefined],
+          ...(publishers.length ? publishers : [undefined]).map((e): [string, ReactNode] => [
+            publishers.length > 1 ? `Connector of ${e!.device}` : 'Publisher connector', e?.connector ? <Go to="connectors" param={e.device}>{e.device} {e.connector}</Go> : undefined,
+          ]),
           ['Raw type in code', impl.code ? <span className="mono">{impl.code.raw}</span> : '—'],
         ]} />
       </div>

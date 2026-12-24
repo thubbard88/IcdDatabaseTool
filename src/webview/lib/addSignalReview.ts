@@ -1,5 +1,5 @@
 import type { Project, Signal } from '../model/types';
-import { allReceivers, emptyMessage, emptySignal, freshId, messageIdOf, messageProblems, publisherOf, signalIdOf, signalProblems, type Problem } from './addSignal';
+import { allReceivers, draftPublishers, emptyMessage, emptySignal, freshId, messageIdOf, messageProblems, signalIdOf, signalProblems, type Problem } from './addSignal';
 import { usedIds } from './usedIds';
 import { candidateOf, encodingBasis, framesProblems, nextFrameId, type Draft } from './addSignalFrames';
 import { checkRoutes, routeProblems, type RouteCheck } from './addSignalRoutes';
@@ -31,8 +31,9 @@ export function newDraft(p: Project, messageId?: string): Draft {
 /** Choosing a message that exists starts from the roles it has. */
 export function existingMessage(p: Project, id: string) {
   const m = messageById(p, id);
+  const pubs = m ? publishersOf(p, m) : [];
   return {
-    mode: 'existing' as const, existing: id, publisher: m ? publishersOf(p, m)[0] ?? '' : '',
+    mode: 'existing' as const, existing: id, publisher: pubs.length === 1 ? pubs[0] : '',
     receivers: m ? p.devices.filter((d) => p.roles[id]?.[d.id] === 'S').map((d) => d.id) : [], accepted: undefined,
   };
 }
@@ -49,7 +50,7 @@ function inputs(base: Project, d: Draft, step: StepId, check: RouteCheck): Recor
   if (step >= 2) all['the signal'] = signalIdOf(d);
   if (step >= 3) {
     all['the message'] = messageIdOf(d);
-    all['the publisher'] = publisherOf(base, d);
+    all['the publisher'] = draftPublishers(base, d).join();
     all['the receivers'] = allReceivers(base, d).join();
   }
   if (step >= 4) {
@@ -188,7 +189,7 @@ export function reviewOf(base: Project, d: Draft): Review {
     });
   });
   const errors = added.filter((x) => x.finding.level === 'Error' && !x.was);
-  const users = [publisherOf(base, d), ...allReceivers(base, d)];
+  const users = [...draftPublishers(base, d), ...allReceivers(base, d)];
   return {
     candidate, check, signal, added, affected, delays,
     items: compareDesigns(base, candidate),

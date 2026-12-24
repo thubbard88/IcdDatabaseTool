@@ -1,4 +1,4 @@
-import { publisherOf } from '../../lib/addSignal';
+import { draftPublishers } from '../../lib/addSignal';
 import { RESULT_MEANING, type ReceiverRoute, type RouteCheck, type RouteResult, type SetupTarget } from '../../lib/addSignalRoutes';
 import { editText, unstage, withStaged } from '../../lib/addSignalSetup';
 import { portLabel } from '../../lib/ports';
@@ -11,7 +11,7 @@ const TONE: Record<RouteResult, string> = { Compatible: 'ok', 'Definition missin
 const actionText = (t: SetupTarget) => (t.screen === 'lru' ? `Define ${t.device}` : t.screen === 'connect' ? 'Choose a connection' : t.bus ? `Complete ${t.bus}` : 'Define a bus');
 
 export function RouteStep({ base, draft, edit, problems, check, onSetup }: StepProps & { check: RouteCheck; onSetup: (t: SetupTarget) => void }) {
-  const publisher = publisherOf(base, draft);
+  const publisher = list(draftPublishers(base, draft));
   const choose = (r: ReceiverRoute, bus: string, on: boolean) =>
     edit((d) => ({ ...d, routes: { ...d.routes, [r.receiver]: on ? [...new Set([...r.chosen, bus])] : r.chosen.filter((b) => b !== bus) } }));
   const hardware = withStaged(base, draft.staged).project;

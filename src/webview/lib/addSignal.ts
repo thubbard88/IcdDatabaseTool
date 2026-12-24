@@ -3,7 +3,7 @@ import { nameAdvice } from './codeNames';
 import { NEW_SUBSYSTEM, explicitMembership, subsystemId } from './editMessage';
 import { formProblems, isNumeric, plainName, readNumber, signalOf as definitionOf, type SignalForm as DefinitionForm } from './newSignal';
 import { idSource, type NumberedKind } from './usedIds';
-import { deviceById, list, messageById, publishersOf, roleOf, signalById, subscribersOf } from './routing';
+import { deviceById, messageById, publishersOf, roleOf, severalPublishers, signalById, subscribersOf } from './routing';
 
 /**
  * The draft behind Signals, New signal: steps 1 and 2, the logical layer.
@@ -210,14 +210,20 @@ export function allReceivers(p: Project, d: Logical): string[] {
   return [...new Set([...(m ? subscribersOf(p, m) : []), ...d.message.receivers])];
 }
 
-/** The one publisher: of an existing message, the one it has. */
-export function publisherOf(p: Project, d: Logical): string {
+/** Everyone who publishes the message: those of an existing one, or else the one chosen. */
+export function draftPublishers(p: Project, d: Logical): string[] {
   const m = d.message.mode === 'existing' ? messageById(p, d.message.existing) : undefined;
-  return (m && publishersOf(p, m)[0]) || d.message.publisher;
+  const pubs = m ? publishersOf(p, m) : [];
+  return pubs.length ? pubs : d.message.publisher ? [d.message.publisher] : [];
+}
+/** The one publisher. '' when there is none, and also when there are several: step 2 then asks for exactly one. */
+export function publisherOf(p: Project, d: Logical): string {
+  const pubs = draftPublishers(p, d);
+  return pubs.length === 1 ? pubs[0] : '';
 }
 
 /** LRUs the draft names that the project does not have. */
-export const provisional = (p: Project, d: Logical): string[] => [...new Set([publisherOf(p, d), ...allReceivers(p, d)])].filter((id) => id && !deviceById(p, id));
+export const provisional = (p: Project, d: Logical): string[] => [...new Set([...draftPublishers(p, d), ...allReceivers(p, d)])].filter((id) => !deviceById(p, id));
 
 export interface Impact {
   /** Subscribe already, but were not chosen for this signal. */
@@ -249,8 +255,8 @@ export function messageProblems(p: Project, d: Logical): Problem[] {
   if (f.mode === 'existing') {
     if (!m) return [{ field: 'existing', text: f.existing ? `${f.existing} is no longer in this project. Choose another message.` : 'Choose a message.' }];
     if (m.signalIds.includes(signalIdOf(d))) add('existing', `${m.name} already contains this signal. Assign its frames from Messages, or choose another message.`);
-    const pubs = publishersOf(p, m);
-    if (pubs.length > 1) add('existing', `${m.name} has ${pubs.length} publishers, ${list(pubs)}. Keep exactly one in Routing first.`);
+    const several = severalPublishers(p, m);
+    if (several) add('existing', several);
   } else {
     const name = f.name.trim();
     if (!name) add('name', 'Give the message a name.');
@@ -265,11 +271,11 @@ export function messageProblems(p: Project, d: Logical): Problem[] {
       else if (p.subsystems.some((s) => plainName(s.name) === plainName(f.newSubsystem))) add('newSubsystem', 'A subsystem with this name exists. Choose it from the list.');
     } else if (!p.subsystems.some((s) => s.id === f.subsystem)) add('subsystem', 'That subsystem is no longer in the project. Choose another.');
   }
-  const publisher = publisherOf(p, d);
+  const publishers = draftPublishers(p, d);
   const receivers = allReceivers(p, d);
-  if (!publisher) add('publisher', 'Choose the LRU that publishes it.');
+  if (!publishers.length) add('publisher', 'Choose the LRU that publishes it.');
   if (!receivers.length) add('receivers', 'Choose at least one receiving LRU.');
-  if (publisher && receivers.includes(publisher)) add('receivers', `${publisher} publishes the message, so it cannot also receive it.`);
+  for (const publisher of publishers.filter((x) => receivers.includes(x))) add('receivers', `${publisher} publishes the message, so it cannot also receive it.`);
   const impact = audienceImpact(p, d);
   if (impact && f.accepted !== impact.evidence) add('accepted', 'Confirm the effect on the LRUs and signals already in this message, or create a separate message.');
   return out;

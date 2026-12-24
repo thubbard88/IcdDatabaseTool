@@ -93,7 +93,7 @@ describe('signalTrace', () => {
     const can = real[0];
     expect(can.bits).toBe(10);
     expect(scaling(can.code, trace.signal.unit)).toBe('0.25 °C per count, offset −100 °C');
-    expect(can.publisher).toEqual({ device: 'ADC-1', port: 'CAN1', connector: undefined, variable: undefined });
+    expect(can.publishers).toEqual([{ device: 'ADC-1', port: 'CAN1', connector: undefined, variable: undefined }]);
     expect(can.receivers.map((e) => [e.device, e.port, e.connector])).toEqual([['FCC-A', 'CAN1', 'J1'], ['FCC-B', 'CAN1', undefined]]);
     // The receivers' sampling is not configured, so there is no margin to claim (#21).
     expect(can.timing).toMatchObject({ status: 'incomplete', late: false });
@@ -112,7 +112,7 @@ describe('signalTrace', () => {
 
   it('shows software variables at both ends', () => {
     const mode = signalTrace(p, 'ICD-SIG-0650')!.implementations[0];
-    expect(mode.publisher?.variable).toBe('fcc_out.mode_cmd');
+    expect(mode.publishers[0].variable).toBe('fcc_out.mode_cmd');
     const cas = signalTrace(p, 'ICD-SIG-0611')!.implementations[0];
     expect(cas.receivers.find((e) => e.device === 'FCC-A')?.variable).toBe('adc_in.cas_kt');
   });

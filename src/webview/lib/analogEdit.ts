@@ -4,7 +4,7 @@ import { channelsOf } from './analogPolicy';
 import { attachDevice, busNameProblem, detachDevice, diagramFor } from './busEdit';
 import { nameAdvice } from './codeNames';
 import { carriesChannels } from './protocols';
-import { busByName, messageById, publishersOf, signalById, subscribersOf } from './routing';
+import { busByName, messageById, publishersOf, severalPublishers, signalById, subscribersOf } from './routing';
 import { channelIds, keepRemoved, nextId } from './usedIds';
 
 /**
@@ -251,11 +251,12 @@ export function linkProblem(p: Project, x: NewLink): string | undefined {
 export function addAnalogLink(p: Project, x: NewLink): Project {
   if (linkProblem(p, x)) return p;
   const m = messageById(p, x.messageId)!;
+  const [publisher] = publishersOf(p, m); // linkProblem saw to it that there is exactly one.
   const name = x.name.trim();
   const bus: Bus = { name, id: nextId(p, 'buses'), protocol: 'Analog', kind: `Analog, ${x.quantity}`, settings: [], draft: true, color: '#c9b79c', fill: '#1f2126', diagram: x.receivers.length > 1 ? diagramFor(p) : { kind: 'link', route: 'straight' } };
   let q: Project = { ...p, buses: [...p.buses, bus] };
   const place = (device: string, side: 'source' | 'receiver', kind: AnalogEnd['kind']) => { const j = join(q, name, device, side, kind); q = j.project; return { device, port: j.port, kind, wiring: x.wiring }; };
-  const source: AnalogSourceEnd = place(publishersOf(p, m)[0], 'source', x.source);
+  const source: AnalogSourceEnd = place(publisher, 'source', x.source);
   const receivers: AnalogReceiverEnd[] = x.receivers.map((r) => place(r.device, 'receiver', r.kind));
   const id = nextId(p, 'realizations');
   const channelId = channelIds(p, id);
@@ -266,18 +267,24 @@ export function addAnalogLink(p: Project, x: NewLink): Project {
 /** Numeric signals of the message that no channel of this realization carries. */
 export const openSignals = (p: Project, r: Realization): Signal[] => (messageById(p, r.messageId)?.signalIds ?? []).filter((id) => !channelsOf(p, r).some((c) => c.signalId === id)).map((id) => signalById(p, id)).filter((s): s is Signal => !!s && isNumeric(s));
 
+/** Why no channel can be added: with none on the link to follow, its source has to be the one publisher. */
+export function channelProblem(p: Project, r: Realization): string | undefined {
+  const m = messageById(p, r.messageId);
+  if (!m || r.channels?.length) return undefined;
+  return publishersOf(p, m).length ? severalPublishers(p, m) : `${m.name} has no publisher. Set it on Routing.`;
+}
+
 /** Adds a channel for a signal, joined to the same LRUs as the others on the link. */
 export function addChannel(p: Project, realizationId: string, signalId: string): Project {
   const r = p.realizations.find((x) => x.id === realizationId);
-  if (!r || !openSignals(p, r).some((s) => s.id === signalId)) return p;
+  if (!r || !openSignals(p, r).some((s) => s.id === signalId) || channelProblem(p, r)) return p;
   const like = r.channels?.[0];
   const m = messageById(p, r.messageId)!;
-  const device = like?.source.device ?? publishersOf(p, m)[0];
-  if (!device) return p;
+  const [publisher] = publishersOf(p, m);
   const bare = (e: AnalogEnd) => ({ device: e.device, ...(e.port ? { port: e.port } : {}), kind: e.kind, wiring: e.wiring });
   const channel: AnalogChannel = {
     id: channelIds(p, r.id)(), signalId, quantity: like?.quantity ?? (/current/i.test(busByName(p, r.bus)?.kind ?? '') ? 'current' : 'voltage'),
-    source: like ? bare(like.source) : { device, kind: 'converter', wiring: 'differential' }, receivers: (like?.receivers ?? []).map(bare),
+    source: like ? bare(like.source) : { device: publisher, kind: 'converter', wiring: 'differential' }, receivers: (like?.receivers ?? []).map(bare),
   };
   return editRealization(p, r.id, (x) => ({ ...x, channels: [...(x.channels ?? []), channel] }));
 }
