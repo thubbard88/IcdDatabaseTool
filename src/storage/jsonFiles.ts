@@ -252,7 +252,7 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
       try {
         const got = p.read(held, p.index ? (valueOf(PROJECT_FILE) as Obj)[p.index] : undefined);
         into[p.key] = got.records;
-        places.set(`${p.committed ? 'committed/' : ''}${p.key}`, got.places);
+        places.set(`${p.committed ? 'committed/' : ''}${p.key}`, got.places.map((x) => `${p.folder}/${x}`));
         warnings.push(...got.warnings);
       } catch (e) {
         throw e instanceof ProjectFileError ? e : new ProjectFileError((e as Error).message);

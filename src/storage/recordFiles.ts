@@ -57,7 +57,7 @@ export const HISTORY: FolderPlace = {
       if (!intact(text)) warnings.push(changedText(`history/${name}`, 'a commit'));
       if (name === EARLIER) {
         if (!Array.isArray(value.commits)) throw new Error(`history/${name} at commits: expected a list.`);
-        value.commits.forEach((r, i) => { records.push(r); places.push(`history/${name} at commits[${i}]`); });
+        value.commits.forEach((r, i) => { records.push(r); places.push(`${name} at commits[${i}]`); });
         continue;
       }
       const commit = value.commit as Partial<Revision> | null;
@@ -65,7 +65,7 @@ export const HISTORY: FolderPlace = {
         throw new Error(`history/${name} does not hold the commit it is named after${isObj(commit) && typeof commit.id === 'string' ? `, but ${commit.id}` : ''}. A commit is kept in the file with its ID as the name.`);
       }
       records.push(commit);
-      places.push(`history/${name} at commit`);
+      places.push(`${name} at commit`);
     }
     return { records, places, warnings };
   },
@@ -140,6 +140,6 @@ export const BASELINES: FolderPlace = {
       if (labels.has(label)) warnings.push(`baselines/${labels.get(label)} and baselines/${name} are two releases with the label ${String(release.label)}.`);
       else labels.set(label, name);
     }
-    return { records: all.map((x) => x.release), places: all.map((x) => `baselines/${x.name} at release`), warnings };
+    return { records: all.map((x) => x.release), places: all.map((x) => `${x.name} at release`), warnings };
   },
 };

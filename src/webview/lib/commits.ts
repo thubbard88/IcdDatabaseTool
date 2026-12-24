@@ -104,6 +104,7 @@ function inOneLine(history: Revision[]): boolean[] {
   return reached.map((only, i) => only && i > beside);
 }
 
+/** Whether one path names the other's value, or a part of it. */
 const overlap = (a: string[], b: string[]) => a.slice(0, b.length).every((x, i) => x === b[i]);
 
 /**
@@ -129,6 +130,13 @@ export class Rewind {
   has(r: Revision, c: Change): boolean { return same(valueAt(this.form(r), c.path), c.after); }
   undo(r: Revision): void { this.put(revertChanges(this.form(r), r.changes ?? [])); }
   redo(r: Revision): void { this.put(applyChanges(this.form(r), r.changes ?? [])); }
+  /** Another one, with these values set as well. */
+  with(changes: Change[], r: Revision): Rewind {
+    const other = new Rewind(this.now, this.names);
+    other.old = this.old;
+    other.redo({ ...r, changes });
+    return other;
+  }
   private put(d: Design) {
     if (this.old) this.old = { ...this.old, design: d };
     else this.now = d;
@@ -138,24 +146,74 @@ export class Rewind {
 }
 
 /**
+ * The first position from `from` on where the history can be cut so that every
+ * commit above was made on all of those below, directly or not.
+ */
+function parted(history: Revision[], from: number): number {
+  for (let k = from; k < history.length; k++) {
+    const tops = heads(history.slice(k));
+    const onAll = new Set<string>();
+    for (let i = k - 1; i >= 0; i--) {
+      const { parents } = history[i];
+      if (!parents || tops.every((t) => parents.includes(t)) || parents.some((x) => onAll.has(x))) onAll.add(identityOf(history[i]));
+      else break;
+    }
+    if (onAll.size === k) return k;
+  }
+  return history.length;
+}
+
+/** How many ways to settle earlier merges are tried. Each takes a checksum of the whole design. */
+const TRIES = 200;
+
+/**
  * The committed design taken back to what one commit left. After two Git
- * branches were merged that is without the commits beside it: they are undone
- * together with those that are mixed in with them, and the latter are done
- * again. So it does not matter which value was kept where both changed one.
- * Undefined when a record that is in the way did not record its changes.
+ * branches were merged that is without the commits beside it: everything is
+ * undone down to where the branches parted, and what the commit was made on is
+ * done again. Where two of those changed one value, whoever merged them chose,
+ * and only the checksum in the commit can tell how. Undefined when a commit
+ * that is in the way did not record its changes, or when no choice fits.
  */
 export function rewindTo(p: Pick<Project, 'history' | 'committed' | 'oldNames'>, index: number): Rewind | undefined {
   const { history } = p;
-  const before = madeOn(history, index, placesOf(history));
-  let last = index - 1;
-  for (let i = index + 1; i < history.length; i++) if (!before.has(i)) last = i;
+  const target = history[index];
+  const alone = inOneLine(history)[index];
+  const last = alone ? index - 1 : parted(history, index + 1) - 1;
   const d = new Rewind(p.committed, p.oldNames);
   for (let i = 0; i <= last; i++) {
     if (!history[i].changes) return undefined;
     d.undo(history[i]);
   }
-  for (let i = last; i >= index; i--) if (i === index || before.has(i)) d.redo(history[i]);
-  return d;
+  if (alone) return d;
+  const places = placesOf(history);
+  const before = madeOn(history, index, places);
+  const again = history.map((r, i) => ({ r, i })).slice(index, last + 1).filter(({ i }) => i === index || before.has(i)).reverse();
+  for (const { r } of again) d.redo(r);
+  if (!target.design || d.sum(target) === target.design) return d;
+
+  /** For each value that commits beside each other changed, all that any of them made of it. */
+  const choices = new Map<string, Map<string, Change[]>>();
+  const ofForm = again.filter(({ r }) => !!r.format === !!target.format);
+  for (const x of ofForm) {
+    for (const c of x.r.changes!) {
+      const touch = ofForm.map((y) => ({ ...y, own: y.r.changes!.filter((o) => overlap(o.path, c.path)) })).filter((y) => y.own.length);
+      if (!touch.some((y) => y.i < x.i && !madeOn(history, y.i, places).has(x.i))) continue;
+      const key = JSON.stringify(c.path);
+      const made = choices.get(key) ?? new Map<string, Change[]>();
+      for (const { own } of touch) for (const way of [own, own.map((o) => ({ ...o, after: o.before }))]) made.set(JSON.stringify(way.map((o) => [o.path, o.after])), way);
+      choices.set(key, made);
+    }
+  }
+  const lists = [...choices.values()].map((m) => [...m.values()]);
+  const ways = lists.reduce((n, l) => n * l.length, 1);
+  if (!lists.length || ways > TRIES) return undefined;
+  for (let way = 0; way < ways; way++) {
+    let rest = way;
+    const chosen = lists.flatMap((l) => { const c = l[rest % l.length]; rest = Math.floor(rest / l.length); return c; });
+    const tried = d.with(chosen, target);
+    if (tried.sum(target) === target.design) return tried;
+  }
+  return undefined;
 }
 
 /** A checksum of the whole design takes time, so only the newest records are checked by it. */
@@ -208,7 +266,7 @@ export function historyProblems(p: Project): HistoryProblem[] {
     } else if (sums > 0 && r.design) {
       sums -= 1;
       const then = rewindTo({ history, committed, oldNames }, i);
-      if (then && then.sum(r) !== r.design) say('version', r, `The design that ${name(r)} left cannot be worked out any more. A change came in without a commit record, or its record was lost.`);
+      if (!then && history.slice(i).every((x) => x.changes || !x.parents)) say('version', r, `The design that ${name(r)} left cannot be worked out any more. A change came in without a commit record, or its record was lost.`);
     }
     const wrong = d.mismatch(r, (c) => {
       if (line[i]) return false;

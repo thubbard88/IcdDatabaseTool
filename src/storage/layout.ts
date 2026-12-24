@@ -29,7 +29,7 @@ export interface FolderPlace {
   /** Key in project.json for what the files themselves do not say. */
   index?: string;
   write(records: unknown[]): { files: Record<string, string>; index?: unknown };
-  /** The records, for each the place to name in a message, and what the user should know. Throws with the file named. */
+  /** The records, for each the file in the folder and the place in it to name in a message, and what the user should know. Throws with the file named. */
   read(held: Held[], index: unknown): { records: unknown[]; places: string[]; warnings: string[] };
 }
 
