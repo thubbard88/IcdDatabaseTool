@@ -191,6 +191,29 @@ describe.each(servers)('on %s', (_name, start) => {
     await vi.waitFor(() => expect(a.last('project').project!.baselineLabel).toBe('A and B'));
   });
 
+  it('takes a project started without a place, and never over one that got there first', async () => {
+    const [name, taken] = [fresh(), fresh()];
+    const posts: ToWebview[] = [];
+    const errors: string[] = [];
+    let before = async () => {};
+    const host = new SessionHost((at) => checked(repo((at as DatabaseLocation).project)), {
+      post: (m) => posts.push(m), ask: async () => { await before(); return 'Save project here'; }, error: (m) => errors.push(m), show: () => {}, reopen: () => {},
+    }, { known: 'me', need: async () => 'me' });
+    tidy.push(() => host.closed());
+    await host.start(undefined);
+    await host.receive({ type: 'draft', session: 1, version: 1, base: EMPTY, project: labelled('new') });
+    before = async () => { await repo(taken).save(labelled('theirs'), EMPTY); };
+    expect(await host.switchTo(server.at(taken))).toBe(false);
+    expect(errors[0]).toMatch(/Another program put a project there/);
+    expect(host.unsaved).toBe(true);
+    expect((await repo(taken).load())!.project.baselineLabel).toBe('theirs');
+    before = async () => {};
+    expect(await host.switchTo(server.at(name))).toBe(true);
+    expect(posts.at(-1)).toMatchObject({ type: 'savedAs', session: 1, version: 1 });
+    expect(host.unsaved).toBe(false);
+    expect((await repo(name).load())!.project).toMatchObject({ ...labelled('new'), lastChanged: expect.anything() });
+  });
+
   it('copies a folder to the database and back, down to the last character', async () => {
     const [first, second] = [folder(), folder()];
     const files = toFiles(old);
