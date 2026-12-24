@@ -4,6 +4,7 @@ import { settled } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
 import { pagesOf, pageWith, rangeOf } from '../src/webview/lib/pages';
 import { projectRequirements, requirementsCsv } from '../src/webview/lib/requirements';
+import { markChanges, standingOf, standingsIn } from '../src/webview/lib/people';
 import { navigate } from '../src/webview/lib/router';
 import * as saving from '../src/webview/lib/saveFile';
 import { ProjectProvider } from '../src/webview/model/store';
@@ -99,8 +100,8 @@ describe('Requirements', () => {
     fireEvent.change(box('Search'), { target: { value: 'ADC-1 shall' } });
     const found = all.filter((x) => /adc-1/i.test(`${x.id} ${x.text} ${x.allocatedTo} ${x.traces}`));
     fireEvent.click(screen.getByRole('button', { name: /^Export \d+ as CSV$/ }));
-    expect(save.mock.lastCall![1].split('\n').length).toBeGreaterThan(200);
     expect(found.length).toBeGreaterThan(200);
+    expect(save.mock.lastCall![1]).toBe(requirementsCsv(p, found));
   });
 
   it('goes to a page by its number, and stays within them', () => {
@@ -112,6 +113,46 @@ describe('Requirements', () => {
     expect(go('0')).toBe('1');
     expect(Number(go('99999'))).toBeGreaterThan(3);
     expect(bar('requirements').getByRole('status').textContent).toContain(`to ${all.length.toLocaleString('en-US')} of`);
+  });
+});
+
+describe('Timing', () => {
+  it('opens the page of a path far down that a link asks for, and Back brings the page back', () => {
+    show(['timing'], settled(largeProject(30)));
+    const rows = () => [...document.querySelectorAll('.dl-table tr[data-place]')].map((x) => x.getAttribute('data-place')!);
+    const turn = (name: string) => fireEvent.click(bar('paths').getByRole('button', { name: `${name} page of paths` }));
+    turn('Last');
+    const last = rows();
+    const far = last.filter((x) => x.includes('|')).at(-1)!;
+    turn('Previous');
+    const [at, before] = [bar('paths').getByRole('status').textContent, rows()];
+    expect(at).not.toMatch(/^1 to/);
+    expect(before).not.toContain(far);
+    const [realization, frame, signal, receiver] = far.split('|');
+    act(() => navigate('timing', signal, { realization, frame, receiver }));
+    expect(document.querySelector('.dl-table tr.selected')!.getAttribute('data-place')).toBe(far);
+    expect(rows()).toEqual(last);
+    fireEvent.click(screen.getByRole('button', { name: /^Go back/ }));
+    expect(bar('paths').getByRole('status').textContent).toBe(at);
+    expect(rows()).toEqual(before);
+  });
+});
+
+describe('standings of many records', () => {
+  it('are those of each record by itself, also with a repeated ID, a mark on the whole list and a record that is gone', () => {
+    const base = settled(largeProject(3));
+    const [a, b, c] = base.signals;
+    const before: Project = { ...base, signals: [a, b, { ...a, name: 'Same ID' }, c] };
+    const saved = markChanges(before, { ...before, signals: before.signals.map((s) => (s.id === b.id ? { ...s, name: 'Renamed' } : s)) }, 'Someone', '2026-05-06T07:08:09Z');
+    const shown: Project = { ...saved, signals: saved.signals.filter((s) => s.id !== c.id) };
+    const other: Project = { ...saved, signals: saved.signals.map((s) => ({ ...s, name: `${s.name} by a script` })) };
+    const paths = [['signals'], ['nextRelease'], ['signals', 'none'], ...saved.signals.map((s) => ['signals', s.id]), ...saved.messages.map((m) => ['messages', m.id]), ...saved.devices.map((d) => ['devices', d.uid ?? d.id])];
+    for (const [x, y] of [[saved, saved], [shown, saved], [saved, other]]) {
+      const many = standingsIn(x, y);
+      for (const path of paths) expect(many(path), path.join('/')).toEqual(standingOf(x, y, path));
+    }
+    expect(paths.some((path) => standingOf(saved, saved, path).mark)).toBe(true);
+    expect(standingsIn(shown, saved)(['signals', c.id]).unsaved).toBe(true);
   });
 });
 

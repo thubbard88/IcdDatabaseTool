@@ -1,11 +1,11 @@
-import { Fragment, memo, useCallback, useDeferredValue, useEffect, useId, useMemo } from 'react';
+import { Fragment, memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useState } from 'react';
 import {
   arrange, basis, clearFilters, delayRows, filterCounts, groupOrder, isFiltered, isOpen, setGroups, setSearch, signedFigure, sortBy, summarize, summaryParts, toggleGroup, toggleRow, verdict,
   isAnalogDelay, type DelayGroup, type DelayRow, type GroupKey, type SortKey, type StatusFilter,
 } from '../../lib/delayView';
 import type { AnalogDelay } from '../../lib/analogDelay';
 import type { ReceiverDelay } from '../../lib/endToEndDelay';
-import { Go, useRoute, type Target } from '../../lib/router';
+import { cameBack, Go, useRoute, type Target } from '../../lib/router';
 import { plural } from '../../lib/routing';
 import { marginText, outcomeTone } from '../../lib/timing';
 import { useProject } from '../../model/store';
@@ -77,8 +77,10 @@ export function ReceiverDelays({ delays, analog, selected, onSelect }: { delays:
   const list = JSON.stringify([filters, group, sort, descending]);
   const [turned, setTurned] = useView<{ list?: string; path?: string; page: number }>('timing/page', { page: 0 });
   const { param, target } = useRoute();
+  // Back leads to the page that was left, also when another path has been looked at since.
+  const [back] = useState(cameBack);
   const page = Math.min(pages.length - 1, (() => {
-    if (turned.list === list && turned.path === selected) return turned.page;
+    if (turned.list === list && (back || turned.path === selected)) return turned.page;
     // What is chosen without a link is only a first suggestion, which does not move the list.
     if ((turned.list !== undefined && turned.list !== list) || (turned.list === undefined && !param && !target)) return 0;
     const at = groups.findIndex((g) => isOpen(view, g.key) && g.rows.some((x) => x.key === selected));
