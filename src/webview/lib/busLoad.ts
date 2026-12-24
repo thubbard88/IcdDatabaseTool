@@ -79,6 +79,18 @@ function countedOnce(p: Project, bus: Bus, m: Message): string | undefined {
   return senders.length > 1 ? `${m.name} is counted once, although ${list(senders)} would each send it` : undefined;
 }
 
+/** Why the load of a bus is neither a pass nor a failure. Undefined when it is over a limit, or known and within the bus's own. */
+export function loadOpen(bus: Pick<Bus, 'name' | 'loadLimitPct'>, load: BusLoad): string | undefined {
+  if (load.over) return undefined;
+  if (load.unassessed) return `${load.unassessed}, so its load is not judged.`;
+  return bus.loadLimitPct === undefined ? `${bus.name} has no load limit, so its load of ${load.text} is not judged.` : undefined;
+}
+/** The same for a load that is only partly known. It is said even when the known part is over the limit. */
+export const loadPartial = (load: BusLoad) => load.understated && `${load.understated}, so the load is understated.`;
+/** What is wrong with a load that is too high. */
+export const loadFault = (bus: Pick<Bus, 'loadLimitPct'>, load: BusLoad) =>
+  (load.over ? (bus.loadLimitPct === load.ceilingPct ? `Load is ${load.text}, over the ${bus.loadLimitPct}% limit.` : `Load is ${load.text}, more than the bus can carry.`) : undefined);
+
 export function busLoad(p: Project, bus: Bus): BusLoad {
   return withBusTypes(p.busTypes, () => loadOn(p, bus));
 }
@@ -122,6 +134,6 @@ function loadOn(p: Project, bus: Bus): BusLoad {
     detail: unassessed ? `${unassessed}.` : answer.status === 'known' ? words?.total(bus, load) ?? '' : '',
     // Written so that a limit that is not a number is never kept to.
     over: !(pct <= ceilingPct),
-    text: unassessed ? 'Not assessed' : pct === 0 ? '0%' : pct < 0.1 ? 'under 0.1%' : pct.toFixed(1) + '%',
+    text: unassessed ? 'Unassessed' : pct === 0 ? '0%' : pct < 0.1 ? 'under 0.1%' : pct.toFixed(1) + '%',
   };
 }

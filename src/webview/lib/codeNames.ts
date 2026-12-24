@@ -19,8 +19,11 @@ const CPP_KEYWORDS = new Set(`
   kId
 `.trim().split(/\s+/));
 
-/** A value of an enumeration stands behind a prefix in C, but on its own in C++. Everything else stands on its own in both. */
-export type NameUse = 'symbol' | 'value';
+/**
+ * A value of an enumeration stands behind a prefix in C, but on its own in C++. What a bus name becomes is a namespace
+ * in C++, and the prefix of every name in C. Everything else stands on its own in both.
+ */
+export type NameUse = 'symbol' | 'value' | 'namespace' | 'prefix';
 
 /** Why the header of one language cannot use a name, or undefined when it can. */
 export function refusedName(name: string, cpp: boolean, use: NameUse = 'symbol'): string | undefined {
@@ -28,6 +31,12 @@ export function refusedName(name: string, cpp: boolean, use: NameUse = 'symbol')
   if (!/^[A-Za-z0-9_]+$/.test(name)) return 'it may only hold the letters A to Z, digits and underscores';
   if (use === 'value' && !cpp) return undefined;
   if (/^[0-9]/.test(name)) return 'it starts with a digit';
+  if (use === 'prefix') return undefined;
+  if (use === 'namespace') {
+    if (name === 'std') return 'it hides the C++ library';
+    // Compilers take typeof as a word of their own unless told not to. A word that only C reserves is free here.
+    return CPP_KEYWORDS.has(name) || name === 'typeof' ? 'it is a reserved word in C++' : undefined;
+  }
   if (C_KEYWORDS.has(name)) return 'it is a reserved word in C';
   if (cpp && CPP_KEYWORDS.has(name)) return 'it is a reserved word in the C++ header';
   return undefined;

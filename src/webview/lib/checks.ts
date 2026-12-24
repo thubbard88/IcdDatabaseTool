@@ -1,32 +1,33 @@
 import type { Frame, Project, Realization } from '../model/types';
 import { referenceProblems } from '../../storage/validate';
 import { analogChains, analogChecks } from './analogChecks';
-import { busLoad, loadAssumption } from './busLoad';
+import { busLoad, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
 import { orderGaps } from './byteOrder';
 import { codeNameFaults } from './codeNameChecks';
 import { historyProblems, type HistoryProblem } from './commits';
 import { coverage, deviceMessages } from './coverage';
-import { assess, boundsProblems } from './encoding';
-import { codeEntries, frameAddress, frameName, frameProblem, frameSignals, labelDoubt } from './frames';
+import { provenInTime, requiredDeliveries, type Deliveries } from './deliveries';
+import { assessFrame, boundsProblems } from './encoding';
+import { addressTwins, frameAddress, frameName, frameProblem, frameSignals, labelDoubt } from './frames';
 import { carriesFrames, limitUnread } from './framing';
 import { isPositive } from './inputFaults';
 import { inputProblems } from './inputProblems';
 import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
 import { portLabel, transmitterConflicts } from './ports';
-import { addressesClash, addressProblem, addressWords, delayRule, payloadLimit, valueOf, withBusTypes } from './protocols';
+import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes } from './protocols';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
 import { NO_SPECIFIED_DELAY, rateForDelay, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
 import { addressOf } from './targets';
-import { timingPaths, untimed, type TimingPath } from './timing';
+import type { TimingPath } from './timing';
 
 /** Every rule, run across the whole project. */
 
 export type ScreenId =
   | 'philosophy' | 'signals' | 'messages' | 'devices' | 'buses' | 'discretes' | 'analog' | 'connectors' | 'topology'
-  | 'routing' | 'timing' | 'software' | 'code' | 'checks' | 'changes' | 'baselines' | 'requirements';
+  | 'routing' | 'timing' | 'software' | 'code' | 'health' | 'checks' | 'changes' | 'baselines' | 'requirements';
 
 /** One place to go to look at or fix a finding. */
 export interface FindingTarget {
@@ -80,6 +81,12 @@ export interface CheckReport {
 }
 
 const fmt = (ms: number) => ms.toFixed(1);
+const byGuess = (r: ReceiverDelay) => r.status === 'estimated' && !r.late;
+/** " to RX-2" where what is said holds for some receivers of these paths and not for others. */
+const onlyTo = (paths: TimingPath[], holds: (r: ReceiverDelay) => boolean) => {
+  const results = paths.flatMap((x) => x.results);
+  return results.every(holds) ? '' : ` to ${list([...new Set(results.filter(holds).map((r) => r.receiver))])}`;
+};
 
 type Loose = Omit<Finding, 'id' | 'rule' | 'evidence' | 'targets'> & { evidence?: string; targets?: FindingTarget[] };
 /** Completes a finding. `about` is the ID of the record, or several joined, and must be unique within the rule. */
@@ -97,11 +104,12 @@ function checkedHistory(p: Project): HistoryProblem[] {
   return problems;
 }
 
-export function runChecks(p: Project): CheckReport {
-  return withBusTypes(p.busTypes, () => checksIn(p));
+/** The deliveries are given by a caller that has them for this project already. */
+export function runChecks(p: Project, required = requiredDeliveries(p)): CheckReport {
+  return withBusTypes(p.busTypes, () => checksIn(p, required));
 }
 
-function checksIn(p: Project): CheckReport {
+function checksIn(p: Project, required: Deliveries): CheckReport {
   const findings: Finding[] = [];
   const passing: string[] = [];
   const unassessed: Unassessed[] = [];
@@ -194,17 +202,10 @@ function checksIn(p: Project): CheckReport {
       continue;
     }
     if (!r.example) unassessed.push(...orderGaps(bus, layout).map((text) => ({ item, text: at + text, where: 'messages' as const, param: r.messageId })));
-    for (const field of layout.fields) {
-      const entries = codeEntries(field);
-      const pairs = entries.length ? entries.map((c) => ({ c, id: c.signalId ?? field.signalId })) : [{ c: undefined, id: field.signalId }];
-      for (const { c, id } of pairs) {
-        const s = id ? signalById(p, id) : undefined;
-        if (!s) continue;
-        const got = assess(s, layout, field, c);
-        if (got.status === 'unassessed') unassessed.push({ item: `${s.name} on ${r.bus}`, text: `${at}Range and resolution not checked: ${list(got.reasons)}.`, where: 'messages' });
-        else judged += 1;
-        if (got.status === 'fails') tooSmall.push(finding('encoding', `${f.id}/${field.tag}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `${at}The field does not hold it: ${got.reasons.join('; ')}.`, where: 'messages', devices: [], targets: [toFrame(r, f, field.tag, s.id)] }));
-      }
+    for (const { field, signal: s, got } of assessFrame(p, f)) {
+      if (got.status === 'unassessed') unassessed.push({ item: `${s.name} on ${r.bus}`, text: `${at}Range and resolution not checked: ${list(got.reasons)}.`, where: 'messages' });
+      else judged += 1;
+      if (got.status === 'fails') tooSmall.push(finding('encoding', `${f.id}/${field.tag}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `${at}The field does not hold it: ${got.reasons.join('; ')}.`, where: 'messages', devices: [], targets: [toFrame(r, f, field.tag, s.id)] }));
     }
   }
   if (tooSmall.length) findings.push(...tooSmall);
@@ -216,7 +217,9 @@ function checksIn(p: Project): CheckReport {
   })));
 
   // An error, as no header can be built from it. A name that only C++ refuses is a warning, which a project that builds in C can accept.
-  rule('Every name can be used in code', codeNameFaults(p).map((x) => finding('code-name', x.about, {
+  rule('Every name can be used in code', codeNameFaults(p).map((x) => finding('code-name', x.about, x.bus ? {
+    item: x.name, level: x.cppOnly ? 'Warning' : 'Error', text: x.text, evidence: x.name, where: screenOf(x.bus.protocol), devices: [], targets: [{ label: x.name, action: 'Open', screen: screenOf(x.bus.protocol), param: x.name }],
+  } : {
     item: x.message?.name ?? x.signal?.name ?? `${x.places[0].realization.id} on ${x.places[0].realization.bus}`, level: x.cppOnly ? 'Warning' : 'Error',
     text: `${x.text} The ${x.cppOnly ? 'C++ header leaves' : 'headers leave'} out ${x.places.every((at) => at.channel) ? 'every analog channel' : x.places.some((at) => at.channel) ? 'every frame and analog channel' : 'every frame'} that uses it.`, evidence: x.name, where: x.inRecord ? (x.signal ? 'signals' : 'messages') : x.places[0].channel ? 'analog' : 'messages', devices: [],
     targets: [
@@ -236,8 +239,8 @@ function checksIn(p: Project): CheckReport {
     return here.flatMap((x, i): Finding[] => {
       const bad = frameProblem(b, x.f);
       if (bad) return [finding('address', x.f.id, { item: x.item, level: 'Error', text: x.at + bad, where: 'messages', devices: [], targets: [toFrame(x.r, x.f)] })];
-      const first = here.findIndex((y) => y === x || addressesClash(b, frameAddress(b, y.f) ?? '', frameAddress(b, x.f) ?? ''));
-      return first < i ? [finding('address-reused', x.f.id, { item: x.item, level: 'Error', text: `${x.at}${frameAddress(b, x.f)} is already used by ${here[first].r.id} on this bus.`, where: 'messages', devices: [], targets: [x, here[first]].map((y) => toFrame(y.r, y.f)) })] : [];
+      const [first] = addressTwins(b, here.slice(0, i), x.f);
+      return first ? [finding('address-reused', x.f.id, { item: x.item, level: 'Error', text: `${x.at}${frameAddress(b, x.f)} is already used by ${first.r.id} on this bus.`, where: 'messages', devices: [], targets: [x, first].map((y) => toFrame(y.r, y.f)) })] : [];
     });
   });
   rule('Every frame ID set is valid and used once', misaddressed.length || !unread.length ? misaddressed : false);
@@ -285,17 +288,18 @@ function checksIn(p: Project): CheckReport {
     const lost = unclear ? [] : (messageById(p, r.messageId)?.signalIds ?? []).filter((id) => !seen.has(id));
     if (lost.length && mine.length) findings.push(finding('not-carried', r.id, { item: `${r.id} on ${r.bus}`, level: 'Warning', text: `No frame carries ${list(lost.map((id) => signalById(p, id)?.name ?? id))}.`, evidence: [...lost].sort().join(', '), where: 'messages', devices: [], targets: [{ label: r.id, action: 'Open', screen: 'messages', param: r.messageId, target: { realization: r.id } }] }));
   }
+  // A signal that nothing carries is not sent fast enough either. The finding is that of the frame, link or route.
+  const missed = [...required.unsent, ...required.signals.filter((x) => x.state === 'not carried')].some(({ signal: s }) => !s.onChange && isPositive(s.rateHz));
   if (slow.length) findings.push(...slow);
-  else if (compared) passing.push('Every periodic signal is sent at least as fast as it needs');
+  else if (compared && !missed) passing.push('Every periodic signal is sent at least as fast as it needs');
   if (late.length) findings.push(...late);
   else if (held && !doubtful) passing.push('Every frame is sent often enough for the specified delay of its signals');
   if (onChange.size) unassessed.push({ item: 'Signals sent on change', text: `${list([...onChange])} ${onChange.size === 1 ? 'has' : 'have'} no fixed rate to compare with.`, where: 'signals', gap: 'on change', covers: [...onChange] });
 
   // Timing
   const groups = new Map<string, TimingPath[]>();
-  for (const path of timingPaths(p)) groups.set(path.realization.id, [...(groups.get(path.realization.id) ?? []), path]);
-  let timed = 0;
-  let proven = true;
+  for (const path of required.paths) groups.set(path.realization.id, [...(groups.get(path.realization.id) ?? []), path]);
+  let exceeded = false;
   const waiting = new Map<string, ReceiverDelay[]>();
   for (const paths of groups.values()) {
     const { message, bus } = paths[0];
@@ -309,7 +313,6 @@ function checksIn(p: Project): CheckReport {
     })));
     const about = paths[0].realization.id;
     const limited = paths.filter((x) => x.limitMs !== undefined);
-    timed += limited.length;
     const stuck = paths.filter((x) => x.status === 'overloaded');
     if (stuck.length) findings.push(finding('delay-unlimited', about, { item, level: 'Error', where: 'timing', text: `No limit can be put on the delay. ${stuck[0].bound.status === 'overload' ? stuck[0].bound.reason : ''}`.trim(), devices: devicesOf(stuck), targets: compare(stuck) }));
     // A known part that is over the limit is late whatever is still missing, since the rest can only add.
@@ -321,16 +324,17 @@ function checksIn(p: Project): CheckReport {
       findings.push(finding('latency', about, {
         item, level: 'Error', where: 'timing', targets: compare(late),
         actual: `${fmt(worst)} ms over${unset.length ? ' or more' : ''}`, expected: limits.map((x) => `${x} ms`).join(', '),
-        text: `${plural(late.length, 'signal')} can arrive ${fmt(worst)} ms past ${limits.length === 1 ? `their ${limits[0]} ms end-to-end limit` : 'their end-to-end limits'}${late.some((x) => x.byEstimate) ? ', by estimate' : ''}.${unset.length ? ` The sampling of ${list(unset)} is not fully configured and can only add to this.` : ''}`,
+        text: `${plural(late.length, 'signal')}${onlyTo(late, (r) => r.late)} can arrive ${fmt(worst)} ms past ${limits.length === 1 ? `their ${limits[0]} ms end-to-end limit` : 'their end-to-end limits'}${late.some((x) => x.byEstimate) ? ', by estimate' : ''}.${unset.length ? ` The sampling of ${list(unset)} is not fully configured and can only add to this.` : ''}`,
         devices: devicesOf(late),
       }));
     }
-    const guess = limited.filter((x) => x.results.some((r) => r.status === 'estimated' && !r.late));
-    if (guess.length) unassessed.push({ item, where: 'timing', gap: `${about} estimate`, covers: guess.map((x) => x.signal.name), text: `${plural(guess.length, 'signal')} ${guess.length === 1 ? 'is' : 'are'} within the end-to-end limit by estimate, not proven: every other frame is taken to go first once. ${guess[0].bound.status === 'unknown' ? guess[0].bound.reason : ''}`.trim() });
+    const guess = limited.filter((x) => x.results.some(byGuess));
+    if (guess.length) unassessed.push({ item, where: 'timing', gap: `${about} estimate`, covers: guess.map((x) => x.signal.name), text: `${plural(guess.length, 'signal')}${onlyTo(guess, byGuess)} ${guess.length === 1 ? 'is' : 'are'} within the end-to-end limit by estimate, not proven: every other frame is taken to go first once. ${guess[0].bound.status === 'unknown' ? guess[0].bound.reason : ''}`.trim() });
     const nowhere = limited.filter((x) => !x.results.length && !x.late);
     if (nowhere.length) unassessed.push({ item, where: 'routing', param: message.id, gap: `${about} no receiver`, covers: nowhere.map((x) => x.signal.name), text: `${plural(nowhere.length, 'signal')} with an end-to-end limit ${nowhere.length === 1 ? 'reaches' : 'reach'} no receiver on this bus, so there is no end-to-end delay to judge.` });
     for (const r of paths.flatMap((x) => x.results)) if (r.sampling.missing.length) waiting.set(r.receiver, [...(waiting.get(r.receiver) ?? []), r]);
-    if (limited.some((x) => x.status !== 'bounded' || x.late)) proven = false;
+    // Also on a bus where no subscriber is reached.
+    if (limited.some((x) => x.late)) exceeded = true;
   }
   // One entry for each LRU to fill in, however many signals wait for it.
   for (const [device, results] of waiting) {
@@ -339,15 +343,15 @@ function checksIn(p: Project): CheckReport {
   for (const s of p.signals.filter((x) => !x.retiredBy && x.endToEndMs !== undefined && x.latencyMs === undefined && p.messages.some((m) => m.signalIds.includes(x.id)))) {
     unassessed.push({ item: s.name, where: 'signals', param: s.id, gap: `${s.id} specified delay`, covers: [s.name], text: `${NO_SPECIFIED_DELAY}. It has an end-to-end limit of ${s.endToEndMs} ms, and its delay is incomplete without it.` });
   }
-  const skipped = untimed(p);
+  const skipped = required.untimed;
   for (const reason of new Set(skipped.map((x) => x.reason))) {
     unassessed.push({ item: [...new Set(skipped.filter((x) => x.reason === reason).map((x) => x.realization.id))].join(', '), where: 'messages', gap: reason, covers: skipped.filter((x) => x.reason === reason).map((x) => x.signal.name), text: `${reason}, so the delay of ${list([...new Set(skipped.filter((x) => x.reason === reason).map((x) => x.signal.name))])} is not checked.` });
   }
-  const analog = analogChecks(p);
+  const analog = analogChecks(p, required.analog);
   findings.push(...analog.findings, ...analogChains(p));
   unassessed.push(...analog.unassessed);
   passing.push(...analog.passing);
-  if (timed + analog.timed && proven && analog.proven && !skipped.some((x) => x.signal.endToEndMs !== undefined)) passing.push('Every signal with an end-to-end limit is proven to arrive in time');
+  if (!exceeded && provenInTime(p, required)) passing.push('Every signal with an end-to-end limit is proven to arrive in time');
 
   // Buses
   const loaded = p.buses.filter(carriesFrames);
@@ -356,16 +360,16 @@ function checksIn(p: Project): CheckReport {
   for (const b of loaded.filter((x) => realizationsOn(p, x.name).some((r) => r.frames.length))) {
     const load = busLoad(p, b);
     // Even when the part that is known is already over the limit.
-    if (load.understated) unassessed.push({ item: b.name, text: `${load.understated}, so the load is understated.`, where: 'messages' });
+    const partial = loadPartial(load);
+    if (partial) unassessed.push({ item: b.name, text: partial, where: 'messages' });
     if (load.over) continue;
-    const why = load.unassessed ? `${load.unassessed}, so its load is not judged.`
-      : b.loadLimitPct === undefined ? `${b.name} has no load limit, so its load of ${load.text} is not judged.` : undefined;
+    const why = loadOpen(b, load);
     if (why) unassessed.push({ item: b.name, text: why, where: 'buses', param: b.name, gap: why.replace(load.text, '') });
-    if (why || load.understated) unjudged = true;
+    if (why || partial) unjudged = true;
   }
   const over = loaded.flatMap((b): Finding[] => {
     const load = busLoad(p, b);
-    return load.over ? [finding('bus-load', b.name, { item: b.name, level: 'Error', text: b.loadLimitPct === load.ceilingPct ? `Load is ${load.text}, over the ${b.loadLimitPct}% limit.` : `Load is ${load.text}, more than the bus can carry.`, actual: load.text, expected: `${load.ceilingPct}% or less`, where: 'buses', devices: devicesOn(p, b.name).map((d) => d.id), targets: [{ label: b.name, action: 'Open', screen: 'buses', param: b.name }] })] : [];
+    return load.over ? [finding('bus-load', b.name, { item: b.name, level: 'Error', text: loadFault(b, load)!, actual: load.text, expected: `${load.ceilingPct}% or less`, where: 'buses', devices: devicesOn(p, b.name).map((d) => d.id), targets: [{ label: b.name, action: 'Open', screen: 'buses', param: b.name }] })] : [];
   });
   rule('Every bus is under its load limit', over.length || !unjudged ? over : false);
   for (const b of loaded) {

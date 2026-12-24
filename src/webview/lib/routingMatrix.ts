@@ -1,9 +1,10 @@
 import type { Device, Message, Project } from '../model/types';
 import { grouped, hasWords, wordsOf, type Group } from './catalogue';
 import { deviceRows } from './deviceCatalogue';
+import { busByName, realizationsOf } from './lookup';
 import { searchText } from './messageSearch';
 
-/** What the routing matrix of a large project shows, and which part of it is drawn. */
+/** What the routing matrix shows, and which part of it is drawn. */
 
 /** Up to this many cells the matrix is drawn whole. */
 export const WHOLE = 1000;
@@ -11,6 +12,32 @@ export const isLarge = (p: Project) => p.messages.length * p.devices.length > WH
 
 export type MessageGroup = 'none' | 'subsystem';
 const NO_SUBSYSTEM = 'No subsystem';
+
+export interface MatrixView {
+  search: string;
+  deviceSearch: string;
+  bus: string;
+  protocol: string;
+  /** Subsystem.id */
+  subsystem: string;
+  device: string;
+  /** Only messages with open checks. */
+  openOnly: boolean;
+  /** Only devices with a role in the messages listed. */
+  withRole: boolean;
+  group: MessageGroup;
+  /** Devices down and messages across. */
+  transposed: boolean;
+}
+const NO_FILTER = { search: '', deviceSearch: '', bus: '', protocol: '', subsystem: '', device: '', openOnly: false, withRole: false };
+export const DEFAULT_MATRIX_VIEW: MatrixView = { ...NO_FILTER, group: 'none', transposed: false };
+/** The same arrangement with nothing hidden. */
+export const unfiltered = (view: MatrixView): MatrixView => ({ ...view, ...NO_FILTER });
+
+/** Whether a message is on that bus, and on a bus of that protocol, and in that subsystem. An empty filter lets everything through. */
+export const passesFilter = (p: Project, m: Message, { bus, protocol, subsystem }: Pick<MatrixView, 'bus' | 'protocol' | 'subsystem'>) =>
+  (!subsystem || m.subsystemId === subsystem) &&
+  ((!bus && !protocol) || realizationsOf(p, m.id).some((r) => (!bus || r.bus === bus) && (!protocol || busByName(p, r.bus)?.protocol === protocol)));
 
 export interface MatrixRow {
   message: Message;

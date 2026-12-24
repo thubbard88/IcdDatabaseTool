@@ -97,7 +97,10 @@ describe('analog findings', () => {
   });
   it('an estimated path is never a proven pass', () => {
     const PROVEN = 'Every signal with an end-to-end limit is proven to arrive in time';
-    const only = (p: Project): Project => ({ ...p, realizations: p.realizations.filter((r) => r.channels) });
+    const only = (p: Project): Project => {
+      const realizations = p.realizations.filter((r) => r.channels);
+      return { ...p, realizations, messages: p.messages.filter((m) => realizations.some((r) => r.messageId === m.id)) };
+    };
     expect(runChecks(only(base)).passing).not.toContain(PROVEN);
     expect(analogChecks(base).unassessed.map((x) => x.text)).toContain('Within its end-to-end limit by estimate, not proven: response of PTA (assumed).');
     const proven = editReceiver(base, B, { responseMs: ms(1) });

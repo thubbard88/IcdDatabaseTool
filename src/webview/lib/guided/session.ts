@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { emptyProject } from '../../model/empty';
 import type { Project } from '../../model/types';
 import type { ScreenId } from '../checks';
-import { navigate, type Target } from '../router';
+import { navigate, type Route, type Target } from '../router';
 import type { StagedEdit } from './hardware';
 import type { Confirmed, Step } from './steps';
 
@@ -209,6 +209,8 @@ export function createGuide<D, S extends number, H = undefined, X extends object
 export type AnyGuide = Guide<any, any, any, any>;
 export type Guide<D, S extends number, H = undefined, X extends object = object> = ReturnType<typeof createGuide<D, S, H, X>>;
 const guides = new Map<string, AnyGuide>();
+/** The workflow at an address, if there is one. */
+export const guideAt = (r: Route): AnyGuide | undefined => [...guides.values()].find((g) => g.rules.at.screen === r.screen && g.rules.at.param === r.param);
 
 /** Another data folder is open. Without a name there is no telling, so an unnamed one never counts as the same. */
 export const isElsewhere = (s: Place, at: Place) => s.opening !== at.opening && (!s.folder || s.folder !== at.folder);

@@ -7,8 +7,11 @@ import type { Signal } from '../../model/types';
 import { Ask } from './Ask';
 import { SignalChange, wayText } from './SignalChange';
 
-/** Edits, replaces or deletes the signal its page is about. Which of the first two depends on whether it is committed. */
-export function SignalEditor({ signal: s }: { signal: Signal }) {
+/**
+ * Edits, replaces or deletes a signal. Which of the first two depends on whether it is committed. `onMoved` is told where
+ * to go on: the signal that replaced it, or nowhere once it is deleted. Without it, that is the page of the one, or the list.
+ */
+export function SignalEditor({ signal: s, onMoved = (id) => navigate('signals', id) }: { signal: Signal; onMoved?: (id?: string) => void }) {
   const { project: p, update } = useProject();
   const [open, setOpen] = useState<'edit' | 'replace' | 'delete'>();
   const asker = useRef<HTMLElement | null>(null);
@@ -36,13 +39,13 @@ export function SignalEditor({ signal: s }: { signal: Signal }) {
         </div>
       </div>
 
-      {open === way && <SignalChange key={way} signal={s} onClose={close} onDone={(id) => (id === s.id ? close() : navigate('signals', id))} />}
+      {open === way && <SignalChange key={way} signal={s} onClose={close} onDone={(id) => (id === s.id ? close() : onMoved(id))} />}
       {open === 'delete' && (
         <Ask
           title={`Delete ${s.name}?`} refused={`${s.name} cannot be deleted`} references={signalReferences(p, s.id)} action="Confirm deletion" onCancel={close}
           onDo={() => {
             update((q) => deleteSignal(q, s.id));
-            navigate('signals');
+            onMoved();
           }}
         >
           {leftover > 0 ? (

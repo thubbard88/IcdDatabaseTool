@@ -178,13 +178,6 @@ textarea { width: 100%; resize: vertical; }
 .rich .rich-equation { overflow-x: auto; padding: 4px 0; }
 .rich .katex { font-size: 1.1em; }
 
-/* Undo / Cancel / Save, on every screen */
-.savebar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 6px 20px; background: var(--sidebar); border-bottom: 1px solid var(--line); font-size: 13px; }
-.savebar.dirty { border-bottom-color: var(--warn); }
-.savebar .spacer { flex: 1 1 0; }
-.savebar .btn { min-height: 30px; padding: 4px 12px; }
-.savebar .name { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
 /* High contrast: what is chosen is outlined, not only tinted. Forced colours drop the tint altogether. */
 .vscode-high-contrast [aria-pressed='true'], .vscode-high-contrast [aria-current], .vscode-high-contrast-light [aria-pressed='true'], .vscode-high-contrast-light [aria-current] { outline: 2px solid var(--accent); outline-offset: -2px; }
 .vscode-high-contrast .t tr.selected > *, .vscode-high-contrast-light .t tr.selected > * { border-block: 2px solid var(--accent); }

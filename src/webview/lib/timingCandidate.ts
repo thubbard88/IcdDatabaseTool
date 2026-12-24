@@ -77,7 +77,7 @@ export function sideOf(p: Project, ref: PathRef, paths: TimingPath[] = timingPat
 /** Whether the bus is under its ceiling. Undefined when that cannot be judged. */
 export const loadOk = (s: Side): boolean | undefined => (s.load.over ? false : s.loadLimitPct === undefined || s.load.unassessed || s.load.understated ? undefined : true);
 
-export const loadText = (s: Side) => s.load.unassessed ? `Not assessed. ${s.load.unassessed}.` : `${s.load.pct.toFixed(2)}%${s.loadLimitPct === undefined ? `, no ceiling is set${s.load.over ? ' and it is more than the bus can carry' : ''}` : `, ${s.load.over ? 'over' : 'within'} the ${s.loadLimitPct}% ceiling`}${s.load.understated ? `. Understated: ${s.load.understated}` : ''}`;
+export const loadText = (s: Side) => s.load.unassessed ? `Unassessed. ${s.load.unassessed}.` : `${s.load.pct.toFixed(2)}%${s.loadLimitPct === undefined ? `, no ceiling is set${s.load.over ? ' and it is more than the bus can carry' : ''}` : `, ${s.load.over ? 'over' : 'within'} the ${s.loadLimitPct}% ceiling`}${s.load.understated ? `. Understated: ${s.load.understated}` : ''}`;
 
 /** One receiver whose result the candidate changes, or could. */
 export interface Affected {

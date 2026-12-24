@@ -5,6 +5,7 @@ import { Decisions } from '../components/review/Decisions';
 import { FindingList } from '../components/review/FindingList';
 import { Inspector } from '../components/review/Inspector';
 import '../components/review/review.css';
+import { DeliveriesPanel } from '../components/review/DeliveriesPanel';
 import { StudioTabs } from '../components/StudioTabs';
 import { Chip, Columns, Page, PageHead, Panel } from '../components/ui';
 import { assumptions, runChecks, type Finding, type FindingTarget } from '../lib/checks';
@@ -13,6 +14,7 @@ import { commonTarget, messagesOf, nextAfter, outcomeOf, useReview, type Filter,
 import { Go } from '../lib/router';
 import { messageById, plural } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
+import { deliveriesOf } from '../lib/shared';
 import { useProject } from '../model/store';
 
 const FILTERS: { value: Filter; label: string; noun: string }[] = [
@@ -37,7 +39,8 @@ export function Checks({ param, target }: ScreenProps) {
   const [review, change] = useReview();
   const [run, setRun] = useState(0);
   // `run` is there so that Recheck really runs the rules again.
-  const report = useMemo(() => runChecks(project), [project, run]);
+  const required = deliveriesOf(project);
+  const report = useMemo(() => runChecks(project, required), [project, run]);
   const sorted = useMemo(() => sortFindings(report, project.dispositions), [report, project.dispositions]);
   const total = tally(sorted);
   const earlier = useMemo(() => new Map(sorted.stale.map((x) => [x.finding.id, x.decision])), [sorted]);
@@ -180,6 +183,7 @@ export function Checks({ param, target }: ScreenProps) {
         />
       )}
       <PageHead title="Checks" lede="Every rule, run across the whole project after each edit. Errors block a release; warnings need a fix or a written reason.">
+        <Go to="health">What has been verified</Go>
         <button type="button" className="btn" onClick={() => saveFile('icd-checks-report.csv', reportCsv(report, sorted))}>Export report</button>
       </PageHead>
       <dl className="review-counts" aria-label="Whole project">
@@ -238,10 +242,10 @@ export function Checks({ param, target }: ScreenProps) {
           <>
             <Decisions sorted={sorted} onWithdraw={withdraw} />
             {report.unassessed.length > 0 && (
-              <Panel title="Not assessed" note={`${report.unassessed.length} not checked`}>
+              <Panel title="Unassessed or estimated" note={plural(report.unassessed.length, 'item')}>
                 <p className="secondary" style={{ fontSize: 13, marginBottom: 8 }}>Neither passed nor failed: data is missing, or the figure is only an estimate.</p>
                 <div style={{ overflowX: 'auto' }}>
-                  <table className="t" aria-label="Not assessed" style={{ minWidth: 680 }}>
+                  <table className="t" aria-label="Unassessed or estimated" style={{ minWidth: 680 }}>
                     <thead><tr><th scope="col" style={{ width: '24%' }}>Item</th><th scope="col" style={{ width: '56%' }}>Why</th><th scope="col" style={{ width: '20%' }}>Complete in</th></tr></thead>
                     <tbody>
                       {report.unassessed.map((u) => (
@@ -256,6 +260,7 @@ export function Checks({ param, target }: ScreenProps) {
         }
         aside={
           <>
+            <DeliveriesPanel deliveries={required} />
             <Panel title="Passing" actions={<span className="ok">{report.passing.length} rules</span>}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, lineHeight: 1.5 }}>
                 {report.passing.map((p) => <div key={p}>{p}</div>)}

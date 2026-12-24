@@ -62,10 +62,10 @@ describe('the part that is drawn', () => {
     expect(recordAt([0], 50)).toBe(0);
   });
   it('is everything in a small project', () => {
-    expect(isLarge(sampleProject())).toBe(false);
-    open(sampleProject());
-    expect(screen.queryByRole('grid')).toBeNull();
-    expect(screen.queryByLabelText('Search messages')).toBeNull();
+    const p = sampleProject();
+    expect(isLarge(p)).toBe(false);
+    open(p);
+    expect(within(grid()).getAllByRole('button')).toHaveLength(p.messages.length * p.devices.length);
   });
 });
 
@@ -77,7 +77,7 @@ describe('the matrix of a large project', () => {
     expect(grid().getAttribute('aria-colcount')).toBe('401');
     const cell = button('ADC-1 publishes Message_1 on CAN-1').closest('td')!;
     expect([cell.getAttribute('aria-colindex'), cell.parentElement!.getAttribute('aria-rowindex')]).toEqual(['2', '2']);
-    expect(within(grid()).getAllByRole('button').filter((b) => b.tabIndex === 0).map((b) => b.getAttribute('aria-label'))).toEqual(['ADC-1 publishes Message_1 on CAN-1', 'Inspect Message_1 at ADC-1']);
+    expect(within(grid()).getAllByRole('button').filter((b) => b.tabIndex === 0).map((b) => b.getAttribute('aria-label'))).toEqual(['ADC-1 publishes Message_1 on CAN-1']);
   });
 
   it('moves with the keys, also to cells that were not drawn', () => {
@@ -111,10 +111,11 @@ describe('the matrix of a large project', () => {
 
   it('changes a role and keeps the focus there', () => {
     open(big);
-    act(() => button('ACE-1 no role Message_1').focus());
-    fireEvent.click(document.activeElement!);
-    expect(store.project.roles['ICD-MSG-0001']['ACE-1']).toBe('P');
-    expect(focused()).toBe('ACE-1 publishes Message_1 on no bus');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(button('ACE-1 no role Message_1'));
+    fireEvent.click(button('Subscribe'));
+    expect(store.project.roles['ICD-MSG-0001']['ACE-1']).toBe('S');
+    expect(focused()).toMatch(/^ACE-1 subscribes Message_1, pending: no wiring carries it/);
   });
 
   it('opens a link on the cell, whatever is filtered', () => {
@@ -124,9 +125,9 @@ describe('the matrix of a large project', () => {
     type('Search devices', 'zzz');
     act(() => navigate('routing', 'ICD-MSG-0903', { receiver }));
     expect(screen.getByRole('region', { name: `Message_903 at ${receiver}` })).toBeTruthy();
-    expect(focused()).toMatch(new RegExp(`^Inspect Message_903 at ${receiver}: `));
+    expect(focused()).toMatch(new RegExp(`^${receiver} subscribes Message_903 on `));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(focused()).toMatch(new RegExp(`^Inspect Message_903 at ${receiver}: `));
+    expect(focused()).toMatch(new RegExp(`^${receiver} subscribes Message_903 on `));
   });
 
   it('brings the row of a linked message into view without taking the focus', () => {
