@@ -227,30 +227,41 @@ export function shownConflict(p: Project, c: Conflict): Conflict {
 /** A clash with what is shown of it. One choice can be about several values, as of a revision that one side released. */
 export type ShownConflict = Conflict & { said: Conflict[] };
 export function withWords(base: Project, c: Conflict, others: Project[]): ShownConflict {
-  const { path, ...values } = c;
+  const { path } = c;
   const early = path[0] === 'committed' && path.length > 2;
   const [kind, record] = early ? path.slice(1) : path;
-  const whole = shownConflict(base, c);
+  // A choice about several records is only told as a whole.
+  const whole = c.also ? { path, base: c.base, local: c.local, disk: c.disk } : shownConflict(base, c);
   const plain = { ...c, said: [{ ...whole, path: [['definitions', 'interfaces', 'subscriptions'].includes(whole.path[0]) ? kindLabel(whole.path[0] as Collection) : whole.path[0], ...whole.path.slice(1)] }] };
   if (record === undefined || !(INSTANCE_KEYS as readonly string[]).includes(kind)) return plain;
   const s = keptToShow(base);
   const d = early ? knownHere(s.committed) : designOfStored(s);
   const also = others.map((p) => designOfStored(keptToShow(p)));
-  const at = early ? path.slice(1) : path;
+  const parts = [c, ...(c.also ?? [])].map((x) => ({ ...x, path: early ? x.path.slice(1) : x.path }));
   type Row = { path: string[]; before: unknown; after: unknown };
-  const rows = (after: unknown) => {
-    const made = diff(values.base, after, at);
-    return new Map<string, Row>(groupChanges(d, applyChanges(d, made), made, base, 4, also).flatMap((i) => i.rows.map((r) => [`${i.key}/${r.field}`, { path: [kindLabel(i.collection), i.name, r.field], before: r.before, after: r.after }])));
+  const rows = (side: 'local' | 'disk') => {
+    const made = parts.flatMap((x) => diff(x.base, x[side], x.path));
+    const out = new Map<string, Row>();
+    for (const i of groupChanges(d, applyChanges(d, made), made, base, 4, also)) for (const r of i.rows) {
+      // The variable for a signal is one row, whichever source each of the two has it from.
+      const plainName = c.also && i.collection === 'mappings' ? i.name.replace(/, from [^,]*$/, '') : i.name;
+      const key = (name: string) => `${kind === 'subscriptions' ? `${i.collection}/${name}` : i.key}/${r.field === 'Whole record' && i.collection === 'mappings' ? 'variable' : r.field}`;
+      const name = out.has(key(plainName)) ? i.name : plainName;
+      out.set(key(name), { path: [kindLabel(i.collection), name, r.field === 'Whole record' && c.also && i.collection === 'mappings' ? 'variable' : r.field], before: r.before, after: r.after });
+    }
+    return out;
   };
-  const [local, disk] = [rows(values.local), rows(values.disk)];
+  const [local, disk] = [rows('local'), rows('disk')];
   // Where one side took it out, what the other changed in it says more than the record as a whole.
-  const [gone, kept] = values.local === undefined ? [local, disk] : values.disk === undefined ? [disk, local] : [undefined, undefined];
+  const [gone, kept] = !c.also && c.local === undefined ? [local, disk] : !c.also && c.disk === undefined ? [disk, local] : [undefined, undefined];
   const keys = [...new Set(kept?.size ? kept.keys() : [...local.keys(), ...disk.keys()])];
   if (keys.length < 2 && !gone && whole.path[0] !== kind) return plain;
+  // A variable that comes or goes with its source is told by its name.
+  const short = (x: unknown) => (c.also && typeof x === 'object' && x !== null && 'variable' in x ? String(x.variable) : x);
   const said = keys.map((k): Conflict => {
     const [l, o] = [local.get(k), disk.get(k)];
     const { path: name, before } = (l ?? o)!;
-    return { path: early ? ['Committed', ...name] : name, base: before, local: l ? l.after : local === gone ? undefined : before, disk: o ? o.after : disk === gone ? undefined : before };
+    return { path: early ? ['Committed', ...name] : name, base: short(before), local: short(l ? l.after : local === gone ? undefined : before), disk: short(o ? o.after : disk === gone ? undefined : before) };
   });
   return said.length ? { ...c, said } : plain;
 }
