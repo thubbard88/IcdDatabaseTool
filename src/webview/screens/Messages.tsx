@@ -17,6 +17,7 @@ import { RequirementLinks } from '../components/RequirementLinks';
 import { RemoveRealization, type Removing } from '../components/RemoveRealization';
 import { SoftwareTrace } from '../components/SoftwareTrace';
 import { StudioTabs } from '../components/StudioTabs';
+import { MessageTools } from '../components/logical/MessageTools';
 import { pendingItems } from '../lib/changes';
 import { frameLabel, frameSignals, rateNote, realizationTitle } from '../lib/frames';
 import { useProject } from '../model/store';
@@ -24,7 +25,7 @@ import type { Message, Project, Signal } from '../model/types';
 import './messages/messages.css';
 
 const SIGNALS_NOTE =
-  "Signals are global definitions with unique names, shared by every message and bus that carries them. A signal's specification is fixed: changing its range, resolution, rate, latency or bandwidth creates a new signal with a new ID.";
+  "Signals are global definitions with unique names, shared by every message and bus that carries them. Once a signal is committed its specification is fixed: changing its range, resolution, rate, latency or bandwidth creates a new signal with a new ID.";
 
 const hz = (n: number) => `${n} Hz`;
 const ms = (n: number) => `${n} ms`;
@@ -667,6 +668,7 @@ export function Messages({ param, target, search = '', onSearch }: ScreenProps) 
     <div className="msg-shell">
       <Sidebar selectedId={message?.id} onPick={pick} search={search} onSearch={onSearch} />
       <main className="msg-main">
+        <MessageTools message={message} />
         {message ? <Editor message={message} target={chosen === param ? target : undefined} />
           : project.messages.length === 0 ? <p className="muted">No messages in this project yet.</p>
           : <p className="callout warn" role="alert">{named || asked} is no longer in this project. Choose a message from the project tree.</p>}

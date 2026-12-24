@@ -1,0 +1,298 @@
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  NEW_SUBSYSTEM, addMessage, addSubsystem, addToMessage, addable, deleteMessage, deleteSubsystem, editMessage, messageForm, messageProblems, messageReferences,
+  renameSubsystem, subsystemProblem, takeOut, type MessageForm,
+} from '../../lib/editMessage';
+import { Go, navigate } from '../../lib/router';
+import { list, plural, signalById } from '../../lib/routing';
+import { nextId } from '../../lib/usedIds';
+import { useProject } from '../../model/store';
+import type { Message } from '../../model/types';
+import { Panel } from '../ui';
+import { Ask } from './Ask';
+
+type Open = 'new' | 'edit' | 'signals' | 'delete' | 'subsystems';
+
+/** Creates and edits messages and subsystems. Stands above the message on screen, and works without one. */
+export function MessageTools({ message: m }: { message?: Message }) {
+  const { project: p, update } = useProject();
+  const [shown, setShown] = useState<{ what: Open; for?: string }>();
+  const [said, setSaid] = useState('');
+  const line = useRef<HTMLParagraphElement>(null);
+  const asker = useRef<HTMLElement | null>(null);
+  // A form about one message does not stay open over another.
+  const open = shown && (shown.what === 'new' || shown.what === 'subsystems' || shown.for === m?.id) ? shown.what : undefined;
+  const toggle = (what: Open, from: HTMLElement) => {
+    asker.current = from;
+    setSaid('');
+    setShown(open === what ? undefined : { what, for: m?.id });
+  };
+  const close = () => {
+    setShown(undefined);
+    asker.current?.focus();
+  };
+  const done = (text: string) => {
+    setShown(undefined);
+    setSaid(text);
+    line.current?.focus();
+  };
+  const button = (what: Open, label: string) => <button type="button" className="btn" aria-expanded={open === what} onClick={(e) => toggle(what, e.currentTarget)}>{label}</button>;
+
+  return (
+    <div className="edit-bar">
+      <div className="edit-bar-head">
+        <div className="row">{button('new', 'New message')}{button('subsystems', 'Subsystems')}</div>
+        {m && <div className="row" role="group" aria-label={`Change ${m.name}`}>{button('edit', 'Edit message')}{button('signals', 'Change signals')}{button('delete', 'Delete message')}</div>}
+      </div>
+      <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>{said}</p>
+      {open === 'new' && (
+        <MessageFields
+          title="New message" note={<>Its ID will be <span className="mono">{nextId(p, 'messages')}</span></>} submit="Create message" onCancel={close}
+          onSubmit={(f) => {
+            const id = nextId(p, 'messages');
+            update((q) => addMessage(q, f));
+            navigate('messages', id);
+            done(`Created ${f.name.trim()}. Next, use Change signals to fill it.`);
+          }}
+        />
+      )}
+      {open === 'edit' && m && (
+        <MessageFields
+          key={m.id} title={`Edit ${m.name}`} note={<span className="mono">{m.id}</span>} message={m} submit="Apply" onCancel={close}
+          onSubmit={(f) => {
+            update((q) => editMessage(q, m.id, f));
+            close();
+          }}
+        />
+      )}
+      {open === 'signals' && m && <MessageSignals key={m.id} message={m} onClose={close} />}
+      {open === 'subsystems' && <Subsystems onClose={close} />}
+      {open === 'delete' && m && (
+        <Ask
+          title={`Delete ${m.name}?`} refused={`${m.name} cannot be deleted`} references={messageReferences(p, m.id)} action="Confirm deletion" onCancel={close}
+          onDo={() => {
+            update((q) => deleteMessage(q, m.id));
+            // Named, so that a message picked earlier is not looked for again.
+            navigate('messages', p.messages.find((x) => x.id !== m.id)?.id);
+            done(`Deleted ${m.name} (${m.id}). Undo brings it back until you save.`);
+          }}
+        >
+          {messageReferences(p, m.id).length === 0 && (
+            <ul className="edit-list">
+              <li>{m.signalIds.length ? `Its ${plural(m.signalIds.length, 'signal')} ${m.signalIds.length === 1 ? 'stays' : 'stay'} in the catalogue.` : 'It holds no signals.'}</li>
+              {m.requirements.length > 0 && <li>Its links to {list(m.requirements.map((r) => r.id))} go with it.</li>}
+              <li>{m.id} is never used again.</li>
+            </ul>
+          )}
+        </Ask>
+      )}
+    </div>
+  );
+}
+
+function MessageFields({ title, note, message, submit, onSubmit, onCancel }: { title: string; note: ReactNode; message?: Message; submit: string; onSubmit: (f: MessageForm) => void; onCancel: () => void }) {
+  const { project: p } = useProject();
+  const [form, setForm] = useState(() => messageForm(p, message));
+  const [tried, setTried] = useState(false);
+  const box = useRef<HTMLFormElement>(null);
+  const uid = useId();
+  const problems = tried ? messageProblems(p, form, message?.id) : {};
+  const set = (patch: Partial<MessageForm>) => setForm({ ...form, ...patch });
+  const go = (e: FormEvent) => {
+    e.preventDefault();
+    const now = messageProblems(p, form, message?.id);
+    if (!Object.keys(now).length) return onSubmit(form);
+    setTried(true);
+    [...box.current!.querySelectorAll<HTMLElement>('[data-field]')].find((x) => x.dataset.field! in now)?.focus();
+  };
+  const control = (field: string) => ({ 'data-field': field, 'aria-invalid': !!problems[field], 'aria-describedby': problems[field] ? uid + field : undefined });
+  const problem = (field: string) => problems[field] && <span id={uid + field} className="error">{problems[field]}</span>;
+  return (
+    <Panel title={title} note={note}>
+      <form ref={box} className="edit-fields" aria-label={title} noValidate onSubmit={go} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}>
+        <div className="field">
+          <label className="field"><span>Name</span><input type="text" autoFocus autoComplete="off" value={form.name} onChange={(e) => set({ name: e.target.value })} {...control('name')} /></label>
+          {problem('name')}
+        </div>
+        <div className="field">
+          <label className="field">
+            <span>Subsystem</span>
+            <select value={form.subsystem} onChange={(e) => set({ subsystem: e.target.value })} {...control('subsystem')}>
+              {!p.subsystems.some((s) => s.id === form.subsystem) && form.subsystem !== NEW_SUBSYSTEM && <option value={form.subsystem}>Choose a subsystem</option>}
+              {p.subsystems.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              <option value={NEW_SUBSYSTEM}>New subsystem</option>
+            </select>
+          </label>
+          {problem('subsystem')}
+        </div>
+        {form.subsystem === NEW_SUBSYSTEM && (
+          <div className="field">
+            <label className="field"><span>Name of the new subsystem</span><input type="text" autoComplete="off" value={form.newSubsystem} onChange={(e) => set({ newSubsystem: e.target.value })} {...control('newSubsystem')} /></label>
+            {problem('newSubsystem')}
+          </div>
+        )}
+        <label className="field"><span>Description</span><textarea rows={3} value={form.description} onChange={(e) => set({ description: e.target.value })} /></label>
+        <div className="row">
+          <button type="submit" className="btn primary">{submit}</button>
+          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+        </div>
+      </form>
+    </Panel>
+  );
+}
+
+/** Which signals the message holds. Taking one out also takes it out of the message's frames, so it is asked first. */
+function MessageSignals({ message: m, onClose }: { message: Message; onClose: () => void }) {
+  const { project: p, update } = useProject();
+  const [find, setFind] = useState('');
+  const [removing, setRemoving] = useState<string>();
+  const [said, setSaid] = useState('');
+  const line = useRef<HTMLParagraphElement>(null);
+  const asker = useRef<HTMLElement | null>(null);
+  const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const found = addable(p, m).filter((s) => words.every((w) => `${s.name} ${s.id} ${s.unit ?? ''}`.toLowerCase().includes(w)));
+  const some = found.slice(0, 20);
+  const out = removing ? takeOut(p, m.id, removing) : undefined;
+  const name = (id: string) => signalById(p, id)?.name ?? id;
+  const tell = (text: string) => {
+    setSaid(text);
+    line.current?.focus();
+  };
+  return (
+    <Panel title={`Signals in ${m.name}`} note={plural(m.signalIds.length, 'signal')} actions={<button type="button" className="btn" onClick={onClose}>Close</button>}>
+      <div className="edit-fields">
+        <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
+        {m.signalIds.length === 0 ? <p className="muted">No signals in this message yet.</p> : (
+          <div className="scroll-x">
+            <table className="t edit-table" aria-label={`Signals in ${m.name}`}>
+              <tbody>
+                {m.signalIds.map((id) => (
+                  <tr key={id}>
+                    <th scope="row"><Go to="signals" param={id}>{name(id)}</Go> <span className="mono muted">{id}</span></th>
+                    <td style={{ textAlign: 'right' }}>
+                      <button type="button" className="btn" aria-label={`Take ${name(id)} out`} onClick={(e) => { asker.current = e.currentTarget; setSaid(''); setRemoving(id); }}>Take out</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {removing && out && (
+          <Ask
+            title={`Take ${name(removing)} out of ${m.name}?`} action="Confirm" onCancel={() => { setRemoving(undefined); asker.current?.focus(); }}
+            onDo={() => {
+              update((q) => takeOut(q, m.id, removing)?.project ?? q);
+              setRemoving(undefined);
+              tell(`Took ${name(removing)} out of ${m.name}. It stays in the catalogue.`);
+            }}
+          >
+            <ul className="edit-list">
+              {out.lose.length > 0 && <li><strong>{list(out.lose)} will no longer receive it.</strong></li>}
+              {out.frames.map((f) => (
+                <li key={f.at}>
+                  Leaves the frame on {f.at}
+                  {f.fields.length > 0 && `. The bits of ${list(f.fields)} become spare, and nothing else moves`}
+                  {f.shared.length > 0 && `. ${list(f.shared)} also holds other signals, so it stays without this one. Check its description`}
+                  {f.empty && '. That leaves the frame with no signals. Remove the frame if it is not needed'}.
+                </li>
+              ))}
+              {out.mappings.map((x) => <li key={x.device}>{x.device} no longer handles it, so its software mapping{x.variable ? ` ${x.variable}` : ''} goes too.</li>)}
+              {!out.lose.length && !out.frames.length && !out.mappings.length && <li>No frame, LRU or software mapping is affected.</li>}
+            </ul>
+          </Ask>
+        )}
+        <label className="field">
+          <span>Add a signal from the catalogue</span>
+          <input type="search" placeholder="Name, ID or unit" value={find} onChange={(e) => setFind(e.target.value)} />
+        </label>
+        {some.length === 0 ? <p className="muted">{words.length ? 'No signal matches.' : 'Every signal in the catalogue is in this message already.'} <Go to="signals">Signal catalogue</Go></p> : (
+          <div className="chips" role="group" aria-label="Signals to add">
+            {some.map((s) => (
+              <button key={s.id} type="button" className="chip" title={s.id} aria-label={`Add ${s.name}`} onClick={() => { update((q) => addToMessage(q, m.id, s.id)); setRemoving(undefined); tell(`Added ${s.name}. Frames that already exist do not carry it yet.`); }}>
+                {s.name}{s.unit ? <span className="muted"> · {s.unit}</span> : null}
+              </button>
+            ))}
+          </div>
+        )}
+        {found.length > some.length && <p className="muted">{found.length - some.length} more. Type to narrow the list.</p>}
+      </div>
+    </Panel>
+  );
+}
+
+function Subsystems({ onClose }: { onClose: () => void }) {
+  const { project: p, update } = useProject();
+  const [editing, setEditing] = useState<{ id: string; name: string }>();
+  const [name, setName] = useState('');
+  const [problem, setProblem] = useState<{ at: string; text: string }>();
+  const uid = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const attempt = (at: string, text: string | undefined, act: () => void) => {
+    setProblem(text ? { at, text } : undefined);
+    if (!text) act();
+  };
+  const back = (id: string) => {
+    setEditing(undefined);
+    setTimeout(() => [...box.current?.querySelectorAll<HTMLElement>('[data-rename]') ?? []].find((x) => x.dataset.rename === id)?.focus());
+  };
+  const describe = (at: string) => ({ 'aria-invalid': problem?.at === at, 'aria-describedby': problem?.at === at ? uid : undefined });
+  const wrong = (at: string) => problem?.at === at && <span id={uid} role="alert" className="error">{problem.text}</span>;
+  return (
+    <Panel title="Subsystems" note="They group messages in the project tree" actions={<button type="button" className="btn" onClick={onClose}>Close</button>}>
+      <div ref={box} className="edit-fields">
+        {p.subsystems.length === 0 ? <p className="muted">No subsystems yet.</p> : (
+          <div className="scroll-x">
+            <table className="t edit-table" aria-label="Subsystems" style={{ minWidth: 440 }}>
+              <thead><tr><th scope="col">Name</th><th scope="col" style={{ width: '22%' }}>Messages</th><th scope="col" style={{ width: '38%' }}><span className="sr-only">Change</span></th></tr></thead>
+              <tbody>
+                {p.subsystems.map((s) => {
+                  const used = p.messages.filter((m) => m.subsystemId === s.id).length;
+                  const mine = editing?.id === s.id ? editing : undefined;
+                  const rename = () => attempt(s.id, subsystemProblem(p, mine!.name, s.id), () => { update((q) => renameSubsystem(q, s.id, mine!.name)); back(s.id); });
+                  return (
+                    <tr key={s.id}>
+                      <th scope="row">
+                        {mine ? (
+                          <>
+                            <input
+                              type="text" autoFocus aria-label={`New name of ${s.name}`} value={mine.name} onChange={(e) => setEditing({ id: s.id, name: e.target.value })} {...describe(s.id)}
+                              onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) rename(); if (e.key === 'Escape') back(s.id); }}
+                            />
+                            {wrong(s.id)}
+                          </>
+                        ) : s.name}
+                      </th>
+                      <td>{plural(used, 'message')}</td>
+                      <td>
+                        <div className="row">
+                          {mine ? <><button type="button" className="btn" onClick={rename}>Apply name</button><button type="button" className="btn" onClick={() => back(s.id)}>Cancel</button></> : (
+                            <>
+                              <button type="button" className="btn" data-rename={s.id} aria-label={`Rename ${s.name}`} onClick={() => { setProblem(undefined); setEditing({ id: s.id, name: s.name }); }}>Rename</button>
+                              <button
+                                type="button" className="btn" aria-label={`Delete ${s.name}`} disabled={used > 0} title={used > 0 ? 'Move its messages to another subsystem first' : undefined}
+                                onClick={() => { update((q) => deleteSubsystem(q, s.id)); box.current?.querySelector<HTMLElement>('form input')?.focus(); }}
+                              >
+                                Delete
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {p.subsystems.some((s) => p.messages.some((m) => m.subsystemId === s.id)) && <p className="muted">A subsystem that holds messages cannot be deleted. Move them with Edit message first.</p>}
+        <form className="field" onSubmit={(e) => { e.preventDefault(); attempt('', subsystemProblem(p, name), () => { update((q) => addSubsystem(q, name)); setName(''); }); }}>
+          <label className="field"><span>New subsystem</span><input type="text" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} {...describe('')} /></label>
+          {wrong('')}
+          <div className="row"><button type="submit" className="btn">Add subsystem</button></div>
+        </form>
+      </div>
+    </Panel>
+  );
+}

@@ -14,7 +14,7 @@ describe('Checks screen', () => {
     expect(screen.getByRole('button', { name: 'Errors 3' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Warnings 5' })).toBeTruthy();
     expect(rows()).toBe(9);
-    expect(screen.getByText('10 rules')).toBeTruthy();
+    expect(screen.getByText('11 rules')).toBeTruthy();
   });
 
   it('filters by level', () => {

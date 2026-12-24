@@ -115,7 +115,7 @@ export function InterfacePanel({ device, onDefine, onEdit }: { device: Device; o
                 </tr>
               );
             })}
-            {!ends.length && <tr><td colSpan={8} className="muted">No ports yet. Give it an LRU type that has some.</td></tr>}
+            {!ends.length && <tr><td colSpan={8} className="muted">No ports yet. Attach it to a bus on Buses, or give it an LRU type that has ports.</td></tr>}
           </tbody>
         </table>
       </div>

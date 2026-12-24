@@ -1,10 +1,15 @@
-import type { Bus, Device, Message, Project, Realization, Role } from '../model/types';
+import type { Bus, Design, Device, Message, Project, Realization, Role, Signal } from '../model/types';
 import { endpointsOf, joins, listenersOn, sendersOn, wiringFaults } from './ports';
 
 /** Lookups and publish/subscribe logic shared by most screens. */
 
 export const signalById = (p: Project, id: string) => p.signals.find((s) => s.id === id);
 export const messageById = (p: Project, id: string) => p.messages.find((m) => m.id === id);
+/** Messages that still hold a signal another one has replaced. */
+export const retiredInUse = (d: Pick<Design, 'messages' | 'signals'>): { message: Message; signal: Signal }[] => {
+  const retired = new Map(d.signals.filter((s) => s.retiredBy).map((s) => [s.id, s]));
+  return d.messages.flatMap((message) => message.signalIds.flatMap((id) => { const signal = retired.get(id); return signal ? [{ message, signal }] : []; }));
+};
 export const busByName = (p: Project, name: string) => p.buses.find((b) => b.name === name);
 export const deviceById = (p: Project, id: string) => p.devices.find((d) => d.id === id);
 
