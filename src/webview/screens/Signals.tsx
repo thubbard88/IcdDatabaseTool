@@ -1,115 +1,228 @@
-import { useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
-import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
-import { position } from '../lib/layout';
-import { Go } from '../lib/router';
+import { Columns, Id, KeyValue, Page, Panel, Stat } from '../components/ui';
+import { layoutRows } from '../lib/layout';
+import { Go, navigate } from '../lib/router';
+import { plural } from '../lib/routing';
+import {
+  DEFAULT_VIEW, arrange, catalogueRows, groupOrder, scaling, signalTrace,
+  type CatalogueRow, type GroupKey, type Implementation, type SignalTrace, type SortKey, type StatusFilter, type View,
+} from '../lib/signalCatalogue';
+import { signedMs } from '../lib/timing';
 import { useProject } from '../model/store';
-import type { Project, Signal } from '../model/types';
+import type { Signal } from '../model/types';
+import './signals/signals.css';
 
-const DEFAULT_SELECTION = 'ICD-SIG-0618';
-const ENUM_FALLBACK = '[Source Select]';
 const OWNER_PLACEHOLDER = '[OWNER]';
 
 const num = (v: number | undefined, unit: string) => (v === undefined ? undefined : `${v} ${unit}`);
+const rate = (s: Signal) => (s.onChange ? 'On change' : num(s.rateHz, 'Hz'));
 
-/** Where a signal sits on each bus, from the realizations of every message that carries it. */
-function realizationsOf(project: Project, signalId: string) {
-  const out: { key: string; bus: string; where: string }[] = [];
-  for (const r of project.realizations) {
-    const message = project.messages.find((m) => m.id === r.messageId);
-    if (!message?.signalIds.includes(signalId)) continue;
-    const labels = r.frames.filter((f) => f.label && f.signalIds?.includes(signalId)).map((f) => `label ${f.label}`);
-    const field = r.layout?.fields.find((f) => f.signalId === signalId);
-    const where = labels.length ? labels.join(', ') : field && r.layout ? position(r.layout, field) : 'Carried in the message';
-    out.push({ key: r.id, bus: r.bus, where });
-  }
-  return out;
-}
+const GROUPS: { value: GroupKey; label: string }[] = [
+  { value: 'subsystem', label: 'Subsystem' },
+  { value: 'publisher', label: 'Publishing device' },
+  { value: 'bus', label: 'Bus' },
+  { value: 'type', label: 'Type' },
+  { value: 'status', label: 'Status' },
+  { value: 'none', label: 'No grouping' },
+];
 
+const COLUMNS: { key: SortKey; label: string; width: string }[] = [
+  { key: 'name', label: 'Signal', width: '25%' },
+  { key: 'type', label: 'Type', width: '8%' },
+  { key: 'rate', label: 'Rate', width: '9%' },
+  { key: 'latency', label: 'Latency', width: '9%' },
+  { key: 'usedBy', label: 'Used by', width: '19%' },
+  { key: 'buses', label: 'On bus', width: '15%' },
+  { key: 'problems', label: 'Problems', width: '15%' },
+];
+
+/** The catalogue, or one signal in detail when the address names it. */
 export function Signals({ param }: ScreenProps) {
   const { project } = useProject();
-  const [selectedId, setSelectedId] = useState(param ?? DEFAULT_SELECTION);
-  const selected = project.signals.find((s) => s.id === selectedId);
-  const enumSignal = selected?.enumValues ? selected : project.signals.find((s) => s.name === ENUM_FALLBACK && s.enumValues);
+  // Kept here so the sort, grouping and search survive a visit to a signal and back.
+  const [view, setView] = useState<View>(DEFAULT_VIEW);
+  const rows = useMemo(() => catalogueRows(project), [project]);
+  const trace = param ? signalTrace(project, param) : undefined;
 
-  const usedBy = (s: Signal) => project.messages.filter((m) => m.signalIds.includes(s.id));
-  const nameOf = (id: string) => project.signals.find((s) => s.id === id)?.name ?? id;
+  if (param) {
+    return trace ? (
+      <SignalDetail trace={trace} />
+    ) : (
+      <Page>
+        <p><Go to="signals">Signal catalogue</Go></p>
+        <Panel title="No such signal"><p className="muted">No signal has the ID {param}.</p></Panel>
+      </Page>
+    );
+  }
+  return <Catalogue rows={rows} view={view} setView={setView} />;
+}
+
+function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; setView: (v: View) => void }) {
+  const { project } = useProject();
+  const groups = arrange(rows, view, groupOrder(project, view.group));
+  const shown = new Set(groups.flatMap((g) => g.rows.map((r) => r.signal.id))).size;
+  const count = (status: StatusFilter) => rows.filter((r) =>
+    status === 'all' || (status === 'problems' ? r.problems.length > 0 : r.status.toLowerCase() === status)).length;
+  const statuses: { value: StatusFilter; label: string }[] = [
+    { value: 'all', label: 'All' }, { value: 'current', label: 'Current' }, { value: 'problems', label: 'With problems' },
+    { value: 'unused', label: 'Unused' }, { value: 'retired', label: 'Retired' },
+  ];
+  const sortBy = (key: SortKey) => setView({ ...view, sort: key, descending: view.sort === key ? !view.descending : false });
 
   return (
     <Page>
-      <PageHead
-        title="Signal catalogue"
-        lede="Every signal, defined once and shared by every message, bus and device that uses it. A specification is fixed; changing it creates a new signal and retires the old one."
-      >
+      <div className="page-head">
+        <div>
+          <h1>Signal catalogue</h1>
+          <p className="lede">Every signal, defined once and shared by every message, bus and device that uses it. A specification is fixed; changing it creates a new signal and retires the old one. Select a signal to see where it is implemented.</p>
+        </div>
         <button type="button" className="btn primary">New signal</button>
-      </PageHead>
+      </div>
+      <Panel title="Signals" note={shown === rows.length ? plural(rows.length, 'signal') : `${shown} of ${plural(rows.length, 'signal')}`}>
+        <div className="sig-toolbar">
+          <label className="field" style={{ flex: '1 1 260px' }}>
+            <span>Search</span>
+            <input type="search" value={view.search} placeholder="Name, ID, unit, message, device or bus" onChange={(e) => setView({ ...view, search: e.target.value })} />
+          </label>
+          <label className="field">
+            <span>Group by</span>
+            <select value={view.group} onChange={(e) => setView({ ...view, group: e.target.value as GroupKey })}>
+              {GROUPS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+            </select>
+          </label>
+          <div className="chips" role="group" aria-label="Show">
+            {statuses.map((s) => (
+              <button key={s.value} type="button" className="chip" aria-pressed={view.status === s.value} onClick={() => setView({ ...view, status: s.value })}>
+                {s.label} {count(s.value)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="scroll-x">
+          <table className="t" style={{ minWidth: 860 }}>
+            <thead>
+              <tr>
+                {COLUMNS.map((c) => {
+                  const active = view.sort === c.key;
+                  return (
+                    <th key={c.key} scope="col" style={{ width: c.width }} aria-sort={active ? (view.descending ? 'descending' : 'ascending') : undefined}>
+                      <button type="button" className="sig-sort" aria-pressed={active} title={`Sort by ${c.label.toLowerCase()}`} onClick={() => sortBy(c.key)}>
+                        {c.label}
+                        <span aria-hidden="true">{active ? (view.descending ? '▼' : '▲') : ''}</span>
+                      </button>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {groups.length === 0 && (
+                <tr><td colSpan={COLUMNS.length} className="muted">No signals match. <button type="button" className="sig-link" onClick={() => setView({ ...view, search: '', status: 'all' })}>Clear the search and filter</button></td></tr>
+              )}
+              {groups.map((g) => (
+                <GroupRows key={g.title || 'all'} title={g.title} rows={g.rows} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    </Page>
+  );
+}
+
+function GroupRows({ title, rows }: { title: string; rows: CatalogueRow[] }) {
+  return (
+    <>
+      {title && (
+        <tr className="sig-group">
+          <th scope="colgroup" colSpan={COLUMNS.length}>{title} · {rows.length}</th>
+        </tr>
+      )}
+      {rows.map((r) => {
+        const s = r.signal;
+        return (
+          <tr key={s.id}>
+            <th scope="row">
+              <button type="button" className={'sig-link' + (r.status === 'Retired' ? ' retired' : '')} onClick={() => navigate('signals', s.id)}>{s.name}</button>
+              <div><Id>{s.id}</Id></div>
+            </th>
+            <td>{s.type}{s.unit ? <span className="muted"> · {s.unit}</span> : null}</td>
+            <td>{rate(s) ?? <span className="muted">—</span>}</td>
+            <td>{num(s.latencyMs, 'ms') ?? <span className="muted">—</span>}</td>
+            <td>
+              {r.status === 'Retired' ? <span className="warn">Retired, see {s.retiredBy!.replace(/^ICD-SIG-/, '')}</span>
+                : r.messages.length ? r.messages.map((m) => m.name).join(', ') : <span className="muted">Not used</span>}
+            </td>
+            <td>{r.buses.length ? r.buses.join(', ') : <span className="muted">—</span>}</td>
+            <td>{r.problems.length ? <span className="error" title={r.problems.join('\n')}>{plural(r.problems.length, 'problem')}</span> : r.status === 'Current' ? <span className="ok">None</span> : <span className="muted">—</span>}</td>
+          </tr>
+        );
+      })}
+    </>
+  );
+}
+
+function SignalDetail({ trace }: { trace: SignalTrace }) {
+  const { project } = useProject();
+  const s = trace.signal;
+  const real = trace.implementations.filter((i) => !i.realization.example);
+  const examples = trace.implementations.filter((i) => i.realization.example);
+  const tone = trace.status === 'Current' ? 'ok' : 'warn';
+  const prev = s.replaces ? project.signals.find((x) => x.id === s.replaces) : undefined;
+  const next = s.retiredBy ? project.signals.find((x) => x.id === s.retiredBy) : undefined;
+  const spec = (x: Signal) => [x.resolution, x.unit].filter(Boolean).join(' ') || x.type;
+
+  return (
+    <Page>
+      <div>
+        <p className="mono muted" style={{ marginBottom: 6 }}><Go to="signals">Signal catalogue</Go> › {s.id}</p>
+        <div className="page-head">
+          <div>
+            <h1>{s.name}</h1>
+            <p className="lede">
+              {trace.status === 'Retired' ? <>Retired. Replaced by <Go to="signals" param={s.retiredBy}>{s.retiredBy}</Go>.</>
+                : trace.status === 'Unused' ? 'Defined in the catalogue but not carried by any message yet.'
+                : `Carried by ${plural(trace.messages.length, 'message')} on ${plural(new Set(real.map((i) => i.bus.name)).size, 'bus', 'buses')}.`}
+            </p>
+          </div>
+          <div className="row" style={{ gap: 28 }}>
+            <Stat label="Type" value={s.unit ? `${s.type} · ${s.unit}` : s.type} />
+            <Stat label="Functional range" value={s.range ?? 'Not set'} tone={s.range ? undefined : 'warn'} />
+            <Stat label="Resolution" value={s.resolution ?? '—'} />
+            <Stat label="Update rate" value={rate(s) ?? '—'} />
+            <Stat label="Max latency" value={num(s.latencyMs, 'ms') ?? '—'} />
+            <Stat label="Status" value={trace.status} tone={tone} />
+          </div>
+        </div>
+      </div>
+
+      {trace.problems.length > 0 && (
+        <div className="callout error" role="status">
+          <strong>{plural(trace.problems.length, 'open problem')}</strong>
+          <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{trace.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+        </div>
+      )}
+
       <Columns
         main={
           <>
-            <Panel title="Signals" note={`${project.signals.length} signals`}>
-              <div style={{ overflowX: 'auto' }}>
-                <table className="t" style={{ minWidth: 720 }}>
-                  <thead>
-                    <tr>
-                      <th scope="col" style={{ width: '28%' }}>Signal</th>
-                      <th scope="col" style={{ width: '9%' }}>Type</th>
-                      <th scope="col" style={{ width: '8%' }}>Unit</th>
-                      <th scope="col" style={{ width: '20%' }}>Range</th>
-                      <th scope="col" style={{ width: '12%' }}>Resolution</th>
-                      <th scope="col" style={{ width: '23%' }}>Used by</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {project.signals.map((s) => {
-                      const isSel = s.id === selectedId;
-                      const retired = !!s.retiredBy;
-                      const messages = usedBy(s);
-                      return (
-                        <tr key={s.id} className={isSel ? 'selected' : undefined}>
-                          <th scope="row">
-                            <button
-                              type="button"
-                              className={retired ? 'muted' : undefined}
-                              style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', textAlign: 'left' }}
-                              aria-pressed={isSel}
-                              onClick={() => setSelectedId(s.id)}
-                            >
-                              {s.name}
-                            </button>
-                            <div><Id>{s.id}</Id></div>
-                            {isSel && <span className="mono" style={{ color: 'var(--accent)' }}>Selected</span>}
-                          </th>
-                          <td>{s.type}</td>
-                          <td>{s.unit}</td>
-                          <td>{s.range ?? <span className="warn">Not set</span>}</td>
-                          <td>{s.resolution}</td>
-                          <td>
-                            {retired ? (
-                              <span className="warn">Retired, see {s.retiredBy!.replace(/^ICD-SIG-/, '')}</span>
-                            ) : (
-                              messages.map((m) => m.name).join(', ')
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+            <Panel title="Where it is implemented" note={real.length ? `${plural(real.length, 'place')} on the physical layer` : undefined}>
+              {real.length === 0 && <p className="muted">This signal is not on any bus. Add it to a message, then give that message a realization.</p>}
+              {real.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}
             </Panel>
-            {enumSignal?.enumValues && (
-              <Panel title={`Enum values · ${enumSignal.name}`}>
-                <div style={{ overflowX: 'auto' }}>
+            {examples.length > 0 && (
+              <Panel title="Example layouts" note="For illustration; not part of the design">
+                {examples.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}
+              </Panel>
+            )}
+            {s.enumValues && (
+              <Panel title="Enum values">
+                <div className="scroll-x">
                   <table className="t" style={{ minWidth: 480 }}>
-                    <thead>
-                      <tr>
-                        <th scope="col" style={{ width: '20%' }}>Raw value</th>
-                        <th scope="col" style={{ width: '25%' }}>Name</th>
-                        <th scope="col" style={{ width: '55%' }}>Meaning</th>
-                      </tr>
-                    </thead>
+                    <thead><tr><th scope="col" style={{ width: '20%' }}>Raw value</th><th scope="col" style={{ width: '25%' }}>Name</th><th scope="col">Meaning</th></tr></thead>
                     <tbody>
-                      {enumSignal.enumValues.map((e) => (
+                      {s.enumValues.map((e) => (
                         <tr key={e.value}>
                           <th scope="row"><span className="mono">{e.value}</span></th>
                           <td>{e.reserved ? <span className="muted">{e.name}</span> : e.name}</td>
@@ -123,82 +236,144 @@ export function Signals({ param }: ScreenProps) {
             )}
           </>
         }
-        aside={selected ? <SignalAside signal={selected} nameOf={nameOf} /> : <Panel title="No signal selected"><p className="muted">No signal has the ID {selectedId}.</p></Panel>}
+        aside={
+          <>
+            <Panel title="Specification">
+              <KeyValue rows={[
+                ['ID', <span className="mono">{s.id}</span>],
+                ['Type', s.type],
+                ['Unit', s.unit ?? '—'],
+                ['Functional range', s.range],
+                ['Resolution', s.resolution ?? '—'],
+                ['Update rate', rate(s) ?? '—'],
+                ['Max latency', num(s.latencyMs, 'ms') ?? '—'],
+                ['Bandwidth', num(s.bandwidthHz, 'Hz') ?? '—'],
+                ['Owner', s.owner ?? OWNER_PLACEHOLDER],
+              ]} />
+            </Panel>
+            <Panel title="Logical layer">
+              {trace.messages.length === 0 ? <p className="muted">Not in any message.</p> : (
+                <KeyValue rows={trace.messages.map((m): [string, ReactNode] => [
+                  project.subsystems.find((x) => x.id === m.subsystemId)?.name ?? 'No subsystem',
+                  <Go to="messages" param={m.id}>{m.name}</Go>,
+                ])} />
+              )}
+              {trace.messages.some((m) => m.requirements.length > 0) && (
+                <p className="mono muted" style={{ marginTop: 10 }}>{[...new Set(trace.messages.flatMap((m) => m.requirements.map((r) => r.id)))].join(' · ')}</p>
+              )}
+            </Panel>
+            <Panel title="Validity and loss">
+              <KeyValue rows={[['Valid when', s.validWhen], ['Stale after', s.staleAfter], ['Value on loss', s.valueOnLoss], ['Positive direction', s.positiveDirection]]} />
+              <p className="muted" style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>Every receiver uses these rules, so a lost signal is handled the same way in each device.</p>
+            </Panel>
+            {(prev || next) && (
+              <Panel title="Lineage">
+                <KeyValue rows={[
+                  ...(prev ? [[prev.id, <Go to="signals" param={prev.id}>{spec(prev)}, retired</Go>] as [string, ReactNode]] : []),
+                  [s.id, <span className={next ? undefined : 'ok'}>{spec(s)}, {next ? 'retired' : 'current'}</span>],
+                  ...(next ? [[next.id, <Go to="signals" param={next.id}>{spec(next)}, current</Go>] as [string, ReactNode]] : []),
+                ]} />
+              </Panel>
+            )}
+          </>
+        }
       />
     </Page>
   );
+}
 
-  function SignalAside({ signal, nameOf }: { signal: Signal; nameOf: (id: string) => string }) {
-    const messages = usedBy(signal);
-    const where = realizationsOf(project, signal.id);
-    const subscribers = [
-      ...new Set(messages.flatMap((m) => Object.entries(project.roles[m.id] ?? {}).filter(([, r]) => r === 'S').map(([d]) => d))),
-    ];
-    const lineage: { id: string; note: string; current?: boolean }[] = [];
-    const prev = signal.replaces ? project.signals.find((s) => s.id === signal.replaces) : undefined;
-    const next = signal.retiredBy ? project.signals.find((s) => s.id === signal.retiredBy) : undefined;
-    const describe = (s: Signal, state: string) => `${[s.resolution, s.unit].filter(Boolean).join(' ')}${s.resolution || s.unit ? ', ' : ''}${state}`;
-    if (prev) lineage.push({ id: prev.id, note: describe(prev, 'retired') });
-    lineage.push({ id: signal.id, note: describe(signal, signal.retiredBy ? 'retired' : 'current'), current: !signal.retiredBy });
-    if (next) lineage.push({ id: next.id, note: describe(next, 'current'), current: true });
+/** One realization: the path from publisher to receivers, and the encoding on the wire. */
+function ImplementationCard({ impl, signal }: { impl: Implementation; signal: Signal }) {
+  const { bus, realization: r, publisher } = impl;
+  const variable = (v: string | undefined) => (v ? <span className="mono">{v}</span> : <span className="warn">Not mapped</span>);
+  const sent = impl.sentHz === undefined ? undefined
+    : impl.rateOk === false ? <span className="error">{impl.sentHz} Hz, slower than the {signal.rateHz} Hz needed</span>
+    : signal.rateHz !== undefined && impl.sentHz > signal.rateHz ? `${impl.sentHz} Hz, ${impl.sentHz / signal.rateHz}× the ${signal.rateHz} Hz needed`
+    : `${impl.sentHz} Hz`;
+  const latency = impl.timing && impl.marginMs !== undefined
+    ? <span className={impl.marginMs < 0 ? 'error' : 'ok'}>{(impl.timing.waitMs + impl.timing.busMs).toFixed(1)} ms of {impl.timing.limitMs} ms · {signedMs(impl.marginMs)}{impl.marginMs < 0 ? ', over' : ''}</span>
+    : undefined;
 
-    return (
-      <>
-        <Panel title={signal.name}>
-          <KeyValue
-            rows={[
-              ['ID', <span className="mono">{signal.id}</span>],
-              ['Update rate', signal.onChange ? 'On change' : num(signal.rateHz, 'Hz')],
-              ['Max latency', num(signal.latencyMs, 'ms')],
-              ['Bandwidth', num(signal.bandwidthHz, 'Hz')],
-              ['Owner', signal.owner ?? OWNER_PLACEHOLDER],
-            ]}
-          />
-        </Panel>
-        <Panel title="Validity and loss">
-          <KeyValue
-            rows={[
-              ['Valid when', signal.validWhen],
-              ['Stale after', signal.staleAfter],
-              ['Value on loss', signal.valueOnLoss],
-              ['Positive direction', signal.positiveDirection],
-            ]}
-          />
-          <p className="muted" style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>
-            Every receiver uses these rules, so a lost signal is handled the same way in each device.
-          </p>
-        </Panel>
-        <Panel title="Where used">
-          <KeyValue
-            rows={[
-              ...where.map((w): [string, string] => [w.bus, w.where]),
-              ...subscribers.map((d): [string, React.ReactNode | undefined] => {
-                const mapping = project.mappings.find((m) => m.device === d && m.signalId === signal.id);
-                return [`${d} software`, mapping ? <span className="mono">{mapping.variable}</span> : <span className="warn">Not mapped</span>];
-              }),
-            ]}
-          />
-          {messages.length > 0 && (
-            <p style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>
-              {messages.map((m) => (
-                <span key={m.id} style={{ display: 'block' }}>
-                  <Go to="messages" param={m.id}>Open {m.name}</Go>
-                </span>
+  return (
+    <article className="sig-impl">
+      <div className="sig-impl-head">
+        <span className="dot" style={{ background: bus.color }} aria-hidden="true" />
+        <h3><Go to="buses" param={bus.name}>{bus.name}</Go></h3>
+        <span className="secondary">{bus.kind}</span>
+        <span className="mono muted">{r.example ? 'Example layout' : r.id}</span>
+      </div>
+
+      <div className="sig-chain">
+        <div className="sig-node">
+          <div className="label">Publisher</div>
+          {publisher ? <><Go to="devices" param={publisher.device}>{publisher.device}</Go>{publisher.port ? <span className="muted"> · {publisher.port}</span> : null}<div>{variable(publisher.variable)}</div></> : <span className="warn">None</span>}
+        </div>
+        <span className="sig-arrow" aria-hidden="true">→</span>
+        <div className="sig-node">
+          <div className="label">Message</div>
+          <Go to="messages" param={impl.message.id}>{impl.message.name}</Go>
+          <div className="mono muted">{impl.message.id}</div>
+        </div>
+        <span className="sig-arrow" aria-hidden="true">→</span>
+        <div className="sig-node">
+          <div className="label">On the wire</div>
+          {impl.where ?? <span className="warn">Layout not defined</span>}
+          <div className="muted">{sent ?? 'Rate not set'}</div>
+        </div>
+        <span className="sig-arrow" aria-hidden="true">→</span>
+        <div className="sig-node">
+          <div className="label">Receivers</div>
+          {impl.receivers.length === 0 ? <span className={r.example ? 'muted' : 'warn'}>{r.example ? 'Not routed' : 'None on this bus'}</span> : impl.receivers.map((e) => (
+            <div key={e.device}><Go to="devices" param={e.device}>{e.device}</Go>{e.port ? <span className="muted"> · {e.port}</span> : null}</div>
+          ))}
+        </div>
+      </div>
+
+      <div className="sig-grid">
+        <KeyValue rows={[
+          ['Position', impl.where],
+          ['Size', impl.bits === undefined ? undefined : plural(impl.bits, 'bit')],
+          ['Scaling', scaling(impl.code, signal.unit) ?? (impl.field ? 'None, sent as is' : undefined)],
+          ['Encoding', impl.field?.detail],
+        ]} />
+        <KeyValue rows={[
+          ['Sent at', sent],
+          ['Worst-case latency', latency ?? (signal.latencyMs === undefined ? 'No limit set' : r.example ? 'Not checked' : undefined)],
+          ['Publisher connector', publisher?.connector ? <Go to="connectors" param={publisher.device}>{publisher.device} {publisher.connector}</Go> : undefined],
+          ['Raw type in code', impl.code ? <span className="mono">{impl.code.raw}</span> : '—'],
+        ]} />
+      </div>
+
+      {impl.layout && impl.field && (
+        <div className="sig-strip" role="img" aria-label={`${signal.name} occupies ${impl.where} of ${impl.layout.total} ${impl.layout.unit}s`}>
+          {layoutRows(impl.layout).map((row, n) => (
+            <div key={n} className="sig-strip-row" title={row.label}>
+              {row.segments.map((seg, k) => (
+                <span key={k} className={seg.kind === 'none' ? 'none' : seg.field === impl.field ? undefined : seg.kind === 'field' ? 'other' : undefined}
+                  style={{ flex: `${seg.span} 1 0px`, background: seg.field === impl.field ? seg.field?.color : undefined }} />
               ))}
-            </p>
-          )}
-        </Panel>
-        {lineage.length > 1 && (
-          <Panel title="Lineage">
-            <KeyValue
-              rows={lineage.map((l): [string, React.ReactNode] => [
-                l.id,
-                <span className={l.current ? 'ok' : undefined} title={nameOf(l.id)}>{l.note}</span>,
-              ])}
-            />
-          </Panel>
-        )}
-      </>
-    );
-  }
+            </div>
+          ))}
+        </div>
+      )}
+
+      {impl.receivers.length > 0 && (
+        <div className="scroll-x" style={{ marginTop: 12 }}>
+          <table className="t" style={{ minWidth: 520 }}>
+            <thead><tr><th scope="col">Receiver</th><th scope="col">Port</th><th scope="col">Connector</th><th scope="col">Software variable</th></tr></thead>
+            <tbody>
+              {impl.receivers.map((e) => (
+                <tr key={e.device}>
+                  <th scope="row"><Go to="devices" param={e.device}>{e.device}</Go></th>
+                  <td>{e.port ?? '—'}</td>
+                  <td>{e.connector ? <Go to="connectors" param={e.device}>{e.connector}</Go> : <span className="warn">No pins</span>}</td>
+                  <td><Go to="software" param={e.device}>{e.variable ? <span className="mono">{e.variable}</span> : 'Not mapped'}</Go></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </article>
+  );
 }

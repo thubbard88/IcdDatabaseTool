@@ -1,0 +1,242 @@
+import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal } from '../model/types';
+import { coverage } from './coverage';
+import { position } from './layout';
+import { connectorFor } from './pins';
+import { busByName, deviceById, publishersOf, receiversOn, subscribersOf } from './routing';
+import { marginMs, timingPaths, type TimingPath } from './timing';
+
+/** Sorting, grouping and filtering for the signal catalogue, and the trace of one signal down to the wire. */
+
+export type SignalStatus = 'Current' | 'Retired' | 'Unused';
+
+export interface CatalogueRow {
+  signal: Signal;
+  status: SignalStatus;
+  messages: Message[];
+  subsystems: string[];
+  publishers: string[];
+  buses: string[];
+  /** Open problems that concern this signal, in plain words. */
+  problems: string[];
+}
+
+export interface Endpoint {
+  device: string;
+  port?: string;
+  connector?: string;
+  /** Software variable the signal maps to in this device. */
+  variable?: string;
+}
+
+/** One place a signal is put on a bus. */
+export interface Implementation {
+  message: Message;
+  realization: Realization;
+  bus: Bus;
+  frame?: Frame;
+  layout?: Layout;
+  field?: LayoutField;
+  code?: CodeField;
+  /** "bits 42–51" or "label 213", when known. */
+  where?: string;
+  bits?: number;
+  sentHz?: number;
+  /** False when the frame is sent slower than the signal needs. */
+  rateOk?: boolean;
+  publisher?: Endpoint;
+  receivers: Endpoint[];
+  timing?: TimingPath;
+  /** Worst-case margin including the wait to send; negative is over the limit. */
+  marginMs?: number;
+}
+
+export interface SignalTrace {
+  signal: Signal;
+  status: SignalStatus;
+  messages: Message[];
+  implementations: Implementation[];
+  problems: string[];
+}
+
+const endpoint = (p: Project, device: string, bus: string, signalId: string): Endpoint => ({
+  device,
+  port: deviceById(p, device)?.ports.find((port) => port.bus === bus)?.name,
+  connector: connectorFor(p, device, bus),
+  variable: p.mappings.find((m) => m.device === device && m.signalId === signalId)?.variable,
+});
+
+export function signalTrace(p: Project, signalId: string): SignalTrace | undefined {
+  const signal = p.signals.find((s) => s.id === signalId);
+  if (!signal) return undefined;
+  const messages = p.messages.filter((m) => m.signalIds.includes(signalId));
+  const paths = timingPaths(p);
+  const implementations: Implementation[] = [];
+
+  for (const message of messages) {
+    for (const realization of p.realizations.filter((r) => r.messageId === message.id)) {
+      const bus = busByName(p, realization.bus);
+      if (!bus) continue;
+      const labelled = realization.frames.find((f) => f.signalIds?.includes(signalId));
+      const frame = labelled ?? (realization.frames.some((f) => f.signalIds) ? undefined : realization.frames[0]);
+      // A layout drawn for one label only describes the signal on that label.
+      const layout = realization.layout && (!realization.layout.frame || realization.layout.frame === frame?.label) ? realization.layout : undefined;
+      const field = layout?.fields.find((f) => f.signalId === signalId);
+      const code = Array.isArray(field?.code) ? field.code[0] : field?.code;
+      const here = [labelled?.label ? `label ${labelled.label}` : '', layout && field ? position(layout, field) : ''].filter(Boolean);
+      const timing = paths.find((x) => x.realization.id === realization.id && x.signal.id === signalId);
+      const publisher = publishersOf(p, message)[0];
+      implementations.push({
+        message, realization, bus, frame, layout, field, code,
+        where: here.length ? here.join(', ') : undefined,
+        bits: layout && field ? field.len * (layout.unit === 'byte' ? 8 : 1) : undefined,
+        sentHz: frame?.rateHz,
+        rateOk: frame && signal.rateHz !== undefined ? frame.rateHz >= signal.rateHz : undefined,
+        publisher: publisher ? endpoint(p, publisher, bus.name, signalId) : undefined,
+        receivers: realization.example ? [] : receiversOn(p, message, bus.name).map((d) => endpoint(p, d, bus.name, signalId)),
+        timing,
+        marginMs: timing ? marginMs(timing, true) : undefined,
+      });
+    }
+  }
+
+  const status: SignalStatus = signal.retiredBy ? 'Retired' : messages.length === 0 ? 'Unused' : 'Current';
+  const problems: string[] = [];
+  if (status === 'Current') {
+    const real = implementations.filter((i) => !i.realization.example);
+    if (real.length === 0) problems.push('Not on any bus yet.');
+    for (const i of real) {
+      if (i.marginMs !== undefined && i.marginMs < 0) problems.push(`Can arrive ${(-i.marginMs).toFixed(1)} ms past its ${signal.latencyMs} ms limit on ${i.bus.name}.`);
+      if (i.rateOk === false) problems.push(`Sent at ${i.sentHz} Hz on ${i.bus.name}, slower than the ${signal.rateHz} Hz it needs.`);
+    }
+    // Software mapping is flagged for devices that have started mapping, as in the project checks.
+    const devices = new Set(messages.flatMap((m) => [...publishersOf(p, m), ...subscribersOf(p, m)]));
+    for (const d of devices) {
+      if (coverage(p, d).mapped > 0 && !p.mappings.some((m) => m.device === d && m.signalId === signalId)) problems.push(`Not mapped to software in ${d}.`);
+    }
+  }
+  return { signal, status, messages, implementations, problems };
+}
+
+export function catalogueRows(p: Project): CatalogueRow[] {
+  return p.signals.map((signal) => {
+    const trace = signalTrace(p, signal.id)!;
+    const uniq = (xs: string[]) => [...new Set(xs)];
+    const real = trace.implementations.filter((i) => !i.realization.example);
+    return {
+      signal,
+      status: trace.status,
+      messages: trace.messages,
+      subsystems: uniq(trace.messages.map((m) => p.subsystems.find((s) => s.id === m.subsystemId)?.name ?? 'No subsystem')),
+      publishers: uniq(trace.messages.flatMap((m) => publishersOf(p, m))),
+      buses: uniq(real.map((i) => i.bus.name)),
+      problems: trace.problems,
+    };
+  });
+}
+
+export type SortKey = 'name' | 'id' | 'type' | 'rate' | 'latency' | 'usedBy' | 'buses' | 'problems';
+export type GroupKey = 'none' | 'subsystem' | 'publisher' | 'bus' | 'type' | 'status';
+export type StatusFilter = 'all' | 'current' | 'problems' | 'unused' | 'retired';
+
+export interface View {
+  search: string;
+  status: StatusFilter;
+  group: GroupKey;
+  sort: SortKey;
+  descending: boolean;
+}
+
+export const DEFAULT_VIEW: View = { search: '', status: 'all', group: 'subsystem', sort: 'name', descending: false };
+
+/** Names compare without their brackets, and "Label 2" sorts before "Label 10". */
+const text = (a: string, b: string) => a.replace(/^\[/, '').localeCompare(b.replace(/^\[/, ''), 'en', { numeric: true, sensitivity: 'base' });
+/** Missing numbers sort last whichever way the column is sorted. */
+const number = (a: number | undefined, b: number | undefined, descending: boolean) =>
+  a === undefined ? (b === undefined ? 0 : 1) : b === undefined ? -1 : descending ? b - a : a - b;
+
+function compare(a: CatalogueRow, b: CatalogueRow, key: SortKey, descending: boolean): number {
+  const flip = descending ? -1 : 1;
+  switch (key) {
+    case 'id': return flip * text(a.signal.id, b.signal.id);
+    case 'type': return flip * text(a.signal.type, b.signal.type);
+    case 'rate': return number(a.signal.rateHz, b.signal.rateHz, descending);
+    case 'latency': return number(a.signal.latencyMs, b.signal.latencyMs, descending);
+    case 'usedBy': return flip * text(a.messages.map((m) => m.name).join(), b.messages.map((m) => m.name).join());
+    case 'buses': return flip * text(a.buses.join(), b.buses.join());
+    case 'problems': return flip * (b.problems.length - a.problems.length);
+    default: return flip * text(a.signal.name, b.signal.name);
+  }
+}
+
+export function matches(row: CatalogueRow, view: Pick<View, 'search' | 'status'>): boolean {
+  if (view.status === 'current' && row.status !== 'Current') return false;
+  if (view.status === 'retired' && row.status !== 'Retired') return false;
+  if (view.status === 'unused' && row.status !== 'Unused') return false;
+  if (view.status === 'problems' && row.problems.length === 0) return false;
+  // Every word must appear somewhere: name, ID, unit, type, message, subsystem, device or bus.
+  const hay = [row.signal.name, row.signal.id, row.signal.unit, row.signal.type, ...row.messages.flatMap((m) => [m.name, m.id]), ...row.subsystems, ...row.publishers, ...row.buses]
+    .join(' ').toLowerCase();
+  return view.search.toLowerCase().split(/\s+/).filter(Boolean).every((word) => hay.includes(word));
+}
+
+export interface Group {
+  /** Empty when the view is not grouped. */
+  title: string;
+  rows: CatalogueRow[];
+}
+
+const NONE: Record<GroupKey, string> = { none: '', subsystem: 'Not in a message', publisher: 'No publisher', bus: 'Not on a bus', type: '', status: '' };
+
+function groupsOf(row: CatalogueRow, key: GroupKey): string[] {
+  const or = (xs: string[]) => (xs.length ? xs : [NONE[key]]);
+  switch (key) {
+    case 'subsystem': return or(row.subsystems);
+    case 'publisher': return or(row.publishers);
+    case 'bus': return or(row.buses);
+    case 'type': return [row.signal.type];
+    case 'status': return [row.status];
+    default: return [''];
+  }
+}
+
+/**
+ * Filters, groups and sorts. A signal carried by two subsystems or buses is
+ * listed under each. Within every order, a tie falls back to name then ID, and
+ * the "nothing" group (not in a message, not on a bus) comes last.
+ */
+export function arrange(rows: CatalogueRow[], view: View, groupOrder: string[] = []): Group[] {
+  const groups = new Map<string, CatalogueRow[]>();
+  for (const row of rows.filter((r) => matches(r, view))) {
+    for (const title of groupsOf(row, view.group)) groups.set(title, [...(groups.get(title) ?? []), row]);
+  }
+  const rank = (title: string) => {
+    if (title === NONE[view.group] && view.group !== 'none') return 1e6;
+    const i = groupOrder.indexOf(title);
+    return i === -1 ? 1e5 : i;
+  };
+  return [...groups.entries()]
+    .sort(([a], [b]) => rank(a) - rank(b) || text(a, b))
+    .map(([title, list]) => ({
+      title,
+      rows: [...list].sort((a, b) => compare(a, b, view.sort, view.descending) || text(a.signal.name, b.signal.name) || text(a.signal.id, b.signal.id)),
+    }));
+}
+
+/** Order in which groups should appear, following the project rather than the alphabet. */
+export function groupOrder(p: Project, key: GroupKey): string[] {
+  switch (key) {
+    case 'subsystem': return p.subsystems.map((s) => s.name);
+    case 'publisher': return p.devices.map((d) => d.id);
+    case 'bus': return p.buses.map((b) => b.name);
+    case 'status': return ['Current', 'Unused', 'Retired'];
+    default: return [];
+  }
+}
+
+/** "0.25 °C per count, offset −100 °C" */
+export function scaling(code: CodeField | undefined, unit: string | undefined): string | undefined {
+  if (!code || (code.scale === undefined && code.offset === undefined)) return undefined;
+  const u = unit ? ' ' + unit : '';
+  const offset = code.offset === undefined ? '' : `, offset ${String(code.offset).replace('-', '−')}${u}`;
+  return `${code.scale ?? 1}${u} per count${offset}`;
+}

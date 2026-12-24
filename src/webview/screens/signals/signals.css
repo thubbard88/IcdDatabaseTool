@@ -1,0 +1,24 @@
+/* Signal catalogue and signal detail. */
+.sig-link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 500; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
+.sig-link:hover { color: var(--accent-hover); }
+.sig-link.retired { color: var(--muted); }
+.sig-sort { background: none; border: 0; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; display: inline-flex; align-items: center; gap: 4px; }
+.sig-sort:hover { color: var(--text); }
+.sig-sort[aria-pressed='true'] { color: var(--text); }
+.sig-group > th { background: var(--ground); color: var(--text-2); font-size: 12px; font-weight: 600; padding-top: 10px; }
+.sig-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-bottom: 14px; }
+.sig-toolbar .field input, .sig-toolbar .field select { min-height: 36px; }
+.sig-impl { border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; }
+.sig-impl + .sig-impl { margin-top: 14px; }
+.sig-impl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 10px; }
+.sig-impl-head h3 { font-size: 14px; font-weight: 600; }
+.sig-chain { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-bottom: 12px; }
+.sig-node { flex: 1 1 150px; border: 1px solid var(--line-strong); border-radius: 4px; padding: 8px 10px; font-size: 13px; min-width: 0; }
+.sig-node .label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.sig-arrow { align-self: center; color: var(--muted); }
+.sig-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 28px; }
+.sig-strip { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; }
+.sig-strip-row { display: flex; height: 18px; border-radius: 2px; overflow: hidden; }
+.sig-strip-row > span { display: block; background: var(--spare); border-right: 1px solid var(--ground); }
+.sig-strip-row > span.other { background: #4a4f5a; }
+.sig-strip-row > span.none { background: transparent; border: 0; }
