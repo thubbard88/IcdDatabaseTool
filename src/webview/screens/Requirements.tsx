@@ -6,7 +6,7 @@ import { useArrival } from '../components/useArrival';
 import { calledNow, RequirementIds } from '../components/requirements/RequirementIds';
 import { Page, PageHead, Panel, Stat } from '../components/ui';
 import { pagesOf, pageWith } from '../lib/pages';
-import { REQUIREMENT_FORMULAS, patternOf, perOf, repeatedIds, requirementsCsv, type RequirementFormula, type SignalRequirement } from '../lib/requirements';
+import { REQUIREMENT_FORMULAS, patternOf, perOf, repeatedIds, requirementsCsv, templateOf, type RequirementFormula, type SignalRequirement } from '../lib/requirements';
 import { cameBack, Go, keepView, viewOf } from '../lib/router';
 import { requirementsOf } from '../lib/shared';
 import { saveFile } from '../lib/saveFile';
@@ -41,7 +41,7 @@ function FormulaRows({ title, rows }: { title: string; rows: RequirementFormula[
         <tr key={f.id}>
           <th scope="row"><span className="mono" style={{ whiteSpace: 'nowrap' }}>{patternOf(f, project)}</span></th>
           <td>{f.kind}</td>
-          <td><Formula text={f.template} /></td>
+          <td><Formula text={templateOf(f, project)} /></td>
           <td>{perOf(f, project)}</td>
           <td>{f.source}</td>
           <td>{f.verification}</td>

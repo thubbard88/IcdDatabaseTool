@@ -182,14 +182,14 @@ function omissions(f: Flow, r: Report): void {
   else {
     f.table({
       columns: [{ title: 'Signal', width: 24 }, { title: 'Message', width: 20 }, { title: 'Receiver', width: 14 }, { title: 'Why there is no path', width: 42 }],
-      rows: r.omissions.map((o) => ({ cells: [[{ text: o.signal, bold: true }, small(o.signalId)], [{ text: o.message }, small(o.messageId)], o.receiver, o.reasons.map((text) => ({ text }))] })),
+      rows: r.omissions.map((o) => ({ cells: [[{ text: o.signal, bold: true }, small(o.signalId)], [{ text: o.message }, small(o.messageId), ...(r.bySource ? [small(`from ${o.publisher}`)] : [])], o.receiver, o.reasons.map((text) => ({ text }))] })),
     });
   }
   if (r.leftOutRoutes.length) {
     f.table({
       title: { text: 'Routes left out of a modelled subscription' },
       columns: [{ title: 'Signal', width: 24 }, { title: 'Message', width: 20 }, { title: 'Receiver', width: 14 }, { title: 'Route that could not be timed', width: 42 }],
-      rows: r.leftOutRoutes.map((o) => ({ cells: [[{ text: o.signal, bold: true }, small(o.signalId)], [{ text: o.message }, small(o.messageId)], o.receiver, o.routesLeftOut.map((text) => ({ text }))] })),
+      rows: r.leftOutRoutes.map((o) => ({ cells: [[{ text: o.signal, bold: true }, small(o.signalId)], [{ text: o.message }, small(o.messageId), ...(r.bySource ? [small(`from ${o.publisher}`)] : [])], o.receiver, o.routesLeftOut.map((text) => ({ text }))] })),
     });
   }
 }

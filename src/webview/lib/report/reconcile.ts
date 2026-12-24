@@ -21,6 +21,8 @@ export interface Subscription {
   signal: string;
   messageId: string;
   message: string;
+  /** The LRU it is from. */
+  publisher: string;
   receiver: string;
   /** Has at least one modelled path. */
   modelled: boolean;
@@ -92,6 +94,7 @@ export function reconcile(p: Project, results: ReceiverDelay[], analog: AnalogDe
   const issues = routingIssues(p);
   return p.messages.flatMap((m) => {
     const buses = busesOf(realizationsOf(p, m.id));
+    const publisher = list(publishersOf(p, m)) || 'No publisher';
     return subscribersOf(p, m).flatMap((receiver) => {
       const unreachable = noRoute(p, m, receiver, buses, issues);
       const paths = unreachable ? [] : pathsTo(p, m.id, receiver);
@@ -110,7 +113,7 @@ export function reconcile(p: Project, results: ReceiverDelay[], analog: AnalogDe
           if (!reasons.length) reasons.push('The timing model gave no result for it');
         }
         return {
-          signalId, signal: signal?.name ?? signalId, messageId: m.id, message: m.name, receiver, modelled: !!on,
+          signalId, signal: signal?.name ?? signalId, messageId: m.id, message: m.name, publisher, receiver, modelled: !!on,
           buses: on ? [...on] : usable.length ? usable : buses, reasons, routesLeftOut: on ? faults : [],
         };
       });
