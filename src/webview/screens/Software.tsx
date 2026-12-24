@@ -1,3 +1,4 @@
+import { saveFile } from '../lib/saveFile';
 import { useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { Columns, Id, Page, PageHead, Panel, ChipGroup } from '../components/ui';
@@ -33,14 +34,7 @@ export function Software({ param }: ScreenProps) {
       return { ...p, mappings: empty ? rest : cur ? p.mappings.map((m) => (m === cur ? next : m)) : [...rest, next] };
     });
 
-  const exportCsv = () => {
-    const url = URL.createObjectURL(new Blob([mappingsToCsv(project, device)], { type: 'text/csv' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `software-mapping-${device}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const exportCsv = () => saveFile(`software-mapping-${device}.csv`, mappingsToCsv(project, device));
 
   const importCsv = async (file: File) => {
     const text = await file.text();

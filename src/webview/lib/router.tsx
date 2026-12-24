@@ -1,4 +1,4 @@
-import { useEffect, useState, type AnchorHTMLAttributes, type ReactNode } from 'react';
+import { useSyncExternalStore, type AnchorHTMLAttributes, type ReactNode } from 'react';
 import type { ScreenId } from './checks';
 
 /** Hash routing: #/screen or #/screen/param. Works in a webview and in a browser. */
@@ -34,21 +34,65 @@ export function parseHash(hash: string): Route {
   return { screen: known ? known.id : 'messages', param: param ? decodeURIComponent(param) : undefined };
 }
 
+/**
+ * The current route is held here, not read from the address. A VS Code webview
+ * intercepts clicks on "#..." links and never changes location.hash, so links
+ * switch screens through navigate(). In a browser the hash is kept in step, so
+ * reload, back and pasted addresses still work.
+ */
+let lastHash = typeof window === 'undefined' ? '' : window.location.hash;
+let current: Route = parseHash(lastHash);
+const listeners = new Set<() => void>();
+
+const inWebview = () => typeof (globalThis as { acquireVsCodeApi?: unknown }).acquireVsCodeApi === 'function';
+
+function snapshot(): Route {
+  // A hash that changed underneath us (back button, typed address) wins.
+  if (window.location.hash !== lastHash) {
+    lastHash = window.location.hash;
+    current = parseHash(lastHash);
+  }
+  return current;
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  window.addEventListener('hashchange', listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('hashchange', listener);
+  };
+}
+
 export function useRoute(): Route {
-  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
-  useEffect(() => {
-    const onChange = () => setRoute(parseHash(window.location.hash));
-    window.addEventListener('hashchange', onChange);
-    return () => window.removeEventListener('hashchange', onChange);
-  }, []);
-  return route;
+  return useSyncExternalStore(subscribe, snapshot);
 }
 
 export function navigate(screen: ScreenId, param?: string): void {
-  window.location.hash = href(screen, param);
+  current = { screen, param };
+  if (!inWebview()) {
+    window.location.hash = href(screen, param);
+    lastHash = window.location.hash;
+  }
+  listeners.forEach((l) => l());
+  window.scrollTo?.(0, 0);
 }
 
 /** A link to another screen. */
-export function Go({ to, param, children, ...rest }: { to: ScreenId; param?: string; children: ReactNode } & AnchorHTMLAttributes<HTMLAnchorElement>) {
-  return <a href={href(to, param)} {...rest}>{children}</a>;
+export function Go({ to, param, children, onClick, ...rest }: { to: ScreenId; param?: string; children: ReactNode } & AnchorHTMLAttributes<HTMLAnchorElement>) {
+  return (
+    <a
+      href={href(to, param)}
+      {...rest}
+      onClick={(e) => {
+        onClick?.(e);
+        // Leave modified clicks to the browser (open in new tab and so on).
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        navigate(to, param);
+      }}
+    >
+      {children}
+    </a>
+  );
 }

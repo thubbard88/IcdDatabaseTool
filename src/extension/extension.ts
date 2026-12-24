@@ -58,6 +58,11 @@ export function activate(context: vscode.ExtensionContext): void {
       try {
         if (message.type === 'ready') await connect();
         else if (message.type === 'save') await repository?.save(message.project);
+        else if (message.type === 'export') {
+          const base = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir());
+          const target = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.joinPath(base, message.name), title: 'Save ' + message.name });
+          if (target) await vscode.workspace.fs.writeFile(target, new TextEncoder().encode(message.text));
+        }
       } catch (e) {
         send({ type: 'error', message: (e as Error).message });
       }

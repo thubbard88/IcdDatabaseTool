@@ -29,15 +29,22 @@ const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
   code: Code, checks: Checks, changes: Changes, baselines: Baselines,
 };
 
-export function App() {
+/** Header plus the current screen. Needs a ProjectProvider above it. */
+export function Shell() {
   const route = useRoute();
   const Screen = screens[route.screen];
   return (
+    <div className="app">
+      <Header route={route} />
+      <Screen param={route.param} />
+    </div>
+  );
+}
+
+export function App() {
+  return (
     <ProjectProvider>
-      <div className="app">
-        <Header route={route} />
-        <Screen param={route.param} />
-      </div>
+      <Shell />
     </ProjectProvider>
   );
 }

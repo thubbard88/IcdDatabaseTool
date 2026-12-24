@@ -1,6 +1,8 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { App } from '../src/webview/App';
+import { App, Shell } from '../src/webview/App';
+import { sampleProject } from '../src/webview/model/sample';
+import { ProjectProvider } from '../src/webview/model/store';
 import { SCREENS } from '../src/webview/lib/router';
 
 describe('App', () => {
@@ -22,6 +24,26 @@ describe('App', () => {
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
     expect(screen.getByRole('link', { name: 'Buses', current: 'page' })).toBeTruthy();
+  });
+
+  it('switches screens when a nav link is clicked', () => {
+    window.location.hash = '#/messages';
+    render(<App />);
+    fireEvent.click(screen.getByRole('link', { name: 'Timing' }));
+    expect(screen.getByRole('link', { name: 'Timing', current: 'page' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).not.toBe('AirData_Status');
+  });
+
+  it('switches screens inside a webview, where the address never changes', () => {
+    vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: () => {} }));
+    window.location.hash = '#/messages';
+    render(<ProjectProvider initial={sampleProject()}><Shell /></ProjectProvider>);
+    fireEvent.click(screen.getByRole('link', { name: 'Buses' }));
+    expect(window.location.hash).toBe('#/messages');
+    expect(screen.getByRole('link', { name: 'Buses', current: 'page' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Signals' }));
+    expect(screen.getByRole('link', { name: 'Signals', current: 'page' })).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 
   it('opens Messages for an unknown address', () => {

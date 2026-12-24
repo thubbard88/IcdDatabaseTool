@@ -1,3 +1,4 @@
+import { saveFile } from '../lib/saveFile';
 import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { Chip, Level, Page, PageHead, Panel } from '../components/ui';
@@ -18,15 +19,6 @@ function reportCsv(open: Finding[], accepted: Accepted[], passing: string[]): st
   for (const a of accepted) rows.push(['Accepted', a.finding.item, a.finding.level, a.finding.text, screenLabel(a.finding.where), a.reason, a.on]);
   for (const p of passing) rows.push(['Passing', p, '', '', '', '', '']);
   return rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
-}
-
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 export function Checks(_: ScreenProps) {
@@ -52,7 +44,7 @@ export function Checks(_: ScreenProps) {
   return (
     <Page>
       <PageHead title="Checks" lede="Every rule, run across the whole project after each edit. Errors block a release; warnings need a fix or a written reason.">
-        <button type="button" className="btn" onClick={() => download('icd-checks-report.csv', reportCsv(open, accepted, report.passing))}>Export report</button>
+        <button type="button" className="btn" onClick={() => saveFile('icd-checks-report.csv', reportCsv(open, accepted, report.passing))}>Export report</button>
       </PageHead>
       <div className="cols">
         <div className="main">
