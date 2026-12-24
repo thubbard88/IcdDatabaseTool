@@ -5,6 +5,7 @@ import { Page, PageHead, Panel } from '../components/ui';
 import { releaseBlockers } from '../lib/baselines';
 import { labelOf } from '../lib/commits';
 import { healthOf, type HealthItem, type HealthRow } from '../lib/health';
+import { beginFix } from '../lib/fixLatencySession';
 import { withBusTypes } from '../lib/protocols';
 import { Go, navigate } from '../lib/router';
 import { list, plural } from '../lib/routing';
@@ -115,6 +116,8 @@ function CountRow({ row, open }: { row: HealthRow; open?: string }) {
 }
 
 function ItemList({ row, verdict, opening }: { row: HealthRow; verdict?: Verdict; opening: object }) {
+  const { project, source } = useProject();
+  const resolve = (x: HealthItem) => beginFix(project, { opening, folder: source.folder }, { screen: 'health', param: row.id, ...(verdict ? { target: { verdict } } : {}) }, { ref: x.unresolved });
   const items = verdict ? row.items.filter((x) => x.verdict === verdict) : row.items;
   // As it was on arrival: following a link from here must not say anything about the item it leaves.
   const [from] = useState(() => (left?.opening === opening && left.row === row.id && left.verdict === verdict ? left : undefined));
@@ -150,7 +153,7 @@ function ItemList({ row, verdict, opening }: { row: HealthRow; verdict?: Verdict
                     </ul>
                   </td>
                   <td>{x.evidence}</td>
-                  <td onClickCapture={() => leave(x)}><Go to={x.link.screen} param={x.link.param} target={x.link.target} data-health={`item:${x.key}`} aria-label={`${x.link.label}: ${x.name}${x.detail ? `, ${x.detail}` : ''}`}>{x.link.label}</Go></td>
+                  <td onClickCapture={() => leave(x)}><Go to={x.link.screen} param={x.link.param} target={x.link.target} data-health={`item:${x.key}`} aria-label={`${x.link.label}: ${x.name}${x.detail ? `, ${x.detail}` : ''}`}>{x.link.label}</Go>{x.unresolved && <div style={{ marginTop: 6 }}><button type="button" className="btn" aria-label={`Resolve step by step: ${x.name}, ${x.detail}`} onClick={() => resolve(x)}>Resolve step by step</button></div>}</td>
                 </tr>
               ))}
             </tbody>

@@ -22,7 +22,7 @@ const margin = (r: ReceiverDelay | undefined) => (!r ? '' : r.limitMs === undefi
 export function LoadsPanel({ impact }: { impact: DesignImpact }) {
   const text = (l: DesignImpact['loads'][number]['before']) => (l.unassessed ? 'Not assessed' : `${l.pct.toFixed(2)}%`);
   return (
-    <Panel title="Bus load" note="All traffic on each bus that changes">
+    <Panel title="Bus load" note="All traffic on each bus concerned">
       {!impact.loads.length ? <p style={{ fontSize: 13 }}>No frame changes, so every bus carries what it did.</p> : (
         <div className="scroll-x">
           <table className="t" aria-label="Bus load">

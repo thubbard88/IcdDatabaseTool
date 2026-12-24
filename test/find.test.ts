@@ -122,6 +122,20 @@ describe('the task commands', () => {
     expect(dismissed.opened).toEqual([]);
   });
 
+  it('start the correction of the delivery chosen, by its exact path, and only offer those that are open', async () => {
+    const t = desk(p, { choose: '[Calibrated Airspeed] to FCC-A' });
+    await t.find.resolveDelivery();
+    expect(t.opened).toEqual([{ screen: 'timing', param: 'fix:latency', target: { show: 'new', realization: 'ICD-PHY-0301', frame: 'ICD-PHY-0301-F1', signal: 'ICD-SIG-0611', receiver: 'FCC-A' } }]);
+    expect(new Set(t.lists[0].rows.map((r) => r.description))).toEqual(new Set(['late', 'incomplete']));
+    // Mended while the list was open.
+    const mended = desk(p, { choose: '[Calibrated Airspeed] to FCC-A', meanwhile: () => { mended.at.now = { ...mended.at.now, project: stored({ ...p, signals: p.signals.map((s) => ({ ...s, endToEndMs: undefined })) }) }; } });
+    await mended.find.resolveDelivery();
+    expect([mended.opened, mended.said[0].message]).toEqual([[], 'That delivery is not open any more, so nothing was opened.']);
+    const none = desk(emptyProject(), { press: 'Open Health' });
+    await none.find.resolveDelivery();
+    expect(none.opened).toEqual([{ screen: 'health', param: 'latency' }]);
+  });
+
   it('list the buses over their limit only, and do not call a bus fine whose load is not known', async () => {
     const tight = { ...p, buses: p.buses.map((b) => (b.name === 'CAN-A' ? { ...b, loadLimitPct: 0.01 } : b)) };
     const t = desk(tight, { choose: 'CAN-A' });

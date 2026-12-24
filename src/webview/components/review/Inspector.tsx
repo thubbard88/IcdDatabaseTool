@@ -2,8 +2,10 @@ import type { ReactNode } from 'react';
 import type { Disposition, Project } from '../../model/types';
 import type { Finding, FindingTarget } from '../../lib/checks';
 import { screenLabel, signedBy } from '../../lib/dispositions';
+import { beginFix } from '../../lib/fixLatencySession';
 import { Go } from '../../lib/router';
 import { missingParts } from '../../lib/targets';
+import { useProject } from '../../model/store';
 import { Level, Panel } from '../ui';
 
 /** "Compare rates", or "Open in Buses" where the action alone would not say what opens. */
@@ -27,6 +29,18 @@ export function TargetLink({ project, finding: f, target: t, name, primary, onLe
       {children}
     </Go>
   );
+}
+
+/** For a delay that is over its limit or has none: the guided steps, for exactly this path. */
+function Resolve({ finding: f, target: t, name, onLeave }: { finding: Finding; target: FindingTarget; name: string; onLeave: Leave }) {
+  const { project, opening, source } = useProject();
+  const { realization, frame, signal, receiver } = t.target ?? {};
+  if (!['latency', 'delay-unlimited'].includes(f.rule) || !realization || !frame || !signal || !receiver) return null;
+  const start = () => {
+    onLeave(f, t, name);
+    beginFix(project, { opening, folder: source.folder }, { screen: 'checks', target: { finding: f.id } }, { ref: { realization, frame, signal, receiver } });
+  };
+  return <button type="button" className="btn" data-review={name} aria-label={`Resolve step by step: ${t.label}`} onClick={start}>Resolve step by step</button>;
 }
 
 export function Inspector({ project, finding: f, earlier, reviewed, onLeave, onDrop }: { project: Project; finding?: Finding; earlier?: Disposition; reviewed: boolean; onLeave: Leave; onDrop: (finding: string) => void }) {
@@ -64,13 +78,14 @@ export function Inspector({ project, finding: f, earlier, reviewed, onLeave, onD
             <div>
               <h3 style={{ fontSize: 13 }}>Choose which to open</h3>
               <ul className="review-targets" aria-label="Places to look">
-                {f.targets.map((t, i) => <li key={i}><TargetLink project={project} finding={f} target={t} name={`target:${f.id}:${i}`} onLeave={onLeave}>{actionText(t)}: {t.label}</TargetLink></li>)}
+                {f.targets.map((t, i) => <li key={i}><TargetLink project={project} finding={f} target={t} name={`target:${f.id}:${i}`} onLeave={onLeave}>{actionText(t)}: {t.label}</TargetLink> <Resolve finding={f} target={t} name={`fix:${f.id}:${i}`} onLeave={onLeave} /></li>)}
               </ul>
             </div>
           ) : f.targets.map((t) => (
             <div key={t.label} className="stack" style={{ gap: 6 }}>
               <span className="muted">{t.label}</span>
               <TargetLink project={project} finding={f} target={t} name={`target:${f.id}:0`} primary onLeave={onLeave}>{actionText(t)}</TargetLink>
+              <Resolve finding={f} target={t} name={`fix:${f.id}:0`} onLeave={onLeave} />
             </div>
           ))}
         </div>

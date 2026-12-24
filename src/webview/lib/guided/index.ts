@@ -2,5 +2,6 @@
 import '../addLruSession';
 import '../addSignalSession';
 import '../changeRateSession';
+import '../fixLatencySession';
 
 export * from './session';

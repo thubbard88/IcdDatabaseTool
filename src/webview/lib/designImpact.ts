@@ -33,8 +33,8 @@ export interface DesignImpact {
 
 const framesOf = (p: Project) => new Map(p.realizations.filter((r) => !r.example).flatMap((r) => r.frames.map((f): [string, { r: Realization; f: Frame }] => [f.id, { r, f }])));
 
-/** `keep` names paths to show even where nothing about them changes. */
-export function designImpact(p: Project, next: Project, keep: (r: ReceiverDelay) => boolean = () => false): DesignImpact {
+/** `keep` names paths to show even where nothing about them changes, and `buses` such buses. */
+export function designImpact(p: Project, next: Project, keep: (r: ReceiverDelay) => boolean = () => false, buses: string[] = []): DesignImpact {
   const [had, has] = [framesOf(p), framesOf(next)];
   const changed = [...has].filter(([id, x]) => had.get(id)?.f !== x.f);
   const frames = new Set(changed.map(([id]) => id));
@@ -47,12 +47,13 @@ export function designImpact(p: Project, next: Project, keep: (r: ReceiverDelay)
     const moved = a?.status !== b?.status || a?.knownDelayMs !== b?.knownDelayMs || a?.limitMs !== b?.limitMs;
     return moved || frames.has(r.path.frame.id) || keep(r) ? [{ ref: refOf(r), label: pathLabel(r), before: a, after: b }] : [];
   });
-  const loads = [...new Set(changed.map(([, x]) => x.r.bus))].flatMap((name) => {
+  const touched = new Set(changed.map(([, x]) => x.r.bus));
+  const loads = [...new Set([...touched, ...buses])].flatMap((name) => {
     const [a, b] = [busByName(p, name), busByName(next, name)];
     return a && b ? [{ bus: b, before: busLoad(p, a), after: busLoad(next, b) }] : [];
   });
 
-  const full = loads.flatMap((l) => loadBlock(l.bus, l.before, l.after) ?? []);
+  const full = loads.filter((l) => touched.has(l.bus.name)).flatMap((l) => loadBlock(l.bus, l.before, l.after) ?? []);
   // A bus that is full says enough about the paths on it.
   const spent = new Set(loads.filter((l) => l.after.pct >= 100).map((l) => l.bus.name));
   const stuck = stuckBlock(paths.filter((x) => !spent.has((x.after ?? x.before)!.path.bus.name)));

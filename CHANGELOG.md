@@ -2,6 +2,8 @@
 
 ## Not released yet
 
+- **Resolve step by step**, for a delivery on Health, a finding on Checks or a path on Timing that is over its end-to-end limit or cannot be judged, and as **Resolve Late or Unassessed Delivery** in the Command Palette. It shows what takes the time and where each figure is set, compares what could mend it (how the receiver reads, the frame ID where that is the priority, and the frame rate), and shows what that does to every other receiver and the bus. Where nothing can mend it, it says which part is in the way.
+- What is missing is named with a link to where it is set, and the way back leads to the same path. A limit is never changed, and a delay by estimate stays estimated. After applying, it goes back to where you came from or on to the next open delivery.
 - **Change rate step by step**, on a signal, on a path in Timing and as **Change Signal Rate** in the Command Palette, keeps two choices apart: the rate that the signal needs, and the rate that each frame is sent at. Changing the one never changes the other. Frames that are then too slow are named.
 - Before anything changes it compares the load of each bus, and the delay, margin, value error and status of every receiver that is touched, also for the other signals in the frame. It says when a faster frame does not shorten the delay. A schedule that a bus cannot carry is refused, and an estimate is called one. The review lists the exact records, applies them as one step for Undo, and leads back to the same path.
 

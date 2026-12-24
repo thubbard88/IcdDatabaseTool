@@ -61,6 +61,10 @@
         "title": "ICD Workbench: Change Signal Rate"
       },
       {
+        "command": "icdWorkbench.resolveDelivery",
+        "title": "ICD Workbench: Resolve Late or Unassessed Delivery"
+      },
+      {
         "command": "icdWorkbench.showPublishedMessages",
         "title": "ICD Workbench: Show Messages Published by Device"
       },
