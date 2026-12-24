@@ -1,7 +1,9 @@
 import { useId, useMemo, useState } from 'react';
+import { limitUnread, payloadLimit } from '../../lib/framing';
 import { draftOf, editFrame, effectOf, priorityMeaning, type FrameDraft, type FrameEffect } from '../../lib/frameSettings';
 import { frameAddress, setFrame } from '../../lib/frames';
 import { busByName, list } from '../../lib/routing';
+import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import type { Frame, Realization } from '../../model/types';
 import './frameSettings.css';
@@ -29,6 +31,8 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
   const a429 = bus.protocol === 'ARINC 429';
   const can = bus.protocol === 'CAN';
   const id = frameAddress(bus, f);
+  const limit = payloadLimit(bus);
+  const unread = limitUnread(bus);
 
   const field = (key: keyof FrameDraft, label: string, help: string, placeholder = 'Not set') => (
     <div className="field frame-setting">
@@ -63,7 +67,7 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
         {field('jitter', 'Jitter, ms', 'How late the frame can be queued after its period starts. It adds to the delay of this frame and of those behind it. Blank counts as none.')}
         {a429
           ? <div className="field frame-setting"><span>Payload</span><div className="readonly">One 32-bit word</div><span className="muted">Every ARINC 429 word has this size.</span></div>
-          : field('payload', 'Payload, bytes', 'Has to hold the layout and fit the bus. A layout that fills the payload changes length with it.')}
+          : field('payload', 'Payload, bytes', `Has to hold the layout.${limit ? ` At most ${limit.bytes}: ${limit.why}.` : ''} A layout that fills the payload changes length with it.`)}
       </div>
       {!can && (
         <p className="secondary">
@@ -71,6 +75,7 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
           {f.priority !== undefined && <> Priority {f.priority} is recorded on this frame and nothing uses it. <button type="button" className="msg-btn" onClick={() => update((p) => setFrame(p, f.id, { priority: undefined }))}>Clear it</button></>}
         </p>
       )}
+      {unread.length > 0 && <p className="warn">The largest payload on {bus.name} is not known, because {list(unread)} cannot be read, so the size is not checked against it. Correct it on <Go to="buses" param={bus.name}>Buses</Go>.</p>}
       {changed && edit.layout && <p className="secondary">The layout goes from {edit.layout.from} to {edit.layout.to} bits. No field moves.</p>}
       {effect && <Effect effect={effect} frameId={f.id} bus={r.bus} />}
       {changed && r.example && <p className="secondary">This is only an example, so it is left out of load and timing.</p>}

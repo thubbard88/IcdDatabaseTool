@@ -65,8 +65,11 @@ export function Requirements({ param }: ScreenProps) {
     (signal === 'all' || r.signalId === signal) && (level === 'all' || r.level === level)
     && (status === 'all' || (status === 'incomplete') === r.tbd)
     && words.every((w) => `${r.id} ${r.text} ${r.allocatedTo} ${r.traces.join(' ')}`.toLowerCase().includes(w)));
-  const signals = project.signals.filter((s) => all.some((r) => r.signalId === s.id));
-  const groups = signals.map((s) => ({ signal: s, rows: shown.filter((r) => r.signalId === s.id) })).filter((g) => g.rows.length > 0);
+  const written = new Set(all.map((r) => r.signalId));
+  const signals = project.signals.filter((s) => written.has(s.id));
+  const bySignal = new Map<string, SignalRequirement[]>(signals.map((s) => [s.id, []]));
+  for (const r of shown) bySignal.get(r.signalId)!.push(r);
+  const groups = signals.map((s) => ({ signal: s, rows: bySignal.get(s.id)! })).filter((g) => g.rows.length > 0);
   const count = (f: (r: SignalRequirement) => boolean) => all.filter(f).length;
   const chip = <T extends string>(value: T, current: T, set: (v: T) => void, label: string) => (
     <button key={value} type="button" className="chip" aria-pressed={current === value} onClick={() => set(value)}>{label}</button>
@@ -165,7 +168,7 @@ export function Requirements({ param }: ScreenProps) {
                 ))}
               </tbody>
             ))}
-            {groups.length === 0 && <tbody><tr><td colSpan={6} className="muted">No requirement matches.</td></tr></tbody>}
+            {groups.length === 0 && <tbody><tr><td colSpan={6} className="muted">{all.length ? 'No requirement matches.' : 'No requirements yet.'}</td></tr></tbody>}
           </table>
         </div>
       </Panel>

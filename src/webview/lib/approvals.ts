@@ -1,7 +1,8 @@
 import type { ApprovalRecord, Project } from '../model/types';
 import { candidateOf, type Candidate } from './baselines';
-import { pendingChanges } from './changes';
+import { labelOf } from './commits';
 import { plural } from './routing';
+import { pendingOf } from './shared';
 
 /**
  * Who approved what. A record names the exact content it was given for by its
@@ -19,11 +20,26 @@ export interface ApprovalState {
   earlier: ApprovalRecord[];
 }
 
+const pendingCount = (p: Project) => pendingOf(p).reduce((n, i) => n + i.changes.length, 0);
+
+/**
+ * What to call the content a record was given for. A commit can get another
+ * label, and different content, when it is put on top of someone else's, so the
+ * label written at the time may by now belong to something nobody approved.
+ */
+export function approvedRevision(p: Project, a: ApprovalRecord): string {
+  const left = p.history.find((h) => h.design === a.checksum);
+  if (left) return labelOf(p.history, left);
+  const named = p.history.filter((h) => h.rev === a.revision);
+  // A commit from before its design was recorded cannot contradict the record.
+  return named.length === 1 && !named[0].design ? a.revision : `content that no commit in the history has now, called ${a.revision} then`;
+}
+
 const newestFirst = (a: ApprovalRecord, b: ApprovalRecord) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
 
 export function approvalStates(p: Project): ApprovalState[] {
   const records = p.approvalRecords ?? [];
-  const content = pendingChanges(p).length ? undefined : candidateOf(p).checksum;
+  const content = pendingCount(p) ? undefined : candidateOf(p).checksum;
   return [...new Set([...p.approvals, ...records.map((r) => r.role)])].map((role) => {
     const mine = records.filter((r) => r.role === role).sort(newestFirst);
     const current = mine.find((r) => r.checksum === content && r.name.trim());
@@ -39,7 +55,7 @@ export function approvalsAt(p: Project): { given: ApprovalRecord[]; missing: str
 
 /** Why no approval can be recorded now. What is on screen has to be what is approved. */
 export function approvalBlocker(p: Project): string | undefined {
-  const pending = pendingChanges(p).length;
+  const pending = pendingCount(p);
   if (pending) return `An approval is for one committed revision, and there ${pending === 1 ? 'is' : 'are'} ${plural(pending, 'uncommitted change')}. Commit first.`;
   return p.history.length ? undefined : 'An approval is for one committed revision, and nothing has been committed yet.';
 }

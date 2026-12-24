@@ -84,7 +84,7 @@ describe('Signals, New signal', () => {
   const open = () => {
     window.location.hash = '#/signals';
     render(<ProjectProvider initial={sampleProject()}><Spy /><Shell /></ProjectProvider>);
-    fireEvent.click(screen.getByRole('button', { name: 'New signal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Definition only' }));
     return screen.getByRole('form', { name: 'New signal' });
   };
   const type = (label: string, text: string) => fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
@@ -140,7 +140,7 @@ describe('Signals, New signal', () => {
     type('Name', 'Total Air Temp');
     close();
     expect(screen.queryByRole('form', { name: 'New signal' })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'New signal' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Definition only' }));
     expect(store.dirty).toBe(false);
   });
 

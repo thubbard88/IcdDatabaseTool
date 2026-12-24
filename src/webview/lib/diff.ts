@@ -33,7 +33,8 @@ export function keyOf(list: string, el: unknown): string | undefined {
     case 'mappings': return text('device', 'signalId');
     case 'connectors': return text('dev', 'ref');
     case 'discreteLinks': return text('bus');
-    case 'history': return text('rev');
+    // Two commits can have the same label. See lib/commits.ts, which combines histories.
+    case 'history': return text('id') ?? text('rev');
     case 'baselines': return text('label');
     case 'dispositions': case 'decisions': return text('finding');
     case 'approvalRecords': case 'given': return text('role', 'checksum');
@@ -64,14 +65,15 @@ export function diff(before: unknown, after: unknown, path: string[] = []): Chan
     const a = keys(list, before);
     const b = keys(list, after);
     if (a && b && (a.length || b.length)) {
-      const shared = a.filter((k) => b.includes(k));
-      if (same(shared, b.filter((k) => a.includes(k)))) {
+      const inA = new Set(a);
+      const inB = new Map(b.map((k, j) => [k, j]));
+      if (same(a.filter((k) => inB.has(k)), b.filter((k) => inA.has(k)))) {
         return [
           ...a.flatMap((k, i): Change[] => {
-            const j = b.indexOf(k);
-            return j < 0 ? [{ path: [...path, k], before: before[i], prev: a[i - 1] ?? '' }] : diff(before[i], after[j], [...path, k]);
+            const j = inB.get(k);
+            return j === undefined ? [{ path: [...path, k], before: before[i], prev: a[i - 1] ?? '' }] : diff(before[i], after[j], [...path, k]);
           }),
-          ...b.flatMap((k, j): Change[] => (a.includes(k) ? [] : [{ path: [...path, k], after: after[j], prev: b[j - 1] ?? '' }])),
+          ...b.flatMap((k, j): Change[] => (inA.has(k) ? [] : [{ path: [...path, k], after: after[j], prev: b[j - 1] ?? '' }])),
         ];
       }
     }
@@ -126,8 +128,12 @@ export const invert = (c: Change): Change => ({
   path: c.path, ...(c.after === undefined ? {} : { before: c.after }), ...(c.before === undefined ? {} : { after: c.before }), ...(c.prev === undefined ? {} : { prev: c.prev }),
 });
 
-/** Undoes changes, last first. */
-export const revertChanges = <T,>(target: T, changes: Change[]): T => applyChanges(target, [...changes].reverse().map(invert));
+/**
+ * Undoes changes made by one `diff`. What was added goes first; what was removed
+ * then comes back in list order, so that each finds the one before it in place.
+ */
+export const revertChanges = <T,>(target: T, changes: Change[]): T =>
+  applyChanges(target, [...changes.filter((c) => c.before === undefined), ...changes.filter((c) => c.before !== undefined)].map(invert));
 
 export const changeId = (c: Change) => c.path.join('/');
 
@@ -153,6 +159,8 @@ const within = (a: string[], b: string[]) => a.length <= b.length && a.every((x,
  * Combines two sets of edits to the same base. Edits to different values are
  * both kept. Where both sides changed the same value differently, `choose`
  * decides; until every conflict has an answer the merge is not complete.
+ * Two versions of a project are combined with `mergeProjects` in commits.ts,
+ * which knows that commit records are all kept.
  */
 export function merge<T>(base: T, local: T, disk: T, choose: Record<string, 'local' | 'disk'> = {}): { merged: T; conflicts: Conflict[] } {
   const mine = diff(base, local);

@@ -5,7 +5,7 @@ import { Columns, Id, Page, PageHead, Panel } from '../components/ui';
 import { approvalsAt } from '../lib/approvals';
 import { baselineDesign, candidateOf, exportProblem, labelProblem, pinCsv, release, releaseBlockers, type Candidate } from '../lib/baselines';
 import { compareDesigns, fieldOf, kindLabel, pendingChanges } from '../lib/changes';
-import { runChecks } from '../lib/checks';
+import { checksOf } from '../lib/shared';
 import { signedBy, sortFindings, tally } from '../lib/dispositions';
 import { Go } from '../lib/router';
 import { list, plural } from '../lib/routing';
@@ -24,7 +24,7 @@ const NOT_YET = [
 
 export function Baselines(_: ScreenProps) {
   const { project, update, source, dirty } = useProject();
-  const report = useMemo(() => runChecks(project), [project]);
+  const report = checksOf(project);
   const { errors, warnings, accepted, reopened } = useMemo(() => tally(sortFindings(report, project.dispositions)), [report, project.dispositions]);
   const pending = useMemo(() => pendingChanges(project).length, [project]);
   const blockers = useMemo(() => releaseBlockers(project), [project]);
@@ -120,8 +120,8 @@ export function Baselines(_: ScreenProps) {
 
             <ApprovalsPanel />
 
-            <Panel title={`Compare · ${project.baseline} to working copy`}>
-              {!compared ? <p className="muted">The content of {project.baseline} was not recorded, so it cannot be compared.</p> : (
+            <Panel title={project.baseline ? `Compare · ${project.baseline} to working copy` : 'Compare with the working copy'}>
+              {!project.baseline ? <p className="muted">There is no baseline to compare with yet.</p> : !compared ? <p className="muted">The content of {project.baseline} was not recorded, so it cannot be compared.</p> : (
                 <div style={{ overflowX: 'auto' }}>
                   <table className="t" style={{ minWidth: 560 }}>
                     <thead><tr><th scope="col" style={{ width: '40%' }}>Item</th><th scope="col" style={{ width: '18%' }}>Change</th><th scope="col">Fields</th></tr></thead>

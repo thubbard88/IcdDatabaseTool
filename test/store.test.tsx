@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
+import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 
 /** Stands in for the extension host. */
@@ -34,6 +35,7 @@ async function mount() {
         <button onClick={() => update((p) => ({ ...p, nextRelease: p.nextRelease + '+' }))}>other edit</button>
         <button onClick={() => resolve({ baselineLabel: 'local' })}>keep mine</button>
         <button onClick={() => update((p) => ({ ...p, baselineLabel: p.baselineLabel + '!' }))}>edit</button>
+        <button onClick={() => update((p) => ({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, latencyMs: NaN })) }))}>bad number</button>
         <button onClick={save}>save</button>
         <button onClick={cancel}>cancel</button>
         <button onClick={undo}>undo</button>
@@ -66,6 +68,20 @@ describe('store inside the extension', () => {
   const click = (name: string) => act(() => { screen.getByText(name).click(); });
   const saves = () => posted.filter((m) => m.type === 'save');
   const label = () => screen.getByTestId('label').textContent;
+
+  it('does not send off a number that would arrive as null, and names the record', async () => {
+    await mount();
+    fromHost({ type: 'project', project: sampleProject() });
+    click('bad number');
+    click('save');
+    expect(saves()).toEqual([]);
+    expect(screen.getByTestId('failed').textContent).toMatch(/Nothing was written.*signals ICD-SIG-0611, latencyMs is NaN/);
+    expect(screen.getByTestId('dirty').textContent).toBe('true');
+    click('undo');
+    click('edit');
+    click('save');
+    expect(saves()).toHaveLength(1);
+  });
 
   it('writes nothing until Save, then writes the working copy once', async () => {
     await mount();
@@ -106,10 +122,10 @@ describe('store inside the extension', () => {
     expect(saves()).toHaveLength(1);
   });
 
-  it('starts from the sample when the folder is empty and marks it stored after the first save', async () => {
+  it('starts empty when the folder is empty and marks it stored after the first save', async () => {
     await mount();
     fromHost({ type: 'project', folder: '/data/icd' });
-    expect(label()).toBe(sampleProject().baselineLabel);
+    expect(label()).toBe(emptyProject().baselineLabel);
     expect(screen.getByTestId('source').textContent).toBe('/data/icd false');
     click('edit');
     expect(screen.getByTestId('source').textContent).toBe('/data/icd false');

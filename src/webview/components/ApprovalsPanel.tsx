@@ -1,18 +1,21 @@
 import { useMemo, useState } from 'react';
-import { approvalBlocker, approvalStates, approve, askFor, removeApproval, roleProblem, stopAsking } from '../lib/approvals';
+import { approvalBlocker, approvalStates, approve, approvedRevision, askFor, removeApproval, roleProblem, stopAsking } from '../lib/approvals';
 import { candidateOf, type Candidate } from '../lib/baselines';
+import { historyProblems } from '../lib/commits';
+import { Go } from '../lib/router';
 import { useProject } from '../model/store';
-import type { ApprovalRecord } from '../model/types';
+import type { ApprovalRecord, Project } from '../model/types';
 import { Panel } from './ui';
 
 const small = { minHeight: 28, padding: '2px 10px' } as const;
-const givenBy = (r: ApprovalRecord) => <>{r.name}, {r.date.slice(0, 10)}, for <span className="mono">{r.revision}</span> <span className="mono muted">{r.checksum.slice(0, 12)}</span></>;
+const givenBy = (p: Project, r: ApprovalRecord) => <>{r.name}, {r.date.slice(0, 10)}, for {approvedRevision(p, r)} <span className="mono muted">{r.checksum.slice(0, 12)}</span></>;
 
 /** Who has approved the design as it is now, and who approved something it no longer is. */
 export function ApprovalsPanel() {
   const { project, update } = useProject();
   const states = useMemo(() => approvalStates(project), [project]);
   const blocker = useMemo(() => approvalBlocker(project), [project]);
+  const doubt = useMemo(() => historyProblems(project).length > 0, [project]);
   const [open, setOpen] = useState<{ role: string; seen: Candidate }>();
   const [name, setName] = useState('');
   const [problem, setProblem] = useState('');
@@ -29,7 +32,7 @@ export function ApprovalsPanel() {
   const record = () => {
     const result = approve(project, open!.seen, open!.role, name, new Date().toISOString());
     if (result.error) return setProblem(result.error);
-    update(() => result.project);
+    update((p) => approve(p, open!.seen, open!.role, name, new Date().toISOString()).project);
     setOpen(undefined);
   };
 
@@ -50,11 +53,11 @@ export function ApprovalsPanel() {
                     <th scope="row">{s.role}{!s.asked && <div className="muted" style={{ fontWeight: 400 }}>No longer asked for</div>}</th>
                     <td>
                       {s.current
-                        ? <><span className="ok">Approved</span> by {givenBy(s.current)}</>
+                        ? <><span className="ok">Approved</span> by {givenBy(project, s.current)}</>
                         : <span className="warn">Not approved for the design as it is now</span>}
                       {s.earlier.map((r) => (
                         <div key={r.checksum} className="muted" style={{ marginTop: 6 }}>
-                          No longer counts, because the design has changed since: {givenBy(r)}{' '}
+                          No longer counts, because the design has changed since: {givenBy(project, r)}{' '}
                           <button type="button" className="btn" style={small} aria-label={`Remove the record of ${s.role} for ${r.revision}`} onClick={() => update((p) => removeApproval(p, r))}>Remove</button>
                         </div>
                       ))}
@@ -80,6 +83,7 @@ export function ApprovalsPanel() {
             onKeyDown={(e) => { if (e.key === 'Escape') setOpen(undefined); }}
           >
             <p>{open.role}, for revision <span className="mono">{open.seen.revision}</span>, checksum <span className="mono">{open.seen.checksum.slice(0, 12)}</span>. Record it only when this person has approved exactly this.</p>
+            {doubt && <p className="warn">The history does not fully explain this design, so the revision may not describe it. The approval is for the content with this checksum. See <Go to="checks">Checks</Go>.</p>}
             <div className="row" style={{ alignItems: 'flex-end' }}>
               <label className="field"><span>Approved by</span><input type="text" autoFocus autoComplete="off" value={name} onChange={(e) => { setName(e.target.value); setProblem(''); }} /></label>
               <button type="submit" className="btn primary">Record approval</button>

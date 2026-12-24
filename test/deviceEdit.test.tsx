@@ -5,6 +5,7 @@ import { designOf } from '../src/storage/migrate';
 import { referenceProblems } from '../src/storage/validate';
 import { fieldOf, pendingItems } from '../src/webview/lib/changes';
 import { addDevice, deviceNameProblem, deviceUses, removeDevice, setDevicePower } from '../src/webview/lib/deviceEdit';
+import { emptyForm, NEW, removeDiscrete, saveDiscrete, withDevice } from '../src/webview/lib/discreteEdit';
 import { endpointsOf } from '../src/webview/lib/ports';
 import { BAR_H, CARD_H, CARD_W } from '../src/webview/lib/topology';
 import { sampleProject } from '../src/webview/model/sample';
@@ -111,11 +112,23 @@ describe('deleting a device', () => {
     open(start(), 'FCC-A');
     click('Delete FCC-A');
     const box = screen.getByRole('alertdialog', { name: 'FCC-A cannot be deleted yet' });
-    for (const text of ['It publishes FCC_ModeCmd', 'It subscribes to AirData_Status', 'Its port CAN1 is wired to CAN-A', 'Its connector J1 has 5 pins in use', 'Discrete link DISC-J4 runs from it to FCC-B']) expect(within(box).getByText(text)).toBeTruthy();
+    for (const text of ['It publishes FCC_ModeCmd', 'It subscribes to AirData_Status', 'Its port CAN1 is wired to CAN-A', 'Its connector J1 has 5 pins in use']) expect(within(box).getByText(text)).toBeTruthy();
+    expect(within(box).getByRole('link', { name: /^Discrete link DISC-J4 runs from it to FCC-B\. Deleting the link/ }).getAttribute('href')).toBe('#/discretes/DISC-J4');
     expect(within(box).getByText(/5 signals are mapped to its software/)).toBeTruthy();
     expect(within(box).queryByRole('button', { name: /Confirm/ })).toBeNull();
     const p = now.project;
     expect(removeDevice(p, 'FCC-A')).toBe(p);
+  });
+
+  it('is possible once the discrete link is deleted and nothing else refers to it', () => {
+    const q = addDevice(start(), 'WOW-1', '');
+    const form = withDevice(q, withDevice(q, emptyForm(q), 'from', 'WOW-1'), 'to', 'EICAS');
+    const pin = { connector: NEW, pin: '1' };
+    const p = saveDiscrete(q, { ...form, name: 'Weight On Wheels', activeState: 'Ground', unpoweredSource: 'Open', trueLabel: 'On ground', falseLabel: 'In air', from: { ...form.from, ...pin }, to: { ...form.to, ...pin } });
+    expect(deviceUses(p, 'WOW-1').map((u) => u.screen)).toEqual(['buses', 'connectors', 'connectors', 'discretes']);
+    const freed = removeDiscrete(p, p.discreteLinks.at(-1)!.bus);
+    expect(deviceUses(freed, 'WOW-1')).toEqual([]);
+    expect(removeDevice(freed, 'WOW-1').devices.some((d) => d.id === 'WOW-1')).toBe(false);
   });
 
   it('names pins and bus settings on other records that point at the device', () => {

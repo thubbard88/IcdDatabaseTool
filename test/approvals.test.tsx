@@ -2,10 +2,12 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { designOf } from '../src/storage/migrate';
-import { approvalBlocker, approvalStates, approve, removeApproval } from '../src/webview/lib/approvals';
+import { approvalBlocker, approvalStates, approve, approvedRevision, removeApproval } from '../src/webview/lib/approvals';
 import { candidateOf, release } from '../src/webview/lib/baselines';
 import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
-import { changeId, merge } from '../src/webview/lib/diff';
+import { historyProblems, mergeProjects } from '../src/webview/lib/commits';
+import { changeId, conflictId } from '../src/webview/lib/diff';
+import { emptyProject, isEmptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
@@ -24,6 +26,7 @@ function start(): Project {
 const describeFirst = (p: Project, description: string): Project => ({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, description })) });
 const commit = (p: Project) => commitChanges(p, pendingChanges(p).map(changeId), { message: 'why', author: 'a', date: NOW });
 const approved = (p = start()) => approve(p, candidateOf(p), ROLE, ' R. Viewer ', NOW).project;
+const approve2 = (p: Project, role: string, name: string) => approve(p, candidateOf(p), role, name, NOW).project;
 const state = (p: Project) => approvalStates(p).find((s) => s.role === ROLE)!;
 
 let now: ReturnType<typeof useProject>;
@@ -75,9 +78,71 @@ describe('an approval', () => {
   it('is kept from both sides when two people record different ones', () => {
     const p = start();
     const other = approve(p, candidateOf(p), 'Air data supplier approval', 'T. Hird', NOW).project;
-    const { merged, conflicts } = merge(p, approved(p), other);
+    const { merged, conflicts } = mergeProjects(p, approved(p), other);
     expect(conflicts).toEqual([]);
     expect(merged.approvalRecords).toHaveLength(2);
+  });
+
+  it('does not carry over to two histories combined, which nobody approved', () => {
+    const base = start();
+    const theirs = approve2(commit(describeFirst(base, 'A words')), 'Air data supplier approval', 'A');
+    const mine = approve2(commit({ ...base, signals: base.signals.map((s, i) => (i === 1 ? { ...s, description: 'B words' } : s)) }), ROLE, 'B');
+    expect([state(mine).current?.name, mine.history[0].rev, theirs.history[0].rev]).toEqual(['B', 'r119', 'r119']);
+    const { merged, conflicts } = mergeProjects(base, mine, theirs);
+    expect(conflicts).toEqual([]);
+    expect(pendingChanges(merged)).toEqual([]);
+    expect(merged.history.slice(0, 2).map((h) => h.rev)).toEqual(['r120', 'r119']);
+    // Both records are kept and neither counts.
+    expect(merged.approvalRecords).toHaveLength(2);
+    expect(approvalStates(merged).filter((s) => s.current)).toEqual([]);
+    // Both say r119, but only A's is the r119 of this history.
+    const said = (name: string) => approvedRevision(merged, merged.approvalRecords!.find((r) => r.name === name)!);
+    expect(said('A')).toBe('r119');
+    expect(said('B')).toMatch(/no commit in the history has now, called r119 then/);
+    const again = approve2(merged, ROLE, 'C');
+    expect(state(again).current).toMatchObject({ name: 'C', revision: 'r120' });
+  });
+
+  it('still counts after a merge that brings nothing new to the design', () => {
+    const base = start();
+    const theirs = { ...base, approvals: [...base.approvals, 'Safety approval'] };
+    const { merged } = mergeProjects(base, approved(base), theirs);
+    expect(state(merged).current?.name).toBe('R. Viewer');
+  });
+
+  it('asks which one holds when two people record the same approval, and never mixes the two', () => {
+    const base = start();
+    const other = approve(base, candidateOf(base), ROLE, 'T. Hird', '2026-06-07T00:00:00Z').project;
+    const { conflicts } = mergeProjects(base, approved(base), other);
+    expect(conflicts.map(conflictId)).toEqual([`approvalRecords/${ROLE}|${candidateOf(base).checksum}`]);
+    for (const side of ['local', 'disk'] as const) {
+      const { merged } = mergeProjects(base, approved(base), other, { [conflictId(conflicts[0])]: side });
+      expect(merged.approvalRecords).toEqual((side === 'local' ? approved(base) : other).approvalRecords);
+    }
+  });
+
+  it('counts by content alone while the history has an open warning', () => {
+    const p = approve2(commit(describeFirst(start(), 'new words')), ROLE, 'B');
+    // As after a Git merge settled by hand: a value came in without a commit record.
+    const signals = p.signals.map((s, i) => (i === 1 ? { ...s, description: 'slipped in' } : s));
+    const slipped: Project = { ...p, signals, committed: { ...p.committed, signals } };
+    expect(historyProblems(slipped)).not.toEqual([]);
+    expect(pendingChanges(slipped)).toEqual([]);
+    expect(state(slipped).current).toBeUndefined();
+    // An approval of what is there now counts for that, and for nothing else.
+    const again = approve2(slipped, ROLE, 'C');
+    expect(state(again).current?.name).toBe('C');
+    expect(approvedRevision(again, state(again).current!)).toMatch(/^content that no commit/);
+    expect(state({ ...again, signals: p.signals, committed: p.committed }).current?.name).toBe('B');
+    render(<ProjectProvider initial={slipped}><Baselines /></ProjectProvider>);
+    click(`Record ${ROLE}`);
+    expect(screen.getByText(/history does not fully explain this design/)).toBeTruthy();
+  });
+
+  it('is something to lose, so a project holding one is not empty', () => {
+    expect(emptyProject().approvalRecords).toEqual([]);
+    expect(isEmptyProject(emptyProject())).toBe(true);
+    expect(isEmptyProject({ ...emptyProject(), approvalRecords: approved().approvalRecords })).toBe(false);
   });
 
   it('goes into the release, together with the roles that had none', () => {

@@ -104,6 +104,14 @@ describe('the rules', () => {
     for (const bad of ['', '-1', '2.5', 'x']) expect(edit(start(), F, { payload: bad }).problems.payload).toMatch(/whole number/);
   });
 
+  it('take the limit from the bus settings, and say when they cannot be read', () => {
+    const set = (label: string, value: string, protocol: string): Project => { const p = start(); return { ...p, buses: p.buses.map((b) => (b.protocol === protocol ? { ...b, settings: [...b.settings.filter(([k]) => k !== label), [label, value]] } : b)) }; };
+    expect(edit(set('Transport', 'UDP over IPv6', 'Ethernet'), 'ICD-PHY-0307-F1', { payload: '1453' }).problems.payload).toMatch(/at most 1452/);
+    expect(edit(set('Variant', 'CAN FD', 'CAN'), F, { payload: '16' }).problems).toEqual({});
+    open(set('Variant', 'something', 'CAN'), F);
+    expect(settings().getByText(/largest payload on CAN-A is not known, because Variant cannot be read/)).toBeTruthy();
+  });
+
   it('keep layout, payload and generated code in agreement', () => {
     const p = start();
     const eth = realization(p, 'EXAMPLE-ETH-F1');

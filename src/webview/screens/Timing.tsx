@@ -16,7 +16,8 @@ import { frameSignals } from '../lib/frames';
 import { useForgetOther } from '../lib/review';
 import { list, messageById, signalById } from '../lib/routing';
 import { addSamplingMethod, DEFAULT_METHOD, methodProblem, removeSamplingMethod, samplingMethods } from '../lib/sampling';
-import { busOnly, marginText, outcomeTone, timingPaths, untimed, type TimingPath } from '../lib/timing';
+import { pathsOf } from '../lib/shared';
+import { busOnly, marginText, outcomeTone, untimed, type TimingPath } from '../lib/timing';
 import { refKey, refOf, selectPath } from '../lib/timingSelection';
 import { pathKey } from '../lib/timingWhatIf';
 import { useProject } from '../model/store';
@@ -53,7 +54,7 @@ function TimingScreen({ param, target }: ScreenProps) {
   const [reporting, setReporting] = useState(false);
   /** What is being tried in the lab, for the report to compare. */
   const [trial, setTrial] = useState<Trial>();
-  const paths = useMemo(() => timingPaths(project), [project]);
+  const paths = pathsOf(project);
   const delays = useMemo(() => receiverDelays(paths), [paths]);
   /** The path chosen here, which takes over from the link. */
   const [picked, setPicked] = useState<Target>();

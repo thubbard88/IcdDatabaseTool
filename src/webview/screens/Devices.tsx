@@ -6,7 +6,8 @@ import { NewDevice } from '../components/devices/NewDevice';
 import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { TypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
 import { Columns, ChipGroup, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
-import { errorCount, runChecks, warningCount } from '../lib/checks';
+import { errorCount, warningCount } from '../lib/checks';
+import { checksOf } from '../lib/shared';
 import { coverage, deviceMessages } from '../lib/coverage';
 import { typeFromDevice } from '../lib/interfaces';
 import { Go } from '../lib/router';
@@ -44,7 +45,7 @@ export function Devices({ param, target }: ScreenProps) {
   }
   // A finding about one port names it as "FCC-A CAN-1".
   const device = picked === undefined
-    ? deviceById(project, 'FCC-A') ?? project.devices[0]
+    ? project.devices[0]
     : deviceById(project, picked) ?? project.devices.find((d) => d.ports.some((port) => `${d.id} ${port.name}` === picked));
   const lede = 'Everything one LRU exposes: its ports, what it sends and receives, its power, and the hardware and software it is defined against.';
   const chips = <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={device?.id ?? ''} onChange={(id) => { setPicked(id); setLast(undefined); if (asking === 'delete') setAsking(undefined); }} />;
@@ -73,7 +74,7 @@ export function Devices({ param, target }: ScreenProps) {
   const id = device.id;
 
   const cov = coverage(project, id);
-  const findings = runChecks(project).findings.filter((f) => f.devices.includes(id));
+  const findings = checksOf(project).findings.filter((f) => f.devices.includes(id));
   const errors = errorCount({ findings });
   const warnings = warningCount({ findings });
   const checkTone = errors > 0 ? 'var(--error)' : warnings > 0 ? 'var(--warn)' : undefined;

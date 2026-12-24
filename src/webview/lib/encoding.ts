@@ -1,26 +1,15 @@
 import type { Bus, CodeField, CodeRange, Frame, Layout, LayoutField, Signal } from '../model/types';
 import { codeEntries } from './frames';
+import { A429_WORD_BYTES, isCanFd, payloadLimit } from './framing';
+
+export { A429_WORD_BYTES, isCanFd, payloadLimit };
 
 /** Whether frames, layouts and encodings can hold what they are said to. */
 
 const UNIT: Record<Layout['unit'], number> = { bit: 1, byte: 8 };
 export const layoutBits = (l: Layout) => l.total * UNIT[l.unit];
-const setting = (bus: Bus, label: string) => bus.settings.find(([k]) => k === label)?.[1] ?? '';
-export const isCanFd = (bus: Bus) => bus.protocol === 'CAN' && /\bFD\b/i.test(setting(bus, 'Variant'));
 
 const CAN_FD_SIZES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64];
-export const A429_WORD_BYTES = 4;
-
-/** Largest payload of one frame, or undefined when the protocol sets none. */
-export function payloadLimit(bus: Bus): { bytes: number; why: string } | undefined {
-  if (bus.protocol === 'CAN') return isCanFd(bus) ? { bytes: 64, why: 'CAN FD' } : { bytes: 8, why: 'Classic CAN' };
-  if (bus.protocol === 'ARINC 429') return { bytes: A429_WORD_BYTES, why: 'one ARINC 429 word' };
-  if (bus.protocol === 'Ethernet') {
-    const mtu = Number(/\d+/.exec(setting(bus, 'MTU').replace(/[ ,]/g, ''))?.[0] ?? 1500);
-    return { bytes: mtu - 28, why: `one UDP datagram at an MTU of ${mtu}` };
-  }
-  return undefined;
-}
 
 /** What is wrong with a frame's size and the bounds of its fields. */
 export function boundsProblems(bus: Bus, f: Frame): string[] {
@@ -129,17 +118,18 @@ export function assess(s: Signal, l: Layout, f: LayoutField, c: CodeField | unde
   const scale = c.scale ?? 1;
   if (scale === 0) return { status: 'fails', reasons: ['its scale is zero'] };
   const clashes = codeClashes(s, c);
-  if (clashes.length) return { status: 'fails', reasons: clashes };
-  if (s.type === 'bool') return { status: 'fits', reasons: [] };
+  const clashed: Assessment = { status: 'fails', reasons: clashes };
+  if (s.type === 'bool') return clashes.length ? clashed : { status: 'fits', reasons: [] };
   const range = representable(c, width);
   if (s.type === 'enum') {
+    if (clashes.length) return clashed;
     if (!s.enumValues?.length) return unassessed('its enumeration has no values');
     if (!range) return unassessed(`raw type ${c.raw} on ${width} bits is not supported`);
     const values = s.enumValues.map((v) => v.value);
     const bad = values.filter((v) => v < range.min || v > range.max);
     return bad.length ? { status: 'fails', reasons: [`value ${bad.join(', ')} is outside ${show(range.min)} to ${show(range.max)}`] } : { status: 'fits', reasons: [] };
   }
-  if (!range) return unassessed(`raw type ${c.raw} on ${width} bits is not supported`);
+  if (!range) return clashes.length ? clashed : unassessed(`raw type ${c.raw} on ${width} bits is not supported`);
   const reasons: string[] = [];
   const missing: string[] = [];
   if (s.min === undefined || s.max === undefined) missing.push('it has no numeric range');
@@ -155,6 +145,8 @@ export function assess(s: Signal, l: Layout, f: LayoutField, c: CodeField | unde
     const step = Math.max(range.step(s.min ?? 1), range.step(s.max ?? 1));
     if (step > required * (1 + 1e-9)) reasons.push(`it needs steps of ${show(required)}${unit} but each count is ${show(step)}${unit}`);
   }
+  // The range comes first: codes often clash only because the range no longer fits.
+  reasons.push(...clashes);
   if (reasons.length) return { status: 'fails', reasons };
   return missing.length ? { status: 'unassessed', reasons: missing } : { status: 'fits', reasons: [] };
 }
