@@ -652,7 +652,25 @@ export interface OldNames {
   buses: Record<string, string>;
 }
 
+/** Empty here. types/oneDoorClosed.d.ts fills it in for the check that finds whoever writes past lib/designEdits.ts. */
+export interface OneDoor {}
+/** Private, so that a copy made with a spread does not have it. */
+declare class ThroughTheDoor { private readonly mark: true }
+/** No value in it can be set. Lists stay lists, or every function that takes one would have to say that it only reads. */
+type Fixed<T> = T extends (infer X)[] ? Fixed<X>[] : T extends object ? { readonly [K in keyof T]: Fixed<T[K]> } : T;
+/**
+ * Written by lib/designEdits.ts only. In that check a value from elsewhere does not fit, and in all others this is just T.
+ * Where a whole design takes the place of another, as when a project is opened, `as Project` says so.
+ */
+export type Edited<T> = OneDoor extends { closed: true } ? Fixed<T> & ThroughTheDoor : T;
+
+/** A project put together from a whole design, before it is taken for one with `as Project`. */
+export type WholeProject = Omit<Project, keyof Design> & Design;
+
 export interface Project extends Design {
+  messages: Edited<Message[]>;
+  realizations: Edited<Realization[]>;
+  roles: Edited<Record<string, Record<string, Role>>>;
   /** Absent only on data in which some devices have no permanent ID yet. */
   oldNames?: OldNames;
   /** By collection and key: "signals/ICD-SIG-0611". Set by the extension host on every save. */

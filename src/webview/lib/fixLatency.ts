@@ -3,9 +3,10 @@ import { frameGap, invalidInputs } from './busLoad';
 import type { Finding } from './checks';
 import { signalNow } from './changeRate';
 import { partOf, plain, TERMS, type DelayPart } from './delayModel';
+import { forReading, setFrame } from './designEdits';
 import { designImpact, movedTerms, type DesignImpact } from './designImpact';
 import { receiverDelays, type ReceiverDelay } from './endToEndDelay';
-import { addressProblem, addressTwins, frameAddress, frameName, frameProblem, parseAddress, setFrameAddress, setFrame } from './frames';
+import { addressProblem, addressTwins, frameAddress, frameName, frameProblem, parseAddress, setFrameAddress } from './frames';
 import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState, type Verdict } from './guided/steps';
 import { faultSentence, invalidInput, isPositive, limitFaults } from './inputFaults';
@@ -114,7 +115,7 @@ export function candidateOf(p: Project, d: FixDraft | (Correction & { ref: PathR
 /** One path worked out again. Only its own bus has a say in it, which keeps a large project quick. */
 const again = (p: Project, ref: PathRef): ReceiverDelay | undefined => {
   const bus = p.realizations.find((r) => r.id === ref.realization)?.bus;
-  return findResult(receiverDelays(timingPaths({ ...p, realizations: p.realizations.filter((r) => r.bus === bus) })), ref);
+  return findResult(receiverDelays(timingPaths(forReading(p, { realizations: p.realizations.filter((r) => r.bus === bus) }))), ref);
 };
 
 const cures = (r: ReceiverDelay | undefined): r is ReceiverDelay => !!r && r.status !== 'overloaded' && !r.late && !r.missing.length;
@@ -180,7 +181,7 @@ function optionsIn(p: Project, r: ReceiverDelay, ref: PathRef): Options {
     // Less traffic is the only way out, as far as what the signals need allows it.
     const slower = STANDARD_RATES_HZ.filter((hz) => hz < frame.rateHz).reverse();
     for (const frameHz of slower) {
-      const next = setFrame(p, frame.id, { rateHz: frameHz });
+      const next = setFrame(p, frame.id, 'undecided', { rateHz: frameHz });
       const after = again(next, ref);
       if (!after || after.status === 'overloaded' || after.late) continue;
       add('frame', `Send the frame at ${frameHz} Hz`, next, after, { frameHz });
@@ -224,7 +225,7 @@ function optionsIn(p: Project, r: ReceiverDelay, ref: PathRef): Options {
     const helps = (after: ReceiverDelay | undefined) => !!after?.knownMs && after.knownMs.worst < r.knownMs!.worst - 1e-9;
     let any = false;
     for (const frameHz of faster) {
-      const next = setFrame(p, frame.id, { rateHz: frameHz });
+      const next = setFrame(p, frame.id, 'undecided', { rateHz: frameHz });
       const after = again(next, ref);
       any ||= helps(after);
       if (!helps(after) || !cures(after)) continue;

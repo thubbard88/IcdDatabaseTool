@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { ScreenProps } from '../App';
 import { focusHere } from '../components/useArrival';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
+import { transmit } from '../lib/designEdits';
 import { fillNote } from '../lib/fillNote';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
 import { findMessages } from '../lib/messageSearch';
@@ -276,7 +277,7 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
   const fill = useMemo(() => (bus ? fillNote(p, message.id, bus) : undefined), [p, message.id, bus]);
   const create = () => {
     if (!valid) return;
-    update((q) => ({ ...q, realizations: [...q.realizations, emptyRealization(q, message.id, bus, rateHz)] }));
+    update((q) => transmit(q, emptyRealization(q, message.id, bus, rateHz)));
     onAdded(emptyRealization(p, message.id, bus, rateHz).id);
   };
   return (

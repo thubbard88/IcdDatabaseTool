@@ -12,7 +12,7 @@ import { assumptions, runChecks } from '../src/webview/lib/checks';
 import { compareDesigns, pendingItems } from '../src/webview/lib/changes';
 import { generateHeader } from '../src/webview/lib/codegen';
 import { defaultTemplate } from '../src/webview/lib/codeTemplates';
-import { setFrame, setFrameAddress } from '../src/webview/lib/frames';
+import { setFrameAddress } from '../src/webview/lib/frames';
 import { priorityMeaning } from '../src/webview/lib/frameSettings';
 import { evaluateRoute } from '../src/webview/lib/interfaces';
 import { renderTemplate } from '../src/webview/lib/jinja';
@@ -30,6 +30,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { ADC, FCC, hardware, logical, wired as hook } from './addSignalFixture';
+import { setFrame } from './setFrame';
 
 /** A bus of each new protocol, and of a made-up one, taken through the whole program (#46). */
 

@@ -162,7 +162,7 @@ export interface ReferenceProblem {
   where: 'signals' | 'messages' | 'devices' | 'buses' | 'routing' | 'software' | 'connectors' | 'discretes' | 'analog';
 }
 
-type Design = Pick<Project, (typeof DESIGN_KEYS)[number]>;
+type Design = Pick<Project['committed'], (typeof DESIGN_KEYS)[number]>;
 
 /** Values that occur more than once, once each, in the order they come up again. */
 export function repeated(xs: string[]): string[] {

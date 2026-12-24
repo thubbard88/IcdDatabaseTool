@@ -1,4 +1,5 @@
 import type { Project, Role } from '../model/types';
+import { forReading, publish, subscribe, unsubscribe, type RoleCellId } from './designEdits';
 import { routeChanges } from './interfaces';
 import { deviceById, devicesWith, messageById } from './lookup';
 import { carrierBuses, list, plural, publishersOf, roleOf, subscribersOf } from './routing';
@@ -11,22 +12,10 @@ import { carrierBuses, list, plural, publishersOf, roleOf, subscribersOf } from 
 export const ROLES: { value: Role; label: string }[] = [{ value: '', label: 'None' }, { value: 'P', label: 'Publish' }, { value: 'S', label: 'Subscribe' }];
 export const roleLabel = (role: Role) => ROLES.find((r) => r.value === role)!.label;
 
-export interface RoleCellId {
-  messageId: string;
-  device: string;
-}
+export type { RoleCellId };
 export const cellKey = (c: RoleCellId) => `${c.messageId}/${c.device}`;
 
-function withRoles(p: Project, cells: RoleCellId[], role: Role): Project {
-  if (!cells.length) return p;
-  const roles = { ...p.roles };
-  for (const id of new Set(cells.map((c) => c.messageId))) roles[id] = { ...roles[id] };
-  for (const { messageId, device } of cells) {
-    if (role) roles[messageId][device] = role;
-    else delete roles[messageId][device];
-  }
-  return { ...p, roles };
-}
+const withRoles = (p: Project, cells: RoleCellId[], role: Role): Project => (role === 'P' ? publish : role === 'S' ? subscribe : unsubscribe)(p, cells);
 
 /** The project with this role, or the same project when nothing changes. */
 export const setRole = (p: Project, { messageId, device }: RoleCellId, role: Role): Project =>
@@ -51,7 +40,7 @@ export function consequences(p: Project, { messageId, device }: RoleCellId, role
   }
   if (role === 'P' && others.length) out.push(`${m.name} then has ${others.length + 1} publishers, ${list([...others, device])}. It needs exactly one, so Checks reports an error until one is removed.`);
   if (!out.length) return out;
-  const one = { ...p, messages: [m] };
+  const one = forReading(p, { messages: [m] });
   for (const c of routeChanges(one, setRole(one, { messageId, device }, role))) {
     if (c.receiver === device || (was === 'P' && !others.length)) continue;
     if (c.lost.length || c.gained.length) out.push(`${c.receiver} ${c.lost.length ? `no longer receives it on ${list(c.lost)}` : `also receives it on ${list(c.gained)}`}.`);

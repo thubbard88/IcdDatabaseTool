@@ -5,8 +5,9 @@ import { BNR_DATA_BITS, bnrFields, sizeBnr } from './bnr';
 import { busLoad } from './busLoad';
 import { byteOrderOf } from './byteOrder';
 import { neededStep, plainNumber } from './delivered';
+import { editTransmission, setFrame } from './designEdits';
 import { assess, boundsProblems, codeSpan, payloadLimit, representable } from './encoding';
-import { codeEntries, frameLabel, frameSignals, placeOf, setFrame } from './frames';
+import { codeEntries, frameLabel, frameSignals, placeOf } from './frames';
 import { overlaps, position, usage } from './layout';
 import { isNumeric, readNumber } from './newSignal';
 import { busByName, list, messageById, signalById } from './routing';
@@ -203,10 +204,11 @@ export function editSent(p: Project, frameId: string, signalId: string, draft: S
     }
   }
   if (Object.keys(problems).length || !Object.keys(change).length) return { project: p, problems, offers, notes, warnings: [] };
-  const q = setFrame(p, frameId, change);
+  const { rateHz, ...shared } = change;
+  const paced = rateHz === undefined ? p : setFrame(p, frameId, 'undecided', { rateHz });
+  const q = Object.keys(shared).length ? setFrame(paced, frameId, 'definition', shared) : paced;
   // An example keeps a written note about its rate, which would now be wrong.
-  const project = r.example && r.rateNote && change.rateHz !== undefined
-    ? { ...q, realizations: q.realizations.map((x) => { if (x.id !== r.id) return x; const { rateNote: _old, ...rest } = x; return rest; }) } : q;
+  const project = r.example && r.rateNote && rateHz !== undefined ? editTransmission(q, r.id, ({ rateNote: _old, ...rest }) => rest) : q;
   const load = r.example ? undefined : busLoad(project, bus);
   if (load?.over) warnings.push(`${bus.name} would be at ${load.text} of its capacity, over its ${load.ceilingPct}% limit.`);
   return { project, problems, offers, notes, warnings };

@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { applyFix, contributors, decides, diagnose, impactOf, isChosen, newFix, optionsFor, problemsByStep, rebaseFix, reviewFix, standing, type FixDraft } from '../src/webview/lib/fixLatency';
 import { busLoad } from '../src/webview/lib/busLoad';
 import { receiverDelays } from '../src/webview/lib/endToEndDelay';
-import { setFrame } from '../src/webview/lib/frames';
 import { deliveriesOf } from '../src/webview/lib/shared';
 import { timingPaths } from '../src/webview/lib/timing';
 import { refKey, refOf } from '../src/webview/lib/timingSelection';
 import { nextUnresolved, unresolvedOf } from '../src/webview/lib/unresolved';
 import type { Device, Project } from '../src/webview/model/types';
 import { CAS, fixture, overloaded, prioritised, REF, withSignal } from './timingFixture';
+import { setFrame } from './setFrame';
 
 /* Issue #140: why one delivery is late, and what of the things the model knows could mend it. */
 

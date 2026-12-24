@@ -1,9 +1,10 @@
 import type { Bus, Device, Frame, Project, Realization } from '../model/types';
 import { analogDelays, analogPaths, timedPaths } from './analogDelay';
 import { busLoad, type BusLoad, limitText } from './busLoad';
+import { setFrame } from './designEdits';
 import { isPositive } from './inputFaults';
 import { NO_SPECIFIED_DELAY, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
-import { frameName, frameSignals, setFrame } from './frames';
+import { frameName, frameSignals } from './frames';
 import { receiversOf } from './connections';
 import { busByName, carrierBuses, deviceById, list, messageById, publishersOf, roleOf, routingIssues, signalById } from './routing';
 import { methodChoice, methodLabel, setDeviceSampling } from './sampling';
@@ -30,7 +31,7 @@ export function withCandidate(p: Project, ref: PathRef, c: Candidate): Project {
   const frame = p.realizations.find((r) => r.id === ref.realization)?.frames.find((f) => f.id === ref.frame);
   const device = deviceById(p, ref.receiver);
   let next = p;
-  if (frame && c.frameHz !== undefined && c.frameHz !== frame.rateHz) next = setFrame(next, frame.id, { rateHz: c.frameHz });
+  if (frame && c.frameHz !== undefined && c.frameHz !== frame.rateHz) next = setFrame(next, frame.id, 'undecided', { rateHz: c.frameHz });
   const rateHz = c.receiverHz !== undefined && c.receiverHz !== device?.sampling?.rateHz ? c.receiverHz : undefined;
   const method = c.method !== undefined && c.method !== (device?.sampling?.method ?? '') ? c.method : undefined;
   if (device && (rateHz !== undefined || method !== undefined)) next = setDeviceSampling(next, device.id, { rateHz, method });

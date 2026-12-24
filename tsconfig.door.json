@@ -1,0 +1,6 @@
+{
+  // The sources again, with messages, realizations and roles of a project closed to all but src/webview/lib/designEdits.ts.
+  // Tests make projects of their own by hand, so they are not in it.
+  "extends": "./tsconfig.json",
+  "include": ["src", "types/oneDoor*.ts"]
+}

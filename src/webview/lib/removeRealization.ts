@@ -1,16 +1,14 @@
 import type { AnalogChannel, Frame, Message, Project, Realization } from '../model/types';
 import { channelsOf } from './analogPolicy';
 import { pathsTo, receiversOf, type Path } from './connections';
+import { editEncoding, stopTransmitting } from './designEdits';
 import { frameName, frameSignals, signalsOf } from './frames';
 import { busByName, busesOf, messageById, realizationsOf, signalById } from './routing';
 import { keepRemoved } from './usedIds';
 
 /** Taking a message off a bus, or one frame out of a realization, and what goes with it. */
 
-const without = (p: Project, r: Realization, frame?: Frame): Project => ({
-  ...p,
-  realizations: frame ? p.realizations.map((x) => (x === r ? { ...r, frames: remaining(p, r, frame) } : x)) : p.realizations.filter((x) => x !== r),
-});
+const without = (p: Project, r: Realization, frame?: Frame): Project => (frame ? editEncoding(p, r, 'undecided', () => remaining(p, r, frame)) : stopTransmitting(p, r));
 
 /**
  * The frames left once one is gone. An only frame that lists no signals is

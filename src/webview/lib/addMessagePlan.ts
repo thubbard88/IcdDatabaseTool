@@ -3,6 +3,7 @@ import type { Problem } from './guided/steps';
 import { freshId, readNumber } from './addSignal';
 import { assignmentProblems, buildAssignment, encodingBasis, fixedBytes, isBnr, isNamed, newLayout, placementOf, type Assignment, type Draft, type Encoded, type Placement } from './addSignalFrames';
 import { proposeAssignment } from './autoAssign';
+import { forReading } from './designEdits';
 import { fieldSignals } from './frameSelection';
 import { usage } from './layout';
 import { busByName, messageById, signalById } from './routing';
@@ -101,7 +102,7 @@ export function fitPlan(p: Project, messageId: string, busName: string, plan: Pl
   const emptied = (id: string) => plan.fields.some((f) => f.frameId === id) && !kept.some((f) => f.frameId === id);
   let next: Plan = { ...plan, frames: plan.frames.filter((f) => !emptied(f.id)), fields: kept };
   if (missing.length) {
-    const more = proposePlan({ ...p, messages: p.messages.map((x) => (x === m ? { ...m, signalIds: missing } : x)) }, messageId, busName, plan.realizationId);
+    const more = proposePlan(forReading(p, { messages: p.messages.map((x) => (x === m ? { ...m, signalIds: missing } : x)) }), messageId, busName, plan.realizationId);
     for (const f of more.frames) {
       const id = freeFrameId(p, next);
       next = { ...next, frames: [...next.frames, { ...f, id }], fields: [...next.fields, ...more.fields.filter((x) => x.frameId === f.id).map((x) => ({ ...x, frameId: id }))] };

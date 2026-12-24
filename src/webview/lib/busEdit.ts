@@ -1,5 +1,6 @@
 import { settled } from '../../storage/names';
 import type { Bus, Port, Project } from '../model/types';
+import { stopTransmitting } from './designEdits';
 import { busProtocols, defaultsOf, kindText, valueOf, withSetting } from './protocols';
 import { transmitterFault, transmittersOn } from './ports';
 import { nameTextProblem } from './rename';
@@ -115,5 +116,5 @@ export function busInUse(p: Project, busName: string): string[] {
 
 export function removeBus(p: Project, busName: string): Project {
   if (busInUse(p, busName).length) return p;
-  return keepRemoved(p, { ...p, buses: p.buses.filter((b) => b.name !== busName), realizations: p.realizations.filter((r) => r.bus !== busName) });
+  return keepRemoved(p, { ...stopTransmitting(p, (r) => r.bus === busName), buses: p.buses.filter((b) => b.name !== busName) });
 }

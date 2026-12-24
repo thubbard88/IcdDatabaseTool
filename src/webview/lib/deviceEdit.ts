@@ -1,6 +1,7 @@
 import { settled } from '../../storage/names';
 import type { Device, Project } from '../model/types';
 import type { ScreenId } from './checks';
+import { unsubscribeAll } from './designEdits';
 import { nameTextProblem } from './rename';
 import { list, messageById, plural, signalById } from './routing';
 import { BAR_H, CARD_H, CARD_W } from './topology';
@@ -123,10 +124,5 @@ export function deviceUses(p: Project, id: string): DeviceUse[] {
 export function removeDevice(p: Project, id: string): Project {
   if (!p.devices.some((d) => d.id === id) || deviceUses(p, id).length) return p;
   // A role that was cleared can leave an empty entry behind under the name.
-  const roles = Object.fromEntries(Object.entries(p.roles).map(([m, row]) => {
-    if (!(id in row)) return [m, row];
-    const { [id]: _gone, ...rest } = row;
-    return [m, rest];
-  }));
-  return keepRemoved(p, { ...p, devices: p.devices.filter((d) => d.id !== id), connectors: p.connectors.filter((c) => c.dev !== id), roles });
+  return keepRemoved(p, { ...unsubscribeAll(p, id), devices: p.devices.filter((d) => d.id !== id), connectors: p.connectors.filter((c) => c.dev !== id) });
 }

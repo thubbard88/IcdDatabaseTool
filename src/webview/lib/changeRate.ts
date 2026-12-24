@@ -1,10 +1,11 @@
 import type { Bus, Frame, Message, Project, Realization, Signal } from '../model/types';
 import { compareDesigns } from './changes';
 import type { Finding } from './checks';
+import { setFrame } from './designEdits';
 import { designImpact, movedTerms, type DesignImpact, type PathChange } from './designImpact';
 import { fixedFor, formOf, replacementOf } from './editSignal';
 import { changeMany } from './editSignals';
-import { frameAddress, frameName, frameSignals, setFrame } from './frames';
+import { frameAddress, frameName, frameSignals } from './frames';
 import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState, type Verdict } from './guided/steps';
 import { isPositive } from './inputFaults';
@@ -115,7 +116,7 @@ export function problemsByStep(p: Project, d: RateDraft, deep = true): Record<1 
 /** The project with the frames changed, and the required rate not. */
 const withFrames = (p: Project, d: RateDraft): Project => placesOf(p, d.signalId).places.reduce((q, x) => {
   const hz = frameHz(d, x.frame.id);
-  return hz === undefined || hz === x.frame.rateHz ? q : setFrame(q, x.frame.id, { rateHz: hz });
+  return hz === undefined || hz === x.frame.rateHz ? q : setFrame(q, x.frame.id, 'undecided', { rateHz: hz });
 }, p);
 
 /**
