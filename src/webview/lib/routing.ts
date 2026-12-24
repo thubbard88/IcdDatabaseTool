@@ -13,6 +13,12 @@ export const retiredInUse = (d: Pick<Design, 'messages' | 'signals'>): { message
 export const busByName = (p: Project, name: string) => p.buses.find((b) => b.name === name);
 export const deviceById = (p: Project, id: string) => p.devices.find((d) => d.id === id);
 
+/** The screen a bus or link is described on. Buses shows only those that carry frames. */
+export const busScreen = (p: Project, name: string): 'discretes' | 'analog' | 'buses' => {
+  const protocol = busByName(p, name)?.protocol;
+  return protocol === 'Discrete' ? 'discretes' : protocol === 'Analog' ? 'analog' : 'buses';
+};
+
 export const roleOf = (p: Project, messageId: string, device: string): Role => p.roles[messageId]?.[device] ?? '';
 
 export const isAttached = (d: Device, bus: string) => bus !== '' && d.ports.some((port) => port.bus === bus);

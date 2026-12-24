@@ -22,6 +22,7 @@ export function frameGap(p: Project, bus: Bus, r: Realization, f: Frame): 'no pa
 
 export interface LoadRow {
   message: Message;
+  /** Every device that publishes it, not only the first: with several, the wrong one would be named. "None" without any. */
   publisher: string;
   rate: string;
   wire: string;
@@ -58,6 +59,7 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
   const rate = unassessed ? 0 : bus.bitRate ?? 0;
   const gaps = new Map<string, string[]>();
   const rows: LoadRow[] = [];
+  const publishers = new Set<string>();
   let frames = 0;
   let wordsPerSecond = 0;
   for (const r of realizationsOn(p, bus.name)) {
@@ -77,9 +79,11 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
     if (bus.protocol === 'ARINC 429') wire = `${plural(r.frames.length, 'label')}, 32 bits each`;
     else if (bus.protocol === 'Ethernet') wire = `${first.payloadBytes ?? 0}-byte payload${unassessed ? '' : `, ${frameBits(bus, first) / 8} on wire`}`;
     else wire = `${plural(first.payloadBytes ?? 0, 'byte')}${unassessed ? '' : `, ${frameBits(bus, first)} bits`}`;
+    const senders = publishersOf(p, message);
+    for (const d of senders) publishers.add(d);
     rows.push({
       message,
-      publisher: publishersOf(p, message)[0] ?? 'None',
+      publisher: list(senders) || 'None',
       rate: lo === hi ? hz(lo) : `${lo} to ${hi} Hz by label`,
       wire,
       bitsPerSecond: bps,
@@ -88,7 +92,6 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
   }
   const bitsPerSecond = rows.reduce((sum, r) => sum + r.bitsPerSecond, 0);
   const pct = rate ? (bitsPerSecond / rate) * 100 : 0;
-  const publishers = new Set(rows.map((r) => r.publisher)).size;
 
   const ceilingPct = Math.min(bus.loadLimitPct ?? 100, 100);
 
@@ -103,7 +106,7 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
   if (rows.length) {
     basis = bus.protocol === 'ARINC 429'
       ? `${plural(rows.length, 'message')}, ${plural(frames, 'label')}`
-      : `${plural(rows.length, 'message')} from ${plural(publishers, 'publisher')}`;
+      : `${plural(rows.length, 'message')} from ${plural(publishers.size, 'publisher')}`;
   }
 
   const understated = [...gaps].map(([gap, ids]) => `${list(ids)} ${ids.length === 1 ? 'has' : 'have'} a frame with ${gap}`).join('; ') || undefined;

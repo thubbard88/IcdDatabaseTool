@@ -12,7 +12,7 @@ import type { Project, Role } from '../model/types';
 const LEDE =
   'Each row is a logical message, each column a device. Click a cell to cycle through none, publish and subscribe. ' +
   'Under each role is the bus that carries the message to that device. A publisher lists every bus it sends the message on. ' +
-  'The status below a subscription says whether hardware and wiring deliver it. Press it to see why. Setting a role never wires anything.';
+  'The status below a subscription says whether hardware and wiring deliver it. Press it to see why. Setting a role never wires anything: Topology shows what is still to be wired as a dashed line.';
 
 const WORD: Record<Role, string> = { '': 'no role', P: 'publishes', S: 'subscribes' };
 const LABEL: Record<Role, string> = { '': '–', P: 'PUB', S: 'SUB' };
@@ -54,6 +54,23 @@ export function openTarget(p: Project, param: string | undefined, target: Target
   const pubs = publishersOf(p, m);
   const device = receiver ?? publisher ?? (!target.receiver && !target.publisher && pubs.length === 1 ? pubs[0] : undefined);
   return { at: { messageId: m.id, ...(device ? { device } : {}), ...(realization ? { realization: realization.id } : {}) }, notes };
+}
+
+/** Says what a role just set does and does not do, with the way to the drawing and to the ports. */
+function AfterRole({ project: p, messageId, device }: { project: Project; messageId: string; device: string }) {
+  const m = messageById(p, messageId);
+  if (!m || !deviceById(p, device)) return null;
+  const role = roleOf(p, messageId, device);
+  if (!role) return <p className="callout">{device} has no role in {m.name} now.</p>;
+  const buses = carrierBuses(p, messageId, device);
+  return (
+    <p className={`callout${buses.length ? '' : ' warn'}`}>
+      {device} now {role === 'P' ? 'publishes' : 'subscribes to'} {m.name}.{' '}
+      {buses.length ? `${role === 'P' ? 'It can send it' : 'It receives it'} on ${list(buses)}.` : `No wiring carries it ${role === 'P' ? 'from' : 'to'} ${device} yet, because a role wires nothing.`}{' '}
+      <Go to="topology" param={m.id} target={role === 'P' ? { publisher: device } : { receiver: device }}>Show on Topology</Go>
+      {!buses.length && <> · <Go to="devices" param={device}>Wire the ports of {device}</Go></>}
+    </p>
+  );
 }
 
 export function Routing({ param, target }: ScreenProps) {
@@ -111,7 +128,10 @@ export function Routing({ param, target }: ScreenProps) {
       (!openOnly || flagged.has(m.id)),
   );
 
+  /** The role set last, for as long as this screen is open: what it leads to is worked out from the project as it is now. */
+  const [changed, setChanged] = useState<{ messageId: string; device: string }>();
   const cycle = (messageId: string, deviceId: string) => {
+    setChanged({ messageId, device: deviceId });
     // What a link said about a role may no longer be so.
     if (notes.length) setOpened({ at, notes: [] });
     update((p) => {
@@ -135,6 +155,7 @@ export function Routing({ param, target }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Publish / subscribe matrix" lede={LEDE}>
+        <Go to="topology" style={{ fontSize: 14 }}>See it on Topology</Go>
         <div style={{ display: 'flex', gap: 18, fontSize: 13, alignItems: 'center' }}>
           <div className="row">
             <span className="mono" style={{ padding: '2px 8px', borderRadius: 3, background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 500 }}>PUB</span>
@@ -148,6 +169,7 @@ export function Routing({ param, target }: ScreenProps) {
       </PageHead>
 
       {target?.finding && <p style={{ fontSize: 13 }}><Go to="checks" target={{ finding: target.finding }}>Back to the finding</Go></p>}
+      <div role="status">{changed && <AfterRole project={project} {...changed} />}</div>
       {!at && notes.map((n) => <p key={n} className="callout warn" role="status">{n}</p>)}
 
       <div className="cols">

@@ -1,17 +1,24 @@
-import { useId, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { ScreenProps } from '../App';
+import { FlowPanel } from '../components/topology/FlowPanel';
+import { RolesPanel } from '../components/topology/RolesPanel';
+import '../components/topology/topology.css';
 import { Page, PageHead } from '../components/ui';
 import { useProject } from '../model/store';
+import { boundsWith, curveD, flowLines, flowsOf, isOpen, type Flow } from '../lib/flows';
 import { Go } from '../lib/router';
-import { devicesOn, list, plural } from '../lib/routing';
+import { busByName, busScreen, deviceById, devicesOn, list, messageById, plural, publishersOf, roleOf, subscribersOf } from '../lib/routing';
 import { BAR_H, CARD_H, CARD_W, LABEL_H, pathD, topology, type BusEntry } from '../lib/topology';
 
-const LEDE = 'How the LRUs are wired. Bars are shared buses; arrows are single-transmitter links.';
-const NOTE = 'Select a device or bus to list the messages it carries.';
+const LEDE = 'How the LRUs are wired. Bars are shared buses; arrows are single-transmitter links. A role set on Routing wires nothing: until wiring delivers it, it shows here as a dashed line of its own.';
+const NOTE = 'Select a device or bus to open its page, or a dashed line to list its messages below.';
+/** The drawing shrinks to fit the panel down to this, where its text is still readable. Below it, it scrolls. */
+const SMALLEST = 0.75;
 
 /** Buses switched off, kept while the panel is open so the choice survives a visit to another screen. */
 let rememberedHidden: ReadonlySet<string> = new Set();
 let rememberedOnlyConnected = false;
+let rememberedFlows = true;
 
 const selectedRing: CSSProperties = { outline: '2px solid var(--text)', outlineOffset: 3 };
 
@@ -22,11 +29,31 @@ function describe(e: BusEntry): string {
   return `${e.kind}.${draft} ${e.shape === 'bar' ? 'Shared by' : 'Attached to'} ${list(e.devices)}.`;
 }
 
-export function Topology({ param }: ScreenProps) {
+/** Width there is for the drawing. 0 until it is measured. */
+function useRoom(): [number, (el: HTMLElement | null) => (() => void) | undefined] {
+  const [room, setRoom] = useState(0);
+  const measure = useCallback((el: HTMLElement | null) => {
+    if (!el) return undefined;
+    setRoom(el.clientWidth);
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const watch = new ResizeObserver(() => setRoom(el.clientWidth));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return [room, measure];
+}
+
+export function Topology({ param, target }: ScreenProps) {
   const { project } = useProject();
   const [hidden, setHiddenState] = useState(rememberedHidden);
   const [onlyConnected, setOnlyConnectedState] = useState(rememberedOnlyConnected);
   const setHidden = (next: ReadonlySet<string>) => { rememberedHidden = next; setHiddenState(next); };
+  const [showFlows, setShowFlowsState] = useState(rememberedFlows);
+  const setShowFlows = (next: boolean) => { rememberedFlows = next; setShowFlowsState(next); };
+  /** The dashed line whose messages are listed. */
+  const [pair, setPair] = useState<{ from: string; to: string }>();
+  const flowHeading = useRef<HTMLSpanElement>(null);
+  const [room, measure] = useRoom();
   const setOnlyConnected = (next: boolean) => { rememberedOnlyConnected = next; setOnlyConnectedState(next); };
 
   const all = project.buses.map((x) => x.name);
@@ -38,7 +65,29 @@ export function Topology({ param }: ScreenProps) {
     setHidden(next);
   };
   const g = topology(project, { buses: visible, onlyConnected });
-  const b = g.bounds;
+
+  // A link from Routing names a message, and only that one is then shown.
+  const message = param !== undefined && !deviceById(project, param) && !busByName(project, param) ? messageById(project, param) : undefined;
+  const unknown = param !== undefined && !message && !deviceById(project, param) && !busByName(project, param);
+  const flows = useMemo(() => flowsOf(project), [project]);
+  const open = flows.filter(isOpen);
+  const about = message && flows.filter((f) => f.message.id === message.id);
+  const carrying = new Set(about?.flatMap((f) => f.buses));
+  // Room is kept for every line, so that nothing moves when they are switched on and off.
+  const b = boundsWith(g.bounds, flowLines(topology(project), flows));
+  const lines = message || showFlows ? flowLines(g, about ?? flows) : [];
+  const marked = (f: Flow) => !!target && (!!target.publisher || !!target.receiver) && (!target.publisher || f.publisher === target.publisher) && (!target.receiver || f.receiver === target.receiver);
+  const picked = pair && lines.find((l) => l.from === pair.from && l.to === pair.to);
+  useEffect(() => { setPair(undefined); }, [param, target]);
+  useEffect(() => { if (pair) flowHeading.current?.focus(); }, [pair]);
+  const roles = (id: string) => {
+    const n = (role: 'P' | 'S') => project.messages.filter((m) => roleOf(project, m.id, id) === role).length;
+    return `Publishes ${n('P')}, subscribes to ${n('S')}`;
+  };
+
+  const scale = room ? Math.max(SMALLEST, Math.min(1, room / b.w)) : 1;
+  const wider = room > 0 && b.w * scale > room + 1;
+  const ringed = (bus: string) => param === bus || carrying.has(bus);
   const uid = useId().replace(/:/g, '');
   const arrowColors = [...new Set(g.lines.filter((l) => l.arrow).map((l) => l.color))];
   const markerId = (color: string) => `${uid}-arrow-${arrowColors.indexOf(color)}`;
@@ -47,8 +96,21 @@ export function Topology({ param }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Device connectivity" lede={LEDE}>
+        <Go to="routing" style={{ fontSize: 14 }}>Set roles on Routing</Go>
         <Go to="messages" style={{ fontSize: 14 }}>Open message editor</Go>
       </PageHead>
+
+      {unknown && <p className="callout warn" role="alert">{param} is not a device, bus or message in this project. The whole drawing is shown.</p>}
+      {message && (
+        <div className="callout row" role="group" aria-label="Message shown" style={{ justifyContent: 'space-between' }}>
+          <span>
+            Showing <b>{message.name}</b>, published by {list(publishersOf(project, message)) || 'nobody'} and subscribed to by {list(subscribersOf(project, message)) || 'nobody'}.
+            {carrying.size > 0 && ` ${list([...carrying])}, outlined, ${carrying.size === 1 ? 'delivers' : 'deliver'} it.`}
+            {about!.some(isOpen) && ' A dashed line is a route that no wiring delivers yet.'}
+          </span>
+          <Go to="topology" className="btn">Show every message</Go>
+        </div>
+      )}
 
       <section className="panel" aria-labelledby={`${uid}-show`}>
         <div className="panel-head">
@@ -92,10 +154,21 @@ export function Topology({ param }: ScreenProps) {
           <input type="checkbox" checked={onlyConnected} onChange={(e) => setOnlyConnected(e.target.checked)} />
           Hide devices that are on none of the buses shown
         </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13 }}>
+          <input type="checkbox" checked={!!message || showFlows} disabled={!!message} onChange={(e) => { setShowFlows(e.target.checked); setPair(undefined); }} />
+          Show messages that no wiring delivers yet ({plural(open.length, 'route')})
+        </label>
       </section>
 
-      {project.devices.length + all.length > 0 && <><div className="scroll-x" role="region" aria-label="Connectivity diagram, scrolls horizontally" tabIndex={0}>
-        <div data-testid="topology-canvas" style={{ position: 'relative', width: b.w, height: b.h, fontSize: 16 }}>
+      {project.devices.length + all.length > 0 && <>
+      <div className="topo-key secondary">
+        <span><svg aria-hidden="true" width="36" height="8"><path d="M0 4H36" stroke="var(--text-2)" strokeWidth="2" /></svg>Wiring, in the colour of its bus</span>
+        <span><svg aria-hidden="true" width="36" height="8"><path d="M0 4H36" stroke="var(--error)" strokeWidth="2" strokeDasharray="10 4 2 4" /></svg>Set on Routing, not delivered by any wiring</span>
+        {wider && <span className="warn">The drawing is wider than this panel. Scroll it sideways to see the rest.</span>}
+      </div>
+      <div ref={measure} className={`topo-scroll${wider ? ' wider' : ''}`} role="region" aria-label="Connectivity diagram, scrolls horizontally" tabIndex={0}>
+        <div style={{ width: Math.floor(b.w * scale), height: Math.ceil(b.h * scale), overflow: 'hidden' }}>
+        <div data-testid="topology-canvas" style={{ position: 'relative', width: b.w, height: b.h, fontSize: 16, ...(scale < 1 ? { transform: `scale(${scale})`, transformOrigin: '0 0' } : {}) }}>
           <svg
             aria-hidden="true"
             width={b.w}
@@ -124,6 +197,40 @@ export function Topology({ param }: ScreenProps) {
             ))}
           </svg>
 
+          {g.boxes.map((x) => (
+            <div
+              key={x.bus}
+              style={{
+                ...at(x.x, x.y), width: x.w, height: BAR_H, boxSizing: 'border-box', padding: '0 16px',
+                display: 'flex', alignItems: 'center', background: x.fill,
+                border: `1px ${x.kind === 'stub' ? 'dashed' : 'solid'} ${x.color}`, borderRadius: 4, fontSize: 14,
+                ...(ringed(x.bus) ? selectedRing : {}),
+              }}
+            >
+              <span>
+                <Go to={busScreen(project, x.bus)} param={x.bus} aria-current={param === x.bus ? 'true' : undefined} style={{ color: 'inherit', fontWeight: 700 }}>{x.bus}</Go>
+                {' · '}{x.summary}
+              </span>
+            </div>
+          ))}
+
+          {lines.length > 0 && (
+            <svg
+              aria-hidden="true" width={b.w} height={b.h} viewBox={`${b.x} ${b.y} ${b.w} ${b.h}`}
+              style={{ position: 'absolute', left: 0, top: 0, fill: 'none', strokeWidth: 2, pointerEvents: 'none' }}
+            >
+              <defs>
+                <marker id={`${uid}-flow`} orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" style={{ fill: 'var(--error)' }} stroke="none" /></marker>
+              </defs>
+              {lines.map((l) => (
+                <path
+                  key={`${l.from}/${l.to}`} data-flow={`${l.from} to ${l.to}`} d={curveD(l.curve)} strokeDasharray="10 4 2 4"
+                  style={{ stroke: 'var(--error)', strokeWidth: l === picked ? 4 : 2 }} markerEnd={`url(#${uid}-flow)`}
+                />
+              ))}
+            </svg>
+          )}
+
           {g.cards.map((c) => (
             <Go
               key={c.id}
@@ -138,52 +245,61 @@ export function Topology({ param }: ScreenProps) {
                 ...(param === c.id ? selectedRing : {}),
               }}
             >
-              <span><b>{c.id}</b><br /><span style={{ fontSize: 14, color: 'var(--text-2)' }}>{c.title}</span></span>
+              <span><b>{c.id}</b><br /><span style={{ fontSize: 14, color: 'var(--text-2)' }}>{c.title}</span><br /><span style={{ fontSize: 12, color: 'var(--muted)' }}>{roles(c.id)}</span></span>
             </Go>
-          ))}
-
-          {g.boxes.map((x) => (
-            <div
-              key={x.bus}
-              style={{
-                ...at(x.x, x.y), width: x.w, height: BAR_H, boxSizing: 'border-box', padding: '0 16px',
-                display: 'flex', alignItems: 'center', background: x.fill,
-                border: `1px ${x.kind === 'stub' ? 'dashed' : 'solid'} ${x.color}`, borderRadius: 4, fontSize: 14,
-                ...(param === x.bus ? selectedRing : {}),
-              }}
-            >
-              <span>
-                <Go to="buses" param={x.bus} aria-current={param === x.bus ? 'true' : undefined} style={{ color: 'inherit', fontWeight: 700 }}>{x.bus}</Go>
-                {' · '}{x.summary}
-              </span>
-            </div>
           ))}
 
           {g.labels.map((l) => (
             <Go
               key={l.bus}
-              to="buses"
+              to={busScreen(project, l.bus)}
               param={l.bus}
               aria-current={param === l.bus ? 'true' : undefined}
               style={{
                 ...at(l.x, l.y), width: l.w, textAlign: 'center', fontSize: 13, lineHeight: `${LABEL_H}px`,
-                color: l.color, textDecoration: 'none', ...(param === l.bus ? selectedRing : {}),
+                color: l.color, textDecoration: 'none', ...(ringed(l.bus) ? selectedRing : {}),
               }}
             >
               {l.text}
             </Go>
           ))}
+
+          {lines.map((l) => (
+            <button
+              key={`${l.from}/${l.to}`} type="button" className="topo-flow" aria-pressed={l === picked}
+              aria-label={`${l.from} to ${l.to}: ${list(l.flows.map((f) => f.message.name))} not delivered`} title={list(l.flows.map((f) => f.message.name))}
+              style={{ left: l.label.x - b.x, top: l.label.y - b.y, width: l.label.w, height: l.label.h }}
+              onClick={() => setPair(l === picked ? undefined : { from: l.from, to: l.to })}
+            >
+              {l.flows.length} not delivered
+            </button>
+          ))}
+        </div>
         </div>
       </div>
 
       <p style={{ fontSize: 13, lineHeight: '20px', color: 'var(--muted)', margin: 0 }}>{NOTE}</p></>}
 
+      {project.messages.length > 0 && project.devices.length > 0 && (
+        <>
+          <FlowPanel
+            project={project} all={flows} headingRef={flowHeading} marked={marked}
+            title={picked ? `Not delivered from ${picked.from} to ${picked.to}` : message ? `Routes of ${message.name}` : 'On Routing, not delivered yet'}
+            flows={picked ? picked.flows : about ?? open}
+            empty={message ? 'It needs a publisher and a subscriber on Routing before there is a route.' : flows.length ? 'Wiring delivers every message to every device that subscribes to it.' : 'No message has both a publisher and a subscriber on Routing yet.'}
+            onAll={picked ? () => setPair(undefined) : undefined}
+          />
+          <RolesPanel project={project} devices={project.devices.filter((d) => g.cards.some((c) => c.id === d.id))} buses={project.buses.filter((x) => visible.has(x.name))} flows={flows} selected={param} />
+        </>
+      )}
+
       <section className="sr-only" aria-labelledby={`${uid}-alt`}>
         <h2 id={`${uid}-alt`}>Buses and attached devices</h2>
         <ul data-testid="topology-text">
           {g.entries.map((e) => (
-            <li key={e.bus}><Go to="buses" param={e.bus}>{e.bus}</Go>: {describe(e)}</li>
+            <li key={e.bus}><Go to={busScreen(project, e.bus)} param={e.bus}>{e.bus}</Go>: {describe(e)}</li>
           ))}
+          {lines.map((l) => <li key={`${l.from}/${l.to}`}>{l.from} to {l.to}: {list(l.flows.map((f) => f.message.name))}, not delivered by any wiring.</li>)}
         </ul>
       </section>
     </Page>
