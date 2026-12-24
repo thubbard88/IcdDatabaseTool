@@ -20,6 +20,8 @@ export interface Plan {
   rows: PreviewRow[];
   conflicts: PreviewConflict[];
   notes: PreviewNote[];
+  /** New revisions that come in as released, and by whom the file says. */
+  released: { name: string; by: string }[];
   /** What the project has and the file does not. */
   kept: string[];
   /** Why the outcome could not be stored. There should be none: every value was checked before. */
@@ -33,7 +35,7 @@ export const planImport = (p: Project, rows: FileRow[], choices: Choices): Plan 
   for (const step of [subsystems, signals, types, definitions, interfaces, buses, lrus, ports, messages, members, requirements, routing, software, transmissions, frames, paths, analog, connectors, discretes]) step(pl);
   const project = settled(p, pl.q);
   const wrong = project === p ? undefined : releasedChange(recordsBehind(p), recordsBehind(p), recordsBehind(project));
-  return { project, rows: pl.rows, conflicts: pl.conflicts, notes: pl.notes, kept: pl.kept, faults: [...pl.faults, ...(wrong ? [wrong] : []), ...(project === p ? [] : storeProblems(project))] };
+  return { project, rows: pl.rows, conflicts: pl.conflicts, notes: pl.notes, released: pl.released, kept: pl.kept, faults: [...pl.faults, ...(wrong ? [wrong] : []), ...(project === p ? [] : storeProblems(project))] };
 });
 
 /** The project itself when nothing in it changed, so that no Undo step is made of an import that does nothing. Records are worked out for a project that has none yet, which is no change. */

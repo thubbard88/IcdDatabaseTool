@@ -52,6 +52,8 @@ export class Planner {
   readonly rows: PreviewRow[] = [];
   readonly conflicts: PreviewConflict[] = [];
   readonly notes: PreviewNote[] = [];
+  /** New revisions that come in as released, and by whom the file says. */
+  readonly released: { name: string; by: string }[] = [];
   readonly kept: string[] = [];
   /** Why an edit of the records was refused. There should be none, as with the faults of a plan. */
   readonly faults: string[] = [];

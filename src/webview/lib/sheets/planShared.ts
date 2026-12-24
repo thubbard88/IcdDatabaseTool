@@ -142,13 +142,18 @@ class Revisions<R extends (DefinitionRevision | InterfaceRevision)> {
       if (state && 'bad' in state) pl.unread(r, columnOf(sheet, 'state'), state.text, state.bad, `It is ${w.now.state}.`);
       const says = pl.value<string>(r, 'state');
       if (w.now.state === 'released' && says === 'working') r.details.push({ text: 'It is released in the project, and stays so.' });
-      if (w.now.state === 'working' && says === 'released') {
+      if (w.was?.state === 'working' && says === 'released') {
+        // To release is what a person does, in the workbench.
+        const text = `stays working: release it on ${sheet === 'definitions' ? 'Messages, at its message definition' : 'Devices, under Interfaces'}, with your name`;
+        r.details.push({ text: `The file has it as released. It ${text}.` });
+        pl.notes.push({ what: 'Revisions that stay working', place: r.place, text: `${name} ${text}.` });
+      } else if (w.now.state === 'working' && says === 'released') {
         const [checksum, by, date] = [pl.text(r, 'checksum'), pl.text(r, 'releasedBy') ?? '', pl.text(r, 'releasedOn') ?? ''];
         // A cell cannot tell a text that is empty from one that is not there.
         const forms = [w.now, { ...w.now, description: '' }] as R[];
         const is = checksum === undefined || !final(w.now) ? undefined : forms.find((x) => revisionSum(x) === checksum);
-        if (is) { w.now = { ...is, state: 'released', released: { by, date, checksum: checksum! } }; w.row.changed = true; if (w.was) r.details.push({ text: `State: Working → Released${by ? `, by ${by}` : ''}` }); }
-        else pl.notes.push({ what: 'Revisions that are not taken as released', place: r.place, text: `${name}: ${checksum === undefined ? 'the file has no checksum for it' : !final(w.now) ? 'a message definition that it names is not released' : 'its content is not what the checksum was made for'}. ${w.was ? 'It stays' : 'It is added as'} a working revision. Compare it and release it in the workbench.` });
+        if (is) { w.now = { ...is, state: 'released', released: { by, date, checksum: checksum! } }; pl.released.push({ name, by }); }
+        else pl.notes.push({ what: 'Revisions that are not taken as released', place: r.place, text: `${name}: ${checksum === undefined ? 'the file has no checksum for it' : !final(w.now) ? 'a message definition that it names is not released' : 'its content is not what the checksum was made for'}. It is added as a working revision. Compare it and release it in the workbench.` });
       }
       pl.tell(r, !w.was ? 'new' : w.row.changed ? 'changed' : 'same', name, w.now.id);
     }

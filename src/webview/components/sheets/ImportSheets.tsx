@@ -1,14 +1,17 @@
 import { useMemo } from 'react';
 import { applyImport, importProblems, importStates, planOf, reviewImport, type SheetDraft, type StepId } from '../../lib/sheets/draft';
+import type { Plan } from '../../lib/sheets/plan';
 import { sheetGuide } from '../../lib/sheets/session';
 import type { Session } from '../../lib/guided/session';
 import type { Problem } from '../../lib/guided/steps';
+import { plural } from '../../lib/routing';
 import { navigate, type Target } from '../../lib/router';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { PreviewConflicts, PreviewCounts, PreviewKept, PreviewNotes, PreviewRows } from '../guided/ImportPreview';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
+import { Panel } from '../ui';
 import { ColumnsStep } from './ColumnsStep';
 import { FilesStep } from './FilesStep';
 
@@ -54,6 +57,7 @@ function Workflow({ session: s }: { session: Session<SheetDraft, StepId> }) {
             <div className="as-body two">
               <div className="as-main">
                 <PreviewCounts rows={review.plan.rows} />
+                <ComeReleased released={review.plan.released} />
                 <PreviewNotes notes={review.plan.notes} none={NONE_LEFT} />
                 <FindingsPanel review={review} accepted={accepted} onAccept={(x) => sheetGuide.patch({ accepted: x })} onStep={go} />
               </div>
@@ -72,11 +76,24 @@ function CompareStep({ base, draft, edit, problems }: StepProps) {
   return (
     <div className="as-main">
       <PreviewCounts rows={plan.rows} />
+      <ComeReleased released={plan.released} />
       <PreviewConflicts conflicts={plan.conflicts} kinds={CONFLICTS} problems={problems} onAnswer={(keys, value) => edit((d) => ({ ...d, answers: { ...d.answers, ...Object.fromEntries(keys.map((k) => [k, value])) } }))} />
       <PreviewRows title="Rows of the file" rows={plan.rows} without={draft.without} onTake={(key, on) => edit((d) => ({ ...d, without: on ? d.without.filter((k) => k !== key) : [...d.without, key] }))} />
       <PreviewKept kept={plan.kept} />
       <PreviewNotes notes={plan.notes} none={NONE_LEFT} />
     </div>
+  );
+}
+
+/** Said by itself, as nobody can edit them after the import. */
+function ComeReleased({ released }: { released: Plan['released'] }) {
+  if (!released.length) return null;
+  const one = released.length === 1;
+  return (
+    <Panel title="Revisions that come in as released" note={String(released.length)}>
+      <p><strong>{plural(released.length, 'new revision')} {one ? 'comes' : 'come'} in as released.</strong> {one ? 'It is not in the project yet, and its content is' : 'They are not in the project yet, and their content is'} the one that was released. {one ? 'It' : 'They'} cannot be edited after the import. The names are what the file says, and are not verified.</p>
+      <ul className="as-list">{released.map((x, i) => <li key={i} style={{ overflowWrap: 'anywhere' }}>{x.name}{x.by && `, released by ${x.by}`}</li>)}</ul>
+    </Panel>
   );
 }
 

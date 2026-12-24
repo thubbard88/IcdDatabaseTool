@@ -137,6 +137,7 @@ function grows(a: unknown, b: unknown): boolean {
   if (a && b && typeof a === 'object' && typeof b === 'object') return Object.entries(a).every(([k, v]) => v === undefined || (Object.hasOwn(b, k) && grows(v, (b as Record<string, unknown>)[k])));
   return b !== undefined && (b !== '' || a === '');
 }
+const revisionsOf = (d: InstanceDesign) => [...d.definitions.flatMap((x) => x.revisions), ...d.interfaces.flatMap((x) => x.revisions)];
 const names = (d: InstanceDesign) => JSON.stringify(d.devices.map((x) => [x.id, x.name]));
 
 describe('an edited project', () => {
@@ -155,7 +156,11 @@ describe('an edited project', () => {
         const [a, b] = [heldOf(project(before)).why, heldOf(project(next)).why];
         // One that has a definition of its own again says no revision, and an empty cell says nothing.
         const held = [...a.keys()].every((id) => b.has(id));
-        if (held && whole(next) && grows(before, next) && names({ ...next, devices: next.devices.slice(0, before.devices.length) }) === names(before)) { if (next !== d) edits++; d = next; }
+        // Nor does a file release what the project has as working.
+        const working = revisionsOf(before).filter((r) => r.state === 'working').every((r) => revisionsOf(next).find((x) => x.id === r.id)?.state === 'working');
+        // Two LRUs never have one name in a form.
+        const apart = new Set(next.devices.map((x) => x.name.toLowerCase())).size === next.devices.length;
+        if (held && working && apart && whole(next) && grows(before, next) && names({ ...next, devices: next.devices.slice(0, before.devices.length) }) === names(before)) { if (next !== d) edits++; d = next; }
       }
       const [p, q] = [project(before), project(d)];
       const files = await csv(sheetsOf(q));
@@ -225,6 +230,29 @@ describe('a released revision', () => {
     expect(got.notes.filter((n) => n.what === 'Revisions that are not taken as released').map((n) => n.text)).toEqual([
       expect.stringContaining('its content is not what the checksum was made for'), expect.stringContaining('a message definition that it names is not released'), expect.stringContaining('a message definition that it names is not released'),
     ]);
+  });
+  it('is told by itself when it is new and comes in as released', async () => {
+    const files = await book(sheetsOf(example));
+    expect(plan(emptyProject(), files).released.map((x) => x.name)).toEqual(['AirData_Status 1.2', `${adc.name} ${adc.label}`, `${fcc.name} ${fcc.label}`]);
+    expect(plan(example, files).released).toEqual([]);
+  });
+  it('is not made of a working one that the project has, however well the checksum fits', async () => {
+    // The same revisions, before somebody releases them.
+    const d = copy(keptDesign(example));
+    for (const r of [...d.definitions.flatMap((x) => x.revisions), ...d.interfaces.flatMap((x) => x.revisions)]) { r.state = 'working'; delete r.released; }
+    d.definitions[0].revisions[0].encodings[0].frames[0].rateHz = 20;
+    const p = project(d);
+    const got = plan(p, await book(sheetsOf(example)));
+    expect(got).toMatchObject({ released: [], faults: [], conflicts: [] });
+    const now = keptDesign(got.project);
+    expect([...now.definitions.flatMap((x) => x.revisions), ...now.interfaces.flatMap((x) => x.revisions)].map((r) => [r.state, r.released])).toEqual([['working', undefined], ['working', undefined], ['working', undefined]]);
+    // The content is taken like any other.
+    expect(now.definitions[0].revisions[0]).toEqual({ ...air, state: 'working', released: undefined });
+    expect(got.notes.map((n) => [n.what, n.text])).toEqual([
+      ['Revisions that stay working', 'AirData_Status 1.2 stays working: release it on Messages, at its message definition, with your name.'],
+      ...[adc, fcc].map((r) => ['Revisions that stay working', `${r.name} ${r.label} stays working: release it on Devices, under Interfaces, with your name.`]),
+    ]);
+    expect(texts(got).filter((x) => x.includes('stays working: release it on'))).toHaveLength(3);
   });
   it('is not made by a file that only says so', async () => {
     const got = await planCsv(sample, { Message_definitions: 'Name,Revision,Subsystem,State,Released by\nBrand_New,1.0,Air data,Released,Me' });
