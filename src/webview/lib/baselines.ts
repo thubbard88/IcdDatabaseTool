@@ -2,6 +2,7 @@ import { version } from '../../../package.json';
 import type { Baseline, Design, Project } from '../model/types';
 import { designAt, pendingChanges } from './changes';
 import { runChecks } from './checks';
+import { checksOf } from './shared';
 import { sortFindings, tally } from './dispositions';
 import { plural } from './routing';
 import { checksum } from './sha256';
@@ -21,7 +22,7 @@ export const candidateOf = (p: Project): Candidate => ({ revision: p.history[0]?
 /** What stands in the way of releasing the project as it is now. */
 export function releaseBlockers(p: Project): string[] {
   const pending = pendingChanges(p).length;
-  const { errors } = tally(sortFindings(runChecks(p), p.dispositions));
+  const { errors } = tally(sortFindings(checksOf(p), p.dispositions));
   return [...(errors ? [plural(errors, 'error')] : []), ...(pending ? [plural(pending, 'uncommitted change')] : [])];
 }
 
