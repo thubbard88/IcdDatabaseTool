@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { named } from '../src/storage/names';
+import { kept, opened } from '../src/storage/records';
 import { Shell } from '../src/webview/App';
 import { boundsWith, flowLines, flowsOf, isOpen, whyOpen } from '../src/webview/lib/flows';
 import { navigate } from '../src/webview/lib/router';
@@ -85,32 +87,31 @@ describe('a role set on Routing', () => {
   beforeEach(() => navigate('topology'));
 
   it('shows on Topology without wiring anything', () => {
-    const { container } = open('#/topology');
-    expect(lines(container)).not.toContain('DCU to EICAS');
+    // As the workbench opens it, with its records.
+    const { container } = open('#/topology', named(opened(kept(sampleProject()))));
+    expect(lines(container)).not.toContain('EICAS to ADC-1');
     const wiring = container.querySelectorAll('path[data-bus]').length;
     fireEvent.click(screen.getByRole('link', { name: 'Set roles on Routing' }));
     const before = project;
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    fireEvent.click(screen.getByRole('button', { name: /^DCU no role AirData_Status/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    fireEvent.click(screen.getByRole('button', { name: /^ADC-1 no role Crew_Alerts/ }));
     expect(edits).toBe(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Set to Publish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
     expect(edits).toBe(1);
     expect(project.devices).toBe(before.devices);
     expect(project.realizations).toBe(before.realizations);
-    expect(screen.getByText(/DCU now publishes AirData_Status\./)).toBeTruthy();
-    fireEvent.click(within(screen.getAllByRole('status').find((x) => /DCU now/.test(x.textContent!))!).getByRole('link', { name: 'Show on Topology' }));
+    expect(screen.getByText(/ADC-1 now subscribes to Crew_Alerts\./)).toBeTruthy();
+    fireEvent.click(within(screen.getAllByRole('status').find((x) => /ADC-1 now/.test(x.textContent!))!).getByRole('link', { name: 'Show on Topology' }));
 
-    expect(lines(container)).toContain('DCU to EICAS');
+    expect(lines(container)).toContain('EICAS to ADC-1');
     expect(container.querySelectorAll('path[data-bus]').length).toBe(wiring);
-    const routes = within(screen.getByRole('region', { name: 'Routes of AirData_Status' }));
-    const row = routes.getAllByRole('row').find((r) => /DCU\s*EICAS/.test(r.textContent!))!;
+    const routes = within(screen.getByRole('region', { name: 'Routes of Crew_Alerts' }));
+    const row = routes.getAllByRole('row').find((r) => /EICAS\s*ADC-1/.test(r.textContent!))!;
     expect(row.className).toContain('selected');
-    expect(row.textContent).toContain('EICAS already gets it from ADC-1.');
-    expect(within(row).getByRole('link', { name: 'Ports of DCU' }).getAttribute('href')).toBe('#/devices/DCU');
+    expect(within(row).getByRole('link', { name: 'Ports of ADC-1' }).getAttribute('href')).toBe('#/devices/ADC-1');
     // And back to the very cell.
-    fireEvent.click(within(row).getByRole('link', { name: 'AirData_Status at EICAS on Routing' }));
-    expect(screen.getByRole('heading', { name: 'AirData_Status at EICAS' })).toBeTruthy();
+    fireEvent.click(within(row).getByRole('link', { name: 'Crew_Alerts at ADC-1 on Routing' }));
+    expect(screen.getByRole('heading', { name: 'Crew_Alerts at ADC-1' })).toBeTruthy();
     expect(edits).toBe(1);
   });
 
@@ -134,6 +135,7 @@ describe('a role set on Routing', () => {
     const heading = screen.getByRole('heading', { name: 'Not delivered from DCU to EICAS' });
     expect(heading.contains(document.activeElement)).toBe(true);
     expect(within(screen.getByRole('region', { name: 'Not delivered from DCU to EICAS' })).getAllByRole('row')).toHaveLength(2);
+    expect(screen.getByText('EICAS already gets it from ADC-1.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'List every route not delivered' }));
     expect(screen.getByRole('heading', { name: 'On Routing, not delivered yet' })).toBeTruthy();
   });

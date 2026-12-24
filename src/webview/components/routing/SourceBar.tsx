@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { Step } from '../../lib/instances/roles';
+import { Go } from '../../lib/router';
+import { list } from '../../lib/routing';
 import { Bar } from './EditBar';
 
 /** What has to be answered before a role can be set, or why it cannot: an input takes one source, and a message has one publisher. */
-export function SourceBar({ step, device, message, label, onInput, onOwn, onCancel }: {
+export function SourceBar({ step, device, messageId, message, label, onInput, onOwn, onCancel }: {
   step: Exclude<Step, { kind: 'set' }>;
   device: string;
+  messageId: string;
   /** "AirData_Status" */
   message: string;
   /** "ADC-L.AirData_Status" */
@@ -50,6 +53,18 @@ export function SourceBar({ step, device, message, label, onInput, onOwn, onCanc
           <button type="button" className="btn primary" onClick={onOwn}>Add {message} from {device}</button>
           {cancel()}
         </div>
+      </Bar>
+    );
+  }
+  if (step.kind === 'several') {
+    return (
+      <Bar label="Several publishers" onEscape={onCancel}>
+        {head(`${label} has several publishers already`)}
+        <ul id="source-why">
+          <li>{list(step.publishers)} publish it, and a message has one publisher. So {device} is not added.</li>
+          <li>Keep one, and set each other one to None: {step.publishers.map((d, i) => <Fragment key={d}>{i > 0 && ', '}<Go to="routing" target={{ message: messageId, device: d }}>go to {d}</Go></Fragment>)}.</li>
+        </ul>
+        <div className="row">{cancel('Close')}</div>
       </Bar>
     );
   }

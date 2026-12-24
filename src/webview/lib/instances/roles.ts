@@ -39,6 +39,8 @@ export type Step =
   | { kind: 'choose'; inputs: InterfaceInput[] }
   /** The message has a publisher. This LRU can publish one of its own. */
   | { kind: 'own'; publisher: string }
+  /** Old data names several publishers, of which one is to stay. */
+  | { kind: 'several'; publishers: string[] }
   | { kind: 'refused'; why: string };
 
 /** Why an LRU cannot publish another instance of the definition of a message. */
@@ -58,6 +60,7 @@ export function stepFor(d: InstanceDesign, at: RoleAt, role: Role): Step {
     const publisher = deviceName(d, m.publisher);
     return why ? { kind: 'refused', why: `${publisher} publishes it, and a published message has one publisher. ${why}` } : { kind: 'own', publisher };
   }
+  if (role === 'P' && m?.publishersToSettle?.length) return { kind: 'several', publishers: m.publishersToSettle.map((x) => deviceName(d, x)) };
   if (role === 'S' && m?.publisher !== at.device && deviceOf(d, at.device)?.interfaceRevision !== undefined) {
     const { free } = inputsFor(d, at);
     if (free.length > 1) return { kind: 'choose', inputs: free };

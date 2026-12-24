@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
 import { busLoad } from '../../lib/busLoad';
+import { calledIn, membersOf } from '../../lib/instances/families';
 import { endpointsOf, rateText } from '../../lib/ports';
 import { findingsOf } from '../../lib/recordFindings';
 import { Go, select } from '../../lib/router';
 import { busScreen, devicesOn, list, messageById, plural, publishersOf, realizationsOn } from '../../lib/routing';
 import { busOf } from '../../lib/lookup';
+import { useInstances } from '../../model/instances';
 import { useProject } from '../../model/store';
 import { Findings } from './Findings';
 import type { InspectorProps } from './Inspector';
@@ -15,6 +17,7 @@ const about = findingsOf('bus');
 /** A bus or link, looked at beside the drawing. Its settings are edited on its own page. */
 export function BusInspector({ id }: InspectorProps) {
   const { project: p } = useProject();
+  const members = membersOf(useInstances().design);
   const b = busOf(p, id);
   const load = useMemo(() => b && busLoad(p, b), [p, b]);
   if (!b) return <Gone id={id} what="bus" onClear={() => select(undefined)} />;
@@ -45,7 +48,7 @@ export function BusInspector({ id }: InspectorProps) {
         : (
           <Section title="Messages" note={plural(messages.length, 'message')}>
             {!messages.length && <p className="muted">Nothing is assigned to it.</p>}
-            <More label={`Messages on ${b.name}`} of={messages.map((m) => <li key={m.id}><Go to="messages" param={m.id}>{m.name}</Go> <span className="muted">from {list(publishersOf(p, m)) || 'nobody'}</span></li>)} />
+            <More label={`Messages on ${b.name}`} of={messages.map((m) => <li key={m.id}><Go to="messages" param={m.id}>{calledIn(members, m)}</Go> {!members.get(m.id)?.publisher && <span className="muted">from {list(publishersOf(p, m)) || 'nobody'}</span>}</li>)} />
           </Section>
         )}
       <Findings id={b.name} what="bus" of={about} />
