@@ -191,7 +191,7 @@ function MessageSignals({ message: m, onClose }: { message: Message; onClose: ()
               {out.lose.length > 0 && <li><strong>{list(out.lose)} will no longer receive it.</strong></li>}
               {out.frames.map((f) => (
                 <li key={f.at}>
-                  Goes from the frame on {f.at}
+                  Leaves the frame on {f.at}
                   {f.fields.length > 0 && `. The bits of ${list(f.fields)} become spare, and nothing else moves`}
                   {f.shared.length > 0 && `. ${list(f.shared)} also holds other signals, so it stays without this one. Check its description`}
                   {f.empty && '. That leaves the frame with no signals. Remove the frame if it is not needed'}.

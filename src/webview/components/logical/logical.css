@@ -4,9 +4,11 @@
 .edit-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .edit-list li, .edit-ask h3 { overflow-wrap: anywhere; }
 .edit-ask { display: flex; flex-direction: column; gap: 10px; }
+/* Only the heading keeps the warning colour. */
+.edit-ask p, .edit-ask ul { color: var(--text); }
 .edit-ask h3, .edit-review h3 { font-size: 14px; font-weight: 600; }
 .edit-review { display: flex; flex-direction: column; gap: 14px; }
-.edit-review > div { display: flex; flex-direction: column; gap: 6px; }
+.edit-review > div:not(.row) { display: flex; flex-direction: column; gap: 6px; }
 .edit-fields { display: flex; flex-direction: column; gap: 14px; }
 .edit-fields .field input, .edit-fields .field select { width: 100%; min-height: 36px; }
 .edit-fields .field { min-width: 0; }

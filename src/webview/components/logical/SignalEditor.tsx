@@ -50,7 +50,7 @@ export function SignalEditor({ signal: s }: { signal: Signal }) {
       {open === 'edit' && way === 'edit' && (
         <SignalDefinition
           title={`Edit ${s.name}`} note={<span className="mono">{s.id}</span>} initial={formOf(s)} fixedName={nameIsFixed(p, s) ? s.name : undefined}
-          intro="Every message, layout and software mapping that uses it keeps pointing at it. A new name is also written into layouts and into texts that name it. Names in code and software variables stay as they are."
+          intro={`Every message, layout and software mapping that uses it keeps pointing at it.${nameIsFixed(p, s) ? '' : ' A new name is also written into layouts and into texts that name it. Names in code and software variables stay as they are.'}`}
           problemsOf={(f) => changeProblems(p, s, f)} submit="Apply" notYet="Not changed yet. Fix the marked fields first." onCancel={close}
           onSubmit={(f) => {
             update((q) => editSignal(q, s.id, f));
