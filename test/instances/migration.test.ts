@@ -3,7 +3,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checksum } from '../../src/model/keys';
-import { fromFiles } from '../../src/storage/jsonFiles';
 import { designOf } from '../../src/storage/migrate';
 import { stored } from '../../src/storage/names';
 import { projectRequirements } from '../../src/webview/lib/requirements';
@@ -12,6 +11,7 @@ import { instanceFindings } from '../../src/webview/lib/instances/findings';
 import type { Design, Project } from '../../src/webview/model/types';
 import { openFormat1 } from '../formatAnswers';
 import { copy, dice, randomOld, sampleDesign, storedSample } from './fixtures';
+import { fromFiles } from '../present';
 
 const FIXTURES = join(__dirname, '../fixtures');
 const folder = (dir: string) => Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => [f, readFileSync(join(dir, f), 'utf8')]));

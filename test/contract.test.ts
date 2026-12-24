@@ -2,12 +2,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { checked } from '../src/storage/checked';
 import { labelOf, sameLocation } from '../src/storage/location';
 import type { ProjectRepository, Stored } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import { repositoryContract } from './repositoryContract';
 import { jsonStorage, memoryStorage } from './storages';
+import { checked } from './present';
 
 repositoryContract('JsonRepository', jsonStorage);
 repositoryContract('A repository in memory', memoryStorage);

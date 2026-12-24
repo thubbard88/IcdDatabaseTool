@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sidebarTree } from '../src/extension/sidebarTree';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, settled } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
 import { applyAssignment, proposeAssignment } from '../src/webview/lib/autoAssign';
@@ -31,6 +30,8 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { ADC, FCC, hardware, logical, wired as hook } from './addSignalFixture';
 import { setFrame } from './setFrame';
+import { format3 } from './folder';
+import { fromFiles, toFiles } from './present';
 
 /** A bus of each new protocol, and of a made-up one, taken through the whole program (#46). */
 
@@ -268,9 +269,10 @@ describe('folders from before CAN FD was a protocol', () => {
     const committed = fd(reload(p).committed!);
     return { ...q, committed, baselines: [{ ...p.baselines[0], label: 'OLD', snapshot: structuredClone(committed) }, ...p.baselines] } as Project;
   };
+  const upgraded = () => named(fromFiles(format3(old())));
   it('open with a CAN FD bus, nothing pending and nothing lost', () => {
     const was = old();
-    const now = reload(was);
+    const now = upgraded();
     const bus = busOf(now, 'CAN-A');
     expect(bus.protocol).toBe('CAN FD');
     const { protocol: _p, settings: _s, kind: _k, ...rest } = busOf(was, 'CAN-A');
@@ -281,13 +283,13 @@ describe('folders from before CAN FD was a protocol', () => {
     expect(reload(now)).toEqual(now);
   });
   it('keep their baselines as released, and compare with them without a change nobody made', () => {
-    const now = reload(old());
+    const now = upgraded();
     const kept = now.baselines.find((b) => b.label === 'OLD')!.snapshot!;
     expect(busOf(kept as Project, 'CAN-A')).toMatchObject({ protocol: 'CAN' });
     expect(compareDesigns(kept, now.committed!)).toEqual([]);
   });
   it('say that the data bit rate is missing, and work once it is there', () => {
-    const now = reload(old());
+    const now = upgraded();
     expect(runChecks(now).unassessed.some((x) => /Data bit rate of CAN-A is not set/.test(x.text))).toBe(true);
     expect(busLoad(setBusSetting(now, 'CAN-A', 'Data bit rate', '2 Mbit/s'), busOf(setBusSetting(now, 'CAN-A', 'Data bit rate', '2 Mbit/s'), 'CAN-A')).pct).toBeGreaterThan(0);
   });

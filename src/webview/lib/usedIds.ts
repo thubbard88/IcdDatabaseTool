@@ -1,5 +1,8 @@
 import { CODE } from '../../storage/requirementCodes';
 import type { AnalogChannel, Design, FieldChange, Frame, Project } from '../model/types';
+import { snapshotRead } from '../../storage/records';
+import { newIdFor, type RecordKind } from './instances/present';
+import type { NewId } from './instances/types';
 import { NUMBERS } from './newNumbers';
 
 /**
@@ -13,7 +16,7 @@ import { NUMBERS } from './newNumbers';
  */
 
 /** The kinds of record whose IDs are numbered by the tool, and how those IDs begin. */
-const PREFIX = { devices: 'ICD-DEV-', signals: 'ICD-SIG-', messages: 'ICD-MSG-', buses: 'ICD-BUS-', realizations: 'ICD-PHY-', deviceTypes: 'ICD-LRU-' } as const;
+const PREFIX = { devices: 'ICD-DEV-', signals: 'ICD-SIG-', messages: 'ICD-MSG-', buses: 'ICD-BUS-', realizations: 'ICD-PHY-', deviceTypes: 'ICD-LRU-', definitions: 'ICD-DEF-', interfaces: 'ICD-IFC-' } as const;
 export type NumberedKind = keyof typeof PREFIX;
 const KINDS = Object.keys(PREFIX) as NumberedKind[];
 const isNumbered = (collection: string): collection is NumberedKind => (KINDS as string[]).includes(collection);
@@ -25,7 +28,17 @@ const idsOf = (value: unknown): string[] =>
     return r?.id ? [r.uid ?? r.id, ...[...(r.frames ?? []), ...(r.channels ?? [])].map((x) => x.id)] : [];
   });
 
-const recordIds = (d: Partial<Design>): string[] => KINDS.flatMap((k) => idsOf(d[k] ?? []));
+/** The ID of a definition, an interface or a part of one, as a value. */
+const PART = /(?<=")ICD-(?:DEF|IFC)-[\w.-]+(?=")/g;
+const partsIn = (value: unknown): string[] => [...JSON.stringify(value ?? null).matchAll(PART)].map((m) => m[0]);
+const partsOf = new WeakMap<object, string[]>();
+/** The IDs of a definition or an interface, with those of its revisions and their parts. */
+const sharedIds = (x: object): string[] => { const had = partsOf.get(x) ?? partsIn(x); partsOf.set(x, had); return had; };
+
+const recordIds = (d: Partial<Design>): string[] => [
+  ...KINDS.flatMap((k) => (k === 'definitions' || k === 'interfaces' ? [] : idsOf(d[k] ?? []))),
+  ...[...(d.records?.definitions ?? []), ...(d.records?.interfaces ?? [])].flatMap(sharedIds),
+];
 
 /** IDs that other records refer to. The record itself may be gone, and a new one must not take over what still points at it. */
 const referredIds = (d: Partial<Design>): string[] => [
@@ -40,6 +53,8 @@ const referredIds = (d: Partial<Design>): string[] => [
 function changedIds({ path, before, after }: FieldChange): string[] {
   const [collection, record, part, piece] = path;
   if (!isNumbered(collection)) return [];
+  // The path names what holds the value: a definition, a revision, an encoding or a frame. The values hold the rest.
+  if (collection === 'definitions' || collection === 'interfaces') return [...path.filter((x) => x.startsWith(PREFIX[collection])), ...partsIn(before), ...partsIn(after)];
   // A path names the record, and below "frames" or "channels" the piece. The values hold the rest, down to a whole record or piece.
   const inPieces = collection === 'realizations' && (part === 'frames' || part === 'channels');
   const whole = path.length <= 2 || (inPieces && path.length <= 4);
@@ -48,7 +63,7 @@ function changedIds({ path, before, after }: FieldChange): string[] {
 
 /** Every record, frame and channel ID this project has ever given out, as far as it can tell. */
 export function usedIds(p: Project): Set<string> {
-  const designs: Partial<Design>[] = [p, p.committed, ...p.baselines.flatMap((b) => (b.snapshot ? [b.snapshot] : []))];
+  const designs: Partial<Design>[] = [p, p.committed, ...p.baselines.flatMap((b) => snapshotRead(b) ?? [])];
   return new Set([
     ...designs.flatMap((d) => [...recordIds(d), ...referredIds(d)]),
     ...p.history.flatMap((h) => h.changes ?? []).flatMap(changedIds),
@@ -63,6 +78,14 @@ export function usedIds(p: Project): Set<string> {
 
 /** Gives out new IDs for one kind of record, one after the other. For several records made in one edit. */
 export const idSource = (p: Project, kind: NumberedKind, from = NUMBERS): (() => string) => from.source(PREFIX[kind], usedIds(p));
+
+const KIND_OF: Record<RecordKind, NumberedKind> = { device: 'devices', deviceType: 'deviceTypes', message: 'messages', realization: 'realizations', definition: 'definitions', interface: 'interfaces' };
+/** New IDs for one edit of definitions, interfaces or installations. */
+export function instanceIds(p: Project, from = NUMBERS): NewId {
+  const sources = new Map<RecordKind, () => string>();
+  const record = (kind: RecordKind) => { const next = sources.get(kind) ?? idSource(p, KIND_OF[kind], from); sources.set(kind, next); return next(); };
+  return newIdFor(record, usedIds(p));
+}
 
 /** The ID for one new record. The same one until a record has it, so that it can be shown before. */
 export const nextId = (p: Project, kind: NumberedKind, from = NUMBERS): string => idSource(p, kind, from)();

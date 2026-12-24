@@ -12,8 +12,9 @@ import { whatIfFaster } from '../src/webview/lib/timingWhatIf';
 import { sampleProject } from '../src/webview/model/sample';
 import { migrateCanFd } from '../src/webview/lib/protocols/migrateCanFd';
 import type { Bus, CodeField, Frame, Layout, Port, Project, Realization, Signal } from '../src/webview/model/types';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
+import { format3 } from './folder';
+import { fromFiles, toFiles } from './present';
 
 const bus = (name: string, over: Partial<Bus> = {}): Bus => ({ ...sampleProject().buses[0], id: 'id-' + name, name, ...over });
 const device = (id: string, ports: Port[]) => ({ ...sampleProject().devices[0], id, title: id, ports });
@@ -82,7 +83,7 @@ describe('frames through Apply and reload (#4)', () => {
     expect(runChecks(q).findings.some((f) => f.item === 'ICD-PHY-0302 on A429-TX3' && /^Label 270: .* overlap/.test(f.text))).toBe(true);
   });
   it('moves an older layout to the frame it describes and guesses nothing else', () => {
-    const files = toFiles(p);
+    const files = format3(p);
     const old = JSON.parse(files['realizations.json']) as Record<string, unknown>[];
     for (const r of old) {
       const frames = r.frames as Record<string, any>[];

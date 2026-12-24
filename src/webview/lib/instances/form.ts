@@ -16,7 +16,7 @@ import { definitionRevision, effectiveFrame, messageOf } from './values';
  */
 
 /** The keys that are new on a record. An old one that has a value under such a name keeps it in `aside`. */
-const NEW = {
+export const NEW = {
   message: ['id', 'label', 'state', 'released', 'basedOn', 'encodings', 'aside'],
   port: ['id', 'aside'],
   device: ['interfaceRevision', 'redundancy', 'aside'],
@@ -30,14 +30,14 @@ const split = (x: object, keys: string[]): { rest: object; aside?: Record<string
   return mine.length ? { rest: Object.fromEntries(others), aside: Object.fromEntries(mine) } : { rest: x };
 };
 /** The record without the new keys, which are in `aside` if it had any. */
-const setAside = <T extends object>(x: T, keys: string[]): T & { aside?: Record<string, unknown> } => {
+export const setAside = <T extends object>(x: T, keys: string[]): T & { aside?: Record<string, unknown> } => {
   const { rest, aside } = split(x, keys);
   return { ...rest, ...(aside ? { aside } : {}) } as T & { aside?: Record<string, unknown> };
 };
 /** The other way: without what is new, and with what was set aside. */
-const bringBack = <T extends { aside?: Record<string, unknown> }>(x: T, keys: string[]): object => ({ ...split(x, keys).rest, ...x.aside });
+export const bringBack = <T extends { aside?: Record<string, unknown> }>(x: T, keys: string[]): object => ({ ...split(x, keys).rest, ...x.aside });
 
-const numberOf = (id: string, prefix: string) => (id.startsWith(prefix) ? id.slice(prefix.length) : id);
+export const numberOf = (id: string, prefix: string) => (id.startsWith(prefix) ? id.slice(prefix.length) : id);
 /** Only damaged data can ask for the same ID twice. The later one is told apart, so that nothing refers to two records. */
 function unique(): (id: string) => string {
   const given = new Set<string>();
@@ -47,6 +47,13 @@ function unique(): (id: string) => string {
     given.add(next);
     return next;
   };
+}
+
+/** The IDs of the shared frames of an encoding. Each keeps the number of the frame it is made from, which was never used for another. */
+export function sharedFrameIds(encodingId: string, frames: { id: string }[]): string[] {
+  const numbers = frames.map((f) => /-F(\d+)$/.exec(f.id)?.[1]);
+  const clear = numbers.every((n) => n !== undefined) && new Set(numbers).size === numbers.length;
+  return frames.map((_, i) => `${encodingId}-F${clear ? numbers[i] : i + 1}`);
 }
 
 /** One receiver of one instance is the same subscription wherever it is made, so its ID needs no number of its own. */
@@ -100,8 +107,9 @@ export function toInstances(old: Design): InstanceDesign {
       // Nothing to share: its message is gone, or it has no frames.
       if (!definition || !r.frames.length) return own;
       const encodingId = encodingIds.get(definition.id)!(`${definition.id}-E${numberOf(r.id, 'ICD-PHY-')}`);
-      definition.revisions[0].encodings.push({ id: encodingId, frames: r.frames.map((f, i) => ({ ...f, id: `${encodingId}-F${i + 1}` })) });
-      return { ...own, encodingId, frames: r.frames.map((f, i): FrameAssignment => ({ id: f.id, of: `${encodingId}-F${i + 1}` })) };
+      const ids = sharedFrameIds(encodingId, r.frames);
+      definition.revisions[0].encodings.push({ id: encodingId, frames: r.frames.map((f, i) => ({ ...f, id: ids[i] })) });
+      return { ...own, encodingId, frames: r.frames.map((f, i): FrameAssignment => ({ id: f.id, of: ids[i] })) };
     }),
     ...(unplaced.length ? { unplaced } : {}),
   };

@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { approvalBlocker, approvalStates, approve, approvedRevision, removeApproval } from '../src/webview/lib/approvals';
@@ -14,6 +13,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Baselines } from '../src/webview/screens/Baselines';
 import { Changes } from '../src/webview/screens/Changes';
+import { fromFiles, toFiles } from './present';
 
 const ROLE = 'Systems approval';
 const NOW = '2026-05-06T07:08:09Z';

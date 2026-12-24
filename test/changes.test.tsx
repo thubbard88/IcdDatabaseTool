@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { commitChanges, coupled, designAt, discardChanges, historyOf, natureOf, pendingChanges, pendingItems } from '../src/webview/lib/changes';
 import { applyChanges, changeId, diff, merge, revertChanges } from '../src/webview/lib/diff';
@@ -10,6 +9,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { designOf } from '../src/storage/migrate';
 import { Changes } from '../src/webview/screens/Changes';
+import { fromFiles, toFiles } from './present';
 
 /** The sample with nothing pending. */
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };

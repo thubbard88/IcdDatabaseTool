@@ -1,5 +1,4 @@
-import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { describe, expect, it, vi } from 'vitest';
 import { named } from '../src/storage/names';
 import {
   addDefinition, connect, editDefinition, editEncoding, editTransmission, forReading, publish, removeMessage, replaceTransmission, setFrame, stopTransmitting, subscribe, transmit, unsubscribe, unsubscribeAll,
@@ -8,8 +7,21 @@ import { sampleProject } from '../src/webview/model/sample';
 import type { Message, Project, Realization } from '../src/webview/model/types';
 import { answer, EDITS, made, start } from './editAnswers';
 import before from './editAnswers.json';
+import { fromFiles, toFiles } from './present';
 
 /* Step 3 of docs/design/redundancy.md: one set of functions changes messages, roles and what a message is sent on. */
+
+// The answers are from before new records got random numbers. With the numbers of then, one above the highest, they still
+// have to be the same to the letter: so a new number is all that may differ, and nothing has to be recorded again.
+vi.mock('../src/webview/lib/newNumbers', async (original) => {
+  const source = (prefix: string, taken: ReadonlySet<string>) => {
+    let top = 0;
+    for (const id of taken) if (id.startsWith(prefix) && /^\d+$/.test(id.slice(prefix.length))) top = Math.max(top, Number(id.slice(prefix.length)));
+    return () => prefix + String(++top).padStart(4, '0');
+  };
+  const NUMBERS = { source, take: (prefix: string, taken: ReadonlySet<string>) => source(prefix, taken)(), offered: () => ({}), offer: () => {} };
+  return { ...await original<typeof import('../src/webview/lib/newNumbers')>(), NUMBERS };
+});
 
 const frozen = <T,>(x: T): T => { if (typeof x === 'object' && x !== null && !Object.isFrozen(x)) { Object.freeze(x); Object.values(x).forEach(frozen); } return x; };
 const p = frozen(start());

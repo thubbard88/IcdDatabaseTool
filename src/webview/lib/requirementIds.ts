@@ -1,3 +1,4 @@
+import { designRead, keptDesign } from '../../storage/records';
 import { codesToTellApart } from '../../storage/requirementCodes';
 import { namedDesign, stored } from '../../storage/names';
 import type { Design, Project } from '../model/types';
@@ -72,9 +73,9 @@ function lastBefore(p: Project): { design: Design; rev?: string } | undefined {
   // A project that had these IDs from the start has no change to them in its history.
   if (from !== undefined || (committed.requirementIds && !p.history.some((h) => h.changes?.some((c) => c.path[0] === 'requirementIds'))) || p.history.some((h) => !h.changes)) return undefined;
   // It had no commit yet: what the first one was made on.
-  const back = new Rewind(committed, oldNames);
+  const back = new Rewind(keptDesign(committed), oldNames);
   for (const h of p.history) back.undo(h);
-  return { design: back.design };
+  return { design: designRead(back.design) };
 }
 
 /** Going back through the history takes time, and none of this changes until something is committed, released or changed over. */

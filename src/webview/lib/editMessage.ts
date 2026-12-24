@@ -1,3 +1,4 @@
+import { snapshotRead } from '../../storage/records';
 import type { Message, Project, Realization, SoftwareMapping } from '../model/types';
 import { nameAdvice } from './codeNames';
 import { addDefinition, editDefinition, editEncoding, editTransmission, removeMessage } from './designEdits';
@@ -54,7 +55,7 @@ export function messageProblems(p: Project, f: MessageForm, own?: string): Probl
 export function subsystemId(p: Project, name: string): string {
   const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'subsystem';
   const taken = new Set([
-    ...[p, p.committed, ...p.baselines.flatMap((b) => (b.snapshot ? [b.snapshot] : []))].flatMap((d) => [...d.subsystems.map((s) => s.id), ...d.messages.map((m) => m.subsystemId), ...d.devices.flatMap((x) => x.subsystemId ?? [])]),
+    ...[p, p.committed, ...p.baselines.flatMap((b) => snapshotRead(b) ?? [])].flatMap((d) => [...d.subsystems.map((s) => s.id), ...d.messages.map((m) => m.subsystemId), ...d.devices.flatMap((x) => x.subsystemId ?? [])]),
     ...p.history.flatMap((h) => (h.changes ?? []).flatMap((c) => c.path[1] ?? [])),
     ...usedIds(p),
   ]);

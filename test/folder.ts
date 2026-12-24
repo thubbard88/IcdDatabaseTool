@@ -1,8 +1,9 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { toFiles, type FileSet } from '../src/storage/jsonFiles';
+import { type FileSet } from '../src/storage/jsonFiles';
 import { layoutOf } from '../src/storage/layout';
 import type { Project } from '../src/webview/model/types';
+import { toFiles } from './present';
 
 /** Everything in a data folder, by path with "/" in it, folders within it included. Git's own is left out. */
 export function readFolder(dir: string, below = ''): FileSet {
@@ -19,6 +20,16 @@ export function writeFolder(dir: string, files: FileSet): void {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
   }
+}
+
+/** The files as they were in format 3, before a message had a file of its own. */
+export const format3 = (p: Project): FileSet => toFiles(p, layoutOf(3));
+
+/** The files with one text put in the place of another, in the one file that has it, and which that is. */
+export function altered(files: FileSet, from: string | RegExp, to: string): { files: FileSet; name: string } {
+  const [name, ...more] = Object.keys(files).filter((n) => !n.startsWith('committed/') && files[n].search(from instanceof RegExp ? from : new RegExp(from.replace(/[^\w\s]/g, '\\$&'))) >= 0);
+  if (!name || more.length) throw new Error(`"${from}" is in ${name ? [name, ...more].join(', ') : 'no file'}.`);
+  return { name, files: { ...files, [name]: files[name].replace(from, to) } };
 }
 
 /** The files as they were in format 2, with commits, releases and the committed design in changes.json. */

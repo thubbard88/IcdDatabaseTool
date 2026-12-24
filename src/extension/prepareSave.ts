@@ -1,5 +1,6 @@
 import { stored as inStoredForm } from '../storage/names';
-import { markChanges, unnamedProblem } from '../webview/lib/people';
+import { kept } from '../storage/records';
+import { markChanges, unnamedProblem, withMarks } from '../webview/lib/people';
 import { releaseRefusal } from '../webview/lib/releaseRule';
 import type { Project } from '../webview/model/types';
 
@@ -11,5 +12,5 @@ import type { Project } from '../webview/model/types';
 export function prepareSave(before: Project, after: Project, by: string, at: string): { project: Project } | { refused: string } {
   const [stored, next] = [inStoredForm(before), inStoredForm(after)];
   const refused = unnamedProblem(stored, next) ?? releaseRefusal(stored, next);
-  return refused ? { refused } : { project: markChanges(stored, next, by, at) };
+  return refused ? { refused } : { project: withMarks(next, markChanges(kept(stored), kept(next), by, at).lastChanged) };
 }

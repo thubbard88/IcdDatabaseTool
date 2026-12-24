@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { referenceProblems } from '../src/storage/validate';
 import {
@@ -14,6 +13,7 @@ import { unstage, withStaged } from '../src/webview/lib/guided/hardware';
 import { saveType } from '../src/webview/lib/interfaces';
 import { ADC, FCC, hardware } from './addSignalFixture';
 import type { Project } from '../src/webview/model/types';
+import { fromFiles, toFiles } from './present';
 
 /* Issue #135: a new LRU, the hardware it is, and what its ports are wired to. */
 

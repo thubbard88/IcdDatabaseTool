@@ -30,7 +30,8 @@ export function keyOf(list: string, el: unknown): string | undefined {
     return parts.every((x) => typeof x === 'string' && x !== '') ? parts.join('|') : undefined;
   };
   switch (list) {
-    case 'mappings': return text('device', 'signalId');
+    // One for each source, where a device receives the signal from several.
+    case 'mappings': return text('device', 'signalId', 'subscriptionId') ?? text('device', 'signalId');
     case 'connectors': return text('dev', 'ref');
     case 'discreteLinks': return text('bus');
     // Two commits can have the same label. See lib/commits.ts, which combines histories.
