@@ -250,10 +250,10 @@ describe('the draft', () => {
   });
   it('puts the catalogue search back on return', () => {
     open(hardware());
-    fireEvent.change(screen.getByPlaceholderText('Name, ID, unit, message, device or bus'), { target: { value: 'mach' } });
+    fireEvent.change(screen.getByPlaceholderText(/^Name, ID, unit, message/), { target: { value: 'mach' } });
     press('New signal');
     press('Cancel draft');
-    expect((screen.getByPlaceholderText('Name, ID, unit, message, device or bus') as HTMLInputElement).value).toBe('mach');
+    expect((screen.getByPlaceholderText(/^Name, ID, unit, message/) as HTMLInputElement).value).toBe('mach');
   });
   it('starts from a message with that message chosen, and goes back to it', () => {
     open(hardware(), ['messages', 'ICD-MSG-0142']);
