@@ -2,7 +2,7 @@
 
 ## Not released yet
 
-- **Typing stays immediate in a large project.** With 400 devices and 1500 messages, a letter typed in the title of a device now shows after about 20 ms, where it took more than 200 ms. The checks themselves take about a quarter of the time.
+- **Typing stays immediate in a large project.** With 400 devices and 1500 messages, a letter typed in the title of a device now shows after about 20 ms, where it took more than 200 ms. The checks themselves take less than a third of the time they did.
 - In a project with 1000 or more signals, messages and realizations together, the checks run once you stop typing for a moment. Until then Checks, Devices and the bar above a finding say "Checking…" and that they show results from before your last edit. If the checks cannot be run, they say why and offer to try again. Saving, committing, releasing and the exported report always use the project as it is at that moment, and a warning whose evidence has changed since it was shown is not accepted.
 - A device named after something every JavaScript object has, such as "constructor", is no longer listed with every message on Software.
 - **Change rate step by step**, on a signal, on a path in Timing and as **Change Signal Rate** in the Command Palette, keeps two choices apart: the rate that the signal needs, and the rate that each frame is sent at. Changing the one never changes the other. Frames that are then too slow are named.
