@@ -105,7 +105,7 @@ describe('the data format reference', () => {
     expect(readFiles(files).warnings).toEqual([]);
     expect(fromFiles(files).history[0].id).toBe(id);
     expect([documented('history/'), documented('baselines/'), documented('Listed release')]).toEqual([{ sum: true, commit: true }, { sum: true, release: true }, { file: true, state: true }]);
-    for (const p of LAYOUT.places) expect(sections.has('folder' in p ? `${p.folder}/` : p.committed ? 'committed/' : p.file)).toBe(true);
+    for (const p of LAYOUT.places) expect(sections.has('folder' in p ? `${p.folder}/` : p.committed ? 'committed/' : 'records' in p ? `${p.records}/` : p.file)).toBe(true);
   });
 
   it('gives a script that adds a signal the workbench loads', async () => {

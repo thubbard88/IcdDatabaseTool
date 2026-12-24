@@ -5,11 +5,24 @@ import { JsonRepository as WholeJson, type RepositoryOptions } from '../src/stor
 import { LAYOUT, type Layout } from '../src/storage/layout';
 import { stored } from '../src/storage/names';
 import { PostgresRepository as WholePostgres, type PostgresOptions } from '../src/storage/postgresRepository';
-import { fromPlain, plainly, present } from '../src/storage/present';
+import { inMemory } from '../src/storage/inMemory';
+import { ChangedDirectlyError, kept as keptForm, opened } from '../src/storage/records';
 import { ConflictError, type ProjectRepository, type Stored } from '../src/storage/repository';
 import type { StoredProject } from '../src/storage/storedProject';
 
 /** Storage as seen from the present form, for the many tests that put a project together in it. */
+
+const bare = <T extends object>(x: T): T => { const { records: _r, ...rest } = x as T & { records?: unknown }; return rest as T; };
+const plainly = opened;
+/** A test may put a project together by hand, or change the form that is read of one: then that is what it means. */
+export function fromPlain(p: Project): StoredProject {
+  try { return keptForm(p); } catch (e) {
+    if (!(e instanceof ChangedDirectlyError)) throw e;
+    const s = bare(stored(p));
+    return keptForm(s.committed ? { ...s, committed: bare(s.committed) } : s);
+  }
+}
+const present = (r: ProjectRepository<StoredProject>) => inMemory(r, plainly, fromPlain);
 
 export const toFiles = (p: Project, layout: Layout = LAYOUT) => { assertStorable(p); return whole4(p, layout); };
 const whole4 = (p: Project, layout: Layout) => files.toFiles(layout.format < 4 ? stored(p) : fromPlain(p), layout);

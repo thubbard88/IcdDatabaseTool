@@ -1,7 +1,7 @@
 import { copyProject, type Copied } from '../storage/copyProject';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
-import { stored as inStoredForm } from '../storage/names';
+import { keptToShow, received } from '../storage/records';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
 import { historyProblems } from '../webview/lib/commits';
 import { diff } from '../webview/lib/diff';
@@ -71,7 +71,7 @@ const NOTHING = emptyProject();
 const FILES_NAMED = 3;
 
 /** The same project, whoever is recorded as having changed it. */
-const sameContent = (a: Project, b: Project) => diff(withMarks(inStoredForm(a), undefined), withMarks(inStoredForm(b), undefined)).length === 0;
+const sameContent = (a: Project, b: Project) => diff(withMarks(keptToShow(a), undefined), withMarks(keptToShow(b), undefined)).length === 0;
 
 export class SessionHost {
   private active?: Session;
@@ -437,17 +437,18 @@ export class SessionHost {
     else if (m.type === 'draft') {
       const s = this.active;
       if (!s || s.id !== m.session) return;
-      if (m.project) this.draft = { session: s, version: m.version, base: m.base, project: m.project };
+      if (m.project) this.draft = { session: s, version: m.version, base: m.base, project: received(m.project) };
       else if (this.draft?.session === s && this.draft.version <= m.version) this.draft = undefined;
     } else if (m.type === 'save') {
       const s = this.active;
       const answer = { session: m.session, version: m.version };
       if (!s || s.id !== m.session) return this.ui.post({ type: 'saveFailed', ...answer, message: 'Another project was opened before this was saved, so nothing was written.' });
       // Until the write succeeds these are unsaved edits, whatever becomes of the panel.
-      if (!this.draft || this.draft.version <= m.version) this.draft = { session: s, version: m.version, base: m.base, project: m.project };
+      const given = received(m.project);
+      if (!this.draft || this.draft.version <= m.version) this.draft = { session: s, version: m.version, base: m.base, project: given };
       if (!s.repository) return this.ui.post({ type: 'saveFailed', ...answer, message: NO_FOLDER });
       try {
-        const { revision, project } = await this.store(s, m.project, m.base);
+        const { revision, project } = await this.store(s, given, m.base);
         this.remember(s, revision, project);
         if (this.draft?.session === s) {
           if (this.draft.version <= m.version) this.draft = undefined;

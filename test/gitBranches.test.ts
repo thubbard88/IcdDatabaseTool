@@ -23,6 +23,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { readFolder } from './folder';
 import { jsonRepository } from './present';
+import { received } from '../src/storage/records';
 
 /** What two people who work in Git clones get: real branches, saved through the extension host, and merged by Git with no settings of its own. */
 
@@ -41,7 +42,7 @@ async function open(who = 'me') {
   await h.start({ kind: 'folder', path: dir });
   const shown = posts.find((m) => m.type === 'project');
   const failed = posts.find((m) => m.type === 'error');
-  return { h, posts, said, asked, project: shown?.type === 'project' ? named(shown.project!) : undefined, failed: failed?.type === 'error' ? failed.message : undefined, at: shown?.type === 'project' ? shown : undefined };
+  return { h, posts, said, asked, project: shown?.type === 'project' ? named(received(shown.project!)) : undefined, failed: failed?.type === 'error' ? failed.message : undefined, at: shown?.type === 'project' ? shown : undefined };
 }
 async function work(who: string, edit: Edit) {
   const { h, posts, project, at, failed } = await open(who);

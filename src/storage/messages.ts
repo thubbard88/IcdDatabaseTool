@@ -1,4 +1,5 @@
 import type { Project } from '../model/types';
+import type { Sent } from './records';
 
 /** Where a project is kept, beside its whole label: the short name, and the kind of storage. */
 export interface Kept {
@@ -16,9 +17,9 @@ export interface Kept {
  */
 export type ToHost =
   | { type: 'ready' }
-  | { type: 'save'; session: number; version: number; base: string; project: Project }
+  | { type: 'save'; session: number; version: number; base: string; project: Sent }
   /** The working copy while it has unsaved edits, or no project once it is clean. Lets the host ask before they are lost. */
-  | { type: 'draft'; session: number; version: number; base: string; project?: Project }
+  | { type: 'draft'; session: number; version: number; base: string; project?: Sent }
   /** The name to record from now on, or without one: ask for it. Answered by `user`. */
   | { type: 'name'; name?: string }
   /**
@@ -47,16 +48,16 @@ export type ToWebview =
    * nothing is stored yet; the webview then starts from an empty project. `folder` is
    * where it is kept, as text to show, whichever backend keeps it.
    */
-  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Project; folder?: string; user?: string } & Kept)
+  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string } & Kept)
   /** Put back unsaved edits, made on the project just loaded. */
-  | { type: 'restore'; session: number; project: Project }
+  | { type: 'restore'; session: number; project: Sent }
   /** Stored, with the marks of who changed what that the host put on it. */
   | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged'] }
   /**
    * The project that had no place was stored in `folder` as it was at `version`, and has its place there from now on. It is
    * the same opening, so what was edited since, the undo steps and what is being added stay.
    */
-  | ({ type: 'savedAs'; session: number; version: number; revision: string; project: Project; folder: string } & Kept)
+  | ({ type: 'savedAs'; session: number; version: number; revision: string; project: Sent; folder: string } & Kept)
   /** What is stored cannot be reached, or cannot be used, at the moment; what is on screen is the last good version. Without `trouble` that is over. */
   | { type: 'storage'; session: number; trouble?: { offline: boolean; message: string } }
   /** The name that is recorded with every change, when it becomes known or changes. */
@@ -65,7 +66,7 @@ export type ToWebview =
   | { type: 'signalDraft'; session: number; text: string }
   | { type: 'saveFailed'; session: number; version: number; message: string }
   /** Not saved: storage changed first. Holds what is stored now; no project when the files are gone. */
-  | { type: 'conflict'; session: number; version: number; revision: string; project?: Project }
+  | { type: 'conflict'; session: number; version: number; revision: string; project?: Sent }
   /** Show this screen, from the side bar. */
   | { type: 'navigate'; screen: string; param?: string; target?: Record<string, string> }
   /** Open the form or the question the workbench has for this: Add, Edit or Delete of a device, bus, message or signal. */

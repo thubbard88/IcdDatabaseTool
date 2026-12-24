@@ -156,6 +156,16 @@ export function kept(given: Project): StoredProject {
 }
 
 /**
+ * A project on its way between the workbench and the extension: as it is kept. One with the fault that `kept` refuses goes
+ * as it is, so that the host holds the unsaved edits all the same, and refuses to store them with that message.
+ */
+export type Sent = StoredProject | Project;
+export function toSend(p: Project): Sent {
+  try { return kept(p); } catch (e) { if (e instanceof ChangedDirectlyError) return stored(p); throw e; }
+}
+export const received = (s: Sent): Project => ('definitions' in s ? opened(s) : s);
+
+/**
  * The same for showing what is pending, who changed what and what a release would hold. With a fault such as the one that
  * `kept` refuses, it goes by what is on screen, so that the screens stay up and the edits can be seen. Never to be stored.
  */

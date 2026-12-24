@@ -8,7 +8,8 @@ import { cleanName, markChanges, withMarks } from '../lib/people';
 import { setBusTypes, withBusTypes } from '../lib/protocols';
 import { ask } from '../lib/askedActions';
 import { forgetRecord, href, navigate, parseHash } from '../lib/router';
-import { named, settled, stored as inStoredForm } from '../../storage/names';
+import { named, settled } from '../../storage/names';
+import { ChangedDirectlyError, keptToShow, received, toSend } from '../../storage/records';
 import type { Kept } from '../../storage/messages';
 import { numberProblems, refusal } from '../../storage/storable';
 import { host, onHostMessage } from './host';
@@ -154,12 +155,20 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       put({ ...fresh(disk, { session: s.session, base: revision }), version: s.version + 1 });
       return;
     }
-    const { merged, conflicts, notes } = mergeProjects(s.saved, s.working, disk);
+    let merge;
+    try {
+      merge = mergeProjects(s.saved, s.working, disk);
+    } catch (e) {
+      if (!(e instanceof ChangedDirectlyError)) throw e;
+      put({ ...s, saving: undefined, failed: e.message });
+      return;
+    }
+    const { merged, conflicts, notes } = merge;
     if (conflicts.length) {
       put({ ...s, saving: undefined, conflict: { disk, revision } });
       return;
     }
-    const same = diff(inStoredForm(disk), merged).length === 0;
+    const same = diff(keptToShow(disk), keptToShow(merged)).length === 0;
     // One step back leads to the stored version: older steps would undo the other person's work too.
     put({ ...s, saving: undefined, conflict: undefined, base: revision, saved: disk, working: same ? disk : named(merged), past: same ? [] : [disk], version: s.version + 1 });
     setNotice(['The stored files changed. Those changes were added to yours; nothing overlapped. Undo goes back to the stored version.', ...notes].join(' '));
@@ -181,7 +190,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         if (s && m.reason === 'external' && m.session !== s.session) return;
         setError(undefined);
         // Nothing stored yet: start empty. Files that are damaged or incomplete never get here; the host reports them instead.
-        const loaded = m.project ? named(m.project) : emptyProject();
+        const loaded = m.project ? named(received(m.project)) : emptyProject();
         setSource({ folder: m.folder, name: m.name, kind: m.kind, stored: m.project !== undefined, user: m.user });
         if (!s || m.reason === 'load') {
           setNotice(undefined);
@@ -202,11 +211,11 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         return;
       }
       if (m.type === 'restore') {
-        put({ ...s, working: named(m.project), past: [s.saved], version: s.version + 1 });
+        put({ ...s, working: named(received(m.project)), past: [s.saved], version: s.version + 1 });
         return;
       }
       if (m.type === 'savedAs') {
-        const stored = named(m.project);
+        const stored = named(received(m.project));
         // Nothing edited since, or those edits given up: what is stored is what there is.
         const same = s.version === m.version || s.working === s.saved;
         setError(undefined);
@@ -244,7 +253,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         put(next);
         if (waiting) takeIn(next, waiting.disk, waiting.revision);
       } else if (m.project) {
-        takeIn({ ...s, saving: undefined, waiting: undefined }, named(m.project), m.revision);
+        takeIn({ ...s, saving: undefined, waiting: undefined }, named(received(m.project)), m.revision);
       } else {
         put({ ...s, saving: undefined, waiting: undefined, base: m.revision, failed: 'The stored data is gone. Your version is still here; Save again to store it anew.' });
       }
@@ -258,7 +267,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const { session, version, base, working } = state ?? {};
   useEffect(() => {
     if (!link || session === undefined) return;
-    link.postMessage({ type: 'draft', session, version: version!, base: base!, ...(dirtyNow ? { project: inStoredForm(working!) } : {}) });
+    link.postMessage({ type: 'draft', session, version: version!, base: base!, ...(dirtyNow ? { project: toSend(working!) } : {}) });
   }, [link, session, version, base, working, dirtyNow]);
 
   // What a guided workflow is adding is no edit yet, so the host is given it to keep. Nothing is said until there is a
@@ -329,12 +338,12 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       return;
     }
     if (!link) {
-      const saved = user ? withMarks(s.working, markChanges(inStoredForm(s.saved), inStoredForm(s.working), user, new Date().toISOString()).lastChanged) : s.working;
+      const saved = user ? withMarks(s.working, markChanges(keptToShow(s.saved), keptToShow(s.working), user, new Date().toISOString()).lastChanged) : s.working;
       put({ ...s, saved, working: saved, past: [], failed: undefined });
       return;
     }
     put({ ...s, saving: { version: s.version, project: s.working }, failed: undefined });
-    link.postMessage({ type: 'save', session: s.session, version: s.version, base: s.base, project: inStoredForm(s.working) });
+    link.postMessage({ type: 'save', session: s.session, version: s.version, base: s.base, project: toSend(s.working) });
   }, [link, put, user]);
 
   const resolve = useCallback((choices: Record<string, 'local' | 'disk'>) => {
@@ -344,7 +353,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const { merged, conflicts, notes } = mergeProjects(s.saved, s.working, disk, choices);
     if (conflicts.some((c) => !choices[conflictId(c)])) return;
     lastTyped.current = null;
-    const same = diff(inStoredForm(disk), merged).length === 0;
+    const same = diff(keptToShow(disk), keptToShow(merged)).length === 0;
     put({ ...s, conflict: undefined, base: revision, saved: disk, working: same ? disk : named(merged), past: same ? [] : [disk], version: s.version + 1 });
     setNotice([same ? 'The stored version was kept.' : 'Combined with the stored version. Save to store the result.', ...notes].join(' '));
   }, [put]);

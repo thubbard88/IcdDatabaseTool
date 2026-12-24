@@ -1,6 +1,4 @@
 import { designOfStored, keptToShow } from '../../../storage/records';
-import { designOf } from '../../../storage/migrate';
-import { stored } from '../../../storage/names';
 import type { Basis, Project } from '../../model/types';
 import { analogDelays, analogPaths, columnOf, timedPaths, type AnalogDelay, type DelayColumn } from '../analogDelay';
 import { baselineProject, exportProblem, GENERATOR } from '../baselines';
