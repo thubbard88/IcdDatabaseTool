@@ -58,6 +58,18 @@ describe('an empty project', () => {
     expect(screen.getByRole('button', LOAD)).toBeTruthy();
   });
 
+  it('sends people to Devices to make a device', () => {
+    const { unmount } = open('#/devices', emptyProject());
+    expect(start()!.textContent).toContain('Press New device');
+    expect(screen.getByRole('button', { name: 'New device' })).toBeTruthy();
+    unmount();
+    for (const id of ['discretes', 'connectors', 'topology', 'routing', 'software']) {
+      const { unmount: close } = open(`#/${id}`, emptyProject());
+      expect(within(start()!).getByRole('link', { name: 'Devices' }).getAttribute('href')).toBe('#/devices');
+      close();
+    }
+  });
+
   it('says where messages are made, on Messages and on Routing', () => {
     const { unmount } = open('#/messages', emptyProject());
     expect(start()!.textContent).toMatch(/Create one here with New message/);

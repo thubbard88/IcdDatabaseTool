@@ -386,6 +386,8 @@ export interface Baseline {
    * `accepted` is absent on releases made before decisions were kept: `warnings` then counts every warning.
    */
   validation?: { errors: number; warnings: number; unassessed?: number; accepted?: number; reopened?: number; decisions?: Disposition[] };
+  /** Approvals that counted for this content, and roles asked for that had none. Absent on releases made before this was kept. */
+  approvals?: { given: ApprovalRecord[]; missing: string[] };
   /** Absent on baselines recorded before snapshots were kept; those cannot be exported. */
   snapshot?: Design;
 }
@@ -404,6 +406,17 @@ export interface Disposition {
   date: string;
 }
 
+/** Someone's approval of one exact content of the design. A note, not a signature. See lib/approvals.ts. */
+export interface ApprovalRecord {
+  /** One of Project.approvals. */
+  role: string;
+  name: string;
+  date: string;
+  revision: string;
+  /** Checksum of the committed design it was given for. */
+  checksum: string;
+}
+
 export interface Project extends Design {
   /** Review decisions. Not part of the design, so they are not pending changes. */
   dispositions?: Disposition[];
@@ -420,5 +433,8 @@ export interface Project extends Design {
   commitDraft: string;
   history: Revision[];
   baselines: Baseline[];
+  /** Roles whose approval is asked for: "Systems approval". */
   approvals: string[];
+  /** Approvals given. Not part of the design, so they are not pending changes. */
+  approvalRecords?: ApprovalRecord[];
 }

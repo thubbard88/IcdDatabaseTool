@@ -95,6 +95,15 @@ try {
   await click('button', 'Definition only');
   await until('the short form', () => ui(`return type('Name', 'Smoke Test Signal')`));
   done('New signal and Definition only open their forms');
+  await click('header a, nav a', 'Devices');
+  await click('button', 'New device');
+  await until('the device form', () => ui(`return type('Name', 'SMOKE-1')`));
+  await click('button', 'Create device');
+  await has('Created SMOKE-1.');
+  await shot('0-new-device');
+  await click('button', 'Undo');
+  await has('No unsaved changes');
+  done('New device creates a device, and Undo takes it back');
   await click('header a, nav a', 'Checks');
   await click('button', 'AirData_Status on CAN-A');
   await shot('1-review');

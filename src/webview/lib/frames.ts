@@ -132,7 +132,12 @@ export function setFrameAddress(p: Project, frameId: string, text: string): Proj
   const r = p.realizations.find((x) => x.frames.some((f) => f.id === frameId));
   const f = r?.frames.find((x) => x.id === frameId);
   if (!r || !f) return p;
-  if (busByName(p, r.bus)?.protocol !== 'ARINC 429') return setFrame(p, frameId, { address: text.trim() || undefined });
+  const protocol = busByName(p, r.bus)?.protocol;
+  if (protocol !== 'ARINC 429') {
+    const address = text.trim() || undefined;
+    // On CAN the ID is the priority, so one that stood in for it until now must not go on overruling it.
+    return setFrame(p, frameId, protocol === 'CAN' && address ? { address, priority: undefined } : { address });
+  }
   const label = parseLabel(text);
   const change: Partial<Frame> = { label, address: label && `0${label}` };
   const old = f.label?.trim();

@@ -1,0 +1,7 @@
+/* Priority, jitter and size of a frame, under the line that says which frame it is. */
+.frame-settings { display: flex; flex-direction: column; gap: 12px; font-size: 13px; min-width: 0; }
+.frame-setting-row { display: flex; flex-wrap: wrap; gap: 14px 18px; }
+.frame-setting { flex: 1 1 200px; min-width: 0; }
+.frame-setting > span:last-child { line-height: 1.45; }
+.frame-setting .readonly { font-size: 13px; }
+.frame-settings caption { padding: 0 10px 6px; text-align: left; color: var(--text-2); }
