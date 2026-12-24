@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { DelayPart } from '../../lib/delayModel';
 import { contributors, decides, diagnose, newFix, standing } from '../../lib/fixLatency';
+import { releasedNote } from '../../lib/frameReach';
 import { fixGuide } from '../../lib/fixLatencySession';
 import { Go } from '../../lib/router';
 import { deliveriesOf } from '../../lib/shared';
@@ -24,6 +25,7 @@ export function DiagnosisStep({ base, draft: d, edit, problems }: StepProps) {
   const open = useMemo(() => unresolvedOf(deliveriesOf(base)).refs, [base]);
   const own = d.ref && refKey(d.ref);
   const r = x?.result;
+  const released = d.ref && releasedNote(base, d.ref.frame);
   const parts = r && contributors(r);
   const settled = !!x && !x.missing.length && !(r && (r.late || r.status === 'overloaded'));
   return (
@@ -40,6 +42,7 @@ export function DiagnosisStep({ base, draft: d, edit, problems }: StepProps) {
         {open.length > SHOWN && <p className="as-hint as-gap">The first {SHOWN} of {open.length} are listed. Start from Health for any other.</p>}
         {x?.problem && <p className="warn as-gap">{x.problem}</p>}
         {r && !x?.problem && <p className="as-gap">{standing(r)}</p>}
+        {released && <p className="as-gap" style={{ fontSize: 13 }}>{released}</p>}
         {x && x.missing.length > 0 && (
           <div className="callout warn as-gap">
             <strong>Something is missing or cannot be right</strong>

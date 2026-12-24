@@ -24,6 +24,8 @@ import { SignalValues } from '../components/values/SignalValues';
 import { SignalTable } from '../components/values/SignalTable';
 import { AddMessage } from '../components/addMessage/AddMessage';
 import { ADD_MESSAGE } from '../lib/addMessageSession';
+import { SendDefinition } from '../components/sendDefinition/SendDefinition';
+import { SEND_DEFINITION } from '../lib/sendDefinitionSession';
 import { MessageTools } from '../components/logical/MessageTools';
 import { pendingOf } from '../lib/shared';
 import { ChannelTable } from '../components/analog/ChannelTable';
@@ -657,6 +659,7 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
 }
 
 export function Messages(props: ScreenProps) {
+  if (props.param === SEND_DEFINITION) return <SendDefinition target={props.target} />;
   return props.param === ADD_MESSAGE ? <AddMessage target={props.target} /> : <MessageScreen {...props} />;
 }
 

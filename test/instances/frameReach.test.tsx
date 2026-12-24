@@ -43,7 +43,6 @@ describe('changing the rate', () => {
     const review = reviewRate(p, d);
     expect(review.changes).toHaveLength(3);
     expect(review.changes[0]).toMatchObject({ field: 'Frame rate, in AirData_Status 1.2', before: `${was} Hz`, after: '200 Hz' });
-    expect(review.shared).toEqual(['AirData_Status 1.2: 3 installations, 3 transmissions and 6 subscriptions']);
   });
 
   it('is for one LRU where its interface permits that, and leaves the definition alone', () => {
@@ -128,6 +127,13 @@ it('Timing works out another rate for a released definition, and does not apply 
 });
 
 describe('on screen', () => {
+  it('says at the first step that the definition is released', () => {
+    const { p, signal } = scene();
+    act(() => navigate('signals', CHANGE_RATE, { signal }));
+    render(<ProjectProvider initial={p}><Shell /></ProjectProvider>);
+    expect(screen.getByText(/^AirData_Status 1.2 is released, so its rate and frame ID cannot change for everyone who sends it. ADC-L can be given its own frame ID/)).toBeTruthy();
+  });
+
   let now: ReturnType<typeof useProject>;
   const Grab = () => { now = useProject(); return null; };
   const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -149,7 +155,14 @@ describe('on screen', () => {
     expect(screen.getAllByText(/^Changes to 200 Hz with/)).toHaveLength(2);
     fireEvent.change(choice, { target: { value: 'installation' } });
     expect(screen.queryByText(/^Changes to 200 Hz with/)).toBeNull();
+    fireEvent.change(choice, { target: { value: 'definition' } });
     press(/^Continue/); press(/^Continue/);
+    expect(screen.getByRole('heading', { name: 'Changes AirData_Status 1.2 for everyone who sends it' })).toBeTruthy();
+    expect(screen.getByText('This changes 3 installations, 3 transmissions and 6 subscriptions.')).toBeTruthy();
+    press('Back'); press('Back');
+    fireEvent.change(screen.getByLabelText('Change it for'), { target: { value: 'installation' } });
+    press(/^Continue/); press(/^Continue/);
+    expect(screen.queryByRole('heading', { name: /^Changes AirData_Status/ })).toBeNull();
     const box = screen.queryByRole('checkbox', { name: /^Apply with th/ }); if (box) fireEvent.click(box);
     press(/^Apply/);
     expect(rates(now.project, frames)).toEqual([200, was, was]);

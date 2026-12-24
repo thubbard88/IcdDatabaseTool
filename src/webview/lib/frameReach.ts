@@ -82,3 +82,11 @@ export function tryRate(p: Project, frameId: string, rateHz: number): { project:
   // What cannot be applied can still be calculated with.
   return fixed ? { fixed, project: setFrame(p, frameId, 'undecided', { rateHz }) } : { project: setFrameFor(p, frameId, 'rate', only, { rateHz }) };
 }
+
+/** What is said at the start about a frame whose definition is released. Undefined for any other. */
+export function releasedNote(p: Project, frameId: string): string | undefined {
+  const [rate, address] = [frameReach(p, frameId, 'rate'), frameReach(p, frameId, 'address')];
+  if (!rate?.released) return undefined;
+  const own = [...(rate.permitted ? ['rate'] : []), ...(address?.permitted ? ['frame ID'] : [])];
+  return `${rate.definition} is released, so its rate and frame ID cannot change for everyone who sends it.${own.length ? ` ${rate.lru} can be given its own ${list(own)}.` : ''} To change them for all, make a new revision of the message first.`;
+}

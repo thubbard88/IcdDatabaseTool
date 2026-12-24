@@ -1,4 +1,5 @@
 import { periodText, placesOf, proposedHz } from '../../lib/changeRate';
+import { releasedNote } from '../../lib/frameReach';
 import { wayText } from '../logical/SignalChange';
 import { methodChoice, methodLabel } from '../../lib/sampling';
 import { deviceById, signalById } from '../../lib/routing';
@@ -11,9 +12,11 @@ export function RateStep({ base, draft: d, edit, problems }: StepProps) {
   const { places, unclear } = placesOf(base, d.signalId);
   const hz = proposedHz(d);
   const receivers = [...new Set(places.flatMap((x) => x.receivers))];
+  const released = [...new Set(places.flatMap((x) => releasedNote(base, x.frame.id) ?? []))];
   return (
     <div className="as-body two">
       <div className="as-main">
+        {released.length > 0 && <div className="callout" role="note">{released.map((x) => <p key={x}>{x}</p>)}</div>}
         <Panel title="Proposed rate">
           <div className="as-form">
             <Pick field="signal" label="Signal" value={d.signalId} problems={problems} onChange={(signalId) => edit(({ ref: _was, ...x }) => ({ ...x, signalId, frames: {} }))}>
