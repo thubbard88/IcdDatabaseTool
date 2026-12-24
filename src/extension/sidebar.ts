@@ -62,7 +62,8 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
   private contextOf(node: Node): string {
     // Padded, so that a menu can ask for a word with spaces round it.
     return ' ' + [
-      node.ref && `record kind-${node.ref.kind} ${node.pinned ? 'pinned' : 'unpinned'}`,
+      // Pinned and unpinned as any record. The menu has no Add, Edit or Delete for these.
+      node.ref && `${node.ref.kind === 'definition' || node.ref.kind === 'interface' ? 'shared' : 'record'} kind-${node.ref.kind} ${node.pinned ? 'pinned' : 'unpinned'}`,
       node.adds && `heading kind-${node.adds}`,
       node.counts && 'findings',
       node.id === 'recent' && 'recent',

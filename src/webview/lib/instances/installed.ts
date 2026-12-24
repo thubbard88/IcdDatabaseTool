@@ -1,0 +1,123 @@
+import type { Bus } from '../../model/types';
+import { addressWords } from '../protocols';
+import { edit } from './edit';
+import { moveFrames } from './settle';
+import { subscriptionProblems } from './subscriptions';
+import type { Edited, InstanceDesign, InstalledDevice, InterfaceInput, InterfaceOutput, NewId, PublishedMessage, Subscription, Transmission } from './types';
+import { definitionRevision, deviceOf, effective, inputsOf, interfaceRevision, messageLabel, messageOf, outputOf, type Effective } from './values';
+
+/** What one installed LRU sends and needs, and the edits that its page offers beside those of the other files. */
+
+export interface Sent {
+  /** Absent for an output that its interface leaves open and that it does not publish. */
+  message?: PublishedMessage;
+  /** Absent when the interface has no such output. */
+  output?: InterfaceOutput;
+  /** Absent while it is on no bus. */
+  transmission?: Transmission;
+}
+/** What an LRU with an interface sends, in the order of its outputs. What is no output of it comes last. */
+export function sentOf(d: InstanceDesign, device: string): Sent[] {
+  const mine = d.messages.filter((m) => m.publisher === device);
+  const rows = (message: PublishedMessage, output?: InterfaceOutput): Sent[] => {
+    const on = d.realizations.filter((r) => r.messageId === message.id && !r.example);
+    return on.length ? on.map((transmission) => ({ message, output, transmission })) : [{ message, output }];
+  };
+  const outputs = interfaceRevision(d, deviceOf(d, device)?.interfaceRevision)?.outputs ?? [];
+  return [
+    ...outputs.flatMap((o) => { const own = mine.filter((m) => m.output === o.id); return own.length ? own.flatMap((m) => rows(m, o)) : [{ output: o }]; }),
+    ...mine.filter((m) => !outputs.some((o) => o.id === m.output)).flatMap((m) => rows(m)),
+  ];
+}
+
+export interface Needed {
+  /** Absent when it reads something that its interface has no input for. */
+  input?: InterfaceInput;
+  /** None: not assigned. Several only after a merge. */
+  sources: Subscription[];
+}
+export function neededOf(d: InstanceDesign, device: string): Needed[] {
+  const mine = d.subscriptions.filter((s) => s.device === device);
+  const inputs = inputsOf(d, device);
+  return [
+    ...inputs.map((input) => ({ input, sources: mine.filter((s) => s.input === input.id) })),
+    ...mine.filter((s) => !inputs.some((i) => i.id === s.input)).map((s) => ({ sources: [s] })),
+  ];
+}
+
+/** The messages that an input can take. `instead` is the subscription that would make room. */
+export const sourcesFor = (d: InstanceDesign, device: string, input: string, instead?: string): PublishedMessage[] => {
+  const now = d.subscriptions.find((s) => s.id === instead);
+  return d.messages.filter((m) => m.publisher !== undefined && m.id !== now?.messageId && !subscriptionProblems(d, { messageId: m.id, device, input }, instead).length);
+};
+/** The inputs that could read what a subscription brings. */
+export const inputsFor = (d: InstanceDesign, s: Subscription): InterfaceInput[] =>
+  inputsOf(d, s.device).filter((i) => i.id !== s.input && !subscriptionProblems(d, { messageId: s.messageId, device: s.device, input: i.id }, s.id).length);
+
+/** One value of a transmission, for all its frames that agree on it. */
+export interface Shown extends Effective<string> {
+  /** FrameAssignment.id */
+  frames: string[];
+}
+export function shownOf(d: InstanceDesign, r: Transmission, key: 'address' | 'rateHz'): Shown[] {
+  const out: Shown[] = [];
+  for (const f of r.frames) {
+    const e = effective(d, r, f, key);
+    const text = (x: unknown) => (x === undefined ? undefined : key === 'rateHz' ? `${x} Hz` : String(x));
+    const x = { value: text(e.value), inherited: text(e.inherited), from: e.from };
+    const same = out.find((y) => y.value === x.value && y.inherited === x.inherited && y.from === x.from);
+    if (same) same.frames.push(f.id);
+    else out.push({ ...x, frames: [f.id] });
+  }
+  return out;
+}
+
+/** "Frame ID", or for transmissions on buses of several kinds "ID on the bus". */
+export function addressTitle(buses: (Bus | undefined)[]): string {
+  const words = new Set(buses.flatMap((b) => (b ? [addressWords(b).title] : [])));
+  return words.size === 1 ? [...words][0] : 'ID on the bus';
+}
+
+/** Says which input reads what an LRU subscribes to already. */
+export const setInput = (d: InstanceDesign, id: string, input: string): Edited => edit(d, (next) => {
+  const s = next.subscriptions.find((x) => x.id === id);
+  if (!s) return [`There is no subscription ${id}.`];
+  const problems = subscriptionProblems(next, { messageId: s.messageId, device: s.device, input }, id);
+  s.input = input;
+  return problems;
+});
+
+/** The redundancy group and channel of an LRU. Labels only: nothing is worked out from them. */
+export const setRedundancy = (d: InstanceDesign, id: string, x: InstalledDevice['redundancy']): Edited => edit(d, (next) => {
+  const device = deviceOf(next, id);
+  if (!device) return [`There is no LRU ${id}.`];
+  delete device.redundancy;
+  const [group, channel] = [x?.group.trim(), x?.channel.trim()];
+  if (!group && !channel) return;
+  if (!group) return ['Give the group a name, or leave both empty.'];
+  if (!channel) return [`Say which channel of ${group} it is.`];
+  device.redundancy = { group, channel };
+});
+
+/** Puts a transmission in another encoding of its message. It keeps its ID and its bus. Its frames are new, as they are other frames. */
+export const setEncoding = (d: InstanceDesign, realizationId: string, encodingId: string, newId: NewId): Edited => edit(d, (next, notes) => {
+  const r = next.realizations.find((x) => x.id === realizationId);
+  const m = r && messageOf(next, r.messageId);
+  const to = m && definitionRevision(next, m.definition);
+  if (!r || !m || !to) return [`There is no transmission ${realizationId}.`];
+  if (!to.encodings.some((e) => e.id === encodingId)) return [`${to.name} ${to.label} has no encoding ${encodingId}.`];
+  if (outputOf(next, m)?.encodings.includes(encodingId) === false) return ['The interface does not offer this encoding.'];
+  r.encodingId = encodingId;
+  moveFrames(next, r, to, newId, notes);
+});
+
+/** What a source is called in a list to choose from. */
+export const sourceLabel = (d: InstanceDesign, m: PublishedMessage) => `${messageLabel(d, m)} ${definitionRevision(d, m.definition)?.label ?? ''}`.trim();
+export function encodingLabel(d: InstanceDesign, definition: string, id: string): string {
+  const encodings = definitionRevision(d, definition)?.encodings ?? [];
+  const at = encodings.findIndex((e) => e.id === id);
+  if (at < 0) return id;
+  const { name, frames } = encodings[at];
+  const said = frames.slice(0, 2).map((f) => [f.label, f.address, `${f.rateHz} Hz`].filter(Boolean).join(' ')).join('; ');
+  return name || `Encoding ${at + 1}: ${said}${frames.length > 2 ? ` and ${frames.length - 2} more` : ''}`;
+}

@@ -13,7 +13,7 @@ import { reachOf } from '../../src/webview/lib/instances/preview';
 import { editDefinition, release } from '../../src/webview/lib/instances/revisions';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { checksum } from '../../src/model/keys';
-import type { Design } from '../../src/webview/model/types';
+import type { Design, Project } from '../../src/webview/model/types';
 import { copy, dice, done, giver, randomOld, sampleDesign, view, withHardware, type Dice } from './fixtures';
 
 const [ADC1, ADC2, ADC3] = ['ICD-DEV-0001', 'ICD-DEV-0102', 'ICD-DEV-0103'];
@@ -177,7 +177,7 @@ describe('what stands in the way', () => {
     const d = done(makeInterface(withHardware(start), ADC2, { name: 'Air data', label: '1' }, newId));
     expect(consolidate(d, status, newId).problems).toEqual([expect.stringContaining('says which definition')]);
   });
-  it('is one name in code for two analog messages on one link', () => {
+  it('is not one name for two analog messages on one link, since the second gets a code', () => {
     const old = copy(sampleDesign());
     const m = old.messages.find((x) => x.id === 'ICD-MSG-0164')!;
     const link = old.realizations.find((x) => x.messageId === m.id)!;
@@ -185,7 +185,11 @@ describe('what stands in the way', () => {
     old.roles['ICD-MSG-1640'] = { 'ICD-DEV-0005': 'P' };
     old.realizations.push({ ...copy(link), id: 'ICD-PHY-1640', messageId: 'ICD-MSG-1640', channels: copy(link.channels!).map((c) => ({ ...c, id: 'ICD-PHY-1640-A1' })) });
     const x = { into: m.id, messages: ['ICD-MSG-1640'] };
-    expect(consolidate(toInstances(old), x, newId).problems).toEqual(['ICD-PHY-0309 and ICD-PHY-1640 would have one name in code on one bus.']);
+    const two = done(consolidate(toInstances(old), x, newId));
+    const code = two.messages.at(-1)!.code!;
+    expect(compareForConsolidation(toInstances(old), x).names).toContainEqual({ record: 'ICD-PHY-1640', before: `${m.name}_B`, after: `${m.name}_${code}` });
+    const h = generateHeader({ ...view(two), records: two } as Project, 'ANA-TRIM', 'c', 'values');
+    expect(h.definitions.map((y) => y.notes)).toEqual(generateHeader(view(toInstances(sampleDesign())), 'ANA-TRIM', 'c', 'values').definitions.flatMap((y) => [y.notes, y.notes]));
     old.realizations.at(-1)!.bus = 'ICD-BUS-0006';
     expect(consolidate(toInstances(old), x, newId).problems).toEqual([]);
   });
