@@ -1,9 +1,10 @@
 import type { Device, Message, Project, Realization, Signal } from '../model/types';
 import type { AnalogDelay } from './analogDelay';
+import { receiversOf } from './connections';
 import { deliveriesOf, type Delivery } from './delivered';
 import type { ReceiverDelay } from './endToEndDelay';
 import type { Target } from './router';
-import { deviceById, publishersOf, realizationsOf, receiversOn, subscribersOf } from './routing';
+import { deviceById, publishersOf, realizationsOf, subscribersOf } from './routing';
 import { analogOf, pathsOf } from './shared';
 import { selectPath } from './timingSelection';
 
@@ -64,11 +65,11 @@ export interface Reach {
 }
 
 /** Each LRU that gets the signal in this place, with its delay. An example is not part of the design, so it reaches nobody. */
-export function reachOf(p: Project, s: Signal, { carried: { message }, place: { realization: r, frame, channel } }: Chosen): Reach[] {
+export function reachOf(p: Project, s: Signal, { place: { realization: r, frame, channel } }: Chosen): Reach[] {
   if (r.example) return [];
   const mine = pathsOf(p).filter((x) => x.signal.id === s.id && x.realization.id === r.id);
   const analog = channel && analogOf(p).find((x) => x.channel === channel)?.results;
-  const reached = receiversOn(p, message, r.bus).filter((d) => !channel || channel.receivers.some((e) => e.device === d));
+  const reached = receiversOf(p, r).filter((d) => !channel || channel.receivers.some((e) => e.device === d));
   return reached.map((receiver) => {
     const at = { receiver, device: deviceById(p, receiver) };
     if (channel) {
