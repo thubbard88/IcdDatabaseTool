@@ -17,7 +17,7 @@ import { timingPaths, untimed, type TimingPath } from './timing';
 /** Every rule, run across the whole project. */
 
 export type ScreenId =
-  | 'signals' | 'messages' | 'devices' | 'buses' | 'discretes' | 'connectors' | 'topology'
+  | 'philosophy' | 'signals' | 'messages' | 'devices' | 'buses' | 'discretes' | 'connectors' | 'topology'
   | 'routing' | 'timing' | 'software' | 'code' | 'checks' | 'changes' | 'baselines' | 'requirements';
 
 /** One place to go to look at or fix a finding. */

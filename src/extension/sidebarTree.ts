@@ -12,6 +12,7 @@ export interface Node {
 }
 
 const SCREENS: [id: string, label: string, icon: string][] = [
+  ['philosophy', 'Philosophy', 'book'],
   ['signals', 'Signals', 'symbol-variable'], ['messages', 'Messages', 'mail'], ['devices', 'Devices', 'server'],
   ['buses', 'Buses', 'git-commit'], ['discretes', 'Discretes', 'symbol-boolean'], ['connectors', 'Connectors', 'plug'],
   ['topology', 'Topology', 'type-hierarchy'], ['routing', 'Routing', 'table'], ['timing', 'Timing', 'watch'],
