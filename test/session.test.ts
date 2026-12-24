@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
 import { checked } from '../src/storage/checked';
-import type { Location } from '../src/storage/location';
+import { labelOf, type Location } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
 import { ConflictError, type ProjectRepository } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
@@ -45,7 +45,7 @@ beforeEach(() => {
 });
 afterEach(() => stores.forEach((s) => s.dispose()));
 
-const host = () => new SessionHost((l) => checked(wrap(l.path, store(l.path).open())), {
+const host = () => new SessionHost((l) => checked(wrap(labelOf(l), store(labelOf(l)).open())), {
   post: (m) => posts.push(m), ask: async (_m, _d, ...choices) => { asked.push(choices); return answer(choices); },
   error: (m) => errors.push(m), show: () => {}, reopen: () => { reopened += 1; },
 }, { known: 'me', need: async () => 'me' }, { get: () => kept, set: (text) => { kept = text; } });

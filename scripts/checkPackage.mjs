@@ -2,6 +2,7 @@
 // It reads the package itself, so it also catches a mistake in .vscodeignore.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { isBuiltin } from 'node:module';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -22,5 +23,9 @@ const stray = files.filter((f) => !NEEDED.includes(f) && !ALLOWED.some((a) => a.
 for (const f of missing) console.error(`Missing from the package: ${f}`);
 for (const f of stray) console.error(`Not meant to be in the package: ${f}`);
 if (stray.length) console.error('If a file is meant to ship, add it to .vscodeignore and to the list in scripts/checkPackage.mjs.');
-if (missing.length || stray.length) process.exit(1);
+// The package holds no node_modules, so a driver that was not bundled would be missed only when it is first used.
+const code = execFileSync('unzip', ['-p', vsix, 'extension/dist/extension.js'], { encoding: 'utf8', maxBuffer: 1e8 });
+const unbundled = [...new Set([...code.matchAll(/\brequire\("([^"]+)"\)/g)].map((m) => m[1]))].filter((n) => n !== 'vscode' && !isBuiltin(n));
+for (const n of unbundled) console.error(`Used by the extension but not in the package: ${n}`);
+if (missing.length || stray.length || unbundled.length) process.exit(1);
 console.log(`${path.basename(vsix)}: ${files.length} files, ${Math.round(fs.statSync(vsix).size / 1000)} kB, nothing unexpected.`);

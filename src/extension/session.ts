@@ -1,6 +1,7 @@
+import { copyProject, type Copied } from '../storage/copyProject';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { labelOf, sameLocation, type Location } from '../storage/location';
-import { ConflictError, EMPTY, type ProjectRepository, type Stored } from '../storage/repository';
+import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
 import { historyProblems } from '../webview/lib/commits';
 import { withMarks } from '../webview/lib/people';
 import { emptyProject } from '../webview/model/empty';
@@ -118,7 +119,11 @@ export class SessionHost {
         this.announce(s, stored, first ? 'load' : 'external');
         this.giveSignalDraft(s);
       },
-      (e) => { if (this.active === s) this.ui.error(`The stored data changed but was not loaded; the last good version is still shown. ${e.message}`); },
+      (e) => {
+        if (this.active !== s) return;
+        const what = e instanceof UnreachableError ? 'Changes by others cannot be seen at the moment; the last version read is still shown.' : 'The stored data changed but was not loaded; the last good version is still shown.';
+        this.ui.error(`${what} ${e.message}`);
+      },
     );
   }
 
@@ -241,7 +246,7 @@ export class SessionHost {
    * The only way from here to storage. Every save has a name, is held against
    * the rules of the project, and marks what it changes.
    */
-  private async store(s: Session, project: Project, base: string): Promise<{ revision: string; project: Project }> {
+  private async store(s: Session, project: Project, base: string, unknown?: Stored['unknown']): Promise<{ revision: string; project: Project }> {
     const before = this.names.known;
     const name = await this.names.need();
     if (name !== before) this.ui.post({ type: 'user', user: name });
@@ -250,7 +255,25 @@ export class SessionHost {
     const stored = s.versions.get(base) ?? [...s.versions.values()].filter((p) => p !== undefined).pop() ?? emptyProject();
     const ready = prepareSave(stored, project, name, new Date().toISOString());
     if ('refused' in ready) throw new Error(ready.refused);
-    return { revision: await s.repository!.save(ready.project, base), project: ready.project };
+    return { revision: await s.repository!.save(ready.project, base, unknown), project: ready.project };
+  }
+
+  /**
+   * Copies what is stored in one place to another that holds nothing. It is
+   * held against the original, not against nothing: a copy changes no record,
+   * so each keeps the name of who last changed it, and nobody is credited with
+   * the work of others for having copied it.
+   */
+  async copy(from: Location, to: Location): Promise<Copied> {
+    const target = this.open(to);
+    const s = this.session(to, target);
+    return copyProject(this.open(from), {
+      load: () => target.load(),
+      save: async (project, base, unknown) => {
+        s.versions.set(base, project);
+        return (await this.store(s, project, base, unknown)).revision;
+      },
+    });
   }
 
   /** Saves a draft where it belongs. Gives the reason when it could not. */

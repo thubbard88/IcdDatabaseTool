@@ -53,13 +53,19 @@ Then click the **ICD Workbench** icon in the activity bar on the left. Its side 
 |---|---|
 | **ICD Workbench: Open** | Opens the workbench, or brings it forward |
 | **ICD Workbench: Choose Data Folder** | Picks the folder that holds the data, and opens it |
-| **ICD Workbench: Refresh** | Reads the data folder again |
+| **ICD Workbench: Connect to Database** | Asks for a PostgreSQL database, the password and a project, and opens it |
+| **ICD Workbench: Copy Project** | Copies the project to an empty folder or to a database, with its history |
+| **ICD Workbench: Refresh** | Reads the project again |
 
-All three are also buttons at the top of the side bar.
+All but Copy Project are also buttons at the top of the side bar. Copy Project is in the **...** menu there.
 
 | Setting | What it is |
 |---|---|
 | `icdWorkbench.dataFolder` | The data folder: an absolute path (`~` is your home folder), or a path relative to the workspace folder. The default is `icd` |
+| `icdWorkbench.storage` | `folder` (default) or `postgres`. The commands set it for you |
+| `icdWorkbench.postgres` | The server, port, database, user name and project. Never the password |
+| `icdWorkbench.postgresEncryption` | `auto` (default) encrypts the connection unless the server is this computer. `always` or `never` |
+| `icdWorkbench.postgresCertificate` | A root certificate file, when your organisation issues its own |
 | `icdWorkbench.userName` | Your name, recorded with every change you save. When it is empty, Git's `user.name` is used, and without that the workbench asks once. It is kept in your own settings. An email address is not accepted |
 
 `Ctrl/Cmd+S` saves and `Ctrl/Cmd+Z` undoes the last edit.
@@ -76,8 +82,8 @@ CI is set up to run the same test on Linux, on 1.85.0 and on the current VS Code
 
 ### Limits
 
-- One data folder per window. In a workspace with several folders, a relative path counts from the first.
-- There is no shared database yet. People share data through a common folder or through Git.
+- One project per window. In a workspace with several folders, a relative path counts from the first.
+- The connection to a PostgreSQL database is new. It has been tested on PostgreSQL 17 only.
 - An approval recorded in the workbench is a note in a shared file, not a signature. A missing one does not block a release unless the project is set to do so, and the release says which were missing.
 - Names are recorded as given, not proven. See [Who changed what](#who-changed-what).
 
@@ -91,7 +97,7 @@ These are three separate steps.
 | **Commit** | The Changes screen | Records what changed, who changed it and why, as a revision such as r119 **inside the data files**. Baselines are made from committed changes only. It is an edit like any other, so save it |
 | `git commit` | Git, outside the workbench | Records a version of the files themselves, for sharing and backup |
 
-A good order: save while you work, commit when a change is complete, save again, then `git commit` and push. The workbench never runs Git.
+A good order: save while you work, commit when a change is complete, save again, then `git commit` and push. The workbench never runs Git. With a [database](docs/database.md) there is no third step: Save shares your work with everyone who uses it.
 
 ### Who changed what
 
@@ -103,7 +109,7 @@ What has no name reads "Not recorded": data from before names were kept, and rec
 
 ## Where the data lives
 
-The ICD data is separate from the extension. It is a folder of JSON files that you choose, and best kept in a Git repository of its own. **[docs/data-format.md](docs/data-format.md)** describes every file and field, for scripts and other tools.
+The ICD data is separate from the extension. Unless you choose otherwise, it is a folder of JSON files that you pick, and best kept in a Git repository of its own. It can also be kept in a PostgreSQL database: **[docs/database.md](docs/database.md)** tells how to set one up, connect, copy projects in and out, and back up. The rest of this section is about the folder. **[docs/data-format.md](docs/data-format.md)** describes every file and field, for scripts and other tools.
 
 - A folder without data files opens as an empty project. A folder that holds only some of the files, or damaged ones, is reported and left alone.
 - Files changed on disk, by a script or a checkout, are loaded again. With unsaved edits open, changes that do not overlap are combined, and you choose between the rest side by side.
@@ -120,6 +126,7 @@ If a `.icd-journal-unused-<time>.txt` stays behind, a save was interrupted and t
 
 ### More than one person
 
+- **Database.** Works like the same folder, below, and changes by others show within seconds.
 - **Same folder.** If someone else saved first, their work and yours are combined, and you are asked only about values you both changed. All commits are kept: theirs keep their labels, yours go on top and take the next free one (your r120 becomes r121).
 - **Git branches.** Edits to different records normally merge. When both branches hold a commit, Git stops at `changes.json`. Keep both commit records in `history`, each one whole, and keep both sides' changes in `committed`. Two commits may then have the same label; the workbench shows part of their ID to tell them apart. Do not take only one side: the other side's commit record would be lost. The workbench will not open unmerged files, and reports a history that no longer explains the committed design on loading and in Checks. [docs/design/commit-storage.md](docs/design/commit-storage.md) describes a stored form that Git could merge by itself.
 
@@ -144,6 +151,8 @@ Press F5 in VS Code ("Run ICD Workbench extension") to open a window with the ex
 
 CI runs all but the last, the smoke test on both versions.
 
+The database tests run on an embedded PostgreSQL, through the real driver. To run them on a real server as well, name one in `ICD_TEST_POSTGRES`, for example `postgres://postgres:secret@localhost:5432/postgres`. The account must be allowed to create databases and roles. Each test file makes a database of its own and removes it. CI has such a server, and fails without it.
+
 | Path | What it holds |
 |---|---|
 | `src/extension/` | Extension host: opens the webview, loads and saves the project |
@@ -155,15 +164,15 @@ CI runs all but the last, the smoke test on both versions.
 | `src/webview/components/`, `theme.css` | Shared components and design tokens |
 | `test/` | Vitest tests |
 | `scripts/` | Sample data, package check, smoke test |
-| `docs/` | The data format, design notes and screenshots |
+| `docs/` | The data format, the database, design notes and screenshots |
 
 After a change to the dependencies that ship, run `npm run build` and `npm run notices`, which writes `THIRD-PARTY-NOTICES.md` from their licence files. `npm run package` fails when it is out of date.
 
 When you add a stored field, add it to `docs/data-format.md` as well: a test compares the two.
 
-Storage sits behind `ProjectRepository` in `src/storage/repository.ts` (`load`, `save` against a base revision, optional `watch`). JSON files are the only backend so far; there is no SQL backend yet. To add one: write a class that implements the interface, add its kind to `src/storage/location.ts`, a case to `backend` in `src/extension/extension.ts` and a setting to choose it, and package its driver. The checks on what is read and written are put around every backend, and `test/repositoryContract.ts` tests the rules it has to keep.
+Storage sits behind `ProjectRepository` in `src/storage/repository.ts` (`load`, `save` against a base revision, optional `watch`). There are two backends: JSON files (`jsonRepository.ts`) and PostgreSQL (`postgresRepository.ts`). To add one: write a class that implements the interface, add its kind to `src/storage/location.ts`, a case to `backend` in `src/extension/extension.ts` and a setting to choose it, and package its driver. The checks on what is read and written are put around every backend, and `test/repositoryContract.ts` tests the rules it has to keep.
 
-The proposed SQL design, not yet decided, stores rows that can be queried and keeps this interface: the backend works out which rows a save changes. [docs/design/storage-backends.md](docs/design/storage-backends.md) compares it with storing the project as one value, covers the choice of driver, and lists what is still to do.
+A new field of a record needs nothing in either backend, only its check in `validate.ts`. A new part of a project also needs an entry in `checked.ts`, and one in `FILES` of `jsonFiles.ts` for the file it goes in; the database takes it as it is. The tables are in `src/storage/postgresTables.ts`; a released form of them is never edited, only followed by another step. [docs/design/storage-backends.md](docs/design/storage-backends.md) explains the design.
 
 Requirements are in [ICD_REQUIREMENTS_DRAFT.md](ICD_REQUIREMENTS_DRAFT.md) (original notes: [ICD_GENERATION_TOOL.md](ICD_GENERATION_TOOL.md)). Changes by version are in [CHANGELOG.md](CHANGELOG.md).
 

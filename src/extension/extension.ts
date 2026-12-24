@@ -1,11 +1,15 @@
+import { readFile } from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { JsonRepository } from '../storage/jsonRepository';
 import { checked } from '../storage/checked';
-import { labelOf, sameLocation, type Location } from '../storage/location';
+import { labelOf, sameLocation, type DatabaseLocation, type Location } from '../storage/location';
+import type { Encryption } from '../storage/postgresDriver';
+import { PostgresRepository } from '../storage/postgresRepository';
 import type { ProjectRepository } from '../storage/repository';
+import { askForDatabase, connectTo, databaseLocation, type Questions, type Surroundings } from './database';
 import { dataFolder } from './dataFolder';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
@@ -17,18 +21,42 @@ import { Sidebar } from './sidebar';
 import { gitUserName, UserName } from './userName';
 
 const SETTING = 'dataFolder';
+const settings = () => vscode.workspace.getConfiguration('icdWorkbench');
 const NAME_SETTING = 'userName';
 const SIGNAL_DRAFT = 'signalDraft';
 
 /** The one place that chooses the storage backend. */
-function backend(at: Location): ProjectRepository {
+function backend(at: Location, around: Surroundings): ProjectRepository {
   switch (at.kind) {
     case 'folder': return new JsonRepository(at.path, { watchFolder });
+    case 'postgres': return new PostgresRepository(at.project, { connect: () => connectTo(at, around), user: at.user });
   }
 }
 
-/** Everything the extension reads or writes goes through here, and so through the checks. */
-const openRepository = (at: Location) => checked(backend(at));
+function surroundings(secrets: vscode.SecretStorage): Surroundings {
+  return {
+    secrets,
+    trusted: () => vscode.workspace.isTrusted,
+    // Both settings can only be made for the machine, so that a workspace cannot weaken the connection.
+    security: async () => {
+      const file = dataFolder(settings().get<string>('postgresCertificate', ''), undefined, os.homedir());
+      const encryption = settings().get<Encryption>('postgresEncryption', 'auto');
+      try {
+        return { encryption, ...(file ? { ca: await readFile(file, 'utf8') } : {}) };
+      } catch (e) {
+        throw new Error(`The file named in icdWorkbench.postgresCertificate could not be read, so no connection was made. ${(e as Error).message}`);
+      }
+    },
+    connect: async (...how) => (await import('../storage/postgresDriver')).connect(...how),
+  };
+}
+
+const questions: Questions = {
+  input: ({ title, prompt, value, password, check }) => vscode.window.showInputBox({ title, prompt, value, password, ignoreFocusOut: true, validateInput: check }),
+  pick: (title, choices) => vscode.window.showQuickPick(choices, { title, ignoreFocusOut: true }),
+  ask: (message, detail, ...choices) => vscode.window.showInformationMessage(message, { modal: true, detail }, ...choices),
+  showSql: async (content) => vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'sql', content })),
+};
 
 function watchFolder(folder: string, onEvent: () => void): vscode.Disposable {
   const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(folder), '*.json'));
@@ -68,13 +96,16 @@ const names = () => new UserName({
 });
 
 function currentFolder(): string | undefined {
-  const setting = vscode.workspace.getConfiguration('icdWorkbench').get<string>(SETTING, 'icd');
+  const setting = settings().get<string>(SETTING, 'icd');
   const workspace = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
   return dataFolder(setting, workspace, os.homedir());
 }
 
-/** Where the settings say the project is kept. A backend of another kind reads its own setting here. */
+const currentDatabase = (): DatabaseLocation => databaseLocation(settings().get('postgres'));
+
+/** Where the settings say the project is kept. */
 function currentLocation(): Location | undefined {
+  if (settings().get('storage') === 'postgres') return currentDatabase();
   const path = currentFolder();
   return path === undefined ? undefined : { kind: 'folder', path };
 }
@@ -86,6 +117,13 @@ export function activate(context: vscode.ExtensionContext): void {
   let latest: Project | undefined;
   /** Screen to show once the panel has loaded. */
   let pending: { screen: string; param?: string } | undefined;
+  /** Settings are being written one after the other, so what they say together means nothing yet. */
+  let settling = false;
+
+  const around = surroundings(context.secrets);
+  /** Everything the extension reads or writes goes through here, and so through the checks. */
+  const openRepository = (at: Location) => checked(backend(at, around));
+  const complain = (e: unknown) => void vscode.window.showErrorMessage(`ICD Workbench: ${(e as Error).message}`);
 
   const send = (message: ToWebview) => void panel?.webview.postMessage(message);
 
@@ -165,6 +203,42 @@ export function activate(context: vscode.ExtensionContext): void {
     }, null, context.subscriptions);
   };
 
+  /** Moves the workbench to another place, and then the settings. They follow only if that worked, so they never point somewhere the workbench is not. */
+  const moveTo = async (at: Location) => {
+    if (panel && !(await host.switchTo(at))) return;
+    const workspace = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const target = workspace ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+    const set = (name: string, value: unknown) => settings().update(name, value, target);
+    settling = true;
+    try {
+      if (at.kind === 'folder') {
+        // Inside the workspace, store a relative path so the setting works for everyone who clones it.
+        const inside = workspace && (at.path === workspace || at.path.startsWith(workspace + path.sep));
+        await set(SETTING, inside ? path.relative(workspace, at.path) || '.' : at.path);
+        if (settings().get('storage') !== 'folder') await set('storage', 'folder');
+      } else {
+        const { kind: _kind, ...where } = at;
+        await set('postgres', where);
+        await set('storage', 'postgres');
+      }
+    } finally {
+      settling = false;
+    }
+    latest = undefined;
+    sidebar.refresh();
+    // Show the result: open the workbench, or bring it forward if it is already open.
+    open();
+  };
+
+  const pickFolder = async (openLabel: string, title: string): Promise<Location | undefined> => {
+    const picked = await vscode.window.showOpenDialog({
+      canSelectFiles: false, canSelectFolders: true, canSelectMany: false,
+      defaultUri: currentFolder() ? vscode.Uri.file(currentFolder()!) : vscode.workspace.workspaceFolders?.[0]?.uri,
+      openLabel, title,
+    });
+    return picked?.[0] && { kind: 'folder', path: picked[0].fsPath };
+  };
+
   // A visible way in, so the workbench does not depend on knowing the command name.
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
   status.text = '$(circuit-board) ICD Workbench';
@@ -179,29 +253,40 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('icdWorkbench.open', open),
 
     vscode.commands.registerCommand('icdWorkbench.chooseDataFolder', async () => {
-      const picked = await vscode.window.showOpenDialog({
-        canSelectFiles: false, canSelectFolders: true, canSelectMany: false,
-        defaultUri: currentFolder() ? vscode.Uri.file(currentFolder()!) : vscode.workspace.workspaceFolders?.[0]?.uri,
-        openLabel: 'Use for ICD data',
-        title: 'Folder that holds the ICD data files',
-      });
-      if (!picked?.[0]) return;
-      const workspace = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-      const chosen = picked[0].fsPath;
-      // Inside the workspace, store a relative path so the setting works for everyone who clones it.
-      const inside = workspace && (chosen === workspace || chosen.startsWith(workspace + path.sep));
-      const value = inside ? path.relative(workspace, chosen) || '.' : chosen;
-      const target = workspace ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
-      // Change over first. The setting follows only if that worked, so it never points somewhere the workbench is not.
-      if (panel && !(await host.switchTo({ kind: 'folder', path: chosen }))) return;
-      await vscode.workspace.getConfiguration('icdWorkbench').update(SETTING, value, target);
-      // Show the result: open the workbench, or bring it forward if it is already open.
-      open();
+      const at = await pickFolder('Use for ICD data', 'Folder that holds the ICD data files');
+      if (at) await moveTo(at);
+    }),
+
+    vscode.commands.registerCommand('icdWorkbench.connectDatabase', async () => {
+      try {
+        const at = await askForDatabase(questions, around, currentDatabase());
+        if (at) await moveTo(at);
+      } catch (e) {
+        complain(e);
+      }
+    }),
+
+    vscode.commands.registerCommand('icdWorkbench.copyProject', async () => {
+      try {
+        const from = host.location ?? currentLocation();
+        if (!from) throw new Error('No project is open, so there is nothing to copy.');
+        if (host.unsaved) throw new Error('There are unsaved changes. A copy is made of what is stored, so save or cancel them first.');
+        const kind = await questions.pick(`Copy ${labelOf(from)} to`, ['A folder', 'A database']);
+        if (!kind) return;
+        const to = kind === 'A folder' ? await pickFolder('Copy here', 'Folder for the copy. It must not hold ICD data yet') : await askForDatabase(questions, around, currentDatabase(), 'new');
+        if (!to) return;
+        const { unknown } = await host.copy(from, to);
+        const more = unknown.length ? ` It includes values this version does not know, which were copied as they are: ${unknown.join(', ')}.` : '';
+        const choice = await vscode.window.showInformationMessage(`Copied ${labelOf(from)} to ${labelOf(to)}, and compared the two.${more} The workbench still uses the original.`, 'Use the copy');
+        if (choice) await moveTo(to);
+      } catch (e) {
+        complain(e);
+      }
     }),
 
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('icdWorkbench.' + NAME_SETTING)) void person.refresh().then(sayName);
-      if (!e.affectsConfiguration('icdWorkbench.' + SETTING)) return;
+      if (settling || !e.affectsConfiguration('icdWorkbench')) return;
       latest = undefined;
       sidebar.refresh();
       const at = currentLocation();

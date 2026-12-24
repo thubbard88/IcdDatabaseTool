@@ -10,6 +10,8 @@ export interface Stored {
   revision: string;
   /** Something the user should know about how it was read. */
   warning?: string;
+  /** Values stored beside the project that this version does not know. There for a copy to another place to take along. */
+  unknown?: Record<string, unknown>;
 }
 
 /** Revision of storage that holds nothing yet. */
@@ -21,6 +23,9 @@ export class ConflictError extends Error {
     super(stored ? 'The stored project changed since it was loaded.' : 'The stored project is no longer there.');
   }
 }
+
+/** Storage cannot be reached at the moment. Says nothing about what it holds. */
+export class UnreachableError extends Error {}
 
 /**
  * Where a project is kept. The extension talks to storage only through this
@@ -43,8 +48,11 @@ export interface ProjectRepository {
    * newer form than this version knows is not written to at all, here or in
    * `load`; and a project that could not be read back is refused, naming the
    * record (see storable.ts).
+   *
+   * `unknown` is for a copy into storage that holds nothing: values from
+   * elsewhere to keep beside the project, as `load` gave them.
    */
-  save(project: Project, base: string): Promise<string>;
+  save(project: Project, base: string, unknown?: Record<string, unknown>): Promise<string>;
   /** Calls back when the stored project changes from outside, e.g. a script or a git checkout. */
   watch?(onChange: (stored: Stored) => void, onError: (error: Error) => void): { dispose(): void };
 }

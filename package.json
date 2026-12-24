@@ -2,7 +2,7 @@
   "name": "icd-workbench",
   "displayName": "ICD Workbench",
   "description": "Define, check and review interface control data: signals, messages, buses, routing, connectors and software mapping.",
-  "version": "0.0.17",
+  "version": "0.0.18",
   "private": true,
   "publisher": "local",
   "license": "MIT",
@@ -16,6 +16,12 @@
   "activationEvents": [
     "onStartupFinished"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "The workspace settings name the folder or the database that ICD Workbench reads and writes, so it runs only in a workspace you trust."
+    }
+  },
   "contributes": {
     "commands": [
       {
@@ -27,6 +33,15 @@
         "command": "icdWorkbench.chooseDataFolder",
         "title": "ICD Workbench: Choose Data Folder",
         "icon": "$(folder-opened)"
+      },
+      {
+        "command": "icdWorkbench.connectDatabase",
+        "title": "ICD Workbench: Connect to Database",
+        "icon": "$(database)"
+      },
+      {
+        "command": "icdWorkbench.copyProject",
+        "title": "ICD Workbench: Copy Project"
       },
       {
         "command": "icdWorkbench.refresh",
@@ -42,6 +57,74 @@
           "default": "icd",
           "scope": "resource",
           "markdownDescription": "Folder that holds the ICD data files. An absolute path (`~` is your home folder), or a path relative to the workspace folder. The data is separate from the extension and can live in its own repository."
+        },
+        "icdWorkbench.storage": {
+          "type": "string",
+          "enum": [
+            "folder",
+            "postgres"
+          ],
+          "enumDescriptions": [
+            "JSON files in the folder named by `icdWorkbench.dataFolder`.",
+            "A PostgreSQL database, named by `icdWorkbench.postgres`."
+          ],
+          "default": "folder",
+          "scope": "window",
+          "markdownDescription": "Where the ICD data is kept. **ICD Workbench: Connect to Database** and **ICD Workbench: Choose Data Folder** set this for you."
+        },
+        "icdWorkbench.postgres": {
+          "type": "object",
+          "default": {},
+          "scope": "window",
+          "additionalProperties": false,
+          "properties": {
+            "host": {
+              "type": "string",
+              "description": "Name or address of the server."
+            },
+            "port": {
+              "type": "integer",
+              "default": 5432,
+              "minimum": 1,
+              "maximum": 65535,
+              "description": "Port of the server."
+            },
+            "database": {
+              "type": "string",
+              "description": "Name of the database."
+            },
+            "user": {
+              "type": "string",
+              "description": "Your user name in the database."
+            },
+            "project": {
+              "type": "string",
+              "description": "Name of the project in the database."
+            }
+          },
+          "markdownDescription": "The PostgreSQL database and the project in it, used when `icdWorkbench.storage` is `postgres`. There is no place for the password here: **ICD Workbench: Connect to Database** asks for it and keeps it in the editor's secret storage."
+        },
+        "icdWorkbench.postgresEncryption": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "enumDescriptions": [
+            "Encrypted, except to a server on this computer.",
+            "Encrypted, also to a server on this computer.",
+            "Not encrypted. Anyone on the network can read the data, and may be able to get at the password."
+          ],
+          "default": "auto",
+          "scope": "machine",
+          "markdownDescription": "Whether the connection to the database is encrypted with TLS. An encrypted connection always checks the certificate of the server, and never falls back to one that is not encrypted. Cannot be set by a workspace."
+        },
+        "icdWorkbench.postgresCertificate": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "File with the root certificate (PEM) of the authority that issued the certificate of the database server. Needed only when that is not a public authority. Cannot be set by a workspace."
         },
         "icdWorkbench.userName": {
           "type": "string",
@@ -81,9 +164,19 @@
           "group": "navigation@2"
         },
         {
-          "command": "icdWorkbench.refresh",
+          "command": "icdWorkbench.connectDatabase",
           "when": "view == icdWorkbench.explorer",
           "group": "navigation@3"
+        },
+        {
+          "command": "icdWorkbench.refresh",
+          "when": "view == icdWorkbench.explorer",
+          "group": "navigation@4"
+        },
+        {
+          "command": "icdWorkbench.copyProject",
+          "when": "view == icdWorkbench.explorer",
+          "group": "1_project@1"
         }
       ]
     }
@@ -105,10 +198,13 @@
     "@fontsource/inter": "^5.3.2",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "katex": "^0.19.1",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-socket": "^0.3.5",
     "@testing-library/react": "^16.3.3",
     "@types/katex": "^0.16.8",
     "@types/node": "^26.6.12",

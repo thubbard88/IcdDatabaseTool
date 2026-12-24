@@ -2,6 +2,8 @@
 
 A project is a folder of eleven JSON files, in UTF-8, and a twelfth, `people.json`, once the workbench has saved a change. This page is the reference for scripts and other tools that read or write them. The workbench needs the first eleven. A folder with none of them opens as an empty project, and one with only some of them is reported and left alone.
 
+A project can also be kept in a [PostgreSQL database](database.md). The records there have the same fields.
+
 | File | Holds |
 |---|---|
 | [`project.json`](#projectjson) | an object: format version, labels, review decisions, and definitions that apply to the whole project |
