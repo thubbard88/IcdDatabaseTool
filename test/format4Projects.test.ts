@@ -20,7 +20,7 @@ beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-projects-')); });
 afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 
 const tree = (under = ''): Record<string, string> => Object.assign({}, ...readdirSync(join(dir, under), { withFileTypes: true }).filter((e) => !e.name.startsWith('.'))
-  .map((e) => (e.isDirectory() ? tree(join(under, e.name)) : { [join(under, e.name)]: readFileSync(join(dir, under, e.name), 'utf8') })));
+  .map((e) => { const name = under ? `${under}/${e.name}` : e.name; return e.isDirectory() ? tree(name) : { [name]: readFileSync(join(dir, name), 'utf8') }; }));
 const repo = () => checked(new JsonRepository(dir));
 const FIXTURES = join(__dirname, 'fixtures');
 const FOLDERS: [string, string][] = [

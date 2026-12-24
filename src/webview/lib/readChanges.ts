@@ -2,7 +2,7 @@ import { designRead, keptDesign, type AnyDesign } from '../../storage/records';
 import type { Design, Project } from '../model/types';
 import { groupChanges, type ChangedItem } from './changes';
 import { DESIGN_KEYS } from '../../storage/validate';
-import { keyOf, type Change } from './diff';
+import { diff, keyOf, valueAt, type Change } from './diff';
 import type { InstanceDesign, PublishedMessage, Subscription, UnplacedRole } from './instances/types';
 
 /**
@@ -13,7 +13,7 @@ import type { InstanceDesign, PublishedMessage, Subscription, UnplacedRole } fro
 export function readChanges(p: Project, items: ChangedItem[], before: AnyDesign = p.committed, after: AnyDesign = p): ChangedItem[] {
   const sides = [keptDesign(before), keptDesign(after)] as const;
   const seen = new Set<string>();
-  const changes = items.flatMap((i) => i.changes).flatMap((c) => translated(c, sides)).filter((c) => { const key = c.path.join('/'); return !seen.has(key) && !!seen.add(key); });
+  const changes = items.flatMap((i) => i.changes).flatMap((c) => translated(c, sides)).flatMap((c) => diff(c.before, c.after, c.path)).filter((c) => { const key = c.path.join('/'); return !seen.has(key) && !!seen.add(key); });
   // A record that came or went says everything about itself.
   const whole = new Set(changes.filter((c) => c.path.length === 2).map((c) => c.path.join('/')));
   const left = changes.filter((c) => c.path.length === 2 || !whole.has(c.path.slice(0, 2).join('/')));
@@ -47,11 +47,13 @@ function translated(c: Change, sides: Sides): Change[] {
   const messagesRead = (key: string) => reads.map((d) => d.messages.find((x) => x.id === key));
   const sent = (key: string): [Sent, Sent] => [reads[0].realizations.find((x) => x.id === key), reads[1].realizations.find((x) => x.id === key)];
   const message = (m: string): Change => { const [was, is] = messagesRead(m); return change(['messages', m], { before: was, after: is }); };
+  /** What is read at a place on each side. A value can go from one record to another and still read the same. */
+  const asReadAt = (path: string[]): Change => change(path, { before: valueAt(reads[0], path), after: valueAt(reads[1], path) });
   const rowOf = (d: Design, m: string) => (Object.hasOwn(d.roles, m) ? d.roles[m] : undefined);
   const roles = (messageId: string, was: Record<string, unknown>, is: Record<string, unknown>): Change[] =>
     // A message that came or went did so with its whole row.
     (!rowOf(reads[0], messageId) || !rowOf(reads[1], messageId)) && (rowOf(reads[0], messageId) || rowOf(reads[1], messageId)) ? [change(['roles', messageId], { before: rowOf(reads[0], messageId), after: rowOf(reads[1], messageId) })] :
-    [...new Set([...Object.keys(was), ...Object.keys(is)])].filter((x) => was[x] !== is[x]).map((x) => change(['roles', messageId, x], { before: was[x], after: is[x] }));
+    [...new Set([...Object.keys(was), ...Object.keys(is)])].map((x) => asReadAt(['roles', messageId, x]));
   switch (collection) {
     case 'definitions': {
       const owners = sides.flatMap((d) => (id === undefined ? d.definitions : d.definitions.filter((x) => x.id === id)));
@@ -67,7 +69,7 @@ function translated(c: Change, sides: Sides): Change[] {
         if (!was || !is) return [change(['realizations', r], { before: was, after: is })];
         if (shared === undefined) return [change(['realizations', r, 'frames'], { before: was.frames, after: is.frames })];
         const frames = [...new Set(sides.flatMap((d) => d.realizations.filter((x) => x.id === r).flatMap((x) => x.frames.filter((f) => f.of === shared).map((f) => f.id))))];
-        return frames.map((f) => (value.length ? change(['realizations', r, 'frames', f, ...value], c) : change(['realizations', r, 'frames', f], { before: was.frames.find((x) => x.id === f), after: is.frames.find((x) => x.id === f) })));
+        return frames.map((f) => (value.length ? asReadAt(['realizations', r, 'frames', f, ...value]) : change(['realizations', r, 'frames', f], { before: was.frames.find((x) => x.id === f), after: is.frames.find((x) => x.id === f) })));
       });
     }
     case 'messages': {
@@ -92,7 +94,7 @@ function translated(c: Change, sides: Sides): Change[] {
       if (!was || !is || !rest.length) return [change(['realizations', id], { before: was, after: is })];
       if (rest[0] === 'encodingId') return [change(['realizations', id, 'frames'], { before: was.frames, after: is.frames })];
       if (rest[0] === 'frames' && rest.length === 2) return [change(c.path, { before: was.frames.find((f) => f.id === rest[1]), after: is.frames.find((f) => f.id === rest[1]) })];
-      return rest[0] === 'frames' && rest[2] === 'of' ? [] : [c];
+      return rest[0] === 'frames' && rest[2] === 'of' ? [] : [asReadAt(c.path)];
     }
     case 'interfaces': return [];
     default: return [c];
