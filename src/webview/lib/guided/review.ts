@@ -1,6 +1,7 @@
 import type { Project } from '../../model/types';
 import { compareDesigns, type ChangedItem } from '../changes';
-import { runChecks, type Finding, type Unassessed } from '../checks';
+import type { Finding, Unassessed } from '../checks';
+import { checksOf } from '../shared';
 import { missingParts } from '../targets';
 
 /** What a draft would do to the findings of the project, for the review at the end of a guided workflow. */
@@ -49,7 +50,7 @@ const withLists = (base: Project, like: Project): Project =>
 
 /** `adding` is the name of a signal being added. */
 export function effectOf<S extends number>(base: Project, candidate: Project, stepOf: (f: Finding) => S | undefined, adding?: string): Effect<S> {
-  const [was, now] = [runChecks(base), runChecks(candidate)];
+  const [was, now] = [checksOf(base), checksOf(candidate)];
   const known = new Map(was.findings.map((f) => [f.id, f.evidence]));
   const left = new Set(now.findings.map((f) => f.id));
   const added = now.findings.filter((f) => known.get(f.id) !== f.evidence).map((finding): Followup<S> => ({

@@ -42,8 +42,10 @@ export const portOf = (p: Project, device: string, port: string): Endpoint | und
 
 /** What changing a type does to the LRUs that are installations of it. Undefined when there are none. */
 export function typeEvidence(p: Project, type: DeviceType): string | undefined {
+  // The impact goes through every route of the project, on every key pressed in a form.
+  if (!p.devices.some((d) => d.typeId === type.id)) return undefined;
   const { installations, removed, changed } = typeImpact(p, type);
-  return installations.length ? JSON.stringify([type, installations, removed, changed]) : undefined;
+  return JSON.stringify([type, installations, removed, changed]);
 }
 
 /** Pins a text such as "J1 / 3-4" or "J1-3, J1-4" names. Undefined when it cannot be read. */
