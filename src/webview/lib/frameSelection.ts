@@ -2,7 +2,8 @@ import type { Frame, Layout, LayoutField, Message, Project, Realization } from '
 import { codeEntries, frameName, frameSignals, layoutSignals, placeOf, signalsOf } from './frames';
 import { position, usage } from './layout';
 import type { Target } from './router';
-import { busByName, messageById, publishersOf, realizationsOf, receiversOn, signalById } from './routing';
+import { busByName, messageById, publishersOf, realizationsOf, signalById } from './routing';
+import { receiversOf } from './connections';
 
 /** What can be selected in a frame, and how a link or an earlier choice is matched to the project as it is now. */
 
@@ -139,7 +140,7 @@ export function resolveSelection(p: Project, m: Message, w: Wanted): Selection {
   }
   if (w.signal) picked.signal = w.signal;
   if (w.receiver) {
-    if (receiversOn(p, m, r.bus).includes(w.receiver) && !r.example) picked.receiver = w.receiver;
+    if (receiversOf(p, r).includes(w.receiver) && !r.example) picked.receiver = w.receiver;
     else return gone(`${w.receiver} no longer receives ${m.name} on ${r.bus}.`, [], picked);
   }
   return picked;
@@ -167,6 +168,6 @@ export function timingChoice(p: Project, r: Realization, f: Frame, item: FrameIt
   if (!m) return no('This realization belongs to no message.');
   if (!frameSignals(p, r, f).signalIds.includes(signalId)) return no(`The frame does not list ${s.name} among its signals.`);
   if (!publishersOf(p, m).length) return no(`No device publishes ${m.name}.`);
-  const receivers = receiversOn(p, m, r.bus);
+  const receivers = receiversOf(p, r);
   return receivers.length ? { receivers } : no(`${m.name} reaches no receiver on ${r.bus}.`);
 }

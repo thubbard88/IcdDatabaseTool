@@ -13,6 +13,7 @@ import { cellKey, consequences, roleLabel, setRole, type RoleCellId } from '../l
 import { enterPanel, NARROW } from '../lib/panel';
 import { openTarget, type Inspected } from '../lib/routeTarget';
 import { byLink, cameBack, Go, select as selectRoute } from '../lib/router';
+import { rolesOf } from '../lib/lookup';
 import { carrierBuses, deviceById, list, messageById, plural, roleOf, routingIssues } from '../lib/routing';
 import { arrangeMessages, DEFAULT_MATRIX_VIEW, deviceTexts, findDevices, isLarge, matrixRows, passesFilter, unfiltered, type MatrixView, type MessageGroup } from '../lib/routingMatrix';
 import { useView } from '../lib/useView';
@@ -196,7 +197,7 @@ export function Routing({ param, target }: ScreenProps) {
   const devices = useMemo(() => {
     const found = findDevices(device ? project.devices.filter((d) => d.id === device) : project.devices, texts, forDevices);
     if (!withRole) return found;
-    const used = new Set(messages.flatMap((m) => Object.entries(project.roles[m.id] ?? {}).flatMap(([id, role]) => (role ? [id] : []))));
+    const used = new Set(messages.flatMap((m) => rolesOf(project, m.id).map(([id]) => id)));
     // A device stays when the role just taken away was its only one.
     return found.filter((d) => used.has(d.id) || d.id === changed?.device);
   }, [project, device, texts, forDevices, withRole, messages, changed]);

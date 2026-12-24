@@ -230,7 +230,7 @@ CAN ID    0x190      set here. AirData_Status 1.2 has 0x18F        [Use 0x18F]
 | Used by installations | Yes | Yes |
 | Deleted | Only if nothing uses it | Never |
 
-**Editing a working revision.** Before it is applied, a preview counts and lists installations, transmissions, subscriptions, and findings that come or go. One edit, one Undo step. Wiring, addresses set here, and subscriptions are not touched, as they are in other records. In the scenario a layout edit gives **3 installations, 3 transmissions, 6 subscriptions**.
+**Editing a working revision.** Before it is applied, a preview counts and lists installations, transmissions, subscriptions, and findings that come or go. One edit, one Undo step. Wiring, addresses set here, and subscriptions are not touched, as they are in other records. One thing follows the edit: a transmission has an entry with an ID of its own for each shared frame, so a frame that is added or removed is added or removed in every transmission. A frame on which an installation has set a value cannot be removed, until that value is taken back. In the scenario a layout edit gives **3 installations, 3 transmissions, 6 subscriptions**.
 
 **Releasing a revision.** Its content gets a checksum. A saved revision whose content no longer fits it is an error.
 - A definition can be released when its signals exist and none is retired. Their specification is then fixed, as it is by a baseline today (DM-04c, see 9.4).
@@ -243,11 +243,15 @@ CAN ID    0x190      set here. AirData_Status 1.2 has 0x18F        [Use 0x18F]
 1. sets the device's `interfaceRevision`;
 2. gives its instances the definition revision that the output names now. Instance, realization and frame IDs stay;
 3. adds an instance for a new required output, without a realization;
-4. keeps the instance of an output that is gone, and reports it;
-5. keeps subscriptions whose input still exists and still accepts the source, and reports the others;
+4. keeps the instance of an output that is gone, and its transmission if the new definition revision does not have its encoding, and reports them;
+5. keeps all subscriptions, and reports those that no longer fit, at both ends: what this LRU reads, and who reads what it sends. An FCC that accepts only 1.2 is not served by an ADC that now sends 1.3;
 6. lists values set here that are no longer permitted.
 
 The review shows this before it is applied. In the trial, giving ADC-C a definition revision with 100 Hz changed that frame and left the other two at 50 Hz.
+
+**Editing a working interface** does the same for every installation that is pinned to it, since its outputs name the definition revisions.
+
+**Giving an LRU an interface.** A migrated LRU has none, so this is an edit of its own. It needs a hardware type first, which many old projects do not state. A message becomes the output with the same definition, and a subscription goes to the input that accepts it, if there is only one way. Otherwise the person chooses, and no second instance is made. Three LRUs whose messages were migrated to three definitions have to be consolidated before they can share an interface.
 
 **Changing hardware** is separate from this. Another `typeId` is an error if the interface revision does not list it.
 
@@ -445,7 +449,8 @@ The whole sample: 8 messages become 8 definitions and 8 instances, with 13 subsc
 | Several publishers | `publishersToSettle`, with the error there is today. The person picks one, or makes an instance for each |
 | No publisher | An instance without a publisher, with the error there is today |
 | A role for a message that is gone, or an empty role | Kept in `unplaced`. Empty roles mean nothing, but the checksums of old commits cover them |
-| A realization of a message that is gone | Kept in `unplaced` too, with its frames in full |
+| A realization of a message that is gone | Stays a realization. Its frames hold every value themselves, as there is no definition |
+| A value that this version does not know, under the name of a new key | Kept in `aside` of its record |
 | Sending ports and bindings that nobody stated | Left out. The wiring decides, as today |
 
 - **Consolidation** is a command and not part of the migration. The person picks messages. A table shows every difference in signals, requirements, layouts, rates and addresses. The instances then share one definition revision, and keep their IDs. Differences become values set here if the interface permits them, and otherwise stand in the way.
@@ -486,7 +491,7 @@ The list comes from searching the code for every use of roles, publishers, subsc
 | Files | Change |
 |---|---|
 | `webview/model/types.ts`, `model/sample.ts` | The records of section 3 |
-| New: `lib/definitions.ts`, `lib/subscriptions.ts`, `storage/format4.ts` | Revisions and effective values; the edits; migration and the way back |
+| `lib/instances/` | Built in step 2: revisions and effective values, the edits, the rules, the migration and the way back |
 | `lib/routing.ts`, `lookup.ts`, `ports.ts`, `interfaces.ts`, `flows.ts` | The functions of section 5 |
 | `storage/jsonFiles.ts`, `jsonRepository.ts`, `checked.ts`, `storable.ts`, `validate.ts`, `names.ts`, `migrate.ts`, `oldNames.ts` | Folders of records, format, shapes, references, names |
 | `storage/postgresTables.ts`, `postgresRows.ts`, `postgresRepository.ts`, `copyProject.ts`° | Tables and views |
@@ -593,7 +598,7 @@ Each can be merged and released by itself. The order is that of the issue, cut f
 | | Step | Issue | Needs |
 |---|---|---|---|
 | 1 | **One function for connections.** On `work/connections` now | 2 | |
-| 2 | **Records, rules, fixtures.** Types, revision rules and effective values as plain functions. The scenario, the shared-bus case, and the migration both ways. Not used by the app yet | 1 | |
+| 2 | **Records, rules, fixtures.** In `lib/instances/`. Types, revision rules and effective values as plain functions. The scenario, the shared-bus case, and the migration both ways. Not used by the app yet | 1 | |
 | 3 | **One door for edits.** Every writer of roles, messages and frames goes through named functions. No new format | 2 | 1 |
 | 4 | **Format 4.** Both kinds of storage, validation, changes, merges, history, releases. Screens as before | 2 | 2, 3, format 3 and the new numbers (#53) |
 | 5 | **Results for several sources.** Checks, inputs, requirement texts, symbols, mappings by subscription, coverage, exports | 3 | 4, #101 |

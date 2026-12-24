@@ -3,7 +3,8 @@ import { analogItems, type AnalogItem } from './analog';
 import { isLimit } from './analogPolicy';
 import { against, hasDelay, NO_SPECIFIED_DELAY, slowText, tooSlow, type Outcome } from './endToEndDelay';
 import { analogEndFaults, delayFaults, invalidInput, isPositive, limitFaults, samplingFaults } from './inputFaults';
-import { deviceById, receiversOn } from './routing';
+import { receiversOf } from './connections';
+import { deviceById } from './routing';
 import { errorGap, methodChoice, methodLabel, STANDARD_METHODS, valueError, type ErrorGap, type Span, type ValueError } from './sampling';
 
 /**
@@ -248,7 +249,7 @@ export function analogPaths(p: Project): AnalogPath[] {
   return analogItems(p).flatMap((item): AnalogPath[] => {
     const { channel, realization, bus, message, signal } = item;
     if (!message || !signal) return [];
-    const reached = receiversOn(p, message, bus.name);
+    const reached = receiversOf(p, realization);
     const results = channel.receivers.filter((r) => reached.includes(r.device)).map((r) => analogDelay(p, item, r));
     const governing = results.reduce<AnalogDelay | undefined>((a, b) => (a && known(a) >= known(b) ? a : b), undefined);
     const base = { kind: 'analog' as const, signal, message, realization, bus, channel, limitMs: signal.endToEndMs, slow: slowSource(item), results, governing };
