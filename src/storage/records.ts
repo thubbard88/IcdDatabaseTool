@@ -6,6 +6,7 @@ import { designOf } from './migrate';
 import { again, alike, isStoredDevice, namedDesign, namesOf, settled, stored, type Names, named } from './names';
 import { toOldForm } from './oldNames';
 import type { StoredProject } from './storedProject';
+import { DESIGN_KEYS } from './validate';
 import { checksum } from '../model/keys';
 
 /**
@@ -120,7 +121,9 @@ export function designRead(d: InstanceDesign): Design {
   if (had) return had;
   const { definitions: _d, interfaces: _i, subscriptions: _s, unplaced: _u, ...rest } = d;
   const records = recordsFrom(d);
-  const next: Design = { ...rest, messages: messagesRead(records), roles: rowsOf(records), realizations: realizationsRead(records), records };
+  const read: Design = { ...rest, messages: messagesRead(records), roles: rowsOf(records), realizations: realizationsRead(records), records };
+  // In one order, so that a design reads the same however it was put together.
+  const next = { ...Object.fromEntries(DESIGN_KEYS.flatMap((k) => (read[k] === undefined ? [] : [[k, read[k]]]))), ...read };
   presents.set(d, next);
   designs.set(next, d);
   return next;
@@ -247,17 +250,23 @@ function sameWhereAlike<T extends object>(old: readonly T[] | undefined, next: T
   if (!old || old === next) return next;
   const idOf = (x: T) => (x as { id?: string }).id;
   const had = new Map(old.map((x) => [idOf(x), x]));
-  const out = next.map((x, i) => { const own = idOf(x) === undefined ? old[i] : had.get(idOf(x)); return own && (own === x || alike(own, x)) ? own : x; });
+  const out = next.map((x, i) => { const own = idOf(x) === undefined ? old[i] : had.get(idOf(x)); return !own ? x : own === x || alike(own, x) ? own : withRevisions(own, x); });
   return out.length === old.length && out.every((x, i) => x === old[i]) ? (old as T[]) : out;
 }
+
+const withRevisions = <T extends object>(own: T, x: T): T => { const [a, b] = [own, x] as { revisions?: object[] }[]; return a.revisions && b.revisions ? { ...x, revisions: sameWhereAlike(a.revisions, b.revisions) } : x; };
 
 /** The project on screen with another design, as an edit of the records gives it. What did not change stays the same object. */
 export function withDesign(p: Project, given: InstanceDesign): Project {
   const was = designOfStored(keptToShow(p));
   const design = Object.fromEntries(Object.entries(given).map(([k, v]) => [k, Array.isArray(v) ? sameWhereAlike(was[k as keyof InstanceDesign] as object[] | undefined, v as object[]) : v])) as unknown as InstanceDesign;
   const rest = Object.fromEntries(Object.entries(keptToShow(p)).filter(([k]) => !(INSTANCE_KEYS as readonly string[]).includes(k)));
-  const next = named(opened({ ...rest, ...design } as StoredProject));
+  const next = { ...named(opened({ ...rest, ...design } as StoredProject)) };
   // The rest is as it was, so what is remembered for it still counts.
+  for (const k of Object.keys(next) as (keyof Project)[]) {
+    const [a, b]: unknown[] = [p[k], next[k]];
+    if (a !== b && Array.isArray(a) && Array.isArray(b) && a.length === b.length && b.every((x, i) => x === a[i])) (next as unknown as Record<string, unknown>)[k] = a;
+  }
   return { ...next, committed: p.committed, history: p.history, baselines: p.baselines };
 }
 

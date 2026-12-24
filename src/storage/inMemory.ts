@@ -13,11 +13,11 @@ export function inMemory(repository: ProjectRepository<StoredProject>, open: (s:
   const shown = (s: Stored<StoredProject>): Stored => ({ ...s, project: open(s.project) });
   return {
     load: async () => { const s = await repository.load(); return s && shown(s); },
-    async save(project, base, unknown) {
+    async save(project, base, unknown, progress) {
       // Before it is converted, so that a message names the record as people know it.
       assertStorable(project);
       try {
-        return await repository.save(close(project), base, unknown);
+        return await repository.save(close(project), base, unknown, progress);
       } catch (e) {
         if (!(e instanceof ConflictError) || !e.stored) throw e;
         throw new ConflictError(shown(e.stored as Stored<StoredProject>));
