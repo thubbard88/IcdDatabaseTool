@@ -13,6 +13,9 @@ import { pendingOf } from './shared';
  * is a note in a file that others can edit, not a signature.
  */
 
+/** Beside the name on an approval, wherever one is shown. */
+export const NOT_VERIFIED = '(recorded name, not verified)';
+
 export interface ApprovalState {
   role: string;
   /** False for a role that is no longer asked for but still has records. */

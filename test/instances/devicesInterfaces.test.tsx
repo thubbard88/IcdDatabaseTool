@@ -227,6 +227,32 @@ describe('an upgrade', () => {
     const settled = within(screen.getByRole('heading', { name: 'Settled by this' }).parentElement!);
     expect(settled.getAllByText(/Load is .* over the 50% limit/)).toHaveLength(3);
   });
+  it('asks before edits of an interface are dropped', () => {
+    const s = threeAdcs();
+    const { d } = next(s);
+    d.interfaces.push({ id: 'ICD-IFC-0900', revisions: [{ ...structuredClone(d.interfaces[0].revisions[0]), id: 'ICD-IFC-0900-R1', name: 'FCC-700 air data', inputs: [], outputs: [] }] });
+    openList(d);
+    press('ADC-500 air data');
+    press('Edit 1.3');
+    const name = () => screen.queryByRole<HTMLInputElement>('textbox', { name: 'Name' });
+    // Nothing is entered yet, so nothing is asked.
+    press(/^FCC-700/);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    press('ADC-500 air data');
+    press('Edit 1.3');
+    fireEvent.change(name()!, { target: { value: 'Another name' } });
+    for (const leave of [/^FCC-700/, 'ADC-500 air data', '1.2', 'Move LRUs to it: 1.3']) {
+      press(leave);
+      expect(screen.getByRole('alertdialog', { name: 'Discard the edits of the interface' })).toBeTruthy();
+      press('Keep editing');
+      expect(name()!.value).toBe('Another name');
+    }
+    press(/^FCC-700/);
+    press('Discard the edits');
+    expect(name()).toBeNull();
+    expect(screen.getByRole('region', { name: /^FCC-700/ })).toBeTruthy();
+    expect(runs).toBe(0);
+  });
   it('waits with the button in a large project, until the findings are worked out', () => {
     vi.useFakeTimers();
     try {

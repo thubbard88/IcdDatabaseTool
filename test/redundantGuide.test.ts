@@ -1,18 +1,17 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { designOf } from '../src/storage/migrate';
-import { named, stored } from '../src/storage/names';
+import { stored } from '../src/storage/names';
 import { runChecks } from '../src/webview/lib/checks';
-import { instanceFindings } from '../src/webview/lib/instances/findings';
-import { toMessages } from '../src/webview/lib/instances/form';
 import { install, setValue, transmit, upgrade, wire } from '../src/webview/lib/instances/installations';
 import { editDefinition, editInterface, reviseFrom } from '../src/webview/lib/instances/revisions';
 import type { InstanceDesign } from '../src/webview/lib/instances/types';
+import { subscribe } from '../src/webview/lib/instances/subscriptions';
 import { effective } from '../src/webview/lib/instances/values';
 import { recordsOf } from '../src/webview/lib/sharedRecords';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
-import type { Project } from '../src/webview/model/types';
 import { done, giver } from './instances/fixtures';
+import { inStore } from './instances/withView';
 
 /** The steps of docs/redundant-lrus.md, on the example it starts from. What the guide says that the checks report is what they report. */
 
@@ -22,8 +21,7 @@ const start = (): InstanceDesign => {
   const { roles: _roles, records: _records, ...rest } = designOf(stored(p)) as unknown as InstanceDesign & { roles?: unknown; records?: unknown };
   return { ...rest, ...recordsOf(p) } as InstanceDesign;
 };
-const project = (d: InstanceDesign): Project => { const design = toMessages(d); return named({ ...stored(redundantExample()), ...design, committed: design, records: undefined } as Project); };
-const errors = (d: InstanceDesign) => [...instanceFindings(d), ...runChecks(project(d)).findings].filter((f) => f.level === 'Error' || f.level === 'Warning').map((f) => f.text);
+const errors = (d: InstanceDesign) => runChecks(inStore(d)).findings.filter((f) => f.level === 'Error' || f.level === 'Warning').map((f) => f.text);
 const idOf = (d: InstanceDesign, name: string) => d.devices.find((x) => x.name === name)!.id;
 const unsaid = (texts: string[]) => texts.filter((t) => !guide.includes(t));
 const ADCS = ['ADC-L', 'ADC-C', 'ADC-R'];
@@ -49,10 +47,11 @@ describe('the guide to redundant LRUs', () => {
       'Delete ADC-S': 'Delete {id}',
       'Combine ADC-L with others': 'Combine {id} with others', 'Let each LRU set its frame ID': 'Let each LRU set its {SETTING', 'Take the interface off ADC-C': 'Take the interface off {name}',
       'Set for ADC-C': 'Set for {who}', 'Use 0x18F': 'Use {v.inherited}', 'Make revision 1.3 with this change': 'Make revision ${labelFor(changes[0])} with this change',
+      'Use 0x190': 'Use {', 'Apply with this error open': 'Apply with {errors', 'Upgrade 4 LRUs': 'Upgrade ', 'It is from ADC-L': 'It is from {from(m)}', 'All are from ADC-L': 'All are from {from(m)}',
     };
-    const data = ['Air data 1', 'Air data 2', 'ADC-500 air data', 'FCC-700 air data'];
+    const data = ['Air data 1', 'Air data 2', 'AirData_Status 1', 'ADC-500 air data', 'FCC-700 air data'];
     // What a paragraph or a bullet begins with is a heading, and no name.
-    const heads = ['One value of one LRU', 'Another revision for one LRU'];
+    const heads = ['One value of one LRU', 'Another revision for one LRU', 'The page of an LRU'];
     const said = [...guide.matchAll(/(- )?\*\*(.+?)\*\*/g)].filter((m) => !(m[1] && m[2].endsWith('.'))).map((m) => m[2]);
     const names = said.filter((x) => !x.endsWith('?') && !data.includes(x) && !heads.includes(x)).map((x) => x.replace(/\.$/, ''));
     expect(names.filter((x) => !code.includes(made[x] ?? x))).toEqual([]);
@@ -60,7 +59,6 @@ describe('the guide to redundant LRUs', () => {
   it('a cut wire', () => {
     const d = start();
     const found = errors(done(wire(d, idOf(d, 'ADC-C'), 'P1', '')));
-    console.error(found);
     expect(unsaid(found)).toEqual([]);
   });
   it('a fourth LRU', () => {
@@ -68,12 +66,20 @@ describe('the guide to redundant LRUs', () => {
     let d = start();
     d = done(install(d, { name: 'ADC-S', title: 'Air data computer', typeId: 'ICD-LRU-0001', interfaceRevision: 'ICD-IFC-0001-R1', diagram: { x: 0, y: 0 } }, newId));
     expect(unsaid(errors(d))).toEqual([]);
-    d = done(wire(d, idOf(d, 'ADC-S'), 'P1', 'ICD-BUS-0001'));
-    d = done(transmit(d, d.messages.at(-1)!.id, { bus: 'ICD-BUS-0001', port: 'P1' }, newId));
+    const [fcc, message] = [d.devices.find((x) => x.name === 'FCC-1')!, d.messages.at(-1)!.id];
+    const input = d.interfaces.flatMap((x) => x.revisions).find((r) => r.id === fcc.interfaceRevision)!.inputs[1].id;
+    const read = (x: InstanceDesign) => done(subscribe(x, { device: fcc.id, messageId: message, input }));
+    const on = (x: InstanceDesign, bus: string) => done(transmit(done(wire(x, idOf(x, 'ADC-S'), 'P1', bus)), message, { bus, port: 'P1' }, newId));
+    // Without the first step of the guide.
+    const astray = errors(read(on(d, 'ICD-BUS-0001'))).filter((x) => x.includes('at CAN2 only'));
+    expect(astray).toHaveLength(1);
+    expect(unsaid(astray)).toEqual([]);
+    d = on(done(wire(d, fcc.id, fcc.ports.find((x) => x.name === 'CAN2')!.id, 'ICD-BUS-0002')), 'ICD-BUS-0002');
     const clash = errors(d);
     expect(clash.some((x) => x.includes('0x18F'))).toBe(true);
     d = done(setValue(d, d.realizations.at(-1)!.frames[0].id, 'address', { address: '0x190' }));
-    expect(errors(d)).toEqual(['Published on CAN-A but no device subscribes.', '1 port has no connector pins yet.']);
+    expect(errors(d)).toContain('Published on CAN-B but no device subscribes.');
+    expect(errors(read(d)).sort()).toEqual(['2 ports have no connector pins yet.', '3 of 6 signals are not mapped to software.']);
   });
   it('the message for all, receivers first', () => {
     const newId = giver();

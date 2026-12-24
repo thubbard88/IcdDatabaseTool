@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { approvalBlocker, approvalStates, approve, approvedRevision, askFor, removeApproval, roleProblem, stopAsking } from '../lib/approvals';
+import { approvalBlocker, approvalStates, approve, approvedRevision, askFor, NOT_VERIFIED, removeApproval, roleProblem, stopAsking } from '../lib/approvals';
 import { candidateOf, type Candidate } from '../lib/baselines';
 import { historyProblems } from '../lib/commits';
 import { Go } from '../lib/router';
@@ -15,7 +15,7 @@ const recordedBy = (saved: Project, r: ApprovalRecord) => {
   const by = standingOf(saved, saved, ['approvalRecords', `${r.role}|${r.checksum}`]).mark?.by;
   return by && by !== r.name ? ` (recorded by ${by})` : '';
 };
-const givenBy = (p: Project, saved: Project, r: ApprovalRecord) => <>{r.name || 'Not recorded'}{recordedBy(saved, r)}, {r.date.slice(0, 10)}, for {approvedRevision(p, r)} <span className="mono muted">{r.checksum.slice(0, 12)}</span></>;
+const givenBy = (p: Project, saved: Project, r: ApprovalRecord) => <>{r.name ? <>{r.name} <span className="muted">{NOT_VERIFIED}</span></> : 'Not recorded'}{recordedBy(saved, r)}, {r.date.slice(0, 10)}, for {approvedRevision(p, r)} <span className="mono muted">{r.checksum.slice(0, 12)}</span></>;
 
 /** Who has approved the design as it is now, and who approved something it no longer is. */
 export function ApprovalsPanel() {
@@ -48,7 +48,7 @@ export function ApprovalsPanel() {
     <Panel title="Approvals" note={asked.length ? `${given} of ${asked.length} given for the design as it is now` : 'None asked for'}>
       <div className="stack">
         <p className="secondary" style={{ fontSize: 13 }}>
-          This is a record in a shared file, not a signature: anyone who can edit the files can add or change one. Each is for one exact content of the design, and stops counting when that changes.
+          This is a record in a shared file, not a signature: anyone who can edit the files can add or change one. The name is the one that was typed, and nobody checked who typed it. Each is for one exact content of the design, and stops counting when that changes.
         </p>
         <ReleaseRule />
         {blocker && asked.length > 0 && <p id="approval-blocker" className="warn" style={{ fontSize: 13 }}>{blocker}</p>}
