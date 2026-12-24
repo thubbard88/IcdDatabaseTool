@@ -8,8 +8,17 @@ import type { Project } from './types';
  * Inside the extension the project is loaded from, and saved back to, the
  * host's repository. In a browser or a test it is the sample, in memory only.
  */
+/** Where the project on screen came from. */
+export interface Source {
+  /** Data folder the extension reads and writes; absent in a browser or with no folder chosen. */
+  folder?: string;
+  /** False while the built-in sample is shown and nothing has been written to the folder yet. */
+  stored: boolean;
+}
+
 interface Store {
   project: Project;
+  source: Source;
   update: (change: (p: Project) => Project) => void;
 }
 
@@ -20,6 +29,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const link = initial ? undefined : host();
   const [project, setProject] = useState<Project | undefined>(() => initial ?? (link ? undefined : sampleProject()));
   const [error, setError] = useState<string>();
+  const [source, setSource] = useState<Source>({ stored: false });
   /** The project as the host last had it, so loading does not trigger a save. */
   const stored = useRef<Project | undefined>(undefined);
 
@@ -33,6 +43,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         const loaded = m.project ?? sampleProject();
         stored.current = loaded;
         setProject(loaded);
+        setSource({ folder: m.folder, stored: m.project !== undefined });
       }
     });
     link.postMessage({ type: 'ready' });
@@ -44,13 +55,14 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const timer = setTimeout(() => {
       stored.current = project;
       link.postMessage({ type: 'save', project });
+      setSource((src) => (src.folder ? { ...src, stored: true } : src));
     }, SAVE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [link, project]);
 
   const store = useMemo<Store | null>(
-    () => (project ? { project, update: (change) => setProject((p) => (p ? change(p) : p)) } : null),
-    [project],
+    () => (project ? { project, source, update: (change) => setProject((p) => (p ? change(p) : p)) } : null),
+    [project, source],
   );
 
   if (!store) {

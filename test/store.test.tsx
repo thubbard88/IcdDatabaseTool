@@ -1,0 +1,77 @@
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ToHost, ToWebview } from '../src/storage/messages';
+import { sampleProject } from '../src/webview/model/sample';
+
+/** Stands in for the extension host. */
+const posted: ToHost[] = [];
+const fromHost = (message: ToWebview) => act(() => { window.dispatchEvent(new MessageEvent('message', { data: message })); });
+
+async function mount() {
+  vi.resetModules();
+  const { ProjectProvider, useProject } = await import('../src/webview/model/store');
+  function Probe() {
+    const { project, source, update } = useProject();
+    return (
+      <div>
+        <p data-testid="label">{project.baselineLabel}</p>
+        <p data-testid="source">{source.folder ?? 'none'} {String(source.stored)}</p>
+        <button onClick={() => update((p) => ({ ...p, baselineLabel: 'edited' }))}>edit</button>
+      </div>
+    );
+  }
+  render(<ProjectProvider><Probe /></ProjectProvider>);
+}
+
+describe('store inside the extension', () => {
+  beforeEach(() => {
+    posted.length = 0;
+    vi.useFakeTimers();
+    vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: (m: ToHost) => posted.push(m) }));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('asks the host for the project and shows what it sends', async () => {
+    await mount();
+    expect(screen.getByRole('status').textContent).toBe('Loading project…');
+    expect(posted[0]).toEqual({ type: 'ready' });
+    fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: 'from disk' }, folder: '/data/icd' });
+    expect(screen.getByTestId('label').textContent).toBe('from disk');
+    expect(screen.getByTestId('source').textContent).toBe('/data/icd true');
+  });
+
+  it('does not save what it just loaded, and saves an edit once', async () => {
+    await mount();
+    fromHost({ type: 'project', project: sampleProject(), folder: '/data/icd' });
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(posted.filter((m) => m.type === 'save')).toEqual([]);
+
+    act(() => { screen.getByText('edit').click(); });
+    act(() => { vi.advanceTimersByTime(2000); });
+    const saves = posted.filter((m) => m.type === 'save');
+    expect(saves).toHaveLength(1);
+    expect(saves[0].type === 'save' && saves[0].project.baselineLabel).toBe('edited');
+  });
+
+  it('starts from the sample when the folder is empty and marks it stored after the first save', async () => {
+    await mount();
+    fromHost({ type: 'project', folder: '/data/icd' });
+    expect(screen.getByTestId('label').textContent).toBe(sampleProject().baselineLabel);
+    expect(screen.getByTestId('source').textContent).toBe('/data/icd false');
+    act(() => { screen.getByText('edit').click(); });
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(screen.getByTestId('source').textContent).toBe('/data/icd true');
+  });
+
+  it('shows a reload from the host without saving it back', async () => {
+    await mount();
+    fromHost({ type: 'project', project: sampleProject(), folder: '/data/icd' });
+    fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: 'changed on disk' }, folder: '/data/icd' });
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(screen.getByTestId('label').textContent).toBe('changed on disk');
+    expect(posted.filter((m) => m.type === 'save')).toEqual([]);
+  });
+});
