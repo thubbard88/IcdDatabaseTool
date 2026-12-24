@@ -2,15 +2,20 @@
 
 ## Not released yet
 
+## 0.0.24
+
 - **Two people can both commit when each works in a Git clone.** Each commit and each release now has a file of its own, and the committed design is split like the other files. Two branches that each hold commits merge with nothing to settle, also with GitHub's merge button. The workbench then shows the commits of both in one order, the same on every computer, and every version is what its author left. See [the README](README.md#working-on-git-branches) for how a team works, and for what still makes Git stop: above all, two branches that each add a signal or a bus at the end of the list.
 - **Two people can each add an LRU, a message or a receiver on their own branch, and Git merges it.** Each device, message, message definition and receiver has a file of its own now. Two branches that each remove something merge as well. Where one removed what the other changed, Git stops at that record, and the workbench names it if it was kept.
 - **A database needs newer tables**, which Connect to Database offers to make. Everybody who uses the database has to update then. The rights that were given on `messages` hold for the new tables, and the views `routing`, `message_signals` and `frames` keep their columns.
-- **The folder changes to format 4 with the next save, after asking. Everybody on a project has to update together.** Earlier versions refuse such a folder and leave it alone. Merge open branches first. Opening alone changes nothing, and commits, releases, checksums and exports stay as they are. A very large project takes a minute or more to convert, once. The editor shows how far it is and should stay open. If it is closed all the same, the next opening finishes the job and shows how far that is.
+- **The folder changes to format 4 with the next save, after asking. Everybody on a project has to update together.** Earlier versions refuse such a folder and leave it alone. Merge open branches first. Opening alone changes nothing, and commits, releases, checksums and exports stay as they are. A very large project can take a minute or more to convert, once. The editor shows how far it is and should stay open. If it is closed all the same, the next opening finishes the job and shows how far that is.
 - **New records get a random number of six digits**, such as `ICD-DEV-482137`, so that two people do not give out the same one. Existing IDs stay. The number shown in a form or a guided workflow is the one the record gets.
 - A file of a commit or a release that was changed or removed outside the workbench is reported, and never written over. So are two versions of a value that a Git merge left side by side in one file, which were read as one before.
 - Converting and saving a large project is several times faster on a Mac, and a save is no longer taken for a change by somebody else.
+- **A very large project opens more slowly than before.** With 10,000 signals in 10,000 messages it took about 6 seconds, and less than one in 0.0.23.
+- **Unsaved edits are kept on your computer.** After a reload, a restart or a crash, the workbench names them when you open the project again, and asks: Restore or Discard. A copy of the project is kept beside them until you save or discard, not encrypted, also when the project is in a database. See [what is kept, and where](docs/operations.md#edits-that-are-not-saved).
 - After closing the workbench with unsaved changes, Cancel and Escape go back to them. Only the new button Discard gives them up.
 - **Accepting a warning no longer leaves the whole workbench blank** in a recent VS Code. An error in one screen now stops only that screen: it says so, and Save and the other screens stay within reach.
+- Topology: buses no longer cover each other, and each LRU has a line of its own to each of its buses. Where a line only crosses a bus, there is a gap in it.
 
 **LRUs that are there more than once**
 

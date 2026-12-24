@@ -323,7 +323,7 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
         take([c], { ...asIs(c), change: valued(c.path, mine(c.before), mine(c.after)) });
         continue;
       }
-      if (collection === 'devices' && !path.length) {
+      if (collection === 'devices' && id !== undefined && !path.length) {
         const mine = (v: unknown) => {
           const x = v as InstanceDesign['devices'][number] | undefined;
           return x && { ...x, ports: x.ports.map(portSaid), ...(x.interfaceRevision === undefined ? {} : { interfaceRevision: say(x.interfaceRevision) }) };
