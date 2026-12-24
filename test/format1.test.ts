@@ -17,7 +17,7 @@ const mended = (text: string) => text.replaceAll('["function Object() { [native 
 /** A report names the version that made it, which is another one with every release. */
 const anyVersion = (text: string) => text.replace(/(ICD Workbench) \d+\.\d+\.\d+/g, '$1 x.y.z');
 /** For the same reason those two devices were listed with the signals of every message. The one message that they do receive has these. */
-const RECEIVED = /^ICD-SIG-061[1-7],/;
+const RECEIVED = /^ICD-SIG-061[123568],/;
 const mendedSoftware = (devices: [string, string[]][]) => devices.map(([id, lines]) => [id, ['constructor', '__proto__'].includes(id) ? lines.filter((x) => !x.startsWith('ICD-SIG-') || RECEIVED.test(x)) : lines]);
 const answers = (file: string) => {
   const was = JSON.parse(anyVersion(mended(readFileSync(file, 'utf8')))) as Record<string, unknown>;
