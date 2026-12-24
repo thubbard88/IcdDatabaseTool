@@ -130,11 +130,10 @@ function build(p: Project): ObjectIndex {
   }
   for (const d of p.devices) {
     for (const e of endpointsOf(p, d)) {
-      const bus = buses.get(e.bus);
       // Told apart by the port of the LRU type where there is one, as that stays when the port is renamed.
       add({
         key: `port:${uids.get(d.id)}:${e.portId !== undefined ? `id:${e.portId}` : `name:${e.name}`}`, kind: 'Port', name: e.name, id: `${d.id} ${e.name}`, parent: `${d.id} › ${e.bus || 'not wired'}`,
-        place: { screen: 'devices', param: d.id, target: { port: e.name } }, node: bus ? `${deviceNode(d.id)}/bus:${bus.id}` : deviceNode(d.id),
+        place: { screen: 'devices', param: d.id, target: { port: e.name } }, node: `${deviceNode(d.id)}/${e.bus ? '' : 'unconnected/'}port:${e.portId ?? e.name}`,
       }, e.portId);
     }
   }

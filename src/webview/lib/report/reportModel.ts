@@ -1,8 +1,8 @@
 import { designOf } from '../../../storage/migrate';
-import { namedSnapshot, stored } from '../../../storage/names';
+import { stored } from '../../../storage/names';
 import type { Basis, Project } from '../../model/types';
 import { analogDelays, analogPaths, columnOf, timedPaths, type AnalogDelay, type DelayColumn } from '../analogDelay';
-import { exportProblem, GENERATOR } from '../baselines';
+import { baselineProject, exportProblem, GENERATOR } from '../baselines';
 import { busLoad, loadAssumption } from '../busLoad';
 import { pendingItems } from '../changes';
 import { partOf, type DelayPart } from '../delayModel';
@@ -454,10 +454,8 @@ function snapshotOf({ project, source }: ReportInput): { p: Project; snapshot: R
     const b = project.baselines.find((x) => x.label === source.label);
     const problem = b ? exportProblem(b) : `Baseline ${source.label} is not in this project.`;
     if (problem || !b?.snapshot) return { problem: problem ?? '' };
-    // Parts of a design that may be left out must not leak in from the working copy.
-    const { samplingMethods: _methods, deviceTypes: _types, busTypes: _busTypes, ...rest } = project;
     return {
-      p: { ...rest, ...namedSnapshot(b)! },
+      p: baselineProject(project, b)!,
       snapshot: { kind: 'baseline', title: `Baseline ${b.label}${b.revision ? `, revision ${b.revision}` : ''}`, state: `${b.state} snapshot. Later edits are not in it.`, checksum: b.checksum ?? checksum(b.snapshot) },
     };
   }
@@ -619,7 +617,7 @@ export function sumText(f: Figures, which: 'nominal' | 'worst'): string | undefi
 }
 
 /** "latency-report-ICD-MSG-0142-working-1a2b3c4d.pdf" */
-export function reportFileName(input: Pick<ReportInput, 'scope' | 'source' | 'filter'>, r: Report, extension: 'pdf' | 'csv'): string {
+export function reportFileName(input: Pick<ReportInput, 'scope' | 'source' | 'filter'>, r: { snapshot: { checksum: string } }, extension: 'pdf' | 'csv'): string {
   const parts = ['latency-report', input.scope.id ?? '', isFiltered(input.filter) ? 'filtered' : '', input.source.kind === 'baseline' ? `baseline-${input.source.label}` : 'working', r.snapshot.checksum.slice(0, 8)];
   return `${parts.map((x) => x.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '')).filter(Boolean).join('-')}.${extension}`;
 }

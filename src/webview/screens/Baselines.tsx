@@ -1,36 +1,40 @@
 import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { ApprovalsPanel } from '../components/ApprovalsPanel';
+import { ComparedItems } from '../components/ComparedItems';
+import { PrepareRelease } from '../components/prepareRelease/PrepareRelease';
 import { NameField, useYourName } from '../components/YourName';
 import { Hint } from '../components/Hint';
 import { useArrival } from '../components/useArrival';
-import { Columns, Id, Page, PageHead, Panel } from '../components/ui';
+import { Columns, Page, PageHead, Panel } from '../components/ui';
 import { HINTS } from '../lib/hints';
 import { approvalsAt } from '../lib/approvals';
-import { baselineDesign, candidateOf, canWithdraw, exportProblem, labelProblem, pinCsv, release, releaseBlockers, withdrawRelease, type Candidate } from '../lib/baselines';
-import { compareDesigns, fieldOf, kindLabel, pendingChanges } from '../lib/changes';
+import { baselineDesign, candidateOf, canWithdraw, exportProblem, labelProblem, pinCsv, pinFileName, release, releaseBlockers, withdrawRelease, type Candidate } from '../lib/baselines';
+import { compareDesigns, pendingChanges } from '../lib/changes';
 import { checksOf } from '../lib/shared';
 import { signedBy, sortFindings, tally } from '../lib/dispositions';
 import { cleanName, NOT_RECORDED } from '../lib/people';
+import { beginRelease, PREPARE_RELEASE } from '../lib/prepareReleaseSession';
 import { blocksRelease } from '../lib/releaseRule';
 import { Go } from '../lib/router';
 import { list, plural } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
 import { useProject } from '../model/store';
 
-const CHANGE_TONE = { added: 'ok', removed: 'error', modified: 'warn' } as const;
-
 /** Exports the design calls for that do not exist yet. */
 const NOT_YET = [
   { title: 'ICD document', detail: 'PDF or Word' },
   { title: 'CAN database', detail: 'DBC' },
-  { title: 'C or C++ headers', detail: 'From a baseline. The Code page previews the working copy.' },
   { title: 'ARINC 429 labels', detail: 'CSV' },
 ];
 
-export function Baselines({ param, target }: ScreenProps) {
+export function Baselines(props: ScreenProps) {
+  return props.param === PREPARE_RELEASE ? <PrepareRelease target={props.target} /> : <BaselinesScreen {...props} />;
+}
+
+function BaselinesScreen({ param, target }: ScreenProps) {
   const compare = useArrival<HTMLDivElement>(target, target?.show === 'compare');
-  const { project, saved, update, dirty } = useProject();
+  const { project, saved, update, dirty, opening, source } = useProject();
   const report = checksOf(project);
   const { errors, warnings, accepted, reopened } = useMemo(() => tally(sortFindings(report, project.dispositions)), [report, project.dispositions]);
   const pending = useMemo(() => pendingChanges(project).length, [project]);
@@ -72,7 +76,8 @@ export function Baselines({ param, target }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Baselines and export" lede="A baseline is a frozen copy of the whole committed ICD. Exports always come from one, so every team builds from the same revision.">
-        <button type="button" className="btn primary" disabled={blockers.length > 0 || !!candidate} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>
+        <button type="button" className="btn primary" onClick={() => beginRelease(project, { opening, folder: source.folder }, { screen: 'baselines' })}>Prepare a release</button>
+        <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>
       </PageHead>
       <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>
 
@@ -138,21 +143,7 @@ export function Baselines({ param, target }: ScreenProps) {
             <div ref={compare} tabIndex={-1}>
             <Panel title={against ? `Compare · ${against} to working copy` : 'Compare with the working copy'} actions={param !== undefined && project.baseline && param !== project.baseline ? <Go to="baselines" target={{ show: 'compare' }}>Compare with {project.baseline}</Go> : undefined}>
               {lost ? <p className="callout warn" role="status">{param} is not a baseline in this project.</p> : !against ? <p className="muted">There is no baseline to compare with yet.</p> : !compared ? <p className="muted">The content of {against} was not recorded, so it cannot be compared.</p> : (
-                <div style={{ overflowX: 'auto' }}>
-                  <table className="t" style={{ minWidth: 560 }}>
-                    <thead><tr><th scope="col" style={{ width: '40%' }}>Item</th><th scope="col" style={{ width: '18%' }}>Change</th><th scope="col">Fields</th></tr></thead>
-                    <tbody>
-                      {compared.map((r) => (
-                        <tr key={r.key}>
-                          <th scope="row"><div>{r.name}</div><div className="muted" style={{ fontWeight: 400 }}>{kindLabel(r.collection)} <Id>{r.label}</Id></div></th>
-                          <td><span className={CHANGE_TONE[r.kind]}>{r.kind}</span></td>
-                          <td>{r.changes.slice(0, 4).map(fieldOf).join(', ')}{r.changes.length > 4 ? ` and ${r.changes.length - 4} more` : ''}</td>
-                        </tr>
-                      ))}
-                      {!compared.length && <tr><td colSpan={3} className="muted">No differences.</td></tr>}
-                    </tbody>
-                  </table>
-                </div>
+                <ComparedItems items={compared} />
               )}
             </Panel>
             </div>
@@ -211,8 +202,9 @@ export function Baselines({ param, target }: ScreenProps) {
                     {cannotExport && <div className="warn" id="export-reason">{cannotExport}</div>}
                   </div>
                   <button type="button" className="btn" style={{ flex: 'none' }} disabled={!!cannotExport} aria-describedby={cannotExport ? 'export-reason' : undefined} aria-label="Export Pin lists"
-                    onClick={() => saveFile(`icd-pins-${chosen!.label.replace(/[^A-Za-z0-9._-]+/g, '-')}.csv`, pinCsv(chosen!))}>Export</button>
+                    onClick={() => saveFile(pinFileName(chosen!.label), pinCsv(chosen!))}>Export</button>
                 </div>
+                <p className="muted">Prepare a release writes all files of a new baseline to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready.</p>
                 {NOT_YET.map((e) => (
                   <div key={e.title} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
                     <div><div style={{ fontWeight: 500 }}>{e.title}</div><div className="muted">{e.detail}</div></div>

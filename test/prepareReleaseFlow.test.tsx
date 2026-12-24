@@ -1,0 +1,227 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ToHost, ToWebview } from '../src/storage/messages';
+import { stored } from '../src/storage/names';
+import { Shell } from '../src/webview/App';
+import { approve } from '../src/webview/lib/approvals';
+import { candidateOf } from '../src/webview/lib/baselines';
+import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
+import { changeId } from '../src/webview/lib/diff';
+import { PREPARE_RELEASE, releaseGuide } from '../src/webview/lib/prepareReleaseSession';
+import { navigate, parseHash } from '../src/webview/lib/router';
+import { ProjectProvider, useProject } from '../src/webview/model/store';
+import type { Project } from '../src/webview/model/types';
+import { releasable } from './releaseFixture';
+
+/* Issue #141 through the whole app. */
+
+const NOW = '2026-05-06T07:08:09Z';
+/** The real link is looked up once and kept, and each test here has a host of its own. */
+let link: { postMessage: (m: ToHost) => void } | undefined;
+vi.mock('../src/webview/model/host', async (real) => ({ ...(await real<object>()), host: () => link }));
+let now: ReturnType<typeof useProject>;
+const Grab = () => { now = useProject(); return null; };
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const title = () => screen.getByRole('heading', { level: 1 }).textContent;
+const button = (name: string | RegExp) => screen.getByRole('button', { name }) as HTMLButtonElement;
+const page = () => document.body.textContent!;
+const edited = (p: Project): Project => ({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, description: 'later' })) });
+const committed = (p: Project): Project => commitChanges(p, pendingChanges(p).map(changeId), { message: 'More', author: 'someone', date: NOW });
+
+/** A host that stores what it is sent, and puts files in a folder. */
+function hosted(p: Project, { fails = [] as string[], refuse = [] as (string | undefined)[] } = {}) {
+  const sent: ToHost[] = [];
+  const disk = new Map<string, string>();
+  const say = (m: ToWebview) => window.dispatchEvent(new MessageEvent('message', { data: JSON.parse(JSON.stringify(m)) }));
+  let revision = 1;
+  link = {
+    postMessage: (m: ToHost) => {
+      sent.push(m);
+      queueMicrotask(() => act(() => {
+        if (m.type === 'ready') say({ type: 'project', reason: 'load', session: 1, revision: 'v1', project: stored(p), folder: '/data/icd', user: 'someone' });
+        if (m.type === 'save') { const no = refuse.shift(); say(no ? { type: 'saveFailed', session: 1, version: m.version, message: no } : { type: 'saved', session: 1, version: m.version, revision: `v${++revision}` }); }
+        if (m.type === 'exportFolder') say({ type: 'exportFolder', id: m.id, path: '/out' });
+        if (m.type === 'exportBytes') {
+          const at = fails.findIndex((x) => m.name.endsWith(x));
+          if (at >= 0) { fails.splice(at, 1); say({ type: 'exported', id: m.id, outcome: 'failed', message: 'The disk is full.' }); return; }
+          disk.set(m.name, m.base64);
+          say({ type: 'exported', id: m.id, outcome: 'saved' });
+        }
+      }));
+    },
+  };
+  return { sent, disk, say };
+}
+const open = async (p?: Project) => {
+  act(() => navigate('baselines'));
+  render(<ProjectProvider {...(p ? { initial: p } : {})}><Grab /><Shell /></ProjectProvider>);
+  await screen.findByRole('button', { name: 'Prepare a release' });
+  press('Prepare a release');
+};
+const toReview = () => { press('Continue'); press('Continue'); press('Continue to review'); };
+
+beforeEach(() => { link = undefined; releaseGuide.end(); vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); });
+afterEach(() => { cleanup(); releaseGuide.end(); vi.restoreAllMocks(); });
+
+describe('a release, step by step', () => {
+  it('releases, stores, and only then writes every file from what was stored', async () => {
+    const { sent, disk } = hosted(releasable());
+    await open();
+    expect(title()).toBe('Choose what to release');
+    expect(page()).toContain('r118');
+    press('Continue');
+    expect(title()).toBe('Look at the assessment');
+    expect(screen.getByRole('table', { name: 'Health' })).toBeTruthy();
+    press('Continue');
+    expect(within(screen.getByRole('table', { name: 'Approvals' })).getAllByText('Missing, does not block').length).toBe(now.project.approvals.length);
+    press('Continue to review');
+    expect(screen.getByRole('table', { name: 'Files to make' })).toBeTruthy();
+    for (const box of within(screen.getByRole('table', { name: 'Files to make' })).getAllByRole('checkbox')) if (/Will be skipped/.test(box.closest('tr')!.textContent!)) fireEvent.click(box);
+    press('Release 2.4 and save');
+    expect(screen.getByRole('alert').textContent).toMatch(/Choose a folder/);
+    expect(now.project.baselines[0].label).not.toBe('2.4');
+    press('Choose a folder');
+    await screen.findByText('/out/icd-release-2.4-r118/');
+    expect(sent.some((m) => m.type === 'save' || m.type === 'exportBytes')).toBe(false);
+    press('Release 2.4 and save');
+    await screen.findByText(/The package is complete/);
+    expect(title()).toBe('2.4 is released');
+    const order = sent.filter((m) => m.type === 'save' || m.type === 'exportBytes').map((m) => m.type);
+    expect(order[0]).toBe('save');
+    expect(order.filter((x) => x === 'save')).toHaveLength(1);
+    expect([...disk.keys()].every((k) => k.startsWith('icd-release-2.4-r118/'))).toBe(true);
+    expect([...disk.keys()].at(-1)).toBe('icd-release-2.4-r118/release-manifest.csv');
+    expect(now.saved.baselines[0]).toMatchObject({ label: '2.4', revision: 'r118' });
+    expect(now.dirty).toBe(false);
+    press('Close');
+    expect(title()).toBe('Baselines and export');
+  });
+
+  it('writes no file while the release cannot be stored', async () => {
+    const { disk } = hosted(releasable(), { refuse: ['The folder is read-only.'] });
+    await open();
+    toReview();
+    press('Choose a folder');
+    await screen.findByText(/^\/out/);
+    press('Release 2.4 and save');
+    await screen.findByText(/It could not be saved\. The folder is read-only\./);
+    expect(title()).toBe('2.4 is not stored yet');
+    expect(disk.size).toBe(0);
+    press('Save again');
+    await waitFor(() => expect(title()).toBe('2.4 is released'));
+    await waitFor(() => expect(disk.size).toBeGreaterThan(3));
+  });
+
+  it('says what failed, and tries that again from the same baseline although the project has moved on', async () => {
+    const { disk } = hosted(releasable(), { fails: ['icd-pins-2.4.csv'] });
+    await open();
+    toReview();
+    press('Choose a folder');
+    await screen.findByText(/^\/out/);
+    press('Release 2.4 and save');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/not complete: .*1 failed/);
+    expect(page()).toContain('The disk is full.');
+    expect([...disk.keys()].some((k) => k.endsWith('release-manifest.csv'))).toBe(false);
+    act(() => now.update((p) => committed(edited({ ...p, connectors: [] }))));
+    press('Try the failed files again');
+    await waitFor(() => expect([...disk.keys()].some((k) => k.endsWith('release-manifest.csv'))).toBe(true));
+    const pins = atob(disk.get('icd-release-2.4-r118/icd-pins-2.4.csv')!);
+    expect(pins).toContain('# Revision,r118');
+    expect(pins.split('\n').length).toBeGreaterThan(8);
+  });
+
+  it('is held at the review by a missing approval only where the project blocks on it, and takes it up once given', async () => {
+    const strict: Project = { ...releasable(), missingApprovals: 'block' };
+    hosted(strict);
+    await open();
+    toReview();
+    expect(button('Release 2.4 and save').disabled).toBe(true);
+    press('Go to step 3');
+    expect(screen.getAllByText('Missing, blocks the release').length).toBeGreaterThan(0);
+    fireEvent.click(within(screen.getByRole('main')).getAllByRole('link', { name: /Approvals on Baselines/ })[0]);
+    expect(title()).toBe('Baselines and export');
+    act(() => now.update((p) => p.approvals.reduce((q, role) => approve(q, candidateOf(q), role, 'someone', NOW).project, p)));
+    press('Back to the draft');
+    expect(title()).toBe('Check the approvals');
+    expect(page()).not.toContain('Missing, blocks');
+    expect(page()).toContain('Nothing blocks it.');
+    press('Continue to review');
+    expect(button('Release 2.4 and save').disabled).toBe(false);
+  });
+
+  it('stops when the design changes during the review, and reviews another revision only when told to', async () => {
+    await open({ ...releasable() });
+    type('Released by', 'someone');
+    type('Label of the release', '3.0');
+    toReview();
+    act(() => now.update((p) => committed(edited(p))));
+    expect(button('Release 3.0 and save').disabled).toBe(true);
+    expect(page()).toContain('The project has changed since this draft was checked');
+    press('Check against the project now');
+    expect(page()).toContain('This review is of r118, and the committed design is now r119');
+    expect(button('Release 3.0 and save').disabled).toBe(true);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Go to step 1' })[0]);
+    expect((screen.getByLabelText('Label of the release') as HTMLInputElement).value).toBe('3.0');
+    press('Review r119 from the start');
+    toReview();
+    expect(button('Release 3.0 and save').disabled).toBe(false);
+    expect(now.project.baselines.some((b) => b.label === '3.0')).toBe(false);
+  });
+
+  it('will not start with uncommitted changes, and leads to them', async () => {
+    await open(edited(releasable()));
+    type('Released by', 'someone');
+    press('Continue');
+    expect(title()).toBe('Choose what to release');
+    expect(page()).toMatch(/There is 1 uncommitted change/);
+    fireEvent.click(screen.getByRole('link', { name: 'Commit or discard on Changes' }));
+    expect(parseHash(window.location.hash).screen).toBe('changes');
+  });
+
+  it('lists what is not saved and what someone else saved differently, and waits until that is settled', async () => {
+    const p = releasable();
+    const { say, disk } = hosted(p);
+    await open();
+    act(() => now.update((x) => committed(edited(x))));
+    press('Check against the project now');
+    press('Review r119 from the start');
+    expect(page()).toMatch(/Signal modified: .*commits/);
+    const theirs = stored({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, description: 'theirs' })) });
+    act(() => say({ type: 'project', reason: 'external', session: 1, revision: 'v9', project: theirs, folder: '/data/icd' }));
+    expect(now.blocked).toBe(true);
+    press('Continue');
+    expect(title()).toBe('Choose what to release');
+    expect(page()).toMatch(/Settle that in the bar at the top first/);
+    expect(disk.size).toBe(0);
+  });
+
+  it('comes back from a finding to the step it was left at', async () => {
+    await open(releasable());
+    type('Released by', 'someone');
+    press('Continue');
+    fireEvent.click(screen.getAllByRole('link', { name: /^Open in Checks/ })[0]);
+    expect(parseHash(window.location.hash).screen).toBe('checks');
+    expect(screen.getByRole('region', { name: 'Release draft' }).textContent).toMatch(/Preparing a release: 2\.4.*step 2 of 4/);
+    press('Back to the draft');
+    expect(title()).toBe('Look at the assessment');
+  });
+
+  it('leaves the project as it was when it is cancelled', async () => {
+    const p = releasable();
+    await open(p);
+    type('Released by', 'someone');
+    toReview();
+    press('Cancel draft');
+    press('Discard the draft');
+    expect([now.project === p, now.edits, releaseGuide.current()]).toEqual([true, 0, undefined]);
+    expect(title()).toBe('Baselines and export');
+  });
+
+  it('opens by its address, as from the Command Palette', async () => {
+    act(() => navigate('baselines', PREPARE_RELEASE, { show: 'new' }));
+    render(<ProjectProvider initial={releasable()}><Shell /></ProjectProvider>);
+    expect(title()).toBe('Choose what to release');
+  });
+});
