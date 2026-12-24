@@ -222,6 +222,35 @@ describe('a message that has to leave by a named port', () => {
   });
 });
 
+describe('a proposed connection that gives a shared definition another way of sending', () => {
+  const apply = (released: boolean) => {
+    const s = threeAdcs({ released });
+    const d = copy(s.d);
+    // ADC-L and FCC-4 are both on a second bus, which does not carry the message yet.
+    d.deviceTypes![0].ports.push({ id: 'CAN2', protocol: 'CAN', direction: 'Bidirectional' });
+    d.devices.find((x) => x.id === s.adcs[0])!.ports.push({ id: 'P2', name: 'CAN2', bus: s.buses[2], portId: 'CAN2' });
+    d.subscriptions.push({ id: `${s.messages[0]}/${s.fccs[3]}`, messageId: s.messages[0], device: s.fccs[3] });
+    act(() => navigate('routing', undefined, { message: s.messages[0], device: 'FCC-4' }));
+    render(<ProjectProvider initial={inStore(d)}><Shell /></ProjectProvider>);
+    fireEvent.click(cell(/^Edit$/));
+    const panel = within(screen.getByRole('region', { name: 'ADC-L.AirData_Status at FCC-4' }));
+    fireEvent.click(panel.getByRole('button', { name: /over CAN-C$/ }));
+    fireEvent.click(within(panel.getByRole('group', { name: 'Preview of the connection' })).getByRole('button', { name: 'Apply' }));
+    return panel;
+  };
+  it('closes its preview once it is made', () => {
+    const panel = apply(false);
+    expect(panel.queryByRole('group', { name: 'Preview of the connection' })).toBeNull();
+    expect(panel.getByText('Realized')).toBeTruthy();
+  });
+  it('keeps its preview when a released revision stands in the way', () => {
+    const panel = apply(true);
+    fireEvent.click(within(screen.getByRole('dialog', { name: /is released and cannot be changed$/ })).getByRole('button', { name: 'Close' }));
+    expect(panel.getByRole('group', { name: 'Preview of the connection' })).toBeTruthy();
+    expect(panel.queryByText('Realized')).toBeNull();
+  });
+});
+
 describe('what is set on Routing and Buses', () => {
   const records = (p: Project) => designOfStored(keptToShow(p));
   let store: ReturnType<typeof useProject>;

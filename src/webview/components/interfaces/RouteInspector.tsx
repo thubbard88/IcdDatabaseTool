@@ -15,6 +15,7 @@ import { useInstances } from '../../model/instances';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { channelTarget } from '../analog/AnalogDelayDetail';
+import { useEdit } from '../instances/SharedGate';
 import { KeyValue } from '../ui';
 import { RouteChanges, StatusBadge } from './RouteChanges';
 
@@ -136,7 +137,8 @@ function PathTiming({ project, path }: { project: Project; path: RoutePath }) {
 }
 
 function Subscription({ messageId, receiver, editable, locked }: { messageId: string; receiver: string; editable: boolean; locked: string }) {
-  const { project, update } = useProject();
+  const { project } = useProject();
+  const edit = useEdit();
   const e = useMemo(() => evaluateRoute(project, messageId, receiver), [project, messageId, receiver]);
   const need = requiredOf(project, messageId);
   const [picked, setPicked] = useState<string>();
@@ -192,7 +194,7 @@ function Subscription({ messageId, receiver, editable, locked }: { messageId: st
             ))}
             {shown.length < e.connections.length && <button type="button" className="btn" onClick={() => setAll(true)}>Show all {e.connections.length}</button>}
           </div>
-          {chosen && <ConnectionPreview key={picked} connection={chosen} editable={editable} locked={locked} onDone={() => setPicked(undefined)} apply={(assign) => update((p) => previewConnection(p, chosen, assign).project)} />}
+          {chosen && <ConnectionPreview key={picked} connection={chosen} editable={editable} locked={locked} onDone={() => setPicked(undefined)} apply={(assign) => edit((p) => previewConnection(p, chosen, assign).project, () => setPicked(undefined))} />}
         </Part>
       )}
       {e.rejected.length > 0 && (
@@ -204,7 +206,7 @@ function Subscription({ messageId, receiver, editable, locked }: { messageId: st
   );
 }
 
-function ConnectionPreview({ connection: c, editable, locked, apply, onDone }: { connection: Connection; editable: boolean; locked: string; apply: (assign: boolean) => boolean; onDone: () => void }) {
+function ConnectionPreview({ connection: c, editable, locked, apply, onDone }: { connection: Connection; editable: boolean; locked: string; apply: (assign: boolean) => void; onDone: () => void }) {
   const { project } = useProject();
   const [assign, setAssign] = useState(true);
   const preview = useMemo(() => previewConnection(project, c, assign), [project, c, assign]);
@@ -227,7 +229,7 @@ function ConnectionPreview({ connection: c, editable, locked, apply, onDone }: {
       {preview.assignment?.warnings.map((w) => <p key={w} className="warn">{w}</p>)}
       <div style={{ marginTop: 6 }}><RouteChanges changes={preview.changes} /></div>
       <div className="row" style={{ marginTop: 8 }}>
-        <button type="button" className="btn primary" disabled={nothing || !editable} title={editable ? undefined : locked} onClick={() => { if (apply(assign)) onDone(); }}>Apply</button>
+        <button type="button" className="btn primary" disabled={nothing || !editable} title={editable ? undefined : locked} onClick={() => apply(assign)}>Apply</button>
         <button type="button" className="btn" onClick={onDone}>Cancel</button>
         {!editable && <span className="muted">{locked}</span>}
       </div>
