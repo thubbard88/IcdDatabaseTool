@@ -1,8 +1,10 @@
-import type { Frame, LayoutField, Message, Project, Realization, Signal } from '../model/types';
+import type { AnalogChannel, Frame, LayoutField, Message, Project, Realization, Signal } from '../model/types';
+import { codeName } from './analogCode';
+import { channelsOf } from './analogPolicy';
 import { enumSignal, frameCodeName, isBasicType } from './codegen';
 import { faultText, nameFault, type NameUse } from './codeNames';
 import { codeEntries } from './frames';
-import { messageById, signalById } from './routing';
+import { busByName, messageById, signalById } from './routing';
 
 /** Names already in the project that the header generator refuses. */
 
@@ -13,18 +15,19 @@ export interface CodeNameFault {
   inRecord: boolean;
   name: string;
   text: string;
-  /** Only the C++ header leaves the frame out. */
+  /** Only the C++ header refuses it. */
   cppOnly: boolean;
   /** The record that holds the name, or that it was made for. */
   message?: Message;
   signal?: Signal;
   /** Where the name goes into a header. */
-  places: { realization: Realization; frame: Frame; field?: LayoutField }[];
+  places: { realization: Realization; frame?: Frame; field?: LayoutField; channel?: AnalogChannel }[];
 }
 
 /**
- * One for each name, however many frames use it. Looks at what generateHeader looks at: a frame
- * without a layout or code settings has nothing in a header yet, and an example is not part of the design.
+ * One for each name, however many frames and analog channels use it. Looks at what generateHeader looks at: a frame
+ * without a layout or code settings has nothing in a header yet, and an example is not part of the design. An analog channel is looked at as soon as it has a
+ * converter, before its scaling is stated, since that is all its name in code depends on.
  */
 export function codeNameFaults(p: Project): CodeNameFault[] {
   const out = new Map<string, CodeNameFault>();
@@ -34,7 +37,7 @@ export function codeNameFaults(p: Project): CodeNameFault[] {
     const known = out.get(about);
     if (known) {
       known.cppOnly &&= fault.cppOnly;
-      if (!known.places.some((x) => x.frame === place.frame && x.field === place.field)) known.places.push(place);
+      if (!known.places.some((x) => x.frame === place.frame && x.field === place.field && x.channel === place.channel)) known.places.push(place);
       return;
     }
     out.set(about, { about, inRecord: !!more.message || more.use === 'value', name, text: `${what}: ${faultText(name, fault)}`, cppOnly: fault.cppOnly, message: more.message, signal: more.signal, places: [place] });
@@ -64,6 +67,16 @@ export function codeNameFaults(p: Project): CodeNameFault[] {
           }
         }
       }
+    }
+    if (busByName(p, realization.bus)?.protocol !== 'Analog') continue;
+    for (const channel of channelsOf(p, realization)) {
+      const signal = signalById(p, channel.signalId);
+      if (!signal || ![channel.source, ...channel.receivers].some((e) => e.kind === 'converter')) continue;
+      const here = { realization, channel };
+      if (message) look(`message/${message.id}`, message.name, 'Message name', here, { message });
+      const name = codeName(channel, signal);
+      if (channel.code?.name !== undefined) look(`channel/${channel.id}`, name, 'Name of the analog channel in code', here, { signal });
+      else look(`field/${signal.id}/${name}`, name, `Name of ${signal.name} in code`, here, { signal });
     }
   }
   return [...out.values()];

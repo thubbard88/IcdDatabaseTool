@@ -194,11 +194,12 @@ export function runChecks(p: Project): CheckReport {
   // An error, as no header can be built from it. A name that only C++ refuses is a warning, which a project that builds in C can accept.
   rule('Every name can be used in code', codeNameFaults(p).map((x) => finding('code-name', x.about, {
     item: x.message?.name ?? x.signal?.name ?? `${x.places[0].realization.id} on ${x.places[0].realization.bus}`, level: x.cppOnly ? 'Warning' : 'Error',
-    text: `${x.text} The ${x.cppOnly ? 'C++ header leaves' : 'headers leave'} out every frame that uses it.`, evidence: x.name, where: x.inRecord && x.signal ? 'signals' : 'messages', devices: [],
+    text: `${x.text} The ${x.cppOnly ? 'C++ header leaves' : 'headers leave'} out ${x.places.every((at) => at.channel) ? 'every analog channel' : x.places.some((at) => at.channel) ? 'every frame and analog channel' : 'every frame'} that uses it.`, evidence: x.name, where: x.inRecord ? (x.signal ? 'signals' : 'messages') : x.places[0].channel ? 'analog' : 'messages', devices: [],
     targets: [
       ...(x.message ? [{ label: x.message.name, action: 'Open' as const, screen: 'messages' as const, param: x.message.id }] : []),
       ...(x.signal ? [{ label: x.signal.name, action: 'Open' as const, screen: 'signals' as const, param: x.signal.id }] : []),
-      ...(x.inRecord ? [] : x.places).map((at) => toFrame(at.realization, at.frame, at.field?.tag, at.field?.signalId)),
+      ...(x.inRecord ? [] : x.places).flatMap((at): FindingTarget[] => (at.frame ? [toFrame(at.realization, at.frame, at.field?.tag, at.field?.signalId)]
+        : at.channel ? [{ label: `${at.channel.id} on ${at.realization.bus}`, action: 'Open', screen: 'analog', param: at.realization.bus, target: { realization: at.realization.id, channel: at.channel.id } }] : [])),
     ],
   })));
 

@@ -13,10 +13,13 @@ import { editMessage, messageForm, messageProblems } from '../src/webview/lib/ed
 import { changeProblems, editSignal, formOf, replaceProblem } from '../src/webview/lib/editSignal';
 import { emptyForm, formProblems, type SignalForm } from '../src/webview/lib/newSignal';
 import { navigate } from '../src/webview/lib/router';
+import { missingParts } from '../src/webview/lib/targets';
 import { sampleProject } from '../src/webview/model/sample';
+import { channelFields, fromText } from '../src/webview/lib/analogEdit';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { CodeField, Project } from '../src/webview/model/types';
 import { complete, hardware, logical } from './addSignalFixture';
+import { A, analogProject, channelOf, editChannel, editReceiver, editSignal as patchSignal } from './analogFixture';
 
 /* Issue #77: the forms, Checks and the header generator agree on which names can be used in code. */
 
@@ -47,6 +50,17 @@ describe('the rule', () => {
     // An enumeration value has a prefix in C.
     for (const name of ['2nd', 'int', 'class']) expect(nameFault(name, 'value'), name).toMatchObject({ cppOnly: true });
     expect(refusedName('2nd', false, 'value')).toBeUndefined();
+  });
+  it('knows every keyword of C and C++', () => {
+    // C11 6.4.1 with the additions of C23; C++ [lex.key] with the alternative tokens of [lex.digraph].
+    const c = 'auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while _Alignas _Alignof _Atomic _Bool _Complex _Generic _Imaginary _Noreturn _Static_assert _Thread_local alignas alignof bool constexpr false nullptr static_assert thread_local true typeof typeof_unqual _BitInt _Decimal32 _Decimal64 _Decimal128';
+    const cpp = 'alignas alignof asm auto bool break case catch char char8_t char16_t char32_t class concept const consteval constexpr constinit const_cast continue contract_assert co_await co_return co_yield decltype default delete do double dynamic_cast else enum explicit export extern false float for friend goto if inline int long mutable namespace new noexcept nullptr operator private protected public register reinterpret_cast requires return short signed sizeof static static_assert static_cast struct switch template this thread_local throw true try typedef typeid typename union unsigned using virtual void volatile wchar_t while and and_eq bitand bitor compl not not_eq or or_eq xor xor_eq';
+    for (const w of c.split(' ')) expect(refusedName(w, false), w).toBeTruthy();
+    for (const w of cpp.split(' ')) for (const use of ['symbol', 'value'] as const) expect(refusedName(w, true, use), w).toBeTruthy();
+    // Free in C, so a warning only.
+    for (const w of ['bitor', 'not_eq', 'static_cast', 'co_await', 'wchar_t']) expect(nameFault(w), w).toMatchObject({ cppOnly: true });
+    // Words that only look like one.
+    for (const w of ['override', 'final', 'module', 'import', 'Static_cast', 'bit_or']) expect(nameFault(w), w).toBeUndefined();
   });
   it('suggests a name that is itself accepted', () => {
     expect(usableName('Probe Health')).toBe('Probe_Health');
@@ -96,6 +110,45 @@ describe('Checks', () => {
     const errors = (p: Project) => JSON.stringify(releaseBlockers(p)).match(/\d+ errors/)![0];
     expect(errors(messageNamed(sampleProject(), 'Air Data'))).not.toBe(errors(sampleProject()));
     expect(errors(messageNamed(sampleProject(), 'class'))).toBe(errors(sampleProject()));
+  });
+});
+
+describe('analog links', () => {
+  const p = analogProject();
+  const c = channelOf(p, A);
+  const message = p.messages.find((m) => m.signalIds.includes(c.signalId))!;
+  const own = (name: string) => editChannel(p, A, (x) => ({ ...x, code: { name } }));
+  const analogMessage = (name: string): Project => ({ ...p, messages: p.messages.map((m) => (m === message ? { ...m, name } : m)) });
+  const notes = (q: Project, lang: 'c' | 'cpp') => generateHeader(q, 'ANA-SPL', lang, 'values').definitions.flatMap((d) => d.notes.filter((n) => /cannot be used as a name in code/.test(n)));
+  it.each<[string, Project, string, Finding['level'], string]>([
+    ['its own name', own('left sensor'), 'left sensor', 'Error', 'analog'], ['its own name, C++ only', own('bitor'), 'bitor', 'Warning', 'analog'], ['a blank name', own(''), '(blank)', 'Error', 'analog'],
+    ['the name made from its signal', patchSignal(editChannel(p, A, ({ code: _, ...x }) => x), c.signalId, { name: '[2nd Sensor]' }), '2nd_sensor', 'Error', 'analog'], ['its message', analogMessage('Surface Sense'), 'Surface Sense', 'Error', 'messages'],
+  ])('Checks finds what the generator refuses: %s', (_what, made, name, level, where) => {
+    const q = reload(made);
+    const found = named(runChecks(q));
+    expect(found.map((f) => [f.level, f.where, f.text.includes(`${name} cannot be used`)])).toEqual([[level, where, true]]);
+    expect(notes(q, 'c').length > 0).toBe(level === 'Error');
+    expect(notes(q, 'cpp')).toEqual([`${name} cannot be used as a name in code.`]);
+    for (const t of found[0].targets) expect(missingParts(q, t)).toEqual([]);
+    if (where === 'analog') expect(found[0].targets).toContainEqual(expect.objectContaining({ screen: 'analog', param: 'ANA-SPL', target: expect.objectContaining({ channel: A }) }));
+  });
+  it('are looked at before the scaling is stated, when the generator does not get as far as the name', () => {
+    const q = editChannel(own('left sensor'), A, ({ scaling: _, ...x }) => x);
+    expect(notes(q, 'c')).toEqual([]);
+    expect(named(runChecks(q))).toHaveLength(1);
+  });
+  it('have no name in code without a converter, or as an example', () => {
+    const direct = editReceiver(editChannel(own('left sensor'), A, (x) => ({ ...x, source: { ...x.source, kind: 'direct' } })), A, { kind: 'direct' });
+    expect(named(runChecks(direct))).toEqual([]);
+    const q = own('left sensor');
+    expect(named(runChecks({ ...q, realizations: q.realizations.map((r) => ({ ...r, example: true })) }))).toEqual([]);
+    expect(named(runChecks(p))).toEqual([]);
+  });
+  it('refuse a new bad name in the channel form, and let one be that is there already', () => {
+    const f = channelFields(c, 'deg')[0].fields.find((x) => x.key === 'code.name')!;
+    expect(fromText(f, { '': 'left sensor' }, undefined)).toEqual({ problem: expect.stringMatching(/Try left_sensor/), part: '' });
+    expect(fromText(f, { '': 'left sensor' }, 'left sensor')).toEqual({ value: 'left sensor' });
+    expect(fromText(f, { '': 'left_sensor' }, undefined)).toEqual({ value: 'left_sensor' });
   });
 });
 
