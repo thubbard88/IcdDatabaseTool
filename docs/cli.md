@@ -81,6 +81,8 @@ icd-workbench simulation <folder> [--baseline <label>] [--lru <name>]... [--out 
 | `codecs` | `yes` adds [wire codecs](wire-codecs.md) |
 | `codec-out-of-range` | With codecs: `refuse` (without the option) or `clip` a value out of range |
 | `codec-label` | With codecs: an ARINC 429 label as `sent` (without the option) or as a `number` |
+| `codec-python` | With codecs: `yes` adds them [in Python](wire-codecs.md#python) |
+| `codec-wireshark` | With codecs: `yes` adds [Wireshark dissectors](wire-codecs.md#wireshark) for CAN and CAN FD |
 | `simulink` | `yes` adds [MATLAB files for Simulink](simulink.md) |
 | `simulation` | `yes` adds [files for simulation, SIL and HIL](simulation.md): the whole system, and each LRU |
 

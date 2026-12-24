@@ -1,0 +1,34 @@
+{
+  "formatVersion": 2,
+  "baselineLabel": "Baseline T1 + working copy",
+  "baseline": "T1",
+  "nextRelease": "T2",
+  "approvals": [
+    "Systems approval",
+    "Flight control software approval",
+    "Air data supplier approval"
+  ],
+  "approvalRecords": [],
+  "commitDraft": "",
+  "removedIds": {},
+  "oldNames": {
+    "devices": {
+      "ADC-1": "ICD-DEV-0001",
+      "DCU": "ICD-DEV-0002",
+      "EICAS": "ICD-DEV-0003",
+      "FCC-A": "ICD-DEV-0004",
+      "FCC-B": "ICD-DEV-0005",
+      "PTA": "ICD-DEV-0006",
+      "SPT-L": "ICD-DEV-0007"
+    },
+    "buses": {
+      "CAN-A": "ICD-BUS-0001",
+      "A429-TX3": "ICD-BUS-0002",
+      "ETH-AV1": "ICD-BUS-0003",
+      "RS422-M1": "ICD-BUS-0004",
+      "DISC-J4": "ICD-BUS-0005",
+      "ANA-SPL": "ICD-BUS-0006",
+      "ANA-TRIM": "ICD-BUS-0007"
+    }
+  }
+}

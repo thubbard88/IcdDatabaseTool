@@ -4,9 +4,9 @@ import type { Baseline, Project } from '../model/types';
 import { baselineProject, exportProblem, identityRows, inFileName, pinCsv, pinFileName } from './baselines';
 import { busNamespace, codegenBuses, generateHeader, headerFileName, type StructMode } from './codegen';
 import { defaultTemplate, type CodeLanguage } from './codeTemplates';
-import type { CodecOptions } from './codec/cCodec';
-import { codecFor } from './codec/codecFiles';
+import { filesFor, type CodecChoice, type CodecLanguage } from './codec/codecFiles';
 import { hasWireFrames } from './codec/wireFrames';
+import { hasDissector } from './codec/wireshark';
 import { toCsv } from './csv';
 import { tryRender } from './jinja';
 import { withBusTypes } from './protocols';
@@ -50,7 +50,7 @@ const once = <T>(work: () => T) => { let had: { is: T } | undefined; return () =
 /** Files that a release has only when they are asked for. */
 export interface AlsoMake {
   /** Wire codecs, made in this way. */
-  codecs?: CodecOptions;
+  codecs?: CodecChoice;
   /** MATLAB files for Simulink. */
   simulink?: boolean;
   /** Files for simulation, SIL and HIL: the whole system, and each LRU. */
@@ -70,12 +70,12 @@ export function releaseFiles(b: Baseline, mode: StructMode, { codecs, simulink, 
   const report = once(() => { const r = buildReport(input); if ('problem' in r) throw new Error(r.problem); return r.report; });
   const reportName = (extension: 'pdf' | 'csv') => reportFileName(input, { snapshot: { checksum: b.checksum ?? '' } }, extension);
   const source = `baseline ${b.id ?? b.label}, revision ${b.revision}, checksum ${b.checksum}`;
-  const codec = (bus: string, options: CodecOptions): ReleaseFile[] => {
-    const c = codecFor(p, bus, options, source);
+  const codec = (bus: string, language: CodecLanguage, { outOfRange, label }: CodecChoice): ReleaseFile[] => {
+    const c = filesFor(p, bus, language, { outOfRange, label }, source);
     const why = [...c.wire.problems, ...c.wire.refused.map((r) => `${r.title}: ${r.reasons.join(' ')}`)];
     if (!c.files.length && !why.length) return [];
     // Without any frame there are no files, but what was asked for and not made still has to be seen.
-    const files = c.files.length ? c.files : [{ name: `icd_${busNamespace(bus)}_codec.c`, title: `Wire codec, ${bus}`, type: 'text/plain', text: '' }];
+    const files = c.files.length ? c.files : [{ name: `icd_${busNamespace(bus)}_${{ c: 'codec.c', python: 'codec.py', wireshark: 'wireshark.lua' }[language]}`, title: `${{ c: 'Wire codec', python: 'Python codec', wireshark: 'Wireshark dissector' }[language]}, ${bus}`, type: 'text/plain', text: '' }];
     const skip = c.ready ? {} : { skip: `Not ready for integration. ${why.slice(0, 3).join(' ')}${why.length > 3 ? ` And ${why.length - 3} more, see Code.` : ''}` };
     return files.map((f) => ({ key: `codec:${f.name}`, path: `codecs/${f.name}`, title: f.title, type: f.type, ...skip, make: () => bytes(f.text) }));
   };
@@ -102,7 +102,9 @@ export function releaseFiles(b: Baseline, mode: StructMode, { codecs, simulink, 
     { key: 'latency-pdf', path: reportName('pdf'), title: 'Latency report, PDF', type: 'application/pdf', make: () => reportPdf(report()) },
     { key: 'latency-csv', path: reportName('csv'), title: 'Latency report, CSV', type: csv, make: () => bytes(reportCsv(report())) },
     ...codegenBuses(p).flatMap((bus) => (['c', 'cpp'] as const).flatMap((lang) => header(bus.name, lang) ?? [])),
-    ...(codecs ? codegenBuses(p).filter(hasWireFrames).flatMap((bus) => codec(bus.name, codecs)) : []),
+    ...(codecs ? codegenBuses(p).filter(hasWireFrames).flatMap((bus) => [
+      ...codec(bus.name, 'c', codecs), ...(codecs.python ? codec(bus.name, 'python', codecs) : []), ...(codecs.wireshark && hasDissector(bus) ? codec(bus.name, 'wireshark', codecs) : []),
+    ]) : []),
     ...(simulation ? simulationFiles(p, of) : []).map((f): ReleaseFile => ({ key: f.key, path: `simulation/${f.name}`, title: f.title, type: 'application/json', make: () => bytes(f.make()) })),
     ...(simulink ? simulinkFiles(p, of) : []).map((f): ReleaseFile => ({
       key: f.key, path: `simulink/${f.name}.m`, title: f.title, type: 'text/plain', ...(f.ready ? {} : { skip: whyNotReady(f) }),

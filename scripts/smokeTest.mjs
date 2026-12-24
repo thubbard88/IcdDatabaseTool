@@ -1,7 +1,8 @@
 // Drives the packaged extension in a throwaway VS Code profile, on Windows, macOS or Linux. Your own profile is not touched.
 //   npm run smoke -- [editor] [vsix] [output folder]
 // editor: "minimum" (the oldest that engines.vscode in package.json allows), "stable", a version such as 1.90.0, or the
-//   path of an installed macOS app such as "/Applications/Visual Studio Code.app". A version is downloaded to .vscode-test/ once.
+//   path of an installed macOS app such as "/Applications/Visual Studio Code.app", or on Linux of the program of an editor
+//   made from VS Code, with its command line in bin/ beside it. A version is downloaded to .vscode-test/ once.
 // vsix: the package "npm run package" wrote, unless named.
 // output folder: a new temporary folder unless named. It gets the profile, a sample workspace and the screenshots.
 // On a Linux machine without a display: xvfb-run -a npm run smoke
@@ -26,13 +27,14 @@ const call = (file, args, options) => (process.platform === 'win32'
 call('npm', ['run', '--silent', 'sample-data', '--', path.join(ws, 'icd')], { cwd: root, stdio: 'inherit' });
 
 const app = editor.endsWith('.app') && path.join(editor, 'Contents/MacOS');
-const exe = app ? path.join(app, fs.readdirSync(app)[0])
+const own = !app && path.isAbsolute(editor);
+const exe = own ? editor : app ? path.join(app, fs.readdirSync(app)[0])
   : await downloadAndUnzipVSCode({ version: editor === 'minimum' ? manifest.engines.vscode.replace(/^\D+/, '') : editor, cachePath: path.join(root, '.vscode-test') });
 const dirs = ['--user-data-dir', path.join(out, 'u'), '--extensions-dir', path.join(out, 'x')];
 fs.mkdirSync(path.join(out, 'u/User'), { recursive: true });
 fs.writeFileSync(path.join(out, 'u/User/settings.json'), JSON.stringify({ 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'workbench.startupEditor': 'none', 'security.workspace.trust.enabled': false, 'icdWorkbench.userName': 'Smoke Test' }));
-const cli = resolveCliPathFromVSCodeExecutablePath(exe);
-console.log('VS Code ' + call(cli, ['--version', ...dirs], { encoding: 'utf8' }).split('\n')[0]);
+const cli = own ? path.join(path.dirname(exe), 'bin', path.basename(exe)) : resolveCliPathFromVSCodeExecutablePath(exe);
+console.log((own ? 'Editor made from VS Code ' : 'VS Code ') + call(cli, ['--version', ...dirs], { encoding: 'utf8' }).split('\n')[0]);
 call(cli, ['--install-extension', vsix, ...dirs], { stdio: ['ignore', 'ignore', 'inherit'] });
 const PORT = await new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
 // Chromium's own sandbox needs a set-uid helper that an unpacked download does not have.
@@ -138,7 +140,7 @@ try {
     ['Find Object', 'ICD-PHY-0301-F1', 'Payload map'], ['Find Object', 'HLR-0611-020', 'Generated requirements', 'HLR-0611-020'], ['Find Object', 'FCC-A CAN1', 'FCC-A · ports', 'CAN1'],
     ['Show Messages Published by Device', 'ADC-1', 'Messages it publishes', 'AirData_Rates'], ['Define Physical Interface', 'FCC-A', 'FCC-A · ports', 'Define a type from these ports'],
     ['Compare with Baseline', '2.2', 'Compare · 2.2 to working copy', 'Compare · 2.2'], ['Generate Latency Report', undefined, 'Whole project'], ['Change Signal Rate', 'ICD-SIG-0611', 'Propose a rate'], ['Resolve Late or Unassessed Delivery', '[Calibrated Airspeed] to FCC-A', 'Find out why'],
-    ['Replace LRU', 'FCC-A', 'What FCC-A has now'], ['Prepare Release', undefined, 'Choose what to release'], ['Add Signal', undefined, 'Define the signal'], ['Add Message', undefined, 'Name the message and choose its signals'], ['Add LRU', undefined, 'Name the LRU and its hardware'], ['Add Bus', undefined, 'Choose the protocol and its settings'], ['Import DBC', undefined, 'Choose the DBC file and the bus'],
+    ['Replace LRU', 'FCC-A', 'What FCC-A has now'], ['Prepare Release', undefined, 'Choose what to release'], ['Add Signal', undefined, 'Define the signal'], ['Add Message', undefined, 'Name the message and choose its signals'], ['Add LRU', undefined, 'Name the LRU and its hardware'], ['Add Bus', undefined, 'Choose the protocol and its settings'], ['Import DBC', undefined, 'Choose the DBC file and the bus'], ['Import Spreadsheet', undefined, 'Choose a workbook or CSV files'],
   ]) {
     if (!choice) await command(title);
     else {

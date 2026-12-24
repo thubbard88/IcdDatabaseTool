@@ -1,6 +1,7 @@
 import { inputIsTaken } from './decisions';
 import { edit } from './edit';
 import { subscriptionId } from './form';
+import { permits } from './inputPorts';
 import type { Edited, InstanceDesign, Note, ReceiverBinding, SourceMapping, Subscription } from './types';
 import { definitionRevision, deviceName, deviceOf, inputsOf, interfaceRevision, messageLabel, messageOf } from './values';
 
@@ -40,7 +41,7 @@ const sourceName = (d: InstanceDesign, messageId: string) => { const m = message
  * was for. Otherwise it would go to the new one when the old one ends. One that several messages share is kept for each.
  * What the device publishes itself keeps its variable, which is for no source. Gives those that were written down.
  */
-function nameSources(next: InstanceDesign, device: string, messageId: string): SourceMapping[] {
+export function nameSources(next: InstanceDesign, device: string, messageId: string): SourceMapping[] {
   const written: SourceMapping[] = [];
   const definitionOf = (id: string) => { const m = messageOf(next, id)!; return next.definitions.find((x) => x.revisions.some((r) => r.id === m.definition))!.id; };
   const coming = signalsOf(next, messageId);
@@ -118,6 +119,8 @@ export const bindPaths = (d: InstanceDesign, id: string, bindings: ReceiverBindi
   const problems = bindings.flatMap((b) => {
     const r = next.realizations.find((x) => x.id === b.realizationId && x.messageId === s.messageId);
     const port = deviceOf(next, s.device)?.ports.find((x) => x.id === b.port);
+    const input = inputsOf(next, s.device).find((i) => i.id === s.input);
+    if (r && port?.bus === r.bus && !permits(input, port)) return [`${input!.name} of ${deviceName(next, s.device)} takes it at ${input!.ports.join(' or ')} only, and not at ${port.name}.`];
     return !r ? [`${b.realizationId} does not carry this message.`] : !port || port.bus !== r.bus ? [`${b.port} of ${deviceName(next, s.device)} is not wired to the bus of ${r.id}.`] : [];
   });
   if (bindings.length) s.bindings = structuredClone(bindings);

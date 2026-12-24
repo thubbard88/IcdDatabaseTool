@@ -46,6 +46,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Tests run the code of released versions.
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -56,6 +58,8 @@ jobs:
       - run: npm test
         env:
           ICD_TEST_POSTGRES: postgres://postgres:only-for-this-job@localhost:5432/postgres
+          # Its container has the tools for a backup, which have to be as new as the server.
+          ICD_TEST_PG_CONTAINER: ${{ job.services.postgres.id }}
       # Builds, writes the .vsix, and fails if it holds a file that is not meant to ship.
       # With the time of the commit in it, the same commit gives the same file.
       - id: package
@@ -115,6 +119,35 @@ jobs:
           name: screenshots-${{ matrix.editor }}
           path: ${{ runner.temp }}/smoke/*.png
           if-no-files-found: warn
+
+  # A large project, without a screen. Fails only when something has become several times slower. Not one of the required checks.
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.7@sha256:2006493727bd5277eece187319af1ef82b4cf82cf4fc1ed00da0775b646ac2a4
+        env:
+          POSTGRES_PASSWORD: only-for-this-job
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run benchmark -- --check
+        env:
+          ICD_TEST_POSTGRES: postgres://postgres:only-for-this-job@localhost:5432/postgres
 
   # The same on Windows and macOS, beside the three checks above and not in their way. One job each, as computers with macOS are scarce.
   platform:

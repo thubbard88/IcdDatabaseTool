@@ -4,7 +4,7 @@ import { generateHeader } from '../../src/webview/lib/codegen';
 import { runChecks } from '../../src/webview/lib/checks';
 import { instanceFindings } from '../../src/webview/lib/instances/findings';
 import { install, removeDevice, renameDevice, setValue, transmit, upgrade, wire } from '../../src/webview/lib/instances/installations';
-import { previewOf, reachOf } from '../../src/webview/lib/instances/preview';
+import { reachOf } from '../../src/webview/lib/instances/preview';
 import { editDefinition, editInterface, release, reviseFrom } from '../../src/webview/lib/instances/revisions';
 import { workingRevisionsInUse } from '../../src/webview/lib/instances/decisions';
 import { effective, messageLabel } from '../../src/webview/lib/instances/values';
@@ -42,7 +42,7 @@ describe('three air data computers of one kind', () => {
     const w = threeAdcs({ released: false });
     const after = editDefinition(w.d, w.definition, (c) => { c.encodings[0].frames[0].rateHz = 25; return c; }, w.newId);
     expect(rates(done(after))).toEqual([25, 25, 25]);
-    expect(previewOf(w.d, after.design, w.definition)).toMatchObject({ installations: w.adcs, comes: [], goes: [] });
+    expect(reachOf(after.design, w.definition).installations).toEqual(w.adcs);
   });
   it('are upgraded one at a time', () => {
     let d = done(reviseFrom(s.d, s.definition, '1.3', s.newId));

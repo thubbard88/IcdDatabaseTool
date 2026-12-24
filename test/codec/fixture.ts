@@ -78,3 +78,22 @@ export const words = (parity = 'Odd') => design({ name: 'A429-T', protocol: 'ARI
   { name: 'Airspeed', address: '0206', fields: [...wordParts, { name: 'PAD', tag: 'PAD', start: 10, len: 4 }, { name: 'airspeed', start: 14, len: 14, code: { value: 'float', raw: 'i32', scale: 0.0625, bitLength: 15 }, signal: { min: 0, max: 1000 } }, { name: 'Sign', tag: 'SGN', start: 28, len: 1 }] },
   { name: 'Flags', address: '0270', fields: [...wordParts.map((x) => (x.code ? { ...x, name: `${x.name}_2` } : x)), { name: 'colour', start: 10, len: 3, code: { value: 'LampColour', raw: 'u8' }, signal: colours }, { name: 'door', start: 13, len: 1, code: { value: 'bool', raw: 'u8' } }] },
 ]);
+
+/** Layouts at random, the same ones every time. */
+export function randomDesign(seed: number, frames: number): Project {
+  let s = seed;
+  const next = (n: number) => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) % n; };
+  return design({ name: 'CANFD-X', protocol: 'CAN FD' }, Array.from({ length: frames }, (_, k): FrameSketch => {
+    const bytes = [1, 2, 3, 5, 8, 12, 24][next(7)];
+    const order = next(2) ? 'little' as const : 'big' as const;
+    const fields: FieldSketch[] = [];
+    for (let at = next(4); at < bytes * 8;) {
+      const len = Math.min(1 + next(next(3) ? 14 : 52), bytes * 8 - at);
+      const type = `${next(2) ? 'i' : 'u'}${[8, 16, 32, 64].find((n) => n >= len)}`;
+      fields.push({ name: `f${k}_${fields.length}`, start: at, len, code: { value: 'double', raw: type, scale: [1, 0.5, -0.125, 0.1][next(4)], offset: [0, -40, 7.5][next(3)] } });
+      at += len + (next(3) ? 0 : next(9));
+    }
+    if (!fields.length) fields.push({ name: `f${k}_0`, start: 0, len: 8, code: { value: 'double', raw: 'u8' } });
+    return { name: `F${k}`, address: String(k), bytes, order, numbering: order === 'little' ? 'lsb0' : 'msb0', fields };
+  }));
+}

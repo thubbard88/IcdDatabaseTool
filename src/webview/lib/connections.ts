@@ -1,8 +1,10 @@
 import type { Device, Project, Realization } from '../model/types';
-import type { Records } from './instances/types';
+import { inputIsTaken } from './instances/values';
+import { permits, type SeenPort } from './instances/inputPorts';
+import type { InterfaceInput, Records } from './instances/types';
 import { deviceById, devicesWith, realizationsOf, roleOf } from './lookup';
 import { once } from './once';
-import { fitting, listenersOn, sendersOn, type Endpoint } from './ports';
+import { endpointsOf, fitting, joins, listenersOn, sendersOn, type Endpoint } from './ports';
 import { busTypesInUse } from './protocols';
 
 /**
@@ -92,6 +94,35 @@ const bindingsOf = (p: Project, messageId: string, d: Device) => p.records && ch
 export const pathsNamed = (p: Project, messageId: string, d: Device): boolean => !!bindingsOf(p, messageId, d);
 /** Whether a realization leaves by a port that is named. */
 export const portNamed = (p: Project, r: Realization): boolean => !!p.records && chosen(p.records).ports.has(r.id);
+
+/** The inputs of every interface revision, what each receiver has at which, and what a message is. */
+const inputsIn = once((r: Records) => {
+  const sources = new Map<string, Records['subscriptions']>();
+  for (const s of r.subscriptions) { const own = sources.get(s.device); if (own) own.push(s); else sources.set(s.device, [s]); }
+  return {
+    revisions: new Map(r.interfaces.flatMap((x) => x.revisions.map((y) => [y.id, y.inputs] as const))),
+    definitions: new Map(r.messages.map((m) => [m.id, m.definition])), sources,
+  };
+});
+/**
+ * The inputs at which a receiver takes a message, by its interface: the one its subscription names. For a message that it
+ * does not subscribe to yet, those that could. Undefined where no interface says it, and then any port will do.
+ */
+function inputsFor(p: Project, messageId: string, d: Device): InterfaceInput[] | undefined {
+  if (!p.records || d.interfaceRevision === undefined) return undefined;
+  const { revisions, definitions, sources } = inputsIn(p.records);
+  const inputs = revisions.get(d.interfaceRevision);
+  if (!inputs) return undefined;
+  const mine = sources.get(d.uid ?? d.id) ?? [];
+  const here = mine.filter((s) => s.messageId === messageId);
+  const accepting = () => { const definition = definitions.get(messageId); return inputs.filter((i) => definition !== undefined && i.accepts.includes(definition)); };
+  const free = (xs: InterfaceInput[]) => { const open = xs.filter((i) => !inputIsTaken(mine.filter((s) => s.input === i.id))); return open.length ? open : xs; };
+  const found = here.length ? inputs.filter((i) => here.some((s) => s.input === i.id)) : free(accepting());
+  return found.length ? found : undefined;
+}
+/** Whether the interface of a receiver lets this message in at this port. */
+const letsIn = (p: Project, messageId: string, d: Device, e: Endpoint): boolean => inputsFor(p, messageId, d)?.some((i) => permits(i, e)) ?? true;
+
 const portId = (d: Device, e: Endpoint) => (e.index === undefined ? undefined : d.ports[e.index].id);
 
 
@@ -100,8 +131,9 @@ function sendsBy(p: Project, d: Device, e: Endpoint, r: Realization): boolean {
   const port = p.records && chosen(p.records).ports.get(r.id);
   return port === undefined || roleOf(p, r.messageId, d.id) !== 'P' || portId(d, e) === port;
 }
-/** Whether a device may receive a realization by this port. With paths named for it, only those count. */
+/** Whether a device may receive a realization by this port: its input takes it there, and with paths named for it, only those count. */
 function takesBy(p: Project, d: Device, e: Endpoint, r: Realization): boolean {
+  if (!letsIn(p, r.messageId, d, e)) return false;
   const named = bindingsOf(p, r.messageId, d);
   return !named || named.some((b) => b.realizationId === r.id && b.port === portId(d, e));
 }
@@ -119,10 +151,38 @@ export function pairsBetween(p: Project, messageId: string, sources: Device[], r
   });
 }
 
+/** The ports of a receiver that an input lists, or what it lists where the LRU has no such port. */
+function portsNamed(p: Project, d: Device, i: InterfaceInput): SeenPort[] {
+  const own = endpointsOf(p, d).filter((e) => e.portId !== undefined && !e.missing && i.ports.includes(e.portId));
+  return own.length ? own.map((e) => ({ name: e.name, bus: e.bus })) : i.ports.map((name) => ({ name, bus: '' }));
+}
+
+/** Port pairs that a bus joins, whether or not the message is on it yet: `joins`, of those that the input of the receiver takes. */
+export const joinsFor = (p: Project, from: Device, to: Device, bus: string, messageId: string): { from: Endpoint; to: Endpoint }[] =>
+  joins(p, from, to, bus, messageId).filter((x) => letsIn(p, messageId, to, x.to));
+
+/** Where a message is only at ports of a receiver that its input does not take: which input, what it takes and where it would arrive. */
+export function wrongPort(p: Project, messageId: string, receiver: string): { input: string; named: string[]; takes: SeenPort[]; at: SeenPort[] } | undefined {
+  const d = deviceById(p, receiver);
+  const inputs = d && inputsFor(p, messageId, d);
+  if (!d || !inputs) return undefined;
+  const sent = connectionsOf(p, messageId).sent.filter((x) => x.senders.length);
+  const pairs = sent.flatMap((x) => fitting(x.senders, listenersOn(p, d, x.bus)));
+  if (!pairs.length || pairs.some((x) => letsIn(p, messageId, d, x.to))) return undefined;
+  const at = [...new Map(pairs.map(({ to }) => [`${to.name}/${to.bus}`, { name: to.name, bus: to.bus }])).values()];
+  const own = endpointsOf(p, d).filter((e) => !e.missing && inputs.some((i) => e.portId !== undefined && i.ports.includes(e.portId)));
+  return { input: inputs.map((i) => i.name).join(' or '), named: inputs.flatMap((i) => i.ports), takes: own.map((e) => ({ name: e.name, bus: e.bus })), at };
+}
+
 /** Why two ports on one bus do not pass a message on, although they could: a port or a path is named that is not this one. */
 export function barred(p: Project, messageId: string, from: Endpoint, to: Endpoint, bus: string): { reason: string; step: string } | undefined {
   const [d, receiver] = [deviceById(p, from.device), deviceById(p, to.device)];
   if (!d || !receiver) return undefined;
+  if (!letsIn(p, messageId, receiver, to)) {
+    const inputs = inputsFor(p, messageId, receiver)!;
+    const ports = [...new Set(inputs.flatMap((i) => portsNamed(p, receiver, i).map((x) => x.name)))];
+    return { reason: `${receiver.id} takes it for ${inputs.map((i) => i.name).join(' or ')} at ${ports.join(' or ')} only.`, step: `Wire that port to ${bus}.` };
+  }
   const on = realizationsOf(p, messageId).filter((r) => r.bus === bus);
   // One that is still to be made has no port yet, and no path named for it.
   if (on.length ? !on.some((r) => takesBy(p, receiver, to, r)) : bindingsOf(p, messageId, receiver)) return { reason: `${receiver.id} takes it only by the paths chosen for it.`, step: 'Choose one that works.' };

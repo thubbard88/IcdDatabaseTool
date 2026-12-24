@@ -1,5 +1,6 @@
 import { allRevisions, revisionSum } from './edit';
-import type { DefinitionContent, InstanceDesign, PublishedMessage } from './types';
+import { arrivesAt, permits, sentOn, wrongPortText } from './inputPorts';
+import type { DefinitionContent, InstalledPort, InstanceDesign, PublishedMessage } from './types';
 import { notPermitted, setHere } from './values';
 
 /**
@@ -126,11 +127,24 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
     if (own) {
       const input = own.inputs.find((i) => i.id === s.input);
       if (!input) say('Error', 'input', s.id, `${s.id}/no input`, `${nameOf(s.device)} reads ${labelOf(m)} without an input for it.`, at);
-      else if (!input.accepts.includes(m.definition)) say('Error', 'input', s.id, `${s.id}/revision`, `${nameOf(s.device)} does not accept this revision of ${labelOf(m)} at ${input.name}.`, at);
+      else {
+        // Where the message is on a bus of this LRU, and only at ports that the input does not take. Checks says it with the routes.
+        const on = input.ports.length ? sentOn(d, s.messageId) : [];
+        const there = on.flatMap((bus) => arrivesAt(d, device, undefined, bus));
+        if (there.length && !on.some((bus) => arrivesAt(d, device, input, bus).length)) {
+          const seen = (x: InstalledPort) => ({ name: x.name, bus: d.buses.find((b) => b.id === x.bus)?.name ?? x.bus });
+          const takes = [...device.ports.filter((x) => x.portId !== undefined && input.ports.includes(x.portId)).map(seen), ...input.ports.filter((x) => !device.ports.some((y) => y.portId === x) && d.deviceTypes?.find((t) => t.id === device.typeId)?.ports.some((y) => y.id === x)).map((name) => ({ name, bus: '' }))];
+          say('Error', 'input', s.id, `${s.id}/port`, wrongPortText({ reader: nameOf(s.device), source: labelOf(m), input: input.name, named: input.ports, takes, at: there.map(seen) }), { ...at, known: true });
+        }
+      }
+      if (input && !input.accepts.includes(m.definition)) say('Error', 'input', s.id, `${s.id}/revision`, `${nameOf(s.device)} does not accept this revision of ${labelOf(m)} at ${input.name}.`, at);
     }
     for (const b of s.bindings ?? []) {
       const r = transmissions.get(s.messageId)?.find((x) => x.id === b.realizationId);
-      if (!r || !device.ports.some((x) => x.id === b.port && x.bus === r.bus)) say('Error', 'input', s.id, `${s.id}/${b.realizationId}/${b.port}`, `${s.id} names the path ${b.realizationId} to ${b.port}, which does not work.`, at);
+      const port = device.ports.find((x) => x.id === b.port && x.bus === r?.bus);
+      const input = own?.inputs.find((i) => i.id === s.input);
+      if (r && port && !permits(input, port)) say('Error', 'input', s.id, `${s.id}/${b.realizationId}/${b.port}`, `The path chosen for ${nameOf(s.device)} brings ${labelOf(m)} to ${port.name}, and ${input!.name} takes it at ${input!.ports.join(' or ')} only. Choose another path, or wire ${input!.ports.join(' or ')} to ${d.buses.find((x) => x.id === r.bus)?.name ?? r.bus}.`, at);
+      else if (!r || !port) say('Error', 'input', s.id, `${s.id}/${b.realizationId}/${b.port}`, `${s.id} names the path ${b.realizationId} to ${b.port}, which does not work.`, at);
     }
   }
 

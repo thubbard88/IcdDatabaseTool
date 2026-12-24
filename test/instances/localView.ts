@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { InstanceDesign, NewId } from '../../src/webview/lib/instances/types';
 import type { InstanceView } from '../../src/webview/lib/instances/view';
+import { inStore } from './withView';
 
 /** An InstanceView that keeps its design by itself, for tests and pictures of a screen without the store of the app. */
 export function useLocalView(initial: InstanceDesign): InstanceView {
@@ -9,7 +10,7 @@ export function useLocalView(initial: InstanceDesign): InstanceView {
     let n = 0;
     const newId: NewId = (kind, within) => `${within ? `${within}-` : 'ICD-'}${kind.toUpperCase()}-${900001 + n++}`;
     return {
-      design,
+      design, project: inStore(design),
       run(edit) {
         const done = edit(design, newId);
         if (!done.problems.length) setDesign(done.design);

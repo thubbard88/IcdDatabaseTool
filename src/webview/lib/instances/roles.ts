@@ -2,6 +2,7 @@ import type { Role } from '../../model/types';
 import { inputIsTaken } from './decisions';
 import { edit } from './edit';
 import { subscriptionId } from './form';
+import { isOnItsBus } from './inputPorts';
 import { publishDefinition, publishOutput } from './installations';
 import { subscriptionProblems } from './subscriptions';
 import type { Edited, InstanceDesign, InterfaceInput, NewId } from './types';
@@ -23,7 +24,8 @@ export function inputsFor(d: InstanceDesign, { messageId, device }: RoleAt): { f
   const name = deviceName(d, device);
   const accepting = inputsOf(d, device).filter((i) => i.accepts.includes(definition));
   const sourcesOf = (i: InterfaceInput) => d.subscriptions.filter((s) => s.device === device && s.input === i.id);
-  const free = accepting.filter((i) => !inputIsTaken(sourcesOf(i)));
+  const reached = (i: InterfaceInput) => Number(isOnItsBus(d, deviceOf(d, device)!, i, messageId));
+  const free = accepting.filter((i) => !inputIsTaken(sourcesOf(i))).sort((a, b) => reached(b) - reached(a));
   if (free.length) return { free };
   if (!accepting.length) {
     const own = interfaceRevision(d, deviceOf(d, device)?.interfaceRevision);
@@ -36,7 +38,8 @@ export function inputsFor(d: InstanceDesign, { messageId, device }: RoleAt): { f
 /** Whether a role can be set at once, needs an answer first, or cannot be set. */
 export type Step =
   | { kind: 'set' }
-  | { kind: 'choose'; inputs: InterfaceInput[] }
+  /** Those that it arrives at come first. `far` are the IDs of the others. */
+  | { kind: 'choose'; inputs: InterfaceInput[]; far: string[] }
   /** The message has a publisher. This LRU can publish one of its own. */
   | { kind: 'own'; publisher: string }
   /** Old data names several publishers, of which one is to stay. */
@@ -63,7 +66,7 @@ export function stepFor(d: InstanceDesign, at: RoleAt, role: Role): Step {
   if (role === 'P' && m?.publishersToSettle?.length) return { kind: 'several', publishers: m.publishersToSettle.map((x) => deviceName(d, x)) };
   if (role === 'S' && m?.publisher !== at.device && deviceOf(d, at.device)?.interfaceRevision !== undefined) {
     const { free } = inputsFor(d, at);
-    if (free.length > 1) return { kind: 'choose', inputs: free };
+    if (free.length > 1) return { kind: 'choose', inputs: free, far: free.filter((i) => !isOnItsBus(d, deviceOf(d, at.device)!, i, at.messageId)).map((i) => i.id) };
   }
   const [why] = roleProblems(d, [at], role);
   return why ? { kind: 'refused', why } : { kind: 'set' };

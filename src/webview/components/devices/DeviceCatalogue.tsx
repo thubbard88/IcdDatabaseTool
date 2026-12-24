@@ -1,7 +1,7 @@
 import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import type { Finding } from '../../lib/checks';
 import { arrangeDevices, DEFAULT_DEVICE_VIEW, deviceRows, passes, type DeviceFilter, type DeviceGroup, type DeviceRow, type DeviceSort, type DeviceView } from '../../lib/deviceCatalogue';
-import { Go, select } from '../../lib/router';
+import { Go, select, type Target } from '../../lib/router';
 import { deviceById, plural } from '../../lib/routing';
 import { AnalysisNote, useAnalysis } from '../../model/analysis';
 import { useProject } from '../../model/store';
@@ -11,6 +11,7 @@ import { Unlisted } from '../inspector/parts';
 import { rowProps, useRows } from '../inspector/rows';
 import { TypePanel, type TypeDraft } from '../interfaces/TypePanel';
 import { ChipGroup, Panel } from '../ui';
+import { useArrival } from '../useArrival';
 
 const GROUPS: { value: DeviceGroup; label: string }[] = [{ value: 'none', label: 'No grouping' }, { value: 'type', label: 'LRU type' }, { value: 'bus', label: 'Bus' }];
 const FILTERS: { value: DeviceFilter; label: string }[] = [
@@ -30,14 +31,17 @@ const COLUMNS: { key: DeviceSort; label: string; width: string }[] = [
 const NAMED = 4;
 
 /** Every device in one table, with the LRU types behind a button of the page. */
-export function DeviceCatalogue({ view, onView, showTypes, typeId, selected: name }: {
+export function DeviceCatalogue({ view, onView, showTypes, typeId, arrived, selected: name }: {
   view: DeviceView; onView: (v: DeviceView) => void; showTypes: boolean;
   /** Type that opens for editing. */
   typeId?: string;
+  /** The link that asked for the LRU types. */
+  arrived?: Target;
   /** Name or permanent ID of the one whose properties are shown. */
   selected?: string;
 }) {
   const { project } = useProject();
+  const types = useArrival<HTMLDivElement>(arrived, !!arrived);
   const { results } = useAnalysis();
   const [draft, setDraft] = useState<TypeDraft | undefined>(() => { const type = project.deviceTypes?.find((t) => t.id === typeId); return type && { type }; });
   const rows = useMemo(() => deviceRows(project, results?.report.findings ?? []), [project, results]);
@@ -55,7 +59,7 @@ export function DeviceCatalogue({ view, onView, showTypes, typeId, selected: nam
 
   return (
     <>
-      {showTypes && <TypePanel draft={draft} onDraft={setDraft} />}
+      {showTypes && <div ref={types} tabIndex={-1}><TypePanel draft={draft} onDraft={setDraft} /></div>}
       <AnalysisNote />
       <Panel title="Devices" note={<span aria-live="polite">{shown === rows.length ? plural(rows.length, 'device') : `${shown} of ${plural(rows.length, 'device')}`}</span>}>
         <CatalogueToolbar

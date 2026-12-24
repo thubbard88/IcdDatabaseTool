@@ -46,7 +46,7 @@ describe('import', () => {
     expect(screen.getByRole('alert').textContent).toContain('Pump_State: decide what to do.');
     fireEvent.change(screen.getByLabelText(/^Pump_State has different named values/), { target: { value: 'apart' } });
     expect(row('Engine_Speeds').textContent).toContain('New');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Take Orphan' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Take Orphan/ }));
     expect(row('Orphan').textContent).toContain('Left out');
     expect(now.project).toBe(p);
     press('Continue to review');

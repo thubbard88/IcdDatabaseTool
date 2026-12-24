@@ -162,6 +162,7 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
 | `approvals` | list of text | yes | Approvals to get before a release, each a role: "Systems approval" |
 | `approvalRecords` | list of [approval records](#approval-record) | no | Approvals that were given, also for earlier content. Leave the writing to the Baselines screen |
 | `missingApprovals` | `warn` or `block` | no | What a missing approval does to a release, for everyone on the project. Without it, `warn`. Set on the Baselines screen. Versions up to 0.0.17 do not know it, and do not block |
+| `library` | a [library source](#library-source) | no | Who this project is as a supplier of library packages. Written by the workbench at the first export |
 | `commitDraft` | text | yes | Change message being written on the Changes screen |
 | `samplingMethods` | list of [sampling methods](#sampling-method) | no | Methods this project adds to the built-in ones: `zoh`, `foh`, `interp`, `predictive-foh`, `nearest` |
 | `deviceTypes` | list of [device types](#device-type) | no | Hardware definitions. The screens call them LRU types |
@@ -198,6 +199,13 @@ What can change about a release after it was made is kept here, because its own 
 |---|---|---|---|
 | `file` | text | yes | Name of the file in `baselines/`. If the file is gone, the folder is not opened until it is put back |
 | `state` | `Released` or `Superseded` | yes | Only the latest is `Released` |
+
+### Library source
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `namespace` | text, not empty | yes | Comes before every ID in a package this project exports: `example-avionics-482137`. Never change it: projects that imported a package recognise the next version by it |
+| `supplier` | text | yes | Name of the supplier |
 
 ### Old names
 
