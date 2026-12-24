@@ -258,8 +258,8 @@ export class Planner {
     if (!so) t.named.set(k, [id]); else if (!so.includes(id)) so.push(id);
   }
 
-  /** Which record a row is about: one that is there, or a new one under an ID that nothing ever had. Undefined when that is open or it is left out, which has then been told. */
-  identify<T>(r: Rec, ref: Ref, t: Table<T>): { id: string; was?: T } | undefined {
+  /** Which record a row is about: one that is there, or a new one under an ID that nothing ever had. Undefined when that is open or it is left out, which has then been told. With `beside`, others can have the name as well. */
+  identify<T>(r: Rec, ref: Ref, t: Table<T>, beside = false): { id: string; was?: T } | undefined {
     const [given, name] = [this.text(r, 'id'), this.text(r, 'name')];
     const shown = this.nameIn(r);
     if (given && t.all.has(given)) return { id: given, was: t.all.get(given) };
@@ -270,7 +270,8 @@ export class Planner {
     const made = (id: string) => { this.call(ref, given, id); return { id }; };
     const old = (id: string) => { this.call(ref, given, id); return { id, was: t.all.get(id) }; };
     if (mine && twins.length) {
-      const choice = this.ask(r, 'other', `${shown} is ${given} in the file, and the project has ${list(twins)} with this name`, [...use, omit]);
+      const choice = this.ask(r, 'other', `${shown} is ${given} in the file, and the project has ${list(twins)} with this name`, [...use, ...(beside && !this.used.has(given!) ? [{ value: 'beside', label: 'Add it as another message with this name' }] : []), omit]);
+      if (choice === 'beside') { this.used.add(given!); return { id: given! }; }
       if (choice && choice !== 'omit') return old(choice);
       this.waiting(r, choice, shown, given);
       return undefined;

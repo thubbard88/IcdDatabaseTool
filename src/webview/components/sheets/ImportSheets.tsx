@@ -27,7 +27,7 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
 };
 const CONFLICTS: Record<string, string> = {
   twice: 'One record in several rows that differ', name: 'The same ID with another name', other: 'The same name with another ID', several: 'A name that several records have', gone: 'IDs that were used before',
-  fixed: 'Signals with a fixed definition', unit: 'Another unit', publisher: 'Another publisher',
+  fixed: 'Signals with a fixed definition', unit: 'Another unit', publisher: 'Another publisher', source: 'Another source for an input',
 };
 const NONE_LEFT = 'Every cell of the file was understood and has a place.';
 

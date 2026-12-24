@@ -52,7 +52,7 @@ export class Published {
     const { pl, held } = this;
     const twins = t.named.get(plainName(pl.text(r, 'name') ?? '')) ?? [];
     const alone = formed('message', pl.text(r, 'id')) && (r.cells.has('definition') || (twins.length > 0 && twins.every((x) => !held.message.has(x))));
-    return pl.identify(r, 'message', alone ? { all: t.all, named: new Map() } : t);
+    return pl.identify(r, 'message', alone ? { all: t.all, named: new Map() } : t, twins.some((x) => held.why.has(x)));
   }
   /** Whether the row is for here. */
   has(r: Rec, id: string) { return r.cells.has('definition') || this.held.why.has(id); }
@@ -87,6 +87,7 @@ export class Published {
     if (differ.length && !given) { pl.out(r, name, heldText(held.why.get(id)!), id); return false; }
     if (differ.length) pl.notes.push({ what: 'Values that belong to the message definition', place: r.place, text: `${name}: ${list(differ)} ${differ.length === 1 ? 'is' : 'are'} not that of ${revisionName(revision)}. The definition holds. Change it on the sheet Message definitions.` });
     const moved = was !== undefined && was.definition !== hit.is;
+    if (was && r.empty.includes('definition')) r.details.push({ text: `Definition revision ID is empty in the file and stays that of ${revisionName(revision)}.` });
     if (moved) quiet(r, 'messages', 'definition', revisionName(held.revision.get(was.definition)) ?? was.definition, revisionName(revision));
     if (!was || moved) this.to.set(id, { definition: hit.is });
     const own = this.own(r, id);
@@ -223,10 +224,13 @@ export function setWays(pl: Planner, ways: Map<string, Way>, made: string[]) {
 export class OwnFrames {
   readonly held: Held;
   readonly transmissions: Map<string, Transmission>;
+  /** The frames of each encoding, in whichever revision. */
+  private readonly shared = new Map<string, Set<string>>();
   private readonly to = new Map<string, FrameAssignment[]>();
   constructor(private readonly pl: Planner) {
     this.held = heldOf(pl.q);
     this.transmissions = new Map(recordsBehind(pl.q).realizations.map((r) => [r.id, r]));
+    for (const e of [...this.held.revision.values()].flatMap((x) => x.encodings)) this.shared.set(e.id, new Set([...(this.shared.get(e.id) ?? []), ...e.frames.map((f) => f.id)]));
   }
   private of(id: string) { return this.to.get(id) ?? this.transmissions.get(id)!.frames; }
   set(id: string, f: FrameAssignment) { const all = this.of(id); this.to.set(id, all.some((x) => x.id === f.id) ? all.map((x) => (x.id === f.id ? f : x)) : [...all, f]); }
@@ -247,12 +251,12 @@ export class OwnFrames {
       return was.id;
     }
     // A transmission can still be in an encoding that its revision has no more. Checks says so.
-    const encodings = [...held.revision.values()].flatMap((x) => x.encodings).filter((e) => e.id === this.transmissions.get(real.id)?.encodingId);
+    const shared = this.shared.get(this.transmissions.get(real.id)?.encodingId ?? '');
     const said = pl.text(r, 'of');
     const all = this.of(real.id);
     const hit = said === undefined ? { problem: 'Definition frame ID cannot be read.' } : all.some((f) => f.id === given && f.of === said) ? { is: said } : pl.find('sharedFrame', said);
     if ('problem' in hit) { pl.out(r, name, hit.problem, given); return undefined; }
-    if (!all.some((f) => f.of === hit.is) && !encodings.some((e) => e.frames.some((f) => f.id === hit.is))) { pl.out(r, name, `The encoding that ${real.id} is sent in has no frame ${hit.is}.`, given); return undefined; }
+    if (!all.some((f) => f.of === hit.is) && !shared?.has(hit.is)) { pl.out(r, name, `The encoding that ${real.id} is sent in has no frame ${hit.is}.`, given); return undefined; }
     const twin = all.find((f) => f.of === hit.is);
     const was = all.find((f) => f.id === given) ?? twin;
     if (twin && was !== twin) { pl.out(r, name, `${twin.id} is this frame of the definition already.`, given); return undefined; }
