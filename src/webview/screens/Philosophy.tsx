@@ -47,7 +47,7 @@ export function Philosophy() {
                   {LAYERS.map((l) => (
                     <tr key={l.id}>
                       <th scope="row">{l.name}<div className="muted phil-small">{l.states}</div></th>
-                      <td>{lines[l.id].map((x) => <div key={x.text} className={x.tone}>{x.text}</div>)}</td>
+                      <td>{lines[l.id].map((x, i) => <div key={i} className={x.tone}>{x.text}</div>)}</td>
                     </tr>
                   ))}
                 </tbody>
