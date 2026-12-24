@@ -545,7 +545,7 @@ function ImplementationCard({ impl, signal }: { impl: Implementation; signal: Si
         <KeyValue rows={[
           ['Position', impl.where],
           ['Size', impl.bits === undefined ? undefined : plural(impl.bits, 'bit')],
-          ['Scaling', (signal.type === 'float' || signal.type === 'uint' ? scaling(impl.code, signal.unit) : undefined) ?? (impl.field ? 'None, sent as is' : undefined)],
+          ['Scaling', scaling(impl.code, signal.unit) ?? (impl.field ? 'None, sent as is' : undefined)],
           ['Encoding', impl.field?.detail],
         ]} />
         <KeyValue rows={[

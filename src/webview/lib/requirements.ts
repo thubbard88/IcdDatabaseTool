@@ -3,7 +3,7 @@ import { codeSpan } from './encoding';
 import { position } from './layout';
 import { deviceById, publishersOf, subscribersOf } from './routing';
 import { methodOf } from './sampling';
-import { scaling, signalTrace, type Implementation, type SignalTrace } from './signalCatalogue';
+import { scalingOf, signalTrace, type Implementation, type SignalTrace } from './signalCatalogue';
 
 /**
  * Requirements for one signal, written from the database in the style used
@@ -152,7 +152,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     llr('010', sender, `${sender} shall transmit ${s.name} on ${i.bus.name} in ${frame} at a rate of ${i.sentHz ?? TBD} Hz.`, [provide, hlr('050'), hlr('060')], 'Test');
     llr('020', sender, `${sender} shall place ${s.name} in ${bits?.where ?? TBD} of ${frame}, occupying ${bits?.count ?? TBD} bits.`, [provide], 'Test');
     if (s.type === 'float' || s.type === 'uint') {
-      const scale = scaling(i.code, s.unit);
+      const scale = scalingOf(s, i);
       llr('030', sender,
         `${sender} shall encode ${s.name} as ${i.code?.raw ? `a raw value of type ${i.code.raw}` : `a raw value of type ${TBD}`} such that the engineering value equals the raw value multiplied by the scale, plus the offset, where the scaling is ${scale ?? TBD}.`,
         [hlr('030'), hlr('040')], 'Test');
@@ -266,7 +266,7 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     source: 'Layout: the bits that generated code reads for the signal, including any sign bit' },
   { level: 'LLR', id: 'LLR-nnnn-BUS-030', kind: 'Encoding', per: 'message and bus, for a numeric signal', verification: 'Test',
     template: '<publisher> shall encode <signal> as a raw value of type <raw type> such that the engineering value equals the raw value multiplied by the scale, plus the offset, where the scaling is <scale and offset>.',
-    source: 'Layout: raw type, scale and offset in the code entry of the field. No scale means 1 per count' },
+    source: 'Layout: raw type, scale and offset in the code entry of the field. A missing scale is 1 per count only where the raw value is a float, the value is an integer, or 1 per count holds the range and resolution' },
   { level: 'LLR', id: 'LLR-nnnn-BUS-LRU-010', kind: 'Reception', per: 'message, bus and receiving LRU', verification: 'Test',
     template: '<receiver> shall receive <signal> from <frame> on <bus> at port <port>, connector <connector>.',
     source: 'Devices and Connectors: the port attached to the bus and its connector' },

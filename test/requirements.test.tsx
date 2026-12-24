@@ -1,14 +1,16 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/webview/App';
+import { applyAssignment, proposeAssignment } from '../src/webview/lib/autoAssign';
 import { generateHeader } from '../src/webview/lib/codegen';
 import { REQUIREMENT_FORMULAS, formulaFor, projectRequirements, repeatedIds, requirementsCsv, signalRequirements } from '../src/webview/lib/requirements';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { fillMappings } from '../src/webview/lib/suggestMappings';
+import { signalTrace } from '../src/webview/lib/signalCatalogue';
 import { ProjectProvider } from '../src/webview/model/store';
 import { Requirements } from '../src/webview/screens/Requirements';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, LayoutField, Project } from '../src/webview/model/types';
+import type { CodeField, LayoutField, Project, Signal } from '../src/webview/model/types';
 
 const p = sampleProject();
 const cas = signalRequirements(p, 'ICD-SIG-0611');
@@ -141,14 +143,47 @@ describe('requirement text agrees with the data', () => {
     expect(text(q, 'ICD-SIG-0616', 'HLR-0616-030').tbd).toBe(true);
   });
 
-  it('a code entry with no scale or offset is 1 per count, and no code entry is [TBD]', () => {
-    const code: CodeField = { name: 'mach', value: 'u16', raw: 'u16' };
-    const one = text(withField('ICD-SIG-0613', { code }), 'ICD-SIG-0613', 'LLR-0613-CAN-A-030');
-    expect(one.tbd).toBe(false);
-    expect(one.text).toMatch(/type u16 .* where the scaling is 1 per count\.$/);
-    const none = text(withField('ICD-SIG-0613', { code: undefined }), 'ICD-SIG-0613', 'LLR-0613-CAN-A-030');
-    expect(none.tbd).toBe(true);
-    expect(none.text).toMatch(/type \[TBD\] .* where the scaling is \[TBD\]\.$/);
+  describe('a code entry with no scale', () => {
+    const encoding = (q: Project) => text(q, 'ICD-SIG-0613', 'LLR-0613-CAN-A-030');
+    /** The sample's Mach field with this code entry, and these changes to the signal. */
+    const mach = (code: Partial<CodeField> | undefined, change: Partial<Signal> = {}) => {
+      const q = withField('ICD-SIG-0613', { code: code && { name: 'mach', value: 'float', raw: 'u16', ...code } });
+      q.signals = q.signals.map((s) => (s.id === 'ICD-SIG-0613' ? { ...s, ...change } : s));
+      return encoding(q);
+    };
+
+    it.each<[string, Partial<CodeField>, Partial<Signal>]>([
+      ['its value is an integer', { value: 'u16' }, {}],
+      ['1 per count holds the range and resolution', {}, { min: 0, max: 1000, resolution: '1' }],
+      ['its raw value is a float', { raw: 'float' }, { min: undefined, max: undefined, resolution: undefined }],
+    ])('is 1 per count when %s', (_, code, change) => {
+      expect(mach(code, change)).toMatchObject({ tbd: false, text: expect.stringMatching(/ where the scaling is 1 per count\.$/) });
+    });
+
+    it.each<[string, Partial<CodeField> | undefined, Partial<Signal>]>([
+      ['the signal has no range', {}, { min: undefined, max: undefined }],
+      ['the signal has no resolution', {}, { min: 0, max: 1000, resolution: undefined }],
+      ['1 per count is too coarse', {}, {}],
+      ['there is no code entry at all', undefined, {}],
+    ])('is [TBD] when %s', (_, code, change) => {
+      expect(mach(code, change)).toMatchObject({ tbd: true, text: expect.stringMatching(/ where the scaling is \[TBD\]\.$/) });
+    });
+
+    it('follows what auto-assign meant', () => {
+      const assigned = (change: Partial<Signal>) => {
+        const q = sampleProject();
+        q.signals = q.signals.map((s) => (s.id === 'ICD-SIG-0612' ? { ...s, ...change } : s));
+        const done = applyAssignment(q, proposeAssignment(q, 'ICD-MSG-0142', { replace: true }));
+        const field = signalTrace(done, 'ICD-SIG-0612')!.implementations.find((i) => i.bus.name === 'A429-TX3')!.field!;
+        return { detail: field.detail, requirement: text(done, 'ICD-SIG-0612', 'LLR-0612-A429-TX3-030') };
+      };
+      const open = assigned({ range: undefined, min: undefined, max: undefined });
+      expect(open.detail).toContain('scale not set');
+      expect(open.requirement.tbd).toBe(true);
+      const known = assigned({ min: 0, max: 60000, resolution: '1' });
+      expect(known.detail).toContain('1 ft/LSB');
+      expect(known.requirement).toMatchObject({ tbd: false, text: expect.stringContaining('the scaling is 1 ft per count.') });
+    });
   });
 });
 
