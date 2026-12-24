@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { beginDraft } from '../../lib/addSignalSession';
 import { deliveriesOf, summaryOf } from '../../lib/delivered';
+import { perSecond } from '../../lib/sampling';
 import { useProject } from '../../model/store';
 import type { Message, Signal } from '../../model/types';
 import { ChangeMany } from './ChangeMany';
@@ -37,23 +38,24 @@ export function SignalTable({ message, signals, open, onOpen }: { message: Messa
       </p>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>{said}</p>
       <div className="scroll-x">
-        <table className="t" style={{ minWidth: 960 }}>
+        <table className="t" style={{ minWidth: 1040 }}>
           <thead>
             <tr>
-              <th scope="col" style={{ width: '18%' }}>Signal</th>
+              <th scope="col" style={{ width: '16%' }}>Signal</th>
               <th scope="col" style={{ width: '8%' }}>Change</th>
               <th scope="col" style={{ width: '6%' }}>Type</th>
               <th scope="col" style={{ width: '6%' }}>Unit</th>
-              <th scope="col" style={{ width: '12%' }}>Functional range</th>
+              <th scope="col" style={{ width: '11%' }}>Functional range</th>
               <th scope="col" style={{ width: '9%' }}>Resolution</th>
               <th scope="col" style={{ width: '6%' }}>Update rate</th>
-              <th scope="col" style={{ width: '18%' }}>As sent</th>
+              <th scope="col" style={{ width: '15%' }}>As sent</th>
               <th scope="col" style={{ width: '8%' }}>Max latency</th>
-              <th scope="col" style={{ width: '9%' }}>Bandwidth</th>
+              <th scope="col" style={{ width: '7%' }}>Bandwidth</th>
+              <th scope="col" style={{ width: '8%' }}>Fastest change</th>
             </tr>
           </thead>
           <tbody>
-            {signals.length === 0 && <tr><td colSpan={10} className="muted">No signals in this message yet.</td></tr>}
+            {signals.length === 0 && <tr><td colSpan={11} className="muted">No signals in this message yet.</td></tr>}
             {signals.map((s) => {
               const sum = summaryOf(deliveriesOf(project, message.id, s));
               return (
@@ -71,6 +73,7 @@ export function SignalTable({ message, signals, open, onOpen }: { message: Messa
                   <td className={TONE[sum.verdict]}>{sum.text}</td>
                   <td>{s.latencyMs !== undefined ? `${s.latencyMs} ms` : ''}</td>
                   <td>{s.bandwidthHz !== undefined ? `${s.bandwidthHz} Hz` : ''}</td>
+                  <td>{s.maxRate !== undefined ? `${s.maxRate} ${perSecond(s.unit)}` : ''}</td>
                 </tr>
               );
             })}

@@ -16,3 +16,5 @@
 .edit-fields .field > .error { color: var(--error); }
 .edit-table td { overflow-wrap: anywhere; }
 .edit-table td input { width: 100%; }
+.edit-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.kv .edit-fields { text-align: left; }
