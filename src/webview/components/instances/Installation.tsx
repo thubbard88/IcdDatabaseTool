@@ -48,7 +48,7 @@ export function Installation({ view, project, device, target }: { view: Instance
     <>
       <Panel
         title={own && owner ? <Go to="devices" target={{ interface: owner.id, revision: own.id }}>Interface {own.name} {own.label}</Go> : 'Interface'} note={type?.name}
-        actions={owner && owner.revisions.length > 1 && <button type="button" className="btn" aria-expanded={upgrading} onClick={() => setUpgrading(!upgrading)}>Upgrade…</button>}
+        actions={owner && owner.revisions.length > 1 && <button type="button" className="btn" aria-expanded={upgrading} onClick={() => setUpgrading(!upgrading)}>Upgrade LRUs</button>}
       >
         <div className="stack">
           <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
