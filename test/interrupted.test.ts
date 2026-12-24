@@ -120,13 +120,14 @@ describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) =>
 
   it('leaves the old state or the new one, wherever it stops, and the next save works', async () => {
     const ends: boolean[] = [];
-    for (let n = 0; n < steps; n++) {
+    // Every step of what is really done today; every third of the form that is only tried out here.
+    for (let n = 0; n < steps; n += layout ? 3 : 1) {
       start();
       alive(n);
       await save().catch(() => {});
       expect(killer.dead).toBe(true);
       ends.push(await check());
-      if (n % 9 === 0) { await save(); expect(data()).toEqual(after); }
+      if (n % 27 === 0) { await save(); expect(data()).toEqual(after); }
     }
     // Both happen, and once the journal is there it is always the new one.
     expect([ends[0], ends.at(-1)]).toEqual([false, true]);

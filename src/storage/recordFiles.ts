@@ -124,6 +124,9 @@ export const BASELINES: FolderPlace = {
       if (!isObj(release)) throw new Error(`baselines/${name} has no "release".`);
       if (!intact(text)) warnings.push(changedText(`baselines/${name}`, 'a release'));
       const { label, format, ...rest } = release;
+      if (typeof label === 'string' && !held.some((_, copy) => releaseFile(label, copy) === name)) {
+        throw new Error(`baselines/${name} does not hold the release it is named after, but ${label}. Put back the version from Git.`);
+      }
       return { label, ...(format === undefined ? {} : { format }), state, ...rest };
     };
     const listed = new Set(list.map((x) => x.file));

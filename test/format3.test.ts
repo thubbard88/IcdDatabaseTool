@@ -24,7 +24,7 @@ const commit = (p: Project, text: string): Project => {
   const next = { ...p, signals: p.signals.map((s, i) => (i === 1 ? { ...s, description: text } : s)) };
   return commitChanges(next, pendingChanges(next).map(changeId), { author: 'A', message: text, date: '2026-02-01T08:00:00.000Z' });
 };
-const worked = stored(commit(commit(base, 'one'), 'two'));
+const worked = (() => { const p = stored(commit(commit(base, 'one'), 'two')); return { ...p, baselines: p.baselines.map((b) => ({ ...b, date: '2026-01-05' })) }; })();
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-form3-')); });
@@ -78,7 +78,7 @@ describe('a file that is never changed', () => {
   const alter = (name: string, how: (t: string) => string): FileSet => ({ ...files, [name]: how(files[name]) });
 
   it.each([commitName, releaseName, 'history/earlier.json'])('is reported when %s was changed, and stays reported after a save', async (name) => {
-    const edited = alter(name, (t) => t.replace('"date": "', '"date": "9'));
+    const edited = alter(name, (t) => t.replace(/("(?:message|date)": "[^"]*)/, '$1!'));
     expect(edited[name]).not.toBe(files[name]);
     expect(readFiles(edited).warnings).toEqual([expect.stringContaining(`${name} has been changed since it was written`)]);
     writeFolder(dir, edited);
@@ -113,6 +113,7 @@ describe('a file that is never changed', () => {
     expect(() => fromFiles(without)).toThrow('history/earlier.json is missing.');
     const other = `history/${'0'.repeat(24)}.json`;
     expect(() => fromFiles({ ...files, [other]: files[commitName] })).toThrow(`${other} does not hold the commit it is named after`);
+    expect(() => fromFiles(alter(releaseName, (t) => t.replace(/"label": "[^"]*/, '$&0')))).toThrow(`${releaseName} does not hold the release it is named after`);
   });
 
   it('is shown when only the list in project.json lost it', () => {
