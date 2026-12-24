@@ -258,12 +258,12 @@ export function explainIssue(p: Project, issue: RoutingIssue): RoutingIssue {
   return { ...issue, text, detail: routeSentence(e) };
 }
 
-/** Wired ports that their type says cannot be on that bus. The ID is the port's name, with the bus only when that name is used twice. */
+/** Wired ports that their type says cannot be on that bus. Two transmitters on a bus are not here: `transmitterConflicts` has them, once for the bus. The ID is the port's name, with the bus only when that name is used twice. */
 export const wiringProblems = (p: Project): { id: string; endpoint: Endpoint; faults: string[] }[] =>
   p.devices.filter((d) => typeOf(p, d)).flatMap((d) => {
     const all = endpointsOf(p, d);
     return all.flatMap((endpoint) => {
-      const faults = endpoint.bus ? wiringFaults(p, endpoint, endpoint.bus) : [];
+      const faults = endpoint.bus ? wiringFaults(p, endpoint, endpoint.bus, undefined, false) : [];
       const id = all.filter((x) => x.name === endpoint.name).length > 1 ? `${d.id}/${endpoint.name}/${endpoint.bus}` : `${d.id}/${endpoint.name}`;
       return faults.length ? [{ id, endpoint, faults }] : [];
     });

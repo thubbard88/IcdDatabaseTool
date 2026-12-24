@@ -36,6 +36,7 @@ const defineSignal = () => {
   type(/^Highest value/, '25');
   type(/^Resolution/, '0.1');
   type('Bandwidth, Hz, optional', '2');
+  type('Fastest change, A/s, optional', '50');
   type('Minimum update rate, Hz', '20');
   type('Maximum latency, ms, optional', '80');
   type('Stale after, ms, optional', '150');
@@ -140,7 +141,7 @@ describe('hardware that is missing', () => {
     const wired = (id: string) => now.project.devices.find((d) => d.id === id)!;
     expect(wired('FCC-B').ports.map((x) => [x.name, x.bus])).toEqual([['CAN2', 'CAN-B']]);
     expect(wired('FCC-A')).toBe(p.devices.find((d) => d.id === 'FCC-A'));
-    expect(now.project.signals.find((s) => s.name === '[Probe Heater Current]')).toMatchObject({ bandwidthHz: 2, staleAfter: '150 ms', valueOnLoss: 'Mark invalid' });
+    expect(now.project.signals.find((s) => s.name === '[Probe Heater Current]')).toMatchObject({ bandwidthHz: 2, maxRate: 50, staleAfter: '150 ms', valueOnLoss: 'Mark invalid' });
   });
 
   it('installs an LRU that does not exist, with a new type, then wires it; taking it back leaves nothing', () => {
@@ -357,7 +358,7 @@ describe('closing the workbench', () => {
   const send = (m: ToWebview) => act(() => void window.dispatchEvent(new MessageEvent('message', { data: m })));
   const drafts = () => posted.filter((m) => m.type === 'signalDraft');
   /** A webview that has just started: nothing in memory is left from the one before. */
-  const start = async (p: Project, folder: string | undefined = '/a') => {
+  const start = async (p: Project, folder = '/a') => {
     cleanup();
     posted = [];
     vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: (m: ToHost) => void posted.push(m) }));
@@ -368,7 +369,7 @@ describe('closing the workbench', () => {
     const Watch = () => { now = store.useProject(); return null; };
     act(() => router.navigate('signals'));
     render(<store.ProjectProvider><Watch /><S /></store.ProjectProvider>);
-    send({ type: 'project', reason: 'load', session: 1, folder, revision: 'r1', project: p, user: 'T' });
+    send({ type: 'project', reason: 'load', session: 1, folder: folder || undefined, revision: 'r1', project: p, user: 'T' });
   };
   const lastText = () => { const m = drafts().at(-1)!; return m.type === 'signalDraft' ? m.text : undefined; };
   const back = (text: string) => send({ type: 'signalDraft', session: 1, text });
@@ -396,6 +397,17 @@ describe('closing the workbench', () => {
     act(() => now.undo());
     expect(lastText()).toBeTruthy();
   });
+  it('opens a draft kept before a signal had a fastest change', async () => {
+    await start(hardware());
+    defineSignal();
+    const old = JSON.parse(lastText()!);
+    for (const d of [old.draft, old.initial]) delete d.signal.maxRate;
+    await start(hardware());
+    back(JSON.stringify(old));
+    press('Back to the draft');
+    expect((screen.getByLabelText(/^Fastest change/) as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Probe Heater Current');
+  });
   it('gives the draft another ID when its own was taken, and says so', async () => {
     await start(hardware());
     defineSignal();
@@ -408,6 +420,19 @@ describe('closing the workbench', () => {
     press('Back to the draft');
     expect(screen.getByText(new RegExp(`${id} was taken in the meantime\\. The signal is now ${after}`))).toBeTruthy();
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Probe Heater Current');
+  });
+  it('moves the draft along when the project it was started in gets its first folder', async () => {
+    await start(hardware(), '');
+    defineSignal();
+    expect(JSON.parse(lastText()!).folder).toBeUndefined();
+    send({ type: 'savedAs', session: 1, version: 0, revision: 'r2', project: hardware(), folder: '/new' });
+    expect(screen.queryByText(/It cannot be applied here/)).toBeNull();
+    const text = lastText()!;
+    expect(JSON.parse(text).folder).toBe('/new');
+    await start(hardware(), '/new');
+    back(text);
+    press('Back to the draft');
+    expect(screen.queryByText(/It cannot be applied here/)).toBeNull();
   });
   it('holds a draft of another folder back, and forgets one that is discarded', async () => {
     await start(hardware());

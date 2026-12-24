@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { emptyProject } from '../model/empty';
 import type { Project } from '../model/types';
-import { messageIdOf, signalIdOf } from './addSignal';
+import { emptySignal, messageIdOf, signalIdOf } from './addSignal';
 import { withProposals, type Draft } from './addSignalFrames';
 import { confirm, newDraft, rebase, reviewOf, STEPS, stepStates, type Confirmed, type StepId } from './addSignalReview';
 import type { SetupTarget } from './addSignalRoutes';
@@ -71,6 +71,9 @@ export function openDraft(p: Project, at: Place, origin: Origin, more: { message
   set({ opening: at.opening, folder: at.folder, draft, initial: draft, base: p, step: 1, confirmed: {}, origin, view: more.view, notes: [] });
 }
 
+/** The project that the draft was started in, which had no folder, has one now. */
+export const placeDraft = (at: Place) => { if (current && current.opening === at.opening && !current.folder) set({ ...current, folder: at.folder }); };
+
 /** From a button that starts the workflow. A draft with something in it is never replaced unasked. */
 export function beginDraft(p: Project, at: Place, origin: Origin, more: { messageId?: string; view?: View } = {}): void {
   if (current && !isApplied(current, p) && isModified(current)) set({ ...current, asked: { origin, messageId: more.messageId } });
@@ -126,6 +129,8 @@ export function restoreDraft(text: string, live: Project, at: Place): boolean {
   if (current && isModified(current)) return true;
   try {
     const kept = JSON.parse(text) as Kept;
+    // A field that came after the draft was kept is blank.
+    for (const d of [kept.draft, kept.initial]) d.signal = { ...emptySignal(), ...d.signal };
     const here = kept.folder === at.folder;
     const base = here ? live : emptyProject();
     const { draft, notes } = here ? rebase(live, kept.draft) : { draft: kept.draft, notes: [] };

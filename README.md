@@ -23,7 +23,7 @@ Where two layers disagree, there is something to fix. **Checks** and **Timing** 
 2. **Buses, Devices, Discretes, Analog I/O, Connectors.** Complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Topology** draws the result.
 3. **Messages** and **Routing.** See each message bit by bit on every bus it is on. **Auto-assign from requirements** proposes a layout from the range, resolution, rate and latency of its signals. Routing shows who publishes and subscribes, and whether a bus joins them.
 4. **Software.** For each LRU, enter the variable and software requirement for every signal it handles, or import them as CSV.
-5. **Checks** and **Timing.** Work through what does not add up. Try another rate in Timing before you apply it. Fix each problem, or accept a warning with a written reason.
+5. **Checks** and **Timing.** Work through what does not add up. Try another rate in Timing before you apply it. Give a signal its fastest change, such as 10 kt/s, and Timing also shows how far its value can be off between two samples. Fix each problem, or accept a warning with a written reason.
 6. **Changes.** Review every value that differs from the last commit, and commit it with a message.
 7. **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project.
 8. **Requirements** and **Code.** Export requirement text, and C or C++ headers.
@@ -111,7 +111,8 @@ What has no name reads "Not recorded": data from before names were kept, and rec
 
 The ICD data is separate from the extension. Unless you choose otherwise, it is a folder of JSON files that you pick, and best kept in a Git repository of its own. It can also be kept in a PostgreSQL database: **[docs/database.md](docs/database.md)** tells how to set one up, connect, copy projects in and out, and back up. The rest of this section is about the folder. **[docs/data-format.md](docs/data-format.md)** describes every file and field, for scripts and other tools.
 
-- A folder without data files opens as an empty project. A folder that holds only some of the files, or damaged ones, is reported and left alone.
+- Without a data folder, edits are kept in memory only. Choose an empty folder to save them: the workbench then offers **Save project here**. It never saves over a project that is there already.
+- A folder without data files opens as an empty project, whatever other files are in it. A folder that holds only some of the files, or damaged ones, is reported and left alone.
 - Files changed on disk, by a script or a checkout, are loaded again. With unsaved edits open, changes that do not overlap are combined, and you choose between the rest side by side.
 - A save is all or nothing. One that was interrupted is finished the next time the folder is opened.
 - A folder written by a newer version of the extension than yours is not opened, and never written to. Values your version does not know are kept.

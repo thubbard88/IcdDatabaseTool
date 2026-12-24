@@ -1,8 +1,10 @@
 import { copyProject, type Copied } from '../storage/copyProject';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { labelOf, sameLocation, type Location } from '../storage/location';
+import { stored as inStoredForm } from '../storage/names';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
 import { historyProblems } from '../webview/lib/commits';
+import { diff } from '../webview/lib/diff';
 import { withMarks } from '../webview/lib/people';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
@@ -59,16 +61,20 @@ interface Draft {
   project: Project;
 }
 
-const NO_FOLDER = 'No data folder is set, so there is nowhere to save. Run "ICD Workbench: Choose Data Folder". Your edits are still here.';
-const NO_NAME = 'Every change is stored with the name of who made it, and no name was given. Press Save to be asked again, or fill in the setting "ICD Workbench: User Name". Your edits are still here.';
+const NO_FOLDER = 'No data folder is set, so there is nowhere to save. Run "ICD Workbench: Choose Data Folder" and pick an empty folder: it then offers to save this project there. Your edits are still here.';
+const NO_NAME = 'Every change is stored with the name of who made it, and no name was given. Save again to be asked again, or fill in the setting "ICD Workbench: User Name". Your edits are still here.';
 const VERSIONS_KEPT = 8;
+const FILES_NAMED = 3;
+
+/** The same project, whoever is recorded as having changed it. */
+const sameContent = (a: Project, b: Project) => diff(withMarks(inStoredForm(a), undefined), withMarks(inStoredForm(b), undefined)).length === 0;
 
 export class SessionHost {
   private active?: Session;
   private draft?: Draft;
   private restoring?: Draft;
   private nextId = 1;
-  /** Grows with every switch, so a slow load that has been overtaken is dropped. */
+  /** Grows with every choice of a place, also of the one that is open, so a slow load that has been overtaken is dropped. */
   private switches = 0;
   /** The webview has started and has not been given the kept signal draft yet. */
   private owed = false;
@@ -179,18 +185,20 @@ export class SessionHost {
   /**
    * Moves to another location. The new one is read and checked first; until that
    * succeeds, and unsaved edits have been dealt with, the current one stays.
-   * Gives false when it did.
+   * Gives false when it did, and when a later choice came in between.
    */
   async switchTo(to: Location | undefined): Promise<boolean> {
-    if (this.active && sameLocation(this.active.at, to)) {
-      await this.refresh();
-      return true;
-    }
     const turn = ++this.switches;
     const overtaken = () => turn !== this.switches;
+    if (this.active && sameLocation(this.active.at, to)) {
+      await this.refresh();
+      return !overtaken();
+    }
     const from = this.active;
     let s: Session;
     let stored: Stored | undefined;
+    /** Given up by the user, but kept until the other project is open. */
+    let dropped: Draft | undefined;
     const read = async () => {
       const repository = to ? this.open(to) : undefined;
       s = this.session(to, repository);
@@ -198,32 +206,95 @@ export class SessionHost {
     };
     try {
       await read();
-      if (overtaken()) return false;
-      let asked = false;
-      while (this.draft && this.draft.session === from) {
-        asked = true;
+      for (;;) {
+        if (overtaken()) return false;
+        const draft: Draft | undefined = this.draft;
+        if (!from || draft?.session !== from || draft === dropped) break;
+        if (!from.repository && s!.repository) {
+          // Stored there already: the answer to an earlier save was lost on the way.
+          if (stored && sameContent(stored.project, draft.project)) {
+            this.settle(from, s!, stored, draft.version);
+            return true;
+          }
+          const choice = await this.askFirstSave(s!, stored);
+          if (overtaken()) return false;
+          if (choice === undefined) return false;
+          if (choice === 'save') return await this.saveFirst(from, s!, overtaken);
+          dropped = this.draft;
+          await read();
+          continue;
+        }
         const at = from.label ? ` to ${from.label}` : '';
         const choice = await this.ui.ask('There are unsaved changes.', `They belong to ${from.label ?? 'a project with no folder'}. Save them${at} before opening the other project, discard them, or cancel and stay.`, ...(from.repository ? ['Save', 'Discard'] : ['Discard']));
         if (overtaken()) return false;
-        if (choice === 'Discard') this.draft = undefined;
+        if (choice === 'Discard') dropped = this.draft;
         else if (choice === 'Save') {
-          const failed = await this.saveDraft(this.draft);
+          const failed = this.draft && (await this.saveDraft(this.draft));
           if (overtaken()) return false;
           if (failed) {
             this.ui.error(`Still using ${from.label}: the changes were not saved. ${failed}`);
             return false;
           }
         } else return false;
+        await read();
       }
-      if (asked) await read();
     } catch (e) {
       if (!overtaken()) this.ui.error(`${to ? labelOf(to) : 'The sample'} was not opened, and has not been changed. ${(e as Error).message}`);
       return false;
     }
-    if (overtaken()) return false;
+    if (this.draft === dropped) this.draft = undefined;
     this.activate(s!, stored);
     this.giveSignalDraft(s!);
     return true;
+  }
+
+  /** Asks what to do with a project that has no place yet, when a place is chosen. It can only go where there is none. */
+  private async askFirstSave(s: Session, stored: Stored | undefined): Promise<'save' | 'discard' | undefined> {
+    const [SAVE, DISCARD] = ['Save project here', 'Discard and open'];
+    let detail = `${s.label} holds a project already, so this one cannot be saved there. To keep it, cancel and choose an empty folder. Discard and open gives it up.`;
+    if (!stored) {
+      const others = (await s.repository!.others?.()) ?? [];
+      const more = others.length - FILES_NAMED;
+      const beside = others.length ? ` There are other files in it, which are left alone: ${others.slice(0, FILES_NAMED).join(', ')}${more > 0 ? ` and ${more} more` : ''}.` : '';
+      detail = `${s.label} holds no project yet.${beside} Save this project there, discard it and open an empty one, or cancel and stay.`;
+    }
+    const choice = await this.ui.ask('This project has not been saved anywhere yet.', detail, ...(stored ? [DISCARD] : [SAVE, DISCARD]));
+    return choice === SAVE ? 'save' : choice === DISCARD ? 'discard' : undefined;
+  }
+
+  /** Saves a project that had no place to one that holds nothing, and goes on with it there. Until it is stored nothing changes here. */
+  private async saveFirst(from: Session, s: Session, overtaken: () => boolean): Promise<boolean> {
+    const draft = this.draft;
+    if (!draft) return false;
+    try {
+      const stored = await this.store(s, draft.project, EMPTY, undefined, overtaken);
+      if (overtaken()) {
+        this.ui.error(`The project was stored in ${s.label}, but something else was chosen before that was done, so the workbench did not move there.`);
+        return false;
+      }
+      this.settle(from, s, stored, draft.version);
+      return true;
+    } catch (e) {
+      const why = e instanceof ConflictError ? 'Another program put a project there in the meantime, and it was left alone. Choose another folder.' : (e as Error).message;
+      if (!overtaken()) this.ui.error(`The project was not saved in ${s.label}. It is still open, and still unsaved. ${why}`);
+      return false;
+    }
+  }
+
+  /**
+   * The project on screen now has a place. It is the same opening of the same
+   * project, so the session keeps its ID: edits on their way here still count.
+   */
+  private settle(from: Session, s: Session, stored: Stored, version: number) {
+    from.watching?.dispose();
+    s.id = from.id;
+    this.active = s;
+    this.remember(s, stored.revision, stored.project);
+    const later = this.draft && this.draft.version > version ? this.draft : undefined;
+    this.draft = later && { ...later, session: s, base: stored.revision, project: withMarks(later.project, stored.project.lastChanged) };
+    this.watch(s);
+    this.ui.show(stored.project);
+    this.ui.post({ type: 'savedAs', session: s.id, version, revision: stored.revision, project: stored.project, folder: s.label! });
   }
 
   /** Reads the current project again. */
@@ -246,11 +317,13 @@ export class SessionHost {
    * The only way from here to storage. Every save has a name, is held against
    * the rules of the project, and marks what it changes.
    */
-  private async store(s: Session, project: Project, base: string, unknown?: Stored['unknown']): Promise<{ revision: string; project: Project }> {
+  private async store(s: Session, project: Project, base: string, unknown?: Stored['unknown'], overtaken = () => false): Promise<{ revision: string; project: Project }> {
     const before = this.names.known;
     const name = await this.names.need();
     if (name !== before) this.ui.post({ type: 'user', user: name });
     if (!name) throw new Error(NO_NAME);
+    // The question for the name can stay open for long.
+    if (overtaken()) throw new Error('Another place was chosen before anything was written.');
     // What these edits were made on. When the data has gone since, what it last was.
     const stored = s.versions.get(base) ?? [...s.versions.values()].filter((p) => p !== undefined).pop() ?? emptyProject();
     const ready = prepareSave(stored, project, name, new Date().toISOString());

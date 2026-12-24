@@ -209,12 +209,12 @@ function Methods() {
             <label className="field">
               <span>Error grows with</span>
               <select value={f.order} onChange={(e) => setF({ ...f, order: e.target.value })}>
-                <option value="1">Slope (n = 1)</option>
-                <option value="2">Curvature (n = 2)</option>
+                <option value="1">Speed of change (n = 1)</option>
+                <option value="2">Bends in the signal (n = 2)</option>
               </select>
             </label>
-            {box('en', 'Error factor, nominal', 150)}
-            {box('ew', 'Error factor, worst', 150)}
+            {box('en', 'Error factor, average', 150)}
+            {box('ew', 'Error factor, largest', 150)}
             {box('summary', 'What it does', 260)}
             <button type="submit" className="btn primary">Add</button>
             <button type="button" className="btn" onClick={() => { setAdding(false); setTried(false); }}>Cancel</button>
@@ -227,7 +227,7 @@ function Methods() {
           <thead>
             <tr>
               <th scope="col" style={{ width: '24%' }}>Method</th><th scope="col">What it does</th>
-              <th scope="col" style={{ width: '13%' }}>Delay, samples</th><th scope="col" style={{ width: '17%' }}>Error factor c, order n</th>
+              <th scope="col" style={{ width: '13%' }}>Delay, samples</th><th scope="col" style={{ width: '17%' }}>Error factor c, average / largest</th>
               <th scope="col" style={{ width: '9%' }}>Used by</th>
             </tr>
           </thead>

@@ -1,6 +1,6 @@
 import type { Project } from '../model/types';
 import { deviceById } from './routing';
-import { errorProblem, receiverSampling, valueError, type ReceiverSampling, type Span, type ValueError } from './sampling';
+import { errorGap, receiverSampling, valueError, type ErrorGap, type ReceiverSampling, type Span, type ValueError } from './sampling';
 import type { TimingPath } from './timing';
 
 /**
@@ -55,8 +55,8 @@ export interface ReceiverDelay extends Outcome {
   /** What is missing, in plain words. */
   missing: string[];
   error?: ValueError;
-  /** Why there is no error figure. */
-  errorProblem?: string;
+  /** Why there is no error figure. It says nothing about the delay, which can be complete without one. */
+  errorGap?: ErrorGap;
   /** The error rests on the frame period alone, because the receiver's rate is not set. */
   errorProvisional: boolean;
 }
@@ -84,7 +84,7 @@ export function receiverDelay(p: Project, path: TimingPath, receiver: string): R
     marginMs: complete ? knownMarginMs : undefined,
     late: knownMarginMs === undefined || knownMarginMs < 0,
     missing: sampling.missing,
-    error: spacing, errorProblem: errorProblem(sampling.choice.method, path.signal), errorProvisional: !!spacing && !sampling.rateHz,
+    error: spacing, errorGap: errorGap(sampling.choice.method, path.signal), errorProvisional: !!spacing && !sampling.rateHz,
   };
 }
 
