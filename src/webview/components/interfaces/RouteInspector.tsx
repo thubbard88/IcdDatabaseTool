@@ -1,9 +1,9 @@
-import { useMemo, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { limitedPaths, type AnalogDelay } from '../../lib/analogDelay';
 import { isAnalogDelay } from '../../lib/delayView';
 import type { ReceiverDelay } from '../../lib/endToEndDelay';
 import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Connection, type RoutePath } from '../../lib/interfaces';
-import { portLabel, rateText } from '../../lib/ports';
+import { portLabel, rateText, type Endpoint } from '../../lib/ports';
 import { Go } from '../../lib/router';
 import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, receiversOn, roleOf, subscribersOf } from '../../lib/routing';
 import { analogOf, pathsOf, untimedOf } from '../../lib/shared';
@@ -25,6 +25,9 @@ export interface Inspected {
 const FIRST = 5;
 const small = { fontSize: 13, lineHeight: 1.5 } as const;
 
+/** To where a port is defined and wired. One that only the LRU type lists is found under its device. */
+const PortLink = ({ port }: { port: Endpoint }) => <Go to="devices" param={port.index === undefined ? port.device : portLabel(port)}>Port {portLabel(port)}</Go>;
+
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section style={{ ...small, marginTop: 14 }}>
@@ -38,8 +41,10 @@ const Lines = ({ items }: { items: ReactNode[] }) => (
   <ul style={{ margin: 0, paddingLeft: 18 }}>{items.map((x, i) => <li key={i}>{x}</li>)}</ul>
 );
 
-export function RouteInspector({ at, notes, headingRef, onSelect, onClose }: {
+export function RouteInspector({ at, notes, editable, headingRef, onSelect, onClose }: {
   at: Inspected;
+  /** Whether a proposed connection can be applied, or only looked at. */
+  editable: boolean;
   notes: string[];
   headingRef: RefObject<HTMLHeadingElement | null>;
   onSelect: (at: Inspected) => void;
@@ -61,10 +66,10 @@ export function RouteInspector({ at, notes, headingRef, onSelect, onClose }: {
         {at.device && <Go to="devices" param={at.device}>Ports of {at.device}</Go>}
       </p>
       {role === 'S'
-        ? <Subscription key={`${message.id}/${at.device}`} messageId={message.id} receiver={at.device!} />
+        ? <Subscription key={`${message.id}/${at.device}`} messageId={message.id} receiver={at.device!} editable={editable} />
         : (
           <>
-            {at.device && role === '' && <p className="secondary" style={small}>{at.device} has no role in this message. Set one in the matrix.</p>}
+            {at.device && role === '' && <p className="secondary" style={small}>{at.device} has no role in this message. Set one in the matrix, under Edit.</p>}
             <Sending project={project} at={at} onSelect={onSelect} />
           </>
         )}
@@ -130,7 +135,7 @@ function PathTiming({ project, path }: { project: Project; path: RoutePath }) {
   );
 }
 
-function Subscription({ messageId, receiver }: { messageId: string; receiver: string }) {
+function Subscription({ messageId, receiver, editable }: { messageId: string; receiver: string; editable: boolean }) {
   const { project, update } = useProject();
   const e = useMemo(() => evaluateRoute(project, messageId, receiver), [project, messageId, receiver]);
   const need = requiredOf(project, messageId);
@@ -186,19 +191,19 @@ function Subscription({ messageId, receiver }: { messageId: string; receiver: st
             ))}
             {shown.length < e.connections.length && <button type="button" className="btn" onClick={() => setAll(true)}>Show all {e.connections.length}</button>}
           </div>
-          {chosen && <ConnectionPreview key={picked} connection={chosen} onDone={() => setPicked(undefined)} apply={(assign) => update((p) => previewConnection(p, chosen, assign).project)} />}
+          {chosen && <ConnectionPreview key={picked} connection={chosen} editable={editable} onDone={() => setPicked(undefined)} apply={(assign) => update((p) => previewConnection(p, chosen, assign).project)} />}
         </Part>
       )}
       {e.rejected.length > 0 && (
         <Part title="Rejected options">
-          <Lines items={e.rejected.map((x) => <><strong style={{ fontWeight: 500 }}>{x.option}</strong>: {x.reason}</>)} />
+          <Lines items={e.rejected.map((x) => <><strong style={{ fontWeight: 500 }}>{x.option}</strong>: {x.reason} {x.ports.map((port, i) => <Fragment key={portLabel(port)}>{i > 0 && ' · '}<PortLink port={port} /></Fragment>)}</>)} />
         </Part>
       )}
     </>
   );
 }
 
-function ConnectionPreview({ connection: c, apply, onDone }: { connection: Connection; apply: (assign: boolean) => void; onDone: () => void }) {
+function ConnectionPreview({ connection: c, editable, apply, onDone }: { connection: Connection; editable: boolean; apply: (assign: boolean) => void; onDone: () => void }) {
   const { project } = useProject();
   const [assign, setAssign] = useState(true);
   const preview = useMemo(() => previewConnection(project, c, assign), [project, c, assign]);
@@ -221,8 +226,9 @@ function ConnectionPreview({ connection: c, apply, onDone }: { connection: Conne
       {preview.assignment?.warnings.map((w) => <p key={w} className="warn">{w}</p>)}
       <div style={{ marginTop: 6 }}><RouteChanges changes={preview.changes} /></div>
       <div className="row" style={{ marginTop: 8 }}>
-        <button type="button" className="btn primary" disabled={nothing} onClick={() => { apply(assign); onDone(); }}>Apply</button>
+        <button type="button" className="btn primary" disabled={nothing || !editable} title={editable ? undefined : 'Switch the matrix to Edit to apply it'} onClick={() => { apply(assign); onDone(); }}>Apply</button>
         <button type="button" className="btn" onClick={onDone}>Cancel</button>
+        {!editable && <span className="muted">Switch the matrix to Edit to apply it.</span>}
       </div>
     </div>
   );

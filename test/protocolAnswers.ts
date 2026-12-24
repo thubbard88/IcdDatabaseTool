@@ -95,7 +95,7 @@ function routeAnswers() {
   const p = sampleProject();
   return p.messages.flatMap((m) => p.devices.map((d) => {
     const e = evaluateRoute(p, m.id, d.id);
-    return [m.id, d.id, e.status, e.missing, e.unknown, e.rejected, e.connections.map((c) => [c.bus, c.newBus, c.steps])];
+    return [m.id, d.id, e.status, e.missing, e.unknown, e.rejected.map(({ option, reason }) => ({ option, reason })), e.connections.map((c) => [c.bus, c.newBus, c.steps])];
   }));
 }
 

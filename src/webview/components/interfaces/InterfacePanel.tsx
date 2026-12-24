@@ -19,11 +19,12 @@ function carries(p: Project, id: string, bus: string): string {
 }
 
 /** The ports of one installation: what its type says they can do, and what this one is wired to. */
-export function InterfacePanel({ device, target, onDefine, onEdit }: { device: Device; target?: Target; onDefine: () => void; onEdit: (typeId: string) => void }) {
+export function InterfacePanel({ device, port, target, onDefine, onEdit }: { device: Device; /** Name of the port a link was about. */ port?: string; target?: Target; onDefine: () => void; onEdit: (typeId: string) => void }) {
   const { project, update } = useProject();
   const [refused, setRefused] = useState('');
   const define = useArrival<HTMLButtonElement>(target, target?.show === 'ports');
-  const port = useArrival<HTMLTableRowElement>(target, target?.port !== undefined);
+  const linked = target?.port ?? port;
+  const portRow = useArrival<HTMLTableRowElement>(target, target?.port !== undefined);
   const [choosing, setChoosing] = useState<string>();
   const type = typeOf(project, device);
   const ends = endpointsOf(project, device);
@@ -85,7 +86,7 @@ export function InterfacePanel({ device, target, onDefine, onEdit }: { device: D
               // Buses of another protocol are left out, except the one it is on.
               const buses = project.buses.filter((b) => !protocol || portFits(b.protocol, e.type ?? { protocol }) || b.name === e.bus);
               return (
-                <tr key={e.index ?? `type-${e.portId}`} {...(e.name === target?.port ? { ref: port, className: 'selected', tabIndex: -1 } : {})}>
+                <tr key={e.index ?? `type-${e.portId}`} {...(e.name === linked ? { ref: portRow, className: 'selected', tabIndex: -1 } : {})}>
                   <th scope="row">{e.name}{e.portId && e.portId !== e.name && <div className="mono muted">{e.portId}</div>}</th>
                   <td>{protocol ?? none}{e.type?.variant && <div className="muted">{e.type.variant}</div>}</td>
                   <td>{direction ?? none}</td>
