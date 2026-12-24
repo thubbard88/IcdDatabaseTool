@@ -146,10 +146,28 @@ describe('shared records', () => {
     const at = ['definitions', 'ICD-DEF-0001', 'revisions', keptDesign(made).definitions[0].revisions[1].id, 'encodings', 'ICD-DEF-0001-E1', 'frames', 'ICD-DEF-0001-E1-F1', 'rateHz'];
     expect(shownConflict(made, { path: at, base: 50, local: 100, disk: 25 })).toEqual({ path: ['Message definition', 'AirData_Status', '1.3 · rate, for ADC-L, ADC-C, ADC-R'], base: '50 Hz', local: '100 Hz', disk: '25 Hz' });
   });
+  it('say of a variable under another source only what else is different', () => {
+    const sub = keptDesign(p).subscriptions.find((x) => x.id === 'ICD-SUB-0202-0005')!;
+    const q = edited(p, (d) => changeSource(d, sub.id, 'ICD-MSG-0203'), (d) => ({ design: { ...d, mappings: d.mappings.map((m) => (m.variable === 'air_2.valid' && m.device === sub.device ? { ...m, variable: 'air_r.valid' } : m)) }, problems: [], notes: [] }));
+    expect(text(pendingItems(q))).toEqual(['FCC-2: Air data 2 | source: ADC-C.AirData_Status -> ADC-R.AirData_Status', '[Air Data Valid] in FCC-2, from ADC-R | variable: air_2.valid -> air_r.valid']);
+    // The variables are behind the line, so they are committed and discarded with it.
+    expect(new Set(pendingItems(q).flatMap((i) => i.changes.map(changeId)))).toEqual(new Set(all(q)));
+  });
+  it('say from which source a variable is, once it names one', () => {
+    const d = keptDesign(p);
+    const x = d.mappings.find((m) => m.variable === 'air_2.valid' && m.device === id(p, 'FCC-2'))!;
+    const before = { ...d, mappings: d.mappings.map((m) => { if (m !== x) return m; const { subscriptionId: _s, ...rest } = m; return rest; }) };
+    const sub = d.subscriptions.find((s) => s.id === x.subscriptionId)!;
+    const after = { ...d, subscriptions: d.subscriptions.map((s) => (s === sub ? { ...s, bindings: [] } : s)) };
+    expect(text(compareDesigns(before, after))).toContain('[Air Data Valid] in FCC-2, from ADC-C | source: - -> ADC-C.AirData_Status');
+  });
   it('say in a clash which input each of two people gave the same source', () => {
     const [mine, theirs] = ['ICD-SUB-0201-0005', 'ICD-SUB-0202-0005'].map((s) => edited(p, (d) => changeSource(d, s, 'ICD-MSG-0203')));
     const { conflicts } = mergeProjects(p, mine, theirs);
-    expect(conflicts.map((c) => shownConflict(p, c))).toEqual([{ path: ['Receiver', 'ADC-R.AirData_Status', 'input'], local: 'FCC-2: Air data 1', disk: 'FCC-2: Air data 2' }]);
+    const said = conflicts.map((c) => shownConflict(mine, c));
+    expect(said).toContainEqual({ path: ['Receiver', 'ADC-R.AirData_Status', 'input'], local: 'FCC-2: Air data 1', disk: 'FCC-2: Air data 2' });
+    expect(said).toContainEqual({ path: ['Software mapping', '[Air Data Valid] in FCC-2, from ADC-R', 'variable'], local: 'air_1.valid', disk: 'air_2.valid' });
+    expect(said).toHaveLength(4);
   });
   it('are on the Changes screen, with the counts of what is shown', () => {
     const { p: q, up } = next(p);

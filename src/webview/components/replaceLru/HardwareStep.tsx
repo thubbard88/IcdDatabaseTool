@@ -1,8 +1,10 @@
 import { NEW_TYPE, typeOfDraft } from '../../lib/addLru';
 import { typeOf } from '../../lib/ports';
 import { deviceOf, withTypeCopy, type StepId } from '../../lib/replaceLru';
+import { interfaceFit } from '../../lib/replaceInterface';
 import { PortCards, PortList } from '../addLru/PortsStep';
 import { Panel } from '../ui';
+import { InterfacePanel } from './InterfacePanel';
 import type { StepProps } from './ReplaceLru';
 
 export function HardwareStep({ base, draft, edit, problems, go }: StepProps & { go: (step: StepId) => void }) {
@@ -10,6 +12,7 @@ export function HardwareStep({ base, draft, edit, problems, go }: StepProps & { 
   const oldType = old && typeOf(base, old);
   const type = typeOfDraft(base, draft);
   if (!type) return <p className="callout warn">Choose the replacement hardware in step 1 first.</p>;
+  const fit = old && interfaceFit(base, draft.old, type);
   return (
     <div className="as-body">
       {draft.typeId === NEW_TYPE
@@ -21,6 +24,7 @@ export function HardwareStep({ base, draft, edit, problems, go }: StepProps & { 
             <button type="button" className="btn" style={{ marginTop: 6 }} onClick={() => { edit((d) => withTypeCopy(d, type)); go(1); }}>Define a new type from this one</button>
           </Panel>
         )}
+      {old && fit && <InterfacePanel fit={fit} device={old.id} ports />}
       <Panel title={oldType ? `Ports of ${oldType.name}` : `Ports of ${old?.id ?? 'the old hardware'}`} note="Now">
         {oldType ? <PortList ports={oldType.ports} /> : <p className="muted">{old?.id} has no LRU type, so what its ports can do was never defined.</p>}
       </Panel>

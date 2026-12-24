@@ -200,6 +200,16 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
       }
     }
 
+    // A variable under another source is another record. What it says beside that is told on its own.
+    type Variable = InstanceDesign['mappings'][number];
+    const [left, came] = (['before', 'after'] as const).map((side) => rest.filter((c) => c.path[0] === 'mappings' && c.path.length === 2 && c[side] !== undefined && c[side === 'before' ? 'after' : 'before'] === undefined));
+    const moved = left.flatMap((c) => {
+      const x = c.before as Variable;
+      const to = came.filter((y) => { const v = y.after as Variable; return v.device === x.device && v.signalId === x.signalId; });
+      return to.length === 1 && left.filter((y) => { const v = y.before as Variable; return v.device === x.device && v.signalId === x.signalId; }).length === 1 ? [{ pair: [c, to[0]], was: x, is: to[0].after as Variable }] : [];
+    });
+    const sourceOfVariable = (s: Side, v: Variable) => { const x = s.subscriptions.get(v.subscriptionId ?? ''); return x && label(x.messageId); };
+
     // One input of one LRU, whatever happened to the subscriptions behind it.
     const inputs = new Map<string, Change[]>();
     for (const c of rest) {
@@ -215,10 +225,22 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
       const [a, b] = [sources(was), sources(is)];
       const named = pair.flatMap((s) => inputsOf(s.d, device)).find((x) => x.id === input)?.name;
       const lru = is.d.devices.some((x) => x.id === device) ? is.device(device) : was.device(device);
-      take(cs, {
+      const ids = cs.map((c) => c.path[1]);
+      // Its variables go along with the source.
+      const along = moved.filter((v) => ids.includes(v.was.subscriptionId ?? '') && ids.includes(v.is.subscriptionId ?? ''));
+      take([...cs, ...along.flatMap((v) => v.pair)], {
         collection: 'subscriptions', id: cs.at(-1)!.path[1], name: named ? `${lru}: ${named}` : `${lru}: ${[...a, ...b][0]}`, shared: true, whole: !a.length || !b.length, field: 'source',
         change: valued(cs.at(-1)!.path, a.length ? a.join(', ') : undefined, b.length ? b.join(', ') : undefined),
       });
+    }
+
+    for (const v of moved) {
+      const path = v.pair[1].path;
+      const row = (field: string, before: unknown, after: unknown) => take(v.pair, { collection: 'mappings', id: path[1], shared: true, field, change: valued([...path, field], before, after) });
+      if (!done.has(v.pair[0])) row('source', sourceOfVariable(was, v.was), sourceOfVariable(is, v.is));
+      const { subscriptionId: _a, ...a } = v.was;
+      const { subscriptionId: _b, ...b } = v.is;
+      for (const c of diff(a, b)) row(c.path.join('.'), c.before, c.after);
     }
 
     for (const c of rest) {

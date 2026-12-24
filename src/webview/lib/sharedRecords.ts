@@ -2,6 +2,7 @@ import type { Device, Message, Project } from '../model/types';
 import type { InterfaceDefinition, MessageDefinition, PublishedMessage, Records, RevisionHead } from './instances/types';
 import { once } from './once';
 import { publishersOf } from './routing';
+import { sourceOf } from './sources';
 
 /**
  * Message definitions and interfaces of the project on screen, for what lists and names its records. A project without
@@ -49,7 +50,7 @@ export type Revised = { id: string; revisions: (RevisionHead & { name: string })
 /** The revision with this ID, or the newest one. What a definition or an interface is called is part of it. */
 export const revisionIn = <R extends RevisionHead>(x: { revisions: R[] }, id?: string): R => x.revisions.find((r) => r.id === id) ?? x.revisions[x.revisions.length - 1];
 
-/** Who publishes a message, where its name does not say which one is meant. */
-export const sourceOf = (p: Project, m: Message): string | undefined => (sharedOf(p)?.several.has(m.id) ? publishersOf(p, m).join(', ') || undefined : undefined);
+/** Who publishes a message, where its name does not say which one is meant. Nothing while nobody does. */
+export const publishedBy = (p: Project, m: Message): string | undefined => (publishersOf(p, m).length ? sourceOf(p, m.id) : undefined);
 /** "ADC-L.AirData_Status" where several LRUs publish it, and otherwise its name. For display: nothing refers to it. */
-export const calledWithSource = (p: Project, m: Message): string => { const from = sourceOf(p, m); return from ? `${from}.${m.name}` : m.name; };
+export const calledWithSource = (p: Project, m: Message): string => { const from = publishedBy(p, m); return from ? `${from}.${m.name}` : m.name; };

@@ -1,11 +1,12 @@
 import type { Device, Message, Project, Realization, Signal } from '../model/types';
 import type { AnalogDelay } from './analogDelay';
-import { receiversOf } from './connections';
+import { connectionsOf, receiversOf } from './connections';
 import { deliveriesOf, type Delivery } from './delivered';
 import type { ReceiverDelay } from './endToEndDelay';
 import type { Target } from './router';
 import { deviceById, publishersOf, realizationsOf, subscribersOf } from './routing';
 import { analogOf, pathsOf } from './shared';
+import { sourceOf } from './sources';
 import { selectPath } from './timingSelection';
 
 /** Every way a signal takes: the messages that carry it, and each frame or analog channel they put it in. */
@@ -15,6 +16,10 @@ export interface Carried {
   /** There should be one. */
   publishers: string[];
   subscribers: string[];
+  /** Who sends it, where several LRUs send the same message definition. */
+  source?: string;
+  /** Subscribers that no bus or link brings it to. */
+  lost: string[];
   places: Delivery[];
   /** On a bus, but nothing there holds the signal. */
   without: Realization[];
@@ -23,8 +28,10 @@ export interface Carried {
 export function carriedBy(p: Project, s: Signal): Carried[] {
   return p.messages.filter((m) => m.signalIds.includes(s.id)).map((message) => {
     const places = deliveriesOf(p, message.id, s);
+    const source = sourceOf(p, message.id);
     return {
-      message, publishers: publishersOf(p, message), subscribers: subscribersOf(p, message), places,
+      message, publishers: publishersOf(p, message), subscribers: subscribersOf(p, message), places, ...(source === undefined ? {} : { source }),
+      lost: connectionsOf(p, message.id).routes.filter((r) => !r.paths.length).map((r) => r.receiver),
       without: realizationsOf(p, message.id).filter((r) => !places.some((d) => d.realization.id === r.id)),
     };
   });

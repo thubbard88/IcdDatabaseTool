@@ -12,6 +12,7 @@ import { signalRequirements } from '../../lib/requirements';
 import { Go } from '../../lib/router';
 import { selectSignal } from '../../lib/selection';
 import { busByName, busScreen, list, plural, signalById } from '../../lib/routing';
+import { definitionKey, messageText, messageTexts } from '../../lib/sources';
 import { carriedBy, chosenPlace, pathTo, reachOf, type Carried, type Chosen, type Reach } from '../../lib/signalPlaces';
 import { missingParts } from '../../lib/targets';
 import { useProject } from '../../model/store';
@@ -47,7 +48,7 @@ export function SignalInspector({ id, path }: InspectorProps) {
   const chosen = missing.some((x) => x.kind !== 'device') ? undefined : chosenPlace(carried, path);
   const [status, tone] = s.retiredBy ? ['Retired', 'warn'] : carried.length ? ['In use', 'ok'] : ['Unused', 'warn'];
   const drawn = carried.flatMap((c) => c.places.map((place): Chosen => ({ carried: c, place, only: false }))).filter((x) => held.includes(x.place.key) || x.place.key === chosen?.place.key);
-  const names = list(carried.map((c) => c.message.name));
+  const names = list(messageTexts(p, carried.map((c) => c.message)));
 
   return (
     <>
@@ -114,13 +115,14 @@ function needs(s: Signal): Fact[] {
 const Device = ({ name }: { name: string }) => <Go to="devices" param={name}>{name}</Go>;
 const Devices = ({ names }: { names: string[] }) => <>{names.map((d, i) => <span key={d}>{i > 0 && ', '}<Device name={d} /></span>)}</>;
 
-function Roles({ of: { message: m, publishers, subscribers } }: { of: Carried }) {
+function Roles({ of: { message: m, publishers, subscribers, source, lost } }: { of: Carried }) {
+  const { project: p } = useProject();
   return (
     <div className="inspector-message">
-      <Go to="messages" param={m.id}>{m.name}</Go>
+      <Go to="messages" param={m.id}>{messageText(p, m)}</Go>
       <Facts of={[
         { label: publishers.length > 1 ? 'Publishers' : 'Publisher', value: publishers.length ? <Devices names={publishers} /> : undefined, absent: 'No publisher', below: publishers.length > 1 && <span className="error">It needs exactly one. Keep one on <Go to="routing" param={m.id}>Routing</Go>.</span> },
-        { label: 'Receivers', value: subscribers.length ? <Devices names={subscribers} /> : undefined, absent: 'No receiver' },
+        { label: 'Receivers', value: subscribers.length ? <Devices names={subscribers} /> : undefined, absent: 'No receiver', below: source !== undefined && lost.length > 0 && <span className="error">Not delivered to {list(lost)}. See <Go to="routing" param={m.id}>Routing</Go>.</span> },
       ]} />
     </div>
   );
@@ -274,13 +276,15 @@ function Requirements({ project: p, signal: s, carried }: { project: Project; si
     const url = webAddress(r.url);
     return <li key={key}>{url ? <a className="mono" href={url} target="_blank" rel="noopener noreferrer" title={url}>{r.id}</a> : <span className="mono">{r.id}</span>} {r.title} {mark}</li>;
   };
-  const inherited = carried.flatMap((c) => c.message.requirements.map((r, i) => line(r, `${c.message.id} ${i}`, fromMessage(c.message.name))));
+  // What is linked to a definition is linked for every LRU that sends it.
   const own = s.requirements ?? [];
+  const once = carried.filter((c, i) => carried.findIndex((x) => definitionKey(p, x.message.id) === definitionKey(p, c.message.id)) === i);
+  const inherited = once.flatMap((c) => c.message.requirements.map((r, i) => line(r, `${c.message.id} ${i}`, fromMessage(c.message.name))));
   return (
     <Section title="Requirements">
       {own.length + inherited.length === 0 ? <p className="warn">No requirement linked.</p> : <ul className="inspector-list" aria-label="Linked requirements">{own.map((r, i) => line(r, String(i)))}{inherited}</ul>}
       {made.length > 0 && <p><Go to="requirements" param={s.id}>{plural(made.length, 'generated requirement')}</Go>{open ? <span className="warn">, {open} incomplete</span> : null} {COMPUTED}</p>}
-      {carried.map((c) => <p key={c.message.id}><Go to="messages" param={c.message.id}>Link one to {c.message.name}</Go></p>)}
+      {once.map((c) => <p key={c.message.id}><Go to="messages" param={c.message.id}>Link one to {c.message.name}</Go></p>)}
     </Section>
   );
 }

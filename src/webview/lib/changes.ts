@@ -212,6 +212,12 @@ export function shownConflict(p: Project, c: Conflict): Conflict {
     if (local && disk && one?.row.shared && local.row.after !== disk.row.after) return { path: [kindLabel(one.item.collection), one.item.name, one.row.field], base: one.row.before, local: local.row.after, disk: disk.row.after };
     if (one && one.item.collection !== kind) return { path: one.row.path, base: one.row.before, local: local ? local.row.after : one.row.before, disk: disk ? disk.row.after : one.row.before };
   }
+  // The variable of one source, given by both: what differs is enough.
+  if (kind === 'mappings' && c.path.length === 2 && record.split('|').length === 3 && c.local && c.disk) {
+    const [a, b] = [c.local, c.disk] as Record<string, unknown>[];
+    const differ = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => showValue(a[k]) !== showValue(b[k]));
+    if (differ.length === 1) return { path: [kindLabel(kind), callerOf(keptDesign(p))(kind, record) ?? record, differ[0]], base: (c.base as Record<string, unknown> | undefined)?.[differ[0]], local: a[differ[0]], disk: b[differ[0]] };
+  }
   const names = namesOf(p, stored(p));
   const [collection, id, ...rest] = c.path;
   const say = (v: unknown) => shownValue(names, v);
