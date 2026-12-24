@@ -51,7 +51,7 @@ export const limitText = (bus: Pick<Bus, 'loadLimitPct'>, l: Pick<BusLoad, 'ceil
 export interface BusLoad {
   /** Why there is no figure at all: "Speed of A429-TX3 cannot be read". The numbers are then 0 and mean nothing. */
   unassessed?: string;
-  /** Why the figure is only part of the load: "ICD-PHY-0304 has a frame with no valid rate", or a message counted once that several devices can send. */
+  /** Why the figure is only part of the load: "ICD-PHY-0304 has a frame with no valid rate". */
   understated?: string;
   bitsPerSecond: number;
   pct: number;
@@ -70,15 +70,11 @@ const hz = (n: number) => `${n} Hz`;
 
 const NO_LOAD: Load = { pct: 0, bitsPerSecond: 0, framesPerSecond: 0 };
 
-/**
- * What the load takes for granted where several publishers can send a message on the bus. It is counted once, because a
- * message is meant to have one publisher: the others are more likely a mistake in Routing than frames to add up, and the
- * delays count each frame once too.
- */
-function countedOnce(p: Project, r: Realization): string | undefined {
-  const senders = sendersOf(p, r);
-  return senders.length > 1 ? `${messageById(p, r.messageId)!.name} is counted once, although ${list(senders)} would each send it` : undefined;
-}
+/** The frames of a realization as often as they are really sent: by each of its senders. A place in a schedule is taken once, whoever sends in it. */
+const sentWith = (p: Project, bus: Bus, r: Realization): Frame[] =>
+  (valueOf(delayRule(bus.protocol))?.kind === 'schedule' ? r.frames : Array.from({ length: Math.max(1, sendersOf(p, r).length) }, () => r.frames).flat());
+/** Every frame on a bus as often as it is sent. */
+export const framesSent = (p: Project, bus: Bus): Frame[] => realizationsOn(p, bus.name).flatMap((r) => sentWith(p, bus, r));
 
 /** Why the load of a bus is neither a pass nor a failure. Undefined when it is over a limit, or known and within the bus's own. */
 export function loadOpen(bus: Pick<Bus, 'name' | 'loadLimitPct'>, load: BusLoad): string | undefined {
@@ -98,7 +94,7 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
 
 function loadOn(p: Project, bus: Bus): BusLoad {
   const on = realizationsOn(p, bus.name).filter((r) => r.frames.length && messageById(p, r.messageId));
-  const sent = (r: Realization) => r.frames.filter((f) => !invalidInputs(bus, f).some((x) => x.field === 'rateHz' || x.field === 'payloadBytes'));
+  const sent = (r: Realization) => sentWith(p, bus, r).filter((f) => !invalidInputs(bus, f).some((x) => x.field === 'rateHz' || x.field === 'payloadBytes'));
   const answer = loadOf(bus, on.flatMap(sent));
   const unassessed = answer.status === 'unassessed' ? notAssessed(bus) ?? answer.reason.replace(/\.$/, '') : undefined;
   const load = valueOf(answer) ?? NO_LOAD;
@@ -125,11 +121,7 @@ function loadOn(p: Project, bus: Bus): BusLoad {
   const frames = on.reduce((n, r) => n + r.frames.length, 0);
   const basis = !rows.length ? 'No messages'
     : words?.counts ? `${plural(rows.length, 'message')}, ${plural(frames, words.counts)}` : `${plural(rows.length, 'message')} from ${plural(publishers, 'publisher')}`;
-  const understated = [
-    ...[...gaps].map(([gap, ids]) => `${list(ids)} ${ids.length === 1 ? 'has' : 'have'} a frame with ${gap}`),
-    // A message that is on the bus twice has the same senders both times.
-    ...[...new Map(on.map((r) => [r.messageId, r])).values()].flatMap((r) => countedOnce(p, r) ?? []),
-  ].join('; ') || undefined;
+  const understated = [...gaps].map(([gap, ids]) => `${list(ids)} ${ids.length === 1 ? 'has' : 'have'} a frame with ${gap}`).join('; ') || undefined;
   return {
     ...(unassessed ? { unassessed } : {}), ...(understated ? { understated } : {}),
     bitsPerSecond: load.bitsPerSecond, pct, rows, basis, ceilingPct,

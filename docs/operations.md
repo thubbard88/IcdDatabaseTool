@@ -24,11 +24,11 @@ Not verified, so not claimed:
 
 ## Upgrade
 
-A newer version may store the data in a newer form. An older version then does not open it. So everybody on a project upgrades at the same time.
+A newer version may store the data in a newer form, which older ones do not open: see [Data formats](install.md#data-formats). So everybody on a project upgrades at the same time.
 
 1. Have everybody save, and `git push` or close the workbench.
 2. [Back up](#back-up).
-3. Install the new `.vsix` on every computer: **Extensions: Install from VSIX...**, then reload the window.
+3. [Install](install.md#install) the new version on every computer, and reload the window.
 4. With a database only: one person, with the account that made the tables, runs **ICD Workbench: Connect to Database** and lets it bring the tables up to date.
 5. One person opens the project, and looks at **Checks**, **Changes** and **Baselines**. Opening does not write anything.
 6. The same person makes an edit and saves. That save writes the new form. Then `git commit` and push.
@@ -54,7 +54,7 @@ Each was tried with a folder that the code of that version wrote, and with the f
 
 ### Going back
 
-There is no way to turn new data into an older form. To go back to an older version, install its `.vsix` and [restore](#restore) the backup from before the upgrade. What was saved since is lost to it, so keep a copy.
+[Go back to an older version](install.md#go-back-to-an-older-version) has the steps. They need the backup from before the upgrade.
 
 ## Back up
 
