@@ -20,7 +20,7 @@ import { busByName, list, messageById, plural, roleOf, signalById } from './rout
 import { samplingMethods, setDeviceSampling } from './sampling';
 import { analogOf, pathsOf } from './shared';
 import { missingParts } from './targets';
-import { marginText } from './timing';
+import { delayText, marginText } from './timing';
 import { keepRemoved, usedIds } from './usedIds';
 
 /**
@@ -498,11 +498,11 @@ function margins(p: Project): Map<string, Omit<DelayChange, 'before' | 'after'> 
   const all = [...pathsOf(p).map((x) => ({ x, part: x.frame.id })), ...analogOf(p).map((x) => ({ x, part: x.channel.id }))];
   return new Map(all.flatMap(({ x, part }) => x.results.map((r) => {
     const key = [x.realization.id, part, x.signal.id, r.receiver].join('|');
-    return [key, { key, signal: x.signal.name, message: `${x.message.name} on ${x.bus.name}`, receiver: r.receiver, text: marginText(r) }] as const;
+    return [key, { key, signal: x.signal.name, message: `${x.message.name} on ${x.bus.name}`, receiver: r.receiver, text: r.limitMs === undefined ? `Delay ${delayText(r)}` : marginText(r) }] as const;
   })));
 }
 
-/** Timing margins that differ between two versions. */
+/** Timing margins that differ between two versions, or delays where a signal has no limit. */
 export function delayChanges(p: Project, next: Project): DelayChange[] {
   const [was, now] = [margins(p), margins(next)];
   return unique([...was.keys(), ...now.keys()]).flatMap((key) => {

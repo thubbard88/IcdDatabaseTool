@@ -148,6 +148,19 @@ describe('replacing the hardware of a device', () => {
     act(() => expect(restoreDrafts(kept, p, { opening: now.opening, folder: now.source.folder })).toEqual([]));
     expect(replaceGuide.current()!.draft.map).toEqual(map);
   });
+  it('starts on the device a command names, and never replaces a draft unasked', () => {
+    const p = project();
+    open(p, ['signals']);
+    const ask = (id: string) => act(() => navigate('devices', REPLACE_LRU, { show: 'new', device: p.devices.find((d) => d.id === id)!.uid }));
+    ask('ADC-1');
+    expect(screen.getByRole('heading', { name: 'What ADC-1 has now' })).toBeTruthy();
+    type('Replacement hardware', NEXT.id);
+    ask('FCC-A');
+    expect(screen.getByRole('heading', { name: 'What ADC-1 has now' })).toBeTruthy();
+    press('Discard it and start new');
+    expect(screen.getByRole('heading', { name: 'What FCC-A has now' })).toBeTruthy();
+    expect([now.project === p, now.edits]).toEqual([true, 0]);
+  });
   it('opens by its address and asks for the device', () => {
     open(project(), ['devices', REPLACE_LRU]);
     expect(title()).toBe('Choose the replacement');

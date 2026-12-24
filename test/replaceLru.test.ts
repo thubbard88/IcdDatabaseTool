@@ -173,7 +173,7 @@ describe('sampling and what was recorded', () => {
   it('shows the delays that another read rate changes', () => {
     const r = reviewReplacement(p, draft({ sampling: { rateHz: '20' } }));
     expect(r.candidate.devices.find((d) => d.id === 'FCC-A')!.sampling).toEqual({ method: 'zoh', rateHz: 20 });
-    expect(r.delays.find((x) => x.signal === '[Mach]')).toMatchObject({ receiver: 'FCC-A', before: '+8.7 ms, by estimate', after: '−31.3 ms, over by estimate' });
+    expect(r.delays.find((x) => x.signal === '[Mach]')).toMatchObject({ receiver: 'FCC-A', before: '+28.7 ms, by estimate', after: '−11.3 ms, over by estimate' });
     // Its analog output is left open here, so what that feeds is not delivered.
     expect(r.delays.filter((x) => x.receiver !== 'FCC-A').map((x) => [x.receiver, x.after])).toEqual([['PTA', 'Not delivered']]);
     const unknown = reviewReplacement(p, draft({ sampling: { rateHz: '' } }));

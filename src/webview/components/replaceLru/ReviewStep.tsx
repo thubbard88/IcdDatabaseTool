@@ -50,7 +50,7 @@ export function ReviewStep({ draft, review: r, accepted, onAccept, onStep }: { b
           <p className="as-hint as-gap">Free on the new hardware: {r.free.length ? list(r.free) : 'nothing'}.</p>
         </Panel>
         <Panel title="Message routes"><RouteChanges changes={r.routes} /></Panel>
-        <Panel title="Timing" note="Margin to the latency limit, at worst">
+        <Panel title="Timing" note="Margin to the end-to-end limit, or the delay where there is none">
           {r.delays.length ? (
             <div className="scroll-x">
               <table className="t" aria-label="Timing margins" style={{ minWidth: 640 }}>
@@ -58,7 +58,7 @@ export function ReviewStep({ draft, review: r, accepted, onAccept, onStep }: { b
                 <tbody>{r.delays.map((x) => <tr key={x.key}><th scope="row">{x.signal}</th><td>{x.message}</td><td>{x.receiver}</td><td>{x.before}</td><td>{x.after}</td></tr>)}</tbody>
               </table>
             </div>
-          ) : <p style={{ fontSize: 13 }}>No margin changes.</p>}
+          ) : <p style={{ fontSize: 13 }}>No delay changes.</p>}
         </Panel>
         <Panel title="Generated interfaces and requirements">
           <ul className="as-list">

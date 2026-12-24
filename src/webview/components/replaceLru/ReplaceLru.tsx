@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import type { Problem } from '../../lib/guided/steps';
 import { applyReplacement, problemsByStep, replaceStates, resultId, reviewReplacement, type ReplaceDraft, type StepId } from '../../lib/replaceLru';
-import { replaceGuide } from '../../lib/replaceLruSession';
+import { beginReplace, replaceGuide } from '../../lib/replaceLruSession';
 import { typeOf } from '../../lib/ports';
 import { navigate, type Target } from '../../lib/router';
 import { list } from '../../lib/routing';
@@ -31,8 +31,14 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
   5: ['Review and apply', 'What the replacement does to every connection, route, delay and generated interface.'],
 };
 
-/** Guided replacement of an LRU, at devices/replace:lru. */
+/** Guided replacement of an LRU, at devices/replace:lru. A command names the device in `target`. */
 export function ReplaceLru({ target }: { target?: Target }) {
+  const { project, opening, source } = useProject();
+  useEffect(() => {
+    const device = target?.device && project.devices.find((d) => (d.uid ?? d.id) === target.device);
+    if (device) beginReplace(project, { opening, folder: source.folder }, device);
+    // Only when the link arrives, or the draft would be begun again after each edit.
+  }, [target]);
   const s = replaceGuide.use();
   return <Guided guide={replaceGuide} first={{ origin: { screen: 'devices' } }} target={target} done={<Done />}>{s && <Workflow />}</Guided>;
 }
