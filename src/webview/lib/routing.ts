@@ -19,12 +19,28 @@ export const realizationsOf = (p: Project, messageId: string, withExamples = fal
 export const realizationsOn = (p: Project, bus: string): Realization[] =>
   p.realizations.filter((r) => r.bus === bus && !r.example);
 
-/** Buses that carry a message and that the device is attached to. */
+/** Attached through a port that may send. A port with no role works both ways. */
+export const canTransmit = (d: Device, bus: string) => d.ports.some((port) => port.bus === bus && port.role !== 'Receiver');
+export const canReceive = (d: Device, bus: string) => d.ports.some((port) => port.bus === bus && port.role !== 'Transmitter');
+
+/** Buses the message is realized on where one of its publishers can transmit. */
+export function sendingBuses(p: Project, messageId: string): string[] {
+  const pubs = p.devices.filter((d) => roleOf(p, messageId, d.id) === 'P');
+  return [...new Set(realizationsOf(p, messageId).map((r) => r.bus))].filter((bus) => pubs.some((d) => canTransmit(d, bus)));
+}
+
+/**
+ * Buses that carry a message to or from a device. For a subscriber, the
+ * publisher must be able to send there and the subscriber to receive there: a
+ * bus that only one of them is on delivers nothing.
+ */
 export function carrierBuses(p: Project, messageId: string, device: string): string[] {
   const d = deviceById(p, device);
   if (!d) return [];
-  const names = realizationsOf(p, messageId).map((r) => r.bus).filter((bus) => isAttached(d, bus));
-  return [...new Set(names)];
+  const role = roleOf(p, messageId, device);
+  if (role === 'S') return sendingBuses(p, messageId).filter((bus) => canReceive(d, bus));
+  const usable = role === 'P' ? canTransmit : isAttached;
+  return [...new Set(realizationsOf(p, messageId).map((r) => r.bus).filter((bus) => usable(d, bus)))];
 }
 
 export const publishersOf = (p: Project, m: Message) => p.devices.filter((d) => roleOf(p, m.id, d.id) === 'P').map((d) => d.id);
@@ -60,10 +76,32 @@ export function routingIssues(p: Project): RoutingIssue[] {
       const buses = [...new Set(realizationsOf(p, m.id).map((r) => r.bus))];
       add('Warning', 'Published but no device subscribes.', `Published${buses.length ? ' on ' + buses.join(' and ') : ''} but no device subscribes.`, pubs);
     }
-    for (const d of [...pubs, ...subs]) {
-      if (carrierBuses(p, m.id, d).length === 0) {
-        const verb = roleOf(p, m.id, d) === 'P' ? 'publishes' : 'subscribes';
-        add('Error', `${d} is on no bus that carries this message.`, `${d} ${verb} but is on no bus that carries this message.`, [d, ...pubs.filter((x) => x !== d)]);
+    const real = realizationsOf(p, m.id);
+    const on = [...new Set(real.map((r) => r.bus))];
+    const sending = sendingBuses(p, m.id);
+    const near = (d: string) => on.filter((bus) => isAttached(deviceById(p, d)!, bus));
+    for (const d of pubs) {
+      if (carrierBuses(p, m.id, d).length) continue;
+      if (near(d).length) add('Error', `${d} can only receive on ${list(near(d))}.`, `${d} publishes but its port on ${list(near(d))} can only receive.`, [d]);
+      else add('Error', `${d} is on no bus that carries this message.`, `${d} publishes but is on no bus that carries this message.`, [d]);
+    }
+    for (const d of subs) {
+      if (carrierBuses(p, m.id, d).length) continue;
+      const others = pubs.filter((x) => x !== d);
+      const receiving = near(d).filter((bus) => canReceive(deviceById(p, d)!, bus));
+      if (!near(d).length) add('Error', `${d} is on no bus that carries this message.`, `${d} subscribes but is on no bus that carries this message.`, [d, ...others]);
+      else if (!receiving.length) add('Error', `${d} can only transmit on ${list(near(d))}.`, `${d} subscribes but its port on ${list(near(d))} can only transmit.`, [d, ...others]);
+      else if (pubs.length) {
+        add('Error', `${d} is not reached by ${list(pubs)}.`,
+          `${d} subscribes on ${list(receiving)}, but ${list(pubs)} ${sending.length ? `sends it only on ${list(sending)}` : 'cannot send it on any bus'}. No bus joins them.`, [d, ...others]);
+      }
+    }
+    // A realization that delivers nothing, although the message may arrive another way.
+    if (pubs.length) {
+      for (const r of real) {
+        if (!busByName(p, r.bus)) continue;
+        if (!sending.includes(r.bus)) add('Warning', `${r.id} on ${r.bus} has no sender.`, `${r.id} puts it on ${r.bus}, where ${list(pubs)} cannot transmit.`, pubs);
+        else if (subs.length && !subs.some((d) => carrierBuses(p, m.id, d).includes(r.bus))) add('Warning', `${r.id} on ${r.bus} reaches no subscriber.`, `${r.id} puts it on ${r.bus}, where no subscriber can receive it.`, pubs);
       }
     }
   }

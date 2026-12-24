@@ -35,8 +35,8 @@ export function Devices({ param }: ScreenProps) {
 
   const cov = coverage(project, id);
   const findings = runChecks(project).findings.filter((f) => f.devices.includes(id));
-  const errors = errorCount({ findings, passing: [] });
-  const warnings = warningCount({ findings, passing: [] });
+  const errors = errorCount({ findings });
+  const warnings = warningCount({ findings });
   const checkTone = errors > 0 ? 'var(--error)' : warnings > 0 ? 'var(--warn)' : undefined;
 
   const carries = (bus: string): string => {

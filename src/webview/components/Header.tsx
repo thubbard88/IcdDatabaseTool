@@ -1,4 +1,6 @@
+import { useMemo } from 'react';
 import { Go, SCREENS, type Route } from '../lib/router';
+import { pendingItems } from '../lib/changes';
 import { plural } from '../lib/routing';
 import { useProject } from '../model/store';
 
@@ -7,6 +9,7 @@ export function Header({ route }: { route: Route }) {
   // Say where the data comes from, so the sample is never mistaken for stored data.
   const origin = !source.folder ? 'Sample data, not saved' : source.stored ? source.folder : `Sample data, saved to ${source.folder} on first edit`;
   const onMessages = route.screen === 'messages';
+  const pending = useMemo(() => pendingItems(project).length, [project]);
   return (
     <header className="header">
       <div className="brand">ICD Workbench</div>
@@ -31,9 +34,9 @@ export function Header({ route }: { route: Route }) {
         <div>{project.baselineLabel}</div>
         <div title={source.folder}>{origin}</div>
       </div>
-      {onMessages && project.changes.length > 0 && (
+      {onMessages && pending > 0 && (
         <Go to="changes" className="btn primary">
-          Review {plural(project.changes.length, 'change')}
+          Review {plural(pending, 'change')}
         </Go>
       )}
     </header>

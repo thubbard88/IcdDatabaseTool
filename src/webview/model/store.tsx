@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ScreenId } from '../lib/checks';
+import { conflictId, diff, merge, type Conflict } from '../lib/diff';
 import { href, navigate, parseHash } from '../lib/router';
 import { host, onHostMessage } from './host';
 import { sampleProject } from './sample';
@@ -9,7 +10,7 @@ import type { Project } from './types';
  * Holds the project. Screens read `project` and change it with `update`.
  *
  * Every edit, on every screen, goes into a working copy. Nothing is stored
- * until `save`; `undo` steps back one edit and `cancel` returns to what was
+ * until `save` has been confirmed by the host; `undo` steps back one edit and `cancel` returns to what was
  * last saved. Inside the extension, saving writes through the host's
  * repository. In a browser or a test the project is the sample, in memory.
  */
@@ -20,6 +21,8 @@ export interface Source {
   folder?: string;
   /** False while the built-in sample is shown and nothing has been written to the folder yet. */
   stored: boolean;
+  /** Name of the person signed in to this computer. */
+  user?: string;
 }
 
 interface Store {
@@ -36,19 +39,51 @@ interface Store {
   undo: () => void;
   save: () => void;
   cancel: () => void;
-  /** Set when the stored files changed while there were unsaved edits. */
+  /** Something that happened to the stored files. */
   notice?: string;
+  /** True from pressing Save until the host says how it went. */
+  saving: boolean;
+  /** Why the last save did not succeed. The edits are still here and still unsaved. */
+  failed?: string;
+  /** Values changed both here and in the stored files, differently. */
+  conflicts: Conflict[];
+  /** True while a conflict stands between the edits and saving. */
+  blocked: boolean;
+  /** Settles every conflict, by conflictId. */
+  resolve: (choices: Record<string, 'local' | 'disk'>) => void;
+  /** What is being looked at on the Changes screen, kept while other screens are open. */
+  review: Review;
+  setReview: (r: Review) => void;
+}
+
+export interface Review {
+  view?: string;
+  /** IDs of changes left out of the next commit. */
+  unchecked: string[];
 }
 
 const Ctx = createContext<Store | null>(null);
 const UNDO_LIMIT = 200;
-const DRAFT_DELAY_MS = 250;
 
 interface State {
+  /** The opening of the data folder this belongs to. */
+  session: number;
+  /** Stored revision that `saved` is a copy of. */
+  base: string;
   saved: Project;
   working: Project;
   past: Project[];
+  /** Counts changes to the working copy. */
+  version: number;
+  /** The save under way, and exactly what it holds. */
+  saving?: { version: number; project: Project };
+  /** A stored version that arrived during a save, looked at once the save is settled. */
+  waiting?: { disk: Project; revision: string };
+  failed?: string;
+  conflict?: { disk: Project; revision: string };
 }
+
+const fresh = (p: Project, at: { session: number; base: string }): State => ({ ...at, saved: p, working: p, past: [], version: 0 });
 
 /** The text box being typed in, so a run of keystrokes in one box is a single undo step. */
 function typingIn(): Element | null {
@@ -60,48 +95,95 @@ function typingIn(): Element | null {
 
 export function ProjectProvider({ children, initial }: { children: ReactNode; initial?: Project }) {
   const link = initial ? undefined : host();
-  const [state, setState] = useState<State | undefined>(() => {
-    const start = initial ?? (link ? undefined : sampleProject());
-    return start ? { saved: start, working: start, past: [] } : undefined;
-  });
+  // The ref is the truth; the state only makes React draw it. Work with side effects, such as posting a save, reads and
+  // writes the ref, so nothing is ever sent from inside a state updater.
+  const now = useRef<State | undefined>(undefined);
+  if (now.current === undefined && (initial || !link)) now.current = fresh(initial ?? sampleProject(), { session: 0, base: '' });
+  const [state, draw] = useState<State | undefined>(now.current);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [source, setSource] = useState<Source>({ stored: false });
+  const [review, setReview] = useState<Review>({ unchecked: [] });
   const lastTyped = useRef<Element | null>(null);
+  const put = useCallback((next: State) => {
+    now.current = next;
+    draw(next);
+  }, []);
+
+  /** Takes in a newer stored version without losing, or silently overwriting, anything edited here. */
+  const takeIn = useCallback((s: State, disk: Project, revision: string) => {
+    if (s.working === s.saved) {
+      put({ ...fresh(disk, { session: s.session, base: revision }), version: s.version + 1 });
+      return;
+    }
+    const { merged, conflicts } = merge(s.saved, s.working, disk);
+    if (conflicts.length) {
+      put({ ...s, saving: undefined, conflict: { disk, revision } });
+      return;
+    }
+    const same = diff(disk, merged).length === 0;
+    // One step back leads to the stored version: older steps would undo the other person's work too.
+    put({ ...s, saving: undefined, conflict: undefined, base: revision, saved: disk, working: same ? disk : merged, past: same ? [] : [disk], version: s.version + 1 });
+    setNotice('The stored files changed. Those changes were added to yours; nothing overlapped. Undo goes back to the stored version.');
+  }, [put]);
 
   useEffect(() => {
     if (!link) return;
     const stop = onHostMessage((m) => {
+      const s = now.current;
       if (m.type === 'error') setError(m.message);
       if (m.type === 'navigate') navigate(parseHash(href(m.screen as ScreenId, m.param)).screen, m.param);
-      if (m.type === 'restore') setState((st) => (st ? { saved: st.saved, working: m.project, past: [st.saved] } : st));
       if (m.type === 'project') {
+        if (s && m.session < s.session) return;
+        if (s && m.reason === 'external' && m.session !== s.session) return;
         setError(undefined);
         // Nothing stored yet: start from the sample; it is written on the first save.
         const loaded = m.project ?? sampleProject();
-        setSource({ folder: m.folder, stored: m.project !== undefined });
-        setState((s) => {
-          if (s && s.working !== s.saved) {
-            // Keep the unsaved edits; Cancel now returns to what is on disk.
-            setNotice('The stored files changed while you have unsaved edits. Save overwrites them; Cancel loads them.');
-            return { ...s, saved: loaded };
-          }
-          return { saved: loaded, working: loaded, past: [] };
-        });
+        setSource({ folder: m.folder, stored: m.project !== undefined, user: m.user });
+        if (!s || m.reason === 'load') {
+          setNotice(undefined);
+          setReview({ unchecked: [] });
+          put(fresh(loaded, { session: m.session, base: m.revision }));
+        } else if (s.saving) put({ ...s, waiting: { disk: loaded, revision: m.revision } });
+        else takeIn(s, loaded, m.revision);
+        return;
+      }
+      if (!s || !('session' in m) || m.session !== s.session) return;
+      if (m.type === 'restore') {
+        put({ ...s, working: m.project, past: [s.saved], version: s.version + 1 });
+        return;
+      }
+      if (!s.saving || s.saving.version !== m.version) return;
+      const { project: sent } = s.saving;
+      const waiting = s.waiting;
+      if (m.type === 'saved') {
+        const at = s.past.indexOf(sent);
+        // Later edits stay, and stay unsaved. Undo reaches back as far as what was stored.
+        const next: State = { ...s, saving: undefined, waiting: undefined, failed: undefined, base: m.revision, saved: sent, past: s.working === sent ? [] : at >= 0 ? s.past.slice(at) : [sent] };
+        setSource((src) => ({ ...src, stored: true }));
+        put(next);
+        if (waiting && waiting.revision !== m.revision) takeIn(next, waiting.disk, waiting.revision);
+      } else if (m.type === 'saveFailed') {
+        const next: State = { ...s, saving: undefined, waiting: undefined, failed: m.message };
+        put(next);
+        if (waiting) takeIn(next, waiting.disk, waiting.revision);
+      } else if (m.project) {
+        takeIn({ ...s, saving: undefined, waiting: undefined }, m.project, m.revision);
+      } else {
+        put({ ...s, saving: undefined, waiting: undefined, base: m.revision, failed: 'The data files are gone from the folder. Your version is still here; Save again to write it as a new set of files.' });
       }
     });
     link.postMessage({ type: 'ready' });
     return stop;
-  }, [link]);
+  }, [link, put, takeIn]);
 
-  // Tell the host about unsaved edits, so it can warn if the panel is closed.
-  const working = state?.working;
+  // Tell the host about unsaved edits at once, so that it can ask before they are lost.
   const dirtyNow = !!state && state.working !== state.saved;
+  const { session, version, base, working } = state ?? {};
   useEffect(() => {
-    if (!link) return;
-    const timer = setTimeout(() => link.postMessage(dirtyNow ? { type: 'draft', project: working } : { type: 'draft' }), DRAFT_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [link, working, dirtyNow]);
+    if (!link || session === undefined) return;
+    link.postMessage({ type: 'draft', session, version: version!, base: base!, ...(dirtyNow ? { project: working } : {}) });
+  }, [link, session, version, base, working, dirtyNow]);
 
   // In a browser, ask before the tab is closed or reloaded.
   useEffect(() => {
@@ -115,44 +197,63 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const typed = typingIn();
     const sameBox = typed !== null && typed === lastTyped.current;
     lastTyped.current = typed;
-    setState((s) => {
-      if (!s) return s;
-      const working = change(s.working);
-      if (working === s.working) return s;
-      // Typing on in the same box extends the current undo step rather than adding one per keystroke.
-      const past = sameBox && s.past.length > 0 ? s.past : [...s.past, s.working].slice(-UNDO_LIMIT);
-      return { ...s, working, past };
-    });
-  }, []);
+    const s = now.current;
+    if (!s) return;
+    const working = change(s.working);
+    if (working === s.working) return;
+    // Typing on in the same box extends the current undo step rather than adding one per keystroke.
+    const past = sameBox && s.past.length > 0 ? s.past : [...s.past, s.working].slice(-UNDO_LIMIT);
+    put({ ...s, working, past, version: s.version + 1 });
+  }, [put]);
 
   const undo = useCallback(() => {
     lastTyped.current = null;
-    setState((s) => (s && s.past.length ? { ...s, working: s.past[s.past.length - 1], past: s.past.slice(0, -1) } : s));
-  }, []);
+    const s = now.current;
+    if (s?.past.length) put({ ...s, working: s.past[s.past.length - 1], past: s.past.slice(0, -1), version: s.version + 1 });
+  }, [put]);
 
   const cancel = useCallback(() => {
     lastTyped.current = null;
+    const s = now.current;
+    if (!s || s.saving) return;
     setNotice(undefined);
-    setState((s) => (s ? { saved: s.saved, working: s.saved, past: [] } : s));
-  }, []);
+    // With a conflict open, giving up the edits means taking what is stored.
+    const to = s.conflict ? { project: s.conflict.disk, base: s.conflict.revision } : { project: s.saved, base: s.base };
+    put({ ...fresh(to.project, { session: s.session, base: to.base }), version: s.version + 1 });
+  }, [put]);
 
   const save = useCallback(() => {
     lastTyped.current = null;
+    const s = now.current;
+    if (!s || s.working === s.saved || s.saving || s.conflict) return;
     setNotice(undefined);
-    setState((s) => {
-      if (!s || s.working === s.saved) return s;
-      link?.postMessage({ type: 'save', project: s.working });
-      return { saved: s.working, working: s.working, past: [] };
-    });
-    setSource((src) => (src.folder ? { ...src, stored: true } : src));
-  }, [link]);
+    if (!link) {
+      put({ ...s, saved: s.working, past: [] });
+      return;
+    }
+    put({ ...s, saving: { version: s.version, project: s.working }, failed: undefined });
+    link.postMessage({ type: 'save', session: s.session, version: s.version, base: s.base, project: s.working });
+  }, [link, put]);
+
+  const resolve = useCallback((choices: Record<string, 'local' | 'disk'>) => {
+    const s = now.current;
+    if (!s?.conflict) return;
+    const { disk, revision } = s.conflict;
+    const { merged, conflicts } = merge(s.saved, s.working, disk, choices);
+    if (conflicts.some((c) => !choices[conflictId(c)])) return;
+    lastTyped.current = null;
+    const same = diff(disk, merged).length === 0;
+    put({ ...s, conflict: undefined, base: revision, saved: disk, working: same ? disk : merged, past: same ? [] : [disk], version: s.version + 1 });
+    setNotice(same ? 'The stored version was kept.' : 'Combined with the stored version. Save to store the result.');
+  }, [put]);
 
   const store = useMemo<Store | null>(
     () => (state ? {
-      project: state.working, saved: state.saved, source, update, undo, save, cancel, notice,
-      dirty: state.working !== state.saved, edits: state.past.length,
+      project: state.working, saved: state.saved, source, update, undo, save, cancel, notice, resolve, review, setReview,
+      dirty: state.working !== state.saved, edits: state.past.length, saving: !!state.saving, failed: state.failed,
+      conflicts: state.conflict ? merge(state.saved, state.working, state.conflict.disk).conflicts : [], blocked: !!state.conflict,
     } : null),
-    [state, source, update, undo, save, cancel, notice],
+    [state, source, update, undo, save, cancel, notice, resolve, review],
   );
 
   if (!store) {

@@ -7,7 +7,7 @@ import { receiverDelays } from '../lib/endToEndDelay';
 import { Go } from '../lib/router';
 import { addSamplingMethod, methodProblem, removeSamplingMethod, samplingMethods } from '../lib/sampling';
 import { publishersOf } from '../lib/routing';
-import { marginMs, signedMs, timingPaths, type TimingPath } from '../lib/timing';
+import { marginMs, signedMs, timingPaths, verdict, type TimingPath } from '../lib/timing';
 import { pathKey, whatIfFaster } from '../lib/timingWhatIf';
 import { useProject } from '../model/store';
 
@@ -17,9 +17,9 @@ const MODES = [
   { value: 'bus' as const, label: 'Bus transfer only' },
 ];
 
-const LEDE = 'Age of each signal when the receiver uses it, nominal and worst case, against its latency requirement. Computed from message rates, bus settings and each LRU\'s sampling.';
+const LEDE = 'Age of each signal when the receiver uses it, nominal and slowest case, against its latency requirement. Computed from message rates, bus settings and each LRU\'s sampling.';
 const PROCESSING_NOTE = 'Processing times are not included until both devices supply them.';
-const HOW = 'Wait to send is one full period. On the bus is this frame or word, plus every other one on that bus going first once. Sampling is the wait for the slowest receiver\'s next sample plus the delay of its sampling method.';
+const HOW = 'Wait to send is one full period. On the bus, where every frame has a known priority, is a proven bound: this frame, one lower-priority frame already sending, and every higher-priority frame as often as it can recur. Elsewhere it is an estimate: this frame or word plus every other one going first once, which frames that recur can exceed. Sampling is the wait for the slowest receiver\'s next sample plus the delay of its sampling method.';
 
 /** "20 ms", "33.3 ms": whole numbers without a decimal. */
 const ms = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1)) + ' ms';
@@ -31,6 +31,11 @@ function Margin({ value }: { value: number }) {
   return value < 0
     ? <span className="error">{signedMs(value)}, over</span>
     : <span className="ok">{signedMs(value)}</span>;
+}
+
+const BASIS = { bounded: 'Bound', unknown: 'Estimate', overload: 'No limit' } as const;
+function Basis({ path }: { path: TimingPath }) {
+  return <span className={path.bound.status === 'bounded' ? 'ok' : path.bound.status === 'overload' ? 'error' : 'warn'} title={path.bound.status === 'bounded' ? undefined : path.bound.reason}>{BASIS[path.bound.status]}</span>;
 }
 
 /** A total compared with its limit, coloured and labelled when over. */
@@ -59,10 +64,14 @@ export function Timing({ param }: ScreenProps) {
   });
   const selected = paths.find((t) => pathKey(t) === picked) ?? paths[0];
 
-  const over = paths.filter((t) => marginMs(t, includeWait) < 0).length;
+  const tally = (...vs: string[]) => paths.filter((t) => vs.includes(verdict(t, includeWait))).length;
+  const over = tally('late', 'estimated-late', 'overload');
+  const estimated = tally('estimated');
   const summary = over
     ? <span className="error">{over} of {paths.length} paths over their limit</span>
-    : <span className="ok">All {paths.length} paths within their limit</span>;
+    : estimated
+      ? <span className="warn">{estimated} of {paths.length} paths within their limit by estimate only</span>
+      : <span className="ok">All {paths.length} paths proven within their limit</span>;
 
   return (
     <Page>
@@ -77,13 +86,14 @@ export function Timing({ param }: ScreenProps) {
               <table className="t" style={{ minWidth: 720 }}>
                 <thead>
                   <tr>
-                    <th scope="col" style={{ width: '24%' }}>Signal</th>
-                    <th scope="col" style={{ width: '22%' }}>Path</th>
+                    <th scope="col" style={{ width: '20%' }}>Signal</th>
+                    <th scope="col" style={{ width: '19%' }}>Path</th>
                     <th scope="col" style={{ width: '12%' }}>Wait to send</th>
                     <th scope="col" style={{ width: '11%' }}>On the bus</th>
                     <th scope="col" style={{ width: '10%' }}>Sampling</th>
                     <th scope="col" style={{ width: '8%' }}>Limit</th>
                     <th scope="col" style={{ width: '13%' }}>Margin</th>
+                    <th scope="col" style={{ width: '9%' }}>Basis</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -99,15 +109,16 @@ export function Timing({ param }: ScreenProps) {
                         </th>
                         <td>{t.bus.name} to {t.receivers.length ? t.receivers.join(', ') : 'no receiver'}</td>
                         <td className="mono">{includeWait ? ms(t.waitMs) : 'not counted'}</td>
-                        <td className="mono">{ms1(t.busMs)}</td>
+                        <td className="mono">{t.bound.status === 'overload' ? 'no limit' : ms1(t.busMs)}</td>
                         <td className="mono">{!includeWait ? 'not counted' : t.samplingMs ? ms1(t.samplingMs) : '—'}</td>
                         <td className="mono">{ms(t.limitMs)}</td>
-                        <td className="mono"><Margin value={marginMs(t, includeWait)} /></td>
+                        <td className="mono">{t.bound.status === 'overload' ? <span className="error">No limit</span> : <Margin value={marginMs(t, includeWait)} />}</td>
+                        <td><Basis path={t} /></td>
                       </tr>
                     );
                   })}
                   {paths.length === 0 && (
-                    <tr><td colSpan={7} className="muted">No signal with a latency limit is carried on a bus.</td></tr>
+                    <tr><td colSpan={8} className="muted">No signal with a latency limit is carried on a bus.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -152,13 +163,16 @@ function Aside({ path: t }: { path: TimingPath }) {
             [`${receiver ?? 'Receiver'} read and scale`, undefined],
             ['Known total', <Total value={total} limit={t.limitMs} />],
             ['Limit', <span className="mono">{ms(t.limitMs)}</span>],
+            ['Basis', <Basis path={t} />],
           ]}
         />
+        {t.bound.status !== 'bounded' && <p className={t.bound.status === 'overload' ? 'error' : 'warn'} style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>{t.bound.reason}{t.bound.status === 'unknown' ? ' The time on the bus is an estimate, not a limit.' : ''}</p>}
         <p className="secondary" style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>{PROCESSING_NOTE}</p>
       </Panel>
 
       {whatIf ? (
-        <Panel title={`If ${what} ran at ${whatIf.rateHz} Hz`}>
+        <Panel title={`If ${what} ran at ${whatIf.rateHz} Hz`} note={whatIf.conflicts.length ? <span className="error">Not feasible</span> : <span className="ok">Feasible</span>}>
+          {whatIf.conflicts.map((c) => <p key={c} className="error" style={{ marginBottom: 8, fontSize: 13 }}>{c}</p>)}
           <KeyValue
             rows={[
               ['Known total', <Total value={whatIf.totalMs} limit={whatIf.path.limitMs} />],
@@ -167,7 +181,7 @@ function Aside({ path: t }: { path: TimingPath }) {
             ]}
           />
           <p className="secondary" style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>
-            <Go to="messages" param={t.message.id}>Change the {t.bus.name} rate</Go>
+            {whatIf.conflicts.length ? 'This would meet the limit on paper only. No standard rate both meets it and fits the bus.' : <Go to="messages" param={t.message.id}>Change the {t.bus.name} rate</Go>}
           </p>
         </Panel>
       ) : (
@@ -180,7 +194,7 @@ function Aside({ path: t }: { path: TimingPath }) {
         </Panel>
       )}
 
-      <Panel title="Worst case in brief">
+      <Panel title="How far to trust this">
         <p className="secondary" style={{ fontSize: 13, lineHeight: 1.5 }}>{HOW} The equations are under How it is computed.</p>
       </Panel>
     </>

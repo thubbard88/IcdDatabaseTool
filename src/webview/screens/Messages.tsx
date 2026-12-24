@@ -4,8 +4,11 @@ import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type P
 import { deviceMessages } from '../lib/coverage';
 import { layoutRows } from '../lib/layout';
 import { Go, navigate } from '../lib/router';
-import { carrierBuses, list, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
+import { busByName, carrierBuses, list, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
 import { signedMs } from '../lib/timing';
+import { FrameAddress } from '../components/FrameAddress';
+import { pendingItems } from '../lib/changes';
+import { frameSignals, rateNote, realizationTitle } from '../lib/frames';
 import { useProject } from '../model/store';
 import type { Layout, Message, Project, Realization, Signal } from '../model/types';
 import './messages/messages.css';
@@ -286,11 +289,6 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
         </div>
       )}
       <LayoutGraphic layout={layout} sel={tag} onPick={setSel} fieldsLabel={`Proposed fields on ${r.bus}`} />
-      {pr.frames.length > 1 && (
-        <p className="muted" style={{ fontSize: 12 }}>
-          Only the first frame’s layout is stored on the realization; the others are written into its note.
-        </p>
-      )}
     </section>
   );
 }
@@ -419,12 +417,17 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
 }
 
 function PhysicalLayer({ message, realizations }: { message: Message; realizations: Realization[] }) {
+  const { project: p } = useProject();
   const [realId, setRealId] = useState<string>();
   const [sel, setSel] = useState<string>();
   const [panel, setPanel] = useState<'auto' | 'add'>();
   const [status, setStatus] = useState('');
   const real = realizations.find((r) => r.id === realId) ?? realizations[0];
-  const layout = real?.layout;
+  const [frameId, setFrameId] = useState<string>();
+  const bus = real && busByName(p, real.bus);
+  const frame = real?.frames.find((f) => f.id === frameId) ?? real?.frames[0];
+  const layout = frame?.layout;
+  const note = real && rateNote(p, real);
   const tag = layout && (layout.fields.some((f) => f.tag === sel) ? sel! : (layout.fields.find((f) => f.signalId) ?? layout.fields[0])?.tag ?? '');
   const open = (which: 'auto' | 'add') => {
     setStatus('');
@@ -483,14 +486,40 @@ function PhysicalLayer({ message, realizations }: { message: Message; realizatio
       ) : (
         <>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div className="mono secondary">{real.title}</div>
-            {real.rateNote && <div className="ok" style={{ fontSize: 13 }}>{real.rateNote}</div>}
+            <div className="mono secondary">{realizationTitle(p, real)}</div>
+            {note && <div className={note.ok ? 'ok' : 'error'} style={{ fontSize: 13 }}>{note.text}</div>}
+          </div>
+          <div className="scroll-x">
+            <table className="t" aria-label={`Frames of ${real.id}`} style={{ minWidth: 640 }}>
+              <thead>
+                <tr><th scope="col">{bus?.protocol === 'ARINC 429' ? 'Label' : 'Frame'}</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Signals</th><th scope="col">Layout</th></tr>
+              </thead>
+              <tbody>
+                {real.frames.map((f) => {
+                  const carried = frameSignals(p, real, f);
+                  return (
+                    <tr key={f.id} className={f.id === frame?.id && real.frames.length > 1 ? 'selected' : undefined}>
+                      <th scope="row">
+                        {real.frames.length > 1
+                          ? <button type="button" className="msg-btn" aria-pressed={f.id === frame?.id} onClick={() => setFrameId(f.id)}>{f.label ?? f.id}</button>
+                          : f.label ?? 'Only frame'}
+                      </th>
+                      <td><FrameAddress frameId={f.id} /></td>
+                      <td>{hz(f.rateHz)}</td>
+                      <td>{f.payloadBytes !== undefined ? plural(f.payloadBytes, 'byte') : bus?.protocol === 'ARINC 429' ? '32-bit word' : '—'}</td>
+                      <td>{carried.ambiguous ? <span className="warn">Not stated</span> : carried.signalIds.map((id) => signalById(p, id)?.name ?? id).join(', ')}</td>
+                      <td>{f.layout ? 'Defined' : <span className="warn">Not defined</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
           {layout ? (
             <LayoutGraphic layout={layout} note={real.note} sel={tag ?? ''} onPick={setSel} />
           ) : (
             <p className="muted" style={{ fontSize: 13, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
-              No bit layout defined for this realization yet.
+              No bit layout defined for this frame yet.
             </p>
           )}
         </>
@@ -569,12 +598,13 @@ function Editor({ message }: { message: Message }) {
   const subsystem = p.subsystems.find((s) => s.id === message.subsystemId);
   const rates = signals.flatMap((s) => (s.rateHz !== undefined ? [s.rateHz] : []));
   const latencies = signals.flatMap((s) => (s.latencyMs !== undefined ? [s.latencyMs] : []));
-  const status = message.status ?? 'Unchanged';
+  const touched = pendingItems(p).filter((i) => (i.collection === 'messages' || i.collection === 'roles') && i.id === message.id);
+  const status = touched.some((i) => i.collection === 'messages' && i.kind === 'added') ? 'Added' : touched.length ? 'Modified' : 'Unchanged';
   const stats: [string, string, string?][] = [
     ['Signals', String(signals.length)],
     ['Fastest rate needed', rates.length ? hz(Math.max(...rates)) : '—'],
     ['Tightest latency', latencies.length ? ms(Math.min(...latencies)) : '—'],
-    ['Status', status, message.status === 'Modified' ? 'warn' : message.status === 'Added' ? 'ok' : undefined],
+    ['Status', status, status === 'Modified' ? 'warn' : status === 'Added' ? 'ok' : undefined],
   ];
   return (
     <>

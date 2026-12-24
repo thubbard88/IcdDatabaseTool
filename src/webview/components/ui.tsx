@@ -97,6 +97,6 @@ export function Id({ children }: { children: ReactNode }) {
   return <span className="mono muted">{children}</span>;
 }
 
-export function Level({ level }: { level: 'Error' | 'Warning' }) {
-  return <span className={'badge ' + (level === 'Error' ? 'error' : 'warn')}>{level}</span>;
+export function Level({ level }: { level: 'Error' | 'Warning' | 'Info' }) {
+  return <span className={'badge ' + { Error: 'error', Warning: 'warn', Info: '' }[level]}>{level}</span>;
 }

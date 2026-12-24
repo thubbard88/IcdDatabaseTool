@@ -1,6 +1,7 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal, SoftwareMapping } from '../model/types';
 import { coverage } from './coverage';
 import { completeCount, endToEnd, isComplete, type Stage } from './endToEnd';
+import { frameName, frameSignals, placeOf } from './frames';
 import { position } from './layout';
 import { plainText } from './richText';
 import { connectorFor } from './pins';
@@ -106,13 +107,12 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
     for (const realization of p.realizations.filter((r) => r.messageId === message.id)) {
       const bus = busByName(p, realization.bus);
       if (!bus) continue;
-      const labelled = realization.frames.find((f) => f.signalIds?.includes(signalId));
-      const frame = labelled ?? (realization.frames.some((f) => f.signalIds) ? undefined : realization.frames[0]);
-      // A layout drawn for one label only describes the signal on that label.
-      const layout = realization.layout && (!realization.layout.frame || realization.layout.frame === frame?.label) ? realization.layout : undefined;
-      const field = layout?.fields.find((f) => f.signalId === signalId);
-      const code = Array.isArray(field?.code) ? field.code[0] : field?.code;
-      const here = [labelled?.label ? `label ${labelled.label}` : '', layout && field ? position(layout, field) : ''].filter(Boolean);
+      const frame = realization.frames.find((f) => frameSignals(p, realization, f).signalIds.includes(signalId));
+      const layout = frame?.layout;
+      const place = placeOf(layout, signalId);
+      const field = place?.field;
+      const code = place?.code;
+      const here = [frame ? frameName(bus, frame) : '', layout && field ? position(layout, field) : ''].filter(Boolean);
       const timing = paths.find((x) => x.realization.id === realization.id && x.signal.id === signalId);
       const publisher = publishersOf(p, message)[0];
       implementations.push({
@@ -120,7 +120,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
         where: here.length ? here.join(', ') : undefined,
         bits: layout && field ? field.len * (layout.unit === 'byte' ? 8 : 1) : undefined,
         sentHz: frame?.rateHz,
-        rateOk: frame && signal.rateHz !== undefined ? frame.rateHz >= signal.rateHz : undefined,
+        rateOk: frame && signal.rateHz !== undefined && !signal.onChange ? frame.rateHz >= signal.rateHz : undefined,
         publisher: publisher ? endpoint(p, publisher, bus.name, signalId) : undefined,
         receivers: realization.example ? [] : receiversOn(p, message, bus.name).map((d) => endpoint(p, d, bus.name, signalId)),
         timing,

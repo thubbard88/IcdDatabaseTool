@@ -1,8 +1,10 @@
 import { useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
 import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
+import { FrameAddress } from '../components/FrameAddress';
+import { Go } from '../lib/router';
 import { useProject } from '../model/store';
-import { buildContext, codegenBuses, headerFileName, skippedNote, type StructMode } from '../lib/codegen';
+import { codegenBuses, generateHeader, headerBanner, headerFileName, type StructMode } from '../lib/codegen';
 import { BUILTIN_TEMPLATES, defaultTemplate, isBuiltin, type CodeLanguage, type CodeTemplate } from '../lib/codeTemplates';
 import { tryRender } from '../lib/jinja';
 
@@ -43,9 +45,15 @@ export function Code({ param }: ScreenProps) {
   const cur = all.find((t) => t.id === pick[lang]) ?? all[0];
   const locked = isBuiltin(cur.id);
 
-  const ctx = useMemo(() => buildContext(project, bus, lang, mode), [project, bus, lang, mode]);
-  const { output, error } = useMemo(() => tryRender(cur.text, { ...ctx }), [cur.text, ctx]);
-  const skipped = useMemo(() => skippedNote(project, bus), [project, bus]);
+  const [examples, setExamples] = useState(false);
+  const header = useMemo(() => generateHeader(project, bus, lang, mode, { examples }), [project, bus, lang, mode, examples]);
+  const { output, error } = useMemo(() => {
+    const r = tryRender(cur.text, { ...header.context });
+    // The banner is added here, so a custom template cannot leave it out.
+    return r.error ? r : { ...r, output: headerBanner(header) + r.output };
+  }, [cur.text, header]);
+  const nothing = header.context.messages.length === 0;
+  const hasExamples = header.definitions.some((d) => d.example);
 
   const say = (text: string, bad = false) => setMsg({ text, bad });
 
@@ -84,7 +92,7 @@ export function Code({ param }: ScreenProps) {
   const copy = () => {
     const no = () => say('Copy is blocked here. Select the header text instead.', true);
     try {
-      navigator.clipboard.writeText(output).then(() => say('Header copied.'), no);
+      navigator.clipboard.writeText(output).then(() => say((header.ready ? 'Header copied.' : 'Draft copied. It is marked as not for integration.')), no);
     } catch {
       no();
     }
@@ -96,7 +104,7 @@ export function Code({ param }: ScreenProps) {
     <Page>
       <PageHead
         title="Code generation"
-        lede="Turn each bus definition into C or C++ structs. Every header comes from a Jinja template: start from the default, or upload your own."
+        lede="Turn each bus definition into C or C++ structs. Every header comes from a Jinja template: start from the default, or upload your own. Only complete, valid frames are included."
       />
 
       <section className="panel" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 36px' }}>
@@ -122,6 +130,12 @@ export function Code({ param }: ScreenProps) {
             onChange={(v) => { setMode(v); say(''); }}
           />
         </div>
+        {hasExamples && (
+          <label className="msg-check" style={{ alignSelf: 'flex-end' }}>
+            <input type="checkbox" checked={examples} onChange={(e) => setExamples(e.target.checked)} />
+            Preview with example layouts
+          </label>
+        )}
       </section>
 
       <div className="cols">
@@ -157,17 +171,44 @@ export function Code({ param }: ScreenProps) {
           </Panel>
         </div>
         <div style={{ flex: '1 1 480px', minWidth: 0 }}>
-          <Panel title="Generated header" actions={<button type="button" className="btn primary" onClick={copy}>Copy header</button>}>
+          <Panel title="Generated header" actions={<button type="button" className={header.ready ? 'btn primary' : 'btn'} disabled={nothing || !!error} onClick={copy}>{header.ready ? 'Copy header' : 'Copy incomplete draft'}</button>}>
             <div className="mono secondary" style={{ marginBottom: 8 }}>{headerFileName(bus, lang)}</div>
             {error ? (
               <div role="alert" className="callout error error" style={{ lineHeight: 1.5 }}>Template error: {error}</div>
+            ) : nothing ? (
+              <p className="callout">No frame on {bus} is complete enough to generate. See Frames below for what each one needs.</p>
             ) : (
               <pre tabIndex={0} aria-label="Generated header" style={{ ...codeBox, height: 556 }}>{output}</pre>
             )}
-            {skipped && <div className="warn" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{skipped}</div>}
+            {!error && !nothing && !header.ready && <div className="warn" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>Not ready for integration. The header says so at the top; the reasons are listed under Frames.</div>}
           </Panel>
         </div>
       </div>
+
+      <Panel title="Frames" note={header.ready ? <span className="ok">All included</span> : <span className="warn">Not ready for integration</span>}>
+        {header.problems.map((x) => <p key={x} className="error" style={{ marginBottom: 8 }}>{x}</p>)}
+        <div className="scroll-x">
+          <table className="t" aria-label="Frames" style={{ minWidth: 720 }}>
+            <thead>
+              <tr>
+                <th scope="col" style={{ width: '26%' }}>Frame</th><th scope="col" style={{ width: '12%' }}>In the header</th>
+                <th scope="col" style={{ width: '22%' }}>ID on the bus</th><th scope="col">Why</th>
+              </tr>
+            </thead>
+            <tbody>
+              {header.definitions.map((d) => (
+                <tr key={d.frameId}>
+                  <th scope="row"><Go to="messages" param={d.messageId}>{d.title}</Go><div className="mono muted" style={{ fontWeight: 400 }}>{d.frameId}</div></th>
+                  <td><span className={'badge ' + { included: 'ok', omitted: 'warn', blocked: 'error' }[d.state]}>{{ included: 'Included', omitted: 'Left out', blocked: 'Blocked' }[d.state]}</span></td>
+                  <td><FrameAddress frameId={d.frameId} /></td>
+                  <td>{d.notes.length ? d.notes.join(' ') : <span className="muted">—</span>}</td>
+                </tr>
+              ))}
+              {!header.definitions.length && <tr><td colSpan={4} className="muted">No message is on this bus.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
 
       <Panel title="What a template can use">
         <div className="scroll-x">

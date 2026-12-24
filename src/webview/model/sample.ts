@@ -1,4 +1,5 @@
-import type { Layout, Project } from './types';
+import { designOf } from '../../storage/migrate';
+import type { Design, Layout, Project } from './types';
 
 /**
  * Example project, taken from the design mockup. Everything here is invented
@@ -51,7 +52,7 @@ const canLayout: Layout = {
 
 const a429Layout: Layout = {
   unit: 'bit', total: 32, perRow: 32, major: 8, reversed: true, origin: 1, colLeft: 'bit 32', colRight: 'bit 1',
-  tickNote: 'One 32-bit word, thin lines between bits, heavy lines every 8.', frame: '206',
+  tickNote: 'One 32-bit word, thin lines between bits, heavy lines every 8.',
   fields: [
     { tag: 'LBL', name: 'Label', start: 0, len: 8, color: C.cyan, detail: 'bits 1–8 · octal 206' },
     { tag: 'SDI', name: 'Source / destination', start: 8, len: 2, color: C.yellow, detail: 'bits 9–10 · 01 = ADC-1',
@@ -104,14 +105,55 @@ const serLayout: Layout = {
       code: { name: 'static_air_temp', unit: 'degC', value: 'float', raw: 'u16', scale: 0.25, offset: -100 } },
     { tag: 'STS', name: '[Air Data Valid] + [Source Select]', start: 12, len: 1, color: C.red, detail: 'byte 12 · bit 0 valid, bits 1–2 source',
       code: [
-        { name: 'air_data_valid', value: 'bool', raw: 'u8', startBit: 96, bitLength: 1 },
-        { name: 'source_select', value: 'SourceSelect', raw: 'u8', startBit: 97, bitLength: 2 },
+        { name: 'air_data_valid', value: 'bool', raw: 'u8', startBit: 96, bitLength: 1, signalId: SIG.valid },
+        { name: 'source_select', value: 'SourceSelect', raw: 'u8', startBit: 97, bitLength: 2, signalId: SIG.source },
       ] },
     { tag: 'CRC', name: 'CRC-16 (protocol)', start: 13, len: 2, color: C.sand, detail: 'bytes 13–14 · over bytes 2–12' },
   ],
 };
 
+/**
+ * The design at baseline 2.3, before the edits pending in the sample: the old
+ * temperature signal, no Crew_Alerts message, and EICAS not yet on FCC_ModeCmd.
+ */
+function committedDesign(d: Design): Design {
+  const field = (tag: string, change: object) => (f: Layout['fields'][number]) => (f.tag === tag ? { ...f, ...change } : f);
+  const oldCan: Layout = {
+    ...canLayout,
+    fields: canLayout.fields
+      .map(field('SAT', { signalId: SIG.satOld, len: 9, detail: 'bits 42–50 · unsigned · 0.5 °C/LSB · offset −100 °C', code: { name: 'static_air_temp', unit: 'degC', value: 'float', raw: 'u16', scale: 0.5, offset: -100 } }))
+      .map(field('VLD', { start: 51, detail: 'bit 51 · 1 = valid' }))
+      .map(field('SRC', { start: 52, detail: 'bits 52–53 · 0 ADC1, 1 ADC2, 2 STBY' })),
+  };
+  const { EICAS: _added, ...modeCmd } = d.roles['ICD-MSG-0150'];
+  const { 'ICD-MSG-0170': _crew, ...roles } = d.roles;
+  return {
+    ...d,
+    signals: d.signals.filter((s) => s.id !== SIG.sat).map((s) => {
+      if (s.id !== SIG.satOld) return s;
+      const { retiredBy: _retired, ...current } = s;
+      return current;
+    }),
+    messages: d.messages.filter((m) => m.id !== 'ICD-MSG-0170').map((m) => ({ ...m, signalIds: m.signalIds.map((id) => (id === SIG.sat ? SIG.satOld : id)) })),
+    realizations: d.realizations.filter((r) => r.id !== 'ICD-PHY-0307').map((r) => ({
+      ...r,
+      frames: r.frames.map((f) => ({
+        ...f,
+        ...(f.id === 'ICD-PHY-0301-F1' ? { layout: oldCan } : {}),
+        ...(f.signalIds ? { signalIds: f.signalIds.map((id) => (id === SIG.sat ? SIG.satOld : id)) } : {}),
+      })),
+    })),
+    roles: { ...roles, 'ICD-MSG-0150': modeCmd },
+  };
+}
+
 export function sampleProject(): Project {
+  const project = workingCopy();
+  const committed = committedDesign(designOf({ ...project, committed: project }));
+  return { ...project, committed };
+}
+
+function workingCopy(): Omit<Project, 'committed'> {
   return {
     baselineLabel: 'Baseline 2.3 + working copy',
     baseline: '2.3',
@@ -161,19 +203,19 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
     ],
 
     messages: [
-      { id: 'ICD-MSG-0142', name: 'AirData_Status', subsystemId: 'air', status: 'Modified',
+      { id: 'ICD-MSG-0142', name: 'AirData_Status', subsystemId: 'air',
         description: 'Primary air data for flight control and crew display. A logical grouping of signals: each signal carries its own rate and latency requirement, and each realization below sets the rate actually transmitted.',
         signalIds: [SIG.cas, SIG.alt, SIG.mach, SIG.sat, SIG.valid, SIG.source],
         requirements: [{ id: 'SYS-REQ-2210', title: 'Air data to flight control' }, { id: 'SYS-REQ-2214', title: 'Air data latency budget' }] },
       { id: 'ICD-MSG-0143', name: 'AirData_Rates', subsystemId: 'air', description: 'Rates of change of the primary air data.',
         signalIds: ['ICD-SIG-0621', 'ICD-SIG-0622', 'ICD-SIG-0623'], requirements: [] },
-      { id: 'ICD-MSG-0150', name: 'FCC_ModeCmd', subsystemId: 'flight', status: 'Modified', description: 'Flight control mode command from the channel in control.',
+      { id: 'ICD-MSG-0150', name: 'FCC_ModeCmd', subsystemId: 'flight', description: 'Flight control mode command from the channel in control.',
         signalIds: ['ICD-SIG-0650', 'ICD-SIG-0651'], requirements: [] },
       { id: 'ICD-MSG-0161', name: 'SurfacePos_Left', subsystemId: 'flight', description: 'Left surface position from the data concentrator.',
         signalIds: ['ICD-SIG-0660', 'ICD-SIG-0661'], requirements: [] },
       { id: 'ICD-MSG-0162', name: 'SurfacePos_Right', subsystemId: 'flight', description: 'Right surface position from the data concentrator.',
         signalIds: ['ICD-SIG-0662', 'ICD-SIG-0663'], requirements: [] },
-      { id: 'ICD-MSG-0170', name: 'Crew_Alerts', subsystemId: 'crew', status: 'Added', description: 'Crew alerting state. New in the working copy.',
+      { id: 'ICD-MSG-0170', name: 'Crew_Alerts', subsystemId: 'crew', description: 'Crew alerting state. For the crew alerting display.',
         signalIds: [], requirements: [] },
     ],
 
@@ -208,37 +250,33 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
     ],
 
     realizations: [
-      { id: 'ICD-PHY-0301', messageId: 'ICD-MSG-0142', bus: 'CAN-A', frames: [{ rateHz: 50, payloadBytes: 8 }], layout: canLayout,
+      { id: 'ICD-PHY-0301', messageId: 'ICD-MSG-0142', bus: 'CAN-A', frames: [{ id: 'ICD-PHY-0301-F1', address: '0x18F', rateHz: 50, payloadBytes: 8, layout: canLayout, code: { bytes: 8 } }],
         title: 'CAN-A · frame ID 0x18F · DLC 8 · transmitted at 50 Hz · ICD-PHY-0301',
         rateNote: 'One frame at 50 Hz meets all six update rates. Latency is checked in Timing. [Mach] is sent 2× and [Static Air Temp] 10× faster than required.',
-        note: 'Intel byte order; bit 0 is the least significant bit of byte 0.',
-        code: { id: '0x18F', bytes: 8 } },
-      { id: 'ICD-PHY-0302', messageId: 'ICD-MSG-0142', bus: 'A429-TX3', layout: a429Layout,
+        note: 'Intel byte order; bit 0 is the least significant bit of byte 0.' },
+      { id: 'ICD-PHY-0302', messageId: 'ICD-MSG-0142', bus: 'A429-TX3',
         frames: [
-          { label: '206', rateHz: 50, signalIds: [SIG.cas] },
-          { label: '203', rateHz: 50, signalIds: [SIG.alt] },
-          { label: '205', rateHz: 25, signalIds: [SIG.mach] },
-          { label: '213', rateHz: 5, signalIds: [SIG.sat] },
+          { id: 'ICD-PHY-0302-F1', label: '206', address: '0206', rateHz: 50, signalIds: [SIG.cas], layout: a429Layout, code: { name: 'Label_206', bytes: 4 } },
+          { id: 'ICD-PHY-0302-F2', label: '203', address: '0203', rateHz: 50, signalIds: [SIG.alt] },
+          { id: 'ICD-PHY-0302-F3', label: '205', address: '0205', rateHz: 25, signalIds: [SIG.mach] },
+          { id: 'ICD-PHY-0302-F4', label: '213', address: '0213', rateHz: 5, signalIds: [SIG.sat] },
         ],
         title: 'A429-TX3 · label 206 of 4 · high speed · ICD-PHY-0302',
         rateNote: 'Each label is sent at its own signal rate: 206 and 203 at 50 Hz, 205 at 25 Hz, 213 at 5 Hz.',
-        note: 'One label per signal: 206 airspeed, 203 altitude, 205 Mach, 213 temperature. Showing label 206.',
-        code: { name: 'Label_206', id: '0206', bytes: 4 } },
-      { id: 'ICD-PHY-0303', messageId: 'ICD-MSG-0143', bus: 'CAN-A', frames: [{ rateHz: 100, payloadBytes: 8 }], title: 'CAN-A · DLC 8 · transmitted at 100 Hz · ICD-PHY-0303' },
-      { id: 'ICD-PHY-0304', messageId: 'ICD-MSG-0150', bus: 'CAN-A', frames: [{ rateHz: 20, payloadBytes: 4 }], title: 'CAN-A · DLC 4 · transmitted at 20 Hz · ICD-PHY-0304' },
-      { id: 'ICD-PHY-0305', messageId: 'ICD-MSG-0161', bus: 'CAN-A', frames: [{ rateHz: 100, payloadBytes: 8 }], title: 'CAN-A · DLC 8 · transmitted at 100 Hz · ICD-PHY-0305' },
-      { id: 'ICD-PHY-0306', messageId: 'ICD-MSG-0162', bus: 'CAN-A', frames: [{ rateHz: 100, payloadBytes: 8 }], title: 'CAN-A · DLC 8 · transmitted at 100 Hz · ICD-PHY-0306' },
-      { id: 'ICD-PHY-0307', messageId: 'ICD-MSG-0170', bus: 'ETH-AV1', frames: [{ rateHz: 10, payloadBytes: 64 }], title: 'ETH-AV1 · UDP · 64-byte payload · transmitted at 10 Hz · ICD-PHY-0307' },
-      { id: 'EXAMPLE-ETH', messageId: 'ICD-MSG-0142', bus: 'ETH-AV1', example: true, frames: [{ rateHz: 50, payloadBytes: 24 }], layout: ethLayout,
+        note: 'One label per signal: 206 airspeed, 203 altitude, 205 Mach, 213 temperature.' },
+      { id: 'ICD-PHY-0303', messageId: 'ICD-MSG-0143', bus: 'CAN-A', frames: [{ id: 'ICD-PHY-0303-F1', rateHz: 100, payloadBytes: 8 }], title: 'CAN-A · DLC 8 · transmitted at 100 Hz · ICD-PHY-0303' },
+      { id: 'ICD-PHY-0304', messageId: 'ICD-MSG-0150', bus: 'CAN-A', frames: [{ id: 'ICD-PHY-0304-F1', rateHz: 20, payloadBytes: 4 }], title: 'CAN-A · DLC 4 · transmitted at 20 Hz · ICD-PHY-0304' },
+      { id: 'ICD-PHY-0305', messageId: 'ICD-MSG-0161', bus: 'CAN-A', frames: [{ id: 'ICD-PHY-0305-F1', rateHz: 100, payloadBytes: 8 }], title: 'CAN-A · DLC 8 · transmitted at 100 Hz · ICD-PHY-0305' },
+      { id: 'ICD-PHY-0306', messageId: 'ICD-MSG-0162', bus: 'CAN-A', frames: [{ id: 'ICD-PHY-0306-F1', rateHz: 100, payloadBytes: 8 }], title: 'CAN-A · DLC 8 · transmitted at 100 Hz · ICD-PHY-0306' },
+      { id: 'ICD-PHY-0307', messageId: 'ICD-MSG-0170', bus: 'ETH-AV1', frames: [{ id: 'ICD-PHY-0307-F1', rateHz: 10, payloadBytes: 64 }], title: 'ETH-AV1 · UDP · 64-byte payload · transmitted at 10 Hz · ICD-PHY-0307' },
+      { id: 'EXAMPLE-ETH', messageId: 'ICD-MSG-0142', bus: 'ETH-AV1', example: true, frames: [{ id: 'EXAMPLE-ETH-F1', address: '0x008E', rateHz: 50, payloadBytes: 24, layout: ethLayout, code: { bytes: 24, icdId: 'Example layout' } }],
         title: 'ETH-AV1 · UDP port 5142 · 24-byte payload · big-endian',
         rateNote: 'One datagram at 50 Hz carries all six signals.',
-        note: 'Example only: ADC-1 is not attached to ETH-AV1. Ethernet, IP and UDP headers are not drawn.',
-        code: { id: '0x008E', bytes: 24, icdId: 'Example layout' } },
-      { id: 'EXAMPLE-SER', messageId: 'ICD-MSG-0142', bus: 'RS422-M1', example: true, frames: [{ rateHz: 50, payloadBytes: 15 }], layout: serLayout,
+        note: 'Example only: ADC-1 is not attached to ETH-AV1. Ethernet, IP and UDP headers are not drawn.' },
+      { id: 'EXAMPLE-SER', messageId: 'ICD-MSG-0142', bus: 'RS422-M1', example: true, frames: [{ id: 'EXAMPLE-SER-F1', address: '0x21', rateHz: 50, payloadBytes: 15, layout: serLayout, code: { bytes: 15, icdId: 'Example layout' } }],
         title: 'RS422-M1 · frame ID 0x21 · 15 bytes · 115200 baud, 8N1',
         rateNote: 'One frame at 50 Hz is 7500 of 115200 bit times per second: 6.5% of the link.',
-        note: 'Example only: ADC-1 is not attached to RS422-M1. Each byte is sent as start bit, 8 data bits, stop bit.',
-        code: { id: '0x21', bytes: 15, icdId: 'Example layout' } },
+        note: 'Example only: ADC-1 is not attached to RS422-M1. Each byte is sent as start bit, 8 data bits, stop bit.' },
     ],
 
     roles: {
@@ -282,31 +320,6 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
     ],
     connectorTypes: [],
 
-    changes: [
-      { item: 'AirData_Status', id: 'ICD-MSG-0142', kind: 'modified', summary: '5 fields',
-        rows: [
-          { item: 'AirData_Status', ref: 'ICD-MSG-0142 · logical', field: 'Temperature signal', before: 'ICD-SIG-0614, 0.5 °C', after: 'ICD-SIG-0618, 0.25 °C (new signal)' },
-          { item: '[Static Air Temp] on CAN-A', ref: 'ICD-PHY-0301 · physical', field: 'Bit length', before: '9', after: '10' },
-          { item: '[Static Air Temp] on CAN-A', ref: 'ICD-PHY-0301 · physical', field: 'Scale', before: '0.5 °C/LSB', after: '0.25 °C/LSB' },
-          { item: '[Air Data Valid] on CAN-A', ref: 'ICD-PHY-0301 · physical', field: 'Start bit', before: '51', after: '52' },
-          { item: '[Source Select] on CAN-A', ref: 'ICD-PHY-0301 · physical', field: 'Start bit', before: '52', after: '53' },
-        ],
-        impact: {
-          update: ['ADC-1 (publisher)', 'FCC-A, FCC-B (CAN-A)', 'EICAS (A429-TX3), new signal ID only'],
-          notAffected: ['DCU', 'A429 label 213 encoding'],
-          requirements: ['SYS-REQ-2210'],
-          warning: 'No software requirement: [Static Air Temp] is not mapped in FCC-A',
-        } },
-      { item: 'Crew_Alerts', id: 'ICD-MSG-0170', kind: 'added', summary: 'new message',
-        rows: [
-          { item: 'Crew_Alerts', ref: 'ICD-MSG-0170 · logical', field: 'Message', before: '', after: 'Added' },
-          { item: 'Crew_Alerts on ETH-AV1', ref: 'ICD-PHY-0307 · physical', field: 'Realization', before: '', after: '64-byte UDP payload at 10 Hz' },
-        ],
-        impact: { update: ['EICAS (publisher)'], notAffected: ['ADC-1, FCC-A, FCC-B, DCU'], requirements: [] } },
-      { item: 'FCC_ModeCmd', id: 'ICD-MSG-0150', kind: 'modified', summary: 'subscriber added',
-        rows: [{ item: 'FCC_ModeCmd', ref: 'ICD-MSG-0150 · routing', field: 'Subscribers', before: 'FCC-B', after: 'FCC-B, EICAS' }],
-        impact: { update: ['EICAS (new subscriber)'], notAffected: ['FCC-A, FCC-B'], requirements: [], warning: 'EICAS is on no bus that carries this message' } },
-    ],
     commitDraft: 'Replace [Static Air Temp] with a new 0.25 °C signal (ICD-SIG-0618); ICD-SIG-0614 is retired. The FCC gain schedule needs the finer resolution. Widens the CAN field by one bit, taken from spare.',
     history: [
       { rev: 'r118', message: 'Baseline 2.3 released' },
@@ -314,16 +327,9 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
       { rev: 'r116', message: 'Move AirData_Rates to 100 Hz' },
     ],
     baselines: [
-      { label: '2.3 · r118', state: 'Released' },
+      { label: '2.3', state: 'Released', revision: 'r118' },
       { label: '2.2', state: 'Superseded' },
     ],
     approvals: ['Systems approval', 'Flight control software approval', 'Air data supplier approval'],
-    compare: [
-      { name: '[Static Air Temp]', id: 'ICD-SIG-0618', change: 'Added', meaning: 'Finer resolution, 0.25 °C' },
-      { name: '[Static Air Temp]', id: 'ICD-SIG-0614', change: 'Retired', meaning: 'Replaced by ICD-SIG-0618' },
-      { name: 'AirData_Status', id: 'ICD-MSG-0142', change: 'Modified', meaning: 'CAN-A layout changes, so old and new receivers can’t be mixed' },
-      { name: 'FCC_ModeCmd', id: 'ICD-MSG-0150', change: 'Modified', meaning: 'Subscriber added' },
-      { name: 'Crew_Alerts', id: 'ICD-MSG-0170', change: 'Added', meaning: 'New message on ETH-AV1' },
-    ],
   };
 }

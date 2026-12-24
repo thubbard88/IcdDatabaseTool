@@ -1,10 +1,15 @@
-import type { Bus, CodeField, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
+import type { Bus, LayoutField, Project, Signal } from '../model/types';
+import { boundsProblems } from './encoding';
+import { addressProblem, codeEntries, frameAddress, frameName, frameSignals } from './frames';
+import { FILTERS } from './jinja';
+import { overlaps } from './layout';
+import { busByName } from './routing';
 import type { CodeLanguage } from './codeTemplates';
 
 /**
- * Builds the context a header template sees, from the realizations of one bus
- * that have a layout and a code section. Fields without a `code` entry are left
- * out and reported in the skipped note.
+ * Builds the context a header template sees: one message per frame that is
+ * complete and valid. Frames left out are listed with the reason, and a header
+ * that is missing any of them says so in a banner.
  */
 
 export type StructMode = 'values' | 'raw';
@@ -59,11 +64,6 @@ export function codegenBuses(project: Project): Bus[] {
   return project.buses.filter((b) => project.realizations.some((r) => r.bus === b.name));
 }
 
-const usable = (r: Realization): r is Realization & { layout: Layout; code: NonNullable<Realization['code']> } =>
-  !!r.layout && !!r.code;
-
-const codeFields = (f: LayoutField): CodeField[] => (f.code === undefined ? [] : Array.isArray(f.code) ? f.code : [f.code]);
-
 const squash = (name: string) => name.replace(/[^A-Za-z0-9]/g, '').toLowerCase();
 
 /** The catalogue signal whose enumeration a field type names. */
@@ -78,88 +78,178 @@ export function joinList(items: string[]): string {
   return items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
 }
 
-export function buildContext(project: Project, busName: string, lang: CodeLanguage, mode: StructMode): CodegenContext {
+export interface Definition {
+  frameId: string;
+  realizationId: string;
+  messageId: string;
+  /** "AirData_Status, frame 2" */
+  title: string;
+  /** Omitted: incomplete, or an example. Blocked: complete, but it would not be valid code. */
+  state: 'included' | 'omitted' | 'blocked';
+  example: boolean;
+  /** Why it was left out; or, when it is included, what is missing from it. */
+  notes: string[];
+}
+
+export interface GeneratedHeader {
+  context: CodegenContext;
+  definitions: Definition[];
+  /** Problems with the bus as a whole. */
+  problems: string[];
+  /** Every active frame is in and nothing is an example: fit to build against. */
+  ready: boolean;
+}
+
+export interface CodegenOptions {
+  /** Include example layouts, for a look at the output. The header is then marked as not for use. */
+  examples?: boolean;
+}
+
+const C_KEYWORDS = ['auto', 'break', 'case', 'char', 'const', 'continue', 'default', 'do', 'double', 'else', 'enum', 'extern', 'float', 'for', 'goto', 'if', 'inline', 'int', 'long', 'register', 'restrict', 'return', 'short', 'signed', 'sizeof', 'static', 'struct', 'switch', 'typedef', 'union', 'unsigned', 'void', 'volatile', 'while', 'bool', 'true', 'false'];
+const CPP_KEYWORDS = ['alignas', 'alignof', 'and', 'asm', 'catch', 'class', 'compl', 'concept', 'constexpr', 'decltype', 'delete', 'explicit', 'export', 'friend', 'mutable', 'namespace', 'new', 'noexcept', 'not', 'nullptr', 'operator', 'or', 'private', 'protected', 'public', 'requires', 'template', 'this', 'throw', 'try', 'typeid', 'typename', 'using', 'virtual', 'xor', 'static_assert', 'thread_local', 'kId'];
+const isIdentifier = (s: string, cpp: boolean) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(s) && !C_KEYWORDS.includes(s) && !(cpp && CPP_KEYWORDS.includes(s));
+
+/** Text that goes in a comment must not be able to end it. */
+const comment = (s: string) => s.replace(/[\r\n]+/g, ' ').replace(/\*\//g, '* /').replace(/\\/g, '/');
+
+export function generateHeader(project: Project, busName: string, lang: CodeLanguage, mode: StructMode, options: CodegenOptions = {}): GeneratedHeader {
   const cpp = lang === 'cpp';
   const ident = busIdent(busName);
+  const bus = busByName(project, busName);
   const enums = new Map<string, CodegenEnum>();
+  const messages: CodegenMessage[] = [];
+  const definitions: Definition[] = [];
+  /** Symbol → what declared it, in the scope of the whole header. */
+  const symbols = new Map<string, string>();
+  const problems = project.buses.filter((b) => b.name !== busName && busIdent(b.name).toLowerCase() === ident.toLowerCase())
+    .map((b) => `${busName} and ${b.name} both become ${ident} in code. Rename one of them.`);
 
-  const typeName = (t: string, f: LayoutField): string => {
-    if (INTS[t]) return (cpp ? 'std::' : '') + INTS[t];
-    if (PRIMITIVE.has(t)) return t;
-    if (!enums.has(t)) {
-      const sig = enumSignal(project, t, f);
-      if (sig) enums.set(t, { name: t, values: sig.enumValues!.filter((v) => !v.reserved).map((v) => ({ name: v.name, value: v.value })) });
-    }
-    return enums.has(t) && !cpp ? ident + '_' + t + '_t' : t;
+  const enumFor = (t: string, f: LayoutField): CodegenEnum | undefined => {
+    const sig = enumSignal(project, t, f);
+    return sig && { name: t, values: sig.enumValues!.filter((v) => !v.reserved).map((v) => ({ name: v.name, value: v.value })) };
   };
+  const enumSymbols = (e: CodegenEnum) => (cpp ? [e.name] : [`${ident}_${e.name}_t`, ...e.values.map((v) => `${ident}_${String(FILTERS.snake(e.name)).toUpperCase()}_${v.name}`)]);
 
-  const messages: CodegenMessage[] = project.realizations
-    .filter((r) => r.bus === busName)
-    .filter(usable)
-    .map((r) => {
-      const msg = project.messages.find((m) => m.id === r.messageId);
-      const layout = r.layout;
+  for (const r of project.realizations.filter((x) => x.bus === busName)) {
+    const msgName = project.messages.find((m) => m.id === r.messageId)?.name ?? r.messageId;
+    for (const f of r.frames) {
+      const part = frameName(bus, f);
+      const notes: string[] = [];
+      const definition = (state: Definition['state']) => definitions.push({
+        frameId: f.id, realizationId: r.id, messageId: r.messageId, title: part ? `${msgName}, ${part}` : msgName, state, example: !!r.example, notes,
+      });
+      if (r.example && !options.examples) { notes.push('Example layout, not part of the design.'); definition('omitted'); continue; }
+      if (!f.layout || !f.code) {
+        notes.push(!f.layout ? 'No field layout yet.' : 'No code settings yet.');
+        definition('omitted');
+        continue;
+      }
+      const { layout } = f;
+      const name = f.code.name ?? (r.frames.length > 1 ? `${msgName}_${busIdent(f.label ?? f.id)}` : msgName);
+      const newEnums: CodegenEnum[] = [];
+      const typeName = (t: string, lf: LayoutField, field: string): string => {
+        if (INTS[t]) return (cpp ? 'std::' : '') + INTS[t];
+        if (PRIMITIVE.has(t)) return t;
+        const e = enums.get(t) ?? newEnums.find((x) => x.name === t) ?? enumFor(t, lf);
+        if (!e) { notes.push(`${field} has type ${t}, which is neither a basic type nor an enumeration in Signals.`); return t; }
+        if (!enums.has(t) && !newEnums.includes(e)) newEnums.push(e);
+        return cpp ? t : `${ident}_${t}_t`;
+      };
+
+      const bad = addressProblem(bus, frameAddress(bus, f));
+      if (bad) notes.push(bad);
+      if (bus) notes.push(...boundsProblems(bus, f));
+      notes.push(...overlaps(layout).map(([a, b]) => `${a.name} and ${b.name} overlap.`));
+      if (!isIdentifier(name, cpp)) notes.push(`${name} cannot be used as a name in code.`);
+
       const unitBits = layout.unit === 'byte' ? 8 : 1;
-      const frame = r.frames.find((fr) => layout.frame !== undefined && fr.label === layout.frame) ?? r.frames[0];
-      const fields = layout.fields.flatMap((lf) =>
-        codeFields(lf).map((cf): CodegenField => {
+      const members = new Set<string>();
+      const fields = layout.fields.flatMap((lf) => {
+        const entries = codeEntries(lf);
+        if (!entries.length && lf.signalId) notes.push(`${lf.name} has no code entry.`);
+        return entries.map((cf): CodegenField => {
           const s = (cf.startBit ?? lf.start * unitBits) + layout.origin;
           const len = cf.bitLength ?? lf.len * unitBits;
           const e = s + len - 1;
           const scale = cf.scale ?? 1;
           const offset = cf.offset ?? 0;
-          const unit = cf.unit ?? '';
+          const unit = comment(cf.unit ?? '');
+          if (!isIdentifier(cf.name, cpp)) notes.push(`${lf.name}: ${cf.name || '(blank)'} cannot be used as a name in code.`);
+          if (members.has(cf.name)) notes.push(`Two fields are named ${cf.name}.`);
+          members.add(cf.name);
           const note = [unit, s === e ? 'bit ' + s : 'bits ' + s + '-' + e, scale !== 1 || offset !== 0 ? scale + ' per count' : '', offset ? 'offset ' + offset : '']
             .filter((x) => x)
             .join(', ');
           // Resolve the value type even for raw structs, so its enum is still declared.
-          const valueType = typeName(cf.value, lf);
-          const type = mode === 'raw' ? typeName(cf.raw, lf) : valueType;
+          const valueType = typeName(cf.value, lf, lf.name);
+          const type = mode === 'raw' ? typeName(cf.raw, lf, lf.name) : valueType;
           return { name: cf.name, unit, start_bit: s, bit_length: len, scale, offset, type, note };
-        }),
-      );
-      return {
-        name: r.code.name ?? msg?.name ?? r.messageId,
-        icd_id: r.code.icdId ?? r.id,
-        id: r.code.id,
-        rate_hz: frame?.rateHz ?? 0,
-        bytes: r.code.bytes,
-        fields,
-      };
-    });
+        });
+      });
+      if (!fields.length) notes.push('No field has a code entry.');
+      const missing = frameSignals(project, r, f).signalIds.filter((id) => !layout.fields.some((lf) => lf.signalId === id || codeEntries(lf).some((c) => c.signalId === id)));
+      if (missing.length) notes.push(`The layout has no field for ${joinList(missing.map((id) => project.signals.find((s) => s.id === id)?.name ?? id))}.`);
 
+      for (const e of newEnums) {
+        if (!isIdentifier(e.name, cpp)) notes.push(`Enumeration ${e.name} cannot be used as a name in code.`);
+        for (const v of e.values) {
+          if (cpp ? !isIdentifier(v.name, cpp) : !/^[A-Za-z0-9_]+$/.test(v.name)) notes.push(`${e.name}: value ${v.name || '(blank)'} cannot be used as a name in code.`);
+          if (!Number.isInteger(v.value) || v.value < 0 || v.value > (cpp ? 255 : 0x7fffffff)) notes.push(`${e.name}: ${v.name} = ${v.value} does not fit the enumeration's type.`);
+        }
+        if (!e.values.length) notes.push(`${e.name} has no values.`);
+        if (new Set(e.values.map((v) => v.name)).size < e.values.length) notes.push(`${e.name} has two values with the same name.`);
+      }
+
+      // In C the ID macro is upper case, so names that differ only in case collide.
+      const own = [...newEnums.flatMap((e) => enumSymbols(e).map((x) => [x, `enumeration ${e.name}`])), ...(cpp ? [name] : [`${ident}_${name}_t`, `${ident}_${name.toUpperCase()}_ID`]).map((x) => [x, `${r.id} (${part || msgName})`])];
+      const mine = new Set<string>();
+      for (const [x] of own) {
+        const other = symbols.get(x) ?? (mine.has(x) ? 'this same frame' : undefined);
+        if (other) notes.push(`${x} is already declared by ${other}.`);
+        mine.add(x);
+      }
+
+      if (notes.length) { definition('blocked'); continue; }
+      own.forEach(([x, by]) => symbols.set(x, by));
+      newEnums.forEach((e) => enums.set(e.name, e));
+      definition('included');
+      messages.push({
+        name,
+        icd_id: comment(f.code.icdId ?? (r.frames.length > 1 ? f.id : r.id)),
+        id: frameAddress(bus, f)!,
+        rate_hz: f.rateHz,
+        bytes: f.code.bytes,
+        fields,
+      });
+    }
+  }
+
+  const active = definitions.filter((d) => !d.example);
   return {
-    icd: { source: 'working copy on baseline ' + project.baseline },
-    bus: { name: busName, ident },
-    language: lang,
-    enums: [...enums.values()],
-    messages,
+    context: {
+      icd: { source: 'working copy on baseline ' + project.baseline },
+      bus: { name: busName, ident },
+      language: lang,
+      enums: [...enums.values()],
+      messages,
+    },
+    definitions,
+    problems,
+    ready: !problems.length && active.length > 0 && active.every((d) => d.state === 'included') && !definitions.some((d) => d.example && d.state === 'included'),
   };
 }
 
-/** What the header leaves out for this bus, as one or more sentences. Empty when nothing. */
-export function skippedNote(project: Project, busName: string): string {
-  const rs = project.realizations.filter((r) => r.bus === busName);
-  const real = rs.filter((r) => !r.example);
-  const sentences: string[] = [];
-  const usesExample = rs.some((r) => r.example && usable(r));
-  if (usesExample) sentences.push('Uses the example layout from Messages.');
-  const lead = () => (sentences.length ? '' : 'Skipped: ');
-  const msgName = (r: Realization) => project.messages.find((m) => m.id === r.messageId)?.name ?? r.messageId;
+export const buildContext = (project: Project, busName: string, lang: CodeLanguage, mode: StructMode, options?: CodegenOptions): CodegenContext =>
+  generateHeader(project, busName, lang, mode, options).context;
 
-  const noLayout = rs.filter((r) => !usable(r)).map(msgName);
-  if (noLayout.length) sentences.push(lead() + joinList(noLayout) + (noLayout.length === 1 ? ' has' : ' have') + ' no field layout yet.');
-
-  for (const r of rs.filter(usable)) {
-    if (r.layout.frame === undefined) continue;
-    const labels = r.frames.map((f) => f.label).filter((l): l is string => !!l && l !== r.layout.frame);
-    if (labels.length) sentences.push(lead() + (labels.length === 1 ? 'label ' : 'labels ') + joinList(labels) + (labels.length === 1 ? ' has' : ' have') + ' no bit layout yet.');
-  }
-  if (!real.length) sentences.push('No messages are assigned to this link yet.');
-
-  for (const r of rs.filter(usable)) {
-    const bare = r.layout.fields.filter((f) => !codeFields(f).length).map((f) => f.name);
-    if (bare.length) sentences.push('Not in ' + (r.code.name ?? msgName(r)) + ', no code entry: ' + joinList(bare) + '.');
-  }
-  return sentences.join(' ');
+/** A comment to put above a header that is not fit to build against. Empty when it is. */
+export function headerBanner(h: GeneratedHeader): string {
+  if (h.ready) return '';
+  const lines = h.definitions.some((d) => d.example && d.state === 'included')
+    ? ['EXAMPLE PREVIEW. NOT FOR INTEGRATION.', 'Contains example layouts that are not part of the design.']
+    : ['INCOMPLETE. NOT FOR INTEGRATION.'];
+  lines.push(...h.problems);
+  const out = h.definitions.filter((d) => d.state !== 'included' && !d.example);
+  if (out.length) lines.push('Left out:', ...out.map((d) => `  ${d.title} (${d.frameId}): ${d.notes.join(' ')}`));
+  return ['/*', ...lines.map((l) => ' * ' + comment(l)), ' */', ''].join('\n');
 }

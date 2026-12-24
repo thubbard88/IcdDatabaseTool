@@ -1,6 +1,17 @@
 import type { Bus, Frame, Message, Project } from '../model/types';
 import { messageById, plural, publishersOf, realizationsOn } from './routing';
 
+/** Shortest Ethernet frame, FCS included. Shorter ones are padded on the wire. */
+export const ETHERNET_MIN_FRAME_BYTES = 64;
+
+/** What the load figure takes for granted, by protocol. */
+export const LOAD_ASSUMPTIONS: Partial<Record<Bus['protocol'], string>> = {
+  CAN: 'Assumes 11-bit identifiers and the most stuff bits a frame can need.',
+  'ARINC 429': 'Assumes the minimum gap of 4 bit times between words.',
+  Ethernet: 'Assumes untagged, unfragmented IPv4/UDP packets. Payloads under 18 bytes are padded to the 64-byte minimum frame.',
+  'RS-422': 'Assumes one start bit, 8 data bits and one stop bit, with no gap between bytes.',
+};
+
 /** Bits one frame occupies on the wire, including protocol overhead. */
 export function frameBits(bus: Bus, f: Frame): number {
   const n = f.payloadBytes ?? 0;
@@ -12,8 +23,9 @@ export function frameBits(bus: Bus, f: Frame): number {
       // 32-bit word plus the 4-bit minimum gap.
       return 36;
     case 'Ethernet':
-      // UDP 8, IPv4 20, Ethernet 14, FCS 4, preamble 8, inter-frame gap 12.
-      return (n + 66) * 8;
+      // Untagged, unfragmented IPv4/UDP. Ethernet 14, IPv4 20, UDP 8 and FCS 4 around the
+      // payload, padded to the 64-byte minimum frame; then preamble 8 and inter-frame gap 12.
+      return 8 * (8 + Math.max(ETHERNET_MIN_FRAME_BYTES, 14 + 20 + 8 + n + 4) + 12);
     case 'RS-422':
       // Start bit, 8 data bits, stop bit.
       return n * 10;
@@ -52,7 +64,8 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
   for (const r of realizationsOn(p, bus.name)) {
     const message = messageById(p, r.messageId);
     if (!message) continue;
-    const bps = r.frames.reduce((sum, f) => sum + frameBits(bus, f) * f.rateHz, 0);
+    if (!r.frames.length) continue;
+    const bps = r.frames.reduce((sum, f) => sum + frameBits(bus, f) * Math.max(0, f.rateHz), 0);
     frames += r.frames.length;
     wordsPerSecond += r.frames.reduce((sum, f) => sum + f.rateHz, 0);
     const rates = r.frames.map((f) => f.rateHz);
@@ -61,7 +74,7 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
     const first = r.frames[0];
     let wire = '';
     if (bus.protocol === 'ARINC 429') wire = `${plural(r.frames.length, 'label')}, 32 bits each`;
-    else if (bus.protocol === 'Ethernet') wire = `${first.payloadBytes}-byte payload, ${frameBits(bus, first) / 8} on wire`;
+    else if (bus.protocol === 'Ethernet') wire = `${first.payloadBytes ?? 0}-byte payload, ${frameBits(bus, first) / 8} on wire`;
     else wire = `${plural(first.payloadBytes ?? 0, 'byte')}, ${frameBits(bus, first)} bits`;
     rows.push({
       message,

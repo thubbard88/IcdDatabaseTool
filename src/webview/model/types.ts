@@ -65,7 +65,6 @@ export interface Message {
   name: string;
   subsystemId: string;
   description?: string;
-  status?: 'Modified' | 'Added';
   signalIds: string[];
   requirements: Requirement[];
 }
@@ -143,6 +142,8 @@ export interface CodeField {
   /** Bit position and length, when they differ from the layout field. */
   startBit?: number;
   bitLength?: number;
+  /** The signal this entry carries, when one layout field packs several. */
+  signalId?: string;
 }
 
 export interface LayoutField {
@@ -171,18 +172,28 @@ export interface Layout {
   colLeft: string;
   colRight: string;
   tickNote: string;
-  /** The frame or label the layout describes, when a realization has several. */
-  frame?: string;
   fields: LayoutField[];
 }
 
 /** One frame, word or datagram as sent on the wire. */
 export interface Frame {
-  /** A429 label, or empty for a single-frame realization. */
+  /** Unique and never reused: ICD-PHY-0301-F1. */
+  id: string;
+  /** A429 label, or a short name when a realization has several frames. */
   label?: string;
+  /** Identifier on the wire, as a C integer: 0x18F, 0206. Absent until one is chosen. */
+  address?: string;
   rateHz: number;
   payloadBytes?: number;
+  /** Signals it carries. May be left out when it is the only frame: it then carries the whole message. */
   signalIds?: string[];
+  layout?: Layout;
+  /** How the frame appears in generated code. */
+  code?: { name?: string; bytes: number; icdId?: string };
+  /** Arbitration order on the bus, lowest first. On CAN the address is used when this is absent. */
+  priority?: number;
+  /** How late a frame can be queued after its period starts. */
+  jitterMs?: number;
 }
 
 /** One physical definition of a message on one bus. */
@@ -196,8 +207,8 @@ export interface Realization {
   rateNote?: string;
   note?: string;
   frames: Frame[];
-  layout?: Layout;
-  code?: { name?: string; id: string; bytes: number; icdId?: string };
+  /** A layout from an earlier version that could not be matched to a frame. */
+  unassignedLayout?: Layout;
 }
 
 export interface SoftwareMapping {
@@ -253,47 +264,28 @@ export interface ConnectorType {
   list?: string[];
 }
 
-export interface DiffRow {
-  item: string;
-  ref: string;
-  field: string;
-  before: string;
-  after: string;
+/** One value that changed, by item key and field path. See lib/diff.ts. */
+export interface FieldChange {
+  path: string[];
+  before?: unknown;
+  after?: unknown;
+  prev?: string;
 }
 
-export interface PendingChange {
-  item: string;
-  id: string;
-  kind: 'modified' | 'added';
-  summary: string;
-  rows: DiffRow[];
-  impact?: { update: string[]; notAffected: string[]; requirements: string[]; warning?: string };
-}
-
+/** A commit. Newest first in the project's history. */
 export interface Revision {
   rev: string;
   message: string;
   author?: string;
   date?: string;
+  /** Change request the commit answers. */
+  request?: string;
+  /** Exactly what it changed. Absent on revisions recorded before this was kept. */
+  changes?: FieldChange[];
 }
 
-export interface Baseline {
-  label: string;
-  state: 'Released' | 'Superseded';
-  date?: string;
-}
-
-export interface CompareRow {
-  name: string;
-  id: string;
-  change: 'Added' | 'Retired' | 'Modified';
-  meaning: string;
-}
-
-export interface Project {
-  baselineLabel: string;
-  baseline: string;
-  nextRelease: string;
+/** The parts of a project that make up the design, as opposed to its bookkeeping. */
+export interface Design {
   signals: Signal[];
   subsystems: Subsystem[];
   messages: Message[];
@@ -306,12 +298,36 @@ export interface Project {
   discreteLinks: DiscreteLink[];
   connectors: Connector[];
   connectorTypes: ConnectorType[];
-  changes: PendingChange[];
+  /** Sampling methods this project adds to the standard ones. */
+  samplingMethods?: SamplingMethod[];
+}
+
+/** A released, frozen copy of the committed design. */
+export interface Baseline {
+  label: string;
+  state: 'Released' | 'Superseded';
+  date?: string;
+  /** Unique identity of this release: label, revision and checksum of its content. */
+  id?: string;
+  /** Revision it was made from. */
+  revision?: string;
+  actor?: string;
+  checksum?: string;
+  /** Version of the tool that made it. */
+  generator?: string;
+  validation?: { errors: number; warnings: number; unassessed?: number };
+  /** Absent on baselines recorded before snapshots were kept; those cannot be exported. */
+  snapshot?: Design;
+}
+
+export interface Project extends Design {
+  baselineLabel: string;
+  baseline: string;
+  nextRelease: string;
+  /** The design as last committed. Pending changes are the difference from it. */
+  committed: Design;
   commitDraft: string;
   history: Revision[];
   baselines: Baseline[];
   approvals: string[];
-  compare: CompareRow[];
-  /** Sampling methods this project adds to the standard ones. */
-  samplingMethods?: SamplingMethod[];
 }
