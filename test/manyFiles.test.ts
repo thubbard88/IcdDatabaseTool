@@ -19,6 +19,7 @@ vi.mock('node:fs/promises', async (original) => {
   return {
     ...fs,
     readFile: async (file: string, how: 'utf8') => { note('read', file); return fs.readFile(file, how); },
+    rm: async (file: string, how: object) => { note('rm', file); return fs.rm(file, how); },
     rename: async (a: string, b: string) => { note('rename', b); return fs.rename(a, b); },
     open: async (file: string, flags: string | number) => {
       const h = await fs.open(file, flags);
@@ -66,17 +67,26 @@ describe('reading', () => {
 
 describe.runIf(process.platform === 'darwin')('writing on a Mac', () => {
   const convert = async () => { const r = jsonRepository(dir); const { revision, project } = (await r.load())!; disk.did = []; return r.save(edit(project, 0, 'ours'), revision); };
-  it('has the disk keep all texts before the first file takes its place, with one flush', async () => {
+  it('has the disk keep all texts before the first file takes its place, with one flush, and all of it before the journal goes', async () => {
     writeFolder(dir, format2(old));
     await convert();
     const journal = disk.did.findIndex((x) => x.startsWith('rename') && x.endsWith('.icd-journal.json'));
     const did = disk.did.slice(journal + 1).filter((x) => !x.startsWith('read'));
     const at = (what: string) => did.flatMap((x, i) => (x.startsWith(what) ? [i] : []));
-    expect(at('sync')).toHaveLength(1);
+    // The journal, the texts, and which files there are.
+    expect(at('sync')).toHaveLength(3);
+    const [first, texts, last] = at('sync');
+    expect([did[first], did[last]]).toEqual([`sync ${dir}`, `sync ${dir}`]);
+    expect(at('rm').length).toBeGreaterThan(2);
+    const gone = did.findIndex((x) => x.startsWith('rm') && x.endsWith('.icd-journal.json'));
+    expect(last).toBeLessThan(gone);
+    expect(Math.max(...at('rename'), ...at('rm').filter((i) => i < gone))).toBeLessThan(last);
+    expect(first).toBeLessThan(Math.min(...at('write')));
+    expect(gone).toBeGreaterThan(0);
     expect(at('write').length).toBe(at('rename').length);
     expect(at('write').length).toBeGreaterThan(20);
-    expect(Math.max(...at('write'))).toBeLessThan(at('sync')[0]);
-    expect(at('sync')[0]).toBeLessThan(Math.min(...at('rename')));
+    expect(Math.max(...at('write'))).toBeLessThan(texts);
+    expect(texts).toBeLessThan(Math.min(...at('rename')));
   });
   it.each(['write', 'sync', 'rename'])('goes back when a file cannot be written: %s', async (what) => {
     writeFolder(dir, format2(old));
@@ -84,7 +94,7 @@ describe.runIf(process.platform === 'darwin')('writing on a Mac', () => {
     let n = 0;
     let failed = false;
     let journals = 0;
-    disk.fail = (did, file) => { if (did === 'rename' && file.endsWith('.icd-journal.json')) journals += 1; if (!failed && journals === 1 && did === what && !file.endsWith('.icd-journal.json') && (what === 'sync' || ++n === 9)) { failed = true; throw new Error('disk full'); } };
+    disk.fail = (did, file) => { if (did === 'rename' && file.endsWith('.icd-journal.json')) journals += 1; if (!failed && journals === 1 && did === what && !file.endsWith('.icd-journal.json') && (what === 'sync' ? file.includes('.icd-tmp') : ++n === 9)) { failed = true; throw new Error('disk full'); } };
     await expect(convert()).rejects.toThrow(/\.json could not be written: disk full\. The stored files are as they were/);
     expect(readFolder(dir)).toEqual(before);
   });
@@ -99,5 +109,30 @@ describe.runIf(process.platform === 'darwin')('writing on a Mac', () => {
     await r.save(edit(project, 0, 'Renamed'), revision);
     expect(lstatSync(join(dir, 'signals.json')).isSymbolicLink()).toBe(true);
     expect(readFileSync(join(dir, '.elsewhere/s.json'), 'utf8')).toContain('Renamed');
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('before the journal is taken away', () => {
+  it('the disk has been told which files there are, also when one is only removed', async () => {
+    writeFolder(dir, toFiles(old));
+    const r = jsonRepository(dir);
+    const { revision, project } = (await r.load())!;
+    disk.did = [];
+    await r.save({ ...project, devices: project.devices.slice(0, -1) }, revision);
+    const did = disk.did.filter((x) => !x.startsWith('read'));
+    const gone = did.findIndex((x) => x.startsWith('rm') && x.endsWith('.icd-journal.json'));
+    const changed = did.flatMap((x, i) => (i < gone && /^(rename|rm) /.test(x) ? [i] : []));
+    expect(did[changed.at(-1)!]).toMatch(/^rm .*devices/);
+    expect(did.slice(changed.at(-1), gone)).toContain(`sync ${dir}`);
+  });
+  it('a disk that fails then leads back to the old state', async () => {
+    writeFolder(dir, toFiles(old));
+    const before = readFolder(dir);
+    const r = jsonRepository(dir);
+    const { revision, project } = (await r.load())!;
+    let n = 0;
+    disk.fail = (what, file) => { if (what === 'sync' && file === dir && ++n === 2) throw new Error('disk error'); };
+    await expect(r.save(edit(project, 0, 'ours'), revision)).rejects.toThrow('The folder could not be written: disk error. The stored files are as they were.');
+    expect(readFolder(dir)).toEqual(before);
   });
 });

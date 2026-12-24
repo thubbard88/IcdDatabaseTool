@@ -394,6 +394,23 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     else await this.replace(this.at(name), text);
   }
 
+  /**
+   * Has the disk keep which files are in these folders, new, replaced or removed. On a Mac one flush is for the whole
+   * disk. Windows has no such call for a folder, and keeps the order of these changes on its own.
+   */
+  private async keep(folders: Iterable<string>): Promise<void> {
+    if (process.platform === 'win32') return;
+    await each(process.platform === 'darwin' ? [''] : [...folders], async (folder) => {
+      try {
+        const handle = await fs.open(folder ? this.at(folder) : this.folder, 'r');
+        try { await handle.sync(); } finally { await handle.close(); }
+      } catch (e) {
+        // Gone with its last file, or on a file system that cannot do it.
+        if (!['ENOENT', 'EINVAL', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EPERM', 'EACCES', 'EBADF', 'EISDIR'].includes(code(e) ?? '')) throw e;
+      }
+    });
+  }
+
   private async putTogether(files: [name: string, text: string][], on: (name: string) => void, did: () => void): Promise<void> {
     const real = await fs.realpath(this.folder);
     const own: [string, string][] = [];
@@ -413,7 +430,10 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     files.forEach(did);
   }
 
-  /** Brings the files to one side of a journal. New ones first, so that nothing is gone before what takes its place is there. */
+  /**
+   * Brings the files to one side of a journal. New ones first, so that nothing is gone before what takes its place is there.
+   * The disk holds the journal before the first change, and all changes before this ends and the journal is taken away.
+   */
   private async putAll({ files }: Journal, direction: Journal['direction'], on: (name: string) => void = () => {}, progress?: Progress): Promise<void> {
     let done = 0;
     const texts = Object.entries(files).map(([name, f]) => [name, direction === 'back' ? f.before : f.after] as const);
@@ -428,12 +448,15 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         throw e;
       }
     };
+    const above = (folder: string): string[] => (folder ? [folder, ...above(folder.slice(0, Math.max(0, folder.lastIndexOf('/'))))] : []);
+    await this.keep(['']);
     for (const folder of folders(put)) await patiently(() => fs.mkdir(this.at(folder), { recursive: true }));
     if (this.options.replace || process.platform !== 'darwin') await each(put, one);
     else for (let i = 0; i < put.length; i += TOGETHER) await this.putTogether(put.slice(i, i + TOGETHER) as [string, string][], on, () => progress?.(++done, texts.length));
     await each(gone, one);
     // Only when nothing else is in it.
     for (const folder of folders(gone)) for (let at = folder; at; at = at.slice(0, Math.max(0, at.lastIndexOf('/')))) await patiently(() => fs.rmdir(this.at(at))).catch(() => {});
+    await this.keep(new Set(['', ...[...folders(texts)].flatMap(above)]));
   }
 
   /**
