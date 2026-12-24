@@ -4,8 +4,20 @@
  * name is taken, and Checks reports names that came in some other way.
  */
 
-const C_KEYWORDS = ['auto', 'break', 'case', 'char', 'const', 'continue', 'default', 'do', 'double', 'else', 'enum', 'extern', 'float', 'for', 'goto', 'if', 'inline', 'int', 'long', 'register', 'restrict', 'return', 'short', 'signed', 'sizeof', 'static', 'struct', 'switch', 'typedef', 'union', 'unsigned', 'void', 'volatile', 'while', 'bool', 'true', 'false'];
-const CPP_KEYWORDS = ['alignas', 'alignof', 'and', 'asm', 'catch', 'class', 'compl', 'concept', 'constexpr', 'decltype', 'delete', 'explicit', 'export', 'friend', 'mutable', 'namespace', 'new', 'noexcept', 'not', 'nullptr', 'operator', 'or', 'private', 'protected', 'public', 'requires', 'template', 'this', 'throw', 'try', 'typeid', 'typename', 'using', 'virtual', 'xor', 'static_assert', 'thread_local', 'kId'];
+/** Keywords of C11 and those C23 adds, so that a header does not stop compiling with a newer compiler. */
+const C_KEYWORDS = new Set(`
+  auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while
+  _Alignas _Alignof _Atomic _Bool _Complex _Generic _Imaginary _Noreturn _Static_assert _Thread_local
+  alignas alignof bool constexpr false nullptr static_assert thread_local true typeof typeof_unqual _BitInt _Decimal128 _Decimal32 _Decimal64
+`.trim().split(/\s+/));
+/** Keywords of C++ up to C++26, the operators that are spelled as words, and the constant the header puts in every struct. */
+const CPP_KEYWORDS = new Set(`
+  asm auto bool break case catch char char8_t char16_t char32_t class concept const consteval constexpr constinit const_cast continue contract_assert co_await co_return co_yield decltype default delete do double dynamic_cast
+  else enum explicit export extern false float for friend goto if inline int long mutable namespace new noexcept nullptr operator private protected public register reinterpret_cast requires return
+  short signed sizeof static static_assert static_cast struct switch template this thread_local throw true try typedef typeid typename union unsigned using virtual void volatile wchar_t while alignas alignof
+  and and_eq bitand bitor compl not not_eq or or_eq xor xor_eq
+  kId
+`.trim().split(/\s+/));
 
 /** A value of an enumeration stands behind a prefix in C, but on its own in C++. Everything else stands on its own in both. */
 export type NameUse = 'symbol' | 'value';
@@ -16,8 +28,8 @@ export function refusedName(name: string, cpp: boolean, use: NameUse = 'symbol')
   if (!/^[A-Za-z0-9_]+$/.test(name)) return 'it may only hold the letters A to Z, digits and underscores';
   if (use === 'value' && !cpp) return undefined;
   if (/^[0-9]/.test(name)) return 'it starts with a digit';
-  if (C_KEYWORDS.includes(name)) return 'it is a reserved word in C';
-  if (cpp && CPP_KEYWORDS.includes(name)) return 'it is a reserved word in the C++ header';
+  if (C_KEYWORDS.has(name)) return 'it is a reserved word in C';
+  if (cpp && CPP_KEYWORDS.has(name)) return 'it is a reserved word in the C++ header';
   return undefined;
 }
 
