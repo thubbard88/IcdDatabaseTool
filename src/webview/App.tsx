@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { Header } from './components/Header';
+import { SaveBar } from './components/SaveBar';
 import type { ScreenId } from './lib/checks';
 import { useRoute } from './lib/router';
 import { ProjectProvider } from './model/store';
@@ -36,6 +37,7 @@ export function Shell() {
   return (
     <div className="app">
       <Header route={route} />
+      <SaveBar />
       <Screen param={route.param} />
     </div>
   );

@@ -35,9 +35,10 @@ function Chevron({ open }: { open: boolean }) {
 }
 
 function Sidebar({ selectedId, onPick }: { selectedId?: string; onPick: (id: string) => void }) {
-  const { project: p, update } = useProject();
-  const toggle = (id: string) =>
-    update((q) => ({ ...q, subsystems: q.subsystems.map((s) => (s.id === id ? { ...s, collapsed: !s.collapsed } : s)) }));
+  const { project: p } = useProject();
+  // Folding the tree is a view preference, not an edit: it starts from the project's default and is not saved.
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
+  const toggle = (id: string) => setFolded((f) => ({ ...f, [id]: !(f[id] ?? !!p.subsystems.find((s) => s.id === id)?.collapsed) }));
   return (
     <nav className="msg-side" aria-label="Project tree">
       <div className="msg-grp">Devices</div>
@@ -49,7 +50,7 @@ function Sidebar({ selectedId, onPick }: { selectedId?: string; onPick: (id: str
       <div className="msg-grp">Logical messages</div>
       {p.subsystems.map((s) => {
         const msgs = p.messages.filter((m) => m.subsystemId === s.id);
-        const open = !s.collapsed;
+        const open = !(folded[s.id] ?? !!s.collapsed);
         return (
           <div key={s.id}>
             <button type="button" className="msg-tree sub" aria-expanded={open} onClick={() => toggle(s.id)}>

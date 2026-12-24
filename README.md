@@ -11,7 +11,7 @@ npm install
 npm run package
 ```
 
-This writes `icd-workbench-0.0.7.vsix`. In VS Code or Positron, run **Extensions: Install from VSIX...** and pick that file, then click the **ICD Workbench** icon in the activity bar on the left. Its side bar lists the screens and the project's messages, devices, buses and signals; selecting one opens it. The status bar button and **ICD Workbench: Open** in the Command Palette open the workbench too.
+This writes `icd-workbench-0.0.8.vsix`. In VS Code or Positron, run **Extensions: Install from VSIX...** and pick that file, then click the **ICD Workbench** icon in the activity bar on the left. Its side bar lists the screens and the project's messages, devices, buses and signals; selecting one opens it. The status bar button and **ICD Workbench: Open** in the Command Palette open the workbench too.
 
 ## Develop it
 
@@ -41,7 +41,7 @@ The ICD data is separate from this extension and does not belong in this reposit
 - Setting `icdWorkbench.dataFolder`: an absolute path (`~` is your home folder), or a path relative to the open workspace folder. The default is `icd` in the workspace.
 - Command **ICD Workbench: Choose Data Folder** sets it with a folder picker.
 
-The data is stored as JSON files, one per collection (`signals.json`, `messages.json`, `buses.json`, ...), so Git tracks history and diffs. Nothing is written until the first edit; until then the built-in sample project is shown. Files changed on disk, by a script or a checkout, are reloaded.
+The data is stored as JSON files, one per collection (`signals.json`, `messages.json`, `buses.json`, ...), so Git tracks history and diffs. Edits on every screen go into a working copy and are written only when you press **Save** in the bar under the header; **Undo** steps back one edit and **Cancel** returns to what was last saved. Until the first save the built-in sample project is shown. Files changed on disk, by a script or a checkout, are reloaded.
 
 To get a folder of example data to try: `npm run sample-data -- <folder>`.
 

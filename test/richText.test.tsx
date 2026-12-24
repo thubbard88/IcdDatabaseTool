@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { Shell } from '../src/webview/App';
@@ -84,7 +84,7 @@ describe('signal description', () => {
     const text = 'Rate of change of airspeed.\n\n$$\\dot{V}_c = \\frac{dV_c}{dt}$$';
     fireEvent.change(screen.getByLabelText('Description of [Airspeed Rate]'), { target: { value: text } });
     expect(container.querySelector('.rich-equation .mfrac')).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Save description' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
     expect(current.signals.find((s) => s.id === 'ICD-SIG-0621')!.description).toBe(text);
     expect(fromFiles(toFiles(current))).toEqual(current);
@@ -95,11 +95,11 @@ describe('signal description', () => {
     open('ICD-SIG-0613');
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.change(screen.getByLabelText('Description of [Mach]'), { target: { value: 'changed' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(within(screen.getByRole('heading', { name: 'Description' }).closest('section')!).getByRole('button', { name: 'Cancel' }));
     expect(current.signals.find((s) => s.id === 'ICD-SIG-0613')!.description).toMatch(/^Ratio of true airspeed/);
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.change(screen.getByLabelText('Description of [Mach]'), { target: { value: '   ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save description' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect('description' in current.signals.find((s) => s.id === 'ICD-SIG-0613')!).toBe(false);
   });
 

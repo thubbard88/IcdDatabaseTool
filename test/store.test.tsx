@@ -11,12 +11,17 @@ async function mount() {
   vi.resetModules();
   const { ProjectProvider, useProject } = await import('../src/webview/model/store');
   function Probe() {
-    const { project, source, update } = useProject();
+    const { project, source, update, save, cancel, undo, dirty, notice } = useProject();
     return (
       <div>
         <p data-testid="label">{project.baselineLabel}</p>
         <p data-testid="source">{source.folder ?? 'none'} {String(source.stored)}</p>
-        <button onClick={() => update((p) => ({ ...p, baselineLabel: 'edited' }))}>edit</button>
+        <p data-testid="dirty">{String(dirty)}</p>
+        <p data-testid="notice">{notice ?? ''}</p>
+        <button onClick={() => update((p) => ({ ...p, baselineLabel: p.baselineLabel + '!' }))}>edit</button>
+        <button onClick={save}>save</button>
+        <button onClick={cancel}>cancel</button>
+        <button onClick={undo}>undo</button>
       </div>
     );
   }
@@ -43,27 +48,67 @@ describe('store inside the extension', () => {
     expect(screen.getByTestId('source').textContent).toBe('/data/icd true');
   });
 
-  it('does not save what it just loaded, and saves an edit once', async () => {
-    await mount();
-    fromHost({ type: 'project', project: sampleProject(), folder: '/data/icd' });
-    act(() => { vi.advanceTimersByTime(2000); });
-    expect(posted.filter((m) => m.type === 'save')).toEqual([]);
+  const click = (name: string) => act(() => { screen.getByText(name).click(); });
+  const saves = () => posted.filter((m) => m.type === 'save');
+  const label = () => screen.getByTestId('label').textContent;
 
-    act(() => { screen.getByText('edit').click(); });
-    act(() => { vi.advanceTimersByTime(2000); });
-    const saves = posted.filter((m) => m.type === 'save');
-    expect(saves).toHaveLength(1);
-    expect(saves[0].type === 'save' && saves[0].project.baselineLabel).toBe('edited');
+  it('writes nothing until Save, then writes the working copy once', async () => {
+    await mount();
+    fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: 'x' }, folder: '/data/icd' });
+    click('edit');
+    click('edit');
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(saves()).toEqual([]);
+    expect(screen.getByTestId('dirty').textContent).toBe('true');
+    click('save');
+    expect(saves()).toHaveLength(1);
+    const sent = saves()[0];
+    expect(sent.type === 'save' && sent.project.baselineLabel).toBe('x!!');
+    expect(screen.getByTestId('dirty').textContent).toBe('false');
+    click('save');
+    expect(saves()).toHaveLength(1);
+  });
+
+  it('undoes one edit at a time and cancels back to what was saved', async () => {
+    await mount();
+    fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: 'x' }, folder: '/data/icd' });
+    click('edit');
+    click('edit');
+    click('undo');
+    expect(label()).toBe('x!');
+    click('undo');
+    expect(label()).toBe('x');
+    expect(screen.getByTestId('dirty').textContent).toBe('false');
+    click('edit');
+    click('save');
+    click('edit');
+    click('edit');
+    click('cancel');
+    expect(label()).toBe('x!');
+    expect(saves()).toHaveLength(1);
   });
 
   it('starts from the sample when the folder is empty and marks it stored after the first save', async () => {
     await mount();
     fromHost({ type: 'project', folder: '/data/icd' });
-    expect(screen.getByTestId('label').textContent).toBe(sampleProject().baselineLabel);
+    expect(label()).toBe(sampleProject().baselineLabel);
     expect(screen.getByTestId('source').textContent).toBe('/data/icd false');
-    act(() => { screen.getByText('edit').click(); });
-    act(() => { vi.advanceTimersByTime(2000); });
+    click('edit');
+    expect(screen.getByTestId('source').textContent).toBe('/data/icd false');
+    click('save');
     expect(screen.getByTestId('source').textContent).toBe('/data/icd true');
+  });
+
+  it('keeps unsaved edits when the files change on disk, and Cancel loads the new files', async () => {
+    await mount();
+    fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: 'x' }, folder: '/data/icd' });
+    click('edit');
+    fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: 'disk' }, folder: '/data/icd' });
+    expect(label()).toBe('x!');
+    expect(screen.getByTestId('notice').textContent).toMatch(/changed while you have unsaved edits/);
+    click('cancel');
+    expect(label()).toBe('disk');
+    expect(screen.getByTestId('notice').textContent).toBe('');
   });
 
   it('shows a reload from the host without saving it back', async () => {

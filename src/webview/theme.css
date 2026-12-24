@@ -123,3 +123,9 @@ textarea { width: 100%; resize: vertical; }
 .rich p + p, .rich p + .rich-equation, .rich .rich-equation + p { margin-top: 10px; }
 .rich .rich-equation { overflow-x: auto; padding: 4px 0; }
 .rich .katex { font-size: 1.1em; }
+
+/* Undo / Cancel / Save, on every screen */
+.savebar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 6px 20px; background: var(--sidebar); border-bottom: 1px solid var(--line); font-size: 13px; }
+.savebar.dirty { border-bottom-color: var(--warn); }
+.savebar .spacer { flex: 1 1 0; }
+.savebar .btn { min-height: 30px; padding: 4px 12px; }

@@ -191,19 +191,19 @@ describe('Signals screen', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Map variables' }));
     fireEvent.change(screen.getByLabelText('Software variable for [Mach] in FCC-B'), { target: { value: 'adc_b.mach' } });
     fireEvent.change(screen.getByLabelText('Simulation signal for [Mach] in FCC-B'), { target: { value: 'sim/adc1/mach' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
     expect(within(panel).getByText('1 of 4 devices mapped')).toBeTruthy();
     expect(within(panel).getByRole('link', { name: 'adc_b.mach' })).toBeTruthy();
     expect(within(panel).getByText('sim/adc1/mach')).toBeTruthy();
     // Clearing the row unmaps it; Cancel changes nothing.
     fireEvent.click(within(panel).getByRole('button', { name: 'Map variables' }));
     fireEvent.change(screen.getByLabelText('Software variable for [Mach] in FCC-B'), { target: { value: 'x' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Cancel' }));
     expect(within(panel).getByRole('link', { name: 'adc_b.mach' })).toBeTruthy();
     fireEvent.click(within(panel).getByRole('button', { name: 'Map variables' }));
     fireEvent.change(screen.getByLabelText('Software variable for [Mach] in FCC-B'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Simulation signal for [Mach] in FCC-B'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
     expect(within(panel).getByText('0 of 4 devices mapped')).toBeTruthy();
   });
 });

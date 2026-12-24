@@ -371,7 +371,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
       )}
       {draft && (
         <div className="row" style={{ marginTop: 12 }}>
-          <button type="button" className="btn primary" onClick={save}>Save mapping</button>
+          <button type="button" className="btn primary" onClick={save}>Apply</button>
           <button type="button" className="btn" onClick={() => setDraft(undefined)}>Cancel</button>
           <span className="muted" style={{ fontSize: 13 }}>Clear every box in a row to unmap that device.</span>
         </div>
@@ -421,7 +421,7 @@ function Description({ signal }: { signal: Signal }) {
             </div>
           </div>
           <div className="row">
-            <button type="button" className="btn primary" onClick={save}>Save description</button>
+            <button type="button" className="btn primary" onClick={save}>Apply</button>
             <button type="button" className="btn" onClick={() => setDraft(undefined)}>Cancel</button>
           </div>
         </div>
