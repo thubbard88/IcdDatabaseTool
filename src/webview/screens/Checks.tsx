@@ -176,13 +176,13 @@ export function Checks({ param, target }: ScreenProps) {
         <div><dt>Open warnings{total.reopened > 0 ? `, ${total.reopened} reopened` : ''}</dt><dd className={total.warnings ? 'warn' : 'ok'}>{total.warnings}</dd></div>
         <div><dt>Accepted warnings</dt><dd>{total.accepted}</dd></div>
       </dl>
-      <div className={`row${note || outdated ? ' callout' : ''}`}>
-        <p role="status">{note}</p>
-        {outdated && <button type="button" className="btn" onClick={recheck}>Recheck</button>}
-      </div>
       <Columns
         main={
           <Panel title={<span data-review="heading" tabIndex={-1}>Open</span>} note={narrowed ? `Only ${message.name}. ${sorted.open.length - inScope.length} more elsewhere in the project.` : 'Whole project'}>
+            <div className={`row${note || outdated ? ' callout' : ''}`} style={note || outdated ? { marginBottom: 10 } : undefined}>
+              <p role="status">{note}</p>
+              {outdated && <button type="button" className="btn" onClick={recheck}>Recheck</button>}
+            </div>
             <div className="row" style={{ marginBottom: 10, gap: '8px 20px' }}>
               <div className="chips" role="group" aria-label="Filter findings">
                 {FILTERS.map((x) => <Chip key={x.value} pressed={filter === x.value} onClick={() => show({ filter: x.value })}>{x.label} {ofLevel(inScope, x.value).length}</Chip>)}
@@ -197,7 +197,7 @@ export function Checks({ param, target }: ScreenProps) {
               <FindingList
                 project={project} shown={shown} selected={selected?.id} earlier={earlier} isReviewed={isReviewed} onSelect={select} onLeave={leave}
                 onChoose={(f) => { change({ selected: f.id }); focusOn.current = { name: `target:${f.id}:0`, reveal: true }; }}
-                accepting={accepting} onAccept={setAccepting}
+                accepting={accepting} onAccept={(id) => { change({ selected: id }); setAccepting(id); }}
                 acceptForm={(f) => (
                   <AcceptForm
                     finding={f} user={source.user ?? ''} onAccept={(reason, reviewer) => accept(f, reason, reviewer)}
