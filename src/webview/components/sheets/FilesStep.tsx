@@ -49,7 +49,7 @@ export function FilesStep({ draft, edit, problems }: StepProps) {
           )}
         </Panel>
         <Panel title="To start from an empty workbook">
-          <p>The template has every sheet and column, and explains each of them.</p>
+          <p>The template has the sheets and columns, and explains each of them. For message definitions that LRUs share, and interfaces, begin with an export of a project that has them.</p>
           <div className="as-gap"><SaveTemplate /></div>
         </Panel>
       </div>
