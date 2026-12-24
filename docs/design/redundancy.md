@@ -478,7 +478,7 @@ The present form derives from the new one. This allows a way with less risk:
 2. Everything that *writes* goes through one set of functions, such as `setPublisher`, `subscribe`, `editDefinition`, `setAddress`. They change what is stored.
 3. Saving compares the two. If somebody changed the derived form directly, it refuses. In the trial this found a fault in the trial's own script.
 
-The derived `roles` and frames are read-only types, so the compiler finds the writers that are left.
+The derived `roles` and frames are read-only types, so the compiler finds the writers that are left. Step 3 has done this, see "The one door" in section 8.
 
 ## 8. The work
 
@@ -612,6 +612,53 @@ Nobody can make a second instance of a definition before step 6. So steps 4 and 
 **In parallel:** 1 and 2, beside #53 and #101. After 5: 6, 7 and 9, and in step 7 each screen by itself. Step 4 touches storage as a whole and has to wait for format 3. Step 3 touches many files with small changes, and is best merged quickly.
 
 With step 4 the requirements draft needs new words for DM-03 to DM-11, UI-04, VA-03 and VA-04.
+
+### The one door
+
+Step 3 is `src/webview/lib/designEdits.ts`. Nothing else puts messages, roles or realizations into a project.
+
+| Function | What it does | Later served by |
+|---|---|---|
+| `publish`, `subscribe`, `unsubscribe` | Roles, cell by cell | `choosePublisher` or `publishDefinition`, `subscribe`, `unsubscribe` |
+| `connect` | Publisher and receivers of a message in a workflow | The same |
+| `unsubscribeAll` | An LRU that is removed | `removeDevice` |
+| `addDefinition`, `editDefinition` | What a message is: name, description, subsystem, signals, requirements | `addDefinition` with `publishDefinition`, `editDefinition` |
+| `removeMessage` | A message with its roles | An edit that `lib/instances/` does not have yet |
+| `transmit`, `stopTransmitting` | A message on a bus, or off it | `transmit`, and an edit that is not there yet |
+| `replaceTransmission` | A layout worked out anew | `editDefinition` |
+| `editEncoding`, `setFrame` | Frames: rate, address, layout, code, signals | `editDefinition` or `setValue` |
+| `editTransmission` | Bus, title, notes, analog channels | An edit of the transmission, not there yet |
+| `forReading` | A copy to calculate with. Never stored | Stays, on the derived form |
+
+`npm run typecheck` checks the sources a second time with `tsconfig.door.json`. There, messages, realizations and roles of a project have a type that only the door can make, and no value in them can be set. A writer that goes past is an error. `types/oneDoor.ts` holds the forms that must be refused.
+
+- It covers the sources and not the tests. Some 200 places in 78 test files put projects together by hand.
+- `push` and `sort` on one of the lists are not found. With read-only lists, some 230 places in 52 source files that only read would have to say so.
+- Opening a project, discarding changes, merging and giving out other IDs put in a whole design. They are no edits of a message, and are marked `as Project`. They belong to step 4.
+
+**Callers that cannot say whom they mean.** Those that change frames pass `'undecided'`. While a definition has one instance, both answers are the same edit, so everything here can start as an edit of the definition. The question comes up with the second instance, in step 6.
+
+| Caller | Unclear | Proposal |
+|---|---|---|
+| Frame ID or label: `setFrameAddress`, from `FrameAddress.tsx` and Fix latency | All installations or this one | The definition. "Set for ADC-L" next to it where the interface lets an LRU set its address. An ARINC 429 label is in the layout and in the code name as well, so it is always the definition |
+| Priority and jitter: `editFrame` in `frameSettings.ts`, "Clear it" in `FrameSettings.tsx` | The same | As the address and the rate they belong to |
+| Rate beside a signal: `editSent` in `deliveredEdit.ts` | The same. Format and place are the definition | The definition, or this LRU where the interface permits it. The form asks when there are several |
+| Change rate: `withFrames` in `changeRate.ts` | The same | A choice in step 2 of the workflow, for each frame. The definition is the default |
+| Timing trial: `withCandidate` in `timingCandidate.ts` | The same | This LRU where that is permitted, as the trial is about one path. Otherwise the definition, and the comparison counts every bus that changes |
+| Rates that are only tried: `withFrameRate` in `timingWhatIf.ts`, `optionsFor` in `fixLatency.ts` | The same | What the edit would do that they lead to. Never stored |
+| Remove a frame: `remove` in `removeRealization.ts` | A frame is part of the encoding. The realization it is taken from belongs to one LRU | The definition, with the preview of a shared edit. To remove the whole realization always means this LRU |
+| Lay out again: `applyAssignment` in `autoAssign.ts` | It replaces the frames of one realization, and may put one in place of several | The encoding, when only this LRU uses it. Otherwise a new encoding for this LRU, and the old one stays |
+
+These do not go by the reach, and have to be decided as well:
+
+| Caller | Unclear | Proposal |
+|---|---|---|
+| A second publisher: `setRole` and `setRoles` in `roleEdit.ts` | Today a message then has two, and an error | Offer an instance of its own (`publishDefinition`). `publishersToSettle` only holds old data |
+| A message on another bus: "Add realization" in `Messages.tsx`, `applyAssignment`, `buildAssignment` in `addSignalFrames.ts` | `transmit` brings its frames along, so it makes an encoding and a transmission at once | An encoding of the definition that fits the bus, if there is one. A new one otherwise |
+| Delete a message: `deleteMessage` in `editMessage.ts` | The instance or the definition | The instance. The definition goes with the last one, if it was never released |
+| Take a signal out: `takeOut` in `editMessage.ts` | The definition, but analog channels and mappings of single LRUs go as well | One edit of the definition that takes them out for all instances. The preview names them |
+| Replace or rename a signal: `editSignal.ts` | It reaches every definition, and a released one cannot be changed | Working revisions are changed. For a released one a new revision is offered |
+| Titles of realizations: `applyAssignment`, `emptyRealization`, `realizationTitle` | They repeat bus, address and rate as text | Made from the data when shown. Old ones stay |
 
 ### Acceptance
 
