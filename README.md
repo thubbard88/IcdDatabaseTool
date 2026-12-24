@@ -4,16 +4,18 @@ A VS Code / Positron extension for defining and checking interface control data:
 
 Requirements are in [ICD_REQUIREMENTS_DRAFT.md](ICD_REQUIREMENTS_DRAFT.md) (original notes: [ICD_GENERATION_TOOL.md](ICD_GENERATION_TOOL.md)).
 
-## Run it
+## Install it
 
 ```sh
 npm install
-npm run build
+npm run package
 ```
 
-Then press F5 in VS Code ("Run ICD Workbench extension") and run the command **ICD Workbench: Open**.
+This writes `icd-workbench-0.0.1.vsix`. In VS Code or Positron, run **Extensions: Install from VSIX...** and pick that file, then run **ICD Workbench: Open**.
 
-To work on the UI alone in a browser, with the sample project held in memory: `npm run dev`.
+## Develop it
+
+Press F5 in VS Code ("Run ICD Workbench extension") to launch a window with the extension loaded. To work on the UI alone in a browser, with the sample project held in memory: `npm run dev`.
 
 ```sh
 npm run typecheck
@@ -34,6 +36,11 @@ npm test
 
 ## Where the data lives
 
-The project is stored as JSON files in the `icd/` folder of the open workspace, one file per collection (`signals.json`, `messages.json`, `buses.json`, ...), so Git tracks history and diffs. Nothing is written until the first edit; until then the built-in sample project is shown. Files changed on disk, by a script or a checkout, are reloaded.
+The ICD data is separate from this extension and does not belong in this repository. It lives in a folder you choose, typically its own Git repository:
+
+- Setting `icdWorkbench.dataFolder`: an absolute path (`~` is your home folder), or a path relative to the open workspace folder. The default is `icd` in the workspace.
+- Command **ICD Workbench: Choose Data Folder** sets it with a folder picker.
+
+The data is stored as JSON files, one per collection (`signals.json`, `messages.json`, `buses.json`, ...), so Git tracks history and diffs. Nothing is written until the first edit; until then the built-in sample project is shown. Files changed on disk, by a script or a checkout, are reloaded.
 
 Storage sits behind `ProjectRepository` in `src/storage/repository.ts` (`load`, `save`, optional `watch`). To use a SQL database instead, implement that interface and return it from `openRepository` in `src/extension/extension.ts`.

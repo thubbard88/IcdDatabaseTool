@@ -1,19 +1,46 @@
+import * as os from 'node:os';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { ToHost, ToWebview } from '../storage/messages';
 import type { ProjectRepository } from '../storage/repository';
+import { dataFolder } from './dataFolder';
 import { JsonRepository } from './jsonRepository';
 
-/** Folder in the workspace that holds the project files. */
-const FOLDER = 'icd';
+const SETTING = 'dataFolder';
 
 /** The one place that chooses the storage backend. */
-function openRepository(workspace: vscode.Uri): ProjectRepository {
-  return new JsonRepository(vscode.Uri.joinPath(workspace, FOLDER));
+function openRepository(folder: vscode.Uri): ProjectRepository {
+  return new JsonRepository(folder);
+}
+
+function currentFolder(): vscode.Uri | undefined {
+  const setting = vscode.workspace.getConfiguration('icdWorkbench').get<string>(SETTING, 'icd');
+  const workspace = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const folder = dataFolder(setting, workspace, os.homedir());
+  return folder ? vscode.Uri.file(folder) : undefined;
 }
 
 /** Opens the ICD Workbench webview. The UI itself is the React app in src/webview. */
 export function activate(context: vscode.ExtensionContext): void {
   let panel: vscode.WebviewPanel | undefined;
+  let repository: ProjectRepository | undefined;
+  let watching: { dispose(): void } | undefined;
+
+  const send = (message: ToWebview) => void panel?.webview.postMessage(message);
+
+  /** Points storage at the configured folder and sends the webview what is there. */
+  const connect = async () => {
+    watching?.dispose();
+    const folder = currentFolder();
+    repository = folder ? openRepository(folder) : undefined;
+    watching = repository?.watch?.((project) => send({ type: 'project', project, folder: folder?.fsPath }));
+    try {
+      if (!repository) send({ type: 'error', message: 'No data folder. Run "ICD Workbench: Choose Data Folder" to save changes; until then edits are kept in memory only.' });
+      send({ type: 'project', project: await repository?.load(), folder: folder?.fsPath });
+    } catch (e) {
+      send({ type: 'error', message: (e as Error).message });
+    }
+  };
 
   context.subscriptions.push(
     vscode.commands.registerCommand('icdWorkbench.open', () => {
@@ -28,25 +55,37 @@ export function activate(context: vscode.ExtensionContext): void {
         localResourceRoots: [root],
       });
       const view = panel.webview;
-      const send = (message: ToWebview) => void view.postMessage(message);
-      const workspace = vscode.workspace.workspaceFolders?.[0]?.uri;
-      const repository = workspace ? openRepository(workspace) : undefined;
-      const watching = repository?.watch?.((project) => send({ type: 'project', project, folder: FOLDER }));
-
       view.onDidReceiveMessage(async (message: ToHost) => {
         try {
-          if (message.type === 'ready') {
-            if (!repository) send({ type: 'error', message: 'Open a folder to save changes. Edits are kept in memory only.' });
-            send({ type: 'project', project: await repository?.load(), folder: FOLDER });
-          } else if (message.type === 'save') {
-            await repository?.save(message.project);
-          }
+          if (message.type === 'ready') await connect();
+          else if (message.type === 'save') await repository?.save(message.project);
         } catch (e) {
           send({ type: 'error', message: (e as Error).message });
         }
       });
       view.html = html(view, root);
-      panel.onDidDispose(() => { watching?.dispose(); panel = undefined; }, null, context.subscriptions);
+      panel.onDidDispose(() => { watching?.dispose(); watching = undefined; repository = undefined; panel = undefined; }, null, context.subscriptions);
+    }),
+
+    vscode.commands.registerCommand('icdWorkbench.chooseDataFolder', async () => {
+      const picked = await vscode.window.showOpenDialog({
+        canSelectFiles: false, canSelectFolders: true, canSelectMany: false,
+        defaultUri: currentFolder() ?? vscode.workspace.workspaceFolders?.[0]?.uri,
+        openLabel: 'Use for ICD data',
+        title: 'Folder that holds the ICD data files',
+      });
+      if (!picked?.[0]) return;
+      const workspace = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      const chosen = picked[0].fsPath;
+      // Inside the workspace, store a relative path so the setting works for everyone who clones it.
+      const inside = workspace && (chosen === workspace || chosen.startsWith(workspace + path.sep));
+      const value = inside ? path.relative(workspace, chosen) || '.' : chosen;
+      const target = workspace ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+      await vscode.workspace.getConfiguration('icdWorkbench').update(SETTING, value, target);
+    }),
+
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (panel && e.affectsConfiguration('icdWorkbench.' + SETTING)) void connect();
     }),
   );
 }
