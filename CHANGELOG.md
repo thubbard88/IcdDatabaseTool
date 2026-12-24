@@ -1,6 +1,6 @@
 # Changes
 
-## Not released yet
+## 0.0.22
 
 - **Requirements, Changes, Timing and Messages open at once in a large project.** With 10,000 signals and 230,000 requirements, Requirements opens in about 0.3 s, where it took more than 13 s, and the others in less than 0.2 s.
 - Lists on Requirements, Changes and Timing with more than about 200 rows come a page at a time, with the number of rows and a box to go to a page. A link opens the page that has its row, and Back returns to the page you were on. Exports hold everything, as before.
