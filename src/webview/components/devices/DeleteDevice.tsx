@@ -11,6 +11,7 @@ import { Findings } from '../instances/Findings';
 import { Problems } from '../instances/Revisions';
 import '../guided/guided.css';
 import '../instances/installation.css';
+import '../logical/logical.css';
 
 /** Asks before an LRU is deleted with all that only it has: what goes, who loses a source, and what is open afterwards. Or says what something else still needs. */
 export function DeleteDevice({ view, device, onDeleted, onCancel }: { view: InstanceView; device: Device; onDeleted: () => void; onCancel: () => void }) {
@@ -32,10 +33,10 @@ export function DeleteDevice({ view, device, onDeleted, onCancel }: { view: Inst
   };
   return (
     <div
-      ref={box} className="callout warn stack" role="alertdialog" aria-labelledby="device-delete-title" aria-describedby="device-delete-text"
+      ref={box} className="callout warn edit-ask stack" role="alertdialog" aria-labelledby="device-delete-title" aria-describedby="device-delete-text"
       onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}
     >
-      <h2 id="device-delete-title">{after ? `Delete ${id}?` : `${id} cannot be deleted yet`}</h2>
+      <h3 id="device-delete-title">{after ? `Delete ${id}?` : `${id} cannot be deleted yet`}</h3>
       <div id="device-delete-text" className="stack">
         {needs.length > 0 && (
           <div className="inst-open">
@@ -68,7 +69,7 @@ const MOST = 50;
 const WHERE: Partial<Record<ScreenId, string>> = { devices: 'Open on Devices', software: 'Open on Software', messages: 'Open on Messages', buses: 'Open on Buses', signals: 'Open on Signals' };
 const Lines = ({ title, lines }: { title: string; lines: Line[] }) => lines.length > 0 && (
   <div className="inst-open">
-    <h3>{title}</h3>
+    <h4>{title}</h4>
     <ul className="edit-list">
       {lines.slice(0, MOST).map((x) => <li key={x.text}>{x.text}{x.screen && <> <Go to={x.screen} param={x.param} target={x.target}>{WHERE[x.screen]}</Go></>}</li>)}
       {lines.length > MOST && <li className="muted">And {lines.length - MOST} more.</li>}
