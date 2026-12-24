@@ -94,9 +94,9 @@ function Problems({ errors, warnings }: { errors: Finding[]; warnings: Finding[]
   if (!errors.length && !warnings.length) return <span className="ok">None</span>;
   return (
     <span title={[...errors, ...warnings].map((f) => `${f.item}: ${f.text}`).join('\n')}>
-      {errors.length > 0 && <span className="error">{plural(errors.length, 'error')}</span>}
+      {errors.length > 0 && <span className="error" style={{ whiteSpace: 'nowrap' }}>{plural(errors.length, 'error')}</span>}
       {errors.length > 0 && warnings.length > 0 && ', '}
-      {warnings.length > 0 && <span className="warn">{plural(warnings.length, 'warning')}</span>}
+      {warnings.length > 0 && <span className="warn" style={{ whiteSpace: 'nowrap' }}>{plural(warnings.length, 'warning')}</span>}
     </span>
   );
 }
