@@ -18,7 +18,7 @@ describe('Messages screen', () => {
     expect(screen.getByText('50 Hz', { selector: '.msg-stat-value' })).toBeTruthy();
     expect(screen.getByText('20 ms', { selector: '.msg-stat-value' })).toBeTruthy();
     expect(screen.getByText('Modified')).toBeTruthy();
-    expect(screen.getByText('On change')).toBeTruthy();
+    expect(within(screen.getByRole('row', { name: /ICD-SIG-0616/ })).getByText('On change')).toBeTruthy();
     expect(screen.getByText('3 signals not yet mapped')).toBeTruthy();
   });
 
