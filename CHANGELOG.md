@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- On a message, **Edit** beside each signal shows what the signal needs next to what each bus sends, says whether one meets the other, and changes either. The send rate, resolution, scaling, width and place of a signal in a frame can now be set there. A coarser or slower value than needed is allowed and reported; one that cannot hold the range is not. **Change several signals** sets one rate or latency limit on many signals at once.
 - CAN FD and FlexRay are protocols of their own, with load, delay, frame sizes, Checks and generated headers. A CAN bus with the variant CAN FD becomes a CAN FD bus when the folder is opened. Fill in its data bit rate on Buses: load and delay are not worked out without it. **Versions up to 0.0.17 refuse a folder with a CAN FD or FlexRay bus.**
 - Auto-assign fills CAN FD frames up to 64 bytes.
 - The rules of each protocol are in one place, so adding one no longer means changes all over the program.
