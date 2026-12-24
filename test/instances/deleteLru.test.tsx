@@ -57,8 +57,8 @@ describe('the review', () => {
       'Its connector J1 with 1 pin', 'Its identity, power and sampling',
     ]);
     expect(r.loses.map((x) => [x.text, x.screen, x.param])).toEqual([
-      [expect.stringMatching(/^FCC-1 no longer gets ADC-L\.AirData_Status\. Nothing else brings it that data\. These variables stay without a source: cas for [^.]*\. Clear them/), 'software', 'FCC-1'],
-      [expect.stringMatching(/^FCC-2 no longer gets ADC-L\.AirData_Status\. It still has ADC-C\.AirData_Status\. These variables stay without a source: cas_l for [^,]*\. Clear them/), 'software', 'FCC-2'],
+      [expect.stringMatching(/^FCC-1 no longer gets ADC-L\.AirData_Status\. Nothing else brings it that data\. These variables stay without a source: cas for \[[^\]]*\]\. Clear them/), 'software', 'FCC-1'],
+      [expect.stringMatching(/^FCC-2 no longer gets ADC-L\.AirData_Status\. It still has ADC-C\.AirData_Status\. These variables stay without a source: cas_l for \[[^\]]*\]\. Clear them/), 'software', 'FCC-2'],
     ]);
     expect(r.stays.map((x) => x.text)).toEqual(['The interface ADC-500 air data stays for ADC-C and ADC-R.', 'The message definition AirData_Status stays for ADC-C and ADC-R.']);
   });
@@ -160,5 +160,8 @@ describe('Delete on the page of an LRU', () => {
     await waitFor(() => expect(currentRoute()).toMatchObject({ screen: 'devices', param: s.adcs[0], target: { show: 'delete' } }));
     expect(await screen.findByRole('alertdialog', { name: 'Delete ADC-L?' })).toBeTruthy();
     expect(now.edits).toBe(0);
+    press('Keep it');
+    act(() => now.update((p) => ({ ...p, signals: [...p.signals] })));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });

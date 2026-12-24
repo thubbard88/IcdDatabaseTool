@@ -105,7 +105,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
   const rate = useRef<HTMLInputElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState<TypeDraft>();
-  const [asking, setAsking] = useState<'delete' | 'rename' | undefined>(target?.show === 'delete' ? 'delete' : undefined);
+  const [asking, setAsking] = useState<'delete' | 'rename'>();
   const ask = (what: 'delete' | 'rename') => { onDone(undefined); setAsking(asking === what ? undefined : what); };
   useEffect(() => { if (target?.show === 'delete') setAsking('delete'); }, [target]);
   // A link that names this LRU as a receiver is about how it samples what it receives.
