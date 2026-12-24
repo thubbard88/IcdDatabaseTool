@@ -176,11 +176,11 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   }
 
   /** The project in the files, with everything to tell the user in one text. */
-  private open(files: FileSet, strays: string[], warning?: string): Pick<ReadFiles, 'project'> & { warning?: string } {
-    const { project, warnings } = readFiles(files, this.layout);
+  private open(files: FileSet, strays: string[], warning?: string): Pick<ReadFiles, 'project' | 'values'> & { warning?: string } {
+    const { project, warnings, values } = readFiles(files, this.layout);
     const other = strays.length ? [`${strays.slice(0, 3).join(', ')}${strays.length > 3 ? ` and ${strays.length - 3} more` : ''} ${strays.length === 1 ? 'does' : 'do'} not have a name the workbench gives, so ${strays.length === 1 ? 'it was' : 'they were'} not read. Such a file is often a copy made by a program that keeps folders in step.`] : [];
     const said = [...(warning ? [warning] : []), ...warnings, ...other];
-    return { project, ...(said.length ? { warning: said.join(' ') } : {}) };
+    return { project, values, ...(said.length ? { warning: said.join(' ') } : {}) };
   }
 
   /**
@@ -319,12 +319,13 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     const revision = revisionOf(files);
     // First, as it says best what is wrong with files that cannot be read.
     const got = files && this.open(files, strays, warning);
-    const extras = files && extrasOf(files, this.layout);
+    const extras = files && extrasOf(files, this.layout, got?.values);
     this.known = revision;
     if (!got || !extras) return undefined;
     this.extras = extras;
     const unknown = Object.assign({}, ...Object.values(extras)) as Record<string, unknown>;
-    return { ...got, revision, ...(Object.keys(unknown).length ? { unknown } : {}) };
+    const { values: _values, ...stored } = got;
+    return { ...stored, revision, ...(Object.keys(unknown).length ? { unknown } : {}) };
   }
 
   /** Hidden files are left out: they say nothing about what the folder is for. */
@@ -413,9 +414,9 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         if (stopped) return;
         if (revision === this.known) return onFine?.(true);
         if (!files) throw new Error('The data files are gone from the folder. What is on screen has been kept.');
-        const got = this.open(files, strays, warning);
+        const { values, ...got } = this.open(files, strays, warning);
         this.known = revision;
-        this.extras = extrasOf(files, this.layout);
+        this.extras = extrasOf(files, this.layout, values);
         onChange({ ...got, revision });
       } catch (e) {
         if (!stopped) onError(e as Error);

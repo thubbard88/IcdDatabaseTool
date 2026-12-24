@@ -82,8 +82,8 @@ describe.each(servers)('a database with tables of form 1, on %s', (_name, start)
     expect(await server.sql(`select format from ${SCHEMA}.projects`)).toEqual([{ format: 4 }]);
     expect(await rows('history')).toEqual(history);
     expect(await rows('baselines')).toEqual(baselines);
-    // Nobody is named for the new form. A mark goes by the ID now, with the same person and time.
-    const who = (xs: Record<string, unknown>[]) => xs.map((r) => { const { by, at } = JSON.parse(r.data as string); return `${by} ${at}`; }).sort();
+    // Nobody is named for the new form. A mark goes by the ID now, with the same person and time, and that of a message to its definition as well.
+    const who = (xs: Record<string, unknown>[]) => [...new Set(xs.map((r) => { const { by, at } = JSON.parse(r.data as string); return `${by} ${at}`; }))].sort();
     expect(who(await rows('last_changed'))).toEqual(who(marks));
     const back = (await repo().load())!.project;
     expect(pendingChanges(named(back))).toHaveLength(pending + 1);

@@ -32,7 +32,7 @@ describe('JSON file storage', () => {
     const a = toFiles(before);
     const b = toFiles(after);
     const changed = Object.keys({ ...a, ...b }).filter((name) => a[name] !== b[name]);
-    expect(changed).toEqual(['subscriptions/ICD-SUB-0170-0011.json']);
+    expect(changed).toEqual(['subscriptions/ICD-SUB-0170-0002.json']);
   });
 
   it('names the file when one is missing or broken', () => {

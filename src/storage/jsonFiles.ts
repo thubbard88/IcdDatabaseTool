@@ -143,9 +143,18 @@ function layoutFor(files: FileSet, newest: Layout): Layout {
 /** What the files hold beside the values known here, by file name. */
 export type Extras = Record<string, Obj>;
 
-export function extrasOf(files: FileSet, newest: Layout = LAYOUT): Extras {
+/** `values` are those of the files, where they have been read already. */
+export function extrasOf(files: FileSet, newest: Layout = LAYOUT, values: ReadonlyMap<string, unknown> = new Map()): Extras {
   const out: Extras = {};
   const { places } = layoutFor(files, newest);
+  for (const p of places) {
+    if (!isRecords(p)) continue;
+    for (const name of Object.keys(heldBy(p, files))) {
+      const whole = prefixOf(p) + name;
+      const more = beside(p, name, values.get(whole) ?? parse(whole, files[whole]));
+      if (Object.keys(more).length) out[whole] = more;
+    }
+  }
   const indexes = places.flatMap((p) => (isFolder(p) && p.index ? [p.index] : []));
   for (const p of places) {
     if (!isFile(p) || p.committed || p.keys.length === 1 || files[p.file] === undefined) continue;
@@ -155,6 +164,9 @@ export function extrasOf(files: FileSet, newest: Layout = LAYOUT): Extras {
   }
   return out;
 }
+
+/** What a file of a record holds beside the record and what the workbench says of it. */
+const beside = (p: RecordsPlace, name: string, value: unknown): Obj => (isObj(value) ? Object.fromEntries(Object.entries(value).filter(([k]) => !p.known(name).includes(k))) : {});
 
 const isJson = (text: string) => {
   try {
@@ -195,8 +207,7 @@ export function ontoStored(own: FileSet, stored: FileSet | undefined, extras: Ex
     const own = recordsOf(name, layout);
     if (old !== undefined && !kept[name] && plainText(old) === text) return [name, old];
     if (own && old !== undefined && fixedAs(name, old, layout) && own.p.same(own.name, old, text)) return [name, old];
-    const beside = own && old !== undefined ? parse(name, old) : undefined;
-    const more = isObj(beside) ? Object.fromEntries(Object.entries(beside).filter(([k]) => !own!.p.known(own!.name).includes(k))) : kept[name] ?? {};
+    const more = kept[name] ?? {};
     const has = Object.keys(more).length > 0;
     const value = has ? { ...(JSON.parse(text) as Obj), ...more } : parse(name, text);
     if (old !== undefined) {
@@ -253,7 +264,7 @@ function assertOneForm(files: FileSet, layout: Layout, newest: Layout): void {
 }
 
 /** What the files hold, and what the user should know about how it was read. */
-export interface ReadFiles { project: StoredProject; warnings: string[] }
+export interface ReadFiles { project: StoredProject; warnings: string[]; values: ReadonlyMap<string, unknown> }
 
 /**
  * Reads a project from its files: parse, then the checks that every backend
@@ -361,7 +372,7 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
     const field = p.keys.length === 1 ? path : path && !path.startsWith('[') ? `${key}.${path}` : key + path;
     return field ? `${p.file} at ${field}` : p.file;
   };
-  return { project: readProject(raw, where), warnings };
+  return { project: readProject(raw, where), warnings, values };
 }
 
 export const fromFiles = (files: FileSet, newest: Layout = LAYOUT): StoredProject => readFiles(files, newest).project;
