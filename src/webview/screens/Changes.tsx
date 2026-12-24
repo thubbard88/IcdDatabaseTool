@@ -123,7 +123,7 @@ export function Changes({ param }: ScreenProps) {
               </label>
             )}
             {found.length === 0 && n > 0 && <p className="muted" style={{ padding: '4px 12px' }}>No changed item matches. All {n} are still there.</p>}
-            <Paged what="changed items" pages={pages} page={page} onPage={(x) => setTurned({ of, page: x })}>
+            <Paged searched what="changed items" pages={pages} page={page} onPage={(x) => setTurned({ of, page: x })}>
             <div role="group" aria-label="Changed items">
               {found.slice(slice.from, slice.to).map((item) => {
                 const mine = item.changes.map(changeId);

@@ -6,11 +6,13 @@ import './paged.css';
 const count = (n: number) => n.toLocaleString('en-US');
 
 /** A list with the means to turn its pages above and below it. A list of one page is shown as it is. */
-export function Paged({ what, pages, page, onPage, children }: {
+export function Paged({ what, pages, page, searched, onPage, children }: {
   /** "requirements" */
   what: string;
   pages: Slice[][];
   page: number;
+  /** There is a search above it that looks through every page. */
+  searched?: boolean;
   onPage: (page: number) => void;
   children: ReactNode;
 }) {
@@ -39,7 +41,7 @@ export function Paged({ what, pages, page, onPage, children }: {
   return (
     <div ref={box} className="paged">
       {bar('above')}
-      <p className="muted pager-note">Find in the editor sees only the page that is open. The search on this screen looks through all {what}.</p>
+      <p className="muted pager-note">Find in the editor sees only the page that is open.{searched && ` The search above looks through all ${what}.`}</p>
       {children}
       {bar('below')}
     </div>

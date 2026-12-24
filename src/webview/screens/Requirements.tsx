@@ -199,7 +199,7 @@ export function Requirements({ param, target }: ScreenProps) {
             {chip<Status>('complete', status, (x) => narrow({ status: x }), 'Complete')}
           </div>
         </div>
-        <Paged what="requirements" pages={pages} page={page} onPage={(x) => setView({ ...view, page: x })}>
+        <Paged searched what="requirements" pages={pages} page={page} onPage={(x) => setView({ ...view, page: x })}>
         <div className="scroll-x">
           <table className="t" style={{ minWidth: 980 }} aria-rowcount={starts[groups.length] - 1}>
             <thead>

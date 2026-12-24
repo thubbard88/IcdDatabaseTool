@@ -137,7 +137,7 @@ function TimingScreen({ param, target }: ScreenProps) {
             <p className="secondary" style={{ margin: '10px 0', fontSize: 13 }}>
               The delay is to the slowest receiver, which is named. The margin is the end-to-end limit minus that delay, for signals that have a limit.
             </p>
-            <Paged what="paths" pages={pages} page={page} onPage={setTurned}>
+            <Paged what="signal paths" pages={pages} page={page} onPage={setTurned}>
             <div className="scroll-x tl-scroll" tabIndex={0} role="region" aria-label="Signal paths">
               <table className="t" style={{ minWidth: 1000 }}>
                 <thead>

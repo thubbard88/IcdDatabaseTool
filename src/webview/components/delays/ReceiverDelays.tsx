@@ -109,7 +109,7 @@ export function ReceiverDelays({ delays, analog, selected, onSelect }: { delays:
             <span className="secondary">From a new value at the publisher to its use at the receiver, at its slowest. Where the signal has an end-to-end limit, limit minus delay is the margin.</span>
           </div>
           <Definitions id={id} />
-          <Paged what="paths" pages={pages} page={page} onPage={(x) => setTurned({ list, path: selected, page: x })}>
+          <Paged searched what="paths" pages={pages} page={page} onPage={(x) => setTurned({ list, path: selected, page: x })}>
           <div className="scroll-x" tabIndex={0} role="region" aria-label="Delay by receiver">
             <table className="t dl-table">
               <thead>
