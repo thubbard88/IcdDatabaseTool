@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/webview/App';
 import { endToEnd, isComplete } from '../src/webview/lib/endToEnd';
+import { fillMappings, missingMappings, suggestFor } from '../src/webview/lib/suggestMappings';
 import { catalogueRows, signalTrace } from '../src/webview/lib/signalCatalogue';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
@@ -67,5 +68,47 @@ describe('end-to-end completeness', () => {
     fireEvent.click(within(screen.getByRole('heading', { name: 'Software variables' }).closest('section')!).getByRole('button', { name: 'Apply' }));
     expect(within(panel).getByText('4 of 5 stages complete')).toBeTruthy();
     expect(within(panel).queryByText('No software variable in FCC-B.')).toBeNull();
+  });
+});
+
+describe('suggested software names', () => {
+  const p = sampleProject();
+
+  it('gives each LRU its own variable and one shared simulation signal, keeping what exists', () => {
+    const cas = suggestFor(p, 'ICD-SIG-0611');
+    expect(cas.map((x) => [x.device, x.variable])).toEqual([
+      ['ADC-1', 'adc_out.calibrated_airspeed_kt'], ['FCC-A', 'adc_in.cas_kt'], ['FCC-B', 'adc_in.calibrated_airspeed_kt'], ['EICAS', 'adc_in.calibrated_airspeed_kt'],
+    ]);
+    expect(new Set(cas.map((x) => x.simulation))).toEqual(new Set(['sim/adc1/cas_kt']));
+    expect(suggestFor(p, 'ICD-SIG-0613')[0]).toMatchObject({ variable: 'adc_out.mach', type: 'float32', simulation: 'sim/adc1/mach' });
+    expect(suggestFor(p, 'ICD-SIG-0614')).toEqual([]);
+  });
+
+  it('filling the project completes the software and simulation stages for every signal in use', () => {
+    const q = fillMappings(p);
+    expect(missingMappings(p)).toBeGreaterThan(0);
+    expect(missingMappings(q)).toBe(0);
+    for (const r of catalogueRows(q).filter((x) => x.status === 'Current')) {
+      expect(r.chain.find((x) => x.key === 'software')!.state).toBe('complete');
+      expect(r.chain.find((x) => x.key === 'simulation')!.state).toBe('complete');
+    }
+    // Existing mappings keep their variable, type and requirement.
+    expect(q.mappings.find((m) => m.device === 'FCC-A' && m.signalId === 'ICD-SIG-0611')).toMatchObject({ variable: 'adc_in.cas_kt', requirement: 'SRS-FCC-0457' });
+    expect(fillMappings(q)).toBe(q);
+    // No LRU ends up with the same variable for two signals.
+    for (const d of q.devices) {
+      const names = q.mappings.filter((m) => m.device === d.id).map((m) => m.variable);
+      expect(new Set(names).size).toBe(names.length);
+    }
+  });
+
+  it('the catalogue button fills them in the working copy', () => {
+    window.location.hash = '#/signals';
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /^Fill \d+ missing software names$/ }));
+    expect((screen.getByRole('button', { name: 'Software names complete' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Unsaved changes/)).toBeTruthy();
+    expect(screen.queryByLabelText('Software variable partly done')).toBeNull();
+    expect(screen.queryByLabelText('Simulation signal missing')).toBeNull();
   });
 });

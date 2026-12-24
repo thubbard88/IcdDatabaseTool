@@ -11,6 +11,7 @@ import {
 } from '../lib/signalCatalogue';
 import { signedMs } from '../lib/timing';
 import { useProject } from '../model/store';
+import { fillMappings, missingMappings, suggestFor } from '../lib/suggestMappings';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
 import type { Signal, SoftwareMapping } from '../model/types';
 import './signals/signals.css';
@@ -62,7 +63,8 @@ export function Signals({ param }: ScreenProps) {
 }
 
 function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; setView: (v: View) => void }) {
-  const { project } = useProject();
+  const { project, update } = useProject();
+  const unnamed = missingMappings(project);
   const groups = arrange(rows, view, groupOrder(project, view.group));
   const shown = new Set(groups.flatMap((g) => g.rows.map((r) => r.signal.id))).size;
   const count = (status: StatusFilter) => rows.filter((r) =>
@@ -80,7 +82,16 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
           <h1>Signal catalogue</h1>
           <p className="lede">Every signal, defined once and shared by every message, bus and device that uses it. A specification is fixed; changing it creates a new signal and retires the old one. Select a signal to see where it is implemented.</p>
         </div>
-        <button type="button" className="btn primary">New signal</button>
+        <div className="row">
+          <button
+            type="button" className="btn" disabled={unnamed === 0}
+            title={unnamed === 0 ? 'Every LRU has a software variable and a simulation signal for every signal it handles' : 'Proposes a name wherever one is missing. Existing names are kept. Review, then Save.'}
+            onClick={() => update((p) => fillMappings(p))}
+          >
+            {unnamed === 0 ? 'Software names complete' : `Fill ${unnamed} missing software names`}
+          </button>
+          <button type="button" className="btn primary">New signal</button>
+        </div>
       </div>
       <Panel title="Signals" note={shown === rows.length ? plural(rows.length, 'signal') : `${shown} of ${plural(rows.length, 'signal')}`}>
         <div className="sig-toolbar">
@@ -369,6 +380,16 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
     });
     setDraft(undefined);
   };
+  const { project } = useProject();
+  const suggest = () => {
+    if (!draft) return;
+    const next = { ...draft };
+    for (const g of suggestFor(project, s.id)) {
+      const d = next[g.device];
+      if (d) next[g.device] = { ...d, variable: d.variable || g.variable, type: d.type || g.type, simulation: d.simulation || g.simulation };
+    }
+    setDraft(next);
+  };
   const mapped = trace.software.filter((u) => u.mapping?.variable).length;
   const cell = (value: string | undefined, missing: ReactNode) => (value ? <span className="mono">{value}</span> : missing);
 
@@ -423,6 +444,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
         <div className="row" style={{ marginTop: 12 }}>
           <button type="button" className="btn primary" onClick={save}>Apply</button>
           <button type="button" className="btn" onClick={() => setDraft(undefined)}>Cancel</button>
+          <button type="button" className="btn" onClick={suggest} title="Fills the empty boxes only">Suggest names</button>
           <span className="muted" style={{ fontSize: 13 }}>Clear every box in a row to unmap that device.</span>
         </div>
       )}
