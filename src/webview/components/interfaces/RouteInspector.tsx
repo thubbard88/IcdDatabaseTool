@@ -1,0 +1,216 @@
+import { useMemo, useState, type ReactNode, type RefObject } from 'react';
+import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Connection, type RoutePath } from '../../lib/interfaces';
+import { portLabel, rateText } from '../../lib/ports';
+import { Go } from '../../lib/router';
+import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, receiversOn, roleOf, subscribersOf } from '../../lib/routing';
+import { marginMs, timingPaths, verdict } from '../../lib/timing';
+import { useProject } from '../../model/store';
+import type { Project } from '../../model/types';
+import { KeyValue } from '../ui';
+import { RouteChanges, StatusBadge } from './RouteChanges';
+
+/** The cell being looked at. Without a device, the message as a whole. */
+export interface Inspected {
+  messageId: string;
+  device?: string;
+  /** Realization a link pointed at, to be marked. */
+  realization?: string;
+}
+
+const FIRST = 5;
+const small = { fontSize: 13, lineHeight: 1.5 } as const;
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section style={{ ...small, marginTop: 14 }}>
+      <h3 style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+const Lines = ({ items }: { items: ReactNode[] }) => (
+  <ul style={{ margin: 0, paddingLeft: 18 }}>{items.map((x, i) => <li key={i}>{x}</li>)}</ul>
+);
+
+export function RouteInspector({ at, notes, headingRef, onSelect, onClose }: {
+  at: Inspected;
+  notes: string[];
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  onSelect: (at: Inspected) => void;
+  onClose: () => void;
+}) {
+  const { project } = useProject();
+  const message = messageById(project, at.messageId);
+  if (!message) return null;
+  const role = at.device ? roleOf(project, message.id, at.device) : '';
+  return (
+    <section className="panel" aria-labelledby="route-inspector">
+      <div className="panel-head">
+        <h2 id="route-inspector" ref={headingRef} tabIndex={-1}>{message.name}{at.device ? ` at ${at.device}` : ''}</h2>
+        <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} onClick={onClose}>Close</button>
+      </div>
+      {notes.map((n) => <p key={n} className="callout warn" style={{ marginBottom: 8 }}>{n}</p>)}
+      {role === 'S'
+        ? <Subscription key={`${message.id}/${at.device}`} messageId={message.id} receiver={at.device!} />
+        : (
+          <>
+            {at.device && role === '' && <p className="secondary" style={small}>{at.device} has no role in this message. Set one in the matrix.</p>}
+            <Sending project={project} at={at} onSelect={onSelect} />
+          </>
+        )}
+    </section>
+  );
+}
+
+/** A publisher's side, or the whole message: what it goes out on and how each subscriber fares. */
+function Sending({ project, at, onSelect }: { project: Project; at: Inspected; onSelect: (at: Inspected) => void }) {
+  const m = messageById(project, at.messageId)!;
+  const real = realizationsOf(project, m.id);
+  const pubs = publishersOf(project, m);
+  const subs = subscribersOf(project, m);
+  return (
+    <>
+      <KeyValue rows={[['Publisher', pubs.length ? list(pubs) : 'None chosen'], ...(at.device && pubs.includes(at.device) ? [['Sent on', list(carrierBuses(project, m.id, at.device)) || 'No bus'] as [string, string]] : [])]} />
+      <Part title="Realizations">
+        {real.length ? <Lines items={real.map((r) => {
+          const to = receiversOn(project, m, r.bus);
+          return (
+            <span aria-current={r.id === at.realization ? 'true' : undefined} style={r.id === at.realization ? { fontWeight: 600 } : undefined}>
+              <Go to="messages" param={m.id} target={{ realization: r.id }}>{r.id}</Go> on {r.bus}, {to.length ? `received by ${list(to)}` : 'received by nobody'}{r.id === at.realization ? ' (the one linked to)' : ''}
+            </span>
+          );
+        })} /> : <p className="muted">Not assigned to any bus yet.</p>}
+      </Part>
+      <Part title="Subscribers">
+        {subs.length ? (
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {subs.map((d) => (
+              <li key={d} className="row">
+                <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} onClick={() => onSelect({ messageId: m.id, device: d })}>{d}</button>
+                <StatusBadge status={evaluateRoute(project, m.id, d).status} />
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted">No device subscribes.</p>}
+      </Part>
+    </>
+  );
+}
+
+/** Rate and latency on one path. Kept apart from connectivity: a late message is still delivered. */
+function PathTiming({ project, path }: { project: Project; path: RoutePath }) {
+  const rates = [...new Set(project.realizations.filter((r) => path.realizationIds.includes(r.id)).flatMap((r) => r.frames.map((f) => f.rateHz)))];
+  const timed = timingPaths(project).filter((t) => path.realizationIds.includes(t.realization.id) && t.receivers.includes(path.to.device));
+  const worst = timed.reduce<(typeof timed)[number] | undefined>((a, t) => (!a || marginMs(t, true) < marginMs(a, true) ? t : a), undefined);
+  const stuck = timed.find((t) => verdict(t) === 'overload');
+  const margin = worst ? marginMs(worst, true) : 0;
+  const text = stuck ? 'no limit can be put on the delay'
+    : !worst ? 'no latency limit to compare with'
+      : `${margin < 0 ? `up to ${(-margin).toFixed(1)} ms late` : `in time with ${margin.toFixed(1)} ms to spare`}${worst.bound.status === 'bounded' ? '' : ', by estimate'}`;
+  const show = stuck ?? worst;
+  return (
+    <div className="secondary">
+      Sent at {rates.length ? `${rates.join(', ')} Hz` : 'no rate'}; <span className={stuck || margin < 0 ? 'error' : undefined}>{text}</span>.{' '}
+      {show && <Go to="timing" param={show.signal.id} target={{ realization: show.realization.id, frame: show.frame.id, signal: show.signal.id, receiver: path.to.device }}>Timing</Go>}
+    </div>
+  );
+}
+
+function Subscription({ messageId, receiver }: { messageId: string; receiver: string }) {
+  const { project, update } = useProject();
+  const e = useMemo(() => evaluateRoute(project, messageId, receiver), [project, messageId, receiver]);
+  const need = requiredOf(project, messageId);
+  const [picked, setPicked] = useState<string>();
+  const [all, setAll] = useState(false);
+  const keyOf = (c: Connection) => `${portLabel(c.from)} to ${portLabel(c.to)} over ${c.bus}`;
+  const chosen = e.connections.find((c) => keyOf(c) === picked);
+  const shown = all ? e.connections : e.connections.slice(0, FIRST);
+  return (
+    <>
+      <div className="row"><StatusBadge status={e.status} />{e.status === 'Realized' && !e.confirmed && <span className="warn" style={small}>Capabilities not confirmed</span>}</div>
+      <p className="secondary" style={{ ...small, margin: '8px 0' }}>{STATUS_MEANING[e.status]}</p>
+      <KeyValue rows={[
+        ['Publisher', e.publishers.length ? list(e.publishers) : 'None chosen'],
+        ['Subscriber', receiver],
+        ['Required rate', need.rateHz ? `${need.rateHz} Hz` : 'None stated'],
+        ['Tightest latency limit', need.latencyMs !== undefined ? `${need.latencyMs} ms` : 'None stated'],
+        ['Paths', String(e.paths.length)],
+      ]} />
+
+      {e.paths.length > 0 && (
+        <Part title="Assigned paths">
+          <Lines items={e.paths.map((x) => (
+            <>
+              {portLabel(x.from)} → {x.bus} → {portLabel(x.to)}, as {list(x.realizationIds)}
+              <PathTiming project={project} path={x} />
+            </>
+          ))} />
+          {e.paths.length > 1 && (
+            <p className="secondary" style={{ marginTop: 6 }}>
+              {e.shared.length ? `Shared by more than one path: ${e.shared.join(', ')}.` : 'Nothing modelled is shared.'} Different bus names alone do not show that paths are independent.
+            </p>
+          )}
+        </Part>
+      )}
+      {e.missing.length > 0 && <Part title="Missing steps"><Lines items={e.missing} /></Part>}
+      {e.unknown.length > 0 && (
+        <Part title="Not defined">
+          <Lines items={e.unknown} />
+          <div className="row" style={{ marginTop: 4 }}>{[...new Set([...e.publishers, receiver])].map((d) => <Go key={d} to="devices" param={d}>Define {d}</Go>)}</div>
+        </Part>
+      )}
+      {e.spare.length > 0 && <Part title="Compatible unused ports"><Lines items={e.spare.map((x) => `${portLabel(x)}, ${x.type!.protocol}`)} /></Part>}
+
+      {e.connections.length > 0 && (
+        <Part title={e.paths.length ? 'Other possible connections' : 'Possible connections'}>
+          <p className="muted">Proposals only. Nothing is wired or assigned until you apply one.</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
+            {shown.map((c) => (
+              <button key={keyOf(c)} type="button" className="chip" style={{ textAlign: 'left' }} aria-pressed={c === chosen} onClick={() => setPicked(c === chosen ? undefined : keyOf(c))}>
+                {portLabel(c.from)} → {portLabel(c.to)} over {c.newBus ? `new bus ${c.bus}` : c.bus}
+              </button>
+            ))}
+            {shown.length < e.connections.length && <button type="button" className="btn" onClick={() => setAll(true)}>Show all {e.connections.length}</button>}
+          </div>
+          {chosen && <ConnectionPreview key={picked} connection={chosen} onDone={() => setPicked(undefined)} apply={(assign) => update((p) => previewConnection(p, chosen, assign).project)} />}
+        </Part>
+      )}
+      {e.rejected.length > 0 && (
+        <Part title="Rejected options">
+          <Lines items={e.rejected.map((x) => <><strong style={{ fontWeight: 500 }}>{x.option}</strong>: {x.reason}</>)} />
+        </Part>
+      )}
+    </>
+  );
+}
+
+function ConnectionPreview({ connection: c, apply, onDone }: { connection: Connection; apply: (assign: boolean) => void; onDone: () => void }) {
+  const { project } = useProject();
+  const [assign, setAssign] = useState(true);
+  const preview = useMemo(() => previewConnection(project, c, assign), [project, c, assign]);
+  const assigns = c.steps.some((s) => s.startsWith('Assign'));
+  const wiring = [c.from, c.to].filter((x) => !x.bus);
+  const nothing = preview.project === project;
+  return (
+    <div className="callout" role="group" aria-label="Preview of the connection" style={{ marginTop: 8 }}>
+      <Lines items={[
+        ...(c.newBus ? [`New bus ${c.bus}, ${c.newBus.protocol}${c.newBus.bitRate ? ` at ${rateText(c.newBus.bitRate)}` : ''}, as a draft.`] : []),
+        ...wiring.map((x) => `${portLabel(x)} is wired to ${c.bus}.`),
+        ...(preview.assignment?.realizations.map((r) => `${r.realization.id} is added on ${c.bus} with ${plural(r.frames.length, 'frame')}. Bus load goes from ${r.load.beforeText} to ${r.load.afterText}.`) ?? []),
+      ]} />
+      {assigns && (
+        <label className="row" style={{ marginTop: 6 }}>
+          <input type="checkbox" checked={assign} onChange={(ev) => setAssign(ev.target.checked)} /> Also assign the message to {c.bus}
+        </label>
+      )}
+      {preview.blocked && <p className="warn">{preview.blocked}</p>}
+      {preview.assignment?.warnings.map((w) => <p key={w} className="warn">{w}</p>)}
+      <div style={{ marginTop: 6 }}><RouteChanges changes={preview.changes} /></div>
+      <div className="row" style={{ marginTop: 8 }}>
+        <button type="button" className="btn primary" disabled={nothing} onClick={() => { apply(assign); onDone(); }}>Apply</button>
+        <button type="button" className="btn" onClick={onDone}>Cancel</button>
+      </div>
+    </div>
+  );
+}

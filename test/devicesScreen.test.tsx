@@ -7,5 +7,4 @@ it('renders FCC-A ports, messages and status', () => {
   const { container } = render(<ProjectProvider><Devices /></ProjectProvider>);
   expect(screen.getByText('FCC-A · ports')).toBeTruthy();
   expect(container.textContent).toContain('2 discretes to FCC-B');
-  console.log(container.textContent);
 });

@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import type { ScreenProps } from '../App';
+import { InterfacePanel } from '../components/interfaces/InterfacePanel';
+import { TypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
 import { Columns, ChipGroup, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
 import { errorCount, runChecks, warningCount } from '../lib/checks';
 import { coverage, deviceMessages } from '../lib/coverage';
-import { connectorFor } from '../lib/pins';
+import { typeFromDevice } from '../lib/interfaces';
+import { typeOf } from '../lib/ports';
 import { Go } from '../lib/router';
-import { busByName, deviceById, plural, publishersOf, realizationsOf, receiversOn, trafficOn } from '../lib/routing';
+import { deviceById, list, plural, publishersOf, realizationsOf, receiversOn } from '../lib/routing';
 import { methodOf, samplingMethods, setDeviceSampling } from '../lib/sampling';
 import { useProject } from '../model/store';
 import type { Project } from '../model/types';
@@ -22,12 +25,25 @@ function rateOn(p: Project, messageId: string, bus: string): string {
 export function Devices({ param }: ScreenProps) {
   const { project, update } = useProject();
   const [picked, setPicked] = useState<string | undefined>(param);
-  const device = deviceById(project, picked ?? '') ?? deviceById(project, param ?? '') ?? deviceById(project, 'FCC-A') ?? project.devices[0];
+  const [lastParam, setLastParam] = useState(param);
+  const [draft, setDraft] = useState<TypeDraft>();
+  if (param !== lastParam) {
+    setLastParam(param);
+    if (param) setPicked(param);
+  }
+  // A finding about one port names it as "FCC-A CAN-1".
+  const device = picked === undefined
+    ? deviceById(project, 'FCC-A') ?? project.devices[0]
+    : deviceById(project, picked) ?? project.devices.find((d) => d.ports.some((port) => `${d.id} ${port.name}` === picked));
+  const lede = 'Everything one LRU exposes: its ports, what it sends and receives, its power, and the hardware and software it is defined against.';
+  const chips = <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={device?.id ?? ''} onChange={setPicked} />;
   if (!device) {
     return (
       <Page>
-        <PageHead title="Devices" />
-        <p className="muted">No devices in this project.</p>
+        <PageHead title="Devices" lede={project.devices.length ? lede : undefined} />
+        {project.devices.length ? <p className="callout warn" role="status">{picked} is not a device in this project. Choose one below.</p> : <p className="muted">No devices in this project.</p>}
+        {project.devices.length > 0 && chips}
+        <TypePanel draft={draft} onDraft={setDraft} />
       </Page>
     );
   }
@@ -39,14 +55,13 @@ export function Devices({ param }: ScreenProps) {
   const warnings = warningCount({ findings });
   const checkTone = errors > 0 ? 'var(--error)' : warnings > 0 ? 'var(--warn)' : undefined;
 
-  const carries = (bus: string): string => {
-    const link = project.discreteLinks.find((l) => l.bus === bus && (l.from === id || l.to === id));
-    if (link) {
-      const other = link.from === id ? link.to : link.from;
-      return `${plural(link.discretes.length, 'discrete')} ${link.from === id ? 'to' : 'from'} ${other}`;
-    }
-    const t = trafficOn(project, id, bus);
-    return plural(t.published.length + t.subscribed.length, 'message');
+  const type = typeOf(project, device);
+  const define = () => {
+    const { type: found, unread } = typeFromDevice(project, device);
+    setDraft({
+      type: found, device: id,
+      note: `Defined from the ports of ${id}. What the wiring does not say is left blank for you to confirm.${unread.length ? ` ${list(unread)} ${unread.length === 1 ? 'is' : 'are'} left out, because ${unread.length === 1 ? 'its protocol is not known or its name is used twice' : 'their protocol is not known or their name is used twice'}.` : ''}`,
+    });
   };
 
   const rows = deviceMessages(project, id).flatMap((dm) => {
@@ -59,41 +74,16 @@ export function Devices({ param }: ScreenProps) {
 
   return (
     <Page>
-      <PageHead title="Devices" lede="Everything one LRU exposes: its ports, what it sends and receives, its power, and the hardware and software it is defined against." />
-      <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={id} onChange={setPicked} />
+      <PageHead title="Devices" lede={lede} />
+      {chips}
       <Columns
         main={
           <>
-            <Panel title={`${id} · ports`}>
-              <div style={{ overflowX: 'auto' }}>
-                <table className="t" style={{ minWidth: 640 }}>
-                  <thead>
-                    <tr>
-                      <th scope="col" style={{ width: '16%' }}>Port</th>
-                      <th scope="col" style={{ width: '20%' }}>Attached to</th>
-                      <th scope="col" style={{ width: '24%' }}>Type</th>
-                      <th scope="col" style={{ width: '18%' }}>Connector</th>
-                      <th scope="col" style={{ width: '22%' }}>Carries</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {device.ports.map((port) => {
-                      const bus = busByName(project, port.bus);
-                      const conn = connectorFor(project, id, port.bus);
-                      return (
-                        <tr key={port.name}>
-                          <th scope="row">{port.name}</th>
-                          <td><Go to="buses" param={port.bus}>{port.bus}</Go></td>
-                          <td>{bus?.kind ?? 'Not set'}</td>
-                          <td>{conn ? <Go to="connectors" param={id}>{conn}</Go> : <span className="unset" style={{ color: 'var(--warn)' }}>Not set</span>}</td>
-                          <td>{carries(port.bus)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </Panel>
+            <InterfacePanel
+              key={id} device={device} onDefine={define}
+              onEdit={(typeId) => { const t = project.deviceTypes?.find((x) => x.id === typeId); if (t) setDraft({ type: t }); }}
+            />
+            <TypePanel draft={draft} onDraft={setDraft} />
             <Panel title="Messages" actions={<Go to="routing" style={{ fontSize: 13 }}>Edit in routing matrix</Go>}>
               <div style={{ overflowX: 'auto' }}>
                 <table className="t" style={{ minWidth: 640 }}>
@@ -139,8 +129,9 @@ export function Devices({ param }: ScreenProps) {
               <KeyValue
                 rows={[
                   ['Name', device.title],
-                  ['Supplier', placeholder(device.supplier, '[SUPPLIER]')],
-                  ['Hardware part', placeholder(device.hardwarePart, '[PART NUMBER]')],
+                  ['LRU type', type ? `${type.name}${type.revision ? `, revision ${type.revision}` : ''}` : undefined],
+                  ['Supplier', placeholder(type?.manufacturer ?? device.supplier, '[SUPPLIER]')],
+                  ['Hardware part', placeholder(type?.partNumber ?? device.hardwarePart, '[PART NUMBER]')],
                   ['Software part', placeholder(device.softwarePart, '[PART NUMBER]')],
                   ['Assurance level', placeholder(device.assuranceLevel, '[DAL]')],
                 ]}
