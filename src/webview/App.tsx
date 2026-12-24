@@ -1,8 +1,10 @@
-import { useEffect, useRef, type ComponentType } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { DraftBar } from './components/addSignal/DraftBar';
 import { BackToReview, TargetGone, useGone } from './components/review/BackToReview';
 import './components/review/review.css';
 import { Header } from './components/Header';
 import { SaveBar } from './components/SaveBar';
+import { StartHere } from './components/StartHere';
 import type { ScreenId } from './lib/checks';
 import { navigate, useRoute, type Target } from './lib/router';
 import { ProjectProvider, useProject } from './model/store';
@@ -28,6 +30,9 @@ export interface ScreenProps {
   param?: string;
   /** The exact record to open, when the link named one. */
   target?: Target;
+  /** What is typed in the header's search box, which only Messages has. */
+  search?: string;
+  onSearch?: (text: string) => void;
 }
 
 const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
@@ -42,6 +47,8 @@ export function Shell() {
   const Screen = screens[route.screen];
   const finding = route.screen === 'checks' ? undefined : route.target?.finding;
   const gone = useGone(route);
+  // Kept here because the box is in the header and the list it narrows is on the screen.
+  const [search, setSearch] = useState('');
 
   // A record named by a link belongs to the folder that was open then.
   const { opening } = useProject();
@@ -49,15 +56,18 @@ export function Shell() {
   useEffect(() => {
     if (opened.current === opening) return;
     opened.current = opening;
+    setSearch('');
     if (route.target) navigate(route.screen);
   }, [opening, route]);
 
   return (
     <div className="app">
-      <Header route={route} />
+      <Header route={route} search={search} onSearch={setSearch} />
       <SaveBar />
+      <DraftBar />
+      <StartHere screen={route.screen} />
       {finding && <BackToReview route={route} finding={finding} />}
-      {finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen param={route.param} target={route.target} />}
+      {finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen param={route.param} target={route.target} search={search} onSearch={setSearch} />}
     </div>
   );
 }

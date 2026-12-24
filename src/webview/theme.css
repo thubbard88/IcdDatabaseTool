@@ -92,8 +92,11 @@ h1, h2, h3, p { margin: 0; }
 .header nav a { padding: 7px 7px; border-radius: 4px; color: var(--nav); text-decoration: none; }
 .header nav a:hover { color: #fff; }
 .header nav a[aria-current='page'] { background: var(--selected); color: #fff; }
-.header .search { flex: 1 1 420px; min-width: 0; }
-.header .search input { width: 100%; max-width: 420px; font-size: 13px; }
+.header .search { flex: 1 1 420px; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.header .search label { flex: 0 1 420px; min-width: 0; }
+.header .search input { width: 100%; font-size: 13px; }
+/* The Clear button beside the box does this, and can be reached with the keyboard. */
+.header .search input::-webkit-search-cancel-button { display: none; }
 .header .spacer { flex: 1 1 0; }
 
 /* Page layout */
@@ -161,6 +164,12 @@ textarea { width: 100%; resize: vertical; }
 .stat { display: flex; flex-direction: column; gap: 2px; }
 .stat .label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .stat .value { font-size: 15px; font-weight: 600; }
+
+/* What to create first, above a screen with nothing to show */
+.start-here { width: calc(100% - 56px); max-width: 1264px; margin: 24px auto 0; border-color: var(--accent); font-size: 14px; line-height: 1.5; }
+.start-here p { margin: 8px 0 0; max-width: 760px; }
+.start-here .btn { margin-top: 12px; }
+.start-here + .msg-shell { margin-top: 24px; }
 
 /* Text with LaTeX maths */
 .rich { font-size: 14px; line-height: 1.6; color: var(--text); }

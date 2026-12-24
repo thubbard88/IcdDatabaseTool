@@ -6,7 +6,7 @@ export class Sidebar implements vscode.TreeDataProvider<Node> {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
 
-  constructor(private readonly project: () => Promise<Project>) {}
+  constructor(private readonly project: () => Promise<Project | undefined>) {}
 
   refresh(): void {
     this.changed.fire();

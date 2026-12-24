@@ -3,6 +3,7 @@ import { busBounds, type BusBound } from './busBound';
 import { frameBits } from './busLoad';
 import { receiverDelay, spare, type Outcome, type ReceiverDelay } from './endToEndDelay';
 import { frameName, frameSignals } from './frames';
+import { notAssessed } from './framing';
 import { busByName, messageById, realizationsOn, receiversOn, sendingBuses, signalById } from './routing';
 
 /**
@@ -63,17 +64,17 @@ function withResults(p: Project, parts: Parts): TimingPath {
 
 export function timingPaths(p: Project): TimingPath[] {
   const out: TimingPath[] = [];
-  const boundsOf = new Map<string, Map<string, BusBound>>();
+  const busOf = new Map<string, { bounds: Map<string, BusBound>; estimateMs: number }>();
   for (const realization of p.realizations) {
     if (realization.example) continue;
     const bus = busByName(p, realization.bus);
     const message = messageById(p, realization.messageId);
-    if (!bus || !bus.bitRate || !message) continue;
+    if (!bus || !bus.bitRate || !message || notAssessed(bus)) continue;
     const receivers = receiversOn(p, message, bus.name);
     if (!receivers.length && !sendingBuses(p, message.id).includes(bus.name)) continue;
-    const estimateMs = busCycleMs(p, bus);
-    let bounds = boundsOf.get(bus.name);
-    if (!bounds) boundsOf.set(bus.name, (bounds = busBounds(p, bus)));
+    let onBus = busOf.get(bus.name);
+    if (!onBus) busOf.set(bus.name, (onBus = { bounds: busBounds(p, bus), estimateMs: busCycleMs(p, bus) }));
+    const { bounds, estimateMs } = onBus;
     const group: TimingPath[] = [];
     for (const frame of realization.frames) {
       if (!(frame.rateHz > 0)) continue;
@@ -104,7 +105,7 @@ export function untimed(p: Project): { signal: Signal; realization: Realization;
     const bus = busByName(p, realization.bus);
     if (!bus || bus.protocol === 'Discrete') return [];
     return realization.frames.flatMap((f) => {
-      const reason = !bus.bitRate ? `${bus.name} has no bit rate` : !(f.rateHz > 0) ? `${frameName(bus, f) || f.id} has no valid rate` : undefined;
+      const reason = notAssessed(bus) ?? (f.rateHz > 0 ? undefined : `${frameName(bus, f) || f.id} has no valid rate`);
       if (!reason) return [];
       return frameSignals(p, realization, f).signalIds.flatMap((id) => {
         const signal = signalById(p, id);

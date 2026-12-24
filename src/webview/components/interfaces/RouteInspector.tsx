@@ -3,7 +3,8 @@ import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Conn
 import { portLabel, rateText } from '../../lib/ports';
 import { Go } from '../../lib/router';
 import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, receiversOn, roleOf, subscribersOf } from '../../lib/routing';
-import { marginText, timingPaths } from '../../lib/timing';
+import { pathsOf } from '../../lib/shared';
+import { marginText } from '../../lib/timing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { KeyValue } from '../ui';
@@ -101,7 +102,7 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
 /** Rate and latency on one path. Kept apart from connectivity: a late message is still delivered. */
 function PathTiming({ project, path }: { project: Project; path: RoutePath }) {
   const rates = [...new Set(project.realizations.filter((r) => path.realizationIds.includes(r.id)).flatMap((r) => r.frames.map((f) => f.rateHz)))];
-  const timed = timingPaths(project).filter((t) => path.realizationIds.includes(t.realization.id)).flatMap((t) => t.results.filter((r) => r.receiver === path.to.device));
+  const timed = pathsOf(project).filter((t) => path.realizationIds.includes(t.realization.id)).flatMap((t) => t.results.filter((r) => r.receiver === path.to.device));
   // An overloaded frame has no figure at all, which is worse than any figure.
   const slack = (r: (typeof timed)[number]) => r.knownMarginMs ?? -Infinity;
   const worst = timed.reduce<(typeof timed)[number] | undefined>((a, r) => (!a || slack(r) < slack(a) ? r : a), undefined);
