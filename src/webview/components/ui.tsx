@@ -1,0 +1,102 @@
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
+
+/** Shared building blocks. Classes come from theme.css. */
+
+export function Page({ children }: { children: ReactNode }) {
+  return <main className="page">{children}</main>;
+}
+
+/** Page title row: heading and lede on the left, actions on the right. */
+export function PageHead({ title, lede, children }: { title: ReactNode; lede?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="page-head">
+      <div>
+        <h1>{title}</h1>
+        {lede && <p className="lede">{lede}</p>}
+      </div>
+      {children && <div className="row">{children}</div>}
+    </div>
+  );
+}
+
+/** Two columns that wrap on narrow panels: wide main, narrow aside. */
+export function Columns({ main, aside }: { main: ReactNode; aside: ReactNode }) {
+  return (
+    <div className="cols">
+      <div className="main">{main}</div>
+      <aside className="aside">{aside}</aside>
+    </div>
+  );
+}
+
+export function Panel({ title, note, actions, children, className }: { title?: ReactNode; note?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={'panel' + (className ? ' ' + className : '')}>
+      {(title || note || actions) && (
+        <div className="panel-head">
+          {title && <h2>{title}</h2>}
+          {note && <span className="note">{note}</span>}
+          {actions}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+/** Label / value rows. A missing value reads "Not set" in the warning colour. */
+export function KeyValue({ rows }: { rows: [label: string, value: ReactNode | undefined][] }) {
+  return (
+    <dl className="kv">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          {value === undefined || value === '' ? <dd className="unset">Not set</dd> : <dd>{value}</dd>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A toggle button. Use inside <div className="chips">. */
+export function Chip({ pressed, children, ...rest }: { pressed: boolean; children: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" className="chip" aria-pressed={pressed} {...rest}>
+      {children}
+    </button>
+  );
+}
+
+/** One-of-many picker made of chips. */
+export function ChipGroup<T extends string>({ label, options, value, onChange }: { label: string; options: readonly (T | { value: T; label: ReactNode })[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="chips" role="group" aria-label={label}>
+      {options.map((o) => {
+        const v = typeof o === 'string' ? o : o.value;
+        return (
+          <Chip key={v} pressed={v === value} onClick={() => onChange(v)}>
+            {typeof o === 'string' ? o : o.label}
+          </Chip>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: 'warn' | 'ok' | 'error' }) {
+  return (
+    <div className="stat">
+      <span className="label">{label}</span>
+      <span className={'value' + (tone ? ' ' + tone : '')}>{value}</span>
+    </div>
+  );
+}
+
+/** Mono-spaced ID such as ICD-SIG-0611. */
+export function Id({ children }: { children: ReactNode }) {
+  return <span className="mono muted">{children}</span>;
+}
+
+export function Level({ level }: { level: 'Error' | 'Warning' }) {
+  return <span className={'badge ' + (level === 'Error' ? 'error' : 'warn')}>{level}</span>;
+}
