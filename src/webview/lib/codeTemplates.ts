@@ -211,11 +211,18 @@ export const PAYLOAD_TEMPLATES: Record<CodeLanguage, string> = {
 {% endfor %}
 
 {% for e in enums %}
+{% if e.payload %}
+typedef {{ e.payload }}_t {{ e.name }}_t;
+{% for v in e.values %}
+#define {{ e.name | snake | upper }}_{{ v.name }} {{ e.payload | snake | upper }}_{{ v.name }}
+{% endfor %}
+{% else %}
 typedef enum {
 {% for v in e.values %}
     {{ e.name | snake | upper }}_{{ v.name }} = {{ v.value }},
 {% endfor %}
 } {{ e.name }}_t;
+{% endif %}
 
 {% endfor %}
 {% for m in messages %}
@@ -242,11 +249,15 @@ namespace icd {
 namespace payload {
 
 {% for e in enums %}
+{% if e.payload %}
+using {{ e.name }} = {{ e.payload }};
+{% else %}
 enum class {{ e.name }} : std::uint8_t {
 {% for v in e.values %}
     {{ v.name }} = {{ v.value }},
 {% endfor %}
 };
+{% endif %}
 
 {% endfor %}
 {% for m in messages %}
