@@ -7,7 +7,7 @@ import { COMBINE_LRUS } from '../src/webview/lib/combineSession';
 import { REPLACE_LRU } from '../src/webview/lib/replaceLruSession';
 import { describe, expect, it } from 'vitest';
 import { Find, type Answers, type Desk, type Row, type Shown } from '../src/extension/find';
-import type { Place } from '../src/extension/objectIndex';
+import type { Place } from '../src/webview/lib/objectIndex';
 import { stored } from '../src/storage/names';
 import { PREPARE_RELEASE } from '../src/webview/lib/prepareReleaseSession';
 import { rename } from '../src/webview/lib/rename';

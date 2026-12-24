@@ -19,6 +19,7 @@ import type { Project } from '../src/webview/model/types';
 import { threeAdcs } from './instances/fixtures';
 import { analogProject } from './analogFixture';
 import { releasable } from './releaseFixture';
+import { openScreen } from './bar';
 
 /* Leaving a form with values that are not applied asks first, whichever form and whichever way out (#262). */
 
@@ -29,7 +30,7 @@ const press = (name: string | RegExp) => fireEvent.click(main().getAllByRole('bu
 const question = () => screen.queryByRole('alertdialog', { name: 'Discard the edits?' });
 const answer = (name: string) => fireEvent.click(within(question()!).getByRole('button', { name }));
 const step = (name: 'Back' | 'Forward') => fireEvent.click(document.querySelector(`.place-bar [aria-label="Go ${name.toLowerCase()}"]`)!);
-const menu = (name: string) => fireEvent.click(within(screen.getByRole('navigation', { name: 'Screens' })).getByRole('link', { name }));
+const menu = openScreen;
 const boxes = () => [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('main input, main textarea, main select')];
 
 type At = [ScreenId, string?, Target?];

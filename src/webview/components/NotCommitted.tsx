@@ -39,5 +39,5 @@ export function NotCommitted() {
 /** On every screen, as "No unsaved changes" alone reads as if all was done. */
 export function NotCommittedLink() {
   const count = useNotCommitted();
-  return count ? <Go to="changes" title="Since the last commit, unsaved edits included. Opens Changes">{plural(count, 'changed item')} not committed</Go> : null;
+  return count ? <Go to="changes" title="Since the last commit, unsaved edits included. Opens Changes" aria-label={`${plural(count, 'changed item')} not committed`}>{count}<span className="long"> changed {count === 1 ? 'item' : 'items'}</span> not committed</Go> : null;
 }

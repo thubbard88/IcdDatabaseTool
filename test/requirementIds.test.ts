@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { asRead } from '../src/storage/records';
 import { describe, expect, it } from 'vitest';
-import { objectIndex } from '../src/extension/objectIndex';
+import { objectIndex } from '../src/webview/lib/objectIndex';
 import { named, settled, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { calledInIds } from '../src/storage/requirementCodes';

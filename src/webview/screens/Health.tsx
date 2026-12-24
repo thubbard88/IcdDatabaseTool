@@ -4,11 +4,11 @@ import { VerdictWord } from '../components/VerdictWord';
 import { Page, PageHead, Panel } from '../components/ui';
 import { releaseBlockers } from '../lib/baselines';
 import { labelOf } from '../lib/commits';
-import { healthOf, type HealthItem, type HealthRow } from '../lib/health';
+import { type Health as Counted, type HealthItem, type HealthRow } from '../lib/health';
 import { beginFix } from '../lib/fixLatencySession';
-import { withBusTypes } from '../lib/protocols';
 import { Go, navigate } from '../lib/router';
 import { list, plural } from '../lib/routing';
+import { healthNow } from '../lib/shared';
 import { isVerdict, VERDICT, VERDICTS, type Verdict } from '../lib/verdict';
 import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useProject } from '../model/store';
@@ -27,7 +27,7 @@ const element = (name: string) => [...document.querySelectorAll<HTMLElement>('[d
 export function Health({ param, target }: ScreenProps) {
   const { project, saved, dirty, source, opening } = useProject();
   const { state, results } = useAnalysis();
-  const health = useMemo(() => results && withBusTypes(results.project.busTypes, () => healthOf(results.project, results.report, results.deliveries)), [results]);
+  const health = useMemo(() => results && healthNow(results.project), [results]);
   const blockers = useMemo(() => results && releaseBlockers(results.project, saved), [results, saved]);
 
   const row = health?.rows.find((r) => r.id === param);
@@ -90,7 +90,7 @@ export function Health({ param, target }: ScreenProps) {
 }
 
 /** How many of each kind have which result. Each count leads to its list. */
-export function HealthCounts({ health, old, open }: { health: Pick<ReturnType<typeof healthOf>, 'rows'>; old?: boolean; open?: string }) {
+export function HealthCounts({ health, old, open }: { health: Pick<Counted, 'rows'>; old?: boolean; open?: string }) {
   return (
     <div className="scroll-x">
       <table className={`t health-counts${old ? ' old' : ''}`} aria-label="Health">

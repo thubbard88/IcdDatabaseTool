@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { ScreenId } from '../lib/checks';
 import { Go, type Target } from '../lib/router';
 import { realizationsOf } from '../lib/routing';
-import { screenLabel } from '../lib/dispositions';
+import { screenLabel } from '../lib/screens';
 import { calledWithSource, messageText, realizationText } from '../lib/sources';
 import { useProject } from '../model/store';
 import type { Message } from '../model/types';

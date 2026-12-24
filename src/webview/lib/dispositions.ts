@@ -1,7 +1,7 @@
 import type { Disposition, Project } from '../model/types';
 import type { CheckReport, Finding } from './checks';
 import { toCsv } from './csv';
-import { SCREENS } from './screens';
+import { screenLabel } from './screens';
 
 /** Decisions to live with a warning: what they apply to, and what became of them. */
 
@@ -66,7 +66,6 @@ export function withdrawDecision(p: Project, finding: string): Project {
 /** "Taylor, 2026-05-06" */
 export const signedBy = (d: Disposition) => [d.reviewer || 'Not recorded', d.date.slice(0, 10)].filter(Boolean).join(', ');
 
-export const screenLabel = (id: Finding['where']) => SCREENS.find((s) => s.id === id)?.label ?? id;
 
 /** The whole project's report, whatever the screen is filtered to. */
 export function reportCsv(report: CheckReport, sorted: Sorted): string {

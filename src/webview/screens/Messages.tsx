@@ -34,6 +34,7 @@ import { ChannelTable } from '../components/analog/ChannelTable';
 import { frameLabel, frameSignals, layoutSignals, rateNote, realizationTitle } from '../lib/frames';
 import { addressWords, carriesChannels, payloadRule, screenOf, valueOf } from '../lib/protocols';
 import { useInstances } from '../model/instances';
+import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
 import { DefinitionPage } from '../components/instances/DefinitionPage';
 import { useEdit } from '../components/instances/SharedGate';
@@ -69,11 +70,13 @@ function Chevron({ open }: { open: boolean }) {
   );
 }
 
-function Sidebar({ view, selected, onPick, search, onSearch }: { view: InstanceView; /** Entry.id */ selected?: string; onPick: (entry: Entry) => void; search: string; onSearch?: (text: string) => void }) {
+function Sidebar({ view, selected, onPick }: { view: InstanceView; /** Entry.id */ selected?: string; onPick: (entry: Entry) => void }) {
   const { project: p } = useProject();
   // Folding the tree is a view preference, not an edit: it starts from the project's default and is not saved.
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const toggle = (id: string) => setFolded((f) => ({ ...f, [id]: !(f[id] ?? !!p.subsystems.find((s) => s.id === id)?.collapsed) }));
+  const [search, onSearch] = useView('messages/search', '');
+  const box = useRef<HTMLInputElement>(null);
   const searching = search.trim() !== '';
   const nameOf = (x: Entry) => { const m = x.definition ? undefined : messageById(p, x.id); return m ? calledWithSource(p, m) : x.name; };
   const all = useMemo(() => entriesOf(p.messages, view.design), [p.messages, view.design]);
@@ -92,10 +95,15 @@ function Sidebar({ view, selected, onPick, search, onSearch }: { view: InstanceV
         ))}
       </div>
       <div className="msg-grp">Logical messages</div>
+      <div className="msg-search">
+        <input ref={box} type="search" aria-label="Search messages" value={search} placeholder="Message, ID, bus, LRU or signal" onChange={(e) => onSearch(e.target.value)} />
+        {/* The button goes once the box is empty, so the keyboard moves back to the box. */}
+        {search !== '' && <button type="button" className="msg-btn" onClick={() => { onSearch(''); box.current?.focus(); }}>Clear search</button>}
+      </div>
       <p aria-live="polite" className={searching ? 'msg-found' : 'sr-only'}>
         {!searching ? '' : found.length ? `${found.length} of ${plural(all.length, 'message')} found` : `No message matches “${search.trim()}”.`}
       </p>
-      {searching && !found.length && <button type="button" className="msg-btn msg-all" onClick={() => onSearch?.('')}>Show all messages</button>}
+      {searching && !found.length && <button type="button" className="msg-btn msg-all" onClick={() => onSearch('')}>Show all messages</button>}
       {p.subsystems.map((s) => {
         const msgs = found.filter((m) => m.subsystemId === s.id);
         if (searching && !msgs.length) return null;
@@ -722,7 +730,7 @@ export function Messages(props: ScreenProps) {
   return props.param === ADD_MESSAGE ? <AddMessage target={props.target} /> : <MessageScreen {...props} />;
 }
 
-function MessageScreen({ param, target, search = '', onSearch }: ScreenProps) {
+function MessageScreen({ param, target }: ScreenProps) {
   const { project } = useProject();
   const view = useInstances();
   const [picked, setPicked] = useState<{ from?: string; id: string }>();
@@ -762,7 +770,7 @@ function MessageScreen({ param, target, search = '', onSearch }: ScreenProps) {
   });
   return (
     <div className="msg-shell">
-      <Sidebar view={view} selected={definition?.id ?? message?.id} onPick={(x) => (x.definition ? navigate('messages', undefined, { definition: x.definition }) : open(x.id))} search={search} onSearch={onSearch} />
+      <Sidebar view={view} selected={definition?.id ?? message?.id} onPick={(x) => (x.definition ? navigate('messages', undefined, { definition: x.definition }) : open(x.id))} />
       <main ref={main} className="msg-main">
         <MessageTools message={message} shared={shared} />
         {definition && (

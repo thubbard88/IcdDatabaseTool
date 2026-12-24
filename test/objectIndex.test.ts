@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { objectIndex, type Entry } from '../src/extension/objectIndex';
+import { objectIndex, type Entry } from '../src/webview/lib/objectIndex';
 import { sidebarTree, type Node } from '../src/extension/sidebarTree';
 import { stored } from '../src/storage/names';
 import { emptyProject } from '../src/webview/model/empty';

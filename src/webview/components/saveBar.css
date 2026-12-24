@@ -1,12 +1,13 @@
-/* The project, its state, and Undo / Discard changes / Save, on every screen */
-.savebar { position: sticky; top: 0; z-index: 5; container-type: inline-size; padding: 6px 20px; background: var(--sidebar); border-bottom: 1px solid var(--line); font-size: 13px; }
+/* Where the open page is, the project, its state, and Undo / Discard changes / Save, on every screen */
+.savebar { position: sticky; top: 0; z-index: 5; container-type: inline-size; padding: 4px 20px; background: var(--sidebar); border-bottom: 1px solid var(--line); font-size: 13px; }
 .savebar.dirty { border-bottom-color: var(--warn); }
-.savebar-row, .savebar-info { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-/* A long path wraps here and leaves the buttons where they are. */
-.savebar-info { flex: 1 1 0; min-width: min(100%, 300px); }
-.savebar .btn { min-height: 30px; padding: 4px 12px; }
-.savebar-place { min-width: 0; overflow-wrap: anywhere; }
-.savebar-do { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+.savebar-row { display: flex; align-items: center; gap: 4px 14px; }
+.savebar-info { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 4px 12px; white-space: nowrap; }
+.savebar .btn { min-height: 28px; padding: 3px 10px; white-space: nowrap; }
+.savebar-place { flex: 0 1 auto; min-width: 110px; display: flex; overflow: hidden; }
+.savebar-place strong { overflow: hidden; text-overflow: ellipsis; }
+.savebar-rest { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.savebar-do { flex: none; display: flex; justify-content: flex-end; gap: 6px; margin-left: auto; }
 .savebar-name { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .savebar .savebar-conflicts { border-color: var(--warn); color: var(--warn); }
 .savebar-row + p, .savebar p + p { margin-top: 6px; }
@@ -17,5 +18,7 @@
 .savebar-details dt { color: var(--muted); }
 .savebar-details dd { margin: 0; overflow-wrap: anywhere; }
 /* Both are in Details as well. */
-@container (max-width: 1150px) { .savebar-more, .savebar-name { display: none; } }
+@container (max-width: 1500px) { .savebar-more, .savebar-name { display: none; } }
+@container (max-width: 1250px) { .savebar .long, .savebar-rest { display: none; } }
+@container (max-width: 940px) { .savebar-row, .savebar-info, .savebar-do { flex-wrap: wrap; } .savebar-info { flex-basis: 300px; } }
 .vscode-high-contrast .btn[aria-disabled='true'], .vscode-high-contrast-light .btn[aria-disabled='true'] { opacity: 1; border-style: dashed; color: var(--muted); background: transparent; }

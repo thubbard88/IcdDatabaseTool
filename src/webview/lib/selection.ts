@@ -1,6 +1,6 @@
 import { FILES } from './files';
 import type { ScreenId } from './checks';
-import { screenLabel } from './dispositions';
+import { screenLabel } from './screens';
 import { frameName } from './frames';
 import { guideAt } from './guided';
 import { navigate, currentRoute, select, type Route, type Target } from './router';

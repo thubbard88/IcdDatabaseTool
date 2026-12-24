@@ -1,17 +1,17 @@
-import { named } from '../storage/names';
-import { frameAddress, frameName } from '../webview/lib/frames';
-import { endpointsOf } from '../webview/lib/ports';
-import { screenOf, withBusTypes } from '../webview/lib/protocols';
-import { formerIds } from '../webview/lib/requirementIds';
-import { plural } from '../webview/lib/routing';
-import { aboutSignal, signalNumber, signalRequirements } from '../webview/lib/requirements';
-import type { Target } from '../webview/lib/router';
-import { pinOf, revisionIn, sharedOf, type Revised } from '../webview/lib/sharedRecords';
-import { placeOfName, softwareNames, whereOf } from '../webview/lib/softwareNames';
-import { calledWithSource, sourceOf } from '../webview/lib/sources';
-import type { Bus, Message, Project, Requirement, Signal } from '../webview/model/types';
+import { named } from '../../storage/names';
+import { frameAddress, frameName } from './frames';
+import { endpointsOf } from './ports';
+import { screenOf, withBusTypes } from './protocols';
+import { formerIds } from './requirementIds';
+import { plural } from './routing';
+import { aboutSignal, signalNumber, signalRequirements } from './requirements';
+import type { Target } from './router';
+import { pinOf, revisionIn, sharedOf, type Revised } from './sharedRecords';
+import { placeOfName, softwareNames, whereOf } from './softwareNames';
+import { calledWithSource, sourceOf } from './sources';
+import type { Bus, Message, Project, Requirement, Signal } from '../model/types';
 
-/** Everything in a project that has a place in the workbench, for Find Object. Pure: knows nothing of the editor. */
+/** Everything in a project that has a place in the workbench, for Find Object and the search box in the bar. Pure: knows nothing of the editor. */
 
 export type Kind = 'Device' | 'Bus' | 'Message' | 'Signal' | 'Port' | 'Frame' | 'Discrete' | 'Requirement' | 'Definition' | 'Interface' | 'Variable' | 'Simulation signal';
 
