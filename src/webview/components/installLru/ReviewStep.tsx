@@ -1,0 +1,59 @@
+import { nameOf, sendOf, isSent, readersFor, sourcesFor, type InstallDraft, type InstallReview, type Setup, type StepId } from '../../lib/installLru';
+import { definitionRevision } from '../../lib/instances/values';
+import { list, plural } from '../../lib/routing';
+import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
+import { Panel } from '../ui';
+
+export function ReviewStep({ at, draft, review: r, accepted, onAccept, onStep }: { at: Setup; draft: InstallDraft; review: InstallReview; accepted?: string; onAccept: (evidence: string | undefined) => void; onStep: (s: StepId) => void }) {
+  const { own, type } = at;
+  return (
+    <div className="as-body two">
+      <div className="as-main">
+        <Panel title={list(draft.lrus.map(nameOf))} note={own && `${type?.name}, ${own.name} ${own.label}`}>
+          <h3>Sends</h3>
+          <div className="scroll-x">
+            <table className="t" aria-label="What each sends" style={{ minWidth: 640 }}>
+              <thead><tr><th scope="col">LRU</th><th scope="col">Message</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">Address</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
+              <tbody>
+                {draft.lrus.flatMap((l, i) => (own?.outputs ?? []).filter((o) => isSent(l, o)).flatMap((o) => {
+                  const revision = definitionRevision(at.d, o.definition);
+                  const { readers } = sendOf(l, o.id);
+                  const who = list(readersFor(at, r.sent, l, o).filter((c) => readers.includes(c.key)).map((c) => c.label)) || <span className="muted">Nobody yet</span>;
+                  const mine = r.sent.filter((s) => s.lru === l && s.output === o);
+                  if (!mine.length) return [<tr key={`${l.id} ${o.id}`}><th scope="row">{nameOf(l, i)}</th><td>{revision?.name}</td><td colSpan={4} className="warn">Not sent on any bus</td><td>{who}</td></tr>];
+                  return mine.map((s) => (
+                    <tr key={`${l.id} ${o.id} ${s.port}`}>
+                      <th scope="row">{nameOf(l, i)}</th><td>{revision?.name}</td><td>{s.port}</td><td>{s.bus.name}</td>
+                      <td>{s.frames.map((f) => <div key={f.key}><span className="mono">{f.frame.address ?? f.shared ?? 'Not set'}</span> {f.frame.address === s.encoding.frames.find((x) => x.id === f.frame.id)?.address ? `from ${s.revision.label}` : 'set here'}{f.clash && <div className="warn">Also {f.clash}</div>}</div>)}</td>
+                      <td>{s.frames.map((f) => <div key={f.key}>{f.frame.rateHz} Hz</div>)}</td><td>{who}</td>
+                    </tr>
+                  ));
+                }))}
+              </tbody>
+            </table>
+          </div>
+          {!!own?.inputs.length && <>
+            <h3 className="as-gap">Reads</h3>
+            <div className="scroll-x">
+              <table className="t" aria-label="What each reads" style={{ minWidth: 480 }}>
+                <thead><tr><th scope="col">LRU</th><th scope="col">Input</th><th scope="col">Source</th></tr></thead>
+                <tbody>
+                  {draft.lrus.flatMap((l, i) => own.inputs.map((input) => {
+                    const source = sourcesFor(at, draft, r.sent, l, input).find((c) => c.key === l.sources[input.id]);
+                    return <tr key={`${l.id} ${input.id}`}><th scope="row">{nameOf(l, i)}</th><td>{input.name}{input.required ? '' : ', optional'}</td><td>{source ? <>{source.label}{!source.reached && <span className="warn"> does not arrive</span>}</> : input.required ? <span className="error">No source is assigned</span> : <span className="muted">Not used</span>}</td></tr>;
+                  }))}
+                </tbody>
+              </table>
+            </div>
+          </>}
+        </Panel>
+        <FindingsPanel review={r} accepted={accepted} onAccept={onAccept} onStep={onStep} />
+      </div>
+      <aside className="as-side" aria-label="About the change">
+        <Panel title="What stays as it is"><p style={{ fontSize: 13 }}>{own?.name} {own?.label} and its messages are used as they are. {(() => { const n = at.p.devices.filter((d) => d.interfaceRevision === own?.id).length; return n ? `${plural(n, 'LRU')} installed from it before ${n === 1 ? 'does' : 'do'} not change.` : ''; })()}</p></Panel>
+        <EditsPanel items={r.items} />
+        <OneEdit />
+      </aside>
+    </div>
+  );
+}
