@@ -23,6 +23,7 @@ import { nameProblem } from '../webview/lib/people';
 import { exportFile } from './exportFile';
 import { workbenchPage } from './page';
 import { Places } from './places';
+import { savingNotice } from './savingNotice';
 import { SessionHost } from './session';
 import { EMPTY, memoryKey, readMemory } from './explorerMemory';
 import type { Node } from './sidebarTree';
@@ -175,6 +176,9 @@ export function activate(context: vscode.ExtensionContext): void {
     post: send,
     ask: async (message, detail, ...choices) => vscode.window.showWarningMessage(message, { modal: true, detail }, ...choices),
     error: (message) => void vscode.window.showErrorMessage(`ICD Workbench: ${message}`),
+    // No Cancel: a project half in one form and half in another is no use, and an interrupted save is finished at the next opening.
+    saving: (converting) => savingNotice((title, work) => void vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `ICD Workbench: ${title}`, cancellable: false },
+      (progress) => work((message, increment) => progress.report({ message, increment }))), vscode.env.appName, converting),
     show: (project) => {
       find.drop();
       latest = project ?? emptyProject();
