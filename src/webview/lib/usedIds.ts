@@ -1,7 +1,8 @@
 import type { AnalogChannel, Design, FieldChange, Frame, Project } from '../model/types';
+import { NUMBERS } from './newNumbers';
 
 /**
- * The one place that gives out record IDs. An ID that went into a released
+ * The one place that gives out record IDs, with a number from newNumbers.ts. An ID that went into a released
  * baseline, a commit, a requirements database or someone's code must not come
  * back later meaning something else, so a new one is chosen against every ID
  * this project is known to have had, and not only against what exists now.
@@ -59,18 +60,13 @@ export function usedIds(p: Project): Set<string> {
 }
 
 /** Gives out new IDs for one kind of record, one after the other. For several records made in one edit. */
-export function idSource(p: Project, kind: NumberedKind): () => string {
-  const prefix = PREFIX[kind];
-  let top = 0;
-  for (const id of usedIds(p)) {
-    const n = id.startsWith(prefix) ? id.slice(prefix.length) : '';
-    if (/^\d+$/.test(n)) top = Math.max(top, Number(n));
-  }
-  return () => prefix + String(++top).padStart(4, '0');
-}
+export const idSource = (p: Project, kind: NumberedKind, from = NUMBERS): (() => string) => from.source(PREFIX[kind], usedIds(p));
 
-/** The ID for one new record. */
-export const nextId = (p: Project, kind: NumberedKind): string => idSource(p, kind)();
+/** The ID for one new record. The same one until a record has it, so that it can be shown before. */
+export const nextId = (p: Project, kind: NumberedKind, from = NUMBERS): string => idSource(p, kind, from)();
+
+/** An ID for a draft that keeps it until it is applied, however long that takes and whatever else is added meanwhile. */
+export const draftId = (p: Project, kind: NumberedKind, from = NUMBERS): string => from.take(PREFIX[kind], usedIds(p));
 
 /** What each record, frame and channel is, in words, by ID. */
 function labels(p: Project): Map<string, string> {

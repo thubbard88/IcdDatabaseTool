@@ -91,7 +91,7 @@ describe('creating a device', () => {
     const p = named(fromFiles(toFiles(now.project)));
     const d = p.devices.at(-1)!;
     expect(endpointsOf(p, d).map((e) => [e.name, e.bus])).toEqual([['CAN-1', ''], ['TX-1', '']]);
-    expect(pendingItems(p).map((i) => [i.key, i.kind])).toEqual([['devices/ICD-DEV-0008', 'added']]);
+    expect(pendingItems(p).map((i) => [i.key, i.kind])).toEqual([['devices/ICD-DEV-100000', 'added']]);
     expect(now.edits).toBe(1);
   });
 
@@ -151,7 +151,7 @@ describe('deleting a device', () => {
     expect(q.devices.some((d) => d.id === 'SPARE')).toBe(false);
     expect(referenceProblems(q)).toEqual([]);
     expect(JSON.stringify(q.roles) + JSON.stringify(q.connectors)).not.toContain('SPARE');
-    expect(pendingItems(q).find((i) => i.key === 'devices/ICD-DEV-0008')!.kind).toBe('removed');
+    expect(pendingItems(q).find((i) => i.key === 'devices/ICD-DEV-100000')!.kind).toBe('removed');
     act(() => now.undo());
     expect(now.project.devices.some((d) => d.id === 'SPARE')).toBe(true);
     expect(screen.queryByText(/Deleted SPARE/)).toBeNull();

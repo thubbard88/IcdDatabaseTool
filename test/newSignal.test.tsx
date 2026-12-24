@@ -37,12 +37,12 @@ describe('names', () => {
 
 describe('IDs', () => {
   const extra = (id: string) => ({ ...p.signals[0], id });
-  it('follow the highest ever used: retired, committed, baselined or removed', () => {
-    expect(nextSignalId(p)).toBe('ICD-SIG-0672');
-    expect(nextSignalId({ ...p, signals: [...p.signals, { ...extra('ICD-SIG-0700'), retiredBy: 'ICD-SIG-0611' }] })).toBe('ICD-SIG-0701');
-    expect(nextSignalId({ ...p, committed: { ...p.committed, signals: [extra('ICD-SIG-0710')] } })).toBe('ICD-SIG-0711');
-    expect(nextSignalId({ ...p, baselines: [{ label: 'X', state: 'Released', snapshot: { ...p.committed, signals: [extra('ICD-SIG-0720')] } }] })).toBe('ICD-SIG-0721');
-    expect(nextSignalId({ ...p, history: [{ rev: 'r', message: 'm', changes: [{ path: ['signals', 'ICD-SIG-0730'], before: {} }] }] })).toBe('ICD-SIG-0731');
+  it('are none ever used: retired, committed, baselined or removed', () => {
+    expect(nextSignalId(p)).toBe('ICD-SIG-100000');
+    expect(nextSignalId({ ...p, signals: [...p.signals, { ...extra('ICD-SIG-100000'), retiredBy: 'ICD-SIG-0611' }] })).toBe('ICD-SIG-100001');
+    expect(nextSignalId({ ...p, committed: { ...p.committed, signals: [extra('ICD-SIG-100000')] } })).toBe('ICD-SIG-100001');
+    expect(nextSignalId({ ...p, baselines: [{ label: 'X', state: 'Released', snapshot: { ...p.committed, signals: [extra('ICD-SIG-100000')] } }] })).toBe('ICD-SIG-100001');
+    expect(nextSignalId({ ...p, history: [{ rev: 'r', message: 'm', changes: [{ path: ['signals', 'ICD-SIG-100000'], before: {} }] }] })).toBe('ICD-SIG-100001');
   });
 });
 
@@ -97,7 +97,7 @@ describe('Signals, New signal', () => {
     type('Minimum', '-100');
     type('Maximum', '60');
     create();
-    expect(store.project.signals.at(-1)).toEqual({ id: 'ICD-SIG-0672', name: '[Total Air Temp]', type: 'float', range: '−100 to 60', min: -100, max: 60 });
+    expect(store.project.signals.at(-1)).toEqual({ id: 'ICD-SIG-100000', name: '[Total Air Temp]', type: 'float', range: '−100 to 60', min: -100, max: 60 });
     expect(store.edits).toBe(1);
     expect(screen.getByRole('heading', { level: 1, name: '[Total Air Temp]' })).toBeTruthy();
     expect(screen.getByText('No required resolution.')).toBeTruthy();
@@ -170,7 +170,7 @@ it('is still there after Save and a reload, and is listed in Changes as added', 
     const had = new Set(pendingItems(p).map((x) => JSON.stringify(x)));
     const item = pendingItems(back).filter((x) => !had.has(JSON.stringify(x)));
     expect(item).toHaveLength(1);
-    expect(JSON.stringify(item[0])).toContain('ICD-SIG-0672');
+    expect(JSON.stringify(item[0])).toContain('ICD-SIG-100000');
     expect(item[0].kind).toBe('added');
     render(<ProjectProvider initial={back}><Changes /></ProjectProvider>);
     expect(screen.getAllByText(/Total Air Temp/).length).toBeGreaterThan(0);

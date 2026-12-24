@@ -79,15 +79,15 @@ describe('analog links', () => {
     expect(linkable(p).map((m) => m.id)).toContain('ICD-MSG-0161');
     const q = addAnalogLink(p, link);
     const r = q.realizations.at(-1)!;
-    expect(r).toMatchObject({ id: 'ICD-PHY-0310', bus: 'ANA-NEW', frames: [] });
-    expect(r.channels!.map((c) => c.id)).toEqual(r.channels!.map((_, i) => `ICD-PHY-0310-A${i + 1}`));
+    expect(r).toMatchObject({ id: 'ICD-PHY-100000', bus: 'ANA-NEW', frames: [] });
+    expect(r.channels!.map((c) => c.id)).toEqual(r.channels!.map((_, i) => `ICD-PHY-100000-A${i + 1}`));
     expect(r.channels![0]).toMatchObject({ source: { device: 'DCU', kind: 'converter', port: 'AOUT1' }, receivers: [{ device: 'FCC-A', kind: 'converter', port: 'AIN1' }, { device: 'FCC-B', kind: 'direct', port: 'IN1' }] });
     expect(r.channels![0].scaling).toBeUndefined();
     expect(q.buses.at(-1)).toMatchObject({ protocol: 'Analog', draft: true });
     expect(q.buses.at(-1)!.bitRate).toBeUndefined();
     expect(shapeProblems('realizations', q.realizations)).toEqual([]);
     expect(named(fromFiles(toFiles(q)))).toEqual(q);
-    const about = runChecks(q).findings.filter((f) => f.level === 'Error' && f.id.includes('ICD-PHY-0310'));
+    const about = runChecks(q).findings.filter((f) => f.level === 'Error' && f.id.includes('ICD-PHY-100000'));
     expect(about).toEqual([]);
   });
   it('says why a link cannot be made', () => {
@@ -113,7 +113,7 @@ describe('analog links', () => {
     const committed = { ...q, committed: { ...q.committed, realizations: q.realizations } };
     const less = removeChannel(committed, last.id);
     expect(openSignals(less, less.realizations.at(-1)!).map((s) => s.id)).toEqual([last.signalId]);
-    expect(addChannel(less, r().id, last.signalId).realizations.at(-1)!.channels!.at(-1)!.id).toBe(`ICD-PHY-0310-A${n + 1}`);
+    expect(addChannel(less, r().id, last.signalId).realizations.at(-1)!.channels!.at(-1)!.id).toBe(`ICD-PHY-100000-A${n + 1}`);
   });
   it('removes a link only once it carries nothing', () => {
     expect(removeAnalogLink(p, 'ANA-SPL')).toBe(p);

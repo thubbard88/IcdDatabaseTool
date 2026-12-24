@@ -67,24 +67,24 @@ describe('the allocator', () => {
   it('gives two buses different IDs when the first is deleted before the second is made', () => {
     const a = addBus(sampleProject(), 'CAN-X', 'CAN');
     const b = addBus(removeBus(a, 'CAN-X'), 'ETH-X', 'Ethernet');
-    expect([last(a, 'buses'), last(b, 'buses')]).toEqual(['ICD-BUS-0008', 'ICD-BUS-0009']);
+    expect([last(a, 'buses'), last(b, 'buses')]).toEqual(['ICD-BUS-100000', 'ICD-BUS-100001']);
   });
 
   it('gives different IDs to several records made in one edit', () => {
     const next = idSource(sampleProject(), 'messages');
-    expect([next(), next()]).toEqual(['ICD-MSG-0171', 'ICD-MSG-0172']);
+    expect([next(), next()]).toEqual(['ICD-MSG-100000', 'ICD-MSG-100001']);
   });
 
   it('passes over an ID that something still refers to, though its record is gone', () => {
     const p = sampleProject();
-    expect(nextId({ ...p, roles: { ...p.roles, 'ICD-MSG-0200': { EICAS: 'P' } } }, 'messages')).toBe('ICD-MSG-0201');
-    expect(nextId({ ...p, mappings: [...p.mappings, { device: 'DCU', signalId: 'ICD-SIG-0900', variable: 'x', type: 'float', requirement: '' }] }, 'signals')).toBe('ICD-SIG-0901');
+    expect(nextId({ ...p, roles: { ...p.roles, 'ICD-MSG-100000': { EICAS: 'P' } } }, 'messages')).toBe('ICD-MSG-100001');
+    expect(nextId({ ...p, mappings: [...p.mappings, { device: 'DCU', signalId: 'ICD-SIG-100000', variable: 'x', type: 'float', requirement: '' }] }, 'signals')).toBe('ICD-SIG-100001');
   });
 
   it('is not led astray by a requirement that looks like one of its own IDs', () => {
     const p = clean();
-    const q = commit({ ...p, messages: p.messages.map((m, i) => (i ? m : { ...m, requirements: [...m.requirements, { id: 'ICD-MSG-9000', title: 'Of another project' }] })) });
-    expect(nextId(q, 'messages')).toBe('ICD-MSG-0171');
+    const q = commit({ ...p, messages: p.messages.map((m, i) => (i ? m : { ...m, requirements: [...m.requirements, { id: 'ICD-MSG-900000', title: 'Of another project' }] })) });
+    expect(nextId(q, 'messages')).toBe('ICD-MSG-100000');
   });
 
   it('remembers the realizations and frames that auto-assign puts one realization in place of', () => {

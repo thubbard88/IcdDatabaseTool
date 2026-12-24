@@ -1,6 +1,6 @@
 import type { Project, Signal } from '../model/types';
 import { allReceivers, draftPublishers, emptyMessage, emptySignal, freshId, messageIdOf, messageProblems, signalIdOf, signalProblems, type Problem } from './addSignal';
-import { usedIds } from './usedIds';
+import { draftId, usedIds } from './usedIds';
 import { candidateOf, encodingBasis, framesProblems, nextFrameId, type Draft } from './addSignalFrames';
 import { checkRoutes, routeProblems, type RouteCheck } from './addSignalRoutes';
 import { busLoad } from './busLoad';
@@ -27,7 +27,7 @@ export function newDraft(p: Project, how?: SignalStart): Draft {
   const messageId = typeof how === 'string' ? how : undefined;
   const m = messageId ? messageById(p, messageId) : undefined;
   return {
-    ids: { signal: freshId(p, 'signals'), message: freshId(p, 'messages') },
+    ids: { signal: draftId(p, 'signals'), message: draftId(p, 'messages') },
     signal: emptySignal(),
     message: m ? { ...emptyMessage(), ...existingMessage(p, m.id) } : emptyMessage(),
     staged: [], routes: {}, assignments: {}, ...(typeof how === 'object' ? { alone: true as const } : {}),

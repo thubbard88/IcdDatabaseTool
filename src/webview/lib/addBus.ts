@@ -10,7 +10,7 @@ import { rateSetting } from './interfaces';
 import { busVariant, directionOf, endpointsOf, gaps, portLabel, receives, sends, typeOf, type Endpoint } from './ports';
 import { busProtocols, defaultsOf, delayRule, notAssessed, payloadLimit, portFits, valueOf, withBusTypes } from './protocols';
 import { busByName, deviceById, list } from './routing';
-import { usedIds } from './usedIds';
+import { draftId, usedIds } from './usedIds';
 
 /**
  * The draft behind Buses, Add bus and connect: a new bus with its settings,
@@ -60,7 +60,7 @@ export function newBus(p: Project, { protocol: wanted, bitRate, variant, wires =
   const rate = usual(protocol)?.rateLabel;
   if (fits && rate && bitRate) settings[rate] = rateSetting(protocol, bitRate);
   if (fits && variant && 'Variant' in settings) settings.Variant = variant;
-  return { id: freshId(p, 'buses'), name: suggestBusName(p, protocol), named: false, protocol, settings, wires, staged: [] };
+  return { id: draftId(p, 'buses'), name: suggestBusName(p, protocol), named: false, protocol, settings, wires, staged: [] };
 }
 
 /** Another protocol has its own settings. The ports chosen stay, and one that does not fit is said so. */

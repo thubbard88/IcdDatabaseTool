@@ -2,7 +2,9 @@ import { useSyncExternalStore } from 'react';
 import { emptyProject } from '../../model/empty';
 import type { Project } from '../../model/types';
 import type { ScreenId } from '../checks';
+import { NUMBERS } from '../newNumbers';
 import { navigate, type Route, type Target } from '../router';
+import { usedIds } from '../usedIds';
 import type { StagedEdit } from './hardware';
 import type { Confirmed, Step } from './steps';
 
@@ -276,15 +278,19 @@ const FIRST = 'add-signal';
 export function keptText(live: Project): string | undefined {
   const open = openGuides(live);
   if (!open.length) return undefined;
-  if (open.length === 1 && open[0].rules.key === FIRST) return JSON.stringify(open[0].kept(open[0].current()!));
-  return JSON.stringify({ drafts: Object.fromEntries(open.map((g) => [g.rules.key, g.kept(g.current()!)])) });
+  // IDs that a step shows without having written them down, such as that of a signal that takes over from another.
+  const offered = NUMBERS.offered(usedIds(live));
+  const more = Object.keys(offered).length ? { offered } : {};
+  if (open.length === 1 && open[0].rules.key === FIRST) return JSON.stringify({ ...open[0].kept(open[0].current()!), ...more });
+  return JSON.stringify({ ...more, drafts: Object.fromEntries(open.map((g) => [g.rules.key, g.kept(g.current()!)])) });
 }
 
 /** Opens what was kept again, and says what could not be read: "signal". */
 export function restoreDrafts(text: string, live: Project, at: Place): string[] {
   let drafts: Record<string, { caller?: Caller }>;
   try {
-    const kept = JSON.parse(text) as { caller?: Caller; drafts?: typeof drafts };
+    const kept = JSON.parse(text) as { caller?: Caller; drafts?: typeof drafts; offered?: unknown };
+    NUMBERS.offer(kept.offered);
     drafts = kept.drafts ?? { [FIRST]: kept };
   } catch {
     return [guides.get(FIRST)!.rules.noun];

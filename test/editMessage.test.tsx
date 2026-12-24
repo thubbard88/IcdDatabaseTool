@@ -20,7 +20,7 @@ import { stored, named } from '../src/storage/names';
 
 const AIR = 'ICD-MSG-0142';
 const CREW = 'ICD-MSG-0170';
-const NEW = 'ICD-MSG-0171';
+const NEW = 'ICD-MSG-100000';
 const CAS = 'ICD-SIG-0611';
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
 const msg = (p: Project, id: string) => p.messages.find((m) => m.id === id)!;

@@ -176,7 +176,7 @@ describe('the draft', () => {
   it('gets new IDs when its own were taken, and says so', () => {
     const p = hardware();
     const d = heater(p);
-    const q = addDevice(p, 'OTHER', 'Other');
+    const q = addDevice(p, 'OTHER', 'Other', undefined, { uid: d.ids.device });
     expect(q.devices.at(-1)!.uid).toBe(d.ids.device);
     const { draft, notes } = rebaseLru(q, d);
     expect(draft.ids.device).not.toBe(d.ids.device);

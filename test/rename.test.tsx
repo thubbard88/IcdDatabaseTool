@@ -225,7 +225,7 @@ describe('two people who each add one', () => {
       const { merged, conflicts } = mergeProjects(base, a, b);
       expect(conflicts).toEqual([]);
       const p = reload(merged);
-      expect(p.devices.slice(-2).map((d) => [d.id, d.uid]).sort()).toEqual([['MINE', 'ICD-DEV-0009'], ['THEIRS', 'ICD-DEV-0008']]);
+      expect(p.devices.slice(-2).map((d) => [d.id, d.uid]).sort()).toEqual([['MINE', 'ICD-DEV-100000'], ['THEIRS', 'ICD-DEV-0008']]);
       expect(p.roles['ICD-MSG-0170']).toMatchObject({ MINE: 'S', THEIRS: 'S' });
       expect(runChecks(p).findings.filter((f) => f.id.startsWith('history'))).toEqual([]);
     }
@@ -234,6 +234,6 @@ describe('two people who each add one', () => {
     const { conflicts } = mergeProjects(base, add(add(base, 'OTHER'), 'SAME'), add(base, 'SAME'));
     expect(conflicts).toEqual([]);
     const { merged } = mergeProjects(base, add(add(base, 'OTHER'), 'SAME'), add(base, 'SAME'));
-    expect(named(merged).devices.slice(-2).map((d) => [d.id, d.uid]).sort()).toEqual([['OTHER', 'ICD-DEV-0010'], ['SAME', 'ICD-DEV-0008']]);
+    expect(named(merged).devices.slice(-2).map((d) => [d.id, d.uid]).sort()).toEqual([['OTHER', 'ICD-DEV-100000'], ['SAME', 'ICD-DEV-0008']]);
   });
 });

@@ -144,7 +144,7 @@ describe('the draft', () => {
   const p = free();
   const d: BusDraft = { ...newBus(p), wires: [wire('ADC-1', 'CAN2')] };
   it('gets a new ID and name when they were taken, and says so', () => {
-    const q = addBus(p, d.name, 'CAN');
+    const q = addBus(p, d.name, 'CAN', d.id);
     expect(q.buses.at(-1)!.id).toBe(d.id);
     const { draft, notes } = rebaseBus(q, d);
     expect(notes).toHaveLength(2);

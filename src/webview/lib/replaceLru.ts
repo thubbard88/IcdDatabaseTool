@@ -21,7 +21,7 @@ import { samplingMethods, setDeviceSampling } from './sampling';
 import { analogOf, pathsOf } from './shared';
 import { missingParts } from './targets';
 import { delayText, marginText } from './timing';
-import { keepRemoved, usedIds } from './usedIds';
+import { keepRemoved, draftId, usedIds } from './usedIds';
 
 /**
  * The draft behind Replace on a device: other hardware in the same place. Every
@@ -74,7 +74,7 @@ export interface ReplaceStart {
 
 const NO_TYPE: Pick<ReplaceDraft, 'typeId' | 'type' | 'ports'> = { typeId: '', type: { name: '', manufacturer: '', partNumber: '', revision: '' }, ports: [] };
 export const newReplacement = (p: Project, { device = '' }: ReplaceStart = {}): ReplaceDraft =>
-  ({ old: device, ids: { device: freshId(p, 'devices'), type: freshId(p, 'deviceTypes') }, identity: '', device: { name: '', title: '' }, ...NO_TYPE, map: {}, sampling: {}, facts: {} });
+  ({ old: device, ids: { device: draftId(p, 'devices'), type: draftId(p, 'deviceTypes') }, identity: '', device: { name: '', title: '' }, ...NO_TYPE, map: {}, sampling: {}, facts: {} });
 
 /** Another device: what was said about the first does not hold for it. */
 export const withDevice = (d: ReplaceDraft, old: string): ReplaceDraft => ({ ...d, old, identity: '', device: { name: '', title: '' }, map: {}, openOk: undefined, sampling: {}, facts: {}, checkedFor: undefined });

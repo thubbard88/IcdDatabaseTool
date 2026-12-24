@@ -40,7 +40,7 @@ describe('bus editing', () => {
     const bus = q.buses.find((b) => b.name === 'CAN-B')!;
     expect(bus).toMatchObject({ protocol: 'CAN', bitRate: 500_000, loadLimitPct: 50, draft: true, kind: 'CAN, 500 kbit/s' });
     expect(p.buses.some((b) => b.id === bus.id)).toBe(false);
-    expect(bus.id).toMatch(/^ICD-BUS-\d{4}$/);
+    expect(bus.id).toMatch(/^ICD-BUS-\d{6}$/);
     expect(busLoad(q, bus).pct).toBe(0);
     expect(() => topology(q)).not.toThrow();
     expect(addBus(q, 'CAN-B', 'CAN')).toBe(q);

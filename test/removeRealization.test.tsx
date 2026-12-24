@@ -33,16 +33,16 @@ describe('removing a realization', () => {
   it('takes its entries out of Checks and leaves nothing pending when it was never committed', () => {
     const p = clean();
     const q = add(p);
-    const about = (x: Project) => { const r = runChecks(x); return [...r.findings, ...r.unassessed].filter((f) => JSON.stringify(f).includes('ICD-PHY-0310')); };
+    const about = (x: Project) => { const r = runChecks(x); return [...r.findings, ...r.unassessed].filter((f) => JSON.stringify(f).includes('ICD-PHY-100000')); };
     expect(about(q).length).toBeGreaterThanOrEqual(2);
-    const back = remove(q, 'ICD-PHY-0310');
+    const back = remove(q, 'ICD-PHY-100000');
     expect(runChecks(back)).toEqual(runChecks(p));
     expect(pendingItems(back)).toEqual([]);
   });
 
   it('shows a committed one as a single removed item, with the receivers it reached', () => {
-    const p = remove(commit(add(clean())), 'ICD-PHY-0310');
-    expect(pendingItems(p).map((i) => [i.collection, i.id, i.kind, i.name])).toEqual([['realizations', 'ICD-PHY-0310', 'removed', 'AirData_Rates on A429-TX3']]);
+    const p = remove(commit(add(clean())), 'ICD-PHY-100000');
+    expect(pendingItems(p).map((i) => [i.collection, i.id, i.kind, i.name])).toEqual([['realizations', 'ICD-PHY-100000', 'removed', 'AirData_Rates on A429-TX3']]);
     const q = remove(clean(), A429);
     const lost = impactOf(q, pendingItems(q)).rows.filter((r) => r.route === 'Removed' && r.role === 'Subscriber');
     expect(new Set(lost.map((r) => r.device))).toContain('EICAS');
@@ -114,19 +114,19 @@ describe('removing one frame', () => {
 describe('IDs are never reused', () => {
   it('after a removal, a save and a reload, committed or not', () => {
     for (const step of [(p: Project) => p, commit]) {
-      const p = reopen(step(remove(reopen(step(add(clean()))), 'ICD-PHY-0310')));
-      expect(emptyRealization(p, RATES, 'A429-TX3', 100).id).toBe('ICD-PHY-0311');
+      const p = reopen(step(remove(reopen(step(add(clean()))), 'ICD-PHY-100000')));
+      expect(emptyRealization(p, RATES, 'A429-TX3', 100).id).toBe('ICD-PHY-100001');
     }
   });
 
   it('nor one that only a baseline or the history remembers', () => {
     const p = commit(add(clean()));
-    const gone = { ...p, realizations: p.realizations.filter((r) => r.id !== 'ICD-PHY-0310') };
+    const gone = { ...p, realizations: p.realizations.filter((r) => r.id !== 'ICD-PHY-100000') };
     const { removedIds: _none, ...later } = commit(gone);
-    expect(usedIds(later)).toContain('ICD-PHY-0310-F1');
-    expect(usedIds({ ...later, history: [] })).not.toContain('ICD-PHY-0310');
+    expect(usedIds(later)).toContain('ICD-PHY-100000-F1');
+    expect(usedIds({ ...later, history: [] })).not.toContain('ICD-PHY-100000');
     const frozen = { ...later, history: [], baselines: [{ label: '9', state: 'Released' as const, snapshot: p.committed }] };
-    expect(emptyRealization(frozen, RATES, 'A429-TX3', 100).id).toBe('ICD-PHY-0311');
+    expect(emptyRealization(frozen, RATES, 'A429-TX3', 100).id).toBe('ICD-PHY-100001');
   });
 
   it('for a frame, when auto-assign makes the realization again', () => {

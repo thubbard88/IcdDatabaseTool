@@ -63,6 +63,18 @@ const tag = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]+/g, '-').rep
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** ICD-PHY-0999 before ICD-PHY-1000 before ICD-PHY-10000, the same on every machine. */
 const byRecordId = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true }) || byText(a, b);
+/** A number of six digits was drawn at random, and says nothing about when. */
+const drawn = (id: string) => /-[1-9]\d{5}$/.test(id);
+/**
+ * In the order in which the records were made, so that one that is added comes
+ * after those that have their number. Records from before numbers were drawn at
+ * random counted up, and come first; the others are in the order of the list,
+ * where a new one goes to the end.
+ */
+function byAge(records: { id: string }[]): (a: string, b: string) => number {
+  const place = new Map(records.map((r, i) => [r.id, i]));
+  return (a, b) => (drawn(a) && drawn(b) ? (place.get(a) ?? 0) - (place.get(b) ?? 0) : Number(drawn(a)) - Number(drawn(b))) || byRecordId(a, b);
+}
 const short = (id: string) => id.replace(/^ICD-/, '');
 
 /** The LLRs of one bus, one receiver or one LRU, which share all of their ID but the last number. */
@@ -79,9 +91,10 @@ interface Section {
  * earliest message and realization choose first, so carrying the signal in a
  * later message does not change the IDs that people already trace to.
  */
-function assignIds(n: string, sections: Section[]) {
+function assignIds(p: Project, n: string, sections: Section[]) {
   const taken = new Set<string>();
-  const order = [...sections].sort(({ rank: a }, { rank: b }) => a[0] - b[0] || byRecordId(a[1], b[1]) || byRecordId(a[2], b[2]) || byText(a[3], b[3]));
+  const [byMessage, byRealization] = [byAge(p.messages), byAge(p.realizations)];
+  const order = [...sections].sort(({ rank: a }, { rank: b }) => a[0] - b[0] || byMessage(a[1], b[1]) || byRealization(a[2], b[2]) || byText(a[3], b[3]));
   for (const s of order) {
     const ids = (name: string) => s.rows.map((r) => `LLR-${n}-${name}-${r.seq}`);
     const name = s.names.find((x) => ids(x).every((id) => !taken.has(id))) ?? s.names[s.names.length - 1];
@@ -120,8 +133,8 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
       rows.push({ seq, requirement: push('LLR', '', allocatedTo, text, traces, verification) });
     };
   };
-  // Messages are numbered by ID, not by their place in the list.
-  const numbered = trace.messages.map((m) => m.id).sort(byRecordId);
+  // Messages are numbered in the order they were made in.
+  const numbered = trace.messages.map((m) => m.id).sort(byAge(p.messages));
   const provision = (messageId: string) => hlr(`01${Math.max(0, numbered.indexOf(messageId))}`);
 
   const unit = s.unit ? ' ' + s.unit : '';
@@ -228,7 +241,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     }
     llr('050', 'Simulation', `The simulation shall exchange ${s.name} with the ${u.device} model as simulation signal ${u.mapping?.simulation ?? TBD}.`, parents, 'Inspection');
   }
-  assignIds(n, sections);
+  assignIds(p, n, sections);
   return out;
 }
 

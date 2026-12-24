@@ -37,10 +37,10 @@ describe('a discrete on a new link', () => {
     expect(formProblems(p, f)).toEqual({});
     expect(q.discreteLinks.at(-1)).toMatchObject({
       bus: 'DISC-A', from: 'DCU', to: 'EICAS',
-      discretes: [{ id: 'ICD-DSC-0003', name: '[Weight On Wheels]', type: 'Open / ground', activeState: 'Ground', unpoweredSource: 'Open', pins: 'J1-1 to J1-1', trueLabel: 'On ground', falseLabel: 'In air' }],
+      discretes: [{ id: 'ICD-DSC-100000', name: '[Weight On Wheels]', type: 'Open / ground', activeState: 'Ground', unpoweredSource: 'Open', pins: 'J1-1 to J1-1', trueLabel: 'On ground', falseLabel: 'In air' }],
     });
     expect(q.discreteLinks.at(-1)!.source).toEqual([['Output', 'Switch to ground'], ['Maximum sink current', '200 mA'], ['Voltage when closed', ''], ['Leakage when open', '']]);
-    expect(q.buses.at(-1)).toMatchObject({ name: 'DISC-A', id: 'ICD-BUS-0006', protocol: 'Discrete' });
+    expect(q.buses.at(-1)).toMatchObject({ name: 'DISC-A', id: 'ICD-BUS-100000', protocol: 'Discrete' });
     expect(q.devices.find((d) => d.id === 'DCU')!.ports.at(-1)).toEqual({ name: 'DISC OUT', bus: 'DISC-A' });
     expect(q.devices.find((d) => d.id === 'EICAS')!.ports.at(-1)).toEqual({ name: 'DISC IN', bus: 'DISC-A' });
     expect(pinOf(q, 'DCU', 'J1', '1')).toEqual(['WEIGHT_ON_WHEELS', 'DISC-A', 'Out', '', 'EICAS J1-1']);
@@ -80,7 +80,7 @@ describe('a discrete on a link that exists', () => {
     expect(q.buses).toBe(p.buses);
     expect(q.devices).toBe(p.devices);
     const [link] = q.discreteLinks;
-    expect(link.discretes.map((d) => d.id)).toEqual(['ICD-DSC-0001', 'ICD-DSC-0002', 'ICD-DSC-0003']);
+    expect(link.discretes.map((d) => d.id)).toEqual(['ICD-DSC-0001', 'ICD-DSC-0002', 'ICD-DSC-100000']);
     expect(link.source.slice(0, 2)).toEqual([['Output', 'Switch to ground'], ['Maximum sink current', '100 mA']]);
     expect(link.receiver).toEqual(p.discreteLinks[0].receiver);
     expect(pinOf(q, 'FCC-A', 'J4', '1')).toEqual(pinOf(p, 'FCC-A', 'J4', '1'));
@@ -103,7 +103,7 @@ describe('pins', () => {
     const s = sampleProject();
     expect(freePins(s, end('FCC-A', 'J4'))).toEqual(['6']);
     const q = saveDiscrete(s, form(s, 'FCC-A', 'PTA', {}, { from: { connector: 'J4', pin: '6' } }));
-    expect(q.buses.at(-1)).toMatchObject({ protocol: 'Discrete', id: 'ICD-BUS-0008' });
+    expect(q.buses.at(-1)).toMatchObject({ protocol: 'Discrete', id: 'ICD-BUS-100000' });
     expect([pinOf(q, 'FCC-A', 'J4', '4'), pinOf(q, 'FCC-A', 'J4', '5')]).toEqual([pinOf(s, 'FCC-A', 'J4', '4'), pinOf(s, 'FCC-A', 'J4', '5')]);
     expect(q.realizations).toBe(s.realizations);
     expect(errors(q)).toEqual(errors(s));
@@ -206,7 +206,7 @@ describe('editing', () => {
 
   it('to another LRU moves it to another link, and deletes one left empty', () => {
     const start = saveDiscrete(p, form(p, 'DCU', 'EICAS'));
-    const id = 'ICD-DSC-0003';
+    const id = 'ICD-DSC-100000';
     const pin = { connector: NEW, newRef: 'J9', pin: '1' };
     const f = withDevice(without(start, id), formOf(start, id)!, 'to', 'FCC-B');
     expect(emptied(without(start, id), f)).toBe('DISC-A');
@@ -261,12 +261,12 @@ describe('deleting', () => {
   });
 });
 
-it('IDs follow the highest ever used, also in what was committed, released or removed since', () => {
+it('IDs are none ever used, also in what was committed, released or removed since', () => {
   const link = (id: string) => [{ ...p.discreteLinks[0], discretes: [{ ...p.discreteLinks[0].discretes[0], id }] }];
-  expect(nextDiscreteId(p)).toBe('ICD-DSC-0003');
-  expect(nextDiscreteId({ ...p, committed: { ...p.committed, discreteLinks: link('ICD-DSC-0010') } })).toBe('ICD-DSC-0011');
-  expect(nextDiscreteId({ ...p, baselines: [{ label: 'X', state: 'Released', snapshot: { ...p.committed, discreteLinks: link('ICD-DSC-0020') } }] })).toBe('ICD-DSC-0021');
-  expect(nextDiscreteId({ ...p, history: [{ rev: 'r', message: 'm', changes: [{ path: ['discreteLinks', 'DISC-J4', 'discretes', 'ICD-DSC-0030'], before: {} }] }] })).toBe('ICD-DSC-0031');
+  expect(nextDiscreteId(p)).toBe('ICD-DSC-100000');
+  expect(nextDiscreteId({ ...p, committed: { ...p.committed, discreteLinks: link('ICD-DSC-100000') } })).toBe('ICD-DSC-100001');
+  expect(nextDiscreteId({ ...p, baselines: [{ label: 'X', state: 'Released', snapshot: { ...p.committed, discreteLinks: link('ICD-DSC-100000') } }] })).toBe('ICD-DSC-100001');
+  expect(nextDiscreteId({ ...p, history: [{ rev: 'r', message: 'm', changes: [{ path: ['discreteLinks', 'DISC-J4', 'discretes', 'ICD-DSC-100000'], before: {} }] }] })).toBe('ICD-DSC-100001');
 });
 
 describe('the form on Discretes', () => {
@@ -306,13 +306,13 @@ describe('the form on Discretes', () => {
     expect(screen.queryByRole('form', { name: 'Add a discrete' })).toBeNull();
     expect(document.activeElement).toBe(add());
     const said = screen.getAllByRole('status').map((x) => x.textContent).join(' ');
-    expect(said).toContain('Added ICD-DSC-0003. Not set: source maximum sink current');
+    expect(said).toContain('Added ICD-DSC-100000. Not set: source maximum sink current');
     expect(said).not.toContain('debounce');
     expect(screen.getByRole('button', { name: '[Weight On Wheels]' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('J1-2 to J1-2')).toBeTruthy();
     const before = pendingItems(p).map((x) => x.key);
     expect(pendingItems(now.project).map((x) => x.key).filter((k) => !before.includes(k)).sort()).toEqual(
-      ['buses/ICD-BUS-0006', 'connectors/ICD-DEV-0002|J1', 'connectors/ICD-DEV-0003|J1', 'devices/ICD-DEV-0002', 'devices/ICD-DEV-0003', 'discreteLinks/ICD-BUS-0006']);
+      ['buses/ICD-BUS-100000', 'connectors/ICD-DEV-0002|J1', 'connectors/ICD-DEV-0003|J1', 'devices/ICD-DEV-0002', 'devices/ICD-DEV-0003', 'discreteLinks/ICD-BUS-100000']);
 
     const dir = mkdtempSync(join(tmpdir(), 'discrete-'));
     try {

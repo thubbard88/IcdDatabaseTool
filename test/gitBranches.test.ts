@@ -13,6 +13,8 @@ import { commitChanges, designAt, pendingChanges } from '../src/webview/lib/chan
 import { runChecks } from '../src/webview/lib/checks';
 import { historyProblems, identityOf } from '../src/webview/lib/commits';
 import { changeId } from '../src/webview/lib/diff';
+import { addDevice } from '../src/webview/lib/deviceEdit';
+import { addMessage, messageForm, type MessageForm } from '../src/webview/lib/editMessage';
 import { keepRemoved } from '../src/webview/lib/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
@@ -142,10 +144,42 @@ describe('two branches that each hold a commit', () => {
 });
 
 describe('two branches that change what all records share', () => {
-  it('stop where both add at the end of a list, commits or not', async () => {
-    const add = (id: string, name: string): Edit => (p) => ({ ...p, signals: [...p.signals, { ...p.signals[1], id, name }] });
-    expect(await branches(commit('Ann', EARLY, add('ICD-SIG-482137', 'One')), commit('Ben', LATE, add('ICD-SIG-731906', 'Two')))).toEqual(['committed/signals.json', 'people.json', 'signals.json'].filter((n) => n !== 'people.json' || git('ls-files', '-u', 'people.json')));
-    expect((await open()).failed).toMatch(/signals\.json/);
+  /** Adds a device, a signal and a message, with the IDs that one of two people would draw. */
+  const addThree = (n: string, name: string): Edit => (p) => addMessage(
+    addDevice({ ...p, signals: [...p.signals, { id: `ICD-SIG-${n}`, name: `[${name}]`, type: 'float' }] }, name, name, undefined, { uid: `ICD-DEV-${n}` }), { ...messageForm(p), name, subsystem: p.subsystems[0].id } as MessageForm);
+  const renamed = (from: string, to: string, edit: Edit): Edit => (p) => { const q = edit(p); return { ...q, messages: q.messages.map((m) => (m.id === from ? { ...m, id: to } : m)) }; };
+
+  it('stop where both add at the end of a list; with both kept, no ID meets another', async () => {
+    const files = await branches(
+      commit('Ann', EARLY, renamed('ICD-MSG-100000', 'ICD-MSG-482137', addThree('482137', 'ONE'))),
+      commit('Ben', LATE, renamed('ICD-MSG-100000', 'ICD-MSG-731906', addThree('731906', 'TWO'))),
+    );
+    const lists = ['devices.json', 'messages.json', 'signals.json'];
+    expect(files.filter((n) => n !== 'people.json')).toEqual([...lists.map((n) => `committed/${n}`), ...lists]);
+    expect((await open()).failed).toMatch(/devices\.json, messages\.json, signals\.json, committed\/devices\.json/);
+    // What a person does in an editor: keep both records. Nothing is done to people.json.
+    for (const n of files.filter((x) => x !== 'people.json')) {
+      const [ours, theirs] = ['HEAD', 'a'].map((at) => JSON.parse(git('show', `${at}:${n}`)));
+      const both = (x: { id: string }[], y: { id: string }[]) => [...x, ...y.filter((r) => !x.some((o) => o.id === r.id))];
+      writeFileSync(join(dir, n), JSON.stringify(Array.isArray(ours) ? both(ours, theirs) : { ...ours, messages: both(ours.messages, theirs.messages) }, null, 2) + '\n');
+    }
+    const { project: p, said } = await open();
+    expect(said).toEqual([]);
+    expect([p!.devices, p!.signals, p!.messages].map((l) => l.slice(-2).map((x) => String('uid' in x ? x.uid : x.id).slice(-6)))).toEqual(Array(3).fill(['731906', '482137']));
+    expect(historyProblems(p!)).toEqual([]);
+    expect(p!.history.slice(0, 2).map((h) => designAt(p!, identityOf(h))?.devices.at(-1)?.name)).toEqual(['TWO', 'ONE']);
+    await work('Cat', words(1, 'by Cat'));
+    expect(() => JSON.parse(readFileSync(join(dir, 'people.json'), 'utf8'))).not.toThrow();
+    expect((await open()).project!.lastChanged).toMatchObject({ 'signals/ICD-SIG-482137': { by: 'Ann' }, 'signals/ICD-SIG-731906': { by: 'Ben' } });
+  });
+
+  it('run two records into one with the union merge of Git, which is noticed', async () => {
+    writeFileSync(join(dir, '.gitattributes'), '*.json merge=union\n');
+    git('add', '-A'); git('commit', '-qm', 'union');
+    const add = (n: string): Edit => (p) => ({ ...p, signals: [...p.signals, { id: `ICD-SIG-${n}`, name: `[N ${n}]`, type: 'float' }] });
+    expect(await branches(add('482137'), add('731906'))).toEqual([]);
+    expect(() => JSON.parse(readFileSync(join(dir, 'signals.json'), 'utf8'))).not.toThrow();
+    expect((await open()).failed).toMatch(/signals\.json has "id" twice in one place/);
   });
 
   it('open with an error when both gave out one ID, in Checks and by name', async () => {
@@ -155,6 +189,16 @@ describe('two branches that change what all records share', () => {
     const text = runChecks(p!).findings.filter((f) => f.level === 'Error').map((f) => `${f.item} ${f.text}`).join('\n');
     expect(text).toMatch(/ICD-SIG-0900.*More than one/i);
     expect(p!.signals.filter((s) => s.id === 'ICD-SIG-0900')).toHaveLength(2);
+  });
+
+  it('open with an error when both chose one frame ID on a bus', async () => {
+    // Each gives another frame on CAN-A the ID 0x2AA, and sees nothing wrong with it.
+    await work('Zoe', commit('Zoe', EARLY, (p) => ({ ...p, realizations: [...p.realizations, ...['0330', '0331', '0332'].map((n, i) => ({ ...p.realizations[0], id: `ICD-PHY-${n}`, messageId: p.messages[i + 1].id, frames: [{ id: `ICD-PHY-${n}-F1`, address: `0x10${i}`, rateHz: 10, payloadBytes: 8 }] }))] })));
+    const choose = (id: string): Edit => (p) => ({ ...p, realizations: p.realizations.map((r) => (r.id === id ? { ...r, frames: r.frames.map((f) => ({ ...f, address: '0x2AA' })) } : r)) });
+    const errors = (p: Project) => runChecks(p).findings.filter((f) => f.level === 'Error' && JSON.stringify(f).includes('0x2AA'));
+    expect(errors(choose('ICD-PHY-0330')((await open()).project!))).toEqual([]);
+    expect(await branches(commit('Ann', EARLY, choose('ICD-PHY-0330')), commit('Ben', LATE, choose('ICD-PHY-0332')))).toEqual([]);
+    expect(errors((await open()).project!).length).toBeGreaterThan(0);
   });
 
   it('open with an error when one removed what the other uses', async () => {

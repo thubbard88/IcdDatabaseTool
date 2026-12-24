@@ -37,7 +37,7 @@ it('no edit of a signal, message or subsystem changes the project it is given, s
   // An edit that was refused proves nothing, so each has to have done something.
   for (const [name, edit] of Object.entries(edits)) expect([draft, clean, bare].some((p) => edit(p) !== p), name).toBe(true);
   const spare = freeze(addSubsystem(addMessage(draft, { ...messageForm(draft), name: 'Fuel_Status', subsystem: 'air' }), 'Fuel'));
-  expect(deleteMessage(spare, 'ICD-MSG-0171').messages).toHaveLength(draft.messages.length);
+  expect(deleteMessage(spare, 'ICD-MSG-100000').messages).toHaveLength(draft.messages.length);
   const loose = freeze({ ...draft, signals: [...draft.signals, { ...draft.signals[0], id: 'ICD-SIG-0999', name: '[Loose]' }] });
   expect(deleteSignal(loose, 'ICD-SIG-0999').signals).toHaveLength(draft.signals.length);
 });

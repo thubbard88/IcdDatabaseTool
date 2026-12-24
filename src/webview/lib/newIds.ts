@@ -1,10 +1,12 @@
 import { FORM } from '../../storage/names';
 import type { Project } from '../model/types';
+import { NUMBERS } from './newNumbers';
 import { checksum } from './sha256';
 
 /**
- * Two people who each add a device, or a bus, are both given the next free
- * ID. When their work is combined, the one that is not stored yet gets another
+ * Two people who each add a device, or a bus, can be given the same ID: hardly
+ * ever since numbers are drawn at random, but one of them may use an earlier
+ * version, which gives the next free one. When their work is combined, the one that is not stored yet gets another
  * one, everywhere it is written. Two with the same name are taken for the
  * same thing, and get the same ID. Projects are in stored form here.
  */
@@ -16,7 +18,7 @@ const idsIn = (text: string) => new Set([...text.matchAll(ID)].map((m) => m[0]))
 const namesIn = (p: Project) => new Map([...p.committed.devices, ...p.committed.buses, ...p.devices, ...p.buses].map((x) => [x.id, x.name?.toLowerCase()]));
 
 /** `local`, with other IDs for what it added where `disk` gave the same ones to something else. The same project when there is nothing to change. */
-export function withFreeIds(base: Project, local: Project, disk: Project): { project: Project; notes: string[] } {
+export function withFreeIds(base: Project, local: Project, disk: Project, from = NUMBERS): { project: Project; notes: string[] } {
   const kept = { project: local, notes: [] };
   const known = new Set([base, base.committed].flatMap((d) => [...d.devices, ...d.buses]).map((x) => x.id));
   const [ours, theirs] = [namesIn(local), namesIn(disk)];
@@ -25,18 +27,18 @@ export function withFreeIds(base: Project, local: Project, disk: Project): { pro
   const [before, mine, stored] = [base, local, disk].map((p) => JSON.stringify(p));
   const [old, taken] = [idsIn(before), idsIn(stored)];
   const added = [...idsIn(mine)].filter((id) => !old.has(id));
-  const free: Record<string, number> = {};
-  for (const id of [...old, ...taken, ...added]) free[id.slice(4, 7)] = Math.max(free[id.slice(4, 7)] ?? 0, Number(id.slice(8)));
+  const all = new Set([...old, ...taken, ...added]);
+  const fresh = (id: string) => { const next = from.source(id.slice(0, 8), all)(); all.add(next); return next; };
   const next = new Map<string, string>();
   for (const id of added) {
     const name = ours.get(id);
     const twin = name === undefined ? undefined : [...theirs].find(([x, n]) => n === name && !old.has(x) && x.slice(0, 8) === id.slice(0, 8))?.[0];
     if (twin === id) continue;
     if (twin) next.set(id, twin);
-    else if (taken.has(id) || [...next.values()].includes(id)) next.set(id, id.slice(0, 8) + String(++free[id.slice(4, 7)]).padStart(4, '0'));
+    else if (taken.has(id) || [...next.values()].includes(id)) next.set(id, fresh(id));
   }
   // An ID that another one of ours has moved to has to move as well.
-  for (const id of added) if (!next.has(id) && [...next.values()].includes(id) && ours.get(id) !== theirs.get(id)) next.set(id, id.slice(0, 8) + String(++free[id.slice(4, 7)]).padStart(4, '0'));
+  for (const id of added) if (!next.has(id) && [...next.values()].includes(id) && ours.get(id) !== theirs.get(id)) next.set(id, fresh(id));
   if (!next.size) return kept;
   const project = JSON.parse(mine.replace(ID, (id) => next.get(id) ?? id)) as Project;
   const notes: string[] = [];
