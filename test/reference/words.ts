@@ -11,10 +11,3 @@ export const fromTwosComplement = (bits: string) =>
 
 /** ARINC 429 BNR: the sign is bit 29, bit 28 is half the range, and so on down to the lowest used bit. */
 export const bnrResolution = (range: number, significantBits: number) => range / 2 ** significantBits;
-
-/** Bit 32 makes the number of ones in the word odd. */
-export const oddParity = (word31: number) => (word31.toString(2).split('1').length - 1) % 2 === 0;
-
-/** The label is sent with its highest octal digit first, so it stands reversed in bits 1 to 8. */
-export const labelOnTheWire = (octal: string) =>
-  parseInt([...parseInt(octal, 8).toString(2).padStart(8, '0')].reverse().join(''), 2);

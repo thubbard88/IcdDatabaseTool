@@ -28,6 +28,8 @@ Where two layers disagree, there is something to fix. **Checks** and **Timing** 
 7. **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project. **Prepare a release** takes you through it in four steps: what is released, what has been verified, who approved it, and a review. Then it saves the baseline and writes its files to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready. Wire codecs are added if you choose them. Every file names the same revision.
 8. **Requirements** and **Code.** Export requirement text, and C or C++ headers. If you choose it, Code also makes the code between values and the bytes on a CAN, CAN FD or ARINC 429 bus, with test vectors: [docs/wire-codecs.md](docs/wire-codecs.md).
 
+**[docs/analysis.md](docs/analysis.md)** gives the equation and the limits of every figure for load, delay, encoding and error, and how it is tested. The workbench is not a qualified tool.
+
 To look around first, open an empty folder and press **Load the example project**.
 
 ![Checks: open problems, what each was compared with, and where to fix it](docs/screenshots/studio-review.png)
@@ -112,13 +114,15 @@ Open, Choose Data Folder, Connect to Database and Refresh are also buttons at th
 
 ### Tested with
 
-| Editor | Tested |
-|---|---|
-| VS Code 1.85.0, the oldest supported | Smoke test on macOS, 23 December 2026 |
-| VS Code 1.151.1 | Smoke test on macOS, 23 December 2026 |
-| Positron | Not tested yet |
+| | VS Code 1.85.0, the oldest supported | VS Code 1.151.1 |
+|---|---|---|
+| Windows (Server 2025, x64) | 24 December 2026 | 24 December 2026 |
+| macOS (Apple silicon) | 24 December 2026 | 24 December 2026 |
+| Linux (Ubuntu, x64) | 24 December 2026 | 24 December 2026 |
 
-CI is set up to run the same test on Linux, on 1.85.0 and on the current VS Code.
+Tested means that the smoke test installed the package and worked with it: commands, all screens, edits, and saving to a folder. For every change, CI runs it on these three systems, on 1.85.0 and on the VS Code that is current that day. Saving to a real PostgreSQL server is tested from Linux only.
+
+Not tested yet: Positron, Windows and Linux on ARM, a data folder on a network drive, and remote windows such as WSL and SSH.
 
 ### Limits
 
@@ -190,7 +194,7 @@ Press F5 in VS Code ("Run ICD Workbench extension") to open a window with the ex
 | `npm run smoke` | Installs that `.vsix` in a downloaded VS Code with a throwaway profile, and works with it. Opens a window. `npm run smoke -- minimum` uses the oldest supported version. On Linux without a display, put `xvfb-run -a` in front |
 | `npm run sample-data -- <folder>` | Writes the example project to a folder |
 
-CI runs all but the last, the smoke test on both versions.
+CI runs all but the last on Linux, with the smoke test on both versions. On Windows and macOS it runs the tests, the package and the smoke test. A job without a database server sets `ICD_TEST_POSTGRES` to `none`.
 
 The database tests run on an embedded PostgreSQL, through the real driver. To run them on a real server as well, name one in `ICD_TEST_POSTGRES`, for example `postgres://postgres:secret@localhost:5432/postgres`. The account must be allowed to create databases and roles. Each test file makes a database of its own and removes it. CI has such a server, and fails without it.
 
