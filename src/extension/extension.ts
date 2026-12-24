@@ -10,6 +10,7 @@ import { dataFolder } from './dataFolder';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
 import { exportFile } from './exportFile';
+import { workbenchPage } from './page';
 import { SessionHost } from './session';
 import { Sidebar } from './sidebar';
 
@@ -121,7 +122,7 @@ export function activate(context: vscode.ExtensionContext): void {
         send({ type: 'error', message: (e as Error).message });
       }
     });
-    view.html = html(view, root);
+    view.html = workbenchPage(view.cspSource, (name) => view.asWebviewUri(vscode.Uri.joinPath(root, 'assets', name)).toString());
     panel.onDidDispose(() => {
       panel = undefined;
       void host.closed();
@@ -176,29 +177,3 @@ export function activate(context: vscode.ExtensionContext): void {
 }
 
 export function deactivate(): void {}
-
-function html(webview: vscode.Webview, root: vscode.Uri): string {
-  const asset = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(root, 'assets', name)).toString();
-  const nonce = Array.from({ length: 32 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
-  const csp = [
-    "default-src 'none'",
-    `style-src ${webview.cspSource} 'unsafe-inline'`,
-    `font-src ${webview.cspSource} data:`,
-    `img-src ${webview.cspSource} data:`,
-    `script-src 'nonce-${nonce}'`,
-  ].join('; ');
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${csp}">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ICD Workbench</title>
-<link rel="stylesheet" href="${asset('index.css')}">
-</head>
-<body>
-<div id="root"></div>
-<script type="module" nonce="${nonce}" src="${asset('index.js')}"></script>
-</body>
-</html>`;
-}
