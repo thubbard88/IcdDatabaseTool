@@ -18,7 +18,7 @@ import { describe, INSTANCE_KEYS, instanceShapeProblems, shapeProblems } from '.
 export class ProjectFileError extends Error {}
 
 /** The parts of a stored project. An optional one was added after the first release, so older data does not have it. */
-const PARTS: Record<keyof Project, 'required' | 'optional'> = {
+const PARTS: Record<Exclude<keyof Project, 'records'>, 'required' | 'optional'> = {
   baselineLabel: 'required', baseline: 'required', nextRelease: 'required', approvals: 'required', commitDraft: 'required',
   signals: 'required', subsystems: 'required', messages: 'required', devices: 'required', buses: 'required', realizations: 'required',
   roles: 'required', mappings: 'required', discreteLinks: 'required', connectors: 'required', connectorTypes: 'required',
@@ -26,10 +26,10 @@ const PARTS: Record<keyof Project, 'required' | 'optional'> = {
   committed: 'optional', samplingMethods: 'optional', deviceTypes: 'optional', busTypes: 'optional', requirementIds: 'optional', dispositions: 'optional', removedIds: 'optional', approvalRecords: 'optional',
   lastChanged: 'optional', missingApprovals: 'optional', oldNames: 'optional',
 };
-export const PROJECT_KEYS = Object.keys(PARTS) as (keyof Project)[];
+export const PROJECT_KEYS = Object.keys(PARTS) as (keyof typeof PARTS)[];
 /** The parts of a project in format 4. */
 export const STORED_KEYS: string[] = [...PROJECT_KEYS.filter((k) => k !== 'roles' && !INSTANCE_KEYS.includes(k)), ...INSTANCE_KEYS];
-export const isOptional = (key: string) => key === 'unplaced' || PARTS[key as keyof Project] === 'optional';
+export const isOptional = (key: string) => key === 'unplaced' || PARTS[key as keyof typeof PARTS] === 'optional';
 /** Whether these values are in format 4, whatever is wrong with them otherwise. */
 export const isShared = (values: object): boolean => 'definitions' in values;
 const keysOf = (values: object): string[] => (isShared(values) ? STORED_KEYS : PROJECT_KEYS);

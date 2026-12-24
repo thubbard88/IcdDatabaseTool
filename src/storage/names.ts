@@ -85,7 +85,8 @@ const holdsIds = (d: Pick<Design, 'devices'>) => d.devices.every(isStoredDevice)
 
 /* ---------- References and text ---------- */
 
-const refTo = (id: string) => (USUAL_ID.test(id) ? id : `id:${id}`);
+/** How a device or a bus is referred to by its ID. */
+export const refTo = (id: string) => (USUAL_ID.test(id) ? id : `id:${id}`);
 const idIn = (ref: string) => (USUAL_ID.test(ref) ? ref : ref.startsWith('id:') ? ref.slice(3) : undefined);
 
 /** The name a stored reference stands for. One to a record that is gone, and that nobody remembers, stays an ID. */
@@ -185,20 +186,22 @@ type Done = { by: object; out: object };
 
 interface Cache { done: WeakMap<object, Done>; undone: WeakMap<object, Done>; back: Turn }
 
-/** Turns a design. With a cache, a record that did not change gives back exactly what it was made from. */
+/** Turns one record. With a cache, one that did not change gives back exactly what it was made from. */
+const turner = (names: Names, make: Turn, cache?: Cache) => <T extends object>(x: T, f: (t: Turn, x: T) => T): T => {
+  if (!cache) return f(make, x);
+  const { done, undone, back } = cache;
+  const had = done.get(x);
+  if (had?.by === names) return had.out as T;
+  // The names changed, but not for this record.
+  if (had && alike(f(back, had.out as T), x)) { done.set(x, { by: names, out: had.out }); return had.out as T; }
+  const out = f(make, x);
+  done.set(x, { by: names, out });
+  undone.set(out, { by: names, out: x });
+  return out;
+};
+
 function turnDesign<D extends Design>(d: D, names: Names, make: Turn, cache?: Cache): D {
-  const record = <T extends object>(x: T, f: (t: Turn, x: T) => T): T => {
-    if (!cache) return f(make, x);
-    const { done, undone, back } = cache;
-    const had = done.get(x);
-    if (had?.by === names) return had.out as T;
-    // The names changed, but not for this record.
-    if (had && alike(f(back, had.out as T), x)) { done.set(x, { by: names, out: had.out }); return had.out as T; }
-    const out = f(make, x);
-    done.set(x, { by: names, out });
-    undone.set(out, { by: names, out: x });
-    return out;
-  };
+  const record = turner(names, make, cache);
   const next: Partial<Design> = {};
   for (const k of Object.keys(RECORDS) as (keyof typeof RECORDS)[]) (next as Record<string, unknown>)[k] = each(d[k] as object[], (x) => record(x, RECORDS[k] as (t: Turn, x: object) => object));
   const rows = Object.entries(d.roles).map(([m, row]): [string, typeof row] => [m, record(row, (t, x) => roleRow(t, m, x))]);
@@ -206,7 +209,7 @@ function turnDesign<D extends Design>(d: D, names: Names, make: Turn, cache?: Ca
   return patch(d, next as Partial<D>);
 }
 
-function alike(a: unknown, b: unknown): boolean {
+export function alike(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => alike(x, b[i]));
   if (!isObj(a) || !isObj(b)) return false;
@@ -354,6 +357,28 @@ export function namedDesign<D extends Design>(d: D, names?: Names, p?: Pick<Proj
 /** A design with names in stored form. What has no ID yet, and no name in `names`, stays as it is. */
 export function idDesign<D extends Design>(d: D, names: Names, ids = d.devices.some(isStoredDevice) || !d.devices.length, fresh = true): D {
   return turnDesign(d, names, toIds(names, ids, withoutSuffix, d), fresh ? undefined : { done: kept, undone: viewed, back: toNames(names, new Map()) });
+}
+
+export interface OneByOne {
+  realization: (r: Realization) => Realization;
+  row: (message: string, row: Design['roles'][string]) => Design['roles'][string];
+}
+/** The two directions for one transmission or one row of roles, with the same results and the same objects as for a whole design. */
+export function oneByOne(names: Names): { named: OneByOne; stored: OneByOne } {
+  const [reading, keeping] = [toNames(names, new Map()), toIds(names, false)];
+  const both = (record: ReturnType<typeof turner>): OneByOne => ({ realization: (r) => record(r, RECORDS.realizations), row: (m, row) => record(row, (t, x) => roleRow(t, m, x)) });
+  return {
+    named: both(turner(names, reading, { done: viewed, undone: kept, back: toIds(names, false, (name) => name) })),
+    stored: both(turner(names, keeping, { done: kept, undone: viewed, back: reading })),
+  };
+}
+/** Any text or reference in a record, brought to the stored form again: a name that led nowhere can have found its record since. */
+export function again(n: Names): { device: (x: string) => string; bus: (x: string) => string; realization: <T extends Pick<Realization, 'bus' | 'title' | 'channels'>>(r: T) => T } {
+  const [reading, keeping] = [toNames(n, new Map()), toIds(n, false)];
+  return {
+    device: (x) => keeping.deviceRef(reading.deviceRef(x)), bus: (x) => keeping.busRef(reading.busRef(x)),
+    realization: (r) => { const turn = RECORDS.realizations as unknown as (t: Turn, x: typeof r) => typeof r; return turn(keeping, turn(reading, r)); },
+  };
 }
 export const markText = marked;
 export const unmarkText = unmarked;
