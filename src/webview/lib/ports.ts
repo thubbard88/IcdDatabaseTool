@@ -1,4 +1,5 @@
 import type { Bus, Device, DeviceType, PortType, Project, Protocol } from '../model/types';
+import { busByName, deviceById } from './lookup';
 import { carriesFrames, portFits, singleTransmitter } from './protocols';
 import { rateText } from './protocols/read';
 
@@ -30,7 +31,6 @@ export interface Endpoint {
 
 export const portLabel = (e: Endpoint) => `${e.device} ${e.name}`;
 export const typeOf = (p: Project, d: Device): DeviceType | undefined => (p.deviceTypes ?? []).find((t) => t.id === d.typeId);
-const busOf = (p: Project, name: string) => p.buses.find((b) => b.name === name);
 
 /** Every port of an installation: those it has an entry for, then those only its type lists. */
 export function endpointsOf(p: Project, d: Device): Endpoint[] {
@@ -59,7 +59,7 @@ export function directionOf(e: Endpoint): PortType['direction'] {
 export const sends = (e: Endpoint) => directionOf(e) !== 'Receive';
 export const receives = (e: Endpoint) => directionOf(e) !== 'Transmit';
 
-export const protocolOf = (p: Project, e: Endpoint): Protocol | undefined => e.type?.protocol ?? busOf(p, e.bus)?.protocol;
+export const protocolOf = (p: Project, e: Endpoint): Protocol | undefined => e.type?.protocol ?? busByName(p, e.bus)?.protocol;
 
 /** Variants a text names, separated by commas. The CAN names for classic frames all mean the same thing on the wire. */
 function variants(text: string): string[] {
@@ -102,7 +102,7 @@ function handled(p: Project, e: Endpoint, bus: string, extra?: string): number {
 
 /** Ports wired to a bus that takes one transmitter and that transmit, whatever tells so: their type or their role. */
 export const transmittersOn = (p: Project, bus: Bus): Endpoint[] =>
-  singleTransmitter(bus.protocol) ? p.devices.flatMap((d) => endpointsOf(p, d)).filter((x) => x.bus === bus.name && directionOf(x) === 'Transmit') : [];
+  singleTransmitter(bus.protocol) ? p.devices.filter((d) => d.ports.some((x) => x.bus === bus.name)).flatMap((d) => endpointsOf(p, d)).filter((x) => x.bus === bus.name && directionOf(x) === 'Transmit') : [];
 
 export const transmitterFault = (bus: Bus, other: Endpoint) =>
   `${bus.name} already has a transmitter, ${portLabel(other)}. ${/^[aeiou]/i.test(bus.protocol) ? 'An' : 'A'} ${bus.protocol} bus takes one.`;
@@ -115,9 +115,9 @@ export const transmitterFault = (bus: Bus, other: Endpoint) =>
  */
 export function wiringFaults(p: Project, e: Endpoint, busName: string, messageId?: string, single = true): string[] {
   const { type } = e;
-  const d = p.devices.find((x) => x.id === e.device);
+  const d = deviceById(p, e.device);
   if (!d || !busName) return [];
-  const bus = busOf(p, busName);
+  const bus = busByName(p, busName);
   const out: string[] = [];
   if (single && bus && directionOf(e) === 'Transmit') {
     const other = transmittersOn(p, bus).find((x) => !(x.device === e.device && (e.index !== undefined ? x.index === e.index : e.portId !== undefined && x.portId === e.portId)));

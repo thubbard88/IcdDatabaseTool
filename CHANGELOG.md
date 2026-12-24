@@ -2,6 +2,8 @@
 
 ## Not released yet
 
+- **Routing opens at once in a project with hundreds of devices and thousands of messages.** From 1000 cells on, the matrix scrolls in its own box, with devices and messages held at its edges, and draws only what is in view. Search messages and devices separately, group messages by subsystem, or show only the devices with a role in the messages listed. The arrow keys, Page Up, Page Down, Home and End move from cell to cell. Tab goes from a role to its status. Links open and scroll to their cell as before. Smaller projects keep the matrix they had.
+- Messages, devices, buses and realizations are found without going through whole lists, so Checks and other screens of a large project are quicker as well.
 - **A number that cannot be right no longer leads to a proven pass.** A negative jitter, or a sampling method with a negative delay or a worst case below its nominal, could make a delay shorter than it is, so that Checks called a late signal proven. Such a number now gives no figure. Checks, Timing, signal pages and reports say which one it is and what it must be. The same holds for the rate, payload size and priority of a frame, for bit rates, receiver rates, latency limits, the framing of a bus type, and the delays, rates and scans of analog channels.
 - On a bus that frames share, one frame with such a number leaves every frame on it without a delay, because each can hold up the others. That includes a frame with a rate of zero, where the others had an estimate before. On FlexRay only the frame itself is affected.
 - A project that holds such a number still opens. Checks lists it as an error with a link to the place where it is corrected.
