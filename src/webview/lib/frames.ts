@@ -1,5 +1,6 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
 import { channelsOf } from './analogPolicy';
+import { setFrame } from './designEdits';
 import { addressChange, addressesClash, addressProblem as problemOn, addressWords, carriesChannels, carriesFrames, frameId, payloadRule, valueOf } from './protocols';
 import { extendedBus } from './protocols/can';
 import { numberAddress } from './protocols/read';
@@ -79,21 +80,12 @@ export function addressProblem(bus: Bus | undefined, text: string | undefined): 
   return bus && a?.status === 'none' ? anyNumber.problem(bus, text) : undefined;
 }
 
-export function setFrame(p: Project, frameId: string, change: Partial<Frame>): Project {
-  return {
-    ...p,
-    realizations: p.realizations.map((r) => (r.frames.some((f) => f.id === frameId)
-      ? { ...r, frames: r.frames.map((f) => (f.id === frameId ? (Object.fromEntries(Object.entries({ ...f, ...change }).filter(([, v]) => v !== undefined)) as unknown as Frame) : f)) }
-      : r)),
-  };
-}
-
 /** Sets, or with empty text clears, the ID a frame has on its bus, and whatever the protocol says goes with it. */
 export function setFrameAddress(p: Project, id: string, text: string): Project {
   const r = p.realizations.find((x) => x.frames.some((f) => f.id === id));
   const f = r?.frames.find((x) => x.id === id);
   if (!r || !f) return p;
-  return setFrame(p, id, addressChange(busByName(p, r.bus), f, text));
+  return setFrame(p, id, 'undecided', addressChange(busByName(p, r.bus), f, text));
 }
 
 /** Every signal a realization brings, in its frames or on its analog channels. */

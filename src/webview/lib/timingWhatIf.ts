@@ -1,5 +1,6 @@
 import type { Project } from '../model/types';
 import { busLoad, limitText } from './busLoad';
+import { editEncoding } from './designEdits';
 import { busByName } from './routing';
 import { timingPaths, type TimingPath } from './timing';
 
@@ -11,12 +12,7 @@ export const pathKey = (t: TimingPath) => `${t.realization.id}|${t.frame.id}|${t
 
 /** A copy of the project with one frame of one realization sent at another rate. */
 export function withFrameRate(p: Project, realizationId: string, frameIndex: number, rateHz: number): Project {
-  return {
-    ...p,
-    realizations: p.realizations.map((r) =>
-      r.id !== realizationId ? r : { ...r, frames: r.frames.map((f, i) => (i === frameIndex ? { ...f, rateHz } : f)) },
-    ),
-  };
+  return editEncoding(p, realizationId, 'undecided', (frames) => frames.map((f, i) => (i === frameIndex ? { ...f, rateHz } : f)));
 }
 
 export interface WhatIf {

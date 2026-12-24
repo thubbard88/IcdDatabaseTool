@@ -17,7 +17,7 @@ import { commitChanges, coupled, discardChanges, pendingItems } from '../src/web
 import { runChecks } from '../src/webview/lib/checks';
 import { generateHeader } from '../src/webview/lib/codegen';
 import { changeId } from '../src/webview/lib/diff';
-import { setFrame, setFrameAddress } from '../src/webview/lib/frames';
+import { setFrameAddress } from '../src/webview/lib/frames';
 import { impactOf } from '../src/webview/lib/impact';
 import { evaluateRoute } from '../src/webview/lib/interfaces';
 import { busProtocols, protocolNames, withBusTypes } from '../src/webview/lib/protocols';
@@ -27,6 +27,7 @@ import { timingPaths, untimed } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { BusType, Project } from '../src/webview/model/types';
+import { setFrame } from './setFrame';
 
 /** Bus types a project defines itself (#80). */
 

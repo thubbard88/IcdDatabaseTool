@@ -1,4 +1,5 @@
 import { named } from '../storage/names';
+import { forReading } from '../webview/lib/designEdits';
 import { frameAddress, frameName } from '../webview/lib/frames';
 import { endpointsOf } from '../webview/lib/ports';
 import { screenOf, withBusTypes } from '../webview/lib/protocols';
@@ -168,7 +169,7 @@ function build(p: Project): ObjectIndex {
     if (!made) {
       // The IDs rest on the messages that carry the signal only. With all of them, the delays of the whole project would be worked out first.
       const mine = new Set((carriedBy.get(s.id) ?? []).map((m) => m.id));
-      const about: Project = { ...p, messages: p.messages.filter((m) => mine.has(m.id)), realizations: p.realizations.filter((r) => mine.has(r.messageId)) };
+      const about = forReading(p, { messages: p.messages.filter((m) => mine.has(m.id)), realizations: p.realizations.filter((r) => mine.has(r.messageId)) });
       made = withBusTypes(p.busTypes, () => signalRequirements(about, s.id)).map((r) => rowOf({
         key: `written:${s.id}:${r.id}`, kind: 'Requirement', name: r.id, id: r.id, parent: `Generated for ${s.name} · ${r.allocatedTo}`,
         place: { screen: 'requirements', param: s.id, target: { requirement: r.id } }, node: signalNode(s.id),
