@@ -3,6 +3,7 @@ import type { ScreenProps } from '../App';
 import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { TypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
 import { Columns, ChipGroup, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
+import { channelsOf } from '../lib/analogPolicy';
 import { errorCount, warningCount } from '../lib/checks';
 import { checksOf } from '../lib/shared';
 import { coverage, deviceMessages } from '../lib/coverage';
@@ -14,13 +15,15 @@ import { DEFAULT_METHOD, methodChoice, samplingMethods, setDeviceSampling } from
 import { useProject } from '../model/store';
 import type { Project } from '../model/types';
 
-/** Rate of a message on one bus, from its realization frames. */
+/** Rate of a message on one bus, from its realization frames, or from how often an analog output is updated. */
 function rateOn(p: Project, messageId: string, bus: string): string {
   const rates = realizationsOf(p, messageId)
     .filter((r) => r.bus === bus)
-    .flatMap((r) => r.frames.map((f) => f.rateHz));
-  const unique = [...new Set(rates)];
-  return unique.length ? unique.map((r) => `${r} Hz`).join(', ') : 'Not set';
+    .flatMap((r) => [
+      ...r.frames.map((f) => `${f.rateHz} Hz`),
+      ...channelsOf(p, r).map(({ source }) => (source.kind === 'direct' ? 'Continuous' : source.updateRateHz === undefined ? 'Not set' : `${source.updateRateHz} Hz`)),
+    ]);
+  return [...new Set(rates)].join(', ') || 'Not set';
 }
 
 export function Devices({ param, target }: ScreenProps) {

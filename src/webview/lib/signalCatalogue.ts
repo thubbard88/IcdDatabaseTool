@@ -53,6 +53,8 @@ export interface Implementation {
   where?: string;
   bits?: number;
   sentHz?: number;
+  /** An analog channel that nothing samples, so it has no rate to state. */
+  continuous?: boolean;
   /** False when the frame is sent slower than the signal needs. */
   rateOk?: boolean;
   publisher?: Endpoint;
@@ -140,7 +142,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
         const rates = [channel.source.kind === 'converter' ? channel.source.updateRateHz : undefined, ...channel.receivers.map((r) => (r.kind === 'converter' ? r.sampleRateHz : undefined))].filter((x) => x !== undefined);
         const sentHz = rates.length ? Math.min(...rates) : undefined;
         implementations.push({
-          message, realization, bus, channel, where: `channel ${channel.id}`, bits: ends.length ? Math.min(...ends.map((e) => e.converter?.bits ?? NaN)) || undefined : undefined, sentHz,
+          message, realization, bus, channel, where: `channel ${channel.id}`, bits: ends.length ? Math.min(...ends.map((e) => e.converter?.bits ?? NaN)) || undefined : undefined, sentHz, ...(ends.length ? {} : { continuous: true }),
           rateOk: sentHz !== undefined && signal.rateHz !== undefined && !signal.onChange ? sentHz >= signal.rateHz : undefined,
           publisher: publisher ? endpoint(p, publisher, bus.name, signalId) : undefined,
           receivers: receiversOn(p, message, bus.name).filter((d) => channel.receivers.some((r) => r.device === d)).map((d) => endpoint(p, d, bus.name, signalId)),

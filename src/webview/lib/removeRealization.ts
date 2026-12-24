@@ -1,5 +1,6 @@
-import type { Frame, Message, Project, Realization } from '../model/types';
-import { frameName, frameSignals } from './frames';
+import type { AnalogChannel, Frame, Message, Project, Realization } from '../model/types';
+import { channelsOf } from './analogPolicy';
+import { frameName, frameSignals, signalsOf } from './frames';
 import { busByName, carrierBuses, messageById, realizationsOf, signalById, subscribersOf } from './routing';
 import { keepRemoved } from './usedIds';
 
@@ -49,6 +50,8 @@ export interface Removal {
   frame?: Frame;
   message?: Message;
   frames: Frame[];
+  /** Analog channels that go with it. */
+  channels: AnalogChannel[];
   /** Why it cannot be done. */
   problem?: string;
   /** Receivers that no bus brings the message to any more. */
@@ -71,14 +74,14 @@ export function removalOf(p: Project, realizationId: string, frameId?: string): 
   const message = messageById(p, r.messageId);
   const frames = frame ? [frame] : r.frames;
   const out: Removal = {
-    realization: r, frame, message, frames, problem: frame && frameRemovalProblem(p, r, frame), lose: [], partly: [], keep: [], dropped: [],
+    realization: r, frame, message, frames, channels: frame ? [] : channelsOf(p, r), problem: frame && frameRemovalProblem(p, r, frame), lose: [], partly: [], keep: [], dropped: [],
     unstated: frames.filter((f) => frameSignals(p, r, f).ambiguous).map((f) => f.id),
   };
   // An example delivers nothing, so nobody loses anything with it.
   if (!message || r.example || out.problem) return out;
   const after = without(p, r, frame);
   const carried = (q: Project, buses?: string[]) =>
-    new Set(realizationsOf(q, message.id).filter((x) => !buses || buses.includes(x.bus)).flatMap((x) => x.frames.flatMap((f) => frameSignals(q, x, f).signalIds)));
+    new Set(realizationsOf(q, message.id).filter((x) => !buses || buses.includes(x.bus)).flatMap((x) => signalsOf(q, x)));
   const names = (before: Set<string>, now: Set<string>) => [...before].filter((id) => !now.has(id)).map((id) => signalById(p, id)?.name ?? id);
   out.dropped = names(carried(p), carried(after));
   for (const device of subscribersOf(p, message)) {

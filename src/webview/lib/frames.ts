@@ -1,4 +1,5 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
+import { channelsOf } from './analogPolicy';
 import { busByName, list, messageById, signalById } from './routing';
 
 /** What a frame carries, what it is called and how it is addressed. */
@@ -142,6 +143,9 @@ export function setFrameAddress(p: Project, frameId: string, text: string): Proj
   }
   return setFrame(p, frameId, change);
 }
+
+/** Every signal a realization brings, in its frames or on its analog channels. */
+export const signalsOf = (p: Project, r: Realization): string[] => [...new Set([...r.frames.flatMap((f) => frameSignals(p, r, f).signalIds), ...channelsOf(p, r).map((c) => c.signalId)])];
 
 const hz = (n: number) => `${n} Hz`;
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { allReceivers, audienceImpact, messageIdOf, NEW_SUBSYSTEM, provisional, provisionalProblem, publisherOf, signalOf, type MessageForm } from '../../lib/addSignal';
 import { existingMessage } from '../../lib/addSignalReview';
-import { list, messageById, publishersOf, realizationsOf, signalById, subscribersOf } from '../../lib/routing';
+import { list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from '../../lib/routing';
 import { ChipGroup, KeyValue, Panel } from '../ui';
 import { Check, controlId, Pick, problemOf, Text } from './fields';
 import type { StepProps } from './SignalStep';
@@ -96,7 +96,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
           <Panel title={`${m.name} now`}>
             <KeyValue rows={[['ID', <span className="mono">{m.id}</span>], ['Published by', list(publishersOf(base, m)) || undefined], ['Received by', list(subs) || undefined], ['Signals', m.signalIds.length ? <>{m.signalIds.map((id) => <div key={id}>{signalById(base, id)?.name ?? id}</div>)}</> : 'None']]} />
             <h3 className="as-gap">Sent on</h3>
-            {realizationsOf(base, m.id).length ? <ul className="as-list">{realizationsOf(base, m.id).map((r) => <li key={r.id}>{r.bus}, {r.frames.length === 1 ? '1 frame' : `${r.frames.length} frames`} <span className="mono muted">{r.id}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 13 }}>No bus yet.</p>}
+            {realizationsOf(base, m.id).length ? <ul className="as-list">{realizationsOf(base, m.id).map((r) => <li key={r.id}>{r.bus}, {r.channels?.length ? plural(r.channels.length, 'analog channel') : plural(r.frames.length, 'frame')} <span className="mono muted">{r.id}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 13 }}>No bus yet.</p>}
           </Panel>
         )}
         <Panel title="Publish and subscribe">
