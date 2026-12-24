@@ -4,3 +4,4 @@ node_modules/
 *.config.ts
 tsconfig.json
 *.md
+scripts/

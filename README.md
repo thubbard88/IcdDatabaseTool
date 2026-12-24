@@ -43,4 +43,6 @@ The ICD data is separate from this extension and does not belong in this reposit
 
 The data is stored as JSON files, one per collection (`signals.json`, `messages.json`, `buses.json`, ...), so Git tracks history and diffs. Nothing is written until the first edit; until then the built-in sample project is shown. Files changed on disk, by a script or a checkout, are reloaded.
 
+To get a folder of example data to try: `npm run sample-data -- <folder>`.
+
 Storage sits behind `ProjectRepository` in `src/storage/repository.ts` (`load`, `save`, optional `watch`). To use a SQL database instead, implement that interface and return it from `openRepository` in `src/extension/extension.ts`.
