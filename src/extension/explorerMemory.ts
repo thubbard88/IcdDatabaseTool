@@ -6,7 +6,7 @@ export interface Memory { pinned: Ref[]; recent: Ref[] }
 export const EMPTY: Memory = { pinned: [], recent: [] };
 export const RECENT = 10;
 
-const KINDS: Kind[] = ['device', 'bus', 'message', 'signal'];
+const KINDS: Kind[] = ['device', 'bus', 'message', 'signal', 'definition', 'interface'];
 const isRef = (x: unknown): x is Ref => typeof x === 'object' && x !== null && KINDS.includes((x as Ref).kind) && typeof (x as Ref).id === 'string';
 
 /** Whatever is stored, as far as it can be read. */

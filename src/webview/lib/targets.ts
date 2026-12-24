@@ -3,6 +3,7 @@ import type { ScreenId } from './checks';
 import { frameSignals, layoutSignals } from './frames';
 import { busOf, deviceOf } from './lookup';
 import type { Target } from './router';
+import { recordsOf } from './sharedRecords';
 import { busByName, deviceById, messageById, roleOf, signalById } from './routing';
 
 /** Whether the exact record a link names still exists. Any screen can ask before it opens one. */
@@ -14,7 +15,7 @@ export interface Place {
 }
 
 export interface MissingPart {
-  kind: 'message' | 'signal' | 'device' | 'bus' | 'discrete' | 'channel' | 'item' | 'realization' | 'frame' | 'field';
+  kind: 'message' | 'signal' | 'device' | 'bus' | 'discrete' | 'channel' | 'item' | 'realization' | 'frame' | 'field' | 'definition' | 'interface' | 'revision';
   id: string;
   /** A sentence saying what is missing. */
   text: string;
@@ -77,6 +78,14 @@ export function missingParts(p: Project, { screen, param, target: t = {} }: Plac
   if (t.device && !deviceOf(p, t.device)) gone('device', t.device);
   if (t.bus && !busOf(p, t.bus)) gone('bus', t.bus);
 
+  if (t.definition || t.interface || t.revision) {
+    const records = recordsOf(p);
+    const owners = [...(records?.definitions.filter((x) => x.id === t.definition) ?? []), ...(records?.interfaces.filter((x) => x.id === t.interface) ?? [])];
+    if (t.definition && !owners.some((x) => x.id === t.definition)) gone('definition', t.definition, true);
+    if (t.interface && !owners.some((x) => x.id === t.interface)) gone('interface', t.interface, true);
+    if (t.revision && owners.length && !owners.some((x) => x.revisions.some((r) => r.id === t.revision))) gone('revision', t.revision);
+  }
+
   const message = about ?? messageById(p, (realization ?? home)?.messageId ?? t.message ?? '');
   for (const [id, role, verb] of [[t.publisher, 'P', 'publishes'], [t.receiver, 'S', 'subscribes to']] as const) {
     if (!id) continue;
@@ -88,6 +97,11 @@ export function missingParts(p: Project, { screen, param, target: t = {} }: Plac
 
 /** The address of a record known only by its ID, or by a device ID with more after it ("FCC-A J1"). Empty when it has no page of its own. */
 export function addressOf(p: Project, where: ScreenId, item: string): Pick<Place, 'param' | 'target'> {
+  if (where === 'messages' || where === 'devices') {
+    const [key, all] = where === 'messages' ? ['definition' as const, recordsOf(p)?.definitions] : ['interface' as const, recordsOf(p)?.interfaces];
+    const owner = all?.find((x) => x.id === item || x.revisions.some((r) => r.id === item));
+    if (owner) return { target: { [key]: owner.id, ...(owner.id === item ? {} : { revision: item }) } };
+  }
   if (where === 'signals') return signalById(p, item) ? { param: item } : {};
   if (where === 'messages') {
     if (messageById(p, item)) return { param: item };

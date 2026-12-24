@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DefinitionPage, isShared } from '../../src/webview/components/instances/DefinitionPage';
+import { DefinitionPage } from '../../src/webview/components/instances/DefinitionPage';
 import { toInstances } from '../../src/webview/lib/instances/form';
 import { release } from '../../src/webview/lib/instances/revisions';
+import { isShared } from '../../src/webview/lib/instances/sharedChange';
 import { asProject } from '../../src/webview/lib/instances/sharedEdit';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import type { InstanceView } from '../../src/webview/lib/instances/view';
@@ -99,6 +100,24 @@ describe('a value set for one LRU', () => {
     press('Use 0x18F');
     expect(cells('Installations').map((r) => r[3])).toEqual(['0x18F from 1.2', '0x18F from 1.2', '0x18F from 1.2']);
     expect(steps).toHaveLength(2);
+  });
+  it('says before it is applied that the ID is used on that bus', () => {
+    const s = threeAdcs({ released: false, shared: true });
+    s.d.realizations[1].frames[0].address = '0x190';
+    open(s.d);
+    press('Set for ADC-L');
+    type('Frame ID', '0x190');
+    expect(screen.getByText(/^0x190 of ADC-L.AirData_Status is already used on CAN-A, by ADC-C.AirData_Status/)).toBeTruthy();
+    type('Frame ID', '0x192');
+    expect(screen.queryByText(/is already used/)).toBeNull();
+    expect(steps).toHaveLength(0);
+  });
+  it('shows the load of its bus before and after another rate', () => {
+    open(threeAdcs({ released: false, configurable: ['rate'] }).d);
+    press('Set for ADC-C');
+    type('Rate (Hz)', '100');
+    expect(screen.getByText('The load of CAN-B goes from 1.4% to 2.7%.')).toBeTruthy();
+    expect(screen.queryByText(/The load of CAN-A/)).toBeNull();
   });
   it('is not offered where the interface does not permit it', () => {
     open(working().d);
