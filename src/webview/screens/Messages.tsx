@@ -1,3 +1,4 @@
+import { readChanges } from '../lib/readChanges';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { ScreenProps } from '../App';
 import { focusHere } from '../components/useArrival';
@@ -602,7 +603,7 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
   const subsystem = p.subsystems.find((s) => s.id === message.subsystemId);
   const rates = signals.flatMap((s) => (s.rateHz !== undefined ? [s.rateHz] : []));
   const latencies = signals.flatMap((s) => (s.latencyMs !== undefined ? [s.latencyMs] : []));
-  const touched = pendingOf(p).filter((i) => (i.collection === 'messages' || i.collection === 'roles') && i.id === message.id);
+  const touched = readChanges(p, pendingOf(p)).filter((i) => (i.collection === 'messages' || i.collection === 'roles') && i.id === message.id);
   const status = touched.some((i) => i.collection === 'messages' && i.kind === 'added') ? 'Added' : touched.length ? 'Modified' : 'Unchanged';
   const stats: [string, string, string?][] = [
     ['Signals', String(signals.length)],

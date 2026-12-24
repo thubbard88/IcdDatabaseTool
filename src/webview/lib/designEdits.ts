@@ -1,7 +1,7 @@
 import { oneByOne, refTo } from '../../storage/names';
 import { carriedOver, namesFor, recordsBehind, referring } from '../../storage/records';
 import type { Frame, Message, Project, Realization, Role } from '../model/types';
-import { addMessage, addTransmission, messagesRead, realizationsRead, removeMessage as withoutMessage, removeTransmissions, setMessage, setRow, setTransmission } from './instances/present';
+import { addMessage, addTransmission, messagesRead, realizationsRead, removeMessage as withoutMessage, removeTransmissions, setMessage, setRows, setTransmission } from './instances/present';
 import type { Records } from './instances/types';
 
 /**
@@ -79,7 +79,7 @@ function setCells(p: Project, cells: RoleCellId[], role: Role): Project {
 
 /** The project with these rows as they are in `roles`. */
 const withRows = (p: Project, roles: Plain['roles'], changed: Iterable<string>): Project =>
-  through(p, (d, by) => [...changed].reduce((x, id) => setRow(x, id, Object.hasOwn(roles, id) ? by.stored.row(id, roles[id]) : undefined), d), roles);
+  through(p, (d, by) => setRows(d, new Map([...changed].map((id) => [id, by.stored.row(id, roles[id])]))), roles);
 
 /** Makes each device a publisher of its message, beside any that are there. A device that received it no longer does. */
 export const publish = (p: Project, cells: RoleCellId[]): Project => setCells(p, cells, 'P');

@@ -11,3 +11,13 @@ td.phil-links a + a { margin-left: 16px; }
 .phil-small { font-size: 13px; font-weight: 400; }
 .phil-around { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px 24px; }
 .phil-around dd { margin: 2px 0 0; }
+.phil-lead { margin: 0 0 12px; }
+.phil-drawing { display: block; width: 100%; min-width: 480px; max-width: 680px; margin-bottom: 14px; }
+.phil-drawing rect { fill: var(--ground); stroke: var(--line-strong); }
+.phil-drawing .shared { stroke: var(--accent); stroke-width: 1.5; }
+.phil-drawing path { fill: none; stroke: var(--muted); }
+.phil-drawing .uses { stroke-dasharray: 4 3; }
+.phil-drawing .tip { fill: var(--muted); stroke: none; }
+.phil-drawing text { fill: var(--text); font-size: 12px; text-anchor: middle; }
+.phil-drawing .kind { fill: var(--muted); font-size: 11px; }
+.phil-drawing .name { fill: var(--strong); font-weight: 600; }
