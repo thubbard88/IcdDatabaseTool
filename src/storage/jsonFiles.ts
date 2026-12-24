@@ -45,6 +45,9 @@ export class ProjectFileError extends Error {}
 
 const MAX_SHOWN = 5;
 
+/** Text Git leaves in a file it could not merge. No line of JSON can start this way. */
+const unmerged = (text: string | undefined) => text !== undefined && /^<{7}( |\r?$)/m.test(text) && /^>{7}( |\r?$)/m.test(text);
+
 /**
  * Reads a project from its files: parse, check the shape of every collection,
  * then bring older data up to date. Throws ProjectFileError naming the file
@@ -53,6 +56,11 @@ const MAX_SHOWN = 5;
 export function fromFiles(files: FileSet): Project {
   const raw: Record<string, unknown> = {};
   const problems: string[] = [];
+  const halfway = Object.keys(FILES).filter((name) => unmerged(files[name]));
+  if (halfway.length) {
+    throw new ProjectFileError(`${halfway.join(', ')} ${halfway.length === 1 ? 'holds' : 'hold'} a Git merge that is not finished: both versions are there, between lines that start with <<<<<<< and >>>>>>>. Settle each place in an editor, then open the folder again.${
+      halfway.includes('changes.json') ? ' In changes.json keep every commit record, each one whole.' : ''}`);
+  }
   for (const [name, keys] of Object.entries(FILES)) {
     const text = files[name];
     if (text === undefined) throw new ProjectFileError(`${name} is missing.`);

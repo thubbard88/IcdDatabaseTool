@@ -1,5 +1,6 @@
 import type { ToHost, ToWebview } from '../storage/messages';
 import { ConflictError, EMPTY, type ProjectRepository, type Stored } from '../storage/repository';
+import { historyProblems } from '../webview/lib/commits';
 import type { Project } from '../webview/model/types';
 
 /**
@@ -27,6 +28,8 @@ interface Session {
   /** Projects by revision, so unsaved edits can be put back on the version they were made on. */
   versions: Map<string, Project | undefined>;
   watching?: { dispose(): void };
+  /** What was last said about its commit history, so that it is not repeated on every reload. */
+  warned?: string;
 }
 
 interface Draft {
@@ -71,6 +74,9 @@ export class SessionHost {
     this.ui.show(stored?.project);
     this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.folder, user: this.user });
     if (stored?.warning) this.ui.error(stored.warning);
+    const doubt = stored ? historyProblems(stored.project).map((x) => x.text).join(' ') : '';
+    if (doubt && doubt !== s.warned) this.ui.error(`The commit history and the committed design do not agree. ${doubt} Nothing has been changed. Checks lists this too.`);
+    s.warned = doubt;
   }
 
   private watch(s: Session) {
