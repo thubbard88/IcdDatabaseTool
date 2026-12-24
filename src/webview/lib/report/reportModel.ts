@@ -8,7 +8,7 @@ import { partOf, type DelayPart } from '../delayModel';
 import { analogKey, arrange, delayRows, filterRows, groupOrder, isAnalogDelay, isFiltered, searchRows, type DelayRow } from '../delayView';
 import { receiverDelays, type DelayStatus, type ReceiverDelay } from '../endToEndDelay';
 import { frameAddress, frameName } from '../frames';
-import { addressWords, carriesChannels } from '../protocols';
+import { addressWords, carriesChannels, withBusTypes } from '../protocols';
 import { busByName, deviceById, list, plural, signalById } from '../routing';
 import { methodChoice, methodLabel } from '../sampling';
 import { checksum } from '../sha256';
@@ -435,7 +435,7 @@ function snapshotOf({ project, source }: ReportInput): { p: Project; snapshot: R
     const problem = b ? exportProblem(b) : `Baseline ${source.label} is not in this project.`;
     if (problem || !b?.snapshot) return { problem: problem ?? '' };
     // Parts of a design that may be left out must not leak in from the working copy.
-    const { samplingMethods: _methods, deviceTypes: _types, ...rest } = project;
+    const { samplingMethods: _methods, deviceTypes: _types, busTypes: _busTypes, ...rest } = project;
     return {
       p: { ...rest, ...b.snapshot },
       snapshot: { kind: 'baseline', title: `Baseline ${b.label}${b.revision ? `, revision ${b.revision}` : ''}`, state: `${b.state} snapshot. Later edits are not in it.`, checksum: b.checksum ?? checksum(b.snapshot) },
@@ -456,7 +456,10 @@ function snapshotOf({ project, source }: ReportInput): { p: Project; snapshot: R
 export function buildReport(input: ReportInput): { report: Report } | { problem: string } {
   const taken = snapshotOf(input);
   if ('problem' in taken) return taken;
-  const { p, snapshot } = taken;
+  return withBusTypes(taken.p.busTypes, () => reportOn(input, taken));
+}
+
+function reportOn(input: ReportInput, { p, snapshot }: { p: Project; snapshot: Report['snapshot'] }): { report: Report } | { problem: string } {
   const where = scopeText(p, input.scope);
   if (where.problem) return { problem: where.problem };
 

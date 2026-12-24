@@ -3,6 +3,8 @@ import { keptText, restoreDraft, useDraft, type Place } from '../lib/addSignalSe
 import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
 import { conflictId, diff, type Conflict } from '../lib/diff';
+import { cleanName, markChanges, withMarks } from '../lib/people';
+import { setBusTypes, withBusTypes } from '../lib/protocols';
 import { href, navigate, parseHash } from '../lib/router';
 import { numberProblems, refusal } from '../../storage/storable';
 import { host, onHostMessage } from './host';
@@ -28,7 +30,7 @@ export interface Source {
   stored: boolean;
   /** True in a plain browser, where there is no extension to read or write files. */
   preview?: boolean;
-  /** Name of the person signed in to this computer. */
+  /** The name recorded with every change, once it is known. */
   user?: string;
 }
 
@@ -47,6 +49,8 @@ interface Store {
   edits: number;
   undo: () => void;
   save: () => void;
+  /** Records another name from now on. Without one, the editor asks for it; in a browser it is forgotten, and asked where it is needed. */
+  setName: (name?: string) => void;
   cancel: () => void;
   /** Something that happened to the stored files. */
   notice?: string;
@@ -112,6 +116,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   // Without the extension there is nothing to load, so the preview starts from the sample.
   if (now.current === undefined && (initial || !link)) now.current = fresh(initial ?? sampleProject(), { session: 0, base: '' });
   const [state, draw] = useState<State | undefined>(now.current);
+  // Before any screen below is drawn, so that all of them see the bus types of the project they show.
+  setBusTypes(state?.working.busTypes);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [source, setSource] = useState<Source>({ stored: false, preview: !link });
@@ -149,6 +155,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const stop = onHostMessage((m) => {
       const s = now.current;
       if (m.type === 'error') setError(m.message);
+      if (m.type === 'user') setSource((src) => ({ ...src, user: m.user }));
       if (m.type === 'navigate') navigate(parseHash(href(m.screen as ScreenId, m.param)).screen, m.param);
       if (m.type === 'project') {
         if (s && m.session < s.session) return;
@@ -184,7 +191,13 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       if (m.type === 'saved') {
         const at = s.past.indexOf(sent);
         // Later edits stay, and stay unsaved. Undo reaches back as far as what was stored.
-        const next: State = { ...s, saving: undefined, waiting: undefined, failed: undefined, base: m.revision, saved: sent, past: s.working === sent ? [] : at >= 0 ? s.past.slice(at) : [sent] };
+        // The host marked who changed what. Every version held here gets those marks, so that they are never taken for an edit.
+        const stored = withMarks(sent, m.lastChanged);
+        const later = at >= 0 ? s.past.slice(at + 1).map((p) => withMarks(p, m.lastChanged)) : [];
+        const next: State = {
+          ...s, saving: undefined, waiting: undefined, failed: undefined, base: m.revision, saved: stored,
+          ...(s.working === sent ? { working: stored, past: [] } : { working: withMarks(s.working, m.lastChanged), past: [stored, ...later] }),
+        };
         setSource((src) => ({ ...src, stored: true }));
         put(next);
         if (waiting && waiting.revision !== m.revision) takeIn(next, waiting.disk, waiting.revision);
@@ -235,7 +248,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     lastTyped.current = typed;
     const s = now.current;
     if (!s) return;
-    const working = change(s.working);
+    const working = withBusTypes(s.working.busTypes, () => change(s.working));
     if (working === s.working) return;
     // Typing on in the same box extends the current undo step rather than adding one per keystroke.
     const past = sameBox && s.past.length > 0 ? s.past : [...s.past, s.working].slice(-UNDO_LIMIT);
@@ -258,6 +271,12 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     put({ ...fresh(to.project, { session: s.session, base: to.base }), version: s.version + 1 });
   }, [put]);
 
+  const setName = useCallback((name?: string) => {
+    if (link) link.postMessage({ type: 'name', ...(name === undefined ? {} : { name: cleanName(name) }) });
+    else setSource((src) => ({ ...src, user: name === undefined ? undefined : cleanName(name) }));
+  }, [link]);
+
+  const { user } = source;
   const save = useCallback(() => {
     lastTyped.current = null;
     const s = now.current;
@@ -270,12 +289,13 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       return;
     }
     if (!link) {
-      put({ ...s, saved: s.working, past: [], failed: undefined });
+      const saved = user ? markChanges(s.saved, s.working, user, new Date().toISOString()) : s.working;
+      put({ ...s, saved, working: saved, past: [], failed: undefined });
       return;
     }
     put({ ...s, saving: { version: s.version, project: s.working }, failed: undefined });
     link.postMessage({ type: 'save', session: s.session, version: s.version, base: s.base, project: s.working });
-  }, [link, put]);
+  }, [link, put, user]);
 
   const resolve = useCallback((choices: Record<string, 'local' | 'disk'>) => {
     const s = now.current;
@@ -291,11 +311,11 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
 
   const store = useMemo<Store | null>(
     () => (state ? {
-      project: state.working, saved: state.saved, source, session: state.session, update, undo, save, cancel, notice, resolve, review, setReview, opening,
+      project: state.working, saved: state.saved, source, session: state.session, update, undo, save, setName, cancel, notice, resolve, review, setReview, opening,
       dirty: state.working !== state.saved, edits: state.past.length, saving: !!state.saving, failed: state.failed,
       conflicts: state.conflict ? mergeProjects(state.saved, state.working, state.conflict.disk).conflicts : [], blocked: !!state.conflict,
     } : null),
-    [state, source, update, undo, save, cancel, notice, resolve, review, opening],
+    [state, source, update, undo, save, setName, cancel, notice, resolve, review, opening],
   );
 
   if (!store) {

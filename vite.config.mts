@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -18,12 +19,29 @@ function neededFonts(): Plugin {
   };
 }
 
+/** Lists the packages that end up in the bundle, style sheets and fonts included, for scripts/notices.mjs. */
+function listPackages(): Plugin {
+  const seen = new Set<string>();
+  return {
+    name: 'list-packages',
+    apply: 'build',
+    transform(_code, id) {
+      const name = /.*node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(id.replaceAll('\\', '/'))?.[1];
+      if (name) seen.add(name);
+    },
+    closeBundle() {
+      mkdirSync('dist', { recursive: true });
+      writeFileSync('dist/webview-packages.json', JSON.stringify([...seen].sort()) + '\n');
+    },
+  };
+}
+
 // The webview is a plain React app. Fixed file names let the extension host
 // reference the bundle without reading a manifest.
 export default defineConfig({
   root: 'src/webview',
   base: './',
-  plugins: [neededFonts(), react()],
+  plugins: [neededFonts(), listPackages(), react()],
   build: {
     outDir: '../../dist/webview',
     emptyOutDir: true,

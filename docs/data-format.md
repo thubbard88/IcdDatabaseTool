@@ -1,6 +1,6 @@
 # The data folder
 
-A project is a folder of eleven JSON files, in UTF-8. This page is the reference for scripts and other tools that read or write them. The workbench needs all eleven files. A folder with none of them opens as an empty project, and one with only some of them is reported and left alone.
+A project is a folder of eleven JSON files, in UTF-8, and a twelfth, `people.json`, once the workbench has saved a change. This page is the reference for scripts and other tools that read or write them. The workbench needs the first eleven. A folder with none of them opens as an empty project, and one with only some of them is reported and left alone.
 
 | File | Holds |
 |---|---|
@@ -15,6 +15,7 @@ A project is a folder of eleven JSON files, in UTF-8. This page is the reference
 | [`discretes.json`](#discretesjson) | a list of discrete links |
 | [`connectors.json`](#connectorsjson) | an object: the connectors with their pins, and the connector types the project adds |
 | [`changes.json`](#changesjson) | an object: commits, baselines, and the design as last committed |
+| [`people.json`](#peoplejson) | an object: who last changed each record, and when. May be absent |
 
 In terms of the layers on the Philosophy page: the **Logical Layer**, what must be true, is in `signals.json`, `messages.json` and `routing.json`. The **Physical Layer**, what is true, is in `devices.json`, `buses.json`, `realizations.json`, `discretes.json` and `connectors.json`. What the software team thinks is needed, its **Requirements**, is known here only by the IDs in `software.json`, next to the variable of each signal. **Code** is generated and not stored.
 
@@ -84,7 +85,7 @@ writeFileSync(file + '.tmp', JSON.stringify(signals, null, 2) + '\n');
 renameSync(file + '.tmp', file);
 ```
 
-An open workbench loads the result by itself. If it has unsaved edits, changes to other values are combined with them, and the user chooses where both changed the same value. The new signal then shows on the Changes screen as not committed.
+An open workbench loads the result by itself. If it has unsaved edits, changes to other values are combined with them, and the user chooses where both changed the same value. The new signal then shows on the Changes screen as not committed, last saved by "Not recorded": a script leaves no name.
 
 A script that writes more than one file should hold the lock while it does: create `.icd-lock` in the folder, failing if it exists (`flag: 'wx'` in Node), and delete it afterwards. The workbench waits up to two seconds for it before it says that another program is saving. A lock older than 30 seconds counts as left behind and is removed.
 
@@ -116,9 +117,11 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
 | `nextRelease` | text | yes | Label proposed for the next one |
 | `approvals` | list of text | yes | Approvals to get before a release, each a role: "Systems approval" |
 | `approvalRecords` | list of [approval records](#approval-record) | no | Approvals that were given, also for earlier content. Leave the writing to the Baselines screen |
+| `missingApprovals` | `warn` or `block` | no | What a missing approval does to a release, for everyone on the project. Without it, `warn`. Set on the Baselines screen. Versions up to 0.0.17 do not know it, and do not block |
 | `commitDraft` | text | yes | Change message being written on the Changes screen |
 | `samplingMethods` | list of [sampling methods](#sampling-method) | no | Methods this project adds to the built-in ones: `zoh`, `foh`, `interp`, `predictive-foh`, `nearest` |
 | `deviceTypes` | list of [device types](#device-type) | no | Hardware definitions. The screens call them LRU types |
+| `busTypes` | list of [bus types](#bus-type) | no | Kinds of bus this project defines itself |
 | `dispositions` | list of [dispositions](#disposition) | no | Warnings somebody accepted, with the reason |
 | `removedIds` | object of text by ID | no | IDs of records that were removed, each with what it was. Never remove an entry |
 
@@ -171,7 +174,7 @@ A field that is left out has not been defined. That is not the same as "not poss
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `id` | text, not empty | yes | Unique within the device type: `A429-TX2` |
-| `protocol` | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay`, `Discrete` or `Analog` | yes | What it can be wired to |
+| `protocol` | text, not empty | yes | What it can be wired to: a [protocol](#bus) or the `name` of a [bus type](#bus-type) |
 | `variant` | text | no | "CAN 2.0B" |
 | `direction` | `Transmit`, `Receive` or `Bidirectional` | no | Which way data can go |
 | `rates` | list of numbers | no | Bit rates it supports, in bit/s |
@@ -180,6 +183,51 @@ A field that is left out has not been defined. That is not the same as "not poss
 | `capacity` | number | no | Most messages it can handle, when the hardware sets a limit |
 | `resource` | text | no | Ports that name the same resource share it, so only one of them can be wired |
 
+### Bus type
+
+A kind of bus the workbench has no rules for, defined by the project. A bus or port has it when its `protocol` is the `name`. Whatever is left out is not known: figures that need it are shown as not assessed, never as zero.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text, not empty | yes | Unique, and not the name of a protocol: "TTP" |
+| `description` | text | no | What it is, in a sentence |
+| `base` | text, not empty | yes | Where its rules come from. `shared`: any device may send. `single-sender`: one sends, the rest receive. `time-triggered`: a schedule decides. `point-to-point`: two devices. Or a protocol, such as `CAN`, whose load, delay, sizes and IDs it then follows |
+| `settings` | list of [bus type settings](#bus-type-setting) | yes | What a new bus of the type starts with. `Bit rate` and `Load limit` are always there on a bus. With a protocol as `base`, its settings are too, and the speed has the name it has there |
+| `maxPayloadBytes` | number | no | Largest payload of one frame |
+| `overheadBits` | number | no | Bits sent with every frame besides its payload, the gap before the next one included |
+| `bitsPerByte` | number | no | Bits sent for each payload byte: 8, or 10 with a start and a stop bit |
+| `address` | object | no | How frames are told apart |
+| `address.kind` | `number`, `text` or `none` | yes | `none` means that frames have no ID |
+| `address.noun` | text | no | What the ID is called. "frame ID" without it |
+| `address.max` | number | no | Largest number that can be used |
+| `color` | text | yes | CSS colour a new bus gets for its lines and text |
+| `fill` | text | yes | CSS colour a new bus gets for its background |
+
+`maxPayloadBytes`, `overheadBits`, `bitsPerByte` and `address` have no effect when `base` is a protocol. Load is (`overheadBits` + payload × `bitsPerByte`) × rate, over the bit rate of the bus.
+
+```json
+{
+  "name": "House bus",
+  "base": "shared",
+  "settings": [{ "name": "Bit rate", "value": "1 Mbit/s" }, { "name": "Load limit", "value": "40%" }, { "name": "Round", "unit": "ms", "value": "5" }],
+  "maxPayloadBytes": 16,
+  "overheadBits": 72,
+  "bitsPerByte": 8,
+  "address": { "kind": "number", "max": 63 },
+  "color": "#c792ea",
+  "fill": "#3a3045"
+}
+```
+
+### Bus type setting
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text, not empty | yes | Unique within the type. A bus stores the text under it in `settings` |
+| `unit` | text | no | `ms`. The text of a bus then reads `5 ms` |
+| `value` | text | no | What a new bus starts with, without the unit. Without it, `Not set` |
+| `description` | text | no | What it is, in a sentence. Shown behind the "?" beside the setting on every bus |
+
 ### Approval record
 
 Who approved what. A note in a file that others can edit, not a signature. It counts only while nothing is uncommitted and `checksum` is that of the committed design. One record for each role and checksum.
@@ -187,7 +235,7 @@ Who approved what. A note in a file that others can edit, not a signature. It co
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `role` | text, not empty | yes | The entry of `approvals` it was given for |
-| `name` | text | yes | Who approved, as typed by whoever recorded it |
+| `name` | text | yes | Who approved, as typed by whoever recorded it. Who that was is in [`people.json`](#peoplejson) |
 | `date` | text | yes | ISO 8601 date and time it was recorded |
 | `revision` | text | yes | `rev` of the latest commit at that time. That commit can get another label later, so go by `checksum` |
 | `checksum` | text | yes | SHA-256 of the committed design that was approved |
@@ -391,7 +439,7 @@ A list of buses and point-to-point links.
 |---|---|---|---|
 | `name` | text, not empty | yes | Short name, unique. Ports, realizations and discrete links refer to the bus by it |
 | `id` | text, not empty | yes | `ICD-BUS-0001` |
-| `protocol` | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay`, `Discrete` or `Analog` | yes | Any other name is refused. An `Analog` bus is a link that carries voltages or currents: it has no `bitRate`, no `loadLimitPct` and no settings |
+| `protocol` | text, not empty | yes | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay`, `Discrete` or `Analog`, or the `name` of a [bus type](#bus-type) of this project. Any other name is kept, shown as an unknown bus type and listed on the Checks screen. An `Analog` bus is a link that carries voltages or currents: it has no `bitRate`, no `loadLimitPct` and no settings |
 | `kind` | text | yes | One line about it: "CAN, 500 kbit/s" |
 | `bitRate` | number | no | In bit/s. Load and timing use this one, not the text in `settings`. Keep the two in step |
 | `loadLimitPct` | number | no | Highest acceptable load, in percent |
@@ -885,7 +933,7 @@ In this example `committed` is left out, because it is as long as the other file
 | `parents` | list of text | no | IDs of the commits it was made on. Several when it is the first after two lines were combined |
 | `design` | text | no | SHA-256 of the committed design it left behind |
 | `message` | text | yes | What changed and why |
-| `author` | text | no | Who committed it |
+| `author` | text | no | Who committed it: a recorded name, not proof of identity. Absent on old commits, which read "Not recorded" |
 | `date` | text | no | ISO 8601 date and time |
 | `request` | text | no | Change request it answers |
 | `changes` | list of [field changes](#field-change) | no | Exactly what it changed. Absent on commits from before this was kept |
@@ -908,7 +956,7 @@ In this example `committed` is left out, because it is as long as the other file
 | `date` | text | no | ISO 8601 date and time |
 | `id` | text | no | Label, revision and the start of the checksum |
 | `revision` | text | no | `rev` of the commit it was made from |
-| `actor` | text | no | Who released it |
+| `actor` | text | no | Who released it: a recorded name. Absent on old releases |
 | `checksum` | text | no | SHA-256 of `snapshot`. Exports are refused when it does not match |
 | `generator` | text | no | Version of the workbench that made it |
 | `validation` | object | no | How the checks stood |
@@ -942,6 +990,35 @@ What `committed` and `snapshot` hold: the content of the other files, by collect
 | `connectorTypes` | as in [`connectors.json`](#connectorsjson) | yes | |
 | `samplingMethods` | as in [`project.json`](#projectjson) | no | |
 | `deviceTypes` | as in [`project.json`](#projectjson) | no | |
+| `busTypes` | as in [`project.json`](#projectjson) | no | |
+
+## `people.json`
+
+Who last changed each record, and when. An object of [last changes](#last-change) by collection and key, such as `signals/ICD-SIG-0611` or `mappings/FCC-A|ICD-SIG-0611`. A value that is not a list goes by its own name, such as `missingApprovals`. The file may be absent.
+
+The workbench writes it on every save, and marks only what that save changed. There is one entry for each record, not a log, so the file does not grow with every save. Commits, releases and decisions hold a name of their own, in `changes.json` and `project.json`. The commit message being written is not marked.
+
+The name comes from the person's own settings. It is **recorded, not proven**: anyone who can edit the files can write any name. It is never an email address.
+
+```json
+{
+  "missingApprovals": {"by":"A. Engineer","at":"2026-01-15T09:30:00.000Z","content":"3f0c9a1e77b2"},
+  "signals/ICD-SIG-0611": {"by":"A. Engineer","at":"2026-01-15T09:30:00.000Z","content":"c51d20e9f4a8"},
+  "signals/ICD-SIG-0699": {"by":"B. Reviewer","at":"2026-01-16T14:05:00.000Z"}
+}
+```
+
+Each entry is on one line, sorted by key, so that Git can merge the work of two people. Where Git stops, keep both sides. The workbench also reads this one file with the markers of an unfinished merge in it, or with the comma missing that Git's `merge=union` can lose. It takes the later entry for a record that is there twice, and writes the file properly when it next saves a change.
+
+A script need not write this file. When it changes a record, `content` no longer matches, and the workbench shows "Not recorded" instead of the earlier name.
+
+### Last change
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `by` | text | yes | Name of the person who saved the change |
+| `at` | text | yes | ISO 8601 date and time of the save |
+| `content` | text | no | First 12 digits of the SHA-256 of the record as it was saved, written as JSON without spaces and with the keys in order. Absent when the save removed the record |
 
 ## Format version
 
@@ -954,7 +1031,7 @@ The number goes up when an extension that knows only the version before would mi
 - a stored value moves, is renamed, or changes its meaning, unit or type;
 - a new value has to be kept in step with others that the older extension can edit.
 
-It stays the same for an added value that can be ignored. It also stays the same for a new choice of an existing value, such as the protocol `Analog` and the `channels` of a realization on it: an extension that does not know the protocol reports it and does not open the folder, so it cannot do harm. `formatVersion` itself always stays where it is.
+It stays the same for an added value that can be ignored. It also stays the same for a new choice of an existing value, such as the protocol `Analog` and the `channels` of a realization on it: version 0.0.17 and earlier report a protocol they do not know and do not open the folder, and later ones keep such a bus as it is and show it as an unknown bus type. Neither can do harm. `formatVersion` itself always stays where it is.
 
 Version 0.0.15 and earlier do not look at the number. They open the folder if its shape suits them, and drop `formatVersion` and every other top-level value they do not know when they save. A later form that must keep them out has to make a file they cannot read, for example by leaving out a value they require.
 

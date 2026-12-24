@@ -5,9 +5,11 @@ import { CatalogueToolbar, SortHeader } from '../components/CatalogueControls';
 import { NewSignal } from '../components/NewSignal';
 import { SignalEditor } from '../components/logical/SignalEditor';
 import { ValidityPanel } from '../components/logical/ValidityPanel';
+import { FramePlace } from '../components/frame/FramePlace';
+import { Hint } from '../components/Hint';
 import { RichText } from '../components/RichText';
 import { ChipGroup, Columns, Id, KeyValue, Page, Panel, Stat } from '../components/ui';
-import { layoutRows } from '../lib/layout';
+import { HINTS } from '../lib/hints';
 import { ADD_SIGNAL, beginDraft, currentDraft } from '../lib/addSignalSession';
 import { addSignal, nextSignalId } from '../lib/newSignal';
 import { Go, navigate } from '../lib/router';
@@ -26,7 +28,7 @@ import { analogOf, pathsOf } from '../lib/shared';
 import { marginText, outcomeTone } from '../lib/timing';
 import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
-import type { Signal, SoftwareMapping } from '../model/types';
+import type { Project, Signal, SoftwareMapping } from '../model/types';
 import './signals/signals.css';
 
 const num = (v: number | undefined, unit: string) => (v === undefined ? undefined : `${v} ${unit}`);
@@ -328,7 +330,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
         }
         aside={
           <>
-            <Panel title="Specification">
+            <Panel title="Specification" hint={HINTS.specification}>
               <KeyValue rows={[
                 ['ID', <span className="mono">{s.id}</span>],
                 ['Type', s.type],
@@ -386,33 +388,45 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
   const s = trace.signal;
   type Draft = Record<string, Record<MapField, string>>;
   const [draft, setDraft] = useState<Draft>();
+  /** What Suggest names did, until the boxes change again. */
+  const [said, setSaid] = useState('');
+  const edit = (next: Draft | undefined) => { setDraft(next); setSaid(''); };
   const start = () =>
-    setDraft(Object.fromEntries(trace.software.map((u) => [u.device, {
+    edit(Object.fromEntries(trace.software.map((u) => [u.device, {
       variable: u.mapping?.variable ?? '', type: u.mapping?.type ?? '', requirement: u.mapping?.requirement ?? '', simulation: u.mapping?.simulation ?? '',
     }])));
+  /** The project as it would be with what is in the boxes. */
+  const withBoxes = (p: Project, boxes: Draft): Project => {
+    const others = p.mappings.filter((m) => !(m.signalId === s.id && m.device in boxes));
+    const mine = Object.entries(boxes).flatMap(([device, d]): SoftwareMapping[] => {
+      const v = { variable: d.variable.trim(), type: d.type.trim(), requirement: d.requirement.trim(), simulation: d.simulation.trim() };
+      if (!v.variable && !v.type && !v.requirement && !v.simulation) return [];
+      const { simulation, ...rest } = v;
+      return [{ device, signalId: s.id, ...rest, ...(simulation ? { simulation } : {}) }];
+    });
+    return { ...p, mappings: [...others, ...mine] };
+  };
   const save = () => {
     if (!draft) return;
-    update((p) => {
-      const others = p.mappings.filter((m) => !(m.signalId === s.id && m.device in draft));
-      const mine = Object.entries(draft).flatMap(([device, d]): SoftwareMapping[] => {
-        const v = { variable: d.variable.trim(), type: d.type.trim(), requirement: d.requirement.trim(), simulation: d.simulation.trim() };
-        if (!v.variable && !v.type && !v.requirement && !v.simulation) return [];
-        const { simulation, ...rest } = v;
-        return [{ device, signalId: s.id, ...rest, ...(simulation ? { simulation } : {}) }];
-      });
-      return { ...p, mappings: [...others, ...mine] };
-    });
-    setDraft(undefined);
+    update((p) => withBoxes(p, draft));
+    edit(undefined);
   };
   const { project } = useProject();
   const suggest = () => {
     if (!draft) return;
     const next = { ...draft };
-    for (const g of suggestFor(project, s.id)) {
+    let filled = 0;
+    // Asked with the boxes as they are now, so that a name just typed is followed and one just cleared does not come back.
+    for (const g of suggestFor(withBoxes(project, draft), s.id)) {
       const d = next[g.device];
-      if (d) next[g.device] = { ...d, variable: d.variable || g.variable, type: d.type || g.type, simulation: d.simulation || g.simulation };
+      if (!d) continue;
+      const empty = (['variable', 'type', 'simulation'] as const).filter((k) => !d[k].trim());
+      filled += empty.length;
+      next[g.device] = { ...d, ...Object.fromEntries(empty.map((k) => [k, g[k]])) };
     }
     setDraft(next);
+    setSaid(filled ? `Filled ${plural(filled, 'box', 'boxes')}. Not stored until you press Apply.`
+      : s.retiredBy ? 'Nothing filled. No names are suggested for a retired signal.' : 'Nothing to fill. Every box it can fill has text.');
   };
   const mapped = trace.software.filter((u) => u.mapping?.variable).length;
   const cell = (value: string | undefined, missing: ReactNode) => (value ? <span className="mono">{value}</span> : missing);
@@ -443,7 +457,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
                         className="mono" style={{ width: '100%', padding: '4px 6px' }}
                         aria-label={`${f.label} for ${s.name} in ${u.device}`}
                         value={draft[u.device]?.[f.key] ?? ''}
-                        onChange={(e) => setDraft({ ...draft, [u.device]: { ...draft[u.device], [f.key]: e.target.value } })}
+                        onChange={(e) => edit({ ...draft, [u.device]: { ...draft[u.device], [f.key]: e.target.value } })}
                       />
                     </td>
                   )) : (
@@ -467,9 +481,10 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
       {draft && (
         <div className="row" style={{ marginTop: 12 }}>
           <button type="button" className="btn primary" onClick={save}>Apply</button>
-          <button type="button" className="btn" onClick={() => setDraft(undefined)}>Cancel</button>
-          <button type="button" className="btn" onClick={suggest} title="Fills the empty boxes only">Suggest names</button>
-          <span className="muted" style={{ fontSize: 13 }}>Clear every box in a row to unmap that device.</span>
+          <button type="button" className="btn" onClick={() => edit(undefined)}>Cancel</button>
+          <span className="with-hint"><button type="button" className="btn" onClick={suggest}>Suggest names</button><Hint of={HINTS.suggestNames} /></span>
+          <span className="muted" style={{ fontSize: 13 }}>Suggest names fills empty boxes only. Clear every box in a row to unmap that device.</span>
+          <span role="status" className="secondary" style={{ fontSize: 13 }}>{said}</span>
           {heldBack(project, [s.id]) && <span className="warn" style={{ fontSize: 13 }}>{heldBack(project, [s.id])}</span>}
         </div>
       )}
@@ -595,17 +610,8 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
         ]} />
       </div>
 
-      {impl.layout && impl.field && (
-        <div className="sig-strip" role="img" aria-label={`${signal.name} occupies ${impl.where} of ${impl.layout.total} ${impl.layout.unit}s`}>
-          {layoutRows(impl.layout).map((row, n) => (
-            <div key={n} className="sig-strip-row" title={row.label}>
-              {row.segments.map((seg, k) => (
-                <span key={k} className={seg.kind === 'none' ? 'none' : seg.field === impl.field ? undefined : seg.kind === 'field' ? 'other' : undefined}
-                  style={{ flex: `${seg.span} 1 0px`, background: seg.field === impl.field ? seg.field?.color : undefined }} />
-              ))}
-            </div>
-          ))}
-        </div>
+      {impl.frame && impl.layout && impl.field && (
+        <FramePlace bus={bus} message={impl.message} realization={r} frame={impl.frame} layout={impl.layout} field={impl.field} signalId={signal.id} signalName={signal.name} />
       )}
 
       {impl.receivers.length > 0 && (

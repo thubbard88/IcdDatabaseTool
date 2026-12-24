@@ -46,6 +46,7 @@ Points to settle when B is built:
 - `committed` and the baselines are complete copies of the design. Keep each as one JSON value beside the row that describes it, as they are only read whole.
 - The order of a list is part of the project, so each table needs a position column.
 - Values the extension does not know must survive a save, so each table needs a column for them.
+- Who last changed each record is part of the project, as `lastChanged`: an object by collection and key. The extension host fills it in before `save`, so a backend only keeps it, for example as one row for each entry. It must not make marks of its own.
 - Read-only users (DB-04) are a matter of rights in the database. The workbench has no read-only mode yet.
 - How commits are recorded is being changed separately. Design the history tables after that.
 

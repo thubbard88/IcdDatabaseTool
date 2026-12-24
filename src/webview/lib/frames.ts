@@ -1,6 +1,6 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
 import { channelsOf } from './analogPolicy';
-import { addressChange, addressProblem as problemOn, addressWords, carriesChannels, frameId, payloadRule, valueOf } from './protocols';
+import { addressChange, addressProblem as problemOn, addressWords, carriesChannels, carriesFrames, frameId, payloadRule, valueOf } from './protocols';
 import { extendedBus } from './protocols/can';
 import { numberAddress } from './protocols/read';
 import { busByName, list, messageById, signalById } from './routing';
@@ -69,6 +69,7 @@ const anyNumber = numberAddress('frame ID', '');
 export function addressProblem(bus: Bus | undefined, text: string | undefined): string | undefined {
   const a = bus && problemOn(bus, text);
   if (a?.status === 'known') return a.value;
+  if (a?.status === 'none' && carriesFrames(bus!)) return text?.trim() ? `Frames on ${bus!.name} have no ID. Leave it blank.` : undefined;
   if (!text?.trim()) return 'No frame ID has been chosen.';
   // Frames do not belong on a discrete link, but one that is there is still held to the usual form of an ID.
   return bus && a?.status === 'none' ? anyNumber.problem(bus, text) : undefined;

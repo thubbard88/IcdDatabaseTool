@@ -3,7 +3,7 @@ import { deliveriesOf, latencyRow, needsOf } from '../../lib/delivered';
 import { fixedIn } from '../../lib/editSignal';
 import type { SignalForm } from '../../lib/newSignal';
 import { Go } from '../../lib/router';
-import { pathsOf } from '../../lib/shared';
+import { pathsOf, untimedOf } from '../../lib/shared';
 import { useProject } from '../../model/store';
 import type { Signal } from '../../model/types';
 import { SignalChange, wayText } from '../logical/SignalChange';
@@ -61,7 +61,7 @@ export function SignalValues({ messageId, signal: s, note = '', onClose, onRepla
         <div className="values-sent">
           {deliveries.length === 0 && <div className="values-side"><h4>Sent <span className="muted">· physical layer</span></h4><p className="secondary">No bus carries this signal in this message yet. Add a realization under Physical layer below.</p></div>}
           {deliveries.map((d) => {
-            const late = latencyRow(paths, s, d);
+            const late = latencyRow(paths, s, d, untimedOf(p));
             const open = changing?.what === 'sent' && changing.key === d.key;
             return (
               <div key={d.key} className={'values-side' + (open ? ' open' : '')} role="group" aria-label={`Sent on ${d.at}`}>

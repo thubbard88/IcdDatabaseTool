@@ -1,6 +1,6 @@
 import type { Bus, Frame, Message, Project, Realization } from '../model/types';
 import { frameSignals } from './frames';
-import { addressProblem, addressWords, delayRule, loadOf, loadText, notAssessed, payloadRule, valueOf, wireBits, type Load } from './protocols';
+import { addressProblem, addressWords, delayRule, loadOf, loadText, notAssessed, payloadRule, valueOf, wireBits, withBusTypes, type Load } from './protocols';
 import { canTransmit, deviceById, list, messageById, plural, publishersOf, realizationsOn } from './routing';
 
 export { loadAssumption } from './framing';
@@ -70,6 +70,10 @@ function countedOnce(p: Project, bus: Bus, m: Message): string | undefined {
 }
 
 export function busLoad(p: Project, bus: Bus): BusLoad {
+  return withBusTypes(p.busTypes, () => loadOn(p, bus));
+}
+
+function loadOn(p: Project, bus: Bus): BusLoad {
   const on = realizationsOn(p, bus.name).filter((r) => r.frames.length && messageById(p, r.messageId));
   const sent = (r: Realization) => r.frames.filter((f) => f.rateHz > 0);
   const answer = loadOf(bus, on.flatMap(sent));

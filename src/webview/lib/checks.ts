@@ -12,7 +12,7 @@ import { carriesFrames, limitUnread } from './framing';
 import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
 import { portLabel } from './ports';
-import { addressesClash, addressProblem, addressWords, delayRule, payloadLimit, valueOf } from './protocols';
+import { addressesClash, addressProblem, addressWords, delayRule, payloadLimit, valueOf, withBusTypes } from './protocols';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
@@ -96,6 +96,10 @@ function checkedHistory(p: Project): HistoryProblem[] {
 }
 
 export function runChecks(p: Project): CheckReport {
+  return withBusTypes(p.busTypes, () => checksIn(p));
+}
+
+function checksIn(p: Project): CheckReport {
   const findings: Finding[] = [];
   const passing: string[] = [];
   const unassessed: Unassessed[] = [];
@@ -224,7 +228,7 @@ export function runChecks(p: Project): CheckReport {
     });
   });
   rule('Every frame ID set is valid and used once', misaddressed.length || !unread.length ? misaddressed : false);
-  for (const b of p.buses.filter(carriesFrames)) {
+  for (const b of p.buses.filter((x) => carriesFrames(x) && addressProblem(x, '0').status !== 'none')) {
     const none = addressed.filter((x) => x.r.bus === b.name && !frameAddress(b, x.f) && !labelDoubt(b, x.f));
     if (none.length) unassessed.push({ item: b.name, text: `${plural(none.length, 'frame')} of ${list([...new Set(none.map((x) => messageById(p, x.r.messageId)?.name ?? x.r.id))])} ${none.length === 1 ? 'has' : 'have'} no ${addressWords(b).noun}, so its use and priority are not checked.`, where: 'messages', gap: `${b.name} frame ID`, covers: none.map((x) => x.f.id) });
   }

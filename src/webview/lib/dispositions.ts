@@ -64,7 +64,7 @@ export function withdrawDecision(p: Project, finding: string): Project {
 }
 
 /** "Taylor, 2026-05-06" */
-export const signedBy = (d: Disposition) => [d.reviewer || 'Name not recorded', d.date.slice(0, 10)].filter(Boolean).join(', ');
+export const signedBy = (d: Disposition) => [d.reviewer || 'Not recorded', d.date.slice(0, 10)].filter(Boolean).join(', ');
 
 export const screenLabel = (id: Finding['where']) => SCREENS.find((s) => s.id === id)?.label ?? id;
 

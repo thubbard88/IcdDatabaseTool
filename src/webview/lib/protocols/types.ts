@@ -36,8 +36,21 @@ export interface Reader<T = unknown> {
   usual?: T;
 }
 
+/** What a bus setting has a say in. With none, it is only recorded. */
+export type Affects = 'load' | 'timing' | 'checks' | 'code';
+
+/** What the "?" beside a setting says. test/hints.test.tsx holds it to what the setting really does. */
+export interface SettingHelp {
+  /** What the setting means. */
+  text: string;
+  affects: readonly Affects[];
+  /** What in the tool it changes, or that it changes nothing. */
+  changes: string;
+}
+
 export interface Setting {
   label: string;
+  help: SettingHelp;
   /** Text a new bus starts with. */
   initial: string;
   /** Left out where the text is only kept, not calculated with. */
@@ -50,13 +63,16 @@ export interface Setting {
 export interface Defaults {
   /** Short prefix suggested for a new bus name. */
   prefix: string;
-  bitRate: number;
-  loadLimitPct: number;
+  /** Missing when a bus type of the project gives none. */
+  bitRate?: number;
+  loadLimitPct?: number;
   color: string;
   fill: string;
   /** The setting that holds the speed stored as the bus's bit rate. Its reader gives bits per second. */
   rateLabel: string;
   settings: Setting[];
+  /** Settings a new bus does not start with, but that data can hold. They are only kept. */
+  alsoKept?: { label: string; help: SettingHelp }[];
 }
 
 /** Bits sent at one rate. */
@@ -147,6 +163,8 @@ export interface LoadText {
 }
 
 export interface Drawing {
+  /** The byte order of `layout` is only a proposal, because nobody has said what the bus uses. */
+  orderOpen?: boolean;
   /** An empty layout for a payload, holding only the fields the protocol itself puts there. */
   layout: (payloadBytes: number, more?: { address?: string; numeric?: boolean }) => Layout;
   /** The bus sends whole words, so a value has no byte order to state. */
@@ -195,5 +213,9 @@ export interface Rules {
 }
 
 /** Leaving a key out means nobody has said. Setting it to undefined means there is nothing to say. */
-export type ProtocolEntry = { name: string } & Partial<Rules>;
+export type ProtocolEntry = {
+  name: string;
+  /** Why a rule is left out, where there is more to say than that this version does not know it. */
+  because?: (key: keyof Rules) => string | undefined;
+} & Partial<Rules>;
 export type CompleteEntry = { name: string } & Rules;

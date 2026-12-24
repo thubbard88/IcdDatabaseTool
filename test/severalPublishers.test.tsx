@@ -119,7 +119,7 @@ describe('the load of a message with several publishers', () => {
 describe('proposed software names', () => {
   it('are left blank where they would be made from one of several publishers', () => {
     const at = Object.fromEntries(suggestFor(two(), 'ICD-SIG-0613').map((s) => [s.device, [s.variable, s.simulation]]));
-    expect(at).toEqual({ 'ADC-1': ['adc_out.mach', ''], DCU: ['dc_out.mach', ''], 'FCC-A': ['', ''], 'FCC-B': ['', ''], EICAS: ['', ''] });
+    expect(at).toEqual({ 'ADC-1': ['adc_out.mach', ''], DCU: ['dcu_out.mach', ''], 'FCC-A': ['', ''], 'FCC-B': ['', ''], EICAS: ['', ''] });
     // A simulation signal already in use does not come from the publisher.
     expect(suggestFor(two(), CAS).every((s) => s.simulation === 'sim/adc1/cas_kt')).toBe(true);
   });

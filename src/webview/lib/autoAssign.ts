@@ -4,7 +4,7 @@ import { busLoad, limitText } from './busLoad';
 import type { Outcome } from './endToEndDelay';
 import { frameLabel } from './frames';
 import { joins } from './ports';
-import { addressWords, carriesFrames, emptyLayout, packing, payloadRule, valueOf, type Packing } from './protocols';
+import { addressWords, carriesFrames, emptyLayout, packing, payloadRule, valueOf, withBusTypes, type Packing } from './protocols';
 import { A429_DATA, A429_WORD_BYTES } from './protocols/arinc429';
 import { busByName, canTransmit, list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
 import { timingPaths } from './timing';
@@ -440,6 +440,10 @@ const unpackable = (b: Bus): string | undefined => [packing(b), emptyLayout(b, 1
  * slowest standard rate that meets the limit, and the frames are packed again.
  */
 export function proposeAssignment(p: Project, messageId: string, options: AssignOptions = {}): Proposal {
+  return withBusTypes(p.busTypes, () => proposalFor(p, messageId, options));
+}
+
+function proposalFor(p: Project, messageId: string, options: AssignOptions): Proposal {
   let overrides: RateOverrides = {};
   let proposal = propose(p, messageId, options, overrides);
   if (options.meetLatency === false) return proposal;

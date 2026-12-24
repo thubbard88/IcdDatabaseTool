@@ -26,7 +26,7 @@ const exe = app ? path.join(app, fs.readdirSync(app)[0])
   : await downloadAndUnzipVSCode({ version: editor === 'minimum' ? manifest.engines.vscode.replace(/^\D+/, '') : editor, cachePath: path.join(root, '.vscode-test') });
 const dirs = ['--user-data-dir', path.join(out, 'u'), '--extensions-dir', path.join(out, 'x')];
 fs.mkdirSync(path.join(out, 'u/User'), { recursive: true });
-fs.writeFileSync(path.join(out, 'u/User/settings.json'), JSON.stringify({ 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'workbench.startupEditor': 'none', 'security.workspace.trust.enabled': false }));
+fs.writeFileSync(path.join(out, 'u/User/settings.json'), JSON.stringify({ 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'workbench.startupEditor': 'none', 'security.workspace.trust.enabled': false, 'icdWorkbench.userName': 'Smoke Test' }));
 const cli = resolveCliPathFromVSCodeExecutablePath(exe);
 console.log('VS Code ' + execFileSync(cli, ['--version', ...dirs], { encoding: 'utf8' }).split('\n')[0]);
 execFileSync(cli, ['--install-extension', vsix, ...dirs], { stdio: ['ignore', 'ignore', 'inherit'] });
@@ -126,6 +126,9 @@ try {
   await until('100 Hz on disk', () => rate() === 100);
   await has('No unsaved changes');
   done('Save writes the data folder');
+  const mark = JSON.parse(fs.readFileSync(path.join(ws, 'icd/people.json'), 'utf8'))['realizations/ICD-PHY-0301'];
+  if (mark?.by !== 'Smoke Test') throw new Error('Save did not record who made the change');
+  done('Save records the name from the setting');
   await click('button', 'Back to review');
   await has('Resolved: the checks no longer find a problem with AirData_Status on CAN-A');
   done('Back to review shows the finding resolved');
