@@ -30,6 +30,3 @@ export const namesSource = (p: Project, messageId: string): boolean => !!interfa
 
 /** Whether some message comes from several LRUs. Files say more only then, and those of any other project stay as they are. */
 export const hasSeveralSources = (p: Project): boolean => p.messages.some((m) => isShared(p, m.id));
-
-/** A copy made only to calculate with has lost the records. This gives it those of the project it was made from. */
-export const withRecordsOf = (p: Project, copy: Project): Project => (p.records ? { ...copy, records: p.records } : copy);

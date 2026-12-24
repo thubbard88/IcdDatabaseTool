@@ -5,10 +5,13 @@ import { pathsTo } from '../../src/webview/lib/connections';
 import { requiredDeliveries } from '../../src/webview/lib/deliveries';
 import { healthOf } from '../../src/webview/lib/health';
 import { setValue, wire } from '../../src/webview/lib/instances/installations';
+import { effectOf } from '../../src/webview/lib/frameSettings';
 import { evaluateRoute } from '../../src/webview/lib/interfaces';
 import { flowsOf, isOpen, whyOpen } from '../../src/webview/lib/flows';
+import { consequences } from '../../src/webview/lib/roleEdit';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { sampleProject } from '../../src/webview/model/sample';
+import type { Project } from '../../src/webview/model/types';
 import { copy, done, threeAdcs } from './fixtures';
 
 const s = threeAdcs();
@@ -95,5 +98,33 @@ describe('the status of a route', () => {
     const [e, other] = routes(d);
     expect([e.status, other.status]).toEqual(['Unrealized', 'Realized']);
     expect(e.missing).toEqual(['FCC-1 takes it only by the paths chosen for it. Choose one that works.']);
+  });
+  it('is the same in a copy made to calculate with', () => {
+    const wired = withDesign(sampleProject(), second(copy(s.d), s.buses[0]));
+    const cut = withDesign(sampleProject(), done(wire(second(copy(s.d), s.buses[0]), s.adcs[0], 'P1', s.buses[2])));
+    // The second port is on the bus in both, but it is not the one that is named.
+    const lost = (p: Project) => consequences(p, { messageId: r0.messageId, device: 'ADC-L' }, '').filter((x) => x.includes('no longer publishes'));
+    expect(lost(wired)).toEqual([expect.stringContaining('on CAN-A')]);
+    expect(lost(cut)).toEqual([expect.not.stringContaining('on CAN-A')]);
+    // The same for the delays when that bus is overloaded.
+    const late = (p: Project) => {
+      const at = (rateHz: number): Project => ({
+        ...p, signals: p.signals.map((x) => ({ ...x, latencyMs: 5, endToEndMs: 200 })),
+        realizations: p.realizations.map((r) => (r.id === r0.id ? { ...r, frames: r.frames.map((x) => ({ ...x, rateHz })) } : r)),
+      });
+      return effectOf(at(50), at(100000), at(50).realizations.find((r) => r.id === r0.id)!, r0.frames[0].id)!.late.length;
+    };
+    expect(late(wired)).toBeGreaterThan(0);
+    expect(late(cut)).toBe(0);
+  });
+  it('is what counts when a role is about to change', () => {
+    // ADC-L is off the bus. Were FCC-2 to publish instead, FCC-1 would have the message, unless the path chosen for it is another.
+    const also = (port?: string) => {
+      const d = done(wire(copy(s.d), s.adcs[0], 'P1', ''));
+      if (port) d.subscriptions.find((x) => x.messageId === r0.messageId && x.device === s.fccs[0])!.bindings = [{ realizationId: r0.id, port }];
+      return consequences(withDesign(sampleProject(), d), { messageId: r0.messageId, device: 'FCC-2' }, 'P').filter((x) => x.startsWith('FCC-1'));
+    };
+    expect(also()).toEqual(['FCC-1 also receives it on CAN-A.']);
+    expect(also('P9')).toEqual([]);
   });
 });

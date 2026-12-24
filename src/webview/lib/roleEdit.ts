@@ -1,4 +1,5 @@
 import type { Project, Role } from '../model/types';
+import { withRecordsOf } from './connections';
 import { forReading, publish, subscribe, unsubscribe, type RoleCellId } from './designEdits';
 import { routeChanges } from './interfaces';
 import { deviceById, devicesWith, messageById } from './lookup';
@@ -40,8 +41,9 @@ export function consequences(p: Project, { messageId, device }: RoleCellId, role
   }
   if (role === 'P' && others.length) out.push(`${m.name} then has ${others.length + 1} publishers, ${list([...others, device])}. It needs exactly one, so Checks reports an error until one is removed.`);
   if (!out.length) return out;
-  const one = forReading(p, { messages: [m] });
-  for (const c of routeChanges(one, setRole(one, { messageId, device }, role))) {
+  // The role is set on the project itself: a copy to calculate with is not to be edited.
+  const one = (q: Project) => withRecordsOf(q, forReading(q, { messages: q.messages.filter((x) => x.id === messageId) }));
+  for (const c of routeChanges(one(p), one(setRole(p, { messageId, device }, role)))) {
     if (c.receiver === device || (was === 'P' && !others.length)) continue;
     if (c.lost.length || c.gained.length) out.push(`${c.receiver} ${c.lost.length ? `no longer receives it on ${list(c.lost)}` : `also receives it on ${list(c.gained)}`}.`);
   }

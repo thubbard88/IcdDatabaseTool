@@ -1,5 +1,5 @@
 import type { Message, Project } from '../model/types';
-import { pathsBetween } from './connections';
+import { pathsBetween, withRecordsOf } from './connections';
 import { forReading } from './designEdits';
 import { evaluateRoute, type RouteStatus } from './interfaces';
 import { once } from './once';
@@ -37,7 +37,7 @@ export const isOpen = (f: Flow) => f.buses.length === 0;
 /** Why nothing delivers a flow. Judged for its own publisher: another one may well reach the subscriber. */
 export function whyOpen(p: Project, f: Flow): { status: RouteStatus; text: string } {
   // With the records, which say what port and what paths are chosen.
-  const alone: Project = { ...forReading(p, { roles: { ...p.roles, [f.message.id]: { [f.publisher]: 'P', [f.receiver]: 'S' } } }), records: p.records };
+  const alone = withRecordsOf(p, forReading(p, { roles: { ...p.roles, [f.message.id]: { [f.publisher]: 'P', [f.receiver]: 'S' } } }));
   const e = evaluateRoute(alone, f.message.id, f.receiver);
   // Many options may be ruled out. The one that counts is on a bus the message is assigned to, then any pair of ports.
   const on = realizationsOf(p, f.message.id).map((r) => ` on ${r.bus}`);

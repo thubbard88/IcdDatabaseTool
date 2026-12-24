@@ -81,6 +81,12 @@ const chosen = once((r: Records) => ({
   ports: new Map(r.realizations.flatMap((x) => (x.port === undefined ? [] : [[x.id, x.port] as const]))),
   bindings: new Map(r.subscriptions.flatMap((s) => (s.bindings?.length ? [[JSON.stringify([s.messageId, s.device]), s.bindings] as const] : []))),
 }));
+/**
+ * A copy made with `forReading` to work out delivery on. It has no records, so that no edit starts from it, but which
+ * ports and paths are chosen is in them. This gives it those of the project it was made from.
+ */
+export const withRecordsOf = (p: Project, copy: Project): Project => (p.records ? { ...copy, records: p.records } : copy);
+
 const bindingsOf = (p: Project, messageId: string, d: Device) => p.records && chosen(p.records).bindings.get(JSON.stringify([messageId, d.uid ?? d.id]));
 /** Whether the paths that count for a receiver are named, so that its wiring alone does not decide. */
 export const pathsNamed = (p: Project, messageId: string, d: Device): boolean => !!bindingsOf(p, messageId, d);
