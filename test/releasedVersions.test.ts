@@ -35,16 +35,17 @@ const edit = (p: Project): Project => stored({ ...named(p), signals: named(p).si
 const kept = (p: Project) => {
   const v = named(p);
   return {
+    methods: v.samplingMethods?.map((m) => [m.id, m.label, m.delay, m.error]),
     signals: v.signals.map((s) => [s.id, s.name]), roles: v.roles, devices: v.devices.map((d) => d.id), buses: v.buses.map((b) => b.name),
     commits: v.history.map((c) => [c.rev, c.message, c.author, c.date]), baselines: v.baselines.map((b) => [b.label, b.state, b.checksum, b.actor]),
     findings: runChecks(v).findings.map((f) => [f.item, f.level, f.text]), problems: historyProblems(v),
   };
 };
 
-it('there is a folder of every version that wrote something else than the one before', () => expect(VERSIONS).toEqual(['0.0.10', '0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.22']));
+it('there is a folder of every version that wrote something else than the one before', () => expect(VERSIONS).toEqual(['0.0.10', '0.0.12', '0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.22']));
 
 describe.each(VERSIONS)('a folder of version %s', (version) => {
-  const commits = version === '0.0.10' ? 0 : 2;
+  const commits = ['0.0.10', '0.0.12'].includes(version) ? 0 : 2;
 
   it('opens with its commits, its release and the edit that was not committed, and is not written', async () => {
     restore(version);
@@ -55,6 +56,7 @@ describe.each(VERSIONS)('a folder of version %s', (version) => {
     const v = named(project);
     expect(v.signals[1].description).toBe(commits ? 'Not committed.' : 'Edited in the old version.');
     expect(v.history.filter((c) => c.author === 'Test Engineer').map((c) => c.message)).toEqual(commits ? ['Second commit', 'First commit'] : []);
+    expect(v.samplingMethods?.some((m) => m.id === 'own') ?? false).toBe(version === '0.0.12');
     expect(historyProblems(v)).toEqual([]);
     if (commits) {
       expect(v.baselines[0]).toMatchObject({ label: 'T1', state: 'Released' });

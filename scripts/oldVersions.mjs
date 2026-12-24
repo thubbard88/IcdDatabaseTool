@@ -14,8 +14,8 @@ const VERSIONS = {
   '0.0.10': 'a133118', '0.0.11': '7e6eee8', '0.0.12': '365f1d3', '0.0.13': 'ac7687b', '0.0.14': '372679b', '0.0.15': '1b5b887',
   '0.0.16': '5eea1e8', '0.0.18': '1f18924', '0.0.20': '168388a', '0.0.21': '962d9fd', '0.0.22': 'd780b05',
 };
-/** 0.0.11 to 0.0.14 write what 0.0.10 does, and 0.0.21 what 0.0.20 does. */
-const WRITES = ['0.0.10', '0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.22'];
+/** The others write the files with the code of the one before: 0.0.11 that of 0.0.10, 0.0.13 and 0.0.14 that of 0.0.12, 0.0.21 that of 0.0.20. */
+const WRITES = ['0.0.10', '0.0.12', '0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.22'];
 
 /** Up to 0.0.14 storage was part of the editor's side and commits could not be made, so there only the code for the files is used. */
 const DRIVER = `
@@ -36,6 +36,8 @@ const longer = (s) => (s.endToEndMs ? { ...s, endToEndMs: s.endToEndMs * 10 } : 
 async function write() {
   fs.mkdirSync(dir, { recursive: true });
   let p = sampleProject();
+  // New in 0.0.12.
+  if (!changes.commitChanges && files.FILES['project.json'].includes('samplingMethods')) p = { ...p, samplingMethods: [{ id: 'own', label: 'Own method', summary: 'Made in the old version.', delay: { nominal: 1, worst: 2 }, error: { order: 1, nominal: 0.5, worst: 1 }, custom: true }] };
   if (!changes.commitChanges) return put(signal(1, 'Edited in the old version.')(p));
   const repo = new storage.JsonRepository(dir, {});
   // From 0.0.20 on devices and buses go by name on the screens and by ID in the files.

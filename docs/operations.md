@@ -1,6 +1,6 @@
 # Running it: platforms, upgrades, backup and recovery
 
-For whoever looks after the ICD data of a team. Every command here is run by the tests as it is written (`test/operations.test.ts`), against a real Git and a real PostgreSQL 17 server.
+For whoever looks after the ICD data of a team. The commands for backup and restore are run by the tests as they are written (`test/operations.test.ts`), against a real Git and a real PostgreSQL 17 server.
 
 This is evaluation software. Keep a backup that does not depend on it, and check any result you base a decision on by other means.
 
@@ -41,7 +41,7 @@ A newer version may store the data in a newer form, which older ones do not open
 | 0.0.16, 0.0.18 | 1 | yes, with its commits and releases |
 | 0.0.20 to 0.0.22 | 2 | yes, this is the present form |
 
-Each was tried with a folder that the code of that version wrote, and with the first save stopped at every file. Versions before 0.0.10 have not been tried.
+Tried with folders that the code of 0.0.10, 0.0.12, 0.0.15, 0.0.16, 0.0.18, 0.0.20 and 0.0.22 wrote, and with the first save stopped at every file. The versions between them write the files with the same code as the one before. Versions before 0.0.10 have not been tried.
 
 ### What an older version does with upgraded data
 
