@@ -1,4 +1,5 @@
 import type { Project } from '../model/types';
+import { estimateBasis } from './busBound';
 import { coefficient, delaySteps, partOf, plain, TERMS, type DelayPart, type PartValue } from './delayModel';
 import type { ReceiverDelay } from './endToEndDelay';
 import { frameAddress } from './frames';
@@ -75,7 +76,7 @@ export function budgetOf(p: Project, r: ReceiverDelay): Contribution[] {
       equation: path.alone ? 'Zero, or the jitter of the frame' : 'Slowest time on the bus − transmission of this frame',
       worked: r.busMs && !path.alone ? `${plain(r.busMs.worst)} − ${plain(r.frameMs)} = ${plain(r.accessMs!.worst)} ms` : steps.get('Wait for the bus')!,
       assumption: bound.status === 'bounded' ? (path.alone ? `Nothing else is sent on ${bus.name}.` : 'A proven bound: the order of the frames on the bus is known. Nominal is zero, for a free bus.')
-        : bound.status === 'overload' ? bound.reason : `An estimate in which every other frame goes first once. ${bound.reason} Nominal is zero, for a free bus.`,
+        : bound.status === 'overload' ? bound.reason : `${estimateBasis(bound)} ${bound.reason} Nominal is zero, for a free bus.`,
       inputs: [
         { label: 'Frames on the bus', value: String(frames), source: bus.name, edit: { ...onBus, label: `Open ${bus.name}` } },
         { label: 'Frame ID or place', value: address || undefined, none: 'Not set', source: `Frame ${frame.id} of ${realization.id}`, edit: onFrame('Edit the frame') },

@@ -617,7 +617,7 @@ One frame, word or datagram as sent on the wire.
 | `code.name` | text | no | Name of the struct, when it is not the name of the message |
 | `code.bytes` | number | yes | Size in bytes. Required inside `code` |
 | `code.icdId` | text | no | ID to put in the comment, when it is not that of the realization |
-| `priority` | number | no | Order in which frames get the bus, lowest first. A whole number, zero or more. On CAN the address is used when this is absent |
+| `priority` | number | no | Order in which frames get a CAN bus, lowest first. A whole number, zero or more. Used only for a frame without an `address`, and the delays are then estimates: the bus goes by the address |
 | `jitterMs` | number | no | How late it can be queued after its period starts. Zero or more |
 
 ### Layout
