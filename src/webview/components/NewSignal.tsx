@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { emptyForm, formProblems, isNumeric, nextRow, nextSignalId, type EnumRow, type SignalForm } from '../lib/newSignal';
+import { emptyForm, formProblems, isNumeric, nextRow, nextSignalId, type EnumRow, type Problems, type SignalForm } from '../lib/newSignal';
 import type { Project, Signal } from '../model/types';
 import { Panel } from './ui';
 import './newSignal.css';
@@ -8,21 +8,52 @@ const TYPES: { value: Signal['type']; label: string }[] = [
   { value: 'float', label: 'Float' }, { value: 'uint', label: 'Unsigned integer' }, { value: 'bool', label: 'Boolean' }, { value: 'enum', label: 'Enumeration' },
 ];
 
-/** Asks for the logical definition of a signal. What is typed stays here until Create is pressed without a problem. */
+interface DefinitionProps {
+  title: string;
+  note?: ReactNode;
+  intro: ReactNode;
+  initial: SignalForm;
+  /** The name when it cannot be changed. Everything else still can. */
+  fixedName?: string;
+  problemsOf: (form: SignalForm) => Problems;
+  submit: string;
+  /** Said beside the buttons while a field has a problem. */
+  notYet: string;
+  /** Does what the form is for, or returns why it cannot. */
+  onSubmit: (form: SignalForm) => string | void;
+  onCancel: () => void;
+}
+
+/** Asks for the logical definition of a new signal. */
 export function NewSignal({ project, onCreate, onCancel }: { project: Project; onCreate: (form: SignalForm) => void; onCancel: () => void }) {
-  const [form, setForm] = useState(emptyForm);
+  return (
+    <SignalDefinition
+      title="New signal" note={<>Its ID will be <span className="mono">{nextSignalId(project)}</span></>}
+      intro="Only the name is needed now. Anything left blank is shown as missing on the signal’s page. Once committed, a specification is fixed, and changing it means a new signal."
+      initial={emptyForm()} problemsOf={(form) => formProblems(project, form)} submit="Create" notYet="Not created yet. Fix the marked fields first." onSubmit={onCreate} onCancel={onCancel}
+    />
+  );
+}
+
+/** The form for a signal's definition, new or not. What is typed stays here until it is submitted without a problem. */
+export function SignalDefinition({ title, note: aside, intro, initial, fixedName, problemsOf, submit: action, notYet, onSubmit, onCancel }: DefinitionProps) {
+  const [form, setForm] = useState(initial);
   // Problems are shown from the first attempt on, so that an empty form does not open full of errors.
   const [tried, setTried] = useState(false);
+  const [refused, setRefused] = useState('');
   const ref = useRef<HTMLFormElement>(null);
   const uid = useId();
-  const problems = tried ? formProblems(project, form) : {};
-  const set = (patch: Partial<SignalForm>) => setForm({ ...form, ...patch });
+  const problems = tried ? problemsOf(form) : {};
+  const set = (patch: Partial<SignalForm>) => {
+    setForm({ ...form, ...patch });
+    setRefused('');
+  };
   const setRow = (i: number, patch: Partial<EnumRow>) => set({ enumValues: form.enumValues.map((r, k) => (k === i ? { ...r, ...patch } : r)) });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const now = formProblems(project, form);
-    if (!Object.keys(now).length) { onCreate(form); return; }
+    const now = problemsOf(form);
+    if (!Object.keys(now).length) { setRefused(onSubmit(form) ?? ''); return; }
     setTried(true);
     const first = [...ref.current!.querySelectorAll<HTMLElement>('[data-field]')].find((x) => x.dataset.field! in now);
     first?.focus();
@@ -37,7 +68,7 @@ export function NewSignal({ project, onCreate, onCancel }: { project: Project; o
   const note = (field: string, help?: ReactNode) => (problems[field] || help
     ? <span id={`${uid}${field}`} className={`new-signal-note ${problems[field] ? 'error' : 'muted'}`}>{problems[field] ?? help}</span>
     : null);
-  const text = (field: 'name' | 'unit' | 'min' | 'max' | 'resolution' | 'rateHz' | 'latencyMs', label: string, help?: string) => (
+  const text = (field: 'name' | 'unit' | 'min' | 'max' | 'resolution' | 'rateHz' | 'latencyMs' | 'bandwidthHz', label: string, help?: string) => (
     <div className="field">
       <label className="field">
         <span>{label}</span>
@@ -48,17 +79,19 @@ export function NewSignal({ project, onCreate, onCancel }: { project: Project; o
   );
 
   return (
-    <Panel title="New signal" note={<>Its ID will be <span className="mono">{nextSignalId(project)}</span></>}>
+    <Panel title={title} note={aside}>
       <form
-        ref={ref} className="new-signal" aria-label="New signal" noValidate onSubmit={submit}
+        ref={ref} className="new-signal" aria-label={title} noValidate onSubmit={submit}
         onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}
       >
-        <p className="muted new-signal-note">Only the name is needed now. Anything left blank is shown as missing on the signal’s page. Once committed, a specification is fixed, and changing it means a new signal.</p>
+        <p className="muted new-signal-note">{intro}</p>
         <div className="new-signal-grid">
-          {text('name', 'Name', 'For example [Calibrated Airspeed]. Brackets are added for you.')}
+          {fixedName === undefined ? text('name', 'Name', 'For example [Calibrated Airspeed]. Brackets are added for you.') : (
+            <div className="field"><span>Name</span><div className="readonly">{fixedName}</div><span className="new-signal-note muted">A replacement keeps the name.</span></div>
+          )}
           <label className="field">
             <span>Type</span>
-            <select value={form.type} onChange={(e) => set({ type: e.target.value as Signal['type'] })}>
+            <select value={form.type} autoFocus={fixedName !== undefined} onChange={(e) => set({ type: e.target.value as Signal['type'] })}>
               {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </label>
@@ -120,15 +153,16 @@ export function NewSignal({ project, onCreate, onCancel }: { project: Project; o
           </label>
           {form.update === 'periodic' && text('rateHz', 'Update rate (Hz)')}
           {text('latencyMs', 'Latency limit (ms)')}
+          {text('bandwidthHz', 'Bandwidth (Hz)')}
         </div>
         <label className="field">
           <span>Description</span>
           <textarea rows={3} value={form.description} onChange={(e) => set({ description: e.target.value })} />
         </label>
         <div className="row">
-          <button type="submit" className="btn primary">Create</button>
+          <button type="submit" className="btn primary">{action}</button>
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-          <span role="status" className="error new-signal-note">{Object.keys(problems).length > 0 ? 'Not created yet. Fix the marked fields first.' : ''}</span>
+          <span role="status" className="error new-signal-note">{Object.keys(problems).length > 0 ? notYet : refused}</span>
         </div>
       </form>
     </Panel>

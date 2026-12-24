@@ -1,4 +1,5 @@
-import type { Design, Project, Signal } from '../model/types';
+import type { Project, Signal } from '../model/types';
+import { nextId } from './usedIds';
 
 /**
  * The rules behind Signals, New signal: the logical definition alone.
@@ -26,10 +27,11 @@ export interface SignalForm {
   update: 'periodic' | 'change';
   rateHz: string;
   latencyMs: string;
+  bandwidthHz: string;
   enumValues: EnumRow[];
 }
 
-export const emptyForm = (): SignalForm => ({ name: '', description: '', type: 'float', unit: '', min: '', max: '', resolution: '', update: 'periodic', rateHz: '', latencyMs: '', enumValues: [] });
+export const emptyForm = (): SignalForm => ({ name: '', description: '', type: 'float', unit: '', min: '', max: '', resolution: '', update: 'periodic', rateHz: '', latencyMs: '', bandwidthHz: '', enumValues: [] });
 
 export const isNumeric = (t: Signal['type']) => t === 'float' || t === 'uint';
 
@@ -53,15 +55,7 @@ export const bracketed = (name: string): string => (inner(name) ? `[${inner(name
 const plain = (name: string) => inner(name).replace(/[\s_]+/g, ' ').toLowerCase();
 
 /** The next signal ID, above every one ever used: also those retired, committed, baselined or since removed. */
-export function nextSignalId(p: Project): string {
-  const designs: Pick<Design, 'signals'>[] = [p, p.committed, ...p.baselines.flatMap((b) => (b.snapshot ? [b.snapshot] : []))];
-  const used = [
-    ...designs.flatMap((d) => d.signals.map((s) => s.id)),
-    ...p.history.flatMap((h) => (h.changes ?? []).map((c) => c.path[1] ?? '')),
-  ];
-  const top = used.reduce((n, id) => Math.max(n, Number(/^ICD-SIG-(\d+)$/.exec(id)?.[1] ?? 0)), 0);
-  return `ICD-SIG-${String(top + 1).padStart(4, '0')}`;
-}
+export const nextSignalId = (p: Project): string => nextId(p, 'signals');
 
 export function nameProblem(p: Project, name: string): string | undefined {
   const n = inner(name);
@@ -81,7 +75,7 @@ export function formProblems(p: Project, f: SignalForm): Problems {
   const name = nameProblem(p, f.name);
   if (name) add('name', name);
 
-  const number = (field: 'min' | 'max' | 'resolution' | 'rateHz' | 'latencyMs', label: string, positive = false) => {
+  const number = (field: 'min' | 'max' | 'resolution' | 'rateHz' | 'latencyMs' | 'bandwidthHz', label: string, positive = false) => {
     const n = readNumber(f[field]);
     if (n === undefined) return undefined;
     if (Number.isNaN(n)) { add(field, `${f[field].trim()} is not a number.`); return undefined; }
@@ -117,6 +111,7 @@ export function formProblems(p: Project, f: SignalForm): Problems {
   }
   if (f.update === 'periodic') number('rateHz', 'The update rate', true);
   number('latencyMs', 'The latency limit', true);
+  number('bandwidthHz', 'The bandwidth', true);
   return out;
 }
 
@@ -136,7 +131,7 @@ export function signalOf(f: SignalForm, id: string): Signal {
     ...(f.type === 'enum' && values.length ? { range: values.filter((v) => !v.reserved).map((v) => v.name).join(', '), enumValues: values } : {}),
     // A signal sent on change has no period, so none is made up for it.
     ...(f.update === 'change' ? { onChange: true } : { rateHz: readNumber(f.rateHz) }),
-    latencyMs: readNumber(f.latencyMs),
+    latencyMs: readNumber(f.latencyMs), bandwidthHz: readNumber(f.bandwidthHz),
   };
   const given = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && v !== ''));
   return { id, name: bracketed(f.name), type: f.type, ...given };
