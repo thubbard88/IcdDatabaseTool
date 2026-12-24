@@ -15,9 +15,6 @@
 .msg-btn.dashed { border: 1px dashed #5a5f6b; color: var(--text-2); }
 .msg-btn.accent { border-color: var(--accent); color: var(--accent); }
 .msg-btn.plain { color: var(--text); }
-.msg-field { display: flex; align-items: center; gap: 10px; text-align: left; background: transparent; border: 1px solid var(--line); color: var(--text); border-radius: 4px; padding: 6px 10px; font-size: 13px; min-height: 34px; }
-.msg-field[aria-pressed='true'] { background: #262b34; border-color: #fff; }
-.msg-seg { min-width: 0; display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; font-size: 11px; font-weight: 500; }
 .msg-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
 .msg-role { flex: 0 0 38px; text-align: center; padding: 2px 0; border-radius: 3px; }
 .msg-role.pub { background: var(--accent); color: var(--on-accent); font-weight: 500; }

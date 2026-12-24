@@ -10,6 +10,7 @@ import { portLabel } from './ports';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById } from './routing';
+import { addressOf } from './targets';
 import { marginMs, timingPaths, verdict, type TimingPath } from './timing';
 
 /** Every rule, run across the whole project. */
@@ -83,12 +84,12 @@ export function runChecks(p: Project): CheckReport {
   // Everything below assumes records refer to records that exist, so say first where they do not.
   rule('Every reference points to a record that exists', referenceProblems(p).filter((x) => !(x.where === 'signals' && x.text.startsWith('More than one'))).map((x) => finding('reference', `${x.item}/${x.text}`, {
     item: x.item, level: 'Error', text: x.text, where: x.where, devices: [],
-    targets: [{ label: x.item, action: 'Open', screen: x.where, param: x.where === 'signals' || x.where === 'messages' || x.where === 'devices' || x.where === 'buses' ? x.item : undefined }],
+    targets: [{ label: x.item, action: 'Open', screen: x.where, ...addressOf(p, x.where, x.item) }],
   })));
 
   // Names and IDs
   const active = p.signals.filter((s) => !s.retiredBy);
-  const dupe = (xs: string[]) => xs.filter((x, i) => xs.indexOf(x) !== i);
+  const dupe = (xs: string[]) => [...new Set(xs.filter((x, i) => xs.indexOf(x) !== i))];
   rule('Signal names and IDs are unique', [...dupe(active.map((s) => s.name)), ...dupe(p.signals.map((s) => s.id))].map((x) => finding('unique-signal', x, { item: x, level: 'Error', text: 'Used by more than one signal.', where: 'signals', devices: [] })));
 
   // Routing
@@ -202,7 +203,7 @@ export function runChecks(p: Project): CheckReport {
     }
     if (fast.length) findings.push(finding('rate-faster', r.id, { item: `${r.id} on ${r.bus}`, level: 'Info', text: `Sent faster than required: ${fast.join('; ')}.`, where: 'messages', devices: [], targets: mine.map((x) => toFrame(r, x.f)) }));
     const lost = unclear ? [] : (messageById(p, r.messageId)?.signalIds ?? []).filter((id) => !seen.has(id));
-    if (lost.length && mine.length) findings.push(finding('not-carried', r.id, { item: `${r.id} on ${r.bus}`, level: 'Warning', text: `No frame carries ${list(lost.map((id) => signalById(p, id)?.name ?? id))}.`, evidence: lost.join(', '), where: 'messages', devices: [], targets: [{ label: r.id, action: 'Open', screen: 'messages', param: r.messageId, target: { realization: r.id } }] }));
+    if (lost.length && mine.length) findings.push(finding('not-carried', r.id, { item: `${r.id} on ${r.bus}`, level: 'Warning', text: `No frame carries ${list(lost.map((id) => signalById(p, id)?.name ?? id))}.`, evidence: [...lost].sort().join(', '), where: 'messages', devices: [], targets: [{ label: r.id, action: 'Open', screen: 'messages', param: r.messageId, target: { realization: r.id } }] }));
   }
   if (slow.length) findings.push(...slow);
   else if (compared) passing.push('Every periodic signal is sent at least as fast as it needs');
@@ -256,17 +257,17 @@ export function runChecks(p: Project): CheckReport {
   }));
   for (const b of loaded) {
     const attached = devicesOn(p, b.name);
-    if (attached.length < 2) findings.push(finding('lone-device', b.name, { item: b.name, level: 'Warning', text: 'Only one device is attached. A link needs at least two.', evidence: attached.map((d) => d.id).join(', '), actual: plural(attached.length, 'device'), expected: '2 or more', where: 'buses', devices: attached.map((d) => d.id), targets: [{ label: b.name, action: 'Open', screen: 'buses', param: b.name }] }));
+    if (attached.length < 2) findings.push(finding('lone-device', b.name, { item: b.name, level: 'Warning', text: 'Only one device is attached. A link needs at least two.', evidence: attached.map((d) => d.id).sort().join(', '), actual: plural(attached.length, 'device'), expected: '2 or more', where: 'buses', devices: attached.map((d) => d.id), targets: [{ label: b.name, action: 'Open', screen: 'buses', param: b.name }] }));
   }
 
   // Connectors
-  rule('No pin is used twice', duplicatePinNames(p).map((x) => finding('pin-reused', x, { item: x, level: 'Error', text: 'Signal name is on more than one pin.', where: 'connectors', devices: [] })));
+  rule('No pin is used twice', [...new Set(duplicatePinNames(p))].map((x) => finding('pin-reused', x, { item: x, level: 'Error', text: 'Signal name is on more than one pin.', where: 'connectors', devices: [], targets: [{ label: x, action: 'Open', screen: 'connectors', ...addressOf(p, 'connectors', x) }] })));
   const open = p.devices.map((d) => ({ d: d.id, n: portsWithoutPins(p, d.id).length })).filter((x) => x.n > 0);
   if (open.length) {
     findings.push(finding('ports-without-pins', 'all', {
       item: open.map((x) => x.d).join(', '), level: 'Warning', where: 'connectors', devices: open.map((x) => x.d),
       text: `${plural(open.reduce((n, x) => n + x.n, 0), 'port')} have no connector pins yet.`,
-      evidence: p.devices.flatMap((d) => portsWithoutPins(p, d.id).map((x) => `${d.id} ${x}`)).join(', '),
+      evidence: p.devices.flatMap((d) => portsWithoutPins(p, d.id).map((x) => `${d.id} ${x}`)).sort().join(', '),
       targets: open.map((x) => ({ label: `${x.d}, ${plural(x.n, 'port')}`, action: 'Open' as const, screen: 'connectors' as const, param: x.d })),
     }));
   }
@@ -277,7 +278,7 @@ export function runChecks(p: Project): CheckReport {
     if (c.mapped > 0 && c.mapped < c.total) {
       findings.push(finding('unmapped', d.id, {
         item: d.id, level: 'Warning', text: `${c.total - c.mapped} of ${c.total} signals are not mapped to software.`, where: 'software', devices: [d.id],
-        evidence: deviceMessages(p, d.id).flatMap((m) => m.signals.filter((x) => !x.mapping).map((x) => x.signal.id)).join(', '),
+        evidence: deviceMessages(p, d.id).flatMap((m) => m.signals.filter((x) => !x.mapping).map((x) => x.signal.id)).sort().join(', '),
         targets: [{ label: d.id, action: 'Open', screen: 'software', param: d.id }],
       }));
     }

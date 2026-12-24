@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Layout, LayoutField } from '../src/webview/model/types';
-import { fieldAt, layoutRows, overlaps, position } from '../src/webview/lib/layout';
+import { columnNumbers, fieldAt, layoutRows, overlaps, position, usage } from '../src/webview/lib/layout';
 
 const real = (id: string) => sampleProject().realizations.find((r) => r.id === id)!.frames[0].layout!;
 const can = real('ICD-PHY-0301');
@@ -85,13 +85,52 @@ describe('layoutRows, synthetic', () => {
   it('byte unit with origin 1', () => {
     expect(layoutRows(mk({ unit: 'byte', total: 10, origin: 1 })).map((r) => r.label)).toEqual(['Bytes 1–8', 'Bytes 9–10']);
   });
-  it('overlapping fields: first match wins in the drawing', () => {
+  it('overlapping fields: the shared units are drawn as an overlap of both', () => {
     const l = mk({ fields: [f('A', 0, 5), f('B', 3, 5)] });
-    expect(shape(l)).toEqual([['A:5', 'B:3']]);
+    expect(shape(l)).toEqual([['A:3', 'overlap:2', 'B:3']]);
+    expect(layoutRows(l)[0].segments[1].fields.map((x) => x.tag)).toEqual(['A', 'B']);
   });
   it('narrow single-unit field gets no label when the tag does not fit', () => {
     const l = mk({ total: 64, perRow: 64, fields: [{ ...f('LONGTAG', 0, 1), name: 'Long name' }] });
     expect(layoutRows(l)[0].segments[0].label).toBe('');
+  });
+});
+
+describe('display order', () => {
+  const units = (l: Layout, reversed: boolean) => layoutRows(l, reversed).map((r) => r.segments.flatMap((s) => Array<string>(s.span).fill(s.field?.tag ?? s.kind)));
+  it('LSB first draws B5 to B7 of 0x18F exactly as the issue shows them', () => {
+    expect(columnNumbers(can, false)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(units(can, false).slice(5)).toEqual([
+      ['MACH', 'MACH', 'SAT', 'SAT', 'SAT', 'SAT', 'SAT', 'SAT'],
+      ['SAT', 'SAT', 'SAT', 'SAT', 'VLD', 'SRC', 'SRC', 'spare'],
+      ['spare', 'spare', 'spare', 'spare', 'CTR', 'CTR', 'CTR', 'CTR'],
+    ]);
+  });
+  it('MSB first mirrors each byte and leaves the byte order alone', () => {
+    expect(units(can, true)).toEqual(units(can, false).map((r) => [...r].reverse()));
+    expect(columnNumbers(can, true)[0]).toBe(7);
+  });
+  it('gives each segment its own lowest unit, whichever way it is drawn', () => {
+    const starts = (rev: boolean) => layoutRows(can, rev)[6].segments.map((s) => s.start).sort();
+    expect(starts(true)).toEqual([48, 52, 53, 55]);
+    expect(starts(false)).toEqual(starts(true));
+  });
+  it('numbers an ARINC 429 word from 1 to 32', () => {
+    expect(columnNumbers(a429, false)).toEqual(Array.from({ length: 32 }, (_, i) => i + 1));
+    expect(columnNumbers(a429)[0]).toBe(32);
+  });
+});
+
+describe('usage', () => {
+  it('counts 59 of 64 bits, with one spare run crossing bytes 6 and 7', () => {
+    expect(usage(can)).toEqual({ assigned: 59, spare: 5, overlap: 0, outside: 0, gaps: [{ start: 55, len: 5 }] });
+  });
+  it('counts shared bits once, and overlap and overflow apart from them', () => {
+    expect(usage(mk({ fields: [f('A', 0, 4), f('B', 2, 3), f('C', 6, 5)] }))).toEqual({ assigned: 7, spare: 1, overlap: 2, outside: 3, gaps: [{ start: 5, len: 1 }] });
+  });
+  it('ignores fields without a usable length and copes with an empty layout', () => {
+    expect(usage(mk({ fields: [f('A', 0, 0), f('B', NaN, 2)] }))).toMatchObject({ assigned: 0, spare: 8 });
+    expect(usage(mk({ total: 0 }))).toEqual({ assigned: 0, spare: 0, overlap: 0, outside: 0, gaps: [] });
   });
 });
 
