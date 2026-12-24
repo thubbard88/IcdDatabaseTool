@@ -36,14 +36,16 @@ To look around first, open an empty folder and press **Load the example project*
 
 ## Install it
 
-There is no published version yet. Build the package with Node 22 or later:
+Download the `.vsix` of a version from the [releases](https://github.com/thubbard88/IcdDatabaseTool/releases), run **Extensions: Install from VSIX...** and pick that file. **[docs/install.md](docs/install.md)** has the rest: checking the download, upgrading, going back to an older version, and what has not been tested.
+
+Until the first release is there, or to try the latest state, build the package with Node 22 or later:
 
 ```sh
-npm install
+npm ci
 npm run package
 ```
 
-This writes `icd-workbench-<version>.vsix`. Run **Extensions: Install from VSIX...** and pick that file.
+This writes `icd-workbench-<version>.vsix`, to be installed in the same way.
 
 Then click the **ICD Workbench** icon in the activity bar on the left. Its side bar lists the screens and the project's messages, devices, buses and signals, and selecting one opens it. The button in the status bar opens the workbench too.
 
@@ -203,8 +205,10 @@ The database tests run on an embedded PostgreSQL, through the real driver. To ru
 | `src/webview/screens/` | One component per screen |
 | `src/webview/components/`, `theme.css` | Shared components and design tokens |
 | `test/` | Vitest tests |
-| `scripts/` | Sample data, package check, smoke test |
-| `docs/` | The data format, the database, design notes and screenshots |
+| `scripts/` | Sample data, package check, smoke test, release check |
+| `docs/` | Installation, making a release, the data format, the database, design notes and screenshots |
+
+[docs/releasing.md](docs/releasing.md) tells how to make a release.
 
 After a change to the dependencies that ship, run `npm run build` and `npm run notices`, which writes `THIRD-PARTY-NOTICES.md` from their licence files. `npm run package` fails when it is out of date.
 

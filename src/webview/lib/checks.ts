@@ -3,12 +3,12 @@ import { referenceProblems, repeated } from '../../storage/validate';
 import { analogChains, analogChecks } from './analogChecks';
 import { busLoad, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
 import { orderGaps } from './byteOrder';
-import { codeNameFaults } from './codeNameChecks';
+import { codeNameFaults, enumClashes } from './codeNameChecks';
 import { historyProblems, type HistoryProblem } from './commits';
 import { coverage, deviceMessages } from './coverage';
 import { provenInTime, requiredDeliveries, type Deliveries } from './deliveries';
 import { assessFrame, boundsProblems } from './encoding';
-import { addressTwins, frameAddress, frameName, frameProblem, frameSignals, labelDoubt } from './frames';
+import { addressTwins, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress } from './frames';
 import { carriesFrames, limitUnread } from './framing';
 import { isPositive } from './inputFaults';
 import { inputProblems } from './inputProblems';
@@ -217,7 +217,12 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   })));
 
   // An error, as no header can be built from it. A name that only C++ refuses is a warning, which a project that builds in C can accept.
-  rule('Every name can be used in code', codeNameFaults(p).map((x) => finding('code-name', x.about, x.bus ? {
+  rule('Every name can be used in code', [...enumClashes(p).map((x) => finding('code-name', `enum-clash/${x.about}`, {
+    item: `${x.type} on ${x.bus}`, level: 'Error', text: `${x.text} The headers leave out what would get the wrong values.`, evidence: x.text, where: 'messages', devices: [], targets: [
+      ...x.signals.map((s): FindingTarget => ({ label: `${s.name}, ${s.id}`, action: 'Open', screen: 'signals', param: s.id })),
+      ...x.places.map((at) => toFrame(at.realization, at.frame, at.field.tag, at.field.signalId)),
+    ],
+  })), ...codeNameFaults(p).map((x) => finding('code-name', x.about, x.bus ? {
     item: x.name, level: x.cppOnly ? 'Warning' : 'Error', text: x.text, evidence: x.name, where: screenOf(x.bus.protocol), devices: [], targets: [{ label: x.name, action: 'Open', screen: screenOf(x.bus.protocol), param: x.name }],
   } : {
     item: x.message?.name ?? x.signal?.name ?? `${x.places[0].realization.id} on ${x.places[0].realization.bus}`, level: x.cppOnly ? 'Warning' : 'Error',
@@ -228,7 +233,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
       ...(x.inRecord ? [] : x.places).flatMap((at): FindingTarget[] => (at.frame ? [toFrame(at.realization, at.frame, at.field?.tag, at.field?.signalId)]
         : at.channel ? [{ label: `${at.channel.id} on ${at.realization.bus}`, action: 'Open', screen: 'analog', param: at.realization.bus, target: { realization: at.realization.id, channel: at.channel.id } }] : [])),
     ],
-  })));
+  }))]);
 
   // Addresses
   const addressed = frames.filter((x) => !x.r.example);
@@ -243,6 +248,11 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
       return first ? [finding('address-reused', x.f.id, { item: x.item, level: 'Error', text: `${x.at}${frameAddress(b, x.f)} is already used by ${first.r.id} on this bus.`, where: 'messages', devices: [], targets: [x, first].map((y) => toFrame(y.r, y.f)) })] : [];
     });
   });
+  for (const x of addressed) {
+    const bus = busByName(p, x.r.bus);
+    const id = bus && valueOf(delayRule(bus.protocol))?.kind === 'priority' ? parseAddress(frameAddress(bus, x.f)) : undefined;
+    if (id !== undefined && x.f.priority !== undefined && x.f.priority !== id) findings.push(finding('priority', x.f.id, { item: x.item, level: 'Warning', text: `${x.at}Priority ${x.f.priority} is stored beside ID ${frameAddress(bus, x.f)}. The bus goes by the ID, so the priority is not used. Clear it, or correct the ID.`, where: 'messages', devices: [], targets: [toFrame(x.r, x.f)] }));
+  }
   rule('Every frame ID set is valid and used once', misaddressed.length || !unread.length ? misaddressed : false);
   for (const b of p.buses.filter((x) => carriesFrames(x) && addressProblem(x, '0').status !== 'none')) {
     const none = addressed.filter((x) => x.r.bus === b.name && !frameAddress(b, x.f) && !labelDoubt(b, x.f));

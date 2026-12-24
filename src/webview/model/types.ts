@@ -308,7 +308,7 @@ export interface Frame {
   layout?: Layout;
   /** How the frame appears in generated code. */
   code?: { name?: string; bytes: number; icdId?: string };
-  /** Arbitration order on the bus, lowest first. On CAN the address is used when this is absent. */
+  /** Stands in for the order on a CAN bus, lowest first, while there is no address. The bus goes by the address, so nothing else may be proven from this. */
   priority?: number;
   /** How late a frame can be queued after its period starts. */
   jitterMs?: number;
