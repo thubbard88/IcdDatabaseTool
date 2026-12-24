@@ -578,19 +578,19 @@ The list comes from searching the code for every use of roles, publishers, subsc
 
 ### What was built, and where it differs
 
-As of 24 December 2026. "In review" means that the pull request is open.
+As of 24 December 2026.
 
 | Step | State |
 |---|---|
 | 1 to 3 | Built |
-| 4 | Files and database, and the project in memory: in review (#207, #204) |
-| 5 | Names in code are built (#198). Requirement texts and exports (#202), and mappings by source: in review |
-| 6 | Definitions (#195, #201) and interfaces with upgrades (#197) are built. Combining LRUs: in review (#209) |
-| 7 | Routing, Topology and Buses (#205), and the side bar, Find Object, Philosophy, the example and the guide (#199) are built. Signals, Timing, Software and Health: in review (#208) |
-| 8 | Five workflows in review (#200). Add message and Add signal follow |
+| 4 | Files and database (#194, #204), and the project in memory (#207), are built |
+| 5 | Names in code (#198), requirement texts and exports (#202), and mappings by source (#215) are built |
+| 6 | Definitions (#195, #201) and interfaces with upgrades (#197), and combining LRUs (#209), are built |
+| 7 | Routing, Topology and Buses (#205), and the side bar, Find Object, Philosophy, the example and the guide (#199), Signals, Timing, Software and Health (#208), and the words of changes (#214) are built |
+| 8 | Five workflows (#200), and Add message and Add signal (#211), are built |
 | 9 | Built, as an option on the Code screen (#198) |
 
-The screens that are built are given an `InstanceView`, and could be tried before the project held the records. They have to be connected once step 4 is in.
+The screens are given an `InstanceView`, so they could be built and tried before the project held the records.
 
 - **Edits go through `lib/instances/present.ts`.** The table of "The one door" below named functions of `installations.ts` and `revisions.ts`. Those are for the new screens. The edits of before say what a message, a row of roles or a transmission is to be, and `present.ts` finds the records for it. So their callers did not change.
 - **Whom an edit is meant for** is asked in one place, `SharedGate`: an edit that reaches a shared definition waits for the preview, wherever it was made. The callers in the list below did not each need a question. A released definition is not changed: a new revision with the change in it is offered.
