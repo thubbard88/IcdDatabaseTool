@@ -1,5 +1,6 @@
 /** Every guided workflow. Importing this makes each known to the others, and to the draft that is kept when the workbench is closed. */
 import '../addLruSession';
 import '../addSignalSession';
+import '../replaceLruSession';
 
 export * from './session';

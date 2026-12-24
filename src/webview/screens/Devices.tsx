@@ -9,7 +9,9 @@ import { Rename } from '../components/Rename';
 import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { TypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
 import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
+import { ReplaceLru } from '../components/replaceLru/ReplaceLru';
 import { ADD_LRU, beginLru } from '../lib/addLruSession';
+import { beginReplace, REPLACE_LRU } from '../lib/replaceLruSession';
 import { channelsOf } from '../lib/analogPolicy';
 import { errorCount, warningCount } from '../lib/checks';
 import { checksOf } from '../lib/shared';
@@ -63,6 +65,7 @@ export function Devices({ param, target }: ScreenProps) {
   const said = <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>;
 
   if (param === ADD_LRU) return <AddLru />;
+  if (param === REPLACE_LRU) return <ReplaceLru />;
   if (device) return <DeviceDetail key={device.uid ?? device.id} device={device} target={target} said={said} onDone={setLast} />;
   if (param !== undefined) {
     return (
@@ -87,7 +90,7 @@ export function Devices({ param, target }: ScreenProps) {
 }
 
 function DeviceDetail({ device, target, said, onDone }: { device: Device; target?: Target; said: ReactNode; onDone: (d: Done | undefined) => void }) {
-  const { project, update } = useProject();
+  const { project, update, opening, source } = useProject();
   const id = device.id;
   const rate = useRef<HTMLInputElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
@@ -139,6 +142,7 @@ function DeviceDetail({ device, target, said, onDone }: { device: Device; target
         <p className="mono muted" style={{ marginBottom: 6 }}><Go to="devices">Device catalogue</Go> › {device.uid ?? id}</p>
         <PageHead title={id} lede={`${device.title ? `${device.title}. ` : ''}Its ports, what it sends and receives, its power, and the hardware and software it is defined against.`}>
           <button ref={renameButton} type="button" className="btn" aria-expanded={asking === 'rename'} onClick={() => ask('rename')}>Rename {id}</button>
+          <button type="button" className="btn" title="Give it other hardware, and see what that does to every connection first" onClick={() => beginReplace(project, { opening, folder: source.folder }, device)}>Replace {id}</button>
           <button type="button" className="btn danger" aria-expanded={asking === 'delete'} onClick={() => ask('delete')}>Delete {id}</button>
         </PageHead>
       </div>
