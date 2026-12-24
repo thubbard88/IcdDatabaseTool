@@ -93,6 +93,7 @@ export function checked(repository: ProjectRepository): ProjectRepository {
         throw new ConflictError(stored);
       }
     },
+    ...(repository.others && { others: () => repository.others!() }),
     ...(repository.watch && {
       watch: (onChange: (stored: Stored) => void, onError: (error: Error) => void) => repository.watch!((stored) => {
         let good: Stored;

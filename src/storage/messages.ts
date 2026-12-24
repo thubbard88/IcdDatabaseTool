@@ -41,6 +41,11 @@ export type ToWebview =
   | { type: 'restore'; session: number; project: Project }
   /** Stored, with the marks of who changed what that the host put on it. */
   | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged'] }
+  /**
+   * The project that had no place was stored in `folder` as it was at `version`, and has its place there from now on. It is
+   * the same opening, so what was edited since, the undo steps and the signal being added stay.
+   */
+  | { type: 'savedAs'; session: number; version: number; revision: string; project: Project; folder: string }
   /** The name that is recorded with every change, when it becomes known or changes. */
   | { type: 'user'; user?: string }
   /** Put back the signal that was being added when the workbench was last closed. Comes after the project and its unsaved edits. */
@@ -49,7 +54,7 @@ export type ToWebview =
   /** Not saved: storage changed first. Holds what is stored now; no project when the files are gone. */
   | { type: 'conflict'; session: number; version: number; revision: string; project?: Project }
   /** Show this screen, from the side bar. */
-  | { type: 'navigate'; screen: string; param?: string }
+  | { type: 'navigate'; screen: string; param?: string; target?: Record<string, string> }
   /** How an `exportBytes` went. */
   | { type: 'exported'; id: number; outcome: 'saved' | 'cancelled' | 'failed'; message?: string }
   | { type: 'error'; message: string };

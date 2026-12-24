@@ -311,6 +311,7 @@ describe('a type nobody here knows', () => {
     expect(busOf(store.project)).toBe(busOf(p));
     cleanup();
     open('#/devices', p);
+    press('LRU types');
     press('Edit T');
     expect((screen.getByLabelText('Protocol of P1') as HTMLSelectElement).value).toBe('House bus');
     expect((screen.getByLabelText('Protocol of P1') as HTMLSelectElement).selectedOptions[0].textContent).toBe('House bus (unknown type)');

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import '../screens/signals/signals.css';
 
-/** Search, grouping and sortable headings, shared by the signal catalogue and the receiver delays. */
+/** Search, grouping and sortable headings, shared by the signal and device catalogues and the receiver delays. */
 
 export function CatalogueToolbar<G extends string>({ search, placeholder, onSearch, groups, group, onGroup, children }: {
   search: string;
@@ -38,5 +38,19 @@ export function SortHeader({ label, active, descending, onSort, width, className
         <span aria-hidden="true">{active ? (descending ? '▼' : '▲') : ''}</span>
       </button>
     </th>
+  );
+}
+
+/** The rows under one heading. Without a title they stand alone. */
+export function GroupRows({ title, count, span, children }: { title: string; count: number; span: number; children: ReactNode }) {
+  return (
+    <>
+      {title && (
+        <tr className="sig-group">
+          <th scope="colgroup" colSpan={span}>{title} · {count}</th>
+        </tr>
+      )}
+      {children}
+    </>
   );
 }

@@ -85,6 +85,23 @@ export function ChipGroup<T extends string>({ label, options, value, onChange }:
   );
 }
 
+/** More chips than this fill the screen before the page begins. */
+const MOST_CHIPS = 20;
+
+/** One of the project's devices or buses: chips while they are few, and a list to choose from when they are many. */
+export function PickOne({ label, options, value, onChange }: { label: string; options: readonly string[]; value: string; onChange: (v: string) => void }) {
+  if (options.length <= MOST_CHIPS) return <ChipGroup label={label} options={options} value={value} onChange={onChange} />;
+  return (
+    <label className="field" style={{ maxWidth: 320 }}>
+      <span>{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {!options.includes(value) && <option value={value}>Choose one of {options.length}</option>}
+        {options.map((o) => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </label>
+  );
+}
+
 export function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: 'warn' | 'ok' | 'error' }) {
   return (
     <div className="stat">

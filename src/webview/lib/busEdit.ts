@@ -1,6 +1,7 @@
 import { settled } from '../../storage/names';
 import type { Bus, Port, Project } from '../model/types';
 import { busProtocols, defaultsOf, kindText, valueOf, withSetting } from './protocols';
+import { transmitterFault, transmittersOn } from './ports';
 import { nameTextProblem } from './rename';
 import { CARD_H, CARD_W } from './topology';
 import { keepRemoved, nextId } from './usedIds';
@@ -67,16 +68,18 @@ export const setBusDraft = (p: Project, busName: string, draft: boolean): Projec
 });
 
 /** Why a port cannot be added, or undefined when it can. */
-export function portProblem(p: Project, device: string, port: string): string | undefined {
+export function portProblem(p: Project, device: string, port: string, busName?: string, role?: Port['role']): string | undefined {
   const d = p.devices.find((x) => x.id === device);
   if (!d) return 'Choose a device.';
   if (!port.trim()) return 'Name the port on the device, for example CAN2.';
   if (d.ports.some((x) => x.bus !== '' && x.name.toLowerCase() === port.trim().toLowerCase())) return `${device} already has a port named ${port.trim()}.`;
-  return undefined;
+  const bus = p.buses.find((b) => b.name === busName);
+  const other = bus && role === 'Transmitter' ? transmittersOn(p, bus)[0] : undefined;
+  return bus && other ? transmitterFault(bus, other) : undefined;
 }
 
 export function attachDevice(p: Project, busName: string, device: string, portName: string, role?: Port['role']): Project {
-  if (portProblem(p, device, portName) || !p.buses.some((b) => b.name === busName)) return p;
+  if (portProblem(p, device, portName, busName, role) || !p.buses.some((b) => b.name === busName)) return p;
   const name = portName.trim();
   return {
     ...p,
