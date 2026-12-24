@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { applyAssignment, emptyRealization, proposeAssignment } from '../src/webview/lib/autoAssign';
-import { commitChanges, natureOf, pendingChanges, pendingItems } from '../src/webview/lib/changes';
+import { commitChanges, pendingChanges, pendingItems } from '../src/webview/lib/changes';
 import { runChecks } from '../src/webview/lib/checks';
 import { generateHeader } from '../src/webview/lib/codegen';
 import { changeId, merge } from '../src/webview/lib/diff';
@@ -43,7 +43,7 @@ describe('removing a realization', () => {
 
   it('shows a committed one as a single removed item, with the receivers it reached', () => {
     const p = remove(commit(add(clean())), 'ICD-PHY-100000');
-    expect(pendingItems(p).map((i) => [i.collection, i.id, i.kind, i.name])).toEqual([['definitions', 'ICD-DEF-0143', 'modified', 'AirData_Rates'], ['realizations', 'ICD-PHY-100000', 'removed', 'AirData_Rates on A429-TX3']]);
+    expect(pendingItems(p).map((i) => [i.collection, i.id, i.kind, i.name])).toEqual([['realizations', 'ICD-PHY-100000', 'removed', 'AirData_Rates on A429-TX3']]);
     const q = remove(clean(), A429);
     const lost = impactOf(q, pendingItems(q)).rows.filter((r) => r.route === 'Removed' && r.role === 'Subscriber');
     expect(new Set(lost.map((r) => r.device))).toContain('EICAS');
@@ -87,10 +87,11 @@ describe('removing one frame', () => {
     expect(real(p, A429)!.frames.map((f) => f.id)).toEqual([1, 2, 4].map((n) => `${A429}-F${n}`));
     expect(removalOf(clean(), A429, `${A429}-F3`)).toMatchObject({ lose: [], partly: [{ device: 'EICAS', signals: ['[Mach]'] }], dropped: [] });
     expect(runChecks(p).findings.find((f) => f.id === `not-carried:${A429}`)!.text).toMatch(/^No frame carries .*\[Mach\]/);
+    const [item, ...rest] = pendingItems(p);
+    expect(rest).toEqual([]);
+    expect(item.rows.map((r) => [r.path.slice(2).join('/'), r.after, r.nature])).toEqual([[`frames/${A429}-F3`, undefined, 'Added or removed']]);
     // The definition has it no more, and so this message does not send it.
-    expect(pendingItems(p).map((i) => [i.collection, ...i.changes.map((c) => [c.path.at(-1), c.after, natureOf(c)])])).toEqual([
-      ['definitions', ['ICD-DEF-0142-E0302-F3', undefined, 'Added or removed']], ['realizations', [`${A429}-F3`, undefined, 'Added or removed']],
-    ]);
+    expect(item.changes.map((c) => c.path[0])).toEqual(['definitions', 'realizations']);
   });
 
   it('does not let the last frame left take over the signals of the others', () => {

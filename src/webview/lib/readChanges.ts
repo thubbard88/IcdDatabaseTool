@@ -17,7 +17,7 @@ export function readChanges(p: Project, items: ChangedItem[], before: AnyDesign 
   // A record that came or went says everything about itself.
   const whole = new Set(changes.filter((c) => c.path.length === 2).map((c) => c.path.join('/')));
   const left = changes.filter((c) => c.path.length === 2 || !whole.has(c.path.slice(0, 2).join('/')));
-  return groupChanges(sides[0], sides[1], inOrder(left, sides.map(designRead) as [Design, Design]), p);
+  return groupChanges(sides[0], sides[1], inOrder(left, sides.map(designRead) as [Design, Design]), p, 0);
 }
 
 /** As a comparison of the two designs gives them: by collection, what was there before in its order, then what came. */

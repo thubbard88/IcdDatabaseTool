@@ -6,7 +6,7 @@ import { isEmptyDesign } from '../model/empty';
 import type { Baseline, Design, Project } from '../model/types';
 import type { InstanceDesign } from './instances/types';
 import { approvalsAt, approvalsLacking } from './approvals';
-import { designAt, pendingChanges } from './changes';
+import { designAt, pendingCount } from './changes';
 import { runChecks } from './checks';
 import { latestLabel } from './commits';
 import { checksOf } from './shared';
@@ -55,7 +55,7 @@ export const releaseBlockers = (p: Project, stored: Project = p): string[] => bl
 export interface Blocker { kind: 'errors' | 'pending' | 'empty' | 'approvals'; text: string }
 /** The same, with what each is about. */
 export function blockersOf(p: Project, stored: Project = p): Blocker[] {
-  const pending = pendingChanges(p).length;
+  const pending = pendingCount(p);
   const { errors } = tally(sortFindings(checksOf(p), p.dispositions));
   const lacking = blocksRelease(p, stored) ? approvalsLacking(p, stored) : [];
   return [
