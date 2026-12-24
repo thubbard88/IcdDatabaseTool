@@ -153,7 +153,7 @@ A good order: save while you work, commit when a change is complete, save again,
 
 Every update has a name and a time. A save marks each record it changes with your name, and a commit, a release and an accepted warning hold the name of who made them. An approval names who approved, and is marked with who recorded it. **Changes** shows who last saved each pending change, and finds the same for any item by name or ID. Nothing is saved without a name.
 
-This is a **recorded name, not proof of identity**: anyone can type any name, and anyone who can edit the files can change one. Where you need proof, use what guards the files, such as signed Git commits and the access rights of the repository. No email address is stored.
+This is a **recorded name, not proof of identity**: anyone can type any name, and anyone who can edit the files can change one. Where you need proof, use what guards the files, such as signed Git commits and the access rights of the repository: **[docs/git.md](docs/git.md)** tells how to set that up, and what it does not cover. No email address is stored.
 
 What has no name reads "Not recorded": data from before names were kept, and records that a script or a text editor changed. The workbench does not guess.
 
