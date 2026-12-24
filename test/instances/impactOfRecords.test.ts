@@ -68,6 +68,51 @@ describe('what delivery goes by', () => {
   });
 });
 
+describe('several changes together', () => {
+  const g = giver();
+  const start = redundantExample();
+  const open = edited(start, (d) => reviseFrom(d, 'ICD-IFC-0002-R1', '1.1', g));
+  const reads = keptDesign(open).interfaces[1].revisions[1].id;
+  const ports = (p: Project) => edited(p, (d) => editInterface(d, reads, (c) => { c.inputs[0].ports = ['CAN2']; return c; }, g));
+  /** Its signal reaches LRUs. */
+  const traced = (p: Project): Project => ({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, max: 999 })) });
+  it('say of a revision that nobody has that it reaches nobody, beside the LRUs that another change reaches', () => {
+    const p = traced(ports(open));
+    const found = impactOf(p, pendingItems(p));
+    expect(found.devices.length).toBeGreaterThan(0);
+    expect(found.unused).toEqual(['No LRU uses what changed in FCC-700 air data yet.']);
+    expect(impactSummary(p, pendingItems(p), found, 'x')).toContain('No LRU uses what changed in FCC-700 air data yet.');
+  });
+  it('say of one that cannot be traced that its effect is not known, beside the LRUs that another change reaches', () => {
+    const p = traced({ ...start, subsystems: start.subsystems.map((x, i) => (i ? x : { ...x, name: 'Other' })), deviceTypes: start.deviceTypes!.map((x, i) => (i ? x : { ...x, manufacturer: 'Other' })) });
+    const found = impactOf(p, pendingItems(p));
+    expect(found.devices.length).toBeGreaterThan(0);
+    expect(found.untraced).toHaveLength(2);
+    // An old value that nothing here reads, in a record that is traced otherwise.
+    const q = traced(withDesign(start, { ...keptDesign(start), messages: keptDesign(start).messages.map((m, i) => (i ? m : { ...m, someday: 1 })) }));
+    expect(pendingItems(q)).toHaveLength(2);
+    expect(impactOf(q, pendingItems(q)).rows.length).toBeGreaterThan(0);
+  });
+  it('find the LRU of an input whose ports change, in the revision it has', () => {
+    const had = withDesign(open, done(upgrade(keptDesign(open), [id(open, 'FCC-1')], reads, g)));
+    const base: Project = { ...had, committed: stored(had) };
+    const p = ports(base);
+    const items = pendingItems(p);
+    expect(items.map((i) => i.collection)).toEqual(['interfaces']);
+    const found = impactOf(p, items);
+    expect(found.untraced).toEqual([]);
+    expect(found.rows.filter((r) => r.natures.length).map((r) => r.device)).toContain('FCC-1');
+    // It gets nothing by CAN1 any more.
+    expect(found.rows.filter((r) => r.device === 'FCC-1' && r.route === 'Removed').length).toBeGreaterThan(0);
+  });
+  it('say it is not known when that LRU has no message at all', () => {
+    const bare = { ...keptDesign(open), subscriptions: [], mappings: [], devices: keptDesign(open).devices.map((d) => (d.name === 'FCC-1' ? { ...d, interfaceRevision: reads } : d)) };
+    const had = withDesign(open, bare);
+    const p = ports({ ...had, committed: stored(had) });
+    expect(impactOf(p, pendingItems(p))).toMatchObject({ rows: [], untraced: [expect.stringMatching(/^FCC-1: .*not known\.$/)] });
+  });
+});
+
 describe('random edits', () => {
   /** What reaches each LRU, and what it sends, as delivery has it. */
   const delivered = (p: Project): Map<string, string> => {

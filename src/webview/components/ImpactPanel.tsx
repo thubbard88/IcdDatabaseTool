@@ -34,6 +34,7 @@ export function ImpactPanel({ project, items, title }: { project: Project; items
         {impact.devices.length ? <>{plural(impact.devices.length, 'LRU')}: {impact.devices.map((d, i) => <span key={d.id}>{i ? ', ' : ''}<Go to="devices" param={d.id}>{d.id}</Go> <span className={TONE[d.action]}>({LABEL[d.action].toLowerCase()})</span></span>)}</> : impact.untraced.length ? 'Which LRUs this change reaches is not known.' : impact.unused?.join(' ') ?? 'No LRU was found on any path of this change.'}
       </p>
       {impact.untraced.map((u) => <p key={u} className="warn" style={{ marginBottom: 8 }}>Unknown: {u}</p>)}
+      {impact.devices.length > 0 && impact.unused?.map((u) => <p key={u} className="muted" style={{ marginBottom: 8 }}>{u}</p>)}
       {groups.map((g) => (
         <div key={g.role} className="scroll-x" style={{ marginTop: 12 }}>
           <table className="t" style={{ minWidth: 840 }}>
