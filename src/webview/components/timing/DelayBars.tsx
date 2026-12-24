@@ -19,7 +19,9 @@ export function tickStep(max: number): number {
 
 export function DelayBars({ rows }: { rows: { label: string; result: ReceiverDelay }[] }) {
   const limit = rows[0].result.limitMs;
-  const max = Math.max(limit, ...rows.map((r) => r.result.knownMs?.worst ?? r.result.sendMs.worst)) * 1.12 || 1;
+  // Room after the last known part for the words that say more is to come.
+  const room = rows.some((r) => r.result.worstMs === undefined) ? 1.4 : 1.12;
+  const max = Math.max(limit, ...rows.map((r) => r.result.knownMs?.worst ?? r.result.sendMs.worst)) * room || 1;
   const at = (ms: number) => `${(ms / max) * 100}%`;
   const step = tickStep(max);
   const ticks = Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => Number((i * step).toPrecision(6)));

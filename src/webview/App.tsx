@@ -1,9 +1,11 @@
-import type { ComponentType } from 'react';
+import { useEffect, useRef, type ComponentType } from 'react';
+import { BackToReview, TargetGone, useGone } from './components/review/BackToReview';
+import './components/review/review.css';
 import { Header } from './components/Header';
 import { SaveBar } from './components/SaveBar';
 import type { ScreenId } from './lib/checks';
-import { useRoute, type Target } from './lib/router';
-import { ProjectProvider } from './model/store';
+import { navigate, useRoute, type Target } from './lib/router';
+import { ProjectProvider, useProject } from './model/store';
 import { Baselines } from './screens/Baselines';
 import { Requirements } from './screens/Requirements';
 import { Buses } from './screens/Buses';
@@ -37,11 +39,24 @@ const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
 export function Shell() {
   const route = useRoute();
   const Screen = screens[route.screen];
+  const finding = route.screen === 'checks' ? undefined : route.target?.finding;
+  const gone = useGone(route);
+
+  // A record named by a link belongs to the folder that was open then.
+  const { opening } = useProject();
+  const opened = useRef(opening);
+  useEffect(() => {
+    if (opened.current === opening) return;
+    opened.current = opening;
+    if (route.target) navigate(route.screen);
+  }, [opening, route]);
+
   return (
     <div className="app">
       <Header route={route} />
       <SaveBar />
-      <Screen param={route.param} target={route.target} />
+      {finding && <BackToReview route={route} finding={finding} />}
+      {finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen param={route.param} target={route.target} />}
     </div>
   );
 }

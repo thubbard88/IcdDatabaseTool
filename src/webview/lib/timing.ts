@@ -3,7 +3,7 @@ import { busBounds, type BusBound } from './busBound';
 import { frameBits } from './busLoad';
 import { receiverDelay, spare, type Outcome, type ReceiverDelay } from './endToEndDelay';
 import { frameName, frameSignals } from './frames';
-import { busByName, canTransmit, deviceById, messageById, publishersOf, realizationsOn, receiversOn, signalById } from './routing';
+import { busByName, messageById, realizationsOn, receiversOn, sendingBuses, signalById } from './routing';
 
 /**
  * Age of a signal at its receivers.
@@ -70,7 +70,7 @@ export function timingPaths(p: Project): TimingPath[] {
     const message = messageById(p, realization.messageId);
     if (!bus || !bus.bitRate || !message) continue;
     const receivers = receiversOn(p, message, bus.name);
-    if (!receivers.length && !publishersOf(p, message).some((d) => canTransmit(deviceById(p, d)!, bus.name))) continue;
+    if (!receivers.length && !sendingBuses(p, message.id).includes(bus.name)) continue;
     const estimateMs = busCycleMs(p, bus);
     let bounds = boundsOf.get(bus.name);
     if (!bounds) boundsOf.set(bus.name, (bounds = busBounds(p, bus)));

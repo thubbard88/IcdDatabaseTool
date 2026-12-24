@@ -76,10 +76,20 @@ export interface Affected {
   after: ReceiverDelay;
 }
 
+/** One stored value the candidate would change, in words. */
+export interface InputChange {
+  record: string;
+  field: string;
+  before: string;
+  after: string;
+}
+
 export interface Comparison {
   /** False when the candidate equals the design. */
   changed: boolean;
   next: Project;
+  /** The inputs that differ, with old and new values. */
+  changes: InputChange[];
   current: Side;
   candidate: Side;
   affected: Affected[];
@@ -94,6 +104,23 @@ export const pathLabel = (r: ReceiverDelay) => {
   return `${r.path.signal.name} to ${r.receiver} on ${r.path.bus.name}${frame ? `, ${frame}` : ''}`;
 };
 
+const samplingRate = (d: Device | undefined) => (d?.sampling?.rateHz ? `${d.sampling.rateHz} Hz` : 'Not configured');
+
+function inputChanges(p: Project, next: Project, ref: PathRef): InputChange[] {
+  const out: InputChange[] = [];
+  const add = (record: string, field: string, before: string, after: string) => { if (before !== after) out.push({ record, field, before, after }); };
+  const at = (q: Project) => {
+    const r = q.realizations.find((x) => x.id === ref.realization);
+    return { r, f: r?.frames.find((x) => x.id === ref.frame), d: deviceById(q, ref.receiver) };
+  };
+  const [was, now] = [at(p), at(next)];
+  if (was.r && was.f && now.f) add(`${messageById(p, was.r.messageId)?.name ?? was.r.id}, ${frameName(busByName(p, was.r.bus), was.f) || was.f.id} on ${was.r.bus}`, 'Frame rate', `${was.f.rateHz} Hz`, `${now.f.rateHz} Hz`);
+  add(ref.receiver, 'Sampling rate', samplingRate(was.d), samplingRate(now.d));
+  add(ref.receiver, 'Sampling method', methodLabel(methodChoice(p, was.d)), methodLabel(methodChoice(next, now.d)));
+  return out;
+}
+
+/** The design against a candidate, both from the same calculation. Pure: the project given is never changed. */
 export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPath[]): Comparison | undefined {
   const next = withCandidate(p, ref, c);
   const changed = next !== p;
@@ -136,7 +163,7 @@ export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPa
     if (open.length) cautions.push(`Analysis incomplete: ${list([...new Set(open.flatMap((a) => a.after.missing))])}.`);
     if (affected.some((a) => a.after.byEstimate)) cautions.push('The time on the bus is an estimate, so a positive margin is not proven.');
   }
-  return { changed, next, current, candidate, affected, blocking, cautions };
+  return { changed, next, changes: changed ? inputChanges(p, next, ref) : [], current, candidate, affected, blocking, cautions };
 }
 
 /** What decides a result: a missing input, the bus, or the largest part of its delay. */
@@ -152,7 +179,7 @@ export interface Preview {
   /** The exact project the preview was worked out from. */
   basis: Project;
   next: Project;
-  changes: { record: string; field: string; before: string; after: string }[];
+  changes: InputChange[];
   lrus: string[];
   signals: string[];
   loads: { bus: string; before: string; after: string; ceiling: string }[];
@@ -163,20 +190,13 @@ export interface Preview {
   cautions: string[];
 }
 
-const samplingRate = (d: Device | undefined) => (d?.sampling?.rateHz ? `${d.sampling.rateHz} Hz` : 'Not configured');
-
 export function previewOf(p: Project, ref: PathRef, c: Candidate): Preview | undefined {
   const cmp = compare(p, ref, c);
   if (!cmp?.changed || !cmp.candidate.result || !cmp.current.result) return undefined;
-  const { next, affected, blocking, cautions } = cmp;
+  const { next, changes, affected, blocking, cautions } = cmp;
   const was = cmp.current.result.path;
   const now = cmp.candidate.result.path;
   const [oldDevice, device] = [p, next].map((x) => deviceById(x, ref.receiver));
-  const changes: Preview['changes'] = [];
-  const add = (record: string, field: string, before: string, after: string) => { if (before !== after) changes.push({ record, field, before, after }); };
-  add(`${was.message.name}, ${frameName(was.bus, was.frame) || was.frame.id} on ${was.bus.name}`, 'Frame rate', `${was.frame.rateHz} Hz`, `${now.frame.rateHz} Hz`);
-  add(ref.receiver, 'Sampling rate', samplingRate(oldDevice), samplingRate(device));
-  add(ref.receiver, 'Sampling method', methodLabel(methodChoice(p, oldDevice)), methodLabel(methodChoice(next, device)));
   const frameChanged = was.frame.rateHz !== now.frame.rateHz;
   const receiverChanged = oldDevice !== device;
   const receives = receiverChanged ? next.messages.filter((m) => next.roles[m.id]?.[ref.receiver] === 'S') : [];

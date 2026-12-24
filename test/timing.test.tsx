@@ -43,7 +43,7 @@ describe('Timing screen', () => {
     expect(screen.getByText('1000 × 135 bits / 500000 bit/s = 0.27 ms')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try 100 Hz' }));
     expect(screen.getByText('11.27 ms known, incomplete')).toBeTruthy();
-    expect(screen.getByRole('row', { name: /^Bus load/ }).textContent).toMatch(/9\.80%.*11\.15%/);
+    expect(screen.getByRole('row', { name: /^Bus load/ }).textContent).toMatch(/9\.83%.*11\.18%/);
   });
 
   it('toggles bus transfer only', () => {

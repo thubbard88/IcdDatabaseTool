@@ -1,4 +1,5 @@
 import type { Bus, Device, Message, Project, Realization, Role } from '../model/types';
+import { endpointsOf, joins, listenersOn, sendersOn, wiringFaults } from './ports';
 
 /** Lookups and publish/subscribe logic shared by most screens. */
 
@@ -9,7 +10,7 @@ export const deviceById = (p: Project, id: string) => p.devices.find((d) => d.id
 
 export const roleOf = (p: Project, messageId: string, device: string): Role => p.roles[messageId]?.[device] ?? '';
 
-export const isAttached = (d: Device, bus: string) => d.ports.some((port) => port.bus === bus);
+export const isAttached = (d: Device, bus: string) => bus !== '' && d.ports.some((port) => port.bus === bus);
 export const devicesOn = (p: Project, bus: string) => p.devices.filter((d) => isAttached(d, bus));
 
 /** Realizations that count: examples are left out of routing, loading and timing. */
@@ -19,28 +20,31 @@ export const realizationsOf = (p: Project, messageId: string, withExamples = fal
 export const realizationsOn = (p: Project, bus: string): Realization[] =>
   p.realizations.filter((r) => r.bus === bus && !r.example);
 
-/** Attached through a port that may send. A port with no role works both ways. */
-export const canTransmit = (d: Device, bus: string) => d.ports.some((port) => port.bus === bus && port.role !== 'Receiver');
-export const canReceive = (d: Device, bus: string) => d.ports.some((port) => port.bus === bus && port.role !== 'Transmitter');
+/** Wired through a port that may send there. A port with no direction and no role works both ways. */
+export const canTransmit = (p: Project, d: Device, bus: string) => sendersOn(p, d, bus).length > 0;
+export const canReceive = (p: Project, d: Device, bus: string) => listenersOn(p, d, bus).length > 0;
 
 /** Buses the message is realized on where one of its publishers can transmit. */
 export function sendingBuses(p: Project, messageId: string): string[] {
   const pubs = p.devices.filter((d) => roleOf(p, messageId, d.id) === 'P');
-  return [...new Set(realizationsOf(p, messageId).map((r) => r.bus))].filter((bus) => pubs.some((d) => canTransmit(d, bus)));
+  return [...new Set(realizationsOf(p, messageId).map((r) => r.bus))].filter((bus) => pubs.some((d) => canTransmit(p, d, bus)));
 }
 
 /**
  * Buses that carry a message to or from a device. For a subscriber, the
- * publisher must be able to send there and the subscriber to receive there: a
- * bus that only one of them is on delivers nothing.
+ * publisher must be able to send there and the subscriber to receive there,
+ * through ports that fit each other: a bus that only one of them is on
+ * delivers nothing.
  */
 export function carrierBuses(p: Project, messageId: string, device: string): string[] {
   const d = deviceById(p, device);
   if (!d) return [];
   const role = roleOf(p, messageId, device);
-  if (role === 'S') return sendingBuses(p, messageId).filter((bus) => canReceive(d, bus));
-  const usable = role === 'P' ? canTransmit : isAttached;
-  return [...new Set(realizationsOf(p, messageId).map((r) => r.bus).filter((bus) => usable(d, bus)))];
+  const on = [...new Set(realizationsOf(p, messageId).map((r) => r.bus))];
+  if (role === 'P') return on.filter((bus) => canTransmit(p, d, bus));
+  if (role !== 'S') return on.filter((bus) => isAttached(d, bus));
+  const pubs = p.devices.filter((x) => roleOf(p, messageId, x.id) === 'P');
+  return on.filter((bus) => pubs.some((pub) => joins(p, pub, d, bus).length > 0));
 }
 
 export const publishersOf = (p: Project, m: Message) => p.devices.filter((d) => roleOf(p, m.id, d.id) === 'P').map((d) => d.id);
@@ -49,6 +53,10 @@ export const subscribersOf = (p: Project, m: Message) => p.devices.filter((d) =>
 /** Subscribers that receive the message over this particular bus. */
 export const receiversOn = (p: Project, m: Message, bus: string) =>
   subscribersOf(p, m).filter((d) => carrierBuses(p, m.id, d).includes(bus));
+
+/** Why ports of a device that are wired to a bus cannot work there. */
+export const faultsOn = (p: Project, d: Device, bus: string): string[] =>
+  endpointsOf(p, d).filter((e) => e.bus === bus).flatMap((e) => (e.missing ? [`Its LRU type has no port ${e.portId}, which ${d.id} ${e.name} refers to.`] : wiringFaults(p, e, bus)));
 
 export const nextRole = (r: Role): Role => (r === '' ? 'P' : r === 'P' ? 'S' : '');
 
@@ -86,13 +94,18 @@ export function routingIssues(p: Project): RoutingIssue[] {
     const near = (d: string) => on.filter((bus) => isAttached(deviceById(p, d)!, bus));
     for (const d of pubs) {
       if (carrierBuses(p, m.id, d).length) continue;
+      const faults = near(d).flatMap((bus) => faultsOn(p, deviceById(p, d)!, bus));
+      if (faults.length) {
+        add('publisher-off-bus', d, 'Error', `${d} cannot send it. ${faults[0]}`, `${d} publishes but cannot send it. ${faults.join(' ')}`, [d]);
+        continue;
+      }
       if (near(d).length) add('publisher-off-bus', d, 'Error', `${d} can only receive on ${list(near(d))}.`, `${d} publishes but its port on ${list(near(d))} can only receive.`, [d]);
       else add('publisher-off-bus', d, 'Error', `${d} is on no bus that carries this message.`, `${d} publishes but is on no bus that carries this message.`, [d]);
     }
     for (const d of subs) {
       if (carrierBuses(p, m.id, d).length) continue;
       const others = pubs.filter((x) => x !== d);
-      const receiving = near(d).filter((bus) => canReceive(deviceById(p, d)!, bus));
+      const receiving = near(d).filter((bus) => canReceive(p, deviceById(p, d)!, bus));
       if (!near(d).length) add('undelivered', d, 'Error', `${d} is on no bus that carries this message.`, `${d} subscribes but is on no bus that carries this message.`, [d, ...others]);
       else if (!receiving.length) add('undelivered', d, 'Error', `${d} can only transmit on ${list(near(d))}.`, `${d} subscribes but its port on ${list(near(d))} can only transmit.`, [d, ...others]);
       else if (pubs.length) {

@@ -3,7 +3,8 @@ import type { ScreenProps } from '../App';
 import { Columns, Id, Page, PageHead, Panel } from '../components/ui';
 import { baselineDesign, candidateOf, exportProblem, labelProblem, pinCsv, release, releaseBlockers, type Candidate } from '../lib/baselines';
 import { compareDesigns, fieldOf, kindLabel, pendingChanges } from '../lib/changes';
-import { errorCount, runChecks, warningCount } from '../lib/checks';
+import { runChecks } from '../lib/checks';
+import { signedBy, sortFindings, tally } from '../lib/dispositions';
 import { Go } from '../lib/router';
 import { plural } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
@@ -22,7 +23,7 @@ const NOT_YET = [
 export function Baselines(_: ScreenProps) {
   const { project, update, source, dirty } = useProject();
   const report = useMemo(() => runChecks(project), [project]);
-  const errors = errorCount(report);
+  const { errors, warnings, accepted, reopened } = useMemo(() => tally(sortFindings(report, project.dispositions)), [report, project.dispositions]);
   const pending = useMemo(() => pendingChanges(project).length, [project]);
   const blockers = useMemo(() => releaseBlockers(project), [project]);
   const [candidate, setCandidate] = useState<Candidate>();
@@ -99,7 +100,7 @@ export function Baselines(_: ScreenProps) {
                       <td>{errors > 0 ? <span className="error">{errors} open</span> : <span className="ok">None open</span>}</td>
                       <td>
                         <Go to="checks">Open checks</Go>
-                        {(warningCount(report) > 0 || report.unassessed.length > 0) && <div className="muted" style={{ fontSize: 13 }}>{plural(warningCount(report), 'warning')} and {report.unassessed.length} not assessed. They do not block, and their number is recorded in the release.</div>}
+                        {(warnings + accepted > 0 || report.unassessed.length > 0) && <div className="muted" style={{ fontSize: 13 }}>{plural(warnings, 'open warning')}{reopened > 0 ? `, ${reopened} of them reopened` : ''}, {accepted} accepted with a reason and {report.unassessed.length} not assessed. They do not block. The numbers and the accepted reasons are recorded in the release.</div>}
                       </td>
                     </tr>
                     {project.approvals.map((a) => (
@@ -150,7 +151,15 @@ export function Baselines(_: ScreenProps) {
                       <span className={b.state === 'Released' ? 'ok' : undefined}>{b.state}, {b.date?.slice(0, 10) ?? 'date not recorded'}</span>
                       {b.id && <div className="mono muted" style={{ overflowWrap: 'anywhere' }}>{b.id}</div>}
                       {b.actor && <div className="muted">by {b.actor}</div>}
-                      {b.validation && <div className="muted">{b.validation.errors} errors, {b.validation.warnings} warnings, {b.validation.unassessed ?? 0} not assessed</div>}
+                      {b.validation && <div className="muted">{b.validation.errors} errors, {b.validation.warnings} {b.validation.accepted === undefined ? 'warnings' : `open warnings, ${b.validation.accepted} accepted`}, {b.validation.unassessed ?? 0} not assessed</div>}
+                      {!!b.validation?.decisions?.length && (
+                        <details>
+                          <summary>Accepted warnings in {b.label}</summary>
+                          <ul style={{ margin: 0, paddingLeft: 18, textAlign: 'left' }}>
+                            {b.validation.decisions.map((d) => <li key={d.finding}><strong>{d.item}</strong>: {d.text} <span className="muted">{d.reason} ({signedBy(d)})</span></li>)}
+                          </ul>
+                        </details>
+                      )}
                       {!b.snapshot && <div className="muted">Content not kept</div>}
                     </dd>
                   </div>

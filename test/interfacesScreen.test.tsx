@@ -1,0 +1,184 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Shell } from '../src/webview/App';
+import { installType, saveType, wirePort } from '../src/webview/lib/interfaces';
+import { endpointsOf } from '../src/webview/lib/ports';
+import { navigate, SCREENS, type Target } from '../src/webview/lib/router';
+import { ProjectProvider, useProject } from '../src/webview/model/store';
+import { sampleProject } from '../src/webview/model/sample';
+import type { DeviceType, Project } from '../src/webview/model/types';
+
+const MODE = 'ICD-MSG-0150';
+const AIR = 'ICD-MSG-0142';
+let store: ReturnType<typeof useProject>;
+function Peek() { store = useProject(); return null; }
+const open = (p: Project, screenId: 'routing' | 'devices', param?: string, target?: Target) => {
+  act(() => navigate(screenId, param, target));
+  return render(<ProjectProvider initial={p}><Peek /><Shell /></ProjectProvider>);
+};
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const press = (name: string | RegExp) => fireEvent.click(button(name));
+const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const device = (id: string) => store.project.devices.find((d) => d.id === id)!;
+
+/** FCC-A and EICAS have spare, compatible A429 ports. FCC-B shares FCC-A's type. */
+function spares(): Project {
+  const rates = [12_500, 100_000];
+  const fcc: DeviceType = { id: 'FCC', name: 'FCC', ports: [
+    { id: 'CAN1', protocol: 'CAN', variant: 'CAN 2.0B', direction: 'Bidirectional', rates: [500_000] },
+    { id: 'CAN2', protocol: 'CAN', variant: 'CAN 2.0B', direction: 'Bidirectional', rates: [125_000] },
+    { id: 'TX2', protocol: 'ARINC 429', direction: 'Transmit', rates }] };
+  const eicas: DeviceType = { id: 'EICAS', name: 'Display', ports: [
+    { id: 'A429 RX1', protocol: 'ARINC 429', direction: 'Receive', rates }, { id: 'RX3', protocol: 'ARINC 429', direction: 'Receive', rates },
+    { id: 'ETH2', protocol: 'Ethernet', direction: 'Bidirectional', rates: [100_000_000] }] };
+  let p = saveType(saveType(sampleProject(), fcc), eicas);
+  for (const [d, t] of [['FCC-A', 'FCC'], ['FCC-B', 'FCC'], ['EICAS', 'EICAS']]) p = installType(p, d, t);
+  return p;
+}
+
+beforeEach(() => { window.scrollTo = () => {}; });
+afterEach(cleanup);
+
+describe('routing inspector', () => {
+  it('opens without changing the role or the project', () => {
+    open(sampleProject(), 'routing');
+    press('Inspect AirData_Status at FCC-A: Realized, capabilities not confirmed');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'AirData_Status at FCC-A' }));
+    expect(screen.getByText(/ADC-1 CAN1 → CAN-A → FCC-A CAN1, as ICD-PHY-0301/)).toBeTruthy();
+    expect(store.dirty).toBe(false);
+    press('Close');
+    expect(document.activeElement).toBe(button(/^Inspect AirData_Status at FCC-A/));
+  });
+
+  it('proposes a connection, previews it, and applies it as one step', () => {
+    open(spares(), 'routing');
+    press('Inspect FCC_ModeCmd at EICAS: Unrealized');
+    const panel = within(screen.getByRole('region', { name: 'FCC_ModeCmd at EICAS' }));
+    expect(panel.getAllByText(/EICAS has no CAN port that can receive/)[0].textContent).toMatch(/FCC-A CAN1 on CAN-A/);
+    fireEvent.click(panel.getByRole('button', { name: 'FCC-A TX2 → EICAS RX3 over new bus A429-A' }));
+    const preview = within(screen.getByRole('group', { name: 'Preview of the connection' }));
+    expect(preview.getByText(/FCC_ModeCmd to EICAS: Unrealized becomes Realized/)).toBeTruthy();
+    expect(store.dirty).toBe(false);
+    expect(button('Inspect FCC_ModeCmd at EICAS: Unrealized')).toBeTruthy();
+
+    fireEvent.click(preview.getByRole('button', { name: 'Apply' }));
+    expect(button('Inspect FCC_ModeCmd at EICAS: Realized')).toBeTruthy();
+    expect(store.edits).toBe(1);
+    expect(device('FCC-B').ports.some((x) => x.portId === 'TX2')).toBe(false);
+    act(() => store.undo());
+    expect(button('Inspect FCC_ModeCmd at EICAS: Unrealized')).toBeTruthy();
+    expect(store.project.buses).toHaveLength(5);
+  });
+
+  it('wiring without the message leaves it unrealized', () => {
+    open(spares(), 'routing');
+    press('Inspect FCC_ModeCmd at EICAS: Unrealized');
+    press('FCC-A TX2 → EICAS RX3 over new bus A429-A');
+    fireEvent.click(screen.getByLabelText(/Also assign the message/));
+    press('Apply');
+    expect(button('Inspect FCC_ModeCmd at EICAS: Unrealized')).toBeTruthy();
+    expect(screen.getByText('Assign the message to A429-A.')).toBeTruthy();
+  });
+
+  it('roles stay editable with no hardware, and set nothing but the role', () => {
+    const p = { ...sampleProject(), devices: sampleProject().devices.map((d) => ({ ...d, ports: [] })) };
+    open(p, 'routing');
+    press('EICAS no role AirData_Rates');
+    press('EICAS publishes AirData_Rates on no bus');
+    expect(button('Inspect AirData_Rates at EICAS: Unknown')).toBeTruthy();
+    expect(store.project.roles['ICD-MSG-0143'].EICAS).toBe('S');
+    expect({ ...store.project, roles: p.roles }).toEqual(p);
+  });
+});
+
+describe('links into the matrix', () => {
+  it('open and focus the cell', () => {
+    open(sampleProject(), 'routing', MODE, { receiver: 'EICAS' });
+    expect(screen.getByRole('region', { name: 'FCC_ModeCmd at EICAS' })).toBeTruthy();
+    expect(document.activeElement).toBe(button('Inspect FCC_ModeCmd at EICAS: Unknown'));
+    act(() => navigate('routing', AIR, { publisher: 'ADC-1' }));
+    expect(document.activeElement).toBe(button('Inspect AirData_Status at ADC-1'));
+    act(() => navigate('routing', AIR, { realization: 'ICD-PHY-0302' }));
+    expect(screen.getByText(/the one linked to/)).toBeTruthy();
+  });
+  it.each<[string, string, Target, RegExp]>([
+    ['a message', 'GONE', { receiver: 'EICAS' }, /Message GONE no longer exists/],
+    ['a device', MODE, { receiver: 'GONE' }, /GONE is no longer a device/],
+    ['a role', MODE, { receiver: 'DCU' }, /DCU no longer subscribes to FCC_ModeCmd/],
+    ['a realization', MODE, { realization: 'GONE' }, /Realization GONE no longer exists/],
+  ])('say so when %s has gone', (_, param, target, text) => {
+    open(sampleProject(), 'routing', param, target);
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+});
+
+describe('interfaces on Devices', () => {
+  it('wires one installation, and refuses what is not possible with the reason', () => {
+    open(spares(), 'devices', 'FCC-A');
+    const before = device('FCC-B');
+    choose('Bus for CAN2', 'CAN-A');
+    expect(screen.getByRole('alert').textContent).toMatch(/CAN2 was not wired to CAN-A. CAN-A runs at 500 kbit\/s, but FCC-A CAN2 supports only 125 kbit\/s/);
+    choose('Bus for TX2', 'A429-TX3');
+    expect(screen.getByRole('alert').textContent).toMatch(/already has a transmitter, ADC-1 A429 TX3/);
+    expect(store.dirty).toBe(false);
+    choose('Bus for CAN1', '');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(device('FCC-A').ports[0]).toEqual({ name: 'CAN1', bus: '', portId: 'CAN1' });
+    choose('Bus for CAN1', 'CAN-A');
+    expect(device('FCC-A').ports[0].bus).toBe('CAN-A');
+    expect(device('FCC-B')).toBe(before);
+    expect(store.edits).toBe(2);
+  });
+
+  it('defines a type from existing ports without changing what is delivered, then undoes it', () => {
+    open(sampleProject(), 'devices', 'EICAS');
+    press('Define a type from these ports');
+    press('Fill blanks from current wiring');
+    expect((screen.getByLabelText('Supported rates of A429 RX1') as HTMLInputElement).value).toBe('100 kbit/s');
+    expect(store.dirty).toBe(false);
+    press('Preview changes');
+    expect(screen.getByText('EICAS becomes an installation of this type.')).toBeTruthy();
+    expect(screen.getByText('No subscription is delivered differently.')).toBeTruthy();
+    press('Apply');
+    expect(store.edits).toBe(1);
+    expect(device('EICAS').ports.map((x) => x.portId)).toEqual(['A429 RX1', 'ETH2']);
+    expect(screen.getAllByText('Confirmed')).toHaveLength(2);
+    act(() => store.undo());
+    expect(store.project.deviceTypes).toBeUndefined();
+  });
+
+  it('previews every installation before a port is removed, then offers repair', () => {
+    open(spares(), 'devices', 'FCC-A');
+    press('Edit this type');
+    press('Remove CAN1 from the type');
+    press('Preview changes');
+    const effect = within(screen.getByRole('group', { name: 'Effect of the change' }));
+    expect(effect.getByText('2 installations affected:')).toBeTruthy();
+    expect(effect.getAllByText(/CAN1, wired to CAN-A, will refer to a port that no longer exists/)).toHaveLength(2);
+    expect(effect.getByText(/AirData_Status to FCC-B: Realized becomes Unknown/)).toBeTruthy();
+    expect(store.dirty).toBe(false);
+    fireEvent.click(effect.getByRole('button', { name: 'Apply to 2 installations' }));
+    expect(device('FCC-B').ports[0]).toEqual({ name: 'CAN1', bus: 'CAN-A', portId: 'CAN1' });
+    expect(screen.getByText(/Not in the LRU type/)).toBeTruthy();
+    choose('Match CAN1 to', 'CAN2');
+    expect(device('FCC-A').ports[0].portId).toBe('CAN2');
+  });
+
+  it('says when the device does not exist, and offers the others', () => {
+    open(sampleProject(), 'devices', 'GONE');
+    expect(screen.getByText(/GONE is not a device in this project/)).toBeTruthy();
+    press('DCU');
+    expect(screen.getByText('DCU · ports')).toBeTruthy();
+  });
+});
+
+it('every screen opens with ports that are not wired', () => {
+  let p = spares();
+  p = wirePort(p, endpointsOf(p, p.devices.find((d) => d.id === 'FCC-A')!)[0], '');
+  expect(p.devices.find((d) => d.id === 'FCC-A')!.ports[0].bus).toBe('');
+  for (const s of SCREENS) {
+    act(() => navigate(s.id));
+    expect(() => render(<ProjectProvider initial={p}><Shell /></ProjectProvider>), s.id).not.toThrow();
+    cleanup();
+  }
+});
