@@ -64,7 +64,7 @@ describe('out and back', () => {
 
   it('refuses a file of a newer format, and knows its own template', async () => {
     const sheets = sheetsOf(p);
-    sheets[0] = { ...sheets[0], rows: sheets[0].rows.map((r) => (r[0] === 'Format version' ? ['Format version', 2] : r)) };
+    sheets[0] = { ...sheets[0], rows: sheets[0].rows.map((r) => (r[0] === 'Format version' ? ['Format version', 3] : r)) };
     const f = await xlsxFile('x', sheets);
     const file = await readFile(f.name, f.bytes as Uint8Array);
     expect(() => infoOf([file])).toThrow(/newer|version/i);

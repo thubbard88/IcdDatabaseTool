@@ -15,6 +15,8 @@ import { list } from '../routing';
 import { columnOf, sheetOf, type Column } from './columns';
 import type { FileRow } from './mapping';
 import type { Planner, Rec } from './planner';
+import { heldText } from './held';
+import { align, OwnFrames, setWays, wayOf, type Way } from './planInstalled';
 import { at, isSpan, put } from './rows';
 
 /** What the rows about frames, wires and connectors do. Each function reads one sheet, or those that are about one record. */
@@ -48,6 +50,8 @@ export function transmissions(pl: Planner) {
   const t = pl.table<Realization>(pl.q.realizations as Realization[], (r) => r.id, () => undefined);
   const changed = new Map<string, Realization>();
   const seen = new Set<string>();
+  const ways = new Map<string, Way>();
+  const made: string[] = [];
   for (const r of pl.recs('transmissions', (x) => { const id = pl.text(x, 'id'); return id ? `#${id}` : keyed(pl.text(x, 'messageId') ?? pl.text(x, 'message'), pl.text(x, 'bus')); })) {
     const [m, b] = [pl.pick(r, 'message', 'messageId', 'message'), pl.find('bus', pl.text(r, 'bus') ?? '')];
     const shown = pl.nameIn(r);
@@ -67,14 +71,17 @@ export function transmissions(pl: Planner) {
     if (was && (was.messageId !== m.is || was.bus !== b.is)) { pl.out(r, name, `${was.id} sends ${messageById(pl.q, was.messageId)?.name ?? was.messageId} on ${was.bus} in the project. An import does not move it.`, was.id); continue; }
     if (carriesLevels(busByName(pl.q, b.is)!)) { pl.out(r, name, `${b.is} carries discretes and no messages.`); continue; }
     const f = pl.fill(r, was, was ?? ({ id: it.id, messageId: m.is, bus: b.is, title: '', frames: [], ...(carriesChannels(busByName(pl.q, b.is)!) ? { channels: [] } : {}) } as Realization), (c) => c.key !== 'title' || example);
-    if (!pl.close(r, was, f, name, it.id)) continue;
+    const way = f.missing.length ? {} : wayOf(pl, r, m.is, it.id, was);
+    if (!pl.close(r, was, { ...f, changed: f.changed || !!Object.keys(way).length }, name, it.id)) continue;
+    if (Object.keys(way).length) ways.set(it.id, way);
     pl.enter(t, it.id, undefined, f.next);
     of.set(m.is, [...(of.get(m.is) ?? []).filter((x) => x.id !== it.id), f.next]);
     changed.set(it.id, f.next);
     seen.add(it.id);
-    if (!was) pl.q = transmit(pl.q, f.next);
+    if (!was) { pl.q = transmit(pl.q, f.next); made.push(it.id); }
   }
   pl.q = editTransmission(pl.q, (r) => changed.has(r.id), (r) => { const { frames: _frames, ...own } = changed.get(r.id)!; return same(r, own) ? r : own; });
+  setWays(pl, ways, made);
   pl.stays('transmissions', pl.base.realizations.filter((r) => !seen.has(r.id)).map((r) => r.id));
 }
 
@@ -91,6 +98,12 @@ function frameIn(pl: Planner, r: FileRow, frames: Frame[], bus: Bus): Frame | un
 }
 
 const BYTES = { perRow: 8, major: 4, reversed: false, origin: 0, colLeft: 'byte +0', colRight: 'byte +7', tickNote: 'Eight bytes per row, thin lines between bytes, heavy lines every 4.' };
+
+/** A layout without fields for a frame of which no bus is known. */
+export function bareLayout(unit: 'bit' | 'byte', total: number, exact?: boolean): Layout {
+  const { byteOrder: _byte, bitNumbering: _bit, ...plain } = bitLayout(Math.ceil(total / 8));
+  return { ...plain, ...(unit === 'byte' ? BYTES : {}), ...(exact ? { colLeft: '', colRight: '', tickNote: '' } : {}), unit, total };
+}
 
 /** A layout to put fields into: that of the bus type, or a plain one in the unit and length of the file. */
 function startLayout(pl: Planner, r: Rec, bus: Bus, f: Frame): Layout | undefined {
@@ -109,6 +122,7 @@ function startLayout(pl: Planner, r: Rec, bus: Bus, f: Frame): Layout | undefine
 export function frames(pl: Planner) {
   if (pl.has('frames')) frameRows(pl);
   if (pl.has('fields')) fieldRows(pl);
+  align(pl);
   const touched = new Set((pl.q.realizations as Realization[]).filter((r) => { const was = pl.base.realizations.find((x) => x.id === r.id); return !r.example && (!was || !same(was.frames, r.frames) || !same(was.channels, r.channels)); }).map((r) => r.id));
   // The title of an old one may have been written by hand, so only one that was made from the data is made again.
   pl.q = editTransmission(pl.q, (r) => touched.has(r.id), (own) => {
@@ -118,10 +132,31 @@ export function frames(pl: Planner) {
   });
 }
 
+/** What a row says of the layout itself. Its unit and length stay where the fields that are there would no longer fit. */
+export function layoutCells(pl: Planner, r: Rec, was: Partial<Frame> | undefined, next: Frame, name: string): { next: Frame; changed: boolean } {
+  const old = was?.layout;
+  const f = pl.fill<Frame>(r, (old && was) as Frame | undefined, next, (c) => !!c.path?.startsWith('layout.') && !(old && ['layout.unit', 'layout.total'].includes(c.path)));
+  for (const k of ['unit', 'total'] as const) if (old && pl.value(r, `layout.${k}`) !== undefined && pl.value(r, `layout.${k}`) !== old[k]) {
+    const end = Math.max(0, ...old.fields.map((x) => x.start + x.len));
+    const n = pl.value<number>(r, 'layout.total')!;
+    if (k === 'total' && n >= end) { f.next = put(f.next, 'layout.total', n); f.changed = true; r.details.push({ text: `Layout length: ${old.total} → ${n}` }); }
+    else pl.notes.push({ what: 'Layouts that stay as they are', place: `${r.place}, ${columnOf('frames', `layout.${k}`).heading}`, text: `${name}: the fields that are there would no longer fit.` });
+  }
+  return f;
+}
+/** The size that generated code needs beside a name, taken from the payload where the file does not say. */
+export function codeCells(pl: Planner, r: Rec, was: Partial<Frame> | undefined, next: Frame, name: string, bytes = next.payloadBytes): Frame {
+  if (!next.code || next.code.bytes !== undefined) return next;
+  if (bytes !== undefined) return put(next, 'code.bytes', bytes);
+  pl.notes.push({ what: 'Names in code that are not taken', place: r.place, text: `${name}: the payload size is needed with it.` });
+  return put(next, 'code', was?.code);
+}
+
 function frameRows(pl: Planner) {
   const of = byMessage(pl);
   const now = new Map((pl.q.realizations as Realization[]).map((r) => [r.id, [...r.frames]]));
-  const home = new Map((pl.q.realizations as Realization[]).flatMap((r) => r.frames.map((f) => [f.id, r.id] as const)));
+  const own = new OwnFrames(pl);
+  const home = new Map([...own.transmissions.values()].flatMap((r) => r.frames.map((f) => [f.id, r.id] as const)));
   const seen = new Set<string>();
   const layouts = new Set(pl.all('fields').map((r) => keyed(pl.text(r, 'frame') ?? pl.text(r, 'messageId') ?? pl.text(r, 'message'))));
   const key = (x: FileRow) => { const id = pl.text(x, 'id'); return id ? `#${id}` : keyed(pl.text(x, 'transmission') ?? pl.text(x, 'messageId') ?? pl.text(x, 'message'), pl.text(x, 'bus'), pl.text(x, 'address'), pl.text(x, 'label')); };
@@ -135,6 +170,7 @@ function frameRows(pl: Planner) {
     const mine = now.get(owner.is)!;
     const name = `${messageById(pl.q, real.messageId)?.name ?? real.messageId} on ${real.bus}`;
     if (!carriesFrames(bus)) { pl.out(r, name, `${bus.name} carries no frames.`); continue; }
+    if (r.cells.has('of') || own.held.why.has(real.messageId)) { const id = own.row(r, real, bus, name, frameIn(pl, r, real.frames.filter((f) => !seen.has(f.id)), bus)); if (id) { home.set(id, owner.is); seen.add(id); } continue; }
     const formed = given?.startsWith(`${owner.is}-F`) && /^\d{1,9}$/.test(given.slice(owner.is.length + 2));
     const was = mine.find((f) => f.id === given) ?? (formed ? undefined : frameIn(pl, r, mine.filter((f) => !seen.has(f.id)), bus));
     const id = was?.id ?? (formed && !pl.used.has(given!) ? given! : pl.counted((n) => `${owner.is}-F${n}`));
@@ -170,27 +206,18 @@ function frameRows(pl: Planner) {
       else pl.notes.push({ what: 'Layouts that could not be made', place: r.place, text: `${name}: the payload size or the layout length is needed for it.` });
     }
     if (next.layout) {
-      const old = was?.layout;
-      const f = pl.fill(r, old && was, next, (c) => !!c.path?.startsWith('layout.') && !(old && ['layout.unit', 'layout.total'].includes(c.path)));
-      for (const k of ['unit', 'total'] as const) if (old && pl.value(r, `layout.${k}`) !== undefined && pl.value(r, `layout.${k}`) !== old[k]) {
-        const end = Math.max(0, ...old.fields.map((x) => x.start + x.len));
-        const n = pl.value<number>(r, 'layout.total')!;
-        if (k === 'total' && n >= end) { f.next = put(f.next, 'layout.total', n); f.changed = true; r.details.push({ text: `Layout length: ${old.total} → ${n}` }); }
-        else pl.notes.push({ what: 'Layouts that stay as they are', place: `${r.place}, ${columnOf('frames', `layout.${k}`).heading}`, text: `${name}: the fields that are there would no longer fit.` });
-      }
+      const f = layoutCells(pl, r, was, next, name);
       next = f.next;
       changed ||= f.changed;
     }
-    if (next.code && next.code.bytes === undefined) {
-      const bytes = next.payloadBytes ?? valueOf(payloadRule(bus.protocol))?.fixed?.bytes;
-      if (bytes === undefined) { pl.notes.push({ what: 'Names in code that are not taken', place: r.place, text: `${name}: the payload size is needed with it.` }); next = put(next, 'code', was?.code); } else next = put(next, 'code.bytes', bytes);
-    }
+    next = codeCells(pl, r, was, next, name, next.payloadBytes ?? valueOf(payloadRule(bus.protocol))?.fixed?.bytes);
     if (!pl.close(r, was, { changed, missing: flat.missing }, address ? `${name}, ${address}` : name, id)) continue;
     now.set(owner.is, was ? mine.map((f) => (f === was ? next : f)) : [...mine, next]);
     home.set(id, owner.is);
     seen.add(id);
   }
   pl.q = editEncoding(pl.q, (r) => now.has(r.id), 'definition', (fs, r) => { const next = now.get(r.id)!; return same(fs, next) ? fs : next; });
+  own.apply();
   pl.stays('frames', pl.base.realizations.flatMap((r) => r.frames).filter((f) => !seen.has(f.id)).map((f) => f.id));
 }
 
@@ -202,7 +229,8 @@ const valueType = (s: Signal, raw: string) => (s.type === 'bool' ? 'bool' : s.ty
 function fieldRows(pl: Planner) {
   const of = byMessage(pl);
   const homes = new Map((pl.q.realizations as Realization[]).flatMap((r) => r.frames.map((f) => [f.id, { r, f }] as const)));
-  const groups = new Map<string, { rec: Rec; start: number; len: number }[]>();
+  const own = new OwnFrames(pl);
+  const groups = new Map<string, FieldRow[]>();
   for (const rec of pl.recs('fields', (x) => keyed(pl.text(x, 'frame') ?? pl.text(x, 'messageId') ?? pl.text(x, 'message'), pl.text(x, 'bus'), pl.text(x, 'address'), pl.value<number>(x, 'start'), pl.text(x, 'signalId') ?? pl.text(x, 'signal') ?? pl.text(x, 'name'), pl.text(x, 'code.name')))) {
     const shown = pl.nameIn(rec);
     const id = pl.text(rec, 'frame');
@@ -228,16 +256,27 @@ function fieldRows(pl: Planner) {
   const next = new Map<string, Frame>();
   for (const [id, rows] of groups) {
     const { r, f } = homes.get(id)!;
-    const got = layoutWith(pl, r, f, rows);
-    if (got) next.set(id, got);
+    const { name, signalIds } = messageById(pl.q, r.messageId)!;
+    const why = own.held.why.get(r.messageId);
+    const mine = why === undefined ? undefined : own.transmissions.get(r.id)?.frames.find((x) => x.id === id);
+    const got = layoutWith(pl, f, { name, signalIds, sheet: 'Message signals' }, rows, why !== undefined && !mine?.layout ? { locked: heldText(why) } : { exact: !!mine && !f.layout!.fields.length });
+    if (!got) continue;
+    // Its own layout stays its own. What the rest of the frame is stays with the definition.
+    if (mine) { if (got !== f && mine.layout) own.set(r.id, { ...mine, layout: got.layout }); } else next.set(id, got);
   }
   pl.q = editEncoding(pl.q, (r) => r.frames.some((f) => next.has(f.id)), 'definition', (fs) => fs.map((f) => next.get(f.id) ?? f));
+  own.apply();
 }
 
+export interface FieldRow { rec: Rec; start: number; len: number }
+/** What a frame is a frame of, and the sheet that says which signals that has. */
+export interface Carrier { name: string; signalIds: string[]; sheet: string }
+/** `exact` takes a layout as the file has it, order and blanks included: it has to give the checksum it was released with. `locked` is why nothing may change. */
+export interface LayoutRules { exact?: boolean; locked?: string }
+
 /** The frame with the fields of the file in its layout. All of them or, when one cannot be there, none. */
-function layoutWith(pl: Planner, r: Realization, f: Frame, rows: { rec: Rec; start: number; len: number }[]): Frame | undefined {
+export function layoutWith(pl: Planner, f: Frame, message: Carrier, rows: FieldRow[], { exact, locked }: LayoutRules = {}): Frame | undefined {
   const was = f.layout!;
-  const message = messageById(pl.q, r.messageId)!;
   const tags = new Set(was.fields.map((x) => x.tag));
   const code = (c: Column) => !!c.path?.startsWith('code.');
   const done: { rec: Rec; old: boolean; changed: boolean; name: string }[] = [];
@@ -248,11 +287,13 @@ function layoutWith(pl: Planner, r: Realization, f: Frame, rows: { rec: Rec; sta
   const places = new Map<string, typeof rows>();
   for (const x of rows) places.set(`${x.start}/${x.len}`, [...(places.get(`${x.start}/${x.len}`) ?? []), x]);
   const used = new Set<LayoutField>();
+  const now = new Map<LayoutField, LayoutField>();
+  let added = false;
   const made = [...places.values()].map((xs): LayoutField | undefined => {
     const signals = xs.map(({ rec }) => pl.pick(rec, 'signal', 'signalId', 'signal'));
     for (const [i, s] of signals.entries()) {
       if (s && 'problem' in s) cannot(xs[i].rec, s.problem);
-      else if (s && !message.signalIds.includes(s.is)) cannot(xs[i].rec, `${signalById(pl.q, s.is)?.name ?? s.is} is not in ${message.name}. Add it on the sheet Message signals.`);
+      else if (s && !message.signalIds.includes(s.is)) cannot(xs[i].rec, `${signalById(pl.q, s.is)?.name ?? s.is} is not in ${message.name}. Add it on the sheet ${message.sheet}.`);
     }
     const packed = xs.length > 1 && xs.every(({ rec }) => pl.value(rec, 'code.startBit') !== undefined || pl.value(rec, 'code.bitLength') !== undefined);
     const together = was.fields.some((x) => xs.every((_, i) => { const s = signals[i]; return s && 'is' in s && codeEntries(x).some((c) => c.signalId === s.is); }));
@@ -273,7 +314,8 @@ function layoutWith(pl: Planner, r: Realization, f: Frame, rows: { rec: Rec; sta
     let field = { ...filled.next, start, len };
     const moved = !!old && (old.start !== start || old.len !== len);
     if (moved) first.details.push({ text: `Place: ${position(was, old)} → ${position(was, { start, len })}` });
-    if (!field.tag) field.tag = makeTag(field.name, tags);
+    if (exact) field.tag ??= '';
+    else if (!field.tag) field.tag = makeTag(field.name, tags);
 
     const entries = old ? codeEntries(old) : [];
     let differs = false;
@@ -305,11 +347,17 @@ function layoutWith(pl: Planner, r: Realization, f: Frame, rows: { rec: Rec; sta
       const { code: _was, ...bare } = field;
       field = all.length ? { ...bare, code: all.length === 1 && !Array.isArray(old?.code) ? all[0] : all } : bare;
     }
-    if (!field.detail) field.detail = position(was, field);
+    if (exact) field.detail ??= '';
+    else if (!field.detail) field.detail = position(was, field);
+    if (old) now.set(old, field); else added = true;
+    if (moved) added = true;
     return field;
   });
 
-  const layout: Layout = { ...was, fields: [...was.fields.filter((x) => !used.has(x)), ...made.filter((x): x is LayoutField => !!x)].sort((a, b) => a.start - b.start) };
+  const kept = new Set(now.values());
+  const all = [...was.fields.map((x) => now.get(x) ?? x), ...made.filter((x): x is LayoutField => !!x && !kept.has(x))];
+  // A layout that has its fields in another order keeps it, unless one of them has a new place.
+  const layout: Layout = { ...was, fields: added && !exact ? all.sort((a, b) => a.start - b.start) : all };
   if (!faults.length) {
     for (const x of layout.fields) if (x.start < 0 || x.start + x.len > layout.total) faults.push(`${x.name} is at ${position(layout, x)}, and the frame has ${layout.total} ${layout.unit}s.`);
     faults.push(...overlaps(layout).map(([a, b]) => `${a.name} and ${b.name} are at the same place, ${position(layout, a)} and ${position(layout, b)}.`));
@@ -317,6 +365,10 @@ function layoutWith(pl: Planner, r: Realization, f: Frame, rows: { rec: Rec; sta
   if (faults.length) {
     faults = [...new Set(faults)];
     for (const { rec } of rows) pl.out(rec, `${pl.text(rec, 'name') ?? pl.nameIn(rec)}`, `The layout of ${f.id} stays as it was. ${faults[0]}${faults.length > 1 ? ` And ${faults.length - 1} more.` : ''}`, f.id);
+    return undefined;
+  }
+  if (locked && done.some((x) => !x.old || x.changed)) {
+    for (const x of done) if (!x.old || x.changed) pl.out(x.rec, x.name, locked, f.id); else pl.tell(x.rec, 'same', x.name, f.id);
     return undefined;
   }
   for (const x of done) pl.tell(x.rec, !x.old ? 'new' : x.changed ? 'changed' : 'same', x.name, f.id);

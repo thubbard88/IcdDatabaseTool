@@ -1,5 +1,6 @@
 import { settled } from '../../../storage/names';
-import type { Bus, Device, DeviceType, EnumValue, Message, Port, PortType, Project, Requirement, Role, Signal, Subsystem } from '../../model/types';
+import { recordsBehind } from '../../../storage/records';
+import type { Bus, Device, DeviceType, EnumValue, Message, Port, PortType, Project, Requirement, Role, Signal, SoftwareMapping, Subsystem } from '../../model/types';
 import { diagramFor } from '../busEdit';
 import { addDefinition, editDefinition, publish, subscribe, unsubscribe, type RoleCellId } from '../designEdits';
 import { same } from '../diff';
@@ -14,11 +15,12 @@ import { webAddress } from '../requirementLinks';
 import { list } from '../routing';
 import { samplingMethods } from '../sampling';
 import { CARD_H, CARD_W } from '../topology';
-import { heldSignals } from './beyond';
+import { heldOf, heldSignals, heldText } from './held';
 import { columnOf } from './columns';
 import type { FileRow } from './mapping';
 import { idKey, type Planner, type Rec } from './planner';
 import { put } from './rows';
+import { Inputs, Published } from './planInstalled';
 
 /** What the rows about signals, messages, LRUs and buses do. Each function reads one sheet, or two that are about one record. */
 
@@ -41,7 +43,7 @@ class Parts {
 
 /** A subsystem that the file names, made when there is none. Its name is all there is to one. */
 function subsystemsNamed(pl: Planner) {
-  for (const r of [...pl.all('messages'), ...pl.all('lrus')]) {
+  for (const r of [...pl.all('messages'), ...pl.all('definitions'), ...pl.all('lrus')]) {
     const name = pl.text(r, 'subsystemId');
     if (name === undefined || 'is' in pl.find('subsystem', name)) continue;
     pl.q = { ...pl.q, subsystems: [...pl.q.subsystems, { id: subsystemId(pl.q, name), name }] };
@@ -379,6 +381,7 @@ export function lrus(pl: Planner) {
     const f = pl.fill(r, was, was ?? ({ id: name!, uid: it.id, title: '', ports: [], diagram: { x: 0, y: 0 } } as Device), (c) => c.key !== 'name');
     // Nobody has said how it samples, so a rate alone has nothing to belong to.
     if (f.next.sampling && !f.next.sampling.method) { pl.unread(r, columnOf('lrus', 'sampling.rateHz'), String(f.next.sampling.rateHz), 'it needs a sampling method beside it', 'It is not set.'); f.next = put(f.next, 'sampling', undefined); }
+    if (f.next.redundancy && !(f.next.redundancy.group && f.next.redundancy.channel)) { pl.notes.push({ what: 'Redundancy groups that are not taken', place: r.place, text: `${name ?? it.id}: a group and a channel are needed together.` }); f.next = put(f.next, 'redundancy', was?.redundancy); }
     if (f.next.title === undefined) f.next.title = '';
     if (!was) f.next.diagram = place();
     if (!pl.close(r, was, { ...f, changed: f.changed || (!!it.was && it.was.id !== f.next.id) }, f.next.id, it.id)) continue;
@@ -402,6 +405,11 @@ export function ports(pl: Planner) {
     const was = d.ports.find((x) => x.name.toLowerCase() === name.toLowerCase());
     const f = pl.fill(r, was, was ?? ({ name, bus: '' } as Port), (c) => c.key !== 'name');
     if (f.next.bus === undefined) f.next.bus = '';
+    const id = pl.text(r, 'id');
+    if (id !== undefined && id !== was?.id) {
+      if (!was && /^P\d{1,9}$/.test(id) && !d.ports.some((x) => x.id === id)) f.next = { ...f.next, id };
+      else r.details.push({ text: `${id} is not its ID in this project. The port keeps the one it has here.` });
+    }
     if (!pl.close(r, was, f, `${d.id} ${was?.name ?? name}`)) continue;
     all.set(d.id, { ...d, ports: was ? d.ports.map((x) => (x === was ? f.next : x)) : [...d.ports, f.next] });
   }
@@ -414,10 +422,12 @@ export function messages(pl: Planner) {
   const t = pl.table<Message>(pl.q.messages as Message[], (m) => m.id, (m) => m.name);
   const had = new Set(t.all.keys());
   const seen = new Set<string>();
+  const shared = new Published(pl);
   for (const r of pl.recs('messages', (x) => idKey(x, pl))) {
-    const it = pl.identify(r, 'message', t);
+    const it = shared.identify(r, t);
     if (!it) continue;
     const { id, was } = it;
+    if (shared.has(r, id)) { if (shared.row(r, id, t)) seen.add(id); continue; }
     const name = pl.text(r, 'name');
     if (was && name && plainName(name) !== plainName(was.name)) {
       const choice = pl.ask(r, 'name', `${id} is ${was.name} in the project and ${name} in the file`, [{ value: 'rename', label: 'Rename it to that of the file' }, { value: 'keep', label: 'Keep the name of the project' }, OMIT]);
@@ -427,12 +437,13 @@ export function messages(pl: Planner) {
       if (choice === 'keep') { r.cells = new Map(r.cells); r.cells.delete('name'); r.details.push({ text: `The name stays ${was.name}, as decided.` }); pl.call('message', name, id); } else pl.call('message', was.name, id);
     } else if (was) { r.cells = new Map(r.cells); r.cells.delete('name'); }
     const f = pl.fill(r, was, was ?? ({ id, name: '', subsystemId: '', signalIds: [], requirements: [] } as Message));
-    if (!pl.close(r, was, f, f.next.name, id)) continue;
+    if (!pl.close(r, was, f.missing.length ? f : { ...f, changed: shared.own(r, id) || f.changed }, f.next.name, id)) continue;
     pl.enter(t, id, f.next.name, f.next);
     seen.add(id);
   }
   pl.q = editDefinition(pl.q, (m) => t.all.get(m.id) !== m, (m) => t.all.get(m.id)!);
-  for (const [id, m] of t.all) if (!had.has(id)) pl.q = addDefinition(pl.q, m);
+  for (const [id, m] of t.all) if (!had.has(id) && !shared.made.has(id)) pl.q = addDefinition(pl.q, m);
+  shared.apply([...seen]);
   pl.stays('messages', pl.base.messages.filter((m) => !seen.has(m.id)).map((m) => m.name));
 }
 
@@ -441,6 +452,7 @@ export function members(pl: Planner) {
   const add = new Map<string, string[]>();
   const has = new Map(pl.q.messages.map((m) => [m.id, new Set(m.signalIds)]));
   const old = new Set(pl.base.messages.map((m) => m.id));
+  const { why } = heldOf(pl.q);
   for (const r of pl.recs('members', (x) => { const [m, s] = [pl.text(x, 'messageId') ?? pl.text(x, 'message'), pl.text(x, 'signalId') ?? pl.text(x, 'signal')]; return m && s ? `${plainName(m)}|${plainName(s)}` : undefined; })) {
     const shown = pl.nameIn(r);
     const [m, s] = [pl.pick(r, 'message', 'messageId', 'message'), pl.pick(r, 'signal', 'signalId', 'signal')];
@@ -449,6 +461,7 @@ export function members(pl: Planner) {
     if (bad) { pl.out(r, shown, bad.problem); continue; }
     const [mid, sid] = [(m as { is: string }).is, (s as { is: string }).is];
     if (has.get(mid)!.has(sid)) { pl.tell(r, 'same', shown); continue; }
+    if (why.has(mid)) { pl.out(r, shown, heldText(why.get(mid)!)); continue; }
     has.get(mid)!.add(sid);
     add.set(mid, [...(add.get(mid) ?? []), sid]);
     pl.tell(r, 'new', shown);
@@ -460,6 +473,7 @@ export function members(pl: Planner) {
 export function requirements(pl: Planner) {
   if (!pl.has('requirements')) return;
   const next = new Map<string, Requirement[]>();
+  const { why } = heldOf(pl.q);
   const find = (text: string) => { const m = pl.find('message', text); const s = pl.find('signal', text); return 'is' in m && 'is' in s ? { problem: `${text} is a message and a signal. Give the ID.` } : 'is' in m ? m : 'is' in s ? s : { problem: `There is no message or signal ${text} in the project, or its row in the file is left out.` }; };
   for (const r of pl.recs('requirements', (x) => { const [a, b] = [pl.text(x, 'of'), pl.text(x, 'id')]; return a && b ? `${plainName(a)}|${b.toLowerCase()}` : undefined; })) {
     const shown = pl.nameIn(r);
@@ -471,6 +485,7 @@ export function requirements(pl: Planner) {
     const was = now.find((x) => x.id.toLowerCase() === id.toLowerCase());
     const f = pl.fill(r, was, was ?? ({ id, title: '' } as Requirement), (c) => c.key !== 'id');
     if (f.next.title === undefined) f.next.title = '';
+    if (why.has(hit.is) && (!was || f.changed)) { pl.out(r, shown, heldText(why.get(hit.is)!)); continue; }
     if (pl.close(r, was, f, shown)) next.set(hit.is, was ? now.map((x) => (x === was ? f.next : x)) : [...now, f.next]);
   }
   pl.q = { ...editDefinition(pl.q, (m) => next.has(m.id), (m) => ({ ...m, requirements: next.get(m.id)! })), signals: pl.q.signals.map((s) => (next.has(s.id) ? { ...s, requirements: next.get(s.id)! } : s)) };
@@ -480,6 +495,7 @@ export function routing(pl: Planner) {
   if (!pl.has('routing')) return;
   const rows = new Map<string, Record<string, Role>>();
   const cells: Record<'P' | 'S' | '', RoleCellId[]> = { P: [], S: [], '': [] };
+  const inputs = new Inputs(pl);
   const roleKey = (x: FileRow) => { const [m, d] = [pl.text(x, 'messageId') ?? pl.text(x, 'message'), pl.value<string[]>(x, 'lru')]; return m && d ? `${plainName(m)}|${d.map(plainName).join('|')}` : undefined; };
   for (const r of pl.recs('routing', roleKey)) {
     const shown = pl.nameIn(r);
@@ -502,30 +518,72 @@ export function routing(pl: Planner) {
       if (choice !== 'take') { pl.waiting(r, choice, shown); continue; }
       for (const d of others) { row[d] = ''; cells[''].push({ messageId: id, device: d }); r.details.push({ text: `${d} does not publish it any more.` }); }
     }
+    const taken = role === 'S' ? inputs.row(r, id, mine) : [];
+    const held = taken.flatMap((x) => { const from = inputs.holder(x); return from ? [{ x, from }] : []; });
+    if (held.length) {
+      const { x, from } = held[0];
+      const [lru, had, now] = [pl.q.devices.find((d) => (d.uid ?? d.id) === x.device)!.id, ...[from.messageId, id].map((y) => list(Object.keys(pl.q.roles[y] ?? {}).filter((d) => pl.q.roles[y][d] === 'P')) || y)];
+      const choice = pl.ask(r, 'source', `${lru} takes ${pl.text(r, 'input')} from ${had}, and the file says ${now}`, [{ value: 'take', label: 'Take the source of the file in its place' }, { value: 'keep', label: 'Keep the source there is' }]);
+      if (choice !== 'take') { pl.waiting(r, choice, shown); continue; }
+      for (const h of held) {
+        const name = pl.q.devices.find((d) => (d.uid ?? d.id) === h.x.device)!.id;
+        if (!rows.has(h.from.messageId)) rows.set(h.from.messageId, { ...pl.q.roles[h.from.messageId] });
+        rows.get(h.from.messageId)![name] = '';
+        cells[''].push({ messageId: h.from.messageId, device: name });
+        inputs.end(h.from.id, h.x);
+        r.details.push({ text: `${name} does not receive it from ${had} any more. Its variables go along.` });
+      }
+    }
+    inputs.take(taken);
     const changed = mine.filter((d) => row[d] !== role);
     const had = mine.filter((d) => row[d]);
     for (const d of changed) { if (row[d]) r.details.push({ text: `${d}: ${row[d] === 'P' ? 'publishes' : 'receives'} → ${role === 'P' ? 'publishes' : 'receives'}` }); row[d] = role; cells[role].push({ messageId: id, device: d }); }
-    pl.tell(r, !changed.length ? 'same' : had.length ? 'changed' : 'new', `${messageById(pl.q, id)!.name} ${role === 'P' ? 'from' : 'to'} ${list(mine)}`);
+    pl.tell(r, !changed.length ? (taken.length ? 'changed' : 'same') : had.length ? 'changed' : 'new', `${messageById(pl.q, id)!.name} ${role === 'P' ? 'from' : 'to'} ${list(mine)}`);
   }
   pl.q = subscribe(publish(unsubscribe(pl.q, cells['']), cells.P), cells.S);
+  inputs.apply();
 }
 
 export function software(pl: Planner) {
   if (!pl.has('software')) return;
-  const all = new Map(pl.q.mappings.map((m) => [`${m.device}|${m.signalId}`, m]));
-  const changed = new Set<string>();
-  for (const r of pl.recs('software', (x) => { const [d, s] = [pl.text(x, 'lru'), pl.text(x, 'signalId') ?? pl.text(x, 'signal')]; return d && s ? `${plainName(d)}|${plainName(s)}` : undefined; })) {
+  const d = recordsBehind(pl.q);
+  const subscription = new Map(d.subscriptions.map((s) => [`${s.messageId}|${s.device}`, s.id]));
+  const uid = new Map(pl.q.devices.map((x) => [x.id, x.uid ?? x.id]));
+  // One LRU can have several for one signal: a variable for each source.
+  const all = [...pl.q.mappings];
+  const at = new Map<string, number[]>();
+  const place = (m: SoftwareMapping, i: number) => { const key = `${m.device}|${m.signalId}`; const so = at.get(key); if (so) so.push(i); else at.set(key, [i]); };
+  all.forEach(place);
+  for (const r of pl.recs('software', (x) => { const [l, s] = [pl.text(x, 'lru'), pl.text(x, 'signalId') ?? pl.text(x, 'signal')]; return l && s ? `${plainName(l)}|${plainName(s)}|${pl.text(x, 'sourceId') ?? ''}` : undefined; })) {
     const shown = pl.nameIn(r);
-    const [d, s] = [pl.find('lru', pl.text(r, 'lru') ?? ''), pl.pick(r, 'signal', 'signalId', 'signal') ?? { problem: 'It does not say which signal it is about.' }];
-    if ('problem' in d) { pl.out(r, shown, d.problem); continue; }
+    const [l, s] = [pl.find('lru', pl.text(r, 'lru') ?? ''), pl.pick(r, 'signal', 'signalId', 'signal') ?? { problem: 'It does not say which signal it is about.' }];
+    if ('problem' in l) { pl.out(r, shown, l.problem); continue; }
     if ('problem' in s) { pl.out(r, shown, s.problem); continue; }
-    const key = `${d.is}|${s.is}`;
-    const was = all.get(key);
-    const f = pl.fill(r, was, was ?? { device: d.is, signalId: s.is, variable: '', type: '', requirement: '' });
+    const mine = (at.get(`${l.is}|${s.is}`) ?? []).map((i) => ({ i, m: all[i] }));
+    const from = pl.text(r, 'sourceId');
+    let source: string | undefined;
+    let old = from === undefined ? mine.find(({ m }) => m.subscriptionId === undefined) : mine.find(({ m }) => m.subscriptionId === from);
+    if (from === undefined && !old && mine.length) {
+      // A file that knows of no sources can still speak of the only one.
+      if (mine.length > 1) { pl.out(r, shown, `${l.is} has ${mine.length} variables for it, one for each source. Give the Source message ID.`); continue; }
+      [old] = mine;
+      source = old.m.subscriptionId;
+    } else if (from !== undefined) {
+      // What is left of a source that is gone is written with the ID it had.
+      const gone = from.startsWith('ICD-SUB-');
+      const m = gone ? { is: from } : pl.find('message', from);
+      if ('problem' in m) { pl.out(r, shown, m.problem); continue; }
+      source = gone ? from : subscription.get(`${m.is}|${uid.get(l.is)}`);
+      if (source === undefined) { pl.out(r, shown, `${l.is} does not receive ${from}, so it cannot be the source of a variable.`); continue; }
+      old = mine.find((x) => x.m.subscriptionId === source) ?? mine.find((x) => x.m.subscriptionId === undefined && x.m.variable === pl.text(r, 'variable'));
+    }
+    const f = pl.fill(r, old?.m, old?.m ?? ({ device: l.is, signalId: s.is, variable: '', type: '', requirement: '' } as SoftwareMapping));
     for (const k of ['variable', 'type', 'requirement'] as const) f.next[k] ??= '';
-    if (pl.close(r, was, f, shown)) { all.set(key, f.next); changed.add(key); }
+    const moved = source !== old?.m.subscriptionId;
+    if (moved) f.next = { ...f.next, subscriptionId: source };
+    if (old && moved) r.details.push({ text: `It is for ${pl.text(r, 'source') ?? from} from now on.` });
+    if (!pl.close(r, old?.m, { ...f, changed: f.changed || moved }, from === undefined ? shown : `${shown} from ${pl.text(r, 'source') ?? from}`)) continue;
+    if (old) all[old.i] = f.next; else { all.push(f.next); place(f.next, all.length - 1); }
   }
-  // One LRU can have several for one signal, a variable for each source. Those are none of the rows here.
-  const had = new Set(pl.q.mappings.map((m) => `${m.device}|${m.signalId}`));
-  pl.q = { ...pl.q, mappings: [...pl.q.mappings.map((m) => { const key = `${m.device}|${m.signalId}`; return changed.has(key) ? all.get(key)! : m; }), ...[...all].flatMap(([key, m]) => (had.has(key) ? [] : [m]))] };
+  pl.q = { ...pl.q, mappings: all };
 }
