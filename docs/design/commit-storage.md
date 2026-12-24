@@ -1,75 +1,70 @@
 # Storing commits so that Git can merge them
 
-Status: proposal, not built. The first part of issue #53 is built and described under "Today".
+Status: built, as data format 3. [The data format](../data-format.md#version-3) has every file and field. This page says why it is like that, what was tried, and what is left.
 
-## Today
+## The problem
 
-`changes.json` holds three things: `history` (newest first), `baselines` and `committed`, the whole design as last committed.
+Up to format 2, `changes.json` held all commits, all releases and the whole design as last committed. Two branches that each held a commit both added a record at the top of one list, so Git stopped at every merge.
 
-Each commit record made from now on has, besides its label:
-
-| Key | Meaning |
-|---|---|
-| `id` | Tells commits apart. The first 24 hex digits of a SHA-256 over the author, date, message, request, changes and parents at the time of the commit. It is an identity, not a seal: it is not worked out again when a commit is moved on top of someone else's. |
-| `parents` | IDs of the commits it was made on. Several when the history below held two lines. |
-| `design` | SHA-256 of the committed design it left behind, over the known design collections only. |
-
-All three are optional. A record without `id` is identified by its content, and is never rewritten to get one. `rev` stays a label for people.
-
-What this gives:
-
-- **One folder, two people.** The second save combines both. No record is offered as a choice. Unsaved commits go on top of the stored ones and get the next free label; stored labels never change.
-- **Git branches.** Both sides still add a record at the top of the same list, so `changes.json` conflicts whenever both branches hold a commit. The workbench names the unmerged files and loads nothing until they are settled. If both records are kept, everything works and records with one label are shown with part of their ID. If one was lost, the design no longer matches the `design` of the record that is left, or a parent is missing, and that is reported on load and in Checks.
-
-What it does not give: a Git merge without a conflict. That needs a different stored form.
-
-## Proposal: one file per commit
+## The folder
 
 ```
-history/<id>.json        one commit record, never changed after it is written
-baselines/<label>.json   one release, for the same reason
-committed/<collection>.json   the committed design, split like the working files
+project.json, signals.json, ...     the design as it is worked on, as before
+people.json                         who last changed what
+history/<id>.json                   one commit, never changed after it is written
+history/earlier.json                the commits from before each said what it was made on, in their order
+baselines/<label>-<checksum>.json   one release, never changed after it is written
+committed/<same names>.json         the committed design, split like the working files
 ```
 
-Two branches then add two different files, and Git has nothing to settle. `committed` is changed by both, but in the places each edited, and merges in the same way as the working files.
+Two branches add two different files, and Git has nothing to settle. `committed/` is changed by both, but in the places each edited, and merges as the working files do.
 
-### Choices inside it
+### Decisions
 
-**Order.** A folder has no order. It would come from `parents`; where neither of two commits was made on the other, from the date, then the ID. Records from before `parents` need a stored position: keep them together, unchanged, in one file `history/earlier.json`.
+**Order of commits.** From `parents`. Where neither of two was made on the other, from the date, then the ID. The order in which a folder is read is never used. `earlier.json` keeps the old ones together, as they have only their place in the list.
 
-**Labels.** Two branches can both hold an r120, and both may already be cited, so neither is renamed. They are shown as today, with part of the ID.
+**Labels.** Two branches can both hold an r120, and both may be cited already, so neither is renamed. They are shown with part of the ID.
 
-**`committed`: stored or worked out.** It could be left out and rebuilt by replaying the history from a fixed starting copy.
+**A version is what its author left.** After a merge a commit has others beside it. To show it, everything is undone down to where the branches parted, and what the commit was made on is done again (`rewindTo` in `commits.ts`). Where two commits changed one value, whoever merged them chose, and no record says how. The checksum of the design in the commit decides which choice it was. If none fits, the version is reported as lost rather than shown wrong.
 
-| | Stored, split by collection | Rebuilt from history |
-|---|---|---|
-| Two branches change one field | Conflict in the working file and again in `committed/` | Conflict in the working file only |
-| A damaged or missing record | Design is intact, and the check reports it | Design is wrong or cannot be opened |
-| Old commits without recorded changes | No problem | Need a starting copy after them |
-| Size | Two copies of the design, as now | One copy and the records |
-| Reading it from a script | Read the files | Replay the records |
+**`committed/` is stored and not worked out from the history.** A damaged or missing commit then harms no more than the history. The price is that a value both branches changed has to be settled twice, the same way. The message on opening says so.
 
-Stored is safer. It is the one to take unless the second conflict proves to be a real nuisance.
+**Sealed files.** The first line of a commit or release is a checksum of the rest, with line ends as a single line feed. A changed file is reported on every opening and kept as it is. A save that would change or remove one is refused. A missing commit shows as a parent that is not there, or as a design that the history does not explain. A missing release is found by the list in `project.json`, and the folder does not open until it is back.
 
-### What it costs
+**What changes about a release** is only its state: the next release supersedes it. That is in `releases` in `project.json`, with the order. So releasing 2.4 changes no file of 2.3, and two branches that both release meet in one place, where people have to decide.
 
-- `FILES` in `jsonFiles.ts` is a fixed list. Loading, the stored revision, the journal and its recovery all go through it, and would have to work with folders whose content varies. This is the part with most risk, because it is what makes a save all or nothing.
-- It is a new format, so the format version goes up. An extension from before would find no `history` in `changes.json` and refuse the folder, which is safe, but everyone on a project has to update together.
-- A folder is converted on its first save. A branch cut before that and merged after it conflicts in `changes.json` once more. Merge open branches first.
-- A project with 1000 commits has 1000 small files.
+**File names.** The ID of a commit is one already. A label is free text, so the name is made of the safe part of it in lower case and a checksum of the label. That covers names Windows reserves, and disks that do not tell upper from lower case.
 
-### What it does not solve
+**`people.json`** has a place for every record from the start, with the mark on a line of its own. Before, a mark was a new line, and two new marks next to each other conflicted. In a trial with real merges, marks on neighbours, on the first and last record, and on records far apart now merge. The same record on both sides still conflicts, and so do new records next to each other. The workbench reads the file either way.
 
-Git merges lines. Two branches that each add a signal at the end of `signals.json` still conflict there, whatever happens to the history. One file per record would solve that at a much higher cost.
+**Values that Git puts side by side.** JSON lets a key be there twice, and a parser drops the first without a word. Such a file is refused, with the key and the line.
 
-`ProjectRepository` does not change. For SQL the same split is one row per commit, keyed by `id`, with `rev` as an ordinary column that is not unique.
+### Saving stays all or nothing
 
-## Smaller alternatives
+`layout.ts` says which files a form of the folder has: a file with some keys, or a folder with one file for each record of a collection, for the working design and for the committed one. Reading, writing, the stored revision, the journal and its recovery all go by that. A form with a folder for another collection, as [format 4](redundancy.md) needs, is a new entry there. The tests save, convert and interrupt such a form too, with a folder for signals and devices, below `committed/` as well.
 
-**A Git merge driver.** A script that gives the three versions of `changes.json` to the code that already combines them in the workbench. The stored form stays as it is. Each clone has to be set up by hand, and hosted merges, such as GitHub's button, do not run it.
+The journal holds the old and new text of every file that is written, added or removed. New files are written before old ones are removed. The tests stop the program at every step that changes the disk, during a save, the first save, the conversion, the way back after a failed write, and the recovery itself. The folder is then the old state or the new one, to the letter.
 
-**Finish the merge in the workbench.** On finding an unmerged `changes.json`, read the three versions from Git, combine them and show the result before writing it. Nothing to set up, but the storage layer would have to call Git, and hosted merges still stop.
+A folder is read in the form it has, brought to one project in memory, and written in the newest form. So each form needs only its own reader, and a folder can go from 2 to 4 in one save.
 
-## Recommendation
+## IDs of new records
 
-One file per commit, with `committed` stored and split, once the format version is in place. Until then, teams that work on branches settle `changes.json` by keeping both records.
+Two people each took the next free number, so a merge that Git could do put two records with one ID side by side. New records now get a random number of six digits, given out in one place (`newNumbers.ts`). Two records with one ID are still an error in Checks.
+
+The number no longer says which record is older. The numbers of generated requirements rested on that. They now go by the place in the list for the new IDs, where a new record comes last, and by the number for the old ones, so no requirement changes its ID.
+
+## What still conflicts
+
+Git merges lines. **Two branches that each add a record at the end of the same list stop there**, in the working file and in `committed/`. Both records are kept by hand.
+
+Ways to avoid that, and why none is in format 3:
+
+- **`merge=union`** joins both sides without asking. In a trial it ran two new signals into one record with every key twice, which is valid JSON. It is only safe for `people.json`. GitHub's merge button does not use it.
+- **A list sorted by ID.** With random IDs two new records are seldom neighbours, so most merges would go through. But the order of a list has a meaning: screens show it, and some results go by it. It would have to be stored as a number in each record.
+- **A file for each record**, with such a number. That is what format 4 plans for devices and what belongs to them. The mechanism is there.
+
+`removedIds` in `project.json` conflicts when both branches removed records. An entry for each ID on lines of their own does not help, as new entries are neighbours. It could go the way of the commits, a file for each removal, when it proves to be a nuisance.
+
+## Not taken
+
+**A Git merge driver** and **finishing the merge in the workbench** would have left the stored form alone. The first has to be set up in every clone, and hosted merges do not run it. The second needs the storage to call Git, and hosted merges still stop.

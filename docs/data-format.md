@@ -1,6 +1,6 @@
 # The data folder
 
-A project is a folder of eleven JSON files, in UTF-8, and a twelfth, `people.json`, once the workbench has saved a change. This page is the reference for scripts and other tools that read or write them. The workbench needs the first eleven. A folder with none of them opens as an empty project, and one with only some of them is reported and left alone.
+A project is a folder of JSON files, in UTF-8: ten files with the design as it is worked on, one with who changed what, and three folders for what was committed and released. This page is the reference for scripts and other tools that read or write them. A folder with none of these files opens as an empty project, and one with only some of them is reported and left alone.
 
 A project can also be kept in a [PostgreSQL database](database.md). The records there have the same fields.
 
@@ -16,8 +16,12 @@ A project can also be kept in a [PostgreSQL database](database.md). The records 
 | [`software.json`](#softwarejson) | a list: the variable and requirement for a signal in one device |
 | [`discretes.json`](#discretesjson) | a list of discrete links |
 | [`connectors.json`](#connectorsjson) | an object: the connectors with their pins, and the connector types the project adds |
-| [`changes.json`](#changesjson) | an object: commits, baselines, and the design as last committed |
 | [`people.json`](#peoplejson) | an object: who last changed each record, and when. May be absent |
+| [`history/`](#history) | one file for each commit |
+| [`baselines/`](#baselines) | one file for each release |
+| [`committed/`](#committed) | the design as last committed, in files like the ones above |
+
+Folders before format 3 have `changes.json` in place of the three folders. See [Version 3](#version-3).
 
 In terms of the layers on the Philosophy page: the **Logical Layer**, what must be true, is in `signals.json`, `messages.json` and `routing.json`. The **Physical Layer**, what is true, is in `devices.json`, `buses.json`, `realizations.json`, `discretes.json` and `connectors.json`. What the software team thinks is needed, its **Requirements**, is known here only by the IDs in `software.json`, next to the variable of each signal. **Code** is generated and not stored.
 
@@ -47,7 +51,9 @@ To get a folder to look at, run `npm run sample-data -- <folder>` in this reposi
 | Device | `ICD-DEV-0004` | `id`, never its name `FCC-A` |
 | Subsystem | any text, such as `air` | `id` |
 
-An ID is never given out twice, also after its record is gone, because a requirements database or released code may still name it. When a script adds a record, take a number above every one found **anywhere in the eleven files**: `changes.json` and `removedIds` hold IDs that are no longer in use.
+An ID is never given out twice, also after its record is gone, because a requirements database or released code may still name it. A new record gets **a random number of six digits**, from 100000 to 999999: `ICD-DEV-482137`. Two people who each add a device in a copy of their own then get different IDs, and nobody has to ask what is free. IDs with four digits are from before that and stay as they are. A frame or a channel goes on counting within its realization: `-F1`, `-F2`.
+
+When a script adds a record, draw such a number, and draw again if it is found **anywhere in the folder**, folders within it included: `history/`, `baselines/`, `committed/` and `removedIds` hold IDs that are no longer in use. The number says nothing about when a record was made. The order of the list does: put a new record at the end.
 
 ### References to devices and buses
 
@@ -80,6 +86,7 @@ This script adds a signal:
 ```js
 // add-signal.mjs
 // Run it with: node add-signal.mjs <data folder>
+import { randomInt } from 'node:crypto';
 import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -87,12 +94,14 @@ const folder = process.argv[2];
 const file = join(folder, 'signals.json');
 const signals = JSON.parse(readFileSync(file, 'utf8'));
 
-// The first free number, counting IDs of signals that are gone.
-const everything = readdirSync(folder).filter((name) => name.endsWith('.json')).map((name) => readFileSync(join(folder, name), 'utf8')).join();
-const highest = Math.max(0, ...[...everything.matchAll(/ICD-SIG-(\d+)/g)].map((match) => Number(match[1])));
+// A number that no signal has or had, also not one that is gone.
+const everything = ['.', 'history', 'baselines', 'committed'].flatMap((part) => readdirSync(join(folder, part))
+  .filter((name) => name.endsWith('.json')).map((name) => readFileSync(join(folder, part, name), 'utf8'))).join();
+let id;
+do id = 'ICD-SIG-' + randomInt(100000, 1000000); while (everything.includes(id));
 
 signals.push({
-  id: 'ICD-SIG-' + String(highest + 1).padStart(4, '0'),
+  id,
   name: '[Total Air Temp]',
   type: 'float',
   unit: '°C',
@@ -113,7 +122,7 @@ An open workbench loads the result by itself. If it has unsaved edits, changes t
 
 A script that writes more than one file should hold the lock while it does: create `.icd-lock` in the folder, failing if it exists (`flag: 'wx'` in Node), and delete it afterwards. The workbench waits up to two seconds for it before it says that another program is saving. A lock older than 30 seconds counts as left behind and is removed.
 
-Do not change `committed`, `history` or `baselines` in `changes.json`. The workbench works out what is not committed by comparing the other files with `committed`, and refuses to export from a baseline that no longer matches its checksum.
+Do not change anything in `history/`, `baselines/` or `committed/`. The workbench works out what is not committed by comparing the other files with `committed/`. It reports a commit or a release whose file has changed, and refuses to export from a baseline that no longer matches its checksum.
 
 ## Other files in the folder
 
@@ -135,7 +144,7 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `formatVersion` | number | no | Version of the stored form. See [Format version](#format-version). Without it, 1 |
+| `formatVersion` | number | yes | Version of the stored form. See [Format version](#format-version). A folder without it is in format 1 |
 | `baselineLabel` | text | yes | Shown in the header: "Baseline 2.3 + working copy" |
 | `baseline` | text | yes | Label of the latest baseline |
 | `nextRelease` | text | yes | Label proposed for the next one |
@@ -149,10 +158,11 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
 | `dispositions` | list of [dispositions](#disposition) | no | Warnings somebody accepted, with the reason |
 | `removedIds` | object of text by ID | no | IDs of records that were removed, each with what it was. Never remove an entry |
 | `oldNames` | [old names](#old-names) | yes | What devices and buses were called before references held IDs. Only a folder of format 1 lacks it. Leave it as it is |
+| `releases` | list of [listed releases](#listed-release) | no | The releases in [`baselines/`](#baselines), newest first. Written by the workbench. A release that is not in it is still shown, with a warning |
 
 ```json
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "baselineLabel": "Baseline 2.3 + working copy",
   "baseline": "2.3",
   "nextRelease": "2.4",
@@ -162,9 +172,22 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
   "oldNames": {
     "devices": { "ADC-1": "ICD-DEV-0001", "FCC-A": "ICD-DEV-0004" },
     "buses": { "CAN-A": "ICD-BUS-0001" }
-  }
+  },
+  "releases": [
+    { "file": "2.3-8771a6c04174.json", "state": "Released" },
+    { "file": "2.2-914204c25f3f.json", "state": "Superseded" }
+  ]
 }
 ```
+
+### Listed release
+
+What can change about a release after it was made is kept here, because its own file never changes.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `file` | text | yes | Name of the file in `baselines/`. If the file is gone, the folder is not opened until it is put back |
+| `state` | `Released` or `Superseded` | yes | Only the latest is `Released` |
 
 ### Old names
 
@@ -944,36 +967,37 @@ A list with an entry per link of single wires between two devices.
 | `labels` | `numbers`, `letters` or `list` | yes | How contacts are labelled |
 | `list` | list of text | no | The labels, when `labels` is `list` |
 
-## `changes.json`
+## `history/`
 
-Written by the workbench. Read it as you like, and leave the writing to the Changes and Baselines screens.
+One file for each commit, and `earlier.json`. Written by the workbench. Read them as you like, and leave the writing to the Changes screen.
+
+A commit is in the file with its `id` as the name. If a script made the commit and its `id` is not 24 hex digits, the name is `x-` and the first 24 digits of the SHA-256 of the `id`. A file is written once and **never changes**, so two Git branches add two files, and Git has nothing to settle.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `history` | list of [revisions](#revision) | yes | Commits, newest first |
-| `baselines` | list of [baselines](#baseline) | yes | Releases, newest first |
-| `committed` | a [design](#design) | no | The design as last committed. Without it, what is stored counts as committed |
-
-In this example `committed` is left out, because it is as long as the other files together.
+| `sum` | text | yes | SHA-256 of the rest of the text: all that follows this line, with line ends as a single line feed. The workbench warns when it does not match |
+| `commit` | a [revision](#revision) | yes | The commit |
 
 ```json
 {
-  "history": [
-    {
-      "rev": "r119",
-      "id": "5f0c2a9d41e7b83c6d1f0e92",
-      "format": 2,
-      "message": "Send AirData_Status at 100 Hz, to meet its specified delay",
-      "author": "A. Engineer",
-      "date": "2026-01-15T09:30:00.000Z",
-      "request": "CR-204",
-      "changes": [{ "path": ["realizations", "ICD-PHY-0301", "frames", "ICD-PHY-0301-F1", "rateHz"], "before": 50, "after": 100 }]
-    },
-    { "rev": "r118", "message": "Baseline 2.3 released" }
-  ],
-  "baselines": [{ "label": "2.3", "state": "Released", "revision": "r118" }]
+  "sum": "45afb9d97287f3e9db44e51458023d312bf68f8bbfc017826a0741b11ffa4e05",
+  "commit": {
+    "rev": "r119",
+    "id": "5f0c2a9d41e7b83c6d1f0e92",
+    "parents": ["a37c5e1f8b2d4c6097e1f3a5"],
+    "format": 2,
+    "message": "Send AirData_Status at 100 Hz, to meet its specified delay",
+    "author": "A. Engineer",
+    "date": "2026-01-15T09:30:00.000Z",
+    "request": "CR-204",
+    "changes": [{ "path": ["realizations", "ICD-PHY-0301", "frames", "ICD-PHY-0301-F1", "rateHz"], "before": 50, "after": 100 }]
+  }
 }
 ```
+
+`earlier.json` is always there. It holds the commits from before each one said what it was made on, newest first, in a list called `commits` in place of `commit`. They have only their place in that list, so they stay together. In a new project the list is empty.
+
+A folder has no order that means anything. A commit comes after those it was made on. Where that leaves a choice, as after two branches were merged, the earlier `date` comes first, then the lower `id`. Every computer shows the same order.
 
 ### Revision
 
@@ -999,12 +1023,21 @@ In this example `committed` is left out, because it is as long as the other file
 | `after` | any value | no | Absent when it was removed |
 | `prev` | text | no | For a record that was added or removed: the key of the one before it in the list, or empty for the first |
 
+## `baselines/`
+
+One file for each release, written once and never changed. The name is made from the label: what every disk takes of it, in lower case, and the first 12 digits of the SHA-256 of the label. So `Rev A` and `rev a` have two files, on Windows and macOS too.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `sum` | text | yes | As in [`history/`](#history) |
+| `release` | a [baseline](#baseline) | yes | The release, without its `state`, which is in [`project.json`](#listed-release) |
+
 ### Baseline
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `label` | text, not empty | yes | `2.3`. Never reused |
-| `state` | `Released` or `Superseded` | yes | Only the latest is `Released` |
+| `state` | `Released` or `Superseded` | yes | Only the latest is `Released`. In the folder it is not in the file of the release but in [`project.json`](#listed-release) |
 | `date` | text | no | ISO 8601 date and time |
 | `id` | text | no | Label, revision and the start of the checksum |
 | `revision` | text | no | `rev` of the commit it was made from |
@@ -1024,9 +1057,15 @@ In this example `committed` is left out, because it is as long as the other file
 | `approvals.missing` | list of text | yes | Roles asked for that had not approved. Required inside `approvals` |
 | `snapshot` | a [design](#design) | no | The released design. Without it, nothing can be exported |
 
+## `committed/`
+
+The design as last committed, as the workbench last wrote it: `committed/signals.json` holds the signals in the form of [`signals.json`](#signalsjson), and so on for every file that holds a part of the design. `committed/project.json` holds the sampling methods, device types and bus types. There is no `committed/people.json`.
+
+When all is committed, each of these files has the same content as the one of its name beside the folder. That helps when Git stops at one: settle both the same way.
+
 ### Design
 
-What `committed` and `snapshot` hold: the content of the other files, by collection.
+What `committed/` holds together, and what `snapshot` of a baseline holds: the content of the files, by collection.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -1049,19 +1088,27 @@ What `committed` and `snapshot` hold: the content of the other files, by collect
 
 Who last changed each record, and when. An object of [last changes](#last-change) by collection and key, such as `signals/ICD-SIG-0611` or `mappings/ICD-DEV-0004|ICD-SIG-0611`. A value that is not a list goes by its own name, such as `missingApprovals`. The file may be absent.
 
-The workbench writes it on every save, and marks only what that save changed. There is one entry for each record, not a log, so the file does not grow with every save. Commits, releases and decisions hold a name of their own, in `changes.json` and `project.json`. The commit message being written is not marked.
+The workbench writes it on every save, and marks only what that save changed. There is one entry for each record, not a log, so the file does not grow with every save. Commits, releases and decisions hold a name of their own, in their own files and in `project.json`. The commit message being written is not marked.
 
 The name comes from the person's own settings. It is **recorded, not proven**: anyone who can edit the files can write any name. It is never an email address.
 
 ```json
 {
-  "missingApprovals": {"by":"A. Engineer","at":"2026-01-15T09:30:00.000Z","content":"3f0c9a1e77b2"},
-  "signals/ICD-SIG-0611": {"by":"A. Engineer","at":"2026-01-15T09:30:00.000Z","content":"c51d20e9f4a8"},
-  "signals/ICD-SIG-0699": {"by":"B. Reviewer","at":"2026-01-16T14:05:00.000Z"}
+  "missingApprovals":
+    {"by":"A. Engineer","at":"2026-01-15T09:30:00.000Z","content":"3f0c9a1e77b2"},
+  "signals/ICD-SIG-0611":
+    {"by":"A. Engineer","at":"2026-01-15T09:30:00.000Z","content":"c51d20e9f4a8"},
+  "signals/ICD-SIG-0612":
+    null,
+  "signals/ICD-SIG-0699":
+    {"by":"B. Reviewer","at":"2026-01-16T14:05:00.000Z"},
+  "~end": null
 }
 ```
 
-Each entry is on one line, sorted by key, so that Git can merge the work of two people. Where Git stops, keep both sides. The workbench also reads this one file with the markers of an unfinished merge in it, or with the comma missing that Git's `merge=union` can lose. It takes the later entry for a record that is there twice, and writes the file properly when it next saves a change.
+Every record has a place from the start, with `null` in it until somebody changes the record. The key is on one line and the entry on the next, sorted by key. So two people who change two records change two lines that are apart, and Git merges them, also for neighbours. The last line is there so that no other line ever gains or loses a comma.
+
+Git still stops where both changed one record, or both added records that come next to each other here. There is nothing to choose: the workbench reads this one file with the markers of an unfinished merge in it, or with the comma missing that Git's `merge=union` can lose. It takes the later entry for a record that is there twice, and writes the file properly when it next saves a change. For Git, mark it as settled with `git add people.json`. The form with one line for each entry, from before format 3, is read too.
 
 A script need not write this file. When it changes a record, `content` no longer matches, and the workbench shows "Not recorded" instead of the earlier name.
 
@@ -1075,7 +1122,7 @@ A script need not write this file. When it changes a record, `content` no longer
 
 ## Format version
 
-`formatVersion`, at the top of `project.json`, is a whole number. This form is version **2**. A folder without the number was written before it was recorded and counts as version 1. Opening an older folder does not write to it. The next save writes it in this form, number included.
+`formatVersion`, at the top of `project.json`, is a whole number. This form is version **3**. A folder without the number was written before it was recorded and counts as version 1. Opening an older folder does not write to it. The next save writes it in this form, number included.
 
 A folder with a higher number than the extension knows is not opened, and nothing in it is written: no save, no recovery of an interrupted save, no lock file. The same goes for a number that makes no sense, and for a save that a newer version left unfinished.
 
@@ -1086,7 +1133,18 @@ The number goes up when an extension that knows only the version before would mi
 
 It stays the same for an added value that can be ignored. It also stays the same for a new choice of an existing value, such as the protocol `Analog` and the `channels` of a realization on it: version 0.0.17 and earlier report a protocol they do not know and do not open the folder, and later ones keep such a bus as it is and show it as an unknown bus type. Neither can do harm. `formatVersion` itself always stays where it is.
 
-Version 0.0.15 and earlier do not look at the number. They open the folder if its shape suits them, and drop `formatVersion` and every other top-level value they do not know when they save. A later form that must keep them out has to make a file they cannot read, for example by leaving out a value they require.
+Version 0.0.15 and earlier do not look at the number. They open a folder of version 1 or 2 if its shape suits them, and drop `formatVersion` and every other top-level value they do not know when they save. They do not open a folder of version 3, because `changes.json` is missing.
+
+### Version 3
+
+Up to version 2 one file, `changes.json`, held all commits, all releases and the committed design, in `history`, `baselines` and `committed`. It conflicted in Git whenever two branches each held a commit. Now each commit and each release has a file of its own, and the committed design is split like the working files. The records in them did not change: commits, releases and their checksums are the same to the letter.
+
+- **Everybody who works on a project has to update at the same time.** Versions 0.0.16 to 0.0.21 refuse a folder of version 3, say that a newer version wrote it, and leave it alone.
+- **Merge open Git branches first, then convert.** The first save converts the folder, after asking. Opening alone changes nothing.
+- A branch from before the conversion that is merged later conflicts once more. Git keeps `changes.json` beside the new files, and the workbench does not open such a mixture, because `changes.json` may hold commits that are in no other file. Undo the merge, open the older branch with this version and save it, then merge again. Git then stops at the files in `committed/` that differ, as neither branch had them from the other. When all is committed on both sides, copy the merged file beside the folder over each.
+- Values at the top of `changes.json` that the extension does not know move to `project.json`.
+- A folder of version 1 goes to version 3 in one save.
+- In a [database](database.md) nothing changes. A commit and a release had a row each before.
 
 ### Version 2
 
@@ -1110,7 +1168,8 @@ These are still read, and written in the present form when that file is next sav
 
 ## What a save keeps
 
-- Values the extension does not know stay: at the top of a file that holds an object, inside a record, and inside `committed` and the baselines. They are taken from the files at the moment of saving, so a change someone else made to them is kept too. They are not shown as pending changes.
-- Other files in the folder are not touched.
-- A file whose content did not change keeps its exact text, with its layout and any byte order mark. A leading byte order mark is ignored when reading.
+- Values the extension does not know stay: at the top of a file that holds an object, inside a record, and inside the committed design and the baselines. They are taken from the files at the moment of saving, so a change someone else made to them is kept too. They are not shown as pending changes.
+- Other files in the folder are not touched. A `.json` file in `history/`, `baselines/` or `committed/` whose name the workbench would not give is left there and mentioned, as it is often a copy made by a program that keeps folders in step.
+- The file of a commit or a release is never written again. A save that would change or remove one is refused.
+- A file whose content did not change keeps its exact text, with its layout, its line ends and any byte order mark. Neither line ends nor a leading byte order mark count when reading, so a clone on Windows in which Git writes other line ends is the same project.
 - A project that could not be read back is refused, with the name of the record, and nothing is written. This covers NaN and Infinity, which JSON would turn into `null`.

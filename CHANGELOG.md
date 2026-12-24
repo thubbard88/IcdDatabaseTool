@@ -2,6 +2,11 @@
 
 ## Not released yet
 
+- **Two people can both commit when each works in a Git clone.** Each commit and each release now has a file of its own, and the committed design is split like the other files. Two branches that each hold commits merge with nothing to settle, also with GitHub's merge button. The workbench then shows the commits of both in one order, the same on every computer, and every version is what its author left. See [the README](README.md#working-on-git-branches) for how a team works, and for what still makes Git stop: above all, two branches that each add a record at the end of the same list.
+- **The folder changes to format 3 with the next save, after asking. Everybody on a project has to update together.** Earlier versions refuse such a folder and leave it alone. Merge open branches first. Opening alone changes nothing, and commits, releases, checksums and exports stay as they are. A database does not change.
+- **New records get a random number of six digits**, such as `ICD-DEV-482137`, so that two people do not give out the same one. Existing IDs stay. The number shown in a form or a guided workflow is the one the record gets.
+- A file of a commit or a release that was changed or removed outside the workbench is reported, and never written over. So are two versions of a value that a Git merge left side by side in one file, which were read as one before.
+
 - **The workbench follows the theme of the editor.** With a light theme it is light, and with High Contrast Light it is white with dark lines. It changes at once when you change the theme, and an open edit is kept. Buses and signals keep the colours they are stored with. A light page shows each in a darker shade of the same hue, so that it can be read. The dark themes look as before, and so do exported files.
 - **Easier to use with the keyboard.** Tab no longer ends on something hidden behind the bars at the top and bottom, behind a heading that stays in place, or outside a table or drawing that is wider than the editor. On Topology it no longer visits links that cannot be seen.
 - In a narrow editor, the properties panel closes when the keyboard goes on to a part of the page that the panel covers. An open editor in it is kept.

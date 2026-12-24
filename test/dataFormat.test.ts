@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import manifest from '../package.json';
-import { FILES, fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { FILES, fromFiles, readFiles, toFiles } from '../src/storage/jsonFiles';
+import { LAYOUT } from '../src/storage/layout';
 import { named } from '../src/storage/names';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import { referenceProblems } from '../src/storage/validate';
@@ -97,6 +98,16 @@ describe('the data format reference', () => {
     expect(() => fromFiles({ ...toFiles(sampleProject()), [file]: text! })).not.toThrow();
   });
 
+  it('gives an example of a commit file that opens, and describes the three folders', () => {
+    const text = example('history/')!;
+    const { id } = (JSON.parse(text) as { commit: { id: string } }).commit;
+    const files = { ...toFiles(sampleProject()), [`history/${id}.json`]: text };
+    expect(readFiles(files).warnings).toEqual([]);
+    expect(fromFiles(files).history[0].id).toBe(id);
+    expect([documented('history/'), documented('baselines/'), documented('Listed release')]).toEqual([{ sum: true, commit: true }, { sum: true, release: true }, { file: true, state: true }]);
+    for (const p of LAYOUT.places) expect(sections.has('folder' in p ? `${p.folder}/` : p.committed ? 'committed/' : p.file)).toBe(true);
+  });
+
   it('gives a script that adds a signal the workbench loads', async () => {
     const folder = mkdtempSync(join(tmpdir(), 'icd-doc-'));
     try {
@@ -107,10 +118,10 @@ describe('the data format reference', () => {
       execFileSync(process.execPath, [script, folder]);
       const after = (await new JsonRepository(folder).load())!.project;
       const added = after.signals.filter((s) => !before.signals.some((x) => x.id === s.id));
-      expect(added).toMatchObject([{ id: 'ICD-SIG-0672', name: '[Total Air Temp]', rateHz: 5 }]);
+      expect(added).toMatchObject([{ id: expect.stringMatching(/^ICD-SIG-[1-9]\d{5}$/), name: '[Total Air Temp]', rateHz: 5 }]);
       expect(after.signals.slice(0, -1)).toEqual(before.signals);
       expect(referenceProblems(after)).toEqual(referenceProblems(before));
-      expect(pendingItems(after).filter((i) => i.kind === 'added').map((i) => i.id)).toContain('ICD-SIG-0672');
+      expect(pendingItems(after).filter((i) => i.kind === 'added').map((i) => i.id)).toContain(added[0].id);
       expect(readdirSync(folder).filter((f) => f.endsWith('.tmp'))).toEqual([]);
     } finally {
       rmSync(folder, { recursive: true, force: true });

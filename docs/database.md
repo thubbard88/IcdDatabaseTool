@@ -167,4 +167,4 @@ The tables carry a version number in `meta`, and each project one in `projects`.
 | 1 | 0.0.18 | |
 | 2 | The version after 0.0.18 | Adds the columns `name` and `code`, and the names in `routing`, `ports` and `frames`. No stored record is changed, and the rights that were given stay |
 
-After the update, each project is brought to format 2 by the next save. Queries of your own that compare `device` or `bus` with a name have to use `device_name` or `bus_name` from then on.
+After the update, each project is brought to format 2 by the next save. The database stays in that form: format 3 is about the files of a folder, and a commit and a release had a row each here before. Queries of your own that compare `device` or `bus` with a name have to use `device_name` or `bus_name` from then on.

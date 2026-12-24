@@ -167,9 +167,36 @@ If a `.icd-journal-unused-<time>.txt` stays behind, a save was interrupted and t
 
 - **Database.** Works like the same folder, below, and changes by others show within seconds.
 - **Same folder.** If someone else saved first, their work and yours are combined, and you are asked only about values you both changed. All commits are kept: theirs keep their labels, yours go on top and take the next free one (your r120 becomes r121).
-- **Git branches.** Edits to different records normally merge. When both branches hold a commit, Git stops at `changes.json`. Keep both commit records in `history`, each one whole, and keep both sides' changes in `committed`. Two commits may then have the same label; the workbench shows part of their ID to tell them apart. Do not take only one side: the other side's commit record would be lost. The workbench will not open unmerged files, and reports a history that no longer explains the committed design on loading and in Checks. [docs/design/commit-storage.md](docs/design/commit-storage.md) describes a stored form that Git could merge by itself.
+- **Git branches.** Each works in a clone, on a branch, and Git combines the files. See below.
 
-Git may also stop at `people.json`, which holds who last changed each record. There is nothing to choose there: keep both sides, or put this in the `.gitattributes` of the data repository and Git does so by itself. The workbench reads the file either way.
+### Working on Git branches
+
+Each commit of the workbench and each release has a file of its own, so two branches that each hold commits merge with nothing to settle, also with the merge button of GitHub. The workbench then shows the commits of both, each version as its author left it. Two commits may have the same label; part of their ID tells them apart.
+
+What a team does:
+
+1. **Update together.** This form of the folder is new (format 3). Earlier versions do not open it, and leave it alone.
+2. **Merge the open branches first**, with the version you have. Then one person opens the project, saves, and agrees to convert it. Commit that in Git and push it, and let everyone pull before they go on.
+3. Work on a branch, and commit in the workbench as well as in Git. Merge often: pull the main branch into yours before you add many records.
+4. **After every merge, open the project and look at Checks.** Git combines lines and knows nothing about the design. Two branches can each be right and together be wrong: both chose one CAN ID, or one removed a signal that the other sends. Checks reports that as an error. Nothing is repaired without you.
+
+What still makes Git stop:
+
+| Both branches | Git stops at | What to do |
+|---|---|---|
+| changed the same field, or fields next to each other in one record | the file with the record, and the same file in `committed/` | Choose, and settle both files the same way |
+| **added a record at the end of the same list** (two signals, two devices) | that file, and the same file in `committed/` | Keep both records, each one whole, with a comma between them |
+| removed records | `project.json`, at `removedIds` | Keep the entries of both |
+| made a release | `project.json`, at `releases` and the labels above it | Keep both entries, and let one of them be `Released` |
+| changed or added the same or neighbouring records | `people.json` | Nothing to choose: `git add people.json`. The workbench reads it as it is |
+
+The workbench does not open a folder with an unfinished merge, and names the files. Do not use `merge=union` for any file but `people.json`: it can run two records into one. The workbench notices that, and refuses the file.
+
+New records get a random number of six digits, such as `ICD-DEV-482137`, so that two people do not draw the same one. Existing IDs stay as they are.
+
+The files of commits and releases never change. If one is edited or gone, the workbench says so when it opens the project; put it back from Git. A clone on Windows may have other line ends: that makes no difference.
+
+To spare yourself the stops at `people.json`, which holds who last changed each record, put this in the `.gitattributes` of the data repository. Git then keeps both sides by itself, though not when GitHub merges.
 
 ```gitattributes
 people.json merge=union
