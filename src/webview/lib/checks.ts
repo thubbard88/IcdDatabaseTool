@@ -10,7 +10,7 @@ import { marginMs, timingPaths } from './timing';
 
 export type ScreenId =
   | 'signals' | 'messages' | 'devices' | 'buses' | 'discretes' | 'connectors' | 'topology'
-  | 'routing' | 'timing' | 'software' | 'code' | 'checks' | 'changes' | 'baselines';
+  | 'routing' | 'timing' | 'software' | 'code' | 'checks' | 'changes' | 'baselines' | 'requirements';
 
 export interface Finding {
   item: string;

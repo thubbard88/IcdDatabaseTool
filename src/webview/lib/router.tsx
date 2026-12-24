@@ -20,6 +20,7 @@ export const SCREENS: { id: ScreenId; label: string }[] = [
   { id: 'routing', label: 'Routing' },
   { id: 'timing', label: 'Timing' },
   { id: 'software', label: 'Software' },
+  { id: 'requirements', label: 'Requirements' },
   { id: 'code', label: 'Code' },
   { id: 'checks', label: 'Checks' },
   { id: 'changes', label: 'Changes' },

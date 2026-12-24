@@ -5,6 +5,7 @@ import type { ScreenId } from './lib/checks';
 import { useRoute } from './lib/router';
 import { ProjectProvider } from './model/store';
 import { Baselines } from './screens/Baselines';
+import { Requirements } from './screens/Requirements';
 import { Buses } from './screens/Buses';
 import { Changes } from './screens/Changes';
 import { Checks } from './screens/Checks';
@@ -27,7 +28,7 @@ export interface ScreenProps {
 const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
   signals: Signals, messages: Messages, devices: Devices, buses: Buses, discretes: Discretes,
   connectors: Connectors, topology: Topology, routing: Routing, timing: Timing, software: Software,
-  code: Code, checks: Checks, changes: Changes, baselines: Baselines,
+  code: Code, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
 };
 
 /** Header plus the current screen. Needs a ProjectProvider above it. */

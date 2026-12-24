@@ -15,6 +15,7 @@ import { fillMappings, missingMappings, suggestFor } from '../lib/suggestMapping
 import { DelayTable } from '../components/DelayTable';
 import { receiverDelays } from '../lib/endToEndDelay';
 import { timingPaths } from '../lib/timing';
+import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
 import type { Signal, SoftwareMapping } from '../model/types';
 import './signals/signals.css';
@@ -93,6 +94,7 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
           >
             {unnamed === 0 ? 'Software names complete' : `Fill ${unnamed} missing software names`}
           </button>
+          <Go to="requirements" className="btn">Generated requirements</Go>
           <button type="button" className="btn primary">New signal</button>
         </div>
       </div>
@@ -236,6 +238,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
   const prev = s.replaces ? project.signals.find((x) => x.id === s.replaces) : undefined;
   const next = s.retiredBy ? project.signals.find((x) => x.id === s.retiredBy) : undefined;
   const delays = receiverDelays(project, timingPaths(project).filter((t) => t.signal.id === s.id));
+  const reqs = signalRequirements(project, s.id, trace);
   const spec = (x: Signal) => [x.resolution, x.unit].filter(Boolean).join(' ') || x.type;
 
   return (
@@ -259,6 +262,9 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
             <Stat label="Max latency" value={num(s.latencyMs, 'ms') ?? '—'} />
             <Stat label="Status" value={trace.status} tone={tone} />
           </div>
+        </div>
+        <div style={{ marginTop: 10, fontSize: 13 }}>
+          {reqs.length > 0 && <Go to="requirements" param={s.id}>{reqs.length} generated requirements{reqs.some((r) => r.tbd) ? `, ${reqs.filter((r) => r.tbd).length} incomplete` : ''}</Go>}
         </div>
       </div>
 
