@@ -91,7 +91,8 @@ describe('in a release', () => {
     expect(more.filter((f) => f.skip).map((f) => [f.path, f.skip])[0]).toEqual(['codecs/icd_a429_tx3_codec.h', expect.stringMatching(/^Not ready for integration\. AirData_Status, label 203: No field layout yet\./)]);
   });
   it('has Python and Wireshark files when they are asked for, with their checksums in the manifest', async () => {
-    const b = baseline(settled());
+    const p = settled();
+    const b = release(p, candidateOf(p), '2.4', 'someone', NOW).project.baselines[0];
     const c = releaseFiles(b, 'values', DEFAULT_CODEC);
     const all = releaseFiles(b, 'values', { ...DEFAULT_CODEC, python: true, wireshark: true });
     const more = all.filter((f) => !c.some((x) => x.key === f.key));

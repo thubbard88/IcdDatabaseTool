@@ -5,6 +5,9 @@ import type { WireBus, WireField } from './wireFrames';
 /** Text of the design on one line, without characters that end a line, hide text or are none. */
 export const cleanText = (s: string) => s.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]+/gu, ' ');
 
+/** The same as a string, which Python and Lua write alike. */
+export const quoted = (s: string) => `"${cleanText(s).replace(/["\\]/g, '\\$&')}"`;
+
 /** The values of an enumeration, each count once. */
 export const byCount = (x: WireField) => x.values!.filter((v, i, all) => all.findIndex((y) => y.count === v.count) === i);
 

@@ -77,6 +77,8 @@ export function randomVectors(f: WireFrame, options: CodecOptions, n: number): V
     if (word) vectorBase.set(f, word);
     const data = f.protocol === 'ARINC 429' && word ? [...word] : Array.from({ length: f.bytes }, () => next(256));
     if (f.protocol === 'ARINC 429') for (const at of [8 + next(24), next(9) ? 8 + next(24) : next(8)]) data[at >> 3] ^= 1 << (at & 7);
+    // What a raw float can hold that is no number.
+    for (const x of f.fields) if (x.raw.kind === 'float' && next(3) === 0) { const fraction = next(2); x.bits.forEach((p, k) => { data[p >> 3] = (data[p >> 3] & ~(1 << (p & 7))) | (k >= (x.bits.length === 32 ? 23 : 52) || k === 5 && fraction ? 1 << (p & 7) : 0); }); }
     return { name, kind: 'error', data, decode: decodeModel(f, data, options) };
   });
 }

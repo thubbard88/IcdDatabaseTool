@@ -1,7 +1,7 @@
 import { busNamespace } from '../codegen';
 import { refusedName } from '../codeNames';
 import { labelByte, runs, type CodecOptions } from './cCodec';
-import { byCount, cleanText, incompleteText, type Identity } from './text';
+import { byCount, cleanText, incompleteText, quoted as text, type Identity } from './text';
 import { bitCounts, isPlain, mayBeInvalid, rangeCounts, type WireBus, type WireField, type WireFrame } from './wireFrames';
 
 /**
@@ -72,11 +72,6 @@ export function withPythonNames(w: WireBus): WireBus {
 // ---------------------------------------------------------------------------
 // Literals. Text of the design is only ever a string or a comment.
 
-const text = (s: string) => `"${[...cleanText(s)].map((c) => {
-  const n = c.codePointAt(0)!;
-  if (c === '"' || c === '\\') return `\\${c}`;
-  return n < 127 ? c : n > 0xffff ? `\\U${n.toString(16).padStart(8, '0')}` : `\\u${n.toString(16).padStart(4, '0')}`;
-}).join('')}"`;
 const real = (n: number) => { const s = String(n === 0 ? 0 : n); return /[.e]/.test(s) ? s : `${s}.0`; };
 const tuple = (items: string[]) => (items.length === 1 ? `(${items[0]},)` : `(${items.join(', ')})`);
 const truth = (b: boolean) => (b ? 'True' : 'False');

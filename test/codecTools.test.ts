@@ -194,6 +194,12 @@ describe(`Wireshark dissector, in a stand-in for Wireshark${lua ? '' : ' (skippe
     }
     expect(seen).toBe(52);
   }, SLOW);
+  it.skipIf(!lua)('keeps unsigned values of 64 bits apart from ranges and reserved counts', () => {
+    const c = ws(one([{ name: 'x', start: 0, len: 64, code: { value: 'u64', raw: 'u64', reserved: [{ from: 0, to: 20 }] }, signal: { type: 'uint', min: 21, max: 1000 } }]), 'CAN-T');
+    expect(c.ready).toBe(true);
+    const sent = [[5, 0], [21, 0], [1000, 0], [233, 3], [5, 128], [255, 255]].map(([a, h]) => ({ frame: c.wire.frames[0], data: [a, a === 1000 ? 3 : h === 3 ? 3 : 0, 0, 0, 0, 0, 0, h === 3 ? 0 : h].map((b) => b & 255) }));
+    dissectWithLua(c, sent).forEach((x, i) => check(c, x, sent[i], true));
+  }, SLOW);
   it.skipIf(!lua)('says how many bytes there are and how many there should be', () => {
     const c = ws(kinds(), 'CAN-T');
     const said = dissectWithLua(c, [0, 7, 9].map((n) => ({ frame: c.wire.frames[0], data: Array(n).fill(0) }))).map((x) => x['icd_can_t_intel.wrong-length']);

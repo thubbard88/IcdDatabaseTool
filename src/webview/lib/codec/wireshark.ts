@@ -1,7 +1,7 @@
 import { busNamespace } from '../codegen';
 import type { Bus } from '../../model/types';
 import { runs } from './cCodec';
-import { byCount, cleanText, incompleteText, type Identity } from './text';
+import { byCount, cleanText, incompleteText, quoted as text, type Identity } from './text';
 import { isPlain, type WireBus, type WireField } from './wireFrames';
 
 /**
@@ -21,10 +21,6 @@ const protoName = (bus: string, frame: string) => `icd_${busNamespace(bus)}_${fr
 export const dissectable = (w: WireBus): WireBus => (w.problems.length || hasDissector(w) ? w
   : { ...w, frames: [], refused: [], problems: [`Dissectors are made for CAN and CAN FD. ${w.bus} is ${w.protocol}, and the design does not say how a capture holds its words.`] });
 
-const text = (s: string) => `"${[...cleanText(s)].map((c) => {
-  const n = c.codePointAt(0)!;
-  return c === '"' || c === '\\' ? `\\${c}` : n < 127 ? c : `\\u{${n.toString(16)}}`;
-}).join('')}"`;
 const real = (n: number) => { const s = String(n === 0 ? 0 : n); return /[.e]/.test(s) ? s : `${s}.0`; };
 
 function fieldText(x: WireField): string {
@@ -65,7 +61,8 @@ local function real(x, kind)
     return x
 end
 
--- The bits of a value as one integer. With 64 bits an unsigned one can look negative.
+-- The bits of a value as one integer. An unsigned one of 64 bits looks negative from 2^63 on. That is outside every range
+-- here as it should be, because no limit in the table is above 2^53.
 local function bits_of(tvb, f)
     local bits = 0
     for _, p in ipairs(f.pieces) do
@@ -79,22 +76,17 @@ local function count_of(f, bits)
     return bits
 end
 
-local function below(f, a, b)
-    if f.raw == "unsigned" then return math.ult(a, b) end
-    return a < b
-end
-
 -- What a count says: its state, and its engineering value if it has one.
 local function judge(f, count)
     for _, n in ipairs(f.invalid) do
         if count == n then return "invalid" end
     end
     for _, r in ipairs(f.reserved) do
-        if not below(f, count, r[1]) and not below(f, r[2], count) then return "reserved" end
+        if count >= r[1] and count <= r[2] then return "reserved" end
     end
     if f.values then
         if not f.values[count] then return "UNDEFINED" end
-    elseif f.low and (below(f, count, f.low) or below(f, f.high, count)) then
+    elseif f.low and (count < f.low or count > f.high) then
         return "RANGE"
     end
     if f.value == "bool" then return "valid", count ~= 0 end
