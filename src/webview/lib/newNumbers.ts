@@ -31,15 +31,17 @@ export interface Numbers {
 
 export function numbers(random: Random = cryptoRandom): Numbers {
   const pool = new Map<string, string[]>();
-  const given = new Set<string>();
+  /** All that are in the pool or were given. One set for all draws: an import draws thousands. */
+  const drawn = new Set<string>();
   const poolOf = (prefix: string) => { const p = pool.get(prefix) ?? []; pool.set(prefix, p); return p; };
   const draw = (prefix: string, taken: ReadonlySet<string>): string => {
     const start = random(COUNT);
-    const offered = new Set(poolOf(prefix));
     // On from there while it is taken, which ends even when nearly all are.
     for (let i = 0; i < COUNT; i++) {
       const id = prefix + (LOWEST + ((start + i) % COUNT));
-      if (!taken.has(id) && !given.has(id) && !offered.has(id)) return id;
+      if (taken.has(id) || drawn.has(id)) continue;
+      drawn.add(id);
+      return id;
     }
     throw new Error(`There are no free numbers left for ${prefix}.`);
   };
@@ -57,14 +59,12 @@ export function numbers(random: Random = cryptoRandom): Numbers {
     take(prefix, taken) {
       const id = source(prefix, taken)();
       pool.set(prefix, poolOf(prefix).filter((x) => x !== id));
-      given.add(id);
       return id;
     },
     use(ids) {
       if (![...pool.values()].some((x) => x.length)) return;
       const there = ids();
       for (const [prefix, own] of pool) {
-        own.filter((id) => there.has(id)).forEach((id) => given.add(id));
         pool.set(prefix, own.filter((id) => !there.has(id)));
       }
     },
@@ -74,6 +74,7 @@ export function numbers(random: Random = cryptoRandom): Numbers {
       for (const [prefix, list] of Object.entries(ids)) {
         if (!Array.isArray(list)) continue;
         const own = list.filter((id): id is string => typeof id === 'string' && id.startsWith(prefix) && /^[1-9]\d{5}$/.test(id.slice(prefix.length)));
+        own.forEach((id) => drawn.add(id));
         pool.set(prefix, [...new Set([...own, ...poolOf(prefix)])]);
       }
     },

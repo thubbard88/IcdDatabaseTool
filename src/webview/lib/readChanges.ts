@@ -23,6 +23,12 @@ export function readChanges(p: Project, items: ChangedItem[], before: AnyDesign 
   return groupChanges(sides[0], sides[1], inOrder(left, sides.map(designRead) as [Design, Design]), p, 0);
 }
 
+/** Those of which nothing is read, so that whatever follows from `readChanges` is silent about them. */
+export function notRead(items: ChangedItem[], before: AnyDesign, after: AnyDesign): ChangedItem[] {
+  const sides = [keptDesign(before), keptDesign(after)] as const;
+  return items.filter((i) => !i.changes.some((c) => translated(c, sides).some((x) => diff(x.before, x.after, x.path).length)));
+}
+
 /** As a comparison of the two designs gives them: by collection, what was there before in its order, then what came. */
 function inOrder(changes: Change[], [was, is]: [Design, Design]): Change[] {
   const lists = new Map<string, Map<string, number>>();

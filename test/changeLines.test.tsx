@@ -52,12 +52,11 @@ describe('what Changes says of a field', () => {
     expect(lines(signal(p, { retiredBy: 'ICD-SIG-0612' }))).toMatchObject([{ label: 'Replaced by', kind: 'Replacement', after: expect.stringContaining('(ICD-SIG-0612)') }]);
   });
 
-  it('says a list that was only put in another order', () => {
+  it('says the first LRUs of a project one by one, and nothing of another order', () => {
     const p = clean();
-    const [line, ...more] = lines({ ...p, devices: [...p.devices].reverse() });
-    expect(more).toEqual([]);
-    expect(line).toMatchObject({ label: 'Device', kind: 'Changed' });
-    expect(line.after!.split('\n').filter((x) => /^Item|^\S/.test(x))[0]).toContain(p.devices.at(-1)!.id);
+    expect(lines({ ...p, devices: [...p.devices].reverse() })).toEqual([]);
+    const first = pendingOf(nothing()).filter((i) => i.collection === 'devices');
+    expect(first.map((i) => [i.name, i.kind])).toEqual(p.devices.map((d) => [d.id, 'added']));
   });
 
   it('names each LRU type of the first that a project gets, and ticks them together', () => {

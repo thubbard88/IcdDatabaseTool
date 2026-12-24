@@ -1,7 +1,7 @@
 import { asStored, named, namedDesign, namesAcross, shownKey, stored } from '../../storage/names';
 import { keptDesign } from '../../storage/records';
 import type { Bus, Design, Project } from '../model/types';
-import { readChanges } from './readChanges';
+import { notRead, readChanges } from './readChanges';
 import { kindLabel, natureOf, shownId, type ChangedItem, type Nature } from './changes';
 import type { Change } from './diff';
 import { busLoad } from './busLoad';
@@ -209,8 +209,8 @@ export function impactOf(p: Project, changed: ChangedItem[], before: Design = p.
   const list = inRank([...rows.values()]);
   const requirements = [...new Set(list.filter((r) => r.action !== 'None').flatMap((r) => [r.before?.requirement, r.after?.requirement].filter((x): x is string => !!x)))];
   const unused: string[] = [];
-  // Nothing found is no proof that nothing is affected. It is said why.
-  if (!list.length && !untraced.length) for (const i of changed) {
+  // Each by itself: a list of LRUs that another change reaches must not look like all there is to say.
+  for (const i of notRead(changed, before, after)) {
     if (hasNoUser(i, [keptDesign(before), keptDesign(after)])) unused.push(`No LRU uses what changed in ${i.name} yet.`);
     else untraced.push(`${i.name}: what changed in it is not traced to signals, so its effect on LRUs is not known.`);
   }
