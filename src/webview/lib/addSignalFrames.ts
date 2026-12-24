@@ -1,12 +1,15 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
 import { freshId, messageIdOf, readCodes, readNumber, signalIdOf, type Problem } from './addSignal';
 import { checkRoutes, type RouteCheck, type Routed } from './addSignalRoutes';
-import { a429Layout, a429Protocol, bitLayout, byteLayout, codeUnit, makeTag, pascal, proposeAssignment, SIGNAL_COLORS, snake } from './autoAssign';
+import { codeUnit, makeTag, pascal, proposeAssignment, SIGNAL_COLORS, snake } from './autoAssign';
 import { BNR_DATA_BITS, bnrFields } from './bnr';
-import { byteOrderOf, INTEL } from './byteOrder';
+import { byteOrderOf } from './byteOrder';
 import { assess, boundsProblems, codeSpan, payloadLimit, rangeOfCodes, validCounts } from './encoding';
-import { addressProblem, codeEntries, frameAddress, frameLabel, frameName, frameSignals, labelDoubt, parseAddress, parseLabel, realizationTitle } from './frames';
+import { addressProblem, codeEntries, frameAddress, frameLabel, frameName, frameSignals, labelDoubt, realizationTitle } from './frames';
 import { overlaps, position, usage } from './layout';
+import { addressChange, addressesClash, addressWords, emptyLayout, packingStyle, payloadRule, valueOf, wholeWords } from './protocols';
+import { A429_DATA } from './protocols/arinc429';
+import { bitLayout } from './protocols/read';
 import { usedIds } from './usedIds';
 import { busByName, list, messageById, realizationsOf, realizationsOn, signalById } from './routing';
 
@@ -53,16 +56,26 @@ export interface Draft extends Routed {
 /** What an encoding rests on. When it changes, the encoding has to be looked at again. */
 export const encodingBasis = (s: Signal | undefined) => JSON.stringify([s?.type, s?.min, s?.max, s?.resolution, s?.unit, s?.enumValues?.map((v) => v.value)]);
 
+/** Whether signals go into ARINC 429 words, each with its own place for data. */
+export const sendsWords = (bus: Bus | undefined) => packingStyle(bus) === 'words';
+/** Whether a frame is called by its ID, as an ARINC 429 label is, and every frame has the same size. */
+export const isNamed = (bus: Bus | undefined) => !!addressWords(bus).isName;
+export const fixedBytes = (bus: Bus | undefined) => bus && valueOf(payloadRule(bus.protocol))?.fixed?.bytes;
 /** A number on ARINC 429 is a BNR value: signed, against bit 28, and alone in its word. */
-export const isBnr = (bus: Bus | undefined, s: Signal | undefined) => bus?.protocol === 'ARINC 429' && (s?.type === 'float' || s?.type === 'uint');
+export const isBnr = (bus: Bus | undefined, s: Signal | undefined) => sendsWords(bus) && (s?.type === 'float' || s?.type === 'uint');
 /** Bit 29, the sign, counted from zero. The value ends there whatever its width. */
 const BNR_END = 29;
 
+const inData = (start: number, len: number) => start >= A429_DATA.start && start + len <= A429_DATA.start + A429_DATA.bits;
+
 const bitsPerUnit = (l: Pick<Layout, 'unit'>) => (l.unit === 'byte' ? 8 : 1);
-const newLayout = (bus: Bus, bytes: number, label: string, numeric: boolean): Layout => {
-  if (bus.protocol !== 'ARINC 429') return bus.protocol === 'Ethernet' ? byteLayout(bytes) : bitLayout(bytes * 8, INTEL);
-  return { ...a429Layout(), fields: a429Protocol(label, numeric ? '11 = normal operation' : '00 = normal operation') };
-};
+/** Bits get the order the protocol draws them in. Whole bytes leave it open, so that it is chosen, and so does a protocol nobody has said how to draw. */
+export function newLayout(bus: Bus, bytes: number, label: string, numeric: boolean): Layout {
+  const drawn = valueOf(emptyLayout(bus, bytes, { address: label, numeric }));
+  if (drawn?.unit === 'bit') return drawn;
+  const { byteOrder: _order, bitNumbering: _numbering, ...open } = drawn ?? bitLayout(bytes);
+  return open;
+}
 
 export interface FrameChoice {
   /** Frame.id; '' for a new frame. */
@@ -127,8 +140,8 @@ export function proposeField(p: Project, d: Routed, busName: string, frameId?: s
   const rate = Math.max(s.onChange ? 0 : s.rateHz ?? 0, got?.frame.rateHz ?? 0);
   const base: Assignment = {
     bus: busName, realizationId, frameId: nextFrameId(p, realizationId), newFrame: true,
-    label: got?.frame.label && bus.protocol === 'ARINC 429' ? got.frame.label : '', address: '', rateHz: rate ? String(rate) : '',
-    payloadBytes: String(bus.protocol === 'ARINC 429' ? 4 : got?.frame.payloadBytes ?? Math.ceil(bits / 8)),
+    label: got?.frame.label && isNamed(bus) ? got.frame.label : '', address: '', rateHz: rate ? String(rate) : '',
+    payloadBytes: String(fixedBytes(bus) ?? got?.frame.payloadBytes ?? Math.ceil(bits / 8)),
     raw: (RAW_TYPES as readonly string[]).includes(code?.raw ?? '') ? (code!.raw as RawType) : 'u32',
     // The width of a BNR value counts its sign, which auto-assign draws as a field of its own.
     start: String(bnr ? BNR_END - bits : field?.start ?? 0), width: String(bnr ? bits : field?.len ?? bits), scale: bnr && code?.scale === undefined ? '' : String(code?.scale ?? 1), offset: String(code?.offset ?? 0),
@@ -137,7 +150,7 @@ export function proposeField(p: Project, d: Routed, busName: string, frameId?: s
   const fits = (c: FrameChoice) => {
     const l = c.frame!.layout!;
     const len = Math.ceil(bits / bitsPerUnit(l));
-    return usage(l).gaps.find((g) => g.len >= len && (bus.protocol !== 'ARINC 429' || (g.start >= 10 && g.start + len <= 29)));
+    return usage(l).gaps.find((g) => g.len >= len && (!sendsWords(bus) || inData(g.start, len)));
   };
   const choices = frameChoices(p, messageId, busName, s);
   const pick = frameId === '' ? undefined
@@ -169,7 +182,7 @@ export function withProposals(base: Project, d: Draft, check: RouteCheck = check
 
 /** Whether a layout leaves open how a value that spans bytes is sent. What is recorded is never changed here. */
 export const asksOrder = (bus: Bus | undefined, l: Pick<Layout, 'unit' | 'byteOrder' | 'bitNumbering'>) =>
-  bus?.protocol !== 'ARINC 429' && (!l.byteOrder || (l.unit === 'bit' && !l.bitNumbering));
+  !wholeWords(bus) && (!l.byteOrder || (l.unit === 'bit' && !l.bitNumbering));
 
 /** The order, and with bits the numbering that goes with it. */
 const orderFor = (l: Layout, byteOrder: 'little' | 'big'): Pick<Layout, 'byteOrder' | 'bitNumbering'> => {
@@ -223,8 +236,10 @@ export function buildAssignment(p: Project, d: Logical4, a: Assignment): Built |
   const old = p.realizations.find((r) => r.id === a.realizationId);
   const was = old?.frames.find((f) => f.id === a.frameId);
   if (a.newFrame ? !!was || (!!old && old.messageId !== m.id) : !was?.layout) return undefined;
-  const a429 = bus.protocol === 'ARINC 429';
-  const label = parseLabel(a.label) ?? a.label.trim();
+  const named = isNamed(bus);
+  const fixed = fixedBytes(bus) !== undefined;
+  const given = named ? addressChange(bus, { id: '', rateHz: 0 }, a.label) : undefined;
+  const label = given?.label ?? a.label.trim();
   const before = was?.layout ?? newLayout(bus, bytes, label, isBnr(bus, s));
   const units = (bytes * 8) / bitsPerUnit(before);
   // A longer payload adds spare room at the end; a shorter one is checked against the fields that are there.
@@ -243,15 +258,15 @@ export function buildAssignment(p: Project, d: Logical4, a: Assignment): Built |
     code: codeOf(s, a, len * bitsPerUnit(layout), names),
   };
   layout.fields = [...before.fields, ...(word ?? [field])].sort((x, y) => x.start - y.start);
-  const address = a429 ? label && `0${label}` : a.address.trim();
+  const address = named ? given?.address ?? label : a.address.trim();
   const second = !was && !!old?.frames.length;
   const frame: Frame = was
-    ? { ...was, rateHz, ...(was.payloadBytes === undefined && a429 ? {} : { payloadBytes: bytes }), ...(address && !was.address && !a429 ? { address } : {}),
+    ? { ...was, rateHz, ...(was.payloadBytes === undefined && fixed ? {} : { payloadBytes: bytes }), ...(address && !was.address && !named ? { address } : {}),
         signalIds: [...new Set([...frameSignals(p, old!, was).signalIds, s.id])], layout, ...(was.code ? { code: { ...was.code, bytes } } : { code: { bytes } }) }
     : {
-        id: a.frameId, ...(a429 ? { label } : second ? { label: `Frame ${old!.frames.length + 1}` } : {}), ...(address ? { address } : {}), rateHz,
-        ...(a429 ? {} : { payloadBytes: bytes }), signalIds: [s.id], layout,
-        code: { ...(a429 ? { name: `Label_${label}` } : second ? { name: `${m.name}_F${old!.frames.length + 1}` } : {}), bytes },
+        id: a.frameId, ...(named ? { label } : second ? { label: `Frame ${old!.frames.length + 1}` } : {}), ...(address ? { address } : {}), rateHz,
+        ...(fixed ? {} : { payloadBytes: bytes }), signalIds: [s.id], layout,
+        code: { ...(named ? { name: `Label_${label}` } : second ? { name: `${m.name}_F${old!.frames.length + 1}` } : {}), bytes },
       };
   const shell: Realization = old ?? { id: a.realizationId, messageId: m.id, bus: bus.name, title: '', frames: [] };
   let realization: Realization = { ...shell, frames: was ? shell.frames.map((f) => (f === was ? frame : f)) : [...shell.frames, frame] };
@@ -288,7 +303,7 @@ export function sharedEffect(p: Project, a: Assignment): Shared | undefined {
     ...(rate !== undefined && rate !== f.rateHz ? [`Rate ${f.rateHz} Hz becomes ${rate} Hz.`] : []),
     ...(bytes !== undefined && f.payloadBytes !== undefined && bytes !== f.payloadBytes ? [`Payload ${f.payloadBytes} bytes becomes ${bytes} bytes.`] : []),
     ...(f.layout && asksOrder(busByName(p, a.bus), f.layout) && a.byteOrder ? [`Its byte order, not recorded so far, becomes ${a.byteOrder}-endian.`] : []),
-    ...(!f.address && a.address.trim() && busByName(p, a.bus)?.protocol !== 'ARINC 429' ? [`The frame ID, not set so far, becomes ${a.address.trim()}.`] : []),
+    ...(!f.address && a.address.trim() && !isNamed(busByName(p, a.bus)) ? [`The ${addressWords(busByName(p, a.bus)).noun}, not set so far, becomes ${a.address.trim()}.`] : []),
   ];
   return signals.length && changes.length ? { signals, changes, evidence: JSON.stringify([f.id, signals, changes]) } : undefined;
 }
@@ -309,7 +324,7 @@ export function assignmentProblems(p: Project, d: Draft, a: Assignment): Problem
   if (!s || !bus) return [{ text: `${a.bus} or the signal is no longer in the project.` }];
   const old = p.realizations.find((r) => r.id === a.realizationId);
   const was = old?.frames.find((f) => f.id === a.frameId);
-  const a429 = bus.protocol === 'ARINC 429';
+  const words = sendsWords(bus);
   if (a.newFrame && (was || (old && old.messageId !== messageIdOf(d)))) add('frameId', `The ID ${a.frameId} is taken now. Choose the frame again.`);
   if (!a.newFrame && !was) add('frameId', `Frame ${a.frameId} is no longer in the project. Choose another frame.`);
   const bnr = isBnr(bus, s);
@@ -331,14 +346,14 @@ export function assignmentProblems(p: Project, d: Draft, a: Assignment): Problem
   if (scaled && !bnr) read('offset', 'the offset');
   if (scale === 0) add('scale', 'A scale of zero turns every count into the same value.');
 
-  const known = a429 ? parseLabel(a.label) : undefined;
-  const text = a429 ? (known ? `0${known}` : a.label.trim()) : a.address.trim();
-  const where = a429 ? 'label' : 'address';
+  const known = isNamed(bus) ? addressChange(bus, { id: '', rateHz: 0 }, a.label) : undefined;
+  const text = isNamed(bus) ? known?.address ?? a.label.trim() : a.address.trim();
+  const where = isNamed(bus) ? 'label' : 'address';
   const bad = addressProblem(bus, text);
   if (bad) add(where, bad);
   else {
-    const twin = realizationsOn(p, bus.name).flatMap((r) => r.frames.map((f) => ({ r, f }))).find(({ f }) => f.id !== a.frameId && parseAddress(frameAddress(bus, f)) === parseAddress(text));
-    if (twin) add(where, `${known ? `Label ${known}` : text} is already used by ${messageById(p, twin.r.messageId)?.name ?? twin.r.id} on ${bus.name}. Choose another.`);
+    const twin = realizationsOn(p, bus.name).flatMap((r) => r.frames.map((f) => ({ r, f }))).find(({ f }) => f.id !== a.frameId && addressesClash(bus, frameAddress(bus, f) ?? '', text));
+    if (twin) add(where, `${known?.label ? `${addressWords(bus).title} ${known.label}` : text} is already used by ${messageById(p, twin.r.messageId)?.name ?? twin.r.id} on ${bus.name}. Choose another.`);
   }
 
   if (rate !== undefined) {
@@ -379,8 +394,8 @@ export function assignmentProblems(p: Project, d: Draft, a: Assignment): Problem
   if (start < 0) add('start', 'The first position cannot be negative.');
   else if (len <= 0) add('width', 'The width must be above zero.');
   else if (start + len > l.total) add('width', `The field ends at ${l.unit} ${start + len - 1 + l.origin}, past the last one, ${l.total - 1 + l.origin}. Move it, narrow it, or make the payload longer.`);
-  if (a429 && start >= 0 && (start < 10 || start + len > 29)) add('start', 'An ARINC 429 value belongs in bits 11 to 29. The other bits are the label, source, status and parity.');
-  for (const [x, y] of overlaps(l).filter((pair) => pair.includes(made.field) && !(a429 && pair.some((z) => !z.signalId)))) {
+  if (words && start >= 0 && !inData(start, len)) add('start', 'An ARINC 429 value belongs in bits 11 to 29. The other bits are the label, source, status and parity.');
+  for (const [x, y] of overlaps(l).filter((pair) => pair.includes(made.field) && !(words && pair.some((z) => !z.signalId)))) {
     const other = x === made.field ? y : x;
     add('start', `It overlaps ${other.name} at ${position(l, other)}. ${other.name} is not moved. Choose free ${l.unit}s or another frame.`);
   }

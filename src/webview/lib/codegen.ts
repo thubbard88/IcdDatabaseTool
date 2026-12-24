@@ -6,6 +6,7 @@ import { boundsProblems } from './encoding';
 import { codeEntries, frameAddress, frameName, frameProblem, frameSignals } from './frames';
 import { FILTERS } from './jinja';
 import { overlaps } from './layout';
+import { addressCode, addressProblem, addressWords, carriesChannels } from './protocols';
 import { busByName } from './routing';
 import type { CodeLanguage } from './codeTemplates';
 
@@ -165,6 +166,9 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
 
       const bad = frameProblem(bus, f);
       if (bad) notes.push(bad);
+      // A header must not declare a number nobody has checked.
+      const readable = bus && addressProblem(bus, '0');
+      if (readable?.status === 'unassessed') notes.push(readable.reason);
       if (bus) notes.push(...boundsProblems(bus, f));
       notes.push(...overlaps(layout).map(([a, b]) => `${a.name} and ${b.name} overlap.`));
       if (!isIdentifier(name, cpp)) notes.push(`${name} cannot be used as a name in code.`);
@@ -220,10 +224,12 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
       own.forEach(([x, by]) => symbols.set(x, by));
       newEnums.forEach((e) => enums.set(e.name, e));
       definition('included');
+      const address = frameAddress(bus, f)!;
       messages.push({
         name,
-        icd_id: comment(f.code.icdId ?? (r.frames.length > 1 ? f.id : r.id)),
-        id: frameAddress(bus, f)!,
+        // What the number leaves out, such as the cycles a slot is used in, is still said in the comment.
+        icd_id: comment((f.code.icdId ?? (r.frames.length > 1 ? f.id : r.id)) + (addressCode(bus, address) === address ? '' : `, ${addressWords(bus).noun} ${address}`)),
+        id: addressCode(bus, address),
         rate_hz: f.rateHz,
         bytes: f.code.bytes,
         fields,
@@ -231,7 +237,7 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
     }
   }
 
-  const analog = bus?.protocol === 'Analog' ? analogCode(project, busName, lang, mode, (s) => isIdentifier(s, cpp)) : undefined;
+  const analog = bus && carriesChannels(bus) ? analogCode(project, busName, lang, mode, (s) => isIdentifier(s, cpp)) : undefined;
   if (analog) definitions.push(...analog.definitions);
 
   const active = definitions.filter((d) => !d.example);

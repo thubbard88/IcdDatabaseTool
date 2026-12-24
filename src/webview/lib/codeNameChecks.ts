@@ -4,6 +4,7 @@ import { channelsOf } from './analogPolicy';
 import { enumSignal, frameCodeName, isBasicType } from './codegen';
 import { faultText, nameFault, type NameUse } from './codeNames';
 import { codeEntries } from './frames';
+import { carriesChannels } from './protocols';
 import { busByName, messageById, signalById } from './routing';
 
 /** Names already in the project that the header generator refuses. */
@@ -68,7 +69,8 @@ export function codeNameFaults(p: Project): CodeNameFault[] {
         }
       }
     }
-    if (busByName(p, realization.bus)?.protocol !== 'Analog') continue;
+    const bus = busByName(p, realization.bus);
+    if (!bus || !carriesChannels(bus)) continue;
     for (const channel of channelsOf(p, realization)) {
       const signal = signalById(p, channel.signalId);
       if (!signal || ![channel.source, ...channel.receivers].some((e) => e.kind === 'converter')) continue;

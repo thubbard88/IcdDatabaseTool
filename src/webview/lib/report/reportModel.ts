@@ -8,10 +8,11 @@ import { partOf, type DelayPart } from '../delayModel';
 import { analogKey, arrange, delayRows, filterRows, groupOrder, isAnalogDelay, isFiltered, searchRows, type DelayRow } from '../delayView';
 import { receiverDelays, type DelayStatus, type ReceiverDelay } from '../endToEndDelay';
 import { frameAddress, frameName } from '../frames';
+import { addressWords, carriesChannels } from '../protocols';
 import { busByName, deviceById, list, plural, signalById } from '../routing';
 import { methodChoice, methodLabel } from '../sampling';
 import { checksum } from '../sha256';
-import { timingPaths, type TimingPath } from '../timing';
+import { timingPaths, transmissionText, type TimingPath } from '../timing';
 import { compare, previewOf, type Candidate, type InputChange, type Preview } from '../timingCandidate';
 import { refKey, refOf, type PathRef } from '../timingSelection';
 import { short, signed, stamp } from './format';
@@ -160,9 +161,8 @@ export interface Explanation {
   frames: string[];
   current: Figures;
   candidate?: Figures;
-  /** Absent on an analog link. */
-  frameBits?: number;
-  bitRate?: number;
+  /** "1000 × 135 bits / 500000 bit/s". Absent on an analog link. */
+  transmission?: string;
   rows: string[];
 }
 
@@ -305,7 +305,7 @@ function allRows(p: Project, delays: DelayRow[], after: { p: Project; results: M
     return {
       ...base, frameId: frame.id,
       // A label is its own address, so it is not written twice.
-      frame: bus.protocol === 'ARINC 429' && name ? name : [name, frameAddress(bus, frame)].filter(Boolean).join(' ') || 'no frame ID',
+      frame: addressWords(bus).isName && name ? name : [name, frameAddress(bus, frame)].filter(Boolean).join(' ') || `no ${addressWords(bus).noun}`,
     };
   });
 }
@@ -350,7 +350,8 @@ function explain(rows: Row[], pathOf: Map<string, TimingPath>, every: boolean): 
   const groups = new Map<string, Row[]>();
   const calculation = (f: Figures | undefined) => f && { ...figuresOf(f), late: undefined, marginMs: undefined, knownMarginMs: undefined };
   for (const r of rows) {
-    const key = JSON.stringify([r.receiver, r.bus, pathOf.get(r.id)?.frameBits, calculation(r), calculation(r.candidate)]);
+    const path = pathOf.get(r.id);
+    const key = JSON.stringify([r.receiver, r.bus, path && transmissionText(path), calculation(r), calculation(r.candidate)]);
     const group = groups.get(key);
     if (group) group.push(r);
     else groups.set(key, [r]);
@@ -361,7 +362,7 @@ function explain(rows: Row[], pathOf: Map<string, TimingPath>, every: boolean): 
       const path = pathOf.get(g[0].id);
       return {
         id: `E${i + 1}`, receiver: g[0].receiver, bus: g[0].bus, frames: [...new Set(g.map((r) => r.frame))], current: figuresOf(g[0]), candidate: g[0].candidate,
-        frameBits: path?.frameBits, bitRate: path?.bus.bitRate, rows: g.map((r) => r.key),
+        transmission: path && transmissionText(path), rows: g.map((r) => r.key),
       };
     });
 }
@@ -499,7 +500,7 @@ export function buildReport(input: ReportInput): { report: Report } | { problem:
   const buses = usedBuses.map((name): BusRow => {
     const bus = busByName(p, name)!;
     const basis = [...new Set(everyRow.filter((r) => r.bus === name).map((r) => r.busBasis))].join(' ') || 'No timed path.';
-    if (bus.protocol === 'Analog') return { bus: name, protocol: bus.protocol, over: false, basis };
+    if (carriesChannels(bus)) return { bus: name, protocol: bus.protocol, over: false, basis };
     const load = busLoad(p, bus);
     return {
       bus: name, protocol: bus.protocol, loadPct: load.pct, ceilingPct: bus.loadLimitPct, over: load.over || load.pct >= 100, assumption: [load.understated && `${load.understated}, so the load is understated.`, loadAssumption(bus)].filter(Boolean).join(' ') || undefined,

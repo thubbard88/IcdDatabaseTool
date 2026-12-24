@@ -3,6 +3,7 @@ import { endKind, unitOf } from './analog';
 import { channelsOf } from './analogPolicy';
 import { attachDevice, busNameProblem, detachDevice, diagramFor } from './busEdit';
 import { nameAdvice } from './codeNames';
+import { carriesChannels } from './protocols';
 import { busByName, messageById, publishersOf, signalById, subscribersOf } from './routing';
 import { channelIds, keepRemoved, nextId } from './usedIds';
 
@@ -309,7 +310,8 @@ export function removeChannel(p: Project, channelId: string): Project {
 
 /** Takes a link with no channels off its LRUs and out of the project. Pins that name it are left for the checks to point out. */
 export function removeAnalogLink(p: Project, name: string): Project {
-  if (busByName(p, name)?.protocol !== 'Analog' || p.realizations.some((r) => r.bus === name && !r.example)) return p;
+  const bus = busByName(p, name);
+  if (!bus || !carriesChannels(bus) || p.realizations.some((r) => r.bus === name && !r.example)) return p;
   const off = p.devices.reduce((q, d) => detachDevice(q, name, d.id), p);
   return keepRemoved(p, { ...off, buses: off.buses.filter((b) => b.name !== name), realizations: off.realizations.filter((r) => r.bus !== name) });
 }

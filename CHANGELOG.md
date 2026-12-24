@@ -2,6 +2,9 @@
 
 ## Not released yet
 
+- CAN FD and FlexRay are protocols of their own, with load, delay, frame sizes, Checks and generated headers. A CAN bus with the variant CAN FD becomes a CAN FD bus when the folder is opened. Fill in its data bit rate on Buses: load and delay are not worked out without it. **Versions up to 0.0.17 refuse a folder with a CAN FD or FlexRay bus.**
+- Auto-assign fills CAN FD frames up to 64 bytes.
+- The rules of each protocol are in one place, so adding one no longer means changes all over the program.
 - A name that the header generator refuses, such as `Probe Health` or `2nd`, is refused where it is typed, with one to use instead. That includes every keyword of C and C++, and the names of analog channels. Names a project holds already are listed in Checks and can still be edited around.
 - Checks reports a signal whose minimum is above its maximum.
 - The last step of New signal no longer lists something as newly not judged when it was not judged before either.

@@ -10,6 +10,7 @@ import { timingPaths } from '../src/webview/lib/timing';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { whatIfFaster } from '../src/webview/lib/timingWhatIf';
 import { sampleProject } from '../src/webview/model/sample';
+import { migrateCanFd } from '../src/webview/lib/protocols/migrateCanFd';
 import type { Bus, CodeField, Frame, Layout, Port, Project, Realization, Signal } from '../src/webview/model/types';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 
@@ -176,7 +177,7 @@ describe('payload and bounds (#7)', () => {
     p.realizations.find((r) => r.id === 'ICD-PHY-0303')!.frames[0].payloadBytes = 9;
     expect(runChecks(p).findings.find((x) => x.item === 'ICD-PHY-0303 on CAN-A' && x.level === 'Error')!.text).toMatch(/9 bytes, but Classic CAN carries at most 8/);
     expect(boundsProblems(can, f({ payloadBytes: 8 }))).toEqual([]);
-    const fd = { ...can, settings: can.settings.map(([k, v]) => [k, k === 'Variant' ? 'CAN FD' : v]) as Bus['settings'] };
+    const fd = migrateCanFd({ ...can, settings: can.settings.map(([k, v]) => [k, k === 'Variant' ? 'CAN FD' : v]) as Bus['settings'] });
     expect(boundsProblems(fd, f({ payloadBytes: 12 }))).toEqual([]);
     expect(boundsProblems(fd, f({ payloadBytes: 9 }))[0]).toMatch(/not a CAN FD length/);
   });
