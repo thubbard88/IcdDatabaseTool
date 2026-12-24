@@ -52,4 +52,18 @@ describe('side bar provider', () => {
     await sidebar.show('not-there');
     expect(reveal).toHaveBeenCalledTimes(2);
   });
+
+  it('selects an item that was never opened, without taking the focus, and nothing when there is none', async () => {
+    const { sidebar, reveal } = make();
+    const can = sampleProject().buses.find((b) => b.name === 'CAN-A')!;
+    await sidebar.select(`buses/bus:${can.id}/msg:ICD-MSG-0142`);
+    expect(reveal).toHaveBeenCalledTimes(1);
+    const [node, how] = reveal.mock.calls[0] as unknown as [{ id: string; label: string }, object];
+    expect(node.label).toBe('AirData_Status');
+    expect(how).toEqual({ select: true, focus: false, expand: false });
+    expect(sidebar.getParent(node as never)!.label).toBe('CAN-A');
+    await sidebar.select('signals/sig:ICD-SIG-0000');
+    await sidebar.select('nowhere');
+    expect(reveal).toHaveBeenCalledTimes(1);
+  });
 });

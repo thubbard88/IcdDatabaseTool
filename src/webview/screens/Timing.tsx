@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
 import { AnalogPathRows } from '../components/analog/AnalogPathRows';
@@ -54,7 +54,9 @@ function TimingScreen({ param, target }: ScreenProps) {
   const { project } = useProject();
   const [mode, setMode] = useState<Mode>('wait');
   const full = mode === 'wait';
-  const [reporting, setReporting] = useState(false);
+  const [reporting, setReporting] = useState(target?.show === 'report');
+  // Asked for again after it was closed.
+  useEffect(() => { if (target?.show === 'report') setReporting(true); }, [target]);
   /** What is being tried in the lab, for the report to compare. */
   const [trial, setTrial] = useState<Trial>();
   const paths = pathsOf(project);

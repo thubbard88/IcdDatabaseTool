@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { RichText } from '../components/RichText';
+import { useArrival } from '../components/useArrival';
 import { Page, PageHead, Panel, Stat } from '../components/ui';
 import { REQUIREMENT_FORMULAS, projectRequirements, repeatedIds, requirementsCsv, type RequirementFormula, type SignalRequirement } from '../lib/requirements';
 import { Go } from '../lib/router';
@@ -46,7 +47,9 @@ function FormulaRows({ title, rows }: { title: string; rows: RequirementFormula[
 }
 
 /** Every generated requirement, filtered by signal, level, completeness and text. */
-export function Requirements({ param }: ScreenProps) {
+export function Requirements({ param, target }: ScreenProps) {
+  const wanted = target?.requirement;
+  const row = useArrival<HTMLTableRowElement>(target, wanted !== undefined);
   const { project } = useProject();
   const all = useMemo(() => projectRequirements(project), [project]);
   const repeated = useMemo(() => repeatedIds(all), [all]);
@@ -59,6 +62,13 @@ export function Requirements({ param }: ScreenProps) {
   const [level, setLevel] = useState<Level>('all');
   const [status, setStatus] = useState<Status>('all');
   const [search, setSearch] = useState('');
+
+  // A link to one requirement clears what could hide it.
+  const [followed, setFollowed] = useState(target);
+  if (followed !== target) {
+    setFollowed(target);
+    if (wanted !== undefined) { setLevel('all'); setStatus('all'); setSearch(''); setSignal(param && project.signals.some((s) => s.id === param) ? param : 'all'); }
+  }
 
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = all.filter((r) =>
@@ -89,6 +99,8 @@ export function Requirements({ param }: ScreenProps) {
           {repeated.length === 1 ? '1 ID is' : `${repeated.length} IDs are`} used by more than one requirement, for example {repeated[0]}. Give the signals or other records that share a number different IDs before you export.
         </p>
       )}
+
+      {wanted !== undefined && !all.some((r) => r.id === wanted) && <p className="callout warn" role="status">{wanted} is not among the generated requirements any more.</p>}
 
       <div className="row" style={{ gap: 28 }}>
         <Stat label="Requirements" value={String(all.length)} />
@@ -157,7 +169,7 @@ export function Requirements({ param }: ScreenProps) {
                   </th>
                 </tr>
                 {g.rows.map((r) => (
-                  <tr key={r.id}>
+                  <tr key={r.id} {...(r.id === wanted ? { ref: row, className: 'selected', tabIndex: -1 } : {})}>
                     <th scope="row"><span className="mono" style={{ whiteSpace: 'nowrap' }}>{r.id}</span></th>
                     <td>{r.level}</td>
                     <td>{r.text.includes('$') ? <RichText source={r.text} /> : r.text}{r.tbd && <div className="warn">Incomplete: contains [TBD]</div>}</td>
