@@ -75,8 +75,8 @@ it.each([
   fireEvent.click(way(panel, name).getByRole('link'));
   expect(title()).toMatch(new RegExp(to, 'i'));
   if (name === 'Latency report') expect(screen.getByRole('button', { name: 'Save PDF' })).toBeTruthy();
-  if (/Software/.test(name)) expect(document.activeElement!.textContent).toContain('Bulk edit');
-  if (/MATLAB/.test(name)) expect(document.activeElement!.textContent).toContain('MATLAB and Simulink');
+  if (/Software/.test(name)) expect(document.activeElement!.textContent).toMatch(/^Bulk edit/);
+  if (/MATLAB/.test(name)) expect(document.activeElement!.textContent).toMatch(/^MATLAB and Simulink/);
 });
 
 /** Where files are written, and the entry of the page for it. A new place has to be put on the page and here. */
