@@ -1,0 +1,69 @@
+import type { StoredProject } from '../../storage/storedProject';
+import { revisionSum, type AnyRevision } from './instances/edit';
+import type { InstanceDesign } from './instances/types';
+import { canonical, checksum } from './sha256';
+
+/**
+ * Parts are numbered within their record: the revisions, encodings, frames, inputs and outputs of a definition or an
+ * interface, and the frames of a transmission. So two people who each add one to the same record give it the same ID.
+ * When their work is combined, ours gets the next free one, everywhere it is written, and both are kept.
+ */
+const PART = /(?<![\w-])ICD-(?:(?:DEF|IFC)-[\w.]+(?:-[REOIF]\d+)+|PHY-[\w.]+-F\d+)(?![\w-])/g;
+const idsIn = (text: string) => new Set([...text.matchAll(PART)].map((m) => m[0]));
+
+/** What each part says, by ID. One that is in several revisions can say several things. */
+function partsOf(...designs: InstanceDesign[]): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  const add = (x: { id: string }) => out.set(x.id, (out.get(x.id) ?? new Set()).add(canonical(x)));
+  for (const d of designs) {
+    for (const r of d.definitions.flatMap((x) => x.revisions)) { add(r); for (const e of r.encodings) { add(e); e.frames.forEach(add); } }
+    for (const r of d.interfaces.flatMap((x) => x.revisions)) { add(r); r.outputs.forEach(add); r.inputs.forEach(add); }
+    for (const r of d.realizations) r.frames.forEach(add);
+  }
+  return out;
+}
+const alike = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((x) => b.has(x));
+
+/** `local`, with other IDs for the parts it added where `disk` gave the same ones to something else. The same project when there is nothing to change. */
+export function withFreeParts(base: StoredProject, local: StoredProject, disk: StoredProject): { project: StoredProject; notes: string[] } {
+  // Quick to rule out: what is not touched on both sides is the same object, or reads the same.
+  const old = partsOf(base, base.committed);
+  const added = (p: StoredProject) => new Map([...partsOf(p, p.committed)].filter(([id]) => !old.has(id)));
+  const theirs = added(disk);
+  if (!theirs.size || ![...added(local).keys()].some((id) => theirs.has(id))) return { project: local, notes: [] };
+
+  const known = idsIn(JSON.stringify(base));
+  const taken = new Set([base, local, disk].flatMap((p) => [...idsIn(JSON.stringify(p))]));
+  let project = local;
+  const notes: string[] = [];
+  // Giving one another ID changes whatever names it, so that this may no longer be what the other person has.
+  for (;;) {
+    const clash = [...added(project)].filter(([id, says]) => !known.has(id) && theirs.has(id) && !alike(says, theirs.get(id)!)).map(([id]) => id)
+      // What is within another goes along with it.
+      .sort((a, b) => a.length - b.length)[0];
+    if (clash === undefined) break;
+    const [, start] = /^(.*?)\d+$/.exec(clash)!;
+    let n = 1;
+    while (taken.has(`${start}${n}`)) n += 1;
+    const to = `${start}${n}`;
+    taken.add(to);
+    const text = JSON.stringify(project).replace(new RegExp(`(?<![\\w-])${clash.replace(/\./g, '\\.')}(?![\\w])`, 'g'), to);
+    for (const id of idsIn(text)) taken.add(id);
+    project = JSON.parse(text) as StoredProject;
+  }
+  if (project === local) return { project, notes };
+  const valid = new Set([local, local.committed].flatMap((d) => [...d.definitions, ...d.interfaces].flatMap((x) => (x.revisions as AnyRevision[]).flatMap((r) => (r.released?.checksum === revisionSum(r) ? [r.released.checksum] : [])))));
+  // The checksum of a release covers the IDs. It stands in the commits as well.
+  const sums = new Map([project, project.committed].flatMap((d) => [...d.definitions, ...d.interfaces].flatMap((x) => x.revisions as AnyRevision[])).flatMap((r) => {
+    const sum = r.released && revisionSum(r);
+    return sum === undefined || sum === r.released!.checksum || !valid.has(r.released!.checksum) ? [] : [[r.released!.checksum, sum] as const];
+  }));
+  if (sums.size) project = JSON.parse(JSON.stringify(project).replace(/(?<=")[0-9a-f]{64}(?=")/g, (x) => sums.get(x) ?? x)) as StoredProject;
+  const baselines = project.baselines.map((b, i) => {
+    if (canonical(b) === canonical(local.baselines[i]) || !b.snapshot) return local.baselines[i];
+    const sum = checksum(b.snapshot);
+    notes.push(`Your release ${b.label}, which is not stored yet, has a new checksum, because a part of a definition in it has another ID now.`);
+    return { ...b, checksum: sum, ...(b.id && b.checksum ? { id: b.id.replace(b.checksum.slice(0, 12), sum.slice(0, 12)) } : {}) };
+  });
+  return { project: { ...project, baselines }, notes };
+}

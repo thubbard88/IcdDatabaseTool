@@ -163,15 +163,17 @@ const within = (a: string[], b: string[]) => a.length <= b.length && a.every((x,
  * both kept. Where both sides changed the same value differently, `choose`
  * decides; until every conflict has an answer the merge is not complete.
  * Two versions of a project are combined with `mergeProjects` in commits.ts,
- * which knows that commit records are all kept.
+ * which knows that commit records are all kept. `whole` names values of which nobody can take half: where both sides
+ * changed something in one, it is one conflict.
  */
-export function merge<T>(base: T, local: T, disk: T, choose: Record<string, 'local' | 'disk'> = {}): { merged: T; conflicts: Conflict[] } {
+export function merge<T>(base: T, local: T, disk: T, choose: Record<string, 'local' | 'disk'> = {}, whole: string[][] = []): { merged: T; conflicts: Conflict[] } {
   const mine = diff(base, local);
   const theirs = diff(base, disk);
   const conflicts: Conflict[] = [];
   const keep: Change[] = [];
   for (const m of mine) {
-    const hit = theirs.filter((t) => within(m.path, t.path) || within(t.path, m.path));
+    const unit = whole.find((w) => within(w, m.path) && theirs.some((t) => within(w, t.path)));
+    const hit = unit ? [{ path: unit }] : theirs.filter((t) => within(m.path, t.path) || within(t.path, m.path));
     if (hit.length === 0) {
       keep.push(m);
       continue;
