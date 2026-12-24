@@ -1,19 +1,17 @@
-import { useState, type ReactNode } from 'react';
-import { allReceivers, freshId, publisherOf } from '../../lib/addSignal';
+import { useState } from 'react';
+import { allReceivers, publisherOf } from '../../lib/addSignal';
 import type { Draft } from '../../lib/addSignalFrames';
 import type { RouteCheck, SetupTarget } from '../../lib/addSignalRoutes';
-import { editProblem, portKey, sameType, typeEvidence, wireProblem, withStaged, type StagedEdit } from '../../lib/guided/hardware';
+import { editProblem, portKey, sameType, wireProblem, withStaged, type StagedEdit } from '../../lib/guided/hardware';
 import { addBus, isBusProtocol, suggestBusName } from '../../lib/busEdit';
 import { busProtocols, defaultsOf, portFits, valueOf } from '../../lib/protocols';
-import { fillFromWiring, rateSetting, typeFromDevice, typeImpact } from '../../lib/interfaces';
-import { endpointsOf, portLabel, typeOf } from '../../lib/ports';
+import { rateSetting } from '../../lib/interfaces';
+import { endpointsOf, portLabel } from '../../lib/ports';
 import { busByName, deviceById, list } from '../../lib/routing';
-import { samplingMethods } from '../../lib/sampling';
-import type { DeviceType, Project } from '../../model/types';
-import { PortTable, readType, rowOf, type Row } from '../interfaces/PortTable';
-import { RouteChanges } from '../interfaces/RouteChanges';
+import type { Project } from '../../model/types';
 import { Panel } from '../ui';
-import { Check, Pick, Text } from '../guided/fields';
+import { Pick, Text } from '../guided/fields';
+import { Form, LruSetup, problemsIn } from '../guided/LruSetup';
 
 /** One missing definition, completed inside the draft. Nothing is kept until it is staged. */
 
@@ -31,121 +29,9 @@ export function Setup(props: Props) {
   // Judged in the hardware as staged so far, which is what the new edits will be applied to.
   const hardware = withStaged(props.base, props.draft.staged).project;
   const t = props.target;
-  if (t.screen === 'lru') return <LruSetup {...props} device={t.device} hardware={hardware} />;
+  if (t.screen === 'lru') return <LruSetup device={t.device} hardware={hardware} receives={allReceivers(props.base, props.draft).includes(t.device)} onStage={props.onStage} onBack={props.onBack} />;
   if (t.screen === 'connect') return <ConnectSetup {...props} receiver={t.receiver} />;
   return t.bus ? <RateSetup {...props} bus={t.bus} hardware={hardware} /> : <BusSetup {...props} receiver={t.receiver} hardware={hardware} />;
-}
-
-function Form({ label, problems, tried, onSubmit, onBack, children }: { label: string; problems: string[]; tried: boolean; onSubmit: () => void; onBack: () => void; children: ReactNode }) {
-  return (
-    <form aria-label={label} className="stack" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
-      {children}
-      {tried && problems.length > 0 && <div className="callout error" role="alert">{problems.map((x) => <p key={x}>{x}</p>)}</div>}
-      <div className="row">
-        <button type="submit" className="btn primary">Stage and return</button>
-        <button type="button" className="btn" onClick={onBack}>Back without staging</button>
-        <span className="as-hint">Staging changes this draft, not the project.</span>
-      </div>
-    </form>
-  );
-}
-
-const problemsIn = (p: Project, edits: StagedEdit[]): string[] => withStaged(p, edits).problems.map((x) => x.text);
-
-const NEW = '+';
-
-function LruSetup({ base, draft, device, hardware, onStage, onBack }: Props & { device: string; hardware: Project }) {
-  const d = deviceById(hardware, device);
-  const current = d && typeOf(hardware, d);
-  const types = hardware.deviceTypes ?? [];
-  const newId = freshId(hardware, 'deviceTypes');
-  // A new type for an LRU that is wired already starts from its ports, for someone to confirm.
-  const started = (): DeviceType => (d ? { ...fillFromWiring(hardware, typeFromDevice(hardware, d).type, [d]), id: newId } : { id: newId, name: '', ports: [] });
-  const start = current ?? started();
-  const [title, setTitle] = useState('');
-  const [typeId, setTypeId] = useState(current?.id ?? (d ? NEW : ''));
-  const [head, setHead] = useState<DeviceType>(start);
-  const [rows, setRows] = useState<Row[]>(() => start.ports.map((x) => rowOf(x, !!current)));
-  const [editing, setEditing] = useState(!!current);
-  const [accepted, setAccepted] = useState<string>();
-  const [rate, setRate] = useState(d?.sampling?.rateHz === undefined ? '' : String(d.sampling.rateHz));
-  const [method, setMethod] = useState(d?.sampling?.method ?? '');
-  const [tried, setTried] = useState(false);
-
-  const load = (t: DeviceType, stored: boolean) => { setHead(t); setRows(t.ports.map((x) => rowOf(x, stored))); setAccepted(undefined); };
-  const pick = (id: string) => {
-    setTypeId(id);
-    setEditing(false);
-    const t = types.find((x) => x.id === id);
-    if (id === NEW) load(started(), false);
-    else if (t) load(t, true);
-  };
-  const isNew = typeId === NEW;
-  const shown = isNew || (editing && !!typeId);
-  const { type, problems: typed } = readType(head, rows);
-  const before = types.find((t) => t.id === type.id);
-  const changed = shown && JSON.stringify(before) !== JSON.stringify(type);
-  const evidence = changed && !typed.length ? typeEvidence(hardware, type) : undefined;
-  const receives = allReceivers(base, draft).includes(device);
-  const hz = rate.trim() ? Number(rate) : undefined;
-  const sampled = receives && (hz !== d?.sampling?.rateHz || method !== (d?.sampling?.method ?? ''));
-  const chosen = isNew ? type.id : typeId;
-
-  const edits: StagedEdit[] = [
-    ...(changed ? [{ kind: 'type' as const, type, ...(accepted ? { accepted } : {}) }] : []),
-    ...(!d ? [{ kind: 'device' as const, id: device, title, typeId: chosen }] : current?.id !== chosen ? [{ kind: 'install' as const, device, typeId: chosen }] : []),
-    ...(sampled ? [{ kind: 'sampling' as const, device, ...(hz === undefined ? {} : { rateHz: hz }), method }] : []),
-  ];
-  const own = [
-    ...(typeId ? [] : ['Choose an LRU type, or define a new one.']),
-    ...(shown ? typed : []),
-    ...(receives && rate.trim() && !(hz! > 0) ? ['The read rate must be a number above zero.'] : []),
-  ];
-  const problems = own.length ? own : edits.length ? problemsIn(hardware, edits) : ['Nothing has been changed.'];
-  const others = current && !isNew ? sameType(hardware, device) : [];
-  const impact = evidence ? typeImpact(hardware, type) : undefined;
-  const headField = (key: 'name' | 'manufacturer' | 'partNumber' | 'revision', label: string) => (
-    <Text field={`type-${key}`} label={label} value={head[key] ?? ''} problems={[]} onChange={(v) => { setAccepted(undefined); setHead({ ...head, [key]: v }); }} />
-  );
-  return (
-    <Panel title={d ? `Hardware of ${device}` : `Install ${device}`} note={d ? d.title : 'Not in the project yet'}>
-      <Form label={`Set up ${device}`} problems={problems} tried={tried} onBack={onBack} onSubmit={() => (problems.length ? setTried(true) : onStage(edits))}>
-        <div className="as-form">
-          {!d && <Text field="lru-title" label="What it is" value={title} onChange={setTitle} problems={[]} hint="For example: flight control computer, channel B" />}
-          <Pick field="lru-type" label="LRU type" value={typeId} onChange={pick} problems={[]} hint={d && isNew ? 'Started from the ports wired today. Confirm each one.' : undefined}>
-            <option value="">Choose a type</option>
-            {types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.revision ? `, revision ${t.revision}` : ''}</option>)}
-            <option value={NEW}>New type</option>
-          </Pick>
-          {receives && <Text numeric field="lru-rate" label="Reads its inputs at, Hz" value={rate} onChange={setRate} problems={[]} hint="Without it the delay cannot be completed" />}
-          {receives && (
-            <Pick field="lru-method" label="Sampling method" value={method} onChange={setMethod} problems={[]}>
-              <option value="">Not chosen, the default is used</option>
-              {samplingMethods(hardware).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-            </Pick>
-          )}
-        </div>
-        {typeId && !shown && <div><button type="button" className="btn" onClick={() => setEditing(true)}>Change this type</button></div>}
-        {shown && (
-          <section aria-label="LRU type" className="stack">
-            {others.length > 0 && <p className="callout warn">{list(others)} {others.length === 1 ? 'is' : 'are'} the same type. A change here applies to {others.length === 1 ? 'it' : 'them'} too. For hardware that really differs, choose New type and give it its own revision.</p>}
-            <div className="as-form">{headField('name', 'Type name')}{headField('manufacturer', 'Manufacturer')}{headField('partNumber', 'Part number')}{headField('revision', 'Revision')}</div>
-            <PortTable rows={rows} onRows={(next) => { setAccepted(undefined); setRows(next); }} />
-            <div><button type="button" className="btn" onClick={() => { setAccepted(undefined); setRows([...rows, rowOf({ id: '', protocol: 'CAN' }, false)]); }}>Add port</button></div>
-          </section>
-        )}
-        {impact && (
-          <div className="callout" role="group" aria-label="Effect of the change" style={{ fontSize: 13 }}>
-            {impact.removed.length > 0 && <p className="warn">Removes {list(impact.removed)}.</p>}
-            <p>Installations of this type:</p>
-            <ul className="as-list">{impact.installations.map((x) => <li key={x.device}><strong>{x.device}</strong>: {x.notes.length ? x.notes.join(' ') : 'its wiring still fits.'}</li>)}</ul>
-            <RouteChanges changes={impact.routes} />
-            <Check field="type-accepted" checked={accepted === evidence} onChange={(on) => setAccepted(on ? evidence : undefined)}>I have reviewed what this does to every installation</Check>
-          </div>
-        )}
-      </Form>
-    </Panel>
-  );
 }
 
 function ConnectSetup({ check, receiver, onStage, onBack }: Props & { receiver: string }) {
