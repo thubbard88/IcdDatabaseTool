@@ -1,4 +1,5 @@
 import type { Project, Signal } from '../model/types';
+import { orderClause } from './byteOrder';
 import { codeSpan } from './encoding';
 import { frameName } from './frames';
 import { position } from './layout';
@@ -153,7 +154,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     const label = i.frame && i.bus.protocol === 'ARINC 429' ? frameName(i.bus, i.frame) : '';
     const frame = label ? `${i.bus.protocol} ${label}` : i.frame?.label && i.bus.protocol !== 'ARINC 429' ? `${i.frame.label} of ${i.message.name} (${i.realization.id})` : `the ${i.message.name} frame (${i.realization.id})`;
     llr('010', sender, `${sender} shall transmit ${s.name} on ${i.bus.name} in ${frame} at a rate of ${i.sentHz ?? TBD} Hz.`, [provide, hlr('050'), hlr('060')], 'Test');
-    llr('020', sender, `${sender} shall place ${s.name} in ${bits?.where ?? TBD} of ${frame}, occupying ${bits?.count ?? TBD} bits.`, [provide], 'Test');
+    llr('020', sender, `${sender} shall place ${s.name} in ${bits?.where ?? TBD} of ${frame}${orderClause(i)}, occupying ${bits?.count ?? TBD} bits.`, [provide], 'Test');
     if (s.type === 'float' || s.type === 'uint') {
       const scale = scalingOf(s, i);
       llr('030', sender,
@@ -265,7 +266,7 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     template: '<publisher> shall transmit <signal> on <bus> in <frame> at a rate of <frame rate> Hz.',
     source: 'Realization: bus, frame or label, and its transmit rate' },
   { level: 'LLR', id: 'LLR-nnnn-BUS-020', kind: 'Position', per: 'message and bus the signal is on', verification: 'Test',
-    template: '<publisher> shall place <signal> in <bit position> of <frame>, occupying <length> bits.',
+    template: '<publisher> shall place <signal> in <bit position> of <frame>, occupying <length> bits. | <publisher> shall place <signal> in <bit position> of <frame>, <byte order>, occupying <length> bits.',
     source: 'Layout: the bits that generated code reads for the signal, including any sign bit' },
   { level: 'LLR', id: 'LLR-nnnn-BUS-030', kind: 'Encoding', per: 'message and bus, for a numeric signal', verification: 'Test',
     template: '<publisher> shall encode <signal> as a raw value of type <raw type> such that the engineering value equals the raw value multiplied by the scale, plus the offset, where the scaling is <scale and offset>.',

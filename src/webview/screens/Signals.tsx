@@ -321,6 +321,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 ['Max latency', num(s.latencyMs, 'ms') ?? '—'],
                 ['Bandwidth', num(s.bandwidthHz, 'Hz') ?? '—'],
                 ['Owner', s.owner ?? OWNER_PLACEHOLDER],
+                ...(s.requirements?.length ? [['Requirements', s.requirements.map((r) => [r.id, r.title].filter(Boolean).join(' ')).join(', ')] as [string, ReactNode]] : []),
               ]} />
             </Panel>
             <Panel title="Logical layer">

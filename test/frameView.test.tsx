@@ -83,7 +83,7 @@ describe('frame layout: one selection', () => {
     open();
     expect(pressed()).toEqual([]);
     expect(within(inspector()).getByText(/Nothing selected/)).toBeTruthy();
-    expect(screen.getByLabelText('Frame', { selector: 'dl' }).textContent).toBe('MessageAirData_StatusBusCAN-AFrame ID0x18FRate50 HzPayload8 bytesEncodingIntel byte order, bit 0 is the lowest bit of byte 0');
+    expect(screen.getByLabelText('Frame', { selector: 'dl' }).textContent).toBe('MessageAirData_StatusBusCAN-AFrame ID0x18FRate50 HzPayload8 bytesEncodingBits counted from 0. Byte order: Unknown');
     expect(screen.getByText('59 of 64 bits assigned · 5 spare')).toBeTruthy();
   });
 
