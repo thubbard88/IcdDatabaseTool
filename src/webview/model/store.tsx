@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { keptText, restoreDraft, useDraft, type Place } from '../lib/addSignalSession';
+import { ADD_SIGNAL, keptText, restoreDraft, useDraft, type Place } from '../lib/addSignalSession';
 import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
 import { conflictId, diff, type Conflict } from '../lib/diff';
 import { cleanName, markChanges, withMarks } from '../lib/people';
 import { setBusTypes, withBusTypes } from '../lib/protocols';
-import { href, navigate, parseHash } from '../lib/router';
+import { forgetRecord, href, navigate, parseHash } from '../lib/router';
 import { named, settled, stored as inStoredForm } from '../../storage/names';
 import { numberProblems, refusal } from '../../storage/storable';
 import { host, onHostMessage } from './host';
@@ -171,6 +171,9 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         if (!s || m.reason === 'load') {
           setNotice(undefined);
           setReview({ unchecked: [] });
+          // Here and not once it is drawn, so that a link that comes right after is not lost with it.
+          const same = m.folder !== undefined && m.folder === place.current.folder;
+          if (s) forgetRecord((r) => same || r.param === ADD_SIGNAL);
           place.current = { opening: {}, folder: m.folder };
           setOpening(place.current.opening);
           put(fresh(loaded, { session: m.session, base: m.revision }));
