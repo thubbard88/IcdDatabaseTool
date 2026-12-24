@@ -210,6 +210,7 @@ try {
   await click('header a, nav a', 'Signals');
   await until('the row of the airspeed', () => ui(`const cell = d.querySelector('[data-record="ICD-SIG-0611"] td'); if (cell) cell.click(); return !!cell`));
   await until('its properties', () => ui(`return d.querySelector('.inspector:not([hidden]) h2')?.textContent === '[Calibrated Airspeed]'`));
+  await until('its heading below the bars', () => ui(`return d.querySelector('.inspector-head').getBoundingClientRect().top >= d.querySelector('.place-bar').getBoundingClientRect().bottom - 1`));
   await shot('0-properties');
   await click('.inspector a', 'ADC-1');
   await click('button', 'Go back');
