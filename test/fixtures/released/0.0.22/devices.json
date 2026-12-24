@@ -1,0 +1,164 @@
+[
+  {
+    "id": "ICD-DEV-0001",
+    "name": "ADC-1",
+    "code": "ADC-1",
+    "title": "Air data computer",
+    "diagram": {
+      "x": 160,
+      "y": 216
+    },
+    "ports": [
+      {
+        "name": "CAN1",
+        "bus": "ICD-BUS-0001"
+      },
+      {
+        "name": "A429 TX3",
+        "bus": "ICD-BUS-0002",
+        "role": "Transmitter"
+      }
+    ]
+  },
+  {
+    "id": "ICD-DEV-0004",
+    "name": "FCC-A",
+    "code": "FCC-A",
+    "title": "Flight control, ch. A",
+    "diagram": {
+      "x": 480,
+      "y": 216
+    },
+    "ports": [
+      {
+        "name": "CAN1",
+        "bus": "ICD-BUS-0001"
+      },
+      {
+        "name": "DISC OUT",
+        "bus": "ICD-BUS-0005"
+      },
+      {
+        "name": "AOUT1",
+        "bus": "ICD-BUS-0007",
+        "role": "Transmitter"
+      }
+    ],
+    "sampling": {
+      "method": "zoh",
+      "rateHz": 50
+    }
+  },
+  {
+    "id": "ICD-DEV-0005",
+    "name": "FCC-B",
+    "code": "FCC-B",
+    "title": "Flight control, ch. B",
+    "diagram": {
+      "x": 800,
+      "y": 216
+    },
+    "ports": [
+      {
+        "name": "CAN1",
+        "bus": "ICD-BUS-0001"
+      },
+      {
+        "name": "DISC IN",
+        "bus": "ICD-BUS-0005"
+      }
+    ]
+  },
+  {
+    "id": "ICD-DEV-0003",
+    "name": "EICAS",
+    "code": "EICAS",
+    "title": "Crew alerting",
+    "diagram": {
+      "x": 1176,
+      "y": 216
+    },
+    "ports": [
+      {
+        "name": "A429 RX1",
+        "bus": "ICD-BUS-0002",
+        "role": "Receiver"
+      },
+      {
+        "name": "ETH2",
+        "bus": "ICD-BUS-0003"
+      }
+    ],
+    "sampling": {
+      "method": "zoh",
+      "rateHz": 50
+    }
+  },
+  {
+    "id": "ICD-DEV-0002",
+    "name": "DCU",
+    "code": "DCU",
+    "title": "Data concentrator",
+    "diagram": {
+      "x": 480,
+      "y": 488
+    },
+    "ports": [
+      {
+        "name": "CAN2",
+        "bus": "ICD-BUS-0001"
+      },
+      {
+        "name": "ETH1",
+        "bus": "ICD-BUS-0003"
+      },
+      {
+        "name": "SER1",
+        "bus": "ICD-BUS-0004"
+      },
+      {
+        "name": "AIN3",
+        "bus": "ICD-BUS-0006",
+        "role": "Receiver"
+      }
+    ],
+    "sampling": {
+      "method": "zoh",
+      "rateHz": 200
+    }
+  },
+  {
+    "id": "ICD-DEV-0007",
+    "name": "SPT-L",
+    "code": "SPT-L",
+    "title": "Left surface transducer",
+    "diagram": {
+      "x": 800,
+      "y": 488
+    },
+    "ports": [
+      {
+        "name": "OUT",
+        "bus": "ICD-BUS-0006",
+        "role": "Transmitter"
+      }
+    ]
+  },
+  {
+    "id": "ICD-DEV-0006",
+    "name": "PTA",
+    "code": "PTA",
+    "title": "Pitch trim actuator",
+    "diagram": {
+      "x": 480,
+      "y": -40
+    },
+    "ports": [
+      {
+        "name": "CMD",
+        "bus": "ICD-BUS-0007",
+        "role": "Receiver"
+      }
+    ]
+  }
+]

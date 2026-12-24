@@ -1,0 +1,43 @@
+name: Positron
+# Started by hand only: downloading Positron means accepting its licence agreement and privacy policy, which a person has to do.
+#   https://github.com/posit-dev/positron?tab=License-1-ov-file and https://posit.co/about/privacy-policy/
+# No check of a pull request depends on it.
+on:
+  workflow_dispatch:
+    inputs:
+      accept:
+        description: I have read and accept the licence agreement and the privacy policy of Positron
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: inputs.accept
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run package
+      - name: Download the current release and check it against the checksum of its maker
+        run: |
+          curl -fsSL https://cdn.posit.co/positron/releases/deb/x86_64/releases.json -o "$RUNNER_TEMP/release.json"
+          jq '{version, codeoss_version, url}' "$RUNNER_TEMP/release.json"
+          curl -fsSL "$(jq -r .url "$RUNNER_TEMP/release.json")" -o "$RUNNER_TEMP/positron.deb"
+          echo "$(jq -r .sha256hash "$RUNNER_TEMP/release.json")  $RUNNER_TEMP/positron.deb" | sha256sum --check
+          dpkg-deb -x "$RUNNER_TEMP/positron.deb" "$RUNNER_TEMP/positron"
+      - run: xvfb-run -a npm run smoke -- "$RUNNER_TEMP/positron/usr/share/positron/positron" "$(ls "$PWD"/*.vsix)" "$RUNNER_TEMP/smoke"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screenshots-positron
+          path: ${{ runner.temp }}/smoke/*.png
+          if-no-files-found: warn
