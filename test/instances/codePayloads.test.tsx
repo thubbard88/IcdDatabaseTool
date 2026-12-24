@@ -153,7 +153,7 @@ it('a signal that takes the place of another has an enumeration of its own', () 
   let d = done(reviseFrom(s.d, s.definition, '1.3', s.newId));
   const next = d.definitions[0].revisions[1];
   const old = d.signals.find((x) => x.enumValues?.length)!;
-  const signal = { ...structuredClone(old), id: 'ICD-SIG-9001', enumValues: [...old.enumValues!, { value: 7, name: 'STANDBY' }] };
+  const signal = { ...structuredClone(old), id: 'ICD-SIG-9001', enumValues: [...old.enumValues!, { value: 7, name: 'STANDBY', meaning: 'Standby' }] };
   d.signals.push(signal);
   Object.assign(next, JSON.parse(JSON.stringify(next).replaceAll(old.id, signal.id)));
   d.messages[1].definition = next.id;
