@@ -25,7 +25,7 @@ import { AnalogImplementation } from '../components/analog/AnalogImplementation'
 import { AnalogTerms } from '../components/analog/AnalogDelayDetail';
 import { DelayTable } from '../components/DelayTable';
 import { receiverDelays } from '../lib/endToEndDelay';
-import { analogOf, pathsOf } from '../lib/shared';
+import { analogOf, pathsOf, untimedOf } from '../lib/shared';
 import { marginText, outcomeTone } from '../lib/timing';
 import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
@@ -545,8 +545,10 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
     : impl.rateOk === false ? <span className="error">{impl.sentHz} Hz, slower than the {signal.rateHz} Hz needed</span>
     : signal.rateHz !== undefined && impl.sentHz > signal.rateHz ? `${impl.sentHz} Hz, ${impl.sentHz / signal.rateHz}× the ${signal.rateHz} Hz needed`
     : `${impl.sentHz} Hz`;
+  const { project } = useProject();
   const t = impl.timing;
-  const latency = t && <span className={outcomeTone(t)}>{t.knownMarginMs === undefined ? '' : `${t.status === 'incomplete' ? 'Known part ' : ''}${(t.limitMs! - t.knownMarginMs).toFixed(1)} ms of ${t.limitMs} ms · `}{marginText(t)}</span>;
+  const open = t ? undefined : untimedOf(project).find((x) => x.signal.id === signal.id && x.frame.id === impl.frame?.id)?.reason;
+  const latency = open ? <span className="warn">Not worked out: {open}</span> : t && <span className={outcomeTone(t)}>{t.knownMarginMs === undefined ? '' : `${t.status === 'incomplete' ? 'Known part ' : ''}${(t.limitMs! - t.knownMarginMs).toFixed(1)} ms of ${t.limitMs} ms · `}{marginText(t)}</span>;
 
   return (
     <article className="sig-impl">

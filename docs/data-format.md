@@ -26,6 +26,7 @@ To get a folder to look at, run `npm run sample-data -- <folder>` in this reposi
 ## Reading the tables
 
 - Always write a **required** field. The workbench refuses a folder in which one is missing. The only exceptions are `id` and `code.bytes` of a frame, which older folders may lack. Leave out an optional field that has no value. `null` is not accepted.
+- Keep numbers in the range their description gives. A folder with one outside it, such as a negative `jitterMs`, still opens so that it can be corrected. Checks reports it as an error, and no delay that rests on it is worked out.
 - "text" may be empty unless the table says otherwise. IDs and other keys must not be empty.
 - A number is an ordinary JSON number, never text. Rates are in Hz, delays in ms and bit rates in bit/s.
 - Lists keep their order, and the screens show it.
@@ -183,12 +184,12 @@ A way for a device to turn received samples into the value it uses.
 | `label` | text | yes | Name on screen |
 | `summary` | text | yes | What it does, in a sentence |
 | `delay` | object | yes | Delay it adds, in sample periods |
-| `delay.nominal` | number | yes | Usual delay |
-| `delay.worst` | number | yes | Largest delay |
+| `delay.nominal` | number | yes | Usual delay. Zero or more |
+| `delay.worst` | number | yes | Largest delay. No smaller than `delay.nominal` |
 | `error` | object | yes | Error in the value. For order 1 it is factor × `maxRate` of the signal × sample period in seconds. For order 2 it is factor × b × sample period², where b is how sharply the signal can bend: 2π × bandwidth × `maxRate`, or (2π × bandwidth)² × half the range if that is less |
 | `error.order` | 1 or 2 | yes | 1 for a method that holds a value, 2 for one that draws a line through the samples |
-| `error.nominal` | number | yes | Factor for the average error while the signal changes at its fastest |
-| `error.worst` | number | yes | Factor for the largest error |
+| `error.nominal` | number | yes | Factor for the average error while the signal changes at its fastest. Zero or more |
+| `error.worst` | number | yes | Factor for the largest error. No smaller than `error.nominal` |
 
 ### Device type
 
@@ -230,8 +231,8 @@ A kind of bus the workbench has no rules for, defined by the project. A bus or p
 | `base` | text, not empty | yes | Where its rules come from. `shared`: any device may send. `single-sender`: one sends, the rest receive. `time-triggered`: a schedule decides. `point-to-point`: two devices. Or a protocol, such as `CAN`, whose load, delay, sizes and IDs it then follows |
 | `settings` | list of [bus type settings](#bus-type-setting) | yes | What a new bus of the type starts with. `Bit rate` and `Load limit` are always there on a bus. With a protocol as `base`, its settings are too, and the speed has the name it has there |
 | `maxPayloadBytes` | number | no | Largest payload of one frame |
-| `overheadBits` | number | no | Bits sent with every frame besides its payload, the gap before the next one included |
-| `bitsPerByte` | number | no | Bits sent for each payload byte: 8, or 10 with a start and a stop bit |
+| `overheadBits` | number | no | Bits sent with every frame besides its payload, the gap before the next one included. Zero or more |
+| `bitsPerByte` | number | no | Bits sent for each payload byte: 8, or 10 with a start and a stop bit. Eight or more |
 | `address` | object | no | How frames are told apart |
 | `address.kind` | `number`, `text` or `none` | yes | `none` means that frames have no ID |
 | `address.noun` | text | no | What the ID is called. "frame ID" without it |
@@ -318,9 +319,9 @@ A list of signals. A signal is what a value means, whatever carries it.
 | `max` | number | no | Upper end of the range |
 | `rateHz` | number | no | Slowest update rate that is acceptable. Above zero |
 | `onChange` | true or false | no | Sent when it changes, not at a rate |
-| `latencyMs` | number | no | Longest acceptable time from publisher to use by a receiver |
+| `latencyMs` | number | no | Longest acceptable time from publisher to use by a receiver. Above zero |
 | `accuracy` | number | no | Largest error allowed at a receiver, plus or minus, in the unit of the signal. Compared with the error budget of an analog channel |
-| `bandwidthHz` | number | no | Highest frequency in the signal that matters. Used to check for aliasing, and for the error that sampling adds where the receiver draws a line through the samples |
+| `bandwidthHz` | number | no | Highest frequency in the signal that matters. Used to check for aliasing, and for the error that sampling adds where the receiver draws a line through the samples. Zero or more |
 | `maxRate` | number | no | Fastest change: the most the value can change in one second, in the unit of the signal. Above zero. Used for the error that sampling adds. Without it no such error is shown |
 | `enumValues` | list of [enum values](#enum-value) | no | For type `enum` |
 | `owner` | text | no | Who decides about it |
@@ -441,7 +442,7 @@ A list of devices. A device is one unit (LRU) that sends or receives.
 | `power.powerUp` | text | no | Time from power on to its first message |
 | `sampling` | object | no | How it samples what it receives |
 | `sampling.method` | text | yes | ID of a sampling method, built in or from `project.json`. Required inside `sampling` |
-| `sampling.rateHz` | number | no | How often it samples. Until it is set, timing results for this device are incomplete |
+| `sampling.rateHz` | number | no | How often it samples. Above zero. Until it is set, timing results for this device are incomplete |
 | `diagram` | object | yes | Where it is on the Topology diagram |
 | `diagram.x` | number | yes | Left edge |
 | `diagram.y` | number | yes | Top edge |
@@ -487,8 +488,8 @@ A list of buses and point-to-point links.
 | `kept` | object | no | A value that an older folder had under `code`, and that meant something else |
 | `protocol` | text, not empty | yes | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay`, `Discrete` or `Analog`, or the `name` of a [bus type](#bus-type) of this project. Any other name is kept, shown as an unknown bus type and listed on the Checks screen. An `Analog` bus is a link that carries voltages or currents: it has no `bitRate`, no `loadLimitPct` and no settings |
 | `kind` | text | yes | One line about it: "CAN, 500 kbit/s" |
-| `bitRate` | number | no | In bit/s. Load and timing use this one, not the text in `settings`. Keep the two in step |
-| `loadLimitPct` | number | no | Highest acceptable load, in percent |
+| `bitRate` | number | no | In bit/s. Above zero. Load and timing use this one, not the text in `settings`. Keep the two in step |
+| `loadLimitPct` | number | no | Highest acceptable load, in percent. Above zero |
 | `settings` | list of pairs of text | yes | Label and value, in the order shown. See below |
 | `draft` | true or false | no | Not settled yet |
 | `color` | text | yes | CSS colour of its lines and text |
@@ -585,15 +586,15 @@ One frame, word or datagram as sent on the wire.
 | `label` | text | no | ARINC 429 label, or a short name when there are several frames |
 | `address` | text | no | Identifier on the wire, as a C integer: `0x18F`, or `0206` in octal. On FlexRay the slot, the cycles and the channel: `12, 3/8, A` is slot 12, in cycle 3 and every 8th after it, on channel A. Absent until one is chosen |
 | `rateHz` | number | yes | How often it is sent. Above zero |
-| `payloadBytes` | number | no | Length of the payload |
+| `payloadBytes` | number | no | Length of the payload. A whole number, zero or more |
 | `signalIds` | list of text | no | IDs of the signals it carries. May be left out when it is the only frame, which then carries the whole message |
 | `layout` | a [layout](#layout) | no | Where each field is |
 | `code` | object | no | How the frame appears in generated code |
 | `code.name` | text | no | Name of the struct, when it is not the name of the message |
 | `code.bytes` | number | yes | Size in bytes. Required inside `code` |
 | `code.icdId` | text | no | ID to put in the comment, when it is not that of the realization |
-| `priority` | number | no | Order in which frames get the bus, lowest first. On CAN the address is used when this is absent |
-| `jitterMs` | number | no | How late it can be queued after its period starts |
+| `priority` | number | no | Order in which frames get the bus, lowest first. A whole number, zero or more. On CAN the address is used when this is absent |
+| `jitterMs` | number | no | How late it can be queued after its period starts. Zero or more |
 
 ### Layout
 

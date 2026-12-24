@@ -100,7 +100,7 @@ export function DelayTable({ rows, showSignal = true }: { rows: ReceiverDelay[];
                 <td className="tl-to"><Go to="devices" param={r.receiver}>{r.receiver}</Go> <span className="muted">on {r.path.bus.name}</span></td>
                 <td className="tl-method">
                   <span className={r.sampling.choice.source === 'missing' ? 'error' : undefined}>{methodLabel(r.sampling.choice)}</span>
-                  <div className="muted">{r.sampling.rateHz ? `${r.sampling.rateHz} Hz` : <NotConfigured receiver={r.receiver} text="Sample rate not configured" />}</div>
+                  <div className="muted">{r.sampling.rateHz ? `${r.sampling.rateHz} Hz` : <NotConfigured receiver={r.receiver} text={r.sampling.rateInvalid ? 'Sample rate not valid' : 'Sample rate not configured'} />}</div>
                 </td>
                 {COLUMNS.map((c) => <td key={c}><Pair row={r} part={c} /></td>)}
                 <td className="mono">{r.nominalMs !== undefined ? ms1(r.nominalMs) : r.knownMs ? <>{ms1(r.knownMs.nominal)}<div className="warn">known part</div></> : <span className="error">No figure</span>}</td>

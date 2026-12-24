@@ -1,5 +1,6 @@
 import type { Bus, Frame, Message, Project, Realization } from '../model/types';
-import { frameSignals } from './frames';
+import { frameName, frameSignals } from './frames';
+import { frameFaults, isPositive, type InputFault } from './inputFaults';
 import { addressProblem, addressWords, delayRule, loadOf, loadText, notAssessed, payloadRule, valueOf, wireBits, withBusTypes, type Load } from './protocols';
 import { canTransmit, deviceById, list, messageById, plural, publishersOf, realizationsOn } from './routing';
 
@@ -8,6 +9,14 @@ export { loadAssumption } from './framing';
 /** Bits one frame occupies on the wire, including protocol overhead. NaN when a setting it rests on cannot be read. */
 export const frameBits = (bus: Bus, f: Frame): number => wireBits(bus, f);
 
+/** The numbers of a frame that its time on the bus rests on and that cannot be used. A schedule, or a fixed size, leaves the payload out of it. */
+export function invalidInputs(bus: Bus, f: Frame): InputFault[] {
+  const kind = valueOf(delayRule(bus.protocol))?.kind;
+  const unused = new Set([...(kind === 'schedule' || valueOf(payloadRule(bus.protocol))?.fixed ? ['payloadBytes'] : []), ...(kind === 'priority' ? [] : ['priority'])]);
+  const name = frameName(bus, f);
+  return frameFaults(f, name ? `${name} (${f.id})` : f.id).filter((x) => !unused.has(x.field));
+}
+
 /**
  * What a frame lacks for its share of the bus to be known. A CAN frame may
  * carry no data, but not when it has signals to carry: that is a frame whose
@@ -15,9 +24,10 @@ export const frameBits = (bus: Bus, f: Frame): number => wireBits(bus, f);
  * and the place in the schedule does.
  */
 export function frameGap(p: Project, bus: Bus, r: Realization, f: Frame): string | undefined {
-  if (!(f.rateHz > 0)) return 'no valid rate';
+  if (!isPositive(f.rateHz)) return 'no valid rate';
   if (valueOf(delayRule(bus.protocol))?.kind === 'schedule') return valueOf(addressProblem(bus, f.address)) ? `no usable ${addressWords(bus).noun}` : undefined;
   const size = valueOf(payloadRule(bus.protocol));
+  if (invalidInputs(bus, f).some((x) => x.field === 'payloadBytes')) return 'no valid payload size';
   if (size?.fixed || (f.payloadBytes ?? 0) > 0) return undefined;
   const members = frameSignals(p, r, f);
   return size?.mayBeEmpty && f.payloadBytes === 0 && !members.signalIds.length && !members.ambiguous ? undefined : 'no payload size';
@@ -75,7 +85,7 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
 
 function loadOn(p: Project, bus: Bus): BusLoad {
   const on = realizationsOn(p, bus.name).filter((r) => r.frames.length && messageById(p, r.messageId));
-  const sent = (r: Realization) => r.frames.filter((f) => f.rateHz > 0);
+  const sent = (r: Realization) => r.frames.filter((f) => !invalidInputs(bus, f).some((x) => x.field === 'rateHz' || x.field === 'payloadBytes'));
   const answer = loadOf(bus, on.flatMap(sent));
   const unassessed = answer.status === 'unassessed' ? notAssessed(bus) ?? answer.reason.replace(/\.$/, '') : undefined;
   const load = valueOf(answer) ?? NO_LOAD;
@@ -110,7 +120,8 @@ function loadOn(p: Project, bus: Bus): BusLoad {
     ...(unassessed ? { unassessed } : {}), ...(understated ? { understated } : {}),
     bitsPerSecond: load.bitsPerSecond, pct, rows, basis, ceilingPct,
     detail: unassessed ? `${unassessed}.` : answer.status === 'known' ? words?.total(bus, load) ?? '' : '',
-    over: pct > ceilingPct,
+    // Written so that a limit that is not a number is never kept to.
+    over: !(pct <= ceilingPct),
     text: unassessed ? 'Not assessed' : pct === 0 ? '0%' : pct < 0.1 ? 'under 0.1%' : pct.toFixed(1) + '%',
   };
 }

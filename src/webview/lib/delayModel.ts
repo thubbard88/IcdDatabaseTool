@@ -71,15 +71,15 @@ export type Step = [label: string, text: string];
 export function marginSteps(r: ReceiverDelay): Step[] {
   const { path, sampling: s } = r;
   const tr = s.sampleMs?.worst;
-  const k = s.choice.method?.delay.worst;
+  const k = s.methodMs && s.choice.method?.delay.worst;
   const steps: Step[] = [
     ['Latency limit L', `${plain(r.limitMs)} ms`],
     ['Frame period Tf', `1000 / ${path.frame.rateHz} Hz = ${plain(path.waitMs)} ms`],
     ['Transmission', `${transmissionText(path)} = ${plain(r.frameMs)} ms`],
     ['Bus access + transmission B', r.busMs ? `${plain(r.accessMs!.worst)} + ${plain(r.frameMs)} = ${plain(r.busMs.worst)} ms, ${r.byEstimate ? 'by estimate' : 'a proven bound'}` : 'No limit'],
-    ['Receiver period Tr', tr === undefined ? 'Not configured' : `1000 / ${s.rateHz} Hz = ${plain(tr)} ms`],
+    ['Receiver period Tr', tr === undefined ? (s.rateInvalid ? 'Invalid input' : 'Not configured') : `1000 / ${s.rateHz} Hz = ${plain(tr)} ms`],
     ['Sample spacing T', tr === undefined ? `At least Tf = ${plain(s.spacingMs)} ms, while Tr is not configured` : `max(${plain(path.waitMs)}, ${plain(tr)}) = ${plain(s.spacingMs)} ms`],
-    ['Delay coefficient k_w', k === undefined ? methodLabel(s.choice) : `${coefficient(k)} samples, ${methodLabel(s.choice)}`],
+    ['Delay coefficient k_w', k === undefined ? `${s.choice.method ? 'Invalid input, ' : ''}${methodLabel(s.choice)}` : `${coefficient(k)} samples, ${methodLabel(s.choice)}`],
     ['Formula', 'L − (Tf + B + Tr + k_w × T)'],
   ];
   if (!r.busMs) return [...steps, ['Result', `No finite margin. ${path.bound.status === 'overload' ? path.bound.reason : ''}`.trim()]];
@@ -156,7 +156,7 @@ export function errorSteps(r: ReceiverDelay): Step[] {
 }
 
 /** One part of a delay as it can be shown: a figure, or the words for why there is none. */
-export type PartValue = { nominal: number; worst: number; atLeast?: boolean } | { none: 'No limit' | 'Not configured' | 'Unknown method' };
+export type PartValue = { nominal: number; worst: number; atLeast?: boolean } | { none: 'No limit' | 'Not configured' | 'Unknown method' | 'Invalid input' };
 
 export function partOf(r: ReceiverDelay, part: DelayPart | 'bus'): PartValue {
   const { sampling: s } = r;
@@ -165,8 +165,8 @@ export function partOf(r: ReceiverDelay, part: DelayPart | 'bus'): PartValue {
     case 'frame': return { nominal: r.frameMs, worst: r.frameMs };
     case 'access': return r.accessMs ?? { none: 'No limit' };
     case 'bus': return r.busMs ?? { none: 'No limit' };
-    case 'receive': return s.sampleMs ?? { none: 'Not configured' };
-    case 'method': return s.methodMs ? { ...s.methodMs, atLeast: s.methodAtLeast } : { none: 'Unknown method' };
+    case 'receive': return s.sampleMs ?? { none: s.rateInvalid ? 'Invalid input' : 'Not configured' };
+    case 'method': return s.methodMs ? { ...s.methodMs, atLeast: s.methodAtLeast } : { none: s.choice.method ? 'Invalid input' : 'Unknown method' };
   }
 }
 
