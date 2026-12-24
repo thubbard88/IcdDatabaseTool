@@ -15,6 +15,7 @@ import { SessionHost } from './session';
 import { Sidebar } from './sidebar';
 
 const SETTING = 'dataFolder';
+const SIGNAL_DRAFT = 'signalDraft';
 
 /** The one place that chooses the storage backend. */
 function backend(at: Location): ProjectRepository {
@@ -85,7 +86,11 @@ export function activate(context: vscode.ExtensionContext): void {
       sidebar.refresh();
     },
     reopen: () => open(),
-  }, userName());
+  }, userName(), {
+    // Kept with the workspace, not in the data folder: it is one person's unfinished work, and no part of the project.
+    get: () => context.workspaceState.get<string>(SIGNAL_DRAFT),
+    set: (text) => void context.workspaceState.update(SIGNAL_DRAFT, text),
+  });
 
   const open = (screen?: string, param?: string) => {
     const route = typeof screen === 'string' ? { screen, param } : undefined;
