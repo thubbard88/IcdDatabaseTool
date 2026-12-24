@@ -1,0 +1,42 @@
+import type { ReactNode } from 'react';
+import '../screens/signals/signals.css';
+
+/** Search, grouping and sortable headings, shared by the signal catalogue and the receiver delays. */
+
+export function CatalogueToolbar<G extends string>({ search, placeholder, onSearch, groups, group, onGroup, children }: {
+  search: string;
+  placeholder: string;
+  onSearch: (text: string) => void;
+  groups: readonly { value: G; label: string }[];
+  group: G;
+  onGroup: (g: G) => void;
+  /** Filter chips. */
+  children?: ReactNode;
+}) {
+  return (
+    <div className="sig-toolbar">
+      <label className="field" style={{ flex: '1 1 260px' }}>
+        <span>Search</span>
+        <input type="search" value={search} placeholder={placeholder} onChange={(e) => onSearch(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>Group by</span>
+        <select value={group} onChange={(e) => onGroup(e.target.value as G)}>
+          {groups.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+        </select>
+      </label>
+      {children}
+    </div>
+  );
+}
+
+export function SortHeader({ label, active, descending, onSort, width, className }: { label: string; active: boolean; descending: boolean; onSort: () => void; width?: string; className?: string }) {
+  return (
+    <th scope="col" className={className} style={{ width }} aria-sort={active ? (descending ? 'descending' : 'ascending') : undefined}>
+      <button type="button" className="sig-sort" aria-pressed={active} title={`Sort by ${label.toLowerCase()}`} onClick={onSort}>
+        {label}
+        <span aria-hidden="true">{active ? (descending ? '▼' : '▲') : ''}</span>
+      </button>
+    </th>
+  );
+}

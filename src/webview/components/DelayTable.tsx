@@ -17,13 +17,13 @@ export function NotConfigured({ receiver, text = 'Not configured' }: { receiver:
 }
 
 /** Nominal / slowest. A known zero reads 0.0 ms, and an unknown says so. */
-function Pair({ row, part }: { row: ReceiverDelay; part: DelayPart }) {
+export function Pair({ row, part }: { row: ReceiverDelay; part: DelayPart }) {
   const v = partOf(row, part);
   if ('none' in v) return v.none === 'No limit' ? <span className="error">No limit</span> : <NotConfigured receiver={row.receiver} text={v.none} />;
   return <span className="mono">{v.atLeast ? 'at least ' : ''}{ms1(v.nominal)} / {ms1(v.worst)}</span>;
 }
 
-function ErrorCell({ row, which }: { row: ReceiverDelay; which: 'nominal' | 'worst' }) {
+export function ErrorCell({ row, which }: { row: ReceiverDelay; which: 'nominal' | 'worst' }) {
   const error: ValueError | undefined = row.error;
   if (!error) return <span className="muted">Not available. {row.errorProblem}</span>;
   const pct = which === 'nominal' ? error.nominalPct : error.worstPct;

@@ -1,0 +1,23 @@
+/* Receiver delays. The panel's own width decides which columns fit, not the window's. */
+.dl { container-type: inline-size; min-width: 0; }
+.dl-actions { margin-bottom: 12px; font-size: 13px; }
+.dl-actions .btn { min-height: 30px; padding: 4px 12px; }
+.dl-table th, .dl-table td { overflow-wrap: anywhere; }
+.dl-table .num { white-space: nowrap; }
+.dl-table thead .num .sig-sort { justify-content: flex-end; }
+.dl-toggle { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; display: inline-flex; align-items: baseline; gap: 8px; }
+.dl-toggle > [aria-hidden] { flex: none; width: 12px; }
+.dl-name { display: flex; align-items: baseline; gap: 6px; }
+.dl-name .dl-toggle { min-width: 24px; min-height: 24px; justify-content: center; }
+.dl-basis { font-size: 12px; }
+.t td.dl-open { background: var(--ground); }
+.dl-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px 28px; padding: 4px 0 8px; }
+.dl-detail h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.dl-detail dl { margin: 0; }
+.dl-detail dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.dl-detail dt { color: var(--muted); }
+.dl-detail dd { margin: 0; }
+@container (max-width: 760px) {
+  .dl-table .dl-more { display: none; }
+  .dl-table .num { white-space: normal; }
+}
