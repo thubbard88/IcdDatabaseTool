@@ -3,9 +3,10 @@ import type { ScreenProps } from '../App';
 import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
 import { DELAY_EQUATIONS, DelayTable, NotConfigured } from '../components/DelayTable';
 import { RichText } from '../components/RichText';
+import { ReportPanel } from '../components/report/ReportPanel';
 import { PathChoices } from '../components/timing/PathChoices';
 import { Status } from '../components/timing/Status';
-import { TimingLab } from '../components/timing/TimingLab';
+import { TimingLab, type Trial } from '../components/timing/TimingLab';
 import { TERMS } from '../lib/delayModel';
 import { receiverDelays } from '../lib/endToEndDelay';
 import { Go, type Target } from '../lib/router';
@@ -46,6 +47,9 @@ function TimingScreen({ param, target }: ScreenProps) {
   const { project } = useProject();
   const [mode, setMode] = useState<Mode>('wait');
   const full = mode === 'wait';
+  const [reporting, setReporting] = useState(false);
+  /** What is being tried in the lab, for the report to compare. */
+  const [trial, setTrial] = useState<Trial>();
   const paths = useMemo(() => timingPaths(project), [project]);
   const delays = useMemo(() => receiverDelays(paths), [paths]);
   /** The path chosen here, which takes over from the link. */
@@ -70,9 +74,12 @@ function TimingScreen({ param, target }: ScreenProps) {
 
   return (
     <Page>
-      <PageHead title="Timing and latency" lede={LEDE} />
+      <PageHead title="Timing and latency" lede={LEDE}>
+        <button type="button" className="btn" aria-expanded={reporting} onClick={() => setReporting(!reporting)}>Generate latency report</button>
+      </PageHead>
+      {reporting && <ReportPanel candidate={trial} busOnlyShown={!full} onClose={() => setReporting(false)} />}
       {selection && 'problem' in selection && <PathChoices problem={selection.problem} choices={selection.choices} onPick={setPicked} />}
-      {result && <TimingLab key={refKey(refOf(result))} result={result} note={selection && 'result' in selection ? selection.note : undefined} finding={target?.finding} paths={paths} onPick={setPicked} />}
+      {result && <TimingLab key={refKey(refOf(result))} result={result} note={selection && 'result' in selection ? selection.note : undefined} finding={target?.finding} paths={paths} onPick={setPicked} onTrial={setTrial} />}
 
       <Panel title="Signal paths" note={<span className="row">{parts}</span>}>
         <ChipGroup label="What the margin in this table counts" options={MODES} value={mode} onChange={setMode} />

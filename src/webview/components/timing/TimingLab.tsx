@@ -32,11 +32,17 @@ function readRate(text: string | undefined, unset: boolean): { hz?: number; prob
   return Number.isFinite(hz) && hz > 0 ? { hz } : { problem: 'Enter a rate above zero, in Hz.' };
 }
 
+/** Trial values that differ from the design, with the path they were set on. */
+export interface Trial {
+  ref: PathRef;
+  values: Candidate;
+}
+
 /**
  * One path, as designed and as it would be with other rates. The trial values
  * live here and nowhere else, so leaving or resetting has nothing to undo.
  */
-export function TimingLab({ result: r, note, finding, paths, onPick }: { result: ReceiverDelay; note?: string; finding?: string; paths: TimingPath[]; onPick: (ref: PathRef) => void }) {
+export function TimingLab({ result: r, note, finding, paths, onPick, onTrial }: { result: ReceiverDelay; note?: string; finding?: string; paths: TimingPath[]; onPick: (ref: PathRef) => void; onTrial?: (trial: Trial | undefined) => void }) {
   const { project, update, dirty } = useProject();
   const [draft, setDraft] = useState<Draft>({});
   const [preview, setPreview] = useState<Preview>();
@@ -59,6 +65,11 @@ export function TimingLab({ result: r, note, finding, paths, onPick }: { result:
   const faster = useMemo(() => whatIfFaster(project, path), [project, path]);
   const invalid = !!(frameRate.problem || receiverRate.problem);
   const stale = !!preview && preview.basis !== project;
+  const trying = cmp.changed && !invalid;
+  useEffect(() => {
+    onTrial?.(trying ? { ref: { realization: realization.id, frame: frame.id, signal: signal.id, receiver }, values: { frameHz, receiverHz, method } } : undefined);
+    return () => onTrial?.(undefined);
+  }, [onTrial, trying, realization.id, frame.id, signal.id, receiver, frameHz, receiverHz, method]);
 
   const said = applied === project && dirty;
   useEffect(() => { if (said) status.current?.focus(); }, [said]);

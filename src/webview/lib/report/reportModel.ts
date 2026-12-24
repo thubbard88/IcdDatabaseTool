@@ -1,0 +1,511 @@
+import { designOf } from '../../../storage/migrate';
+import type { Project } from '../../model/types';
+import { exportProblem, GENERATOR } from '../baselines';
+import { busLoad, LOAD_ASSUMPTIONS } from '../busLoad';
+import { pendingItems } from '../changes';
+import { partOf, type DelayPart } from '../delayModel';
+import { receiverDelays, type DelayStatus, type ReceiverDelay } from '../endToEndDelay';
+import { frameAddress, frameName } from '../frames';
+import { busByName, list, plural, publishersOf } from '../routing';
+import { methodLabel } from '../sampling';
+import { checksum } from '../sha256';
+import { timingPaths, type TimingPath } from '../timing';
+import { compare, previewOf, type Candidate, type InputChange, type Preview } from '../timingCandidate';
+import { refKey, refOf, type PathRef } from '../timingSelection';
+import { short, signed, stamp } from './format';
+import { reconcile, subscriptionKey, type Subscription } from './reconcile';
+import { inScope, matchesText, RESULT_LABEL, scopeText, type Filter, type Matchable, type ResultFilter, type Scope } from './scope';
+
+/**
+ * One latency report, worked out once from one snapshot. The preview, the PDF
+ * and the CSV only word what is in here, so their counts cannot disagree.
+ *
+ * Everything is computed over the whole project first. Scope and filters then
+ * choose what to show, so bus load and delays always count all traffic.
+ */
+
+export interface ReportInput {
+  project: Project;
+  /** The project as it is, or a released baseline by label. */
+  source: { kind: 'working'; unsaved: boolean } | { kind: 'baseline'; label: string };
+  scope: Scope;
+  filter: Filter;
+  /** Explain the limiting, late and incomplete paths, or every one. */
+  breakdown: 'limiting' | 'every';
+  /** Trial values from the Timing screen. Compared, never applied. */
+  candidate?: { ref: PathRef; values: Candidate };
+  /** What the reader should call the project: the data has no name for it. */
+  projectName?: string;
+  /** The screen was showing bus time only when the report was asked for. */
+  busOnlyShown?: boolean;
+  now: Date;
+  timeZone: string;
+}
+
+/** One part of a delay. A zero is a known zero; anything unknown says why instead. */
+export type PartFigure = { nominal: number; worst: number; atLeast?: boolean } | { none: string };
+export type Parts = Record<DelayPart, PartFigure>;
+
+/** The figures of one path, for the design or for the candidate. Unrounded. */
+export interface Figures {
+  status: DelayStatus;
+  byEstimate: boolean;
+  /** Over the limit, or without any limit to its delay. */
+  late: boolean;
+  /** Totals, absent while incomplete or overloaded. */
+  nominalMs?: number;
+  worstMs?: number;
+  marginMs?: number;
+  /** The part that is known. Absent only when overloaded. */
+  knownNominalMs?: number;
+  knownWorstMs?: number;
+  knownMarginMs?: number;
+  frameHz: number;
+  receiverHz?: number;
+  method: string;
+  parts: Parts;
+  /** Why it is incomplete or has no finite delay. */
+  reasons: string[];
+  /** What the time on the bus rests on. */
+  busBasis: string;
+}
+
+export interface Row extends Figures {
+  /** Short name used across the report: P001. Numbered over the whole project, so it does not depend on the scope. */
+  key: string;
+  /** Stable IDs of realization, frame, signal and receiver. */
+  id: string;
+  publisher: string;
+  receiver: string;
+  message: string;
+  messageId: string;
+  realizationId: string;
+  bus: string;
+  protocol: string;
+  frameId: string;
+  /** "0x18F", "label 206" or "no frame ID". */
+  frame: string;
+  signal: string;
+  signalId: string;
+  requiredHz?: number;
+  limitMs: number;
+  /** Decides the smallest finite margin of its receiver, alone or tied. */
+  limiting: boolean;
+  candidate?: Figures;
+}
+
+export interface Tally {
+  paths: number;
+  signals: number;
+  /** Over the limit with a finite figure, incomplete ones whose known part is already over included. */
+  over: number;
+  /** Of those, how many are incomplete. */
+  overIncomplete: number;
+  overloaded: number;
+  incomplete: number;
+  /** Complete and not over the limit. */
+  within: number;
+  estimated: number;
+  bounded: number;
+}
+
+export interface ReceiverSummary {
+  receiver: string;
+  buses: string[];
+  readRate: string;
+  method: string;
+  tally: Tally;
+  /** Subscriptions with no modelled path. */
+  uncovered: number;
+  minMarginMs?: number;
+  /** Paths with that margin, ties included. */
+  limiting: string[];
+  candidate?: { minMarginMs?: number; limiting: string[]; tally: Tally };
+}
+
+/** Paths whose delay is worked out in exactly the same way, explained once. */
+export interface Explanation {
+  id: string;
+  receiver: string;
+  bus: string;
+  frames: string[];
+  current: Figures;
+  candidate?: Figures;
+  frameBits: number;
+  bitRate: number;
+  rows: string[];
+}
+
+export interface BusRow {
+  bus: string;
+  protocol: string;
+  loadPct: number;
+  ceilingPct?: number;
+  over: boolean;
+  basis: string;
+  assumption?: string;
+  candidatePct?: number;
+}
+
+export interface CandidateReport {
+  changes: InputChange[];
+  loads: Preview['loads'];
+  lrus: string[];
+  tally: Tally;
+  /** Shown paths whose figures the candidate touches. */
+  affected: string[];
+  /** Affected paths this report leaves out, and those of them that would become late. */
+  affectedOutside: number;
+  newlyLateOutside: number;
+  newlyLate: string[];
+  noLongerLate: string[];
+  /** Limiting paths the candidate does nothing for. */
+  unchangedLimiting: string[];
+  blocking: string[];
+  cautions: string[];
+}
+
+export interface PriorityItem {
+  text: string;
+  rows: string[];
+}
+
+export interface Report {
+  title: string;
+  projectName: string;
+  snapshot: { kind: 'working' | 'baseline'; title: string; state: string; checksum: string };
+  generated: string;
+  /** For the date inside the file. */
+  createdAt: string;
+  tool: string;
+  scope: string;
+  filters: string;
+  breakdown: ReportInput['breakdown'];
+  headline: string;
+  evidence: string;
+  /** Only `good` may be read as a pass. */
+  tone: 'bad' | 'open' | 'good';
+  notices: string[];
+  /** Paths in the whole project, and how many of them are left out. */
+  total: number;
+  excluded: number;
+  tally: Tally;
+  subscriptions: { requested: number; modelled: number; uncovered: number; excluded: number };
+  receivers: ReceiverSummary[];
+  rows: Row[];
+  omissions: Subscription[];
+  leftOutRoutes: Subscription[];
+  explanations: Explanation[];
+  buses: BusRow[];
+  comparison?: CandidateReport;
+  priorities: PriorityItem[];
+}
+
+/** Closer than this is a tie: only rounding in the last binary digits. */
+const TIE_MS = 1e-9;
+
+function figures(r: ReceiverDelay): Figures {
+  const { bound } = r.path;
+  const parts = Object.fromEntries((['send', 'access', 'frame', 'receive', 'method'] as const).map((k) => {
+    const v = partOf(r, k);
+    return [k, 'none' in v ? { none: v.none } : { nominal: v.nominal, worst: v.worst, ...(v.atLeast ? { atLeast: true } : {}) }];
+  })) as Parts;
+  return {
+    status: r.status, byEstimate: r.byEstimate, late: r.late, nominalMs: r.nominalMs, worstMs: r.worstMs, marginMs: r.marginMs,
+    knownNominalMs: r.knownMs?.nominal, knownWorstMs: r.knownMs?.worst, knownMarginMs: r.knownMarginMs,
+    frameHz: r.path.frame.rateHz, receiverHz: r.sampling.rateHz, method: methodLabel(r.sampling.choice), parts,
+    reasons: [...(bound.status === 'overload' ? [bound.reason.replace(/\.$/, '')] : []), ...r.missing],
+    busBasis: bound.status === 'bounded' ? 'Proven bound.' : bound.status === 'overload' ? `No limit. ${bound.reason}` : `Estimate in which every other frame goes first once. ${bound.reason}`,
+  };
+}
+
+const figuresOf = ({ status, byEstimate, late, nominalMs, worstMs, marginMs, knownNominalMs, knownWorstMs, knownMarginMs, frameHz, receiverHz, method, parts, reasons, busBasis }: Figures): Figures =>
+  ({ status, byEstimate, late, nominalMs, worstMs, marginMs, knownNominalMs, knownWorstMs, knownMarginMs, frameHz, receiverHz, method, parts, reasons, busBasis });
+
+/** What each path is ordered by: no limit first, then unknown, then the least budget left. */
+const rank = (r: Figures) => (r.status === 'overloaded' ? 0 : r.status === 'incomplete' ? 1 : 2);
+function byNeed(a: Figures, b: Figures): number {
+  if (rank(a) !== rank(b)) return rank(a) - rank(b);
+  const d = (a.knownMarginMs ?? 0) - (b.knownMarginMs ?? 0);
+  return Math.abs(d) < TIE_MS ? 0 : d;
+}
+
+function allRows(p: Project, results: ReceiverDelay[], after: Map<string, ReceiverDelay> | undefined): Row[] {
+  const rows = results.map((r): Omit<Row, 'key' | 'limiting'> => {
+    const { signal, message, realization, bus, frame } = r.path;
+    const id = refKey(refOf(r));
+    const next = after?.get(id);
+    const name = frameName(bus, frame);
+    return {
+      ...figures(r), id, receiver: r.receiver, publisher: list(publishersOf(p, message)) || 'No publisher',
+      message: message.name, messageId: message.id, realizationId: realization.id, bus: bus.name, protocol: bus.protocol, frameId: frame.id,
+      // A label is its own address, so it is not written twice.
+      frame: bus.protocol === 'ARINC 429' && name ? name : [name, frameAddress(bus, frame)].filter(Boolean).join(' ') || 'no frame ID',
+      signal: signal.name, signalId: signal.id, requiredHz: signal.onChange ? undefined : signal.rateHz, limitMs: r.limitMs,
+      ...(next ? { candidate: figures(next) } : {}),
+    };
+  });
+  const order = new Map(p.devices.map((d, i) => [d.id, i]));
+  rows.sort((a, b) => order.get(a.receiver)! - order.get(b.receiver)! || byNeed(a, b));
+  const digits = Math.max(3, String(rows.length).length);
+  return rows.map((r, i) => ({ ...r, key: `P${String(i + 1).padStart(digits, '0')}`, limiting: false }));
+}
+
+const matchable = (r: Row): Matchable => ({
+  signalId: r.signalId, messageId: r.messageId, receiver: r.receiver, buses: [r.bus],
+  text: [r.signal, r.signalId, r.message, r.messageId, r.publisher, r.receiver, r.bus, r.frame, r.frameId, r.realizationId, r.method].join('\n'),
+});
+
+const RESULT: Record<ResultFilter, (r: Figures) => boolean> = {
+  all: () => true, late: (r) => r.late && r.status !== 'overloaded', overloaded: (r) => r.status === 'overloaded', incomplete: (r) => r.status === 'incomplete',
+  within: (r) => !r.late && r.status !== 'incomplete', estimated: (r) => r.byEstimate,
+};
+
+function tallyOf(rows: (Figures & { signalId: string })[]): Tally {
+  const count = (test: (r: Figures) => boolean) => rows.filter(test).length;
+  return {
+    paths: rows.length, signals: new Set(rows.map((r) => r.signalId)).size, over: count(RESULT.late), overIncomplete: count((r) => r.late && r.status === 'incomplete'),
+    overloaded: count(RESULT.overloaded), incomplete: count(RESULT.incomplete), within: count(RESULT.within),
+    estimated: count((r) => r.status === 'estimated'), bounded: count((r) => r.status === 'bounded'),
+  };
+}
+
+/** The smallest finite margin, compared before rounding, and every path that has it. */
+function smallest(rows: { key: string; marginMs?: number }[]): { minMarginMs?: number; limiting: string[] } {
+  const finite = rows.filter((r) => r.marginMs !== undefined);
+  if (!finite.length) return { limiting: [] };
+  const min = finite.reduce((m, r) => Math.min(m, r.marginMs!), Infinity);
+  return { minMarginMs: min, limiting: finite.filter((r) => r.marginMs! - min < TIE_MS).map((r) => r.key) };
+}
+
+function receiverSummaries(p: Project, rows: Row[], uncovered: Subscription[]): ReceiverSummary[] {
+  return p.devices.flatMap((d): ReceiverSummary[] => {
+    const own = rows.filter((r) => r.receiver === d.id);
+    const open = uncovered.filter((s) => s.receiver === d.id);
+    if (!own.length && !open.length) return [];
+    const next = own.flatMap((r) => (r.candidate ? [{ ...r.candidate, key: r.key, signalId: r.signalId }] : []));
+    return [{
+      receiver: d.id, buses: [...new Set(own.map((r) => r.bus))], tally: tallyOf(own), uncovered: open.length, ...smallest(own),
+      // One LRU has one sampling setting, so any of its paths can speak for it.
+      readRate: !own.length ? 'No path' : own[0].receiverHz ? `${own[0].receiverHz} Hz` : 'Not configured', method: own[0]?.method ?? 'No path',
+      ...(next.length ? { candidate: { ...smallest(next), tally: tallyOf(next) } } : {}),
+    }];
+  });
+}
+
+/** Groups paths when every term, and every input shown with it, is equal. Their limits may differ. */
+function explain(rows: Row[], pathOf: Map<string, TimingPath>, every: boolean): Explanation[] {
+  const groups = new Map<string, Row[]>();
+  const calculation = (f: Figures | undefined) => f && { ...figuresOf(f), late: undefined, marginMs: undefined, knownMarginMs: undefined };
+  for (const r of rows) {
+    const key = JSON.stringify([r.receiver, r.bus, pathOf.get(r.id)!.frameBits, calculation(r), calculation(r.candidate)]);
+    const group = groups.get(key);
+    if (group) group.push(r);
+    else groups.set(key, [r]);
+  }
+  return [...groups.values()]
+    .filter((g) => every || g.some((r) => r.late || r.limiting || r.status === 'incomplete' || r.candidate?.late))
+    .map((g, i) => {
+      const path = pathOf.get(g[0].id)!;
+      return {
+        id: `E${i + 1}`, receiver: g[0].receiver, bus: g[0].bus, frames: [...new Set(g.map((r) => r.frame))], current: figuresOf(g[0]), candidate: g[0].candidate,
+        frameBits: path.frameBits, bitRate: path.bus.bitRate!, rows: g.map((r) => r.key),
+      };
+    });
+}
+
+/** The finding, kept apart from how good the evidence for it is. */
+function headline(t: Tally, uncovered: number): Pick<Report, 'headline' | 'tone'> {
+  if (!t.paths) return { headline: 'No receiver path is modelled here, so there is no result. This is not a pass.', tone: 'open' };
+  const of = `of ${plural(t.paths, 'modelled path')}`;
+  const bad = [
+    ...(t.over ? [`${t.over} ${of} ${t.over === 1 ? 'is' : 'are'} over the latency limit`] : []),
+    ...(t.overloaded ? [`${t.overloaded}${t.over ? '' : ` ${of}`} ${t.overloaded === 1 ? 'has' : 'have'} no finite delay because the bus is overloaded`] : []),
+  ];
+  if (bad.length) return { headline: bad.join(', and '), tone: 'bad' };
+  if (t.incomplete) return { headline: `${t.incomplete} ${of} ${t.incomplete === 1 ? 'is' : 'are'} incomplete. None is known to be over its limit.`, tone: 'open' };
+  if (t.estimated) return { headline: `None ${of} is over its limit, but ${t.estimated === t.paths ? 'every result is' : `${plural(t.estimated, 'result')} ${t.estimated === 1 ? 'is' : 'are'}`} only an estimate`, tone: 'open' };
+  if (uncovered) return { headline: `All ${plural(t.paths, 'modelled path')} are within the limit, but ${plural(uncovered, 'subscription')} could not be modelled`, tone: 'open' };
+  return { headline: `All ${plural(t.paths, 'modelled path')} are within the limit by a proven bound`, tone: 'good' };
+}
+
+function evidence(t: Tally): string {
+  if (!t.paths) return 'There is no evidence either way.';
+  const parts = [[t.bounded, 'proven'], [t.estimated, 'estimated'], [t.incomplete, 'incomplete'], [t.overloaded, 'overloaded']] as const;
+  return `Evidence: ${parts.map(([n, w]) => `${n} ${w}`).join(', ')}. ${t.bounded === t.paths ? 'Processing inside either LRU is not modelled.' : 'A positive margin that is not proven does not show compliance.'}`;
+}
+
+function prioritiesOf(receivers: ReceiverSummary[], rows: Row[], omissions: Subscription[], c: CandidateReport | undefined): PriorityItem[] {
+  const out: PriorityItem[] = [];
+  const say = (text: string, own: Row[] = []) => out.push({ text, rows: own.map((r) => r.key) });
+  const stuck = rows.filter((r) => r.status === 'overloaded');
+  if (stuck.length) say(`Reduce the load on ${list([...new Set(stuck.map((r) => r.bus))])}. ${plural(stuck.length, 'path')} there ${stuck.length === 1 ? 'has' : 'have'} no finite delay.`, stuck);
+  for (const r of receivers.filter((x) => (x.minMarginMs ?? 0) < 0).sort((a, b) => a.minMarginMs! - b.minMarginMs!).slice(0, 3)) {
+    const next = r.candidate?.minMarginMs;
+    const tail = next === undefined ? '' : Math.abs(next - r.minMarginMs!) < TIE_MS ? ' The candidate does not change it.' : ` With the candidate it is ${signed(next)} ms.`;
+    out.push({ text: `${r.receiver} is over its limit on ${r.tally.over} of ${plural(r.tally.paths, 'path')}. Its smallest margin is ${signed(r.minMarginMs!)} ms.${tail}`, rows: r.limiting });
+  }
+  const known = rows.filter((r) => r.status === 'incomplete' && r.late);
+  if (known.length) say(`${plural(known.length, 'incomplete path')} ${known.length === 1 ? 'is' : 'are'} over the limit on the known part alone.`, known);
+  const open = rows.filter((r) => r.status === 'incomplete');
+  if (open.length) say(`Fill in what is missing: ${list([...new Set(open.flatMap((r) => r.reasons))])}.`, open);
+  if (omissions.length) say(`Settle ${plural(omissions.length, 'subscription')} without a modelled path. Each is listed with its reasons.`);
+  const guessed = rows.filter((r) => r.byEstimate);
+  if (guessed.length) say(`Record frame priorities and transmit order on ${list([...new Set(guessed.map((r) => r.bus))])} before relying on a positive margin. The time on the bus is an estimate there.`);
+  if (c?.newlyLate.length) out.push({ text: `The candidate would make ${plural(c.newlyLate.length, 'path')} late.`, rows: c.newlyLate });
+  return out;
+}
+
+function freeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.values(value).forEach(freeze);
+  }
+  return value;
+}
+
+/** The project a report is about, with what identifies it, or why there is none. */
+function snapshotOf({ project, source }: ReportInput): { p: Project; snapshot: Report['snapshot'] } | { problem: string } {
+  if (source.kind === 'baseline') {
+    const b = project.baselines.find((x) => x.label === source.label);
+    const problem = b ? exportProblem(b) : `Baseline ${source.label} is not in this project.`;
+    if (problem || !b?.snapshot) return { problem: problem ?? '' };
+    // Parts of a design that may be left out must not leak in from the working copy.
+    const { samplingMethods: _methods, deviceTypes: _types, ...rest } = project;
+    return {
+      p: { ...rest, ...b.snapshot },
+      snapshot: { kind: 'baseline', title: `Baseline ${b.label}${b.revision ? `, revision ${b.revision}` : ''}`, state: `${b.state} snapshot. Later edits are not in it.`, checksum: b.checksum ?? checksum(b.snapshot) },
+    };
+  }
+  const pending = pendingItems(project).length;
+  const rev = project.history[0]?.rev;
+  return {
+    p: project,
+    snapshot: {
+      kind: 'working', title: `Working copy based on baseline ${project.baseline}${rev ? `, revision ${rev}` : ''}`,
+      state: `Draft, not a release. ${pending ? `${plural(pending, 'record')} changed since the last commit` : 'No uncommitted changes'}${source.unsaved ? ', and it holds edits that are not saved' : ''}.`,
+      checksum: checksum(designOf(project)),
+    },
+  };
+}
+
+export function buildReport(input: ReportInput): { report: Report } | { problem: string } {
+  const taken = snapshotOf(input);
+  if ('problem' in taken) return taken;
+  const { p, snapshot } = taken;
+  const where = scopeText(p, input.scope);
+  if (where.problem) return { problem: where.problem };
+
+  // The whole project first.
+  const paths = timingPaths(p);
+  const results = receiverDelays(paths);
+  const cmp = input.candidate && compare(p, input.candidate.ref, input.candidate.values, paths);
+  const preview = cmp?.changed ? previewOf(p, input.candidate!.ref, input.candidate!.values) : undefined;
+  const after = cmp && preview ? new Map(receiverDelays(cmp.candidate.paths).map((r) => [refKey(refOf(r)), r])) : undefined;
+  const everyRow = allRows(p, results, after);
+  const subscriptions = reconcile(p, results);
+
+  // Then what the reader asked to see.
+  const wanted = (x: Matchable) => inScope(input.scope, x) && matchesText(input.filter, x);
+  const near = everyRow.filter((r) => wanted(matchable(r)));
+  const chosen = near.filter(RESULT[input.filter.result]);
+  const subKey = (r: Row) => subscriptionKey(r.messageId, r.signalId, r.receiver);
+  const nearKeys = new Set(near.map(subKey));
+  // A filter on results says nothing about what has no result, so subscriptions stay in.
+  const subs = subscriptions.filter((s) => (s.modelled ? nearKeys.has(subscriptionKey(s.messageId, s.signalId, s.receiver))
+    : wanted({ ...s, text: [s.signal, s.signalId, s.message, s.messageId, s.receiver, ...s.buses].join('\n') })));
+  const omissions = subs.filter((s) => !s.modelled);
+
+  const receivers = receiverSummaries(p, chosen, omissions);
+  const limiting = new Set(receivers.flatMap((r) => r.limiting));
+  const rows = chosen.map((r) => ({ ...r, limiting: limiting.has(r.key) }));
+  const tally = tallyOf(rows);
+
+  const usedBuses = [...new Set([...rows.map((r) => r.bus), ...(preview?.loads.map((l) => l.bus) ?? [])])];
+  const buses = usedBuses.map((name): BusRow => {
+    const bus = busByName(p, name)!;
+    const load = busLoad(p, bus);
+    return {
+      bus: name, protocol: bus.protocol, loadPct: load.pct, ceilingPct: bus.loadLimitPct, over: load.over || load.pct >= 100, assumption: LOAD_ASSUMPTIONS[bus.protocol],
+      basis: [...new Set(everyRow.filter((r) => r.bus === name).map((r) => r.busBasis))].join(' ') || 'No timed path.',
+      ...(cmp && preview ? { candidatePct: busLoad(cmp.next, busByName(cmp.next, name)!).pct } : {}),
+    };
+  });
+
+  let comparison: CandidateReport | undefined;
+  if (preview) {
+    const touched = new Set(preview.affected.map((a) => refKey(a.ref)));
+    const shown = new Set(rows.map((r) => r.id));
+    const outside = everyRow.filter((r) => touched.has(r.id) && !shown.has(r.id));
+    const newly = (r: Row) => !r.late && !!r.candidate?.late;
+    const keys = (test: (r: Row) => boolean) => rows.filter(test).map((r) => r.key);
+    comparison = {
+      changes: preview.changes, loads: preview.loads, lrus: preview.lrus, blocking: preview.blocking, cautions: preview.cautions,
+      tally: tallyOf(rows.flatMap((r) => (r.candidate ? [{ ...r.candidate, signalId: r.signalId }] : []))),
+      affected: keys((r) => touched.has(r.id)), affectedOutside: outside.length, newlyLateOutside: outside.filter(newly).length,
+      newlyLate: keys(newly), noLongerLate: keys((r) => r.late && !!r.candidate && !r.candidate.late),
+      unchangedLimiting: keys((r) => r.limiting && r.candidate?.marginMs !== undefined && Math.abs(r.candidate.marginMs - r.marginMs!) < TIE_MS),
+    };
+  }
+
+  const listed = new Set(subscriptions.map((s) => subscriptionKey(s.messageId, s.signalId, s.receiver)));
+  const extra = rows.filter((r) => !listed.has(subKey(r))).map((r) => r.key);
+  const notices = [
+    ...(input.busOnlyShown ? ['The Timing screen was showing bus transfer only. This report always counts the full delay from publisher to receiver, so its margins are smaller than the ones on that screen.'] : []),
+    ...(input.candidate && !preview ? ['The candidate was left out: it changes nothing, or its path is not in this version of the project.'] : []),
+    ...(extra.length ? [`${plural(extra.length, 'path')} here ${extra.length === 1 ? 'carries a signal its message does' : 'carry signals their messages do'} not list. They are timed all the same, and are not counted as subscriptions.`] : []),
+  ];
+  const report: Report = {
+    title: input.scope.kind === 'project' ? 'Latency report' : `Latency report: ${where.text}`,
+    projectName: input.projectName?.trim() || 'Not named', snapshot, generated: stamp(input.now, input.timeZone), createdAt: input.now.toISOString(), tool: GENERATOR, scope: where.text,
+    filters: [...(input.filter.text.trim() ? [`Search "${input.filter.text.trim()}"`] : []), ...(input.filter.result !== 'all' ? [RESULT_LABEL[input.filter.result]] : [])].join(', ') || 'None',
+    breakdown: input.breakdown, ...headline(tally, omissions.length), evidence: evidence(tally), notices, total: everyRow.length, excluded: everyRow.length - rows.length, tally,
+    subscriptions: { requested: subs.length, modelled: subs.length - omissions.length, uncovered: omissions.length, excluded: subscriptions.length - subs.length },
+    receivers, rows, omissions, leftOutRoutes: subs.filter((s) => s.routesLeftOut.length),
+    explanations: explain(rows, new Map(results.map((r) => [refKey(refOf(r)), r.path])), input.breakdown === 'every'),
+    buses, comparison, priorities: prioritiesOf(receivers, rows, omissions, comparison),
+  };
+  // Copied, so that nothing in the report is shared with the project it came from.
+  return { report: freeze(structuredClone(report)) };
+}
+
+/** What became of a path, in words that never claim more than is known. */
+export function resultText(f: Figures): string {
+  if (f.status === 'overloaded') return 'Overloaded, no finite margin';
+  if (f.status === 'incomplete') return f.late ? 'Over the limit on its known part, incomplete' : 'Incomplete, not a pass';
+  const basis = f.byEstimate ? 'estimated' : 'proven';
+  if (f.marginMs === 0) return `Exactly at the limit, ${basis}`;
+  return f.late ? `Over the limit, ${basis}` : f.byEstimate ? 'Within the limit by estimate only' : 'Within the limit, proven';
+}
+
+/** The margin as printed. An incomplete path gives the best it could be, and an overload gives none. */
+export function marginOf(f: Figures): string {
+  if (f.marginMs !== undefined) return signed(f.marginMs);
+  return f.knownMarginMs === undefined ? 'None' : `at most ${signed(f.knownMarginMs)}`;
+}
+
+/** A total delay as printed. What cannot be added up is named, not left blank. */
+export function delayOf(f: Figures, which: 'nominal' | 'worst'): string {
+  const [total, known] = which === 'nominal' ? [f.nominalMs, f.knownNominalMs] : [f.worstMs, f.knownWorstMs];
+  if (known === undefined) return 'No limit';
+  return total !== undefined ? total.toFixed(2) : `at least ${known.toFixed(2)}`;
+}
+
+export function partText(part: PartFigure, which: 'nominal' | 'worst'): string {
+  return 'none' in part ? part.none : `${part.atLeast ? 'at least ' : ''}${part[which].toFixed(2)}`;
+}
+
+/** The sum behind a delay, with a word in place of each part that is not known. */
+export function sumText(f: Figures, which: 'nominal' | 'worst'): string {
+  const { send, access, frame, receive, method } = f.parts;
+  const [total, known] = which === 'nominal' ? [f.nominalMs, f.knownNominalMs] : [f.worstMs, f.knownWorstMs];
+  if (known === undefined || 'none' in access || 'none' in frame) return 'No finite sum, because the wait for the bus has no limit.';
+  const figure = (part: PartFigure, name: string) => ('none' in part ? `${name} (${part.none.toLowerCase()})` : `${part.atLeast ? 'at least ' : ''}${short(part[which])}`);
+  return `${figure(send, 'transmit wait')} + ${short(access[which] + frame[which])} + ${figure(receive, 'receiver wait')} + ${figure(method, 'reconstruction')} = ${total === undefined ? 'at least ' : ''}${short(total ?? known)} ms`;
+}
+
+/** "latency-report-ICD-MSG-0142-working-1a2b3c4d.pdf" */
+export function reportFileName(input: Pick<ReportInput, 'scope' | 'source' | 'filter'>, r: Report, extension: 'pdf' | 'csv'): string {
+  const parts = ['latency-report', input.scope.id ?? '', r.filters === 'None' ? '' : 'filtered', input.source.kind === 'baseline' ? `baseline-${input.source.label}` : 'working', r.snapshot.checksum.slice(0, 8)];
+  return `${parts.map((x) => x.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '')).filter(Boolean).join('-')}.${extension}`;
+}

@@ -129,7 +129,11 @@ export class PdfPage {
       }
     }
     if (!runs.length) return;
-    this.ops.push(`BT ${rgb(color)} rg ${num(x)} ${num(this.height - y)} Td ${runs.map((r) => `/${r.font} ${num(size)} Tf ${pdfString(r.codes)} Tj`).join(' ')} ET`);
+    this.ops.push(`BT ${rgb(color)} rg ${num(x)} ${num(this.height - y)} Td ${runs.map((r) => {
+      const shown = `/${r.font} ${num(size)} Tf ${pdfString(r.codes)} Tj`;
+      // Symbol has no bold, so its signs are outlined to match: a minus must not fade beside bold figures.
+      return face === 'bold' && r.font === 'F3' ? `2 Tr ${num(size * 0.045)} w ${rgb(color)} RG ${shown} 0 Tr` : shown;
+    }).join(' ')} ET`);
   }
 
   box(x: number, y: number, w: number, h: number, { fill, stroke, line = 0.75 }: { fill?: string; stroke?: string; line?: number }): void {
