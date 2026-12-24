@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
+import { FILES } from '../src/webview/lib/files';
 import { keptText, restoreDrafts } from '../src/webview/lib/guided';
 import { navigate } from '../src/webview/lib/router';
 import { sheetGuide } from '../src/webview/lib/sheets/session';
@@ -16,7 +17,7 @@ import { utf8 } from './sheetFixture';
 
 let now: ReturnType<typeof useProject>;
 const Grab = () => { now = useProject(); return null; };
-const open = (p: Project) => { act(() => navigate('baselines')); return render(<ProjectProvider initial={p}><Grab /><Shell /></ProjectProvider>); };
+const open = (p: Project) => { act(() => navigate('baselines', FILES)); return render(<ProjectProvider initial={p}><Grab /><Shell /></ProjectProvider>); };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const title = () => screen.getByRole('heading', { level: 1 }).textContent;
 const choose = async (...files: [string, Uint8Array][]) => {

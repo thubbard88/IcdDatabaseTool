@@ -17,6 +17,7 @@ import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { OneTypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
 import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
 import { ReplaceLru } from '../components/replaceLru/ReplaceLru';
+import { FILES } from '../lib/files';
 import { ADD_LRU, beginLru } from '../lib/addLruSession';
 import { beginCombine, COMBINE_LRUS } from '../lib/combineSession';
 import { INSTALL_LRU } from '../lib/installLruSession';
@@ -83,6 +84,7 @@ export function Devices({ param, target }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Device catalogue" lede="Every LRU, with the buses it is on, what it sends and receives, and what is still open. Select a row to see its properties beside the list, or open a device by its name to edit its ports, identity, sampling and power.">
+        <Go to="baselines" param={FILES} className="btn">Import and export</Go>
         <button type="button" className="btn" aria-expanded={interfacesOpen} title="What LRUs of one kind send and need, defined once" onClick={() => { setShowInterfaces(!interfacesOpen); if (target?.interface) navigate('devices'); }}>Interfaces</button>
         <button type="button" className="btn" aria-expanded={typesOpen} title="Hardware, defined once and installed as often as needed" onClick={() => { setShowTypes(!typesOpen); if (target?.type || target?.show === 'types') navigate('devices'); }}>LRU types</button>
         <button type="button" className="btn" aria-expanded={adding} title="Only its name, title and LRU type" onClick={() => { setLast(undefined); setAdding(!adding); }}>New device</button>

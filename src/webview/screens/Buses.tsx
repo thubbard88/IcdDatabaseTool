@@ -9,6 +9,7 @@ import { ImportDbc } from '../components/dbc/ImportDbc';
 import { Hint } from '../components/Hint';
 import { Rename } from '../components/Rename';
 import { Page, PageHead, Panel } from '../components/ui';
+import { FILES } from '../lib/files';
 import { ADD_BUS, beginBus } from '../lib/addBusSession';
 import { beginMessage } from '../lib/addMessageSession';
 import {
@@ -83,6 +84,7 @@ function BusCatalogue({ param }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Physical layer · buses and links" lede={LEDE}>
+        <Go to="baselines" param={FILES} className="btn">Import and export</Go>
         <button type="button" className="btn" aria-expanded={adding} onClick={() => setAdding(!adding)}>
           Add bus or link
         </button>

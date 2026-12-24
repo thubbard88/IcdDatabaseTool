@@ -114,7 +114,7 @@ Another source for an input is chosen on the page of the FCC, under **Needs**, w
 - **Software** has a variable for each source that an LRU reads. Where one does not say which source it is for, **It is from ADC-L** settles it, and **All are from ADC-L** settles several at once.
 - **Changes** says a change once, with everybody it is for: "1.3 · rate, for ADC-L, ADC-C, ADC-R", or "FCC-2: Air data 2" with the source before and after.
 - **Philosophy** has a drawing of the four words.
-- **Spreadsheet**, on Baselines and export, writes workbooks and CSV files with sheets for definitions, interfaces and their revisions. See [spreadsheet.md](spreadsheet.md#shared-definitions-and-interfaces).
+- **Import and export**, on Baselines, writes workbooks and CSV files with sheets for definitions, interfaces and their revisions. See [spreadsheet.md](spreadsheet.md#shared-definitions-and-interfaces).
 
 ## What is not possible yet
 

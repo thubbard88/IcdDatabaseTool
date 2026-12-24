@@ -4,6 +4,7 @@ import { Hint } from '../components/Hint';
 import { ChipGroup, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { FrameAddress } from '../components/FrameAddress';
 import { SimulinkExport } from '../components/SimulinkExport';
+import { useArrival } from '../components/useArrival';
 import { WireCodecs } from '../components/WireCodecs';
 import { HINTS } from '../lib/hints';
 import { carriesChannels } from '../lib/protocols';
@@ -39,7 +40,8 @@ const USES: [name: string, holds: ReactNode][] = [
   ['Filters', <span className="mono">upper, lower, snake, length</span>],
 ];
 
-export function Code({ param }: ScreenProps) {
+export function Code({ param, target }: ScreenProps) {
+  const files = useArrival<HTMLDivElement>(target, target?.show === 'files');
   const { project } = useProject();
   const buses = codegenBuses(project);
   const [busPick, setBus] = useState<string>(() => (param && buses.some((b) => b.name === param) ? param : buses[0]?.name ?? ''));
@@ -256,7 +258,7 @@ export function Code({ param }: ScreenProps) {
 
       <WireCodecs bus={bus} />
 
-      <SimulinkExport />
+      <div ref={files} tabIndex={-1}><SimulinkExport /></div>
 
       <Panel title="What a template can use">
         <div className="scroll-x">
