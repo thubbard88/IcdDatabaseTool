@@ -109,6 +109,7 @@ const COLLECTIONS: Record<string, Check> = {
   removedIds: record(str),
   lastChanged: record(obj({ by: str, at: str }, { content: str })),
   missingApprovals: oneOf('warn', 'block'),
+  library: obj({ namespace: key, supplier: str }),
   signals: list(obj({ id: key, name: str, type: oneOf('float', 'bool', 'enum', 'uint') }, {
     description: str, unit: str, range: str, resolution: str, min: num, max: num, rateHz: num, onChange: bool, latencyMs: num, endToEndMs: num, accuracy: num, bandwidthHz: num, maxRate: num,
     enumValues: list(obj({ value: num, name: str, meaning: str }, { reserved: bool })), owner: str, validWhen: str, staleAfter: str, valueOnLoss: str,
