@@ -4,6 +4,7 @@ import { fieldKey, fieldSignals, frameItems, isPlaced } from '../../lib/frameSel
 import { countedAs, layoutRows, position, rowsAround } from '../../lib/layout';
 import { Go } from '../../lib/router';
 import { plural } from '../../lib/routing';
+import { shade } from '../../lib/shade';
 import type { Bus, Frame, Layout, LayoutField, Message, Realization } from '../../model/types';
 import { PayloadMap } from './PayloadMap';
 import './frame.css';
@@ -50,7 +51,7 @@ export function FramePlace({ bus, message, realization, frame, layout, field, si
             const name = x.kind === 'spare' ? 'Spare' : x.field.name;
             return (
               <li key={x.key}>
-                <span aria-hidden="true" className={`frame-swatch ${x.kind}`} style={x.kind === 'spare' ? undefined : { backgroundColor: x.field.color }} />
+                <span aria-hidden="true" className={`frame-swatch ${x.kind}`} style={x.kind === 'spare' ? undefined : { backgroundColor: shade(x.field.color) }} />
                 <span>{own ? <strong>{name}</strong> : only && !more.length ? <Go to="signals" param={only}>{name}</Go> : name}{x.kind !== 'spare' && short.has(x.field) && ` (${x.field.tag})`}, <span className="mono">{position(layout, x)}</span>{own && ', marked in the drawing'}</span>
               </li>
             );

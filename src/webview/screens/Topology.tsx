@@ -12,6 +12,7 @@ import { boundsWith, curveD, flowLines, flowsOf, isOpen, type Flow } from '../li
 import { messagesAt } from '../lib/lookup';
 import { Go, select } from '../lib/router';
 import { busByName, busScreen, deviceById, devicesOn, list, messageById, plural, publishersOf, roleOf, subscribersOf } from '../lib/routing';
+import { shade, tint } from '../lib/shade';
 import { BAR_H, CARD_H, CARD_W, LABEL_H, pathD, topology, type BusEntry } from '../lib/topology';
 
 const LEDE = 'How the LRUs are wired. Bars are shared buses; arrows are single-transmitter links. A role set on Routing wires nothing: until wiring delivers it, it shows here as a dashed line of its own.';
@@ -154,7 +155,7 @@ export function Topology({ param, target }: ScreenProps) {
                 {project.buses.filter((x) => x.protocol === protocol).map((bus) => (
                   <label key={bus.name} className="topo-check" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0 4px 20px', fontSize: 13 }}>
                     <input type="checkbox" checked={visible.has(bus.name)} onChange={(e) => toggle([bus.name], e.target.checked)} />
-                    <span className="dot" style={{ background: bus.color }} aria-hidden="true" />
+                    <span className="dot" style={{ background: shade(bus.color) }} aria-hidden="true" />
                     <span>{bus.name}</span>
                     <span className="muted">{plural(devicesOn(project, bus.name).length, 'device')}{bus.draft ? ', draft' : ''}</span>
                   </label>
@@ -192,7 +193,7 @@ export function Topology({ param, target }: ScreenProps) {
             <defs>
               {arrowColors.map((c) => (
                 <marker key={c} id={markerId(c)} orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible">
-                  <path d="M0 0 L4 2 L0 4 Z" fill={c} stroke="none" />
+                  <path d="M0 0 L4 2 L0 4 Z" fill={shade(c)} stroke="none" />
                 </marker>
               ))}
             </defs>
@@ -201,7 +202,7 @@ export function Topology({ param, target }: ScreenProps) {
                 key={i}
                 data-bus={l.bus}
                 d={pathD(l.points)}
-                stroke={l.color}
+                stroke={shade(l.color)}
                 strokeLinecap={l.dashed ? undefined : 'round'}
                 strokeLinejoin="round"
                 strokeDasharray={l.dashed ? '6 5' : undefined}
@@ -215,8 +216,8 @@ export function Topology({ param, target }: ScreenProps) {
               key={x.bus} {...pick(x.bus)} aria-label={x.bus} role="group"
               style={{
                 ...at(x.x, x.y), width: x.w, height: BAR_H, boxSizing: 'border-box', padding: '0 16px',
-                display: 'flex', alignItems: 'center', background: x.fill,
-                border: `1px ${x.kind === 'stub' ? 'dashed' : 'solid'} ${x.color}`, borderRadius: 4, fontSize: 14,
+                display: 'flex', alignItems: 'center', background: tint(x.fill),
+                border: `1px ${x.kind === 'stub' ? 'dashed' : 'solid'} ${shade(x.color)}`, borderRadius: 4, fontSize: 14,
                 ...(ringed(x.bus) ? selectedRing : {}),
               }}
             >
@@ -250,7 +251,7 @@ export function Topology({ param, target }: ScreenProps) {
               style={{
                 ...at(c.x, c.y), width: CARD_W, height: CARD_H, boxSizing: 'border-box', padding: 8,
                 display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center',
-                background: 'var(--panel)', border: '1px solid #5a5f6b', borderRadius: 6,
+                background: 'var(--panel)', border: '1px solid var(--edge)', borderRadius: 6,
                 color: 'var(--text)',
                 ...(chosen === c.id ? selectedRing : {}),
               }}
@@ -264,7 +265,7 @@ export function Topology({ param, target }: ScreenProps) {
               key={l.bus} {...pick(l.bus)} aria-label={l.bus} role="group"
               style={{
                 ...at(l.x, l.y), width: l.w, textAlign: 'center', fontSize: 13, lineHeight: `${LABEL_H}px`,
-                color: l.color, background: 'var(--ground)', ...(ringed(l.bus) ? selectedRing : {}),
+                color: shade(l.color), background: 'var(--ground)', ...(ringed(l.bus) ? selectedRing : {}),
               }}
             >
               <Go to={busScreen(project, l.bus)} param={l.bus} aria-current={chosen === l.bus ? 'true' : undefined} style={{ color: 'inherit', textDecoration: 'none' }}>{l.text}</Go>

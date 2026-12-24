@@ -1,11 +1,12 @@
 import type { Bus, Frame, Message, Project, Realization, Signal } from '../model/types';
 import { busBounds, type BusBound } from './busBound';
 import { frameBits } from './busLoad';
+import { isSent, receiversOf } from './connections';
 import { against, hasDelay, receiverDelay, spare, tooSlow, type Outcome, type ReceiverDelay } from './endToEndDelay';
 import { frameSignals } from './frames';
 import { invalidInput, limitFaults } from './inputFaults';
 import { carriesFrames, delayRule, notAssessed, sendMs, valueOf, wireParts, withBusTypes, type WirePart } from './protocols';
-import { busByName, messageById, realizationsOn, receiversOn, sendingBuses, signalById } from './routing';
+import { busByName, messageById, realizationsOn, signalById } from './routing';
 
 /**
  * Delay of a signal to its receivers. It starts with the delay specified for
@@ -106,8 +107,8 @@ function pathsIn(p: Project): TimingPath[] {
     const bus = busByName(p, realization.bus);
     const message = messageById(p, realization.messageId);
     if (!bus || !bus.bitRate || !message || notAssessed(bus)) continue;
-    const receivers = receiversOn(p, message, bus.name);
-    if (!receivers.length && !sendingBuses(p, message.id).includes(bus.name)) continue;
+    const receivers = receiversOf(p, realization);
+    if (!receivers.length && !isSent(p, realization)) continue;
     let onBus = busOf.get(bus.name);
     if (!onBus) busOf.set(bus.name, (onBus = { bounds: busBounds(p, bus), estimateMs: busCycleMs(p, bus), alone: realizationsOn(p, bus.name).flatMap((r) => r.frames).length < 2 }));
     const { bounds, estimateMs } = onBus;

@@ -1,12 +1,13 @@
 import type { Message, Project } from '../../model/types';
 import type { AnalogDelay } from '../analogDelay';
+import { pathsTo, type Path } from '../connections';
 import type { ReceiverDelay } from '../endToEndDelay';
 import { frameName, frameSignals } from '../frames';
 import { notAssessed } from '../framing';
 import { invalidInput, limitFaults } from '../inputFaults';
 import { evaluateRoute } from '../interfaces';
 import { carriesChannels } from '../protocols';
-import { busByName, carrierBuses, list, publishersOf, realizationsOf, routingIssues, signalById, subscribersOf, type RoutingIssue } from '../routing';
+import { busByName, busesOf, list, publishersOf, realizationsOf, routingIssues, signalById, subscribersOf, type RoutingIssue } from '../routing';
 import { untimedReason } from '../timing';
 
 /**
@@ -39,17 +40,17 @@ const sentence = (text: string) => text.trim().replace(/\.$/, '');
 function noRoute(p: Project, m: Message, receiver: string, buses: string[], issues: RoutingIssue[]): string | undefined {
   if (!publishersOf(p, m).length) return 'No LRU publishes the message';
   if (!buses.length) return 'The message is not put on any bus';
-  if (carrierBuses(p, m.id, receiver).length) return undefined;
+  if (pathsTo(p, m.id, receiver).length) return undefined;
   const why = issues.find((i) => i.messageId === m.id && i.kind === 'undelivered' && i.about === receiver)?.text ?? 'the publisher cannot send to it.';
   const route = evaluateRoute(p, m.id, receiver);
   return `No route. ${sentence(why)}. Route status: ${route.status.toLowerCase()}${route.missing.length ? `. To do: ${sentence(route.missing.join(' '))}` : ''}`;
 }
 
 /** The frames or analog channels that bring one signal to a receiver, and what keeps them from being timed. */
-function carriers(p: Project, m: Message, signalId: string, receiver: string, usable: string[]): { carried: boolean; faults: string[] } {
+function carriers(p: Project, signalId: string, receiver: string, paths: Path[]): { carried: boolean; faults: string[] } {
   const faults: string[] = [];
   let carried = false;
-  for (const r of realizationsOf(p, m.id).filter((x) => usable.includes(x.bus))) {
+  for (const { realization: r } of paths) {
     const bus = busByName(p, r.bus);
     if (!bus) { faults.push(`${r.bus} is not in the project`); continue; }
     if (carriesChannels(bus)) {
@@ -90,14 +91,15 @@ export function reconcile(p: Project, results: ReceiverDelay[], analog: AnalogDe
   for (const r of analog) note(r.item.realization.messageId, r.channel.signalId, r.receiver, r.item.bus.name);
   const issues = routingIssues(p);
   return p.messages.flatMap((m) => {
-    const buses = [...new Set(realizationsOf(p, m.id).map((r) => r.bus))];
+    const buses = busesOf(realizationsOf(p, m.id));
     return subscribersOf(p, m).flatMap((receiver) => {
       const unreachable = noRoute(p, m, receiver, buses, issues);
-      const usable = unreachable ? [] : carrierBuses(p, m.id, receiver);
+      const paths = unreachable ? [] : pathsTo(p, m.id, receiver);
+      const usable = busesOf(paths);
       return m.signalIds.map((signalId): Subscription => {
         const signal = signalById(p, signalId);
         const on = modelled.get(subscriptionKey(m.id, signalId, receiver));
-        const { carried, faults } = carriers(p, m, signalId, receiver, usable);
+        const { carried, faults } = carriers(p, signalId, receiver, paths);
         const reasons: string[] = [];
         if (!on) {
           if (!signal) reasons.push(`Signal ${signalId} is not in the catalogue`);

@@ -4,6 +4,7 @@ import { entryOf, offsetText, rateText, scaleText } from '../../lib/fieldDetails
 import { itemName, itemSignals, type FrameItem } from '../../lib/frameSelection';
 import { overlaps } from '../../lib/layout';
 import { list, signalById } from '../../lib/routing';
+import { shade } from '../../lib/shade';
 import { useProject } from '../../model/store';
 import type { Layout } from '../../model/types';
 
@@ -70,7 +71,7 @@ export function FieldTable({ layout, items, selected, onSelect, label }: {
               <tr key={x.key + i} className={on ? 'selected' : undefined} onClick={() => onSelect(x)}>
                 <th scope="row">
                   <button type="button" className="frame-name" aria-pressed={on} onKeyDown={(e) => move(e, i)}>
-                    <span aria-hidden="true" className={`frame-swatch ${x.kind}`} style={'field' in x ? { backgroundColor: x.field.color } : undefined} />
+                    <span aria-hidden="true" className={`frame-swatch ${x.kind}`} style={'field' in x ? { backgroundColor: shade(x.field.color) } : undefined} />
                     {itemName(p, x)}
                   </button>
                   {on && <span className="frame-state">Selected</span>}
