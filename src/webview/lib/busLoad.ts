@@ -1,24 +1,50 @@
 import type { Bus, Frame, Message, Project } from '../model/types';
+import { isCanFd } from './encoding';
+import { frameAddress, isExtended, MAX_STANDARD_ID, parseAddress } from './frames';
 import { messageById, plural, publishersOf, realizationsOn } from './routing';
 
 /** Shortest Ethernet frame, FCS included. Shorter ones are padded on the wire. */
 export const ETHERNET_MIN_FRAME_BYTES = 64;
 
-/** What the load figure takes for granted, by protocol. */
-export const LOAD_ASSUMPTIONS: Partial<Record<Bus['protocol'], string>> = {
-  CAN: 'Assumes 11-bit identifiers and the most stuff bits a frame can need.',
+/** What the load figure takes for granted, by protocol. CAN depends on the bus: see loadAssumption. */
+const LOAD_ASSUMPTIONS: Partial<Record<Bus['protocol'], string>> = {
   'ARINC 429': 'Assumes the minimum gap of 4 bit times between words.',
   Ethernet: 'Assumes untagged, unfragmented IPv4/UDP packets. Payloads under 18 bytes are padded to the 64-byte minimum frame.',
   'RS-422': 'Assumes one start bit, 8 data bits and one stop bit, with no gap between bytes.',
 };
+
+/** What the load and timing figures of one bus take for granted. */
+export function loadAssumption(bus: Bus): string | undefined {
+  if (bus.protocol !== 'CAN') return LOAD_ASSUMPTIONS[bus.protocol];
+  const ids = `${isExtended(bus) ? '29' : '11'}-bit identifiers`;
+  return isCanFd(bus)
+    ? `CAN FD frames are not modelled. They are sized as classic CAN frames with ${ids}, all at one bit rate, so load and timing are estimates.`
+    : `Assumes ${ids} and the most stuff bits a frame can need.`;
+}
+
+/**
+ * Longest classic CAN data frame, with the 3 bits of space after it.
+ *
+ * Bits open to stuffing, besides the data:
+ *   11-bit: start 1, ID 11, RTR 1, IDE 1, r0 1, DLC 4, CRC 15 = 34
+ *   29-bit: start 1, ID 11, SRR 1, IDE 1, ID 18, RTR 1, r1 and r0 2, DLC 4, CRC 15 = 54
+ * Never stuffed: CRC delimiter 1, ACK 2, end of frame 7, space 3 = 13.
+ * The first stuff bit can follow bit 5. It counts towards the next run, so
+ * another can follow every 4 bits: floor((stuffable - 1) / 4) in all.
+ * This gives 55 + 10n and 80 + 10n bits for n bytes, as in Davis et al. (2007).
+ */
+function canFrameBits(payloadBytes: number, extended: boolean): number {
+  const stuffable = (extended ? 54 : 34) + 8 * payloadBytes;
+  return stuffable + 13 + Math.floor((stuffable - 1) / 4);
+}
 
 /** Bits one frame occupies on the wire, including protocol overhead. */
 export function frameBits(bus: Bus, f: Frame): number {
   const n = f.payloadBytes ?? 0;
   switch (bus.protocol) {
     case 'CAN':
-      // 11-bit identifier, worst-case bit stuffing.
-      return 8 * n + 47 + Math.floor((34 + 8 * n - 1) / 4);
+      // An ID too large for 11 bits is an error on an 11-bit bus, but it can only be sent as an extended frame.
+      return canFrameBits(n, isExtended(bus) || (parseAddress(frameAddress(bus, f)) ?? 0) > MAX_STANDARD_ID);
     case 'ARINC 429':
       // 32-bit word plus the 4-bit minimum gap.
       return 36;
@@ -43,10 +69,17 @@ export interface LoadRow {
   pct: number;
 }
 
+/** "its 50% load limit", or what the bus can carry when it has no lower limit. */
+export const limitText = (bus: Pick<Bus, 'loadLimitPct'>, l: Pick<BusLoad, 'ceilingPct'>) =>
+  (bus.loadLimitPct === l.ceilingPct ? `its ${l.ceilingPct}% load limit` : 'what the bus can carry');
+
 export interface BusLoad {
   bitsPerSecond: number;
   pct: number;
+  /** Above the load limit, or above what the bus can carry whatever the limit. */
   over: boolean;
+  /** The limit it is held to: the bus's own, or 100% when that is higher or not set. */
+  ceilingPct: number;
   /** "9.8%" */
   text: string;
   detail: string;
@@ -89,8 +122,10 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
   const pct = rate ? (bitsPerSecond / rate) * 100 : 0;
   const publishers = new Set(rows.map((r) => r.publisher)).size;
 
+  const ceilingPct = Math.min(bus.loadLimitPct ?? 100, 100);
+
   let detail = '';
-  if (bus.protocol === 'CAN') detail = `${kbit(bitsPerSecond)} of ${kbit(rate)} kbit/s, worst-case bit stuffing`;
+  if (bus.protocol === 'CAN') detail = `${kbit(bitsPerSecond)} of ${kbit(rate)} kbit/s, ${isCanFd(bus) ? 'estimated as classic CAN' : 'worst-case bit stuffing'}`;
   else if (bus.protocol === 'ARINC 429') detail = `${wordsPerSecond} words/s × 36 bit times of ${kbit(rate)} kbit/s`;
   else if (bus.protocol === 'Ethernet') detail = `${kbit(bitsPerSecond)} kbit/s of ${rate / 1e6} Mbit/s, including headers and frame gap`;
   else if (bus.protocol === 'RS-422') detail = `of ${(rate / 10).toLocaleString('en-US').replace(/,/g, ' ')} bytes/s at 10 bit times per byte`;
@@ -103,8 +138,8 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
   }
 
   return {
-    bitsPerSecond, pct, rows, detail, basis,
-    over: bus.loadLimitPct !== undefined && pct > bus.loadLimitPct,
+    bitsPerSecond, pct, rows, detail, basis, ceilingPct,
+    over: pct > ceilingPct,
     text: pct === 0 ? '0%' : pct < 0.1 ? 'under 0.1%' : pct.toFixed(1) + '%',
   };
 }

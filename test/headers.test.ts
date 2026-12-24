@@ -10,6 +10,7 @@ import { setFrame } from '../src/webview/lib/frames';
 import { renderTemplate } from '../src/webview/lib/jinja';
 import { sampleProject } from '../src/webview/model/sample';
 import type { CodeField, Project } from '../src/webview/model/types';
+import { encodeWord } from './bnrWord';
 
 const AIR = 'ICD-MSG-0142';
 /** Only the air data message, auto-assigned: three CAN frames and five labels. */
@@ -62,6 +63,60 @@ describe('complete headers', () => {
     const names = generateHeader(p, 'CAN-A', 'c', 'values').context.messages.flatMap((m) => m.fields.map((f) => f.name)).sort();
     expect(names).toEqual(['air_data_valid', 'baro_altitude', 'calibrated_airspeed', 'mach', 'source_select', 'static_air_temp']);
   });
+});
+
+/**
+ * Reads BNR words the way someone holding only the header would: the bits and
+ * scale from the comment, the sign from the raw type. Returns one value per word.
+ */
+function decodeWithHeader(p: Project, lang: CodeLanguage, struct: string, member: string, words: number[]): number[] {
+  const files = (['raw', 'values'] as const).map((mode) => {
+    const file = `run_${mode}_${headerFileName('A429-TX3', lang)}`;
+    const { code } = text(p, 'A429-TX3', lang, mode);
+    writeFileSync(join(dir, file), code);
+    return { file, line: code.slice(code.indexOf(lang === 'cpp' ? `struct ${struct} ` : `${struct.toUpperCase()}_ID`)).split('\n').find((l) => l.includes(` ${member}`))! };
+  });
+  const [raw, values] = files;
+  const [, first, last] = /bits (\d+)-(\d+)/.exec(raw.line)!;
+  const scale = /([\d.e-]+) per count/.exec(raw.line)?.[1] ?? '1';
+  const offset = /offset (-?[\d.e-]+)/.exec(raw.line)?.[1] ?? '0';
+  const rawType = raw.line.trim().split(' ')[0];
+  const type = lang === 'cpp' ? `icd::a429_tx3::${struct}` : `A429_TX3_${struct}_t`;
+  const len = Number(last) - Number(first) + 1;
+  const unit = join(dir, `run.${lang === 'c' ? 'c' : 'cpp'}`);
+  writeFileSync(unit, `#include <stdio.h>
+#include "${values.file}"
+int main(void) {
+  const uint32_t words[] = { ${words.map((w) => `${w}u`).join(', ')} };
+  for (unsigned i = 0; i < sizeof words / sizeof *words; i++) {
+    int64_t bits = (words[i] >> ${Number(first) - 1}) & ((1u << ${len}) - 1u);
+    if ((${rawType})-1 < 0 && (bits >> ${len - 1})) bits -= (int64_t)1 << ${len};
+    ${rawType} raw = (${rawType})bits;
+    ${type} m;
+    m.${member} = (float)(raw * ${scale} + (${offset}));
+    printf("%.9g\\n", (double)m.${member});
+  }
+  return 0;
+}
+`);
+  const exe = join(dir, `run_${lang}`);
+  execFileSync(lang === 'c' ? 'cc' : 'c++', [lang === 'c' ? '-std=c11' : '-std=c++17', '-o', exe, unit], { stdio: 'pipe' });
+  return execFileSync(exe, { encoding: 'utf8' }).trim().split('\n').map(Number);
+}
+
+describe('auto-assigned BNR words read through the header (#33)', () => {
+  const p = complete();
+  const frames = p.realizations.find((r) => r.bus === 'A429-TX3')!.frames.filter((f) => f.layout!.fields.some((x) => x.tag === 'SGN'));
+  for (const lang of ['c', 'cpp'] as const) for (const f of frames) {
+    const s = p.signals.find((x) => x.id === f.signalIds![0])!;
+    it.skipIf(!cc)(`${s.name} in ${lang}: ends, zero and either side of it`, () => {
+      const field = f.layout!.fields.find((x) => x.signalId === s.id)!;
+      const code = field.code as CodeField;
+      const sent = [s.min!, s.max!, 0, code.scale!, ...(s.min! < 0 ? [-code.scale!, s.min! / 2] : [s.max! / 2])];
+      const got = decodeWithHeader(p, lang, f.code!.name!, code.name, sent.map((v) => encodeWord(f, field, v)));
+      sent.forEach((v, i) => expect(got[i], `${v}`).toBeCloseTo(v, 5));
+    });
+  }
 });
 
 describe('headers that are not fit for use', () => {
