@@ -92,10 +92,10 @@ describe('deleting what an analog link uses', () => {
     expect(removeDevice(free, id).devices.some((d) => d.id === id)).toBe(false);
   });
 
-  it('leads from a device to the channel', () => {
-    open('#/devices/SPT-L');
-    fireEvent.click(screen.getByRole('button', { name: 'Delete SPT-L' }));
-    fireEvent.click(screen.getByRole('link', { name: new RegExp(`drives.*${A}|${A}`) }));
+  it('leads from a device that reads another one to the channel', () => {
+    open('#/devices/DCU');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete DCU' }));
+    fireEvent.click(screen.getByRole('link', { name: new RegExp(`reads.*${A}`) }));
     expect(screen.getByRole('heading', { name: surfaceSignal.name })).toBeTruthy();
   });
 

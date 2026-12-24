@@ -64,6 +64,14 @@ Without a bus or a reader, Checks says so: "ADC-S publishes but is on no bus tha
 
 A source that comes in at the wrong port is not delivered either. With ADC-S on CAN-A and CAN2 of FCC-1 not wired, Checks reports: "FCC-1 takes it for Air data 2 at CAN2 only, and it would arrive at CAN1, on CAN-A. Wire CAN2 of FCC-1 to CAN-A."
 
+## Take one out
+
+Open the LRU on **Devices** and press **Delete ADC-S**. A review says what goes with it: its use of the interface, its wiring, its messages and where they are sent, what it receives, its software variables, and its connectors. It also names each LRU that loses a source, and what Checks will report then. **Confirm delete** does all of it in one step, which Undo takes back.
+
+The interface and the message definition stay, as the other LRUs use them. So do the variables of a receiver that lost its source. Clear those on **Software**, or give them another source.
+
+If something else still needs the LRU, such as a discrete link to another LRU, nothing is deleted. The review names it, with a link to where you settle it.
+
 ## Change the message for all
 
 In the example, `AirData_Status` 1.2 is released, so it cannot be edited. While a definition is still *working*, step 2 is enough.
