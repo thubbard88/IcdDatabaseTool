@@ -47,7 +47,10 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
           <div style={{ marginBottom: 12 }}><div className="as-hint" style={{ marginBottom: 6 }}>Values in the headers</div><ChipGroup label="Values in the headers" options={[{ value: 'values' as const, label: 'Engineering values' }, { value: 'raw' as const, label: 'Raw counts' }]} value={draft.mode} onChange={(mode) => edit((d) => ({ ...d, mode }))} /></div>
           <div className="row" style={{ marginBottom: 12, gap: '12px 28px', alignItems: 'flex-end' }}>
             <label className="as-check"><input type="checkbox" checked={!!draft.codecs} onChange={(e) => { const codecs = e.target.checked ? DEFAULT_CODEC : undefined; edit((d) => ({ ...d, codecs })); }} /><span>Wire codecs in C, for CAN, CAN FD and ARINC 429</span></label>
-            {draft.codecs && <CodecChoices value={draft.codecs} words onChange={(codecs) => edit((d) => ({ ...d, codecs }))} />}
+            {draft.codecs && <CodecChoices value={draft.codecs} words onChange={(codecs) => edit((d) => ({ ...d, codecs: { ...d.codecs, ...codecs } }))} />}
+            {draft.codecs && ([['python', 'Also in Python'], ['wireshark', 'Also Wireshark dissectors, for CAN and CAN FD']] as const).map(([key, says]) => (
+              <label key={key} className="as-check"><input type="checkbox" checked={!!draft.codecs?.[key]} onChange={(e) => { const on = e.target.checked; edit((d) => (d.codecs ? { ...d, codecs: { ...d.codecs, [key]: on } } : d)); }} /><span>{says}</span></label>
+            ))}
           </div>
           <div className="scroll-x">
             <table className="t" aria-label="Files to make" style={{ minWidth: 620 }}>
