@@ -5,12 +5,14 @@ import { stored } from '../src/storage/names';
 import { commitChanges, compareDesigns, discardChanges, pendingItems } from '../src/webview/lib/changes';
 import { changeId } from '../src/webview/lib/diff';
 import { formOf, replacementOf, replaceSignal } from '../src/webview/lib/editSignal';
+import { buildReport } from '../src/webview/lib/report/reportModel';
 import { impactOf } from '../src/webview/lib/impact';
 import { joinPaths, joinReplaced, replacedBetween } from '../src/webview/lib/replacedSignals';
 import { pendingOf } from '../src/webview/lib/shared';
 import type { SignalForm } from '../src/webview/lib/newSignal';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
+import { inputFor } from './reportFixture';
 import type { Project } from '../src/webview/model/types';
 import { Changes } from '../src/webview/screens/Changes';
 
@@ -105,6 +107,13 @@ describe('a replaced signal on Changes', () => {
     expect(container.textContent).not.toContain('This path is new.');
     fireEvent.click(screen.getByRole('button', { name: 'Show as stored' }));
     expect(within(screen.getAllByRole('table')[0]).getAllByRole('rowheader').map((x) => x.textContent)).toEqual(['retiredBy', 'Whole record']);
+  });
+
+  it('counts once in a report too, as on the screens', () => {
+    const built = buildReport(inputFor(p, {}));
+    if ('problem' in built) throw new Error(built.problem);
+    expect(built.report.snapshot.state).toContain(`${pendingOf(p).length} items changed since the last commit`);
+    expect(pendingItems(p).length).toBeGreaterThan(pendingOf(p).length);
   });
 
   it('is found by the ID of either signal', () => {
