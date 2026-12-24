@@ -89,7 +89,7 @@ A backup counts once it has been restored. Try the steps below on a copy, before
 
 ### A folder
 
-1. Close the workbench everywhere it has this folder open. Unsaved edits are not in any backup.
+1. Close the workbench everywhere it has this folder open. [Unsaved edits](#edits-that-are-not-saved) are not in any backup.
 2. Look for `.icd-journal.json` in the folder. If it is there, a save was interrupted. Move it out of the folder. Otherwise that save may be finished over what you restore.
 3. Find the commit to go back to with `git log`, and bring its files back. Here it is the last one. The first command is needed too: with it, the second also takes away the files that were added since. A folder with files of two formats does not open.
 
@@ -126,6 +126,24 @@ pg_restore --host=db.example.com --username=postgres --create --clean --if-exist
 
 On another server, create the accounts first.
 
+## Edits that are not saved
+
+The workbench writes them to this computer about half a second after you stop, and every few seconds while you go on. With a very large project it takes a little longer. When the window is reloaded, closed with the editor, or ends in a crash, what was written is still there. What you did in the last moment may not be.
+
+The next time you open the project, you are asked:
+
+- **Restore** puts them back in the workbench, still unsaved. When the project has changed since, the two are combined, and you choose where both changed the same value.
+- **Discard** gives them up.
+- **Cancel** keeps them, and asks again the next time.
+
+Good to know:
+
+- They are in the storage that the editor has for the extension and this workspace, in a folder `unsaved`. They are never in the data folder, so Git does not see them. **They are on this computer only, and are not a backup.** Open the project in the same workspace to be asked.
+- Next to the edits is a copy of the project that they were made on, not encrypted, also when the project is in a database. The files hold no password, and no name of the server or its user. Both go when you save or discard.
+- A window does not offer what another open window is still working on.
+- A newer version of the extension may keep them in a way that an older one cannot read. The older one says so, and leaves them.
+- When they cannot be written, for example because the disk is full, the workbench says so.
+
 ## When something goes wrong
 
 | What you see | What happened | What to do |
@@ -139,7 +157,7 @@ On another server, create the accounts first.
 | "project.json says that the folder is in format ..., but ... are from a later one", or files of an older format are named | Files of two formats are mixed, as after half a restore or a merge of a branch from before the upgrade | Restore with both commands above, or undo the merge and follow [the data format](data-format.md#version-4) |
 | "The data is in format ..., written by a newer version" | Someone has upgraded | Upgrade too. Nothing was written |
 | A file "is not valid JSON", or a field is not what was expected | The file is damaged, or a script wrote it wrongly | Mend the place that the message names, or restore |
-| The database cannot be reached | The network or the server is away | Your edits stay on screen. The workbench looks again by itself. Save when it is back. Do not close the window before that |
+| The database cannot be reached | The network or the server is away | Your edits stay on screen. The workbench looks again by itself. Save when it is back. If the window closes before that, they are [offered again](#edits-that-are-not-saved) |
 | "The connection was lost while the save was being confirmed" | It is not known whether it was stored | Save again. If it was stored, nothing is written twice |
 
 If none of this helps: close the workbench, copy the whole folder with its `.icd-*` files, or make a database backup, **before** trying anything else.
