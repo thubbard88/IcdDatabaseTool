@@ -3,6 +3,7 @@
 import { build } from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
+import { sourceCommit } from './sourceCommit.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const folder = path.resolve(process.argv[2] ?? path.join(root, 'dist/cli'));
@@ -10,7 +11,7 @@ const { version, license, repository } = JSON.parse(fs.readFileSync(path.join(ro
 const file = path.join(folder, 'icd-workbench.js');
 
 const { metafile } = await build({
-  absWorkingDir: root, entryPoints: ['src/cli/main.ts'], outfile: file, bundle: true, platform: 'node', target: 'node22', format: 'cjs', banner: { js: '#!/usr/bin/env node' }, metafile: true, logLevel: 'warning',
+  absWorkingDir: root, entryPoints: ['src/cli/main.ts'], outfile: file, bundle: true, platform: 'node', target: 'node22', format: 'cjs', define: { __ICD_COMMIT__: JSON.stringify(sourceCommit()) }, banner: { js: '#!/usr/bin/env node' }, metafile: true, logLevel: 'warning',
 });
 // It has to run with Node alone. Without packages it also needs no notices of theirs.
 const strays = Object.keys(metafile.inputs).filter((f) => /node_modules|\.(tsx|css)$|src\/extension\/extension\.ts$/.test(f));

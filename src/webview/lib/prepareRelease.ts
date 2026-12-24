@@ -6,6 +6,7 @@ import { compareDesigns, pendingChanges, type ChangedItem } from './changes';
 import type { StructMode } from './codegen';
 import { diff } from './diff';
 import { sortFindings } from './dispositions';
+import type { AlsoMake } from './releaseFiles';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState, type Verdict } from './guided/steps';
 import { nameProblem } from './people';
 import { plural } from './routing';
@@ -21,7 +22,7 @@ import { checksOf } from './shared';
 export type StepId = 1 | 2 | 3 | 4;
 export const STEPS: Step<StepId>[] = [{ id: 1, label: 'Candidate' }, { id: 2, label: 'Assessment' }, { id: 3, label: 'Approvals' }, { id: 4, label: 'Review and release' }];
 
-export interface ReleaseDraft {
+export interface ReleaseDraft extends AlsoMake {
   /** What is being reviewed. Only `takeCandidate` changes it. */
   candidate: Candidate;
   /** Label of the baseline to compare with, or '' for none. */
