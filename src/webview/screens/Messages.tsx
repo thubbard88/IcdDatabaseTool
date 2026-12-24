@@ -12,6 +12,7 @@ import { marginText, outcomeTone } from '../lib/timing';
 import { FieldInspector } from '../components/frame/FieldInspector';
 import { FrameHeader, FrameView } from '../components/frame/FrameView';
 import { FrameAddress } from '../components/FrameAddress';
+import { RequirementLinks } from '../components/RequirementLinks';
 import { RemoveRealization, type Removing } from '../components/RemoveRealization';
 import { StudioTabs } from '../components/StudioTabs';
 import { pendingItems } from '../lib/changes';
@@ -588,14 +589,7 @@ function Traceability({ message }: { message: Message }) {
     <section className="panel">
       <h2 style={{ marginBottom: 12 }}>Traceability</h2>
       <div className="msg-label">System requirements</div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, marginBottom: 16 }}>
-        {message.requirements.length === 0 && <div className="warn">No system requirement linked</div>}
-        {message.requirements.map((r) => (
-          <div key={r.id}>
-            <span className="mono" style={{ color: 'var(--accent)' }}>{r.id}</span> {r.title}
-          </div>
-        ))}
-      </div>
+      <RequirementLinks key={message.id} message={message} />
       {dm && (
         <>
           <div className="msg-label">Software mapping · {MAPPING_DEVICE}</div>

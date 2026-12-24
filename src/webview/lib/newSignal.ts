@@ -1,4 +1,5 @@
-import type { Design, Project, Signal } from '../model/types';
+import type { Project, Signal } from '../model/types';
+import { nextId } from './usedIds';
 
 /**
  * The rules behind Signals, New signal: the logical definition alone.
@@ -53,15 +54,7 @@ export const bracketed = (name: string): string => (inner(name) ? `[${inner(name
 export const plainName = (name: string) => inner(name).replace(/[\s_]+/g, ' ').toLowerCase();
 
 /** The next signal ID, above every one ever used: also those retired, committed, baselined or since removed. */
-export function nextSignalId(p: Project): string {
-  const designs: Pick<Design, 'signals'>[] = [p, p.committed, ...p.baselines.flatMap((b) => (b.snapshot ? [b.snapshot] : []))];
-  const used = [
-    ...designs.flatMap((d) => d.signals.map((s) => s.id)),
-    ...p.history.flatMap((h) => (h.changes ?? []).map((c) => c.path[1] ?? '')),
-  ];
-  const top = used.reduce((n, id) => Math.max(n, Number(/^ICD-SIG-(\d+)$/.exec(id)?.[1] ?? 0)), 0);
-  return `ICD-SIG-${String(top + 1).padStart(4, '0')}`;
-}
+export const nextSignalId = (p: Project): string => nextId(p, 'signals');
 
 export function nameProblem(p: Project, name: string): string | undefined {
   const n = inner(name);

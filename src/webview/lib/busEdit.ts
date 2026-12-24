@@ -1,6 +1,7 @@
 import type { Bus, Port, Project, Protocol } from '../model/types';
 import { framingProblem, isLowSpeed, RATE_LABEL, readRate } from './framing';
 import { CARD_H, CARD_W } from './topology';
+import { keepRemoved, nextId } from './usedIds';
 
 export { parseBitRate } from './framing';
 
@@ -80,12 +81,6 @@ export function suggestBusName(p: Project, protocol: BusProtocol): string {
   for (let n = 1; ; n++) if (!taken.has(`${prefix}${n}`.toLowerCase())) return `${prefix}${n}`;
 }
 
-/** IDs are never reused: the next one follows the highest that exists. */
-function nextBusId(p: Project): string {
-  const top = Math.max(0, ...p.buses.map((b) => Number(/^ICD-BUS-(\d+)$/.exec(b.id)?.[1] ?? 0)));
-  return `ICD-BUS-${String(top + 1).padStart(4, '0')}`;
-}
-
 /** New buses are drawn as a bar under everything already on the connectivity diagram. */
 function diagramFor(p: Project): Bus['diagram'] {
   const xs = p.devices.map((d) => d.diagram.x);
@@ -103,7 +98,7 @@ export function addBus(p: Project, name: string, protocol: BusProtocol): Project
   const d = BUS_PROTOCOLS[protocol];
   const settings = d.settings.map(([l, v]): [string, string] => [l, v]);
   const bus: Bus = {
-    name: name.trim(), id: nextBusId(p), protocol, kind: kindOf(protocol, d.bitRate), bitRate: d.bitRate, loadLimitPct: d.loadLimitPct,
+    name: name.trim(), id: nextId(p, 'buses'), protocol, kind: kindOf(protocol, d.bitRate), bitRate: d.bitRate, loadLimitPct: d.loadLimitPct,
     settings, draft: true, color: d.color, fill: d.fill, diagram: diagramFor(p),
   };
   return { ...p, buses: [...p.buses, bus] };
@@ -189,5 +184,5 @@ export function busInUse(p: Project, busName: string): string[] {
 
 export function removeBus(p: Project, busName: string): Project {
   if (busInUse(p, busName).length) return p;
-  return { ...p, buses: p.buses.filter((b) => b.name !== busName), realizations: p.realizations.filter((r) => r.bus !== busName) };
+  return keepRemoved(p, { ...p, buses: p.buses.filter((b) => b.name !== busName), realizations: p.realizations.filter((r) => r.bus !== busName) });
 }

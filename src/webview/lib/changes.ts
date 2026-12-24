@@ -4,6 +4,7 @@ import type { Design, Project, Revision } from '../model/types';
 import { applyChanges, changeId, diff, revertChanges, valueAt, type Change } from './diff';
 import { boundsProblems } from './encoding';
 import { overlaps } from './layout';
+import { keepRemoved } from './usedIds';
 
 /**
  * Pending changes are the difference between the design as last committed and
@@ -161,7 +162,7 @@ export function discardChanges(p: Project, ids: string[]): Project {
   const next: Project = { ...p, ...design };
   if (design.samplingMethods === undefined) delete next.samplingMethods;
   if (design.deviceTypes === undefined) delete next.deviceTypes;
-  return next;
+  return keepRemoved(p, next);
 }
 
 /** The committed design as it was at a revision, or undefined when a later revision did not record its changes. */
