@@ -3,6 +3,7 @@
 ## Not released yet
 
 - A name that the header generator refuses, such as `Probe Health` or `2nd`, is refused where it is typed, with one to use instead. Names a project holds already are listed in Checks and can still be edited around.
+- Checks reports a signal whose minimum is above its maximum.
 
 ## 0.0.17
 

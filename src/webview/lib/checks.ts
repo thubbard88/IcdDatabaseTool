@@ -108,6 +108,10 @@ export function runChecks(p: Project): CheckReport {
   const active = p.signals.filter((s) => !s.retiredBy);
   const dupe = (xs: string[]) => [...new Set(xs.filter((x, i) => xs.indexOf(x) !== i))];
   rule('Signal names and IDs are unique', [...dupe(active.map((s) => s.name)), ...dupe(p.signals.map((s) => s.id))].map((x) => finding('unique-signal', x, { item: x, level: 'Error', text: 'Used by more than one signal.', where: 'signals', devices: [] })));
+  // The forms refuse such a range, so it can only have come from the files. A retired signal cannot be changed any more.
+  rule('No signal has a minimum above its maximum', active.filter((s) => s.min !== undefined && s.max !== undefined && s.min > s.max).map((s) => finding('range', s.id, {
+    item: s.name, level: 'Error', text: `The minimum, ${s.min}, is above the maximum, ${s.max}.`, where: 'signals', devices: [], targets: [{ label: s.name, action: 'Open', screen: 'signals', param: s.id }],
+  })));
   rule('No message holds a retired signal', retiredInUse(p).map(({ message: m, signal: s }) => finding('retired-signal', `${m.id}/${s.id}`, {
     item: m.name, level: 'Error', text: `Holds ${s.name} (${s.id}), which was retired in favour of ${s.retiredBy}.`, where: 'messages', devices: [],
     targets: [{ label: m.name, action: 'Open', screen: 'messages', param: m.id }, { label: `${s.name}, ${s.retiredBy}`, action: 'Open', screen: 'signals', param: s.retiredBy }],
