@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ScreenId } from '../lib/checks';
 import { conflictId, diff, merge, type Conflict } from '../lib/diff';
 import { href, navigate, parseHash } from '../lib/router';
+import { numberProblems, refusal } from '../../storage/storable';
 import { host, onHostMessage } from './host';
 import { sampleProject } from './sample';
 import type { Project } from './types';
@@ -233,8 +234,14 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const s = now.current;
     if (!s || s.working === s.saved || s.saving || s.conflict) return;
     setNotice(undefined);
+    // Checked here as well as in storage: on the way to the host NaN would turn into null.
+    const problems = numberProblems(s.working);
+    if (problems.length) {
+      put({ ...s, failed: refusal(problems) });
+      return;
+    }
     if (!link) {
-      put({ ...s, saved: s.working, past: [] });
+      put({ ...s, saved: s.working, past: [], failed: undefined });
       return;
     }
     put({ ...s, saving: { version: s.version, project: s.working }, failed: undefined });

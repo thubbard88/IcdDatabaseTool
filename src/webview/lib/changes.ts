@@ -27,7 +27,8 @@ const KIND: Record<Collection, string> = {
   signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'Device', buses: 'Bus', realizations: 'Realization', roles: 'Routing',
   mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type',
 };
-export const kindLabel = (c: Collection) => KIND[c];
+/** A newer version may have recorded changes to a collection that has no name here. */
+export const kindLabel = (c: Collection) => KIND[c] ?? c;
 
 function nameOf(d: Design, collection: Collection, id: string): string | undefined {
   switch (collection) {
@@ -59,7 +60,7 @@ export function groupChanges(before: Design, after: Design, changes: Change[]): 
     if (!item) {
       const whole = c.path.length === 2;
       item = {
-        key, collection, id, name: (id && (nameOf(after, collection, id) ?? nameOf(before, collection, id))) || id || `All ${KIND[collection].toLowerCase()} records`,
+        key, collection, id, name: (id && (nameOf(after, collection, id) ?? nameOf(before, collection, id))) || id || `All ${kindLabel(collection).toLowerCase()} records`,
         kind: whole && c.before === undefined ? 'added' : whole && c.after === undefined ? 'removed' : 'modified', changes: [],
       };
       out.set(key, item);
@@ -69,7 +70,11 @@ export function groupChanges(before: Design, after: Design, changes: Change[]): 
   return [...out.values()];
 }
 
-export const pendingChanges = (p: Project): Change[] => diff(p.committed, designOf(p));
+/**
+ * Only of what is known here. The committed design may hold more, from a newer
+ * version; the working copy never does, and that is not a removal.
+ */
+export const pendingChanges = (p: Project): Change[] => diff(designOf(p.committed as Project), designOf(p));
 export const pendingItems = (p: Project): ChangedItem[] => groupChanges(p.committed, designOf(p), pendingChanges(p));
 
 /** Field path within the record: "frames › ICD-PHY-0301-F1 › rateHz". */
@@ -105,7 +110,7 @@ function outcome(p: Project, ids: Set<string>, how: 'commit' | 'discard'): Desig
   const chosen = all.filter((c) => ids.has(changeId(c)));
   if (how === 'commit') return applyChanges(p.committed, chosen, designOf(p));
   // Discarding a change leaves the committed version plus the changes that were kept.
-  return applyChanges(p.committed, all.filter((c) => !ids.has(changeId(c))), designOf(p));
+  return applyChanges(designOf(p.committed as Project), all.filter((c) => !ids.has(changeId(c))), designOf(p));
 }
 
 /** Finds which other pending changes the selected ones cannot be separated from. */

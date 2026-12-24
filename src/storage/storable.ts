@@ -1,0 +1,62 @@
+import { keyOf } from '../webview/lib/diff';
+import type { Project } from '../webview/model/types';
+import { shapeProblems } from './validate';
+
+/**
+ * What stands in the way of storing a project, whichever storage it goes to.
+ * A project that could not be read back is not written: the edits stay on
+ * screen, where they can be put right, and what is stored stays usable.
+ */
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** "signals ICD-SIG-0611, latencyMs": list elements go by their key, as people know them, or else by their place. */
+const place = (path: string[]) => (path.length > 2 ? `${path[0]} ${path[1]}, ${path.slice(2).join(' › ')}` : path.join(' '));
+const step = (list: string, el: unknown, i: number) => keyOf(list, el) ?? `number ${i + 1}`;
+
+/**
+ * Numbers that are not ordinary ones. JSON turns NaN and Infinity into null
+ * without a word, and so does the way from the webview to the extension, so
+ * the webview asks this before it sends a project off.
+ */
+export function numberProblems(project: Project): string[] {
+  const out: string[] = [];
+  const walk = (v: unknown, path: string[]) => {
+    if (typeof v === 'number' && !Number.isFinite(v)) out.push(`${place(path)} is ${v}, which is not a number that can be stored.`);
+    else if (Array.isArray(v)) v.forEach((x, i) => walk(x, [...path, step(path[path.length - 1] ?? '', x, i)]));
+    else if (isObj(v)) for (const [k, x] of Object.entries(v)) walk(x, [...path, k]);
+  };
+  walk(project, []);
+  return out;
+}
+
+/** Turns "[3].frames[0].rateHz" into names. Gives the path as it is when it does not lead anywhere, as with a dot inside a key. */
+function named(collection: string, value: unknown, path: string): string {
+  const names = [collection];
+  let at = value;
+  for (const [, index, key] of path.matchAll(/\[(\d+)\]|([^.[\]]+)/g)) {
+    if (index !== undefined && Array.isArray(at) && Number(index) < at.length) {
+      const el: unknown = at[Number(index)];
+      names.push(step(names[names.length - 1], el, Number(index)));
+      at = el;
+    } else if (key !== undefined && isObj(at)) {
+      names.push(key);
+      at = at[key];
+    } else return `${collection} at ${path}`;
+  }
+  return place(names);
+}
+
+/** Everything that makes a project impossible to store, in words that name the record. */
+export function storeProblems(project: Project): string[] {
+  const numbers = numberProblems(project);
+  if (numbers.length) return numbers;
+  return Object.entries(project).flatMap(([collection, value]) =>
+    value === undefined ? [] : shapeProblems(collection, value).map((x) => `${named(collection, value, x.path)}: expected ${x.expected}, found ${x.actual}.`));
+}
+
+const MAX_SHOWN = 3;
+
+/** One message for all of them. */
+export const refusal = (problems: string[]) =>
+  `Nothing was written, because it could not be read back. ${problems.slice(0, MAX_SHOWN).join(' ')}${problems.length > MAX_SHOWN ? ` And ${problems.length - MAX_SHOWN} more.` : ''} Correct this and save again.`;
