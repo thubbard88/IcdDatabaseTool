@@ -162,11 +162,18 @@ export interface ReferenceProblem {
 
 type Design = Pick<Project, (typeof DESIGN_KEYS)[number]>;
 
+/** Values that occur more than once, once each, in the order they come up again. */
+export function repeated(xs: string[]): string[] {
+  const [seen, twice] = [new Set<string>(), new Set<string>()];
+  for (const x of xs) (seen.has(x) ? twice : seen).add(x);
+  return [...twice];
+}
+
 /** Duplicate IDs, references to records that do not exist, and rates that are not positive. */
 export function referenceProblems(p: Design): ReferenceProblem[] {
   const out: ReferenceProblem[] = [];
   const dupes = (where: ReferenceProblem['where'], what: string, ids: string[]) =>
-    [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))].forEach((id) => out.push({ item: id, text: `More than one ${what} has this ID.`, where }));
+    repeated(ids).forEach((id) => out.push({ item: id, text: `More than one ${what} has this ID.`, where }));
   dupes('signals', 'signal', p.signals.map((s) => s.id));
   dupes('messages', 'message', p.messages.map((m) => m.id));
   dupes('messages', 'subsystem', p.subsystems.map((s) => s.id));
@@ -175,7 +182,7 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
   dupes('analog', 'analog channel', p.realizations.flatMap((r) => (r.channels ?? []).map((c) => c.id)));
   dupes('devices', 'device', p.devices.map((d) => d.id));
   // Devices that share an ID or a name, which only a Git merge can bring about, are told apart by the ID behind the name.
-  for (const id of new Set(p.devices.flatMap((d, i) => (d.uid !== undefined && p.devices.findIndex((x) => x.uid === d.uid) !== i ? [d.uid] : [])))) out.push({ item: id, text: 'More than one device has this ID.', where: 'devices' });
+  for (const id of repeated(p.devices.flatMap((d) => (d.uid === undefined ? [] : [d.uid])))) out.push({ item: id, text: 'More than one device has this ID.', where: 'devices' });
   const shared = (where: 'devices' | 'buses', what: string, xs: { name: string; id?: string }[]) => {
     for (const { name, id } of xs) if (id && name.endsWith(` (${id})`)) out.push({ item: name, text: `More than one ${what} has this name. Give one of them another.`, where });
   };
@@ -196,7 +203,7 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
   const buses = new Set(p.buses.map((b) => b.name));
   const devices = new Set(p.devices.map((d) => d.id));
   const subsystems = new Set(p.subsystems.map((s) => s.id));
-  const need = (set: Set<string>, id: string, what: string, item: string, where: ReferenceProblem['where']) => {
+  const need = (set: { has(id: string): boolean }, id: string, what: string, item: string, where: ReferenceProblem['where']) => {
     if (!set.has(id)) out.push({ item, text: `Refers to ${what} ${id || '(blank)'}, which does not exist.`, where });
   };
   const positive = (rate: number | undefined, item: string, where: ReferenceProblem['where']) => {
@@ -215,7 +222,7 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
   dupes('devices', 'LRU type', (p.deviceTypes ?? []).map((t) => t.id));
   for (const t of p.deviceTypes ?? []) dupes('devices', `port of ${t.name}`, t.ports.map((x) => x.id));
   for (const d of p.devices) {
-    if (d.typeId !== undefined) need(new Set(types.keys()), d.typeId, 'LRU type', d.id, 'devices');
+    if (d.typeId !== undefined) need(types, d.typeId, 'LRU type', d.id, 'devices');
     const type = types.get(d.typeId ?? '');
     for (const port of d.ports) {
       if (port.bus) need(buses, port.bus, 'bus', d.id, 'devices');

@@ -1,4 +1,5 @@
 import type { Project, Signal, SoftwareMapping } from '../model/types';
+import { mappingOf, signalById } from './lookup';
 import { list, publishersOf, sourcesOf } from './routing';
 import { softwareFor, type SoftwareUse } from './signalCatalogue';
 
@@ -31,9 +32,12 @@ export interface Suggestion {
   simulation: string;
 }
 
-/** What each LRU of one signal would be given. Fields that already have a value are returned as they are. '' where no name can be proposed. */
-export function suggestFor(p: Project, signalId: string): Suggestion[] {
-  const signal = p.signals.find((s) => s.id === signalId);
+/** Every variable of every LRU, so that none is proposed twice. */
+const takenIn = (p: Project) => new Set(p.mappings.map((m) => `${m.device}/${m.variable}`));
+
+/** What each LRU of one signal would be given. Fields that already have a value are returned as they are. '' where no name can be proposed. What is proposed is added to `taken`. */
+export function suggestFor(p: Project, signalId: string, taken = takenIn(p)): Suggestion[] {
+  const signal = signalById(p, signalId);
   if (!signal || signal.retiredBy) return [];
   const uses = softwareFor(p, signalId);
   const slug = signalSlug(signal);
@@ -47,7 +51,6 @@ export function suggestFor(p: Project, signalId: string): Suggestion[] {
   };
   // One simulation signal stands in for the signal, so every LRU shares the name already in use.
   const simulation = uses.map((u) => u.mapping?.simulation).find(Boolean) ?? (several ? '' : `sim/${(sources.length ? sources : ['bus']).map((d) => snake(d).replace(/_/g, '')).join('_')}/${slug}`);
-  const taken = new Set(p.mappings.map((m) => `${m.device}/${m.variable}`));
   return uses.map((u) => {
     const publishes = u.roles.includes('Publishes');
     let variable = u.mapping?.variable ?? '';
@@ -76,17 +79,19 @@ export function heldBack(p: Project, signalIds: string[] = p.signals.map((s) => 
 
 /** Fills every blank across the project. Returns the same project when there is nothing to fill. */
 export function fillMappings(p: Project, signalIds: string[] = p.signals.map((s) => s.id)): Project {
-  let mappings = p.mappings;
-  let changed = false;
-  for (const id of signalIds) {
-    for (const s of suggestFor({ ...p, mappings }, id)) {
-      const cur = mappings.find((m) => m.device === s.device && m.signalId === id);
+  // One signal's mappings say nothing about another's, except for the variables that are taken.
+  const taken = takenIn(p);
+  const filled = new Map<SoftwareMapping, SoftwareMapping>();
+  const added: SoftwareMapping[] = [];
+  for (const id of new Set(signalIds)) {
+    for (const s of suggestFor(p, id, taken)) {
+      const cur = mappingOf(p, s.device, id);
       if (!cur && !s.variable && !s.simulation) continue;
       if (cur?.variable === s.variable && cur.type === s.type && (cur.simulation ?? '') === s.simulation) continue;
       const next: SoftwareMapping = { device: s.device, signalId: id, variable: s.variable, type: s.type, requirement: cur?.requirement ?? '', ...(s.simulation ? { simulation: s.simulation } : {}) };
-      mappings = cur ? mappings.map((m) => (m === cur ? next : m)) : [...mappings, next];
-      changed = true;
+      if (cur) filled.set(cur, next);
+      else added.push(next);
     }
   }
-  return changed ? { ...p, mappings } : p;
+  return filled.size || added.length ? { ...p, mappings: [...p.mappings.map((m) => filled.get(m) ?? m), ...added] } : p;
 }

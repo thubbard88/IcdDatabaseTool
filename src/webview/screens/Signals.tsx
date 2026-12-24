@@ -82,8 +82,8 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
   const { project, update, opening, source } = useProject();
   const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
-  const unnamed = missingMappings(project);
-  const held = heldBack(project);
+  const unnamed = useMemo(() => missingMappings(project), [project]);
+  const held = useMemo(() => heldBack(project), [project]);
   const groups = arrange(rows, view, groupOrder(project, view.group));
   const shown = new Set(groups.flatMap((g) => g.rows.map((r) => r.signal.id))).size;
   const count = (status: StatusFilter) => rows.filter((r) =>

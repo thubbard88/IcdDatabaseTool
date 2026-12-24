@@ -7,6 +7,7 @@ import type { Finding, FindingTarget, Unassessed } from './checks';
 import { contactIds } from './connectorFace';
 import { connectorLibrary, findType } from './connectorTypes';
 import { analogEndFaults, bandwidthFaults, isPositive, limitFaults } from './inputFaults';
+import { messagesWith } from './lookup';
 import { carriesChannels } from './protocols';
 import { busByName, list, messageById, plural, publishersOf, signalById, subscribersOf } from './routing';
 
@@ -337,8 +338,9 @@ function pinFault(p: Project, e: AnalogEnd, bus: string, base: Base, receiver: s
 
 /** LRUs that receive a signal on an analog link and publish it again. Each hop is timed on its own. */
 export function analogChains(p: Project): Finding[] {
-  return p.devices.flatMap((d) => analogItems(p).filter((x) => x.message && x.signal && x.channel.receivers.some((r) => r.device === d.id)).flatMap((x): Finding[] => {
-    const next = p.messages.filter((m) => m.signalIds.includes(x.signal!.id) && publishersOf(p, m).includes(d.id));
+  const items = analogItems(p);
+  return p.devices.flatMap((d) => items.filter((x) => x.message && x.signal && x.channel.receivers.some((r) => r.device === d.id)).flatMap((x): Finding[] => {
+    const next = messagesWith(p, x.signal!.id).filter((m) => publishersOf(p, m).includes(d.id));
     if (!next.length) return [];
     const text = `${d.id} receives it on ${x.bus.name} and publishes it again in ${list(next.map((m) => m.name))}. Each hop is timed on its own against the end-to-end limit; the tool does not add them.`;
     return [{ id: `analog-chain:${x.channel.id}/${d.id}`, rule: 'analog-chain', item: x.signal!.name, level: 'Info', text, evidence: next.map((m) => m.id).sort().join(', '), where: 'analog', devices: [d.id], targets: [toChannel(p, x, d.id)] }];

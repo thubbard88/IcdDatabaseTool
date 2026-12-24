@@ -1,5 +1,5 @@
 import type { Frame, Project, Realization } from '../model/types';
-import { referenceProblems } from '../../storage/validate';
+import { referenceProblems, repeated } from '../../storage/validate';
 import { analogChains, analogChecks } from './analogChecks';
 import { busLoad, loadAssumption } from './busLoad';
 import { orderGaps } from './byteOrder';
@@ -14,6 +14,7 @@ import { isPositive } from './inputFaults';
 import { inputProblems } from './inputProblems';
 import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
+import { messagesWith } from './lookup';
 import { portLabel, transmitterConflicts } from './ports';
 import { addressesClash, addressProblem, addressWords, delayRule, payloadLimit, valueOf, withBusTypes } from './protocols';
 import type { Target } from './router';
@@ -131,8 +132,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
 
   // Names and IDs
   const active = p.signals.filter((s) => !s.retiredBy);
-  const dupe = (xs: string[]) => [...new Set(xs.filter((x, i) => xs.indexOf(x) !== i))];
-  rule('Signal names and IDs are unique', [...dupe(active.map((s) => s.name)), ...dupe(p.signals.map((s) => s.id))].map((x) => finding('unique-signal', x, { item: x, level: 'Error', text: 'Used by more than one signal.', where: 'signals', devices: [] })));
+  rule('Signal names and IDs are unique', [...repeated(active.map((s) => s.name)), ...repeated(p.signals.map((s) => s.id))].map((x) => finding('unique-signal', x, { item: x, level: 'Error', text: 'Used by more than one signal.', where: 'signals', devices: [] })));
   // The forms refuse such a range, so it can only have come from the files. A retired signal cannot be changed any more.
   rule('No signal has a minimum above its maximum', active.filter((s) => s.min !== undefined && s.max !== undefined && s.min > s.max).map((s) => finding('range', s.id, {
     item: s.name, level: 'Error', text: `The minimum, ${s.min}, is above the maximum, ${s.max}.`, where: 'signals', devices: [], targets: [{ label: s.name, action: 'Open', screen: 'signals', param: s.id }],
@@ -261,8 +261,10 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   let doubtful = false;
   const onChange = new Set<string>();
   let compared = 0;
+  const framesOf = new Map(p.realizations.map((r): [Realization, typeof addressed] => [r, []]));
+  for (const x of addressed) framesOf.get(x.r)!.push(x);
   for (const r of p.realizations.filter((x) => !x.example)) {
-    const mine = addressed.filter((x) => x.r === r);
+    const mine = framesOf.get(r) ?? [];
     const seen = new Set<string>();
     let unclear = false;
     const fast: string[] = [];
@@ -345,7 +347,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   for (const [device, results] of waiting) {
     unassessed.push({ item: device, where: 'devices', param: device, gap: `${device} ${results[0].sampling.missing.join(' ')}`, covers: results.map((r) => r.path.signal.name), text: `${list(results[0].sampling.missing)}. The delay of ${list([...new Set(results.map((r) => r.path.signal.name))])} to it is incomplete.` });
   }
-  for (const s of p.signals.filter((x) => !x.retiredBy && x.endToEndMs !== undefined && x.latencyMs === undefined && p.messages.some((m) => m.signalIds.includes(x.id)))) {
+  for (const s of p.signals.filter((x) => !x.retiredBy && x.endToEndMs !== undefined && x.latencyMs === undefined && messagesWith(p, x.id).length)) {
     unassessed.push({ item: s.name, where: 'signals', param: s.id, gap: `${s.id} specified delay`, covers: [s.name], text: `${NO_SPECIFIED_DELAY}. It has an end-to-end limit of ${s.endToEndMs} ms, and its delay is incomplete without it.` });
   }
   const skipped = required.untimed;
