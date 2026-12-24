@@ -188,8 +188,11 @@ describe('moving an LRU without an interface', () => {
     press('Move to another revision');
     const review = screen.getByRole('region', { name: 'Move to another revision of AirData_Status' });
     fireEvent.click(within(review).getByRole('checkbox', { name: /^ADC-C/ }));
-    expect(within(review).getAllByText('AirData_Status 1.2 becomes AirData_Status 1.3.')).toHaveLength(2);
-    expect(within(review).getAllByText(/rate 50 Hz becomes 100 Hz|rate \d+ Hz becomes 100 Hz/)).toHaveLength(2);
+    // The same for both, so it is said once.
+    const both = within(review).getByRole('region', { name: 'ADC-L and ADC-R' });
+    expect(within(both).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['AirData_Status 1.2 becomes AirData_Status 1.3.', expect.stringMatching(/^AirData_Status: rate \d+ Hz becomes 100 Hz\.$/)]);
+    expect(within(review).queryByRole('region', { name: 'ADC-C' })).toBeNull();
+    expect(within(review).getByRole('button', { name: 'Move 2 LRUs' }).closest('.as-bar')).toBeTruthy();
     press('Move 2 LRUs');
     expect(view.design.messages.map((m) => m.definition)).toEqual([to, s.definition, to]);
     expect(view.design.realizations.map((r) => [r.id, r.frames[0].id])).toEqual(d.realizations.map((r) => [r.id, r.frames[0].id]));
@@ -197,6 +200,23 @@ describe('moving an LRU without an interface', () => {
     expect(named(fromFiles(toFiles(store.project))).records).toEqual(store.project.records);
     act(() => store.undo());
     expect(store.project).toBe(before);
+  });
+  it('shows an LRU that needs a choice on its own, and a message that no LRU sends too', () => {
+    const s = withoutInterface(true);
+    // ADC-L and the message without an LRU use an encoding that 1.3 does not have.
+    const { d } = revised(s, (c) => ({ ...c, encodings: [{ ...c.encodings[0], frames: [{ ...c.encodings[0].frames[0], rateHz: 100 }] }, { id: '', name: 'Slow', frames: [{ ...c.encodings[0].frames[0], id: '', rateHz: 5 }] }] }));
+    const old = { ...copy(d.definitions[0].revisions[0].encodings[0]), id: 'ICD-DEF-GONE', name: 'Old' };
+    d.definitions[0].revisions[0].encodings.push(old);
+    d.messages.push({ id: 'ICD-MSG-9009', definition: s.definition });
+    d.realizations.push({ ...copy(d.realizations[1]), id: 'ICD-PHY-9009', messageId: 'ICD-MSG-9009', port: undefined, frames: [{ id: 'ICD-PHY-9009-F1', of: old.frames[0].id }] });
+    for (const r of [d.realizations[0], d.realizations[3]]) r.encodingId = old.id;
+    open(projectOf(d));
+    go('messages', undefined, { definition: d.definitions[0].id });
+    press('Move to another revision');
+    const review = within(screen.getByRole('region', { name: 'Move to another revision of AirData_Status' }));
+    expect(review.getAllByRole('region').map((x) => x.getAttribute('aria-label'))).toEqual(['ADC-L', 'ADC-C and ADC-R', 'ICD-MSG-9009']);
+    for (const name of ['ADC-L', 'ICD-MSG-9009']) expect(within(review.getByRole('region', { name })).getByRole('combobox').textContent).toContain('Slow');
+    expect(within(review.getByRole('region', { name: 'ADC-C and ADC-R' })).queryByRole('combobox')).toBeNull();
   });
   it('is not offered where an interface says which revision it is', () => {
     const s = threeAdcs();
