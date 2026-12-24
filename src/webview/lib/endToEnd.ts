@@ -3,7 +3,7 @@ import type { ScreenId } from './checks';
 import { carriesChannels } from './protocols';
 import { publishersOf, subscribersOf } from './routing';
 import { messageText } from './sources';
-import type { Implementation, SignalTrace } from './signalCatalogue';
+import { userOf, type Implementation, type SignalTrace } from './signalCatalogue';
 
 /**
  * Whether a signal is defined all the way through: specified, carried by a
@@ -93,9 +93,9 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
   const lrus = trace.software;
   const none: [boolean, string][] = [[false, 'No LRU publishes or receives it yet.']];
   const software = make('software', lrus.length === 0 ? none
-    : lrus.map((u) => [!!u.mapping?.variable, `No software variable in ${u.device}.`]));
+    : lrus.map((u) => [!!u.mapping?.variable, `No software variable in ${userOf(u)}.`]));
   const simulation = make('simulation', lrus.length === 0 ? none
-    : lrus.map((u) => [!!u.mapping?.simulation, `No simulation signal for ${u.device}.`]));
+    : lrus.map((u) => [!!u.mapping?.simulation, `No simulation signal for ${userOf(u)}.`]));
 
   return [definition, logical, physical, software, simulation];
 }

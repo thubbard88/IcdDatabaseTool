@@ -2,7 +2,7 @@ import type { AnalogChannel, Bus, CodeField, Frame, Layout, LayoutField, Message
 import { channelsOf } from './analogPolicy';
 import type { AnalogPath } from './analogDelay';
 import { grouped, hasWords, number, text, wordsOf, type Group as Rows } from './catalogue';
-import { receiversOf } from './connections';
+import { connectionsOf, receiversOf } from './connections';
 import { coverage } from './coverage';
 import { assess } from './encoding';
 import { completeCount, endToEnd, isComplete, type Stage } from './endToEnd';
@@ -10,12 +10,12 @@ import { frameName, frameSignals, placeOf } from './frames';
 import { position } from './layout';
 import { carriesChannels } from './protocols';
 import { plainText } from './richText';
-import { mappingOf, messagesWith, realizationsOf, signalById } from './lookup';
+import { messagesAt, messagesWith, realizationsOf, roleOf, signalById } from './lookup';
 import { once } from './once';
 import { connectorFor } from './pins';
-import { busByName, deviceById, publishersOf, receiversOn, subscribersOf } from './routing';
+import { busByName, deviceById, list, publishersOf, receiversOn, subscribersOf } from './routing';
 import { analogOf, pathsOf } from './shared';
-import { isShared, mappingFor, messageTexts, sourceOf } from './sources';
+import { definitionKey, isShared, mappingFor, messageTexts, severalSources, sourceOf, subscriptionOf } from './sources';
 import { hasDelay, rateForDelay } from './endToEndDelay';
 import type { TimingPath } from './timing';
 
@@ -75,22 +75,35 @@ export interface Implementation {
   timing?: TimingPath | AnalogPath;
 }
 
-/** One device's software handling of a signal. */
+/** One device's software handling of a signal. A device that has it from several LRUs that send one message has one of these for each. */
 export interface SoftwareUse {
   device: string;
   /** Publishes or receives, across every message that carries the signal. */
   roles: ('Publishes' | 'Receives')[];
   messages: Message[];
   mapping?: SoftwareMapping;
+  /** Subscription.id, where the variable is for one of several sources. */
+  subscriptionId?: string;
+  /** Who that source is. */
+  source?: string;
 }
+
+/** "FCC-2", or "FCC-2 from ADC-C" where it has a variable for each source. */
+export const userOf = (u: Pick<SoftwareUse, 'device' | 'source'>) => (u.source === undefined ? u.device : `${u.device} from ${u.source}`);
+
+/** Whether what a device does with a message it reads is apart from another instance of the definition, which it reads or sends as well. */
+export const isApart = (p: Project, device: string, messageId: string) => severalSources(p, device).has(messageId)
+  || (isShared(p, messageId) && messagesAt(p, device).some((m) => m.id !== messageId && roleOf(p, m.id, device) === 'P' && definitionKey(p, m.id) === definitionKey(p, messageId)));
 
 /** Every device that publishes or receives the signal, with its software variable if it has one. */
 export function softwareFor(p: Project, signalId: string): SoftwareUse[] {
   const out: SoftwareUse[] = [];
   for (const message of messagesWith(p, signalId)) {
     const add = (device: string, role: SoftwareUse['roles'][number]) => {
-      let use = out.find((u) => u.device === device);
-      if (!use) out.push((use = { device, roles: [], messages: [], mapping: mappingOf(p, device, signalId) }));
+      const subscriptionId = role === 'Receives' && isApart(p, device, message.id) ? subscriptionOf(p, message.id, device) : undefined;
+      let use = out.find((u) => u.device === device && u.subscriptionId === subscriptionId);
+      if (!use) out.push((use = { device, roles: [], messages: [], mapping: undefined, ...(subscriptionId === undefined ? {} : { subscriptionId, source: sourceOf(p, message.id) }) }));
+      use.mapping ??= mappingFor(p, device, signalId, message.id);
       if (!use.roles.includes(role)) use.roles.push(role);
       if (!use.messages.includes(message)) use.messages.push(message);
     };
@@ -180,6 +193,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
 
   const status: SignalStatus = signal.retiredBy ? 'Retired' : messages.length === 0 ? 'Unused' : 'Current';
   const problems: string[] = [];
+  const software = softwareFor(p, signalId);
   if (status === 'Current') {
     const real = implementations.filter((i) => !i.realization.example);
     if (real.length === 0) problems.push('Not on any bus yet.');
@@ -191,12 +205,14 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
       else if (i.timing && !('periodMs' in i.timing) && i.timing.slow) problems.push(`O${on.slice(1)}: ${i.timing.slow}`);
       if (i.rateOk === false) problems.push(`${i.channel ? 'Converted' : 'Sent'} at ${i.sentHz} Hz ${on}, slower than the ${signal.rateHz} Hz it needs.`);
     }
-    const devices = new Set(messages.flatMap((m) => [...publishersOf(p, m), ...subscribersOf(p, m)]));
-    for (const d of devices) {
-      if (mapping.has(d) && !mappingOf(p, d, signalId)) problems.push(`Not mapped to software in ${d}.`);
+    for (const u of software) if (mapping.has(u.device) && !u.mapping) problems.push(`Not mapped to software in ${userOf(u)}.`);
+    for (const m of messages) {
+      if (!isShared(p, m.id)) continue;
+      const lost = connectionsOf(p, m.id).routes.filter((r) => !r.paths.length).map((r) => r.receiver);
+      if (lost.length) problems.push(`Not delivered to ${list(lost)} from ${sourceOf(p, m.id)}.`);
     }
   }
-  return { signal, status, messages, implementations, software: softwareFor(p, signalId), problems };
+  return { signal, status, messages, implementations, software, problems };
 }
 
 export function catalogueRows(p: Project): CatalogueRow[] {

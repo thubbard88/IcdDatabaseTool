@@ -7,7 +7,9 @@ import { Columns, Id, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { coverage, deviceMessages } from '../lib/coverage';
 import { applyCsv, mappingsToCsv } from '../lib/softwareCsv';
 import { Go } from '../lib/router';
-import { mappingFor, messageText, severalSources, subscriptionOf } from '../lib/sources';
+import { roleOf } from '../lib/routing';
+import { isApart } from '../lib/signalCatalogue';
+import { mappingFor, messageText, subscriptionOf } from '../lib/sources';
 import { useProject } from '../model/store';
 import type { SoftwareMapping } from '../model/types';
 
@@ -51,10 +53,9 @@ export function Software({ param, target }: ScreenProps) {
   const total = coverage(view, device);
   const tone = (m: number, t: number) => (m === t ? 'var(--ok)' : 'var(--warn)');
 
-  const several = severalSources(project, device);
   const edit = (signalId: string, messageId: string, field: Field, value: string) => {
     const cur = mappingFor(project, device, signalId, messageId);
-    const subscriptionId = several.has(messageId) ? subscriptionOf(project, messageId, device) : undefined;
+    const subscriptionId = isApart(project, device, messageId) && roleOf(project, messageId, device) === 'S' ? subscriptionOf(project, messageId, device) : undefined;
     const next: SoftwareMapping = { device, signalId, variable: '', type: '', requirement: '', ...cur, ...(subscriptionId === undefined ? {} : { subscriptionId }), [field]: value };
     if (!next.simulation) delete next.simulation;
     const rest = working.filter((m) => m !== cur);
