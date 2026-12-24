@@ -3,8 +3,10 @@ import { keptDesign } from '../../../storage/records';
 import { GENERATOR } from '../baselines';
 import { checksum } from '../sha256';
 import { cHeader, codecFileName, cSource, optionsText, withUsableNames, type CodecOptions } from './cCodec';
+import { PYTHON_VERSION, pythonFileName, pythonModule, withPythonNames } from './python';
 import { vectorsOf, type Values, type Vector } from './vectors';
 import { wireFrames, type WireBus, type WireFrame } from './wireFrames';
+import { dissectable, WIRESHARK_VERSION, wiresharkFileName, wiresharkScript } from './wireshark';
 
 /** The files of the wire codecs of one bus. The same source, options and version give the same bytes. */
 
@@ -38,6 +40,26 @@ export function codecFor(p: Project, busName: string, options: CodecOptions, sou
       { name: codecFileName(busName, '.c'), title: `Wire codec source, ${busName}`, type: text, text: cSource(wire, options, identity) },
       { name: codecFileName(busName, '_vectors.json'), title: `Wire codec test vectors, ${busName}`, type: 'application/json', text: vectorFile(wire, options, { source, generator }) },
     ],
+  };
+}
+
+/** What a release is asked for: C, and other languages with it. */
+export interface CodecChoice extends CodecOptions { python?: boolean; wireshark?: boolean }
+export type CodecLanguage = 'c' | 'python' | 'wireshark';
+
+/** The same for each language. What is refused differs, because a name that C takes can be a word of another language. */
+export function filesFor(p: Project, busName: string, language: CodecLanguage, options: CodecOptions, source: string): Codec {
+  if (language === 'c') return codecFor(p, busName, options, source);
+  const python = language === 'python';
+  const found = wireFrames(p, busName);
+  const wire = (python ? withPythonNames : dissectable)(found.problems.length ? { ...found, frames: [] } : found);
+  const generator = `${GENERATOR}, ${python ? `Python codec ${PYTHON_VERSION}` : `Wireshark dissector ${WIRESHARK_VERSION}`}`;
+  const id = { source, generator, options: optionsText(options, wire.protocol) };
+  return {
+    wire, ready: !wire.problems.length && !wire.refused.length && wire.frames.length > 0,
+    files: !wire.frames.length ? [] : [python
+      ? { name: pythonFileName(busName), title: `Python codec, ${busName}`, type: 'text/plain', text: pythonModule(wire, options, id) }
+      : { name: wiresharkFileName(busName), title: `Wireshark dissector, ${busName}`, type: 'text/plain', text: wiresharkScript(wire, id) }],
   };
 }
 
