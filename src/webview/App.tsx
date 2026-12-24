@@ -10,7 +10,9 @@ import { SaveBar } from './components/SaveBar';
 import { StartHere } from './components/StartHere';
 import { Stopped } from './components/Stopped';
 import type { ScreenId } from './lib/checks';
+import type { PageAddress } from '../storage/messages';
 import { currentRoute, pinnedRoute } from './lib/currentName';
+import { guideAt } from './lib/guided';
 import { keepFocusInView } from './lib/focusInView';
 import { arrived } from './lib/returnSpot';
 import { belongTo, pinEntry, takeArrival, useRoute, type Route, type Target } from './lib/router';
@@ -72,7 +74,7 @@ export function Shell() {
 }
 
 function Workbench() {
-  const { opening, project } = useProject();
+  const { opening, project, source, keepPlace } = useProject();
   belongTo(opening);
   const route = useNamedRoute(project);
   const Screen = screens[route.screen];
@@ -84,6 +86,9 @@ function Workbench() {
   useEffect(() => setSearch(''), [opening]);
   useEffect(keepFocusInView, []);
   useEffect(() => pinEntry((r) => pinnedRoute(project, currentRoute(project, r))), [project, route]);
+  // Not a guided workflow: its draft is offered on every page, and without it the address leads nowhere.
+  const place = guideAt(route) ? undefined : JSON.stringify(pinnedRoute(project, route));
+  useEffect(() => { if (place) keepPlace(JSON.parse(place) as PageAddress); }, [place, opening, source.folder, keepPlace]);
   // After the screen has drawn itself, and before what it does on arrival, which knows better.
   useLayoutEffect(() => { const spot = takeArrival(); if (spot) arrived(spot); }, [route]);
 

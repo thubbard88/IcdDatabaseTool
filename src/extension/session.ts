@@ -1,5 +1,5 @@
 import { copyProject, type Copied } from '../storage/copyProject';
-import type { ToHost, ToWebview } from '../storage/messages';
+import type { PageAddress, ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
 import { keptToShow, received } from '../storage/records';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
@@ -9,6 +9,7 @@ import { withMarks } from '../webview/lib/people';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
 import type { Found, Unsaved } from './keptEdits';
+import { placeIn } from './lastPlace';
 import { restoreQuestion, timeText } from './keptWords';
 import { lostReferences, prepareSave } from './prepareSave';
 import type { SavingNotice } from './savingNotice';
@@ -53,6 +54,12 @@ export interface EditKeeper {
   /** False when another window took them first. */
   adopt(f: Found): Promise<boolean>;
   drop(f: Found): Promise<void>;
+}
+
+/** What the page showed last, for each project. See lastPlace.ts. */
+export interface PlaceKeeper {
+  get(at: Location | undefined): unknown;
+  set(at: Location | undefined, page: PageAddress): void;
 }
 
 interface Session {
@@ -109,7 +116,7 @@ export class SessionHost {
   /** The webview has started and has not been given the kept signal draft yet. */
   private owed = false;
 
-  constructor(private readonly open: (at: Location) => ProjectRepository, private readonly ui: Ui, private readonly names: Names, private readonly signalDraft?: Keeper, private readonly keeper?: EditKeeper) {}
+  constructor(private readonly open: (at: Location) => ProjectRepository, private readonly ui: Ui, private readonly names: Names, private readonly signalDraft?: Keeper, private readonly keeper?: EditKeeper, private readonly places?: PlaceKeeper) {}
 
   private change(which: 'draft' | 'restoring' | 'leaving', d: Draft | undefined) {
     if (this.edits[which] === d) return;
@@ -162,9 +169,9 @@ export class SessionHost {
     if (this.active === s) this.ui.post({ type: 'storage', session: s.id, trouble });
   }
 
-  private announce(s: Session, stored: Stored | undefined, reason: 'load' | 'external') {
+  private announce(s: Session, stored: Stored | undefined, reason: 'load' | 'external', place?: PageAddress) {
     this.ui.show(stored?.project);
-    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known });
+    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known, ...(place ? { place } : {}) });
     if (stored?.warning) this.ui.error(stored.warning);
     const doubt = stored ? historyProblems(stored.project).map((x) => x.text).join(' ') : '';
     if (doubt && doubt !== s.warned) this.ui.error(`The commit history and the committed design do not agree. ${doubt} Nothing has been changed. Checks lists this too.`);
@@ -223,7 +230,8 @@ export class SessionHost {
     const base = back?.session.versions.get(back.base);
     const first = back ? base && { project: base, revision: back.base } : stored;
     this.remember(s, first?.revision ?? EMPTY, first?.project);
-    this.announce(s, first, 'load');
+    // Looked for in what will be on screen: a record can be in the edits alone.
+    this.announce(s, first, 'load', placeIn((back ?? stored)?.project, this.places?.get(s.at)));
     if (back) {
       // The page tells first that nothing is unsaved in what it loaded, its version 0. That is not about these edits.
       this.draft = { ...back, session: s, version: 1 };
@@ -521,6 +529,7 @@ export class SessionHost {
 
   async receive(m: ToHost): Promise<void> {
     if (m.type === 'signalDraft') this.signalDraft?.set(m.text);
+    else if (m.type === 'place') { if (this.active?.id === m.session) this.places?.set(this.active.at, m.page); }
     else if (m.type === 'draft') {
       const s = this.active;
       if (!s || s.id !== m.session) return;

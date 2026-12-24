@@ -9,7 +9,7 @@ import { useArrival } from '../components/useArrival';
 import { WireCodecs } from '../components/WireCodecs';
 import { HINTS } from '../lib/hints';
 import { carriesChannels } from '../lib/protocols';
-import { Go } from '../lib/router';
+import { Go, showRecord } from '../lib/router';
 import { busByName, messageById } from '../lib/routing';
 import { isShared, publishedBy } from '../lib/sources';
 import { useProject } from '../model/store';
@@ -151,7 +151,7 @@ export function Code({ param, target }: ScreenProps) {
       <section className="panel" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 36px' }}>
         <div className="stack" style={{ gap: 6 }}>
           <div style={controlLabel}>Bus or link</div>
-          <PickOne label="Bus or link" options={buses.map((b) => b.name)} value={bus} onChange={(v) => { setBus(v); setLost(undefined); say(''); }} />
+          <PickOne label="Bus or link" options={buses.map((b) => b.name)} value={bus} onChange={(v) => { setBus(v); showRecord(v); setLost(undefined); say(''); }} />
         </div>
         <div className="stack" style={{ gap: 6 }}>
           <div style={controlLabel}>Language</div>

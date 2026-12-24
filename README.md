@@ -6,7 +6,7 @@ An extension for VS Code and Positron to define, check and review interface cont
 
 ## What it does
 
-The workbench describes one system in layers, and each answers a different question. It opens on a **Philosophy** page that explains them with one signal of your own project.
+The workbench describes one system in layers, and each answers a different question. The first time, a project opens on a **Philosophy** page that explains them with one signal of your own project. After that it opens on the page you left.
 
 | Layer | States | Screens |
 |---|---|---|

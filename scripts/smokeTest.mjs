@@ -373,10 +373,12 @@ try {
   await now.choose('Restore');
   page = await now.page();
   await page.has('Unsaved changes');
-  await page.click('header a, nav a', 'Devices');
-  await page.has('SMOKE-KEPT');
+  // The page of the device was open, and only the edits hold it.
+  await until('the page that was left', () => page.on(`return d.querySelector('h1')?.textContent.includes('SMOKE-KEPT')`));
+  await page.has('not committed');
+  await now.shot('5-reopened');
   if (data() !== stored) throw new Error('Edits that were put back were written to the data folder');
-  done('after Reload Window the unsaved edits are offered, and put back');
+  done('after Reload Window the unsaved edits are offered, and put back on the page that was left');
 
   // The editor's own command to quit, which its list of commands does not have on macOS. Then an end without any warning.
   const quit = async () => { for (const type of ['keyDown', 'keyUp']) now.w.send('Input.dispatchKeyEvent', { type, key: 'F9', code: 'F9', windowsVirtualKeyCode: 120, modifiers: 2 | 8 }).catch(() => {}); };
@@ -416,6 +418,7 @@ try {
   await now.reopen();
   page = await now.page();
   await page.has('No unsaved changes');
+  await until('the catalogue, as the device is gone', () => page.on(`return d.querySelector('h1')?.textContent.includes('Device catalogue')`));
   if (data() !== stored) throw new Error('The data folder was changed without a save');
   done('Discard gives them up, and nothing is offered after it');
 } catch (e) {

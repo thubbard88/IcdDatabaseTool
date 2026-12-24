@@ -8,7 +8,7 @@ import { useArrival } from '../components/useArrival';
 import { Columns, Id, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { coverage, deviceMessages } from '../lib/coverage';
 import { applyCsv, mappingsToCsv } from '../lib/softwareCsv';
-import { Go } from '../lib/router';
+import { Go, showRecord } from '../lib/router';
 import { list, roleOf } from '../lib/routing';
 import { isApart } from '../lib/signalCatalogue';
 import { givenSource, mappingFor, messageText, openVariables, sourceOf, subscriptionOf, type OpenVariable } from '../lib/sources';
@@ -37,6 +37,7 @@ export function Software({ param, target }: ScreenProps) {
     setLastParam(paramDevice);
     if (paramDevice) setDevice(paramDevice);
   }
+  const pickDevice = (id: string) => { setDevice(id); showRecord(id); };
   const known = project.devices.some((d) => d.id === picked);
   // Without a choice the first device is shown. One that was asked for and is not there is reported instead.
   const device = known ? picked : picked ? '' : project.devices[0]?.id ?? '';
@@ -98,7 +99,7 @@ export function Software({ param, target }: ScreenProps) {
       <Page>
         {head}
         {picked && <p className="callout warn" role="status">{picked} is not a device in this project.{project.devices.length > 0 && ' Choose one below.'}</p>}
-        {project.devices.length > 0 ? <PickOne label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={setDevice} /> : <p className="muted">No devices in this project.</p>}
+        {project.devices.length > 0 ? <PickOne label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} /> : <p className="muted">No devices in this project.</p>}
       </Page>
     );
   }
@@ -109,7 +110,7 @@ export function Software({ param, target }: ScreenProps) {
       {head}
       <FindName />
       <div className="sw-bar">
-        <PickOne label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={setDevice} />
+        <PickOne label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} />
         {status && <span role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}
       </div>
       <Columns

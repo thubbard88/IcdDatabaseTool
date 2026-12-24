@@ -35,7 +35,7 @@ export interface Analysis {
 
 /** Records from which a project counts as large. By size and not by time, so that a project always behaves the same. */
 const LARGE = 1000;
-const waits = (p: Project) => p.signals.length + p.messages.length + p.realizations.length >= LARGE;
+export const isLarge = (p: Project) => p.signals.length + p.messages.length + p.realizations.length >= LARGE;
 /** How long nothing may change before the work starts, in milliseconds. */
 export const QUIET_MS = 300;
 
@@ -82,7 +82,7 @@ export class Analyst {
   of(project: Project, opening: object, canWait = false): Omit<Analysis, 'retry'> {
     // Results of the folder that was open before are nobody's earlier results.
     if (this.opening !== opening) { this.opening = opening; this.results = undefined; this.tried = undefined; }
-    if (this.tried?.project !== project && (!waits(project) || (!canWait && (!this.tried || !this.watchers.size)))) this.work(project);
+    if (this.tried?.project !== project && (!isLarge(project) || (!canWait && (!this.tried || !this.watchers.size)))) this.work(project);
     const { results, tried } = this;
     if (tried?.project !== project) { this.waiting = true; return { state: 'pending', results }; }
     return tried.error === undefined ? { state: 'current', results } : { state: 'failed', results, error: tried.error };
