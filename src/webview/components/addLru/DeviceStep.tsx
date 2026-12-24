@@ -1,6 +1,10 @@
 import { NEW_TYPE, typeOfDraft, type LruDraft } from '../../lib/addLru';
+import { lruGuide } from '../../lib/addLruSession';
 import { NEW_SUBSYSTEM } from '../../lib/editMessage';
+import { canInstall } from '../../lib/installLru';
+import { beginInstall } from '../../lib/installLruSession';
 import { plural } from '../../lib/routing';
+import { useProject } from '../../model/store';
 import { Pick, Text } from '../guided/fields';
 import { KeyValue, Panel } from '../ui';
 import type { StepProps } from './AddLru';
@@ -25,6 +29,13 @@ export function DeviceStep({ base, draft, edit, problems }: StepProps) {
   const f = draft.device;
   const set = (part: Partial<LruDraft['device']>) => edit((d) => ({ ...d, device: { ...d.device, ...part } }));
   const setType = (part: Partial<LruDraft['type']>) => edit((d) => ({ ...d, type: { ...d.type, ...part } }));
+  const { project, opening, source } = useProject();
+  // What was typed goes along, so nothing of this draft is lost but the hardware, which the interface says.
+  const install = () => {
+    const origin = lruGuide.current()?.origin ?? { screen: 'devices' as const };
+    lruGuide.end();
+    beginInstall(project, { opening, folder: source.folder }, origin, { name: f.name, title: f.title });
+  };
   const types = base.deviceTypes ?? [];
   const isNew = draft.typeId === NEW_TYPE;
   const type = isNew ? undefined : typeOfDraft(base, draft);
@@ -32,6 +43,12 @@ export function DeviceStep({ base, draft, edit, problems }: StepProps) {
   return (
     <div className="as-body two">
       <div className="as-main">
+        {!lruGuide.current()?.caller && canInstall(base) && (
+          <div className="callout" role="note">
+            <p>This project has interfaces. From one of them you can install several LRUs at once, with what each sends and reads.</p>
+            <button type="button" className="btn" style={{ marginTop: 8 }} onClick={install}>Install from an interface</button>
+          </div>
+        )}
         <Panel title="This device">
           <div className="as-form">
             <Text field="name" label="Name" value={f.name} onChange={(name) => set({ name })} problems={problems} hint="For example ADC-2" />

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
 import { AddLru } from '../components/addLru/AddLru';
+import { InstallLru } from '../components/installLru/InstallLru';
 import { DeviceCatalogue } from '../components/devices/DeviceCatalogue';
 import { DeleteDevice } from '../components/devices/DeleteDevice';
 import { IdentityPanel, PowerPanel } from '../components/devices/DeviceFields';
@@ -14,6 +15,7 @@ import { TypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
 import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
 import { ReplaceLru } from '../components/replaceLru/ReplaceLru';
 import { ADD_LRU, beginLru } from '../lib/addLruSession';
+import { INSTALL_LRU } from '../lib/installLruSession';
 import { beginReplace, REPLACE_LRU } from '../lib/replaceLruSession';
 import { errorCount, warningCount } from '../lib/checks';
 import { currentName } from '../lib/currentName';
@@ -63,6 +65,7 @@ export function Devices({ param, target }: ScreenProps) {
   const said = <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>;
 
   if (param === ADD_LRU) return <AddLru target={target} />;
+  if (param === INSTALL_LRU) return <InstallLru target={target} />;
   if (param === REPLACE_LRU) return <ReplaceLru target={target} />;
   if (device) return <DeviceDetail key={device.uid ?? device.id} device={device} instances={instances} port={device.ports.find((x) => `${device.id} ${x.name}` === param)?.name} target={target} said={said} onDone={setLast} />;
   if (param !== undefined) {
