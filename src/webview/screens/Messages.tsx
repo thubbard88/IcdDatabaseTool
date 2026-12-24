@@ -12,7 +12,7 @@ import { FrameHeader, FrameView } from '../components/frame/FrameView';
 import { FrameAddress } from '../components/FrameAddress';
 import { StudioTabs } from '../components/StudioTabs';
 import { pendingItems } from '../lib/changes';
-import { frameSignals, rateNote, realizationTitle } from '../lib/frames';
+import { frameLabel, frameSignals, rateNote, realizationTitle } from '../lib/frames';
 import { useProject } from '../model/store';
 import type { Message, Project, Signal } from '../model/types';
 import './messages/messages.css';
@@ -483,8 +483,8 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
                     <tr key={f.id} className={f.id === frame?.id && real.frames.length > 1 ? 'selected' : undefined}>
                       <th scope="row">
                         {real.frames.length > 1
-                          ? <button type="button" className="msg-btn" aria-pressed={f.id === frame?.id} onClick={() => want({ realization: real.id, frame: f.id })}>{f.label ?? f.id}</button>
-                          : f.label ?? 'Only frame'}
+                          ? <button type="button" className="msg-btn" aria-pressed={f.id === frame?.id} onClick={() => want({ realization: real.id, frame: f.id })}>{frameLabel(bus, f) ?? f.id}</button>
+                          : frameLabel(bus, f) ?? 'Only frame'}
                       </th>
                       <td><FrameAddress frameId={f.id} /></td>
                       <td>{hz(f.rateHz)}</td>

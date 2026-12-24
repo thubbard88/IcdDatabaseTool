@@ -30,6 +30,8 @@ interface Kept {
 }
 
 let kept: Kept | undefined;
+/** Everything on screen that shows the view, so the list and the latency report never disagree about it. */
+const drawn = new Set<(v: DelayView) => void>();
 
 function keptFor(owner: object): Kept {
   if (kept?.owner !== owner) kept = { owner, view: DEFAULT_VIEW };
@@ -39,10 +41,14 @@ function keptFor(owner: object): Kept {
 export function useDelayView(): [DelayView, (change: (v: DelayView) => DelayView) => void] {
   const { opening } = useProject();
   const [, draw] = useState<DelayView>();
+  useLayoutEffect(() => {
+    drawn.add(draw);
+    return () => { drawn.delete(draw); };
+  }, []);
   const change = useCallback((next: (v: DelayView) => DelayView) => {
     const k = keptFor(opening);
     k.view = next(k.view);
-    draw(k.view);
+    drawn.forEach((d) => d(k.view));
   }, [opening]);
   return [keptFor(opening).view, change];
 }
