@@ -1,5 +1,24 @@
 # Changes
 
+## 0.0.23
+
+**Some results get worse with this version, because they were too good before.** An independent check of the calculations found the faults below. After the update, look at Checks, Timing and Analog I/O again: a delivery that was within its limit can now be over it, or have no proven delay. Released baselines are not changed, but a report that is made again from one is worked out in the new way.
+
+- **The ID of a CAN frame always decides its priority.** A priority stored beside an ID could overrule it, and the delay was then called proven for an order that the bus does not use. One that differs from the ID now gets a warning, and one without an ID gives an estimate. (Wrong in 0.0.15 to 0.0.22)
+- **A message that several LRUs send counts once for each of them** in the bus load, and no delay on that bus is called proven. (Wrong in 0.0.15 to 0.0.22)
+- **A payload that does not fit in one frame no longer has a proven delay**, and neither has a frame that may have to wait for it. (Wrong in 0.0.15 to 0.0.22)
+- **The largest value error from sampling counts the frame period and the receiver period together**, because the two are not in step. It was too low before, by up to half. (Wrong in 0.0.12 to 0.0.22)
+- **The slowest delay of a receiver that interpolates, uses a first-order hold or takes the nearest sample** counts both periods as well, so such a path can now be over its limit. Zero-order hold, the default, is not affected. (Wrong in 0.0.12 to 0.0.22)
+- **An analog accuracy that rests on assumed or measured figures is an estimate, not a pass.** Checks and the signal said that it was within the accuracy. (Wrong in 0.0.18 to 0.0.22)
+- **Quantization on Analog I/O counts a whole LSB where a signal reaches the top of the converter's range.** It counted half of one. (Wrong in 0.0.18 to 0.0.22)
+- **Two signals whose enumerations have the same name but different values are no longer both in a header.** The header used the values of the first for both. What would get the wrong values is now left out, and Checks names both signals. This could happen with a retired signal and its replacement. If you have such signals, make their headers again. (Wrong in all versions up to 0.0.22)
+- Code refuses a field whose type names the enumeration of another signal with other values. After renaming a signal, change the type in its layouts too.
+- Code no longer calls an analog channel ready when two of its converters would get the same name.
+- Proven delays now say that they hold for a bus without errors: a frame that is sent again takes longer. `docs/analysis.md` has the equation, assumptions and limits of every analysis, and how each is tested. The calculations have not been reviewed by an independent person yet.
+- **Windows:** a save no longer fails at once when another program, such as a virus scanner or a backup, has a data file open. It is tried again for two seconds.
+- **Windows:** `~\` at the start of the data folder or certificate setting means your home folder, as `~/` already did.
+- `docs/install.md` tells how to install, check, upgrade and go back to an older version, and what has not been tested.
+
 ## 0.0.22
 
 - **Requirements, Changes, Timing and Messages open at once in a large project.** With 10,000 signals and 230,000 requirements, Requirements opens in about 0.3 s, where it took more than 13 s, and the others in less than 0.2 s.

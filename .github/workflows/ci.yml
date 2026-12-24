@@ -69,6 +69,13 @@ jobs:
           name: vsix
           path: '*.vsix'
           if-no-files-found: error
+      # The command line tool as an npm package. It is not published.
+      - run: npm run package:cli
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli
+          path: build/icd-workbench-cli-*.tgz
+          if-no-files-found: error
 
   # Installs that same .vsix in an editor and works with it.
   smoke:
@@ -168,6 +175,8 @@ jobs:
       # There is no published version, so people build the package on their own computer.
       - run: npm run package
         id: package
+        if: ${{ !cancelled() }}
+      - run: npm run package:cli
         if: ${{ !cancelled() }}
       - run: npm run smoke -- minimum "$(ls *.vsix)" "$RUNNER_TEMP/minimum"
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
