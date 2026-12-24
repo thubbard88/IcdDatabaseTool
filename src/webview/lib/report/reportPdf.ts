@@ -135,7 +135,7 @@ function priorities(f: Flow, r: Report): void {
 }
 
 /** How often the publisher sends, or why there is no figure. */
-const sent = (f: Figures) => (f.frameHz !== undefined ? { text: short(f.frameHz) } : small(f.analog?.continuous ? 'continuous' : 'not stated', INK.text));
+const sent = (f: Figures) => (f.frameHz !== undefined ? { text: short(f.frameHz) } : small(f.analog?.continuous ? 'analog' : 'not stated', INK.text));
 
 function detailRow(r: Row, explained: Map<string, string>): TableRow {
   const note = explained.get(r.key);
@@ -164,7 +164,7 @@ function details(f: Flow, r: Report): void {
     f.anchor(`receiver:${x.receiver}`);
     const over = x.tally.overloaded ? `, ${x.tally.overloaded} overloaded` : '';
     f.table({
-      title: { text: `${x.receiver}: ${x.readRate === 'Not configured' ? 'read rate not configured' : `reads at ${x.readRate}`}, ${x.method}`, note: `${x.tally.over} of ${x.tally.paths} over limit${over}`, bad: x.tally.over + x.tally.overloaded > 0 },
+      title: { text: x.readRate === 'Not sampled' ? `${x.receiver}: does not sample` : `${x.receiver}: ${x.readRate === 'Not configured' ? 'read rate not configured' : `reads at ${x.readRate}`}, ${x.method}`, note: `${x.tally.over} of ${x.tally.paths} over limit${over}`, bad: x.tally.over + x.tally.overloaded > 0 },
       columns: [
         { title: 'Path', width: 9 }, { title: 'Signal', width: 18 }, { title: 'Route', width: 29 }, { title: 'Sent, Hz', width: 9, right: true }, { title: 'Nominal', width: 9, right: true },
         { title: 'Slowest', width: 9, right: true }, { title: 'Limit', width: 7, right: true }, { title: 'Margin', width: 10, right: true }, { title: 'Result', width: 16 },
@@ -280,7 +280,7 @@ function explanation(f: Flow, e: Explanation, rows: Map<string, Row>): void {
   // Only worth a second bar when the candidate changes this calculation.
   const next = e.candidate && JSON.stringify([e.candidate.parts, e.candidate.status]) !== JSON.stringify([c.parts, c.status]) ? e.candidate : undefined;
   const limits = [...new Set(own.map((r) => r.limitMs))].sort((a, b) => a - b);
-  const rates = (x: Figures) => (x.frameHz === undefined ? 'analog' : `${short(x.frameHz)} Hz`);
+  const rates = (x: Figures) => (x.frameHz === undefined ? 'Analog' : `${short(x.frameHz)} Hz`);
   const bars = [{ label: next ? `Current, ${rates(c)}` : rates(c), f: c }, ...(next ? [{ label: `Candidate, ${rates(next)}`, f: next }] : [])];
   f.heading(`${e.id}. ${own[0].publisher} to ${e.receiver} on ${e.bus}, ${list(e.frames)}`, { size: 11, then: 285 + bars.length * 24, anchor: e.id });
   f.paragraph(`Applies to ${keyList(e.rows)}: ${[...new Set(own.map((r) => r.signal))].join(', ')}.`, { to: e.rows[0], size: 8.5, color: INK.link });

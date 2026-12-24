@@ -8,6 +8,7 @@ const num = (n: number | undefined): Cell => n ?? '';
 const part = (p: PartFigure, which: 'nominal' | 'worst'): Cell => ('none' in p ? p.none.toLowerCase() : p[which]);
 /** The rate of the frame, or that at which an analog source is updated. */
 const sent = (f: Figures): Cell => f.frameHz ?? (f.analog?.continuous ? 'continuous' : 'not stated');
+const reads = (f: Figures): Cell => f.receiverHz ?? (f.analog?.sampled === false ? 'not sampled' : 'not configured');
 /** Every term of an analog path: the parts above only have their sums. */
 const terms = (f: Figures): Cell => (f.analog ? f.analog.terms.map((t) => `${t.label} at ${t.device}: ${t.ms ? `${t.ms.nominal} nominal, ${t.ms.worst} slowest, ${[t.basis === 'derived' ? 'worked out' : t.basis, t.ref].filter(Boolean).join(', ')}` : t.missing}`).join('; ') : 'not applicable');
 
@@ -27,7 +28,7 @@ const COLUMNS: [name: string, value: (r: Row) => Cell][] = [
   ['signal', (r) => r.signal],
   ['required_rate_hz', (r) => num(r.requiredHz)],
   ['frame_rate_hz', sent],
-  ['receiver_rate_hz', (r) => (r.receiverHz === undefined ? 'not configured' : num(r.receiverHz))],
+  ['receiver_rate_hz', reads],
   ['sampling_method', (r) => r.method],
   ...(['nominal', 'worst'] as const).flatMap((which): [string, (r: Row) => Cell][] => {
     const name = which === 'worst' ? 'slowest' : 'nominal';
@@ -54,7 +55,7 @@ const COLUMNS: [name: string, value: (r: Row) => Cell][] = [
   ['analog_terms', terms],
   ['reasons', (r) => r.reasons.join('; ')],
   ...([
-    ['frame_rate_hz', sent], ['receiver_rate_hz', (f) => (f.receiverHz === undefined ? 'not configured' : num(f.receiverHz))], ['nominal_ms', (f) => num(f.nominalMs)],
+    ['frame_rate_hz', sent], ['receiver_rate_hz', reads], ['nominal_ms', (f) => num(f.nominalMs)],
     ['slowest_ms', (f) => num(f.worstMs)], ['margin_ms', (f) => num(f.marginMs)], ['status', (f) => f.status], ['over_limit', (f) => (f.late && f.status !== 'overloaded' ? 'yes' : 'no')],
   ] as [string, (f: Figures) => Cell][]).map(([name, value]): [string, (r: Row) => Cell] => [`candidate_${name}`, (r) => (r.candidate ? value(r.candidate) : '')]),
 ];

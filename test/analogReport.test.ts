@@ -75,6 +75,10 @@ describe('analog paths in the latency report', () => {
     expect(flat).toContain('Analog conversion + filters');
     expect(flat).toContain('Time each converter needs');
     expect(flat).toContain('No load');
+    // PTA has no converter, so its sampling setting is neither used nor missing.
+    expect(flat).toContain('PTA: does not sample');
+    expect(flat).not.toContain('not configured');
+    expect(csv(r)[0].receiver_rate_hz).toBe('not sampled');
     expect(flat).not.toMatch(/undefined|NaN|bus is overloaded/);
     const [row] = csv(r);
     expect(row).toMatchObject({ bus_access_slowest_ms: 'not applicable', transmission_nominal_ms: 'not applicable', frame_id: B });

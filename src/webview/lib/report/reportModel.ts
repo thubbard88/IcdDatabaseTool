@@ -65,6 +65,8 @@ export interface AnalogTerm {
 export interface AnalogFigures {
   /** The source has no converter, so it has no update rate either. */
   continuous: boolean;
+  /** False when the receiver has no converter, so its sampling setting plays no part. */
+  sampled: boolean;
   terms: AnalogTerm[];
   /** Whether each converter has time for its work: "DCU: 0.7 ms of 5 ms. It fits." */
   schedules: string[];
@@ -261,17 +263,18 @@ function analogPart(terms: AnalogTerm[], column: DelayColumn): PartFigure {
 function analogFigures(p: Project, r: AnalogDelay): Figures {
   const device = deviceById(p, r.receiver);
   const { source } = r.channel;
+  const sampled = r.end.kind === 'converter';
   const terms = r.terms.map((t): AnalogTerm => ({ label: t.label, device: t.device, column: columnOf(t.key), ms: t.ms, basis: t.basis, ref: t.ref, note: t.note, missing: t.missing }));
   const over = r.schedules.filter((s) => s.over).map((s) => `The converter of ${s.device} cannot keep up: it needs ${s.text}`);
   return {
     status: r.status, byEstimate: r.byEstimate, late: r.late, nominalMs: r.nominalMs, worstMs: r.worstMs, marginMs: r.marginMs,
     knownNominalMs: r.knownMs?.nominal, knownWorstMs: r.knownMs?.worst, knownMarginMs: r.knownMarginMs,
-    frameHz: source.kind === 'converter' ? source.updateRateHz : undefined, receiverHz: device?.sampling?.rateHz, method: methodLabel(methodChoice(p, device)),
+    frameHz: source.kind === 'converter' ? source.updateRateHz : undefined, receiverHz: sampled ? device?.sampling?.rateHz : undefined, method: sampled ? methodLabel(methodChoice(p, device)) : 'Not sampled',
     parts: { send: analogPart(terms, 'send'), access: { none: 'Not applicable' }, frame: { none: 'Not applicable' }, conversion: analogPart(terms, 'conversion'), receive: analogPart(terms, 'receive'), method: analogPart(terms, 'method') },
     reasons: [...over, ...r.missing],
     busBasis: over.length ? `Analog link. No limit. ${over.join('. ')}.` : r.estimates.length ? `Analog link. Estimate, because these are not datasheet limits: ${r.estimates.join(', ')}.` : 'Analog link. Every delay that is stated is a datasheet limit.',
     analog: {
-      continuous: source.kind === 'direct', terms,
+      continuous: source.kind === 'direct', sampled, terms,
       schedules: r.schedules.map((s) => `${s.device}: ${s.text}. ${s.over ? 'It cannot keep up' : s.missing.length ? `Not stated: ${s.missing.join(', ')}` : 'It fits'}.`),
     },
   };
@@ -331,11 +334,12 @@ function receiverSummaries(p: Project, rows: Row[], uncovered: Subscription[]): 
     const own = rows.filter((r) => r.receiver === d.id);
     const open = uncovered.filter((s) => s.receiver === d.id);
     if (!own.length && !open.length) return [];
+    // One LRU has one sampling setting, so any path that uses it can speak for it.
+    const voice = own.find((r) => r.analog?.sampled !== false);
     const next = own.flatMap((r) => (r.candidate ? [{ ...r.candidate, key: r.key, signalId: r.signalId }] : []));
     return [{
       receiver: d.id, buses: [...new Set(own.map((r) => r.bus))], tally: tallyOf(own), uncovered: open.length, ...smallest(own),
-      // One LRU has one sampling setting, so any of its paths can speak for it.
-      readRate: !own.length ? 'No path' : own[0].receiverHz ? `${own[0].receiverHz} Hz` : 'Not configured', method: own[0]?.method ?? 'No path',
+      readRate: !own.length ? 'No path' : !voice ? 'Not sampled' : voice.receiverHz ? `${voice.receiverHz} Hz` : 'Not configured', method: (voice ?? own[0])?.method ?? 'No path',
       ...(next.length ? { candidate: { ...smallest(next), tally: tallyOf(next) } } : {}),
     }];
   });
