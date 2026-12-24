@@ -5,7 +5,9 @@ import { carriesLevels, screenOf } from '../webview/lib/protocols';
 import { directionOf, endpointsOf, gaps, wiringFaults, type Endpoint } from '../webview/lib/ports';
 import { carrierBuses, roleOf, signalById } from '../webview/lib/routing';
 import type { Target } from '../webview/lib/router';
+import { pinOf, revisionIn, sharedOf, sourceOf } from '../webview/lib/sharedRecords';
 import { countText, keyOf, type Counts, type FindingIndex, type Kind, type Ref } from './explorerFindings';
+import type { DefinitionRevision, InterfaceRevision } from '../webview/lib/instances/types';
 import type { Bus, Discrete, DiscreteLink, Device, Message, Project, Realization } from '../webview/model/types';
 
 /** What the side bar shows: the screens, what is pinned and recent, then the logical and the physical architecture and the places to review it. */
@@ -102,11 +104,11 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
   };
   if (!p) return [screens, { id: 'unreadable', label: 'The data could not be read', tooltip: 'The data could not be read. Open the workbench to see why.', description: 'Open the workbench to see why', icon: 'warning', open: { screen: 'checks' } }];
 
-  const section = (key: string, label: string, n: number, drafts: () => Draft[], adds: Kind, more: Partial<Node> = {}): Node => {
-    const counts = found?.byKind.get(adds);
+  const section = (key: string, label: string, n: number, drafts: () => Draft[], kind: Kind, more: Partial<Node> = {}): Node => {
+    const counts = found?.byKind.get(kind);
     const say = counts && (counts.errors || counts.warnings) ? countText(counts) : undefined;
     return {
-      id: key, label, adds, description: [count(n), say].filter(Boolean).join(' · '), tooltip: `${label} · ${n}`,
+      id: key, label, ...(kind === 'definition' || kind === 'interface' ? {} : { adds: kind }), description: [count(n), say].filter(Boolean).join(' · '), tooltip: `${label} · ${n}`,
       ...(n ? { children: () => items(key, drafts()) } : {}), ...(say ? { counts } : {}), ...more,
     };
   };
@@ -129,8 +131,10 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
     key: `dis:${d.id}`, label: d.name, description: `${link.from} → ${link.to}`, icon: 'symbol-boolean', open: { screen: 'discretes', param: d.id }, ...more,
   });
 
+  /** Who publishes it goes first where its name does not say which one it is. */
+  const from = (m: Message, text: string) => [sourceOf(p, m), text].filter(Boolean).join(' · ');
   const messageDraft = (m: Message): Draft => ({
-    key: `msg:${m.id}`, label: m.name, description: m.id, icon: 'mail', open: { screen: 'messages', param: m.id }, ref: { kind: 'message', id: m.id },
+    key: `msg:${m.id}`, label: m.name, description: from(m, m.id), icon: 'mail', open: { screen: 'messages', param: m.id }, ref: { kind: 'message', id: m.id },
     kids: signalsOnly([...new Set(m.signalIds)]),
   });
 
@@ -142,7 +146,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
       if (!m) return [];
       const only = mine.length === 1 && mine[0].frames.length === 1 ? frameName(bus(name), mine[0].frames[0]) : '';
       return [{
-        key: `msg:${id}`, label: m.name, description: only || m.id, icon: 'mail', open: { screen: 'messages', param: id, target: placeOn(mine) }, ref: { kind: 'message', id },
+        key: `msg:${id}`, label: m.name, description: from(m, only || m.id), icon: 'mail', open: { screen: 'messages', param: id, target: placeOn(mine) }, ref: { kind: 'message', id },
         kids: signalsOnly(signalIdsOn(mine)),
       } satisfies Draft];
     });
@@ -161,14 +165,18 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
     };
   };
 
-  const talk = (role: string) => (role === 'P' ? { description: 'sends', icon: 'arrow-up' } : { description: 'receives', icon: 'arrow-down' });
+  const talk = (role: string, m?: Message) => {
+    if (role === 'P') return { description: 'sends', icon: 'arrow-up' };
+    const source = m && sourceOf(p, m);
+    return { description: source ? `receives from ${source}` : 'receives', icon: 'arrow-down' };
+  };
   type Handled = { m: Message; role: string; on: string[] };
 
   /** What one device sends and receives on one bus: its messages, then its discretes. */
   const deviceOnBus = (d: Device, b: Bus, handled: Handled[], extra: Partial<Draft> = {}): Draft => {
     const rs = (name: string, id: string) => (lookup().onBus.get(name) ?? []).filter((r) => r.messageId === id);
     const made = handled.filter((x) => x.on.includes(b.name)).map(({ m, role }): Draft => ({
-      key: `msg:${m.id}`, label: m.name, tooltip: `${m.name} · ${m.id} · ${role === 'P' ? 'sends' : 'receives'} on ${b.name}`, ...talk(role),
+      key: `msg:${m.id}`, label: m.name, tooltip: `${m.name} · ${m.id} · ${talk(role, m).description} on ${b.name}`, ...talk(role, m),
       open: { screen: 'messages', param: m.id, target: placeOn(rs(b.name, m.id)) }, ref: { kind: 'message', id: m.id }, kids: signalsOnly(signalIdsOn(rs(b.name, m.id))),
     }));
     const dis = (lookup().links.get(b.name) ?? []).filter((l) => l.from === d.id || l.to === d.id).flatMap((l) => l.discretes.map((x) => discreteDraft(x, l, talk(l.from === d.id ? 'P' : 'S'))));
@@ -210,7 +218,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
       if (!wired.some((e) => e.bus === b.name) && (handled.some((x) => x.on.includes(b.name)) || linked.some((l) => l.bus === b.name))) drafts.push(deviceOnBus(d, b, handled, { description: 'no port' }));
     }
     const none = handled.filter((x) => !x.on.length).map(({ m, role }): Draft => ({
-      key: `msg:${m.id}`, label: m.name, tooltip: `${m.name} · ${m.id} · ${role === 'P' ? 'sends' : 'receives'}, on no bus`, ...talk(role),
+      key: `msg:${m.id}`, label: m.name, tooltip: `${m.name} · ${m.id} · ${talk(role, m).description}, on no bus`, ...talk(role, m),
       open: { screen: 'messages', param: m.id }, ref: { kind: 'message', id: m.id }, kids: signalsOnly([...new Set(m.signalIds)]),
     }));
     if (none.length) drafts.push({ key: 'nobus', label: 'No bus', description: things(none.length, 'message'), tooltip: 'No bus · the messages this device handles that are on no bus', icon: 'circle-slash', kids: group(none) });
@@ -227,12 +235,41 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
     };
   };
 
+  const shared = sharedOf(p);
+  const messagesIn = (revision: string) => (shared?.instances.get(revision) ?? []).flatMap((m) => messageOf(m.id) ?? []);
+  const pinnedTo = (revision: string) => p.devices.filter((d) => pinOf(d) === revision);
+  type Revised<R> = { id: string; revisions: R[] };
+
+  /** A definition or an interface, with its revisions under it, and under each what it holds and who uses it. */
+  function revisedDraft<R extends DefinitionRevision | InterfaceRevision>(x: Revised<R>, kind: 'definition' | 'interface', uses: (r: R) => string, under: (r: R) => Draft[]): Draft {
+    const open = (revision?: string) => ({ screen: kind === 'definition' ? 'messages' : 'devices', target: { [kind]: x.id, ...(revision ? { revision } : {}) } });
+    const name = x.revisions.length ? revisionIn(x).name : x.id;
+    return {
+      key: `${kind === 'definition' ? 'def' : 'ifc'}:${x.id}`, label: name, description: x.id, icon: kind === 'definition' ? 'symbol-structure' : 'symbol-interface', open: open(), ref: { kind, id: x.id },
+      kids: group(x.revisions.map((r): Draft => ({
+        key: `rev:${r.id}`, label: r.label, description: `${r.state} · ${uses(r)}`, tooltip: `${r.name} ${r.label} · ${r.id} · ${r.state} · ${uses(r)}`, icon: 'versions', open: open(r.id), kids: group(under(r)),
+      }))),
+    };
+  }
+  const definitionDraft = (x: Revised<DefinitionRevision>) => revisedDraft(x, 'definition', (r) => things(messagesIn(r.id).length, 'instance'), (r) => messagesIn(r.id).map(messageDraft));
+  const interfaceDraft = (x: Revised<InterfaceRevision>) => revisedDraft(x, 'interface', (r) => things(pinnedTo(r.id).length, 'LRU'), (r) => [
+    ...r.outputs.map((o): Draft => {
+      const owner = shared?.definition.get(o.definition);
+      const d = owner && revisionIn(owner, o.definition);
+      return { key: `out:${o.id}`, label: d ? `${d.name} ${d.label}` : o.definition, description: o.required ? 'sends' : 'sends · optional', icon: 'arrow-up', open: { screen: 'messages', target: { ...(owner ? { definition: owner.id } : {}), revision: o.definition } } };
+    }),
+    ...r.inputs.map((i): Draft => ({ key: `in:${i.id}`, label: i.name, description: i.required ? 'needs' : 'needs · optional', icon: 'arrow-down', open: { screen: 'devices', target: { interface: x.id, revision: r.id } } })),
+    ...pinnedTo(r.id).map(deviceDraft),
+  ]);
+
   /** What a pinned or recent record is, if it is still there. */
   const draftOf = (r: Ref): Draft | undefined => {
     switch (r.kind) {
       case 'device': { const d = p.devices.find((x) => (x.uid ?? x.id) === r.id); return d && deviceDraft(d); }
       case 'bus': { const b = p.buses.find((x) => x.id === r.id); return b && busDraft(b); }
       case 'message': { const m = messageOf(r.id); return m && messageDraft(m); }
+      case 'definition': { const x = shared?.definitions.find((y) => y.id === r.id); return x && definitionDraft(x); }
+      case 'interface': { const x = shared?.interfaces.find((y) => y.id === r.id); return x && interfaceDraft(x); }
       case 'signal': return signalById(p, r.id) ? signalDraft(p, r.id) : undefined;
     }
   };
@@ -251,14 +288,16 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
   const signals = section('signals', 'Signals', p.signals.length, () => p.signals.map((s) => signalDraft(p, s.id, s)), 'signal');
   const devices = section('devices', 'Devices', p.devices.length, () => p.devices.map(deviceDraft), 'device');
   const buses = section('buses', 'Buses', p.buses.length, () => p.buses.map(busDraft), 'bus');
+  const definitions = shared ? [section('definitions', 'Message definitions', shared.definitions.length, () => shared.definitions.map(definitionDraft), 'definition')] : [];
+  const interfaces = shared ? [section('interfaces', 'Interfaces', shared.interfaces.length, () => shared.interfaces.map(interfaceDraft), 'interface')] : [];
   const total = found && (found.total.errors || found.total.warnings) ? found.total : undefined;
 
   return [
     screens,
     ...listed('pinned', 'Pinned', 'pinned', extras.pinned),
     ...listed('recent', 'Recent', 'history', extras.recent),
-    { id: 'logical', group: true, label: 'Logical architecture', tooltip: 'Logical architecture · messages and signals', icon: 'symbol-namespace', expanded: true, children: () => [messages, signals] },
-    { id: 'physical', group: true, label: 'Physical architecture', tooltip: 'Physical architecture · devices, their ports and the buses', icon: 'circuit-board', expanded: true, children: () => [devices, buses] },
+    { id: 'logical', group: true, label: 'Logical architecture', tooltip: 'Logical architecture · messages and signals', icon: 'symbol-namespace', expanded: true, children: () => [messages, ...definitions, signals] },
+    { id: 'physical', group: true, label: 'Physical architecture', tooltip: 'Physical architecture · devices, their ports and the buses', icon: 'circuit-board', expanded: true, children: () => [...interfaces, devices, buses] },
     {
       id: 'analysis', label: 'Analysis and review', icon: 'checklist',
       tooltip: 'Analysis and review', ...(total ? { description: countText(total), counts: total } : {}),

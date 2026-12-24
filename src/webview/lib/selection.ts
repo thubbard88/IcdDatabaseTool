@@ -5,6 +5,7 @@ import { guideAt } from './guided';
 import { navigate, currentRoute, select, type Route, type Target } from './router';
 import { busOf, deviceOf } from './lookup';
 import { busByName, deviceById, messageById, signalById } from './routing';
+import { calledWithSource, recordsOf, revisionIn, type Revised } from './sharedRecords';
 import type { Project } from '../model/types';
 
 /**
@@ -43,11 +44,12 @@ const SELECTS: Partial<Record<ScreenId, (r: Route, p: Project) => Selected | und
 
 /** A guided workflow is a page of its own: what its address names is what it starts from. */
 export const selectedOn = (r: Route, p: Project): Selected | undefined => (guideAt(r) ? undefined : SELECTS[r.screen]?.(r, p));
+const messageName = (p: Project, id: string) => { const m = messageById(p, id); return m && calledWithSource(p, m); };
 export const keyOf = (s: Pick<Selected, 'kind' | 'id'>) => `${s.kind}:${s.id}`;
 
 /** What a record is called, or its ID once it is gone. */
 export const nameOf = (p: Project, { kind, id }: Pick<Selected, 'kind' | 'id'>): string =>
-  (kind === 'signal' ? signalById(p, id)?.name : kind === 'device' ? deviceOf(p, id)?.id : kind === 'bus' ? busOf(p, id)?.name : messageById(p, id)?.name) ?? id;
+  (kind === 'signal' ? signalById(p, id)?.name : kind === 'device' ? deviceOf(p, id)?.id : kind === 'bus' ? busOf(p, id)?.name : messageName(p, id)) ?? id;
 
 /**
  * Selects a signal from within its properties, on whatever screen they stand.
@@ -76,7 +78,7 @@ export function crumbsOf(p: Project, r: Route): Crumb[] {
   const t = r.target ?? {};
   const list = LISTS[r.screen];
   const out: Crumb[] = [{ label: list ?? screenLabel(r.screen), ...(list && r.param !== undefined ? { up: r.screen } : {}) }];
-  const record = (id: string) => signalById(p, id)?.name ?? messageById(p, id)?.name ?? deviceById(p, id)?.id ?? busByName(p, id)?.name;
+  const record = (id: string) => signalById(p, id)?.name ?? messageName(p, id) ?? deviceById(p, id)?.id ?? busByName(p, id)?.name;
   const orGone = (name: string | undefined, id: string) => name ?? `${id}, not in the project`;
   const guide = guideAt(r);
   if (guide) out.push({ label: guide.rules.doing });
@@ -88,12 +90,17 @@ export function crumbsOf(p: Project, r: Route): Crumb[] {
   if (t.signal && t.signal !== r.param) out.push({ label: orGone(record(t.signal), t.signal) });
   const home = p.realizations.find((x) => (t.realization ? x.id === t.realization : x.frames.some((f) => f.id === t.frame)));
   if (home) {
-    const message = home.messageId === r.param ? undefined : messageById(p, home.messageId)?.name;
+    const message = home.messageId === r.param ? undefined : messageName(p, home.messageId);
     const frame = home.frames.find((f) => f.id === t.frame);
     out.push({ label: [[message, home.bus].filter(Boolean).join(' on '), frame && frameName(busByName(p, home.bus), frame)].filter(Boolean).join(', ') });
   } else {
-    if (t.message && t.message !== r.param) out.push({ label: orGone(messageById(p, t.message)?.name, t.message) });
+    if (t.message && t.message !== r.param) out.push({ label: orGone(messageName(p, t.message), t.message) });
     if (t.realization ?? t.frame) out.push({ label: `${t.realization ?? t.frame}, not in the project` });
+  }
+  for (const [id, all] of [[t.definition, recordsOf(p)?.definitions], [t.interface, recordsOf(p)?.interfaces]] as [string | undefined, Revised[] | undefined][]) {
+    const x = id && all?.find((y) => y.id === id);
+    const r = x && revisionIn(x, t.revision);
+    if (id) out.push({ label: orGone(r && `${r.name} ${r.label}`, id) });
   }
   if (t.device) out.push({ label: `${t.message ? 'at ' : ''}${orGone(deviceById(p, t.device)?.id, t.device)}` });
   if (t.bus) out.push({ label: orGone(busByName(p, t.bus)?.name, t.bus) });
