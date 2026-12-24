@@ -1,6 +1,6 @@
 # Changes
 
-## Not released yet
+## 0.0.18
 
 - A project can be kept in a PostgreSQL database instead of a folder, for several people at once and for queries with SQL. JSON files stay the default. **Copy Project** takes a project from one to the other, with its history. See [docs/database.md](docs/database.md).
 - **Bus types** on Buses: a project can define its own kinds of bus, such as TTP, starting from a shared bus, a single-sender link, a time-triggered bus, a serial line or a protocol. They can be used wherever a protocol can. Figures that need something the type does not say are shown as not assessed. **Versions up to 0.0.17 refuse a folder with a bus or port of such a type.**
