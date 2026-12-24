@@ -1,4 +1,5 @@
 import { calledInIds, tag } from '../../storage/requirementCodes';
+import { AddButtons } from '../components/AddButtons';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { AddBus as AddBusGuided } from '../components/addBus/AddBus';
@@ -9,6 +10,7 @@ import { ImportDbc } from '../components/dbc/ImportDbc';
 import { Hint } from '../components/Hint';
 import { Rename } from '../components/Rename';
 import { Page, PageHead, Panel } from '../components/ui';
+import { quickTitle } from '../lib/addWords';
 import { FILES } from '../lib/files';
 import { ADD_BUS, beginBus } from '../lib/addBusSession';
 import { beginMessage } from '../lib/addMessageSession';
@@ -85,12 +87,13 @@ function BusCatalogue({ param }: ScreenProps) {
     <Page>
       <PageHead title="Physical layer · buses and links" lede={LEDE}>
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
-        <button type="button" className="btn" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-          Add bus or link
-        </button>
         <button type="button" className="btn" aria-expanded={!!types} onClick={() => setTypes(types ? undefined : {})}>Bus types</button>
         <button type="button" className="btn" title="Messages and signals of a CAN bus, with a preview" onClick={() => beginImport(project, { opening, folder: source.folder }, { screen: 'buses', param }, bus?.name)}>Import DBC</button>
-        <button type="button" className="btn primary" title="Its settings and the ports on it, step by step" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'buses' })}>Add bus and connect</button>
+        <AddButtons
+          what="bus" full="Its settings and the ports on it, step by step" quick="Only its protocol and name, with the usual settings and no ports"
+          open={adding} onQuick={() => setAdding(!adding)}
+          onFull={() => beginBus(project, { opening, folder: source.folder }, { screen: 'buses' })}
+        />
       </PageHead>
 
       {types && (
@@ -173,7 +176,7 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
     if (!problem) onCreate(name, protocol);
   };
   return (
-    <Panel title="Add a bus or link">
+    <Panel title={quickTitle('a bus or link')}>
       <form onSubmit={submit} className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }} noValidate>
         <label className="field">
           <span>Protocol</span>

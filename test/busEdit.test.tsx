@@ -86,7 +86,7 @@ describe('Buses screen editing', () => {
   });
 
   it('adds a bus, edits its speed, attaches and detaches a device, and deletes it', () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Add bus or link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quick add: basics only' }));
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('CAN-B');
     fireEvent.change(screen.getByLabelText('Protocol'), { target: { value: 'ARINC 429' } });
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('A429-A');

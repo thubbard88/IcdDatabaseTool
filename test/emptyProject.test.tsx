@@ -60,8 +60,8 @@ describe('an empty project', () => {
 
   it('sends people to Devices to make a device', () => {
     const { unmount } = open('#/devices', emptyProject());
-    expect(start()!.textContent).toContain('Press New device');
-    expect(screen.getByRole('button', { name: 'New device' })).toBeTruthy();
+    expect(start()!.textContent).toContain('Press Add LRU');
+    expect(screen.getByRole('button', { name: 'Quick add: basics only' })).toBeTruthy();
     unmount();
     for (const id of ['discretes', 'connectors', 'topology', 'routing', 'software']) {
       const { unmount: close } = open(`#/${id}`, emptyProject());
@@ -72,8 +72,8 @@ describe('an empty project', () => {
 
   it('says where messages are made, on Messages and on Routing', () => {
     const { unmount } = open('#/messages', emptyProject());
-    expect(start()!.textContent).toMatch(/Create one here with New message/);
-    expect(screen.getByRole('button', { name: 'New message' })).toBeTruthy();
+    expect(start()!.textContent).toMatch(/Create one here with Add message/);
+    expect(screen.getByRole('button', { name: 'Quick add: basics only' })).toBeTruthy();
     unmount();
     open('#/routing', emptyProject());
     expect(within(start()!).getByRole('link', { name: 'Messages' })).toBeTruthy();

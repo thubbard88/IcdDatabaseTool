@@ -1,4 +1,5 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AddButtons } from '../components/AddButtons';
 import type { ScreenProps } from '../App';
 import { AddSignal } from '../components/addSignal/AddSignal';
 import { ChangeRate } from '../components/changeRate/ChangeRate';
@@ -130,8 +131,11 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
           </button>
           <Go to="requirements" className="btn">Generated requirements</Go>
           <Go to="baselines" param={FILES} className="btn">Import and export</Go>
-          <button ref={addButton} type="button" className="btn" aria-expanded={adding} title="Adds the definition to the catalogue without a message or a bus" onClick={() => setAdding(!adding)}>Definition only</button>
-          <button type="button" className="btn primary" onClick={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'signals' }, { view })}>New signal</button>
+          <AddButtons
+            what="signal" full="Its definition, message, route and place in a frame, step by step" quick="Only its definition, without a message or a bus"
+            open={adding} quickRef={addButton} onQuick={() => setAdding(!adding)}
+            onFull={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'signals' }, { view })}
+          />
         </div>
       </div>
       {held && <p className="callout warn">{held}</p>}

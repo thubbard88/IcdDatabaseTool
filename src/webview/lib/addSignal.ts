@@ -9,7 +9,7 @@ import { sharedIn, type SharedMessage } from './sharedMessage';
 import { deviceById, messageById, publishersOf, severalPublishers, signalById, subscribersOf } from './routing';
 
 /**
- * The draft behind Signals, New signal: steps 1 and 2, the logical layer.
+ * The draft behind Signals, Add signal: steps 1 and 2, the logical layer.
  *
  * A draft is what was typed and chosen, never an edit. Everything shown and
  * checked comes from a candidate project derived from the working copy and the

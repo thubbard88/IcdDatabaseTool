@@ -5,6 +5,8 @@
 - **Import and export has a page of its own**, one button away from Baselines, Signals, Messages, Devices and Buses. It lists every file that can go in or out, and starts it or leads to where it is made. The exports that were on Baselines and export are there now, and that screen is called Baselines.
 - **Spreadsheets hold message definitions, interfaces and their revisions**, so a project with shared records can be exported and imported as well. A file changes only working revisions. A released one stays as it is, and a file never marks a working revision that the project has as released. See [docs/spreadsheet.md](docs/spreadsheet.md#shared-definitions-and-interfaces).
 - **An import shows a cell that it does not take on the row of that cell**, and counts it in the summary. The row said No change before, and the reason was only at the end of the page. Rows without a change are no longer shown first. This holds for spreadsheets, and the order of the page for DBC files too.
+- **Signals, Messages, Devices and Buses have the same two buttons to add a record.** **Add signal**, **Add message**, **Add LRU** and **Add bus** lead step by step to a complete one. **Quick add: basics only** makes a bare one that you complete later. They replace New signal and Definition only, Add message step by step and New message, New device, and Add bus and connect and Add bus or link.
+- On Devices, Interfaces, LRU types and Combine LRUs have a row of their own.
 - Import DBC no longer asks for a decision about a message that is left out whatever the answer is.
 
 ## 0.0.24

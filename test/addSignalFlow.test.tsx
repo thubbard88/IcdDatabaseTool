@@ -12,7 +12,7 @@ import type { Project } from '../src/webview/model/types';
 import { ADC, FCC, hardware } from './addSignalFixture';
 import { fromFiles, toFiles } from './present';
 
-/* Issue #27 through the whole app: from New signal to one undoable edit, with the hardware there and with it missing. */
+/* Issue #27 through the whole app: from Add signal to one undoable edit, with the hardware there and with it missing. */
 
 let now: ReturnType<typeof useProject>;
 const Grab = () => { now = useProject(); return null; };
@@ -29,7 +29,7 @@ const badge = (to: string) => route(to).getByText(/^(Compatible|Definition missi
 const next = () => press('Continue');
 
 const defineSignal = () => {
-  press('New signal');
+  press('Add signal');
   type('Name', 'Probe Heater Current');
   type('Unit, optional', 'A');
   type(/^Lowest value/, '0');
@@ -75,7 +75,7 @@ beforeEach(() => { endDraft(); vi.spyOn(window, 'scrollTo').mockImplementation((
 afterEach(() => { cleanup(); endDraft(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('hardware that exists', () => {
-  it('goes from New signal to one edit without any setup, and Undo takes all of it back', () => {
+  it('goes from Add signal to one edit without any setup, and Undo takes all of it back', () => {
     const p = hardware();
     open(p);
     defineSignal();
@@ -154,7 +154,7 @@ describe('hardware that is missing', () => {
     press('Add as receiver');
     next();
     expect(badge('HMU-1')).toBe('Definition missing');
-    fireEvent.click(route('HMU-1').getByRole('button', { name: 'Define HMU-1' }));
+    fireEvent.click(route('HMU-1').getByRole('button', { name: 'Quick add HMU-1: only what this route needs' }));
     type('What it is', 'Heater monitor');
     type('LRU type', '+');
     type('Type name', 'Heater monitor unit');
@@ -188,7 +188,7 @@ describe('hardware that is missing', () => {
     open(p);
     defineSignal(); next(); defineMessage(); next();
     expect(badge('FCC-A')).toBe('Definition missing');
-    fireEvent.click(route('FCC-A').getByRole('button', { name: 'Define a bus' }));
+    fireEvent.click(route('FCC-A').getByRole('button', { name: 'Quick add a bus: only what this route needs' }));
     type('Bus name', 'CAN-H');
     expect(['ADC-1', 'FCC-A', 'FCC-B'].map((id) => (screen.getByLabelText(`Port of ${id}`) as HTMLSelectElement).value)).toEqual(['CAN2', 'CAN2', 'CAN2']);
     press('Stage and return');
@@ -215,7 +215,7 @@ describe('the port table on Devices, which the setup shares', () => {
 describe('the draft', () => {
   it('takes the focus to the first field that is wrong', async () => {
     open(hardware());
-    press('New signal');
+    press('Add signal');
     next();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Name')));
     expect(screen.getByLabelText('Name').getAttribute('aria-invalid')).toBe('true');
@@ -251,7 +251,7 @@ describe('the draft', () => {
   it('puts the catalogue search back on return', () => {
     open(hardware());
     fireEvent.change(screen.getByPlaceholderText('Name, ID, unit, message, device or bus'), { target: { value: 'mach' } });
-    press('New signal');
+    press('Add signal');
     press('Cancel draft');
     expect((screen.getByPlaceholderText('Name, ID, unit, message, device or bus') as HTMLInputElement).value).toBe('mach');
   });
@@ -384,7 +384,7 @@ describe('closing the workbench', () => {
   it('keeps the draft at its step, checks it again, and it can be applied', async () => {
     await start(hardware());
     // Nothing is said while there is nothing to keep, or a draft kept from before would be cleared.
-    press('New signal');
+    press('Add signal');
     expect(drafts()).toEqual([]);
     press('Cancel draft');
     toReview();
@@ -458,7 +458,7 @@ describe('closing the workbench', () => {
     back(text);
     expect(screen.getByRole('alert').textContent).toMatch(/could not be read, so it was not put back/);
     expect(drafts()).toEqual([{ type: 'signalDraft' }]);
-    press('New signal');
+    press('Add signal');
     expect(title()).toBe('Define the signal');
   });
 });

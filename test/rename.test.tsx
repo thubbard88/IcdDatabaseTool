@@ -77,7 +77,7 @@ describe('renaming', () => {
   it('gives a new record of the old name a code of its own, so that no requirement ID is used twice', () => {
     const p = reload(rename(clean(), 'buses', 'CAN-A', 'BUS-ONE'));
     open('#/buses', p);
-    press('Add bus or link');
+    press('Quick add: basics only');
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'CAN-A' } });
     press('Create bus');
     expect(store.project.buses.map((b) => [b.name, b.code])).toEqual(expect.arrayContaining([['BUS-ONE', 'CAN-A'], ['CAN-A', 'CAN-A-2']]));

@@ -76,10 +76,10 @@ describe('editing a device', () => {
 describe('creating a device', () => {
   it('makes one from an LRU type, as one Undo step, and shows it', () => {
     open(start());
-    click('New device');
+    click('Quick add: basics only');
     click('Create device');
     expect(screen.getByText('Give the device a name.')).toBeTruthy();
-    const form = within(screen.getByRole('form', { name: 'New device' }));
+    const form = within(screen.getByRole('form', { name: 'Add an LRU: basics only' }));
     fireEvent.change(form.getByLabelText('Name'), { target: { value: 'fcc-a' } });
     expect(form.getByText('A device named FCC-A already exists.')).toBeTruthy();
     fireEvent.change(form.getByLabelText('Name'), { target: { value: 'ADC-2' } });

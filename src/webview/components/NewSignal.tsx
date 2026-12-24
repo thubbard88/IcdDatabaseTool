@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { emptyForm, formProblems, isNumeric, nextRow, nextSignalId, type EnumRow, type Problems, type SignalForm } from '../lib/newSignal';
+import { quickTitle } from '../lib/addWords';
 import { MAX_RATE_HELP } from '../lib/hints';
 import { perSecond } from '../lib/sampling';
 import type { Project, Signal } from '../model/types';
@@ -30,7 +31,7 @@ interface DefinitionProps {
 export function NewSignal({ project, onCreate, onCancel }: { project: Project; onCreate: (form: SignalForm) => void; onCancel: () => void }) {
   return (
     <SignalDefinition
-      title="New signal" note={<>Its ID will be <span className="mono">{nextSignalId(project)}</span></>}
+      title={quickTitle('a signal')} note={<>Its ID will be <span className="mono">{nextSignalId(project)}</span></>}
       intro="Only the name is needed now. Anything left blank is shown as missing on the signal’s page. Once committed, a specification is fixed, and changing it means a new signal."
       initial={emptyForm()} problemsOf={(form) => formProblems(project, form)} submit="Create" notYet="Not created yet. Fix the marked fields first." onSubmit={onCreate} onCancel={onCancel}
     />

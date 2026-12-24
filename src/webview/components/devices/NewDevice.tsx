@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { quickTitle } from '../../lib/addWords';
 import { addDevice, deviceNameProblem } from '../../lib/deviceEdit';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
@@ -20,9 +21,9 @@ export function NewDevice({ onCreated, onCancel }: { onCreated: (id: string) => 
   const problem = deviceNameProblem(project, name);
   const shown = tried || name.trim() ? problem : undefined;
   return (
-    <Panel title="New device">
+    <Panel title={quickTitle('an LRU')}>
       <form
-        className="stack" aria-label="New device" noValidate
+        className="stack" aria-label={quickTitle('an LRU')} noValidate
         onSubmit={(e) => {
           e.preventDefault();
           if (problem) {

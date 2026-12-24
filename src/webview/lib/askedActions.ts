@@ -1,3 +1,4 @@
+import { QUICK_ADD } from './addWords';
 import type { ScreenId } from './checks';
 import type { Project } from '../model/types';
 import { currentRoute, navigate } from './router';
@@ -14,10 +15,10 @@ const SCREEN: Record<AskedAction['kind'], ScreenId> = { device: 'devices', bus: 
 /** The names of the buttons that open it, the first one found being pressed. */
 export function buttonsFor({ action, kind, param }: AskedAction): string[] {
   switch (`${action} ${kind}`) {
-    case 'add device': return ['New device'];
-    case 'add bus': return ['Add bus or link'];
-    case 'add message': return ['New message'];
-    case 'add signal': return ['New signal'];
+    case 'add device': return [QUICK_ADD];
+    case 'add bus': return [QUICK_ADD];
+    case 'add message': return [QUICK_ADD];
+    case 'add signal': return ['Add signal'];
     case 'edit message': return ['Edit message'];
     case 'edit signal': return ['Edit definition', 'Replace signal'];
     case 'delete device': return [`Delete ${param}`];
