@@ -2,19 +2,20 @@ import { analogCode, type AnalogCodeMessage } from './analogCode';
 import type { Bus, Frame, LayoutField, Project, Realization, Signal } from '../model/types';
 import { byteOrderOf, orderComment } from './byteOrder';
 import { refusedName } from './codeNames';
-import { boundsProblems } from './encoding';
-import { codeEntries, frameAddress, frameName, frameProblem, frameSignals } from './frames';
+import { assessFrame, boundsProblems } from './encoding';
+import { addressTwins, codeEntries, frameAddress, frameName, frameProblem, frameSignals } from './frames';
 import { FILTERS } from './jinja';
 import { overlaps } from './layout';
 import { parseAddress } from './protocols/read';
-import { addressCode, addressProblem, addressWords, carriesChannels, carriesFrames, withBusTypes } from './protocols';
+import { addressCode, addressNormal, addressProblem, addressWords, carriesChannels, carriesFrames, withBusTypes } from './protocols';
 import { busByName } from './routing';
 import type { CodeLanguage } from './codeTemplates';
 
 /**
  * Builds the context a header template sees: one message per frame that is
  * complete and valid. Frames left out are listed with the reason, and a header
- * that is missing any of them says so in a banner.
+ * that is missing any of them says so in a banner. So does one with a frame that
+ * is valid code but wrong in the design, which is kept for a look at the output.
  */
 
 export type StructMode = 'values' | 'raw';
@@ -95,10 +96,13 @@ export interface Definition {
   messageId: string;
   /** "AirData_Status, frame 2" */
   title: string;
-  /** Omitted: incomplete, or an example. Blocked: complete, but it would not be valid code. */
-  state: 'included' | 'omitted' | 'blocked';
+  /**
+   * Omitted: incomplete, or an example. Blocked: complete, but it would not be valid code. Draft: in the header, but
+   * Checks has an error against its ID or its encoding, so the header is not fit for use.
+   */
+  state: 'included' | 'draft' | 'omitted' | 'blocked';
   example: boolean;
-  /** Why it was left out; or, when it is included, what is missing from it. */
+  /** Why it was left out, or what is wrong with it. */
   notes: string[];
 }
 
@@ -115,6 +119,9 @@ export interface CodegenOptions {
   /** Include example layouts, for a look at the output. The header is then marked as not for use. */
   examples?: boolean;
 }
+
+/** Whether the header has it, right or wrong. */
+const isShown = (d: Definition) => d.state === 'included' || d.state === 'draft';
 
 const isIdentifier = (s: string, cpp: boolean) => !refusedName(s, cpp);
 
@@ -137,6 +144,9 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
   const problems = project.buses.filter((b) => b.name !== busName && busIdent(b.name).toLowerCase() === ident.toLowerCase())
     .map((b) => `${busName} and ${b.name} both become ${ident} in code. Rename one of them.`);
 
+  const designed = project.realizations.filter((r) => r.bus === busName && !r.example).flatMap((r) => r.frames.map((f) => ({ r, f })));
+  const messageName = (r: Realization) => project.messages.find((m) => m.id === r.messageId)?.name ?? r.messageId;
+
   const enumFor = (t: string, f: LayoutField): CodegenEnum | undefined => {
     const sig = enumSignal(project, t, f);
     return sig && { name: t, values: sig.enumValues!.filter((v) => !v.reserved).map((v) => ({ name: v.name, value: v.value })) };
@@ -144,7 +154,7 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
   const enumSymbols = (e: CodegenEnum) => (cpp ? [e.name] : [`${ident}_${e.name}_t`, ...e.values.map((v) => `${ident}_${String(FILTERS.snake(e.name)).toUpperCase()}_${v.name}`)]);
 
   for (const r of project.realizations.filter((x) => x.bus === busName)) {
-    const msgName = project.messages.find((m) => m.id === r.messageId)?.name ?? r.messageId;
+    const msgName = messageName(r);
     for (const f of r.frames) {
       const part = frameName(bus, f);
       const notes: string[] = [];
@@ -228,10 +238,18 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
         mine.add(x);
       }
 
-      if (notes.length) { definition('blocked'); continue; }
+      const valid = !notes.length;
+      if (bus && id && !bad && !r.example) {
+        const twins = addressTwins(bus, designed, f).map((x) => `${frameCodeName(x.r, x.f, messageName(x.r))} (${x.f.id})`);
+        if (twins.length) notes.push(`${addressWords(bus).title} ${addressNormal(bus, id)} is also used by ${joinList(twins)}, so a receiver cannot tell them apart.`);
+      }
+      notes.push(...assessFrame(project, f).filter((x) => x.got.status === 'fails').map(({ field, signal, got }) =>
+        `${field.name} does not hold ${field.name === signal.name ? 'its signal' : signal.name}: ${got.reasons.join('; ')}.`));
+
+      if (!valid) { definition('blocked'); continue; }
       own.forEach(([x, by]) => symbols.set(x, by));
       newEnums.forEach((e) => enums.set(e.name, e));
-      definition('included');
+      definition(notes.length ? 'draft' : 'included');
       const address = frameAddress(bus, f)!;
       messages.push({
         name,
@@ -260,7 +278,7 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
     },
     definitions,
     problems,
-    ready: !problems.length && active.length > 0 && active.every((d) => d.state === 'included') && !definitions.some((d) => d.example && d.state === 'included'),
+    ready: !problems.length && active.length > 0 && active.every((d) => d.state === 'included') && !definitions.some((d) => d.example && isShown(d)),
   };
 }
 
@@ -270,11 +288,14 @@ export const buildContext = (project: Project, busName: string, lang: CodeLangua
 /** A comment to put above a header that is not fit to build against. Empty when it is. */
 export function headerBanner(h: GeneratedHeader): string {
   if (h.ready) return '';
-  const lines = h.definitions.some((d) => d.example && d.state === 'included')
+  const line = (d: Definition) => `  ${d.title} (${d.frameId}): ${d.notes.join(' ')}`;
+  const out = h.definitions.filter((d) => !isShown(d) && !d.example);
+  const wrong = h.definitions.filter((d) => d.state === 'draft');
+  const lines = h.definitions.some((d) => d.example && isShown(d))
     ? ['EXAMPLE PREVIEW. NOT FOR INTEGRATION.', 'Contains example layouts that are not part of the design.']
-    : ['INCOMPLETE. NOT FOR INTEGRATION.'];
+    : [wrong.length && !out.length ? 'DRAFT PREVIEW. NOT FOR INTEGRATION.' : 'INCOMPLETE. NOT FOR INTEGRATION.'];
   lines.push(...h.problems);
-  const out = h.definitions.filter((d) => d.state !== 'included' && !d.example);
-  if (out.length) lines.push('Left out:', ...out.map((d) => `  ${d.title} (${d.frameId}): ${d.notes.join(' ')}`));
+  if (wrong.length) lines.push('Shown below, but wrong:', ...wrong.map(line));
+  if (out.length) lines.push('Left out:', ...out.map(line));
   return ['/*', ...lines.map((l) => ' * ' + comment(l)), ' */', ''].join('\n');
 }

@@ -1,6 +1,6 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
 import { channelsOf } from './analogPolicy';
-import { addressChange, addressProblem as problemOn, addressWords, carriesChannels, carriesFrames, frameId, payloadRule, valueOf } from './protocols';
+import { addressChange, addressesClash, addressProblem as problemOn, addressWords, carriesChannels, carriesFrames, frameId, payloadRule, valueOf } from './protocols';
 import { extendedBus } from './protocols/can';
 import { numberAddress } from './protocols/read';
 import { busByName, list, messageById, signalById } from './routing';
@@ -59,6 +59,10 @@ export const labelDoubt = (bus: Bus | undefined, f: Frame): string | undefined =
 
 /** Why a frame cannot be sent under the ID it has, or undefined when it can. */
 export const frameProblem = (bus: Bus | undefined, f: Frame): string | undefined => labelDoubt(bus, f) ?? addressProblem(bus, frameAddress(bus, f));
+
+/** Those of the given frames of one bus that would collide with this one. The one place that decides it, for Checks and the headers. */
+export const addressTwins = <T extends { f: Frame }>(bus: Bus, frames: T[], f: Frame): T[] =>
+  frames.filter((x) => x.f !== f && addressesClash(bus, frameAddress(bus, x.f) ?? '', frameAddress(bus, f) ?? ''));
 
 /** Whether a CAN bus is set to 29-bit identifiers. */
 export const isExtended = (bus: Bus | undefined) => !!bus && extendedBus(bus);

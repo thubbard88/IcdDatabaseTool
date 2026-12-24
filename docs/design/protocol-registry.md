@@ -53,7 +53,7 @@ In an entry, a key that is left out is `unassessed`; a key set to `undefined` is
 | `defaults` | Name prefix, bit rate, load limit, colours, which setting is the speed, and the settings: first text, what each means and changes, how it is read, and what to enter when it cannot be | `defaultsOf`, `settingHelp`, `settingProblem`, `withSetting` |
 | `kind` | The line next to the bus name | `kindText` |
 | `conflict` | Why settings that can each be read still cannot be calculated with | `notAssessed`, which also covers unread and missing settings |
-| `address` | Noun, heading, example, what is allowed, how it is stored, when two collide, the integer in the header | `addressWords`, `frameId`, `addressProblem`, `addressChange`, `addressesClash`, `addressCode` |
+| `address` | Noun, heading, example, what is allowed, how it is stored, when two collide, the one form to show it in, the integer in the header | `addressWords`, `frameId`, `addressProblem`, `addressChange`, `addressesClash`, `addressNormal`, `addressCode` |
 | `payload` | Largest size and why, the settings it rests on, a fixed size, legal sizes | `payloadRule`, `payloadLimit`, `payloadProblem`, `limitUnread` |
 | `wire` | Bits of one frame, in parts with a bit rate each | `wireParts`, `wireBits`, `sendMs` |
 | `load` | Share of the bus in use, when that is not frame time times rate | `loadOf` |

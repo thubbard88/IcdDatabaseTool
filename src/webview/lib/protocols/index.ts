@@ -184,6 +184,8 @@ export const addressProblem = (bus: BusView, text: string | undefined): Answer<s
   then(rule(bus.protocol, 'address'), (r) => known(text?.trim() ? r.problem(bus, text) : `No ${r.noun} has been chosen.`));
 
 export const addressesClash = (bus: Pick<Bus, 'protocol'>, a: string, b: string): boolean => valueOf(rule(bus.protocol, 'address'))?.clash(a, b) ?? a.trim() === b.trim();
+/** An address in the one form its protocol has for it, so that two that collide read the same. */
+export const addressNormal = (bus: Pick<Bus, 'protocol'>, text: string): string => valueOf(rule(bus.protocol, 'address'))?.normal?.(text) ?? text.trim();
 /** The integer a generated header declares for an address. */
 export const addressCode = (bus: Pick<Bus, 'protocol'> | undefined, text: string): string => (bus && valueOf(rule(bus.protocol, 'address'))?.code?.(text)) ?? text;
 

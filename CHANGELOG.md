@@ -3,6 +3,7 @@
 ## Not released yet
 
 - **Discretes and Analog I/O are one page with two tabs.** The heading and the text under it are the same on both and stay in place when you change tab. The tabs are the only place that names Discretes and Analog I/O, and the add button is at the same spot on both. The navigation and the side bar have one entry, which is marked on either tab and opens the tab you used last. Every link and address that opened either screen works as before.
+- **A generated header is ready only when Checks has no error against the IDs and encodings in it.** Two frames with the same ID on a bus, however it is written, and a field that cannot hold the range or resolution of its signal now make the header a draft. It can still be looked at. The comment at its top and the list of frames on Code name both frames and the ID, or the field with what it needs and what it can hold. A header that called itself ready with such an error in it no longer does. Headers without one are the same as before.
 
 ## 0.0.19
 
