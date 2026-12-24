@@ -12,7 +12,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { readCsv, readPdf } from './pdfReader';
 import { inputFor, issueInput, issueProject } from './reportFixture';
-import { fixture, overloaded, prioritised, withSignal } from './timingFixture';
+import { fixture, overloaded, prioritised, REF, withSignal } from './timingFixture';
 
 const build = (input: ReportInput): Report => { const b = buildReport(input); if ('problem' in b) throw new Error(b.problem); return b.report; };
 const receiver = (r: Report, id: string) => r.receivers.find((x) => x.receiver === id)!;
@@ -187,7 +187,11 @@ describe('evidence', () => {
     expect(r.tone).toBe('bad');
     expect(r.rows[0].marginMs ?? r.rows[0].knownMarginMs ?? r.rows[0].worstMs).toBeUndefined();
     expect(marginOf(r.rows[0])).toBe('None');
-    expect(text).toContain('No finite sum');
+    expect(text).toContain('No finite sum, because the wait for the bus has no limit.');
+    expect(text).not.toContain('..');
+    // The section heading is not left behind on the page before its first explanation.
+    const { texts } = readPdf(reportPdf(build(inputFor(overloaded(fixture()), { candidate: { ref: REF, values: { frameHz: 10 } } }))));
+    expect(texts.find((x) => x.text.startsWith('E1. '))!.page).toBe(texts.find((x) => x.text === 'Delay breakdown')!.page);
     expect(csv(r).rows[0]).toMatchObject({ margin_ms: '', slowest_ms: '', bus_access_slowest_ms: 'no limit' });
   });
   it('an estimate is never a pass, and a proven bound is', () => {

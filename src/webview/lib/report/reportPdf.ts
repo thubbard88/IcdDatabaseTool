@@ -74,7 +74,7 @@ function receiverTable(f: Flow, r: Report): void {
     ],
     rows: r.receivers.map((x) => ({
       cells: [
-        { text: x.receiver, bold: true, ...(x.tally.paths ? { to: `receiver:${x.receiver}` } : {}) }, none(x.buses), x.readRate, String(x.tally.paths), String(x.tally.over), String(x.tally.incomplete), String(x.tally.overloaded), String(x.uncovered),
+        { text: x.receiver, bold: true, ...(x.tally.paths ? { to: `receiver:${x.receiver}` } : {}) }, none(x.buses), x.readRate === 'Not configured' ? 'Not set' : x.readRate, String(x.tally.paths), String(x.tally.over), String(x.tally.incomplete), String(x.tally.overloaded), String(x.uncovered),
         { text: minimum(x, x.tally), bold: true, color: (x.minMarginMs ?? 0) < 0 ? INK.bad : INK.text },
         ...(c ? [{ text: x.candidate ? minimum(x.candidate, x.candidate.tally) : 'No path', bold: true, color: (x.candidate?.minMarginMs ?? 0) < 0 ? INK.bad : INK.text }] : []),
         x.limiting.length ? { text: keyList(x.limiting), to: x.limiting[0] } : 'None',
@@ -264,7 +264,7 @@ function explanation(f: Flow, e: Explanation, rows: Map<string, Row>): void {
     cells: [[{ text: label, bold: true }, small(how)], partText(c.parts[key], 'nominal'), partText(c.parts[key], 'worst'), ...(next ? [partText(next.parts[key], 'nominal'), partText(next.parts[key], 'worst')] : [])],
   });
   const period = (hz: number) => `1000 / ${short(hz)} Hz`;
-  const both = (of: (x: Figures) => string) => (next && of(next) !== of(c) ? `${of(c)}, candidate ${of(next)}` : of(c));
+  const both = (of: (x: Figures) => string) => (next && of(next) !== of(c) ? `${of(c).replace(/\.$/, '')}. Candidate: ${of(next)}` : of(c));
   f.table({
     columns: [{ title: 'Part, ms', width: next ? 52 : 74 }, { title: next ? 'Nominal, current' : 'Nominal', width: 13, right: true }, { title: next ? 'Slowest, current' : 'Slowest', width: 13, right: true }, ...(next ? [{ title: 'Nominal, candidate', width: 13, right: true }, { title: 'Slowest, candidate', width: 13, right: true }] : [])],
     rows: [
@@ -278,7 +278,8 @@ function explanation(f: Flow, e: Explanation, rows: Map<string, Row>): void {
     ],
   });
   for (const [name, x] of [[next ? 'Current' : '', c], ...(next ? [['Candidate', next] as const] : [])] as const) {
-    f.paragraph(`${name ? `${name}: n` : 'N'}ominal ${sumText(x, 'nominal')}. Slowest ${sumText(x, 'worst')}.`, { size: 8.5, after: 2 });
+    const sum = sumText(x, 'nominal');
+    f.paragraph(sum ? `${name ? `${name}: n` : 'N'}ominal ${sum}. Slowest ${sumText(x, 'worst')}.` : `${name ? `${name}: n` : 'N'}o finite sum, because the wait for the bus has no limit.`, { size: 8.5, after: 2 });
   }
   if (c.reasons.length) f.paragraph(`Open: ${c.reasons.join('. ')}.`, { size: 8.5, bold: true, after: 2 });
   for (const l of limits) {
@@ -290,7 +291,8 @@ function explanation(f: Flow, e: Explanation, rows: Map<string, Row>): void {
 }
 
 function engineering(f: Flow, r: Report): void {
-  f.heading('Delay breakdown', { size: 16, then: 240 });
+  // Room for the introduction and the whole first explanation, which would otherwise leave this heading alone on a page.
+  f.heading('Delay breakdown', { size: 16, then: r.explanations.length ? 410 : 40 });
   f.paragraph(`${r.breakdown === 'every' ? 'Every path is explained.' : 'Limiting, over-limit and incomplete paths are explained.'} Paths worked out in exactly the same way share one explanation. Bars show the slowest modelled delay on one axis from zero, and a dashed line marks each latency limit on it.`, { size: 8.5, color: INK.soft });
   if (!r.explanations.length) { f.paragraph(r.rows.length ? 'No path needs explaining under this setting.' : 'There is no path to explain.'); return; }
   partLegend(f);

@@ -484,11 +484,11 @@ export function partText(part: PartFigure, which: 'nominal' | 'worst'): string {
   return 'none' in part ? part.none : `${part.atLeast ? 'at least ' : ''}${part[which].toFixed(2)}`;
 }
 
-/** The sum behind a delay, with a word in place of each part that is not known. */
-export function sumText(f: Figures, which: 'nominal' | 'worst'): string {
+/** The sum behind a delay, with a word in place of each part that is not known. An overloaded bus has none. */
+export function sumText(f: Figures, which: 'nominal' | 'worst'): string | undefined {
   const { send, access, frame, receive, method } = f.parts;
   const [total, known] = which === 'nominal' ? [f.nominalMs, f.knownNominalMs] : [f.worstMs, f.knownWorstMs];
-  if (known === undefined || 'none' in access || 'none' in frame) return 'No finite sum, because the wait for the bus has no limit.';
+  if (known === undefined || 'none' in access || 'none' in frame) return undefined;
   const figure = (part: PartFigure, name: string) => ('none' in part ? `${name} (${part.none.toLowerCase()})` : `${part.atLeast ? 'at least ' : ''}${short(part[which])}`);
   return `${figure(send, 'transmit wait')} + ${short(access[which] + frame[which])} + ${figure(receive, 'receiver wait')} + ${figure(method, 'reconstruction')} = ${total === undefined ? 'at least ' : ''}${short(total ?? known)} ms`;
 }
