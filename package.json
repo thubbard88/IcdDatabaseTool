@@ -70,6 +70,10 @@
         "title": "ICD Workbench: Add Bus"
       },
       {
+        "command": "icdWorkbench.replaceLru",
+        "title": "ICD Workbench: Replace LRU"
+      },
+      {
         "command": "icdWorkbench.changeSignalRate",
         "title": "ICD Workbench: Change Signal Rate"
       },

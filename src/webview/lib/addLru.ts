@@ -57,6 +57,9 @@ export interface LruDraft {
   staged: StagedEdit[];
 }
 
+/** The part of a draft that says which type the device is, for any workflow that asks for one. */
+export type TypeForm = Pick<LruDraft, 'typeId' | 'type' | 'ports'> & { ids: { type: string } };
+
 /** What a draft can start with. */
 export interface LruStart {
   name?: string;
@@ -80,11 +83,16 @@ const formOf = (x: PortType, key: string): PortForm => ({
   capacity: x.capacity === undefined ? '' : String(x.capacity), resource: x.resource ?? '',
 });
 
-/** The draft with a new type that starts as a copy of one that exists. That one is not touched. */
+/** A new type that starts as a copy of one that exists. That one is not touched. */
+export const copyOf = (t: DeviceType): Pick<LruDraft, 'typeId' | 'type' | 'ports'> =>
+  ({ typeId: NEW_TYPE, ports: t.ports.map((x, i) => formOf(x, `#${i + 1}`)), type: { name: t.name, manufacturer: t.manufacturer ?? '', partNumber: t.partNumber ?? '', revision: '' } });
+
+/** The draft with such a copy. */
 export function withCopy(d: LruDraft, t: DeviceType): LruDraft {
-  const ports = t.ports.map((x, i) => formOf(x, `#${i + 1}`));
+  const copy = copyOf(t);
+  const { ports } = copy;
   return {
-    ...d, typeId: NEW_TYPE, ports, type: { name: t.name, manufacturer: t.manufacturer ?? '', partNumber: t.partNumber ?? '', revision: '' },
+    ...d, ...copy,
     wires: Object.fromEntries(ports.flatMap((x) => (d.wires[x.id] ? [[x.key, d.wires[x.id]]] : []))),
   };
 }
@@ -104,14 +112,14 @@ function portOf(form: PortForm): PortType {
 }
 
 /** The type the device is an installation of. Undefined while none is chosen. */
-export function typeOfDraft(p: Project, d: LruDraft): DeviceType | undefined {
+export function typeOfDraft(p: Project, d: TypeForm): DeviceType | undefined {
   if (d.typeId !== NEW_TYPE) return (p.deviceTypes ?? []).find((t) => t.id === d.typeId);
   const { name, ...rest } = trimmed(d.type);
   return { id: d.ids.type, name, ...given(rest), ports: d.ports.map(portOf) };
 }
 
 /** Its ports, with the key each is wired by. */
-const keyed = (p: Project, d: LruDraft): { key: string; port: PortType }[] =>
+export const keyed = (p: Project, d: TypeForm): { key: string; port: PortType }[] =>
   (d.typeId === NEW_TYPE ? d.ports.map((x) => ({ key: x.key, port: portOf(x) })) : (typeOfDraft(p, d)?.ports ?? []).map((port) => ({ key: port.id, port })));
 
 export const nameOfLru = (d: LruDraft) => d.device.name.trim();
@@ -144,6 +152,13 @@ export function deviceProblems(p: Project, d: LruDraft): Problem[] {
   if (!f.title.trim()) add('title', 'Say what the LRU is.');
   if (f.subsystem === NEW_SUBSYSTEM) add('newSubsystem', subsystemProblem(p, f.newSubsystem));
   else if (f.subsystem && !p.subsystems.some((s) => s.id === f.subsystem)) add('subsystem', 'That subsystem is no longer in the project. Choose another.');
+  return [...out, ...typeProblemsOf(p, d)];
+}
+
+/** Why the type of a draft cannot be used. */
+export function typeProblemsOf(p: Project, d: TypeForm): Problem[] {
+  const out: Problem[] = [];
+  const add = (field: string, text: string | undefined) => void (text && out.push({ field, text }));
   const type = typeOfDraft(p, d);
   if (!d.typeId) add('typeId', 'Choose an LRU type, or define a new one.');
   else if (!type) add('typeId', 'That LRU type is no longer in the project. Choose another.');
@@ -153,7 +168,7 @@ export function deviceProblems(p: Project, d: LruDraft): Problem[] {
 
 export const portField = (key: string, field: keyof PortForm) => `port-${key}-${field}`;
 
-export function portProblems(d: LruDraft): Problem[] {
+export function portProblems(d: TypeForm): Problem[] {
   if (d.typeId !== NEW_TYPE) return [];
   if (!d.ports.length) return [{ field: 'add-port', text: 'List at least one port. What is not known about it can stay blank.' }];
   const seen = new Map<string, string>();

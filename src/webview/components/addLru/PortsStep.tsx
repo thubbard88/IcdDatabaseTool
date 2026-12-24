@@ -61,21 +61,31 @@ export function PortList({ ports }: { ports: PortType[] }) {
 }
 
 function NewPorts({ draft, edit, problems }: StepProps) {
-  const { ports } = draft;
+  return (
+    <div className="as-body">
+      <PortCards
+        name={draft.type.name} ports={draft.ports} problems={problems}
+        // A port that is taken out leaves no wire behind.
+        onChange={(change) => edit((d) => { const ports = change(d.ports); return { ...d, ports, wires: Object.fromEntries(Object.entries(d.wires).filter(([key]) => ports.some((x) => x.key === key))) }; })}
+      />
+    </div>
+  );
+}
+
+/** The ports of a new type, to fill in. */
+export function PortCards({ name, ports, problems, onChange }: { name: string; ports: PortForm[]; problems: StepProps['problems']; onChange: (change: (ports: PortForm[]) => PortForm[]) => void }) {
   const focus = (key: string) => setTimeout(() => document.getElementById(controlId(portField(key, 'id')))?.focus());
-  const add = (port: PortForm) => { edit((d) => ({ ...d, ports: [...d.ports, port] })); focus(port.key); };
+  const add = (port: PortForm) => { onChange((all) => [...all, port]); focus(port.key); };
   const remove = (key: string) => {
-    edit((d) => { const { [key]: _gone, ...wires } = d.wires; return { ...d, ports: d.ports.filter((x) => x.key !== key), wires }; });
+    onChange((all) => all.filter((x) => x.key !== key));
     setTimeout(() => document.getElementById(controlId('add-port'))?.focus());
   };
   return (
-    <div className="as-body">
-      <Panel title={`Ports of ${draft.type.name.trim() || 'the new type'}`} note="What the hardware can do, not what it is wired to">
-        <p style={{ fontSize: 13 }}>List every port, also those that stay free. Leave blank what is not known: it is then shown as not defined, never as impossible.</p>
-        {ports.map((x, i) => <PortCard key={x.key} port={x} index={i} problems={problems} onChange={(part) => edit((d) => ({ ...d, ports: d.ports.map((y) => (y.key === x.key ? { ...y, ...part } : y)) }))} onRepeat={() => add(portLike(ports, x))} onRemove={() => remove(x.key)} />)}
-        <div className="as-gap"><button type="button" className="btn" id={controlId('add-port')} onClick={() => add(blankPort(ports))}>Add port</button></div>
-      </Panel>
-    </div>
+    <Panel title={`Ports of ${name.trim() || 'the new type'}`} note="What the hardware can do, not what it is wired to">
+      <p style={{ fontSize: 13 }}>List every port, also those that stay free. Leave blank what is not known: it is then shown as not defined, never as impossible.</p>
+      {ports.map((x, i) => <PortCard key={x.key} port={x} index={i} problems={problems} onChange={(part) => onChange((all) => all.map((y) => (y.key === x.key ? { ...y, ...part } : y)))} onRepeat={() => add(portLike(ports, x))} onRemove={() => remove(x.key)} />)}
+      <div className="as-gap"><button type="button" className="btn" id={controlId('add-port')} onClick={() => add(blankPort(ports))}>Add port</button></div>
+    </Panel>
   );
 }
 

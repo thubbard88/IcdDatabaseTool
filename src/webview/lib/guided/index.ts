@@ -3,6 +3,7 @@ import '../addBusSession';
 import '../addLruSession';
 import '../addMessageSession';
 import '../addSignalSession';
+import '../replaceLruSession';
 import '../changeRateSession';
 import '../prepareReleaseSession';
 

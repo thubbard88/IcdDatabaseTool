@@ -369,6 +369,7 @@ export function activate(context: vscode.ExtensionContext): void {
     task('addMessage', () => find.addMessage()),
     task('addLru', () => find.addLru()),
     task('addBus', () => find.addBus()),
+    task('replaceLru', () => find.replaceLru()),
     task('changeSignalRate', () => find.changeRate()),
     task('showPublishedMessages', () => find.publishedBy()),
     task('showOverloadedBuses', () => find.overloadedBuses()),
