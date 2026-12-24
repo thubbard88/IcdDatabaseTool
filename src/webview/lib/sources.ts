@@ -50,7 +50,10 @@ export const definitionKey = (p: Project, messageId: string): string => [...(kno
 /** Subscription.id of a device to a message. */
 export const subscriptionOf = (p: Project, messageId: string, device: string): string | undefined => knownOf(p)?.subscription.get(pair(messageId, idOf(p, device)));
 /** The messages that a device reads beside another instance of the same definition. */
-export const severalSources = (p: Project, device: string): ReadonlySet<string> => knownOf(p)?.several.get(idOf(p, device)) ?? NONE;
+export function severalSources(p: Project, device: string): ReadonlySet<string> {
+  const several = knownOf(p)?.several;
+  return (several?.size ? several.get(idOf(p, device)) : undefined) ?? NONE;
+}
 
 /** Who publishes a message, where that has to be said to tell it from others of its definition. */
 export function sourceOf(p: Project, messageId: string): string | undefined {
@@ -59,8 +62,14 @@ export function sourceOf(p: Project, messageId: string): string | undefined {
 }
 /** " from ADC-L", or nothing where there is one source. */
 export const fromSource = (p: Project, messageId: string): string => { const x = sourceOf(p, messageId); return x === undefined ? '' : ` from ${x}`; };
-/** "AirData_Status from ADC-L", or the name alone. */
-export const messageText = (p: Project, m: Pick<Message, 'id' | 'name'>): string => m.name + fromSource(p, m.id);
+/** "AirData_Status from ADC-L", or the name alone. While nobody publishes it, its ID tells it apart. */
+export const messageText = (p: Project, m: Message): string => (isShared(p, m.id) && !publishersOf(p, m).length ? `${m.name} (${m.id})` : m.name + fromSource(p, m.id));
+/** One text for each definition: "AirData_Status from ADC-L, ADC-C and ADC-R". */
+export function messageTexts(p: Project, messages: Message[]): string[] {
+  const together = new Map<string, Message[]>();
+  for (const m of messages) { const key = definitionKey(p, m.id); const same = together.get(key); if (same) same.push(m); else together.set(key, [m]); }
+  return [...together.values()].map((all) => (all.length === 1 ? messageText(p, all[0]) : `${all[0].name} from ${list(all.map((m) => sourceOf(p, m.id) ?? 'nobody'))}`));
+}
 
 /** Every mapping of a device and signal, once one names its source. */
 const bySource = once((all: SoftwareMapping[]) => {
@@ -84,8 +93,11 @@ function takesUnnamed(p: Project, device: string, signalId: string, messageId: s
 
 /** The software a device maps a signal to, as this message brings it. Messages of different definitions that hold one signal share its variable. */
 export function mappingFor(p: Project, device: string, signalId: string, messageId: string): SoftwareMapping | undefined {
-  const named = bySource(p.mappings).get(pair(signalId, device));
+  const all = bySource(p.mappings);
   const shared = isShared(p, messageId);
+  // Asked for every signal of every LRU, so a project with nothing to tell apart is done here.
+  if (!all.size && !shared) return mappingOf(p, device, signalId);
+  const named = all.get(pair(signalId, device));
   if (!named) return !shared || takesUnnamed(p, device, signalId, messageId) ? mappingOf(p, device, signalId) : undefined;
   const subscription = subscriptionOf(p, messageId, device);
   const exact = subscription === undefined ? undefined : named.find((m) => m.subscriptionId === subscription);
