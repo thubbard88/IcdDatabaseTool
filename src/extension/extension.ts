@@ -117,7 +117,7 @@ export function activate(context: vscode.ExtensionContext): void {
   /** The project as last loaded or saved, for the side bar. */
   let latest: Project | undefined;
   /** Screen to show once the panel has loaded. */
-  let pending: { screen: string; param?: string } | undefined;
+  let pending: { screen: string; param?: string; target?: Record<string, string> } | undefined;
 
   const around = surroundings(context.secrets);
   /** Everything the extension reads or writes goes through here, and so through the checks. */
@@ -141,6 +141,9 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   });
 
+  const tree = vscode.window.createTreeView('icdWorkbench.explorer', { treeDataProvider: sidebar });
+  sidebar.view = tree;
+
   const host = new SessionHost(openRepository, {
     post: send,
     ask: async (message, detail, ...choices) => vscode.window.showWarningMessage(message, { modal: true, detail }, ...choices),
@@ -156,16 +159,16 @@ export function activate(context: vscode.ExtensionContext): void {
     set: (text) => void context.workspaceState.update(SIGNAL_DRAFT, text),
   });
 
-  const open = (screen?: string, param?: string) => {
-    const route = typeof screen === 'string' ? { screen, param } : undefined;
+  const open = (screen?: string, param?: string, target?: Record<string, string>, keepFocus = false) => {
+    const route = typeof screen === 'string' ? { screen, param, target } : undefined;
     if (panel) {
-      panel.reveal();
+      panel.reveal(undefined, keepFocus);
       if (route) send({ type: 'navigate', ...route });
       return;
     }
     pending = route;
     const root = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
-    panel = vscode.window.createWebviewPanel('icdWorkbench', 'ICD Workbench', vscode.ViewColumn.One, {
+    panel = vscode.window.createWebviewPanel('icdWorkbench', 'ICD Workbench', { viewColumn: vscode.ViewColumn.One, preserveFocus: keepFocus }, {
       enableScripts: true,
       retainContextWhenHidden: true,
       localResourceRoots: [root],
@@ -248,9 +251,14 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     status,
-    vscode.window.registerTreeDataProvider('icdWorkbench.explorer', sidebar),
+    tree,
     vscode.commands.registerCommand('icdWorkbench.refresh', () => { latest = undefined; sidebar.refresh(); if (panel) void host.refresh(); }),
     vscode.commands.registerCommand('icdWorkbench.open', open),
+    // What an item in the side bar runs: show its record, then select the item, open it and keep the focus in the tree.
+    vscode.commands.registerCommand('icdWorkbench.openItem', async (id: string, screen: string, param?: string, target?: Record<string, string>) => {
+      open(screen, param, target, true);
+      await sidebar.show(id);
+    }),
 
     vscode.commands.registerCommand('icdWorkbench.chooseDataFolder', async () => {
       try {

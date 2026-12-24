@@ -54,7 +54,7 @@ export type ToWebview =
   /** Not saved: storage changed first. Holds what is stored now; no project when the files are gone. */
   | { type: 'conflict'; session: number; version: number; revision: string; project?: Project }
   /** Show this screen, from the side bar. */
-  | { type: 'navigate'; screen: string; param?: string }
+  | { type: 'navigate'; screen: string; param?: string; target?: Record<string, string> }
   /** How an `exportBytes` went. */
   | { type: 'exported'; id: number; outcome: 'saved' | 'cancelled' | 'failed'; message?: string }
   | { type: 'error'; message: string };
