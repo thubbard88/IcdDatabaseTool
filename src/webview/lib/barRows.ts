@@ -1,7 +1,7 @@
 import type { Project } from '../model/types';
 import { FRAME_HEAD, FRAME_PAD, GAP, type RedundancyFrame } from './redundancyFrames';
 import { devicesOn } from './routing';
-import { BAR_H, busSummary, CARD_W } from './topology';
+import { BAR_H, busSummary, CARD_W, lineReach } from './topology';
 
 /**
  * Bars that would cover each other on Topology, on lines of their own, and what
@@ -21,9 +21,9 @@ export function barsApart({ project: p, frames }: { project: Project; frames: Re
     if (g.kind === 'link') return [];
     if (g.kind === 'stub') return [{ i, ...g }];
     // A bar reaches as far as the LRUs that hang on it.
-    const drops = devicesOn(p, bus.name).map((d) => d.diagram.x + CARD_W / 2);
-    const x = Math.min(g.x, ...drops.map((at) => at - GAP));
-    return [{ i, ...g, x, w: Math.max(g.x + g.w - x, ...drops.map((at) => at + GAP - x), barRoom(`${bus.name} · ${busSummary(p, bus)}`)) }];
+    const drops = devicesOn(p, bus.name).map((d) => ({ at: d.diagram.x + CARD_W / 2, by: Math.max(GAP, lineReach(new Set(d.ports.map((port) => port.bus)).size)) }));
+    const x = Math.min(g.x, ...drops.map(({ at, by }) => at - by));
+    return [{ i, ...g, x, w: Math.max(g.x + g.w - x, ...drops.map(({ at, by }) => at + by - x), barRoom(`${bus.name} · ${busSummary(p, bus)}`)) }];
   });
   const rows: Box[][] = [];
   let bottom = -Infinity;
