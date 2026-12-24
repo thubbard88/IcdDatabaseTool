@@ -134,13 +134,22 @@ function inFile(key: Key, path: string): string {
   return at ? `${name} at ${at}` : name;
 }
 
+/** Text Git leaves in a file it could not merge. No line of JSON can start this way. */
+const unmerged = (text: string | undefined) => text !== undefined && /^<{7}( |\r?$)/m.test(text) && /^>{7}( |\r?$)/m.test(text);
+
 /**
  * Reads a project from its files: parse, then the checks that every backend
  * shares. Throws ProjectFileError naming the file and field when the result
  * would not be safe to show.
  */
 export function fromFiles(files: FileSet): Project {
-  // First of all: files in a newer form may fail every other check, and that is not what is wrong with them.
+  // A file Git left half merged cannot be read at all, not even for its format.
+  const halfway = Object.keys(FILES).filter((name) => unmerged(files[name]));
+  if (halfway.length) {
+    throw new ProjectFileError(`${halfway.join(', ')} ${halfway.length === 1 ? 'holds' : 'hold'} a Git merge that is not finished: both versions are there, between lines that start with <<<<<<< and >>>>>>>. Settle each place in an editor, then open the folder again.${
+      halfway.includes('changes.json') ? ' In changes.json keep every commit record, each one whole.' : ''}`);
+  }
+  // Before the rest: files in a newer form may fail every other check, and that is not what is wrong with them.
   if (files[FORMAT_FILE] !== undefined) checkFileFormat(FORMAT_FILE, files[FORMAT_FILE]);
   const raw: Record<string, unknown> = {};
   for (const [name, keys] of Object.entries(FILES)) {

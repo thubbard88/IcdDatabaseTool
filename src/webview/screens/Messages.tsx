@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { beginDraft } from '../lib/addSignalSession';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
-import { deviceMessages } from '../lib/coverage';
 import { fillNote } from '../lib/fillNote';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
 import { useForgetOther } from '../lib/review';
@@ -11,16 +11,15 @@ import { marginText, outcomeTone } from '../lib/timing';
 import { FieldInspector } from '../components/frame/FieldInspector';
 import { FrameHeader, FrameView } from '../components/frame/FrameView';
 import { FrameAddress } from '../components/FrameAddress';
+import { RequirementLinks } from '../components/RequirementLinks';
 import { RemoveRealization, type Removing } from '../components/RemoveRealization';
+import { SoftwareTrace } from '../components/SoftwareTrace';
 import { StudioTabs } from '../components/StudioTabs';
 import { pendingItems } from '../lib/changes';
 import { frameLabel, frameSignals, rateNote, realizationTitle } from '../lib/frames';
 import { useProject } from '../model/store';
 import type { Message, Project, Signal } from '../model/types';
 import './messages/messages.css';
-
-/** Device whose software mapping is shown under Traceability, as in the design. */
-const MAPPING_DEVICE = 'FCC-A';
 
 const SIGNALS_NOTE =
   "Signals are global definitions with unique names, shared by every message and bus that carries them. A signal's specification is fixed: changing its range, resolution, rate, latency or bandwidth creates a new signal with a new ID.";
@@ -86,12 +85,13 @@ function Sidebar({ selectedId, onPick }: { selectedId?: string; onPick: (id: str
   );
 }
 
-function SignalTable({ signals }: { signals: Signal[] }) {
+function SignalTable({ messageId, signals }: { messageId: string; signals: Signal[] }) {
+  const { project, opening, source } = useProject();
   return (
     <section className="panel">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <h2>Logical layer · signal requirements</h2>
-        <Go to="signals" className="msg-btn plain">Add signal from catalogue</Go>
+        <button type="button" className="msg-btn plain" onClick={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'messages', param: messageId }, { messageId })}>Add signal from catalogue</button>
       </div>
       <p style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5, marginBottom: 10, maxWidth: 760 }}>{SIGNALS_NOTE}</p>
       <div className="scroll-x">
@@ -579,42 +579,12 @@ function PubSub({ message }: { message: Message }) {
 }
 
 function Traceability({ message }: { message: Message }) {
-  const { project: p } = useProject();
-  const dm = deviceMessages(p, MAPPING_DEVICE).find((m) => m.message.id === message.id);
-  const unmapped = dm ? dm.signals.length - dm.mapped : 0;
   return (
     <section className="panel">
       <h2 style={{ marginBottom: 12 }}>Traceability</h2>
       <div className="msg-label">System requirements</div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, marginBottom: 16 }}>
-        {message.requirements.length === 0 && <div className="warn">No system requirement linked</div>}
-        {message.requirements.map((r) => (
-          <div key={r.id}>
-            <span className="mono" style={{ color: 'var(--accent)' }}>{r.id}</span> {r.title}
-          </div>
-        ))}
-      </div>
-      {dm && (
-        <>
-          <div className="msg-label">Software mapping · {MAPPING_DEVICE}</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
-            {dm.signals
-              .filter((s) => s.mapping)
-              .map(({ signal, mapping }) => (
-                <div key={signal.id}>
-                  <div>{signal.name}</div>
-                  <div className="mono secondary">
-                    {mapping!.variable} · {mapping!.requirement}
-                  </div>
-                </div>
-              ))}
-            {unmapped > 0 && <div className="warn">{plural(unmapped, 'signal')} not yet mapped</div>}
-            <div>
-              <Go to="software" param={MAPPING_DEVICE}>Open {MAPPING_DEVICE} software mapping</Go>
-            </div>
-          </div>
-        </>
-      )}
+      <RequirementLinks key={message.id} message={message} />
+      <SoftwareTrace message={message} />
     </section>
   );
 }
@@ -654,7 +624,7 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
         <div style={{ flex: '999 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
-          <SignalTable signals={signals} />
+          <SignalTable messageId={message.id} signals={signals} />
         </div>
         <aside style={{ flex: '1 1 280px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
           <PubSub message={message} />

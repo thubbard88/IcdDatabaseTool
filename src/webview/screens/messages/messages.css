@@ -34,3 +34,7 @@
 .msg-remove p, .msg-remove ul { color: var(--text); }
 .msg-remove ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .msg-remove li { overflow-wrap: anywhere; }
+/* Links to requirements kept elsewhere. */
+.msg-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.msg-links li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+.msg-links li > span { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }

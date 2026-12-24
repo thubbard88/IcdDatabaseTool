@@ -1,4 +1,5 @@
-import type { Design, Project, Signal } from '../model/types';
+import type { Project, Signal } from '../model/types';
+import { nextId } from './usedIds';
 
 /**
  * The rules behind Signals, New signal: the logical definition alone.
@@ -50,24 +51,16 @@ const inner = (name: string) => name.trim().replace(/^\[/, '').replace(/\]$/, ''
 export const bracketed = (name: string): string => (inner(name) ? `[${inner(name)}]` : '');
 
 /** Names that differ only in case, spacing, underscores or brackets are the same name. */
-const plain = (name: string) => inner(name).replace(/[\s_]+/g, ' ').toLowerCase();
+export const plainName = (name: string) => inner(name).replace(/[\s_]+/g, ' ').toLowerCase();
 
 /** The next signal ID, above every one ever used: also those retired, committed, baselined or since removed. */
-export function nextSignalId(p: Project): string {
-  const designs: Pick<Design, 'signals'>[] = [p, p.committed, ...p.baselines.flatMap((b) => (b.snapshot ? [b.snapshot] : []))];
-  const used = [
-    ...designs.flatMap((d) => d.signals.map((s) => s.id)),
-    ...p.history.flatMap((h) => (h.changes ?? []).map((c) => c.path[1] ?? '')),
-  ];
-  const top = used.reduce((n, id) => Math.max(n, Number(/^ICD-SIG-(\d+)$/.exec(id)?.[1] ?? 0)), 0);
-  return `ICD-SIG-${String(top + 1).padStart(4, '0')}`;
-}
+export const nextSignalId = (p: Project): string => nextId(p, 'signals');
 
 export function nameProblem(p: Project, name: string): string | undefined {
   const n = inner(name);
   if (!n) return 'Give the signal a name.';
   if (/[[\]]/.test(n)) return 'Use brackets only around the whole name.';
-  const twins = p.signals.filter((s) => plain(s.name) === plain(name));
+  const twins = p.signals.filter((s) => plainName(s.name) === plainName(name));
   // A replacement keeps the name of the signal it retires, so prefer to name the one in use.
   const twin = twins.find((s) => !s.retiredBy) ?? twins[0];
   if (!twin) return undefined;

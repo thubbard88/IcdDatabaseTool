@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ScreenId } from '../lib/checks';
-import { conflictId, diff, merge, type Conflict } from '../lib/diff';
+import { mergeProjects, missingFrom } from '../lib/commits';
+import { conflictId, diff, type Conflict } from '../lib/diff';
 import { href, navigate, parseHash } from '../lib/router';
 import { numberProblems, refusal } from '../../storage/storable';
 import { host, onHostMessage } from './host';
+import { emptyProject } from './empty';
 import { sampleProject } from './sample';
 import type { Project } from './types';
 
@@ -13,15 +15,18 @@ import type { Project } from './types';
  * Every edit, on every screen, goes into a working copy. Nothing is stored
  * until `save` has been confirmed by the host; `undo` steps back one edit and `cancel` returns to what was
  * last saved. Inside the extension, saving writes through the host's
- * repository. In a browser or a test the project is the sample, in memory.
+ * repository, and a folder that holds nothing opens as an empty project. The plain
+ * browser preview has no folder to open, so it shows the sample, in memory.
  */
 
 /** Where the project on screen came from. */
 export interface Source {
   /** Where the extension keeps the project, as text to show; absent in a browser or with no folder chosen. */
   folder?: string;
-  /** False while the built-in sample is shown and nothing has been written to the folder yet. */
+  /** False while nothing has been written to the folder yet. */
   stored: boolean;
+  /** True in a plain browser, where there is no extension to read or write files. */
+  preview?: boolean;
   /** Name of the person signed in to this computer. */
   user?: string;
 }
@@ -103,11 +108,12 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   // The ref is the truth; the state only makes React draw it. Work with side effects, such as posting a save, reads and
   // writes the ref, so nothing is ever sent from inside a state updater.
   const now = useRef<State | undefined>(undefined);
+  // Without the extension there is nothing to load, so the preview starts from the sample.
   if (now.current === undefined && (initial || !link)) now.current = fresh(initial ?? sampleProject(), { session: 0, base: '' });
   const [state, draw] = useState<State | undefined>(now.current);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
-  const [source, setSource] = useState<Source>({ stored: false });
+  const [source, setSource] = useState<Source>({ stored: false, preview: !link });
   const [review, setReview] = useState<Review>({ unchecked: [] });
   const [opening, setOpening] = useState<object>(() => ({}));
   const lastTyped = useRef<Element | null>(null);
@@ -119,10 +125,12 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   /** Takes in a newer stored version without losing, or silently overwriting, anything edited here. */
   const takeIn = useCallback((s: State, disk: Project, revision: string) => {
     if (s.working === s.saved) {
+      const gone = missingFrom(s.saved.history, disk.history);
+      if (gone.length) setNotice(`The stored files changed, and their history no longer holds ${gone.join(', ')}.`);
       put({ ...fresh(disk, { session: s.session, base: revision }), version: s.version + 1 });
       return;
     }
-    const { merged, conflicts } = merge(s.saved, s.working, disk);
+    const { merged, conflicts, notes } = mergeProjects(s.saved, s.working, disk);
     if (conflicts.length) {
       put({ ...s, saving: undefined, conflict: { disk, revision } });
       return;
@@ -130,7 +138,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const same = diff(disk, merged).length === 0;
     // One step back leads to the stored version: older steps would undo the other person's work too.
     put({ ...s, saving: undefined, conflict: undefined, base: revision, saved: disk, working: same ? disk : merged, past: same ? [] : [disk], version: s.version + 1 });
-    setNotice('The stored files changed. Those changes were added to yours; nothing overlapped. Undo goes back to the stored version.');
+    setNotice(['The stored files changed. Those changes were added to yours; nothing overlapped. Undo goes back to the stored version.', ...notes].join(' '));
   }, [put]);
 
   useEffect(() => {
@@ -143,8 +151,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         if (s && m.session < s.session) return;
         if (s && m.reason === 'external' && m.session !== s.session) return;
         setError(undefined);
-        // Nothing stored yet: start from the sample; it is written on the first save.
-        const loaded = m.project ?? sampleProject();
+        // Nothing stored yet: start empty. Files that are damaged or incomplete never get here; the host reports them instead.
+        const loaded = m.project ?? emptyProject();
         setSource({ folder: m.folder, stored: m.project !== undefined, user: m.user });
         if (!s || m.reason === 'load') {
           setNotice(undefined);
@@ -252,19 +260,19 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const s = now.current;
     if (!s?.conflict) return;
     const { disk, revision } = s.conflict;
-    const { merged, conflicts } = merge(s.saved, s.working, disk, choices);
+    const { merged, conflicts, notes } = mergeProjects(s.saved, s.working, disk, choices);
     if (conflicts.some((c) => !choices[conflictId(c)])) return;
     lastTyped.current = null;
     const same = diff(disk, merged).length === 0;
     put({ ...s, conflict: undefined, base: revision, saved: disk, working: same ? disk : merged, past: same ? [] : [disk], version: s.version + 1 });
-    setNotice(same ? 'The stored version was kept.' : 'Combined with the stored version. Save to store the result.');
+    setNotice([same ? 'The stored version was kept.' : 'Combined with the stored version. Save to store the result.', ...notes].join(' '));
   }, [put]);
 
   const store = useMemo<Store | null>(
     () => (state ? {
       project: state.working, saved: state.saved, source, session: state.session, update, undo, save, cancel, notice, resolve, review, setReview, opening,
       dirty: state.working !== state.saved, edits: state.past.length, saving: !!state.saving, failed: state.failed,
-      conflicts: state.conflict ? merge(state.saved, state.working, state.conflict.disk).conflicts : [], blocked: !!state.conflict,
+      conflicts: state.conflict ? mergeProjects(state.saved, state.working, state.conflict.disk).conflicts : [], blocked: !!state.conflict,
     } : null),
     [state, source, update, undo, save, cancel, notice, resolve, review, opening],
   );

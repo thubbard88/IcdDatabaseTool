@@ -162,6 +162,12 @@ textarea { width: 100%; resize: vertical; }
 .stat .label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .stat .value { font-size: 15px; font-weight: 600; }
 
+/* What to create first, above a screen with nothing to show */
+.start-here { width: calc(100% - 56px); max-width: 1264px; margin: 24px auto 0; border-color: var(--accent); font-size: 14px; line-height: 1.5; }
+.start-here p { margin: 8px 0 0; max-width: 760px; }
+.start-here .btn { margin-top: 12px; }
+.start-here + .msg-shell { margin-top: 24px; }
+
 /* Text with LaTeX maths */
 .rich { font-size: 14px; line-height: 1.6; color: var(--text); }
 .rich p + p, .rich p + .rich-equation, .rich .rich-equation + p { margin-top: 10px; }

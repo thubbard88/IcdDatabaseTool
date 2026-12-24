@@ -56,9 +56,12 @@ export interface Subsystem {
   collapsed?: boolean;
 }
 
+/** A requirement kept in another database. */
 export interface Requirement {
   id: string;
   title: string;
+  /** Where to read it. As stored, so check it with `webAddress` before opening it. */
+  url?: string;
 }
 
 /** A named grouping of signals. It has no rate of its own. */
@@ -328,7 +331,14 @@ export interface FieldChange {
 
 /** A commit. Newest first in the project's history. */
 export interface Revision {
+  /** Label for people, given in order. Two people can both make an r120, so it does not identify the commit. */
   rev: string;
+  /** Tells commits apart wherever they were made. Absent on revisions recorded before this was kept. See lib/commits.ts. */
+  id?: string;
+  /** IDs of the commits it was made on: one, or several when it is the first after two lines were combined. */
+  parents?: string[];
+  /** Checksum of the whole committed design it left behind. */
+  design?: string;
   message: string;
   author?: string;
   date?: string;
@@ -398,7 +408,7 @@ export interface Project extends Design {
   /** Review decisions. Not part of the design, so they are not pending changes. */
   dispositions?: Disposition[];
   /**
-   * Realization and frame IDs taken out of the project, each with what it was: ICD-PHY-0308, "AirData_Rates on A429-TX3".
+   * IDs of records and frames taken out of the project, each with what it was: ICD-PHY-0308, "AirData_Rates on A429-TX3".
    * Kept so that they are never given out again, also when they were removed before being committed.
    */
   removedIds?: Record<string, string>;

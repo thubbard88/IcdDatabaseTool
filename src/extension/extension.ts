@@ -7,7 +7,7 @@ import { checked } from '../storage/checked';
 import { labelOf, sameLocation, type Location } from '../storage/location';
 import type { ProjectRepository } from '../storage/repository';
 import { dataFolder } from './dataFolder';
-import { sampleProject } from '../webview/model/sample';
+import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
 import { exportFile } from './exportFile';
 import { SessionHost } from './session';
@@ -67,11 +67,11 @@ export function activate(context: vscode.ExtensionContext): void {
     if (latest) return latest;
     try {
       const at = currentLocation();
-      latest = (at ? (await openRepository(at).load())?.project : undefined) ?? sampleProject();
+      latest = (at ? (await openRepository(at).load())?.project : undefined) ?? emptyProject();
       return latest;
     } catch {
-      // Not remembered, so the next refresh tries again.
-      return sampleProject();
+      // Not an empty project: there is data that cannot be read. Not remembered, so the next refresh tries again.
+      return undefined;
     }
   });
 
@@ -80,7 +80,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ask: async (message, detail, ...choices) => vscode.window.showWarningMessage(message, { modal: true, detail }, ...choices),
     error: (message) => void vscode.window.showErrorMessage(`ICD Workbench: ${message}`),
     show: (project) => {
-      latest = project ?? sampleProject();
+      latest = project ?? emptyProject();
       sidebar.refresh();
     },
     reopen: () => open(),
@@ -169,7 +169,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const at = currentLocation();
       if (!panel || sameLocation(at, host.location)) return;
       void host.switchTo(at).then((moved) => {
-        if (!moved) void vscode.window.showWarningMessage(`ICD Workbench: still using ${host.location ? labelOf(host.location) : 'the sample'}, although the setting now names ${at ? labelOf(at) : 'no folder'}.`);
+        if (!moved) void vscode.window.showWarningMessage(`ICD Workbench: still using ${host.location ? labelOf(host.location) : 'no folder'}, although the setting now names ${at ? labelOf(at) : 'no folder'}.`);
       });
     }),
   );

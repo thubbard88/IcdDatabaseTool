@@ -1,6 +1,7 @@
 import type { ToHost, ToWebview } from '../storage/messages';
 import { labelOf, sameLocation, type Location } from '../storage/location';
 import { ConflictError, EMPTY, type ProjectRepository, type Stored } from '../storage/repository';
+import { historyProblems } from '../webview/lib/commits';
 import type { Project } from '../webview/model/types';
 
 /**
@@ -30,6 +31,8 @@ interface Session {
   /** Projects by revision, so unsaved edits can be put back on the version they were made on. */
   versions: Map<string, Project | undefined>;
   watching?: { dispose(): void };
+  /** What was last said about its commit history, so that it is not repeated on every reload. */
+  warned?: string;
 }
 
 interface Draft {
@@ -74,6 +77,9 @@ export class SessionHost {
     this.ui.show(stored?.project);
     this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, user: this.user });
     if (stored?.warning) this.ui.error(stored.warning);
+    const doubt = stored ? historyProblems(stored.project).map((x) => x.text).join(' ') : '';
+    if (doubt && doubt !== s.warned) this.ui.error(`The commit history and the committed design do not agree. ${doubt} Nothing has been changed. Checks lists this too.`);
+    s.warned = doubt;
   }
 
   private watch(s: Session) {
@@ -159,7 +165,7 @@ export class SessionHost {
       while (this.draft && this.draft.session === from) {
         asked = true;
         const at = from.label ? ` to ${from.label}` : '';
-        const choice = await this.ui.ask('There are unsaved changes.', `They belong to ${from.label ?? 'the sample, which has no folder'}. Save them${at} before opening the other project, discard them, or cancel and stay.`, ...(from.repository ? ['Save', 'Discard'] : ['Discard']));
+        const choice = await this.ui.ask('There are unsaved changes.', `They belong to ${from.label ?? 'a project with no folder'}. Save them${at} before opening the other project, discard them, or cancel and stay.`, ...(from.repository ? ['Save', 'Discard'] : ['Discard']));
         if (overtaken()) return false;
         if (choice === 'Discard') this.draft = undefined;
         else if (choice === 'Save') {

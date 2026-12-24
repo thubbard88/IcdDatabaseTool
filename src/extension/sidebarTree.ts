@@ -22,13 +22,15 @@ const SCREENS: [id: string, label: string, icon: string][] = [
 
 const count = (n: number) => String(n);
 
-/** Pure: builds the tree from a project. */
-export function sidebarTree(p: Project): Node[] {
+/** Pure: builds the tree from a project, or from none when the stored data cannot be read. */
+export function sidebarTree(p: Project | undefined): Node[] {
+  const screens: Node = {
+    label: 'Screens', expanded: true,
+    children: SCREENS.map(([screen, label, icon]) => ({ label, icon, open: { screen } })),
+  };
+  if (!p) return [screens, { label: 'The data could not be read', description: 'Open the workbench to see why', icon: 'warning', open: { screen: 'checks' } }];
   return [
-    {
-      label: 'Screens', expanded: true,
-      children: SCREENS.map(([screen, label, icon]) => ({ label, icon, open: { screen } })),
-    },
+    screens,
     {
       label: 'Messages', description: count(p.messages.length), expanded: true,
       children: p.subsystems.map((s) => {

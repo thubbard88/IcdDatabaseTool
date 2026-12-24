@@ -26,7 +26,7 @@ export type ToWebview =
   /**
    * What is stored. `load`: a project was opened, replacing whatever was shown.
    * `external`: the same one changed from outside. `project` is absent when
-   * nothing is stored yet; the webview then starts from the sample. `folder` is
+   * nothing is stored yet; the webview then starts from an empty project. `folder` is
    * where it is kept, as text to show, whichever backend keeps it.
    */
   | { type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Project; folder?: string; user?: string }
