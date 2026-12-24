@@ -22,6 +22,7 @@ import { usesInstances } from './instances/shown';
 import { definitionRevision, interfaceRevision } from './instances/values';
 import type { SaveResult } from './saveFile';
 import { sha256 } from './sha256';
+import { simulationFiles } from './simulation/files';
 import { simulinkFiles, whyNotReady } from './simulink/files';
 
 /**
@@ -52,9 +53,11 @@ export interface AlsoMake {
   codecs?: CodecChoice;
   /** MATLAB files for Simulink. */
   simulink?: boolean;
+  /** Files for simulation, SIL and HIL: the whole system, and each LRU. */
+  simulation?: boolean;
 }
 
-export function releaseFiles(b: Baseline, mode: StructMode, { codecs, simulink }: AlsoMake = {}): ReleaseFile[] {
+export function releaseFiles(b: Baseline, mode: StructMode, { codecs, simulink, simulation }: AlsoMake = {}): ReleaseFile[] {
   // With nothing else in it, nothing of the working copy can get into a file. Being superseded later changes no file either.
   const of: Baseline = { ...b, state: 'Released' };
   const whole: Project = { ...emptyProject(), baseline: b.label, baselines: [of] };
@@ -102,6 +105,7 @@ export function releaseFiles(b: Baseline, mode: StructMode, { codecs, simulink }
     ...(codecs ? codegenBuses(p).filter(hasWireFrames).flatMap((bus) => [
       ...codec(bus.name, 'c', codecs), ...(codecs.python ? codec(bus.name, 'python', codecs) : []), ...(codecs.wireshark && hasDissector(bus) ? codec(bus.name, 'wireshark', codecs) : []),
     ]) : []),
+    ...(simulation ? simulationFiles(p, of) : []).map((f): ReleaseFile => ({ key: f.key, path: `simulation/${f.name}`, title: f.title, type: 'application/json', make: () => bytes(f.make()) })),
     ...(simulink ? simulinkFiles(p, of) : []).map((f): ReleaseFile => ({
       key: f.key, path: `simulink/${f.name}.m`, title: f.title, type: 'text/plain', ...(f.ready ? {} : { skip: whyNotReady(f) }),
       make: () => { if (!f.make) throw new Error(whyNotReady(f)); return bytes(f.make()); },

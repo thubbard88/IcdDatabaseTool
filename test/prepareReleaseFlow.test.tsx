@@ -115,6 +115,22 @@ describe('a release, step by step', () => {
     expect(atob(disk.get('icd-release-2.4-r118/release-manifest.csv')!)).toContain('simulink/icd_lru_FCC_A.m,included,');
   });
 
+  it('makes files for simulation when that is asked for', async () => {
+    const { disk } = hosted(complete());
+    await open();
+    toReview();
+    expect(page()).not.toContain('icd-simulation.json');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Files for simulation/ }));
+    expect(page()).toContain('simulation/icd-simulation-lru-FCC-A.json');
+    press('Choose a folder');
+    await screen.findByText(/^\/out/);
+    press('Release 2.4 and save');
+    await screen.findByText(/The package is complete/);
+    expect(JSON.parse(atob(disk.get('icd-release-2.4-r118/simulation/icd-simulation.json')!)).source).toMatchObject({ kind: 'baseline', label: '2.4', checksum: now.saved.baselines[0].checksum });
+    expect(atob(disk.get('icd-release-2.4-r118/release-manifest.csv')!)).toContain('simulation/icd-simulation-lru-FCC-A.json,included,');
+    expect(screen.getByRole('table', { name: 'Results' }).textContent).toContain('simulation/icd-simulation-lru-FCC-A.jsonWritten');
+  });
+
   it('writes no file while the release cannot be stored', async () => {
     const { disk } = hosted(releasable(), { refuse: ['The folder is read-only.'] });
     await open();
