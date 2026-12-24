@@ -16,7 +16,6 @@ import { priorityMeaning } from '../src/webview/lib/frameSettings';
 import { evaluateRoute } from '../src/webview/lib/interfaces';
 import { renderTemplate } from '../src/webview/lib/jinja';
 import { carriesChannels, carriesFrames, known, registerProtocol, type ProtocolEntry } from '../src/webview/lib/protocols';
-import { analog } from '../src/webview/lib/protocols/analog';
 import { bitLayout } from '../src/webview/lib/protocols/read';
 import { buildReport } from '../src/webview/lib/report/reportModel';
 import { reportPdf } from '../src/webview/lib/report/reportPdf';
@@ -287,8 +286,7 @@ describe('folders from before CAN FD was a protocol', () => {
   });
 });
 
-it('the entry prepared for analog links carries channels and no frames', () => {
-  undo = registerProtocol(analog);
+it('the entry for analog links carries channels and no frames', () => {
   const link = { name: 'NEW-1', id: 'ICD-BUS-9', protocol: 'Analog', kind: 'Analog, voltage', settings: [], color: '#c9b79c', fill: '#1f2126', diagram: { kind: 'link', route: 'straight' } } as Project['buses'][number];
   const p = reload({ ...sampleProject(), buses: [...sampleProject().buses, link] });
   expect([carriesFrames(link), carriesChannels(link)]).toEqual([false, true]);

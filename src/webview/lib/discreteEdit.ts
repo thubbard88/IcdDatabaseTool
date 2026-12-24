@@ -6,6 +6,7 @@ import { same } from './diff';
 import { directionOf, endpointsOf, typeOf, wiringFaults } from './ports';
 import { carriesLevels } from './protocols';
 import { busByName, deviceById, devicesOn, isAttached, plural } from './routing';
+import { keepRemoved, nextId as nextRecordId } from './usedIds';
 import { BAR_H, CARD_H, CARD_W, straightPoints, topology } from './topology';
 
 /**
@@ -428,7 +429,7 @@ export function saveDiscrete(before: Project, f: DiscreteForm): Project {
   const old = existingLink(p, f);
   const bus = old?.bus ?? f.busName.trim();
   const [from, to] = [deviceById(p, f.from.device)!, deviceById(p, f.to.device)!];
-  const made: Bus = { name: bus, id: nextId(p, 'ICD-BUS-'), protocol: 'Discrete', kind: 'Discrete, open / ground', color: '#d7a6f5', fill: '#1f2126', diagram: placeLink(p, from, to), settings: [] };
+  const made: Bus = { name: bus, id: nextRecordId(p, 'buses'), protocol: 'Discrete', kind: 'Discrete, open / ground', color: '#d7a6f5', fill: '#1f2126', diagram: placeLink(p, from, to), settings: [] };
   let q: Project = old ? p : { ...p, buses: [...p.buses, made] };
   for (const side of ['from', 'to'] as const) {
     if (needsPort(p, f, side)) q = attachDevice(q, bus, f[side].device, f[side].port);
@@ -504,5 +505,5 @@ export function removeDiscrete(p: Project, bus: string, id?: string): Project {
   if (!out.whole) return without(p, id);
   const link = p.discreteLinks.find((l) => l.bus === bus)!;
   const q = [link.from, link.to].reduce((x, dev) => detachDevice(x, bus, dev), freeing(p, linkPin(link)));
-  return { ...q, buses: q.buses.filter((b) => b.name !== bus), discreteLinks: q.discreteLinks.filter((l) => l !== link) };
+  return keepRemoved(p, { ...q, buses: q.buses.filter((b) => b.name !== bus), discreteLinks: q.discreteLinks.filter((l) => l !== link) });
 }

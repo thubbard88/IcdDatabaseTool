@@ -13,7 +13,7 @@ export interface Place {
 }
 
 export interface MissingPart {
-  kind: 'message' | 'signal' | 'device' | 'bus' | 'discrete' | 'item' | 'realization' | 'frame' | 'field';
+  kind: 'message' | 'signal' | 'device' | 'bus' | 'discrete' | 'channel' | 'item' | 'realization' | 'frame' | 'field';
   id: string;
   /** A sentence saying what is missing. */
   text: string;
@@ -27,7 +27,7 @@ type Kind = MissingPart['kind'];
 /** What the item in an address means on each screen. Screens left out do not open a record. */
 const PARAM: Partial<Record<ScreenId, Kind[]>> = {
   signals: ['signal'], requirements: ['signal'], timing: ['signal'], messages: ['message'], checks: ['message'], routing: ['message', 'bus', 'device'],
-  devices: ['device'], connectors: ['device'], software: ['device'], buses: ['bus'], code: ['bus'], topology: ['bus', 'device'], discretes: ['bus', 'discrete'],
+  devices: ['device'], connectors: ['device'], software: ['device'], buses: ['bus'], code: ['bus'], topology: ['bus', 'device'], discretes: ['bus', 'discrete'], analog: ['bus', 'channel'],
 };
 
 function exists(p: Project, kind: Kind, id: string): boolean {
@@ -35,6 +35,7 @@ function exists(p: Project, kind: Kind, id: string): boolean {
   if (kind === 'signal') return !!signalById(p, id);
   if (kind === 'device') return !!deviceById(p, id);
   if (kind === 'bus') return !!busByName(p, id);
+  if (kind === 'channel') return p.realizations.some((r) => r.channels?.some((c) => c.id === id));
   return p.discreteLinks.some((l) => l.discretes.some((d) => d.id === id));
 }
 
@@ -57,6 +58,7 @@ export function missingParts(p: Project, { screen, param, target: t = {} }: Plac
   const home = t.frame ? within.find((r) => r.frames.some((f) => f.id === t.frame)) : undefined;
   const frame = home?.frames.find((f) => f.id === t.frame);
   if (t.frame && !frame && within.length) gone('frame', t.frame);
+  if (t.channel && !exists(p, 'channel', t.channel)) gone('channel', t.channel);
   if (t.field && frame && !frame.layout?.fields.some((f) => f.tag === t.field)) gone('field', t.field);
 
   if (t.signal) {
@@ -85,6 +87,10 @@ export function addressOf(p: Project, where: ScreenId, item: string): Pick<Place
     if (messageById(p, item)) return { param: item };
     const r = p.realizations.find((x) => x.id === item || x.frames.some((f) => f.id === item));
     return r ? { param: r.messageId, target: { realization: r.id, ...(r.id === item ? {} : { frame: item }) } } : {};
+  }
+  if (where === 'analog') {
+    const r = p.realizations.find((x) => x.channels?.some((c) => c.id === item));
+    return r ? { param: r.bus, target: { realization: r.id, channel: item } } : {};
   }
   if (where === 'buses') {
     const bus = busByName(p, item) ?? p.buses.find((b) => b.id === item);

@@ -61,7 +61,7 @@ describe('topology geometry', () => {
   });
 
   it('bounds enclose everything with padding', () => {
-    expect(g.bounds).toEqual({ x: 40, y: 116, w: 1360, h: 596 });
+    expect(g.bounds).toEqual({ x: 40, y: -64, w: 1360, h: 776 });
   });
 });
 
@@ -109,13 +109,13 @@ describe('choosing which buses to draw', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /^CAN-A/ }));
     expect(lines('CAN-A')).toBe(0);
     expect(lines('ETH-AV1')).toBe(2);
-    expect(screen.getByRole('status').textContent).toBe('4 of 5 buses, 5 devices');
+    expect(screen.getByRole('status').textContent).toBe('6 of 7 buses, 7 devices');
     fireEvent.click(screen.getByRole('button', { name: 'Hide all' }));
     expect(container.querySelectorAll('path[data-bus]').length).toBe(0);
     fireEvent.click(screen.getByRole('checkbox', { name: 'All Ethernet' }));
     expect(lines('ETH-AV1')).toBe(2);
     fireEvent.click(screen.getByRole('checkbox', { name: /^Hide devices/ }));
-    expect(screen.getByRole('status').textContent).toBe('1 of 5 buses, 2 devices');
+    expect(screen.getByRole('status').textContent).toBe('1 of 7 buses, 2 devices');
     fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
     expect(lines('CAN-A')).toBe(4);
     fireEvent.click(screen.getByRole('checkbox', { name: /^Hide devices/ }));

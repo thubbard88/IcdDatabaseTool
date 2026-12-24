@@ -4,6 +4,7 @@ import type { Change } from './diff';
 import { busLoad } from './busLoad';
 import { frameName } from './frames';
 import { once } from './once';
+import { carriesChannels } from './protocols';
 import { carrierBuses, deviceById, publishersOf, subscribersOf } from './routing';
 import { signalTrace } from './signalCatalogue';
 import { marginText } from './timing';
@@ -58,7 +59,7 @@ export interface Impact {
 export const versionOf = (p: Project, d: Design): Project => ({ ...p, ...d, samplingMethods: d.samplingMethods, deviceTypes: d.deviceTypes });
 
 /** Load of each bus, by name. One bus carries many paths. Where two share a name the first counts, as in busByName. */
-const loadTexts = once((p: Project) => new Map([...p.buses].reverse().map((b) => [b.name, busLoad(p, b).text])));
+const loadTexts = once((p: Project) => new Map([...p.buses].reverse().map((b) => [b.name, carriesChannels(b) ? 'no bus load' : busLoad(p, b).text])));
 
 function pathsOf(p: Project, signalId: string): ImpactPath[] {
   const trace = signalTrace(p, signalId);

@@ -4,7 +4,7 @@ import { addBus, isBusProtocol, parseBitRate, setBusSetting, suggestBusName } fr
 import { same } from './diff';
 import { connectorFor } from './pins';
 import { busVariant, commonRates, endpointsOf, gaps, joins, portLabel, protocolOf, rateText, receives, sends, typeOf, variantsDiffer, wiringFaults, type Endpoint, portsDiffer, sharedProtocols, variantAsked } from './ports';
-import { busProtocols, carriesLevels, defaultsOf, portFits, portRule, protocolNames, valueOf } from './protocols';
+import { busProtocols, carriesChannels, carriesLevels, defaultsOf, portFits, portRule, protocolNames, valueOf } from './protocols';
 import { busByName, carrierBuses, deviceById, list, messageById, realizationsOf, roleOf, type RoutingIssue } from './routing';
 import { keepRemoved, nextId } from './usedIds';
 
@@ -150,6 +150,7 @@ export function evaluateRoute(p: Project, messageId: string, receiver: string): 
       if (!ka || !kb) { unknown.push(...missing); continue; }
       const faults: string[] = [];
       if (carriesLevels({ protocol: ka })) faults.push('A discrete line does not carry messages.');
+      if (carriesChannels({ protocol: ka }) && !on.includes(a.bus || b.bus)) faults.push('An analog link has a wire pair for each signal. Add the message to it on Analog I/O.');
       if (portsDiffer(a, b)) faults.push(`${portLabel(a)} is ${a.type!.variant}, but ${portLabel(b)} is ${b.type!.variant}.`);
       const rates = commonRates(a, b);
       if (rates && !rates.length) faults.push(`They support no common bit rate: ${a.type!.rates!.map(rateText).join(', ')} against ${b.type!.rates!.map(rateText).join(', ')}.`);

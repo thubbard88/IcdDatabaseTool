@@ -5,6 +5,7 @@
 - CAN FD and FlexRay are protocols of their own, with load, delay, frame sizes, Checks and generated headers. A CAN bus with the variant CAN FD becomes a CAN FD bus when the folder is opened. Fill in its data bit rate on Buses: load and delay are not worked out without it. **Versions up to 0.0.17 refuse a folder with a CAN FD or FlexRay bus.**
 - Auto-assign fills CAN FD frames up to 64 bytes.
 - The rules of each protocol are in one place, so adding one no longer means changes all over the program.
+- Analog I/O: signals carried as a voltage or a current. Scaling, converters, an error budget, end-to-end delay, filters and wiring faults are worked out from what each end states, and what is not stated is said to be missing. Analog paths are in Timing, Checks, Requirements, Code and the latency report. **Earlier versions do not open a folder that holds an analog link.**
 
 ## 0.0.17
 

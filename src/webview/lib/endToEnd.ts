@@ -1,5 +1,6 @@
 import type { Project } from '../model/types';
 import type { ScreenId } from './checks';
+import { carriesChannels } from './protocols';
 import { publishersOf, subscribersOf } from './routing';
 import type { SignalTrace } from './signalCatalogue';
 
@@ -72,8 +73,8 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
       const reached = new Set(impls.flatMap((i) => i.receivers.map((r) => r.device)));
       return [
         ...impls.map((i): [boolean, string] => [
-          !!i.field || i.realization.frames.some((f) => f.signalIds?.includes(s.id)),
-          `No bit position for it in ${m.name} on ${i.bus.name}.`,
+          !!i.field || !!i.channel || i.realization.frames.some((f) => f.signalIds?.includes(s.id)),
+          carriesChannels(i.bus) ? `No analog channel for it on ${i.bus.name}.` : `No bit position for it in ${m.name} on ${i.bus.name}.`,
         ]),
         ...impls.filter((i) => i.rateOk === false).map((i): [boolean, string] => [false, `Sent at ${i.sentHz} Hz on ${i.bus.name}; it needs ${s.rateHz} Hz.`]),
         ...impls.filter((i) => i.timing?.late).map((i): [boolean, string] => [false, `Misses its latency limit on ${i.bus.name}.`]),

@@ -1,5 +1,6 @@
 import type { Frame, Project, Realization } from '../model/types';
 import { referenceProblems } from '../../storage/validate';
+import { analogChains, analogChecks } from './analogChecks';
 import { busLoad, loadAssumption } from './busLoad';
 import { orderGaps } from './byteOrder';
 import { historyProblems, type HistoryProblem } from './commits';
@@ -21,7 +22,7 @@ import { timingPaths, untimed, type TimingPath } from './timing';
 /** Every rule, run across the whole project. */
 
 export type ScreenId =
-  | 'philosophy' | 'signals' | 'messages' | 'devices' | 'buses' | 'discretes' | 'connectors' | 'topology'
+  | 'philosophy' | 'signals' | 'messages' | 'devices' | 'buses' | 'discretes' | 'analog' | 'connectors' | 'topology'
   | 'routing' | 'timing' | 'software' | 'code' | 'checks' | 'changes' | 'baselines' | 'requirements';
 
 /** One place to go to look at or fix a finding. */
@@ -289,7 +290,11 @@ export function runChecks(p: Project): CheckReport {
   for (const reason of new Set(skipped.map((x) => x.reason))) {
     unassessed.push({ item: [...new Set(skipped.filter((x) => x.reason === reason).map((x) => x.realization.id))].join(', '), where: 'messages', text: `${reason}, so the delay of ${list([...new Set(skipped.filter((x) => x.reason === reason).map((x) => x.signal.name))])} is not checked.` });
   }
-  if (timed && proven && !skipped.length) passing.push('Every signal with a latency limit is proven to arrive in time');
+  const analog = analogChecks(p);
+  findings.push(...analog.findings, ...analogChains(p));
+  unassessed.push(...analog.unassessed);
+  passing.push(...analog.passing);
+  if (timed + analog.timed && proven && analog.proven && !skipped.length) passing.push('Every signal with a latency limit is proven to arrive in time');
 
   // Buses
   const loaded = p.buses.filter(carriesFrames);

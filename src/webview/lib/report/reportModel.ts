@@ -1,15 +1,16 @@
 import { designOf } from '../../../storage/migrate';
-import type { Project } from '../../model/types';
+import type { Basis, Project } from '../../model/types';
+import { analogDelays, analogPaths, columnOf, limitedPaths, type AnalogDelay, type DelayColumn } from '../analogDelay';
 import { exportProblem, GENERATOR } from '../baselines';
 import { busLoad, loadAssumption } from '../busLoad';
 import { pendingItems } from '../changes';
 import { partOf, type DelayPart } from '../delayModel';
-import { arrange, delayRows, filterRows, groupOrder, isFiltered, searchRows, type DelayRow } from '../delayView';
+import { analogKey, arrange, delayRows, filterRows, groupOrder, isAnalogDelay, isFiltered, searchRows, type DelayRow } from '../delayView';
 import { receiverDelays, type DelayStatus, type ReceiverDelay } from '../endToEndDelay';
 import { frameAddress, frameName } from '../frames';
-import { addressWords } from '../protocols';
-import { busByName, list, plural } from '../routing';
-import { methodLabel } from '../sampling';
+import { addressWords, carriesChannels } from '../protocols';
+import { busByName, deviceById, list, plural, signalById } from '../routing';
+import { methodChoice, methodLabel } from '../sampling';
 import { checksum } from '../sha256';
 import { timingPaths, transmissionText, type TimingPath } from '../timing';
 import { compare, previewOf, type Candidate, type InputChange, type Preview } from '../timingCandidate';
@@ -46,7 +47,31 @@ export interface ReportInput {
 
 /** One part of a delay. A zero is a known zero; anything unknown says why instead. */
 export type PartFigure = { nominal: number; worst: number; atLeast?: boolean } | { none: string };
-export type Parts = Record<DelayPart, PartFigure>;
+/** An analog path has a conversion part, with its filters and settling, in place of the two parts of a bus. */
+export type Parts = Record<DelayPart, PartFigure> & { conversion?: PartFigure };
+
+/** One term of an analog path, with what it rests on. */
+export interface AnalogTerm {
+  label: string;
+  device: string;
+  column: DelayColumn;
+  /** Absent when it is not known: `missing` then says what is needed. */
+  ms?: { nominal: number; worst: number };
+  basis?: Basis | 'derived';
+  ref?: string;
+  note?: string;
+  missing?: string;
+}
+
+export interface AnalogFigures {
+  /** The source has no converter, so it has no update rate either. */
+  continuous: boolean;
+  /** False when the receiver has no converter, so its sampling setting plays no part. */
+  sampled: boolean;
+  terms: AnalogTerm[];
+  /** Whether each converter has time for its work: "DCU: 0.7 ms of 5 ms. It fits." */
+  schedules: string[];
+}
 
 /** The figures of one path, for the design or for the candidate. Unrounded. */
 export interface Figures {
@@ -62,14 +87,17 @@ export interface Figures {
   knownNominalMs?: number;
   knownWorstMs?: number;
   knownMarginMs?: number;
-  frameHz: number;
+  /** Absent on an analog path whose source is continuous or has no rate stated. */
+  frameHz?: number;
   receiverHz?: number;
   method: string;
   parts: Parts;
   /** Why it is incomplete or has no finite delay. */
   reasons: string[];
-  /** What the time on the bus rests on. */
+  /** What the time on the bus, or on the analog link, rests on. */
   busBasis: string;
+  /** Only on an analog path. */
+  analog?: AnalogFigures;
 }
 
 export interface Row extends Figures {
@@ -85,7 +113,7 @@ export interface Row extends Figures {
   bus: string;
   protocol: string;
   frameId: string;
-  /** "0x18F", "label 206" or "no frame ID". */
+  /** "0x18F", "label 206" or "no frame ID". The channel ID on an analog link. */
   frame: string;
   signal: string;
   signalId: string;
@@ -133,15 +161,16 @@ export interface Explanation {
   frames: string[];
   current: Figures;
   candidate?: Figures;
-  /** "1000 × 135 bits / 500000 bit/s" */
-  transmission: string;
+  /** "1000 × 135 bits / 500000 bit/s". Absent on an analog link. */
+  transmission?: string;
   rows: string[];
 }
 
 export interface BusRow {
   bus: string;
   protocol: string;
-  loadPct: number;
+  /** Absent on an analog link, which has no load. */
+  loadPct?: number;
   ceilingPct?: number;
   over: boolean;
   basis: string;
@@ -221,24 +250,62 @@ function figures(r: ReceiverDelay): Figures {
   };
 }
 
-const figuresOf = ({ status, byEstimate, late, nominalMs, worstMs, marginMs, knownNominalMs, knownWorstMs, knownMarginMs, frameHz, receiverHz, method, parts, reasons, busBasis }: Figures): Figures =>
-  ({ status, byEstimate, late, nominalMs, worstMs, marginMs, knownNominalMs, knownWorstMs, knownMarginMs, frameHz, receiverHz, method, parts, reasons, busBasis });
+/** An analog part is the sum of its terms. One that is not known makes it a lower bound, or leaves nothing to say. */
+function analogPart(terms: AnalogTerm[], column: DelayColumn): PartFigure {
+  const own = terms.filter((t) => t.column === column);
+  if (!own.length) return { none: 'Not applicable' };
+  const known = own.flatMap((t) => (t.ms ? [t.ms] : []));
+  if (!known.length) return { none: 'Not stated' };
+  const sum = (which: 'nominal' | 'worst') => known.reduce((n, x) => n + x[which], 0);
+  return { nominal: sum('nominal'), worst: sum('worst'), ...(known.length < own.length ? { atLeast: true } : {}) };
+}
+
+function analogFigures(p: Project, r: AnalogDelay): Figures {
+  const device = deviceById(p, r.receiver);
+  const { source } = r.channel;
+  const sampled = r.end.kind === 'converter';
+  const terms = r.terms.map((t): AnalogTerm => ({ label: t.label, device: t.device, column: columnOf(t.key), ms: t.ms, basis: t.basis, ref: t.ref, note: t.note, missing: t.missing }));
+  const over = r.schedules.filter((s) => s.over).map((s) => `The converter of ${s.device} cannot keep up: it needs ${s.text}`);
+  return {
+    status: r.status, byEstimate: r.byEstimate, late: r.late, nominalMs: r.nominalMs, worstMs: r.worstMs, marginMs: r.marginMs,
+    knownNominalMs: r.knownMs?.nominal, knownWorstMs: r.knownMs?.worst, knownMarginMs: r.knownMarginMs,
+    frameHz: source.kind === 'converter' ? source.updateRateHz : undefined, receiverHz: sampled ? device?.sampling?.rateHz : undefined, method: sampled ? methodLabel(methodChoice(p, device)) : 'Not sampled',
+    parts: { send: analogPart(terms, 'send'), access: { none: 'Not applicable' }, frame: { none: 'Not applicable' }, conversion: analogPart(terms, 'conversion'), receive: analogPart(terms, 'receive'), method: analogPart(terms, 'method') },
+    reasons: [...over, ...r.missing],
+    busBasis: over.length ? `Analog link. No limit. ${over.join('. ')}.` : r.estimates.length ? `Analog link. Estimate, because these are not datasheet limits: ${r.estimates.join(', ')}.` : 'Analog link. Every delay that is stated is a datasheet limit.',
+    analog: {
+      continuous: source.kind === 'direct', sampled, terms,
+      schedules: r.schedules.map((s) => `${s.device}: ${s.text}. ${s.over ? 'It cannot keep up' : s.missing.length ? `Not stated: ${s.missing.join(', ')}` : 'It fits'}.`),
+    },
+  };
+}
+
+const figuresFor = (p: Project, r: ReceiverDelay | AnalogDelay) => (isAnalogDelay(r) ? analogFigures(p, r) : figures(r));
+
+const figuresOf = ({ status, byEstimate, late, nominalMs, worstMs, marginMs, knownNominalMs, knownWorstMs, knownMarginMs, frameHz, receiverHz, method, parts, reasons, busBasis, analog }: Figures): Figures =>
+  ({ status, byEstimate, late, nominalMs, worstMs, marginMs, knownNominalMs, knownWorstMs, knownMarginMs, frameHz, receiverHz, method, parts, reasons, busBasis, ...(analog ? { analog } : {}) });
 
 /** In the order of the receiver delay list: by receiver, then what has no finite result, then the smallest margin. */
-function allRows(p: Project, delays: DelayRow[], after: Map<string, ReceiverDelay> | undefined): Row[] {
+function allRows(p: Project, delays: DelayRow[], after: { p: Project; results: Map<string, ReceiverDelay | AnalogDelay> } | undefined): Row[] {
   const ordered = arrange(delays, { ...NO_FILTER, group: 'receiver', sort: 'margin', descending: false }, groupOrder(p, 'receiver')).flatMap((g) => g.rows);
   const digits = Math.max(3, String(ordered.length).length);
-  return ordered.map(({ key: id, detail: r, publishers }, i): Row => {
-    const { signal, message, realization, bus, frame } = r.path;
-    const next = after?.get(id);
+  return ordered.map(({ key: id, detail: r, publishers, signal: { id: signalId }, message, limitMs }, i): Row => {
+    const next = after?.results.get(id);
+    const { realization, bus } = isAnalogDelay(r) ? r.item : r.path;
+    const signal = signalById(p, signalId)!;
+    const base = {
+      ...figuresFor(p, r), key: `P${String(i + 1).padStart(digits, '0')}`, id, limiting: false, receiver: r.receiver, publisher: list(publishers) || 'No publisher',
+      message: message.name, messageId: message.id, realizationId: realization.id, bus: bus.name, protocol: bus.protocol,
+      signal: signal.name, signalId, requiredHz: signal.onChange ? undefined : signal.rateHz, limitMs,
+      ...(next ? { candidate: figuresFor(after!.p, next) } : {}),
+    };
+    if (isAnalogDelay(r)) return { ...base, frameId: r.channel.id, frame: r.channel.id };
+    const { frame } = r.path;
     const name = frameName(bus, frame);
     return {
-      ...figures(r), key: `P${String(i + 1).padStart(digits, '0')}`, id, limiting: false, receiver: r.receiver, publisher: list(publishers) || 'No publisher',
-      message: message.name, messageId: message.id, realizationId: realization.id, bus: bus.name, protocol: bus.protocol, frameId: frame.id,
+      ...base, frameId: frame.id,
       // A label is its own address, so it is not written twice.
       frame: addressWords(bus).isName && name ? name : [name, frameAddress(bus, frame)].filter(Boolean).join(' ') || `no ${addressWords(bus).noun}`,
-      signal: signal.name, signalId: signal.id, requiredHz: signal.onChange ? undefined : signal.rateHz, limitMs: r.limitMs,
-      ...(next ? { candidate: figures(next) } : {}),
     };
   });
 }
@@ -267,11 +334,12 @@ function receiverSummaries(p: Project, rows: Row[], uncovered: Subscription[]): 
     const own = rows.filter((r) => r.receiver === d.id);
     const open = uncovered.filter((s) => s.receiver === d.id);
     if (!own.length && !open.length) return [];
+    // One LRU has one sampling setting, so any path that uses it can speak for it.
+    const voice = own.find((r) => r.analog?.sampled !== false);
     const next = own.flatMap((r) => (r.candidate ? [{ ...r.candidate, key: r.key, signalId: r.signalId }] : []));
     return [{
       receiver: d.id, buses: [...new Set(own.map((r) => r.bus))], tally: tallyOf(own), uncovered: open.length, ...smallest(own),
-      // One LRU has one sampling setting, so any of its paths can speak for it.
-      readRate: !own.length ? 'No path' : own[0].receiverHz ? `${own[0].receiverHz} Hz` : 'Not configured', method: own[0]?.method ?? 'No path',
+      readRate: !own.length ? 'No path' : !voice ? 'Not sampled' : voice.receiverHz ? `${voice.receiverHz} Hz` : 'Not configured', method: (voice ?? own[0])?.method ?? 'No path',
       ...(next.length ? { candidate: { ...smallest(next), tally: tallyOf(next) } } : {}),
     }];
   });
@@ -282,7 +350,8 @@ function explain(rows: Row[], pathOf: Map<string, TimingPath>, every: boolean): 
   const groups = new Map<string, Row[]>();
   const calculation = (f: Figures | undefined) => f && { ...figuresOf(f), late: undefined, marginMs: undefined, knownMarginMs: undefined };
   for (const r of rows) {
-    const key = JSON.stringify([r.receiver, r.bus, transmissionText(pathOf.get(r.id)!), calculation(r), calculation(r.candidate)]);
+    const path = pathOf.get(r.id);
+    const key = JSON.stringify([r.receiver, r.bus, path && transmissionText(path), calculation(r), calculation(r.candidate)]);
     const group = groups.get(key);
     if (group) group.push(r);
     else groups.set(key, [r]);
@@ -290,21 +359,28 @@ function explain(rows: Row[], pathOf: Map<string, TimingPath>, every: boolean): 
   return [...groups.values()]
     .filter((g) => every || g.some((r) => r.late || r.limiting || r.status === 'incomplete' || r.candidate?.late))
     .map((g, i) => {
-      const path = pathOf.get(g[0].id)!;
+      const path = pathOf.get(g[0].id);
       return {
         id: `E${i + 1}`, receiver: g[0].receiver, bus: g[0].bus, frames: [...new Set(g.map((r) => r.frame))], current: figuresOf(g[0]), candidate: g[0].candidate,
-        transmission: transmissionText(path), rows: g.map((r) => r.key),
+        transmission: path && transmissionText(path), rows: g.map((r) => r.key),
       };
     });
 }
 
+/** Why paths have no finite delay: the load on a bus, the schedule of a converter, or both. */
+function overloadCause(rows: Row[]): string {
+  const stuck = rows.filter((r) => r.status === 'overloaded');
+  const analog = stuck.filter((r) => r.analog).length;
+  return !analog ? 'the bus is overloaded' : analog === stuck.length ? 'a converter cannot keep up' : 'a bus is overloaded or a converter cannot keep up';
+}
+
 /** The finding, kept apart from how good the evidence for it is. */
-function headline(t: Tally, uncovered: number): Pick<Report, 'headline' | 'tone'> {
+function headline(t: Tally, uncovered: number, rows: Row[]): Pick<Report, 'headline' | 'tone'> {
   if (!t.paths) return { headline: 'No receiver path is modelled here, so there is no result. This is not a pass.', tone: 'open' };
   const of = `of ${plural(t.paths, 'modelled path')}`;
   const bad = [
     ...(t.over ? [`${t.over} ${of} ${t.over === 1 ? 'is' : 'are'} over the latency limit`] : []),
-    ...(t.overloaded ? [`${t.overloaded}${t.over ? '' : ` ${of}`} ${t.overloaded === 1 ? 'has' : 'have'} no finite delay because the bus is overloaded`] : []),
+    ...(t.overloaded ? [`${t.overloaded}${t.over ? '' : ` ${of}`} ${t.overloaded === 1 ? 'has' : 'have'} no finite delay because ${overloadCause(rows)}`] : []),
   ];
   if (bad.length) return { headline: bad.join(', and '), tone: 'bad' };
   if (t.incomplete) return { headline: `${t.incomplete} ${of} ${t.incomplete === 1 ? 'is' : 'are'} incomplete. None is known to be over its limit.`, tone: 'open' };
@@ -322,7 +398,9 @@ function evidence(t: Tally): string {
 function prioritiesOf(receivers: ReceiverSummary[], rows: Row[], omissions: Subscription[], c: CandidateReport | undefined): PriorityItem[] {
   const out: PriorityItem[] = [];
   const say = (text: string, own: Row[] = []) => out.push({ text, rows: own.map((r) => r.key) });
-  const stuck = rows.filter((r) => r.status === 'overloaded');
+  const stuck = rows.filter((r) => r.status === 'overloaded' && !r.analog);
+  const behind = rows.filter((r) => r.status === 'overloaded' && r.analog);
+  if (behind.length) say(`Give the converters on ${list([...new Set(behind.map((r) => r.bus))])} more time, or a lower rate. ${plural(behind.length, 'path')} there ${behind.length === 1 ? 'has' : 'have'} no finite delay.`, behind);
   if (stuck.length) say(`Reduce the load on ${list([...new Set(stuck.map((r) => r.bus))])}. ${plural(stuck.length, 'path')} there ${stuck.length === 1 ? 'has' : 'have'} no finite delay.`, stuck);
   for (const r of receivers.filter((x) => (x.minMarginMs ?? 0) < 0).sort((a, b) => a.minMarginMs! - b.minMarginMs!).slice(0, 3)) {
     const next = r.candidate?.minMarginMs;
@@ -334,7 +412,9 @@ function prioritiesOf(receivers: ReceiverSummary[], rows: Row[], omissions: Subs
   const open = rows.filter((r) => r.status === 'incomplete');
   if (open.length) say(`Fill in what is missing: ${list([...new Set(open.flatMap((r) => r.reasons))])}.`, open);
   if (omissions.length) say(`Settle ${plural(omissions.length, 'subscription')} without a modelled path. Each is listed with its reasons.`);
-  const guessed = rows.filter((r) => r.byEstimate);
+  const unproven = rows.filter((r) => r.byEstimate && r.analog);
+  if (unproven.length) say(`Replace assumed and measured delays on ${list([...new Set(unproven.map((r) => r.bus))])} with datasheet limits before relying on a positive margin.`, unproven);
+  const guessed = rows.filter((r) => r.byEstimate && !r.analog);
   if (guessed.length) say(`Record frame priorities and transmit order on ${list([...new Set(guessed.map((r) => r.bus))])} before relying on a positive margin. The time on the bus is an estimate there.`);
   if (c?.newlyLate.length) out.push({ text: `The candidate would make ${plural(c.newlyLate.length, 'path')} late.`, rows: c.newlyLate });
   return out;
@@ -385,10 +465,16 @@ export function buildReport(input: ReportInput): { report: Report } | { problem:
   const results = receiverDelays(paths);
   const cmp = input.candidate && compare(p, input.candidate.ref, input.candidate.values, paths);
   const preview = cmp?.changed ? previewOf(p, input.candidate!.ref, input.candidate!.values) : undefined;
-  const after = cmp && preview ? new Map(receiverDelays(cmp.candidate.paths).map((r) => [refKey(refOf(r)), r])) : undefined;
-  const delays = delayRows(p, results);
+  // Worked out here and not taken from the shared results, because p can be a baseline.
+  const analogIn = (x: Project) => analogDelays(limitedPaths(analogPaths(x)));
+  const analog = analogIn(p);
+  const after = cmp && preview ? {
+    p: cmp.next,
+    results: new Map<string, ReceiverDelay | AnalogDelay>([...receiverDelays(cmp.candidate.paths).map((r) => [refKey(refOf(r)), r] as const), ...analogIn(cmp.next).map((r) => [analogKey(r), r] as const)]),
+  } : undefined;
+  const delays = delayRows(p, results, analog);
   const everyRow = allRows(p, delays, after);
-  const subscriptions = reconcile(p, results);
+  const subscriptions = reconcile(p, results, analog);
 
   // Then what the reader asked to see.
   const keysOf = (rows: DelayRow[]) => new Set(rows.map((r) => r.key));
@@ -413,17 +499,23 @@ export function buildReport(input: ReportInput): { report: Report } | { problem:
   const usedBuses = [...new Set([...rows.map((r) => r.bus), ...(preview?.loads.map((l) => l.bus) ?? [])])];
   const buses = usedBuses.map((name): BusRow => {
     const bus = busByName(p, name)!;
+    const basis = [...new Set(everyRow.filter((r) => r.bus === name).map((r) => r.busBasis))].join(' ') || 'No timed path.';
+    if (carriesChannels(bus)) return { bus: name, protocol: bus.protocol, over: false, basis };
     const load = busLoad(p, bus);
     return {
       bus: name, protocol: bus.protocol, loadPct: load.pct, ceilingPct: bus.loadLimitPct, over: load.over || load.pct >= 100, assumption: [load.understated && `${load.understated}, so the load is understated.`, loadAssumption(bus)].filter(Boolean).join(' ') || undefined,
-      basis: [...new Set(everyRow.filter((r) => r.bus === name).map((r) => r.busBasis))].join(' ') || 'No timed path.',
+      basis,
       ...(cmp && preview ? { candidatePct: busLoad(cmp.next, busByName(cmp.next, name)!).pct } : {}),
     };
   });
 
   let comparison: CandidateReport | undefined;
   if (preview) {
-    const touched = new Set(preview.affected.map((a) => refKey(a.ref)));
+    const touched = new Set([
+      ...preview.affected.map((a) => refKey(a.ref)),
+      // The sampling of an LRU also sets when it reads its analog inputs.
+      ...everyRow.filter((r) => r.analog && r.candidate && JSON.stringify(figuresOf(r)) !== JSON.stringify(figuresOf(r.candidate))).map((r) => r.id),
+    ]);
     const shown = new Set(rows.map((r) => r.id));
     const outside = everyRow.filter((r) => touched.has(r.id) && !shown.has(r.id));
     const newly = (r: Row) => !r.late && !!r.candidate?.late;
@@ -449,7 +541,7 @@ export function buildReport(input: ReportInput): { report: Report } | { problem:
     title: input.scope.kind === 'project' ? 'Latency report' : `Latency report: ${where.text}`,
     projectName: input.projectName?.trim() || 'Not named', snapshot, generated: stamp(input.now, input.timeZone), createdAt: input.now.toISOString(), tool: GENERATOR, scope: where.text,
     filters: filterText(input.filter),
-    breakdown: input.breakdown, ...headline(tally, omissions.length), evidence: evidence(tally), notices, total: everyRow.length, excluded: everyRow.length - rows.length, tally,
+    breakdown: input.breakdown, ...headline(tally, omissions.length, rows), evidence: evidence(tally), notices, total: everyRow.length, excluded: everyRow.length - rows.length, tally,
     subscriptions: { requested: subs.length, modelled: subs.length - omissions.length, uncovered: omissions.length, excluded: subscriptions.length - subs.length },
     receivers, rows, omissions, leftOutRoutes: subs.filter((s) => s.routesLeftOut.length),
     explanations: explain(rows, new Map(results.map((r) => [refKey(refOf(r)), r.path])), input.breakdown === 'every'),
@@ -487,10 +579,15 @@ export function partText(part: PartFigure, which: 'nominal' | 'worst'): string {
 
 /** The sum behind a delay, with a word in place of each part that is not known. An overloaded bus has none. */
 export function sumText(f: Figures, which: 'nominal' | 'worst'): string | undefined {
-  const { send, access, frame, receive, method } = f.parts;
+  const { send, access, frame, conversion, receive, method } = f.parts;
   const [total, known] = which === 'nominal' ? [f.nominalMs, f.knownNominalMs] : [f.worstMs, f.knownWorstMs];
-  if (known === undefined || 'none' in access || 'none' in frame) return undefined;
+  if (known === undefined) return undefined;
   const figure = (part: PartFigure, name: string) => ('none' in part ? `${name} (${part.none.toLowerCase()})` : `${part.atLeast ? 'at least ' : ''}${short(part[which])}`);
+  if (conversion) {
+    const parts = ([[send, 'update wait'], [conversion, 'conversion and filters'], [receive, 'receiver wait'], [method, 'reconstruction']] as const).filter(([part]) => !('none' in part && part.none === 'Not applicable'));
+    return `${parts.map(([part, name]) => figure(part, name)).join(' + ')} = ${total === undefined ? 'at least ' : ''}${short(total ?? known)} ms`;
+  }
+  if ('none' in access || 'none' in frame) return undefined;
   return `${figure(send, 'transmit wait')} + ${short(access[which] + frame[which])} + ${figure(receive, 'receiver wait')} + ${figure(method, 'reconstruction')} = ${total === undefined ? 'at least ' : ''}${short(total ?? known)} ms`;
 }
 

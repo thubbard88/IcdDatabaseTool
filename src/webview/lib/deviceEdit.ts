@@ -107,6 +107,13 @@ export function deviceUses(p: Project, id: string): DeviceUse[] {
     }
   }
   for (const l of p.discreteLinks) if (l.from === id || l.to === id) out.push({ text: `Discrete link ${l.bus} runs ${l.from === id ? `from it to ${l.to}` : `to it from ${l.from}`}. Deleting the link also frees its ports and pins`, screen: 'discretes', param: l.bus });
+  for (const r of p.realizations) for (const c of r.channels ?? []) {
+    const name = signalById(p, c.signalId)?.name ?? c.signalId;
+    // The channel ID leads Analog I/O to the channel itself.
+    const say = (does: string) => out.push({ text: `It ${does} ${name} on analog link ${r.bus} (${c.id})`, screen: 'analog', param: c.id });
+    if (c.source.device === id) say('drives');
+    if (c.receivers.some((e) => e.device === id)) say('reads');
+  }
   for (const b of p.buses) for (const [label, value] of b.settings) if (value.trim() === id) out.push({ text: `The settings of ${b.name} name it under ${label}`, screen: 'buses', param: b.name });
   return out;
 }

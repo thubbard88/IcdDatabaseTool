@@ -1,11 +1,6 @@
 import type { CompleteEntry } from './types';
 
-/**
- * One wire pair for each analog signal: channels, and no frames.
- *
- * Not registered yet. Until the Analog I/O screen is there, registering it would offer a port and accept a folder that
- * nothing can show. Add it to the list in index.ts together with that screen.
- */
+/** One wire pair for each analog signal: channels, and no frames. Their figures are worked out in lib/analog*.ts. */
 export const analog: CompleteEntry = {
   name: 'Analog',
   screen: 'analog',

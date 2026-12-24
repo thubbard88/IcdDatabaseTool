@@ -1,5 +1,6 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
-import { addressChange, addressProblem as problemOn, addressWords, frameId, payloadRule, valueOf } from './protocols';
+import { channelsOf } from './analogPolicy';
+import { addressChange, addressProblem as problemOn, addressWords, carriesChannels, frameId, payloadRule, valueOf } from './protocols';
 import { extendedBus } from './protocols/can';
 import { numberAddress } from './protocols/read';
 import { busByName, list, messageById, signalById } from './routing';
@@ -90,6 +91,9 @@ export function setFrameAddress(p: Project, id: string, text: string): Project {
   return setFrame(p, id, addressChange(busByName(p, r.bus), f, text));
 }
 
+/** Every signal a realization brings, in its frames or on its analog channels. */
+export const signalsOf = (p: Project, r: Realization): string[] => [...new Set([...r.frames.flatMap((f) => frameSignals(p, r, f).signalIds), ...channelsOf(p, r).map((c) => c.signalId)])];
+
 const hz = (n: number) => `${n} Hz`;
 
 /** One line describing a realization as it is now, so it cannot fall behind the data. */
@@ -97,6 +101,7 @@ export function realizationTitle(p: Project, r: Realization): string {
   if (r.example) return r.title;
   const bus = busByName(p, r.bus);
   const [f] = r.frames;
+  if (bus && carriesChannels(bus)) return `${r.bus} · ${r.channels?.length ?? 0} analog ${r.channels?.length === 1 ? 'channel' : 'channels'} · ${r.id}`;
   if (!f) return `${r.bus} · no frames · ${r.id}`;
   const { noun: what, isName } = addressWords(bus);
   if (isName) return `${r.bus} · ${what}${r.frames.length === 1 ? '' : 's'} ${r.frames.map((x) => frameLabel(bus, x) ?? '?').join(', ')} · ${r.id}`;

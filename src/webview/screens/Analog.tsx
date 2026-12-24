@@ -1,0 +1,188 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import type { ScreenProps } from '../App';
+import { AddAnalogLink } from '../components/analog/AddAnalogLink';
+import { AnalogTerms } from '../components/analog/AnalogDelayDetail';
+import '../components/analog/analog.css';
+import { BudgetPanel, FilterPanel, ReadingPanel, TransferPanel } from '../components/analog/AnalogPanels';
+import { ChannelTable } from '../components/analog/ChannelTable';
+import { FieldForm, FieldGroups, NotStated, type Editing } from '../components/analog/FieldGroups';
+import { ChipGroup, Level, Page, PageHead, Panel } from '../components/ui';
+import { endKind } from '../lib/analog';
+import { analogChains, analogChecks } from '../lib/analogChecks';
+import { analogDelay } from '../lib/analogDelay';
+import {
+  accuracyFixed, addAnalogLink, addChannel, addReceiver, channelFields, endFields, openReceivers, openSignals, receiverSide, removeAnalogLink, removeChannel, removeReceiver, setAccuracy, setAnalogField, type AnalogField,
+} from '../lib/analogEdit';
+import { setBusDraft } from '../lib/busEdit';
+import { channelsOf } from '../lib/analogPolicy';
+import { carriesChannels } from '../lib/protocols';
+import { Go, navigate } from '../lib/router';
+import { deviceById, messageById, plural, signalById } from '../lib/routing';
+import { useProject } from '../model/store';
+import type { AnalogChannel, Bus, Project, Realization } from '../model/types';
+
+const LEDE = 'Signals carried as a voltage or a current: how each value is scaled and converted, how far it can be wrong, how late it can be, and what a broken wire looks like.';
+
+/** Starts afresh for each link followed and each data folder opened. */
+export function Analog({ param, target }: ScreenProps) {
+  const { session } = useProject();
+  return <AnalogScreen key={JSON.stringify([session, param, target])} param={param} target={target} />;
+}
+
+interface Found {
+  bus?: Bus;
+  channel?: string;
+  /** What the address asked for that is not there. */
+  problem?: string;
+}
+
+/** What an address leads to. What it names and cannot be found is said, never replaced by something else. */
+export function resolveAnalog(p: Project, param: string | undefined, target: ScreenProps['target']): Found {
+  const links = p.buses.filter(carriesChannels);
+  const wanted = target?.channel ?? (param && !p.buses.some((b) => b.name === param) ? param : undefined);
+  if (wanted) {
+    const r = p.realizations.find((x) => x.channels?.some((c) => c.id === wanted));
+    const bus = links.find((b) => b.name === r?.bus);
+    if (!r) return { problem: `Channel ${wanted} is not in the project.` };
+    if (!bus) return { problem: `Channel ${wanted} is on ${r.bus}, which is not an analog link.` };
+    const receiver = target?.receiver;
+    const missing = receiver && !r.channels!.find((c) => c.id === wanted)!.receivers.some((e) => e.device === receiver);
+    return { bus, channel: wanted, ...(missing ? { problem: `${receiver} has no receiver end on ${wanted}.` } : {}) };
+  }
+  if (param) {
+    const bus = links.find((b) => b.name === param);
+    if (!bus) return { problem: `${param} is not an analog link.` };
+    const all = p.realizations.filter((r) => r.bus === bus.name).flatMap((r) => channelsOf(p, r));
+    return { bus, ...(all.length === 1 ? { channel: all[0].id } : {}) };
+  }
+  return {};
+}
+
+function AnalogScreen({ param, target }: ScreenProps) {
+  const { project: p, update } = useProject();
+  const links = p.buses.filter(carriesChannels);
+  const [picked, setPicked] = useState<{ bus?: string; channel?: string; field?: string; opens?: number }>();
+  const [adding, setAdding] = useState(false);
+  const [said, setSaid] = useState('');
+  const found = picked ? resolveAnalog(p, picked.bus, picked.channel ? { channel: picked.channel } : undefined) : resolveAnalog(p, param, target);
+  const { bus } = found;
+  const realizations = bus ? p.realizations.filter((r) => r.bus === bus.name) : [];
+  const realization = realizations.find((r) => channelsOf(p, r).some((c) => c.id === found.channel));
+  const channel = realization && channelsOf(p, realization).find((c) => c.id === found.channel);
+  /** With a field its form is opened, each time it is asked for. */
+  const pick = (name: string, id?: string, field?: string) => { setPicked((was) => ({ bus: name, channel: id, ...(field ? { field, opens: (was?.opens ?? 0) + 1 } : {}) })); setSaid(''); };
+  /** After a removal the address may name what has gone, so it is left behind. */
+  const leave = (name?: string) => { setPicked({ bus: name }); if (param || target) navigate('analog', name); };
+
+  return (
+    <Page>
+      <PageHead title="Analog I/O" lede={LEDE}>
+        <button type="button" className="btn primary" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add analog link</button>
+      </PageHead>
+      {adding && <AddAnalogLink project={p} onCancel={() => setAdding(false)} onCreate={(x) => { update((q) => addAnalogLink(q, x)); setAdding(false); pick(x.name.trim()); setSaid(`Added ${x.name.trim()} as a draft. Its electrical figures are not stated yet.`); }} />}
+      <p role="status" className="secondary" style={{ fontSize: 13, margin: 0 }}>{said}</p>
+      {found.problem && <p role="alert" className="callout warn">{found.problem} {found.channel ? 'The channel itself is shown.' : links.length ? 'Nothing was opened in its place. Choose a link.' : ''}</p>}
+      {links.length > 0 && (
+        <div className="cols">
+          <div className="an-links" role="group" aria-label="Analog links">
+            {links.map((b) => {
+              const n = p.realizations.filter((r) => r.bus === b.name).reduce((k, r) => k + channelsOf(p, r).length, 0);
+              return (
+                <button key={b.name} type="button" className="an-link" aria-pressed={b.name === bus?.name} onClick={() => pick(b.name)}>
+                  <strong>{b.name}</strong><span className="secondary" style={{ fontSize: 13 }}>{plural(n, 'channel')}{b.draft ? ', draft' : ''}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="an-main">
+            {!bus ? <Panel><p className="muted">Choose a link to see its channels.</p></Panel> : (
+              <Panel title={`Channels on ${bus.name}`} actions={<Go to="topology" param={bus.name}>Show on Topology</Go>}>
+                {realizations.length ? <ChannelTable project={p} realizations={realizations} selected={channel?.id} onPick={(id, field) => pick(bus.name, id, field)} /> : (
+                  <div className="row"><span className="muted">This link carries nothing.</span><button type="button" className="btn danger" onClick={() => { update((q) => removeAnalogLink(q, bus.name)); leave(); setSaid(`Removed ${bus.name}.`); }}>Remove link</button></div>
+                )}
+                {realizations.flatMap((r) => openSignals(p, r).map((s) => (
+                  <div key={r.id + s.id} className="row" style={{ marginTop: 10 }}><span className="warn">No channel carries {s.name}.</span><button type="button" className="btn" onClick={() => update((q) => addChannel(q, r.id, s.id))}>Add a channel for {s.name}</button></div>
+                )))}
+              </Panel>
+            )}
+            {bus && !channel && realizations.length > 0 && <Panel><p className="muted">Choose a channel to see its ends, errors and delay.</p></Panel>}
+            {bus && realization && channel && (
+              <ChannelDetail key={`${channel.id}/${picked?.opens ?? 0}`} project={p} bus={bus} realization={realization} channel={channel} receiver={picked ? undefined : target?.receiver} field={picked ? picked.field : target?.field} onRemoved={(text) => { leave(bus.name); setSaid(text); }} />
+            )}
+          </div>
+        </div>
+      )}
+    </Page>
+  );
+}
+
+const CLOSED = ['Filter', 'Faults', 'Errors'];
+const ACCURACY: AnalogField = { key: 'accuracy', label: 'Accuracy', help: 'Largest allowed error at the receiver, plus or minus.', parts: [{ name: '', label: 'Accuracy', type: 'number', min: 0, above: true }] };
+
+function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, field, onRemoved }: { project: Project; bus: Bus; realization: Realization; channel: AnalogChannel; receiver?: string; field?: string; onRemoved: (text: string) => void }) {
+  const { update } = useProject();
+  const signal = signalById(p, c.signalId);
+  const message = messageById(p, r.messageId);
+  const [open, setOpen] = useState<string | undefined>(field);
+  const [chosen, setChosen] = useState(receiver);
+  const editing: Editing = { open, onOpen: setOpen, onSet: (side, key, value) => update((q) => setAnalogField(q, c.id, side, key, value)) };
+  const end = c.receivers.find((x) => x.device === chosen) ?? c.receivers[0];
+  const ports = (device: string) => (deviceById(p, device)?.ports ?? []).filter((x) => x.bus === bus.name).map((x) => x.name);
+  const findings = useMemo(() => [...analogChecks(p).findings, ...analogChains(p)].filter((f) => f.id.slice(f.id.indexOf(':') + 1).split('/')[0] === c.id), [p, c.id]);
+  const free = openReceivers(p, r, c);
+  const result = end && analogDelay(p, { channel: c, realization: r, bus, message, signal }, end);
+  const unit = signal?.unit ? ` ${signal.unit}` : '';
+  const accuracy: ReactNode = !signal ? 'not known' : signal.accuracy === undefined ? <NotStated label="the accuracy of the signal" onClick={() => setOpen('accuracy')} /> : (
+    <>±{signal.accuracy}{unit} {accuracyFixed(p, signal.id) ? <Go to="signals" param={signal.id}>Open the signal</Go> : <button type="button" className="an-edit" onClick={() => setOpen('accuracy')}>Change</button>}</>
+  );
+
+  return (
+    <>
+      <Panel
+        title={signal?.name ?? c.signalId} note={<span className="mono">{c.id}</span>}
+        actions={<button type="button" className="btn danger" onClick={() => { update((q) => removeChannel(q, c.id)); onRemoved(`Removed ${c.id}. Undo brings it back.`); }}>Remove channel</button>}
+      >
+        <p className="secondary" style={{ marginBottom: 12, fontSize: 13 }}>
+          {signal ? <Go to="signals" param={signal.id}>Signal</Go> : <span className="error">Its signal is not in the project.</span>}{message && <> in <Go to="messages" param={message.id}>{message.name}</Go></>}. Select a value to change it.
+        </p>
+        {findings.length > 0 && <ul className="an-notes" aria-label="Findings" style={{ margin: '0 0 14px', listStyle: 'none', padding: 0 }}>{findings.map((f) => <li key={f.id}><Level level={f.level} /> {f.text}{f.actual && !f.text.includes(f.actual) ? ` ${f.actual}.` : ''}{f.expected ? ` Needs ${f.expected}.` : ''}</li>)}</ul>}
+        <div className="an-ends">
+          <div>
+            <h3>Source: <Go to="devices" param={c.source.device}>{c.source.device}</Go></h3><p className="muted">{endKind('source', c.source)}</p>
+            <FieldGroups side="source" name={c.source.device} node={c.source} groups={endFields('source', c, c.source, ports(c.source.device))} editing={editing} closed={CLOSED} />
+          </div>
+          <div>
+            <h3>Link: {bus.name}</h3><p className="muted">Between the ends</p>
+            <FieldGroups side="channel" name={c.id} node={c} groups={channelFields(c, signal?.unit ?? '')} editing={editing} />
+            <label style={{ display: 'flex', gap: 8, marginTop: 8, fontSize: 13 }}><input type="checkbox" checked={!!bus.draft} onChange={(e) => update((q) => setBusDraft(q, bus.name, e.target.checked))} /> Draft link</label>
+          </div>
+          {c.receivers.map((e) => (
+            <div key={e.device}>
+              <h3>Receiver: <Go to="devices" param={e.device}>{e.device}</Go></h3><p className="muted">{endKind('receiver', e)}</p>
+              <FieldGroups side={receiverSide(e.device)} name={e.device} node={e} groups={endFields('receiver', c, e, ports(e.device))} editing={editing} closed={CLOSED} />
+              <button type="button" className="btn danger" style={{ marginTop: 8 }} onClick={() => update((q) => removeReceiver(q, c.id, e.device))}>Remove {e.device} from this channel</button>
+            </div>
+          ))}
+        </div>
+        {free.map((device) => (
+          <div key={device} className="row" style={{ marginTop: 12 }}>
+            <span className="secondary">{device} subscribes to {message!.name} and is not on this channel.</span>
+            <button type="button" className="btn" onClick={() => update((q) => addReceiver(q, c.id, device, 'converter'))}>Add {device} with an A/D input</button>
+            <button type="button" className="btn" onClick={() => update((q) => addReceiver(q, c.id, device, 'direct'))}>Add {device} as an analog load</button>
+          </div>
+        ))}
+      </Panel>
+      {!end || !result ? <Panel><p className="warn">This channel has no receiver, so there is no error or delay to work out.</p></Panel> : (
+        <>
+          {c.receivers.length > 1 && <ChipGroup label="Receiver to work out" options={c.receivers.map((x) => x.device)} value={end.device} onChange={setChosen} />}
+          <TransferPanel c={c} r={end} signal={signal} onField={setOpen} />
+          <BudgetPanel c={c} r={end} signal={signal} onField={setOpen} accuracy={accuracy} />
+          {open === 'accuracy' && signal && <Panel><FieldForm field={ACCURACY} name={signal.name} value={signal.accuracy} onCancel={() => setOpen(undefined)} onApply={(v) => { update((q) => setAccuracy(q, signal.id, v as number | undefined)); setOpen(undefined); }} /></Panel>}
+          <Panel title={`Delay to ${end.device}`} actions={<Go to="timing">All paths on Timing</Go>}><AnalogTerms result={result} onField={setOpen} /></Panel>
+          <FilterPanel c={c} r={end} signal={signal} onField={setOpen} />
+          <ReadingPanel c={c} r={end} signal={signal} onField={setOpen} />
+        </>
+      )}
+    </>
+  );
+}

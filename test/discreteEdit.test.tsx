@@ -14,8 +14,10 @@ import { topology } from '../src/webview/lib/topology';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
+import { beforeAnalog } from './analogFixture';
 
-const p = sampleProject();
+/** The sample without its analog links, which use the last pins of J4 on FCC-A. */
+const p = beforeAnalog();
 
 /** A filled-in form between two LRUs, with pins on new connectors unless told otherwise. */
 function form(q: Project, from: string, to: string, x: Partial<DiscreteForm> = {}, ends: { from?: Partial<EndForm>; to?: Partial<EndForm> } = {}): DiscreteForm {
@@ -94,6 +96,16 @@ describe('pins', () => {
     const f = form(p, 'FCC-A', 'FCC-B', { link: NEW }, { from: { connector: 'J4', pin: '3' }, to: { newRef: 'J4', newType: '9-35', pin: '1' } });
     expect(formProblems(p, f)).toMatchObject({ 'from.pin': expect.stringMatching(/J4-3 is already used/), 'to.pin': expect.stringMatching(/J4-1 is already used/) });
     expect(saveDiscrete(p, f)).toBe(p);
+  });
+
+  it('taken by an analog link are not offered for a discrete, nor its LRUs disturbed', () => {
+    const s = sampleProject();
+    expect(freePins(s, end('FCC-A', 'J4'))).toEqual(['6']);
+    const q = saveDiscrete(s, form(s, 'FCC-A', 'PTA', {}, { from: { connector: 'J4', pin: '6' } }));
+    expect(q.buses.at(-1)).toMatchObject({ protocol: 'Discrete', id: 'ICD-BUS-0008' });
+    expect([pinOf(q, 'FCC-A', 'J4', '4'), pinOf(q, 'FCC-A', 'J4', '5')]).toEqual([pinOf(s, 'FCC-A', 'J4', '4'), pinOf(s, 'FCC-A', 'J4', '5')]);
+    expect(q.realizations).toBe(s.realizations);
+    expect(errors(q)).toEqual(errors(s));
   });
 
   it('of one connector never share a name', () => {
@@ -228,6 +240,13 @@ describe('deleting', () => {
     expect(errors(q)).toEqual(errors(p));
     const one = removeDiscrete(p, 'DISC-J4', 'ICD-DSC-0001');
     expect(removeDiscrete(one, 'DISC-J4', 'ICD-DSC-0002').discreteLinks).toEqual([]);
+  });
+
+  it('a link does not free its bus ID for the next one', () => {
+    const made = saveDiscrete(p, form(p, 'DCU', 'EICAS'));
+    const id = made.buses.at(-1)!.id;
+    const again = saveDiscrete(removeDiscrete(made, 'DISC-A'), form(p, 'DCU', 'EICAS'));
+    expect(again.buses.at(-1)!.id).not.toBe(id);
   });
 
   it('is refused while something else refers to the link, and says what', () => {

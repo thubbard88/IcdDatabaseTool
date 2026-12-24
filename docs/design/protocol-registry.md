@@ -2,7 +2,7 @@
 
 One record per protocol, and one place to ask it questions (issue #46). The code is in `src/webview/lib/protocols/`.
 
-The rest of the program asks the registry and never compares a protocol with a name. There are entries for CAN, CAN FD, ARINC 429, Ethernet, RS-422, FlexRay and Discrete. An entry for analog links is prepared in `analog.ts` and not registered, because the screen for them is not there yet.
+The rest of the program asks the registry and never compares a protocol with a name. There are entries for CAN, CAN FD, ARINC 429, Ethernet, RS-422, FlexRay, Discrete and Analog. An analog link carries channels and no frames, so most rules do not apply to it; its figures are worked out in `lib/analog*.ts`.
 
 ## Adding a protocol
 

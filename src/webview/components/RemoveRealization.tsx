@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { frameAddress, frameName } from '../lib/frames';
 import { remove, removalOf } from '../lib/removeRealization';
-import { busByName, list, plural } from '../lib/routing';
+import { busByName, list, plural, signalById } from '../lib/routing';
 import { useProject } from '../model/store';
 
 /** What is to be removed: a whole realization, or one of its frames. */
@@ -40,10 +40,11 @@ export function RemoveRealization({ asked, onRemoved, onCancel }: { asked: Remov
       <div id="msg-remove-text">
         {x.problem ? <p>{x.problem}</p> : (
           <ul>
-            <li>
+            {x.channels.length > 0 && <li>{plural(x.channels.length, 'analog channel')}, with every figure stated for {x.channels.length === 1 ? 'it' : 'them'}: {list(x.channels.map((c) => `${signalById(p, c.signalId)?.name ?? c.signalId} (${c.id})`))}</li>}
+            {frames.length > 0 && <li>
               {frame ? 'Frame' : plural(frames.length, 'frame')}:{' '}
               {list(frames.map((f) => `${nameOf(f)} (${[f.id, frameAddress(bus, f) ?? 'no ID on the bus'].join(', ')})`))}
-            </li>
+            </li>}
             {r.example && <li>It is only an example, so no receiver depends on it.</li>}
             {x.lose.length > 0 && <li><strong>{list(x.lose)} will no longer receive {message}.</strong></li>}
             {x.partly.map((d) => <li key={d.device}><strong>{d.device} will no longer receive {list(d.signals)}.</strong></li>)}
@@ -52,7 +53,7 @@ export function RemoveRealization({ asked, onRemoved, onCancel }: { asked: Remov
             {x.dropped.length > 0 && <li>No longer carried in {message} on any bus: {list(x.dropped)}.</li>}
             {x.unstated.length > 0 && <li>The data does not say which signals {list(x.unstated)} {x.unstated.length === 1 ? 'carries' : 'carry'}, so more may be lost than is listed here.</li>}
             {frame && r.note && <li>The note on {r.id} stays as written, so check that it still holds: “{r.note}”</li>}
-            <li>{frame ? 'The frame ID is' : `${r.id} and its frame ${frames.length === 1 ? 'ID are' : 'IDs are'}`} never used again.</li>
+            <li>{frame ? 'The frame ID is' : !frames.length && !x.channels.length ? `${r.id} is` : `${r.id} and its ${x.channels.length ? 'channel' : 'frame'} ${frames.length + x.channels.length === 1 ? 'ID are' : 'IDs are'}`} never used again.</li>
           </ul>
         )}
       </div>

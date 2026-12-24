@@ -38,6 +38,7 @@ To get a folder to look at, run `npm run sample-data -- <folder>` in this reposi
 | Bus | `ICD-BUS-0001` | **`name`**, such as `CAN-A` |
 | Realization | `ICD-PHY-0301` | `id` |
 | Frame | `ICD-PHY-0301-F1` | `id` |
+| Analog channel | `ICD-PHY-0308-A1` | `id` |
 | Device type | `ICD-LRU-0001` | `id` |
 | Device | its short name, such as `FCC-A` | `id` |
 | Subsystem | any text, such as `air` | `id` |
@@ -170,7 +171,7 @@ A field that is left out has not been defined. That is not the same as "not poss
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `id` | text, not empty | yes | Unique within the device type: `A429-TX2` |
-| `protocol` | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay` or `Discrete` | yes | What it can be wired to |
+| `protocol` | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay`, `Discrete` or `Analog` | yes | What it can be wired to |
 | `variant` | text | no | "CAN 2.0B" |
 | `direction` | `Transmit`, `Receive` or `Bidirectional` | no | Which way data can go |
 | `rates` | list of numbers | no | Bit rates it supports, in bit/s |
@@ -234,6 +235,7 @@ A list of signals. A signal is what a value means, whatever carries it.
 | `rateHz` | number | no | Slowest update rate that is acceptable. Above zero |
 | `onChange` | true or false | no | Sent when it changes, not at a rate |
 | `latencyMs` | number | no | Longest acceptable time from publisher to use by a receiver |
+| `accuracy` | number | no | Largest error allowed at a receiver, plus or minus, in the unit of the signal. Compared with the error budget of an analog channel |
 | `bandwidthHz` | number | no | Highest frequency in the signal that matters. Used for the error that sampling adds |
 | `enumValues` | list of [enum values](#enum-value) | no | For type `enum` |
 | `owner` | text | no | Who decides about it |
@@ -389,7 +391,7 @@ A list of buses and point-to-point links.
 |---|---|---|---|
 | `name` | text, not empty | yes | Short name, unique. Ports, realizations and discrete links refer to the bus by it |
 | `id` | text, not empty | yes | `ICD-BUS-0001` |
-| `protocol` | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay` or `Discrete` | yes | Any other name is refused |
+| `protocol` | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay`, `Discrete` or `Analog` | yes | Any other name is refused. An `Analog` bus is a link that carries voltages or currents: it has no `bitRate`, no `loadLimitPct` and no settings |
 | `kind` | text | yes | One line about it: "CAN, 500 kbit/s" |
 | `bitRate` | number | no | In bit/s. Load and timing use this one, not the text in `settings`. Keep the two in step |
 | `loadLimitPct` | number | no | Highest acceptable load, in percent |
@@ -475,7 +477,8 @@ A list. A realization puts one message on one bus, in one or more frames.
 | `title` | text | yes | One line about it |
 | `rateNote` | text | no | Remark about the rate |
 | `note` | text | no | Any other remark |
-| `frames` | list of [frames](#frame) | yes | What is sent |
+| `frames` | list of [frames](#frame) | yes | What is sent. Empty on an analog link |
+| `channels` | list of [analog channels](#analog-channel) | no | On an analog link, in place of frames: one for each signal of the message |
 | `unassignedLayout` | a [layout](#layout) | no | A layout from an older folder that could not be matched to a frame |
 
 ### Frame
@@ -552,6 +555,174 @@ The engineering value is the raw count × `scale` + `offset`.
 |---|---|---|---|
 | `from` | number | yes | First raw count |
 | `to` | number | yes | Last raw count, included |
+
+### Analog channel
+
+One signal on one pair of wires, from one source to one or more receivers. Electrical values are in V for a voltage and in mA for a current. A figure that is left out is not known, and whatever depends on it is reported as incomplete. It never counts as zero.
+
+```json
+{
+  "id": "ICD-PHY-0308-A1", "signalId": "ICD-SIG-0670", "quantity": "voltage",
+  "scaling": { "engLow": -30, "engHigh": 30, "elecLow": 0.5, "elecHigh": 4.5 },
+  "source": { "device": "SPT-L", "kind": "direct", "wiring": "differential", "impedanceOhm": { "value": 100, "basis": "datasheet" } },
+  "receivers": [
+    { "device": "DCU", "kind": "converter", "wiring": "differential", "converter": { "bits": 12, "coding": "unsigned" }, "range": { "low": 0, "high": 5 }, "sampleRateHz": 200 }
+  ]
+}
+```
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-PHY-0308-A1`. Never used again after the channel is removed |
+| `signalId` | text | yes | ID of the signal. One channel carries one signal, of type `float` or `uint` |
+| `description` | text | no | Plain text, with maths as in a signal |
+| `quantity` | `voltage` or `current` | yes | What carries the value, and so the unit of every electrical figure: V or mA |
+| `scaling` | object | no | Two points of the straight line between the value and the wire |
+| `scaling.engLow` | number | yes | First value, in the unit of the signal. Required inside `scaling`, as are the other three |
+| `scaling.engHigh` | number | yes | Second value |
+| `scaling.elecLow` | number | yes | What is on the wire at `engLow` |
+| `scaling.elecHigh` | number | yes | What is on the wire at `engHigh` |
+| `source` | an [analog source end](#analog-source-end) | yes | The end that drives the wires |
+| `receivers` | list of [analog receiver ends](#analog-receiver-end) | yes | The ends that read them |
+| `cable` | object | no | The cable between them |
+| `cable.description` | text | no | Type of cable |
+| `cable.resistanceOhm` | a [stated figure](#stated) | no | Resistance there and back |
+| `code` | object | no | How it appears in generated code |
+| `code.name` | text | no | Name to use in place of the one made from the signal |
+
+### Analog end
+
+What a source and a receiver have in common.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `device` | text | yes | ID of the device |
+| `port` | text | no | Name of its port on the link |
+| `description` | text | no | Plain text |
+| `kind` | `converter` or `direct` | yes | `converter` is a D/A output on a source and an A/D input on a receiver. `direct` has none: a transducer, or an analog load |
+| `converter` | an [analog converter](#analog-converter) | no | Bits and coding, for a `converter` |
+| `wiring` | `single-ended` or `differential` | yes | How it is wired. The same at every end |
+| `range` | object | no | Range at the connector pins |
+| `range.low` | number | yes | Low end. Required inside `range` |
+| `range.high` | number | yes | High end, above `low` |
+| `impedanceOhm` | a [stated figure](#stated) | no | Output impedance of a source, input impedance of a receiver |
+| `errors` | [analog errors](#analog-errors) | no | Terms of the error budget |
+| `filter` | an [analog filter](#analog-filter) | no | Reconstruction filter of a source, anti-alias filter of a receiver |
+| `pins` | object | no | Where it is wired |
+| `pins.connector` | text | yes | Reference of the connector on the device: `J4`. Required inside `pins` |
+| `pins.high` | text | yes | Pin of the signal wire. Required inside `pins` |
+| `pins.low` | text | no | Pin of the return wire |
+| `pins.shield` | text | no | Pin of the shield |
+| `responseMs` | a [delay](#stated-span) | no | Response of a `direct` end |
+
+### Analog source end
+
+The fields of an [analog end](#analog-end), and these.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `updateRateHz` | number | no | How often a D/A output is updated |
+| `transferMs` | a [delay](#stated-span) | no | From software to the converter |
+| `convertMs` | a [delay](#stated-span) | no | Conversion |
+| `settleMs` | a [delay](#stated-span) | no | Settling of the output |
+| `clamp` | true or false | no | The output is limited to the range of the signal |
+| `unpowered` | `zero` or `open` | no | What the pins do with the source unpowered |
+| `complianceV` | a [stated figure](#stated) | no | Largest voltage a current output can drive, in V |
+
+### Analog receiver end
+
+The fields of an [analog end](#analog-end), and these.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `sampleRateHz` | number | no | How often an A/D input samples |
+| `trigger` | `free-running` or `software` | no | `free-running` converts on its own schedule and is read later. `software` converts inside the cycle that uses the value |
+| `channelsInScan` | number | no | Channels that share the converter in one scan. 1 when it is not multiplexed |
+| `muxMs` | a [delay](#stated-span) | no | Settling of the multiplexer |
+| `acquireMs` | a [delay](#stated-span) | no | Acquisition |
+| `convertMs` | a [delay](#stated-span) | no | Conversion |
+| `transferMs` | a [delay](#stated-span) | no | From the converter to software |
+| `senseOhm` | a [stated figure](#stated) | no | Sense resistor of a current input |
+| `openInput` | `low`, `high` or `floating` | no | What the input reads with the wire open |
+| `invalidBelow` | number | no | The receiver declares the signal invalid below this |
+| `invalidAbove` | number | no | The same, above this |
+| `onInvalid` | text | no | What it does then |
+
+### Analog converter
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `bits` | number | yes | Whole number from 1 to 32 |
+| `coding` | `unsigned` or `twos-complement` | yes | What the codes mean |
+| `description` | text | no | Part number, or another remark |
+
+### Analog errors
+
+Static errors of one end. For a term that does not apply, enter 0 and say why in `ref`.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `offset` | an [error term](#error-term) | no | Offset |
+| `gain` | an [error term](#error-term) | no | Gain, at full scale |
+| `linearity` | an [error term](#error-term) | no | Integral non-linearity of a converter, linearity of a transducer |
+| `dnl` | an [error term](#error-term) | no | Differential non-linearity. Compared with 1 LSB, and not added up |
+| `reference` | an [error term](#error-term) | no | Reference, at full scale |
+| `noise` | an [error term](#error-term) | no | RMS |
+| `offsetDrift` | a [drift term](#drift-term) | no | Drift of the offset |
+| `gainDrift` | a [drift term](#drift-term) | no | Drift of the gain |
+| `referenceDrift` | a [drift term](#drift-term) | no | Drift of the reference |
+| `tempC` | object | no | Temperatures, in °C, that the drifts are worked out over |
+| `tempC.min` | number | yes | Lowest in use. Required inside `tempC`, as are the other two |
+| `tempC.max` | number | yes | Highest in use |
+| `tempC.statedAt` | number | yes | Temperature the other terms are stated at |
+| `enob` | a [stated figure](#stated) | no | Effective number of bits. Shown, and used in no check |
+
+### Analog filter
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `response` | `none`, `butterworth` or `other` | yes | A `butterworth` of order 1 is a single RC |
+| `order` | number | no | Order of the filter |
+| `cutoffHz` | a [stated figure](#stated) | no | Frequency at −3 dB, in Hz |
+| `delayMs` | a [delay](#stated-span) | no | Needed for every filter except `none` and a `butterworth` of order 1 |
+| `requiredRejectionDb` | a [stated figure](#stated) | no | Attenuation the project requires at the lowest frequency that aliases, in dB. The reason goes in `ref` |
+
+### Stated
+
+A figure and how it is known.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `value` | number | yes | The figure, in the unit of its field |
+| `basis` | `datasheet`, `measured` or `assumed` | yes | Only a `datasheet` figure can prove a limit. The others give an estimate |
+| `ref` | text | no | Document, test report or reason |
+
+### Stated span
+
+A delay in ms.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `nominal` | number | no | Usual delay. Taken to equal `worst` when it is left out |
+| `worst` | number | yes | Longest delay |
+| `basis` | `datasheet`, `measured` or `assumed` | yes | As in a [stated figure](#stated) |
+| `ref` | text | no | Document, test report or reason |
+
+### Error term
+
+A [stated figure](#stated) with a unit.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `unit` | `LSB`, `%FS`, `ppmFS` or `abs` | yes | FS is the range of the same end. `abs` is V or mA |
+
+### Drift term
+
+A [stated figure](#stated) with a unit per degree.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `unit` | `LSB/°C`, `ppmFS/°C` or `abs/°C` | yes | As in an error term, for each °C |
 
 ## `routing.json`
 
@@ -783,7 +954,7 @@ The number goes up when an extension that knows only the version before would mi
 - a stored value moves, is renamed, or changes its meaning, unit or type;
 - a new value has to be kept in step with others that the older extension can edit.
 
-It stays the same for an added value that can be ignored. `formatVersion` itself always stays where it is.
+It stays the same for an added value that can be ignored. It also stays the same for a new choice of an existing value, such as the protocol `Analog` and the `channels` of a realization on it: an extension that does not know the protocol reports it and does not open the folder, so it cannot do harm. `formatVersion` itself always stays where it is.
 
 Version 0.0.15 and earlier do not look at the number. They open the folder if its shape suits them, and drop `formatVersion` and every other top-level value they do not know when they save. A later form that must keep them out has to make a file they cannot read, for example by leaving out a value they require.
 

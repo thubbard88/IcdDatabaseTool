@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "baselineLabel": "Baseline 2.3 + working copy",
+  "baseline": "2.3",
+  "nextRelease": "2.4",
+  "approvals": [
+    "Systems approval",
+    "Flight control software approval",
+    "Air data supplier approval"
+  ],
+  "approvalRecords": [],
+  "commitDraft": "Replace [Static Air Temp] with a new 0.25 °C signal (ICD-SIG-0618); ICD-SIG-0614 is retired. The FCC gain schedule needs the finer resolution. Widens the CAN field by one bit, taken from spare.",
+  "removedIds": {}
+}

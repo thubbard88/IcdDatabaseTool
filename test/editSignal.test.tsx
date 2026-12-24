@@ -23,7 +23,7 @@ import type { Project, Signal } from '../src/webview/model/types';
 
 const CAS = 'ICD-SIG-0611';
 const SAT = 'ICD-SIG-0618';
-const NEW = 'ICD-SIG-0664';
+const NEW = 'ICD-SIG-0672';
 /** The sample with everything in it committed. */
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(p) }; };
 const sig = (p: Project, id: string) => p.signals.find((s) => s.id === id)!;
@@ -155,7 +155,7 @@ describe('replacing', () => {
     expect(attention).toMatch(/SRS-FCC-0457 in FCC-A was written against ICD-SIG-0611/);
     expect(attention).toMatch(/needs 5000 m\/s but the highest it can hold/);
     expect(attention).toMatch(/slower than the 100 Hz it needs/);
-    expect(attention).toMatch(/generated requirements get new numbers, with 0664 in place of 0611/);
+    expect(attention).toMatch(/generated requirements get new numbers, with 0672 in place of 0611/);
   });
 
   it('does not report what was wrong before, and says when an accepted warning opens again', () => {
@@ -280,7 +280,7 @@ describe('deleting', () => {
     press('Clear 1 software mapping');
     press('Confirm deletion');
     expect(sig(store.project, NEW)).toBeUndefined();
-    expect(nextSignalId(store.project)).toBe('ICD-SIG-0665');
+    expect(nextSignalId(store.project)).toBe('ICD-SIG-0673');
     expect(screen.getByRole('heading', { level: 1, name: 'Signal catalogue' })).toBeTruthy();
   });
 });

@@ -3,6 +3,7 @@ import {
   arrange, basis, clearFilters, delayRows, filterCounts, groupOrder, isFiltered, isOpen, setGroups, setSearch, signedFigure, sortBy, summarize, summaryParts, toggleGroup, toggleRow, verdict,
   type DelayGroup, type DelayRow, type GroupKey, type SortKey, type StatusFilter,
 } from '../../lib/delayView';
+import type { AnalogDelay } from '../../lib/analogDelay';
 import type { ReceiverDelay } from '../../lib/endToEndDelay';
 import { Go, type Target } from '../../lib/router';
 import { plural } from '../../lib/routing';
@@ -50,14 +51,14 @@ const COLUMNS: Column[] = [
 ];
 
 /** End-to-end delay of every signal to every receiving LRU, to search, group and open row by row. */
-export function ReceiverDelays({ delays }: { delays: ReceiverDelay[] }) {
+export function ReceiverDelays({ delays, analog }: { delays: ReceiverDelay[]; analog?: AnalogDelay[] }) {
   const { project } = useProject();
   const review = useReviewTarget();
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const [view, change] = useDelayView();
   const notePlace = useReturnPlace(root);
-  const rows = useMemo(() => delayRows(project, delays), [project, delays]);
+  const rows = useMemo(() => delayRows(project, delays, analog), [project, delays, analog]);
   // Typing stays quick with a long list: the box follows the keys and the list catches up.
   const search = useDeferredValue(view.search);
   const { status, estimated, group, sort, descending } = view;

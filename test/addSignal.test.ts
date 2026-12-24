@@ -28,7 +28,7 @@ describe('the signal', () => {
     expect(signalProblems(p, d)).toEqual([]);
     const s = signalOf(p, d)!;
     expect(valueCount(s)!.count).toBe(251);
-    expect(s).toMatchObject({ id: 'ICD-SIG-0664', min: 0, max: 25, rateHz: 20, latencyMs: 80, staleAfter: '150 ms', requirements: [{ id: 'AD-REQ-018', title: '' }] });
+    expect(s).toMatchObject({ id: 'ICD-SIG-0672', min: 0, max: 25, rateHz: 20, latencyMs: 80, staleAfter: '150 ms', requirements: [{ id: 'AD-REQ-018', title: '' }] });
     expect(signalOf(p, signal(d, { bandwidthHz: '' }))).not.toHaveProperty('bandwidthHz');
     expect(signalOf(p, signal(d, { bandwidthHz: '0' }))!.bandwidthHz).toBe(0);
     expect(signalProblems(p, signal(d, { bandwidthHz: '0' }))).toEqual([]);
@@ -67,7 +67,7 @@ describe('the signal', () => {
   it('never gives out an ID that was used before, even by a record since deleted', () => {
     const q: Project = { ...p, signals: p.signals.slice(0, 3), history: [{ rev: 'r1', message: '', changes: [{ path: ['signals', 'ICD-SIG-0900'], before: {} }] }] };
     expect(freshId(q, 'signals')).toBe('ICD-SIG-0901');
-    expect(freshId({ ...q, history: [] }, 'signals')).toBe('ICD-SIG-0664');
+    expect(freshId({ ...q, history: [] }, 'signals')).toBe('ICD-SIG-0672');
   });
 });
 
@@ -480,8 +480,8 @@ describe('apply', () => {
     const live = first.project;
     expect(applyDraft(live, p, d)).toMatchObject({ ok: false, why: 'changed' });
     const { draft, notes } = rebase(live, d);
-    expect([draft.ids.signal, draft.ids.message]).toEqual(['ICD-SIG-0665', 'ICD-MSG-0172']);
-    expect(draft.assignments['CAN-B'].realizationId).toBe('ICD-PHY-0309');
+    expect([draft.ids.signal, draft.ids.message]).toEqual(['ICD-SIG-0673', 'ICD-MSG-0172']);
+    expect(draft.assignments['CAN-B'].realizationId).toBe('ICD-PHY-0311');
     expect(notes).toHaveLength(3);
     expect(draft.signal).toEqual(d.signal);
     // Same name, message and frame ID as the one just applied: each is said, none is overwritten.

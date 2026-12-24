@@ -16,7 +16,7 @@ const setup = () => render(<ProjectProvider><Spy /><SaveBar /><Software param="F
 describe('Software screen', () => {
   it('shows coverage for FCC-A', () => {
     setup();
-    expect(screen.getByTestId('coverage-total').textContent).toBe('5 of 15');
+    expect(screen.getByTestId('coverage-total').textContent).toBe('5 of 16');
     expect(screen.getByTestId('cov-AirData_Status').textContent).toBe('3 / 6');
     expect(screen.getByTestId('cov-FCC_ModeCmd').textContent).toBe('2 / 2');
   });
@@ -26,10 +26,10 @@ describe('Software screen', () => {
     const input = screen.getByLabelText('Software variable for [Mach] in AirData_Status') as HTMLInputElement;
     expect(input.placeholder).toBe('Not mapped');
     fireEvent.change(input, { target: { value: 'adc_in.mach' } });
-    expect(screen.getByTestId('coverage-total').textContent).toBe('6 of 15');
+    expect(screen.getByTestId('coverage-total').textContent).toBe('6 of 16');
     expect(screen.getByTestId('cov-AirData_Status').textContent).toBe('4 / 6');
     fireEvent.change(screen.getByLabelText('Software variable for [Mach] in AirData_Status'), { target: { value: '' } });
-    expect(screen.getByTestId('coverage-total').textContent).toBe('5 of 15');
+    expect(screen.getByTestId('coverage-total').textContent).toBe('5 of 16');
   });
 
   const mach = () => screen.getByLabelText('Software variable for [Mach] in AirData_Status') as HTMLInputElement;
@@ -65,7 +65,7 @@ describe('Software screen', () => {
     fireEvent.click(button('Cancel'));
     expect(mach().value).toBe('');
     expect((screen.getByLabelText('Software variable for [Calibrated Airspeed] in AirData_Status') as HTMLInputElement).value).toBe('adc_in.cas_kt');
-    expect(screen.getByTestId('coverage-total').textContent).toBe('5 of 15');
+    expect(screen.getByTestId('coverage-total').textContent).toBe('5 of 16');
     expect(hasMach()).toBe(false);
     expect(button('Cancel').disabled).toBe(true);
   });

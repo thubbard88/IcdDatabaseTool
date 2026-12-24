@@ -1,4 +1,5 @@
 import type { Bus, Frame, Layout } from '../../model/types';
+import { analog } from './analog';
 import { arinc429 } from './arinc429';
 import { can } from './can';
 import { canFd } from './canFd';
@@ -21,7 +22,7 @@ export * from './types';
  */
 
 /** In the order they are offered. */
-const COMPLETE: CompleteEntry[] = [can, canFd, arinc429, ethernet, rs422, flexray, discrete];
+const COMPLETE: CompleteEntry[] = [can, canFd, arinc429, ethernet, rs422, flexray, discrete, analog];
 const entries = new Map<string, ProtocolEntry>(COMPLETE.map((e) => [e.name, e]));
 
 /** Adds a protocol, or replaces one, and returns the way back. */
@@ -115,6 +116,7 @@ function settingsFault(bus: BusView): string | undefined {
 
 /** Why load and timing cannot be worked out for a bus, or undefined when they can. Reads on as "..., so its load is not judged". */
 export function notAssessed(bus: BusView): string | undefined {
+  if (!carriesFrames(bus)) return `${bus.name} carries no frames`;
   const wire = rule(bus.protocol, 'wire');
   if (wire.status === 'unassessed') return wire.reason.replace(/\.$/, '');
   return settingsFault(bus) ?? (bus.bitRate ? valueOf(rule(bus.protocol, 'conflict'))?.(bus) : `${bus.name} has no bit rate`);
