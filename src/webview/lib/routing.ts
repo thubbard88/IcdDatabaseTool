@@ -57,6 +57,22 @@ export function carrierBuses(p: Project, messageId: string, device: string): str
 }
 
 export const publishersOf = (p: Project, m: Message) => p.devices.filter((d) => roleOf(p, m.id, d.id) === 'P').map((d) => d.id);
+/**
+ * Rule for every place that needs a publisher: text that only says who publishes names all of them, and anything that has
+ * to pick one asks for exactly one first. Nothing takes the first of several.
+ */
+export const severalPublishers = (p: Project, m: Message): string | undefined => {
+  const pubs = publishersOf(p, m);
+  return pubs.length > 1 ? `${m.name} has ${pubs.length} publishers, ${list(pubs)}. Keep exactly one in Routing first.` : undefined;
+};
+/**
+ * Who publishes a signal, for text with one subject for all of its messages. When one of them has several publishers,
+ * everyone is named. With one each, a signal that is passed on in another message is the business of the first.
+ */
+export function sourcesOf(p: Project, messages: Message[]): string[] {
+  const each = messages.map((m) => publishersOf(p, m));
+  return each.some((x) => x.length > 1) ? [...new Set(each.flat())] : each.find((x) => x.length) ?? [];
+}
 export const subscribersOf = (p: Project, m: Message) => p.devices.filter((d) => roleOf(p, m.id, d.id) === 'S').map((d) => d.id);
 
 /** Subscribers that receive the message over this particular bus. */
