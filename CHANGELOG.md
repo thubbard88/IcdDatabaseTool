@@ -2,6 +2,8 @@
 
 ## Not released yet
 
+- **Add message step by step**, on Messages, on a bus, on Routing and as **Add Message** in the Command Palette, makes a message with its signals, its publisher and receivers, and the frames that carry it on each bus. Choose signals from the catalogue, also ones that other messages carry, or define a new one on the way. It is laid out for you on as many frames as it needs, and every frame, position and encoding can be changed. **New message** is still there for a name alone.
+- A message can be applied before every receiver is reached, but only when you say so for each of them. It is then called a logical draft or an incomplete mapping, with the receivers and signals that are left, and never verified. The review also shows the payload left in each frame, the load of each bus, the delay at each receiver and whether the header has the frame.
 - **Add bus and connect**, on Buses and Topology, makes a bus step by step: its protocol and settings, the free ports on it, a drawing of what it connects with what is still open, and a review. A port that does not fit is listed with the reason. A port in use is never moved. The bus and its connections are one step for Undo. **Add bus or link** is still there for a bus alone.
 - A setting of the new bus that nobody knows can stay blank. It is stored as not set, and the workflow says which figures cannot be worked out. A bus without messages no longer shows its 0% load in green, because nothing was found to fit.
 - New signal and Add LRU can add a bus that is missing in the same way, and Add bus and connect can add an LRU. You come back to where you were, and everything is applied together.

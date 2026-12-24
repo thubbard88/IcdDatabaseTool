@@ -195,6 +195,13 @@ const STEP_OF: Record<string, StepId> = {
   reference: 1, interface: 2, 'lone-device': 2, overlap: 3, payload: 3, encoding: 3, address: 3, 'address-reused': 3, rate: 3, 'rate-faster': 3, membership: 3, 'not-carried': 3, 'bus-load': 3, latency: 3, 'specified-delay': 3, 'delay-unlimited': 3,
 };
 
+/** The paths of the message itself first. */
+function impactOn(before: Project, after: Project, id: string): DesignImpact {
+  const impact = designImpact(before, after);
+  const own = (x: DesignImpact['paths'][number]) => (x.after ?? x.before)!.path.realization.messageId === id;
+  return { ...impact, paths: [...impact.paths.filter(own), ...impact.paths.filter((x) => !own(x))] };
+}
+
 export function reviewMessage(base: Project, d: MessageDraft): MessageReview {
   const check = checkMessage(base, d);
   const mapped = mapMessage(d, check);
@@ -207,7 +214,7 @@ export function reviewMessage(base: Project, d: MessageDraft): MessageReview {
   return {
     ...effectOf(base, candidate, stepOf), candidate, check, mapping: mappingOf(candidate, d.id),
     // A bus defined in the draft is there before too, with nothing on it.
-    impact: designImpact(check.project, candidate),
+    impact: impactOn(check.project, candidate, d.id),
     frames: mapped.frames.map((f) => ({ ...f, header: headers.get(f.plan.id) })),
     blocking: ([1, 2, 3] as const).flatMap((step) => problems[step].map((problem) => ({ step, problem }))),
   };

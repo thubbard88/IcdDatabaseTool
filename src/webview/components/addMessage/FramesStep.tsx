@@ -21,14 +21,14 @@ const NEW = 'new';
 /** The value of a signal whose frame is gone. */
 const NONE = 'none';
 
-export function FramesStep({ draft, edit, problems, check, mapped, live }: StepProps & { check: RouteCheck; mapped: Mapped; live: Problem[] }) {
+export function FramesStep({ draft, edit, problems, check, mapped, live, tries }: StepProps & { check: RouteCheck; mapped: Mapped; live: Problem[]; tries: number }) {
   const open = check.routes.filter((r) => !r.chosen.length).map((r) => r.receiver);
   return (
     <div className="as-main">
       {!check.buses.length && <Panel title="No bus is chosen"><p style={{ fontSize: 13 }}>No receiver has a route, so there is nothing to lay out. The message can be applied as a logical draft: its signals and roles, without a frame.</p></Panel>}
       {check.buses.length > 0 && open.length > 0 && <p className="callout warn">{list(open)} {open.length === 1 ? 'has' : 'have'} no route. What is laid out here does not reach {open.length === 1 ? 'it' : 'them'}.</p>}
       {check.buses.map((bus) => draft.plans[bus] && (
-        <BusPlan key={bus} bus={busByName(check.project, bus)!} project={check.project} messageId={draft.id} plan={draft.plans[bus]} made={mapped.frames.filter((f) => f.bus === bus)} problems={live} shown={problems}
+        <BusPlan key={bus} bus={busByName(check.project, bus)!} project={check.project} messageId={draft.id} plan={draft.plans[bus]} made={mapped.frames.filter((f) => f.bus === bus)} problems={live} shown={problems} tries={tries}
           realizationId={() => newRealizationId(check.project, draft.plans)} onChange={(change) => edit((d) => ({ ...d, plans: { ...d.plans, [bus]: change(d.plans[bus]) } }))} />
       ))}
     </div>
@@ -44,11 +44,12 @@ interface BusProps {
   made: Made[];
   problems: Problem[];
   shown: Problem[];
+  tries: number;
   realizationId: () => string;
   onChange: (change: (p: Plan) => Plan) => void;
 }
 
-function BusPlan({ bus, project: p, messageId, plan, made, problems, shown, realizationId, onChange }: BusProps) {
+function BusPlan({ bus, project: p, messageId, plan, made, problems, shown, tries, realizationId, onChange }: BusProps) {
   const [selected, setSelected] = useState(plan.fields[0]?.signalId);
   const faulty = (id: string) => (x: Problem) => !!x.field?.startsWith(`${signalPrefix(bus.name, id)}-`);
   // The control that a problem is about has to be on the page before it can take the focus.
@@ -56,11 +57,11 @@ function BusPlan({ bus, project: p, messageId, plan, made, problems, shown, real
     const wrong = shown.find((x) => plan.fields.some((f) => faulty(f.signalId)(x)));
     const first = wrong && plan.fields.find((f) => faulty(f.signalId)(wrong));
     if (first) setSelected(first.signalId);
-  }, [shown]);
+  }, [tries]);
   const field = plan.fields.find((f) => f.signalId === selected) ?? plan.fields[0];
   const layoutOf = (id: string) => made.find((f) => f.plan.id === id)?.frame?.layout;
   const move = (signalId: string, to: string) => onChange((x) => {
-    const next = to === NEW ? addFrame(p, bus.name, x) : x;
+    const next = to === NEW ? addFrame(p, bus.name, x, signalId) : x;
     const id = to === NEW ? next.frames[next.frames.length - 1].id : to;
     return moveSignal(next, signalId, id, id ? layoutOf(id) : undefined, staysPut(p, bus.name, signalId));
   });

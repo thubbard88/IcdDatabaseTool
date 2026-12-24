@@ -115,6 +115,12 @@ describe('a link from the Command Palette', () => {
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).not.toBe('CAN-H');
   });
 
+  it('starts adding a message', () => {
+    show();
+    go('messages', 'add:message', { show: 'new' });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Name the message and choose its signals');
+  });
+
   it('starts adding a signal, and goes on with one that is not finished', () => {
     show();
     go('signals', 'add-signal', { show: 'new' });

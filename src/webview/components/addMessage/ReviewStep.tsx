@@ -64,7 +64,7 @@ export function ReviewStep({ draft, review: r, accepted, onAccept, onStep }: { d
             </div>
           </Panel>
         )}
-        {(impact.blocking.length > 0 || impact.cautions.length > 0) && <div className="callout warn"><strong>Look at this first</strong><ul className="as-list">{[...impact.blocking, ...impact.cautions].map((x) => <li key={x}>{x}</li>)}</ul></div>}
+        {(impact.blocking.length > 0 || impact.cautions.length > 0) && <div className="callout warn"><strong>Worth knowing about load and delay</strong><ul className="as-list">{[...impact.blocking, ...impact.cautions].map((x) => <li key={x}>{x}</li>)}</ul></div>}
         {r.frames.length > 0 && <><LoadsPanel impact={impact} /><PathsPanel impact={impact} /></>}
         <FindingsPanel review={r} accepted={accepted} onAccept={onAccept} onStep={onStep} />
       </div>

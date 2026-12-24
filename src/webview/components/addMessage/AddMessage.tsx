@@ -50,7 +50,7 @@ function Workflow({ session: s }: { session: MessageSession }) {
       apply={(live) => applyMessage(live === seen, base, draft, accepted)} made={() => ({ id: draft.id, edits: [] })}
       setup={setup && ['Complete a definition', 'Only what the route needs. The message draft is kept as it is.']} besides={draft.staged.length ? 'and everything staged in it' : undefined}
     >
-      {(shown, go) => {
+      {(shown, go, tries) => {
         const props = { base, draft, edit: messageGuide.edit, problems: shown };
         if (setup) {
           return (
@@ -61,7 +61,7 @@ function Workflow({ session: s }: { session: MessageSession }) {
         switch (step) {
           case 1: return <ContentStep {...props} staged={check.staged} />;
           case 2: return <RouteStep {...props} check={check} onSetup={(t) => messageGuide.patch({ setup: t })} />;
-          case 3: return <FramesStep {...props} check={check} mapped={mapped} live={problems[3]} />;
+          case 3: return <FramesStep {...props} check={check} mapped={mapped} live={problems[3]} tries={tries} />;
           case 4: return review && <ReviewStep draft={draft} review={review} accepted={accepted} onAccept={(x) => messageGuide.patch({ accepted: x })} onStep={go} />;
         }
       }}

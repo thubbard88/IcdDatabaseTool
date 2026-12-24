@@ -78,9 +78,10 @@ function byHand(p: Project, signalIds: string[], busName: string, plan: Plan): P
   return { ...plan, frames: [{ id, label: '', address: '', rateHz: rate ? String(rate) : '', payloadBytes: String(fixedBytes(bus) ?? at), byteOrder: '' }], fields };
 }
 
-/** Another frame, with the rate, size and order of the last one. */
-export function addFrame(p: Project, busName: string, plan: Plan): Plan {
-  const last = plan.frames[plan.frames.length - 1];
+/** Another frame, with the rate, size and order of the one that `signalId` is in, or else of the last one. */
+export function addFrame(p: Project, busName: string, plan: Plan, signalId?: string): Plan {
+  const from = plan.fields.find((f) => f.signalId === signalId)?.frameId;
+  const last = plan.frames.find((f) => f.id === from) ?? plan.frames[plan.frames.length - 1];
   const frame: PlanFrame = { id: freeFrameId(p, plan), label: '', address: '', rateHz: last?.rateHz ?? '', payloadBytes: last?.payloadBytes ?? String(fixedBytes(busByName(p, busName)) ?? 8), byteOrder: last?.byteOrder ?? '' };
   return { ...plan, frames: [...plan.frames, frame] };
 }
@@ -136,12 +137,13 @@ export function buildPlan(p: Project, asDraft: (signalId: string) => Draft, busN
   const problems: Problem[] = [];
   const frames: Made[] = [];
   let project = p;
-  for (const f of plan.frames) {
+  for (const [i, f] of plan.frames.entries()) {
+    const called = `frame ${i + 1}`;
     const made: Made = { bus: busName, plan: f, fields: new Map() };
     // Each signal is judged with those before it in the frame, so the last word on the frame counts them all.
     const own = new Map<string, Problem>();
     const inIt = plan.fields.filter((x) => x.frameId === f.id && signalById(p, x.signalId));
-    if (!inIt.length) own.set('frame', { field: frameField(busName, f.id, 'frame'), text: `Frame ${f.id} on ${busName} carries nothing. Move a signal into it, or remove it.` });
+    if (!inIt.length) own.set('frame', { field: frameField(busName, f.id, 'frame'), text: `${busName}, ${called}: It carries nothing. Move a signal into it, or remove it.` });
     for (const x of inIt) {
       const { signalId, frameId, basis, ...encoding } = x;
       const { id: _id, ...typed } = f;
@@ -151,7 +153,7 @@ export function buildPlan(p: Project, asDraft: (signalId: string) => Draft, busN
       for (const { field, text } of assignmentProblems(project, draft, a)) {
         const key = field?.slice(busName.length + 1) ?? 'frame';
         if (key === 'frameId') problems.push({ field: `${signalPrefix(busName, signalId)}-frameId`, text: `${name}: ${text}` });
-        else if (key in typed || key === 'frame') own.set(key, { field: frameField(busName, f.id, key), text: `${busName}, ${f.id}: ${text}` });
+        else if (key in typed || key === 'frame') own.set(key, { field: frameField(busName, f.id, key), text: `${busName}, ${called}: ${text}` });
         else problems.push({ field: `${signalPrefix(busName, signalId)}-${key}`, text: `${name} on ${busName}: ${text}` });
       }
       const built = buildAssignment(project, draft, a);

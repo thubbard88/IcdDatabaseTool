@@ -84,7 +84,8 @@ interface FrameProps<D, S extends number, H, X extends object> {
   setup?: [title: string, lede: string];
   /** "and everything staged in it", said when the draft is given up. */
   besides?: string;
-  children: (shown: Problem[], go: (to: S) => void) => ReactNode;
+  /** `tries` counts the times someone tried to go on and could not, for a step that shows one part at a time. */
+  children: (shown: Problem[], go: (to: S) => void, tries: number) => ReactNode;
 }
 
 export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, besides, children }: FrameProps<D, S, H, X>) {
@@ -100,6 +101,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
   const before = steps[steps.length - 2].id;
   const caller = callerOf(s);
   const [tried, setTried] = useState<S>();
+  const [tries, setTries] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const [refused, setRefused] = useState<string>();
   const applying = useRef(false);
@@ -122,6 +124,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
     const wrong = problems[step] ?? [];
     if (wrong.length) {
       setTried(step);
+      setTries((n) => n + 1);
       // The controls learn that they are invalid first.
       setTimeout(() => focusFirst(wrong));
       return;
@@ -199,7 +202,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
         </div>
       )}
 
-      {children(shown, go)}
+      {children(shown, go, tries)}
 
       {shown.length > 0 && !setup && (
         <div className="callout error" role="alert"><strong>{shown.length === 1 ? 'One thing to mend' : `${shown.length} things to mend`}</strong><ul className="as-list">{shown.map((x) => <li key={(x.field ?? '') + x.text}>{x.text}</li>)}</ul></div>
