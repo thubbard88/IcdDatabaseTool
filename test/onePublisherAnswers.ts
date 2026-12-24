@@ -25,14 +25,14 @@ import { inputFor } from './reportFixture';
  */
 
 const lines = (text: string) => text.split('\n');
-/** A new version of the tool is not a different answer. */
-const anyVersion = (text: string) => text.replace(/(ICD Workbench) \d+\.\d+\.\d+/, '$1');
 
 const header = (p: Project, bus: string) => { const h = generateHeader(p, bus, 'cpp', 'raw'); return headerBanner(h) + renderTemplate(defaultTemplate('cpp').text, { ...h.context }); };
 
 function report(p: Project) {
   const built = buildReport(inputFor(p, { breakdown: 'every' }));
   if ('problem' in built) throw new Error(built.problem);
+  // The report names the version that made it, which is another one with every release.
+  const anyVersion = (text: string) => text.replace(/(ICD Workbench) \d+\.\d+\.\d+/g, '$1 x.y.z');
   return { csv: lines(reportCsv(built.report)).map(anyVersion), pdf: readPdf(reportPdf(built.report)).texts.map((t) => anyVersion(t.text)) };
 }
 
