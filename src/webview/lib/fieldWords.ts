@@ -89,6 +89,7 @@ const port = { id: 'Port ID', name: 'Port', bus: 'Bus', portId: 'Port of the typ
 const head = {
   id: 'ID', label: 'Label', state: { label: 'State', choices: { working: 'Working', released: 'Released' } },
   released: { label: 'Release', parts: { by: 'Released by', date: 'Date', checksum: 'Checksum' } }, basedOn: 'Made from',
+  origin: { label: 'Came from', parts: { id: 'ID in the library', label: 'Label there', supplier: 'Supplier', source: 'Source document', hash: 'Hash of the package' } },
 } as const;
 const level = { Ground: 'Ground', Open: 'Open' } as const;
 
@@ -99,7 +100,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
     id: 'ID', name: 'Name', description: 'Description', type: { label: 'Type', choices: { float: 'Float', uint: 'Unsigned integer', bool: 'Boolean', enum: 'Enumeration' } }, unit: 'Unit', range: 'Functional range', resolution: 'Resolution', min: 'Minimum', max: 'Maximum',
     accuracy: 'Accuracy, plus or minus', rateHz: ['Update rate', 'Hz'], onChange: 'Sent on change', latencyMs: ['Specified delay', 'ms'], endToEndMs: ['End-to-end limit', 'ms'], bandwidthHz: ['Bandwidth', 'Hz'], maxRate: ['Fastest change', 'per second'],
     enumValues: { label: 'Enumeration values', one: 'Value', parts: { value: 'Raw value', name: 'Name', meaning: 'Meaning', reserved: 'Reserved' } },
-    owner: 'Owner', validWhen: 'Valid when', staleAfter: 'Stale after', valueOnLoss: 'Value on loss', positiveDirection: 'Positive direction', requirements, retiredBy: 'Replaced by', replaces: 'Replaces',
+    owner: 'Owner', validWhen: 'Valid when', staleAfter: 'Stale after', valueOnLoss: 'Value on loss', positiveDirection: 'Positive direction', requirements, retiredBy: 'Replaced by', replaces: 'Replaces', libraryIds: 'IDs in libraries',
   },
   subsystems: { id: 'ID', name: 'Name', collapsed: 'Folded in the project tree' },
   definitions: {
@@ -175,7 +176,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
     error: { label: 'Error factor', plain: true, parts: { order: 'Error grows with', nominal: 'Error factor, average', worst: 'Error factor, largest' } }, custom: 'Added by this project',
   },
   deviceTypes: {
-    id: 'ID', name: 'Name', manufacturer: 'Manufacturer', partNumber: 'Part number', revision: 'Revision',
+    id: 'ID', name: 'Name', manufacturer: 'Manufacturer', partNumber: 'Part number', revision: 'Revision', libraryIds: 'IDs in libraries',
     ports: {
       label: 'Ports', one: 'Port',
       parts: { id: 'Port ID', protocol: 'Protocol', variant: 'Variant', direction: { label: 'Direction', choices: asTheyAre('Transmit', 'Receive', 'Bidirectional') }, rates: ['Supported rates', 'bit/s'], electrical: 'Electrical', connectorPins: 'Connector pins', capacity: 'Most messages', resource: 'Shared resource' },

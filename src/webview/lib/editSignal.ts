@@ -186,7 +186,7 @@ export function replaceSignal(p: Project, id: string, form: SignalForm, given?: 
   if (replaceProblem(p, id, form)) return p;
   const old = signalById(p, id)!;
   const fresh = given ?? nextSignalId(p);
-  const { replaces: _earlier, retiredBy: _none, ...next } = changed(p, old, form);
+  const { replaces: _earlier, retiredBy: _none, libraryIds: _library, ...next } = changed(p, old, form);
   const q = redirected(p, id, fresh);
   return { ...q, signals: [...q.signals.map((s) => (s === old ? { ...old, retiredBy: fresh } : s)), { ...next, id: fresh, replaces: id }] };
 }

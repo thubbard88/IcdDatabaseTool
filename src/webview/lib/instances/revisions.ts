@@ -7,7 +7,7 @@ import { definitionRevision, interfaceRevision, setHere } from './values';
 /** The edits of shared records: definitions, interfaces and their revisions. */
 
 const contentOf = <T extends RevisionHead>(r: T): Omit<T, keyof RevisionHead> => {
-  const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, ...content } = structuredClone(r);
+  const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, origin: _origin, ...content } = structuredClone(r);
   return content;
 };
 const missing = (id: string) => [`There is no revision ${id}.`];

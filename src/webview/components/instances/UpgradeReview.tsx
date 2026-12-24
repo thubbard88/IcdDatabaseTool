@@ -6,6 +6,7 @@ import type { InstanceView } from '../../lib/instances/view';
 import { plural } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';
 import { projectWith } from '../../lib/editRecords';
+import { AffectedBy } from '../library/AffectedBy';
 import { partsOf, ReviewEnd, ReviewParts, useReviewBox } from './ReviewParts';
 import './installation.css';
 
@@ -74,6 +75,7 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
         </fieldset>
       )}
       {trial && <ReviewParts parts={trial.parts} picks={picks} onPicks={setPicks} />}
+      {trial && !trial.problems.length && <AffectedBy before={design} after={trial.design} title="What else this affects" />}
       <ReviewEnd
         trial={trial} outcome={outcome} failed={failed} stays="Wiring, sources that still fit and values set here stay, unless you chose otherwise above."
         apply={chosen.length === 1 ? `Upgrade ${deviceName(design, chosen[0])}` : `Upgrade ${plural(chosen.length, 'LRU')}`} onApply={apply} onCancel={onCancel}

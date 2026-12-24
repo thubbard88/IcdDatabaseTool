@@ -8,6 +8,19 @@ import type { Design, Device, Frame, Message, Port, Realization, Requirement, So
  * it. The records are in stored form: devices and buses are referred to by ID.
  */
 
+/** Where a revision that came with a library package is from. See docs/design/supplier-libraries.md. */
+export interface Origin {
+  /** Its ID in every package: "example-avionics-482137/ICD-IFC-0001-R2". */
+  id: string;
+  /** Its label there. The project may already have had one of its own. */
+  label: string;
+  supplier: string;
+  /** The supplier's document: "ICD-500 rev C". */
+  source?: string;
+  /** Hash of the package that brought it. */
+  hash: string;
+}
+
 export type RevisionState = 'working' | 'released';
 
 /** What revisions of interfaces and of message definitions have in common. */
@@ -21,6 +34,8 @@ export interface RevisionHead {
   released?: { by: string; date: string; checksum: string };
   /** The revision it was copied from. */
   basedOn?: string;
+  /** Set once, by the import that adds it, and covered by the checksum. A revision made from it in the project has none. */
+  origin?: Origin;
 }
 
 /** What an installation may set for itself, where its interface says so. */
@@ -181,7 +196,7 @@ export type Records = Pick<InstanceDesign, 'definitions' | 'interfaces' | 'messa
 export type MessageContent = Omit<Message, 'id'>;
 
 /** The kinds of record that need a new ID. `within` is the record that a part belongs to. */
-export type NewIdKind = 'device' | 'deviceType' | 'message' | 'realization' | 'definition' | 'interface' | 'revision' | 'output' | 'input' | 'encoding' | 'encodingFrame' | 'frame';
+export type NewIdKind = 'signal' | 'device' | 'deviceType' | 'message' | 'realization' | 'definition' | 'interface' | 'revision' | 'output' | 'input' | 'encoding' | 'encodingFrame' | 'frame';
 /** Gives an ID that was never used. How it is made is not decided here. */
 export type NewId = (kind: NewIdKind, within?: string) => string;
 

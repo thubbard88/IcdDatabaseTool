@@ -16,7 +16,7 @@ type Owner = { id: string; revisions: AnyRevision[] };
 const KINDS = ['definitions', 'interfaces'] as const;
 const ownersOf = (d: Shared, kind: (typeof KINDS)[number]) => d[kind] as Owner[];
 const find = (d: Shared, kind: (typeof KINDS)[number], owner: string, id: string) => ownersOf(d, kind).find((x) => x.id === owner)?.revisions.find((r) => r.id === id);
-const content = ({ id: _i, label: _l, state: _s, released: _r, basedOn: _b, ...x }: AnyRevision) => canonical(x);
+const content = ({ id: _i, label: _l, state: _s, released: _r, basedOn: _b, origin: _from, ...x }: AnyRevision) => canonical(x);
 const called = (r: AnyRevision) => `${r.name} ${r.label}`;
 
 export interface Beside {
