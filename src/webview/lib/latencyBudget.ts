@@ -103,9 +103,9 @@ export function budgetOf(p: Project, r: ReceiverDelay): Contribution[] {
     },
     method: {
       source: 'Receiver configuration',
-      equation: 'k × max(Tf, Tr)',
+      equation: 'k × (Tf + Tr)',
       worked: steps.get('Reconstruction')!,
-      assumption: 'k is the delay coefficient of the sampling method, in samples. A method that holds the last value adds nothing.',
+      assumption: 'k is the delay coefficient of the sampling method, in samples. The two LRUs are not synchronised, so two values it uses can be Tf + Tr apart at slowest, and are the larger of the two apart on average. A method that holds the last value adds nothing.',
       inputs: [
         { label: 'Sampling method', value: s.methodMs && k ? `${methodLabel(s.choice)}, k = ${coefficient(k.worst)} at slowest` : undefined, none: methodWrong ? 'Invalid input' : methodLabel(s.choice), source: methodWrong ? 'Sampling methods of the project' : `Sampling of ${receiver}`, edit: methodWrong ? { to: 'timing', param: signal.id, target: { ...at, tab: 'sampling' }, label: 'Correct the sampling method' } : onReceiver },
         ...(k?.worst === 0 ? [] : [frameRate, receiverRate]),

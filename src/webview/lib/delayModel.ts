@@ -36,7 +36,7 @@ export const TERMS = {
   },
   method: {
     label: 'Reconstruction delay',
-    definition: 'What the sampling method adds before the rebuilt value is available, in ms: its delay coefficient in samples, times the larger of Tf and Tr, where Tf = 1000 / frame rate. It is zero for zero-order hold.',
+    definition: 'What the sampling method adds before the rebuilt value is available, in ms: its delay coefficient in samples, times the time between two values the receiver uses. With Tf = 1000 / frame rate, that is up to Tf + Tr, because the two LRUs are not synchronised, and the larger of the two on average. It is zero for zero-order hold.',
     input: { screen: 'devices', label: 'Receiver sampling' },
   },
   margin: {
@@ -51,7 +51,7 @@ export const TERMS = {
   },
   worstError: {
     label: 'Largest value error',
-    definition: 'The most that value can be off. Between two samples 10 ms apart, an airspeed that changes by at most 10 kt/s can move by up to 0.1 kt, so a receiver that holds the last value is off by up to 0.1 kt. It is never shown as more than the range of the signal.',
+    definition: 'The most that value can be off because of sampling. A receiver that reads every 10 ms can hold a value from a frame sent every 10 ms for up to 20 ms, because the two are not synchronised. An airspeed that changes by at most 10 kt/s moves by up to 0.2 kt in that time. How far the signal moves while the value travels is not in it. It is never shown as more than the range of the signal.',
     input: { screen: 'signals', label: 'Fastest change' },
   },
 } satisfies Record<string, Term>;
@@ -87,7 +87,7 @@ export function delaySteps(r: ReceiverDelay): Step[] {
     ['Receiver period', tr === undefined ? (s.rateInvalid ? 'Invalid input' : 'Not configured') : `1000 / ${s.rateHz} Hz = ${plain(tr)} ms`],
     ['Reconstruction', k === undefined ? `${s.choice.method ? 'Invalid input, ' : ''}${methodLabel(s.choice)}`
       : k === 0 ? `0 ms, ${methodLabel(s.choice)}`
-        : `${coefficient(k)} × ${tr === undefined ? `at least ${plain(s.spacingMs)}` : `max(${plain(path.periodMs)}, ${plain(tr)})`} = ${tr === undefined ? 'at least ' : ''}${plain(s.methodMs!.worst)} ms, ${methodLabel(s.choice)}`],
+        : `${coefficient(k)} × ${tr === undefined ? `at least ${plain(s.spacingMs.worst)}` : `(${plain(path.periodMs)} + ${plain(tr)})`} = ${tr === undefined ? 'at least ' : ''}${plain(s.methodMs!.worst)} ms, ${methodLabel(s.choice)}`],
   ];
   if (!r.knownMs) return [...steps, ['End-to-end delay', 'No finite delay']];
   const sum = [orBlank(d, 'specified delay'), plain(r.accessMs!.worst), plain(r.frameMs), orBlank(tr, 'receiver period'), orBlank(s.methodMs?.worst, 'reconstruction')].join(' + ');
@@ -116,7 +116,7 @@ export interface ErrorBasis {
 }
 
 export const errorBasis = (r: ReceiverDelay): ErrorBasis | undefined =>
-  (r.error && r.sampling.choice.method ? { signal: r.path.signal, method: r.sampling.choice.method, spacingMs: r.sampling.spacingMs, error: r.error, provisional: r.errorProvisional } : undefined);
+  (r.error && r.sampling.choice.method ? { signal: r.path.signal, method: r.sampling.choice.method, spacingMs: r.sampling.spacingMs.worst, error: r.error, provisional: r.errorProvisional } : undefined);
 
 const withUnit = (n: number, unit: string | undefined) => `${coefficient(n)}${unit ? ` ${unit}` : ''}`;
 const fastest = (s: Signal) => `${coefficient(s.maxRate!)} ${perSecond(s.unit)}`;
@@ -126,7 +126,7 @@ export function errorText({ signal: s, method, spacingMs, error, provisional }: 
   const range = spanOf(s);
   const move = (s.maxRate! * spacingMs) / 1000;
   const most = range !== undefined && move > range ? `${withUnit(range, s.unit)}, its whole range,` : withUnit(move, s.unit);
-  return `Between two samples ${coefficient(spacingMs)} ms apart, ${s.name} can move by up to ${most} at ${fastest(s)}. `
+  return `Between two samples up to ${coefficient(spacingMs)} ms apart, ${s.name} can move by up to ${most} at ${fastest(s)}. `
     + `With ${method.label}, the value used is off by up to ${withUnit(error.worst, s.unit)}, and by ${withUnit(error.nominal, s.unit)} on average while it changes that fast.`
     + (provisional ? ' The receiver rate is not set, so only the frame rate is counted and the error may be larger.' : '');
 }
@@ -149,7 +149,7 @@ export function errorSteps(r: ReceiverDelay): Step[] {
   };
   return [
     ['Fastest change S', fastest(s)],
-    ['Time between samples Δ', tr === undefined ? `${delta} s, the frame period. The receiver rate is not configured, so it may be longer` : `${delta} s, the longer of ${plain(r.path.periodMs)} ms between frames and ${plain(tr)} ms between readings`],
+    ['Longest time between samples Δ', tr === undefined ? `${delta} s, the frame period. The receiver rate is not configured, so it may be longer` : `${delta} s, ${plain(r.path.periodMs)} ms between frames + ${plain(tr)} ms between readings, which are not in step`],
     ...(bend ? [
       ['Bandwidth f', `${f} Hz`],
       ['Sharpest bend b', bend.by === 'rate' ? `2π × f × S = 2π × ${f} × ${coefficient(s.maxRate!)} = ${coefficient(bend.value)} ${perSecond(s.unit)} in a second`
