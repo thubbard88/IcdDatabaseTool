@@ -4,12 +4,14 @@ import type { AnyRevision } from '../../lib/instances/edit';
 import { ownValue, sampleOf } from '../../lib/instances/sharedEdit';
 import type { DefinitionRevision, FrameAssignment, InstanceDesign, MessageDefinition, PublishedMessage, Transmission } from '../../lib/instances/types';
 import { configurable, deviceName, deviceOf, effectiveFrame, notPermitted } from '../../lib/instances/values';
+import { byInterface } from '../../lib/instances/move';
 import type { InstanceView } from '../../lib/instances/view';
 import { Go } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { Panel } from '../ui';
 import { DefinitionForm } from './DefinitionForm';
 import { InstallationValues } from './InstallationValues';
+import { MoveReview } from './MoveReview';
 import { Revisions, RevisionState } from './Revisions';
 import { ValueFrom } from './ValueFrom';
 import './instances.css';
@@ -17,25 +19,32 @@ import './instances.css';
 const nameOf = (d: InstanceDesign, m: PublishedMessage) => (m.publisher ? deviceName(d, m.publisher) : m.id);
 
 /** A message that several LRUs send: its revisions, who sends it and how, and what they share. */
-export function DefinitionPage({ view, definition, messageId, onInstance, onGone }: {
+export function DefinitionPage({ view, definition, messageId, revisionId, onRevision, onInstance, onGone }: {
   view: InstanceView;
   definition: MessageDefinition;
   /** The instance that was asked for. Its revision is shown first. */
   messageId?: string;
+  /** The revision on show, when the caller keeps it. */
+  revisionId?: string;
+  onRevision?: (id: string) => void;
   onInstance?: (messageId: string) => void;
   onGone?: () => void;
 }) {
   const d = view.design;
   const { revisions } = definition;
   const [picked, setPicked] = useState<string>();
-  const [open, setOpen] = useState<{ what: 'all' | 'one'; id: string }>();
+  const [open, setOpen] = useState<{ what: 'all' | 'one' | 'move'; id: string }>();
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
   const asked = d.messages.find((m) => m.id === messageId)?.definition;
-  const r = revisions.find((x) => x.id === picked) ?? revisions.find((x) => x.id === asked) ?? revisions[revisions.length - 1];
+  const r = revisions.find((x) => x.id === (onRevision ? revisionId : picked)) ?? revisions.find((x) => x.id === asked) ?? revisions[revisions.length - 1];
   if (!r) return null;
   const installed = d.messages.filter((m) => m.definition === r.id);
-  const select = (id: string) => { setPicked(id); setOpen(undefined); setSaid(''); };
+  const all = d.messages.filter((m) => revisions.some((x) => x.id === m.definition));
+  const held = installed.filter((m) => byInterface(d, m));
+  // The revision on show if somebody can still move there, and otherwise the newest.
+  const moveTo = all.some((m) => !byInterface(d, m) && m.definition !== r.id) ? r.id : revisions[revisions.length - 1].id;
+  const select = (id: string) => { if (id !== r.id) (onRevision ?? setPicked)(id); setOpen(undefined); setSaid(''); };
   const uses = (x: AnyRevision) => {
     const who = d.messages.filter((m) => m.definition === x.id).map((m) => nameOf(d, m));
     const interfaces = d.interfaces.flatMap((i) => i.revisions).filter((i) => i.outputs.some((o) => o.definition === x.id) || i.inputs.some((y) => y.accepts.includes(x.id))).map((i) => `${i.name} ${i.label}`);
@@ -62,7 +71,12 @@ export function DefinitionPage({ view, definition, messageId, onInstance, onGone
           ? <DefinitionForm key={r.id} view={view} revision={r} installations={installed.length} onClose={() => setOpen(undefined)} onDone={(text) => { setOpen(undefined); setSaid(text); line.current?.focus(); }} />
           : <Content d={d} revision={r} />}
       </Panel>
-      <Panel title="Sent by" note={plural(installed.length, 'installation')}>
+      <Panel
+        title="Sent by" note={plural(installed.length, 'installation')}
+        actions={revisions.length > 1 && all.some((m) => !byInterface(d, m)) && <button type="button" className="btn" aria-expanded={open?.what === 'move'} onClick={() => { setSaid(''); setOpen(open?.what === 'move' ? undefined : { what: 'move', id: r.id }); }}>Move to another revision</button>}
+      >
+        {open?.what === 'move' && <MoveReview view={view} definition={definition} to={moveTo} onCancel={() => setOpen(undefined)} onDone={(text, id) => { select(id); setOpen(undefined); setSaid(text); line.current?.focus(); }} />}
+        {revisions.length > 1 && held.length > 0 && <p className="muted">{list(held.map((m) => nameOf(d, m)))} {held.length === 1 ? 'has' : 'have'} the revision that {held.length === 1 ? 'its interface says. Upgrade it' : 'their interfaces say. Upgrade them'} on <Go to="devices">Devices</Go>.</p>}
         {!installed.length ? <p className="muted">No LRU sends this revision.</p> : (
           <Installations d={d} revision={r} installed={installed} selected={messageId} open={open?.what === 'one' ? open.id : undefined} onInstance={onInstance} onSet={(id) => { setSaid(''); setOpen(open?.what === 'one' && open.id === id ? undefined : { what: 'one', id }); }} />
         )}
@@ -142,7 +156,7 @@ function Installations({ d, revision, installed, selected, open, onInstance, onS
                   {i === 0 && (
                     <th scope="row" rowSpan={rows}>
                       {m.publisher ? <Go to="devices" param={nameOf(d, m)}>{nameOf(d, m)}</Go> : <span className="error">{m.publishersToSettle?.length ? 'Several publishers' : 'No publisher'}</span>}
-                      <div>{onInstance ? <button type="button" className="btn mono" onClick={() => onInstance(m.id)}>{m.id}</button> : <span className="mono muted">{m.id}</span>}</div>
+                      <div>{onInstance ? <button type="button" className="btn mono" title="Its signals and frames, below" onClick={() => onInstance(m.id)}>Open {m.id}</button> : <span className="mono muted">{m.id}</span>}</div>
                     </th>
                   )}
                   {at ? (

@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react';
 import { changeMany, manyAttention, SHARED, type SharedKey } from '../../lib/editSignals';
 import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
+import { useEdit } from '../instances/SharedGate';
 import type { Message, Signal } from '../../model/types';
 
 /** Sets one needed value on several signals of a message, as one edit. */
 export function ChangeMany({ message, signals, onClose, onDone }: { message: Message; signals: Signal[]; onClose: () => void; onDone: (text: string) => void }) {
-  const { project: p, update } = useProject();
+  const { project: p } = useProject();
+  const edit = useEdit();
   const [key, setKey] = useState<SharedKey>('rateHz');
   const [value, setValue] = useState('');
   const [off, setOff] = useState<string[]>([]);
@@ -26,8 +28,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
         e.preventDefault();
         if (change.problem || !doing.length) return;
         if (!reviewing) return setReviewing(true);
-        update((q) => changeMany(q, ids, key, value).project);
-        onDone(`${label} needed is now ${value.trim()} ${unit} for ${list(doing.map((r) => r.name))}.${replaced.length ? ` New signals: ${list(replaced.map((r) => r.newId!))}.` : ''} What each bus sends is unchanged.`);
+        edit((q) => changeMany(q, ids, key, value).project, () => onDone(`${label} needed is now ${value.trim()} ${unit} for ${list(doing.map((r) => r.name))}.${replaced.length ? ` New signals: ${list(replaced.map((r) => r.newId!))}.` : ''} What each bus sends is unchanged.`));
       }}
     >
       <h3>Change several signals in {message.name}</h3>
