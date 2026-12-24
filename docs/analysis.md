@@ -107,7 +107,7 @@ A field fits when both ends of the range are within what its counts can hold, an
 
 ARINC 429 BNR: two's complement with the sign in bit 29 and the highest data bit in bit 28. Where the resolution would need more than 18 data bits, the range is kept and the count doubled until it fits.
 
-Without a range, a resolution or a code entry the encoding is unassessed. BCD fields and the meaning of status bits are not judged.
+Without a range, a resolution or a code entry the encoding is unassessed. There is no BCD encoding to choose, and the meaning of status bits is not judged.
 
 ## Analog error budget
 
