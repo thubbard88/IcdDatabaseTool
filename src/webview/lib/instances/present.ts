@@ -1,7 +1,7 @@
 import type { Frame, Message, Realization, Role } from '../../model/types';
 import { frameCodeName } from '../codegen';
 import { same } from '../diff';
-import { NEW, bringBack, numberOf, setAside, subscriptionId } from './form';
+import { NEW, bringBack, numberOf, setAside, sharedFrameIds, subscriptionId } from './form';
 import { moveFrames } from './settle';
 import type { DefinitionRevision, Encoding, FrameAssignment, InstanceDesign, MessageDefinition, NewId, PublishedMessage, Records, Subscription, Transmission, UnplacedRole } from './types';
 import { frameOver } from './values';
@@ -284,7 +284,7 @@ function made(d: Records, r: Realization, extra: Pick<Transmission, 'port'> = {}
   const owner = d.definitions.find((x) => x.revisions.some((y) => y.id === revision.id))!;
   const taken = encodingParts(d, revision);
   const id = free(`${owner.id}-E${numberOf(r.id, 'ICD-PHY-')}`, taken);
-  const names = r.frames.map((_, i) => `${id}-F${i + 1}`);
+  const names = sharedFrameIds(id, r.frames);
   const encoding = { id, frames: r.frames.map((f, i) => ({ ...withoutEnd(f, message.code), id: names[i] })) };
   return { d: withRevision(d, { ...revision, encodings: [...revision.encodings, encoding] }), own: { ...own, encodingId: id, frames: r.frames.map((f, i) => ({ id: f.id, of: names[i] })) } };
 }

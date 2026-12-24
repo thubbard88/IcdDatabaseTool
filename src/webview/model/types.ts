@@ -1,4 +1,4 @@
-import type { Records } from '../lib/instances/types';
+import type { InstanceDesign, Records } from '../lib/instances/types';
 /**
  * The ICD data model. Three layers, as in the requirements:
  * devices (LRUs and their ports), the logical layer (signals grouped into
@@ -604,7 +604,10 @@ export interface Design {
 /** A released, frozen copy of the committed design. */
 export interface Baseline {
   label: string;
-  /** Form of `snapshot`: 2 refers to devices and buses by ID. Absent on a release from before, which names them and stays as it is. */
+  /**
+   * Form of `snapshot`: 4 holds the records of format 4, and 2 messages with their content, roles and whole frames. Absent on a
+   * release from before devices and buses were referred to by ID. Each stays as it was released: see storage/oldNames.ts.
+   */
   format?: number;
   state: 'Released' | 'Superseded';
   date?: string;
@@ -624,7 +627,7 @@ export interface Baseline {
   /** Approvals that counted for this content, and roles asked for that had none. Absent on releases made before this was kept. */
   approvals?: { given: ApprovalRecord[]; missing: string[] };
   /** Absent on baselines recorded before snapshots were kept; those cannot be exported. */
-  snapshot?: Design;
+  snapshot?: Design | InstanceDesign;
 }
 
 /** A warning someone decided to live with. Applies only while the evidence is what they saw. */

@@ -1,9 +1,14 @@
 import { withFreeCodes } from '../../storage/requirementCodes';
 import { designOf } from '../../storage/migrate';
-import { FORM, stored as inStoredForm } from '../../storage/names';
+import { toInstances, toMessages } from '../../model/instances';
+import { FORM } from '../../storage/names';
+import { designOfStored, designRead, INSTANCE_KEYS, isKept, kept, keptDesign, opened, type AnyDesign } from '../../storage/records';
+import type { StoredProject } from '../../storage/storedProject';
 import { fromOldForm, toOldForm, type OldForm } from '../../storage/oldNames';
 import type { Design, Project, Revision } from '../model/types';
 import { applyChanges, conflictId, diff, merge, revertChanges, same, valueAt, type Change, type Conflict } from './diff';
+import { mended } from './instances/mend';
+import type { InstanceDesign } from './instances/types';
 import { withFreeIds } from './newIds';
 import { checksum } from './sha256';
 
@@ -30,7 +35,8 @@ export function identityOf(r: Revision): string {
 /** An ID nobody else can make by accident: it covers the author, the time, the content and what the commit was made on. */
 export const newIdentity = (r: Omit<Revision, 'id' | 'rev' | 'design'>): string => checksum(r).slice(0, 24);
 
-export const designSum = (d: Design): string => checksum(designOf(d as Project));
+/** The checksum of a design in the form it is given in. Of one with records, as it is in memory, it is that of the records. */
+export const designSum = (d: Design | InstanceDesign): string => checksum(isKept(d) ? Object.fromEntries(INSTANCE_KEYS.flatMap((k) => (d[k] === undefined ? [] : [[k, d[k]]]))) : d.records ? keptDesign(d) : designOf(d as Project));
 
 const numberOf = (rev: string) => Number(/^r(\d+)$/.exec(rev)?.[1] ?? 0);
 
@@ -115,27 +121,39 @@ function inOneLine(history: Revision[]): boolean[] {
 /** Whether one path names the other's value, or a part of it. */
 const overlap = (a: string[], b: string[]) => a.slice(0, b.length).every((x, i) => x === b[i]);
 
+/** The forms that a record can be in: with names, by ID, and with the records of format 4. Each is undone and compared in its own. */
+type Form = 'names' | 'ids' | 'records';
+const formOf = (r: Pick<Revision, 'format'>): Form => (!r.format ? 'names' : r.format < 4 ? 'ids' : 'records');
+
 /**
- * The committed design on its way back through the history. A commit from
- * before devices had permanent IDs names them, and nobody rewrites it: the
- * design is put in the form it had then, and is undone and compared in that.
+ * The committed design on its way back through the history. Nobody rewrites an
+ * old commit: the design is put in the form it had then, and is undone and
+ * compared in that. A commit from before format 4 names messages with their
+ * content, roles and whole frames, and one from before devices had permanent
+ * IDs names those.
  */
 export class Rewind {
+  /** Set while the design is read as before format 4, with what it was made from. */
+  private read: { now: Design; from: InstanceDesign; then: Design } | undefined;
+  /** Set while it holds names as well. */
   private old: OldForm | undefined;
-  constructor(private now: Design, private readonly names: Project['oldNames']) {}
-  private form(r: Revision): Design {
-    if (r.format) {
-      if (this.old) { this.now = fromOldForm(this.old, this.names); this.old = undefined; }
+  constructor(private now: InstanceDesign, private readonly names: Project['oldNames']) {}
+  private form(r: Revision): Design | InstanceDesign {
+    const form = formOf(r);
+    if (form !== 'names' && this.old) { this.read = { ...this.read!, now: fromOldForm(this.old, this.names) }; this.old = undefined; }
+    if (form === 'records') {
+      if (this.read) { this.now = written(this.read); this.read = undefined; }
       return this.now;
     }
-    return (this.old ??= toOldForm(this.now, this.names)).design;
+    if (!this.read) { const then = toMessages(this.now); this.read = { now: then, from: this.now, then }; }
+    return form === 'ids' ? this.read.now : (this.old ??= toOldForm(this.read.now, this.names)).design;
   }
   /** Whether this is the design that the record left, in the form that the record is in. A version up to 0.0.21 does not know `requirementIds`, and works out the sum without it. */
   left(r: Revision): boolean {
     const d = this.form(r);
     if (designSum(d) === r.design) return true;
     const { requirementIds, ...rest } = d;
-    return requirementIds !== undefined && designSum(rest) === r.design;
+    return requirementIds !== undefined && designSum(rest as Design) === r.design;
   }
   /** The first value a record says it left behind that the design does not hold. */
   mismatch(r: Revision, but: (c: Change) => boolean = () => false) { return r.changes?.find((c) => !this.has(r, c) && !but(c)); }
@@ -146,16 +164,28 @@ export class Rewind {
   /** Another one, with these values set as well. */
   with(changes: Change[], r: Revision): Rewind {
     const other = new Rewind(this.now, this.names);
+    other.read = this.read;
     other.old = this.old;
     other.redo({ ...r, changes });
     return other;
   }
-  private put(d: Design) {
-    if (this.old) this.old = { ...this.old, design: d };
-    else this.now = d;
+  private put(d: Design | InstanceDesign) {
+    if (this.old) this.old = { ...this.old, design: d as Design };
+    else if (this.read) this.read = { ...this.read, now: d as Design };
+    else this.now = d as InstanceDesign;
   }
-  /** The design at this point, in stored form. */
-  get design(): Design { return this.old ? fromOldForm(this.old, this.names) : this.now; }
+  /** The design at this point, as it is kept. */
+  get design(): InstanceDesign {
+    if (!this.read) return this.now;
+    return written(this.old ? { ...this.read, now: fromOldForm(this.old, this.names) } : this.read);
+  }
+}
+
+/** A design that was changed as it was read before format 4, in records again. What did not change keeps the records it came from. */
+function written({ now, from, then }: { now: Design; from: InstanceDesign; then: Design }): InstanceDesign {
+  if (same(now, then)) return from;
+  const [was, is] = [toInstances(then), toInstances(now)];
+  return same(was, from) ? is : applyChanges(from, diff(was, is), is);
 }
 
 /**
@@ -187,12 +217,14 @@ const TRIES = 200;
  * and only the checksum in the commit can tell how. Undefined when a commit
  * that is in the way did not record its changes, or when no choice fits.
  */
-export function rewindTo(p: Pick<Project, 'history' | 'committed' | 'oldNames'>, index: number): Rewind | undefined {
+export interface Past { history: Revision[]; committed: AnyDesign; oldNames?: Project['oldNames'] }
+
+export function rewindTo(p: Past, index: number): Rewind | undefined {
   const { history } = p;
   const target = history[index];
   const alone = inOneLine(history)[index];
   const last = alone ? index - 1 : parted(history, index + 1) - 1;
-  const d = new Rewind(p.committed, p.oldNames);
+  const d = new Rewind(keptDesign(p.committed), p.oldNames);
   for (let i = 0; i <= last; i++) {
     if (!history[i].changes) return undefined;
     d.undo(history[i]);
@@ -206,7 +238,7 @@ export function rewindTo(p: Pick<Project, 'history' | 'committed' | 'oldNames'>,
 
   /** For each value that commits beside each other changed, all that any of them made of it. */
   const choices = new Map<string, Map<string, Change[]>>();
-  const ofForm = again.filter(({ r }) => !!r.format === !!target.format);
+  const ofForm = again.filter(({ r }) => formOf(r) === formOf(target));
   for (const x of ofForm) {
     for (const c of x.r.changes!) {
       const touch = ofForm.map((y) => ({ ...y, own: y.r.changes!.filter((o) => overlap(o.path, c.path)) })).filter((y) => y.own.length);
@@ -230,11 +262,11 @@ export function rewindTo(p: Pick<Project, 'history' | 'committed' | 'oldNames'>,
 }
 
 /** The committed design that a commit was made on: of all its parents together, as they were merged. */
-export function designBefore(p: Pick<Project, 'history' | 'committed' | 'oldNames'>, index: number): Design | undefined {
+export function designBefore(p: Past, index: number): Design | undefined {
   if (!p.history[index].changes) return undefined;
   const d = rewindTo(p, index);
   d?.undo(p.history[index]);
-  return d?.design;
+  return d && designRead(d.design);
 }
 
 /** A checksum of the whole design takes time, so only the newest records are checked by it. */
@@ -251,7 +283,7 @@ export interface HistoryProblem {
  * merge that was settled by hand and lost a record. In words for the user.
  */
 export function historyProblems(p: Project): HistoryProblem[] {
-  const { history, committed, oldNames } = inStoredForm(p);
+  const { history, committed, oldNames } = kept(p);
   const out: HistoryProblem[] = [];
   const say = (kind: string, r: Revision, text: string) => out.push({ about: `${kind}/${identityOf(r)}`, text });
   const name = (r: Revision) => labelOf(history, r);
@@ -316,10 +348,10 @@ export interface ProjectMerge {
 }
 
 /** Marks of who changed what are made on saving, so there is never one of our own to combine: the stored ones hold. */
-const withoutCommits = ({ history: _history, committed: _committed, lastChanged: _marks, ...rest }: Project) => rest;
+const withoutCommits = ({ history: _history, committed: _committed, lastChanged: _marks, ...rest }: StoredProject) => rest;
 
 /** The committed design before, between and after the given newest records, oldest first. Undefined when they do not lead there. */
-function statesOf(p: Project, newest: Revision[]): Design[] | undefined {
+function statesOf(p: StoredProject, newest: Revision[]): InstanceDesign[] | undefined {
   const out = [p.committed];
   const d = new Rewind(p.committed, p.oldNames);
   for (const [i, r] of newest.entries()) {
@@ -331,7 +363,7 @@ function statesOf(p: Project, newest: Revision[]): Design[] | undefined {
 }
 
 /** `to` was made from `from`; gives the same step made on `at`. What the step changed wins over what `at` holds. */
-function rebase(from: Design, to: Design, at: Design): Design {
+function rebase(from: InstanceDesign, to: InstanceDesign, at: InstanceDesign): InstanceDesign {
   if (same(from, at)) return to;
   const { conflicts } = merge(from, to, at);
   return merge(from, to, at, Object.fromEntries(conflicts.map((c) => [conflictId(c), 'local' as const]))).merged;
@@ -355,16 +387,19 @@ function relabel(mine: Revision[], stored: Revision[], cited: Set<string>): stri
  * still be rebuilt. Where both committed a different value, the later commit
  * holds in the committed design, and `choose` settles the working copy; if the
  * stored value is kept there, going back to it is a pending change. Works on, and
- * gives, projects in stored form, so that a rename meets no edit of the same record.
+ * gives, projects in stored form, so that a rename meets no edit of the same record. What is combined is the records, and
+ * the conflicts name those.
  */
 export function mergeProjects(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'> = {}): ProjectMerge {
   const { merged, conflicts, notes } = combined(before, ours, theirs, choose);
-  const codes = withFreeCodes(inStoredForm(before), inStoredForm(theirs), merged);
-  return { merged: codes.project, conflicts, notes: [...notes, ...codes.notes] };
+  const codes = withFreeCodes(kept(before), kept(theirs), merged);
+  // One may have taken a frame out of a definition while the other sent it once more.
+  const whole = mended(designOfStored(codes.project));
+  return { merged: opened(whole === designOfStored(codes.project) ? codes.project : { ...codes.project, ...whole }), conflicts, notes: [...notes, ...codes.notes] };
 }
 
-function combined(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'>): ProjectMerge {
-  const [base, given, disk] = [before, ours, theirs].map(inStoredForm);
+function combined(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'>): Omit<ProjectMerge, 'merged'> & { merged: StoredProject } {
+  const [base, given, disk] = [before, ours, theirs].map(kept);
   const { project: local, notes: moved } = withFreeIds(base, given, disk);
   const work = merge(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose);
   const marks = disk.lastChanged ? { lastChanged: disk.lastChanged } : {};
@@ -404,7 +439,7 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
     history = [asMade ? mine[i] : { ...mine[i], rev: labels[i], format: FORM, parents, changes: diff(committed, next), design: designSum(next) }, ...history];
     committed = next;
   }
-  const merged: Project = { ...work.merged, ...marks, history, committed };
+  const merged: StoredProject = { ...work.merged, ...marks, history, committed };
   const overruled = work.conflicts.filter((c) => choose[conflictId(c)] === 'disk' && !same(valueAt(committed, c.path), valueAt(disk.committed, c.path)));
   if (overruled.length) notes.push('You kept a stored value over one you had committed. It is now a pending change, to commit with a message.');
   return { merged, conflicts: work.conflicts, notes };
