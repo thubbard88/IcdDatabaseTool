@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { connectionsOf } from '../../lib/connections';
 import { frameAddress, frameName } from '../../lib/frames';
+import { adoptionOf } from '../../lib/instances/adoption';
 import type { AnyRevision } from '../../lib/instances/edit';
 import { ownValue, sampleOf } from '../../lib/instances/sharedEdit';
 import type { DefinitionRevision, FrameAssignment, InstanceDesign, MessageDefinition, PublishedMessage, Transmission } from '../../lib/instances/types';
@@ -9,6 +10,9 @@ import { byInterface } from '../../lib/instances/move';
 import type { InstanceView } from '../../lib/instances/view';
 import { Go } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
+import { upgradable } from '../../lib/upgradeLrus';
+import { beginUpgrade } from '../../lib/upgradeLrusSession';
+import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { Panel } from '../ui';
 import { DefinitionForm } from './DefinitionForm';
@@ -34,6 +38,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, onRevi
   onGone?: () => void;
 }) {
   const d = view.design;
+  const { project, opening, source } = useProject();
   const { revisions } = definition;
   const [picked, setPicked] = useState<string>();
   const [open, setOpen] = useState<{ what: 'all' | 'one' | 'move'; id: string }>();
@@ -47,6 +52,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, onRevi
   const held = installed.filter((m) => byInterface(d, m));
   // The revision on show if somebody can still move there, and otherwise the newest.
   const moveTo = all.some((m) => !byInterface(d, m) && m.definition !== r.id) ? r.id : revisions[revisions.length - 1].id;
+  const guide = () => beginUpgrade(project, { opening, folder: source.folder }, { screen: 'messages', target: { definition: definition.id, revision: r.id } }, { definition: definition.id, to: r.id });
   const select = (id: string) => { if (id !== r.id) (onRevision ?? setPicked)(id); setOpen(undefined); setSaid(''); };
   const uses = (x: AnyRevision) => {
     const who = d.messages.filter((m) => m.definition === x.id).map((m) => nameOf(d, m));
@@ -63,10 +69,10 @@ export function DefinitionPage({ view, definition, messageId, revisionId, onRevi
         {r.description && <p className="lede">{r.description}</p>}
       </div>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
-      <Panel title="Revisions" note={plural(revisions.length, 'revision')}>
+      <Panel title="Revisions" note={plural(revisions.length, 'revision')} actions={!adoptionOf(d, r.id) && upgradable(d).includes(definition) && <button type="button" className="btn" title="A new revision, the interfaces and the LRUs, as one edit" onClick={guide}>Upgrade step by step</button>}>
         <Revisions view={view} owner={definition} selected={r.id} onSelect={select} onEdit={(id) => { select(id); setOpen({ what: 'all', id }); }} onGone={onGone} uses={uses} />
       </Panel>
-      <NextSteps design={d} revision={r} />
+      <NextSteps design={d} revision={r} onGuide={guide} />
       <Panel
         title={`What ${r.name} ${r.label} is`} note={<RevisionState revision={r} />}
         actions={r.state === 'working' && !editing && <button type="button" className="btn" onClick={() => { setSaid(''); setOpen({ what: 'all', id: r.id }); }}>{installed.length > 1 ? `Edit for all ${installed.length}` : 'Edit'}</button>}

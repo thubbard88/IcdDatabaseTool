@@ -66,7 +66,16 @@ A source that comes in at the wrong port is not delivered either. With ADC-S on 
 
 ## Change the message for all
 
-In the example, `AirData_Status` 1.2 is released, so it cannot be edited. While a definition is still *working*, step 2 is enough.
+In the example, `AirData_Status` 1.2 is released, so it cannot be edited. While a definition is still *working*, step 2 of the way by hand is enough.
+
+**Upgrade step by step** does all of it as one edit. It is on the page of the message, and on **Devices** at an interface that sends or receives it.
+
+1. Say what changes: a new revision with other values, or a revision that is there already. Signals and layout are changed on **Messages**. **Change signals or layout on Messages** goes there, and **Back to the draft** comes back.
+2. Look over the interfaces. A new revision of each is proposed, or a working one that is there. If LRUs have that one already, they change too, and the step names them.
+3. Tick the LRUs that move. If a receiver is not ticked and could not read what it gets, it is named.
+4. Look over the changes, bus loads and findings, and press **Apply to working copy**. One Undo takes all of it back. Nothing is released.
+
+LRUs without an interface are not part of it. The same by hand:
 
 1. On **Messages**, open `AirData_Status`. At revision 1.2 press **New revision**, and call it 1.3. Nothing uses it yet, and **Next steps** on the same page lists what is left, with links. A step goes from the list once it is done.
 2. At 1.3 press **Edit**, make the change, such as 100 Hz instead of 50 Hz, press **Preview the change**, and then **Change**. The preview says how many installations, transmissions and subscriptions it reaches, what it does to the load of each bus, and which findings of Checks come or go. Here it reaches none, as nobody sends 1.3 yet.
