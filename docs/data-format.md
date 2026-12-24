@@ -224,7 +224,7 @@ A kind of bus the workbench has no rules for, defined by the project. A bus or p
 | `name` | text, not empty | yes | Unique within the type. A bus stores the text under it in `settings` |
 | `unit` | text | no | `ms`. The text of a bus then reads `5 ms` |
 | `value` | text | no | What a new bus starts with, without the unit. Without it, `Not set` |
-| `description` | text | no | What it is, in a sentence. Shown with it on every bus |
+| `description` | text | no | What it is, in a sentence. Shown behind the "?" beside the setting on every bus |
 
 ### Approval record
 

@@ -10,8 +10,8 @@ import { softwareFor } from './signalCatalogue';
  */
 
 const snake = (text: string) => text.replace(/°/g, 'deg').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
-/** "ADC-1" → "adc", "FCC-A" → "fcc": the unit type without its instance. */
-const family = (device: string) => snake(device.replace(/[-_ ]?([A-Za-z]|\d+)$/, '')) || snake(device);
+/** "ADC-1" → "adc", "FCC-A" → "fcc", "DCU" → "dcu": the unit type without its instance. A last letter is one only after a separator. */
+const family = (device: string) => snake(device.replace(/[-_ ][A-Za-z]$|[-_ ]?\d+$/, '')) || snake(device);
 
 const TYPES: Record<Signal['type'], string> = { float: 'float32', bool: 'boolean', enum: 'uint8', uint: 'uint16' };
 

@@ -84,7 +84,7 @@ export interface BusTypeSetting {
   unit?: string;
   /** What a new bus starts with, without the unit. Left out while nobody has said. */
   value?: string;
-  /** What it is, in a sentence. Shown with it on every bus. */
+  /** What it is, in a sentence. Shown behind the "?" beside it on every bus. */
   description?: string;
 }
 

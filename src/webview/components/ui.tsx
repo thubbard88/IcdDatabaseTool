@@ -1,4 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { Hint as HintText } from '../lib/hints';
+import { Hint } from './Hint';
 
 /** Shared building blocks. Classes come from theme.css. */
 
@@ -29,12 +31,12 @@ export function Columns({ main, aside }: { main: ReactNode; aside: ReactNode }) 
   );
 }
 
-export function Panel({ title, note, actions, children, className }: { title?: ReactNode; note?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
+export function Panel({ title, hint, note, actions, children, className }: { title?: ReactNode; hint?: HintText; note?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={'panel' + (className ? ' ' + className : '')}>
       {(title || note || actions) && (
         <div className="panel-head">
-          {title && <h2>{title}</h2>}
+          {title && (hint ? <div className="with-hint"><h2>{title}</h2><Hint of={hint} /></div> : <h2>{title}</h2>)}
           {note && <span className="note">{note}</span>}
           {actions}
         </div>

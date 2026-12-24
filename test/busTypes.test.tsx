@@ -8,6 +8,9 @@ import { setBusSetting } from '../src/webview/lib/busEdit';
 import { busBounds } from '../src/webview/lib/busBound';
 import { busLoad } from '../src/webview/lib/busLoad';
 import { busTypeInUse, draftForUnknown, draftOfType, newBusType, readBusType, removeBusType, saveBusType, settingDraft } from '../src/webview/lib/busTypes';
+import { deliveriesOf, frameRows, latencyRow } from '../src/webview/lib/delivered';
+import { editSent, sentOf, shapeOf } from '../src/webview/lib/deliveredEdit';
+import { settingHint } from '../src/webview/lib/hints';
 import { commitChanges, coupled, discardChanges, pendingItems } from '../src/webview/lib/changes';
 import { runChecks } from '../src/webview/lib/checks';
 import { generateHeader } from '../src/webview/lib/codegen';
@@ -15,7 +18,7 @@ import { changeId } from '../src/webview/lib/diff';
 import { setFrame, setFrameAddress } from '../src/webview/lib/frames';
 import { impactOf } from '../src/webview/lib/impact';
 import { evaluateRoute } from '../src/webview/lib/interfaces';
-import { busProtocols, protocolNames } from '../src/webview/lib/protocols';
+import { busProtocols, protocolNames, withBusTypes } from '../src/webview/lib/protocols';
 import { projectRequirements } from '../src/webview/lib/requirements';
 import { SCREENS } from '../src/webview/lib/router';
 import { timingPaths, untimed } from '../src/webview/lib/timing';
@@ -93,7 +96,9 @@ describe('defining a bus type', () => {
     const bus = busOf(store.project, 'TTP-A');
     expect(bus).toMatchObject({ protocol: 'TTP', kind: 'TTP', settings: [['Bit rate', 'Not set'], ['Round', 'Not set'], ['Load limit', 'Not set']] });
     expect(bus.bitRate).toBeUndefined();
-    expect(screen.getByText('Time for one round')).toBeTruthy();
+    const about = (l: string) => document.getElementById(screen.getByRole('button', { name: `About ${l}` }).getAttribute('aria-describedby')!)!.textContent;
+    expect(about('Round')).toMatch(/Time for one round.*Nothing\. It is only recorded/);
+    expect(about('Bit rate')).toMatch(/not worked out until the bus type gives the overhead of a frame and the bits/);
     expect(busLoad(store.project, bus)).toMatchObject({ text: 'Not assessed', unassessed: expect.stringMatching(/Bit rate of TTP-A is not set/) });
     fireEvent.change(screen.getByLabelText('Bit rate'), { target: { value: '2 Mbit/s' } });
     expect(busLoad(store.project, busOf(store.project, 'TTP-A')).unassessed).toMatch(/bus type TTP does not give the overhead of a frame or the bits/);
@@ -324,5 +329,78 @@ describe('a type nobody here knows', () => {
     const q = reload({ ...p, buses: [...p.buses, { ...p.buses[0], name: 'NEW-1', id: 'ICD-BUS-0099', protocol: 'House bus' }] });
     expect(q.busTypes![0].base).toBe('CAN XL');
     expect(busLoad(q, busOf(q)).unassessed).toMatch(/follows CAN XL, which this version does not know/);
+  });
+});
+
+describe('the "?" beside a setting of such a type', () => {
+  const hint = (t: BusType, label: string) => withBusTypes([t], () => settingHint(t.name, label));
+  it('shows what the type says about it, and says so when it says nothing', () => {
+    expect(hint(OWN, 'Round')).toMatchObject({ title: 'Round', text: 'Time for every node to send once', changes: expect.stringMatching(/^Nothing\./) });
+    expect(hint({ ...OWN, settings: [{ name: 'Nodes' }] }, 'Nodes').text).toBe('The bus type House bus does not describe this setting.');
+    expect(hint(OWN, 'Cable colour').text).toMatch(/came with the data/);
+  });
+  it('puts the type\'s own words before those of the protocol it follows, and keeps what the setting changes', () => {
+    const like = (description?: string): BusType => ({ ...OWN, base: 'CAN', settings: [{ name: 'Bit rate', value: '250 kbit/s', ...(description ? { description } : {}) }] });
+    const can = withBusTypes(undefined, () => settingHint('CAN', 'Bit rate'));
+    expect(hint(like(), 'Bit rate')).toEqual(can);
+    expect(hint(like('Fixed in the cabin'), 'Bit rate')).toEqual({ ...can, text: 'Fixed in the cabin' });
+  });
+});
+
+describe('what is needed and sent, on such a bus', () => {
+  const S = 'ICD-SIG-91';
+  const rows = (p: Project) => { const s = p.signals.find((x) => x.id === S)!; const [d] = deliveriesOf(p, M, s); return [...d.rows, latencyRow(timingPaths(p), s, d, untimed(p))]; };
+  const row = (p: Project, key: string) => rows(p).find((x) => x?.key === key);
+  const show = (p: Project) => {
+    open(`#/messages/${M}`, p);
+    press('Edit [Value 1]');
+    return within(screen.getByRole('group', { name: /^Sent on NEW-1/ }));
+  };
+  it('shows every value when the type says enough', () => {
+    const p = using(OWN);
+    expect(rows(p).map((x) => [x?.key, x?.sent !== undefined])).toEqual([['rate', true], ['range', true], ['resolution', true], ['error', true], ['latency', true]]);
+    expect(show(p).queryByText('Not known')).toBeNull();
+  });
+  it.each([
+    ['the overhead is not given', { ...OWN, overheadBits: undefined }, /Not worked out: The bus type House bus does not give the overhead of a frame\./],
+    ['the schedule is not described', { ...OWN, base: 'time-triggered' }, /Not worked out: .*schedule, which the bus type does not describe\./],
+  ])('says that the arrival is not known when %s', (_what, t, why) => {
+    const p = using(OWN);
+    const q = saveBusType(p, Object.fromEntries(Object.entries({ ...t, settings: OWN.settings }).filter(([, v]) => v !== undefined)) as unknown as BusType, OWN.name) as Project;
+    const base = { ...q, busTypes: q.busTypes!.map((x) => ({ ...x, base: t.base })) };
+    expect(row(base, 'latency')).toMatchObject({ verdict: 'unknown', text: expect.stringMatching(why) });
+    expect(row(base, 'latency')).not.toHaveProperty('sent');
+    const on = show(base);
+    expect(within(on.getByRole('row', { name: /Slowest arrival/ })).getByText('Not known')).toBeTruthy();
+    press(on.getByRole('button', { name: /^Change what is sent on/ }).getAttribute('aria-label')!);
+    type('Send rate (Hz)', '100');
+    expect(screen.getByRole('group', { name: 'Result of the change' }).textContent).toMatch(/There is no proven figure for this frame/);
+  });
+  it('says so for a type nobody here knows', () => {
+    const { busTypes: _gone, ...p } = using(OWN);
+    expect(row(p, 'latency')?.text).toBe('Not worked out: House bus is an unknown bus type.');
+    expect(row(p, 'rate')?.sent).toBe('50 Hz');
+  });
+  it('asks for the byte order when a layout is started, because the type does not give one', () => {
+    const p = using(OWN);
+    const f = own(p).frames[0].id;
+    const bare: Project = { ...p, realizations: p.realizations.map((r) => (r.messageId !== M ? r : { ...r, frames: r.frames.map(({ layout: _l, code: _c, ...x }) => x) })) };
+    withBusTypes(p.busTypes, () => {
+      expect(shapeOf(bare, f, S)).toMatchObject({ asksOrder: true, startsLayout: true });
+      const draft = { ...sentOf(bare, f, S)!, place: true };
+      expect(editSent(bare, f, S, draft).problems.byteOrder).toMatch(/Choose the byte order/);
+      const done = editSent(bare, f, S, { ...draft, byteOrder: 'big' });
+      expect(done.problems).toEqual({});
+      const frame = own(done.project).frames[0];
+      expect(frame.layout).toMatchObject({ byteOrder: 'big', bitNumbering: 'msb0' });
+      expect(frameRows(p.signals.find((x) => x.id === S)!, frame).every((x) => x.sent)).toBe(true);
+    });
+  });
+  it('holds a type that follows ARINC 429 to the data bits of a word', () => {
+    const p = saveBusType(sampleProject(), { name: 'House 429', base: 'ARINC 429', settings: [], color: '#112233', fill: '#112233' });
+    const q: Project = { ...p, buses: p.buses.map((b) => (b.protocol === 'ARINC 429' ? { ...b, protocol: 'House 429' } : b)) };
+    const [r, s] = ['ICD-PHY-0302-F1', 'ICD-SIG-0611'];
+    const as = (x: Project) => withBusTypes(x.busTypes, () => { const d = { ...sentOf(x, r, s)!, width: '17' }; const e = editSent(x, r, s, d); return [shapeOf(x, r, s), e.problems, e.offers, e.project.realizations]; });
+    expect(as(q)).toEqual(as(p));
   });
 });

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
-import { beginDraft } from '../lib/addSignalSession';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
 import { fillNote } from '../lib/fillNote';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
@@ -17,6 +16,8 @@ import { RequirementLinks } from '../components/RequirementLinks';
 import { RemoveRealization, type Removing } from '../components/RemoveRealization';
 import { SoftwareTrace } from '../components/SoftwareTrace';
 import { StudioTabs } from '../components/StudioTabs';
+import { SignalValues } from '../components/values/SignalValues';
+import { SignalTable } from '../components/values/SignalTable';
 import { MessageTools } from '../components/logical/MessageTools';
 import { pendingItems } from '../lib/changes';
 import { ChannelTable } from '../components/analog/ChannelTable';
@@ -25,9 +26,6 @@ import { addressWords, carriesChannels, payloadRule, screenOf, valueOf } from '.
 import { useProject } from '../model/store';
 import type { Message, Project, Signal } from '../model/types';
 import './messages/messages.css';
-
-const SIGNALS_NOTE =
-  "Signals are global definitions with unique names, shared by every message and bus that carries them. Once a signal is committed its specification is fixed: changing its range, resolution, rate, latency or bandwidth creates a new signal with a new ID.";
 
 const hz = (n: number) => `${n} Hz`;
 const ms = (n: number) => `${n} ms`;
@@ -97,57 +95,6 @@ function Sidebar({ selectedId, onPick, search, onSearch }: { selectedId?: string
         </Go>
       ))}
     </nav>
-  );
-}
-
-function SignalTable({ messageId, signals }: { messageId: string; signals: Signal[] }) {
-  const { project, opening, source } = useProject();
-  return (
-    <section className="panel">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8 }}>
-        <h2>Logical layer · signal requirements</h2>
-        <button type="button" className="msg-btn plain" onClick={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'messages', param: messageId }, { messageId })}>Add signal from catalogue</button>
-      </div>
-      <p style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5, marginBottom: 10, maxWidth: 760 }}>{SIGNALS_NOTE}</p>
-      <div className="scroll-x">
-        <table className="t" style={{ minWidth: 780 }}>
-          <thead>
-            <tr>
-              <th scope="col" style={{ width: '22%' }}>Signal</th>
-              <th scope="col" style={{ width: '8%' }}>Type</th>
-              <th scope="col" style={{ width: '7%' }}>Unit</th>
-              <th scope="col" style={{ width: '18%' }}>Functional range</th>
-              <th scope="col" style={{ width: '12%' }}>Resolution</th>
-              <th scope="col" style={{ width: '12%' }}>Update rate</th>
-              <th scope="col" style={{ width: '11%' }}>Max latency</th>
-              <th scope="col" style={{ width: '10%' }}>Bandwidth</th>
-            </tr>
-          </thead>
-          <tbody>
-            {signals.length === 0 && (
-              <tr>
-                <td colSpan={8} className="muted">No signals in this message yet.</td>
-              </tr>
-            )}
-            {signals.map((s) => (
-              <tr key={s.id}>
-                <th scope="row">
-                  <div>{s.name}</div>
-                  <div className="mono muted" style={{ fontWeight: 400 }}>{s.id}</div>
-                </th>
-                <td>{s.type}</td>
-                <td>{s.unit}</td>
-                <td>{s.range}</td>
-                <td>{s.resolution}</td>
-                <td>{s.onChange ? 'On change' : s.rateHz !== undefined ? hz(s.rateHz) : ''}</td>
-                <td>{s.latencyMs !== undefined ? ms(s.latencyMs) : ''}</td>
-                <td>{s.bandwidthHz !== undefined ? hz(s.bandwidthHz) : ''}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
   );
 }
 
@@ -369,7 +316,7 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
   );
 }
 
-function PhysicalLayer({ message, target }: { message: Message; target?: Target }) {
+function PhysicalLayer({ message, target, onChange }: { message: Message; target?: Target; onChange: (signalId: string) => void }) {
   const { project: p } = useProject();
   const realizations = realizationsOf(p, message.id, true);
   const [panel, setPanel] = useState<'auto' | 'add'>();
@@ -556,7 +503,7 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
                 frame={frame} items={items} selected={item?.key} onSelect={(x) => want(wantItem(x))} note={real.note}
                 inspector={
                   <FieldInspector
-                    realization={real} frame={frame} item={item} signalId={signal} receiver={receiver} finding={finding}
+                    realization={real} frame={frame} item={item} signalId={signal} receiver={receiver} finding={finding} onChange={onChange}
                     onSignal={(id) => item && want({ ...wantItem(item), signal: id })}
                     onReceiver={(id) => item && want({ ...wantItem(item), signal, receiver: id })}
                   />
@@ -608,6 +555,11 @@ function Traceability({ message }: { message: Message }) {
 function Editor({ message, target }: { message: Message; target?: Target }) {
   const { project: p } = useProject();
   const signals = messageSignals(p, message);
+  // Counted, so that asking again from further down the page brings the open signal back into view.
+  const [open, setOpen] = useState<{ id?: string; asked: number; note?: string }>({ asked: 0 });
+  const show = (id?: string, note?: string) => setOpen((o) => ({ id, asked: o.asked + 1, note }));
+  const shown = signals.find((s) => s.id === open.id);
+  const table = useRef<HTMLDivElement>(null);
   const subsystem = p.subsystems.find((s) => s.id === message.subsystemId);
   const rates = signals.flatMap((s) => (s.rateHz !== undefined ? [s.rateHz] : []));
   const latencies = signals.flatMap((s) => (s.latencyMs !== undefined ? [s.latencyMs] : []));
@@ -639,16 +591,27 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
         </div>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
-        <div style={{ flex: '999 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
-          <SignalTable messageId={message.id} signals={signals} />
+        <div ref={table} style={{ flex: '999 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
+          <SignalTable message={message} signals={signals} open={shown?.id} onOpen={show} />
         </div>
         <aside style={{ flex: '1 1 280px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
           <PubSub message={message} />
           <Traceability message={message} />
         </aside>
       </div>
+      {/* Full width, so that what is needed and what is sent stand side by side. */}
+      {shown && (
+        <SignalValues
+          key={`${shown.id} ${open.asked}`} messageId={message.id} signal={shown} note={open.note}
+          onClose={() => {
+            show();
+            [...table.current?.querySelectorAll<HTMLElement>('[data-edit]') ?? []].find((x) => x.dataset.edit === shown.id)?.focus();
+          }}
+          onReplaced={(id) => show(id, `${id} now stands in for ${shown.id}, which is retired. What each bus sends is unchanged, and is compared with the new need below.`)}
+        />
+      )}
       {/* Full width, so that the map and its inspector fit side by side. */}
-      <PhysicalLayer key={message.id} message={message} target={target} />
+      <PhysicalLayer key={message.id} message={message} target={target} onChange={show} />
     </>
   );
 }
@@ -671,7 +634,7 @@ export function Messages({ param, target, search = '', onSearch }: ScreenProps) 
       <Sidebar selectedId={message?.id} onPick={pick} search={search} onSearch={onSearch} />
       <main className="msg-main">
         <MessageTools message={message} />
-        {message ? <Editor message={message} target={chosen === param ? target : undefined} />
+        {message ? <Editor key={message.id} message={message} target={chosen === param ? target : undefined} />
           : project.messages.length === 0 ? <p className="muted">No messages in this project yet.</p>
           : <p className="callout warn" role="alert">{named || asked} is no longer in this project. Choose a message from the project tree.</p>}
       </main>

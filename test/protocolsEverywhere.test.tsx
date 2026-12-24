@@ -178,10 +178,11 @@ describe('Add Signal on the new protocols', () => {
 });
 
 describe('a made-up protocol, added to the registry and nowhere else', () => {
+  const help = { text: 'A made-up setting.', affects: [], changes: 'Nothing.' };
   /** What anybody has said about it. The rest is left out, and has to come back as not assessed. */
   const madeUp: ProtocolEntry = {
     name: 'Made-up bus', carries: 'frames',
-    defaults: { prefix: 'MU-', bitRate: 1_000_000, loadLimitPct: 50, color: '#8fd6e8', fill: '#1f3a42', rateLabel: 'Speed', settings: [{ label: 'Speed', initial: '1 Mbit/s' }, { label: 'Load limit', initial: '50%' }] },
+    defaults: { prefix: 'MU-', bitRate: 1_000_000, loadLimitPct: 50, color: '#8fd6e8', fill: '#1f3a42', rateLabel: 'Speed', settings: [{ label: 'Speed', initial: '1 Mbit/s', help }, { label: 'Load limit', initial: '50%', help }] },
     payload: { limit: () => known({ bytes: 20, why: 'a made-up frame' }) },
     wire: (bus, f) => known([{ what: 'All of it', bits: 100 + 8 * (f.payloadBytes ?? 0), bitRate: bus.bitRate }]),
     packing: { style: 'bits' }, drawing: { layout: bitLayout },

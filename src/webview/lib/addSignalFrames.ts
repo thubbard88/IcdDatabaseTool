@@ -7,7 +7,7 @@ import { byteOrderOf } from './byteOrder';
 import { assess, boundsProblems, codeSpan, payloadLimit, rangeOfCodes, validCounts } from './encoding';
 import { addressProblem, codeEntries, frameAddress, frameLabel, frameName, frameSignals, labelDoubt, realizationTitle } from './frames';
 import { overlaps, position, usage } from './layout';
-import { addressChange, addressesClash, addressWords, emptyLayout, packingStyle, payloadRule, valueOf, wholeWords } from './protocols';
+import { addressChange, addressesClash, addressWords, emptyLayout, orderOpen, packingStyle, payloadRule, valueOf, wholeWords } from './protocols';
 import { A429_DATA } from './protocols/arinc429';
 import { bitLayout } from './protocols/read';
 import { usedIds } from './usedIds';
@@ -72,7 +72,7 @@ const bitsPerUnit = (l: Pick<Layout, 'unit'>) => (l.unit === 'byte' ? 8 : 1);
 /** Bits get the order the protocol draws them in. Whole bytes leave it open, so that it is chosen, and so does a protocol nobody has said how to draw. */
 export function newLayout(bus: Bus, bytes: number, label: string, numeric: boolean): Layout {
   const drawn = valueOf(emptyLayout(bus, bytes, { address: label, numeric }));
-  if (drawn?.unit === 'bit') return drawn;
+  if (drawn?.unit === 'bit' && !orderOpen(bus)) return drawn;
   const { byteOrder: _order, bitNumbering: _numbering, ...open } = drawn ?? bitLayout(bytes);
   return open;
 }
@@ -185,7 +185,7 @@ export const asksOrder = (bus: Bus | undefined, l: Pick<Layout, 'unit' | 'byteOr
   !wholeWords(bus) && (!l.byteOrder || (l.unit === 'bit' && !l.bitNumbering));
 
 /** The order, and with bits the numbering that goes with it. */
-const orderFor = (l: Layout, byteOrder: 'little' | 'big'): Pick<Layout, 'byteOrder' | 'bitNumbering'> => {
+export const orderFor = (l: Layout, byteOrder: 'little' | 'big'): Pick<Layout, 'byteOrder' | 'bitNumbering'> => {
   const order = l.byteOrder ?? byteOrder;
   return { byteOrder: order, ...(l.unit === 'bit' ? { bitNumbering: l.bitNumbering ?? (order === 'little' ? 'lsb0' : 'msb0') } : {}) };
 };
@@ -193,7 +193,10 @@ const orderFor = (l: Layout, byteOrder: 'little' | 'big'): Pick<Layout, 'byteOrd
 // ---------------------------------------------------------------------------
 // Building
 
-function codeOf(s: Signal, a: Assignment, width: number, taken: Set<string>): CodeField {
+/** The parts of an assignment that say how a value is encoded. */
+export type Encoded = Pick<Assignment, 'raw' | 'scale' | 'offset' | 'invalid' | 'reserved'>;
+
+export function codeOf(s: Signal, a: Encoded, width: number, taken: Set<string>): CodeField {
   let name = snake(s.name) || 'signal';
   for (let n = 2; taken.has(name); n++) name = `${snake(s.name)}_${n}`;
   const [scale, offset] = [readNumber(a.scale), readNumber(a.offset)];
@@ -210,7 +213,7 @@ function codeOf(s: Signal, a: Assignment, width: number, taken: Set<string>): Co
   };
 }
 
-function detailOf(s: Signal, l: Layout, a: Assignment, at: { start: number; len: number }): string {
+export function detailOf(s: Signal, l: Layout, a: Pick<Encoded, 'raw' | 'scale' | 'offset'>, at: { start: number; len: number }): string {
   const unit = s.unit ? ' ' + s.unit : '';
   const what = s.type === 'bool' ? '1 = true' : s.type === 'enum' ? (s.enumValues ?? []).filter((v) => !v.reserved).map((v) => `${v.value} ${v.name}`).join(', ')
     : isFloat(a.raw) ? `${a.raw === 'float' ? 'float32' : 'float64'}${unit ? ' ·' + unit : ''}`

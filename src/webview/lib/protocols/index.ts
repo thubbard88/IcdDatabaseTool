@@ -11,7 +11,7 @@ import { parsePercent } from './read';
 import { rs422 } from './rs422';
 import {
   known, none, unassessed, type AddressRule, type Answer, type BusView, type CompleteEntry, type Defaults, type DelayRule, type Drawing, type FrameId, type FrameView, type Load,
-  type LoadText, type PackingRule, type PayloadRule, type PortRule, type ProtocolEntry, type Rules, type WirePart,
+  type LoadText, type PackingRule, type PayloadRule, type PortRule, type ProtocolEntry, type Rules, type SettingHelp, type WirePart,
 } from './types';
 
 export * from './types';
@@ -106,8 +106,9 @@ export const kindText = (bus: Pick<BusView, 'protocol' | 'settings' | 'bitRate'>
 
 const settingsOf = (protocol: string) => valueOf(defaultsOf(protocol))?.settings ?? [];
 
-/** What a setting is, where its protocol or bus type says so. */
-export const settingDescription = (protocol: string, label: string): string | undefined => settingsOf(protocol).find((s) => s.label === label)?.description;
+/** What a setting means and changes. Undefined for one that came with the data and that the protocol does not define. */
+export const settingHelp = (protocol: string, label: string): SettingHelp | undefined =>
+  [...settingsOf(protocol), ...(valueOf(defaultsOf(protocol))?.alsoKept ?? [])].find((s) => s.label === label)?.help;
 
 /** Why a setting's text is not usable, or undefined when it is, or is only kept as text. */
 export function settingProblem(bus: BusView, label: string, text: string): string | undefined {
@@ -283,6 +284,8 @@ export const packingStyle = (bus: Pick<Bus, 'protocol'> | undefined) => bus && v
 
 const drawing = (bus: Pick<Bus, 'protocol'>): Answer<Drawing> => rule(bus.protocol, 'drawing');
 export const emptyLayout = (bus: BusView, payloadBytes: number, more?: { address?: string; numeric?: boolean }): Answer<Layout> => then(drawing(bus), (d) => known(d.layout(payloadBytes, more)));
+/** Whether it is still to be said which byte order the bus uses. */
+export const orderOpen = (bus: Pick<Bus, 'protocol'>): boolean => { const d = valueOf(drawing(bus)); return !d || !!d.orderOpen; };
 /** Whether the bus sends whole words, so that no value has a byte order of its own. */
 export const wholeWords = (bus: Pick<Bus, 'protocol'> | undefined): boolean => !!bus && !!valueOf(drawing(bus))?.wholeWords;
 /** The protocol's own way of counting positions, where it has one. */

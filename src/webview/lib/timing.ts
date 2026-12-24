@@ -128,11 +128,11 @@ function pathsIn(p: Project): TimingPath[] {
 }
 
 /** Signals with a latency limit that reach a bus but cannot be timed, with the input that is missing. */
-export function untimed(p: Project): { signal: Signal; realization: Realization; reason: string }[] {
+export function untimed(p: Project): { signal: Signal; realization: Realization; reason: string; frame: Frame }[] {
   return withBusTypes(p.busTypes, () => untimedIn(p));
 }
 
-function untimedIn(p: Project): { signal: Signal; realization: Realization; reason: string }[] {
+function untimedIn(p: Project): { signal: Signal; realization: Realization; reason: string; frame: Frame }[] {
   return p.realizations.filter((r) => !r.example).flatMap((realization) => {
     const bus = busByName(p, realization.bus);
     if (!bus || !carriesFrames(bus)) return [];
@@ -142,7 +142,7 @@ function untimedIn(p: Project): { signal: Signal; realization: Realization; reas
       if (!reason) return [];
       return frameSignals(p, realization, f).signalIds.flatMap((id) => {
         const signal = signalById(p, id);
-        return signal?.latencyMs === undefined ? [] : [{ signal, realization, reason }];
+        return signal?.latencyMs === undefined ? [] : [{ signal, realization, frame: f, reason }];
       });
     });
   });

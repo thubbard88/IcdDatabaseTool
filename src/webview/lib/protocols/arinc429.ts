@@ -1,4 +1,5 @@
 import type { Frame, Layout, LayoutField } from '../../model/types';
+import { limitHelp, LOAD, recorded, speedHelp } from './help';
 import { kbit, oneRate, orderNotRecorded, parseAddress, parseBitRate, quantity, rateText, take, within } from './read';
 import { known, unassessed, type BusView, type CompleteEntry, type FrameId, type Reader } from './types';
 
@@ -101,10 +102,20 @@ export const arinc429: CompleteEntry = {
   defaults: {
     prefix: 'A429-', bitRate: 100_000, loadLimitPct: 80, color: '#f2a654', fill: '#3a2f20', rateLabel: 'Speed',
     settings: [
-      { label: 'Speed', initial: 'High, 100 kbit/s', reader: speedReader, stored: (bus) => (mislabelled(bus) ? 'This does not match the rate stored for the bus. Type the speed again.' : undefined) },
-      { label: 'Parity', initial: 'Odd' },
-      { label: 'Minimum word gap', initial: '4 bit times', reader: gapReader },
-      { label: 'Load limit', initial: '80%' },
+      { label: 'Speed', initial: 'High, 100 kbit/s', reader: speedReader, stored: (bus) => (mislabelled(bus) ? 'This does not match the rate stored for the bus. Type the speed again.' : undefined), help: speedHelp('High speed is 100 kbit/s and low speed is 12.5 kbit/s.') },
+      { label: 'Parity', initial: 'Odd', help: recorded('How bit 32 of every word is set, so that a receiver can notice an error.', 'Nothing. It is only recorded. The bit is always counted, and a proposed layout always describes it as odd.') },
+      { label: 'Minimum word gap', initial: '4 bit times', reader: gapReader,
+        help: {
+          text: 'The quiet time between two words, in bit times. The standard asks for at least 4.',
+          affects: LOAD,
+          changes: 'Load and transmission time. Each word takes 32 bit times and this gap.',
+        },
+      },
+      { label: 'Load limit', initial: '80%', help: limitHelp },
+    ],
+    alsoKept: [
+      { label: 'Transmitter', help: recorded('The one device that sends on this link.', 'Nothing. This text is only recorded. The sender that the tool uses comes from Routing and from the ports of the attached devices.') },
+      { label: 'Receivers', help: recorded('How many devices listen, out of the most allowed.', 'Nothing. This text is only recorded and is not counted for you. The attached devices are listed below.') },
     ],
   },
   kind: (bus) => (bus.bitRate ? `ARINC 429, ${isLowSpeed(bus.bitRate) ? 'low' : 'high'} speed` : 'ARINC 429'),

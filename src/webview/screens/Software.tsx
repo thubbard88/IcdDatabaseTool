@@ -1,6 +1,8 @@
+import { HINTS } from '../lib/hints';
 import { saveFile } from '../lib/saveFile';
 import { useEffect, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { Hint } from '../components/Hint';
 import { Columns, Id, Page, PageHead, Panel, ChipGroup } from '../components/ui';
 import { coverage, deviceMessages } from '../lib/coverage';
 import { applyCsv, mappingsToCsv } from '../lib/softwareCsv';
@@ -174,7 +176,7 @@ export function Software({ param }: ScreenProps) {
                 Mappings can be filled in from a spreadsheet or a script through the API, keyed by signal ID.
               </div>
               <div className="row">
-                <button type="button" className="btn" onClick={() => fileRef.current?.click()}>Import CSV</button>
+                <span className="with-hint"><button type="button" className="btn" onClick={() => fileRef.current?.click()}>Import CSV</button><Hint of={HINTS.importCsv} /></span>
                 <button type="button" className="btn" onClick={exportCsv}>Export CSV</button>
                 <input
                   ref={fileRef}
