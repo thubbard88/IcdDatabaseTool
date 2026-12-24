@@ -30,6 +30,8 @@ const answersNow = (p: ReturnType<typeof openFormat1>) => sameOrder(JSON.parse(a
 /** The error in the value came from an assumption that no real signal meets (#105). No folder in format 1 says how fast a signal can change, so none has an error now. The time between two values is now a usual and a longest one (#180), and no delay here rests on it. */
 const withoutError = (answers: Record<string, unknown>) => ({
   ...answers,
+  // Each line still joins the same LRU and bus, and is drawn beside others that would have covered it (#268).
+  topology: JSON.parse(JSON.stringify(answers.topology, (k, x: unknown) => (['points', 'crosses'].includes(k) ? undefined : x))) as unknown,
   delays: JSON.parse(JSON.stringify(answers.delays, (k, x: unknown) => (['errorProblem', 'errorGap', 'errorProvisional', 'spacingMs'].includes(k) || (k === 'error' && 'worstCapped' in (x as object)) ? undefined : x))) as unknown,
 });
 

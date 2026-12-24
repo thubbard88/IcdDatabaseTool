@@ -8,6 +8,9 @@ import type { InstanceDesign, PublishedMessage, Subscription, UnplacedRole } fro
 /**
  * Changes of records in terms of what is read of them: messages, who has a role in each, and what each is sent in. A
  * changed definition is a change of every message that uses it, and a changed frame of every transmission that sends it.
+ * A message that goes to another revision is changed by all that differs between the two, and an interface is of the LRUs
+ * that have it, with what they publish. What delivery goes by and no such value shows, such as the port of an input, is a
+ * change by the name it has in the record.
  * For whatever follows a change to the LRUs and signals it reaches.
  */
 export function readChanges(p: Project, items: ChangedItem[], before: AnyDesign = p.committed, after: AnyDesign = p): ChangedItem[] {
@@ -18,6 +21,12 @@ export function readChanges(p: Project, items: ChangedItem[], before: AnyDesign 
   const whole = new Set(changes.filter((c) => c.path.length === 2).map((c) => c.path.join('/')));
   const left = changes.filter((c) => c.path.length === 2 || !whole.has(c.path.slice(0, 2).join('/')));
   return groupChanges(sides[0], sides[1], inOrder(left, sides.map(designRead) as [Design, Design]), p, 0);
+}
+
+/** Those of which nothing is read, so that whatever follows from `readChanges` is silent about them. */
+export function notRead(items: ChangedItem[], before: AnyDesign, after: AnyDesign): ChangedItem[] {
+  const sides = [keptDesign(before), keptDesign(after)] as const;
+  return items.filter((i) => !i.changes.some((c) => translated(c, sides).some((x) => diff(x.before, x.after, x.path).length)));
 }
 
 /** As a comparison of the two designs gives them: by collection, what was there before in its order, then what came. */
@@ -54,13 +63,22 @@ function translated(c: Change, sides: Sides): Change[] {
     // A message that came or went did so with its whole row.
     (!rowOf(reads[0], messageId) || !rowOf(reads[1], messageId)) && (rowOf(reads[0], messageId) || rowOf(reads[1], messageId)) ? [change(['roles', messageId], { before: rowOf(reads[0], messageId), after: rowOf(reads[1], messageId) })] :
     [...new Set([...Object.keys(was), ...Object.keys(is)])].map((x) => asReadAt(['roles', messageId, x]));
+  /** A message with what it is sent in, where it went from one definition revision to another. */
+  const moved = (m: string): Change[] => {
+    const [was, is] = sides.map((d) => d.messages.find((x) => x.id === m));
+    if (!was || !is || was.definition === is.definition) return [message(m)];
+    const called = (d: InstanceDesign, id: string) => { const r = d.definitions.flatMap((x) => x.revisions).find((x) => x.id === id); return r ? `${r.name} ${r.label}` : id; };
+    const senders = [...new Set(sides.flatMap((d) => d.realizations.filter((r) => r.messageId === m).map((r) => r.id)))];
+    // Said also when the two are alike: whoever reads it has to accept the other revision.
+    return [message(m), change(['messages', m, 'definition'], { before: called(sides[0], was.definition), after: called(sides[1], is.definition) }), ...senders.map((r) => { const [x, y] = sent(r); return change(['realizations', r], { before: x, after: y }); })];
+  };
   switch (collection) {
     case 'definitions': {
       const owners = sides.flatMap((d) => (id === undefined ? d.definitions : d.definitions.filter((x) => x.id === id)));
       const [, revision, ...inside] = rest;
       const revisions = new Set(revision === undefined ? owners.flatMap((x) => x.revisions.map((r) => r.id)) : [revision]);
       const users = [...new Set(sides.flatMap((d) => d.messages.filter((m) => revisions.has(m.definition)).map((m) => m.id)))];
-      if (!inside.length) return users.map(message);
+      if (!inside.length) return users.flatMap(moved);
       if (inside[0] !== 'encodings') return users.map((m) => change(['messages', m, ...inside], c));
       const [, encoding, , shared, ...value] = inside;
       const senders = [...new Set(sides.flatMap((d) => d.realizations.filter((r) => users.includes(r.messageId) && (encoding === undefined || r.encodingId === encoding)).map((r) => r.id)))];
@@ -76,10 +94,13 @@ function translated(c: Change, sides: Sides): Change[] {
       if (id === undefined) return [];
       const [was, is] = sides.map((d) => d.messages.find((m) => m.id === id));
       const publishers = roles(id, Object.fromEntries(by(was).map((x) => [x, 'P'])), Object.fromEntries(by(is).map((x) => [x, 'P'])));
-      return was && is && rest[0] !== 'definition' ? publishers : [message(id), ...publishers];
+      if (was && is && rest.length && rest[0] !== 'definition') return rest[0] === 'publisher' || rest[0] === 'publishersToSettle' ? publishers : [c, ...publishers];
+      return [...moved(id), ...publishers];
     }
     case 'subscriptions': {
       const about = sides.flatMap((d) => (id === undefined ? d.subscriptions : d.subscriptions.filter((s) => s.id === id)));
+      // The same receiver by another input, or by other paths.
+      if (rest.length && about.length === 2) return [change(['roles', about[1].messageId, about[1].device, ...rest], c)];
       const has = (d: InstanceDesign, s: Subscription) => (d.subscriptions.some((x) => x.messageId === s.messageId && x.device === s.device) ? 'S' : undefined);
       return about.flatMap((s) => roles(s.messageId, { [s.device]: has(sides[0], s) }, { [s.device]: has(sides[1], s) }));
     }
@@ -94,9 +115,23 @@ function translated(c: Change, sides: Sides): Change[] {
       if (!was || !is || !rest.length) return [change(['realizations', id], { before: was, after: is })];
       if (rest[0] === 'encodingId') return [change(['realizations', id, 'frames'], { before: was.frames, after: is.frames })];
       if (rest[0] === 'frames' && rest.length === 2) return [change(c.path, { before: was.frames.find((f) => f.id === rest[1]), after: is.frames.find((f) => f.id === rest[1]) })];
+      if (rest[0] === 'port') return [c];
       return rest[0] === 'frames' && rest[2] === 'of' ? [] : [asReadAt(c.path)];
     }
-    case 'interfaces': return [];
+    case 'interfaces': {
+      const owners = sides.flatMap((d) => (id === undefined ? d.interfaces : d.interfaces.filter((x) => x.id === id)));
+      const [, revision, ...inside] = rest;
+      const revisions = new Set(revision === undefined ? owners.flatMap((x) => x.revisions.map((r) => r.id)) : [revision]);
+      const called = (d: InstanceDesign, r: string | undefined) => { const x = d.interfaces.flatMap((y) => y.revisions).find((y) => y.id === r); return x ? `${x.name} ${x.label}` : r; };
+      const users = [...new Set(sides.flatMap((d) => d.devices.filter((x) => x.interfaceRevision !== undefined && revisions.has(x.interfaceRevision)).map((x) => x.id)))];
+      return users.flatMap((lru): Change[] => {
+        const [was, is] = sides.map((d) => d.devices.find((x) => x.id === lru));
+        // One that came or went says so itself, with everything it publishes.
+        if (!was || !is) return [change(['devices', lru], { before: was, after: is })];
+        const sends = [...new Set(sides.flatMap((d) => d.messages.filter((m) => m.publisher === lru).map((m) => m.id)))].flatMap(moved);
+        return [was.interfaceRevision === is.interfaceRevision ? change(['devices', lru, 'interfaceRevision', ...inside], c) : change(['devices', lru, 'interfaceRevision'], { before: called(sides[0], was.interfaceRevision), after: called(sides[1], is.interfaceRevision) }), ...sends];
+      });
+    }
     default: return [c];
   }
 }

@@ -1,0 +1,282 @@
+import { createHash, randomUUID } from 'node:crypto';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { isShared, readProject } from '../storage/checked';
+import { FORMAT } from '../storage/jsonFiles';
+import { replaceFile } from '../storage/jsonRepository';
+import { accountOf, type Location } from '../storage/location';
+import { opened, toSend } from '../storage/records';
+import type { StoredProject } from '../storage/storedProject';
+import { GENERATOR } from '../webview/lib/baselines';
+import type { Project } from '../webview/model/types';
+import { deltaOf, fromText, toText, withDelta, type Delta } from './delta';
+
+/**
+ * Edits that are not saved, on disk in the storage that the editor gives the extension, so that they outlive the window.
+ * The editor closes at once and waits for nothing, so they are written while they are made.
+ *
+ * Each window writes a set of two files. The version that was edited is written once, as it is needed to combine the
+ * edits with what others stored since. What differs from it is written again soon after each edit, and is small. The
+ * second names the first, and is what makes a set: it is replaced as a whole, after the first is there.
+ */
+
+/** Goes up when an older version of the extension would misread a set. */
+export const KEPT_FORMAT = 1;
+
+export interface Unsaved {
+  at?: Location;
+  /** Revision that the edits were made on, and the project it is. None: nothing was stored. */
+  base: string;
+  stored?: Project;
+  project: Project;
+}
+export interface Found {
+  /** The file that makes the set. */
+  file: string;
+  /** When the last of the edits was kept. */
+  time: Date;
+  /** Absent when they cannot be read, and `problem` says why. */
+  edits?: Unsaved;
+  problem?: string;
+}
+
+interface Written { format: number; projectFormat: number; generator: string; pid: number; time: string; base: string; stored: string | null; delta: Delta }
+
+export interface KeptEditsOptions {
+  /** Told when they cannot be kept, once until they can again. */
+  onError: (e: Error) => void;
+  quietMs?: number;
+  mostMs?: number;
+  beatMs?: number;
+  waitMs?: number;
+  alive?: (pid: number) => boolean;
+  replace?: (file: string, text: string) => Promise<void>;
+}
+
+/** Of the place, without saying which it is. */
+const keyOf = (at: Location | undefined) => createHash('sha256').update(JSON.stringify(!at ? null : at.kind === 'folder' ? [at.kind, at.path] : [at.kind, accountOf(at), at.project])).digest('hex').slice(0, 16);
+const SET = /^[0-9a-f]{16}-[^.]+\.json$/;
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const missing = (e: unknown) => (e as NodeJS.ErrnoException).code === 'ENOENT';
+const DAY = 86_400_000;
+
+function running(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+}
+
+export class KeptEdits {
+  private readonly run = randomUUID().slice(0, 8);
+  private readonly o: Required<KeptEditsOptions>;
+  private current?: () => Unsaved | undefined;
+  private timer?: ReturnType<typeof setTimeout>;
+  private readonly beat: ReturnType<typeof setInterval>;
+  /** When the oldest edit was made that is not on disk. */
+  private since?: number;
+  private working: Promise<void> = Promise.resolve();
+  /** What is on disk from this window. Without a project: taken over from another one, and not written by this one yet. */
+  private own?: { file: string; storedFile: string | null; key: string; base: string; stored?: Project; project?: Project };
+  private count = 0;
+  private failed = false;
+  /** How long the last write kept the extension busy. A large project is written less often for it. */
+  private busyMs = 0;
+
+  constructor(private readonly dir: string, options: KeptEditsOptions) {
+    this.o = { quietMs: 500, mostMs: 3000, beatMs: 10_000, waitMs: 6000, alive: running, replace: replaceFile, ...options };
+    this.beat = setInterval(() => this.touch(), this.o.beatMs);
+    this.beat.unref?.();
+  }
+
+  /** Something changed. What is unsaved is asked for when it is written, so that only the latest is. */
+  hold(current: () => Unsaved | undefined): void {
+    this.current = current;
+    const now = Date.now();
+    const any = !!current();
+    this.since = any ? this.since ?? now : undefined;
+    clearTimeout(this.timer);
+    const left = this.since === undefined ? 0 : this.since + Math.max(this.o.mostMs, 20 * this.busyMs) - now;
+    this.timer = setTimeout(() => void this.flush(), any ? Math.max(0, Math.min(left, Math.max(this.o.quietMs, 10 * this.busyMs))) : 0);
+  }
+
+  /** Writes at once what is waiting to be. */
+  flush(): Promise<void> {
+    clearTimeout(this.timer);
+    this.since = undefined;
+    this.working = this.working.then(async () => {
+      try {
+        await this.write();
+        this.failed = false;
+      } catch (e) {
+        if (!this.failed) this.o.onError(e as Error);
+        this.failed = true;
+      }
+    });
+    return this.working;
+  }
+
+  async dispose(): Promise<void> {
+    clearInterval(this.beat);
+    await this.flush();
+  }
+
+  private name = (key: string, end = '') => `${key}-${this.run}-${++this.count}${end}.json`;
+
+  private async write(): Promise<void> {
+    const u = this.current?.();
+    const own = this.own;
+    if (!u) {
+      if (!own) return;
+      this.own = undefined;
+      return this.remove(own.file, own.storedFile);
+    }
+    const key = keyOf(u.at);
+    const sameBase = own && own.key === key && own.base === u.base && own.stored === u.stored;
+    if (sameBase && own.project === u.project) return;
+    const began = performance.now();
+    const stored = u.stored && toSend(u.stored);
+    const file = own?.key === key ? own.file : path.join(this.dir, this.name(key));
+    const storedFile = sameBase ? own.storedFile : stored ? this.name(key, '.stored') : null;
+    const text = !sameBase && stored ? toText(stored) : undefined;
+    const set: Written = {
+      format: KEPT_FORMAT, projectFormat: FORMAT, generator: GENERATOR, pid: process.pid, time: new Date().toISOString(),
+      base: u.base, stored: storedFile, delta: deltaOf(stored ?? {}, toSend(u.project)) ?? { o: {} },
+    };
+    const content = toText(set);
+    this.busyMs = performance.now() - began;
+    await fs.promises.mkdir(this.dir, { recursive: true, mode: 0o700 });
+    if (text !== undefined) await this.o.replace(path.join(this.dir, storedFile!), text);
+    await this.o.replace(file, content);
+    this.own = { file, storedFile, key, base: u.base, stored: u.stored, project: u.project };
+    if (own && own.file !== file) await this.remove(own.file, own.storedFile);
+    else if (own && own.storedFile !== storedFile) await this.remove(undefined, own.storedFile);
+  }
+
+  /** The file that makes the set goes first. What is left without it is never offered. */
+  private async remove(file: string | undefined, storedFile: string | null): Promise<void> {
+    if (file) await fs.promises.rm(file, { force: true });
+    if (storedFile) await fs.promises.rm(path.join(this.dir, storedFile), { force: true });
+  }
+
+  /** Shows other windows that this one is still there. */
+  private touch(): void {
+    const { own } = this;
+    const now = new Date();
+    if (own) fs.promises.utimes(own.file, now, now).catch((e: unknown) => {
+      if (!missing(e) || this.own !== own || !this.current) return;
+      this.own = undefined;
+      this.hold(this.current);
+    });
+  }
+
+  /** Whether the window that wrote a set still has it on screen. A process number can be given again, so the file has to be touched lately as well. */
+  private async held(file: string, pid: unknown): Promise<boolean> {
+    if (typeof pid !== 'number' || pid === process.pid || !this.o.alive(pid)) return false;
+    return Date.now() - (await fs.promises.stat(file)).mtimeMs < 3 * this.o.beatMs;
+  }
+
+  /** Sets for a place that no other window has open, the latest first. */
+  async find(at: Location | undefined): Promise<Found[]> {
+    const names = await fs.promises.readdir(this.dir).catch((e: unknown) => { if (missing(e)) return []; throw e; });
+    const until = Date.now() + this.o.waitMs;
+    const used = new Set<string | null | undefined>([this.own?.storedFile]);
+    const found: Found[] = [];
+    for (const name of names.filter((n) => SET.test(n))) {
+      const file = path.join(this.dir, name);
+      if (file === this.own?.file) continue;
+      const here = name.startsWith(keyOf(at));
+      try {
+        const time = (await fs.promises.stat(file)).mtime;
+        let set: Partial<Written>;
+        try {
+          set = fromText(await fs.promises.readFile(file, 'utf8')) as Partial<Written>;
+          if (typeof set?.format !== 'number') throw new Error('It does not hold kept edits.');
+        } catch (e) {
+          if (missing(e)) throw e;
+          if (here) found.push({ file, time, problem: await this.setAside(file, e as Error) });
+          continue;
+        }
+        used.add(set.stored);
+        if (!here) continue;
+        // After a reload the window before can take a moment to end.
+        while (await this.held(file, set.pid) && Date.now() < until) await sleep(100);
+        if (!(await this.held(file, set.pid))) found.push(await this.read(at, file, set, time));
+      } catch (e) {
+        if (!missing(e)) throw e;
+      }
+    }
+    await this.tidy(names, used);
+    return found.sort((a, b) => b.time.getTime() - a.time.getTime());
+  }
+
+  private async read(at: Location | undefined, file: string, set: Partial<Written>, touched: Date): Promise<Found> {
+    const time = typeof set.time === 'string' && !Number.isNaN(Date.parse(set.time)) ? new Date(set.time) : touched;
+    if (set.format! > KEPT_FORMAT || (set.projectFormat ?? 0) > FORMAT) {
+      return { file, time, problem: `They were kept by a newer version, ${set.generator ?? 'which is not known'}. Open the project with that one to have them back. They stay where they are.` };
+    }
+    try {
+      const stored = typeof set.stored === 'string' ? fromText(await fs.promises.readFile(path.join(this.dir, path.basename(set.stored)), 'utf8')) : undefined;
+      const project = withDelta(stored ?? {}, set.delta!) as Project;
+      return {
+        file, time,
+        edits: {
+          at, base: String(set.base), ...(stored === undefined ? {} : { stored: opened(readProject(stored)) }),
+          // As it was on screen, also when it could not be saved like that: the workbench says why when it is.
+          project: !isShared(project) ? project : opened(set.projectFormat === FORMAT ? (project as unknown as StoredProject) : readProject(project)),
+        },
+      };
+    } catch (e) {
+      return { file, time, problem: await this.setAside(file, e as Error) };
+    }
+  }
+
+  /** So that it is said once. Nothing is thrown away. */
+  private async setAside(file: string, why: Error): Promise<string> {
+    const to = `${file}.unreadable`;
+    await fs.promises.rename(file, to);
+    return `They could not be read, and stay in ${to}. ${why.message}`;
+  }
+
+  /** What a window left that ended in the middle of writing. With a set that could not be read, anything may belong to it. */
+  private async tidy(names: string[], used: Set<string | null | undefined>): Promise<void> {
+    if ((await fs.promises.readdir(this.dir).catch(() => [])).some((n) => n.endsWith('.unreadable'))) return;
+    for (const name of names.filter((n) => (n.endsWith('.stored.json') && !used.has(n)) || n.startsWith('.icd-tmp-'))) {
+      const file = path.join(this.dir, name);
+      const s = await fs.promises.stat(file).catch(() => undefined);
+      if (s && Date.now() - s.mtimeMs > DAY) await fs.promises.rm(file, { force: true });
+    }
+  }
+
+  private storedOf = (text: string) => { const { stored } = JSON.parse(text) as Written; return stored && path.basename(stored); };
+
+  /** These are now the edits of this window: say so with `hold` right after. False when another one was first. */
+  async adopt(f: Found): Promise<boolean> {
+    // A write that is under way would take them for its own.
+    await this.flush();
+    const { at, base, stored } = f.edits!;
+    const key = keyOf(at);
+    const file = path.join(this.dir, this.name(key));
+    const before = this.own;
+    try {
+      const storedFile = this.storedOf(fs.readFileSync(f.file, 'utf8'));
+      fs.renameSync(f.file, file);
+      this.own = { file, storedFile, key, base, stored };
+    } catch (e) {
+      if (missing(e)) return false;
+      throw e;
+    }
+    if (before) this.working = this.working.then(() => this.remove(before.file, before.storedFile)).catch(() => {});
+    return true;
+  }
+
+  async drop(f: Found): Promise<void> {
+    try {
+      await this.remove(f.file, this.storedOf(await fs.promises.readFile(f.file, 'utf8')));
+    } catch (e) {
+      if (!missing(e)) throw e;
+    }
+  }
+}

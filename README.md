@@ -164,6 +164,7 @@ The ICD data is separate from the extension. Unless you choose otherwise, it is 
 - Without a data folder, edits are kept in memory only. Choose an empty folder to save them: the workbench then offers **Save project here**. It never saves over a project that is there already.
 - A folder without data files opens as an empty project, whatever other files are in it. A folder that holds only some of the files, or damaged ones, is reported and left alone.
 - Files changed on disk, by a script or a checkout, are loaded again. With unsaved edits open, changes that do not overlap are combined, and you choose between the rest side by side.
+- Edits that are not saved are kept on this computer, a moment after you make them. After a reload, a restart or a crash, the workbench names them the next time you open the project, and asks: **Restore** or **Discard**. [What is kept, and where](docs/operations.md#edits-that-are-not-saved).
 - A save is all or nothing. One that was interrupted is finished the next time the folder is opened.
 - A folder written by a newer version of the extension than yours is not opened, and never written to. Values your version does not know are kept.
 
