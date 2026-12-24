@@ -1,0 +1,71 @@
+import type { Frame } from '../../model/types';
+import type { DefinitionRevision, EncodingFrame, FrameAssignment, InstanceDesign, InterfaceInput, InterfaceOutput, InterfaceRevision, PublishedMessage, Setting, Transmission } from './types';
+
+/** Finding the shared records behind an installation, and what a value is there and where it is from. */
+
+export const definitionRevision = (d: InstanceDesign, id: string): DefinitionRevision | undefined => d.definitions.flatMap((x) => x.revisions).find((r) => r.id === id);
+export const interfaceRevision = (d: InstanceDesign, id: string | undefined): InterfaceRevision | undefined => d.interfaces.flatMap((x) => x.revisions).find((r) => r.id === id);
+export const messageOf = (d: InstanceDesign, id: string): PublishedMessage | undefined => d.messages.find((m) => m.id === id);
+export const deviceOf = (d: InstanceDesign, id: string | undefined) => d.devices.find((x) => x.id === id);
+
+/** What a device is called on screen. */
+export const deviceName = (d: InstanceDesign, id: string): string => deviceOf(d, id)?.name ?? id;
+/** "ADC-L.AirData_Status". For display: nothing refers to it. */
+export const messageLabel = (d: InstanceDesign, m: PublishedMessage): string => {
+  const name = definitionRevision(d, m.definition)?.name ?? m.id;
+  return m.publisher ? `${deviceName(d, m.publisher)}.${name}` : name;
+};
+
+export function outputOf(d: InstanceDesign, m: PublishedMessage): InterfaceOutput | undefined {
+  return interfaceRevision(d, deviceOf(d, m.publisher)?.interfaceRevision)?.outputs.find((x) => x.id === m.output);
+}
+export const inputsOf = (d: InstanceDesign, device: string): InterfaceInput[] => interfaceRevision(d, deviceOf(d, device)?.interfaceRevision)?.inputs ?? [];
+
+/** The values that go with each setting. A layout is taken whole, with the size and the code settings that fit it. */
+const FIELDS: Record<Setting, (keyof FrameAssignment & keyof Frame)[]> = {
+  address: ['address', 'priority'],
+  rate: ['rateHz', 'jitterMs'],
+  layout: ['layout', 'payloadBytes', 'code'],
+};
+export const SETTINGS = Object.keys(FIELDS) as Setting[];
+export type SettingValues = Partial<Pick<Frame, 'address' | 'priority' | 'rateHz' | 'jitterMs' | 'layout' | 'payloadBytes' | 'code'>>;
+export const fieldsOf = (setting: Setting) => FIELDS[setting];
+
+/** What an installation may set. Without an interface nothing is declared, so nothing. */
+export const configurable = (d: InstanceDesign, m: PublishedMessage | undefined): Setting[] => (m && outputOf(d, m)?.configurable) ?? [];
+
+export function sharedFrame(d: InstanceDesign, r: Transmission, f: FrameAssignment): EncodingFrame | undefined {
+  const m = messageOf(d, r.messageId);
+  return m && definitionRevision(d, m.definition)?.encodings.find((e) => e.id === r.encodingId)?.frames.find((x) => x.id === f.of);
+}
+
+const present = <T extends object>(x: T): Partial<T> => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined)) as Partial<T>;
+
+/** The frame as it is sent: what is set here, and otherwise what the definition says. Undefined when it has no shared frame and does not hold everything itself. */
+export function effectiveFrame(d: InstanceDesign, r: Transmission, f: FrameAssignment): Frame | undefined {
+  const { of, ...own } = f;
+  const base = sharedFrame(d, r, f);
+  if (!base) return of === undefined && f.rateHz !== undefined ? (own as Frame) : undefined;
+  return { ...base, ...present(own), id: f.id };
+}
+
+export interface Effective<T> {
+  value: T | undefined;
+  /** What the definition says, whether or not it holds here. */
+  inherited: T | undefined;
+  from: 'definition' | 'installation';
+}
+/** One value of a frame, with where it is from. */
+export function effective<K extends keyof SettingValues>(d: InstanceDesign, r: Transmission, f: FrameAssignment, key: K): Effective<SettingValues[K]> {
+  const inherited = sharedFrame(d, r, f)?.[key] as SettingValues[K] | undefined;
+  const own = f[key] as SettingValues[K] | undefined;
+  return { value: own ?? inherited, inherited, from: own === undefined ? 'definition' : 'installation' };
+}
+
+/** The settings that a frame has of its own. */
+export const setHere = (f: FrameAssignment): Setting[] => (f.of === undefined ? [] : SETTINGS.filter((s) => FIELDS[s].some((k) => f[k] !== undefined)));
+/** Those of them that its interface does not permit. They are kept and count, and are an error. */
+export const notPermitted = (d: InstanceDesign, r: Transmission, f: FrameAssignment): Setting[] => {
+  const allowed = configurable(d, messageOf(d, r.messageId));
+  return setHere(f).filter((s) => !allowed.includes(s));
+};
