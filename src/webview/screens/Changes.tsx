@@ -6,6 +6,7 @@ import {
   commitChanges, compareDesigns, coupled, designAt, discardChanges, fieldOf, groupChanges, historyOf, kindLabel, natureOf, nextRevision, pendingItems, showValue,
   type ChangedItem, type Coupling,
 } from '../lib/changes';
+import { findRevision, identityOf, labelOf } from '../lib/commits';
 import { changeId, type Change } from '../lib/diff';
 import { plural } from '../lib/routing';
 import { useProject } from '../model/store';
@@ -32,7 +33,7 @@ export function Changes({ param }: ScreenProps) {
   const chosen = items.filter((i) => i.changes.some((c) => selected.includes(changeId(c))));
   const find = (key: string | undefined) => items.find((i) => i.key === key || (key && i.id === key));
   const current = find(review.view) ?? find(param) ?? items[0];
-  const baseRev = project.history[0]?.rev;
+  const baseRev = project.history[0] && labelOf(project.history, project.history[0]);
 
   const include = (some: string[], on: boolean) => {
     setReview({ ...review, unchecked: on ? review.unchecked.filter((id) => !some.includes(id)) : [...new Set([...review.unchecked, ...some])] });
@@ -198,24 +199,31 @@ function ChangeTable({ changes, before, after, selected, onInclude }: { changes:
 }
 
 const WORKING = 'working';
+const refOf = (r: Revision | undefined) => (r ? identityOf(r) : '');
 
 /** Past commits, found by item, and any two versions side by side. */
 function History() {
   const { project } = useProject();
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string>();
-  const [from, setFrom] = useState(project.history[1]?.rev ?? project.history[0]?.rev ?? '');
-  const [to, setTo] = useState(project.history[0]?.rev ?? '');
+  const [from, setFrom] = useState(() => refOf(project.history[1] ?? project.history[0]));
+  const [to, setTo] = useState(() => refOf(project.history[0]));
   const [comparing, setComparing] = useState(false);
   const shown = historyOf(project, query);
-  const at = (rev: string) => (rev === WORKING ? project : designAt(project, rev));
+  const at = (ref: string) => (ref === WORKING ? project : designAt(project, ref));
+  const label = (r: Revision) => labelOf(project.history, r);
+  const title = (ref: string) => {
+    if (ref === WORKING) return 'Working copy';
+    const r: Revision | undefined = project.history[findRevision(project.history, ref)];
+    return r ? label(r) : 'That revision';
+  };
   const [a, b] = comparing ? [at(from), at(to)] : [undefined, undefined];
-  const options = (label: string, value: string, set: (v: string) => void) => (
+  const options = (caption: string, value: string, set: (v: string) => void) => (
     <label className="field">
-      <span>{label}</span>
+      <span>{caption}</span>
       <select value={value} onChange={(e) => set(e.target.value)}>
         <option value={WORKING}>Working copy</option>
-        {project.history.map((h) => <option key={h.rev} value={h.rev}>{h.rev}</option>)}
+        {project.history.map((h) => <option key={identityOf(h)} value={identityOf(h)}>{label(h)}</option>)}
       </select>
     </label>
   );
@@ -228,11 +236,11 @@ function History() {
         </label>
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {shown.map((h) => (
-            <li key={h.rev} style={{ padding: '8px 0', borderTop: '1px solid var(--line)' }}>
-              <button type="button" className="btn" aria-expanded={open === h.rev} onClick={() => setOpen(open === h.rev ? undefined : h.rev)} style={{ marginRight: 10 }}><span className="mono">{h.rev}</span></button>
+            <li key={identityOf(h)} style={{ padding: '8px 0', borderTop: '1px solid var(--line)' }}>
+              <button type="button" className="btn" aria-expanded={open === identityOf(h)} onClick={() => setOpen(open === identityOf(h) ? undefined : identityOf(h))} style={{ marginRight: 10 }}><span className="mono">{label(h)}</span></button>
               <span>{h.message.split('\n')[0]}</span>
               <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{h.author ?? 'author not recorded'} · {when(h.date)}{h.request ? ` · ${h.request}` : ''}</div>
-              {open === h.rev && <RevisionDetail revision={h} />}
+              {open === identityOf(h) && <RevisionDetail revision={h} />}
             </li>
           ))}
         </ul>
@@ -246,8 +254,8 @@ function History() {
           <button type="button" className="btn" aria-pressed={comparing} onClick={() => setComparing(!comparing)}>{comparing ? 'Hide comparison' : 'Compare'}</button>
         </div>
         {comparing && (!a || !b
-          ? <p className="warn" style={{ marginTop: 12 }}>{!a ? from : to} cannot be rebuilt: a later commit did not record what it changed.</p>
-          : <ItemList items={compareDesigns(a, b)} before={from === WORKING ? 'Working copy' : from} after={to === WORKING ? 'Working copy' : to} />)}
+          ? <p className="warn" style={{ marginTop: 12 }}>{title(!a ? from : to)} cannot be rebuilt: a later commit did not record what it changed.</p>
+          : <ItemList items={compareDesigns(a, b)} before={title(from)} after={title(to)} />)}
       </Panel>
     </>
   );
@@ -258,7 +266,8 @@ function RevisionDetail({ revision: h }: { revision: Revision }) {
   return (
     <div style={{ marginTop: 10 }}>
       <p style={{ whiteSpace: 'pre-wrap', marginBottom: 10 }}>{h.message}</p>
-      {h.changes ? <ItemList items={groupChanges(project.committed, project, h.changes)} before="Before" after={h.rev} /> : <p className="muted">What this commit changed was not recorded.</p>}
+      {h.changes?.length === 0 ? <p className="muted">The stored version already held everything this commit changed when the two were combined.</p>
+        : h.changes ? <ItemList items={groupChanges(project.committed, project, h.changes)} before="Before" after={labelOf(project.history, h)} /> : <p className="muted">What this commit changed was not recorded.</p>}
     </div>
   );
 }

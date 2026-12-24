@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ScreenId } from '../lib/checks';
-import { conflictId, diff, merge, type Conflict } from '../lib/diff';
+import { mergeProjects, missingFrom } from '../lib/commits';
+import { conflictId, diff, type Conflict } from '../lib/diff';
 import { href, navigate, parseHash } from '../lib/router';
 import { host, onHostMessage } from './host';
 import { sampleProject } from './sample';
@@ -118,10 +119,12 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   /** Takes in a newer stored version without losing, or silently overwriting, anything edited here. */
   const takeIn = useCallback((s: State, disk: Project, revision: string) => {
     if (s.working === s.saved) {
+      const gone = missingFrom(s.saved.history, disk.history);
+      if (gone.length) setNotice(`The stored files changed, and their history no longer holds ${gone.join(', ')}.`);
       put({ ...fresh(disk, { session: s.session, base: revision }), version: s.version + 1 });
       return;
     }
-    const { merged, conflicts } = merge(s.saved, s.working, disk);
+    const { merged, conflicts, notes } = mergeProjects(s.saved, s.working, disk);
     if (conflicts.length) {
       put({ ...s, saving: undefined, conflict: { disk, revision } });
       return;
@@ -129,7 +132,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const same = diff(disk, merged).length === 0;
     // One step back leads to the stored version: older steps would undo the other person's work too.
     put({ ...s, saving: undefined, conflict: undefined, base: revision, saved: disk, working: same ? disk : merged, past: same ? [] : [disk], version: s.version + 1 });
-    setNotice('The stored files changed. Those changes were added to yours; nothing overlapped. Undo goes back to the stored version.');
+    setNotice(['The stored files changed. Those changes were added to yours; nothing overlapped. Undo goes back to the stored version.', ...notes].join(' '));
   }, [put]);
 
   useEffect(() => {
@@ -245,19 +248,19 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const s = now.current;
     if (!s?.conflict) return;
     const { disk, revision } = s.conflict;
-    const { merged, conflicts } = merge(s.saved, s.working, disk, choices);
+    const { merged, conflicts, notes } = mergeProjects(s.saved, s.working, disk, choices);
     if (conflicts.some((c) => !choices[conflictId(c)])) return;
     lastTyped.current = null;
     const same = diff(disk, merged).length === 0;
     put({ ...s, conflict: undefined, base: revision, saved: disk, working: same ? disk : merged, past: same ? [] : [disk], version: s.version + 1 });
-    setNotice(same ? 'The stored version was kept.' : 'Combined with the stored version. Save to store the result.');
+    setNotice([same ? 'The stored version was kept.' : 'Combined with the stored version. Save to store the result.', ...notes].join(' '));
   }, [put]);
 
   const store = useMemo<Store | null>(
     () => (state ? {
       project: state.working, saved: state.saved, source, session: state.session, update, undo, save, cancel, notice, resolve, review, setReview, opening,
       dirty: state.working !== state.saved, edits: state.past.length, saving: !!state.saving, failed: state.failed,
-      conflicts: state.conflict ? merge(state.saved, state.working, state.conflict.disk).conflicts : [], blocked: !!state.conflict,
+      conflicts: state.conflict ? mergeProjects(state.saved, state.working, state.conflict.disk).conflicts : [], blocked: !!state.conflict,
     } : null),
     [state, source, update, undo, save, cancel, notice, resolve, review, opening],
   );

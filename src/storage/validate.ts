@@ -95,7 +95,7 @@ const COLLECTIONS: Record<string, Check> = {
     discretes: list(obj({ id: key, name: str, type: str, activeState: oneOf('Ground', 'Open'), unpoweredSource: oneOf('Ground', 'Open'), pins: str, trueLabel: str, falseLabel: str })) })),
   connectors: list(obj({ dev: key, ref: key, type: str, gender: oneOf('pin', 'socket'), pins: record(tuple(5)) })),
   connectorTypes: list(obj({ id: key, label: str, family: str, standard: str, shape: oneOf('D', 'round', 'rect'), rows: list(num), labels: oneOf('numbers', 'letters', 'list') }, { list: list(str) })),
-  history: list(obj({ rev: key, message: str }, { author: str, date: str, request: str, items: list(str), changes: list(obj({ path: list(str) }, { before: any, after: any, prev: str })) })),
+  history: list(obj({ rev: key, message: str }, { id: key, parents: list(key), design: str, author: str, date: str, request: str, items: list(str), changes: list(obj({ path: list(str) }, { before: any, after: any, prev: str })) })),
   baselines: list(obj({ label: key, state: oneOf('Released', 'Superseded') }, { date: str })),
   changes: list(any), compare: list(any),
 };
