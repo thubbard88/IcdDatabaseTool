@@ -171,14 +171,25 @@ export function portProblem(p: Project, device: string, port: string): string | 
   const d = p.devices.find((x) => x.id === device);
   if (!d) return 'Choose a device.';
   if (!port.trim()) return 'Name the port on the device, for example CAN2.';
-  if (d.ports.some((x) => x.name.toLowerCase() === port.trim().toLowerCase())) return `${device} already has a port named ${port.trim()}.`;
+  if (d.ports.some((x) => x.bus !== '' && x.name.toLowerCase() === port.trim().toLowerCase())) return `${device} already has a port named ${port.trim()}.`;
   return undefined;
 }
 
 export function attachDevice(p: Project, busName: string, device: string, portName: string, role?: Port['role']): Project {
   if (portProblem(p, device, portName) || !p.buses.some((b) => b.name === busName)) return p;
-  const port: Port = { name: portName.trim(), bus: busName, ...(role ? { role } : {}) };
-  return { ...p, devices: p.devices.map((d) => (d.id === device ? { ...d, ports: [...d.ports, port] } : d)) };
+  const name = portName.trim();
+  return {
+    ...p,
+    devices: p.devices.map((d) => {
+      if (d.id !== device) return d;
+      // A port that is there but not wired gets wired; a name that is one of the LRU type's ports means that port.
+      const at = d.ports.findIndex((x) => x.name.toLowerCase() === name.toLowerCase());
+      const def = (p.deviceTypes ?? []).find((t) => t.id === d.typeId)?.ports.find((x) => x.id.toLowerCase() === name.toLowerCase());
+      const { role: _was, ...known }: Port = at >= 0 ? d.ports[at] : { name, bus: '', ...(def ? { portId: def.id } : {}) };
+      const port: Port = { ...known, bus: busName, ...(role ? { role } : {}) };
+      return { ...d, ports: at >= 0 ? d.ports.map((x, i) => (i === at ? port : x)) : [...d.ports, port] };
+    }),
+  };
 }
 
 export const detachDevice = (p: Project, busName: string, device: string): Project => ({

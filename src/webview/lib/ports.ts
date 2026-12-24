@@ -1,0 +1,160 @@
+import type { Bus, Device, DeviceType, PortType, Project, Protocol } from '../model/types';
+
+/**
+ * The one rule for whether ports can pass a message over a bus. Routing, and
+ * through it every screen that says who receives what, is built on `joins`.
+ *
+ * A capability nobody has defined never rules anything out; it is listed by
+ * `gaps` so that a result resting on it can say so.
+ */
+
+/** One physical port of one installation: device ID plus port ID. */
+export interface Endpoint {
+  device: string;
+  /** Name on the installation, or the type's port ID while the installation has no entry for it. */
+  name: string;
+  /** Bus it is wired to; '' while it is not wired. */
+  bus: string;
+  /** Position in Device.ports. Absent for a port that only the type lists. */
+  index?: number;
+  portId?: string;
+  type?: PortType;
+  role?: 'Transmitter' | 'Receiver';
+  /** It refers to a port its LRU type does not have. It delivers nothing until that is repaired. */
+  missing?: boolean;
+}
+
+export const portLabel = (e: Endpoint) => `${e.device} ${e.name}`;
+export const typeOf = (p: Project, d: Device): DeviceType | undefined => (p.deviceTypes ?? []).find((t) => t.id === d.typeId);
+const busOf = (p: Project, name: string) => p.buses.find((b) => b.name === name);
+
+/** Every port of an installation: those it has an entry for, then those only its type lists. */
+export function endpointsOf(p: Project, d: Device): Endpoint[] {
+  const type = typeOf(p, d);
+  const out = d.ports.map((port, index): Endpoint => {
+    const def = type?.ports.find((x) => x.id === port.portId);
+    return {
+      device: d.id, name: port.name, bus: port.bus, index,
+      ...(port.portId !== undefined ? { portId: port.portId } : {}),
+      ...(port.role ? { role: port.role } : {}),
+      ...(def ? { type: def } : {}),
+      ...(port.portId !== undefined && d.typeId !== undefined && !def ? { missing: true } : {}),
+    };
+  });
+  for (const def of type?.ports ?? []) {
+    if (!d.ports.some((x) => x.portId === def.id)) out.push({ device: d.id, name: def.id, bus: '', portId: def.id, type: def });
+  }
+  return out;
+}
+
+/** What the hardware does decides; a role set on the wiring only narrows a port that could do both. */
+export function directionOf(e: Endpoint): PortType['direction'] {
+  if (e.type?.direction && e.type.direction !== 'Bidirectional') return e.type.direction;
+  return e.role === 'Transmitter' ? 'Transmit' : e.role === 'Receiver' ? 'Receive' : e.type?.direction;
+}
+export const sends = (e: Endpoint) => directionOf(e) !== 'Receive';
+export const receives = (e: Endpoint) => directionOf(e) !== 'Transmit';
+
+export const protocolOf = (p: Project, e: Endpoint): Protocol | undefined => e.type?.protocol ?? busOf(p, e.bus)?.protocol;
+
+/** "500 kbit/s" */
+export function rateText(bps: number): string {
+  if (bps >= 1e9) return `${bps / 1e9} Gbit/s`;
+  if (bps >= 1e6) return `${bps / 1e6} Mbit/s`;
+  return bps >= 1e3 ? `${bps / 1e3} kbit/s` : `${bps} bit/s`;
+}
+
+/** Variants a text names, separated by commas. The CAN names for classic frames all mean the same thing on the wire. */
+function variants(text: string): string[] {
+  return text.split(/[,;]/).map((x) => x.trim().toLowerCase().replace(/\s+/g, ' ')).filter(Boolean)
+    .map((x) => (/\bfd\b/.test(x) ? 'can fd' : /2\.0|classic/.test(x) ? 'can 2.0' : x));
+}
+export function variantsDiffer(a: string | undefined, b: string | undefined): boolean {
+  if (!a?.trim() || !b?.trim()) return false;
+  const other = variants(b);
+  return !variants(a).some((x) => other.includes(x));
+}
+export const busVariant = (bus: Bus | undefined) => bus?.settings.find(([label]) => label === 'Variant')?.[1];
+
+const rates = (e: Endpoint) => (e.type?.rates?.length ? e.type.rates : undefined);
+/** Bit rates both ports support, or undefined when either has none defined. */
+export function commonRates(a: Endpoint, b: Endpoint): number[] | undefined {
+  const [x, y] = [rates(a), rates(b)];
+  return x && y ? x.filter((r) => y.includes(r)) : undefined;
+}
+
+/** Messages a device sends or receives through a port, were it on this bus. `extra` is one about to be added. */
+function handled(p: Project, e: Endpoint, bus: string, extra?: string): number {
+  const ids = new Set(extra ? [extra] : []);
+  for (const r of p.realizations) {
+    if (r.bus !== bus || r.example) continue;
+    const role = p.roles[r.messageId]?.[e.device];
+    if ((role === 'P' && sends(e)) || (role === 'S' && receives(e))) ids.add(r.messageId);
+  }
+  return ids.size;
+}
+
+/**
+ * Why a port cannot be on a bus, judged only on what its type defines. Used
+ * both for wiring that exists and for wiring about to be made.
+ */
+export function wiringFaults(p: Project, e: Endpoint, busName: string, messageId?: string): string[] {
+  const { type } = e;
+  const d = p.devices.find((x) => x.id === e.device);
+  if (!type || !d || !busName) return [];
+  const bus = busOf(p, busName);
+  const out: string[] = [];
+  if (bus) {
+    if (bus.protocol !== type.protocol) return [`${portLabel(e)} is ${type.protocol}, but ${bus.name} is ${bus.protocol}.`];
+    if (variantsDiffer(type.variant, busVariant(bus))) out.push(`${portLabel(e)} is ${type.variant}, but ${bus.name} is ${busVariant(bus)}.`);
+    if (bus.bitRate && type.rates?.length && !type.rates.includes(bus.bitRate)) {
+      out.push(`${bus.name} runs at ${rateText(bus.bitRate)}, but ${portLabel(e)} supports only ${type.rates.map(rateText).join(', ')}.`);
+    }
+    if (bus.protocol === 'ARINC 429' && directionOf(e) === 'Transmit') {
+      const other = p.devices.flatMap((x) => endpointsOf(p, x)).find((x) => x.bus === bus.name && directionOf(x) === 'Transmit' && !(x.device === e.device && (x.index === e.index || x.portId === e.portId)));
+      if (other) out.push(`${bus.name} already has a transmitter, ${portLabel(other)}. An ARINC 429 bus takes one.`);
+    }
+  }
+  const wired = d.ports.filter((x, i) => x.bus && i !== e.index);
+  const twice = wired.find((x) => x.portId === type.id && x.bus !== busName);
+  if (twice) out.push(`${e.device} ${type.id} is already wired to ${twice.bus}. A port can be wired to one bus only.`);
+  if (type.resource) {
+    const shared = wired.find((x) => x.portId !== type.id && typeOf(p, d)?.ports.some((t) => t.id === x.portId && t.resource === type.resource));
+    if (shared) out.push(`${portLabel(e)} shares ${type.resource} with ${shared.name}, which is wired to ${shared.bus}. Only one of them can be used.`);
+  }
+  if (type.capacity !== undefined) {
+    const n = handled(p, e, busName, messageId);
+    if (n > type.capacity) out.push(`${portLabel(e)} can handle ${type.capacity} ${type.capacity === 1 ? 'message' : 'messages'} and would have ${n} on ${busName}.`);
+  }
+  return out;
+}
+
+const usable = (p: Project, e: Endpoint, messageId?: string) => !e.missing && !wiringFaults(p, e, e.bus, messageId).length;
+const on = (p: Project, d: Device, bus: string) => (bus ? endpointsOf(p, d).filter((e) => e.bus === bus) : []);
+
+/** Ports through which a device can send, or receive, on a bus it is wired to. */
+export const sendersOn = (p: Project, d: Device, bus: string) => on(p, d, bus).filter((e) => sends(e) && usable(p, e));
+export const listenersOn = (p: Project, d: Device, bus: string) => on(p, d, bus).filter((e) => receives(e) && usable(p, e));
+
+/**
+ * Port pairs that carry a message from one device to another over a bus, if it
+ * is realized there. Give the message when it is not realized yet, so that it
+ * counts towards what the ports can handle.
+ */
+export function joins(p: Project, from: Device, to: Device, bus: string, messageId?: string): { from: Endpoint; to: Endpoint }[] {
+  const fit = (e: Endpoint) => !messageId || usable(p, e, messageId);
+  const listeners = listenersOn(p, to, bus).filter(fit);
+  if (!listeners.length) return [];
+  return sendersOn(p, from, bus).filter(fit).flatMap((a) => listeners.filter((b) => !variantsDiffer(a.type?.variant, b.type?.variant)).map((b) => ({ from: a, to: b })));
+}
+
+/** Capabilities of a port that nobody has defined. `otherVariant` is what it has to match, if that states a variant. */
+export function gaps(e: Endpoint, otherVariant?: string): string[] {
+  if (e.missing) return ['a definition in its LRU type'];
+  if (!e.type) return ['capabilities'];
+  const out: string[] = [];
+  if (!e.type.direction) out.push('direction');
+  if (e.type.protocol !== 'Discrete' && !e.type.rates?.length) out.push('supported rates');
+  if (!e.type.variant?.trim() && otherVariant?.trim()) out.push('protocol variant');
+  return out;
+}

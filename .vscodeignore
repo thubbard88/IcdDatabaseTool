@@ -5,3 +5,5 @@ node_modules/
 tsconfig.json
 *.md
 scripts/
+docs/
+.github/

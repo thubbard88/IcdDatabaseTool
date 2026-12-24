@@ -1,4 +1,5 @@
 import type { Bus, Device, Project } from '../model/types';
+import { directionOf, endpointsOf, receives, sends, type Endpoint } from './ports';
 import { devicesOn, plural, realizationsOn } from './routing';
 
 /**
@@ -90,15 +91,19 @@ export interface TopologyGeometry {
 const cx = (d: Device) => d.diagram.x + CARD_W / 2;
 const cy = (d: Device) => d.diagram.y + CARD_H / 2;
 
-/** Transmitter and receiver of a single-transmitter link: port roles, then discrete links, then model order. */
+/**
+ * Transmitter and receiver of a single-transmitter link: port directions, then
+ * discrete links, then model order. A port that cannot send is never drawn as
+ * the sender, nor one that cannot receive as the receiver.
+ */
 export function linkEnds(p: Project, bus: Bus): { from?: Device; to?: Device } {
   const attached = devicesOn(p, bus.name);
-  const withRole = (role: 'Transmitter' | 'Receiver') =>
-    attached.find((d) => d.ports.some((port) => port.bus === bus.name && port.role === role));
+  const has = (d: Device, test: (e: Endpoint) => boolean) => endpointsOf(p, d).some((e) => e.bus === bus.name && !e.missing && test(e));
+  const only = (direction: 'Transmit' | 'Receive') => attached.find((d) => has(d, (e) => directionOf(e) === direction));
   const dl = p.discreteLinks.find((l) => l.bus === bus.name);
   const byId = (id?: string) => attached.find((d) => d.id === id);
-  const from = withRole('Transmitter') ?? byId(dl?.from) ?? attached[0];
-  const to = withRole('Receiver') ?? byId(dl?.to) ?? attached.find((d) => d !== from);
+  const from = only('Transmit') ?? byId(dl?.from) ?? attached.find((d) => has(d, sends));
+  const to = only('Receive') ?? byId(dl?.to) ?? attached.find((d) => d !== from && has(d, receives));
   return { from, to };
 }
 
@@ -160,7 +165,7 @@ export function topology(p: Project, filter: TopologyFilter = {}): TopologyGeome
   const full = filter.buses || filter.onlyConnected ? topology(p).bounds : undefined;
   const shown = (bus: string) => !filter.buses || filter.buses.has(bus);
   const cards: Card[] = p.devices
-    .filter((d) => !filter.onlyConnected || d.ports.some((port) => shown(port.bus)))
+    .filter((d) => !filter.onlyConnected || d.ports.some((port) => port.bus !== '' && shown(port.bus)))
     .map((d) => ({ id: d.id, title: d.title, x: d.diagram.x, y: d.diagram.y }));
   const boxes: BusBox[] = [];
   const lines: Line[] = [];

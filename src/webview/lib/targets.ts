@@ -1,0 +1,98 @@
+import type { Project } from '../model/types';
+import type { ScreenId } from './checks';
+import { frameSignals, layoutSignals } from './frames';
+import type { Target } from './router';
+import { busByName, deviceById, messageById, roleOf, signalById } from './routing';
+
+/** Whether the exact record a link names still exists. Any screen can ask before it opens one. */
+
+export interface Place {
+  screen: ScreenId;
+  param?: string;
+  target?: Target;
+}
+
+export interface MissingPart {
+  kind: 'message' | 'signal' | 'device' | 'bus' | 'discrete' | 'item' | 'realization' | 'frame' | 'field';
+  id: string;
+  /** A sentence saying what is missing. */
+  text: string;
+  /** The record itself is gone. Otherwise it exists, but no longer in the place the link describes. */
+  deleted: boolean;
+  /** It is the record the whole screen is about, so there is nothing for the screen to show. */
+  main: boolean;
+}
+
+type Kind = MissingPart['kind'];
+/** What the item in an address means on each screen. Screens left out do not open a record. */
+const PARAM: Partial<Record<ScreenId, Kind[]>> = {
+  signals: ['signal'], requirements: ['signal'], timing: ['signal'], messages: ['message'], checks: ['message'], routing: ['message', 'bus', 'device'],
+  devices: ['device'], connectors: ['device'], software: ['device'], buses: ['bus'], code: ['bus'], topology: ['bus', 'device'], discretes: ['bus', 'discrete'],
+};
+
+function exists(p: Project, kind: Kind, id: string): boolean {
+  if (kind === 'message') return !!messageById(p, id);
+  if (kind === 'signal') return !!signalById(p, id);
+  if (kind === 'device') return !!deviceById(p, id);
+  if (kind === 'bus') return !!busByName(p, id);
+  return p.discreteLinks.some((l) => l.discretes.some((d) => d.id === id));
+}
+
+/** The parts of a link that lead nowhere, outermost first. Empty when all of it still resolves. */
+export function missingParts(p: Project, { screen, param, target: t = {} }: Place): MissingPart[] {
+  const out: MissingPart[] = [];
+  const gone = (kind: Kind, id: string, main = false) => void out.push({ kind, id, main, deleted: true, text: `${kind[0].toUpperCase()}${kind.slice(1)} ${id} is not in the project any more.` });
+  const moved = (kind: Kind, id: string, text: string) => void out.push({ kind, id, main: false, deleted: false, text });
+
+  const kinds = PARAM[screen];
+  if (param && kinds && !kinds.some((k) => exists(p, k, param))) gone(kinds.length === 1 ? kinds[0] : 'item', param, true);
+
+  const realization = p.realizations.find((r) => r.id === t.realization);
+  if (t.realization && !realization) gone('realization', t.realization);
+  const about = kinds?.[0] === 'message' && param ? messageById(p, param) : undefined;
+  if (realization && about && realization.messageId !== about.id) moved('realization', realization.id, `Realization ${realization.id} no longer belongs to ${about.name}.`);
+
+  // Inside a realization that has gone, everything has: naming it once is enough.
+  const within = t.realization ? (realization ? [realization] : []) : p.realizations;
+  const home = t.frame ? within.find((r) => r.frames.some((f) => f.id === t.frame)) : undefined;
+  const frame = home?.frames.find((f) => f.id === t.frame);
+  if (t.frame && !frame && within.length) gone('frame', t.frame);
+  if (t.field && frame && !frame.layout?.fields.some((f) => f.tag === t.field)) gone('field', t.field);
+
+  if (t.signal) {
+    const signal = signalById(p, t.signal);
+    if (!signal) {
+      if (!out.some((x) => x.id === t.signal)) gone('signal', t.signal);
+    } else if (home && frame) {
+      const carried = frameSignals(p, home, frame);
+      if (!carried.ambiguous && ![...carried.signalIds, ...layoutSignals(frame.layout)].includes(signal.id)) moved('signal', signal.id, `Frame ${frame.id} no longer carries ${signal.name}.`);
+    }
+  }
+
+  const message = about ?? messageById(p, (realization ?? home)?.messageId ?? '');
+  for (const [id, role, verb] of [[t.publisher, 'P', 'publishes'], [t.receiver, 'S', 'subscribes to']] as const) {
+    if (!id) continue;
+    if (!deviceById(p, id)) gone('device', id);
+    else if (message && roleOf(p, message.id, id) !== role) moved('device', id, `${id} no longer ${verb} ${message.name}.`);
+  }
+  return out;
+}
+
+/** The address of a record known only by its ID, or by a device ID with more after it ("FCC-A J1"). Empty when it has no page of its own. */
+export function addressOf(p: Project, where: ScreenId, item: string): Pick<Place, 'param' | 'target'> {
+  if (where === 'signals') return signalById(p, item) ? { param: item } : {};
+  if (where === 'messages') {
+    if (messageById(p, item)) return { param: item };
+    const r = p.realizations.find((x) => x.id === item || x.frames.some((f) => f.id === item));
+    return r ? { param: r.messageId, target: { realization: r.id, ...(r.id === item ? {} : { frame: item }) } } : {};
+  }
+  if (where === 'buses') {
+    const bus = busByName(p, item) ?? p.buses.find((b) => b.id === item);
+    return bus ? { param: bus.name } : {};
+  }
+  if (where === 'devices' || where === 'connectors') {
+    const [d] = p.devices.filter((x) => item === x.id || item.startsWith(x.id + ' ')).sort((a, b) => b.id.length - a.id.length);
+    return d ? { param: d.id } : {};
+  }
+  return {};
+}

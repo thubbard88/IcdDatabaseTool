@@ -5,14 +5,21 @@ import type { Layout, LayoutField } from '../model/types';
 export interface Segment {
   /** Width in layout units. */
   span: number;
+  /** Lowest unit it covers, counted from zero. */
+  start: number;
+  /** The field drawn here: the first, where several overlap. */
   field?: LayoutField;
-  kind: 'field' | 'spare' | 'none';
+  /** Every field here. More than one is an overlap; none is spare. */
+  fields: LayoutField[];
+  kind: 'field' | 'overlap' | 'spare' | 'none';
   label: string;
   title: string;
 }
 
 export interface LayoutRow {
   label: string;
+  /** Number of the row, from the start of the frame. */
+  index: number;
   segments: Segment[];
 }
 
@@ -22,34 +29,52 @@ const GRAPHIC_PX = 430;
 export const fieldAt = (layout: Layout, index: number): LayoutField | undefined =>
   layout.fields.find((f) => index >= f.start && index < f.start + f.len);
 
-export function layoutRows(layout: Layout): LayoutRow[] {
+const fieldsAt = (layout: Layout, index: number) => layout.fields.filter((f) => index >= f.start && index < f.start + f.len);
+
+/**
+ * `reversed` puts the highest unit on the left. It starts from what the layout
+ * says, and can be flipped for display: positions stay the same either way.
+ */
+export function layoutRows(layout: Layout, reversed = layout.reversed): LayoutRow[] {
   const unitPx = GRAPHIC_PX / layout.perRow;
   const rows: LayoutRow[] = [];
   const count = Math.ceil(layout.total / layout.perRow);
   for (let r = 0; r < count; r++) {
-    const runs: { key: LayoutField | 'spare' | 'none'; span: number }[] = [];
+    const runs: { none: boolean; fields: LayoutField[]; span: number; start: number }[] = [];
     for (let c = 0; c < layout.perRow; c++) {
-      const index = layout.reversed ? r * layout.perRow + (layout.perRow - 1 - c) : r * layout.perRow + c;
-      const key = index >= layout.total ? 'none' : fieldAt(layout, index) ?? 'spare';
+      const index = r * layout.perRow + (reversed ? layout.perRow - 1 - c : c);
+      const none = index >= layout.total;
+      const fields = none ? [] : fieldsAt(layout, index);
       const last = runs[runs.length - 1];
-      if (last && last.key === key) last.span += 1;
-      else runs.push({ key, span: 1 });
+      if (last && last.none === none && last.fields.length === fields.length && last.fields.every((f, i) => f === fields[i])) {
+        last.span += 1;
+        last.start = Math.min(last.start, index);
+      } else runs.push({ none, fields, span: 1, start: index });
     }
     const first = r * layout.perRow + layout.origin;
     const last = Math.min(first + layout.perRow - 1, layout.total - 1 + layout.origin);
     rows.push({
+      index: r,
       label: layout.unit === 'bit' ? (layout.perRow === 8 ? `Byte ${r}` : `Bits ${last}–${first}`) : `Bytes ${first}–${last}`,
-      segments: runs.map(({ key, span }): Segment => {
+      segments: runs.map(({ none, fields, span, start }): Segment => {
         const room = span * unitPx;
-        if (key === 'none') return { span, kind: 'none', label: '', title: '' };
-        if (key === 'spare') return { span, kind: 'spare', label: room >= 44 ? 'spare' : '', title: 'spare' };
-        const label = room >= key.name.length * 7 + 10 ? key.name : room >= key.tag.length * 7 + 4 ? key.tag : '';
-        return { span, kind: 'field', field: key, label, title: `${key.name} · ${key.detail}` };
+        const at = { span, start, fields };
+        if (none) return { ...at, kind: 'none', label: '', title: '' };
+        const [field] = fields;
+        if (!field) return { ...at, kind: 'spare', label: room >= 44 ? 'spare' : '', title: 'spare' };
+        const both = fields.map((f) => f.tag).join('+');
+        if (fields.length > 1) return { ...at, kind: 'overlap', field, label: room >= both.length * 7 + 4 ? both : '', title: `Overlap: ${fields.map((f) => f.name).join(' and ')}` };
+        const label = room >= field.name.length * 7 + 10 ? field.name : room >= field.tag.length * 7 + 4 ? field.tag : '';
+        return { ...at, kind: 'field', field, label, title: `${field.name} · ${field.detail}` };
       }),
     });
   }
   return rows;
 }
+
+/** Number above each column: the bit within a byte, or within the word when a row is a whole word. */
+export const columnNumbers = (layout: Layout, reversed = layout.reversed): number[] =>
+  Array.from({ length: layout.perRow }, (_, c) => (reversed ? layout.perRow - 1 - c : c) + layout.origin);
 
 /** Fields that share a unit. An empty list means the layout is consistent. */
 export function overlaps(layout: Layout): [LayoutField, LayoutField][] {
@@ -63,8 +88,43 @@ export function overlaps(layout: Layout): [LayoutField, LayoutField][] {
 }
 
 /** "bits 42–51", using the layout's own numbering. */
-export function position(layout: Layout, f: LayoutField): string {
+export function position(layout: Layout, f: { start: number; len: number }): string {
   const a = f.start + layout.origin;
   const b = a + f.len - 1;
   return a === b ? `${layout.unit} ${a}` : `${layout.unit}s ${a}–${b}`;
+}
+
+export interface Usage {
+  /** Units with at least one field on them, each counted once. */
+  assigned: number;
+  spare: number;
+  /** Units with more than one field on them. */
+  overlap: number;
+  /** Units that fields claim outside the layout. */
+  outside: number;
+  /** Unassigned stretches, which may run across rows. */
+  gaps: { start: number; len: number }[];
+}
+
+/** How the units of a layout are used. Works from the ends of the fields, so a wrong length cannot make it slow. */
+export function usage(layout: Layout): Usage {
+  const out: Usage = { assigned: 0, spare: 0, overlap: 0, outside: 0, gaps: [] };
+  const fields = layout.fields.filter((f) => Number.isFinite(f.start) && Number.isFinite(f.len) && f.len > 0);
+  const total = Math.max(0, layout.total);
+  const cuts = [...new Set([0, total, ...fields.flatMap((f) => [f.start, f.start + f.len])])].sort((a, b) => a - b);
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const [start, end] = [cuts[i], cuts[i + 1]];
+    const len = end - start;
+    const n = fields.filter((f) => f.start <= start && f.start + f.len >= end).length;
+    if (start < 0 || start >= total) {
+      if (n) out.outside += len;
+    } else if (n) {
+      out.assigned += len;
+      if (n > 1) out.overlap += len;
+    } else {
+      out.spare += len;
+      out.gaps.push({ start, len });
+    }
+  }
+  return out;
 }

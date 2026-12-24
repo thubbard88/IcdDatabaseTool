@@ -35,6 +35,7 @@ export function keyOf(list: string, el: unknown): string | undefined {
     case 'discreteLinks': return text('bus');
     case 'history': return text('rev');
     case 'baselines': return text('label');
+    case 'dispositions': case 'decisions': return text('finding');
     case 'fields': return text('tag');
     default: return text('id') ?? text('name');
   }
