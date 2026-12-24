@@ -71,7 +71,6 @@ export function useReturnPlace(root: RefObject<HTMLElement | null>): (e: MouseEv
     link?.focus({ preventScroll: true });
     window.scrollTo(0, link ? window.scrollY + link.getBoundingClientRect().top - place.top : place.scroll);
     // Only on arrival.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // On the way down, because following the link scrolls the page to the top.
   return (e) => {
