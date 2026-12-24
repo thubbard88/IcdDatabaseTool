@@ -151,8 +151,8 @@ it('two revisions in one receiver have two names, and both compile together', ()
   if (cc) for (const lang of LANGS) compile(files(p, lang, 'values'), lang);
 });
 
-it('a signal that takes the place of another has an enumeration of its own', () => {
-  const s = threeAdcs();
+/** One of the three has a revision in which another signal, with one value more, has the place of [Source Select]. */
+function replacedIn(s: Scenario) {
   let d = done(reviseFrom(s.d, s.definition, '1.3', s.newId));
   const next = d.definitions[0].revisions[1];
   const old = d.signals.find((x) => x.enumValues?.length)!;
@@ -160,11 +160,23 @@ it('a signal that takes the place of another has an enumeration of its own', () 
   d.signals.push(signal);
   Object.assign(next, JSON.parse(JSON.stringify(next).replaceAll(old.id, signal.id)));
   d.messages[1].definition = next.id;
-  const p = project(d);
+  return { p: project(d), old };
+}
+it('a signal that takes the place of another has an enumeration of its own', () => {
+  const { p, old } = replacedIn(threeAdcs());
   const { types } = sharedPayloads(p, 'c', 'values');
   expect(types!.context.enums.map((e) => [e.name.split('_').at(-1), e.values.some((v) => v.name === 'STANDBY')])).toEqual([[old.id.slice(8), false], ['9001', true]]);
   expect(generateHeader(p, 'CAN-B', 'c', 'values', { shared: true }).context.enums[0].payload).toBe(types!.context.enums[1].name);
   if (cc) for (const lang of LANGS) for (const mode of MODES) compile(files(p, lang, mode), lang);
+});
+
+it('two revisions with other values in one enumeration are not both in the header of one bus', () => {
+  const { p } = replacedIn(shared());
+  for (const lang of LANGS) for (const on of [true, false]) {
+    const h = generateHeader(p, 'CAN-A', lang, 'values', { shared: on });
+    expect(h.definitions.map((x) => x.state)).toEqual(['included', 'blocked', 'included']);
+    expect(h.definitions[1].notes.join()).toContain('two enumerations with different values');
+  }
 });
 
 it('is not ready while no installation has the frame right', () => {
