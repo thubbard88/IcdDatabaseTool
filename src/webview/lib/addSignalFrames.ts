@@ -4,7 +4,7 @@ import { checkRoutes, type RouteCheck, type Routed } from './addSignalRoutes';
 import { codeUnit, makeTag, pascal, proposeAssignment, SIGNAL_COLORS, snake } from './autoAssign';
 import { BNR_DATA_BITS, bnrFields } from './bnr';
 import { byteOrderOf } from './byteOrder';
-import { forReading } from './designEdits';
+import { forReading, replaceTransmission, transmit } from './designEdits';
 import { assess, boundsProblems, codeSpan, payloadLimit, rangeOfCodes, validCounts } from './encoding';
 import { addressProblem, codeEntries, frameAddress, frameLabel, frameName, frameSignals, labelDoubt, realizationTitle } from './frames';
 import { overlaps, position, usage } from './layout';
@@ -288,7 +288,7 @@ export function buildAssignment(p: Project, d: Logical4, a: Assignment): Built |
   const shell: Realization = old ?? { id: a.realizationId, messageId: m.id, bus: bus.name, title: '', frames: [] };
   let realization: Realization = { ...shell, frames: was ? shell.frames.map((f) => (f === was ? frame : f)) : [...shell.frames, frame] };
   if (!old) realization = { ...realization, title: realizationTitle(p, realization) };
-  return { project: { ...p, realizations: old ? p.realizations.map((r) => (r === old ? realization : r)) : [...p.realizations, realization] }, realization, frame, field };
+  return { project: old ? replaceTransmission(p, old, 'definition', realization) : transmit(p, realization), realization, frame, field };
 }
 type Logical4 = Pick<Draft, 'ids' | 'signal' | 'message'>;
 

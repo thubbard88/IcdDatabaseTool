@@ -6,6 +6,7 @@ import { compareDesigns } from './changes';
 import type { Finding } from './checks';
 import { codegenBuses, generateHeader, headerFileName } from './codegen';
 import { deviceMessages, type DeviceMessage } from './coverage';
+import { editTransmission } from './designEdits';
 import { deviceNameProblem, IDENTITY_FIELDS, POWER_FIELDS, setDevicePower, setDeviceText, type DeviceText, type PowerField } from './deviceEdit';
 import { readPins, sameType, wireProblem } from './guided/hardware';
 import { effectOf, type Effect } from './guided/review';
@@ -474,15 +475,13 @@ export function replaced(p: Project, d: ReplaceDraft): Project {
     const now = e.device === old.id && e.port ? nameOf(e.port, bus) : e.port;
     return now === e.port ? e : { ...e, port: now };
   };
-  q = {
-    ...q, realizations: q.realizations.map((r) => {
-      const channels = r.channels?.map((c) => {
-        const [source, receivers] = [turn(c.source, r.bus), c.receivers.map((e) => turn(e, r.bus))];
-        return source === c.source && receivers.every((e, i) => e === c.receivers[i]) ? c : { ...c, source, receivers };
-      });
-      return channels?.some((c, i) => c !== r.channels![i]) ? { ...r, channels } : r;
-    }),
-  };
+  q = editTransmission(q, (r) => !!r.channels, (r) => {
+    const channels = r.channels!.map((c) => {
+      const [source, receivers] = [turn(c.source, r.bus), c.receivers.map((e) => turn(e, r.bus))];
+      return source === c.source && receivers.every((e, i) => e === c.receivers[i]) ? c : { ...c, source, receivers };
+    });
+    return channels.some((c, i) => c !== r.channels![i]) ? { ...r, channels } : r;
+  });
   for (const { field, value } of factRows(p, d)) q = POWER_FIELDS.some(([x]) => x === field) ? setDevicePower(q, old.id, field as PowerField, value) : setDeviceText(q, old.id, field as DeviceText, value);
   const [rateHz, method] = [readNumber(rateOf(p, d)), methodIn(p, d)];
   if (rateHz !== old.sampling?.rateHz || method !== (old.sampling?.method ?? '')) q = setDeviceSampling(q, old.id, { rateHz: isPositive(rateHz) ? rateHz : null, method });

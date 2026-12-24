@@ -1,6 +1,7 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal } from '../model/types';
 import { BNR_DATA_BITS, bnrFields, sizeBnr, type BnrSize } from './bnr';
 import { busLoad, limitText } from './busLoad';
+import { replaceTransmission, stopTransmitting, transmit } from './designEdits';
 import { worstFirst, slowText, tooSlow, type Outcome } from './endToEndDelay';
 import { frameLabel } from './frames';
 import { joins } from './ports';
@@ -662,17 +663,12 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
 /** A new project with the proposed realizations added, or put in place of the ones they replace. */
 export function applyAssignment(p: Project, proposal: Proposal): Project {
   if (!proposal.realizations.length) return p;
-  const replacedBy = new Map<string, Realization>();
-  const drop = new Set<string>();
-  const added: Realization[] = [];
-  for (const pr of proposal.realizations) {
-    if (pr.replaces.length) {
-      replacedBy.set(pr.replaces[0], pr.realization);
-      pr.replaces.slice(1).forEach((id) => drop.add(id));
-    } else added.push(pr.realization);
+  let next = p;
+  for (const { replaces: [first, ...others], realization } of proposal.realizations) {
+    if (first === undefined) next = transmit(next, realization);
+    else next = replaceTransmission(stopTransmitting(next, (r) => others.includes(r.id)), first, 'undecided', realization);
   }
-  const realizations = p.realizations.flatMap((r) => (drop.has(r.id) ? [] : [replacedBy.get(r.id) ?? r]));
-  return keepRemoved(p, { ...p, realizations: [...realizations, ...added] });
+  return keepRemoved(p, next);
 }
 
 /** Buses a new, empty realization of this message can go on: the publisher transmits there and it is not on it yet. */
