@@ -1,0 +1,64 @@
+import type { Ref } from 'react';
+import { isOpen, whyOpen, type Flow } from '../../lib/flows';
+import { Go } from '../../lib/router';
+import { busScreen, list, plural } from '../../lib/routing';
+import type { Project } from '../../model/types';
+import { StatusBadge } from '../interfaces/RouteChanges';
+import { Panel } from '../ui';
+
+/** Each flow with what stands in its way, the cell it comes from and where it gets wired. */
+export function FlowPanel({ project: p, title, flows, all, empty, marked, headingRef, onAll }: {
+  project: Project;
+  title: string;
+  flows: Flow[];
+  /** Every flow, to tell whether another publisher reaches the same subscriber. */
+  all: Flow[];
+  empty: string;
+  marked?: (f: Flow) => boolean;
+  headingRef?: Ref<HTMLSpanElement>;
+  /** Given when only some flows are listed. */
+  onAll?: () => void;
+}) {
+  return (
+    <Panel
+      title={<span ref={headingRef} tabIndex={-1}>{title}</span>}
+      note={flows.length ? plural(flows.filter(isOpen).length, 'route') + ' not delivered' : undefined}
+      actions={onAll && <button type="button" className="btn" onClick={onAll}>List every route not delivered</button>}
+    >
+      {!flows.length ? <p className="secondary" style={{ fontSize: 13 }}>{empty}</p> : (
+        <div className="scroll-x" role="region" aria-label={title} tabIndex={0}>
+          <table className="t" style={{ minWidth: 760 }}>
+            <thead>
+              <tr>
+                <th scope="col">Message</th><th scope="col">From</th><th scope="col">To</th><th scope="col" style={{ width: '38%' }}>Delivery</th><th scope="col">Open</th>
+              </tr>
+            </thead>
+            <tbody>
+              {flows.map((f) => {
+                const why = isOpen(f) ? whyOpen(p, f) : undefined;
+                const others = why ? all.filter((x) => !isOpen(x) && x.message.id === f.message.id && x.receiver === f.receiver).map((x) => x.publisher) : [];
+                return (
+                  <tr key={`${f.message.id}/${f.publisher}/${f.receiver}`} className={marked?.(f) ? 'selected' : undefined}>
+                    <th scope="row"><Go to="messages" param={f.message.id}>{f.message.name}</Go></th>
+                    <td>{f.publisher}</td>
+                    <td>{f.receiver}</td>
+                    <td>
+                      {why ? <><StatusBadge status={why.status} /> <span className="secondary">{why.text}</span></> : (
+                        <><span className="ok">Delivered</span> on {f.buses.map((bus, i) => <span key={bus}>{i ? ', ' : ''}<Go to={busScreen(p, bus)} param={bus}>{bus}</Go></span>)}</>
+                      )}
+                      {others.length > 0 && <div className="muted">{f.receiver} already gets it from {list(others)}.</div>}
+                    </td>
+                    <td>
+                      <Go to="routing" param={f.message.id} target={{ publisher: f.publisher, receiver: f.receiver }} aria-label={`${f.message.name} at ${f.receiver} on Routing`}>Routing</Go>
+                      {why && <div className="muted">Ports of <Go to="devices" param={f.publisher} aria-label={`Ports of ${f.publisher}`}>{f.publisher}</Go>, <Go to="devices" param={f.receiver} aria-label={`Ports of ${f.receiver}`}>{f.receiver}</Go></div>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}

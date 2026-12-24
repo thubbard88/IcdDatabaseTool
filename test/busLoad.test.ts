@@ -113,6 +113,19 @@ describe('edge cases', () => {
     const r = busLoad(q, q.buses[0]).rows.find((x) => x.message.name === 'FCC_ModeCmd')!;
     expect(r.publisher).toBe('None');
   });
+  it('names every publisher, so that a second one never hides the first', () => {
+    const q = sampleProject();
+    // ADC-1 comes first in the project, and FCC-A is the publisher that belongs there.
+    q.roles['ICD-MSG-0150'] = { ...q.roles['ICD-MSG-0150'], 'ADC-1': 'P' };
+    const l = busLoad(q, q.buses[0]);
+    expect(l.rows.find((x) => x.message.name === 'FCC_ModeCmd')!.publisher).toBe('ADC-1 and FCC-A');
+    expect(l.basis).toBe('5 messages from 3 publishers');
+  });
+  it('does not count a missing publisher as one', () => {
+    const q = sampleProject();
+    for (const m of ['ICD-MSG-0150', 'ICD-MSG-0161', 'ICD-MSG-0162']) q.roles[m] = {};
+    expect(busLoad(q, q.buses[0]).basis).toBe('5 messages from 1 publisher');
+  });
   it('realization whose message is missing is skipped', () => {
     const q = sampleProject();
     q.messages = q.messages.filter((m) => m.id !== 'ICD-MSG-0150');
