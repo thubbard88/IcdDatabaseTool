@@ -11,10 +11,10 @@ import { cleanName, markChanges, withMarks } from '../lib/people';
 import { setBusTypes, withBusTypes } from '../lib/protocols';
 import { ask } from '../lib/askedActions';
 import { presentIds } from '../lib/usedIds';
-import { forgetRecord, href, navigate, parseHash } from '../lib/router';
+import { beginAt, currentRoute, forgetRecord, href, navigate, parseHash, type Route } from '../lib/router';
 import { named, settled } from '../../storage/names';
 import { ChangedDirectlyError, keptToShow, received, toSend } from '../../storage/records';
-import type { Kept } from '../../storage/messages';
+import type { Kept, PageAddress } from '../../storage/messages';
 import { numberProblems, refusal } from '../../storage/storable';
 import { host, onHostMessage } from './host';
 import { emptyProject } from './empty';
@@ -72,6 +72,8 @@ interface Store {
   setName: (name?: string) => void;
   /** Gives up every unsaved edit. What is stored, committed or not, stays. */
   discard: () => void;
+  /** Tells which page is open, for the next time the project is opened. */
+  keepPlace: (page: PageAddress) => void;
   /** Asks the editor for a folder, which a project without one can then be saved to. */
   chooseFolder: () => void;
   /** Something that happened to the stored files. */
@@ -122,6 +124,9 @@ interface State {
   failed?: string;
   conflict?: { disk: Project; revision: string };
 }
+
+/** An address from the host, with only what this version knows. */
+const routeOf = ({ screen, param, target }: PageAddress): Route => ({ ...parseHash(href(screen as ScreenId, param, target)), param });
 
 const fresh = (p: Project, at: { session: number; base: string }): State => ({ ...at, saved: p, working: p, past: [], version: 0 });
 
@@ -194,8 +199,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       if (m.type === 'error') setError(m.message);
       if (m.type === 'user') setSource((src) => ({ ...src, user: m.user }));
       if (m.type === 'navigate') {
-        const to = parseHash(href(m.screen as ScreenId, m.param, m.target));
-        navigate(to.screen, m.param, to.target);
+        const to = routeOf(m);
+        navigate(to.screen, to.param, to.target);
       }
       if (m.type === 'action' && s) ask(m, s.working, setNotice);
       if (m.type === 'project') {
@@ -210,7 +215,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
           setReview({ unchecked: [] });
           // Here and not once it is drawn, so that a link that comes right after is not lost with it.
           const same = m.folder !== undefined && m.folder === place.current.folder;
-          if (s) forgetRecord((r) => same || !!guideAt(r));
+          if (m.place && (!s || (!same && !guideAt(currentRoute())))) beginAt(routeOf(m.place));
+          else if (s) forgetRecord((r) => same || !!guideAt(r));
           place.current = { opening: {}, folder: m.folder };
           setOpening(place.current.opening);
           put(fresh(loaded, { session: m.session, base: m.revision }));
@@ -337,6 +343,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     put({ ...fresh(to.project, { session: s.session, base: to.base }), version: s.version + 1 });
   }, [put]);
 
+  const keepPlace = useCallback((page: PageAddress) => { if (now.current) link?.postMessage({ type: 'place', session: now.current.session, page }); }, [link]);
   const chooseFolder = useCallback(() => link?.postMessage({ type: 'chooseFolder' }), [link]);
 
   const setName = useCallback((name?: string) => {
@@ -379,11 +386,11 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
 
   const store = useMemo<Store | null>(
     () => (state ? {
-      project: state.working, saved: state.saved, source, session: state.session, update, take, current, undo, save, setName, discard, chooseFolder, notice, resolve, review, setReview, opening, analyst,
+      project: state.working, saved: state.saved, source, session: state.session, update, take, current, undo, save, setName, discard, keepPlace, chooseFolder, notice, resolve, review, setReview, opening, analyst,
       dirty: state.working !== state.saved, edits: state.past.length, saving: !!state.saving, failed: state.failed,
       conflicts: state.conflict ? clashes(state.saved, state.working, state.conflict.disk) : [], blocked: !!state.conflict,
     } : null),
-    [state, source, update, take, current, undo, save, setName, discard, chooseFolder, notice, resolve, review, opening, analyst],
+    [state, source, update, take, current, undo, save, setName, discard, keepPlace, chooseFolder, notice, resolve, review, opening, analyst],
   );
 
   if (!store) {

@@ -25,7 +25,7 @@ import { HINTS, settingHint } from '../lib/hints';
 import { membersOf } from '../lib/instances/families';
 import { busProtocols, carriesChannels, carriesFrames, isKnownProtocol, singleTransmitter } from '../lib/protocols';
 import { rename } from '../lib/rename';
-import { Go } from '../lib/router';
+import { Go, showRecord } from '../lib/router';
 import { busScreen, devicesOn, plural, trafficOn } from '../lib/routing';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
@@ -109,6 +109,7 @@ function BusCatalogue({ param }: ScreenProps) {
           onCreate={(name, protocol) => {
             update((p) => addBus(p, name, protocol));
             setPicked(name.trim());
+            showRecord(name.trim());
             setAdding(false);
           }}
         />
@@ -124,7 +125,7 @@ function BusCatalogue({ param }: ScreenProps) {
                 key={b.name}
                 type="button"
                 aria-pressed={on}
-                onClick={() => setPicked(b.name)}
+                onClick={() => { setPicked(b.name); showRecord(b.name); }}
                 style={{
                   textAlign: 'left',
                   background: on ? 'var(--selected)' : 'var(--panel)',

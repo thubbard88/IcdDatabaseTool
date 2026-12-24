@@ -8,6 +8,7 @@ import { connectorLibrary, EMPTY_TYPE_FORM, FAMILIES, FAMILY_GROUP, findType, va
 import { portsWithoutPins } from '../lib/pins';
 import { busByName } from '../lib/routing';
 import { shade } from '../lib/shade';
+import { showRecord } from '../lib/router';
 import { useProject } from '../model/store';
 import type { Connector, ConnectorType, PinDef, Project } from '../model/types';
 
@@ -67,6 +68,7 @@ export function Connectors({ param }: ScreenProps) {
 
   const pickDevice = (d: string) => {
     setDev(d);
+    showRecord(d);
     setLost(undefined);
     setSelRef('');
     setPinSel('');
