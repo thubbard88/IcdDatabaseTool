@@ -290,8 +290,9 @@ describe('a type nobody here knows', () => {
   /** As a newer version, or someone who left the definition out, would have written it. */
   const files = () => { const { busTypes: _gone, ...p } = using(OWN); return toFiles({ ...p, committed: { ...p.committed }, deviceTypes: [{ id: 'T', name: 'T', ports: [{ id: 'P1', protocol: 'House bus' }] }] }); };
   it('opens, is written back as it was, and is listed in Checks', () => {
-    const p = named(fromFiles(files()));
-    expect(toFiles(p)).toEqual(files());
+    const had = files();
+    const p = named(fromFiles(had));
+    expect(toFiles(p)).toEqual(had);
     expect(busOf(p)).toMatchObject({ protocol: 'House bus', kind: 'House bus, 1 Mbit/s', bitRate: 1_000_000 });
     expect(busLoad(p, busOf(p)).unassessed).toBe('House bus is an unknown bus type');
     expect(timingPaths(p).filter((t) => t.message.id === M)).toEqual([]);
