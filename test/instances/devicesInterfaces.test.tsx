@@ -141,6 +141,15 @@ describe('one installed LRU', () => {
   });
 });
 
+it('keeps Release, which is final, apart from the edits of a revision', () => {
+  const { d } = next(threeAdcs());
+  openList(d);
+  press('ADC-500 air data');
+  const row = screen.getByRole('button', { name: 'Release 1.3' }).closest('tr')!;
+  expect(within(row.cells[1]).getByRole('button').textContent).toBe('Release');
+  expect(within(row.cells[3]).getAllByRole('button').map((x) => x.textContent)).toEqual(['Edit', 'Upgrade LRUs', 'Remove']);
+});
+
 describe('an upgrade', () => {
   it('moves one of three, says what changes, and is one edit', () => {
     const s = threeAdcs();

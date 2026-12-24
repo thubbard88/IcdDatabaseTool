@@ -82,8 +82,8 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
           <tbody>
             {revisions.map((r) => {
               const from = revisions.find((x) => x.id === r.basedOn);
-              const button = (what: Open['what'], label: string, name = label) => (
-                <button type="button" className="btn" aria-label={`${name} ${r.label}`} aria-expanded={open?.what === what && open.id === r.id} onClick={(e) => ask(what, r.id, e.currentTarget)}>{label}</button>
+              const button = (what: Open['what'], label: string, name = label, look = 'btn') => (
+                <button type="button" className={look} aria-label={`${name} ${r.label}`} aria-expanded={open?.what === what && open.id === r.id} onClick={(e) => ask(what, r.id, e.currentTarget)}>{label}</button>
               );
               const count = uses ? 0 : revisionUses(view.design, r.id).length;
               return (
@@ -92,18 +92,21 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
                     <button type="button" className="btn" aria-pressed={r.id === selected} title={r.id} onClick={() => onSelect(r.id)}>{r.label}</button>
                     {r.basedOn && <span className="muted"> from {from?.label ?? r.basedOn}</span>}
                   </th>
-                  <td><RevisionState revision={r} /></td>
+                  <td>
+                    <RevisionState revision={r} />
+                    {/* Final, so it stands with the state it ends and not among the edits. */}
+                    {r.state === 'working' && <div>{button('release', 'Release', 'Release', 'sig-link')}</div>}
+                  </td>
                   <td>{uses ? uses(r) : count ? plural(count, 'record') : <span className="muted">Not used</span>}</td>
                   <td>
                     <div className="row">
                       {r.state === 'working' ? (
                         <>
                           {onEdit && <button type="button" className="btn" aria-label={`Edit ${r.label}`} onClick={() => onEdit(r.id)}>Edit</button>}
-                          {button('release', 'Release')}
+                          {actions?.(r)}
                           {button('remove', 'Remove')}
                         </>
-                      ) : button('revise', 'New revision', 'New revision from')}
-                      {actions?.(r)}
+                      ) : <>{button('revise', 'New revision', 'New revision from')}{actions?.(r)}</>}
                     </div>
                   </td>
                 </tr>
