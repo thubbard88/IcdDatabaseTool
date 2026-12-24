@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { emptyProject } from '../model/empty';
 import type { Project } from '../model/types';
-import { messageIdOf, signalIdOf } from './addSignal';
+import { emptySignal, messageIdOf, signalIdOf } from './addSignal';
 import { withProposals, type Draft } from './addSignalFrames';
 import { confirm, newDraft, rebase, reviewOf, STEPS, stepStates, type Confirmed, type StepId } from './addSignalReview';
 import type { SetupTarget } from './addSignalRoutes';
@@ -129,6 +129,8 @@ export function restoreDraft(text: string, live: Project, at: Place): boolean {
   if (current && isModified(current)) return true;
   try {
     const kept = JSON.parse(text) as Kept;
+    // A field that came after the draft was kept is blank.
+    for (const d of [kept.draft, kept.initial]) d.signal = { ...emptySignal(), ...d.signal };
     const here = kept.folder === at.folder;
     const base = here ? live : emptyProject();
     const { draft, notes } = here ? rebase(live, kept.draft) : { draft: kept.draft, notes: [] };

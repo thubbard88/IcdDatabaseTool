@@ -36,6 +36,7 @@ const defineSignal = () => {
   type(/^Highest value/, '25');
   type(/^Resolution/, '0.1');
   type('Bandwidth, Hz, optional', '2');
+  type('Fastest change, A/s, optional', '50');
   type('Minimum update rate, Hz', '20');
   type('Maximum latency, ms, optional', '80');
   type('Stale after, ms, optional', '150');
@@ -140,7 +141,7 @@ describe('hardware that is missing', () => {
     const wired = (id: string) => now.project.devices.find((d) => d.id === id)!;
     expect(wired('FCC-B').ports.map((x) => [x.name, x.bus])).toEqual([['CAN2', 'CAN-B']]);
     expect(wired('FCC-A')).toBe(p.devices.find((d) => d.id === 'FCC-A'));
-    expect(now.project.signals.find((s) => s.name === '[Probe Heater Current]')).toMatchObject({ bandwidthHz: 2, staleAfter: '150 ms', valueOnLoss: 'Mark invalid' });
+    expect(now.project.signals.find((s) => s.name === '[Probe Heater Current]')).toMatchObject({ bandwidthHz: 2, maxRate: 50, staleAfter: '150 ms', valueOnLoss: 'Mark invalid' });
   });
 
   it('installs an LRU that does not exist, with a new type, then wires it; taking it back leaves nothing', () => {
@@ -394,6 +395,17 @@ describe('closing the workbench', () => {
     expect(lastText()).toBeUndefined();
     act(() => now.undo());
     expect(lastText()).toBeTruthy();
+  });
+  it('opens a draft kept before a signal had a fastest change', async () => {
+    await start(hardware());
+    defineSignal();
+    const old = JSON.parse(lastText()!);
+    for (const d of [old.draft, old.initial]) delete d.signal.maxRate;
+    await start(hardware());
+    back(JSON.stringify(old));
+    press('Back to the draft');
+    expect((screen.getByLabelText(/^Fastest change/) as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Probe Heater Current');
   });
   it('gives the draft another ID when its own was taken, and says so', async () => {
     await start(hardware());
