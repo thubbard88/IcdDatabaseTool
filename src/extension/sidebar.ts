@@ -14,6 +14,9 @@ export interface Remember {
 /** The checks run this long after the tree was shown, so that showing it never waits for them. */
 const AFTER_MS = 400;
 
+/** The pauses before an item that was not selected is selected again. */
+const AGAIN_MS = [200, 400, 800, 1600];
+
 export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecorationProvider {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
@@ -28,6 +31,8 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
   /** What the checks found, for the project object it was worked out for. A new revision is a new object. */
   private checked?: { project: Project; index: FindingIndex };
   private scheduled?: { project: Project; timer: ReturnType<typeof setTimeout> };
+  /** Counts what was asked to be selected, so that an earlier request does not come back over a later one. */
+  private asked = 0;
 
   constructor(
     private readonly project: () => Promise<Project | undefined>,
@@ -137,6 +142,7 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
   async show(id: string): Promise<void> {
     const node = this.known.get(id);
     if (!node || !this.view) return;
+    this.asked++;
     await this.view.reveal(node, { select: true, focus: true, expand: !!node.children });
     // The panel can take the focus when it has loaded, after the item was shown: ask for it back.
     await vscode.commands.executeCommand('icdWorkbench.explorer.focus');
@@ -153,7 +159,25 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
       }
       return undefined;
     };
-    const node = await find();
-    if (node) await this.view?.reveal(node, { select: true, focus: false, expand: false });
+    const { view } = this;
+    if (!view) return;
+    const mine = ++this.asked;
+    const selected = () => view.selection.map((n) => n.id).join();
+    const before = selected();
+    // An editor that is drawing the tree again at that moment, as when the workbench has just loaded, selects nothing and
+    // does not say so, or says that it cannot find the item. So look at what is selected, and ask again.
+    for (const pause of [...AGAIN_MS, undefined]) {
+      const node = await find();
+      if (!node || mine !== this.asked) return;
+      try {
+        await view.reveal(node, { select: true, focus: false, expand: false });
+      } catch (e) {
+        if (pause === undefined) throw e;
+      }
+      // Done, or the user has selected another item or closed the side bar meanwhile.
+      if (pause === undefined || selected() !== before || selected() === id || !view.visible) return;
+      await new Promise((go) => setTimeout(go, pause));
+      if (mine !== this.asked || selected() !== before || !view.visible) return;
+    }
   }
 }

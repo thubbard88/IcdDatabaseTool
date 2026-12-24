@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY, type Memory } from '../src/extension/explorerMemory';
 import { indexFindings } from '../src/extension/explorerFindings';
 import { sampleProject } from '../src/webview/model/sample';
@@ -11,9 +11,11 @@ type Item = { id: string; command?: { command: string; arguments: unknown[] }; c
 describe('side bar provider', () => {
   const make = () => {
     const sidebar = new Sidebar(async () => sampleProject());
-    const reveal = vi.fn(async () => undefined);
-    sidebar.view = { reveal } as never;
-    return { sidebar, reveal };
+    const view = { visible: true, selection: [] as { id: string }[], reveal: undefined as unknown };
+    const reveal = vi.fn(async (node?: { id: string }) => { view.selection = node ? [node] : []; });
+    view.reveal = reveal;
+    sidebar.view = view as never;
+    return { sidebar, reveal, view };
   };
   const down = async (s: InstanceType<typeof Sidebar>, ...labels: string[]) => {
     let node = undefined as Awaited<ReturnType<typeof s.getChildren>>[number] | undefined;
@@ -141,6 +143,49 @@ describe('side bar provider', () => {
     await sidebar.select('signals/sig:ICD-SIG-0000');
     await sidebar.select('nowhere');
     expect(reveal).toHaveBeenCalledTimes(3);
+  });
+
+  describe('when the editor draws the tree again while an item is selected', () => {
+    const MACH = 'signals/sig:ICD-SIG-0613';
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('selects it again until it is selected', async () => {
+      const { sidebar, reveal, view } = make();
+      // Once without a word, and once with an error.
+      reveal.mockImplementationOnce(async () => undefined).mockImplementationOnce(async () => { throw new Error('Cannot resolve tree item'); });
+      const asked = sidebar.select(MACH);
+      await vi.runAllTimersAsync();
+      await asked;
+      expect(reveal).toHaveBeenCalledTimes(3);
+      expect(view.selection.map((n) => n.id)).toEqual([MACH]);
+    });
+
+    it('leaves alone what the user has selected or closed meanwhile, and what was asked for later', async () => {
+      for (const meanwhile of ['selects', 'closes', 'asks'] as const) {
+        const { sidebar, reveal, view } = make();
+        reveal.mockImplementationOnce(async () => undefined);
+        const asked = sidebar.select(MACH);
+        await vi.advanceTimersByTimeAsync(100);
+        expect(reveal).toHaveBeenCalledTimes(1);
+        if (meanwhile === 'selects') view.selection = [{ id: 'devices' }];
+        if (meanwhile === 'closes') view.visible = false;
+        if (meanwhile === 'asks') await sidebar.select('signals/sig:ICD-SIG-0611');
+        await vi.runAllTimersAsync();
+        await asked;
+        expect(reveal, meanwhile).toHaveBeenCalledTimes(meanwhile === 'asks' ? 2 : 1);
+        expect(view.selection.map((n) => n.id), meanwhile).toEqual(meanwhile === 'selects' ? ['devices'] : meanwhile === 'asks' ? ['signals/sig:ICD-SIG-0611'] : []);
+      }
+    });
+
+    it('gives up after a few tries, and then says what went wrong', async () => {
+      const { sidebar, reveal } = make();
+      reveal.mockImplementation(async () => { throw new Error('Cannot resolve tree item'); });
+      const asked = expect(sidebar.select(MACH)).rejects.toThrow('Cannot resolve');
+      await vi.runAllTimersAsync();
+      await asked;
+      expect(reveal).toHaveBeenCalledTimes(5);
+    });
   });
 });
 
