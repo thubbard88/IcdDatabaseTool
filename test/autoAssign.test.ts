@@ -29,14 +29,15 @@ describe('proposeAssignment', () => {
     expect(r.replaces).toEqual(['ICD-PHY-0304']);
     expect(r.realization.id).toBe('ICD-PHY-0304');
     // Enum with no values: 8 bits; bool: 1 bit. 9 bits → 2 bytes.
-    expect(r.realization.frames).toEqual([{ rateHz: 20, payloadBytes: 2 }]);
-    expect(r.realization.layout!.fields.map((f) => [f.name, f.start, f.len])).toEqual([
+    expect(r.realization.frames).toMatchObject([{ id: 'ICD-PHY-0304-F1', rateHz: 20, payloadBytes: 2, code: { bytes: 2 } }]);
+    expect(r.realization.frames[0].address).toBeUndefined();
+    expect(r.realization.frames[0].layout!.fields.map((f) => [f.name, f.start, f.len])).toEqual([
       ['[Mode Command]', 0, 8],
       ['[Mode Valid]', 8, 1],
     ]);
     expect(r.bitsUsed).toBe(9);
     expect(r.bitsSpare).toBe(7);
-    expect(r.realization.title).toContain('[FRAME ID]');
+    expect(r.realization.title).toContain('frame ID not set');
     expect(pr.warnings.some((w) => w.startsWith('EICAS') && w.includes('no bus'))).toBe(true);
     expect(pr.warnings.some((w) => w.includes('[Mode Command] has no enumeration values'))).toBe(true);
     expect(r.load.afterPct).toBeLessThan(r.load.beforePct); // DLC 4 → 2
@@ -71,7 +72,7 @@ describe('proposeAssignment', () => {
     });
     // On-change [Source Select] rides in the 50 Hz frame; widest first.
     expect(can.realization.frames[0].signalIds).toEqual(['ICD-SIG-0612', 'ICD-SIG-0611', 'ICD-SIG-0616', 'ICD-SIG-0615']);
-    expect(can.realization.layout!.frame).toBe('Frame 1');
+    expect(can.realization.frames.map((f) => f.layout)).toEqual(can.frames.map((f) => f.layout));
     expect(can.bitsUsed).toBe(53);
     for (const f of can.frames) {
       expect(overlaps(f.layout)).toEqual([]);
@@ -119,8 +120,8 @@ describe('proposeAssignment', () => {
     expect(both.realizations.map((r) => r.realization.bus).sort()).toEqual(['CAN-A', 'ETH-AV1']);
     const eth = both.realizations.find((r) => r.realization.bus === 'ETH-AV1')!;
     expect(eth.realization.id).toBe('ICD-PHY-0308');
-    expect(eth.realization.layout!.unit).toBe('byte');
-    expect(eth.realization.frames).toEqual([{ rateHz: 100, payloadBytes: 5 }]);
+    expect(eth.realization.frames[0].layout!.unit).toBe('byte');
+    expect(eth.realization.frames).toMatchObject([{ rateHz: 100, payloadBytes: 5 }]);
 
     const kept = proposeAssignment(p, 'ICD-MSG-0161');
     expect(kept.skipped).toEqual([{ bus: 'CAN-A', realizationIds: ['ICD-PHY-0305'] }]);
@@ -129,7 +130,7 @@ describe('proposeAssignment', () => {
 
   it('never reuses an A429 label already on the bus', () => {
     const p = sampleProject();
-    p.realizations.push({ id: 'ICD-PHY-0399', messageId: 'ICD-MSG-0143', bus: 'A429-TX3', title: 'x', frames: [{ label: '300', rateHz: 10 }, { label: '270', rateHz: 10 }] });
+    p.realizations.push({ id: 'ICD-PHY-0399', messageId: 'ICD-MSG-0143', bus: 'A429-TX3', title: 'x', frames: [{ id: 'a', label: '300', rateHz: 10 }, { id: 'b', label: '270', rateHz: 10 }] });
     const pr = proposeAssignment(p, AIR, { replace: true });
     const labels = pr.realizations.find((r) => r.realization.bus === 'A429-TX3')!.realization.frames.map((f) => f.label!);
     expect(new Set(labels).size).toBe(labels.length);
@@ -179,7 +180,7 @@ describe('add realization helpers', () => {
     expect(openBuses(p, AIR).map((b) => b.name)).toEqual([]);
     const r = emptyRealization(p, 'ICD-MSG-0161', 'ETH-AV1', 50);
     expect(r).toMatchObject({ id: 'ICD-PHY-0308', bus: 'ETH-AV1', frames: [{ rateHz: 50, payloadBytes: 0 }] });
-    expect(r.layout).toBeUndefined();
+    expect(r.frames[0].layout).toBeUndefined();
   });
 
   it('sends signals faster when that is what it takes to meet their latency limits', () => {

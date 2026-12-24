@@ -7,13 +7,13 @@ const report = runChecks(sampleProject());
 const find = (r: ReturnType<typeof runChecks>, item: string) => r.findings.filter((f) => f.item === item);
 
 describe('sample project', () => {
-  it('has 3 errors and 4 warnings', () => {
+  it('has 3 errors, 5 warnings and 1 note', () => {
     expect(errorCount(report)).toBe(3);
-    expect(warningCount(report)).toBe(4);
-    expect(report.findings).toHaveLength(7);
+    expect(warningCount(report)).toBe(5);
+    expect(report.findings).toHaveLength(9);
   });
   it('errors come before warnings', () => {
-    expect(report.findings.map((f) => f.level)).toEqual(['Error', 'Error', 'Error', 'Warning', 'Warning', 'Warning', 'Warning']);
+    expect(report.findings.map((f) => f.level)).toEqual(['Error', 'Error', 'Error', 'Warning', 'Warning', 'Warning', 'Warning', 'Warning', 'Info']);
   });
   it('FCC_ModeCmd: EICAS on no bus that carries it', () => {
     const f = find(report, 'FCC_ModeCmd');
@@ -22,7 +22,7 @@ describe('sample project', () => {
   });
   it('AirData_Status on CAN-A: 3 signals 1.3 ms past their 20 ms limit', () => {
     const f = find(report, 'AirData_Status on CAN-A')[0];
-    expect(f).toMatchObject({ level: 'Error', where: 'timing', text: '3 signals can arrive 1.3 ms past their 20 ms limit.' });
+    expect(f).toMatchObject({ level: 'Error', where: 'timing', text: '3 signals can arrive 1.3 ms past their 20 ms limit, by estimate.' });
     expect(f.devices).toEqual(['FCC-A', 'FCC-B']);
   });
   it('AirData_Status on A429-TX3: 4 signals 1.4 ms past', () => {
@@ -48,12 +48,16 @@ describe('sample project', () => {
   it('FCC-A: 10 of 15 signals not mapped', () => {
     expect(find(report, 'FCC-A')[0]).toMatchObject({ level: 'Warning', where: 'software', text: '10 of 15 signals are not mapped to software.' });
   });
-  it('six rules pass', () => {
+  it('ten rules pass', () => {
     expect(report.passing).toEqual([
+      'Every reference points to a record that exists',
       'Signal names and IDs are unique',
       'Every message has exactly one publisher',
       'No fields overlap in any frame or word',
-      'Every field holds its signal’s full range and resolution',
+      'Every frame and field fits its payload',
+      'Every field assessed holds its signal’s full range and resolution',
+      'Every frame ID set is valid and used once',
+      'Every periodic signal is sent at least as fast as it needs',
       'Every bus is under its load limit',
       'No pin is used twice',
     ]);
@@ -82,18 +86,18 @@ describe('failing rules', () => {
     expect(r.findings.find((f) => f.item === 'AirData_Rates')!.text).toBe('2 devices publish this message. It needs exactly one.');
   });
   it('overlapping layout fields', () => {
-    const r = mod((p) => { p.realizations[0].layout!.fields[1].start = 10; });
+    const r = mod((p) => { p.realizations[0].frames[0].layout!.fields[1].start = 10; });
     expect(r.passing).not.toContain('No fields overlap in any frame or word');
-    expect(r.findings.find((f) => f.where === 'messages')).toMatchObject({ item: 'ICD-PHY-0301', level: 'Error', text: '[Calibrated Airspeed] and [Baro Altitude] overlap.' });
+    expect(r.findings.find((f) => f.where === 'messages')).toMatchObject({ item: 'ICD-PHY-0301 on CAN-A', level: 'Error', text: '[Calibrated Airspeed] and [Baro Altitude] overlap.' });
   });
   it('field too narrow for the range', () => {
-    const r = mod((p) => { p.realizations[0].layout!.fields[0].len = 8; });
-    expect(r.passing).not.toContain('Every field holds its signal’s full range and resolution');
-    expect(r.findings.find((f) => f.item === '[Calibrated Airspeed] on CAN-A')!.text).toBe('8 bits cannot hold the range at this scale.');
+    const r = mod((p) => { p.realizations[0].frames[0].layout!.fields[0].len = 8; });
+    expect(r.passing).not.toContain('Every field assessed holds its signal’s full range and resolution');
+    expect(r.findings.find((f) => f.item === '[Calibrated Airspeed] on CAN-A')!.text).toMatch(/^The field does not hold it: it needs [\d.]+ kt but the highest it can hold is 15\.9375 kt\.$/);
   });
-  it('field without code, or byte layout, is not range-checked', () => {
-    const r = mod((p) => { p.realizations[0].layout!.fields[0].code = undefined; p.realizations[0].layout!.fields[0].len = 1; });
-    expect(r.passing).toContain('Every field holds its signal’s full range and resolution');
+  it('field without code is unassessed, not passed', () => {
+    const r = mod((p) => { p.realizations[0].frames[0].layout!.fields[0].code = undefined; p.realizations[0].frames[0].layout!.fields[0].len = 1; });
+    expect(r.unassessed.some((u) => u.item === '[Calibrated Airspeed] on CAN-A' && u.text.includes('no code entry'))).toBe(true);
   });
   it('over-limit bus', () => {
     const r = mod((p) => { p.buses[0].loadLimitPct = 5; });
@@ -123,11 +127,13 @@ describe('failing rules', () => {
 });
 
 describe('empty project parts', () => {
-  const empty = (): Project => ({ ...sampleProject(), signals: [], messages: [], devices: [], buses: [], realizations: [], roles: {}, mappings: [], connectors: [] });
+  const empty = (): Project => ({ ...sampleProject(), signals: [], messages: [], devices: [], buses: [], realizations: [], roles: {}, mappings: [], connectors: [], discreteLinks: [] });
   it('fully empty has no findings and every rule passes', () => {
     const r = runChecks(empty());
     expect(r.findings).toEqual([]);
-    expect(r.passing).toHaveLength(6);
+    // Rules with nothing to judge do not claim a pass.
+    expect(r.passing).toHaveLength(8);
+    expect(r.passing).not.toContain('Every field assessed holds its signal’s full range and resolution');
   });
   it('no realizations: no timing or overlap findings, but routing errors remain', () => {
     const p = sampleProject(); p.realizations = [];
@@ -140,7 +146,7 @@ describe('empty project parts', () => {
     expect(runChecks(p).findings.filter((f) => f.where === 'buses')).toHaveLength(4);
   });
   it('counts on an empty report', () => {
-    expect(errorCount({ findings: [], passing: [] })).toBe(0);
-    expect(warningCount({ findings: [], passing: [] })).toBe(0);
+    expect(errorCount({ findings: [] })).toBe(0);
+    expect(warningCount({ findings: [] })).toBe(0);
   });
 });

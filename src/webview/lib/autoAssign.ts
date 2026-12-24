@@ -610,6 +610,9 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
       rateNote: built.rateNote,
       frames: built.frames.map((f) => f.frame),
     };
+    // One frame put in place of one frame is still the same frame on the bus, so it keeps its ID.
+    const was = p.realizations.find((r) => r.id === replaces[0]);
+    if (was?.frames.length === 1 && realization.frames.length === 1 && was.frames[0].address) realization.frames[0].address ??= was.frames[0].address;
     if (built.note) realization.note = built.note;
     const bitsUsed = built.frames.reduce((n, f) => n + f.bitsUsed, 0);
     const bitsTotal = built.frames.reduce((n, f) => n + f.bitsTotal, 0);

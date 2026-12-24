@@ -16,7 +16,7 @@ describe('Code screen', () => {
     expect(screen.getByText('icd_can_a.h')).toBeTruthy();
     expect(screen.getByLabelText('Generated header').textContent).toContain('#define CAN_A_AIRDATA_STATUS_ID 0x18Fu');
     expect((screen.getByLabelText('Template source') as HTMLTextAreaElement).readOnly).toBe(true);
-    expect(screen.getByText(/Skipped: AirData_Rates/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy incomplete draft' })).toBeTruthy();
   });
 
   it('honours param and switches language and mode', () => {
@@ -38,6 +38,6 @@ describe('Code screen', () => {
     fireEvent.change(ta, { target: { value: '{{ bus.nope }}' } });
     expect(screen.getByRole('alert').textContent).toBe('Template error: "bus.nope" is not defined');
     fireEvent.change(ta, { target: { value: '{{ bus.ident | lower }}' } });
-    expect(screen.getByLabelText('Generated header').textContent).toBe('can_a');
+    expect(screen.getByLabelText('Generated header').textContent).toMatch(/^\/\*\n \* INCOMPLETE\. NOT FOR INTEGRATION\.[\s\S]*\*\/\ncan_a$/);
   });
 });

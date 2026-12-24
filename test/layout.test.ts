@@ -3,7 +3,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import type { Layout, LayoutField } from '../src/webview/model/types';
 import { fieldAt, layoutRows, overlaps, position } from '../src/webview/lib/layout';
 
-const real = (id: string) => sampleProject().realizations.find((r) => r.id === id)!.layout!;
+const real = (id: string) => sampleProject().realizations.find((r) => r.id === id)!.frames[0].layout!;
 const can = real('ICD-PHY-0301');
 const a429 = real('ICD-PHY-0302');
 const eth = real('EXAMPLE-ETH');

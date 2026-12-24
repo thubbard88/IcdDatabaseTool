@@ -39,6 +39,6 @@ describe('JSON file storage', () => {
     expect(() => fromFiles(rest)).toThrow(new ProjectFileError('buses.json is missing.'));
     expect(() => fromFiles({ ...files, 'signals.json': '[{' })).toThrow(/signals\.json is not valid JSON/);
     expect(() => fromFiles({ ...files, 'messages.json': '{"messages": []}' })).toThrow('messages.json has no "subsystems".');
-    expect(() => fromFiles({ ...files, 'project.json': '[]' })).toThrow('project.json must hold an object.');
+    expect(() => fromFiles({ ...files, 'project.json': '[]' })).toThrow('project.json must hold an object, but holds');
   });
 });

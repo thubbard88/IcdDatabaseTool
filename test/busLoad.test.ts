@@ -9,22 +9,22 @@ const load = (n: string) => busLoad(p, bus(n));
 
 describe('frameBits', () => {
   it('CAN worst case', () => {
-    expect(frameBits(bus('CAN-A'), { rateHz: 1, payloadBytes: 8 })).toBe(135);
-    expect(frameBits(bus('CAN-A'), { rateHz: 1, payloadBytes: 4 })).toBe(95);
-    expect(frameBits(bus('CAN-A'), { rateHz: 1, payloadBytes: 0 })).toBe(47 + 8);
-    expect(frameBits(bus('CAN-A'), { rateHz: 1 })).toBe(55);
+    expect(frameBits(bus('CAN-A'), { id: 'f', rateHz: 1, payloadBytes: 8 })).toBe(135);
+    expect(frameBits(bus('CAN-A'), { id: 'f', rateHz: 1, payloadBytes: 4 })).toBe(95);
+    expect(frameBits(bus('CAN-A'), { id: 'f', rateHz: 1, payloadBytes: 0 })).toBe(47 + 8);
+    expect(frameBits(bus('CAN-A'), { id: 'f', rateHz: 1 })).toBe(55);
   });
   it('ARINC 429 is 36 bit times regardless of payload', () => {
-    expect(frameBits(bus('A429-TX3'), { rateHz: 1 })).toBe(36);
+    expect(frameBits(bus('A429-TX3'), { id: 'f', rateHz: 1 })).toBe(36);
   });
   it('Ethernet: 64-byte payload is 130 bytes on wire', () => {
-    expect(frameBits(bus('ETH-AV1'), { rateHz: 1, payloadBytes: 64 })).toBe(130 * 8);
+    expect(frameBits(bus('ETH-AV1'), { id: 'f', rateHz: 1, payloadBytes: 64 })).toBe(130 * 8);
   });
   it('RS-422 is 10 bits per byte', () => {
-    expect(frameBits(bus('RS422-M1'), { rateHz: 1, payloadBytes: 15 })).toBe(150);
+    expect(frameBits(bus('RS422-M1'), { id: 'f', rateHz: 1, payloadBytes: 15 })).toBe(150);
   });
   it('Discrete has no frames', () => {
-    expect(frameBits(bus('DISC-J4'), { rateHz: 1, payloadBytes: 5 })).toBe(0);
+    expect(frameBits(bus('DISC-J4'), { id: 'f', rateHz: 1, payloadBytes: 5 })).toBe(0);
   });
 });
 

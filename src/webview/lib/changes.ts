@@ -181,7 +181,9 @@ export function historyOf(p: Project, query: string): Revision[] {
 }
 
 export function compareDesigns(before: Design, after: Design): ChangedItem[] {
-  return groupChanges(before, after, diff(before, after));
+  // Either side may be a whole project; only its design is compared.
+  const [a, b] = [designOf(before as Project), designOf(after as Project)];
+  return groupChanges(a, b, diff(a, b));
 }
 
 export type Nature = 'Added or removed' | 'Routing' | 'Encoding' | 'Rate and timing' | 'Software' | 'Hardware' | 'Definition' | 'Documentation';

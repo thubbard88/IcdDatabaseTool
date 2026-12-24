@@ -38,7 +38,7 @@ describe('Messages screen', () => {
     renderAt();
     fireEvent.click(screen.getByRole('button', { name: 'AirData_Rates' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('AirData_Rates');
-    expect(screen.getByText('No bit layout defined for this realization yet.')).toBeTruthy();
+    expect(screen.getByText('No bit layout defined for this frame yet.')).toBeTruthy();
   });
 
   it('shows EEC collapsed and toggles subsystems', () => {
@@ -59,12 +59,12 @@ describe('Messages screen', () => {
     fireEvent.click(within(panel).getByRole('checkbox', { name: 'Replace existing realizations on these buses' }));
     expect(within(panel).getByText('Proposed: 1 realization on CAN-A.')).toBeTruthy();
     expect(within(panel).getByText(/Warning: EICAS subscribes/)).toBeTruthy();
-    expect(within(panel).getByText('CAN-A · frame ID [FRAME ID] · DLC 2 · transmitted at 20 Hz · ICD-PHY-0304')).toBeTruthy();
+    expect(within(panel).getByText('CAN-A · frame ID not set · DLC 2 · transmitted at 20 Hz · ICD-PHY-0304')).toBeTruthy();
     expect(within(panel).getByRole('group', { name: 'Proposed fields on CAN-A' })).toBeTruthy();
     fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
     expect(screen.queryByRole('region', { name: /Auto-assign preview/ })).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('Applied: ICD-PHY-0304.');
-    expect(screen.getByText('CAN-A · frame ID [FRAME ID] · DLC 2 · transmitted at 20 Hz · ICD-PHY-0304')).toBeTruthy();
+    expect(screen.getByText('CAN-A · frame ID not set · DLC 2 · transmitted at 20 Hz · ICD-PHY-0304')).toBeTruthy();
     expect(within(screen.getByRole('group', { name: 'Fields' })).getByRole('button', { name: /\[Mode Valid\]/ })).toBeTruthy();
   });
 
@@ -86,6 +86,6 @@ describe('Messages screen', () => {
     expect(screen.getByRole('status').textContent).toBe('Added ICD-PHY-0308.');
     const group = screen.getByRole('group', { name: 'Realizations' });
     expect(within(group).getByRole('button', { name: 'ETH-AV1' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('ETH-AV1 · transmitted at 50 Hz · no layout yet · ICD-PHY-0308')).toBeTruthy();
+    expect(screen.getByText('ETH-AV1 · message ID not set · 0 bytes · transmitted at 50 Hz · ICD-PHY-0308')).toBeTruthy();
   });
 });

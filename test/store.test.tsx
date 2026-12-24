@@ -5,19 +5,34 @@ import { sampleProject } from '../src/webview/model/sample';
 
 /** Stands in for the extension host. */
 const posted: ToHost[] = [];
-const fromHost = (message: ToWebview) => act(() => { window.dispatchEvent(new MessageEvent('message', { data: message })); });
+let revision = 0;
+const post = (message: ToWebview) => act(() => { window.dispatchEvent(new MessageEvent('message', { data: message })); });
+
+/** Fills in the session and a new revision, for tests that are not about them. */
+type Loose<T> = T extends { type: 'project' } ? Partial<T> & { type: 'project' } : T extends { type: 'restore' } ? Omit<T, 'session'> : T;
+const fromHost = (m: Loose<ToWebview>) => post((m.type === 'project' ? { reason: 'load', session: 1, revision: `d${++revision}`, ...m } : m.type === 'restore' ? { session: 1, ...m } : m) as ToWebview);
+/** The host says the last save worked. */
+const confirm = (rev = 's1') => {
+  const last = posted.filter((m) => m.type === 'save').pop()!;
+  post({ type: 'saved', session: 1, version: last.type === 'save' ? last.version : 0, revision: rev });
+};
 
 async function mount() {
   vi.resetModules();
   const { ProjectProvider, useProject } = await import('../src/webview/model/store');
   function Probe() {
-    const { project, source, update, save, cancel, undo, dirty, notice } = useProject();
+    const { project, source, update, save, cancel, undo, dirty, notice, failed, conflicts, resolve } = useProject();
     return (
       <div>
         <p data-testid="label">{project.baselineLabel}</p>
         <p data-testid="source">{source.folder ?? 'none'} {String(source.stored)}</p>
         <p data-testid="dirty">{String(dirty)}</p>
         <p data-testid="notice">{notice ?? ''}</p>
+        <p data-testid="failed">{failed ?? ''}</p>
+        <p data-testid="next">{project.nextRelease}</p>
+        <p data-testid="blocked">{conflicts.map((c) => `${c.path.join('/')}: ${c.base} / ${c.local} / ${c.disk}`).join('; ')}</p>
+        <button onClick={() => update((p) => ({ ...p, nextRelease: p.nextRelease + '+' }))}>other edit</button>
+        <button onClick={() => resolve({ baselineLabel: 'local' })}>keep mine</button>
         <button onClick={() => update((p) => ({ ...p, baselineLabel: p.baselineLabel + '!' }))}>edit</button>
         <button onClick={save}>save</button>
         <button onClick={cancel}>cancel</button>
@@ -64,6 +79,8 @@ describe('store inside the extension', () => {
     expect(saves()).toHaveLength(1);
     const sent = saves()[0];
     expect(sent.type === 'save' && sent.project.baselineLabel).toBe('x!!');
+    expect(screen.getByTestId('dirty').textContent).toBe('true');
+    confirm();
     expect(screen.getByTestId('dirty').textContent).toBe('false');
     click('save');
     expect(saves()).toHaveLength(1);
@@ -81,6 +98,7 @@ describe('store inside the extension', () => {
     expect(screen.getByTestId('dirty').textContent).toBe('false');
     click('edit');
     click('save');
+    confirm();
     click('edit');
     click('edit');
     click('cancel');
@@ -96,6 +114,7 @@ describe('store inside the extension', () => {
     click('edit');
     expect(screen.getByTestId('source').textContent).toBe('/data/icd false');
     click('save');
+    confirm();
     expect(screen.getByTestId('source').textContent).toBe('/data/icd true');
   });
 
@@ -108,13 +127,15 @@ describe('store inside the extension', () => {
     act(() => { vi.advanceTimersByTime(1000); });
     expect(last()).toMatchObject({ type: 'draft', project: { baselineLabel: 'x!' } });
     click('save');
-    act(() => { vi.advanceTimersByTime(1000); });
-    expect(last()).toEqual({ type: 'draft' });
+    expect(last()).toMatchObject({ project: { baselineLabel: 'x!' } });
+    confirm();
+    expect(last()).toMatchObject({ type: 'draft', base: 's1' });
+    expect(last()).not.toHaveProperty('project');
     click('edit');
     act(() => { vi.advanceTimersByTime(1000); });
     click('cancel');
     act(() => { vi.advanceTimersByTime(1000); });
-    expect(last()).toEqual({ type: 'draft' });
+    expect(last()).not.toHaveProperty('project');
   });
 
   it('puts back unsaved edits from a closed panel, still unsaved', async () => {
@@ -132,12 +153,12 @@ describe('store inside the extension', () => {
     await mount();
     fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: 'x' }, folder: '/data/icd' });
     click('edit');
-    fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: 'disk' }, folder: '/data/icd' });
+    fromHost({ type: 'project', reason: 'external', project: { ...sampleProject(), baselineLabel: 'disk' }, folder: '/data/icd' });
     expect(label()).toBe('x!');
-    expect(screen.getByTestId('notice').textContent).toMatch(/changed while you have unsaved edits/);
+    expect(screen.getByTestId('blocked').textContent).toBe('baselineLabel: x / x! / disk');
     click('cancel');
     expect(label()).toBe('disk');
-    expect(screen.getByTestId('notice').textContent).toBe('');
+    expect(screen.getByTestId('blocked').textContent).toBe('');
   });
 
   it('shows a reload from the host without saving it back', async () => {
@@ -147,6 +168,91 @@ describe('store inside the extension', () => {
     act(() => { vi.advanceTimersByTime(2000); });
     expect(screen.getByTestId('label').textContent).toBe('changed on disk');
     expect(posted.filter((m) => m.type === 'save')).toEqual([]);
+  });
+
+  const load = (label: string, rev: string, session = 1) => fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: label }, folder: '/data/icd', session, revision: rev });
+  const external = (change: object, rev: string) => fromHost({ type: 'project', reason: 'external', project: { ...sampleProject(), baselineLabel: 'x', ...change }, folder: '/data/icd', revision: rev });
+  const dirty = () => screen.getByTestId('dirty').textContent;
+
+  it('keeps the edits, and Save, when a save fails', async () => {
+    await mount();
+    load('x', 'r1');
+    click('edit');
+    click('save');
+    post({ type: 'saveFailed', session: 1, version: 1, message: 'Disk full.' });
+    expect(dirty()).toBe('true');
+    expect(label()).toBe('x!');
+    expect(screen.getByTestId('failed').textContent).toBe('Disk full.');
+    click('save');
+    expect(saves()).toHaveLength(2);
+    expect(saves()[1]).toMatchObject({ base: 'r1', version: 1 });
+    confirm();
+    expect(dirty()).toBe('false');
+    expect(screen.getByTestId('failed').textContent).toBe('');
+  });
+
+  it('keeps an edit made during a save unsaved, and Undo goes back to what was saved', async () => {
+    await mount();
+    load('x', 'r1');
+    click('edit');
+    click('save');
+    click('edit');
+    click('save');
+    expect(saves()).toHaveLength(1);
+    confirm('r2');
+    expect(label()).toBe('x!!');
+    expect(dirty()).toBe('true');
+    click('undo');
+    expect(label()).toBe('x!');
+    expect(dirty()).toBe('false');
+  });
+
+  it('ignores answers about another save or another folder', async () => {
+    await mount();
+    load('x', 'r1');
+    click('edit');
+    click('save');
+    post({ type: 'saved', session: 1, version: 99, revision: 'zz' });
+    post({ type: 'saved', session: 7, version: 1, revision: 'zz' });
+    expect(dirty()).toBe('true');
+    load('b', 'b1', 2);
+    expect(label()).toBe('b');
+    post({ type: 'saved', session: 1, version: 1, revision: 'zz' });
+    load('late a', 'r1', 1);
+    expect(label()).toBe('b');
+    expect(dirty()).toBe('false');
+  });
+
+  it('adds changes from outside to unsaved edits when they do not overlap', async () => {
+    await mount();
+    load('x', 'r1');
+    click('edit');
+    external({ nextRelease: '9.9' }, 'r2');
+    expect(label()).toBe('x!');
+    expect(screen.getByTestId('next').textContent).toBe('9.9');
+    expect(screen.getByTestId('notice').textContent).toMatch(/added to yours/);
+    click('save');
+    expect(saves()[0]).toMatchObject({ base: 'r2', project: { baselineLabel: 'x!', nextRelease: '9.9' } });
+    confirm('r3');
+    click('edit');
+    click('undo');
+    expect(screen.getByTestId('next').textContent).toBe('9.9');
+  });
+
+  it('shows a conflict found at save time, blocks saving, and combines once it is settled', async () => {
+    await mount();
+    load('x', 'r1');
+    click('edit');
+    click('other edit');
+    click('save');
+    post({ type: 'conflict', session: 1, version: 2, revision: 'r2', project: { ...sampleProject(), baselineLabel: 'theirs', baseline: '7' } });
+    expect(screen.getByTestId('blocked').textContent).toBe('baselineLabel: x / x! / theirs');
+    click('save');
+    expect(saves()).toHaveLength(1);
+    click('keep mine');
+    expect(label()).toBe('x!');
+    click('save');
+    expect(saves()[1]).toMatchObject({ base: 'r2', project: { baselineLabel: 'x!', baseline: '7', nextRelease: sampleProject().nextRelease + '+' } });
   });
 
   it('switches screen when the side bar asks for one', async () => {

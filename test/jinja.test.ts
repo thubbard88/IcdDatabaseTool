@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderTemplate, tryRender, TemplateError, FILTERS } from '../src/webview/lib/jinja';
 import { BUILTIN_TEMPLATES } from '../src/webview/lib/codeTemplates';
-import { buildContext, codegenBuses, headerFileName, skippedNote, joinList } from '../src/webview/lib/codegen';
+import { buildContext, codegenBuses, generateHeader, headerFileName, joinList } from '../src/webview/lib/codegen';
 import { sampleProject } from '../src/webview/model/sample';
 
 const r = (t: string, ctx: Record<string, unknown> = {}) => renderTemplate(t, ctx);
@@ -144,7 +144,7 @@ describe('codegen context and default templates', () => {
     for (const t of BUILTIN_TEMPLATES) {
       for (const mode of ['values', 'raw'] as const) {
         it(`${t.name} renders for ${bus} (${mode})`, () => {
-          const { output, error } = tryRender(t.text, { ...buildContext(p, bus, t.lang, mode) });
+          const { output, error } = tryRender(t.text, { ...buildContext(p, bus, t.lang, mode, { examples: true }) });
           expect(error).toBe('');
           expect(output).toContain(bus);
           expect(output).not.toContain('{{');
@@ -191,10 +191,10 @@ describe('codegen context and default templates', () => {
   });
 
   it('converts byte layouts to bits and expands arrays of code fields', () => {
-    const eth = buildContext(p, 'ETH-AV1', 'c', 'values').messages[0];
+    const eth = buildContext(p, 'ETH-AV1', 'c', 'values', { examples: true }).messages[0];
     expect(eth).toMatchObject({ icd_id: 'Example layout', id: '0x008E', bytes: 24 });
     expect(eth.fields[0]).toMatchObject({ name: 'sequence', start_bit: 16, bit_length: 16 });
-    const ser = buildContext(p, 'RS422-M1', 'c', 'values').messages[0];
+    const ser = buildContext(p, 'RS422-M1', 'c', 'values', { examples: true }).messages[0];
     expect(ser.fields.slice(-2).map((f) => [f.name, f.start_bit, f.bit_length])).toEqual([
       ['air_data_valid', 96, 1],
       ['source_select', 97, 2],
@@ -202,13 +202,15 @@ describe('codegen context and default templates', () => {
     expect(ser.fields[0]).toMatchObject({ start_bit: 32, bit_length: 16 });
   });
 
-  it('writes the skipped note', () => {
-    expect(skippedNote(p, 'CAN-A')).toBe('Skipped: AirData_Rates, FCC_ModeCmd, SurfacePos_Left and SurfacePos_Right have no field layout yet.');
-    expect(skippedNote(p, 'A429-TX3')).toBe('Skipped: labels 203, 205 and 213 have no bit layout yet. Not in Label_206, no code entry: Label, Sign and Parity.');
-    expect(skippedNote(p, 'ETH-AV1')).toBe('Uses the example layout from Messages. Crew_Alerts has no field layout yet. Not in AirData_Status, no code entry: Message ID (protocol).');
-    expect(skippedNote(p, 'RS422-M1')).toBe(
-      'Uses the example layout from Messages. No messages are assigned to this link yet. Not in AirData_Status, no code entry: Sync (protocol), Length (protocol), Frame ID (protocol) and CRC-16 (protocol).',
-    );
+  it('says why each frame is left out', () => {
+    const of = (bus: string) => generateHeader(p, bus, 'c', 'values').definitions.map((d) => [d.title, d.state, d.notes.join(' ')]);
+    expect(of('A429-TX3')).toEqual([
+      ['AirData_Status, label 206', 'included', ''],
+      ['AirData_Status, label 203', 'omitted', 'No field layout yet.'],
+      ['AirData_Status, label 205', 'omitted', 'No field layout yet.'],
+      ['AirData_Status, label 213', 'omitted', 'No field layout yet.'],
+    ]);
+    expect(of('RS422-M1')).toEqual([['AirData_Status', 'omitted', 'Example layout, not part of the design.']]);
   });
 
   it('names header files', () => {

@@ -50,7 +50,7 @@ describe('Timing screen', () => {
     fireEvent.click(chip);
     expect(chip.getAttribute('aria-pressed')).toBe('true');
     expect(screen.getAllByText('not counted')).toHaveLength(20); // wait to send and sampling, on 10 paths
-    expect(screen.getByText('All 10 paths within their limit')).toBeTruthy();
+    expect(screen.getByText('10 of 10 paths within their limit by estimate only')).toBeTruthy();
   });
 
   it('selects a path', () => {
