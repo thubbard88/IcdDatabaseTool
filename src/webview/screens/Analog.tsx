@@ -6,7 +6,9 @@ import '../components/analog/analog.css';
 import { BudgetPanel, FilterPanel, ReadingPanel, TransferPanel } from '../components/analog/AnalogPanels';
 import { ChannelTable } from '../components/analog/ChannelTable';
 import { FieldForm, FieldGroups, NotStated, type Editing } from '../components/analog/FieldGroups';
+import { Hint } from '../components/Hint';
 import { ChipGroup, Level, Page, PageHead, Panel } from '../components/ui';
+import { HINTS } from '../lib/hints';
 import { endKind } from '../lib/analog';
 import { analogChains, analogChecks } from '../lib/analogChecks';
 import { analogDelay } from '../lib/analogDelay';
@@ -153,7 +155,7 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
           <div>
             <h3>Link: {bus.name}</h3><p className="muted">Between the ends</p>
             <FieldGroups side="channel" name={c.id} node={c} groups={channelFields(c, signal?.unit ?? '')} editing={editing} />
-            <label style={{ display: 'flex', gap: 8, marginTop: 8, fontSize: 13 }}><input type="checkbox" checked={!!bus.draft} onChange={(e) => update((q) => setBusDraft(q, bus.name, e.target.checked))} /> Draft link</label>
+            <span className="with-hint" style={{ marginTop: 8 }}><label style={{ display: 'flex', gap: 8, fontSize: 13 }}><input type="checkbox" checked={!!bus.draft} onChange={(e) => update((q) => setBusDraft(q, bus.name, e.target.checked))} /> Draft link</label><Hint of={HINTS.draft} /></span>
           </div>
           {c.receivers.map((e) => (
             <div key={e.device}>

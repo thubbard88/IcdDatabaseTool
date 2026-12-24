@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
+import { Hint } from '../components/Hint';
 import { Page, PageHead, Panel } from '../components/ui';
 import {
   BUS_PROTOCOLS, addBus, attachDevice, busInUse, busNameProblem, detachDevice, isBusProtocol, portProblem, removeBus, setBusDraft, setBusSetting,
@@ -7,6 +8,7 @@ import {
 } from '../lib/busEdit';
 import { busLoad, loadAssumption, type BusLoad } from '../lib/busLoad';
 import { carriesFrames } from '../lib/framing';
+import { HINTS, settingHint } from '../lib/hints';
 import { Go } from '../lib/router';
 import { devicesOn, plural, trafficOn } from '../lib/routing';
 import { useProject } from '../model/store';
@@ -157,6 +159,7 @@ function AddBus({ project, onCreate, onCancel }: { project: Project; onCreate: (
 
 function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
   const { update } = useProject();
+  const uid = useId();
   const inUse = busInUse(project, bus.name);
   const [attaching, setAttaching] = useState(false);
   const free = project.devices.filter((d) => !d.ports.some((x) => x.bus === bus.name));
@@ -190,10 +193,13 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
         actions={
           <span className="row">
             <span className="mono muted">{bus.id} · {bus.protocol}</span>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-              <input type="checkbox" checked={!!bus.draft} onChange={(e) => update((p) => setBusDraft(p, bus.name, e.target.checked))} />
-              Draft
-            </label>
+            <span className="with-hint">
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+                <input type="checkbox" checked={!!bus.draft} onChange={(e) => update((p) => setBusDraft(p, bus.name, e.target.checked))} />
+                Draft
+              </label>
+              <Hint of={HINTS.draft} />
+            </span>
             <button
               type="button" className="btn danger" style={{ minHeight: 32, padding: '6px 12px' }}
               disabled={inUse.length > 0} title={inUse.length ? `Cannot delete: ${inUse.join(', ')}.` : 'Delete this bus'}
@@ -205,17 +211,17 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
         }
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px 16px', marginTop: 2 }}>
-          {bus.settings.map(([label, value]) => {
+          {bus.settings.map(([label, value], i) => {
             const problem = settingProblem(bus, label, value);
             return (
-              <label key={label} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
-                <span className="muted">{label}</span>
+              <div key={label} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, minWidth: 0 }}>
+                <span className="with-hint"><label htmlFor={`${uid}${i}`} className="muted">{label}</label><Hint of={settingHint(bus.protocol, label)} /></span>
                 <input
-                  value={value} aria-label={label} aria-invalid={!!problem} style={{ width: '100%', padding: '8px 10px', fontSize: 14, borderColor: problem ? 'var(--error)' : undefined }}
+                  id={`${uid}${i}`} value={value} aria-invalid={!!problem} style={{ width: '100%', padding: '8px 10px', fontSize: 14, borderColor: problem ? 'var(--error)' : undefined }}
                   onChange={(e) => update((p) => setBusSetting(p, bus.name, label, e.target.value))}
                 />
                 {problem && <span className="error" role="alert">{problem}</span>}
-              </label>
+              </div>
             );
           })}
         </div>
@@ -224,7 +230,7 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
         </p>
       </Panel>
 
-      <Panel title="Bus loading" actions={<span className="secondary" style={{ fontSize: 13 }}>{load.basis}</span>}>
+      <Panel title="Bus loading" hint={HINTS.load} actions={<span className="secondary" style={{ fontSize: 13 }}>{load.basis}</span>}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 8 }}>
           <div className={tone} style={{ fontSize: 30, fontWeight: 600 }}>{load.text}</div>
           <div className="secondary" style={{ fontSize: 13 }}>{load.detail}</div>

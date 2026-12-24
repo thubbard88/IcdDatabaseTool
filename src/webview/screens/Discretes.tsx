@@ -2,6 +2,7 @@ import { useRef, useState, type MouseEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { DeleteDiscrete, DiscreteEditor } from '../components/DiscreteEditor';
 import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
+import { HINTS } from '../lib/hints';
 import { readDiscrete } from '../lib/discretes';
 import { nextDiscreteId, notSet, removeDiscrete, saveDiscrete, without, type DiscreteForm } from '../lib/discreteEdit';
 import { list } from '../lib/routing';
@@ -115,7 +116,7 @@ export function Discretes({ param }: ScreenProps) {
             ))}
             {link && sel && (
               <Panel
-                title={`${sel.name} · what the receiver reads`}
+                title={`${sel.name} · what the receiver reads`} hint={HINTS.discreteReads}
                 actions={
                   <span className="row">
                     <button type="button" className="btn" aria-expanded={about?.kind === 'edit' && about.id === sel.id} onClick={(e) => show(e, { kind: 'edit', bus: link.bus, id: sel.id })}>Edit discrete</button>
