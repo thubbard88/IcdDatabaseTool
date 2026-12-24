@@ -5,7 +5,8 @@ import {
   BUS_PROTOCOLS, addBus, attachDevice, busInUse, busNameProblem, detachDevice, isBusProtocol, portProblem, removeBus, setBusDraft, setBusSetting,
   settingProblem, suggestBusName, type BusProtocol,
 } from '../lib/busEdit';
-import { busLoad } from '../lib/busLoad';
+import { busLoad, loadAssumption, type BusLoad } from '../lib/busLoad';
+import { carriesFrames } from '../lib/framing';
 import { Go } from '../lib/router';
 import { devicesOn, plural, trafficOn } from '../lib/routing';
 import { useProject } from '../model/store';
@@ -15,8 +16,11 @@ const LEDE =
   'Define each bus, its electrical and protocol settings, and which device ports attach to it. Loading is computed from the messages assigned in Routing.';
 const ONE_DEVICE = 'Only one device is attached. A link needs at least two.';
 
-/** Buses that carry framed traffic. Discrete and analog links have no bit rate and their own screens. */
-export const loadableBuses = (p: Project) => p.buses.filter((b) => b.bitRate !== undefined);
+/** Buses that carry framed traffic, with or without a bit rate. Discrete and analog links have their own screens. */
+export const loadableBuses = (p: Project) => p.buses.filter(carriesFrames);
+
+/** Green only for a whole figure with a limit to be under. */
+const loadTone = (bus: Bus, load: BusLoad) => (load.over ? 'error' : bus.loadLimitPct === undefined || load.unassessed || load.understated ? 'warn' : 'ok');
 
 /** What a device does on this bus: its port role when the link sets one, otherwise its traffic. */
 export function deviceRoleText(p: Project, d: Device, bus: Bus): string {
@@ -91,7 +95,7 @@ export function Buses({ param }: ScreenProps) {
               >
                 <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, width: '100%' }}>
                   <span style={{ fontWeight: 600 }}>{b.name}</span>
-                  <span className={'mono ' + (load.over ? 'error' : 'ok')}>{load.text}</span>
+                  <span className={'mono ' + loadTone(b, load)}>{load.text}</span>
                 </span>
                 <span className="secondary" style={{ fontSize: 13 }}>
                   {b.kind}
@@ -103,7 +107,7 @@ export function Buses({ param }: ScreenProps) {
         </div>
 
         <div style={{ flex: '999 1 600px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {bus ? <BusDetail key={bus.name} project={project} bus={bus} /> : analog ? <Panel><p>{analog.name} is an analog link. It has no bit rate and no load. <Go to="analog" param={analog.name}>Open it on Analog I/O</Go></p></Panel> : <Panel><p className="secondary">No buses with a bit rate are defined.</p></Panel>}
+          {bus ? <BusDetail key={bus.name} project={project} bus={bus} /> : analog ? <Panel><p>{analog.name} is an analog link. It has no bit rate and no load. <Go to="analog" param={analog.name}>Open it on Analog I/O</Go></p></Panel> : <Panel><p className="secondary">No buses are defined.</p></Panel>}
         </div>
       </div>
     </Page>
@@ -174,7 +178,8 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
   };
   const load = busLoad(project, bus);
   const limit = bus.loadLimitPct;
-  const tone = load.over ? 'error' : 'ok';
+  const tone = loadTone(bus, load);
+  const assumes = loadAssumption(bus);
   const width = Math.min(100, Math.max(load.pct, load.pct > 0 ? 0.5 : 0));
   const devices = devicesOn(project, bus.name);
 
@@ -237,8 +242,11 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
         <div className="muted" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, margin: '6px 0 14px' }}>
           <span>0%</span>
           {limit !== undefined && <span className="warn">limit {limit}%</span>}
+          {limit === undefined && <span className="warn">No limit set, so the load is not judged below 100%</span>}
           <span>100%</span>
         </div>
+        {load.understated && <p className="warn" style={{ fontSize: 13, marginBottom: 10 }}>{load.understated}, so the load is understated.</p>}
+        {assumes && <p className="muted" style={{ fontSize: 12, marginBottom: 10 }}>{assumes}</p>}
         <div className="scroll-x">
           <table className="t" style={{ minWidth: 560 }}>
             <thead>
@@ -257,7 +265,7 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
                   <td>{r.publisher}</td>
                   <td>{r.rate}</td>
                   <td className="mono">{r.wire}</td>
-                  <td className="mono">{r.pct.toFixed(2)}%</td>
+                  <td className="mono">{load.unassessed ? 'Not assessed' : `${r.pct.toFixed(2)}%`}</td>
                 </tr>
               ))}
             </tbody>
@@ -273,7 +281,7 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
         actions={
           <button
             type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={attaching}
-            disabled={free.length === 0} title={free.length === 0 ? 'Every device is already attached' : undefined}
+            disabled={free.length === 0} title={project.devices.length === 0 ? 'There are no devices yet' : free.length === 0 ? 'Every device is already attached' : undefined}
             onClick={() => setAttaching(!attaching)}
           >
             Attach device

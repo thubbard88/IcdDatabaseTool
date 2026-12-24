@@ -162,10 +162,10 @@ describe('codegen context and default templates', () => {
     const m = ctx.messages[0];
     expect(m).toMatchObject({ name: 'AirData_Status', icd_id: 'ICD-PHY-0301', id: '0x18F', rate_hz: 50, bytes: 8 });
     expect(m.fields.map((f) => [f.name, f.type, f.note])).toEqual([
-      ['calibrated_airspeed', 'float', 'kt, bits 0-15, 0.0625 per count'],
-      ['baro_altitude', 'float', 'ft, bits 16-31, 1 per count, offset -2000'],
-      ['mach', 'float', 'bits 32-41, 0.001 per count'],
-      ['static_air_temp', 'float', 'degC, bits 42-51, 0.25 per count, offset -100'],
+      ['calibrated_airspeed', 'float', 'kt, bits 0-15, 0.0625 per count, byte order not recorded'],
+      ['baro_altitude', 'float', 'ft, bits 16-31, 1 per count, offset -2000, byte order not recorded'],
+      ['mach', 'float', 'bits 32-41, 0.001 per count, byte order not recorded'],
+      ['static_air_temp', 'float', 'degC, bits 42-51, 0.25 per count, offset -100, byte order not recorded'],
       ['air_data_valid', 'bool', 'bit 52'],
       ['source_select', 'CAN_A_SourceSelect_t', 'bits 53-54'],
       ['rolling_counter', 'uint8_t', 'bits 60-63'],
@@ -244,10 +244,10 @@ typedef enum {
 #define CAN_A_AIRDATA_STATUS_ID 0x18Fu
 
 typedef struct {
-    float calibrated_airspeed; /* kt, bits 0-15, 0.0625 per count */
-    float baro_altitude; /* ft, bits 16-31, 1 per count, offset -2000 */
-    float mach; /* bits 32-41, 0.001 per count */
-    float static_air_temp; /* degC, bits 42-51, 0.25 per count, offset -100 */
+    float calibrated_airspeed; /* kt, bits 0-15, 0.0625 per count, byte order not recorded */
+    float baro_altitude; /* ft, bits 16-31, 1 per count, offset -2000, byte order not recorded */
+    float mach; /* bits 32-41, 0.001 per count, byte order not recorded */
+    float static_air_temp; /* degC, bits 42-51, 0.25 per count, offset -100, byte order not recorded */
     bool air_data_valid; /* bit 52 */
     CAN_A_SourceSelect_t source_select; /* bits 53-54 */
     uint8_t rolling_counter; /* bits 60-63 */

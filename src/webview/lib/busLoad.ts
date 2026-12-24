@@ -1,37 +1,23 @@
-import type { Bus, Frame, Message, Project } from '../model/types';
-import { messageById, plural, publishersOf, realizationsOn } from './routing';
+import type { Bus, Frame, Message, Project, Realization } from '../model/types';
+import { frameAddress, frameSignals, parseAddress } from './frames';
+import { carriesFrames, isCanFd, notAssessed, unitBits, wireBits } from './framing';
+import { list, messageById, plural, publishersOf, realizationsOn } from './routing';
 
-/** Shortest Ethernet frame, FCS included. Shorter ones are padded on the wire. */
-export const ETHERNET_MIN_FRAME_BYTES = 64;
+export { loadAssumption } from './framing';
 
-/** What the load figure takes for granted, by protocol. */
-export const LOAD_ASSUMPTIONS: Partial<Record<Bus['protocol'], string>> = {
-  CAN: 'Assumes 11-bit identifiers and the most stuff bits a frame can need.',
-  'ARINC 429': 'Assumes the minimum gap of 4 bit times between words.',
-  Ethernet: 'Assumes untagged, unfragmented IPv4/UDP packets. Payloads under 18 bytes are padded to the 64-byte minimum frame.',
-  'RS-422': 'Assumes one start bit, 8 data bits and one stop bit, with no gap between bytes.',
-};
+/** Bits one frame occupies on the wire, including protocol overhead. NaN when a setting it rests on cannot be read. */
+export const frameBits = (bus: Bus, f: Frame): number => wireBits(bus, f.payloadBytes ?? 0, parseAddress(frameAddress(bus, f)));
 
-/** Bits one frame occupies on the wire, including protocol overhead. */
-export function frameBits(bus: Bus, f: Frame): number {
-  const n = f.payloadBytes ?? 0;
-  switch (bus.protocol) {
-    case 'CAN':
-      // 11-bit identifier, worst-case bit stuffing.
-      return 8 * n + 47 + Math.floor((34 + 8 * n - 1) / 4);
-    case 'ARINC 429':
-      // 32-bit word plus the 4-bit minimum gap.
-      return 36;
-    case 'Ethernet':
-      // Untagged, unfragmented IPv4/UDP. Ethernet 14, IPv4 20, UDP 8 and FCS 4 around the
-      // payload, padded to the 64-byte minimum frame; then preamble 8 and inter-frame gap 12.
-      return 8 * (8 + Math.max(ETHERNET_MIN_FRAME_BYTES, 14 + 20 + 8 + n + 4) + 12);
-    case 'RS-422':
-      // Start bit, 8 data bits, stop bit.
-      return n * 10;
-    default:
-      return 0;
-  }
+/**
+ * What a frame lacks for its share of the bus to be known. A CAN frame may
+ * carry no data, but not when it has signals to carry: that is a frame whose
+ * size nobody has set yet.
+ */
+export function frameGap(p: Project, bus: Bus, r: Realization, f: Frame): 'no payload size' | 'no valid rate' | undefined {
+  if (!(f.rateHz > 0)) return 'no valid rate';
+  if (bus.protocol === 'ARINC 429' || (f.payloadBytes ?? 0) > 0) return undefined;
+  const members = frameSignals(p, r, f);
+  return bus.protocol === 'CAN' && f.payloadBytes === 0 && !members.signalIds.length && !members.ambiguous ? undefined : 'no payload size';
 }
 
 export interface LoadRow {
@@ -43,10 +29,21 @@ export interface LoadRow {
   pct: number;
 }
 
+/** "its 50% load limit", or what the bus can carry when it has no lower limit. */
+export const limitText = (bus: Pick<Bus, 'loadLimitPct'>, l: Pick<BusLoad, 'ceilingPct'>) =>
+  (bus.loadLimitPct === l.ceilingPct ? `its ${l.ceilingPct}% load limit` : 'what the bus can carry');
+
 export interface BusLoad {
+  /** Why there is no figure at all: "Speed of A429-TX3 cannot be read". The numbers are then 0 and mean nothing. */
+  unassessed?: string;
+  /** Why the figure is only part of the load: "ICD-PHY-0304 has a frame with no valid rate". */
+  understated?: string;
   bitsPerSecond: number;
   pct: number;
+  /** Above the load limit, or above what the bus can carry whatever the limit. */
   over: boolean;
+  /** The limit it is held to: the bus's own, or 100% when that is higher or not set. */
+  ceilingPct: number;
   /** "9.8%" */
   text: string;
   detail: string;
@@ -57,7 +54,9 @@ export interface BusLoad {
 const hz = (n: number) => `${n} Hz`;
 
 export function busLoad(p: Project, bus: Bus): BusLoad {
-  const rate = bus.bitRate ?? 0;
+  const unassessed = carriesFrames(bus) ? notAssessed(bus) : undefined;
+  const rate = unassessed ? 0 : bus.bitRate ?? 0;
+  const gaps = new Map<string, string[]>();
   const rows: LoadRow[] = [];
   let frames = 0;
   let wordsPerSecond = 0;
@@ -65,17 +64,19 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
     const message = messageById(p, r.messageId);
     if (!message) continue;
     if (!r.frames.length) continue;
-    const bps = r.frames.reduce((sum, f) => sum + frameBits(bus, f) * Math.max(0, f.rateHz), 0);
+    const sent = r.frames.filter((f) => f.rateHz > 0);
+    const bps = unassessed ? 0 : sent.reduce((sum, f) => sum + frameBits(bus, f) * f.rateHz, 0);
+    for (const gap of new Set(r.frames.map((f) => frameGap(p, bus, r, f)))) if (gap) gaps.set(gap, [...(gaps.get(gap) ?? []), r.id]);
     frames += r.frames.length;
-    wordsPerSecond += r.frames.reduce((sum, f) => sum + f.rateHz, 0);
+    wordsPerSecond += sent.reduce((sum, f) => sum + f.rateHz, 0);
     const rates = r.frames.map((f) => f.rateHz);
     const lo = Math.min(...rates);
     const hi = Math.max(...rates);
     const first = r.frames[0];
     let wire = '';
     if (bus.protocol === 'ARINC 429') wire = `${plural(r.frames.length, 'label')}, 32 bits each`;
-    else if (bus.protocol === 'Ethernet') wire = `${first.payloadBytes ?? 0}-byte payload, ${frameBits(bus, first) / 8} on wire`;
-    else wire = `${plural(first.payloadBytes ?? 0, 'byte')}, ${frameBits(bus, first)} bits`;
+    else if (bus.protocol === 'Ethernet') wire = `${first.payloadBytes ?? 0}-byte payload${unassessed ? '' : `, ${frameBits(bus, first) / 8} on wire`}`;
+    else wire = `${plural(first.payloadBytes ?? 0, 'byte')}${unassessed ? '' : `, ${frameBits(bus, first)} bits`}`;
     rows.push({
       message,
       publisher: publishersOf(p, message)[0] ?? 'None',
@@ -89,11 +90,14 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
   const pct = rate ? (bitsPerSecond / rate) * 100 : 0;
   const publishers = new Set(rows.map((r) => r.publisher)).size;
 
+  const ceilingPct = Math.min(bus.loadLimitPct ?? 100, 100);
+
   let detail = '';
-  if (bus.protocol === 'CAN') detail = `${kbit(bitsPerSecond)} of ${kbit(rate)} kbit/s, worst-case bit stuffing`;
-  else if (bus.protocol === 'ARINC 429') detail = `${wordsPerSecond} words/s × 36 bit times of ${kbit(rate)} kbit/s`;
+  if (unassessed) detail = `${unassessed}.`;
+  else if (bus.protocol === 'CAN') detail = `${kbit(bitsPerSecond)} of ${kbit(rate)} kbit/s, ${isCanFd(bus) ? 'estimated as classic CAN' : 'worst-case bit stuffing'}`;
+  else if (bus.protocol === 'ARINC 429') detail = `${wordsPerSecond} words/s × ${unitBits(bus)} bit times of ${kbit(rate)} kbit/s`;
   else if (bus.protocol === 'Ethernet') detail = `${kbit(bitsPerSecond)} kbit/s of ${rate / 1e6} Mbit/s, including headers and frame gap`;
-  else if (bus.protocol === 'RS-422') detail = `of ${(rate / 10).toLocaleString('en-US').replace(/,/g, ' ')} bytes/s at 10 bit times per byte`;
+  else if (bus.protocol === 'RS-422') detail = `of ${Math.floor(rate / unitBits(bus)!).toLocaleString('en-US').replace(/,/g, ' ')} bytes/s at ${unitBits(bus)} bit times per byte`;
 
   let basis = 'No messages';
   if (rows.length) {
@@ -102,10 +106,12 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
       : `${plural(rows.length, 'message')} from ${plural(publishers, 'publisher')}`;
   }
 
+  const understated = [...gaps].map(([gap, ids]) => `${list(ids)} ${ids.length === 1 ? 'has' : 'have'} a frame with ${gap}`).join('; ') || undefined;
   return {
-    bitsPerSecond, pct, rows, detail, basis,
-    over: bus.loadLimitPct !== undefined && pct > bus.loadLimitPct,
-    text: pct === 0 ? '0%' : pct < 0.1 ? 'under 0.1%' : pct.toFixed(1) + '%',
+    ...(unassessed ? { unassessed } : {}), ...(understated ? { understated } : {}),
+    bitsPerSecond, pct, rows, detail, basis, ceilingPct,
+    over: pct > ceilingPct,
+    text: unassessed ? 'Not assessed' : pct === 0 ? '0%' : pct < 0.1 ? 'under 0.1%' : pct.toFixed(1) + '%',
   };
 }
 

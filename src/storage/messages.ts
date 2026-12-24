@@ -1,11 +1,11 @@
-import type { Project } from '../webview/model/types';
+import type { Project } from '../model/types';
 
 /**
  * Messages between the webview and the extension host.
  *
- * `session` names one opening of one data folder. Anything about a project
- * carries it, so a message that was on its way when the folder changed cannot
- * be taken for one about the new folder. `version` counts edits in the
+ * `session` names one opening of one project. Anything about a project
+ * carries it, so a message that was on its way when another was opened cannot
+ * be taken for one about that. `version` counts edits in the
  * webview; `base` is the stored revision they were made on.
  */
 export type ToHost =
@@ -14,13 +14,20 @@ export type ToHost =
   /** The working copy while it has unsaved edits, or no project once it is clean. Lets the host ask before they are lost. */
   | { type: 'draft'; session: number; version: number; base: string; project?: Project }
   /** Write a report or CSV where the user chooses. */
-  | { type: 'export'; name: string; text: string };
+  | { type: 'export'; name: string; text: string }
+  /**
+   * The same for a file that is not text. The bytes travel as base64, which every
+   * editor carries unchanged, with their count so a damaged file is never written.
+   * Answered by `exported` with the same `id`.
+   */
+  | { type: 'exportBytes'; id: number; name: string; base64: string; size: number };
 
 export type ToWebview =
   /**
-   * What is stored. `load`: a folder was opened, replacing whatever was shown.
-   * `external`: the same folder changed from outside. `project` is absent when
-   * nothing is stored yet; the webview then starts from the sample.
+   * What is stored. `load`: a project was opened, replacing whatever was shown.
+   * `external`: the same one changed from outside. `project` is absent when
+   * nothing is stored yet; the webview then starts from an empty project. `folder` is
+   * where it is kept, as text to show, whichever backend keeps it.
    */
   | { type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Project; folder?: string; user?: string }
   /** Put back unsaved edits, made on the project just loaded. */
@@ -31,4 +38,6 @@ export type ToWebview =
   | { type: 'conflict'; session: number; version: number; revision: string; project?: Project }
   /** Show this screen, from the side bar. */
   | { type: 'navigate'; screen: string; param?: string }
+  /** How an `exportBytes` went. */
+  | { type: 'exported'; id: number; outcome: 'saved' | 'cancelled' | 'failed'; message?: string }
   | { type: 'error'; message: string };

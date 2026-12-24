@@ -1,0 +1,65 @@
+import { useEffect, useRef } from 'react';
+import { frameAddress, frameName } from '../lib/frames';
+import { remove, removalOf } from '../lib/removeRealization';
+import { busByName, list, plural } from '../lib/routing';
+import { useProject } from '../model/store';
+
+/** What is to be removed: a whole realization, or one of its frames. */
+export interface Removing {
+  realization: string;
+  frame?: string;
+}
+
+/** Asks before a realization or a frame is removed, and says what goes with it. */
+export function RemoveRealization({ asked, onRemoved, onCancel }: { asked: Removing; onRemoved: (text: string) => void; onCancel: () => void }) {
+  const { project: p, update } = useProject();
+  const box = useRef<HTMLDivElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
+  // The safe answer has the focus, so Enter pressed once too often removes nothing.
+  useEffect(() => {
+    keep.current?.focus();
+    box.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [asked]);
+  const x = removalOf(p, asked.realization, asked.frame);
+  if (!x) return null;
+  const { realization: r, frame, frames } = x;
+  const bus = busByName(p, r.bus);
+  const message = x.message?.name ?? r.messageId;
+  const nameOf = (f: (typeof frames)[number]) => frameName(bus, f) || 'only frame';
+  const title = frame ? `Remove ${nameOf(frame)} from ${message} on ${r.bus}?` : `Remove ${message} from ${r.bus}?`;
+  const go = () => {
+    update((q) => remove(q, asked.realization, asked.frame));
+    onRemoved(`Removed ${frame ? `${nameOf(frame)} (${frame.id})` : `${r.id} on ${r.bus}`}. Undo brings it back until you save.`);
+  };
+  return (
+    <div
+      ref={box} className="callout warn msg-remove" role="alertdialog" aria-labelledby="msg-remove-title" aria-describedby="msg-remove-text"
+      onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}
+    >
+      <h3 id="msg-remove-title">{title}</h3>
+      <div id="msg-remove-text">
+        {x.problem ? <p>{x.problem}</p> : (
+          <ul>
+            <li>
+              {frame ? 'Frame' : plural(frames.length, 'frame')}:{' '}
+              {list(frames.map((f) => `${nameOf(f)} (${[f.id, frameAddress(bus, f) ?? 'no ID on the bus'].join(', ')})`))}
+            </li>
+            {r.example && <li>It is only an example, so no receiver depends on it.</li>}
+            {x.lose.length > 0 && <li><strong>{list(x.lose)} will no longer receive {message}.</strong></li>}
+            {x.partly.map((d) => <li key={d.device}><strong>{d.device} will no longer receive {list(d.signals)}.</strong></li>)}
+            {x.keep.length > 0 && <li>{list(x.keep.map((d) => `${d.device} on ${list(d.buses)}`))} {x.keep.length === 1 ? 'keeps' : 'keep'} everything received now.</li>}
+            {!r.example && !x.lose.length && !x.partly.length && !x.keep.length && <li>No receiver gets {message} on {r.bus}.</li>}
+            {x.dropped.length > 0 && <li>No longer carried in {message} on any bus: {list(x.dropped)}.</li>}
+            {x.unstated.length > 0 && <li>The data does not say which signals {list(x.unstated)} {x.unstated.length === 1 ? 'carries' : 'carry'}, so more may be lost than is listed here.</li>}
+            {frame && r.note && <li>The note on {r.id} stays as written, so check that it still holds: “{r.note}”</li>}
+            <li>{frame ? 'The frame ID is' : `${r.id} and its frame ${frames.length === 1 ? 'ID are' : 'IDs are'}`} never used again.</li>
+          </ul>
+        )}
+      </div>
+      <div className="row">
+        {!x.problem && <button type="button" className="btn danger" onClick={go}>{frame ? 'Remove frame' : 'Confirm removal'}</button>}
+        <button ref={keep} type="button" className="btn" onClick={onCancel}>{x.problem ? 'Close' : 'Keep it'}</button>
+      </div>
+    </div>
+  );
+}

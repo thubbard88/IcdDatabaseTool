@@ -14,6 +14,12 @@ function holdsRanges(p: Project, layout: Layout) {
     const s = p.signals.find((x) => x.id === f.signalId);
     const code = f.code as CodeField | undefined;
     if (!s || s.min === undefined || s.max === undefined || !code?.scale) continue;
+    if (code.raw === 'i32') {
+      // BNR: signed about zero, with the sign outside the field.
+      expect(s.max / code.scale, `${s.name} fits ${f.len} bits`).toBeLessThanOrEqual(2 ** f.len - 1);
+      expect(-s.min / code.scale, `${s.name} fits ${f.len} bits`).toBeLessThanOrEqual(2 ** f.len);
+      continue;
+    }
     expect((s.max - s.min) / code.scale, `${s.name} fits ${f.len} bits`).toBeLessThanOrEqual(2 ** f.len - 1);
   }
 }

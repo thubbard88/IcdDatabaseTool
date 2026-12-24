@@ -1,0 +1,104 @@
+import type { ScreenId } from './checks';
+import type { Project, Signal } from '../model/types';
+import { plural } from './routing';
+import { signalTrace } from './signalCatalogue';
+import { marginText, outcomeTone } from './timing';
+
+/** What each layer of the workbench means. The words are the project's own definitions, kept in one place. */
+
+export interface Layer {
+  id: 'logical' | 'physical' | 'requirements' | 'code';
+  name: string;
+  /** Completes "It states ...". */
+  states: string;
+  question: string;
+  text: string;
+  /** Where this workbench does not follow the definition yet. */
+  today?: string;
+  screens: { screen: ScreenId; label: string }[];
+}
+
+export const LAYERS: Layer[] = [
+  {
+    id: 'logical', name: 'Logical Layer', states: 'What must be true', question: 'What does the system need, whatever carries it?',
+    text: 'Each signal, what it means, its range, how often it is needed and how late it may be, and which LRU provides it to which. No bus, bit or software appears here.',
+    screens: [{ screen: 'signals', label: 'Signals' }, { screen: 'messages', label: 'Messages' }, { screen: 'routing', label: 'Routing' }],
+  },
+  {
+    id: 'physical', name: 'Physical Layer', states: 'What is true', question: 'What do the wires and frames actually do?',
+    text: 'The buses, connectors and pins, the frame that carries each signal, its bits and scale, and the rate it is really sent at. It does not say whether that is good enough. The Logical Layer decides that.',
+    screens: [
+      { screen: 'devices', label: 'Devices' }, { screen: 'buses', label: 'Buses' }, { screen: 'discretes', label: 'Discretes' },
+      { screen: 'connectors', label: 'Connectors' }, { screen: 'topology', label: 'Topology' },
+    ],
+  },
+  {
+    id: 'requirements', name: 'Requirements', states: 'What the software team thinks is needed', question: 'What did the team understand it has to build?',
+    text: 'The software team’s reading of the other two layers, for its own LRU. It is not the Logical Layer. It can be incomplete or wrong while the Logical Layer is right, so the two are kept apart and compared.',
+    today: 'The Requirements screen drafts its text from the Logical and Physical Layers. A draft always agrees with them, so it cannot show a misunderstanding. The team’s own requirement is the ID it enters in Software.',
+    screens: [{ screen: 'software', label: 'Software' }, { screen: 'requirements', label: 'Requirements' }],
+  },
+  {
+    id: 'code', name: 'Code', states: 'What the software team thinks a requirement is, in a formal language', question: 'What did the team take the requirement to mean, exactly?',
+    text: 'Prose can be read two ways. Code cannot. It fixes one meaning: this variable, this type, these bits, this scale.',
+    today: 'The headers on the Code screen are generated from the Physical Layer, not from the requirements. They show how to read a frame, not how the team understood a requirement.',
+    screens: [{ screen: 'code', label: 'Code' }],
+  },
+];
+
+/** What it means when two neighbouring layers disagree. */
+export const GAPS: { between: string; means: string; look: { screen: ScreenId; label: string }[] }[] = [
+  { between: 'Logical and Physical', means: 'The design does not do what the system needs. Change the design, or agree on a new need.', look: [{ screen: 'checks', label: 'Checks' }, { screen: 'timing', label: 'Timing' }] },
+  { between: 'Logical and Requirements', means: 'The software team understood something else, or has not covered it. Correct the requirement.', look: [{ screen: 'software', label: 'Software' }] },
+  { between: 'Requirements and Code', means: 'The code does something other than its requirement. Tests are meant to find this. The workbench does not run them.', look: [] },
+];
+
+export const AROUND: { name: string; text: string; screen: ScreenId }[] = [
+  { name: 'Software variables', text: 'Where each LRU keeps a signal. Two LRUs that use the same signal each have their own.', screen: 'software' },
+  { name: 'Simulation signals', text: 'The name under which a model exchanges the signal with an LRU. It stands in for the real thing and is not a layer of its own.', screen: 'software' },
+  { name: 'Changes', text: 'What differs from the last commit, in any layer, and why.', screen: 'changes' },
+  { name: 'Baselines', text: 'A frozen copy of all layers together, so that every team works from the same one.', screen: 'baselines' },
+];
+
+/** Signals worth following: in use, those already on a bus first. */
+export function followable(p: Project): Signal[] {
+  const carried = new Set(p.realizations.filter((r) => !r.example).map((r) => r.messageId));
+  const onBus = new Set(p.messages.filter((m) => carried.has(m.id)).flatMap((m) => m.signalIds));
+  const current = p.signals.filter((s) => !s.retiredBy);
+  return [...current.filter((s) => onBus.has(s.id)), ...current.filter((s) => !onBus.has(s.id))];
+}
+
+export interface LayerLine {
+  text: string;
+  tone?: 'ok' | 'warn' | 'error';
+}
+
+/** What each layer says about one signal, from the project as it is now. */
+export function linesFor(p: Project, signalId: string): Record<Layer['id'], LayerLine[]> | undefined {
+  const trace = signalTrace(p, signalId);
+  if (!trace) return undefined;
+  const s = trace.signal;
+  const missing = (text: string): LayerLine[] => [{ text, tone: 'warn' }];
+  const must = [
+    s.range && `range ${s.range}${s.unit ? ` ${s.unit}` : ''}`,
+    s.onChange ? 'sent on every change' : s.rateHz && `updated at least ${s.rateHz} times a second`,
+    s.latencyMs && `used within ${s.latencyMs} ms`,
+  ].filter((x): x is string => !!x);
+  const real = trace.implementations.filter((i) => !i.realization.example);
+  const uses = trace.software;
+  const required = uses.filter((u) => u.mapping?.requirement);
+  const named = uses.filter((u) => u.mapping?.variable);
+  return {
+    logical: must.length ? must.map((text) => ({ text: text[0].toUpperCase() + text.slice(1) })) : missing('Nothing is stated yet beyond its name.'),
+    physical: real.length ? real.map((i) => ({
+      text: [`${i.bus.name}: ${i.sentHz === undefined ? 'no frame carries it' : `sent ${i.sentHz} times a second`}`, i.where, i.timing && marginText(i.timing)].filter(Boolean).join(' · '),
+      tone: i.sentHz === undefined ? 'warn' : i.rateOk === false ? 'error' : i.timing && outcomeTone(i.timing),
+    })) : missing('Not on any bus yet.'),
+    requirements: required.length
+      ? [...required.map((u): LayerLine => ({ text: `${u.device}: ${u.mapping!.requirement}` })), ...(required.length < uses.length ? missing(`${plural(uses.length - required.length, 'LRU')} without a requirement`) : [])]
+      : missing('No LRU has entered a requirement for it.'),
+    code: named.length
+      ? [...named.map((u): LayerLine => ({ text: `${u.device}: ${u.mapping!.variable}${u.mapping!.type ? `, ${u.mapping!.type}` : ''}` })), ...(named.length < uses.length ? missing(`${plural(uses.length - named.length, 'LRU')} without a variable`) : [])]
+      : missing('No LRU has a variable for it.'),
+  };
+}

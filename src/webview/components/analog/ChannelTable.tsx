@@ -2,16 +2,16 @@ import type { Project, Realization } from '../../model/types';
 import { analogItems, conversionOf, unitOf, validSpan } from '../../lib/analog';
 import { errorBudget } from '../../lib/analogBudget';
 import { digits } from '../../lib/analogChecks';
-import { analogPaths } from '../../lib/analogDelay';
 import { channelsOf } from '../../lib/analogPolicy';
 import { Go } from '../../lib/router';
 import { signalById } from '../../lib/routing';
+import { analogOf } from '../../lib/shared';
 import { marginText, outcomeTone } from '../../lib/timing';
 import { Status } from '../timing/Status';
 
 /** The channels of some realizations on analog links. With `onPick` a row selects its channel; without, it opens Analog I/O. */
 export function ChannelTable({ project: p, realizations, selected, onPick }: { project: Project; realizations: Realization[]; selected?: string; onPick?: (id: string) => void }) {
-  const paths = analogPaths(p);
+  const paths = analogOf(p);
   const items = analogItems(p);
   return (
     <div className="scroll-x" tabIndex={0} role="region" aria-label="Analog channels">

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { RichText } from '../components/RichText';
 import { Page, PageHead, Panel, Stat } from '../components/ui';
-import { REQUIREMENT_FORMULAS, projectRequirements, requirementsCsv, type RequirementFormula, type SignalRequirement } from '../lib/requirements';
+import { REQUIREMENT_FORMULAS, projectRequirements, repeatedIds, requirementsCsv, type RequirementFormula, type SignalRequirement } from '../lib/requirements';
 import { Go } from '../lib/router';
 import { saveFile } from '../lib/saveFile';
 import { useProject } from '../model/store';
@@ -49,6 +49,7 @@ function FormulaRows({ title, rows }: { title: string; rows: RequirementFormula[
 export function Requirements({ param }: ScreenProps) {
   const { project } = useProject();
   const all = useMemo(() => projectRequirements(project), [project]);
+  const repeated = useMemo(() => repeatedIds(all), [all]);
   const [signal, setSignal] = useState(param && project.signals.some((s) => s.id === param) ? param : 'all');
   const [lastParam, setLastParam] = useState(param);
   if (param !== lastParam) {
@@ -64,8 +65,11 @@ export function Requirements({ param }: ScreenProps) {
     (signal === 'all' || r.signalId === signal) && (level === 'all' || r.level === level)
     && (status === 'all' || (status === 'incomplete') === r.tbd)
     && words.every((w) => `${r.id} ${r.text} ${r.allocatedTo} ${r.traces.join(' ')}`.toLowerCase().includes(w)));
-  const signals = project.signals.filter((s) => all.some((r) => r.signalId === s.id));
-  const groups = signals.map((s) => ({ signal: s, rows: shown.filter((r) => r.signalId === s.id) })).filter((g) => g.rows.length > 0);
+  const written = new Set(all.map((r) => r.signalId));
+  const signals = project.signals.filter((s) => written.has(s.id));
+  const bySignal = new Map<string, SignalRequirement[]>(signals.map((s) => [s.id, []]));
+  for (const r of shown) bySignal.get(r.signalId)!.push(r);
+  const groups = signals.map((s) => ({ signal: s, rows: bySignal.get(s.id)! })).filter((g) => g.rows.length > 0);
   const count = (f: (r: SignalRequirement) => boolean) => all.filter(f).length;
   const chip = <T extends string>(value: T, current: T, set: (v: T) => void, label: string) => (
     <button key={value} type="button" className="chip" aria-pressed={current === value} onClick={() => set(value)}>{label}</button>
@@ -79,6 +83,12 @@ export function Requirements({ param }: ScreenProps) {
           Export {shown.length === all.length ? 'all' : shown.length} as CSV
         </button>
       </PageHead>
+
+      {repeated.length > 0 && (
+        <p className="callout error" role="alert">
+          {repeated.length === 1 ? '1 ID is' : `${repeated.length} IDs are`} used by more than one requirement, for example {repeated[0]}. Give the signals or other records that share a number different IDs before you export.
+        </p>
+      )}
 
       <div className="row" style={{ gap: 28 }}>
         <Stat label="Requirements" value={String(all.length)} />
@@ -102,7 +112,7 @@ export function Requirements({ param }: ScreenProps) {
           </table>
         </div>
         <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
-          In an ID, nnnn is the signal number and BUS and LRU are their names. An optional clause is left out when its value does not apply, and a value the database does not hold is written [TBD].
+          In an ID, nnnn is the signal number and BUS and LRU are their names. If two requirements would get the same ID, the earliest message keeps it and the others name theirs, as in LLR-0611-CAN-A.MSG-0143-010. An optional clause is left out when its value does not apply, and a value the database does not hold is written [TBD].
         </p>
       </Panel>
 
@@ -158,7 +168,7 @@ export function Requirements({ param }: ScreenProps) {
                 ))}
               </tbody>
             ))}
-            {groups.length === 0 && <tbody><tr><td colSpan={6} className="muted">No requirement matches.</td></tr></tbody>}
+            {groups.length === 0 && <tbody><tr><td colSpan={6} className="muted">{all.length ? 'No requirement matches.' : 'No requirements yet.'}</td></tr></tbody>}
           </table>
         </div>
       </Panel>
@@ -166,7 +176,7 @@ export function Requirements({ param }: ScreenProps) {
       <Panel title="How they are written">
         <ul className="secondary" style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.6 }}>
           <li>One "shall" per requirement, with a named subject (an LRU, or the signal) and a measurable condition.</li>
-          <li>Identifiers come from the signal, bus and LRU (HLR-0611-050, LLR-0611-CAN-A-010), so they stay the same every time the requirements are generated.</li>
+          <li>Identifiers come from the signal, bus and LRU (HLR-0611-050, LLR-0611-CAN-A-010), so they stay the same every time the requirements are generated. Where two would be the same, the others also name their message, realization or LRU.</li>
           <li>An HLR traces up to the system requirements linked to its message. An LLR traces to the HLRs it satisfies, and to the LRU's own software requirement where one is mapped.</li>
           <li>A value the database does not hold is written [TBD] and the requirement is counted as incomplete. Fill it by completing the signal's definition, layout, software mapping or sampling.</li>
           <li>Verification is the proposed method: test, analysis or inspection.</li>

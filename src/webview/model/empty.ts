@@ -1,0 +1,25 @@
+import type { Design, Project } from './types';
+
+/** What a data folder without files opens as: no records, and no history that never happened. */
+
+const noDesign = (): Design => ({
+  signals: [], subsystems: [], messages: [], devices: [], buses: [], realizations: [], roles: {}, mappings: [], discreteLinks: [], connectors: [], connectorTypes: [],
+});
+
+export function emptyProject(): Project {
+  return {
+    ...noDesign(), committed: noDesign(),
+    baselineLabel: 'No baseline yet', baseline: '', nextRelease: '1.0', approvals: [], commitDraft: '', history: [], baselines: [],
+  };
+}
+
+const blank = (v: unknown): boolean => v === undefined || v === '' || (typeof v === 'object' && v !== null && Object.values(v).every(blank));
+
+/** True only when there is nothing at all to lose. Every key counts, so a collection added to the model later is covered too. */
+export function isEmptyProject(p: Project): boolean {
+  const start = emptyProject();
+  return (Object.keys(p) as (keyof Project)[]).every((k) => blank(p[k]) || (typeof p[k] === 'string' && p[k] === start[k]));
+}
+
+/** True for a design without a single record. */
+export const isEmptyDesign = (d: Design): boolean => (Object.keys(noDesign()) as (keyof Design)[]).every((k) => blank(d[k])) && blank(d.deviceTypes) && blank(d.samplingMethods);

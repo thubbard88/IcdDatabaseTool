@@ -1,5 +1,5 @@
 import type { Device, Project } from '../model/types';
-import { busLoad, type BusLoad } from './busLoad';
+import { busLoad, type BusLoad, limitText } from './busLoad';
 import type { ReceiverDelay } from './endToEndDelay';
 import { frameName, frameSignals, setFrame } from './frames';
 import { busByName, carrierBuses, deviceById, list, messageById, publishersOf, receiversOn, routingIssues, signalById } from './routing';
@@ -66,7 +66,10 @@ export function sideOf(p: Project, ref: PathRef, paths: TimingPath[] = timingPat
   };
 }
 
-export const loadText = (s: Side) => `${s.load.pct.toFixed(2)}%${s.loadLimitPct === undefined ? ', no ceiling is set' : `, ${s.load.over ? 'over' : 'within'} the ${s.loadLimitPct}% ceiling`}`;
+/** Whether the bus is under its ceiling. Undefined when that cannot be judged. */
+export const loadOk = (s: Side): boolean | undefined => (s.load.over ? false : s.loadLimitPct === undefined || s.load.unassessed || s.load.understated ? undefined : true);
+
+export const loadText = (s: Side) => s.load.unassessed ? `Not assessed. ${s.load.unassessed}.` : `${s.load.pct.toFixed(2)}%${s.loadLimitPct === undefined ? `, no ceiling is set${s.load.over ? ' and it is more than the bus can carry' : ''}` : `, ${s.load.over ? 'over' : 'within'} the ${s.loadLimitPct}% ceiling`}${s.load.understated ? `. Understated: ${s.load.understated}` : ''}`;
 
 /** One receiver whose result the candidate changes, or could. */
 export interface Affected {
@@ -143,7 +146,7 @@ export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPa
   const bus = busByName(next, candidate.result?.path.bus.name ?? '');
   if (changed && bus) {
     if (candidate.load.pct >= 100) blocking.push(`${bus.name} would need ${candidate.load.pct.toFixed(2)}% of its capacity.`);
-    else if (candidate.load.over && candidate.load.pct > current.load.pct) blocking.push(`${bus.name} would be at ${candidate.load.pct.toFixed(2)}%, over its ${bus.loadLimitPct}% load ceiling.`);
+    else if (candidate.load.over && candidate.load.pct > current.load.pct) blocking.push(`${bus.name} would be at ${candidate.load.pct.toFixed(2)}%, over ${limitText(bus, candidate.load)}.`);
     if (candidate.load.pct < 100) {
       const stuck = affected.filter((a) => a.after.status === 'overloaded' && a.before?.status !== 'overloaded');
       if (stuck.length) blocking.push(`${stuck[0].after.path.bound.status === 'overload' ? stuck[0].after.path.bound.reason : ''} Affects ${list([...new Set(stuck.map((a) => a.label))])}.`.trim());

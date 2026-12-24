@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { partOf, TERMS, type DelayPart } from '../../lib/delayModel';
 import type { ReceiverDelay } from '../../lib/endToEndDelay';
 import { methodLabel } from '../../lib/sampling';
-import { governs, loadText, type Affected, type Comparison, type Side } from '../../lib/timingCandidate';
+import { governs, loadOk, loadText, type Affected, type Comparison, type Side } from '../../lib/timingCandidate';
 import { marginText, outcomeTone } from '../../lib/timing';
 import { Go } from '../../lib/router';
 import { Status } from './Status';
@@ -60,7 +60,7 @@ export function CompareTable({ cmp }: { cmp: Comparison }) {
         <tbody>
           {row('Required update rate', (s) => verdict(s.rate.ok, s.rate.text))}
           {row('Route', (s) => verdict(s.route.ok, s.route.text))}
-          {row('Bus load', (s) => verdict(s.loadLimitPct === undefined ? undefined : !s.load.over, loadText(s)))}
+          {row('Bus load', (s) => verdict(loadOk(s), loadText(s)))}
         </tbody>
       </table>
     </div>

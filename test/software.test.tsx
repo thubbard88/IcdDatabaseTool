@@ -11,7 +11,7 @@ function Spy() {
   stored = useProject().saved.mappings;
   return null;
 }
-const setup = () => render(<ProjectProvider><Spy /><SaveBar /><Software /></ProjectProvider>);
+const setup = () => render(<ProjectProvider><Spy /><SaveBar /><Software param="FCC-A" /></ProjectProvider>);
 
 describe('Software screen', () => {
   it('shows coverage for FCC-A', () => {

@@ -1,0 +1,107 @@
+import type { AnalogChannel, Design, FieldChange, Frame, Project } from '../model/types';
+
+/**
+ * The one place that gives out record IDs. An ID that went into a released
+ * baseline, a commit, a requirements database or someone's code must not come
+ * back later meaning something else, so a new one is chosen against every ID
+ * this project is known to have had, and not only against what exists now.
+ *
+ * Whatever takes records out of a project passes the result through
+ * `keepRemoved`: a record that was never committed leaves no other trace.
+ */
+
+/** The kinds of record whose IDs are numbered by the tool, and how those IDs begin. */
+const PREFIX = { signals: 'ICD-SIG-', messages: 'ICD-MSG-', buses: 'ICD-BUS-', realizations: 'ICD-PHY-', deviceTypes: 'ICD-LRU-' } as const;
+export type NumberedKind = keyof typeof PREFIX;
+const KINDS = Object.keys(PREFIX) as NumberedKind[];
+const isNumbered = (collection: string): collection is NumberedKind => (KINDS as string[]).includes(collection);
+
+/** The IDs held by a record, a list of them, or a value inside one: its own, and those of its frames and analog channels. */
+const idsOf = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : [value]).flatMap((x) => {
+    const r = x as { id?: string; frames?: Pick<Frame, 'id'>[]; channels?: Pick<AnalogChannel, 'id'>[] } | undefined;
+    return r?.id ? [r.id, ...[...(r.frames ?? []), ...(r.channels ?? [])].map((x) => x.id)] : [];
+  });
+
+const recordIds = (d: Partial<Design>): string[] => KINDS.flatMap((k) => idsOf(d[k] ?? []));
+
+/** IDs that other records refer to. The record itself may be gone, and a new one must not take over what still points at it. */
+const referredIds = (d: Partial<Design>): string[] => [
+  ...(d.signals ?? []).flatMap((s) => [s.retiredBy, s.replaces]),
+  ...(d.messages ?? []).flatMap((m) => m.signalIds),
+  ...(d.realizations ?? []).flatMap((r) => [r.messageId, ...r.frames.flatMap((f) => [...(f.signalIds ?? []), ...(f.layout?.fields ?? []).map((x) => x.signalId)]), ...(r.channels ?? []).map((c) => c.signalId)]),
+  ...Object.keys(d.roles ?? {}),
+  ...(d.mappings ?? []).map((m) => m.signalId),
+  ...(d.devices ?? []).map((x) => x.typeId),
+].filter((x): x is string => !!x);
+
+function changedIds({ path, before, after }: FieldChange): string[] {
+  const [collection, record, part, piece] = path;
+  if (!isNumbered(collection)) return [];
+  // A path names the record, and below "frames" or "channels" the piece. The values hold the rest, down to a whole record or piece.
+  const inPieces = collection === 'realizations' && (part === 'frames' || part === 'channels');
+  const whole = path.length <= 2 || (inPieces && path.length <= 4);
+  return [record, inPieces ? piece : undefined, ...(whole ? [...idsOf(before), ...idsOf(after)] : [])].filter((x): x is string => !!x);
+}
+
+/** Every record, frame and channel ID this project has ever given out, as far as it can tell. */
+export function usedIds(p: Project): Set<string> {
+  const designs: Partial<Design>[] = [p, p.committed, ...p.baselines.flatMap((b) => (b.snapshot ? [b.snapshot] : []))];
+  return new Set([
+    ...designs.flatMap((d) => [...recordIds(d), ...referredIds(d)]),
+    ...p.history.flatMap((h) => h.changes ?? []).flatMap(changedIds),
+    // Removed before it was ever committed: nothing else remembers it.
+    ...Object.keys(p.removedIds ?? {}),
+  ]);
+}
+
+/** Gives out new IDs for one kind of record, one after the other. For several records made in one edit. */
+export function idSource(p: Project, kind: NumberedKind): () => string {
+  const prefix = PREFIX[kind];
+  let top = 0;
+  for (const id of usedIds(p)) {
+    const n = id.startsWith(prefix) ? id.slice(prefix.length) : '';
+    if (/^\d+$/.test(n)) top = Math.max(top, Number(n));
+  }
+  return () => prefix + String(++top).padStart(4, '0');
+}
+
+/** The ID for one new record. */
+export const nextId = (p: Project, kind: NumberedKind): string => idSource(p, kind)();
+
+/** What each record, frame and channel is, in words, by ID. */
+function labels(p: Project): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const kind of ['signals', 'messages', 'buses', 'deviceTypes'] as const) for (const x of p[kind] ?? []) out.set(x.id, x.name);
+  const messages = new Map(p.messages.map((m) => [m.id, m.name]));
+  for (const r of p.realizations) for (const id of idsOf(r)) out.set(id, `${messages.get(r.messageId) ?? r.messageId} on ${r.bus}`);
+  return out;
+}
+
+/** `after`, with a note of every ID that `before` had and it no longer has, so that they are not given out again. */
+export function keepRemoved(before: Project, after: Project): Project {
+  const left = new Set(recordIds(after));
+  const gone = [...labels(before)].filter(([id]) => !left.has(id));
+  return gone.length ? { ...after, removedIds: { ...after.removedIds, ...Object.fromEntries(gone) } } : after;
+}
+
+/** Gives a realization's new frames their IDs. One it already has may stay; one it had before is passed over. */
+export function numberFrames(p: Project, realizationId: string, frames: Frame[]): void {
+  const now = new Set(p.realizations.find((r) => r.id === realizationId)?.frames.map((f) => f.id));
+  const gone = new Set([...usedIds(p)].filter((id) => !now.has(id)));
+  let n = 0;
+  for (const f of frames) {
+    do n += 1; while (gone.has(`${realizationId}-F${n}`));
+    f.id = `${realizationId}-F${n}`;
+  }
+}
+
+/** Gives out IDs for new channels of an analog realization. As with frames, one it has had before is passed over. */
+export function channelIds(p: Project, realizationId: string): () => string {
+  const used = usedIds(p);
+  let n = 0;
+  return () => {
+    do n += 1; while (used.has(`${realizationId}-A${n}`));
+    return `${realizationId}-A${n}`;
+  };
+}

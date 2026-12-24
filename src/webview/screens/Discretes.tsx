@@ -1,15 +1,48 @@
-import { useState } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import type { ScreenProps } from '../App';
+import { DeleteDiscrete, DiscreteEditor } from '../components/DiscreteEditor';
 import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
 import { readDiscrete } from '../lib/discretes';
+import { nextDiscreteId, notSet, removeDiscrete, saveDiscrete, without, type DiscreteForm } from '../lib/discreteEdit';
+import { list } from '../lib/routing';
 import { useProject } from '../model/store';
+import type { Project } from '../model/types';
 
 export function Discretes({ param }: ScreenProps) {
-  const { project } = useProject();
+  const { project, update } = useProject();
   const links = project.discreteLinks;
   const [selId, setSelId] = useState<string | undefined>(param);
-  const link = links.find((l) => l.discretes.some((d) => d.id === selId)) ?? links[0];
+  const [lastParam, setLastParam] = useState(param);
+  if (param !== lastParam) {
+    setLastParam(param);
+    if (param) setSelId(param);
+  }
+  // A link to this screen names a discrete, or the bus it is on.
+  const link = links.find((l) => l.discretes.some((d) => d.id === selId)) ?? links.find((l) => l.bus === selId) ?? links[0];
   const sel = link?.discretes.find((d) => d.id === selId) ?? link?.discretes[0];
+  /** The form or question that is open, and the button to give the focus back to. */
+  const [open, setOpen] = useState<{ kind: 'add' | 'edit' | 'delete'; bus: string; id?: string }>();
+  const opener = useRef<HTMLElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const [done, setDone] = useState<{ text: string; missing: string[]; project: Project }>();
+  const show = (e: MouseEvent<HTMLElement>, next: NonNullable<typeof open>) => { opener.current = e.currentTarget; setOpen(open?.kind === next.kind && open.id === next.id && open.bus === next.bus ? undefined : next); };
+  const close = () => { setOpen(undefined); (opener.current?.isConnected ? opener.current : addButton.current)?.focus(); };
+  /** One edit, and what is said about it for as long as it is the last one. */
+  const apply = (change: (p: Project) => Project, text: string, missing: string[] = []) => {
+    const next = change(project);
+    if (next === project) return;
+    update((p) => (p === project ? next : change(p)));
+    setDone({ text, missing, project: next });
+  };
+  const save = (form: DiscreteForm) => {
+    const id = form.own?.id ?? nextDiscreteId(project);
+    apply((p) => saveDiscrete(p, form), `${form.own ? 'Changed' : 'Added'} ${id}.`, notSet(without(project, form.own?.id), form));
+    setSelId(id);
+    close();
+  };
+  // Undo can take away what a form is about.
+  const about = open && open.kind !== 'add' && !links.some((l) => l.bus === open.bus && (!open.id || l.discretes.some((d) => d.id === open.id))) ? undefined : open;
+  const said = !about && done?.project === project ? done : undefined;
 
   return (
     <Page>
@@ -17,13 +50,29 @@ export function Discretes({ param }: ScreenProps) {
         title="Discretes"
         lede="Single-wire signals that have no message or frame. Each one is defined by its electrical states, and what the receiver concludes from them."
       >
-        <button type="button" className="btn primary">Add discrete</button>
+        <button ref={addButton} type="button" className="btn primary" aria-expanded={about?.kind === 'add'} onClick={(e) => show(e, { kind: 'add', bus: '' })}>Add discrete</button>
       </PageHead>
+      {about && about.kind !== 'delete' && <DiscreteEditor key={about.id ?? 'new'} project={project} id={about.id} onCancel={close} onSave={save} />}
+      {about?.kind === 'delete' && (
+        <DeleteDiscrete
+          key={`${about.bus}/${about.id}`} project={project} bus={about.bus} id={about.id} onCancel={close}
+          onDelete={() => {
+            apply((p) => removeDiscrete(p, about.bus, about.id), `Deleted ${about.id ?? about.bus}. Undo brings it back.`);
+            setOpen(undefined);
+            addButton.current?.focus();
+          }}
+        />
+      )}
+      <p role="status" className={said ? `callout ${said.missing.length ? 'warn' : ''}` : 'sr-only'}>
+        {said && `${said.text}${said.missing.length ? ` Not set: ${list(said.missing)}.` : ''}`}
+      </p>
       <Columns
         main={
           <>
             {links.map((l) => (
-              <Panel key={l.bus} title={`${l.bus} · ${l.from} to ${l.to}`} note={<span className="mono muted">{project.buses.find((b) => b.name === l.bus)?.id}</span>}>
+              <Panel key={l.bus} title={`${l.bus} · ${l.from} to ${l.to}`} note={<span className="mono muted">{project.buses.find((b) => b.name === l.bus)?.id}</span>}
+                actions={<button type="button" className="btn danger" aria-expanded={about?.kind === 'delete' && about.bus === l.bus && !about.id} aria-label={`Delete link ${l.bus}`} onClick={(e) => show(e, { kind: 'delete', bus: l.bus })}>Delete link</button>}
+              >
                 <div className="scroll-x">
                   <table className="t" style={{ minWidth: 640 }}>
                     <thead>
@@ -55,7 +104,7 @@ export function Discretes({ param }: ScreenProps) {
                             <td>{d.type}</td>
                             <td>{d.activeState}</td>
                             <td>{d.unpoweredSource}</td>
-                            <td>{d.pins}</td>
+                            <td>{d.pins || <span className="warn">Not set</span>}</td>
                           </tr>
                         );
                       })}
@@ -65,7 +114,15 @@ export function Discretes({ param }: ScreenProps) {
               </Panel>
             ))}
             {link && sel && (
-              <Panel title={`${sel.name} · what the receiver reads`}>
+              <Panel
+                title={`${sel.name} · what the receiver reads`}
+                actions={
+                  <span className="row">
+                    <button type="button" className="btn" aria-expanded={about?.kind === 'edit' && about.id === sel.id} onClick={(e) => show(e, { kind: 'edit', bus: link.bus, id: sel.id })}>Edit discrete</button>
+                    <button type="button" className="btn danger" aria-expanded={about?.kind === 'delete' && about.id === sel.id} onClick={(e) => show(e, { kind: 'delete', bus: link.bus, id: sel.id })}>Delete discrete</button>
+                  </span>
+                }
+              >
                 <div className="scroll-x">
                   <table className="t" style={{ minWidth: 640 }}>
                     <thead>

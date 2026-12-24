@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { beginDraft } from '../lib/addSignalSession';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
-import { deviceMessages } from '../lib/coverage';
+import { fillNote } from '../lib/fillNote';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
+import { findMessages } from '../lib/messageSearch';
 import { useForgetOther } from '../lib/review';
 import { Go, navigate, type Target } from '../lib/router';
 import { busByName, carrierBuses, list, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
@@ -10,16 +12,16 @@ import { marginText, outcomeTone } from '../lib/timing';
 import { FieldInspector } from '../components/frame/FieldInspector';
 import { FrameHeader, FrameView } from '../components/frame/FrameView';
 import { FrameAddress } from '../components/FrameAddress';
+import { RequirementLinks } from '../components/RequirementLinks';
+import { RemoveRealization, type Removing } from '../components/RemoveRealization';
+import { SoftwareTrace } from '../components/SoftwareTrace';
 import { StudioTabs } from '../components/StudioTabs';
 import { pendingItems } from '../lib/changes';
 import { ChannelTable } from '../components/analog/ChannelTable';
-import { frameSignals, rateNote, realizationTitle } from '../lib/frames';
+import { frameLabel, frameSignals, rateNote, realizationTitle } from '../lib/frames';
 import { useProject } from '../model/store';
 import type { Message, Project, Signal } from '../model/types';
 import './messages/messages.css';
-
-/** Device whose software mapping is shown under Traceability, as in the design. */
-const MAPPING_DEVICE = 'FCC-A';
 
 const SIGNALS_NOTE =
   "Signals are global definitions with unique names, shared by every message and bus that carries them. A signal's specification is fixed: changing its range, resolution, rate, latency or bandwidth creates a new signal with a new ID.";
@@ -42,11 +44,13 @@ function Chevron({ open }: { open: boolean }) {
   );
 }
 
-function Sidebar({ selectedId, onPick }: { selectedId?: string; onPick: (id: string) => void }) {
+function Sidebar({ selectedId, onPick, search, onSearch }: { selectedId?: string; onPick: (id: string) => void; search: string; onSearch?: (text: string) => void }) {
   const { project: p } = useProject();
   // Folding the tree is a view preference, not an edit: it starts from the project's default and is not saved.
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const toggle = (id: string) => setFolded((f) => ({ ...f, [id]: !(f[id] ?? !!p.subsystems.find((s) => s.id === id)?.collapsed) }));
+  const searching = search.trim() !== '';
+  const found = findMessages(p, search);
   return (
     <nav className="msg-side" aria-label="Project tree">
       <div className="msg-grp">Devices</div>
@@ -56,16 +60,24 @@ function Sidebar({ selectedId, onPick }: { selectedId?: string; onPick: (id: str
         </Go>
       ))}
       <div className="msg-grp">Logical messages</div>
+      <p aria-live="polite" className={searching ? 'msg-found' : 'sr-only'}>
+        {!searching ? '' : found.length ? `${found.length} of ${plural(p.messages.length, 'message')} found` : `No message matches “${search.trim()}”.`}
+      </p>
+      {searching && !found.length && <button type="button" className="msg-btn msg-all" onClick={() => onSearch?.('')}>Show all messages</button>}
       {p.subsystems.map((s) => {
-        const msgs = p.messages.filter((m) => m.subsystemId === s.id);
-        const open = !(folded[s.id] ?? !!s.collapsed);
+        const msgs = found.filter((m) => m.subsystemId === s.id);
+        if (searching && !msgs.length) return null;
+        // A folded group would hide what was found, so a search shows every group open.
+        const open = searching || !(folded[s.id] ?? !!s.collapsed);
         return (
           <div key={s.id}>
-            <button type="button" className="msg-tree sub" aria-expanded={open} onClick={() => toggle(s.id)}>
-              <Chevron open={open} />
-              <span style={{ flex: 1 }}>{s.name}</span>
-              <span className="muted" style={{ fontWeight: 400 }}>{msgs.length}</span>
-            </button>
+            {searching ? <div className="msg-tree sub">{s.name}</div> : (
+              <button type="button" className="msg-tree sub" aria-expanded={open} onClick={() => toggle(s.id)}>
+                <Chevron open={open} />
+                <span style={{ flex: 1 }}>{s.name}</span>
+                <span className="muted" style={{ fontWeight: 400 }}>{msgs.length}</span>
+              </button>
+            )}
             {open &&
               msgs.map((m) => (
                 <button key={m.id} type="button" className="msg-tree leaf" aria-current={m.id === selectedId ? 'true' : undefined} onClick={() => onPick(m.id)}>
@@ -85,12 +97,13 @@ function Sidebar({ selectedId, onPick }: { selectedId?: string; onPick: (id: str
   );
 }
 
-function SignalTable({ signals }: { signals: Signal[] }) {
+function SignalTable({ messageId, signals }: { messageId: string; signals: Signal[] }) {
+  const { project, opening, source } = useProject();
   return (
     <section className="panel">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <h2>Logical layer · signal requirements</h2>
-        <Go to="signals" className="msg-btn plain">Add signal from catalogue</Go>
+        <button type="button" className="msg-btn plain" onClick={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'messages', param: messageId }, { messageId })}>Add signal from catalogue</button>
       </div>
       <p style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5, marginBottom: 10, maxWidth: 760 }}>{SIGNALS_NOTE}</p>
       <div className="scroll-x">
@@ -300,6 +313,7 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
   const rateHz = Number(rate);
   const valid = buses.some((b) => b.name === bus) && Number.isFinite(rateHz) && rateHz > 0;
   const pubs = publishersOf(p, message);
+  const fill = useMemo(() => (bus ? fillNote(p, message.id, bus) : undefined), [p, message.id, bus]);
   const create = () => {
     if (!valid) return;
     update((q) => ({ ...q, realizations: [...q.realizations, emptyRealization(q, message.id, bus, rateHz)] }));
@@ -342,7 +356,7 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
           </button>
         </div>
       )}
-      <p className="muted" style={{ fontSize: 12 }}>Creates one frame with no layout. Use auto-assign to size and pack the fields.</p>
+      {fill && <p aria-live="polite" className={fill.fills ? 'secondary' : 'warn'} style={{ fontSize: 13 }}>{fill.text}</p>}
       <div className="row">
         <button type="button" className="btn" onClick={onClose}>
           Cancel
@@ -362,7 +376,17 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
   const wanted: Wanted = picked && picked.from === target ? picked.wanted : target ?? {};
   const { realization: real, frame, item, signal, receiver, missing } = resolveSelection(p, message, wanted);
   const finding = target?.finding;
-  const want = (w: Wanted) => setPicked({ from: target, wanted: { ...w, ...(finding ? { finding } : {}) } });
+  const [removing, setRemoving] = useState<Removing>();
+  const asker = useRef<HTMLElement | null>(null);
+  const want = (w: Wanted) => {
+    setRemoving(undefined);
+    setPicked({ from: target, wanted: { ...w, ...(finding ? { finding } : {}) } });
+  };
+  const askRemove = (what: Removing, from: HTMLElement) => {
+    asker.current = from;
+    setStatus('');
+    setRemoving(what);
+  };
   const here = { realization: real?.id, frame: frame?.id };
   const bus = real && busByName(p, real.bus);
   const note = real && rateNote(p, real);
@@ -387,6 +411,7 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
     el?.scrollIntoView?.({ block: 'center' });
   });
 
+  const said = useRef<HTMLParagraphElement>(null);
   const forgetOther = useForgetOther();
   const open = (which: 'auto' | 'add') => {
     setStatus('');
@@ -415,7 +440,7 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
           </button>
         </div>
       </div>
-      <p role="status" className={status ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>
+      <p ref={said} tabIndex={-1} role="status" className={status ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>
         {status}
       </p>
       {panel === 'auto' && (
@@ -469,13 +494,31 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
       ) : (
         <>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div className="mono secondary">{realizationTitle(p, real)}</div>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <div className="mono secondary" style={{ flex: '1 1 260px', minWidth: 0, overflowWrap: 'anywhere' }}>{realizationTitle(p, real)}</div>
+              <button type="button" className="msg-btn" onClick={(e) => askRemove({ realization: real.id }, e.currentTarget)}>Remove realization</button>
+            </div>
             {note && <div className={note.ok ? 'ok' : 'error'} style={{ fontSize: 13 }}>{note.text}</div>}
           </div>
+          {removing?.realization === real.id && (
+            <RemoveRealization
+              asked={removing}
+              onCancel={() => {
+                setRemoving(undefined);
+                asker.current?.focus();
+              }}
+              onRemoved={(text) => {
+                want(removing.frame ? { realization: real.id } : {});
+                setStatus(text);
+                // The button that asked may have gone with the record, so the focus goes to what happened.
+                said.current?.focus();
+              }}
+            />
+          )}
           {bus?.protocol === 'Analog' ? <ChannelTable project={p} realizations={[real]} /> : <div className="scroll-x">
             <table className="t" aria-label={`Frames of ${real.id}`} style={{ minWidth: 640 }}>
               <thead>
-                <tr><th scope="col">{bus?.protocol === 'ARINC 429' ? 'Label' : 'Frame'}</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Signals</th><th scope="col">Layout</th></tr>
+                <tr><th scope="col">{bus?.protocol === 'ARINC 429' ? 'Label' : 'Frame'}</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Signals</th><th scope="col">Layout</th>{real.frames.length > 1 && <th scope="col"><span className="sr-only">Remove</span></th>}</tr>
               </thead>
               <tbody>
                 {real.frames.map((f) => {
@@ -484,14 +527,17 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
                     <tr key={f.id} className={f.id === frame?.id && real.frames.length > 1 ? 'selected' : undefined}>
                       <th scope="row">
                         {real.frames.length > 1
-                          ? <button type="button" className="msg-btn" aria-pressed={f.id === frame?.id} onClick={() => want({ realization: real.id, frame: f.id })}>{f.label ?? f.id}</button>
-                          : f.label ?? 'Only frame'}
+                          ? <button type="button" className="msg-btn" aria-pressed={f.id === frame?.id} onClick={() => want({ realization: real.id, frame: f.id })}>{frameLabel(bus, f) ?? f.id}</button>
+                          : frameLabel(bus, f) ?? 'Only frame'}
                       </th>
                       <td><FrameAddress frameId={f.id} /></td>
                       <td>{hz(f.rateHz)}</td>
                       <td>{f.payloadBytes !== undefined ? plural(f.payloadBytes, 'byte') : bus?.protocol === 'ARINC 429' ? '32-bit word' : '—'}</td>
                       <td>{carried.ambiguous ? <span className="warn">Not stated</span> : carried.signalIds.map((id) => signalById(p, id)?.name ?? id).join(', ')}</td>
                       <td>{f.layout ? 'Defined' : <span className="warn">Not defined</span>}</td>
+                      {real.frames.length > 1 && (
+                        <td><button type="button" className="msg-btn" aria-label={`Remove frame ${f.label ?? f.id}`} onClick={(e) => askRemove({ realization: real.id, frame: f.id }, e.currentTarget)}>Remove</button></td>
+                      )}
                     </tr>
                   );
                 })}
@@ -545,42 +591,12 @@ function PubSub({ message }: { message: Message }) {
 }
 
 function Traceability({ message }: { message: Message }) {
-  const { project: p } = useProject();
-  const dm = deviceMessages(p, MAPPING_DEVICE).find((m) => m.message.id === message.id);
-  const unmapped = dm ? dm.signals.length - dm.mapped : 0;
   return (
     <section className="panel">
       <h2 style={{ marginBottom: 12 }}>Traceability</h2>
       <div className="msg-label">System requirements</div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, marginBottom: 16 }}>
-        {message.requirements.length === 0 && <div className="warn">No system requirement linked</div>}
-        {message.requirements.map((r) => (
-          <div key={r.id}>
-            <span className="mono" style={{ color: 'var(--accent)' }}>{r.id}</span> {r.title}
-          </div>
-        ))}
-      </div>
-      {dm && (
-        <>
-          <div className="msg-label">Software mapping · {MAPPING_DEVICE}</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
-            {dm.signals
-              .filter((s) => s.mapping)
-              .map(({ signal, mapping }) => (
-                <div key={signal.id}>
-                  <div>{signal.name}</div>
-                  <div className="mono secondary">
-                    {mapping!.variable} · {mapping!.requirement}
-                  </div>
-                </div>
-              ))}
-            {unmapped > 0 && <div className="warn">{plural(unmapped, 'signal')} not yet mapped</div>}
-            <div>
-              <Go to="software" param={MAPPING_DEVICE}>Open {MAPPING_DEVICE} software mapping</Go>
-            </div>
-          </div>
-        </>
-      )}
+      <RequirementLinks key={message.id} message={message} />
+      <SoftwareTrace message={message} />
     </section>
   );
 }
@@ -620,7 +636,7 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
         <div style={{ flex: '999 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
-          <SignalTable signals={signals} />
+          <SignalTable messageId={message.id} signals={signals} />
         </div>
         <aside style={{ flex: '1 1 280px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
           <PubSub message={message} />
@@ -633,7 +649,7 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
   );
 }
 
-export function Messages({ param, target }: ScreenProps) {
+export function Messages({ param, target, search = '', onSearch }: ScreenProps) {
   const { project } = useProject();
   const [picked, setPicked] = useState<{ from?: string; id: string }>();
   // A new param from the URL wins over an earlier click.
@@ -648,7 +664,7 @@ export function Messages({ param, target }: ScreenProps) {
   };
   return (
     <div className="msg-shell">
-      <Sidebar selectedId={message?.id} onPick={pick} />
+      <Sidebar selectedId={message?.id} onPick={pick} search={search} onSearch={onSearch} />
       <main className="msg-main">
         {message ? <Editor message={message} target={chosen === param ? target : undefined} />
           : project.messages.length === 0 ? <p className="muted">No messages in this project yet.</p>

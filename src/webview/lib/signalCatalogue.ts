@@ -1,14 +1,17 @@
 import type { AnalogChannel, Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal, SoftwareMapping } from '../model/types';
 import { channelsOf } from './analogPolicy';
-import { analogPaths, type AnalogPath } from './analogDelay';
+import type { AnalogPath } from './analogDelay';
 import { coverage } from './coverage';
+import { assess } from './encoding';
 import { completeCount, endToEnd, isComplete, type Stage } from './endToEnd';
 import { frameName, frameSignals, placeOf } from './frames';
 import { position } from './layout';
 import { plainText } from './richText';
+import { once } from './once';
 import { connectorFor } from './pins';
 import { busByName, deviceById, publishersOf, receiversOn, subscribersOf } from './routing';
-import { timingPaths, type TimingPath } from './timing';
+import { analogOf, pathsOf } from './shared';
+import type { TimingPath } from './timing';
 
 /** Sorting, grouping and filtering for the signal catalogue, and the trace of one signal down to the wire. */
 
@@ -98,12 +101,25 @@ const endpoint = (p: Project, device: string, bus: string, signalId: string): En
   variable: p.mappings.find((m) => m.device === device && m.signalId === signalId)?.variable,
 });
 
+/** What the trace of every signal needs from the project as a whole. Worked out per signal, it made the catalogue take seconds at a few hundred signals. */
+const wholeProject = once((p: Project) => {
+  const paths = new Map<string, TimingPath>();
+  const key = (realizationId: string, signalId: string) => JSON.stringify([realizationId, signalId]);
+  for (const x of pathsOf(p)) {
+    const k = key(x.realization.id, x.signal.id);
+    // A signal sent in two frames of a realization is shown by the first.
+    if (!paths.has(k)) paths.set(k, x);
+  }
+  // As in the project checks, software is expected of a device once it has started mapping.
+  const mapping = new Set(p.devices.filter((d) => coverage(p, d.id).mapped > 0).map((d) => d.id));
+  return { mapping, pathOf: (realizationId: string, signalId: string) => paths.get(key(realizationId, signalId)) };
+});
+
 export function signalTrace(p: Project, signalId: string): SignalTrace | undefined {
   const signal = p.signals.find((s) => s.id === signalId);
   if (!signal) return undefined;
   const messages = p.messages.filter((m) => m.signalIds.includes(signalId));
-  const paths = timingPaths(p);
-  const analog = analogPaths(p);
+  const { mapping, pathOf } = wholeProject(p);
   const implementations: Implementation[] = [];
 
   for (const message of messages) {
@@ -117,7 +133,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
       const code = place?.code;
       const here = [frame ? frameName(bus, frame) : '', layout && field ? position(layout, field) : ''].filter(Boolean);
       const channel = bus.protocol === 'Analog' ? channelsOf(p, realization).find((c) => c.signalId === signalId) : undefined;
-      const timing = channel ? analog.find((x) => x.channel === channel && !!x.governing && x.limitMs !== undefined) : paths.find((x) => x.realization.id === realization.id && x.signal.id === signalId);
+      const timing = channel ? analogOf(p).find((x) => x.channel === channel && !!x.governing && x.limitMs !== undefined) : pathOf(realization.id, signalId);
       const publisher = publishersOf(p, message)[0];
       if (channel) {
         const ends = [channel.source, ...channel.receivers].filter((e) => e.kind === 'converter');
@@ -155,10 +171,9 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
       else if (i.timing?.late) problems.push(`Can arrive ${(-i.timing.knownMarginMs!).toFixed(1)} ms past its ${signal.latencyMs} ms limit on ${i.bus.name}.`);
       if (i.rateOk === false) problems.push(`${i.channel ? 'Converted' : 'Sent'} at ${i.sentHz} Hz on ${i.bus.name}, slower than the ${signal.rateHz} Hz it needs.`);
     }
-    // Software mapping is flagged for devices that have started mapping, as in the project checks.
     const devices = new Set(messages.flatMap((m) => [...publishersOf(p, m), ...subscribersOf(p, m)]));
     for (const d of devices) {
-      if (coverage(p, d).mapped > 0 && !p.mappings.some((m) => m.device === d && m.signalId === signalId)) problems.push(`Not mapped to software in ${d}.`);
+      if (mapping.has(d) && !p.mappings.some((m) => m.device === d && m.signalId === signalId)) problems.push(`Not mapped to software in ${d}.`);
     }
   }
   return { signal, status, messages, implementations, software: softwareFor(p, signalId), problems };
@@ -292,4 +307,18 @@ export function scaling(code: CodeField | undefined, unit: string | undefined): 
   const u = unit ? ' ' + unit : '';
   const offset = code.offset === undefined ? '' : `, offset ${String(code.offset).replace('-', '−')}${u}`;
   return `${code.scale ?? 1}${u} per count${offset}`;
+}
+
+/**
+ * The scaling of a signal where it is on a bus, or undefined when the data does
+ * not settle it. An entry stores no scale both when it is 1 and when nobody has
+ * chosen one, so a missing scale counts as 1 only when nothing else fits: the
+ * raw value is a float, the engineering value is itself an integer, or 1 per
+ * count holds the signal's range and resolution.
+ */
+export function scalingOf(s: Signal, { layout, field, code }: Pick<Implementation, 'layout' | 'field' | 'code'>): string | undefined {
+  if (!layout || !field || !code) return undefined;
+  const set = code.scale !== undefined || code.offset !== undefined;
+  const isOne = /^(float|double)$/.test(code.raw) || /^[ui]\d+$/.test(code.value) || assess(s, layout, field, code).status === 'fits';
+  return set || isOne ? scaling({ ...code, scale: code.scale ?? 1 }, s.unit) : undefined;
 }

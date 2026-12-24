@@ -80,7 +80,7 @@ function AnalogScreen({ param, target }: ScreenProps) {
       {adding && <AddAnalogLink project={p} onCancel={() => setAdding(false)} onCreate={(x) => { update((q) => addAnalogLink(q, x)); setAdding(false); pick(x.name.trim()); setSaid(`Added ${x.name.trim()} as a draft. Its electrical figures are not stated yet.`); }} />}
       <p role="status" className="secondary" style={{ fontSize: 13, margin: 0 }}>{said}</p>
       {found.problem && <p role="alert" className="callout warn">{found.problem} {found.channel ? 'The channel itself is shown.' : links.length ? 'Nothing was opened in its place. Choose a link.' : ''}</p>}
-      {links.length === 0 ? <Panel><p className="muted">No analog links yet. Add one for a message that has a publisher and a subscriber.</p></Panel> : (
+      {links.length > 0 && (
         <div className="cols">
           <div className="an-links" role="group" aria-label="Analog links">
             {links.map((b) => {

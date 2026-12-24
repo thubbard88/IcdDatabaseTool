@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sidebarTree } from '../src/extension/sidebarTree';
+import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { SCREENS } from '../src/webview/lib/router';
 
@@ -25,5 +26,11 @@ describe('side bar tree', () => {
     expect(section('Buses').children!.find((n) => n.label === 'DISC-J4')!.open!.screen).toBe('discretes');
     expect(section('Signals').description).toBe('18');
     expect(section('Signals').children!.find((n) => n.description === 'ICD-SIG-0614 · retired')).toBeTruthy();
+  });
+
+  it('says so when the data cannot be read, rather than showing an empty project', () => {
+    const broken = sidebarTree(undefined);
+    expect(broken.map((n) => n.label)).toEqual(['Screens', 'The data could not be read']);
+    expect(sidebarTree(emptyProject()).find((n) => n.label === 'Devices')!.description).toBe('0');
   });
 });

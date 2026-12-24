@@ -222,7 +222,9 @@ describe('LRU types', () => {
     const extra = pendingChanges(q).map(changeId).filter((id) => !known.includes(id));
     expect(extra).toHaveLength(1);
     expect(pendingItems(q).filter((i) => i.collection === 'deviceTypes')).toHaveLength(1);
-    expect(discardChanges(q, extra)).toStrictEqual(s);
+    // All that stays behind is a note of the ID, so that no other type gets it.
+    const dropped = q.deviceTypes![0];
+    expect(discardChanges(q, extra)).toStrictEqual({ ...s, removedIds: { [dropped.id]: dropped.name } });
     const kept = commitChanges(q, extra, { message: 'Add type', author: 'A', date: '2026-01-01' });
     expect(kept.committed.deviceTypes).toEqual(q.deviceTypes);
   });

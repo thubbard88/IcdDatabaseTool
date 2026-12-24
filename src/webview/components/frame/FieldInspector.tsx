@@ -4,7 +4,7 @@ import { encodingOf, entryOf, rangeText, rateText, unlistedValues } from '../../
 import { itemName, itemSignals, timingChoice, type FrameItem } from '../../lib/frameSelection';
 import { position } from '../../lib/layout';
 import { Go, navigate } from '../../lib/router';
-import { list, messageById, plural, publishersOf, receiversOn, signalById, subscribersOf } from '../../lib/routing';
+import { busByName, list, messageById, plural, publishersOf, receiversOn, signalById, subscribersOf } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Frame, Layout, Realization, Signal } from '../../model/types';
 import { KeyValue } from '../ui';
@@ -46,7 +46,7 @@ export function FieldInspector({ realization, frame, item, signalId, onSignal, r
               </div>
             </div>
           )}
-          <Facts layout={layout} frame={frame} item={item} signal={s} missing={!!signalId && !s} />
+          <Facts realization={realization} layout={layout} frame={frame} item={item} signal={s} missing={!!signalId && !s} />
           {s?.type === 'enum' && <Values signal={s} layout={layout} item={item} />}
           {!proposed && s && <Reach realization={realization} />}
           {!proposed && <CompareTiming {...{ realization, frame, item, signalId, receiver, finding }} onReceiver={onReceiver} />}
@@ -56,7 +56,8 @@ export function FieldInspector({ realization, frame, item, signalId, onSignal, r
   );
 }
 
-function Facts({ layout, frame, item, signal: s, missing }: { layout?: Layout; frame: Frame; item: FrameItem; signal?: Signal; missing: boolean }) {
+function Facts({ realization, layout, frame, item, signal: s, missing }: { realization: Realization; layout?: Layout; frame: Frame; item: FrameItem; signal?: Signal; missing: boolean }) {
+  const { project: p } = useProject();
   const place: [string, ReactNode | undefined][] = item.kind === 'unplaced' || !layout
     ? [['Position', <span className="warn">Not placed in a layout</span>]]
     : [['Position', position(layout, item)], ['Width', plural(item.len, layout.unit)]];
@@ -68,12 +69,14 @@ function Facts({ layout, frame, item, signal: s, missing }: { layout?: Layout; f
       </>
     );
   }
-  const e = layout && 'field' in item ? encodingOf(layout, item, s) : {};
+  const e = layout && 'field' in item ? encodingOf(layout, item, s, busByName(p, realization.bus)) : {};
   // A field packing several signals has an encoding for each, so none is shown until one is chosen.
   const several = itemSignals(item).length > 1 && !s;
   const rows: [string, ReactNode | undefined][] = [...place];
   if (e.bits) rows.push(['Bits read by software', e.bits]);
   if (!several) rows.push(['Raw type', e.rawType], ['Signedness', e.signedness], ['Scale', e.scale], ['Offset', e.offset]);
+  if (!several && e.order) rows.push(['Byte order', e.order.text]);
+  if (e.codes) rows.push(['Codes with no value', e.codes]);
   if (e.holds) rows.push(['Can hold', e.holds]);
   if (s) {
     rows.push(['Functional range', rangeText(s)]);

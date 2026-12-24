@@ -1,4 +1,4 @@
-import type { Project } from '../webview/model/types';
+import type { Project } from '../model/types';
 
 /**
  * Runtime checks on what was read from storage. A shape that the screens could
@@ -52,11 +52,11 @@ const record = (item: Check): Check => (v, path, out) => {
 };
 const either = (test: (v: unknown) => boolean, a: Check, b: Check): Check => (v, path, out) => (test(v) ? a : b)(v, path, out);
 
-const codeField = obj({ name: str, value: str, raw: str }, { unit: str, scale: num, offset: num, startBit: num, bitLength: num, signalId: str });
+const codeField = obj({ name: str, value: str, raw: str }, { unit: str, scale: num, offset: num, startBit: num, bitLength: num, signalId: str, invalid: list(num), reserved: list(obj({ from: num, to: num })) });
 const layout = obj(
   { unit: oneOf('bit', 'byte'), total: num, perRow: num, major: num, reversed: bool, origin: num, colLeft: str, colRight: str, tickNote: str,
     fields: list(obj({ tag: str, name: str, start: num, len: num, color: str, detail: str }, { signalId: str, code: either(Array.isArray, list(codeField), codeField) })) },
-  { frame: str },
+  { frame: str, byteOrder: oneOf('little', 'big'), bitNumbering: oneOf('lsb0', 'msb0') },
 );
 const frame = obj({ rateHz: num }, { id: key, label: str, address: str, payloadBytes: num, signalIds: list(str), layout, code: obj({}, { name: str, bytes: num, icdId: str }), priority: num, jitterMs: num });
 const span = obj({ nominal: num, worst: num });
@@ -95,13 +95,14 @@ const COLLECTIONS: Record<string, Check> = {
     { variant: str, direction: oneOf('Transmit', 'Receive', 'Bidirectional'), rates: list(num), electrical: str, connectorPins: str, capacity: num, resource: str })) },
     { manufacturer: str, partNumber: str, revision: str })),
   dispositions: list(disposition),
+  removedIds: record(str),
   signals: list(obj({ id: key, name: str, type: oneOf('float', 'bool', 'enum', 'uint') }, {
     description: str, unit: str, range: str, resolution: str, min: num, max: num, rateHz: num, onChange: bool, latencyMs: num, accuracy: num, bandwidthHz: num,
     enumValues: list(obj({ value: num, name: str, meaning: str }, { reserved: bool })), owner: str, validWhen: str, staleAfter: str, valueOnLoss: str,
-    positiveDirection: str, retiredBy: str, replaces: str,
+    positiveDirection: str, requirements: list(obj({ id: str, title: str })), retiredBy: str, replaces: str,
   })),
   subsystems: list(obj({ id: key, name: str }, { collapsed: bool })),
-  messages: list(obj({ id: key, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str })) }, { description: str, status: str })),
+  messages: list(obj({ id: key, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str }, { url: str })) }, { description: str, status: str })),
   devices: list(obj({ id: key, title: str, ports: list(obj({ name: str, bus: str }, { role: oneOf('Transmitter', 'Receiver'), portId: str })), diagram: obj({ x: num, y: num }) }, {
     typeId: str, supplier: str, hardwarePart: str, softwarePart: str, assuranceLevel: str, power: record(str), sampling: obj({ method: str }, { rateHz: num }),
   })),
@@ -118,7 +119,7 @@ const COLLECTIONS: Record<string, Check> = {
     discretes: list(obj({ id: key, name: str, type: str, activeState: oneOf('Ground', 'Open'), unpoweredSource: oneOf('Ground', 'Open'), pins: str, trueLabel: str, falseLabel: str })) })),
   connectors: list(obj({ dev: key, ref: key, type: str, gender: oneOf('pin', 'socket'), pins: record(tuple(5)) })),
   connectorTypes: list(obj({ id: key, label: str, family: str, standard: str, shape: oneOf('D', 'round', 'rect'), rows: list(num), labels: oneOf('numbers', 'letters', 'list') }, { list: list(str) })),
-  history: list(obj({ rev: key, message: str }, { author: str, date: str, request: str, items: list(str), changes: list(obj({ path: list(str) }, { before: any, after: any, prev: str })) })),
+  history: list(obj({ rev: key, message: str }, { id: key, parents: list(key), design: str, author: str, date: str, request: str, items: list(str), changes: list(obj({ path: list(str) }, { before: any, after: any, prev: str })) })),
   baselines: list(obj({ label: key, state: oneOf('Released', 'Superseded') }, { date: str })),
   changes: list(any), compare: list(any),
 };

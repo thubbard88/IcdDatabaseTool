@@ -14,7 +14,6 @@ import type { Connector, ConnectorType, PinDef, Project } from '../model/types';
 const EXTRA_IFACES: Record<string, string> = { Power: '#f28b8b', Shield: 'var(--nav)' };
 const SPARE = '#7b818d';
 const DIRECTIONS = ['In', 'Out', 'In / out', 'Return', 'Shield'];
-const PLACEHOLDER_PART = '[PART NUMBER]';
 
 type Msg = { text: string; bad: boolean } | null;
 type Family = 'All' | (typeof FAMILIES)[number];
@@ -34,7 +33,9 @@ export function Connectors({ param }: ScreenProps) {
     if (param && project.devices.some((d) => d.id === param)) return param;
     return project.connectors[0]?.dev ?? project.devices[0]?.id ?? '';
   };
-  const [dev, setDev] = useState(initialDev);
+  const [picked, setDev] = useState(initialDev);
+  // Devices can arrive, or go with Undo, while the screen is open.
+  const dev = project.devices.some((d) => d.id === picked) ? picked : initialDev();
   const [lastParam, setLastParam] = useState(param);
   if (param !== lastParam) {
     setLastParam(param);
@@ -143,7 +144,8 @@ export function Connectors({ param }: ScreenProps) {
       <Columns
         main={
           <>
-            <Panel title={`Connectors on ${dev}`}>
+            {!dev && <Panel title="Connectors"><p className="muted">No devices in this project.</p></Panel>}
+            {dev && <Panel title={`Connectors on ${dev}`}>
               <div className="chips" role="group" aria-label="Connector">
                 {mine.map((c) => (
                   <Chip key={c.ref} pressed={c === conn} onClick={() => pickConn(c)}>
@@ -192,7 +194,7 @@ export function Connectors({ param }: ScreenProps) {
                 </>
               )}
               {msg && <div role="status" className={msg.bad ? 'warn' : 'ok'} style={{ marginTop: 12, fontSize: 13 }}>{msg.text}</div>}
-            </Panel>
+            </Panel>}
 
             {conn && type && <FacePanel project={project} conn={conn} type={type} ids={ids} pin={pin} onPick={pickPin} change={changeConn} />}
             {conn && !type && (
@@ -209,9 +211,6 @@ export function Connectors({ param }: ScreenProps) {
                 <KeyValue
                   rows={[
                     ['Standard', type?.standard],
-                    ['Connector', PLACEHOLDER_PART],
-                    ['Mating part', PLACEHOLDER_PART],
-                    ['Backshell', PLACEHOLDER_PART],
                     ['Keying', '[KEYING]'],
                     ['Shield bonded at', undefined],
                   ]}
@@ -228,9 +227,9 @@ export function Connectors({ param }: ScreenProps) {
                 />
               </Panel>
             )}
-            <Panel title="Ports with no pins">
+            {dev && <Panel title="Ports with no pins">
               <div className={open.length ? 'warn' : 'ok'} style={{ fontSize: 13 }}>{open.length ? open.join(', ') : 'None'}</div>
-            </Panel>
+            </Panel>}
           </>
         }
       />

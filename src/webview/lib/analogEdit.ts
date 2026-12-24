@@ -1,8 +1,9 @@
 import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, AnalogSourceEnd, Bus, Project, Realization, Signal } from '../model/types';
 import { endKind, unitOf } from './analog';
 import { channelsOf } from './analogPolicy';
-import { attachDevice, busNameProblem, detachDevice, diagramFor, nextBusId } from './busEdit';
+import { attachDevice, busNameProblem, detachDevice, diagramFor } from './busEdit';
 import { busByName, messageById, publishersOf, signalById, subscribersOf } from './routing';
+import { channelIds, keepRemoved, nextId } from './usedIds';
 
 /**
  * Editing analog channels. Each field is described once, in words and parts,
@@ -241,24 +242,19 @@ export function linkProblem(p: Project, x: NewLink): string | undefined {
   return busNameProblem(p, x.name);
 }
 
-const nextChannelId = (p: Project, r: Pick<Realization, 'id' | 'channels'>) => {
-  const used = [...(r.channels ?? []), ...(p.committed.realizations.find((x) => x.id === r.id)?.channels ?? [])];
-  return `${r.id}-A${Math.max(0, ...used.map((c) => Number(/-A(\d+)$/.exec(c.id)?.[1] ?? 0))) + 1}`;
-};
-
 /** A draft link with a port on each LRU and one channel for each numeric signal. Nothing electrical is filled in: it has to be stated. */
 export function addAnalogLink(p: Project, x: NewLink): Project {
   if (linkProblem(p, x)) return p;
   const m = messageById(p, x.messageId)!;
   const name = x.name.trim();
-  const bus: Bus = { name, id: nextBusId(p), protocol: 'Analog', kind: `Analog, ${x.quantity}`, settings: [], draft: true, color: '#c9b79c', fill: '#1f2126', diagram: x.receivers.length > 1 ? diagramFor(p) : { kind: 'link', route: 'straight' } };
+  const bus: Bus = { name, id: nextId(p, 'buses'), protocol: 'Analog', kind: `Analog, ${x.quantity}`, settings: [], draft: true, color: '#c9b79c', fill: '#1f2126', diagram: x.receivers.length > 1 ? diagramFor(p) : { kind: 'link', route: 'straight' } };
   let q: Project = { ...p, buses: [...p.buses, bus] };
   const place = (device: string, side: 'source' | 'receiver', kind: AnalogEnd['kind']) => { const j = join(q, name, device, side, kind); q = j.project; return { device, port: j.port, kind, wiring: x.wiring }; };
   const source: AnalogSourceEnd = place(publishersOf(p, m)[0], 'source', x.source);
   const receivers: AnalogReceiverEnd[] = x.receivers.map((r) => place(r.device, 'receiver', r.kind));
-  const top = Math.max(0, ...[...p.realizations, ...p.committed.realizations].map((r) => Number(/^ICD-PHY-(\d+)$/.exec(r.id)?.[1] ?? 0)));
-  const id = `ICD-PHY-${String(top + 1).padStart(4, '0')}`;
-  const channels = m.signalIds.filter((s) => isNumeric(signalById(p, s))).map((signalId, i): AnalogChannel => ({ id: `${id}-A${i + 1}`, signalId, quantity: x.quantity, source: { ...source }, receivers: receivers.map((r) => ({ ...r })) }));
+  const id = nextId(p, 'realizations');
+  const channelId = channelIds(p, id);
+  const channels = m.signalIds.filter((s) => isNumeric(signalById(p, s))).map((signalId): AnalogChannel => ({ id: channelId(), signalId, quantity: x.quantity, source: { ...source }, receivers: receivers.map((r) => ({ ...r })) }));
   return { ...q, realizations: [...q.realizations, { id, messageId: m.id, bus: name, title: `${name} · analog · ${id}`, frames: [], channels }] };
 }
 
@@ -275,7 +271,7 @@ export function addChannel(p: Project, realizationId: string, signalId: string):
   if (!device) return p;
   const bare = (e: AnalogEnd) => ({ device: e.device, ...(e.port ? { port: e.port } : {}), kind: e.kind, wiring: e.wiring });
   const channel: AnalogChannel = {
-    id: nextChannelId(p, r), signalId, quantity: like?.quantity ?? (/current/i.test(busByName(p, r.bus)?.kind ?? '') ? 'current' : 'voltage'),
+    id: channelIds(p, r.id)(), signalId, quantity: like?.quantity ?? (/current/i.test(busByName(p, r.bus)?.kind ?? '') ? 'current' : 'voltage'),
     source: like ? bare(like.source) : { device, kind: 'converter', wiring: 'differential' }, receivers: (like?.receivers ?? []).map(bare),
   };
   return editRealization(p, r.id, (x) => ({ ...x, channels: [...(x.channels ?? []), channel] }));
@@ -303,15 +299,15 @@ export const removeReceiver = (p: Project, channelId: string, device: string): P
 export function removeChannel(p: Project, channelId: string): Project {
   const r = p.realizations.find((x) => x.channels?.some((c) => c.id === channelId));
   if (!r) return p;
-  if (r.channels!.length === 1) return { ...p, realizations: p.realizations.filter((x) => x.id !== r.id) };
-  return editRealization(p, r.id, (x) => ({ ...x, channels: x.channels!.filter((c) => c.id !== channelId) }));
+  if (r.channels!.length === 1) return keepRemoved(p, { ...p, realizations: p.realizations.filter((x) => x.id !== r.id) });
+  return keepRemoved(p, editRealization(p, r.id, (x) => ({ ...x, channels: x.channels!.filter((c) => c.id !== channelId) })));
 }
 
 /** Takes a link with no channels off its LRUs and out of the project. Pins that name it are left for the checks to point out. */
 export function removeAnalogLink(p: Project, name: string): Project {
   if (busByName(p, name)?.protocol !== 'Analog' || p.realizations.some((r) => r.bus === name && !r.example)) return p;
   const off = p.devices.reduce((q, d) => detachDevice(q, name, d.id), p);
-  return { ...off, buses: off.buses.filter((b) => b.name !== name), realizations: off.realizations.filter((r) => r.bus !== name) };
+  return keepRemoved(p, { ...off, buses: off.buses.filter((b) => b.name !== name), realizations: off.realizations.filter((r) => r.bus !== name) });
 }
 
 const shown = (n: unknown) => String(n).replace(/^-/, '−');

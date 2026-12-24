@@ -6,10 +6,11 @@ import { DELAY_EQUATIONS, NotConfigured } from '../components/DelayTable';
 import { ReceiverDelays } from '../components/delays/ReceiverDelays';
 import { StudioTabs } from '../components/StudioTabs';
 import { RichText } from '../components/RichText';
+import { ReportPanel } from '../components/report/ReportPanel';
 import { PathChoices } from '../components/timing/PathChoices';
 import { Status } from '../components/timing/Status';
-import { TimingLab } from '../components/timing/TimingLab';
-import { analogDelays, analogPaths, limitedPaths } from '../lib/analogDelay';
+import { analogDelays, limitedPaths } from '../lib/analogDelay';
+import { TimingLab, type Trial } from '../components/timing/TimingLab';
 import { TERMS } from '../lib/delayModel';
 import { receiverDelays, type Outcome } from '../lib/endToEndDelay';
 import type { Target } from '../lib/router';
@@ -17,7 +18,8 @@ import { frameSignals } from '../lib/frames';
 import { useForgetOther } from '../lib/review';
 import { list, messageById, signalById } from '../lib/routing';
 import { addSamplingMethod, DEFAULT_METHOD, methodProblem, removeSamplingMethod, samplingMethods } from '../lib/sampling';
-import { busOnly, marginText, outcomeTone, timingPaths, untimed, type TimingPath } from '../lib/timing';
+import { analogOf, pathsOf } from '../lib/shared';
+import { busOnly, marginText, outcomeTone, untimed, type TimingPath } from '../lib/timing';
 import { refKey, refOf, selectPath } from '../lib/timingSelection';
 import { pathKey } from '../lib/timingWhatIf';
 import { useProject } from '../model/store';
@@ -51,10 +53,13 @@ function TimingScreen({ param, target }: ScreenProps) {
   const { project } = useProject();
   const [mode, setMode] = useState<Mode>('wait');
   const full = mode === 'wait';
-  const paths = useMemo(() => timingPaths(project), [project]);
+  const [reporting, setReporting] = useState(false);
+  /** What is being tried in the lab, for the report to compare. */
+  const [trial, setTrial] = useState<Trial>();
+  const paths = pathsOf(project);
   const delays = useMemo(() => receiverDelays(paths), [paths]);
   /** Analog links have no bus time, so they are only in the full comparison. */
-  const analog = useMemo(() => limitedPaths(analogPaths(project)), [project]);
+  const analog = useMemo(() => limitedPaths(analogOf(project)), [project]);
   const analogRows = useMemo(() => analogDelays(analog), [analog]);
   /** The path chosen here, which takes over from the link. */
   const [picked, setPicked] = useState<Target>();
@@ -93,9 +98,12 @@ function TimingScreen({ param, target }: ScreenProps) {
           onLeave={(to) => { if (to === 'checks') forgetOther(finding); }}
         />
       )}
-      <PageHead title="Timing and latency" lede={LEDE} />
+      <PageHead title="Timing and latency" lede={LEDE}>
+        <button type="button" className="btn" aria-expanded={reporting} onClick={() => setReporting(!reporting)}>Generate latency report</button>
+      </PageHead>
+      {reporting && <ReportPanel candidate={trial} busOnlyShown={!full} onClose={() => setReporting(false)} />}
       {selection && 'problem' in selection && <PathChoices problem={selection.problem} choices={selection.choices} onPick={setPicked} />}
-      {result && <TimingLab key={refKey(refOf(result))} result={result} note={selection && 'result' in selection ? selection.note : undefined} finding={target?.finding} paths={paths} onPick={setPicked} />}
+      {result && <TimingLab key={refKey(refOf(result))} result={result} note={selection && 'result' in selection ? selection.note : undefined} finding={target?.finding} paths={paths} onPick={setPicked} onTrial={setTrial} />}
 
       <Panel title="Signal paths" note={<span className="row">{parts}</span>}>
         <ChipGroup label="What the margin in this table counts" options={MODES} value={mode} onChange={setMode} />

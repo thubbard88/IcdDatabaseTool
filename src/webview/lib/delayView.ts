@@ -128,7 +128,7 @@ const passes = (r: DelayRow, status: StatusFilter) => {
 };
 
 /** Every word must appear somewhere, as in the signal catalogue. */
-export function searchRows(rows: DelayRow[], search: string): DelayRow[] {
+export function searchRows<T extends Pick<DelayRow, 'words'>>(rows: T[], search: string): T[] {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   return words.length ? rows.filter((r) => words.every((w) => r.words.includes(w))) : rows;
 }
