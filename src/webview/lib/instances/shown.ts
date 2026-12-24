@@ -7,7 +7,7 @@ import { instanceFindings, type InstanceFinding } from './findings';
 import type { InstanceDesign } from './types';
 
 /** Whether a design has anything that one from before format 4 cannot have: an interface, another revision, or a definition that several messages use. */
-export function usesInstances(d: InstanceDesign): boolean {
+export function usesInstances(d: Pick<InstanceDesign, 'interfaces' | 'definitions' | 'messages'>): boolean {
   return d.interfaces.length > 0 || d.definitions.some((x) => x.revisions.length !== 1) || new Set(d.messages.map((m) => m.definition)).size < d.messages.length;
 }
 

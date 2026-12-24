@@ -11,6 +11,23 @@ export const revisionSum = (r: AnyRevision): string => {
   return checksum(content);
 };
 
+type Revised = Pick<InstanceDesign, 'definitions' | 'interfaces'>;
+/**
+ * Why an edit of a project cannot be taken: it changes a released revision. One that was released since the last save can
+ * still be taken back, by Discard, but not changed.
+ */
+export function releasedChange(saved: Revised | undefined, before: Revised | undefined, after: Revised | undefined): string | undefined {
+  if (!before || !after || (before.definitions === after.definitions && before.interfaces === after.interfaces)) return undefined;
+  const all = (d: Revised): AnyRevision[] => [...d.definitions, ...d.interfaces].flatMap((x): AnyRevision[] => x.revisions);
+  const now = new Map(all(after).map((r) => [r.id, r]));
+  const stored = new Set(saved ? all(saved).filter((r) => r.state === 'released').map((r) => r.id) : []);
+  const wrong = all(before).find((r) => {
+    const next = now.get(r.id);
+    return r.state === 'released' && next !== r && (next?.state === 'released' || stored.has(r.id)) && (!next || canonical(next) !== canonical(r));
+  });
+  return wrong && `${wrong.name} ${wrong.label} is released and cannot be changed. Make a new revision.`;
+}
+
 /**
  * The way every edit is made. `work` changes a copy, and says what stands in the way. A released revision that differs
  * afterwards, or an ID that two records have, refuses the edit whatever made it: no editor has to remember either rule.

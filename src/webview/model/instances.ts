@@ -25,13 +25,12 @@ export function editRecords(p: Project, edit: (d: InstanceDesign, newId: NewId) 
 
 /** The definitions, interfaces and installations of the project on screen, by ID, for the screens that show and edit them. */
 export function useInstances(): InstanceView {
-  const { project, current, update } = useProject();
+  const { project, current, take } = useProject();
   return useMemo(() => ({
     design: designOfStored(keptToShow(project)),
     run: (edit) => {
       const { project: next, result } = editRecords(current(), edit);
-      update(() => next);
-      return result;
+      return take(() => next) ? result : { design: designOfStored(keptToShow(project)), problems: ['The edit would change a released revision, so nothing was changed.'], notes: [] };
     },
-  }), [project, current, update]);
+  }), [project, current, take]);
 }

@@ -413,8 +413,9 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     }
   }
 
-  const kept = designOfStored(keptToShow(p));
-  if (usesInstances(kept)) {
+  // Without records it is a copy to calculate with, or as from before there were any.
+  const kept = p.records && usesInstances(p.records) ? designOfStored(keptToShow(p)) : undefined;
+  if (kept) {
     const found = shownFindings(p, kept).map(({ rule: name, about, ...x }) => finding(name, about, x));
     findings.push(...found);
     if (found.every((f) => f.level === 'Info')) passing.push('Definitions, interfaces and installed LRUs agree');

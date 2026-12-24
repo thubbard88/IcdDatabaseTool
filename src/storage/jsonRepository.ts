@@ -7,7 +7,7 @@ import { checkFileFormat, checkFormat, conversionOf, extrasOf, fixedProblem, fro
 import { allPlaces, isFile, isFolder, isRecords, LAYOUT, prefixOf, PROJECT_FILE, type Layout } from './layout';
 import { PEOPLE_FILE, readPeople } from './peopleFile';
 import { plainText } from './recordFiles';
-import { ConflictError, EMPTY, type ProjectRepository, type Stored as StoredAs } from './repository';
+import { ConflictError, EMPTY, type Progress, type ProjectRepository, type Stored as StoredAs } from './repository';
 
 type Stored = StoredAs<StoredProject>;
 
@@ -279,13 +279,15 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   }
 
   /** Brings the files to one side of a journal. New ones first, so that nothing is gone before what takes its place is there. */
-  private async putAll({ files }: Journal, direction: Journal['direction'], on: (name: string) => void = () => {}): Promise<void> {
+  private async putAll({ files }: Journal, direction: Journal['direction'], on: (name: string) => void = () => {}, progress?: Progress): Promise<void> {
+    let done = 0;
     const texts = Object.entries(files).map(([name, f]) => [name, direction === 'back' ? f.before : f.after] as const);
     const folders = (of: typeof texts) => new Set(of.flatMap(([name]) => (name.includes('/') ? [name.slice(0, name.lastIndexOf('/'))] : [])));
     const [put, gone] = [texts.filter(([, text]) => text !== null), texts.filter(([, text]) => text === null)];
     const one = async ([name, text]: (typeof texts)[number]) => {
       try {
         await this.put(name, text);
+        progress?.(++done, texts.length);
       } catch (e) {
         on(name);
         throw e;
@@ -344,13 +346,13 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   }
 
   /** Saves run one after another, in the order they were asked for. */
-  save(project: StoredProject, base: string, unknown?: Record<string, unknown>): Promise<string> {
-    const next = this.queue.then(() => this.publish(project, base, unknown));
+  save(project: StoredProject, base: string, unknown?: Record<string, unknown>, progress?: Progress): Promise<string> {
+    const next = this.queue.then(() => this.publish(project, base, unknown, progress));
     this.queue = next.catch(() => {});
     return next;
   }
 
-  private async publish(project: StoredProject, base: string, unknown?: Record<string, unknown>): Promise<string> {
+  private async publish(project: StoredProject, base: string, unknown?: Record<string, unknown>, progress?: Progress): Promise<string> {
     // Before anything is touched, whatever is wrong with it.
     const plain = toFiles(project, this.layout);
     await this.checkWritable();
@@ -385,7 +387,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       await replaceFile(this.at(JOURNAL), JSON.stringify(journal));
       let writing = 'The folder';
       try {
-        await this.putAll(journal, 'forward', (name) => { writing = name; });
+        await this.putAll(journal, 'forward', (name) => { writing = name; }, progress);
       } catch (e) {
         const why = `${writing} could not be written: ${(e as Error).message}.`;
         try {
