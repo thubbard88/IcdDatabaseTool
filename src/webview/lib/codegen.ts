@@ -131,6 +131,8 @@ export interface GeneratedHeader {
 export interface CodegenOptions {
   /** Include example layouts, for a look at the output. The header is then marked as not for use. */
   examples?: boolean;
+  /** What the header says it comes from, in place of the working copy. */
+  source?: string;
 }
 
 /** Whether the header has it, right or wrong. */
@@ -284,7 +286,7 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
   const active = definitions.filter((d) => !d.example);
   return {
     context: {
-      icd: { source: 'working copy on baseline ' + project.baseline },
+      icd: { source: options.source === undefined ? 'working copy on baseline ' + project.baseline : comment(options.source) },
       bus: { name: busName, ident, namespace: busNamespace(busName) },
       language: lang,
       enums: [...enums.values()],

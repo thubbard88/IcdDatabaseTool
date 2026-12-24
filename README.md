@@ -25,7 +25,7 @@ Where two layers disagree, there is something to fix. **Checks** and **Timing** 
 4. **Software.** For each LRU, enter the variable and software requirement for every signal it handles, or import them as CSV.
 5. **Checks** and **Timing.** Work through what does not add up. Timing adds up the end-to-end delay of each signal: the delay specified for the publisher, the wait for the bus, the transmission and one period of the receiver. Where the signal has an end-to-end limit, the delay is held against it. Give a signal its fastest change, such as 10 kt/s, and Timing also shows how far its value can be off between two samples. Each term opens to the numbers behind it and a link to change them. Try another rate in the Rate optimization tab before you apply it. **Change rate step by step**, there and on a signal, keeps the rate that a signal needs apart from the rate its frames are sent at, and compares every bus and receiver before anything changes. Fix each problem, or accept a warning with a written reason. **Health** counts what has been verified, what fails and what nobody can tell yet.
 6. **Changes.** Review every value that differs from the last commit, and commit it with a message.
-7. **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project.
+7. **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project. **Prepare a release** takes you through it in four steps: what is released, what has been verified, who approved it, and a review. Then it saves the baseline and writes its files to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready. Every file names the same revision.
 8. **Requirements** and **Code.** Export requirement text, and C or C++ headers.
 
 To look around first, open an empty folder and press **Load the example project**.
@@ -82,6 +82,7 @@ The side bar shows what is stored: the project as last loaded or saved. Edits yo
 | **ICD Workbench: Generate Latency Report** | Opens Timing with the report, to choose what it covers and save it |
 | **ICD Workbench: Compare with Baseline** | Asks for a baseline and compares the working copy with it |
 | **ICD Workbench: Define Physical Interface** | Asks for a device and opens its ports, where its LRU type is defined |
+| **ICD Workbench: Prepare Release** | Starts the guided release, or goes on with one that is not finished |
 
 Open, Choose Data Folder, Connect to Database and Refresh are also buttons at the top of the side bar. Copy Project is in the **...** menu there. All of them can be run while the workbench is closed.
 
