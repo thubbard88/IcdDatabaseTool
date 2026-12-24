@@ -113,7 +113,7 @@ function TimingScreen({ param, target }: ScreenProps) {
             {selection && 'problem' in selection && <PathChoices problem={selection.problem} choices={selection.choices} onPick={setPicked} />}
             {result
               ? <PathDetail result={result} note={selection && 'result' in selection ? selection.note : undefined} finding={finding} paths={paths} trial={trial} tab={tab} onTab={setTab} terms={terms} onTerms={setTerms} onPick={setPicked} onTrial={setTrial} />
-              : tab === 'sampling' && <SamplingMethods />}
+              : <SamplingMethods />}
           </div>
           <div className="tl-catalogue" id="tl-catalogue">
             <ReceiverDelays delays={delays} analog={analogRows} selected={path} onSelect={setPicked} />

@@ -153,6 +153,7 @@ describe('sampling on screen', () => {
   it('adds a project method from the Timing screen and offers it on Devices', () => {
     window.location.hash = '#/timing';
     render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Sampling error' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add method' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByRole('alert').textContent).toMatch(/Give the method a name/);
