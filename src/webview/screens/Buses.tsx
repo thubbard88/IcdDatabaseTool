@@ -278,7 +278,7 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
         actions={
           <button
             type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={attaching}
-            disabled={free.length === 0} title={free.length === 0 ? 'Every device is already attached' : undefined}
+            disabled={free.length === 0} title={project.devices.length === 0 ? 'There are no devices yet' : free.length === 0 ? 'Every device is already attached' : undefined}
             onClick={() => setAttaching(!attaching)}
           >
             Attach device

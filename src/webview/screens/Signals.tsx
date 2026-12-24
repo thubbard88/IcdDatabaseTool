@@ -133,7 +133,7 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
             </thead>
             <tbody>
               {groups.length === 0 && (
-                <tr><td colSpan={COLUMNS.length} className="muted">No signals match. <button type="button" className="sig-link" onClick={() => setView({ ...view, search: '', status: 'all' })}>Clear the search and filter</button></td></tr>
+                <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No signals yet.' : <>No signals match. <button type="button" className="sig-link" onClick={() => setView({ ...view, search: '', status: 'all' })}>Clear the search and filter</button></>}</td></tr>
               )}
               {groups.map((g) => (
                 <GroupRows key={g.title || 'all'} title={g.title} rows={g.rows} />
