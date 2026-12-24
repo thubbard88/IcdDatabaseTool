@@ -1,6 +1,7 @@
 import type { AnalogChannel, Bus, Frame, LayoutField, Message, Project, Realization, Signal } from '../model/types';
 import { codeName } from './analogCode';
 import { channelsOf } from './analogPolicy';
+import { instanceCodes } from './codeInstances';
 import { busNameProblem, enumSignal, frameCodeName, isBasicType } from './codegen';
 import { faultText, nameFault, type NameUse } from './codeNames';
 import { codeEntries } from './frames';
@@ -52,13 +53,16 @@ export function codeNameFaults(p: Project): CodeNameFault[] {
     const text = inC ?? busNameProblem(p.buses, bus.name, true);
     if (text) out.set(`bus/${bus.id}`, { about: `bus/${bus.id}`, inRecord: true, name: bus.name, text, cppOnly: !inC, bus, places: [] });
   }
+  const codes = instanceCodes(p);
   for (const realization of p.realizations.filter((r) => !r.example)) {
     const message = messageById(p, realization.messageId);
     for (const frame of realization.frames) {
       if (!frame.layout || !frame.code) continue;
       const at = { realization, frame };
       const own = frame.code.name;
-      if (own !== undefined) look(`frame/${frame.id}`, own, 'Name of the frame in code', at);
+      // The name of an instance is made of that of its message, unless the shared frame has one of its own.
+      if (message && codes.has(message.id) && own?.startsWith(message.name) && nameFault(message.name)) look(`message/${message.id}`, message.name, 'Message name', at, { message });
+      else if (own !== undefined) look(`frame/${frame.id}`, own, 'Name of the frame in code', at);
       else if (message) {
         // The name of one of several frames is the message's with more after it, so the message is what has to change.
         const made = frameCodeName(realization, frame, message.name);

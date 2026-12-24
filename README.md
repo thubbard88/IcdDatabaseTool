@@ -28,7 +28,7 @@ Where two layers disagree, there is something to fix. **Checks** and **Timing** 
 7. **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project. **Prepare a release** takes you through it in four steps: what is released, what has been verified, who approved it, and a review. Then it saves the baseline and writes its files to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready. Every file names the same revision.
 8. **Requirements** and **Code.** Export requirement text, and C or C++ headers.
 
-To look around first, open an empty folder and press **Load the example project**.
+To look around first, open an empty folder and press **Load the example project**. **Load the example with redundant LRUs** opens a smaller one, in which three air data computers share one interface: **[docs/redundant-lrus.md](docs/redundant-lrus.md)** goes through it step by step.
 
 ![Checks: open problems, what each was compared with, and where to fix it](docs/screenshots/studio-review.png)
 
@@ -52,6 +52,7 @@ Then click the **ICD Workbench** icon in the activity bar on the left. Its side 
 The side bar is a tree: the screens, what you pinned and opened lately, the logical architecture (messages and their signals), the physical architecture (devices and buses) and the places to review the design. Clicking an item opens its record and opens it in the tree; the arrow closes it.
 
 - **Devices** open to their ports, then the bus each port is wired to, then the messages the device sends and receives there, then their signals. A port says which way it works, and what is missing about it: no hardware type, not in its LRU type, capabilities not defined, wiring problems. Ports wired to nothing are together under **Unconnected ports**. Messages a device handles that are on no bus are under **No bus**.
+- **Message definitions** and **Interfaces** are listed once the project has an interface, or a definition that several LRUs send. They open to their revisions, and these to the messages and LRUs that use them. Messages of one name then show who sends each.
 - **Buses** open to their messages, and these to the signals the bus carries; a discrete link shows its discretes. A bus with nothing on it says "empty".
 - **Pinned** and **Recent** are kept for each project, by where it is stored, in this workspace's storage on this computer. They are not part of the project's data and are never shown for another project. They refer to records by their permanent IDs, so a rename keeps them and a deleted record drops out. Right-click an item for **Pin** or **Unpin**; **Clear Recent** is on the Recent heading.
 - **Errors and warnings** from the checks show beside the items they are about, as words ("2 errors, 1 warning") and as a badge, and as a total on the view. The checks run a moment after the tree is shown, once for each saved revision. A finding that is about several records is counted once in the total. A finding you have accepted on Checks is not counted. **Show Findings** opens Checks, for a message on that message's findings.
@@ -67,7 +68,7 @@ The side bar shows what is stored: the project as last loaded or saved. Edits yo
 | Command | What it does |
 |---|---|
 | **ICD Workbench: Open** | Opens the workbench, or brings it forward |
-| **ICD Workbench: Find Object** | Finds a signal, message, device, bus, port, frame, discrete or requirement and opens it. See [Find anything](#find-anything) |
+| **ICD Workbench: Find Object** | Finds a signal, message, definition, interface, device, bus, port, frame, discrete or requirement and opens it. See [Find anything](#find-anything) |
 | **ICD Workbench: Choose Data Folder** | Picks the folder that holds the data, and opens it |
 | **ICD Workbench: Connect to Database** | Asks for a PostgreSQL database, the password and a project, and opens it |
 | **ICD Workbench: Copy Project** | Copies the project to an empty folder or to a database, with its history |

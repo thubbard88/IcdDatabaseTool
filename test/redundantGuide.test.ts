@@ -1,0 +1,82 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { designOf } from '../src/storage/migrate';
+import { named, stored } from '../src/storage/names';
+import { runChecks } from '../src/webview/lib/checks';
+import { instanceFindings } from '../src/webview/lib/instances/findings';
+import { toMessages } from '../src/webview/lib/instances/form';
+import { install, setValue, transmit, upgrade, wire } from '../src/webview/lib/instances/installations';
+import { editDefinition, editInterface, reviseFrom } from '../src/webview/lib/instances/revisions';
+import type { InstanceDesign } from '../src/webview/lib/instances/types';
+import { effective } from '../src/webview/lib/instances/values';
+import { recordsOf } from '../src/webview/lib/sharedRecords';
+import { redundantExample } from '../src/webview/model/sampleRedundant';
+import type { Project } from '../src/webview/model/types';
+import { done, giver } from './instances/fixtures';
+
+/** The steps of docs/redundant-lrus.md, on the example it starts from. What the guide says that the checks report is what they report. */
+
+const guide = readFileSync('docs/redundant-lrus.md', 'utf8').replace(/\s+/g, ' ');
+const start = (): InstanceDesign => {
+  const p = redundantExample();
+  const { roles: _roles, records: _records, ...rest } = designOf(stored(p)) as unknown as InstanceDesign & { roles?: unknown; records?: unknown };
+  return { ...rest, ...recordsOf(p) } as InstanceDesign;
+};
+const project = (d: InstanceDesign): Project => { const design = toMessages(d); return named({ ...stored(redundantExample()), ...design, committed: design, records: undefined } as Project); };
+const errors = (d: InstanceDesign) => [...instanceFindings(d), ...runChecks(project(d)).findings].filter((f) => f.level === 'Error' || f.level === 'Warning').map((f) => f.text);
+const idOf = (d: InstanceDesign, name: string) => d.devices.find((x) => x.name === name)!.id;
+const unsaid = (texts: string[]) => texts.filter((t) => !guide.includes(t));
+const ADCS = ['ADC-L', 'ADC-C', 'ADC-R'];
+const FCCS = ['FCC-1', 'FCC-2', 'FCC-3', 'FCC-4'];
+const rates = (d: InstanceDesign) => d.realizations.map((r) => effective(d, r, r.frames[0], 'rateHz').value);
+
+/** Revision 1.3 with twice the rate, and the interface that sends it. Nobody uses either yet. */
+function next(d: InstanceDesign, newId: ReturnType<typeof giver>) {
+  d = done(reviseFrom(d, 'ICD-DEF-0001-R1', '1.3', newId));
+  const definition = d.definitions[0].revisions[1].id;
+  d = done(editDefinition(d, definition, (c) => { c.encodings[0].frames[0].rateHz = 100; return c; }, newId));
+  d = done(reviseFrom(d, 'ICD-IFC-0001-R1', '1.3', newId));
+  const sends = d.interfaces[0].revisions[1].id;
+  d = done(editInterface(d, sends, (c) => { c.outputs[0].definition = definition; return c; }, newId));
+  return { d, definition, sends };
+}
+
+describe('the guide to redundant LRUs', () => {
+  it('a cut wire', () => {
+    const d = start();
+    const found = errors(done(wire(d, idOf(d, 'ADC-C'), 'P1', '')));
+    console.error(found);
+    expect(unsaid(found)).toEqual([]);
+  });
+  it('a fourth LRU', () => {
+    const newId = giver();
+    let d = start();
+    d = done(install(d, { name: 'ADC-S', title: 'Air data computer', typeId: 'ICD-LRU-0001', interfaceRevision: 'ICD-IFC-0001-R1', diagram: { x: 0, y: 0 } }, newId));
+    expect(unsaid(errors(d))).toEqual([]);
+    d = done(wire(d, idOf(d, 'ADC-S'), 'P1', 'ICD-BUS-0001'));
+    d = done(transmit(d, d.messages.at(-1)!.id, { bus: 'ICD-BUS-0001', port: 'P1' }, newId));
+    const clash = errors(d);
+    expect(clash.some((x) => x.includes('0x18F'))).toBe(true);
+    d = done(setValue(d, d.realizations.at(-1)!.frames[0].id, 'address', { address: '0x190' }));
+    expect(errors(d)).toEqual(['Published on CAN-A but no device subscribes.', '1 port have no connector pins yet.']);
+  });
+  it('the message for all, receivers first', () => {
+    const newId = giver();
+    const made = next(start(), newId);
+    let d = done(reviseFrom(made.d, 'ICD-IFC-0002-R1', '1.1', newId));
+    const reads = d.interfaces[1].revisions[1].id;
+    d = done(editInterface(d, reads, (c) => { for (const i of c.inputs) i.accepts.push(made.definition); return c; }, newId));
+    d = done(upgrade(d, FCCS.map((x) => idOf(d, x)), reads, newId));
+    expect(rates(d)).toEqual([50, 50, 50]);
+    d = done(upgrade(d, ADCS.map((x) => idOf(d, x)), made.sends, newId));
+    expect(rates(d)).toEqual([100, 100, 100]);
+    expect(errors(d)).toEqual([]);
+  });
+  it('the message for one', () => {
+    const newId = giver();
+    const { d, sends } = next(start(), newId);
+    const one = done(upgrade(d, [idOf(d, 'ADC-C')], sends, newId));
+    expect(rates(one)).toEqual([50, 100, 50]);
+    expect(unsaid(errors(one))).toEqual([]);
+  });
+});
