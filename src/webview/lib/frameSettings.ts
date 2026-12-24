@@ -125,7 +125,7 @@ export interface FrameEffect {
   estimated?: boolean;
   /** Bus load, when it changes. */
   load?: { before: string; after: string };
-  /** Signals that go over their latency limit because of the change, and those that no longer do. */
+  /** Signals that go over their end-to-end limit because of the change, and those that no longer do. */
   late: string[];
   cured: string[];
 }

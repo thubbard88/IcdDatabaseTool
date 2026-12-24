@@ -1,13 +1,13 @@
 import { useMemo, useState, type ReactNode, type RefObject } from 'react';
-import { limitedPaths, type AnalogDelay } from '../../lib/analogDelay';
+import { timedPaths, type AnalogDelay } from '../../lib/analogDelay';
 import { isAnalogDelay } from '../../lib/delayView';
-import type { ReceiverDelay } from '../../lib/endToEndDelay';
+import { worstFirst, type ReceiverDelay } from '../../lib/endToEndDelay';
 import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Connection, type RoutePath } from '../../lib/interfaces';
 import { portLabel, rateText } from '../../lib/ports';
 import { Go } from '../../lib/router';
 import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, receiversOn, roleOf, subscribersOf } from '../../lib/routing';
 import { analogOf, pathsOf } from '../../lib/shared';
-import { marginText } from '../../lib/timing';
+import { delayText, marginText } from '../../lib/timing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { channelTarget } from '../analog/AnalogDelayDetail';
@@ -107,20 +107,18 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
   );
 }
 
-/** Rate and latency on one path. Kept apart from connectivity: a late message is still delivered. */
+/** Rate and delay on one path. Kept apart from connectivity: a late message is still delivered. */
 function PathTiming({ project, path }: { project: Project; path: RoutePath }) {
   const on = project.realizations.filter((r) => path.realizationIds.includes(r.id));
   const rates = [...new Set(on.flatMap((r) => r.frames.map((f) => f.rateHz)))];
   const analog = on.some((r) => r.channels?.length);
   const mine = <T extends { receiver: string }>(paths: { realization: { id: string }; results: T[] }[]) => paths.filter((t) => path.realizationIds.includes(t.realization.id)).flatMap((t) => t.results.filter((r) => r.receiver === path.to.device));
-  const timed: (ReceiverDelay | AnalogDelay)[] = [...mine(pathsOf(project)), ...mine(limitedPaths(analogOf(project)))];
-  // An overloaded frame has no figure at all, which is worse than any figure.
-  const slack = (r: (typeof timed)[number]) => r.knownMarginMs ?? -Infinity;
-  const worst = timed.reduce<(typeof timed)[number] | undefined>((a, r) => (!a || slack(r) < slack(a) ? r : a), undefined);
-  const text = !worst ? 'no latency limit to compare with'
+  const timed: (ReceiverDelay | AnalogDelay)[] = [...mine(pathsOf(project)), ...mine(timedPaths(analogOf(project)))];
+  const worst = timed.reduce<(typeof timed)[number] | undefined>((a, r) => (!a || worstFirst(r, a) < 0 ? r : a), undefined);
+  const text = !worst ? 'no specified delay, so its delay is not worked out'
     : worst.status === 'overloaded' ? 'no limit can be put on the delay'
-      : worst.status === 'incomplete' && !worst.late ? `latency not complete: ${worst.missing.join(', ')}`
-        : `tightest latency margin ${marginText(worst)}`;
+      : worst.status === 'incomplete' && !worst.late ? `delay not complete: ${worst.missing.join(', ')}`
+        : worst.limitMs === undefined ? `slowest delay ${delayText(worst)}` : `tightest end-to-end margin ${marginText(worst)}`;
   return (
     <div className="secondary">
       {analog && !rates.length ? 'Carried as an analog signal' : `Sent at ${rates.length ? `${rates.join(', ')} Hz` : 'no rate'}`}; <span className={worst?.late ? 'error' : undefined}>{text}</span>.{' '}
@@ -146,7 +144,8 @@ function Subscription({ messageId, receiver }: { messageId: string; receiver: st
         ['Publisher', e.publishers.length ? list(e.publishers) : 'None chosen'],
         ['Subscriber', receiver],
         ['Required rate', need.rateHz ? `${need.rateHz} Hz` : 'None stated'],
-        ['Tightest latency limit', need.latencyMs !== undefined ? `${need.latencyMs} ms` : 'None stated'],
+        ['Shortest specified delay', need.latencyMs !== undefined ? `${need.latencyMs} ms` : 'None stated'],
+        ...(need.endToEndMs !== undefined ? [['Tightest end-to-end limit', `${need.endToEndMs} ms`] as [string, string]] : []),
         ['Paths', String(e.paths.length)],
       ]} />
 

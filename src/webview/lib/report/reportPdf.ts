@@ -13,7 +13,7 @@ const none = (values: string[]) => (values.length ? values.join(', ') : 'None');
 
 /** Fills that stay apart without colour: dark, white, middle and pale, each with its own letter. */
 const PARTS = [
-  { letter: 'S', label: TERMS.send.label, fill: '#1f4e79', ink: '#ffffff' },
+  { letter: 'S', label: TERMS.specified.label, fill: '#1f4e79', ink: '#ffffff' },
   { letter: 'B', label: 'Bus access + transmission', fill: '#ffffff', ink: '#000000' },
   { letter: 'C', label: 'Analog conversion + filters', fill: '#d8c48c', ink: '#000000' },
   { letter: 'R', label: TERMS.receive.label, fill: '#7fa8c9', ink: '#000000' },
@@ -21,11 +21,11 @@ const PARTS = [
 ] as const;
 
 /** The slowest value of each part, as far as it can be placed on an axis. */
-function lengths({ parts: { send, access, frame, conversion, receive, method }, status }: Figures): number[] {
-  const of = (p: Parts['send']) => ('none' in p ? 0 : p.worst);
-  if (conversion) return status === 'overloaded' ? [] : [of(send), 0, of(conversion), of(receive), of(method)];
+function lengths({ parts: { specified, access, frame, conversion, receive, method }, status }: Figures): number[] {
+  const of = (p: Parts['specified']) => ('none' in p ? 0 : p.worst);
+  if (conversion) return status === 'overloaded' ? [] : [of(specified), 0, of(conversion), of(receive), of(method)];
   // Past a wait without limit there is no place on the axis for the rest.
-  return 'none' in access ? [of(send)] : [of(send), of(access) + of(frame), 0, of(receive), of(method)];
+  return 'none' in access ? [of(specified)] : [of(specified), of(access) + of(frame), 0, of(receive), of(method)];
 }
 
 function facts(f: Flow, r: Report): void {
@@ -48,7 +48,7 @@ function facts(f: Flow, r: Report): void {
 function counts(f: Flow, r: Report): void {
   const t = r.tally;
   const items: [string, number, boolean][] = [
-    ['Unique signals', t.signals, false], ['Receiver paths', t.paths, false], ['Over the limit', t.over, t.over > 0], ['Incomplete', t.incomplete, false],
+    ['Unique signals', t.signals, false], ['Receiver paths', t.paths, false], ['Over the limit', t.over, t.over > 0], ['No limit set', t.unlimited, false], ['Sent too slowly', t.slow, t.slow > 0], ['Incomplete', t.incomplete, false],
     ['Overloaded', t.overloaded, t.overloaded > 0], ['Not modelled', r.subscriptions.uncovered, false],
   ];
   const w = WIDTH / items.length;
@@ -61,22 +61,22 @@ function counts(f: Flow, r: Report): void {
   if (t.overIncomplete) f.paragraph(`${t.overIncomplete} of the paths over the limit ${t.overIncomplete === 1 ? 'is' : 'are'} incomplete as well: the known part alone is over, and is counted in both.`, { size: 8, color: INK.soft });
 }
 
-const minimum = (m: { minMarginMs?: number }, t: { paths: number }) => (m.minMarginMs !== undefined ? signed(m.minMarginMs) : t.paths ? 'None finite' : 'No path');
+const minimum = (m: { minMarginMs?: number }, t: { paths: number; unlimited: number }) => (m.minMarginMs !== undefined ? signed(m.minMarginMs) : t.paths && t.paths === t.unlimited ? 'No limit' : t.paths ? 'None finite' : 'No path');
 
 function receiverTable(f: Flow, r: Report): void {
   f.heading('Receivers', { then: 80 });
-  f.paragraph('The margin is the latency limit minus the slowest modelled delay, in ms. Below zero is over the limit. The smallest finite margin of each receiver is shown with every path that has it.', { size: 8.5, color: INK.soft });
+  f.paragraph('The slowest delay and the margin are in ms. The margin is the end-to-end limit minus the slowest modelled delay, for signals that have a limit. Below zero is over the limit. Limiting paths have the smallest margin of the receiver, or the slowest delay where no signal has a limit.', { size: 8.5, color: INK.soft });
   if (!r.receivers.length) { f.paragraph('No receiver is in this report.'); return; }
   const c = !!r.comparison;
   f.table({
     columns: [
-      { title: 'Receiver', width: 14 }, { title: 'Bus', width: 13 }, { title: 'Reads at', width: 12 }, { title: 'Paths', width: 8, right: true }, { title: 'Over limit', width: 8, right: true },
+      { title: 'Receiver', width: 14 }, { title: 'Bus', width: 13 }, { title: 'Slowest delay', width: 10, right: true }, { title: 'Reads at', width: 12 }, { title: 'Paths', width: 8, right: true }, { title: 'Over limit', width: 8, right: true },
       { title: 'Incomplete', width: 13, right: true }, { title: 'Overloaded', width: 13, right: true }, { title: 'Not modelled', width: 12, right: true }, { title: 'Smallest margin', width: 12, right: true },
       ...(c ? [{ title: 'With candidate', width: 13, right: true }] : []), { title: 'Limiting paths', width: 14 },
     ],
     rows: r.receivers.map((x) => ({
       cells: [
-        { text: x.receiver, bold: true, ...(x.tally.paths ? { to: `receiver:${x.receiver}` } : {}) }, none(x.buses), x.readRate === 'Not configured' ? 'Not set' : x.readRate, String(x.tally.paths), String(x.tally.over), String(x.tally.incomplete), String(x.tally.overloaded), String(x.uncovered),
+        { text: x.receiver, bold: true, ...(x.tally.paths ? { to: `receiver:${x.receiver}` } : {}) }, none(x.buses), x.slowestMs === undefined ? 'None finite' : x.slowestMs.toFixed(2), x.readRate === 'Not configured' ? 'Not set' : x.readRate, String(x.tally.paths), String(x.tally.over), String(x.tally.incomplete), String(x.tally.overloaded), String(x.uncovered),
         { text: minimum(x, x.tally), bold: true, color: (x.minMarginMs ?? 0) < 0 ? INK.bad : INK.text },
         ...(c ? [{ text: x.candidate ? minimum(x.candidate, x.candidate.tally) : 'No path', bold: true, color: (x.candidate?.minMarginMs ?? 0) < 0 ? INK.bad : INK.text }] : []),
         x.limiting.length ? { text: keyList(x.limiting), to: x.limiting[0] } : 'None',
@@ -146,9 +146,9 @@ function detailRow(r: Row, explained: Map<string, string>): TableRow {
       [{ text: r.signal, bold: true }, small(r.signalId)],
       [{ text: `${r.publisher} to ${r.receiver}` }, { text: `${r.bus}, ${r.analog ? 'analog' : r.frame}` }, small(`${r.message}, ${r.messageId}`), small(r.frameId.startsWith(r.realizationId) ? r.frameId : `${r.realizationId}, ${r.frameId}`)],
       [sent(r), small(r.requiredHz === undefined ? 'none required' : `needs ${short(r.requiredHz)}`)],
-      delayOf(r, 'nominal'), delayOf(r, 'worst'), short(r.limitMs),
+      delayOf(r, 'nominal'), delayOf(r, 'worst'), r.limitMs === undefined ? 'None' : short(r.limitMs),
       { text: marginOf(r), bold: true, color: tone(r) },
-      [{ text: resultText(r) }, ...r.reasons.map((x) => small(x, INK.text))],
+      [{ text: resultText(r) }, ...(r.slow ? [small(r.slow, INK.bad)] : []), ...r.reasons.map((x) => small(x, INK.text))],
     ],
   };
 }
@@ -177,7 +177,7 @@ function details(f: Flow, r: Report): void {
 function omissions(f: Flow, r: Report): void {
   f.heading('Subscriptions not modelled', { then: 80, anchor: 'omissions' });
   const s = r.subscriptions;
-  f.paragraph(`${s.requested} requested = ${s.modelled} with a modelled path + ${s.uncovered} without. One subscription is one signal of a message at one receiving LRU. Nothing below has been shown to meet a latency limit.`, { size: 8.5, color: INK.soft });
+  f.paragraph(`${s.requested} requested = ${s.modelled} with a modelled path + ${s.uncovered} without. One subscription is one signal of a message at one receiving LRU. Nothing below has been shown to arrive in time.`, { size: 8.5, color: INK.soft });
   if (!r.omissions.length) f.paragraph(s.requested ? 'Every subscription in this report has a modelled path.' : 'No subscription is in the scope of this report.');
   else {
     f.table({
@@ -279,7 +279,7 @@ function explanation(f: Flow, e: Explanation, rows: Map<string, Row>): void {
   const { current: c } = e;
   // Only worth a second bar when the candidate changes this calculation.
   const next = e.candidate && JSON.stringify([e.candidate.parts, e.candidate.status]) !== JSON.stringify([c.parts, c.status]) ? e.candidate : undefined;
-  const limits = [...new Set(own.map((r) => r.limitMs))].sort((a, b) => a - b);
+  const limits = [...new Set(own.flatMap((r) => (r.limitMs === undefined ? [] : [r.limitMs])))].sort((a, b) => a - b);
   const rates = (x: Figures) => (x.frameHz === undefined ? 'Analog' : `${short(x.frameHz)} Hz`);
   const bars = [{ label: next ? `Current, ${rates(c)}` : rates(c), f: c }, ...(next ? [{ label: `Candidate, ${rates(next)}`, f: next }] : [])];
   // Paths from different publishers can be worked out alike. Each is named with its own frames.
@@ -288,7 +288,7 @@ function explanation(f: Flow, e: Explanation, rows: Map<string, Row>): void {
   f.paragraph(`Applies to ${keyList(e.rows)}: ${[...new Set(own.map((r) => r.signal))].join(', ')}.`, { to: e.rows[0], size: 8.5, color: INK.link });
   delayBars(f, bars, limits);
   const columns = [{ title: next ? 'Nominal, current' : 'Nominal', width: 13, right: true }, { title: next ? 'Slowest, current' : 'Slowest', width: 13, right: true }, ...(next ? [{ title: 'Nominal, candidate', width: 13, right: true }, { title: 'Slowest, candidate', width: 13, right: true }] : [])];
-  const processing = { cells: [{ text: 'Processing in either LRU', bold: true }, 'Not modelled', 'Not modelled', ...(next ? ['Not modelled', 'Not modelled'] : [])] };
+  const processing = { cells: [{ text: 'Processing in the receiver', bold: true }, 'Not modelled', 'Not modelled', ...(next ? ['Not modelled', 'Not modelled'] : [])] };
   const total = { cells: [{ text: 'Total', bold: true }, ...[c, ...(next ? [next] : [])].flatMap((x) => [{ text: delayOf(x, 'nominal'), bold: true }, { text: delayOf(x, 'worst'), bold: true }])] };
   const term = (label: string, key: DelayPart, how: string) => ({
     cells: [[{ text: label, bold: true }, small(how)], partText(c.parts[key], 'nominal'), partText(c.parts[key], 'worst'), ...(next ? [partText(next.parts[key], 'nominal'), partText(next.parts[key], 'worst')] : [])],
@@ -299,7 +299,7 @@ function explanation(f: Flow, e: Explanation, rows: Map<string, Row>): void {
   else f.table({
     columns: [{ title: 'Part, ms', width: next ? 52 : 74 }, ...columns],
     rows: [
-      term(TERMS.send.label, 'send', `Half a frame period, or a whole one. Period: ${both((x) => period(x.frameHz!))}`),
+      term(TERMS.specified.label, 'specified', both((x) => `Stated for the signal. The wait for the next transmission is inside it: the frame is sent every ${period(x.frameHz!)}`)),
       term(TERMS.access.label, 'access', both((x) => x.busBasis)),
       term(TERMS.frame.label, 'frame', e.transmission ?? ''),
       term(TERMS.receive.label, 'receive', both((x) => (x.receiverHz ? `Half a sample period, or a whole one. Period: ${period(x.receiverHz)}` : 'The receiver has no sampling rate, so this is unknown, not zero'))),
@@ -316,7 +316,10 @@ function explanation(f: Flow, e: Explanation, rows: Map<string, Row>): void {
     f.paragraph(c.busBasis, { size: 8.5, after: 2 });
     for (const [name, x] of [['', c], ...(next ? [['Candidate, ', next] as const] : [])] as const) if (x.analog!.schedules.length) f.paragraph(`${name}time each converter needs, of what it has: ${x.analog!.schedules.join(' ')}`.replace(/^./, (l) => l.toUpperCase()), { size: 8.5, after: 2 });
   }
+  for (const [name, x] of [['', c], ...(next ? [['Candidate: ', next] as const] : [])] as const) if (x.slow) f.paragraph(`${name}${x.slow}`, { size: 8.5, bold: true, color: INK.bad, after: 2 });
   if (c.reasons.length) f.paragraph(`Open: ${c.reasons.join('. ')}.`, { size: 8.5, bold: true, after: 2 });
+  const free = own.filter((r) => r.limitMs === undefined);
+  if (free.length) f.paragraph(`No end-to-end limit is set for ${keyList(free.map((r) => r.key))}.`, { size: 8.5, after: 1 });
   for (const l of limits) {
     const at = own.filter((r) => r.limitMs === l);
     const line = (x: Figures) => (x.marginMs !== undefined ? `${short(l)} − ${short(x.worstMs!)} = ${signed(x.marginMs)} ms` : x.knownMarginMs === undefined ? 'no finite margin' : `${short(l)} − ${short(x.knownWorstMs!)} = at most ${signed(x.knownMarginMs)} ms, incomplete`);
@@ -328,7 +331,7 @@ function explanation(f: Flow, e: Explanation, rows: Map<string, Row>): void {
 function engineering(f: Flow, r: Report): void {
   // Room for the introduction and the whole first explanation, which would otherwise leave this heading alone on a page.
   f.heading('Delay breakdown', { size: 16, then: r.explanations.length ? 410 : 40 });
-  f.paragraph(`${r.breakdown === 'every' ? 'Every path is explained.' : 'Limiting, over-limit and incomplete paths are explained.'} Paths worked out in exactly the same way share one explanation. Bars show the slowest modelled delay on one axis from zero, and a dashed line marks each latency limit on it.`, { size: 8.5, color: INK.soft });
+  f.paragraph(`${r.breakdown === 'every' ? 'Every path is explained.' : 'Limiting, over-limit, too slowly sent and incomplete paths are explained.'} Paths worked out in exactly the same way share one explanation. Bars show the slowest modelled delay on one axis from zero, and a dashed line marks each end-to-end limit on it.`, { size: 8.5, color: INK.soft });
   if (!r.explanations.length) { f.paragraph(r.rows.length ? 'No path needs explaining under this setting.' : 'There is no path to explain.'); return; }
   partLegend(f, r.explanations);
   const rows = new Map(r.rows.map((x) => [x.key, x]));
@@ -392,12 +395,12 @@ const candidateMinimum = (x: ReceiverSummary) => (x.candidate ? minimum(x.candid
 function basis(f: Flow, r: Report): void {
   f.heading('Calculation basis and limits', { then: 60 });
   for (const text of [
-    'Nominal = Tf / 2 + transmission + Tr / 2 + k × T. Slowest = Tf + bus access + transmission + Tr + k × T. Margin = latency limit − slowest. Tf is the frame period, Tr the sample period of the receiver, T the larger of the two, and k the delay coefficient of the sampling method, all in ms.',
+    'Slowest = D + wait for the bus + transmission + Tr + k × T. Nominal = D + transmission + Tr / 2 + k × T. Margin = end-to-end limit − slowest, where there is a limit. D is the specified delay: the longest time from a new value in the publisher until its message is in the output buffer. The wait for the next transmission is inside it, so a frame has to be sent at least every D ms. Tf is the frame period, Tr the sample period of the receiver, T the larger of the two, and k the delay coefficient of the sampling method, all in ms.',
     'Nominal figures assume a uniformly random phase between publisher and receiver, and a free bus. Their sum is an output of this model, not a measured average.',
     'Where the bus time is an estimate, a frame that repeats while another waits can make the real delay longer than the slowest figure here. An overloaded bus gives no finite delay and no finite margin.',
-    'Left out: sensor acquisition before a bus, processing inside either LRU, scheduler jitter and clock alignment. The delay is not the age of the data since it was measured.',
+    'Processing inside the publisher belongs to D. Left out: sensor acquisition before a bus, processing inside the receiver and clock alignment. The delay is not the age of the data since it was measured.',
     'Each LRU has one sampling setting, taken to be that of the task that uses the signal. Where none is chosen, zero-order hold is assumed and marked as the default.',
-    ...(r.rows.some((x) => x.analog) ? ['On an analog link the delay is the sum of the terms stated for each end: the update wait of an output, conversion, settling and filters, the wait for the next sample and for the software to read it, and reconstruction. T is then the longest period between samples on the path. The response of a transducer is counted here. Only a figure from a datasheet counts as a limit, so one that is measured or assumed makes the result an estimate.'] : []),
+    ...(r.rows.some((x) => x.analog) ? ['On an analog link the delay is the sum of the terms stated for each end: the specified delay, conversion, settling and filters, the wait for the next sample and for the software to read it, and reconstruction. T is then the longest period between samples on the path. The update wait of an output and the response of a transducer are inside the specified delay and are not added again. Only a figure from a datasheet counts as a limit, so one that is measured or assumed makes the result an estimate.'] : []),
     'Sampling error in signal units is a separate matter and is not in this report. Figures are compared before rounding.',
   ]) f.paragraph(text, { size: 8.5 });
 }

@@ -1,15 +1,15 @@
 import type { Bus, Frame, Message, Project, Realization, Signal } from '../model/types';
 import { busBounds, type BusBound } from './busBound';
 import { frameBits } from './busLoad';
-import { receiverDelay, spare, type Outcome, type ReceiverDelay } from './endToEndDelay';
+import { against, hasDelay, receiverDelay, spare, tooSlow, type Outcome, type ReceiverDelay } from './endToEndDelay';
 import { frameName, frameSignals } from './frames';
 import { carriesFrames, delayRule, notAssessed, sendMs, valueOf, wireParts, withBusTypes, type WirePart } from './protocols';
 import { busByName, messageById, realizationsOn, receiversOn, sendingBuses, signalById } from './routing';
 
 /**
- * Age of a signal at its receivers.
- * The transmit wait is one full period of the frame that carries it. Time on
- * the bus is a verified bound where the priority of every frame is known (see
+ * Delay of a signal to its receivers. It starts with the delay specified for
+ * the publisher, which covers the wait for the next transmission. Time on the
+ * bus is a verified bound where the priority of every frame is known (see
  * busBound.ts). Otherwise it is an estimate: this frame plus every other frame
  * on the bus going first once, which a frame that recurs while this one waits
  * can exceed. What each receiver adds is worked out in endToEndDelay.ts. The
@@ -24,7 +24,14 @@ export interface TimingPath extends Outcome {
   bus: Bus;
   frame: Frame;
   receivers: string[];
-  waitMs: number;
+  /** Period of the frame that carries it. */
+  periodMs: number;
+  /** Specified delay of the publisher. Absent when the signal states none. */
+  specifiedMs?: number;
+  /** The frame is not sent often enough for the specified delay. */
+  slow: boolean;
+  /** Nothing else is sent on the bus. */
+  alone: boolean;
   /** Total bus transfer: other frames ahead plus this one. A bound when `bound` is one, an estimate when it is unknown, absent when overloaded. */
   busMs?: number;
   bound: BusBound;
@@ -32,7 +39,6 @@ export interface TimingPath extends Outcome {
   frameBits: number;
   /** The bits of the frame by the rate they are sent at. */
   wire: WirePart[];
-  limitMs: number;
   /** One result for each receiver. */
   results: ReceiverDelay[];
   /** The receiver with the longest known delay: the one that decides the path. */
@@ -53,8 +59,8 @@ function canEstimate(bus: Bus): boolean {
   return kind !== undefined && kind !== 'schedule';
 }
 
-/** How the time of a frame is worked out: "1000 × 135 bits / 500000 bit/s", with a term for each rate. */
-export const transmissionText = (t: Pick<TimingPath, 'wire'>) => t.wire.map((w) => `1000 × ${w.bits} bits / ${w.bitRate} bit/s`).join(' + ');
+/** How the time of a frame is worked out: "500 bytes × 10 bits / 500000 bit/s", or "135 bits / 500000 bit/s", with a term for each rate. */
+export const transmissionText = (t: Pick<TimingPath, 'wire'>) => t.wire.map((w) => `${w.each ? `${w.each.bytes} ${w.each.bytes === 1 ? 'byte' : 'bytes'} × ${w.each.bits} bits` : `${w.bits} bits`} / ${w.bitRate} bit/s`).join(' + ');
 
 /** Time every frame of a bus takes once, for a first guess at the wait. NaN where that says nothing about it. */
 export const estimateMs = (p: Project, bus: Bus): number => (canEstimate(bus) ? busCycleMs(p, bus) : NaN);
@@ -70,13 +76,12 @@ export function untimedReason(p: Project, bus: Bus, f: Frame, bounds = canEstima
 type Parts = Omit<TimingPath, keyof Outcome | 'results' | 'governing'>;
 
 function withResults(p: Project, parts: Parts): TimingPath {
-  const path: TimingPath = { ...parts, results: [], status: 'incomplete', byEstimate: parts.bound.status === 'unknown', late: false };
+  const path: TimingPath = { ...parts, results: [], status: 'incomplete', byEstimate: parts.bound.status === 'unknown', late: false, limitMs: parts.signal.endToEndMs };
   path.results = parts.receivers.map((d) => receiverDelay(p, path, d));
   path.governing = path.results.reduce<ReceiverDelay | undefined>((a, b) => (a && (a.knownMs?.worst ?? 0) >= (b.knownMs?.worst ?? 0) ? a : b), undefined);
   if (path.busMs === undefined) return Object.assign(path, { status: 'overloaded', late: true });
   // With no receiver there is no end-to-end delay, only the part up to the bus.
-  path.knownMarginMs = path.governing ? path.governing.knownMarginMs : spare(parts.limitMs, parts.waitMs + path.busMs);
-  path.late = path.knownMarginMs! < 0;
+  Object.assign(path, against(path.limitMs, path.governing ? path.governing.knownMs!.worst : (parts.specifiedMs ?? 0) + path.busMs, false));
   // One receiver with a missing input leaves the path open, because that receiver may be the slowest.
   if (path.governing && path.results.every((r) => r.status !== 'incomplete')) {
     path.status = path.governing.status;
@@ -91,7 +96,7 @@ export function timingPaths(p: Project): TimingPath[] {
 
 function pathsIn(p: Project): TimingPath[] {
   const out: TimingPath[] = [];
-  const busOf = new Map<string, { bounds: Map<string, BusBound>; estimateMs: number }>();
+  const busOf = new Map<string, { bounds: Map<string, BusBound>; estimateMs: number; alone: boolean }>();
   for (const realization of p.realizations) {
     if (realization.example) continue;
     const bus = busByName(p, realization.bus);
@@ -100,7 +105,7 @@ function pathsIn(p: Project): TimingPath[] {
     const receivers = receiversOn(p, message, bus.name);
     if (!receivers.length && !sendingBuses(p, message.id).includes(bus.name)) continue;
     let onBus = busOf.get(bus.name);
-    if (!onBus) busOf.set(bus.name, (onBus = { bounds: busBounds(p, bus), estimateMs: busCycleMs(p, bus) }));
+    if (!onBus) busOf.set(bus.name, (onBus = { bounds: busBounds(p, bus), estimateMs: busCycleMs(p, bus), alone: realizationsOn(p, bus.name).flatMap((r) => r.frames).length < 2 }));
     const { bounds, estimateMs } = onBus;
     const group: TimingPath[] = [];
     for (const frame of realization.frames) {
@@ -110,24 +115,27 @@ function pathsIn(p: Project): TimingPath[] {
       const busMs = bound.status === 'bounded' ? bound.ms : bound.status === 'unknown' ? estimateMs : undefined;
       for (const id of frameSignals(p, realization, frame).signalIds) {
         const signal = signalById(p, id);
-        if (!signal || signal.latencyMs === undefined) continue;
+        if (!signal || !hasDelay(signal)) continue;
         group.push(withResults(p, {
           signal, message, realization, bus, frame, receivers, busMs, bound,
-          waitMs: 1000 / frame.rateHz,
+          periodMs: 1000 / frame.rateHz,
+          specifiedMs: signal.latencyMs,
+          slow: tooSlow(signal.latencyMs, frame.rateHz),
+          alone: onBus.alone,
           frameBits: frameBits(bus, frame),
           frameMs: sendMs(bus, [frame]),
           wire: valueOf(wireParts(bus, frame)) ?? [],
-          limitMs: signal.latencyMs,
         }));
       }
     }
-    // Tightest limits first; the sort is stable, so signal order is kept within a limit.
-    out.push(...group.sort((a, b) => a.limitMs - b.limitMs));
+    // Tightest limits first, then the shortest specified delays; the sort is stable, so signal order is kept within them.
+    const last = (ms: number | undefined) => ms ?? Number.MAX_VALUE;
+    out.push(...group.sort((a, b) => last(a.limitMs) - last(b.limitMs) || last(a.specifiedMs) - last(b.specifiedMs)));
   }
   return out;
 }
 
-/** Signals with a latency limit that reach a bus but cannot be timed, with the input that is missing. */
+/** Signals with a specified delay or an end-to-end limit that reach a bus but cannot be timed, with the input that is missing. */
 export function untimed(p: Project): { signal: Signal; realization: Realization; reason: string; frame: Frame }[] {
   return withBusTypes(p.busTypes, () => untimedIn(p));
 }
@@ -142,21 +150,10 @@ function untimedIn(p: Project): { signal: Signal; realization: Realization; reas
       if (!reason) return [];
       return frameSignals(p, realization, f).signalIds.flatMap((id) => {
         const signal = signalById(p, id);
-        return signal?.latencyMs === undefined ? [] : [{ signal, realization, frame: f, reason }];
+        return !signal || !hasDelay(signal) ? [] : [{ signal, realization, frame: f, reason }];
       });
     });
   });
-}
-
-/**
- * The time on the bus alone against the limit. A partial comparison: it leaves
- * out the transmit wait and everything at the receiver, so it shows nothing
- * about the end-to-end delay.
- */
-export function busOnly(path: TimingPath): Outcome {
-  if (path.busMs === undefined) return { status: 'overloaded', byEstimate: false, late: true };
-  const marginMs = spare(path.limitMs, path.busMs);
-  return { status: path.byEstimate ? 'estimated' : 'bounded', byEstimate: path.byEstimate, marginMs, knownMarginMs: marginMs, late: marginMs < 0 };
 }
 
 /** "+18.7 ms" or "−1.3 ms" */
@@ -171,7 +168,8 @@ const size = (ms: number) => {
 
 /** The margin in words. Never a bare positive figure unless it is proven. */
 export function marginText(o: Outcome): string {
-  if (o.status === 'overloaded') return 'No finite margin';
+  if (o.status === 'overloaded') return o.limitMs === undefined ? 'No finite delay' : 'No finite margin';
+  if (o.limitMs === undefined) return 'No limit set';
   const known = o.knownMarginMs!;
   if (o.status === 'incomplete') return o.late ? `At least ${size(known)} over${o.byEstimate ? ', by estimate' : ''}` : 'Incomplete';
   const by = o.byEstimate ? ' by estimate' : '';
@@ -179,7 +177,32 @@ export function marginText(o: Outcome): string {
   return `${known < 0 ? '−' : '+'}${size(known)}${known < 0 ? `, over${by}` : by && `,${by}`}`;
 }
 
-/** Green only for a proven pass. */
-export const outcomeTone = (o: Outcome): 'ok' | 'warn' | 'error' => (o.late ? 'error' : o.status === 'bounded' ? 'ok' : 'warn');
+/** The slowest delay in words: "At least 24.3 ms" while a part is missing. */
+export function delayText(o: Outcome): string {
+  if (o.knownDelayMs === undefined) return 'No finite delay';
+  return `${o.status === 'incomplete' ? 'At least ' : ''}${size(o.knownDelayMs)}${o.byEstimate ? ', by estimate' : ''}`;
+}
+
+/** The margin where there is an end-to-end limit, or else the delay itself. */
+export const outcomeText = (o: Outcome) => (o.limitMs === undefined ? delayText(o) : `margin ${marginText(o)}`);
+
+/** Green only for a proven pass, and no colour for a delay that nothing judges. */
+export const outcomeTone = (o: Outcome): 'ok' | 'warn' | 'error' | undefined =>
+  (o.late ? 'error' : o.status === 'incomplete' ? 'warn' : o.limitMs === undefined ? undefined : o.status === 'bounded' ? 'ok' : 'warn');
+
+/**
+ * The slowest of some rates at which the frame meets the specified delay and
+ * the end-to-end limit, with the bus as busy as it is. Sending more often
+ * shortens the end-to-end delay only through a sampling method that waits for
+ * later samples. Undefined when none of them does both.
+ */
+export function rateFor(t: TimingPath, rates: number[]): number | undefined {
+  const inTime = (hz: number) => t.results.every((r) => {
+    if (r.limitMs === undefined || !r.knownMs) return r.limitMs === undefined;
+    const k = r.sampling.choice.method?.delay.worst ?? 0;
+    return spare(r.limitMs, r.knownMs.worst - (r.sampling.methodMs?.worst ?? 0) + k * Math.max(1000 / hz, r.sampling.sampleMs?.worst ?? 0)) >= 0;
+  });
+  return rates.find((hz) => !tooSlow(t.specifiedMs, hz) && inTime(hz));
+}
 
 export const STATUS_LABEL = { bounded: 'Bounded', estimated: 'Estimated', overloaded: 'Overloaded', incomplete: 'Incomplete' } as const;

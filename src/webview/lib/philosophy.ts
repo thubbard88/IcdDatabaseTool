@@ -2,7 +2,7 @@ import type { ScreenId } from './checks';
 import type { Project, Signal } from '../model/types';
 import { plural } from './routing';
 import { signalTrace } from './signalCatalogue';
-import { marginText, outcomeTone } from './timing';
+import { outcomeText, outcomeTone } from './timing';
 
 /** What each layer of the workbench means. The words are the project's own definitions, kept in one place. */
 
@@ -82,7 +82,8 @@ export function linesFor(p: Project, signalId: string): Record<Layer['id'], Laye
   const must = [
     s.range && `range ${s.range}${s.unit ? ` ${s.unit}` : ''}`,
     s.onChange ? 'sent on every change' : s.rateHz && `updated at least ${s.rateHz} times a second`,
-    s.latencyMs && `used within ${s.latencyMs} ms`,
+    s.latencyMs && `ready to send within ${s.latencyMs} ms`,
+    s.endToEndMs && `used within ${s.endToEndMs} ms`,
   ].filter((x): x is string => !!x);
   const real = trace.implementations.filter((i) => !i.realization.example);
   const uses = trace.software;
@@ -91,7 +92,7 @@ export function linesFor(p: Project, signalId: string): Record<Layer['id'], Laye
   return {
     logical: must.length ? must.map((text) => ({ text: text[0].toUpperCase() + text.slice(1) })) : missing('Nothing is stated yet beyond its name.'),
     physical: real.length ? real.map((i) => ({
-      text: [`${i.bus.name}: ${i.sentHz !== undefined ? `${i.channel ? 'converted' : 'sent'} ${i.sentHz} times a second` : !i.channel ? 'no frame carries it' : i.continuous ? 'sent continuously' : 'its rate is not stated'}`, i.where, i.timing && marginText(i.timing)].filter(Boolean).join(' · '),
+      text: [`${i.bus.name}: ${i.sentHz !== undefined ? `${i.channel ? 'converted' : 'sent'} ${i.sentHz} times a second` : !i.channel ? 'no frame carries it' : i.continuous ? 'sent continuously' : 'its rate is not stated'}`, i.where, i.timing && outcomeText(i.timing)].filter(Boolean).join(' · '),
       tone: i.sentHz === undefined && !i.continuous ? 'warn' : i.rateOk === false ? 'error' : i.timing && outcomeTone(i.timing),
     })) : missing('Not on any bus yet.'),
     requirements: required.length

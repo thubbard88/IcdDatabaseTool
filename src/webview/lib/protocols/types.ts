@@ -79,6 +79,8 @@ export interface Defaults {
 export interface WirePart {
   what: string;
   bits: number;
+  /** Where the bits are so many for each payload byte and nothing else: how they come about. */
+  each?: { bytes: number; bits: number };
   /** Missing when the bus has no bit rate. */
   bitRate?: number;
 }

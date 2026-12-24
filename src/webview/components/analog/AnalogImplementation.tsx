@@ -3,7 +3,8 @@ import { conversionOf, endKind, unitOf } from '../../lib/analog';
 import { digits } from '../../lib/analogChecks';
 import { Go } from '../../lib/router';
 import type { Implementation } from '../../lib/signalCatalogue';
-import { marginText, outcomeTone } from '../../lib/timing';
+import { hasDelay } from '../../lib/endToEndDelay';
+import { DelayOutcome } from '../timing/Status';
 import { KeyValue } from '../ui';
 
 /** One analog channel of a signal, on the signal's own page. */
@@ -45,7 +46,7 @@ export function AnalogImplementation({ impl, channel: c, signal }: { impl: Imple
           ['Scaling', x ? `${digits(x.elecLow)} ${unitOf(c)} = ${digits(x.engLow)}${unit}, ${digits(x.elecHigh)} ${unitOf(c)} = ${digits(x.engHigh)}${unit}` : undefined],
         ]} />
         <KeyValue rows={[
-          ['Worst-case latency', t ? <span className={outcomeTone(t)}>{marginText(t)}</span> : signal.latencyMs === undefined ? 'No limit set' : 'Not checked'],
+          ['Slowest delay', t ? <DelayOutcome outcome={t} /> : hasDelay(signal) ? 'Not checked' : 'No specified delay'],
         ]} />
       </div>
     </article>

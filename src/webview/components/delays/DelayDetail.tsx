@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { isAnalogDelay, type DelayRow } from '../../lib/delayView';
-import { marginSteps, TERMS, type DelayPart } from '../../lib/delayModel';
+import { delaySteps, rateStep, TERMS, type DelayPart } from '../../lib/delayModel';
 import { Go, type Target } from '../../lib/router';
 import { methodLabel } from '../../lib/sampling';
 import { marginText, outcomeTone } from '../../lib/timing';
@@ -9,7 +9,7 @@ import { AnalogDelayDetail } from '../analog/AnalogDelayDetail';
 import { ErrorCell, NotConfigured, Pair } from '../DelayTable';
 import { Status } from '../timing/Status';
 
-const PARTS: DelayPart[] = ['send', 'access', 'frame', 'receive', 'method'];
+const PARTS: DelayPart[] = ['specified', 'access', 'frame', 'receive', 'method'];
 const ms1 = (n: number) => n.toFixed(1) + ' ms';
 
 /** Everything the model has to say about one path. Mounted only while its row is open. */
@@ -33,18 +33,19 @@ export function DelayDetail({ row, review }: { row: DelayRow; review?: Target })
         {PARTS.map((part) => <Fact key={part} label={TERMS[part].label}><Pair row={r} part={part} /></Fact>)}
         <Fact label="Nominal modelled delay"><span className="mono">{total('nominal', r.nominalMs)}</span></Fact>
         <Fact label="Slowest modelled delay"><span className="mono">{total('worst', r.worstMs)}</span></Fact>
-        <Fact label="Latency limit"><span className="mono">{r.limitMs} ms</span></Fact>
-        <Fact label={TERMS.margin.label}><span className={`mono ${outcomeTone(r)}`}>{marginText(r)}</span></Fact>
+        <Fact label="End-to-end limit">{r.limitMs === undefined ? <span className="muted">Not set</span> : <span className="mono">{r.limitMs} ms</span>}</Fact>
+        {r.limitMs !== undefined && <Fact label={TERMS.margin.label}><span className={`mono ${outcomeTone(r)}`}>{marginText(r)}</span></Fact>}
       </Facts>
       <Facts title="Basis">
         <Fact label="Status"><Status outcome={r} /></Fact>
+        {rateStep(r.path).map(([label, text]) => <Fact key={label} label={label}><span className={r.path.slow ? 'error' : undefined}>{text}.</span></Fact>)}
         <Fact label="Time on the bus">{bound.status === 'bounded' ? 'A proven bound: the priority of every frame on the bus is known.' : `${bound.status === 'unknown' ? 'An estimate' : 'No limit'}. ${bound.reason}`}</Fact>
         {r.missing.length > 0 && <Fact label="Missing"><span className="warn">{r.missing.join('. ')}.</span></Fact>}
         <Fact label={TERMS.nominalError.label}><ErrorCell row={r} which="nominal" /></Fact>
         <Fact label={TERMS.worstError.label}><ErrorCell row={r} which="worst" /></Fact>
       </Facts>
       <Facts title="Worked calculation">
-        {marginSteps(r).map(([label, text]) => <Fact key={label} label={label}>{text}</Fact>)}
+        {delaySteps(r).map(([label, text]) => <Fact key={label} label={label}>{text}</Fact>)}
       </Facts>
       <p><Go to="timing" param={row.signal.id} target={{ ...refOf(r), ...review }}>Compare changes to this path</Go></p>
     </div>

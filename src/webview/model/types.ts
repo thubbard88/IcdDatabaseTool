@@ -35,7 +35,10 @@ export interface Signal {
   max?: number;
   rateHz?: number;
   onChange?: boolean;
+  /** Specified delay of the publishing LRU: longest time from a new value existing in it until its message is in the output buffer. */
   latencyMs?: number;
+  /** End-to-end limit: longest acceptable time from the publisher having a new value to a receiving LRU using it. */
+  endToEndMs?: number;
   /** Largest allowed error at the receiver, plus or minus, in the signal's unit. */
   accuracy?: number;
   bandwidthHz?: number;

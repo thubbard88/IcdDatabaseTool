@@ -88,7 +88,8 @@ function Facts({ realization, layout, frame, item, signal: s, missing }: { reali
   }
   rows.push(['Actual rate', `${frame.rateHz} Hz`]);
   if (s) {
-    rows.push(['Latency limit', s.latencyMs !== undefined ? `${s.latencyMs} ms` : undefined]);
+    rows.push(['Specified delay', s.latencyMs !== undefined ? `${s.latencyMs} ms` : undefined]);
+    if (s.endToEndMs !== undefined) rows.push(['End-to-end limit', `${s.endToEndMs} ms`]);
     rows.push(['Valid when', s.validWhen], ['Used when invalid or lost', s.valueOnLoss]);
   }
   const slow = s?.rateHz !== undefined && !s.onChange && frame.rateHz < s.rateHz;

@@ -19,6 +19,7 @@ export const channelTarget = (r: Pick<AnalogDelay, 'item' | 'receiver'>): Target
 export function AnalogTerms({ result: r, onField }: { result: AnalogDelay; onField?: (ref: string) => void }) {
   /** Opens the field of a missing term: in place on Analog I/O, by a link from anywhere else. The sampling of an LRU is set on Devices. */
   const gap = (t: DelayTerm) => {
+    if (t.key === 'specified') return <Go to="signals" param={r.channel.signalId} className="warn">Not set</Go>;
     const at = delayField(r.channel, t.end, t.device, t.key);
     if (!at) return <Go to="devices" param={t.device} className="warn">Not stated</Go>;
     const ref = fieldRef(at.side, at.key);
@@ -48,7 +49,8 @@ export function AnalogTerms({ result: r, onField }: { result: AnalogDelay; onFie
         </table>
       </div>
       <ul className="an-notes">
-        <li>{r.limitMs === undefined ? 'The signal has no latency limit, so there is no margin.' : <>Limit {r.limitMs} ms. Margin <span className={outcomeTone(r)}>{marginText(r)}</span>.</>}</li>
+        <li>{r.limitMs === undefined ? 'The signal has no end-to-end limit, so there is no margin.' : <>End-to-end limit {r.limitMs} ms. Margin <span className={outcomeTone(r)}>{marginText(r)}</span>.</>}</li>
+        {r.slow && <li className="error">{r.slow}</li>}
         {r.schedules.map((s) => <li key={s.end}>{s.device} schedule: {s.text}. {s.over ? <span className="error">It cannot keep up, so no limit can be put on the delay.</span> : s.missing.length ? <span className="warn">Not stated: {s.missing.join(', ')}.</span> : 'It fits.'}</li>)}
         {r.estimates.length > 0 && <li className="warn">Not proven, because these are not datasheet limits: {r.estimates.join(', ')}.</li>}
         <li>{r.error ? <>Sampling error estimate: {small(r.error.nominal)} nominal, {small(r.error.worst)} worst{r.error.unit ? ` ${r.error.unit}` : ''}, at a sample spacing of {small(r.spacingMs!)} ms.</> : <>Sampling error is not available. {r.errorProblem}</>}</li>

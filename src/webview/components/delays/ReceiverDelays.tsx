@@ -30,7 +30,7 @@ const GROUPS: { value: GroupKey; label: string }[] = [
 ];
 
 const STATUSES: { value: StatusFilter; label: string }[] = [
-  { value: 'all', label: 'All' }, { value: 'late', label: 'Late' }, { value: 'overloaded', label: 'Overloaded' }, { value: 'incomplete', label: 'Incomplete' }, { value: 'within', label: 'Within limit' },
+  { value: 'all', label: 'All' }, { value: 'late', label: 'Late' }, { value: 'overloaded', label: 'Overloaded' }, { value: 'incomplete', label: 'Incomplete' }, { value: 'within', label: 'Within limit' }, { value: 'nolimit', label: 'No limit' },
 ];
 
 interface Column {
@@ -76,7 +76,7 @@ export function ReceiverDelays({ delays, analog }: { delays: ReceiverDelay[]; an
   return (
     <Panel title="End-to-end delay by receiver" note={rows.length ? note : undefined}>
       {rows.length === 0 ? (
-        <p className="muted">No timing paths configured. A path needs a signal with a latency limit, in a frame with a rate, on a bus with a bit rate that an LRU receives. Set <Go to="signals" target={review}>latency limits</Go> or check <Go to="routing" target={review}>Routing</Go>.</p>
+        <p className="muted">No timing paths configured. A path needs a signal with a specified delay, in a frame with a rate, on a bus with a bit rate that an LRU receives. Set <Go to="signals" target={review}>specified delays</Go> or check <Go to="routing" target={review}>Routing</Go>.</p>
       ) : (
         <div ref={root} className="dl" onClickCapture={notePlace}>
           <CatalogueToolbar
@@ -90,7 +90,7 @@ export function ReceiverDelays({ delays, analog }: { delays: ReceiverDelay[]; an
             <button type="button" className="btn" disabled={group === 'none' || allOpen} aria-label="Expand all groups" onClick={() => change((v) => setGroups(v, keys, true))}>Expand all</button>
             <button type="button" className="btn" disabled={group === 'none' || noneOpen} aria-label="Collapse all groups" onClick={() => change((v) => setGroups(v, keys, false))}>Collapse all</button>
             <button type="button" className="btn" disabled={!isFiltered(view)} onClick={() => change(clearFilters)}>Clear filters</button>
-            <span className="secondary">Always the full path from publisher to receiver, at its slowest. Limit minus delay is the margin.</span>
+            <span className="secondary">From a new value at the publisher to its use at the receiver, at its slowest. Where the signal has an end-to-end limit, limit minus delay is the margin.</span>
           </div>
           <Definitions id={id} />
           <div className="scroll-x" tabIndex={0} role="region" aria-label="Delay by receiver">
@@ -153,8 +153,8 @@ const Row = memo(function Row({ row, showReceiver, open, review, onToggle }: { r
         <td className="dl-more">{row.bus}</td>
         {showReceiver && <td><Go to="devices" param={row.receiver} target={review}>{row.receiver}</Go></td>}
         <td className="num dl-more">{none ? <span className="error">No limit</span> : row.delayMs === undefined ? `at least ${row.knownDelayMs!.toFixed(2)}` : row.delayMs.toFixed(2)}</td>
-        <td className="num dl-more">{row.limitMs.toFixed(2)}</td>
-        <td className="num"><span className={tone}>{row.marginMs === undefined ? marginText(row.detail) : signedFigure(row.marginMs)}</span></td>
+        <td className="num dl-more">{row.limitMs === undefined ? <span className="muted">Not set</span> : row.limitMs.toFixed(2)}</td>
+        <td className="num">{row.limitMs === undefined ? <span className="muted">—</span> : <span className={tone}>{row.marginMs === undefined ? marginText(row.detail) : signedFigure(row.marginMs)}</span>}</td>
         <td><span className={tone}>{verdict(row)}</span><div className="muted dl-basis">{basis(row)}</div></td>
       </tr>
       {open && <tr id={id} data-place={`${row.key}|detail`}><td colSpan={showReceiver ? COLUMNS.length : COLUMNS.length - 1} className="dl-open"><DelayDetail row={row} review={review} /></td></tr>}

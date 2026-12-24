@@ -1,7 +1,7 @@
 import type { AnalogEnd, AnalogReceiverEnd, AnalogSourceEnd, Basis, Project } from '../model/types';
 import { analogItems, attenuation, codesOf, compliance, conversionOf, converterProblem, endKind, loading, noiseFreeStep, readings, scalingLine, termSize, unitOf, validSpan, type AnalogItem } from './analog';
 import { errorBudget } from './analogBudget';
-import { analogPaths, type AnalogDelay } from './analogDelay';
+import { analogPaths, timedPaths, type AnalogDelay } from './analogDelay';
 import { channelsOf } from './analogPolicy';
 import type { Finding, FindingTarget, Unassessed } from './checks';
 import { contactIds } from './connectorFace';
@@ -15,7 +15,7 @@ export interface AnalogReport {
   findings: Finding[];
   unassessed: Unassessed[];
   passing: string[];
-  /** Paths held against a latency limit, and whether all of them are proven to meet it. */
+  /** Paths held against an end-to-end limit, and whether all of them are proven to meet it. */
   timed: number;
   proven: boolean;
 }
@@ -24,6 +24,7 @@ export interface AnalogReport {
 export const digits = (n: number) => String(Number(n.toPrecision(4))).replace('-', '−');
 
 const RULES = {
+  'specified-delay': 'Every analog source is updated often enough for the specified delay of its signal',
   'analog-shape': 'Every analog link has one channel for each signal and no frames',
   'analog-type': 'Every signal on an analog link is a number',
   'analog-ends': 'Every analog channel joins the publisher to subscribers on its link',
@@ -95,12 +96,19 @@ export function analogChecks(p: Project): AnalogReport {
   for (const x of analogItems(p)) channelChecks(p, x, judge, (text) => unassessed.push({ item: `${x.signal?.name ?? x.channel.signalId} on ${x.bus.name}`, text, where: 'analog', param: x.channel.id }));
 
   // Delay, worded as for paths on a bus.
-  const limited = analogPaths(p).filter((x) => x.limitMs !== undefined);
+  const timed = timedPaths(analogPaths(p));
+  const limited = timed.filter((x) => x.limitMs !== undefined);
   let proven = true;
-  for (const path of limited) {
+  for (const path of timed) {
     const item = `${path.signal.name} on ${path.bus.name}`;
     const note = (text: string) => unassessed.push({ item, text, where: 'analog', param: path.channel.id });
-    if (path.status !== 'bounded' || path.late) proven = false;
+    if (path.limitMs !== undefined && (path.status !== 'bounded' || path.late)) proven = false;
+    const { source } = path.channel;
+    const pace = source.kind === 'converter' ? source.updateRateHz : source.responseMs;
+    if (path.signal.latencyMs !== undefined) {
+      judge('specified-delay', path.channel.id, pace === undefined ? null : path.slow ? { item, level: 'Error', text: path.slow, devices: [source.device], targets: [toChannel(p, path)] } : undefined);
+      if (pace === undefined) note(`The ${source.kind === 'converter' ? 'update rate' : 'response'} of ${source.device} is not stated, so it is not checked against the specified delay of ${path.signal.latencyMs} ms.`);
+    }
     const late = path.results.filter((r) => r.late && r.status !== 'overloaded');
     if (late.length) {
       const over = Math.max(...late.map((r) => -r.knownMarginMs!));
@@ -109,12 +117,12 @@ export function analogChecks(p: Project): AnalogReport {
         item, level: 'Error', devices: late.map((r) => r.receiver), targets: late.map((r) => toChannel(p, path, r.receiver)),
         actual: `${over.toFixed(1)} ms over${open ? ' or more' : ''}`, expected: `${path.limitMs} ms`,
         evidence: late.map((r) => `${r.receiver} ${digits(r.knownMs!.worst)} ms of ${r.limitMs} ms ${r.status}`).join(' | '),
-        text: `1 signal can arrive ${over.toFixed(1)} ms past its ${path.limitMs} ms limit${late.some((r) => r.byEstimate) ? ', by estimate' : ''}.${open ? ' Some figures are not stated and can only add to this.' : ''}`,
+        text: `1 signal can arrive ${over.toFixed(1)} ms past its ${path.limitMs} ms end-to-end limit${late.some((r) => r.byEstimate) ? ', by estimate' : ''}.${open ? ' Some figures are not stated and can only add to this.' : ''}`,
       });
     }
-    if (!path.results.length) note('It reaches no receiver on this link, so there is no delay to judge.');
-    const guess = path.results.filter((r) => r.status === 'estimated' && !r.late);
-    if (guess.length) note(`Within its latency limit by estimate, not proven: ${list([...new Set(guess.flatMap((r) => r.estimates))])}.`);
+    if (!path.results.length && path.limitMs !== undefined) note('It reaches no receiver on this link, so there is no delay to judge.');
+    const guess = path.limitMs === undefined ? [] : path.results.filter((r) => r.status === 'estimated' && !r.late);
+    if (guess.length) note(`Within its end-to-end limit by estimate, not proven: ${list([...new Set(guess.flatMap((r) => r.estimates))])}.`);
     const open = path.results.filter((r: AnalogDelay) => r.status === 'incomplete');
     if (open.length) note(`Its delay is incomplete: ${list([...new Set(open.flatMap((r) => r.missing))])}.`);
   }
@@ -332,7 +340,7 @@ export function analogChains(p: Project): Finding[] {
   return p.devices.flatMap((d) => analogItems(p).filter((x) => x.message && x.signal && x.channel.receivers.some((r) => r.device === d.id)).flatMap((x): Finding[] => {
     const next = p.messages.filter((m) => m.signalIds.includes(x.signal!.id) && publishersOf(p, m).includes(d.id));
     if (!next.length) return [];
-    const text = `${d.id} receives it on ${x.bus.name} and publishes it again in ${list(next.map((m) => m.name))}. Each hop is timed on its own against the latency limit; the tool does not add them.`;
+    const text = `${d.id} receives it on ${x.bus.name} and publishes it again in ${list(next.map((m) => m.name))}. Each hop is timed on its own against the end-to-end limit; the tool does not add them.`;
     return [{ id: `analog-chain:${x.channel.id}/${d.id}`, rule: 'analog-chain', item: x.signal!.name, level: 'Info', text, evidence: next.map((m) => m.id).sort().join(', '), where: 'analog', devices: [d.id], targets: [toChannel(p, x, d.id)] }];
   }));
 }

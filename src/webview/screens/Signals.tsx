@@ -25,7 +25,8 @@ import { AnalogTerms } from '../components/analog/AnalogDelayDetail';
 import { DelayTable } from '../components/DelayTable';
 import { receiverDelays } from '../lib/endToEndDelay';
 import { analogOf, pathsOf } from '../lib/shared';
-import { marginText, outcomeTone } from '../lib/timing';
+import { hasDelay } from '../lib/endToEndDelay';
+import { DelayOutcome } from '../components/timing/Status';
 import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
 import type { Project, Signal, SoftwareMapping } from '../model/types';
@@ -47,7 +48,7 @@ const COLUMNS: { key: SortKey; label: string; width: string }[] = [
   { key: 'name', label: 'Signal', width: '21%' },
   { key: 'type', label: 'Type', width: '8%' },
   { key: 'rate', label: 'Rate', width: '7%' },
-  { key: 'latency', label: 'Latency', width: '7%' },
+  { key: 'latency', label: 'Specified delay', width: '7%' },
   { key: 'usedBy', label: 'Used by', width: '15%' },
   { key: 'buses', label: 'On bus', width: '12%' },
   { key: 'chain', label: 'End to end', width: '19%' },
@@ -264,7 +265,8 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
             <Stat label="Resolution" value={s.resolution ?? '—'} />
             {s.accuracy !== undefined && <Stat label="Accuracy" value={`±${s.accuracy}${s.unit ? ` ${s.unit}` : ''}`} />}
             <Stat label="Update rate" value={rate(s) ?? '—'} />
-            <Stat label="Max latency" value={num(s.latencyMs, 'ms') ?? '—'} />
+            <Stat label="Specified delay" value={num(s.latencyMs, 'ms') ?? '—'} />
+            <Stat label="End-to-end limit" value={num(s.endToEndMs, 'ms') ?? '—'} />
             <Stat label="Status" value={trace.status} tone={tone} />
           </div>
         </div>
@@ -339,7 +341,8 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 ['Resolution', s.resolution ?? '—'],
                 ['Accuracy', s.accuracy === undefined ? '—' : `±${s.accuracy}${s.unit ? ` ${s.unit}` : ''}`],
                 ['Update rate', rate(s) ?? '—'],
-                ['Max latency', num(s.latencyMs, 'ms') ?? '—'],
+                ['Specified delay', num(s.latencyMs, 'ms') ?? '—'],
+                ['End-to-end limit', num(s.endToEndMs, 'ms') ?? 'Not set'],
                 ['Bandwidth', num(s.bandwidthHz, 'Hz') ?? '—'],
                 ...(s.requirements?.length ? [['Requirements', s.requirements.map((r) => [r.id, r.title].filter(Boolean).join(' ')).join(', ')] as [string, ReactNode]] : []),
               ]} />
@@ -555,7 +558,6 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
     : signal.rateHz !== undefined && impl.sentHz > signal.rateHz ? `${impl.sentHz} Hz, ${impl.sentHz / signal.rateHz}× the ${signal.rateHz} Hz needed`
     : `${impl.sentHz} Hz`;
   const t = impl.timing;
-  const latency = t && <span className={outcomeTone(t)}>{t.knownMarginMs === undefined ? '' : `${t.status === 'incomplete' ? 'Known part ' : ''}${(t.limitMs! - t.knownMarginMs).toFixed(1)} ms of ${t.limitMs} ms · `}{marginText(t)}</span>;
 
   return (
     <article className="sig-impl">
@@ -602,7 +604,7 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
         ]} />
         <KeyValue rows={[
           ['Sent at', sent],
-          ['Worst-case latency', latency ?? (signal.latencyMs === undefined ? 'No limit set' : r.example ? 'Not checked' : undefined)],
+          ['Slowest delay', t ? <DelayOutcome outcome={t} /> : !hasDelay(signal) ? 'No specified delay' : r.example ? 'Not checked' : undefined],
           ...(publishers.length ? publishers : [undefined]).map((e): [string, ReactNode] => [
             publishers.length > 1 ? `Connector of ${e!.device}` : 'Publisher connector', e?.connector ? <Go to="connectors" param={e.device}>{e.device} {e.connector}</Go> : undefined,
           ]),

@@ -43,7 +43,7 @@ export const HINTS = {
   specification: {
     title: 'Specification',
     text: 'What every message and bus that carries this signal has to deliver.',
-    more: 'Range and resolution are checked against each field that holds the signal. Update rate is checked against the rate it is sent at, and max latency against the slowest delay. Bandwidth is used to estimate the error from sampling. Accuracy is judged on analog links only.',
+    more: 'Range and resolution are checked against each field that holds the signal. Update rate is checked against the rate it is sent at, and against the specified delay, because a value can wait one period before it is sent. The specified delay is the LRU’s own; the delay to a receiver adds the bus and the receiver’s sampling, and is held against the end-to-end limit when one is given. Bandwidth is used to estimate the error from sampling. Accuracy is judged on analog links only.',
   },
   bitOrder: {
     title: 'Bit display order',

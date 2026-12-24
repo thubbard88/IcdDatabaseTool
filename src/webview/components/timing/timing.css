@@ -31,7 +31,7 @@
 /* Widths are the axis: a segment never gives way to what follows it. */
 .tl-seg { flex: none; min-width: 1px; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 12px; font-style: normal; border-right: 2px solid var(--panel); color: var(--on-accent); }
 .tl-seg > span { padding: 0 4px; border-radius: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; background: inherit; }
-.tl-seg.send { background-color: var(--accent); }
+.tl-seg.specified { background-color: var(--accent); }
 .tl-seg.bus { background-color: color-mix(in srgb, var(--violet) 45%, var(--ground)); color: var(--text); background-image: repeating-linear-gradient(45deg, currentColor 0 1px, transparent 1px 7px); }
 .tl-seg.receive { background-color: var(--nav); background-image: radial-gradient(currentColor 1px, transparent 1.4px); background-size: 7px 7px; }
 .tl-seg.method { background-color: color-mix(in srgb, var(--accent) 40%, var(--ground)); color: var(--text); background-image: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 6px); }

@@ -16,11 +16,11 @@ import { keepRemoved } from './usedIds';
  * change makes a new signal that takes over every reference from the old one.
  */
 
-const SPEC = ['type', 'unit', 'range', 'resolution', 'min', 'max', 'accuracy', 'rateHz', 'onChange', 'latencyMs', 'bandwidthHz', 'enumValues'] as const;
+const SPEC = ['type', 'unit', 'range', 'resolution', 'min', 'max', 'accuracy', 'rateHz', 'onChange', 'latencyMs', 'endToEndMs', 'bandwidthHz', 'enumValues'] as const;
 type SpecKey = (typeof SPEC)[number];
 const SPEC_LABEL: Record<SpecKey, string> = {
   type: 'Type', unit: 'Unit', range: 'Functional range', resolution: 'Resolution', min: 'Minimum', max: 'Maximum', accuracy: 'Accuracy, plus or minus', rateHz: 'Update rate (Hz)', onChange: 'Sent on change',
-  latencyMs: 'Latency limit (ms)', bandwidthHz: 'Bandwidth (Hz)', enumValues: 'Enumeration values',
+  latencyMs: 'Specified delay (ms)', endToEndMs: 'End-to-end limit (ms)', bandwidthHz: 'Bandwidth (Hz)', enumValues: 'Enumeration values',
 };
 
 /** Where the specification is already fixed: "the committed design", "baseline 2.3". Undefined while it can be edited in place. */
@@ -31,6 +31,22 @@ export function fixedIn(p: Project, id: string): string | undefined {
   return baseline && `baseline ${baseline.label}`;
 }
 
+/** Newer than the signals of older projects, so a signal that is fixed can still be given one, as long as no fixed copy of it has one. */
+const ADDABLE: readonly SpecKey[] = ['endToEndMs'];
+
+/** Whether the end-to-end limit of a signal that is fixed can still be given or changed in place. */
+export const endToEndOpen = (p: Project, id: string) => ![p.committed.signals, ...p.baselines.map((b) => b.snapshot?.signals)].some((signals) => signals?.find((s) => s.id === id)?.endToEndMs !== undefined);
+
+/** Where the specification is fixed, for what the form changes. Undefined when it can be changed in place. */
+export function fixedFor(p: Project, id: string, form: SignalForm): string | undefined {
+  const s = signalById(p, id);
+  const where = fixedIn(p, id);
+  if (!s || !where) return where;
+  const next = changed(p, s, form);
+  const differ = SPEC.filter((k) => !same(s[k], next[k]));
+  return differ.length && differ.every((k) => ADDABLE.includes(k)) && endToEndOpen(p, id) ? undefined : where;
+}
+
 /** A replacement keeps the name of the signal it replaced, so that name is not up for editing. */
 export const nameIsFixed = (p: Project, s: Signal) => !!s.replaces || !!s.retiredBy || !!fixedIn(p, s.id);
 
@@ -39,7 +55,7 @@ export function formOf(s: Signal): SignalForm {
   const n = (x: number | undefined) => (x === undefined ? '' : String(x));
   return {
     name: s.name, description: s.description ?? '', type: s.type, unit: s.unit ?? '', min: n(s.min), max: n(s.max), resolution: s.resolution ?? '', accuracy: n(s.accuracy),
-    update: s.onChange ? 'change' : 'periodic', rateHz: n(s.rateHz), latencyMs: n(s.latencyMs), bandwidthHz: n(s.bandwidthHz),
+    update: s.onChange ? 'change' : 'periodic', rateHz: n(s.rateHz), latencyMs: n(s.latencyMs), endToEndMs: n(s.endToEndMs), bandwidthHz: n(s.bandwidthHz),
     enumValues: (s.enumValues ?? []).map((v) => ({ value: String(v.value), name: v.name, meaning: v.meaning, reserved: !!v.reserved })),
   };
 }
@@ -92,7 +108,7 @@ function renamed(p: Project, from: string, to: string): Project {
 /** Edits a signal in place. Unchanged when it is fixed or the form has a problem. */
 export function editSignal(p: Project, id: string, form: SignalForm): Project {
   const s = signalById(p, id);
-  if (!s || s.retiredBy || fixedIn(p, id) || Object.keys(changeProblems(p, s, form)).length) return p;
+  if (!s || s.retiredBy || fixedFor(p, id, form) || Object.keys(changeProblems(p, s, form)).length) return p;
   const next = changed(p, s, form);
   if (same(s, next)) return p;
   const q = next.name === s.name ? p : renamed(p, s.name, next.name);
@@ -148,6 +164,7 @@ export function replaceProblem(p: Project, id: string, form: SignalForm): string
   if (!s) return `${id} is no longer in this project.`;
   if (s.retiredBy) return `${id} is already retired. Replace ${s.retiredBy} instead.`;
   if (!fixedIn(p, id)) return `${id} is not committed yet, so edit it instead.`;
+  if (!fixedFor(p, id, form)) return `Only the end-to-end limit of ${id} is given, which needs no new signal. Edit it instead.`;
   if (Object.keys(changeProblems(p, s, form)).length) return 'Fix the marked fields first.';
   if (same(specOf(s), specOf(changed(p, s, form)))) return 'Nothing in the specification has changed, so there is nothing to replace. The description can be edited on the signal’s page.';
   return undefined;

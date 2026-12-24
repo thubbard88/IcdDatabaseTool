@@ -7,6 +7,7 @@ import { rangeText, rateText } from './fieldDetails';
 import { frameName, frameSignals, layoutSignals, placeOf } from './frames';
 import { isNumeric, readNumber } from './newSignal';
 import { busByName, realizationsOf } from './routing';
+import { slowText, tooSlow } from './endToEndDelay';
 import { marginText, type TimingPath, type untimed } from './timing';
 
 /**
@@ -53,13 +54,17 @@ export const NEEDS: { key: string; label: string; of: (s: Signal) => string | un
   { key: 'range', label: 'Range', of: rangeText },
   { key: 'resolution', label: 'Resolution', of: (s) => (s.resolution ? withUnit(s.resolution, s) : undefined) },
   { key: 'accuracy', label: 'Accuracy', of: (s) => (s.accuracy === undefined ? undefined : withUnit(`±${s.accuracy}`, s)) },
-  { key: 'latency', label: 'Latency limit', of: (s) => (s.latencyMs === undefined ? undefined : `${s.latencyMs} ms`) },
+  { key: 'latency', label: 'Specified delay', of: (s) => (s.latencyMs === undefined ? undefined : `${s.latencyMs} ms`) },
+  { key: 'endToEnd', label: 'End-to-end limit', of: (s) => (s.endToEndMs === undefined ? undefined : `${s.endToEndMs} ms`) },
 ];
 /** What the signal needs, as rows. Undefined where nothing is stated. */
-export const needsOf = (s: Signal) => NEEDS.filter((n) => isNumeric(s.type) || (n.key !== 'resolution' && n.key !== 'accuracy')).map((n) => ({ ...n, value: n.of(s) }));
+export const needsOf = (s: Signal) => NEEDS.filter((n) => isNumeric(s.type) || (n.key !== 'resolution' && n.key !== 'accuracy')).map((n) => ({ ...n, value: n.of(s) }))
+  // An end-to-end limit is optional, so one that is not given is nothing to point out.
+  .filter((n) => n.key !== 'endToEnd' || n.value !== undefined);
 
 function rateRow(s: Signal, f: Frame): ValueRow {
   const row = { key: 'rate' as const, label: 'Send rate', sent: `${f.rateHz} Hz` };
+  if (tooSlow(s.latencyMs, f.rateHz)) return { ...row, verdict: 'fails', text: `Does not meet the need: ${slowText(s.latencyMs!, f.rateHz)}` };
   if (s.onChange) return { ...row, verdict: 'meets', text: 'It is needed on change, so there is no rate to compare with.' };
   if (!s.rateHz) return { ...row, verdict: 'unknown', text: 'No needed rate is stated.' };
   if (f.rateHz < s.rateHz) return { ...row, verdict: 'fails', text: `Does not meet the need: slower than ${s.rateHz} Hz.` };
@@ -146,18 +151,20 @@ function channelRows(s: Signal, c: AnalogChannel): ValueRow[] {
   return rows;
 }
 
-/** The worst delay on a frame against the limit, or why it is not known. Undefined when the signal has no limit, or the frame is only an example. */
+/** The slowest delay on a frame, against the end-to-end limit when there is one, or why it is not known. Undefined when the signal has no delay to show, or the frame is only an example. */
 export function latencyRow(paths: TimingPath[], s: Signal, d: Delivery, skipped: ReturnType<typeof untimed> = []): ValueRow | undefined {
   const t = paths.find((x) => x.signal.id === s.id && x.realization.id === d.realization.id && x.frame.id === d.frame?.id);
   if (!t) {
     const why = skipped.find((x) => x.signal.id === s.id && x.realization.id === d.realization.id && x.frame.id === d.frame?.id)?.reason;
     return why ? { key: 'latency', label: 'Slowest arrival', verdict: 'unknown', text: `Not worked out: ${why}.` } : undefined;
   }
-  const verdict: Verdict = t.late ? 'fails' : t.status === 'bounded' ? 'meets' : 'unknown';
+  const { limitMs } = t;
+  const verdict: Verdict = t.late ? 'fails' : t.status === 'bounded' && limitMs !== undefined ? 'meets' : 'unknown';
   return {
     key: 'latency', label: 'Slowest arrival', verdict,
-    ...(t.status === 'overloaded' ? {} : { sent: `${(t.limitMs - t.knownMarginMs!).toFixed(1)} ms${t.status === 'incomplete' ? ' or more' : ''}` }),
-    text: verdict === 'fails' ? `Does not meet the need: the limit is ${t.limitMs} ms. ${marginText(t)}.` : verdict === 'meets' ? `Within the ${t.limitMs} ms needed.` : 'Not proven yet. Timing says what is missing.',
+    ...(t.status === 'overloaded' ? {} : { sent: `${t.knownDelayMs!.toFixed(1)} ms${t.status === 'incomplete' ? ' or more' : ''}` }),
+    text: t.status === 'overloaded' ? 'No limit can be put on it, because the bus is overloaded.' : verdict === 'fails' ? `Does not meet the need: the end-to-end limit is ${limitMs} ms. ${marginText(t)}.` : verdict === 'meets' ? `Within the ${limitMs} ms needed.`
+      : t.status === 'incomplete' ? 'Not complete yet. Timing says what is missing.' : limitMs !== undefined ? 'Within the limit by estimate, which is not proven.' : `No end-to-end limit is set, so there is nothing to compare it with.${t.byEstimate ? ' It is an estimate.' : ''}`,
   };
 }
 

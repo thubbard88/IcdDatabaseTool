@@ -1,6 +1,6 @@
 import type { Project } from '../model/types';
 import type { AnalogDelay } from './analogDelay';
-import type { DelayStatus, ReceiverDelay } from './endToEndDelay';
+import { hasDelay, type DelayStatus, type ReceiverDelay } from './endToEndDelay';
 import { frameAddress, frameName } from './frames';
 import { canTransmit, deviceById, publishersOf } from './routing';
 import { methodLabel } from './sampling';
@@ -27,14 +27,15 @@ export interface DelayRow {
   /** Label and address, or the frame ID when it has neither. */
   frame: string;
   status: DelayStatus;
-  /** The known delay is over the limit. Not said of an overloaded path, which has no delay to compare. */
+  /** The known delay is over the end-to-end limit. Not said of an overloaded path, which has no delay to compare. */
   late: boolean;
   /** The bus time is an estimate, whatever else is known. */
   estimated: boolean;
   /** Unrounded. Absent while incomplete or overloaded. */
   delayMs?: number;
+  /** Without a limit there is no margin and no verdict. */
   marginMs?: number;
-  limitMs: number;
+  limitMs?: number;
   /** Of the part that is known, to put incomplete paths in order. */
   knownDelayMs?: number;
   knownMarginMs?: number;
@@ -48,18 +49,18 @@ export const isAnalogDelay = (r: ReceiverDelay | AnalogDelay): r is AnalogDelay 
 /** Made of stable IDs, as refKey() is for a path on a bus. */
 export const analogKey = (r: AnalogDelay) => `${r.item.realization.id}/${r.channel.id}/${r.receiver}`;
 
-/** A row for each receiver of an analog channel that is held against a limit. */
+/** A row for each receiver of an analog channel whose signal has a specified delay or an end-to-end limit. */
 function analogRows(p: Project, results: AnalogDelay[]): DelayRow[] {
   return results.flatMap((r): DelayRow[] => {
     const { signal, message, bus, channel } = r.item;
-    if (!signal || !message || r.limitMs === undefined) return [];
+    if (!signal || !message || !hasDelay(signal)) return [];
     const subsystem = p.subsystems.find((x) => x.id === message.subsystemId);
     const publisher = channel.source.device;
     return [{
       key: analogKey(r), signal, message, subsystem: { id: subsystem?.id ?? '', name: subsystem?.name ?? 'No subsystem' },
       publishers: [publisher], receiver: r.receiver, bus: bus.name, frame: channel.id,
       status: r.status, late: r.late && r.status !== 'overloaded', estimated: r.byEstimate,
-      delayMs: r.worstMs, marginMs: r.marginMs, limitMs: r.limitMs, knownDelayMs: r.knownMs?.worst, knownMarginMs: r.knownMarginMs,
+      delayMs: r.worstMs, marginMs: r.marginMs, limitMs: r.limitMs, knownDelayMs: r.knownDelayMs, knownMarginMs: r.knownMarginMs,
       words: [signal.name, signal.id, message.name, message.id, publisher, r.receiver, bus.name, channel.id, 'analog'].join(' ').toLowerCase(),
       detail: r,
     }];
@@ -84,7 +85,7 @@ export function delayRows(p: Project, results: ReceiverDelay[], analog: AnalogDe
     return {
       ...s, key: refKey(refOf(r)), signal, message, receiver: r.receiver, bus: bus.name,
       status: r.status, late: r.late && r.status !== 'overloaded', estimated: r.byEstimate,
-      delayMs: r.worstMs, marginMs: r.marginMs, limitMs: r.limitMs, knownDelayMs: r.knownMs?.worst, knownMarginMs: r.knownMarginMs,
+      delayMs: r.worstMs, marginMs: r.marginMs, limitMs: r.limitMs, knownDelayMs: r.knownDelayMs, knownMarginMs: r.knownMarginMs,
       words: [signal.name, signal.id, message.name, message.id, ...s.publishers, r.receiver, bus.name, frame.id, s.frame, methodLabel(r.sampling.choice)].join(' ').toLowerCase(),
       detail: r,
     };
@@ -94,7 +95,7 @@ export function delayRows(p: Project, results: ReceiverDelay[], analog: AnalogDe
 
 export type GroupKey = 'receiver' | 'signal' | 'subsystem' | 'publisher' | 'message' | 'bus' | 'status' | 'none';
 export type SortKey = 'signal' | 'message' | 'bus' | 'receiver' | 'delay' | 'limit' | 'margin' | 'status';
-export type StatusFilter = 'all' | 'late' | 'overloaded' | 'incomplete' | 'within';
+export type StatusFilter = 'all' | 'late' | 'overloaded' | 'incomplete' | 'within' | 'nolimit';
 
 export interface DelayView {
   search: string;
@@ -117,8 +118,8 @@ export const DEFAULT_VIEW: DelayView = {
   expanded: new Set(), collapsed: new Set(), closedInSearch: new Set(),
 };
 
-/** Complete, and not over the limit. An estimate counts here but is always labelled as one. */
-export const isWithin = (r: DelayRow) => !r.late && (r.status === 'bounded' || r.status === 'estimated');
+/** Complete, with a limit, and not over it. An estimate counts here but is always labelled as one. */
+export const isWithin = (r: DelayRow) => r.limitMs !== undefined && !r.late && (r.status === 'bounded' || r.status === 'estimated');
 
 const passes = (r: DelayRow, status: StatusFilter) => {
   switch (status) {
@@ -126,6 +127,7 @@ const passes = (r: DelayRow, status: StatusFilter) => {
     case 'overloaded': return r.status === 'overloaded';
     case 'incomplete': return r.status === 'incomplete';
     case 'within': return isWithin(r);
+    case 'nolimit': return r.limitMs === undefined;
     default: return true;
   }
 };
@@ -154,7 +156,7 @@ export function filterCounts(rows: DelayRow[], v: Filters): Record<StatusFilter 
   const base = v.estimated ? found.filter((r) => r.estimated) : found;
   const count = (status: StatusFilter) => base.filter((r) => passes(r, status)).length;
   return {
-    all: base.length, late: count('late'), overloaded: count('overloaded'), incomplete: count('incomplete'), within: count('within'),
+    all: base.length, late: count('late'), overloaded: count('overloaded'), incomplete: count('incomplete'), within: count('within'), nolimit: count('nolimit'),
     estimated: found.filter((r) => r.estimated && passes(r, v.status)).length,
   };
 }
@@ -188,8 +190,8 @@ export interface DelayGroup {
 }
 
 /** The one group a path belongs to, whatever the grouping, so that regrouping never changes the total. */
-const STATUSES = ['Late', 'Overloaded', 'Incomplete', 'Within limit by estimate', 'Within limit'];
-const statusTitle = (r: DelayRow) => (r.late ? STATUSES[0] : r.status === 'overloaded' ? STATUSES[1] : r.status === 'incomplete' ? STATUSES[2] : r.estimated ? STATUSES[3] : STATUSES[4]);
+const STATUSES = ['Late', 'Overloaded', 'Incomplete', 'Within limit by estimate', 'Within limit', 'No end-to-end limit'];
+const statusTitle = (r: DelayRow) => (r.late ? STATUSES[0] : r.status === 'overloaded' ? STATUSES[1] : r.status === 'incomplete' ? STATUSES[2] : r.limitMs === undefined ? STATUSES[5] : r.estimated ? STATUSES[3] : STATUSES[4]);
 
 function groupOf(r: DelayRow, by: GroupKey): { key: string; title: string } {
   const same = (x: string) => ({ key: x, title: x });
@@ -219,6 +221,14 @@ export function groupOrder(p: Project, by: GroupKey): string[] {
 /** Overloaded first, then incomplete, then everything with a figure. */
 const flag = (r: DelayRow) => (r.status === 'overloaded' ? 0 : r.status === 'incomplete' ? 1 : 2);
 
+/** Paths with no limit come after those with one, longest delay first. */
+function byLimit(a: DelayRow, b: DelayRow, then: () => number): number {
+  if (a.limitMs !== undefined && b.limitMs !== undefined) return then();
+  if (a.limitMs === undefined && b.limitMs === undefined) return byFigure(a, b, 'delayMs', 'knownDelayMs', true);
+  const [x, y] = [a, b].map((r) => (r.status === 'overloaded' ? 0 : r.limitMs === undefined ? 2 : 1));
+  return x - y;
+}
+
 /** On raw figures. Paths without one lead when the smallest margin is wanted first, and otherwise come last. */
 function byFigure(a: DelayRow, b: DelayRow, of: 'delayMs' | 'marginMs', known: 'knownDelayMs' | 'knownMarginMs', descending: boolean): number {
   const flip = descending ? -1 : 1;
@@ -234,10 +244,10 @@ function compare(a: DelayRow, b: DelayRow, sort: SortKey, descending: boolean): 
     case 'message': return flip * (text(a.message.name, b.message.name) || text(a.frame, b.frame));
     case 'bus': return flip * text(a.bus, b.bus);
     case 'receiver': return flip * text(a.receiver, b.receiver);
-    case 'limit': return flip * (a.limitMs - b.limitMs);
+    case 'limit': return byLimit(a, b, () => flip * (a.limitMs! - b.limitMs!));
     case 'delay': return byFigure(a, b, 'delayMs', 'knownDelayMs', descending);
     case 'status': return flip * (STATUSES.indexOf(statusTitle(a)) - STATUSES.indexOf(statusTitle(b)));
-    default: return byFigure(a, b, 'marginMs', 'knownMarginMs', descending);
+    default: return byLimit(a, b, () => byFigure(a, b, 'marginMs', 'knownMarginMs', descending));
   }
 }
 
@@ -313,6 +323,6 @@ export function summaryParts(s: Summary): { text: string; tone?: 'warn' | 'error
 
 /** The result in words, and separately how far it can be trusted. */
 export const verdict = (r: DelayRow) =>
-  (r.status === 'overloaded' ? 'Overloaded' : r.status === 'incomplete' ? (r.late ? 'Late, incomplete' : 'Incomplete') : r.late ? 'Late' : 'Within limit');
+  (r.status === 'overloaded' ? 'Overloaded' : r.status === 'incomplete' ? (r.late ? 'Late, incomplete' : 'Incomplete') : r.late ? 'Late' : r.limitMs === undefined ? 'No limit set' : 'Within limit');
 export const basis = (r: DelayRow) =>
   (r.status === 'overloaded' ? (isAnalogDelay(r.detail) ? 'A converter cannot keep up' : 'No limit on the bus time') : r.status === 'incomplete' ? (r.estimated ? 'Known part only, estimated' : 'Known part only') : r.estimated ? 'Estimated' : 'Bounded');

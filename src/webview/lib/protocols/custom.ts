@@ -116,7 +116,7 @@ export function entryOf(type: BusType, protocol: (name: string) => ProtocolEntry
     kind: (bus) => (bus.bitRate ? `${name}, ${rateText(bus.bitRate)}` : name),
     conflict: () => why,
     payload: { limit: () => (type.maxPayloadBytes === undefined ? unassessed(says('how large a payload can be')) : known({ bytes: type.maxPayloadBytes, why: `a ${name} frame` })), mayBeEmpty: true },
-    wire: (bus, f) => (why ? unassessed(`${why}.`) : known(oneRate(bus, 'Frame', type.overheadBits! + (f.payloadBytes ?? 0) * type.bitsPerByte!))),
+    wire: (bus, f) => (why ? unassessed(`${why}.`) : known(oneRate(bus, 'Frame', type.overheadBits! + (f.payloadBytes ?? 0) * type.bitsPerByte!).map((w) => (type.overheadBits === 0 ? { ...w, each: { bytes: f.payloadBytes ?? 0, bits: type.bitsPerByte! } } : w)))),
     load: undefined,
     loadText: { row: sizeText, total: (bus, l) => `${kbit(l.bitsPerSecond)} of ${kbit(bus.bitRate!)} kbit/s, with ${type.overheadBits} overhead bits a frame` },
     assumption: () => `Assumes ${type.overheadBits} bits of overhead a frame and ${type.bitsPerByte} bits for each payload byte, as the bus type says.`,

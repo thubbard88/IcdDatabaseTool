@@ -1,7 +1,7 @@
 import type { ReceiverDelay } from '../../lib/endToEndDelay';
 import { pathLabel } from '../../lib/timingCandidate';
 import { refKey, refOf, type PathRef } from '../../lib/timingSelection';
-import { marginText, outcomeTone } from '../../lib/timing';
+import { outcomeText, outcomeTone } from '../../lib/timing';
 import { Panel } from '../ui';
 
 /** Shown when a link names a path that is not there: what is missing, and the paths that are. */
@@ -15,7 +15,7 @@ export function PathChoices({ problem, choices, onPick }: { problem: string; cho
           <div className="tl-choices" role="group" aria-label="Paths that can be shown">
             {choices.map((r) => (
               <button key={refKey(refOf(r))} type="button" className="btn" onClick={() => onPick(refOf(r))}>
-                <span>{pathLabel(r)}</span> <span className={`mono ${outcomeTone(r)}`}>{marginText(r)}</span>
+                <span>{pathLabel(r)}</span> <span className={`mono ${outcomeTone(r) ?? ''}`}>{outcomeText(r)}</span>
               </button>
             ))}
           </div>
