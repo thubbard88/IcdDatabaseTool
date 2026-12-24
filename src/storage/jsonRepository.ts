@@ -93,6 +93,9 @@ export function revisionOf(files: FileSet | undefined): string {
 /** Files read or written side by side. More does not make it faster, and a program may only have so many open. */
 const AT_ONCE = 24;
 
+/** More than any file system rounds its times to. */
+const JUST_NOW_MS = 2000;
+
 /** Runs over all, some side by side. After a failure nothing new is started, and what was under way is waited for. */
 async function each<T>(items: T[], work: (item: T) => Promise<void>): Promise<void> {
   let next = 0;
@@ -166,10 +169,12 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   /**
    * What tells one state of a file from another without reading it. The time of the last change (ctime) is set by the
    * system, so a program that writes other text of the same length and sets the time of writing back is seen as well.
+   * Undefined for a file that was changed a moment ago: the clock of a file system can stand still between two writes.
    */
-  private async look(name: string): Promise<string> {
+  private async look(name: string): Promise<string | undefined> {
     try {
       const s = await fs.stat(this.at(name), { bigint: true });
+      if (Number(s.ctimeMs) > Date.now() - JUST_NOW_MS) return undefined;
       return `${s.ino} ${s.size} ${s.mtimeNs} ${s.ctimeNs}`;
     } catch (e) {
       if (code(e) === 'ENOENT' || code(e) === 'ENOTDIR') return '';
@@ -178,7 +183,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   }
 
   /** `looks`: each file as it was before it was read. */
-  private async read(looks = new Map<string, string>()): Promise<{ files: FileSet | undefined; strays: string[] }> {
+  private async read(looks = new Map<string, string | undefined>()): Promise<{ files: FileSet | undefined; strays: string[] }> {
     const { own, strays } = await this.names();
     const texts = new Map<string, string>();
     await each(own, async (name) => {
@@ -324,12 +329,16 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         await this.checkWritable();
         warning = await this.withLock(() => this.recover());
       }
-      const looks = new Map<string, string>();
+      const looks = new Map<string, string | undefined>();
       const { files, strays } = await this.read(looks);
-      // Reading them all once more says the same and takes ten times as long.
+      // Reading them all once more says the same and takes ten times as long. Only what is too new to tell is read again.
       const { own } = await this.names();
       let same = own.length === looks.size;
-      await each(own, async (name) => { if (same && (await this.look(name)) !== looks.get(name)) same = false; });
+      await each(own, async (name) => {
+        if (!same) return;
+        const [was, now] = [looks.get(name), await this.look(name)];
+        if (!looks.has(name) || (was === undefined || now === undefined ? (await this.text(name)) !== files?.[name] : now !== was)) same = false;
+      });
       if (same && (await this.text(JOURNAL)) === undefined) return { files, strays, warning };
       await sleep(25);
     }
