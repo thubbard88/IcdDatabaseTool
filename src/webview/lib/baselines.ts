@@ -1,4 +1,5 @@
 import { version } from '../../../package.json';
+import { isEmptyDesign } from '../model/empty';
 import type { Baseline, Design, Project } from '../model/types';
 import { designAt, pendingChanges } from './changes';
 import { runChecks } from './checks';
@@ -22,7 +23,7 @@ export const candidateOf = (p: Project): Candidate => ({ revision: p.history[0]?
 export function releaseBlockers(p: Project): string[] {
   const pending = pendingChanges(p).length;
   const { errors } = tally(sortFindings(runChecks(p), p.dispositions));
-  return [...(errors ? [plural(errors, 'error')] : []), ...(pending ? [plural(pending, 'uncommitted change')] : [])];
+  return [...(errors ? [plural(errors, 'error')] : []), ...(pending ? [plural(pending, 'uncommitted change')] : isEmptyDesign(p.committed) ? ['an empty design'] : [])];
 }
 
 export function labelProblem(p: Project, label: string): string | undefined {

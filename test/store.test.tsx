@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
+import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 
 /** Stands in for the extension host. */
@@ -106,10 +107,10 @@ describe('store inside the extension', () => {
     expect(saves()).toHaveLength(1);
   });
 
-  it('starts from the sample when the folder is empty and marks it stored after the first save', async () => {
+  it('starts empty when the folder is empty and marks it stored after the first save', async () => {
     await mount();
     fromHost({ type: 'project', folder: '/data/icd' });
-    expect(label()).toBe(sampleProject().baselineLabel);
+    expect(label()).toBe(emptyProject().baselineLabel);
     expect(screen.getByTestId('source').textContent).toBe('/data/icd false');
     click('edit');
     expect(screen.getByTestId('source').textContent).toBe('/data/icd false');

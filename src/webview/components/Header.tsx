@@ -6,8 +6,8 @@ import { useProject } from '../model/store';
 
 export function Header({ route }: { route: Route }) {
   const { project, source } = useProject();
-  // Say where the data comes from, so the sample is never mistaken for stored data.
-  const origin = !source.folder ? 'Sample data, not saved' : source.stored ? source.folder : `Sample data, saved to ${source.folder} on first edit`;
+  // Say where the data is, so that what is only on screen is never mistaken for stored data.
+  const origin = source.preview ? 'Sample data, not saved' : !source.folder ? 'No data folder, not saved' : source.stored ? source.folder : `Not stored yet. Save writes to ${source.folder}`;
   const onMessages = route.screen === 'messages';
   const pending = useMemo(() => pendingItems(project).length, [project]);
   return (
