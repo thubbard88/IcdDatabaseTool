@@ -13,10 +13,12 @@ import { reportCsv } from './report/reportCsv';
 import { buildReport, reportFileName, type ReportInput } from './report/reportModel';
 import { reportPdf } from './report/reportPdf';
 import { NO_FILTER } from './report/scope';
+import { madeWith, provenanceRows, type ReleaseOptions } from './provenance';
 import { projectRequirements, requirementsCsv } from './requirements';
 import { plural } from './routing';
 import type { SaveResult } from './saveFile';
 import { sha256 } from './sha256';
+import { simulinkFiles, whyNotReady } from './simulink/files';
 
 /**
  * The files of a release. All of them are made from the baseline alone, never from the working copy, and carry its label,
@@ -40,7 +42,15 @@ export const packageFolder = (b: Pick<Baseline, 'label' | 'revision'>) => `icd-r
 const bytes = (text: string) => new TextEncoder().encode(text);
 const once = <T>(work: () => T) => { let had: { is: T } | undefined; return () => (had ??= { is: work() }).is; };
 
-export function releaseFiles(b: Baseline, mode: StructMode, codecs?: CodecOptions): ReleaseFile[] {
+/** Files that a release has only when they are asked for. */
+export interface AlsoMake {
+  /** Wire codecs, made in this way. */
+  codecs?: CodecOptions;
+  /** MATLAB files for Simulink. */
+  simulink?: boolean;
+}
+
+export function releaseFiles(b: Baseline, mode: StructMode, { codecs, simulink }: AlsoMake = {}): ReleaseFile[] {
   // With nothing else in it, nothing of the working copy can get into a file. Being superseded later changes no file either.
   const of: Baseline = { ...b, state: 'Released' };
   const whole: Project = { ...emptyProject(), baseline: b.label, baselines: [of] };
@@ -86,6 +96,10 @@ export function releaseFiles(b: Baseline, mode: StructMode, codecs?: CodecOption
     { key: 'latency-csv', path: reportName('csv'), title: 'Latency report, CSV', type: csv, make: () => bytes(reportCsv(report())) },
     ...codegenBuses(p).flatMap((bus) => (['c', 'cpp'] as const).flatMap((lang) => header(bus.name, lang) ?? [])),
     ...(codecs ? codegenBuses(p).filter(hasWireFrames).flatMap((bus) => codec(bus.name, codecs)) : []),
+    ...(simulink ? simulinkFiles(p, of) : []).map((f): ReleaseFile => ({
+      key: f.key, path: `simulink/${f.name}.m`, title: f.title, type: 'text/plain', ...(f.ready ? {} : { skip: whyNotReady(f) }),
+      make: () => { if (!f.make) throw new Error(whyNotReady(f)); return bytes(f.make()); },
+    })),
   ]);
 }
 
@@ -99,10 +113,11 @@ export type Results = Record<string, FileResult>;
 
 const there = (r: FileResult | undefined): r is Extract<FileResult, { sum: string }> => r?.state === 'written' || r?.state === 'handed';
 
-/** What was released with what checksum. The same choice of files gives the same text. */
-function manifest(b: Baseline, files: ReleaseFile[], off: string[], results: Results): Uint8Array {
+/** What was released with what checksum, and what made it. The same choice of files gives the same text. */
+function manifest(b: Baseline, files: ReleaseFile[], off: string[], results: Results, options: ReleaseOptions): Uint8Array {
+  const skipped = files.filter((f) => !off.includes(f.key) && !there(results[f.key])).length;
   return bytes(toCsv([
-    ...identityRows(b), ['file', 'result', 'sha256', 'reason'],
+    ...identityRows(b), ...provenanceRows(madeWith(options), skipped), ['file', 'result', 'sha256', 'reason'],
     ...files.map((f) => {
       const r = results[f.key];
       if (off.includes(f.key)) return [f.path, 'left out', '', 'Not selected'];
@@ -117,6 +132,7 @@ function manifest(b: Baseline, files: ReleaseFile[], off: string[], results: Res
  */
 export async function writeRelease(
   b: Baseline, files: ReleaseFile[], off: string[], before: Results, write: (path: string, content: Uint8Array, type: string) => Promise<SaveResult>, tell: (r: Results) => void,
+  options: ReleaseOptions,
 ): Promise<Results> {
   let results = { ...before };
   const put = (key: string, r: FileResult) => { results = { ...results, [key]: r }; tell(results); };
@@ -140,7 +156,7 @@ export async function writeRelease(
   }
   if (there(results[MANIFEST]) || !wanted.length) return results;
   if (wanted.some((f) => results[f.key]?.state === 'failed')) put(MANIFEST, { state: 'skipped', why: 'It is written last, once no other file fails.' });
-  else await save(MANIFEST, MANIFEST, 'text/csv', () => manifest(b, files, off, results));
+  else await save(MANIFEST, MANIFEST, 'text/csv', () => manifest(b, files, off, results, options));
   return results;
 }
 
