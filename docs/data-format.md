@@ -1,6 +1,6 @@
 # The data folder
 
-A project is a folder of JSON files, in UTF-8. What several people add at the same time has a file for each record: devices, messages, their definitions and who receives them. The rest is in a file for each kind. Three more folders hold what was committed and released. This page is the reference for scripts and other tools that read or write them. A folder with none of these files opens as an empty project, and one with only some of them is reported and left alone.
+A project is a folder of JSON files, in UTF-8. What several people add at the same time has a file for each record: devices, messages, their definitions and who receives them. The rest is in a file for each kind. Four more folders hold what was removed, committed and released. This page is the reference for scripts and other tools that read or write them. A folder with none of these files opens as an empty project, and one with only some of them is reported and left alone.
 
 A project can also be kept in a [PostgreSQL database](database.md). The records there have the same fields.
 
@@ -20,6 +20,7 @@ A project can also be kept in a [PostgreSQL database](database.md). The records 
 | [`discretes.json`](#discretesjson) | a list of discrete links |
 | [`connectors.json`](#connectorsjson) | an object: the connectors with their pins, and the connector types the project adds |
 | [`people.json`](#peoplejson) | an object: who last changed each record of a list, and when. May be absent |
+| [`removed/`](#removed) | what was removed, so that its ID is not given out again. A file for what one save removed. Absent when there is nothing |
 | [`history/`](#history) | one file for each commit |
 | [`baselines/`](#baselines) | one file for each release |
 | [`committed/`](#committed) | the design as last committed, in files like the ones above |
@@ -59,7 +60,7 @@ To get a folder to look at, run `npm run sample-data -- <folder>` in this reposi
 
 An ID is never given out twice, also after its record is gone, because a requirements database or released code may still name it. A new record gets **a random number of six digits**, from 100000 to 999999: `ICD-DEV-482137`. Two people who each add a device in a copy of their own then get different IDs, and nobody has to ask what is free. IDs with four digits are from before that and stay as they are. A frame or a channel goes on counting within its realization: `-F1`, `-F2`.
 
-When a script adds a record, draw such a number, and draw again if it is found **anywhere in the folder**, folders within it included: `history/`, `baselines/`, `committed/` and `removedIds` hold IDs that are no longer in use. The number says nothing about when a record was made. The order of the list does, or the `place` of a record with a file of its own: put a new record at the end.
+When a script adds a record, draw such a number, and draw again if it is found **anywhere in the folder**, folders within it included: `history/`, `baselines/`, `committed/` and `removed/` hold IDs that are no longer in use. The number says nothing about when a record was made. The order of the list does, or the `place` of a record with a file of its own: put a new record at the end.
 
 ### References to devices and buses
 
@@ -167,7 +168,6 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
 | `busTypes` | list of [bus types](#bus-type) | no | Kinds of bus this project defines itself |
 | `requirementIds` | [requirement IDs](#requirement-ids) | no | How the IDs of generated requirements are made. Without it, by the order of messages, as up to version 0.0.21 |
 | `dispositions` | list of [dispositions](#disposition) | no | Warnings somebody accepted, with the reason |
-| `removedIds` | object of text by ID | no | IDs of records that were removed, each with what it was. An entry such as `code/ICD-DEV-0009` holds the `code` of a device or bus that was removed. Never remove an entry |
 | `oldNames` | [old names](#old-names) | yes | What devices and buses were called before references held IDs. Only a folder of format 1 lacks it. Leave it as it is |
 | `releases` | list of [listed releases](#listed-release) | no | The releases in [`baselines/`](#baselines), newest first. Written by the workbench. A release that is not in it is still shown, with a warning |
 
@@ -179,7 +179,6 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
   "nextRelease": "2.4",
   "approvals": ["Systems approval"],
   "commitDraft": "",
-  "removedIds": { "ICD-PHY-0308": "AirData_Rates on A429-TX3" },
   "oldNames": {
     "devices": { "ADC-1": "ICD-DEV-0001", "FCC-A": "ICD-DEV-0004" },
     "buses": { "CAN-A": "ICD-BUS-0001" }
@@ -1233,6 +1232,27 @@ A list with an entry per link of single wires between two devices.
 | `labels` | `numbers`, `letters` or `list` | yes | How contacts are labelled |
 | `list` | list of text | no | The labels, when `labels` is `list` |
 
+## `removed/`
+
+What was taken out of the project. An ID is never given out twice, and one that was removed before it was ever committed is known only from here. Each file holds what one save removed. All of them count together, and one ID may be in several.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `ids` | object of text by ID | no | IDs of records, frames and channels that were removed, each with what it was. An entry such as `code/ICD-DEV-0009` holds the `code` of a device or bus that was removed |
+| `changed` | object of [last changes](#last-change) by record | no | Who removed a record that had a file of its own, as `devices/ICD-DEV-0009`. For a record of a list that is in [`people.json`](#peoplejson) |
+
+```json
+{
+  "ids": {
+    "ICD-PHY-0308": "AirData_Rates on A429-TX3"
+  }
+}
+```
+
+A file here is written once and never changed, and its name is made from its content: the first 24 digits of the SHA-256 of its text. So two branches that each remove something add two files, and Git merges them. When there are more than 40, the next save puts the small ones together in a new file. A script that removes a record adds a file with a name of its own in this form, 24 digits from 0 to f. Never remove an entry.
+
+Where one branch removed a record and the other changed it, Git stops at the file of that record. It leaves the changed file there without a mark in it, so `git add` keeps the record. The workbench then names the record on opening, until the next save.
+
 ## `history/`
 
 One file for each commit, and `earlier.json`. Written by the workbench. Read them as you like, and leave the writing to the Changes screen.
@@ -1428,6 +1448,7 @@ Up to version 3 the messages, devices, realizations and roles were four lists, i
 | A frame in `realizations.json` | A frame of the definition, and a [frame assignment](#frame-assignment) that keeps the ID |
 | A list entry in `devices.json` | A file in [`devices/`](#devices), with an ID for each port |
 | `subsystems` in `messages.json` | `subsystems.json` |
+| `removedIds` in `project.json` | A file in [`removed/`](#removed) |
 
 - **Everybody who works on a project has to update at the same time**, as for version 3. A folder of version 1, 2 or 3 goes to version 4 in one save, after one question.
 - **Merge open Git branches first, then convert.** A branch from before that is merged later leaves the old files beside the new ones. The workbench does not open such a mixture, and names them. Undo the merge, open the older branch with this version and save it, then merge again.
@@ -1435,7 +1456,7 @@ Up to version 3 the messages, devices, realizations and roles were four lists, i
 - Nothing is a change to the design: the Changes screen lists nothing new. Two messages with one name stay two definitions. Requirement IDs stay.
 - Commits and releases stay as they were, to the letter, with their checksums.
 - Values that the extension does not know at the top of the four old files move to `project.json`.
-- The first save writes many files, each forced onto the disk. A project with 200 LRUs, 1000 messages and 4000 receivers has about 12,400 files, and this save takes a minute or more, once. One with 40 LRUs, 200 messages and 800 receivers has about 2500 files and takes 10 to 20 seconds, and the sample takes less than one. The editor shows how far it is. If it is closed all the same, the next opening finishes the job. Later saves write only what changed. These figures are from a Mac. Windows with a virus scanner that looks at every file has not been measured, and may take longer.
+- The first save writes many files, each forced onto the disk. A project with 200 LRUs, 1000 messages and 4000 receivers has about 12,400 files, and this save takes a minute or more, once. One with 40 LRUs, 200 messages and 800 receivers has about 2500 files and takes 10 to 20 seconds, and the sample takes less than one. The editor shows how far it is. If it is closed all the same, the next opening finishes the job. Later saves write only what changed. On Windows, measured with the built-in virus scanner on, the large project took 70 to 110 seconds and the smaller one 25. After that the large one opens in 2 to 3 seconds there and an edit is saved in about 1.5, against about 1 second for each on a Mac.
 
 ### Version 3
 

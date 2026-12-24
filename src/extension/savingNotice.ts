@@ -13,7 +13,9 @@ export type ShowNotice = (title: string, work: (say: (message: string, percent: 
 export const MANY_FILES = 500;
 const count = (n: number) => n.toLocaleString('en-US');
 
-export function savingNotice(show: ShowNotice, editor: string, converting: boolean): SavingNotice {
+const TITLES = { converting: 'Converting the project', saving: 'Saving the project', finishing: 'Finishing a save that was interrupted' };
+
+export function savingNotice(show: ShowNotice, editor: string, what: keyof typeof TITLES): SavingNotice {
   let say: ((message: string, percent: number) => void) | undefined;
   let end: (() => void) | undefined;
   let shown = -1;
@@ -22,7 +24,7 @@ export function savingNotice(show: ShowNotice, editor: string, converting: boole
       if (of <= MANY_FILES) return;
       if (!end) {
         const over = new Promise<void>((resolve) => { end = resolve; });
-        show(converting ? 'Converting the project' : 'Saving the project', (tell) => { say = tell; return over; });
+        show(TITLES[what], (tell) => { say = tell; return over; });
       }
       const percent = Math.floor((done / of) * 100);
       if (!say || percent === shown) return;

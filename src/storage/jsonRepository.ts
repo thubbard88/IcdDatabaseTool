@@ -45,11 +45,16 @@ export interface RepositoryOptions {
   watchFolder?: (folder: string, onEvent: () => void) => { dispose(): void };
   /** Replaces one file. Tests pass one that fails. */
   replace?: (file: string, text: string) => Promise<void>;
+  /** Asked for before an interrupted save is finished, which takes as long as what was left of it. */
+  finishing?: () => { report: Progress; end(): void };
   lockWaitMs?: number;
   settleMs?: number;
   /** Another form of the folder than the one of today. For tests. */
   layout?: Layout;
 }
+
+/** Folders where this program is finishing an interrupted save. The side bar and the workbench open the same one, and the second waits, however long that takes. */
+const finishing = new Map<string, Promise<string | undefined>>();
 
 const code = (e: unknown) => (e as NodeJS.ErrnoException).code;
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -267,9 +272,24 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       if (now !== before && now !== after) other ??= name;
     });
     if (other) return setAside(`${other} has been changed since`);
-    await this.putAll(journal, journal.direction);
+    const notice = this.options.finishing?.();
+    try {
+      await this.putAll(journal, journal.direction, undefined, notice?.report);
+    } finally {
+      notice?.end();
+    }
     await fs.rm(this.at(JOURNAL), { force: true });
     return undefined;
+  }
+
+  /** `recover` with the lock, once for all who ask for it at one time. */
+  private finish(): Promise<string | undefined> {
+    const folder = path.resolve(this.folder);
+    const running = finishing.get(folder);
+    if (running) return running;
+    const next = this.withLock(() => this.recover()).finally(() => finishing.delete(folder));
+    finishing.set(folder, next);
+    return next;
   }
 
   private async put(name: string, text: string | null): Promise<void> {
@@ -306,7 +326,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     for (let i = 0; i < 20; i++) {
       if ((await this.text(JOURNAL)) !== undefined) {
         await this.checkWritable();
-        warning = await this.withLock(() => this.recover());
+        warning = await this.finish();
       }
       const { files, strays } = await this.read();
       const { files: again } = await this.read();

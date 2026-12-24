@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -13,16 +13,16 @@ import { checked, jsonRepository } from './present';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-long-')); cpSync(join(__dirname, 'fixtures/format1/sample'), dir, { recursive: true }); });
-afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+afterEach(() => { for (const x of [dir, `${dir}-half`]) rmSync(x, { recursive: true, force: true, maxRetries: 5 }); });
 
 describe('the notification', () => {
-  const start = (converting = true) => {
+  const start = (what: Parameters<typeof savingNotice>[2] = 'converting') => {
     const shown: { title: string; said: [string, number][]; over: boolean }[] = [];
     const notice = savingNotice((title, work) => {
       const x = { title, said: [] as [string, number][], over: false };
       shown.push(x);
       void work((message, percent) => x.said.push([message, percent])).then(() => { x.over = true; });
-    }, 'Positron', converting);
+    }, 'Positron', what);
     return { shown, notice };
   };
   it('counts the files, adds up to all of them, and goes when the save ends', async () => {
@@ -43,9 +43,14 @@ describe('the notification', () => {
     for (let i = 1; i <= MANY_FILES; i++) few.notice.report(i, MANY_FILES);
     few.notice.end();
     expect(few.shown).toEqual([]);
-    const plain = start(false);
+    const plain = start('saving');
     plain.notice.report(1, MANY_FILES + 1);
     expect(plain.shown[0].title).toBe('Saving the project');
+  });
+  it('says so when it finishes an earlier save', () => {
+    const { shown, notice } = start('finishing');
+    notice.report(1, MANY_FILES + 1);
+    expect(shown[0].title).toBe('Finishing a save that was interrupted');
   });
 });
 
@@ -69,6 +74,32 @@ describe('a conversion', () => {
       expect(of).toBeGreaterThan(50);
       expect(seen).toEqual(Array.from({ length: of }, (_, i) => [i + 1, of]));
     }
+  });
+
+  it('that was cut off is finished by the next opening, which reports it once, also when two open at one time', async () => {
+    const events: string[] = [];
+    const seen: [number, number][] = [];
+    const half = `${dir}-half`;
+    let writes = 0;
+    // The folder as it is at the 40th file, which is what a program leaves that is stopped there.
+    const first = checked(jsonRepository(dir, { replace: async (file, text) => {
+      if (++writes === 40) cpSync(dir, half, { recursive: true, filter: (x) => !x.endsWith('.icd-lock') });
+      await replaceFile(file, text);
+    } }));
+    const { project, revision } = (await first.load())!;
+    await first.save(project, revision);
+    const at = join(half, '.icd-journal.json');
+    expect(existsSync(at)).toBe(true);
+    let running = 0;
+    const slow = async (file: string, text: string) => { running += 1; await new Promise((r) => setTimeout(r, 5)); await replaceFile(file, text); running -= 1; };
+    const again = () => checked(jsonRepository(half, { lockWaitMs: 1, replace: slow, finishing: () => { events.push('start'); return { report: (done, of) => seen.push([done, of]), end: () => events.push(`end, ${running} running`) }; } }));
+    const [a, b] = await Promise.all([again().load(), again().load()]);
+    expect(events).toEqual(['start', 'end, 0 running']);
+    const [, of] = seen[0];
+    expect(seen).toEqual(Array.from({ length: of }, (_, i) => [i + 1, of]));
+    expect(b!.revision).toBe(a!.revision);
+    expect(a!.project).toEqual(project);
+    expect(existsSync(at)).toBe(false);
   });
 
   it('is told to a second window as another save, which reads and saves only once it is over', async () => {

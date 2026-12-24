@@ -187,7 +187,7 @@ What still makes Git stop:
 |---|---|---|
 | changed the same field, or fields next to each other in one record | the file with the record, and the same file in `committed/` | Choose, and settle both files the same way |
 | **added a record at the end of the same list** (two signals, two buses) | that file, and the same file in `committed/` | Keep both records, each one whole, with a comma between them |
-| removed records | `project.json`, at `removedIds` | Keep the entries of both |
+| touched one record: one removed it, the other changed it | the file with the record, and the same file in `committed/`. Git leaves the changed one there | `git rm` both to remove it, `git add` both to keep it. When it is kept, the workbench names it on opening |
 | made a release | `project.json`, at `releases` and the labels above it | Keep both entries, and let one of them be `Released` |
 | added the same receiver to a message | the file in `subscriptions/`, at who did it | Take either side whole |
 | made the next revision of one definition or interface | the file of that revision, and the same file in `committed/` | Keep one, and make the other again as a further revision |
