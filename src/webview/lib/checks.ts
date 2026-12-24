@@ -2,6 +2,7 @@ import type { Frame, Project, Realization } from '../model/types';
 import { referenceProblems } from '../../storage/validate';
 import { busLoad, loadAssumption } from './busLoad';
 import { orderGaps } from './byteOrder';
+import { codeNameFaults } from './codeNameChecks';
 import { historyProblems, type HistoryProblem } from './commits';
 import { coverage, deviceMessages } from './coverage';
 import { assess, boundsProblems, isCanFd } from './encoding';
@@ -179,6 +180,17 @@ export function runChecks(p: Project): CheckReport {
   findings.push(...p.realizations.filter((r) => r.unassignedLayout).map((r) => finding('unassigned-layout', r.id, {
     item: `${r.id} on ${r.bus}`, level: 'Warning', text: 'A layout from an earlier version matches none of its frames, so it is not used. Auto-assign the message again.', where: 'messages', devices: [],
     targets: [{ label: r.id, action: 'Open', screen: 'messages', param: r.messageId, target: { realization: r.id } }],
+  })));
+
+  // An error, as no header can be built from it. A name that only C++ refuses is a warning, which a project that builds in C can accept.
+  rule('Every name can be used in code', codeNameFaults(p).map((x) => finding('code-name', x.about, {
+    item: x.message?.name ?? x.signal?.name ?? `${x.places[0].realization.id} on ${x.places[0].realization.bus}`, level: x.cppOnly ? 'Warning' : 'Error',
+    text: `${x.text} The ${x.cppOnly ? 'C++ header leaves' : 'headers leave'} out every frame that uses it.`, evidence: x.name, where: x.inRecord && x.signal ? 'signals' : 'messages', devices: [],
+    targets: [
+      ...(x.message ? [{ label: x.message.name, action: 'Open' as const, screen: 'messages' as const, param: x.message.id }] : []),
+      ...(x.signal ? [{ label: x.signal.name, action: 'Open' as const, screen: 'signals' as const, param: x.signal.id }] : []),
+      ...(x.inRecord ? [] : x.places).map((at) => toFrame(at.realization, at.frame, at.field?.tag, at.field?.signalId)),
+    ],
   })));
 
   // Addresses

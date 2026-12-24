@@ -1,5 +1,9 @@
 # Changes
 
+## Not released yet
+
+- A name that the header generator refuses, such as `Probe Health` or `2nd`, is refused where it is typed, with one to use instead. Names a project holds already are listed in Checks and can still be edited around.
+
 ## 0.0.17
 
 - Signals can be edited until they are committed, and replaced after that. Validity, loss behaviour and owner can be edited at any time.

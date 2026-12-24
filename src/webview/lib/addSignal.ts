@@ -1,4 +1,5 @@
 import type { CodeRange, Message, Project, Requirement, Signal } from '../model/types';
+import { nameAdvice } from './codeNames';
 import { NEW_SUBSYSTEM, explicitMembership, subsystemId } from './editMessage';
 import { formProblems, isNumeric, plainName, readNumber, signalOf as definitionOf, type SignalForm as DefinitionForm } from './newSignal';
 import { idSource, type NumberedKind } from './usedIds';
@@ -255,6 +256,8 @@ export function messageProblems(p: Project, d: Logical): Problem[] {
     if (!name) add('name', 'Give the message a name.');
     const twin = p.messages.find((x) => plainName(x.name) === plainName(name));
     if (name && twin) add('name', `${twin.name} already exists as ${twin.id}. Choose it instead, or use another name.`);
+    const bad = name && !twin && nameAdvice(name);
+    if (bad) add('name', bad);
     if (messageById(p, d.ids.message)) add('name', `The ID ${d.ids.message} is taken now.`);
     if (!f.subsystem) add('subsystem', 'Choose a subsystem.');
     else if (f.subsystem === NEW_SUBSYSTEM) {

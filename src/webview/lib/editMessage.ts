@@ -1,4 +1,5 @@
 import type { Message, Project, SoftwareMapping } from '../model/types';
+import { nameAdvice } from './codeNames';
 import { fieldWithout, type Reference } from './editSignal';
 import { frameName, frameSignals, layoutSignals } from './frames';
 import { plainName, type Problems } from './newSignal';
@@ -35,6 +36,11 @@ export function messageProblems(p: Project, f: MessageForm, own?: string): Probl
   const twin = p.messages.find((m) => m.id !== own && key(m.name) === key(f.name));
   if (!key(f.name)) out.name = 'Give the message a name.';
   else if (twin) out.name = `${twin.name} already exists as ${twin.id}. Choose another name.`;
+  // A name it has already is let be, so that the rest of the message can still be edited. Checks reports it.
+  else if (f.name.trim() !== messageById(p, own ?? '')?.name) {
+    const bad = nameAdvice(f.name.trim());
+    if (bad) out.name = bad;
+  }
   if (f.subsystem === NEW_SUBSYSTEM) {
     const bad = subsystemProblem(p, f.newSubsystem);
     if (bad) out.newSubsystem = bad;
