@@ -2,15 +2,12 @@
 
 ## Not released yet
 
-<<<<<<< HEAD
 - **The value error in Timing now rests on how fast a signal can really change.** It used to assume a swing over the whole range at the full bandwidth, which gave 160 kt for an airspeed. A signal has a new field, **Fastest change**, such as 10 kt/s. Between two samples 10 ms apart that airspeed moves by at most 0.1 kt, and the error follows from that. Timing, the signal page and Analog I/O say so in words. The names "Nominal sampling-error estimate" and "Worst-model sampling-error estimate" are now "Average value error" and "Largest value error".
 - A signal without a fastest change shows no value error, only a link to where it is set. Its delay, checks and requirements are as before. It can be filled in on a signal that is already committed or released, without making a new one. After that it is part of the fixed specification.
-=======
 - **Discretes and Analog I/O are one page with two tabs.** The heading and the text under it are the same on both and stay in place when you change tab. The tabs are the only place that names Discretes and Analog I/O, and the add button is at the same spot on both. The navigation and the side bar have one entry, which is marked on either tab and opens the tab you used last. Every link and address that opened either screen works as before.
 - **A generated header is ready only when Checks has no error against the IDs and encodings in it.** Two frames with the same ID on a bus, however it is written, and a field that cannot hold the range or resolution of its signal now make the header a draft. It can still be looked at. The comment at its top and the list of frames on Code name both frames and the ID, or the field with what it needs and what it can hold. A header that called itself ready with such an error in it no longer does. Headers without one are the same as before.
 - **A bus name that makes a header that does not compile is found.** A bus called CLASS gave the C++ header a namespace called `class`, and one called 429-TX gave C names that start with a digit. The header is then not ready, and Code and Checks name the bus, what becomes of its name and another name to use. Checks reports it as a warning when only C++ refuses it. Names that worked are used as before. Templates can use `bus.namespace`, which the default template now does; `bus.ident | lower` still gives the same text.
 - A message called `std` in a C++ header, and a message that is on one analog link twice, are left out with the reason. Both gave a header that did not compile.
->>>>>>> origin/main
 
 ## 0.0.19
 
