@@ -4,7 +4,7 @@ import { approvalStates } from '../src/webview/lib/approvals';
 import { baselineDesign, exportProblem, pinCsv } from '../src/webview/lib/baselines';
 import { busBounds } from '../src/webview/lib/busBound';
 import { busLoad } from '../src/webview/lib/busLoad';
-import { compareDesigns, designAt, groupChanges, pendingItems, shownOf, showValue, type ChangedItem } from '../src/webview/lib/changes';
+import { compareDesigns, designAt, groupChanges, pendingItems, showValue, type ChangedItem } from '../src/webview/lib/changes';
 import { runChecks } from '../src/webview/lib/checks';
 import { generateHeader, headerBanner, headerFileName } from '../src/webview/lib/codegen';
 import { defaultTemplate } from '../src/webview/lib/codeTemplates';
@@ -12,7 +12,6 @@ import { historyProblems, identityOf } from '../src/webview/lib/commits';
 import { sortFindings, reportCsv as checksCsv } from '../src/webview/lib/dispositions';
 import { receiverDelays } from '../src/webview/lib/endToEndDelay';
 import { flowsOf } from '../src/webview/lib/flows';
-import { readChanges } from '../src/webview/lib/readChanges';
 import { impactOf } from '../src/webview/lib/impact';
 import { renderTemplate } from '../src/webview/lib/jinja';
 import { standingOf, standingText } from '../src/webview/lib/people';
@@ -64,7 +63,7 @@ export const sameOrder = (answers: unknown): unknown => JSON.parse(JSON.stringif
 const sortedKeys = (v: unknown): unknown => (Array.isArray(v) ? v.map(sortedKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.entries('ports' in v || 'bus' in v ? bare(v) : v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sortedKeys(x)])) : v);
 
 /** What the Changes screen shows of an item. IDs of the records themselves are left out: that they became permanent is the change. */
-const shown = (items: ChangedItem[]) => items.map((i) => [i.collection, i.name, i.kind, i.changes.map((c) => [showValue(asThen(shownOf(c).before)), showValue(asThen(shownOf(c).after))])]);
+const shown = (items: ChangedItem[]) => items.map((i) => [i.collection, i.name, i.kind, i.rows.map((r) => [showValue(asThen(r.before)), showValue(asThen(r.after))])]);
 
 /** A device as every screen reads it. */
 const device = ({ id, title, typeId, ports, supplier, hardwarePart, softwarePart, assuranceLevel, power, sampling, diagram }: Project['devices'][number]) =>
@@ -81,8 +80,8 @@ export function formatAnswers(p: Project): Record<string, unknown> {
   }));
   const latency = buildReport(inputFor(p, { breakdown: 'every' }));
   const paths = timingPaths(p);
-  // Changes are of the records of format 4. What is recorded is what they are to someone who reads messages, roles and frames.
-  const pending = readChanges(p, pendingItems(p));
+  // What the screens show, although the changes are of the records of format 4.
+  const pending = pendingItems(p);
   return plain(withBusTypes(p.busTypes, () => ({
     design: {
       signals: p.signals, subsystems: p.subsystems, messages: p.messages, devices: p.devices.map(device), buses: p.buses.map(bus), realizations: p.realizations, roles: p.roles,
@@ -101,16 +100,16 @@ export function formatAnswers(p: Project): Record<string, unknown> {
     flows: flowsOf(p),
     topology: topology(p),
     pending: shown(pending),
-    impact: impactOf(p, pendingItems(p)),
-    history: { problems: historyProblems(p), commits: p.history.map((h) => [h.rev, identityOf(h), h.changes && shown(groupChanges(p.committed, p, h.changes))]), steps: p.history.slice(1).map((h, i) => {
+    impact: impactOf(p, pending),
+    history: { problems: historyProblems(p), commits: p.history.map((h) => [h.rev, identityOf(h), h.changes && shown(groupChanges(p.committed, p, h.changes, undefined, h.format ?? 1))]), steps: p.history.slice(1).map((h, i) => {
       const [from, to] = [designAt(p, identityOf(h)), designAt(p, identityOf(p.history[i]))];
-      return from && to ? shown(readChanges(p, compareDesigns(from, to), from, to)) : null;
+      return from && to ? shown(compareDesigns(from, to)) : null;
     }) },
     approvals: approvalStates(p),
     baselines: p.baselines.map((b) => {
       const was = baselineDesign(p, b.label);
       const old = buildReport(inputFor(p, { source: { kind: 'baseline', label: b.label } }));
-      return { b, problem: exportProblem(b), pins: b.snapshot && lines(pinCsv(b)), against: was && shown(readChanges(p, compareDesigns(was, p), was, p)), latency: 'problem' in old ? old : lines(reportCsv(old.report)) };
+      return { b, problem: exportProblem(b), pins: b.snapshot && lines(pinCsv(b)), against: was && shown(compareDesigns(was, p)), latency: 'problem' in old ? old : lines(reportCsv(old.report)) };
     }),
     names: Object.keys(p.lastChanged ?? {}).length ? { devices: p.devices.map((d) => [d.id, standingText(standingOf(p, p, ['devices', d.uid ?? d.id]))]), signals: p.signals.map((s) => [s.id, standingText(standingOf(p, p, ['signals', s.id]))]),
       buses: p.buses.map((b) => [b.id, standingText(standingOf(p, p, ['buses', b.id]))]) } : null,

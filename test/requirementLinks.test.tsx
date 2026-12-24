@@ -45,7 +45,7 @@ describe('a requirement link on a message', () => {
 
     const p = reopen(store.project);
     expect(links(p)).toEqual([form]);
-    expect(pendingItems(p).map((i) => [i.collection, i.id, i.changes.map((c) => c.path.slice(2).join('/'))])).toEqual([['definitions', 'ICD-DEF-0143', [`revisions/ICD-DEF-0143-R1/requirements/${form.id}`]]]);
+    expect(pendingItems(p).map((i) => [i.collection, i.id, i.rows.map((r) => r.path.slice(2).join('/'))])).toEqual([['messages', RATES, [`requirements/${form.id}`]]]);
     render(<ProjectProvider initial={p}><Changes /></ProjectProvider>);
     expect(document.body.textContent).toContain('AirData_Rates');
     expect(document.body.textContent).toContain(form.id);

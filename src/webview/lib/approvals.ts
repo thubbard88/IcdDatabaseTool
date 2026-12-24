@@ -4,6 +4,7 @@ import { heads, labelOf } from './commits';
 import { nameProblem } from './people';
 import { rolesAsked, rolesWithout } from './releaseRule';
 import { plural } from './routing';
+import { countRows } from './changes';
 import { pendingOf } from './shared';
 
 /**
@@ -22,7 +23,7 @@ export interface ApprovalState {
   earlier: ApprovalRecord[];
 }
 
-const pendingCount = (p: Project) => pendingOf(p).reduce((n, i) => n + i.changes.length, 0);
+const pendingCount = (p: Project) => countRows(pendingOf(p));
 
 /**
  * What to call the content a record was given for. A commit can get another

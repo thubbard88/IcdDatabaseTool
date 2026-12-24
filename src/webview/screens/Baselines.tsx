@@ -10,7 +10,7 @@ import { Columns, Page, PageHead, Panel } from '../components/ui';
 import { HINTS } from '../lib/hints';
 import { approvalsAt } from '../lib/approvals';
 import { baselineDesign, candidateOf, canWithdraw, exportProblem, labelProblem, pinCsv, pinFileName, release, releaseBlockers, withdrawRelease, type Candidate } from '../lib/baselines';
-import { compareDesigns, pendingChanges } from '../lib/changes';
+import { compareDesigns, pendingCount } from '../lib/changes';
 import { checksOf } from '../lib/shared';
 import { signedBy, sortFindings, tally } from '../lib/dispositions';
 import { cleanName, NOT_RECORDED } from '../lib/people';
@@ -37,7 +37,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   const { project, saved, update, dirty, opening, source } = useProject();
   const report = checksOf(project);
   const { errors, warnings, accepted, reopened } = useMemo(() => tally(sortFindings(report, project.dispositions)), [report, project.dispositions]);
-  const pending = useMemo(() => pendingChanges(project).length, [project]);
+  const pending = useMemo(() => pendingCount(project), [project]);
   const blockers = useMemo(() => releaseBlockers(project, saved), [project, saved]);
   const strict = blocksRelease(project, saved);
   const approvals = useMemo(() => approvalsAt(project), [project]);
