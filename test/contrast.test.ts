@@ -32,3 +32,8 @@ it.each([['the VS Code class', 'body.vscode-high-contrast,'], ['the system setti
   for (const line of ['line', 'line-strong']) expect(ratio(t[line], t.ground), line).toBeGreaterThanOrEqual(3);
   expect(ratio(t['on-accent'], t.accent)).toBeGreaterThanOrEqual(7);
 });
+
+it('keeps what takes the focus clear of the bars at the top, whose height is measured', () => {
+  expect(css).toContain('html { scroll-padding-top: calc(var(--bars, 80px) + 8px); }');
+  expect(readFileSync('src/webview/components/inspector/PlaceBar.tsx', 'utf8')).toContain("setProperty('--bars'");
+});

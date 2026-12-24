@@ -71,6 +71,8 @@ body.vscode-high-contrast, body.vscode-high-contrast-light {
 
 * { box-sizing: border-box; }
 html, body, #root { min-height: 100%; }
+/* What takes the focus is never left behind the bars that stay at the top. PlaceBar measures them. */
+html { scroll-padding-top: calc(var(--bars, 80px) + 8px); }
 body { margin: 0; padding: 0; background: var(--ground); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.45; }
 a { color: var(--accent); }
 a:hover { color: var(--accent-hover); }
@@ -118,7 +120,7 @@ h1, h2, h3, p { margin: 0; }
 .panel > h2, h2 { font-size: 15px; font-weight: 600; }
 .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .panel-head .note { font-size: 13px; color: var(--muted); }
-.scroll-x { overflow-x: auto; }
+.scroll-x { overflow-x: auto; scroll-padding-block: 8px; }
 
 /* Table */
 .t { width: 100%; border-collapse: separate; border-spacing: 0; overflow: clip; font-size: 13px; }
