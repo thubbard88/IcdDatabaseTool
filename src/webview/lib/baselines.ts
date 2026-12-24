@@ -1,13 +1,15 @@
 import { version } from '../../../package.json';
 import { isEmptyDesign } from '../model/empty';
 import type { Baseline, Design, Project } from '../model/types';
-import { approvalsAt } from './approvals';
+import { approvalsAt, approvalsLacking } from './approvals';
 import { designAt, pendingChanges } from './changes';
 import { runChecks } from './checks';
 import { checksOf } from './shared';
 import { toCsv } from './csv';
 import { sortFindings, tally } from './dispositions';
-import { plural } from './routing';
+import { nameProblem } from './people';
+import { blocksRelease, sameRelease } from './releaseRule';
+import { list, plural } from './routing';
 import { checksum } from './sha256';
 
 /** Releases: frozen copies of the committed design, and what is exported from them. */
@@ -22,11 +24,15 @@ export interface Candidate {
 
 export const candidateOf = (p: Project): Candidate => ({ revision: p.history[0]?.rev ?? 'r0', checksum: checksum(p.committed) });
 
-/** What stands in the way of releasing the project as it is now. */
-export function releaseBlockers(p: Project): string[] {
+/**
+ * What stands in the way of releasing the project as it is now. `stored` is the
+ * project as last saved, whose rule on missing approvals holds until another is saved.
+ */
+export function releaseBlockers(p: Project, stored: Project = p): string[] {
   const pending = pendingChanges(p).length;
   const { errors } = tally(sortFindings(checksOf(p), p.dispositions));
-  return [...(errors ? [plural(errors, 'error')] : []), ...(pending ? [plural(pending, 'uncommitted change')] : isEmptyDesign(p.committed) ? ['an empty design'] : [])];
+  const lacking = blocksRelease(p, stored) ? approvalsLacking(p, stored) : [];
+  return [...(errors ? [plural(errors, 'error')] : []), ...(pending ? [plural(pending, 'uncommitted change')] : isEmptyDesign(p.committed) ? ['an empty design'] : []), ...(lacking.length ? [`${plural(lacking.length, 'missing approval')} (${list(lacking)})`] : [])];
 }
 
 export function labelProblem(p: Project, label: string): string | undefined {
@@ -44,12 +50,14 @@ const following = (label: string) => label.replace(/(\d+)(?!.*\d)/, (n) => Strin
  * here, against the project as it is at this moment; on any failure the
  * project comes back untouched.
  */
-export function release(p: Project, candidate: Candidate, label: string, actor: string, now: string): { project: Project; error?: string } {
+export function release(p: Project, candidate: Candidate, label: string, actor: string, now: string, stored: Project = p): { project: Project; error?: string } {
   const fail = (error: string) => ({ project: p, error });
   const bad = labelProblem(p, label);
   if (bad) return fail(bad);
   if (!actor.trim()) return fail('Say who is releasing it.');
-  const blockers = releaseBlockers(p);
+  const badName = nameProblem(actor);
+  if (badName) return fail(badName);
+  const blockers = releaseBlockers(p, stored);
   if (blockers.length) return fail(`Not released: ${blockers.join(' and ')}.`);
   const current = candidateOf(p);
   if (current.revision !== candidate.revision || current.checksum !== candidate.checksum) return fail(`Not released: the committed design changed since you opened this release (${candidate.revision} to ${current.revision}). Review it and try again.`);
@@ -70,6 +78,23 @@ export function release(p: Project, candidate: Candidate, label: string, actor: 
       ...p, baseline: name, baselineLabel: `Baseline ${name} + working copy`, nextRelease: following(name),
       baselines: [baseline, ...p.baselines.map((b) => ({ ...b, state: 'Superseded' as const }))],
     },
+  };
+}
+
+/** True for the latest release while it has not been stored. A stored one stays for good. */
+export const canWithdraw = (p: Project, stored: Project, b: Baseline): boolean => b === p.baselines[0] && !stored.baselines.some((x) => sameRelease(x, b));
+
+/** Takes back a release that has not been stored, as when the project turns out to block it. */
+export function withdrawRelease(p: Project, stored: Project): Project {
+  const [last, ...rest] = p.baselines;
+  if (!last || !canWithdraw(p, stored, last)) return p;
+  const before = rest[0];
+  const known = stored.baselines[0];
+  const kept = !!before && !!known && sameRelease(before, known);
+  return {
+    ...p, nextRelease: last.label, baseline: before?.label ?? '',
+    baselineLabel: kept || !before ? stored.baselineLabel : `Baseline ${before.label} + working copy`,
+    baselines: rest.map((b, i) => (i ? b : { ...b, state: kept ? known.state : 'Released' })),
   };
 }
 

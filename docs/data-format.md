@@ -1,6 +1,6 @@
 # The data folder
 
-A project is a folder of eleven JSON files, in UTF-8. This page is the reference for scripts and other tools that read or write them. The workbench needs all eleven files. A folder with none of them opens as an empty project, and one with only some of them is reported and left alone.
+A project is a folder of eleven JSON files, in UTF-8, and a twelfth, `people.json`, once the workbench has saved a change. This page is the reference for scripts and other tools that read or write them. The workbench needs the first eleven. A folder with none of them opens as an empty project, and one with only some of them is reported and left alone.
 
 | File | Holds |
 |---|---|
@@ -15,6 +15,7 @@ A project is a folder of eleven JSON files, in UTF-8. This page is the reference
 | [`discretes.json`](#discretesjson) | a list of discrete links |
 | [`connectors.json`](#connectorsjson) | an object: the connectors with their pins, and the connector types the project adds |
 | [`changes.json`](#changesjson) | an object: commits, baselines, and the design as last committed |
+| [`people.json`](#peoplejson) | an object: who last changed each record, and when. May be absent |
 
 In terms of the layers on the Philosophy page: the **Logical Layer**, what must be true, is in `signals.json`, `messages.json` and `routing.json`. The **Physical Layer**, what is true, is in `devices.json`, `buses.json`, `realizations.json`, `discretes.json` and `connectors.json`. What the software team thinks is needed, its **Requirements**, is known here only by the IDs in `software.json`, next to the variable of each signal. **Code** is generated and not stored.
 
@@ -84,7 +85,7 @@ writeFileSync(file + '.tmp', JSON.stringify(signals, null, 2) + '\n');
 renameSync(file + '.tmp', file);
 ```
 
-An open workbench loads the result by itself. If it has unsaved edits, changes to other values are combined with them, and the user chooses where both changed the same value. The new signal then shows on the Changes screen as not committed.
+An open workbench loads the result by itself. If it has unsaved edits, changes to other values are combined with them, and the user chooses where both changed the same value. The new signal then shows on the Changes screen as not committed, last saved by "Not recorded": a script leaves no name.
 
 A script that writes more than one file should hold the lock while it does: create `.icd-lock` in the folder, failing if it exists (`flag: 'wx'` in Node), and delete it afterwards. The workbench waits up to two seconds for it before it says that another program is saving. A lock older than 30 seconds counts as left behind and is removed.
 
@@ -116,6 +117,7 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
 | `nextRelease` | text | yes | Label proposed for the next one |
 | `approvals` | list of text | yes | Approvals to get before a release, each a role: "Systems approval" |
 | `approvalRecords` | list of [approval records](#approval-record) | no | Approvals that were given, also for earlier content. Leave the writing to the Baselines screen |
+| `missingApprovals` | `warn` or `block` | no | What a missing approval does to a release, for everyone on the project. Without it, `warn`. Set on the Baselines screen. Versions up to 0.0.17 do not know it, and do not block |
 | `commitDraft` | text | yes | Change message being written on the Changes screen |
 | `samplingMethods` | list of [sampling methods](#sampling-method) | no | Methods this project adds to the built-in ones: `zoh`, `foh`, `interp`, `predictive-foh`, `nearest` |
 | `deviceTypes` | list of [device types](#device-type) | no | Hardware definitions. The screens call them LRU types |
@@ -233,7 +235,7 @@ Who approved what. A note in a file that others can edit, not a signature. It co
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `role` | text, not empty | yes | The entry of `approvals` it was given for |
-| `name` | text | yes | Who approved, as typed by whoever recorded it |
+| `name` | text | yes | Who approved, as typed by whoever recorded it. Who that was is in [`people.json`](#peoplejson) |
 | `date` | text | yes | ISO 8601 date and time it was recorded |
 | `revision` | text | yes | `rev` of the latest commit at that time. That commit can get another label later, so go by `checksum` |
 | `checksum` | text | yes | SHA-256 of the committed design that was approved |
@@ -931,7 +933,7 @@ In this example `committed` is left out, because it is as long as the other file
 | `parents` | list of text | no | IDs of the commits it was made on. Several when it is the first after two lines were combined |
 | `design` | text | no | SHA-256 of the committed design it left behind |
 | `message` | text | yes | What changed and why |
-| `author` | text | no | Who committed it |
+| `author` | text | no | Who committed it: a recorded name, not proof of identity. Absent on old commits, which read "Not recorded" |
 | `date` | text | no | ISO 8601 date and time |
 | `request` | text | no | Change request it answers |
 | `changes` | list of [field changes](#field-change) | no | Exactly what it changed. Absent on commits from before this was kept |
@@ -954,7 +956,7 @@ In this example `committed` is left out, because it is as long as the other file
 | `date` | text | no | ISO 8601 date and time |
 | `id` | text | no | Label, revision and the start of the checksum |
 | `revision` | text | no | `rev` of the commit it was made from |
-| `actor` | text | no | Who released it |
+| `actor` | text | no | Who released it: a recorded name. Absent on old releases |
 | `checksum` | text | no | SHA-256 of `snapshot`. Exports are refused when it does not match |
 | `generator` | text | no | Version of the workbench that made it |
 | `validation` | object | no | How the checks stood |
@@ -989,6 +991,34 @@ What `committed` and `snapshot` hold: the content of the other files, by collect
 | `samplingMethods` | as in [`project.json`](#projectjson) | no | |
 | `deviceTypes` | as in [`project.json`](#projectjson) | no | |
 | `busTypes` | as in [`project.json`](#projectjson) | no | |
+
+## `people.json`
+
+Who last changed each record, and when. An object of [last changes](#last-change) by collection and key, such as `signals/ICD-SIG-0611` or `mappings/FCC-A|ICD-SIG-0611`. A value that is not a list goes by its own name, such as `missingApprovals`. The file may be absent.
+
+The workbench writes it on every save, and marks only what that save changed. There is one entry for each record, not a log, so the file does not grow with every save. Commits, releases and decisions hold a name of their own, in `changes.json` and `project.json`. The commit message being written is not marked.
+
+The name comes from the person's own settings. It is **recorded, not proven**: anyone who can edit the files can write any name. It is never an email address.
+
+```json
+{
+  "missingApprovals": {"by":"A. Engineer","at":"2026-01-15T09:30:00.000Z","content":"3f0c9a1e77b2"},
+  "signals/ICD-SIG-0611": {"by":"A. Engineer","at":"2026-01-15T09:30:00.000Z","content":"c51d20e9f4a8"},
+  "signals/ICD-SIG-0699": {"by":"B. Reviewer","at":"2026-01-16T14:05:00.000Z"}
+}
+```
+
+Each entry is on one line, sorted by key, so that Git can merge the work of two people. Where Git stops, keep both sides. The workbench also reads this one file with the markers of an unfinished merge in it, or with the comma missing that Git's `merge=union` can lose. It takes the later entry for a record that is there twice, and writes the file properly when it next saves a change.
+
+A script need not write this file. When it changes a record, `content` no longer matches, and the workbench shows "Not recorded" instead of the earlier name.
+
+### Last change
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `by` | text | yes | Name of the person who saved the change |
+| `at` | text | yes | ISO 8601 date and time of the save |
+| `content` | text | no | First 12 digits of the SHA-256 of the record as it was saved, written as JSON without spaces and with the keys in order. Absent when the save removed the record |
 
 ## Format version
 

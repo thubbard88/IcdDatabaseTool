@@ -2,15 +2,17 @@ import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { DESIGN_KEYS } from '../../storage/validate';
 import { ImpactPanel } from '../components/ImpactPanel';
+import { NameField, useYourName } from '../components/YourName';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
 import {
-  commitChanges, compareDesigns, coupled, designAt, discardChanges, fieldOf, groupChanges, historyOf, kindLabel, natureOf, nextRevision, showValue,
+  commitChanges, compareDesigns, coupled, designAt, discardChanges, fieldOf, groupChanges, historyOf, markedItems, kindLabel, natureOf, nextRevision, showValue,
   type ChangedItem, type Coupling,
 } from '../lib/changes';
 import { pendingOf } from '../lib/shared';
 import { findRevision, identityOf, labelOf } from '../lib/commits';
 import { changeId, type Change } from '../lib/diff';
-import { plural } from '../lib/routing';
+import { cleanName, moment, nameProblem, NOT_RECORDED, standingOf, standingText } from '../lib/people';
+import { list, plural } from '../lib/routing';
 import { useProject } from '../model/store';
 import type { Revision } from '../model/types';
 
@@ -18,17 +20,17 @@ export { nextRevision };
 
 const heading = { fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 } as const;
 const TONE = { added: 'ok', modified: 'warn', removed: 'error' } as const;
-const when = (iso: string | undefined) => (iso ? iso.slice(0, 16).replace('T', ' ') : 'date not recorded');
+const when = (iso: string | undefined) => (iso ? moment(iso) : 'date not recorded');
 
 export function Changes({ param }: ScreenProps) {
-  const { project, update, review, setReview, source } = useProject();
+  const { project, saved, update, review, setReview } = useProject();
   // Typing the message makes a new project on every key. What was reviewed did not change, so it is not worked out again.
   const reviewed = useMemo(() => project, [project.committed, project.history, ...DESIGN_KEYS.map((k) => project[k])]);
   const items = pendingOf(reviewed);
   // Kept in the project as it is typed. It is not part of the design, so it is never a pending change itself.
   const message = project.commitDraft;
   const setMessage = (commitDraft: string) => update((p) => (p.commitDraft === commitDraft ? p : { ...p, commitDraft }));
-  const [author, setAuthor] = useState(source.user ?? '');
+  const you = useYourName();
   const [request, setRequest] = useState('');
   const [error, setError] = useState('');
   const [asking, setAsking] = useState<{ how: 'commit' | 'discard'; coupling: Coupling }>();
@@ -44,6 +46,10 @@ export function Changes({ param }: ScreenProps) {
   const shown = useMemo(() => (current ? [current] : []), [current]);
   const baseRev = project.history[0] && labelOf(project.history, project.history[0]);
 
+  // Whose saved work is waiting here.
+  const standings = useMemo(() => new Map(items.map((i) => [i.key, standingOf(reviewed, saved, i.id ? [i.collection, i.id] : [i.collection])])), [items, reviewed, saved]);
+  const others = [...new Set(chosen.flatMap((i) => standings.get(i.key)?.mark?.by ?? []))].filter((by) => by !== cleanName(you.name));
+
   const include = (some: string[], on: boolean) => {
     setReview({ ...review, unchecked: on ? review.unchecked.filter((id) => !some.includes(id)) : [...new Set([...review.unchecked, ...some])] });
     setAsking(undefined);
@@ -56,8 +62,9 @@ export function Changes({ param }: ScreenProps) {
     setReview({ unchecked: review.unchecked.filter((id) => !selected.includes(id)) });
   };
   const commit = (all: string[]) => {
-    const info = { message, author, request, date: new Date().toISOString() };
+    const info = { message, author: cleanName(you.name), request, date: new Date().toISOString() };
     update((p) => commitChanges(p, all, info));
+    you.remember();
     setRequest('');
     done(`Committed ${plural(all.length, 'change')} as ${nextRevision(project.history)}. Save to store it.`);
   };
@@ -68,7 +75,9 @@ export function Changes({ param }: ScreenProps) {
   const ask = (how: 'commit' | 'discard') => {
     if (how === 'commit') {
       if (!message.trim()) return setError('Enter a change message before committing.');
-      if (!author.trim()) return setError('Enter who is committing.');
+      if (!you.name.trim()) return setError('Enter who is committing.');
+      const problem = nameProblem(you.name);
+      if (problem) return setError(problem);
     }
     setError('');
     const coupling = coupled(project, selected, how);
@@ -104,6 +113,7 @@ export function Changes({ param }: ScreenProps) {
                         <span className={'mono ' + TONE[item.kind]}>{item.kind}</span>
                       </span>
                       <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{kindLabel(item.collection)} <span className="mono">{item.id}</span></span>
+                      <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{standingText(standings.get(item.key)!)}</span>
                     </button>
                   </div>
                 );
@@ -136,10 +146,7 @@ export function Changes({ param }: ScreenProps) {
                   <p className="muted" style={{ fontSize: 13 }}>What you type is kept as a draft when you save. It does not count as a change to the design.</p>
                   {error && <div id="commit-error" role="alert" className="error">{error}</div>}
                   <div className="row" style={{ gap: 14, alignItems: 'flex-end' }}>
-                    <label className="field" style={{ flex: '1 1 160px' }}>
-                      <span>Author, required</span>
-                      <input value={author} onChange={(e) => setAuthor(e.target.value)} />
-                    </label>
+                    <NameField label="Author, required" you={you} style={{ flex: '1 1 160px' }} onEdit={() => setError('')} />
                     <label className="field" style={{ flex: '1 1 160px' }}>
                       <span>Change request, if there is one</span>
                       <input className="mono" value={request} onChange={(e) => setRequest(e.target.value)} />
@@ -147,7 +154,7 @@ export function Changes({ param }: ScreenProps) {
                     <button type="button" className="btn" disabled={!selected.length || !!asking} onClick={() => ask('discard')}>Discard selected</button>
                     <button type="button" className="btn primary" disabled={!selected.length || !!asking} onClick={() => ask('commit')}>Commit {plural(selected.length, 'change')}</button>
                   </div>
-                  <div className="muted" style={{ fontSize: 13 }}>{plural(selected.length, 'value')} selected in {plural(chosen.length, 'item')}, of {ids.length} in {n}.</div>
+                  <div className="muted" style={{ fontSize: 13 }}>{plural(selected.length, 'value')} selected in {plural(chosen.length, 'item')}, of {ids.length} in {n}.{others.length > 0 && ` Includes changes last saved by ${list(others)}.`}</div>
                   {asking && (
                     <div className="callout warn" role="alertdialog" aria-label={`Confirm ${asking.how}`}>
                       {also.length > 0 && (
@@ -208,17 +215,20 @@ function ChangeTable({ changes, before, after, selected, onInclude }: { changes:
 }
 
 const WORKING = 'working';
+/** Items named above the commits found. */
+const MARKED_SHOWN = 8;
 const refOf = (r: Revision | undefined) => (r ? identityOf(r) : WORKING);
 
 /** Past commits, found by item, and any two versions side by side. */
 function History() {
-  const { project } = useProject();
+  const { project, saved } = useProject();
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string>();
   const [from, setFrom] = useState(() => refOf(project.history[1] ?? project.history[0]));
   const [to, setTo] = useState(() => refOf(project.history[0]));
   const [comparing, setComparing] = useState(false);
   const shown = historyOf(project, query);
+  const marked = useMemo(() => markedItems(project, saved, query), [project, saved, query]);
   const at = (ref: string) => (ref === WORKING ? project : designAt(project, ref));
   const label = (r: Revision) => labelOf(project.history, r);
   const title = (ref: string) => {
@@ -243,12 +253,19 @@ function History() {
           <span>Find commits that touched an item, by name or ID</span>
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
+        <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>Names are recorded as given. Anyone who can edit the files can change them, so they are not proof of identity.</p>
+        {marked.length > 0 && (
+          <ul aria-label="Last saved" className="muted" style={{ margin: '0 0 12px', paddingLeft: 18, fontSize: 13 }}>
+            {marked.slice(0, MARKED_SHOWN).map((m) => <li key={m.key}>{kindLabel(m.collection)} {m.name}: {standingText(m.standing)}</li>)}
+            {marked.length > MARKED_SHOWN && <li>And {marked.length - MARKED_SHOWN} more. Search for a longer name or an ID.</li>}
+          </ul>
+        )}
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {shown.map((h) => (
             <li key={identityOf(h)} style={{ padding: '8px 0', borderTop: '1px solid var(--line)' }}>
               <button type="button" className="btn" aria-expanded={open === identityOf(h)} onClick={() => setOpen(open === identityOf(h) ? undefined : identityOf(h))} style={{ marginRight: 10 }}><span className="mono">{label(h)}</span></button>
               <span>{h.message.split('\n')[0]}</span>
-              <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{h.author ?? 'author not recorded'} · {when(h.date)}{h.request ? ` · ${h.request}` : ''}</div>
+              <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{h.author || NOT_RECORDED} · {when(h.date)}{h.request ? ` · ${h.request}` : ''}</div>
               {open === identityOf(h) && <RevisionDetail revision={h} />}
             </li>
           ))}

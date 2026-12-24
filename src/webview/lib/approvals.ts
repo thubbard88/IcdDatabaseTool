@@ -1,6 +1,8 @@
 import type { ApprovalRecord, Project } from '../model/types';
 import { candidateOf, type Candidate } from './baselines';
 import { labelOf } from './commits';
+import { nameProblem } from './people';
+import { rolesAsked, rolesWithout } from './releaseRule';
 import { plural } from './routing';
 import { pendingOf } from './shared';
 
@@ -53,6 +55,12 @@ export function approvalsAt(p: Project): { given: ApprovalRecord[]; missing: str
   return { given: states.flatMap((s) => (s.current ? [s.current] : [])), missing: states.filter((s) => s.asked && !s.current).map((s) => s.role) };
 }
 
+/** Approvals that a release needs and does not have, where `stored` counts as well. See releaseRule.ts. */
+export function approvalsLacking(p: Project, stored: Project): string[] {
+  const roles = rolesAsked(p, stored);
+  return roles.length && !pendingCount(p) ? rolesWithout(roles, p.approvalRecords ?? [], candidateOf(p).checksum) : roles;
+}
+
 /** Why no approval can be recorded now. What is on screen has to be what is approved. */
 export function approvalBlocker(p: Project): string | undefined {
   const pending = pendingCount(p);
@@ -65,6 +73,8 @@ export function approve(p: Project, seen: Candidate, role: string, name: string,
   const fail = (error: string) => ({ project: p, error });
   if (!p.approvals.includes(role)) return fail(`${role} is not asked for in this project.`);
   if (!name.trim()) return fail('Say who approved it.');
+  const badName = nameProblem(name);
+  if (badName) return fail(badName);
   const blocker = approvalBlocker(p);
   if (blocker) return fail(blocker);
   const current = candidateOf(p);

@@ -2,7 +2,10 @@ import type { ToHost, ToWebview } from '../storage/messages';
 import { labelOf, sameLocation, type Location } from '../storage/location';
 import { ConflictError, EMPTY, type ProjectRepository, type Stored } from '../storage/repository';
 import { historyProblems } from '../webview/lib/commits';
+import { withMarks } from '../webview/lib/people';
+import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
+import { prepareSave } from './prepareSave';
 
 /**
  * Pairs what the workbench shows with the place it came from, and keeps them
@@ -19,6 +22,13 @@ export interface Ui {
   show(project: Project | undefined): void;
   /** Opens the workbench again after it was closed. */
   reopen(): void;
+}
+
+/** Whose name goes with what is saved. See userName.ts. */
+export interface Names {
+  readonly known?: string;
+  /** Asks when there is none. */
+  need(): Promise<string | undefined>;
 }
 
 /** Holds one text for longer than the workbench is open, and longer than the window. */
@@ -49,6 +59,7 @@ interface Draft {
 }
 
 const NO_FOLDER = 'No data folder is set, so there is nowhere to save. Run "ICD Workbench: Choose Data Folder". Your edits are still here.';
+const NO_NAME = 'Every change is stored with the name of who made it, and no name was given. Press Save to be asked again, or fill in the setting "ICD Workbench: User Name". Your edits are still here.';
 const VERSIONS_KEPT = 8;
 
 export class SessionHost {
@@ -61,7 +72,7 @@ export class SessionHost {
   /** The webview has started and has not been given the kept signal draft yet. */
   private owed = false;
 
-  constructor(private readonly open: (at: Location) => ProjectRepository, private readonly ui: Ui, private readonly user?: string, private readonly signalDraft?: Keeper) {}
+  constructor(private readonly open: (at: Location) => ProjectRepository, private readonly ui: Ui, private readonly names: Names, private readonly signalDraft?: Keeper) {}
 
   get location(): Location | undefined {
     return this.active?.at;
@@ -83,7 +94,7 @@ export class SessionHost {
 
   private announce(s: Session, stored: Stored | undefined, reason: 'load' | 'external') {
     this.ui.show(stored?.project);
-    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, user: this.user });
+    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, user: this.names.known });
     if (stored?.warning) this.ui.error(stored.warning);
     const doubt = stored ? historyProblems(stored.project).map((x) => x.text).join(' ') : '';
     if (doubt && doubt !== s.warned) this.ui.error(`The commit history and the committed design do not agree. ${doubt} Nothing has been changed. Checks lists this too.`);
@@ -226,16 +237,32 @@ export class SessionHost {
     }
   }
 
+  /**
+   * The only way from here to storage. Every save has a name, is held against
+   * the rules of the project, and marks what it changes.
+   */
+  private async store(s: Session, project: Project, base: string): Promise<{ revision: string; project: Project }> {
+    const before = this.names.known;
+    const name = await this.names.need();
+    if (name !== before) this.ui.post({ type: 'user', user: name });
+    if (!name) throw new Error(NO_NAME);
+    // What these edits were made on. When the data has gone since, what it last was.
+    const stored = s.versions.get(base) ?? [...s.versions.values()].filter((p) => p !== undefined).pop() ?? emptyProject();
+    const ready = prepareSave(stored, project, name, new Date().toISOString());
+    if ('refused' in ready) throw new Error(ready.refused);
+    return { revision: await s.repository!.save(ready.project, base), project: ready.project };
+  }
+
   /** Saves a draft where it belongs. Gives the reason when it could not. */
   private async saveDraft(d: Draft): Promise<string | undefined> {
     if (!d.session.repository) return NO_FOLDER;
     try {
-      const revision = await d.session.repository.save(d.project, d.base);
-      this.remember(d.session, revision, d.project);
+      const { revision, project } = await this.store(d.session, d.project, d.base);
+      this.remember(d.session, revision, project);
       if (this.draft?.session === d.session && this.draft.version <= d.version) this.draft = undefined;
       if (this.active === d.session) {
-        this.ui.post({ type: 'saved', session: d.session.id, version: d.version, revision });
-        this.ui.show(d.project);
+        this.ui.post({ type: 'saved', session: d.session.id, version: d.version, revision, lastChanged: project.lastChanged });
+        this.ui.show(project);
       }
       return undefined;
     } catch (e) {
@@ -258,16 +285,16 @@ export class SessionHost {
       if (!this.draft || this.draft.version <= m.version) this.draft = { session: s, version: m.version, base: m.base, project: m.project };
       if (!s.repository) return this.ui.post({ type: 'saveFailed', ...answer, message: NO_FOLDER });
       try {
-        const revision = await s.repository.save(m.project, m.base);
-        this.remember(s, revision, m.project);
+        const { revision, project } = await this.store(s, m.project, m.base);
+        this.remember(s, revision, project);
         if (this.draft?.session === s) {
           if (this.draft.version <= m.version) this.draft = undefined;
           // Edits made while the save was running now rest on what it stored.
-          else this.draft = { ...this.draft, base: revision };
+          else this.draft = { ...this.draft, base: revision, project: withMarks(this.draft.project, project.lastChanged) };
         }
         if (this.active !== s) return;
-        this.ui.show(m.project);
-        this.ui.post({ type: 'saved', ...answer, revision });
+        this.ui.show(project);
+        this.ui.post({ type: 'saved', ...answer, revision, lastChanged: project.lastChanged });
       } catch (e) {
         if (e instanceof ConflictError) {
           if (e.stored) this.remember(s, e.stored.revision, e.stored.project);

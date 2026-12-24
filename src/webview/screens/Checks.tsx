@@ -33,7 +33,7 @@ function outcomeText({ kind, finding, missing, caseFixed }: Outcome, item: strin
 }
 
 export function Checks({ param, target }: ScreenProps) {
-  const { project, update, source, opening } = useProject();
+  const { project, update, opening } = useProject();
   const [review, change] = useReview();
   const [run, setRun] = useState(0);
   // `run` is there so that Recheck really runs the rules again.
@@ -211,7 +211,7 @@ export function Checks({ param, target }: ScreenProps) {
                 accepting={accepting} onAccept={(id) => { change({ selected: id }); setAccepting(id); }}
                 acceptForm={(f) => (
                   <AcceptForm
-                    finding={f} user={source.user ?? ''} onAccept={(reason, reviewer) => accept(f, reason, reviewer)}
+                    finding={f} onAccept={(reason, reviewer) => accept(f, reason, reviewer)}
                     onCancel={() => { setAccepting(null); focusOn.current = { name: `accept:${f.id}`, reveal: false }; }}
                   />
                 )}

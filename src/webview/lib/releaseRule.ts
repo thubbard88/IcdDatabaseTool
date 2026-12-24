@@ -1,0 +1,29 @@
+import type { ApprovalRecord, Baseline, Project } from '../model/types';
+
+/**
+ * Whether a missing approval stops a release. The rule and the list of
+ * approvals belong to the project, so that they are the same for everyone. The
+ * stored ones count as well as those on screen: easing them and releasing in
+ * one save would be a way round. Used by the screen and by the extension host.
+ */
+
+type Rule = Pick<Project, 'approvals' | 'missingApprovals'>;
+
+export const blocksRelease = (...of: Rule[]): boolean => of.some((p) => p.missingApprovals === 'block');
+export const rolesAsked = (...of: Rule[]): string[] => [...new Set(of.flatMap((p) => p.approvals))];
+export const rolesWithout = (roles: string[], given: ApprovalRecord[], checksum: string | undefined): string[] =>
+  roles.filter((role) => !given.some((a) => a.role === role && a.checksum === checksum && a.name.trim()));
+
+/** Two copies of the same release. One from before releases had an ID goes by its label. */
+export const sameRelease = (a: Baseline, b: Baseline) => a.label === b.label && a.id === b.id;
+
+/** Why the releases that a save adds cannot be stored, whatever made them. */
+export function releaseRefusal(stored: Project, next: Project): string | undefined {
+  if (!blocksRelease(stored, next)) return undefined;
+  for (const b of next.baselines) {
+    if (stored.baselines.some((x) => sameRelease(x, b))) continue;
+    const missing = rolesWithout(rolesAsked(stored, next), b.approvals?.given ?? [], b.checksum);
+    if (missing.length) return `Release ${b.label} cannot be stored: this project blocks a release while an approval is missing, and it lacks ${missing.join(', ')}. Withdraw the release on Baselines, then release again once they are given.`;
+  }
+  return undefined;
+}

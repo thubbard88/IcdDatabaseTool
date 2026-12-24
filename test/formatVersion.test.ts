@@ -237,7 +237,7 @@ describe('the format version', () => {
     const posts: ToWebview[] = [];
     const errors: string[] = [];
     let reopened = 0;
-    const h = new SessionHost(() => repo(), { post: (m) => posts.push(m), ask: async () => 'Save', error: (m) => errors.push(m), show: () => {}, reopen: () => { reopened += 1; } });
+    const h = new SessionHost(() => repo(), { post: (m) => posts.push(m), ask: async () => 'Save', error: (m) => errors.push(m), show: () => {}, reopen: () => { reopened += 1; } }, { known: 'me', need: async () => 'me' });
     await h.start({ kind: 'folder', path: dir });
     const { session, revision } = posts.find((m) => m.type === 'project')!;
     const project = editSignal(sampleProject());

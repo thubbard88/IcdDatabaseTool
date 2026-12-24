@@ -3,6 +3,8 @@
 !package.json
 !README.md
 !CHANGELOG.md
+!LICENSE
+!THIRD-PARTY-NOTICES.md
 !media/**
 !dist/extension.js
 !dist/webview/index.html

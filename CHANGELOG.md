@@ -22,6 +22,11 @@
 - Bus loading names every publisher of a message. It named only the first device, which hid the others.
 - Discretes and Analog I/O lead to each other, and ask before deleting in the same way. An analog link can be deleted with its channels.
 
+- Every update has a name: a save marks each record it changes with who saved it and when, in the new file `people.json`. The name is a setting, or Git's `user.name`, or asked for once. It is a recorded name, not proof of identity.
+- A project can block a release while an approval is missing. The default is still to warn. **Earlier versions do not know this setting and do not enforce it.**
+- A release can be withdrawn until it is saved.
+- The licence is MIT, and the package holds the notices of the code and fonts it includes.
+
 ## 0.0.17
 
 - Signals can be edited until they are committed, and replaced after that. Validity, loss behaviour and owner can be edited at any time.

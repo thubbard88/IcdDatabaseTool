@@ -13,6 +13,8 @@ export type ToHost =
   | { type: 'save'; session: number; version: number; base: string; project: Project }
   /** The working copy while it has unsaved edits, or no project once it is clean. Lets the host ask before they are lost. */
   | { type: 'draft'; session: number; version: number; base: string; project?: Project }
+  /** The name to record from now on, or without one: ask for it. Answered by `user`. */
+  | { type: 'name'; name?: string }
   /**
    * The signal being added while it is only a draft, or no text once there is none. Not part of any project: the host
    * keeps it, unread, until the workbench is opened again. The text says which folder it was started in.
@@ -37,9 +39,12 @@ export type ToWebview =
   | { type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Project; folder?: string; user?: string }
   /** Put back unsaved edits, made on the project just loaded. */
   | { type: 'restore'; session: number; project: Project }
+  /** Stored, with the marks of who changed what that the host put on it. */
+  | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged'] }
+  /** The name that is recorded with every change, when it becomes known or changes. */
+  | { type: 'user'; user?: string }
   /** Put back the signal that was being added when the workbench was last closed. Comes after the project and its unsaved edits. */
   | { type: 'signalDraft'; session: number; text: string }
-  | { type: 'saved'; session: number; version: number; revision: string }
   | { type: 'saveFailed'; session: number; version: number; message: string }
   /** Not saved: storage changed first. Holds what is stored now; no project when the files are gone. */
   | { type: 'conflict'; session: number; version: number; revision: string; project?: Project }
