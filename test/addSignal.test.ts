@@ -64,8 +64,8 @@ describe('the signal', () => {
   });
   it('never gives out an ID that was used before, even by a record since deleted', () => {
     const q: Project = { ...p, signals: p.signals.slice(0, 3), history: [{ rev: 'r1', message: '', changes: [{ path: ['signals', 'ICD-SIG-0900'], before: {} }] }] };
-    expect(freshId(q, 'ICD-SIG-')).toBe('ICD-SIG-0901');
-    expect(freshId({ ...q, history: [] }, 'ICD-SIG-')).toBe('ICD-SIG-0664');
+    expect(freshId(q, 'signals')).toBe('ICD-SIG-0901');
+    expect(freshId({ ...q, history: [] }, 'signals')).toBe('ICD-SIG-0664');
   });
 });
 
@@ -315,7 +315,14 @@ describe('a message with frames already', () => {
   it('never gives a new frame the ID of one that was removed', () => {
     const q: Project = { ...p, removedIds: { 'ICD-PHY-0301-F2': 'frame', 'ICD-PHY-0400': 'realization' } };
     expect(nextFrameId(q, 'ICD-PHY-0301')).toBe('ICD-PHY-0301-F3');
-    expect(freshId(q, 'ICD-PHY-')).toBe('ICD-PHY-0401');
+    expect(freshId(q, 'realizations')).toBe('ICD-PHY-0401');
+    expect(freshId(q, 'realizations', ['ICD-PHY-0401'])).toBe('ICD-PHY-0402');
+  });
+  it('renews a draft ID that was given out and removed again in the meantime', () => {
+    const d = logical(p);
+    const { draft, notes } = rebase({ ...p, removedIds: { [d.ids.signal]: 'Other' } }, d);
+    expect(draft.ids.signal).not.toBe(d.ids.signal);
+    expect(notes).toHaveLength(1);
   });
   it('a frame without a layout cannot take it', () => {
     expect(frameChoices(p, 'ICD-MSG-0143', 'CAN-A')[0].blocked).toMatch(/no bit layout/);

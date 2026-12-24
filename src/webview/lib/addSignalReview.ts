@@ -1,5 +1,6 @@
 import type { Project, Signal } from '../model/types';
 import { allReceivers, emptyMessage, emptySignal, freshId, messageIdOf, messageProblems, publisherOf, signalIdOf, signalProblems, type Problem } from './addSignal';
+import { usedIds } from './usedIds';
 import { candidateOf, encodingBasis, framesProblems, nextFrameId, type Draft } from './addSignalFrames';
 import { checkRoutes, routeProblems, type RouteCheck } from './addSignalRoutes';
 import { busLoad } from './busLoad';
@@ -20,7 +21,7 @@ export const STEPS: { id: StepId; label: string }[] = [
 export function newDraft(p: Project, messageId?: string): Draft {
   const m = messageId ? messageById(p, messageId) : undefined;
   return {
-    ids: { signal: freshId(p, 'ICD-SIG-'), message: freshId(p, 'ICD-MSG-') },
+    ids: { signal: freshId(p, 'signals'), message: freshId(p, 'messages') },
     signal: emptySignal(),
     message: m ? { ...emptyMessage(), ...existingMessage(p, m.id) } : emptyMessage(),
     staged: [], routes: {}, assignments: {},
@@ -214,13 +215,15 @@ export function applyDraft(live: Project, base: Project, d: Draft, accepted?: st
 export function rebase(p: Project, d: Draft): { draft: Draft; notes: string[] } {
   const notes: string[] = [];
   const ids = { ...d.ids };
-  const renew = (key: keyof Draft['ids'], prefix: string, taken: boolean) => {
-    if (!taken) return;
-    ids[key] = freshId(p, prefix);
+  // Added and removed again counts too: the ID then stands for that record.
+  const used = usedIds(p);
+  const renew = (key: keyof Draft['ids'], kind: 'signals' | 'messages') => {
+    if (!used.has(d.ids[key])) return;
+    ids[key] = freshId(p, kind);
     notes.push(`${d.ids[key]} was taken in the meantime. The ${key} is now ${ids[key]}.`);
   };
-  renew('signal', 'ICD-SIG-', !!signalById(p, d.ids.signal));
-  renew('message', 'ICD-MSG-', !!messageById(p, d.ids.message));
+  renew('signal', 'signals');
+  renew('message', 'messages');
   const mine = messageIdOf({ ...d, ids });
   const assignments: Draft['assignments'] = {};
   for (const [bus, a] of Object.entries(d.assignments)) {
@@ -229,7 +232,7 @@ export function rebase(p: Project, d: Draft): { draft: Draft; notes: string[] } 
     // The frame it was meant for, or the ID it was to get, may now be someone else's.
     const clash = a.newFrame && ((r && r !== here) || r?.frames.some((f) => f.id === a.frameId) || (here && here.id !== a.realizationId));
     if (!clash) { assignments[bus] = a; continue; }
-    const realizationId = here?.id ?? freshId(p, 'ICD-PHY-', Object.values(assignments).map((x) => x.realizationId));
+    const realizationId = here?.id ?? freshId(p, 'realizations', Object.values(assignments).map((x) => x.realizationId));
     const frameId = nextFrameId(p, realizationId);
     assignments[bus] = { ...a, realizationId, frameId };
     notes.push(`The new frame on ${bus} is now ${frameId}.`);

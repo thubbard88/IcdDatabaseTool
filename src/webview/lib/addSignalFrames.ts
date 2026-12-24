@@ -121,7 +121,7 @@ export function proposeField(p: Project, d: Routed, busName: string, frameId?: s
   const field = got?.layout.fields.find((f) => f.signalId === s.id);
   const code = field && codeEntries(field)[0];
   const here = realizationsOf(p, messageId).find((r) => r.bus === busName);
-  const realizationId = here?.id ?? freshId(p, 'ICD-PHY-', taken);
+  const realizationId = here?.id ?? freshId(p, 'realizations', taken);
   const bits = field && got ? codeSpan(got.layout, field, code!).width : 32;
   const bnr = isBnr(bus, s);
   const rate = Math.max(s.onChange ? 0 : s.rateHz ?? 0, got?.frame.rateHz ?? 0);

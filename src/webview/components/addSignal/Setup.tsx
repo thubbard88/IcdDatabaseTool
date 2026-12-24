@@ -57,7 +57,7 @@ function LruSetup({ base, draft, device, hardware, onStage, onBack }: Props & { 
   const d = deviceById(hardware, device);
   const current = d && typeOf(hardware, d);
   const types = hardware.deviceTypes ?? [];
-  const newId = freshId(hardware, 'ICD-LRU-');
+  const newId = freshId(hardware, 'deviceTypes');
   // A new type for an LRU that is wired already starts from its ports, for someone to confirm.
   const started = (): DeviceType => (d ? { ...fillFromWiring(hardware, typeFromDevice(hardware, d).type, [d]), id: newId } : { id: newId, name: '', ports: [] });
   const start = current ?? started();

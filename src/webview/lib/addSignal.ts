@@ -1,7 +1,7 @@
 import type { CodeRange, Message, Project, Requirement, Signal } from '../model/types';
 import { frameSignals } from './frames';
-import { formProblems, isNumeric, nextSignalId, plainName, readNumber, signalOf as definitionOf, type SignalForm as DefinitionForm } from './newSignal';
-import { usedIds } from './usedIds';
+import { formProblems, isNumeric, plainName, readNumber, signalOf as definitionOf, type SignalForm as DefinitionForm } from './newSignal';
+import { idSource, usedIds, type NumberedKind } from './usedIds';
 import { deviceById, list, messageById, publishersOf, realizationsOf, roleOf, signalById, subscribersOf } from './routing';
 
 /**
@@ -69,23 +69,20 @@ export interface Logical {
 // ---------------------------------------------------------------------------
 // IDs
 
-/** Every ID that is or ever was in use, as far as the project remembers. */
+/** Every ID that is or ever was in use. Subsystem IDs are words, not numbers, so the shared list leaves them out. */
 function everUsed(p: Project): Set<string> {
-  const out = new Set<string>();
-  for (const d of [p, p.committed, ...p.baselines.flatMap((b) => (b.snapshot ? [b.snapshot] : []))]) {
-    for (const xs of [d.signals, d.messages, d.subsystems, d.buses, d.realizations, d.deviceTypes ?? []]) for (const x of xs) out.add(x.id);
-  }
+  const out = usedIds(p);
+  for (const d of [p, p.committed, ...p.baselines.flatMap((b) => (b.snapshot ? [b.snapshot] : []))]) for (const x of d.subsystems) out.add(x.id);
   for (const h of p.history) for (const c of h.changes ?? []) if (c.path[1]) out.add(c.path[1]);
-  for (const id of usedIds(p)) out.add(id);
   return out;
 }
 
-/** The next free ID of a kind, above every one ever used: IDs are never given out twice. */
-export function freshId(p: Project, prefix: string, taken: string[] = []): string {
-  if (prefix === 'ICD-SIG-') return nextSignalId(p);
-  let top = 0;
-  for (const id of [...everUsed(p), ...taken]) if (id.startsWith(prefix) && /^\d+$/.test(id.slice(prefix.length))) top = Math.max(top, Number(id.slice(prefix.length)));
-  return prefix + String(top + 1).padStart(4, '0');
+/** The next ID of a kind from the shared source, passing over those this draft has given out itself. */
+export function freshId(p: Project, kind: NumberedKind, taken: string[] = []): string {
+  const next = idSource(p, kind);
+  let id = next();
+  while (taken.includes(id)) id = next();
+  return id;
 }
 
 // ---------------------------------------------------------------------------
