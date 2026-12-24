@@ -5,7 +5,7 @@ How the workbench describes several identical LRUs, such as a left, a centre and
 **In short.** What a message *is* stands once, in a message definition. Each LRU that sends it has a *published instance* of its own, with exactly one publisher. Receivers subscribe to an instance. An LRU can be pinned to a revision of a reusable interface, which says what it has to send and receive.
 
 - Section 9 lists where the issue is open or cannot work as written, and what is proposed.
-- Section 10 holds the four questions for the owner.
+- Section 10 holds the decisions the owner took on 2026-12-24.
 - Section 8 maps every acceptance criterion to a step and a test.
 
 It builds on two decisions that are being carried out now:
@@ -63,7 +63,7 @@ The last one is the reason for the main rule: **a delivery belongs to one instan
 
 Today a new record gets the highest number plus one. Two people on two branches then both make an `ICD-DEV-0090`, for two different LRUs. **No way of splitting files helps against that.** Both files have one name, and every reference to it is ambiguous. In one shared folder `newIds.ts` moves one of the two, but Git cannot.
 
-**Proposal:** new devices, instances, realizations, definitions and interfaces get a free random number of six digits, such as `ICD-DEV-482137`. IDs that exist stay. If two people each add 10 records of one kind, the chance that a number is given twice is about 1 in 9,000. With 100 each it is about 1 in 90. If it happens, Git reports it for devices, instances and definitions, because it is one file. For realizations the check for repeated IDs does. This is question 4.
+**Decided:** every new record gets a free random number of six digits, such as `ICD-DEV-482137`. That holds for signals and buses too. IDs that exist stay. The numbers are built with format 3 (#53). If two people each add 10 records of one kind, the chance that a number is given twice is about 1 in 9,000. With 100 each it is about 1 in 90. If it happens, Git reports it for devices, instances and definitions, because it is one file. For the others the check for repeated IDs does.
 
 A new *revision* keeps counting: `R2`, `R3`. Two people who each make an R2 of one definition do compete, and they should be told.
 
@@ -293,7 +293,7 @@ This is what the step "one function for connections, no change in results" (bran
 | Optional, no subscription | Information: "not used" |
 | Assigned, not delivered | Error for this source |
 | Assigned to a definition revision that it does not accept | Error |
-| More than one subscription | Refused (question 1) |
+| More than one subscription | Refused (decision 1) |
 
 In the trial ADC-L and ADC-C took `Aircraft_Configuration` from two different units, and ADC-R was reported as unbound, apart from an optional input that was not used.
 
@@ -399,7 +399,7 @@ What Git merges can still be wrong together: two people assign one input, or one
 
 **The cost.** The design of the sample takes about 40 files where it had 9, and `committed` as many again. A project with 200 LRUs, 1000 instances and 4000 subscriptions has over 5000, twice. Loading and saving have to be measured at that size. Saving writes only files that changed, as today. The journal, the lock and the recovery must work with folders whose content varies. Format 3 needs that for commits already. It should be built there so that any collection can use it.
 
-Signals, buses and mappings stay lists. Two branches that each add a signal still conflict. The same form can be given to them later.
+Signals, buses and mappings stay lists. Two branches that each add a signal still conflict. With numbers of their own, keeping both is then the right answer. The same form can be given to them later.
 
 ### PostgreSQL
 
@@ -463,7 +463,7 @@ The whole sample: 8 messages become 8 definitions and 8 instances, with 13 subsc
 
 - `FORMAT` becomes 4. A version that knows less refuses the folder with a clear message and leaves it alone. This was tried with today's version and a higher number.
 - Opening converts nothing on disk. The first save does. **After that everyone on the project has to update.** Every project is affected, not only those with redundant LRUs, because messages are stored in another way.
-- **Merge open branches first.** A branch from before the change has edited `devices.json`, which is gone. Git reports a conflict and cannot settle it. If formats 3 and 4 come in one release, teams go through this once.
+- **Merge open branches first.** A branch from before the change has edited `devices.json`, which is gone. Git reports a conflict and cannot settle it. Formats 3 and 4 are planned for one version of the extension, so that teams go through this once.
 
 ### How the code can take the step
 
@@ -539,7 +539,7 @@ The list comes from searching the code for every use of roles, publishers, subsc
 | Add signal | Adds to a definition, with the preview of section 4 |
 | Change rate, Fix latency | For the definition, or for one installation if `rate` is configurable |
 | Add bus | The realizations of a port that is wired |
-| Prepare release | Working revisions that are in use, question 2 |
+| Prepare release | Names the working revisions that are in use, as a warning (decision 2) |
 
 ### Screens
 
@@ -595,9 +595,9 @@ Each can be merged and released by itself. The order is that of the issue, cut f
 | 1 | **One function for connections.** On `work/connections` now | 2 | |
 | 2 | **Records, rules, fixtures.** Types, revision rules and effective values as plain functions. The scenario, the shared-bus case, and the migration both ways. Not used by the app yet | 1 | |
 | 3 | **One door for edits.** Every writer of roles, messages and frames goes through named functions. No new format | 2 | 1 |
-| 4 | **Format 4.** Both kinds of storage, validation, changes, merges, history, releases, new numbers. Screens as before | 2 | 2, 3, format 3 (#53), question 4 |
-| 5 | **Results for several sources.** Checks, inputs, requirement texts, symbols, mappings by subscription, coverage, exports | 3 | 4, #101, questions 1 and 3 |
-| 6 | **Definitions and interfaces.** Edit with preview, release, new revision, install, upgrade, consolidate | 4 | 5, question 2 |
+| 4 | **Format 4.** Both kinds of storage, validation, changes, merges, history, releases. Screens as before | 2 | 2, 3, format 3 and the new numbers (#53) |
+| 5 | **Results for several sources.** Checks, inputs, requirement texts, symbols, mappings by subscription, coverage, exports | 3 | 4, #101 |
+| 6 | **Definitions and interfaces.** Edit with preview, release, new revision, install, upgrade, consolidate | 4 | 5 |
 | 7 | **Views.** Devices, Messages, Routing, Signals, Timing, Topology, side bar | 4 | 5 |
 | 8 | **Guided workflows** | 4 | 6 |
 | 9 | **Shared payload headers** | 3 | 5 |
@@ -712,18 +712,20 @@ An analog channel names its source and its receivers itself, with their electric
 
 ### 9.8 Numbers given out on two branches
 
-See section 2. The issue does not mention it, and it stops two people from adding an installation each. *Needs the owner: question 4.*
+See section 2. The issue does not mention it, and it stops two people from adding an installation each. *Decided: random numbers, see section 10.*
 
 ### 9.9 Selection among sources
 
 Selecting, or voting, is not part of the issue and not of this design. FCC-2 can publish the value it selected as a signal of its own. *No decision needed.*
 
-## 10. Questions for the owner
+## 10. Decisions
 
-1. **Does one input take one source?** *Recommended: yes.* An FCC that reads two ADCs has the inputs "Air data 1" and "Air data 2". Each has its own variable, its own state when it is not bound, and identical FCCs can differ in what they connect. With the other answer, one input with several sources, an interface is shorter to write, but it needs a smallest number of sources, and the variables have to be told apart in another way.
+Taken by the owner on 2026-12-24.
 
-2. **Can a baseline be released while definitions in it are still working revisions?** *Recommended: yes, with a warning.* The baseline holds their content, so it can be rebuilt. Every migrated project has only working revisions and would otherwise be stopped at its next release. The other answer is to release the revisions together with the baseline. That is stricter, but from then on each edit of a message in an old project needs a new revision.
+1. **One input takes one source.** An FCC that reads two ADCs has the inputs "Air data 1" and "Air data 2". Each has its own variable and its own state when it is not bound, and identical FCCs can differ in what they connect. One input with several sources was the other answer. It would need a smallest number of sources, and another way to tell the variables apart.
 
-3. **Do "stale" and "value on loss" apply to each source by itself?** *Recommended: yes.* "FCC-2 shall declare [Calibrated Airspeed] from ADC-C stale when …". This fits the statement in the issue that validity can differ. The other answer is that the value on loss applies only when all sources are lost. That says something about selection, which the model does not know. Somebody who knows the system should confirm the wording.
+2. **A baseline can be released with working revisions in it.** There is a warning, and the baseline holds an exact copy, so it can be rebuilt. To release the revisions together with the baseline was the other answer. Every later edit of a message in an old project would then need a new revision.
 
-4. **May new records get random numbers of six digits?** *Recommended: yes.* `ICD-DEV-482137` in place of `ICD-DEV-0090`, for new records only. Two people can then each add an installation on a branch, and Git merges both. With the other answer numbers stay short and in order, but two such branches conflict each time, and one person has to give their records new numbers by hand. A command could do that before the merge, if somebody thinks of it.
+3. **"Stale" and "value on loss" apply to each source by itself.** "FCC-2 shall declare [Calibrated Airspeed] from ADC-C stale when …". This was put to the owner as an engineering decision. To use the value on loss only when all sources are lost was the other answer. It would say something about selection, which the model does not know.
+
+4. **New records get random numbers of six digits.** `ICD-DEV-482137` in place of `ICD-DEV-0090`, for all kinds of record. IDs that exist stay. Two people can then each add an installation on a branch, and Git merges both. Short numbers in order were the other answer. Two such branches would conflict each time.
