@@ -97,6 +97,12 @@ export function parseAddress(text: string | undefined): number | undefined {
   return undefined;
 }
 
+/** Largest 11-bit identifier. A larger one can only be sent in an extended frame. */
+export const MAX_STANDARD_ID = 0x7ff;
+
+/** Whether a CAN bus is set to 29-bit identifiers. */
+export const isExtended = (bus: Bus | undefined) => bus?.protocol === 'CAN' && /29/.test(bus.settings.find(([k]) => k === 'Identifier length')?.[1] ?? '');
+
 /** Why an address cannot be used on this bus, or undefined when it can. */
 export function addressProblem(bus: Bus | undefined, text: string | undefined): string | undefined {
   const label = bus?.protocol === 'ARINC 429' ? 'label' : bus?.protocol === 'Ethernet' ? 'message ID' : 'frame ID';
@@ -104,8 +110,7 @@ export function addressProblem(bus: Bus | undefined, text: string | undefined): 
   if (bus?.protocol === 'ARINC 429') return parseLabel(text) ? undefined : notLabel(text.trim());
   const n = parseAddress(text);
   if (n === undefined) return `${label[0].toUpperCase() + label.slice(1)} ${text.trim()} is not a number. Use a form such as 0x18F or 399.`;
-  const extended = /29/.test(bus?.settings.find(([k]) => k === 'Identifier length')?.[1] ?? '');
-  const max = bus?.protocol === 'CAN' ? (extended ? 0x1fffffff : 0x7ff) : 0xffffffff;
+  const max = bus?.protocol === 'CAN' ? (isExtended(bus) ? 0x1fffffff : MAX_STANDARD_ID) : 0xffffffff;
   if (n > max) return `${label[0].toUpperCase() + label.slice(1)} ${text.trim()} is above the largest value, 0x${max.toString(16).toUpperCase()}.`;
   return undefined;
 }

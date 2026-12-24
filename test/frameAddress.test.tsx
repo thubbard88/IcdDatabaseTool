@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { emptyRealization } from '../src/webview/lib/autoAssign';
+import { emptyRealization, proposeAssignment } from '../src/webview/lib/autoAssign';
 import { runChecks } from '../src/webview/lib/checks';
 import { generateHeader } from '../src/webview/lib/codegen';
 import { addressProblem, frameAddress, frameLabel, frameName, frameProblem, layoutSignals, realizationTitle } from '../src/webview/lib/frames';
@@ -189,5 +189,17 @@ describe('IDs on other buses', () => {
     expect(['0x008E', '400', '8', '0206'].map((x) => addressProblem(bus, x))).toEqual([undefined, undefined, undefined, undefined]);
     expect(addressProblem(bus, 'abc')).toBe('Message ID abc is not a number. Use a form such as 0x18F or 399.');
     expect(frameAddress(bus, { id: 'x', rateHz: 1, address: '206' })).toBe('206');
+  });
+});
+
+describe('auto-assign beside labels stored only as an address', () => {
+  it('does not hand out a label that is taken', () => {
+    const p = sampleProject();
+    p.roles[RATES] = { ...p.roles[RATES], EICAS: 'S' };
+    const labels = (q: typeof p) => proposeAssignment(q, RATES, { buses: [TX3] }).realizations.flatMap((r) => r.realization.frames.map((f) => f.label));
+    const first = labels(p)[0]!;
+    expect(first).toMatch(/^[0-7]{3}$/);
+    p.realizations.find((r) => r.id === 'ICD-PHY-0302')!.frames.push({ id: 'OLD', rateHz: 1, address: `0${first}` });
+    expect(labels(p)).not.toContain(first);
   });
 });

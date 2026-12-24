@@ -1,6 +1,7 @@
 import type { Bus, Frame, Project } from '../model/types';
 import { frameBits } from './busLoad';
-import { frameAddress, parseAddress } from './frames';
+import { isCanFd } from './encoding';
+import { addressProblem, frameAddress, parseAddress } from './frames';
 import { realizationsOn } from './routing';
 
 /**
@@ -11,6 +12,8 @@ import { realizationsOn } from './routing';
  * already on the bus, plus every higher-priority frame as often as it can
  * recur while this one waits, with release jitter. Elsewhere the order of
  * frames is not in the data, so there is no bound unless the frame is alone.
+ * A bound also needs the true frame length, so there is none for CAN FD, which
+ * is not modelled, or where a frame ID contradicts the bus settings.
  */
 export type BusBound =
   | { status: 'bounded'; ms: number }
@@ -73,6 +76,9 @@ export function busBounds(p: Project, bus: Bus): Map<string, BusBound> {
   const sendMs = (f: Frame) => (frameBits(bus, f) / bus.bitRate!) * 1000;
   const load = frames.reduce((sum, f) => sum + (sendMs(f) * f.rateHz) / 1000, 0);
   if (load >= 1) return all({ status: 'overload', reason: `The bus is asked to carry ${(load * 100).toFixed(0)}% of its capacity.` });
+  if (isCanFd(bus)) return all({ status: 'unknown', reason: `${bus.name} is CAN FD, whose frames are not modelled. They are sized as classic CAN.` });
+  const misfit = bus.protocol === 'CAN' ? frames.map((f) => frameAddress(bus, f)).find((a) => parseAddress(a) !== undefined && addressProblem(bus, a)) : undefined;
+  if (misfit) return all({ status: 'unknown', reason: `The frame lengths on ${bus.name} are not certain. ${addressProblem(bus, misfit)}` });
   if (frames.length === 1) return all({ status: 'bounded', ms: sendMs(frames[0]) + (frames[0].jitterMs ?? 0) });
   if (bus.protocol !== 'CAN') return all({ status: 'unknown', reason: `The order in which ${bus.name} sends its frames is not recorded.` });
   const priority = (f: Frame) => f.priority ?? parseAddress(frameAddress(bus, f));
