@@ -7,6 +7,7 @@ import type { Change } from './diff';
 import { busLoad } from './busLoad';
 import { pathsTo, sentBy } from './connections';
 import { frameName } from './frames';
+import type { InstanceDesign } from './instances/types';
 import { once } from './once';
 import { carriesChannels, withBusTypes } from './protocols';
 import { deviceById, publishersOf, subscribersOf } from './routing';
@@ -59,6 +60,8 @@ export interface Impact {
   requirements: string[];
   /** Changes that lead to no signal path, with the reason. */
   untraced: string[];
+  /** Revisions that changed and that no LRU has, so that nothing follows from them yet. Only where there are any. */
+  unused?: string[];
 }
 
 /** A version of the design in the form the other modules read. */
@@ -129,12 +132,25 @@ function touches(c: Change, item: ChangedItem, r: ImpactPath, versions: Project[
     case 'messages': return r.messageId === item.id;
     case 'roles': return r.messageId === item.id && (c.path.length < 3 || c.path[2] === r.device);
     case 'realizations': return r.realizationId === item.id;
-    case 'mappings': return item.id === `${r.device}|${r.signalId}`;
+    case 'mappings': {
+      const [device, signal, source] = item.id.split('|');
+      if (device !== r.device || signal !== r.signalId) return false;
+      // One for a source counts for the message that comes from there.
+      const from = source === undefined ? [] : versions.flatMap((p) => p.records?.subscriptions.filter((s) => s.id === source).map((s) => s.messageId) ?? []);
+      return !from.length || from.includes(r.messageId);
+    }
     case 'devices': return r.device === item.id;
     case 'buses': return versions.some((p) => p.buses.find((b) => b.id === item.id)?.name === r.bus);
     case 'busTypes': return versions.some((p) => p.buses.some((b) => b.name === r.bus && hasType(p, b, item.id)));
     default: return false;
   }
+}
+
+/** True for a definition or an interface of which only revisions changed that no message is of, and no LRU has. */
+function hasNoUser(item: ChangedItem, sides: InstanceDesign[]): boolean {
+  if (!item.changes.every((c) => c.path[0] === 'definitions' || c.path[0] === 'interfaces')) return false;
+  const used = new Set(sides.flatMap((d) => [...d.messages.map((m) => m.definition), ...d.devices.map((x) => x.interfaceRevision)]));
+  return item.changes.every(({ path }) => (path[3] === undefined ? sides.flatMap((d) => [...d.definitions, ...d.interfaces]).filter((x) => x.id === path[1]).flatMap((x) => x.revisions.map((r) => r.id)) : [path[3]]).every((r) => !used.has(r)));
 }
 
 const RANK = { Update: 0, Unknown: 1, 'Read only': 2, None: 3 } as const;
@@ -185,7 +201,13 @@ export function impactOf(p: Project, changed: ChangedItem[], before: Design = p.
   const list = [...rows.values()].sort((a, b) => RANK[a.action] - RANK[b.action] || a.role.localeCompare(b.role) || a.device.localeCompare(b.device));
   const devices = [...new Set(list.map((r) => r.device))].map((id) => ({ id, action: list.find((r) => r.device === id)!.action }));
   const requirements = [...new Set(list.filter((r) => r.action !== 'None').flatMap((r) => [r.before?.requirement, r.after?.requirement].filter((x): x is string => !!x)))];
-  return { rows: list, devices, requirements, untraced };
+  const unused: string[] = [];
+  // Nothing found is no proof that nothing is affected. It is said why.
+  if (!list.length && !untraced.length) for (const i of changed) {
+    if (hasNoUser(i, [keptDesign(before), keptDesign(after)])) unused.push(`No LRU uses what changed in ${i.name} yet.`);
+    else untraced.push(`${i.name}: what changed in it is not traced to signals, so its effect on LRUs is not known.`);
+  }
+  return { rows: list, devices, requirements, untraced, ...(unused.length ? { unused } : {}) };
 }
 
 const known = (x: ImpactPath | undefined) => (x ? x.margin ?? 'not known' : 'none');
@@ -208,6 +230,7 @@ export function impactSummary(p: Project, items: ChangedItem[], impact: Impact, 
     `LRUs: ${impact.devices.map((d) => `${d.id} (${d.action.toLowerCase()})`).join(', ') || 'none found'}`,
     ...impact.rows.filter((r) => r.action !== 'None').map(row),
     ...impact.untraced.map((u) => `- UNKNOWN: ${u}`),
+    ...(impact.unused ?? []).map((u) => `- ${u}`),
     '',
     `Linked requirements: ${impact.requirements.join(', ') || 'none recorded'}`,
   ].join('\n') + '\n';
