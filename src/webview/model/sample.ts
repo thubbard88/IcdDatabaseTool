@@ -251,10 +251,10 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
     },
 
     mappings: [
-      { device: 'FCC-A', signalId: SIG.cas, variable: 'adc_in.cas_kt', type: 'float32', requirement: 'SRS-FCC-0457' },
-      { device: 'FCC-A', signalId: SIG.alt, variable: 'adc_in.baro_alt_ft', type: 'float32', requirement: 'SRS-FCC-0458' },
-      { device: 'FCC-A', signalId: SIG.valid, variable: 'adc_in.valid', type: 'boolean', requirement: 'SRS-FCC-0461' },
-      { device: 'FCC-A', signalId: 'ICD-SIG-0650', variable: 'fcc_out.mode_cmd', type: 'uint8', requirement: 'SRS-FCC-0502' },
+      { device: 'FCC-A', signalId: SIG.cas, variable: 'adc_in.cas_kt', type: 'float32', requirement: 'SRS-FCC-0457', simulation: 'sim/adc1/cas_kt' },
+      { device: 'FCC-A', signalId: SIG.alt, variable: 'adc_in.baro_alt_ft', type: 'float32', requirement: 'SRS-FCC-0458', simulation: 'sim/adc1/baro_alt_ft' },
+      { device: 'FCC-A', signalId: SIG.valid, variable: 'adc_in.valid', type: 'boolean', requirement: 'SRS-FCC-0461', simulation: 'sim/adc1/valid' },
+      { device: 'FCC-A', signalId: 'ICD-SIG-0650', variable: 'fcc_out.mode_cmd', type: 'uint8', requirement: 'SRS-FCC-0502', simulation: 'sim/fcc_a/mode_cmd' },
       { device: 'FCC-A', signalId: 'ICD-SIG-0651', variable: 'fcc_out.mode_valid', type: 'boolean', requirement: 'SRS-FCC-0503' },
     ],
 

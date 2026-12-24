@@ -189,6 +189,8 @@ export interface SoftwareMapping {
   variable: string;
   type: string;
   requirement: string;
+  /** Name of the signal in the simulation that stands in for this variable. */
+  simulation?: string;
 }
 
 export interface Discrete {

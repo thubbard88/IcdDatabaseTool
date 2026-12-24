@@ -1,13 +1,15 @@
 import { saveFile } from '../lib/saveFile';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { Columns, Id, Page, PageHead, Panel, ChipGroup } from '../components/ui';
 import { coverage, deviceMessages } from '../lib/coverage';
 import { applyCsv, mappingsToCsv } from '../lib/softwareCsv';
+import { Go } from '../lib/router';
 import { useProject } from '../model/store';
 import type { SoftwareMapping } from '../model/types';
 
-type Field = 'variable' | 'type' | 'requirement';
+type Field = 'variable' | 'type' | 'requirement' | 'simulation';
+const FIELDS: Field[] = ['variable', 'type', 'requirement', 'simulation'];
 
 const css = `
 .sw-in{width:100%;box-sizing:border-box;font-family:var(--mono, 'JetBrains Mono', monospace);font-size:12px;padding:4px 6px}
@@ -18,7 +20,13 @@ const css = `
 
 export function Software({ param }: ScreenProps) {
   const { project, update } = useProject();
-  const [device, setDevice] = useState(project.devices.some((d) => d.id === param) ? param! : 'FCC-A');
+  // The address is a device, or "device~signal" to arrive at one signal's row.
+  const [paramDevice, focusSignal] = (param ?? '').split('~');
+  const [device, setDevice] = useState(project.devices.some((d) => d.id === paramDevice) ? paramDevice : 'FCC-A');
+  useEffect(() => {
+    if (project.devices.some((d) => d.id === paramDevice)) setDevice(paramDevice);
+    if (focusSignal) document.querySelector(`[data-signal="${focusSignal}"]`)?.scrollIntoView?.({ block: 'center' });
+  }, [paramDevice, focusSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   const [status, setStatus] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -32,7 +40,7 @@ export function Software({ param }: ScreenProps) {
   const working = draft ?? saved;
   const view = draft ? { ...project, mappings: draft } : project;
   const key = (m: SoftwareMapping) => `${m.device}\n${m.signalId}`;
-  const same = (a?: SoftwareMapping, b?: SoftwareMapping) => a?.variable === b?.variable && a?.type === b?.type && a?.requirement === b?.requirement;
+  const same = (a?: SoftwareMapping, b?: SoftwareMapping) => FIELDS.every((f) => (a?.[f] ?? '') === (b?.[f] ?? ''));
   const changed = draft
     ? [...new Set([...saved, ...draft].map(key))].filter((k) => !same(saved.find((m) => key(m) === k), draft.find((m) => key(m) === k))).length
     : 0;
@@ -71,8 +79,9 @@ export function Software({ param }: ScreenProps) {
   const edit = (signalId: string, field: Field, value: string) => {
     const cur = working.find((m) => m.device === device && m.signalId === signalId);
     const next: SoftwareMapping = { device, signalId, variable: '', type: '', requirement: '', ...cur, [field]: value };
+    if (!next.simulation) delete next.simulation;
     const rest = working.filter((m) => m !== cur);
-    const empty = !next.variable && !next.type && !next.requirement;
+    const empty = FIELDS.every((f) => !next[f]);
     change(empty ? rest : cur ? working.map((m) => (m === cur ? next : m)) : [...rest, next], `${device}/${signalId}/${field}`);
   };
 
@@ -126,29 +135,30 @@ export function Software({ param }: ScreenProps) {
                 }
               >
                 <div style={{ overflowX: 'auto' }}>
-                  <table className="t" style={{ minWidth: 720 }}>
+                  <table className="t" style={{ minWidth: 880 }}>
                     <thead>
                       <tr>
-                        <th scope="col" style={{ width: '26%' }}>Signal</th>
-                        <th scope="col" style={{ width: '14%' }}>Logical</th>
-                        <th scope="col" style={{ width: '24%' }}>Software variable</th>
-                        <th scope="col" style={{ width: '14%' }}>Software type</th>
-                        <th scope="col" style={{ width: '22%' }}>Software requirement</th>
+                        <th scope="col" style={{ width: '21%' }}>Signal</th>
+                        <th scope="col" style={{ width: '11%' }}>Logical</th>
+                        <th scope="col" style={{ width: '20%' }}>Software variable</th>
+                        <th scope="col" style={{ width: '12%' }}>Software type</th>
+                        <th scope="col" style={{ width: '17%' }}>Software requirement</th>
+                        <th scope="col" style={{ width: '19%' }}>Simulation signal</th>
                       </tr>
                     </thead>
                     <tbody>
                       {signals.map(({ signal, mapping }) => (
-                        <tr key={signal.id}>
+                        <tr key={signal.id} data-signal={signal.id} className={signal.id === focusSignal && device === paramDevice ? 'selected' : undefined}>
                           <th scope="row">
-                            <div>{signal.name}</div>
+                            <div><Go to="signals" param={signal.id}>{signal.name}</Go></div>
                             <Id>{signal.id}</Id>
                           </th>
                           <td>{signal.unit ? `${signal.type}, ${signal.unit}` : signal.type}</td>
-                          {(['variable', 'type', 'requirement'] as Field[]).map((f) => (
+                          {FIELDS.map((f) => (
                             <td key={f}>
                               <input
                                 className={'sw-in' + (f === 'requirement' ? ' req' : '') + (!mapping && f === 'variable' ? ' unmapped' : '')}
-                                aria-label={`Software ${f} for ${signal.name} in ${message.name}`}
+                                aria-label={`${f === 'simulation' ? 'Simulation signal' : 'Software ' + f} for ${signal.name} in ${message.name}`}
                                 placeholder={!mapping && f === 'variable' ? 'Not mapped' : ''}
                                 value={mapping?.[f] ?? ''}
                                 onChange={(e) => edit(signal.id, f, e.target.value)}

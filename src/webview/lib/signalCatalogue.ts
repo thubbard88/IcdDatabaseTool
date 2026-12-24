@@ -1,4 +1,4 @@
-import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal } from '../model/types';
+import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal, SoftwareMapping } from '../model/types';
 import { coverage } from './coverage';
 import { position } from './layout';
 import { plainText } from './richText';
@@ -51,11 +51,37 @@ export interface Implementation {
   marginMs?: number;
 }
 
+/** One device's software handling of a signal. */
+export interface SoftwareUse {
+  device: string;
+  /** Publishes or receives, across every message that carries the signal. */
+  roles: ('Publishes' | 'Receives')[];
+  messages: Message[];
+  mapping?: SoftwareMapping;
+}
+
+/** Every device that publishes or receives the signal, with its software variable if it has one. */
+export function softwareFor(p: Project, signalId: string): SoftwareUse[] {
+  const out: SoftwareUse[] = [];
+  for (const message of p.messages.filter((m) => m.signalIds.includes(signalId))) {
+    const add = (device: string, role: SoftwareUse['roles'][number]) => {
+      let use = out.find((u) => u.device === device);
+      if (!use) out.push((use = { device, roles: [], messages: [], mapping: p.mappings.find((m) => m.device === device && m.signalId === signalId) }));
+      if (!use.roles.includes(role)) use.roles.push(role);
+      if (!use.messages.includes(message)) use.messages.push(message);
+    };
+    publishersOf(p, message).forEach((d) => add(d, 'Publishes'));
+    subscribersOf(p, message).forEach((d) => add(d, 'Receives'));
+  }
+  return out;
+}
+
 export interface SignalTrace {
   signal: Signal;
   status: SignalStatus;
   messages: Message[];
   implementations: Implementation[];
+  software: SoftwareUse[];
   problems: string[];
 }
 
@@ -115,7 +141,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
       if (coverage(p, d).mapped > 0 && !p.mappings.some((m) => m.device === d && m.signalId === signalId)) problems.push(`Not mapped to software in ${d}.`);
     }
   }
-  return { signal, status, messages, implementations, problems };
+  return { signal, status, messages, implementations, software: softwareFor(p, signalId), problems };
 }
 
 export function catalogueRows(p: Project): CatalogueRow[] {

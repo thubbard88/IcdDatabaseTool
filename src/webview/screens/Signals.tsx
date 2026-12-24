@@ -11,7 +11,7 @@ import {
 } from '../lib/signalCatalogue';
 import { signedMs } from '../lib/timing';
 import { useProject } from '../model/store';
-import type { Signal } from '../model/types';
+import type { Signal, SoftwareMapping } from '../model/types';
 import './signals/signals.css';
 
 const OWNER_PLACEHOLDER = '[OWNER]';
@@ -209,6 +209,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
         main={
           <>
             <Description signal={s} />
+            <SoftwareVariables trace={trace} />
             <Panel title="Where it is implemented" note={real.length ? `${plural(real.length, 'place')} on the physical layer` : undefined}>
               {real.length === 0 && <p className="muted">This signal is not on any bus. Add it to a message, then give that message a realization.</p>}
               {real.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}
@@ -281,6 +282,101 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
         }
       />
     </Page>
+  );
+}
+
+type MapField = 'variable' | 'type' | 'requirement' | 'simulation';
+const MAP_FIELDS: { key: MapField; label: string }[] = [
+  { key: 'variable', label: 'Software variable' }, { key: 'type', label: 'Type' },
+  { key: 'requirement', label: 'Requirement' }, { key: 'simulation', label: 'Simulation signal' },
+];
+
+/**
+ * Every device that publishes or receives the signal, with the software
+ * variable that realizes it and the simulation signal that stands in for it.
+ * Variables can be mapped to the signal here, for all devices at once.
+ */
+function SoftwareVariables({ trace }: { trace: SignalTrace }) {
+  const { update } = useProject();
+  const s = trace.signal;
+  type Draft = Record<string, Record<MapField, string>>;
+  const [draft, setDraft] = useState<Draft>();
+  const start = () =>
+    setDraft(Object.fromEntries(trace.software.map((u) => [u.device, {
+      variable: u.mapping?.variable ?? '', type: u.mapping?.type ?? '', requirement: u.mapping?.requirement ?? '', simulation: u.mapping?.simulation ?? '',
+    }])));
+  const save = () => {
+    if (!draft) return;
+    update((p) => {
+      const others = p.mappings.filter((m) => !(m.signalId === s.id && m.device in draft));
+      const mine = Object.entries(draft).flatMap(([device, d]): SoftwareMapping[] => {
+        const v = { variable: d.variable.trim(), type: d.type.trim(), requirement: d.requirement.trim(), simulation: d.simulation.trim() };
+        if (!v.variable && !v.type && !v.requirement && !v.simulation) return [];
+        const { simulation, ...rest } = v;
+        return [{ device, signalId: s.id, ...rest, ...(simulation ? { simulation } : {}) }];
+      });
+      return { ...p, mappings: [...others, ...mine] };
+    });
+    setDraft(undefined);
+  };
+  const mapped = trace.software.filter((u) => u.mapping?.variable).length;
+  const cell = (value: string | undefined, missing: ReactNode) => (value ? <span className="mono">{value}</span> : missing);
+
+  return (
+    <Panel
+      title="Software variables"
+      note={trace.software.length ? `${mapped} of ${plural(trace.software.length, 'device')} mapped` : undefined}
+      actions={trace.software.length > 0 && !draft ? <button type="button" className="btn" onClick={start}>Map variables</button> : undefined}
+    >
+      {trace.software.length === 0 ? <p className="muted">No device publishes or receives this signal yet. Route its message to a device first.</p> : (
+        <div className="scroll-x">
+          <table className="t" style={{ minWidth: 820 }}>
+            <thead>
+              <tr>
+                <th scope="col" style={{ width: '12%' }}>Device</th><th scope="col" style={{ width: '16%' }}>Role</th>
+                {MAP_FIELDS.map((f) => <th key={f.key} scope="col" style={{ width: '18%' }}>{f.label}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {trace.software.map((u) => (
+                <tr key={u.device}>
+                  <th scope="row"><Go to="devices" param={u.device}>{u.device}</Go></th>
+                  <td>{u.roles.join(', ')}<div className="muted">{u.messages.map((m) => m.name).join(', ')}</div></td>
+                  {draft ? MAP_FIELDS.map((f) => (
+                    <td key={f.key}>
+                      <input
+                        className="mono" style={{ width: '100%', padding: '4px 6px' }}
+                        aria-label={`${f.label} for ${s.name} in ${u.device}`}
+                        value={draft[u.device]?.[f.key] ?? ''}
+                        onChange={(e) => setDraft({ ...draft, [u.device]: { ...draft[u.device], [f.key]: e.target.value } })}
+                      />
+                    </td>
+                  )) : (
+                    <>
+                      <td>
+                        <Go to="software" param={`${u.device}~${s.id}`} title={`Open ${u.device} software mapping at ${s.name}`}>
+                          {u.mapping?.variable ? <span className="mono">{u.mapping.variable}</span> : 'Not mapped'}
+                        </Go>
+                      </td>
+                      <td>{cell(u.mapping?.type, <span className="muted">—</span>)}</td>
+                      <td>{cell(u.mapping?.requirement, <span className="muted">—</span>)}</td>
+                      <td>{cell(u.mapping?.simulation, <span className="warn">Not set</span>)}</td>
+                    </>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {draft && (
+        <div className="row" style={{ marginTop: 12 }}>
+          <button type="button" className="btn primary" onClick={save}>Save mapping</button>
+          <button type="button" className="btn" onClick={() => setDraft(undefined)}>Cancel</button>
+          <span className="muted" style={{ fontSize: 13 }}>Clear every box in a row to unmap that device.</span>
+        </div>
+      )}
+    </Panel>
   );
 }
 
@@ -419,7 +515,7 @@ function ImplementationCard({ impl, signal }: { impl: Implementation; signal: Si
                   <th scope="row"><Go to="devices" param={e.device}>{e.device}</Go></th>
                   <td>{e.port ?? '—'}</td>
                   <td>{e.connector ? <Go to="connectors" param={e.device}>{e.connector}</Go> : <span className="warn">No pins</span>}</td>
-                  <td><Go to="software" param={e.device}>{e.variable ? <span className="mono">{e.variable}</span> : 'Not mapped'}</Go></td>
+                  <td><Go to="software" param={`${e.device}~${signal.id}`}>{e.variable ? <span className="mono">{e.variable}</span> : 'Not mapped'}</Go></td>
                 </tr>
               ))}
             </tbody>
