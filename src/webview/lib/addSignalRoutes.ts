@@ -1,7 +1,7 @@
 import type { Project } from '../model/types';
 import { allReceivers, messageIdOf, publisherOf, withLogical, type Logical, type Problem } from './addSignal';
 import { evaluateRoute, type Connection, type Rejection } from './interfaces';
-import { pinFaults, withStaged, type StagedEdit } from './addSignalSetup';
+import { pinFaults, withStaged, type StagedEdit } from './guided/hardware';
 import { endpointsOf, gaps, joins, portLabel, typeOf, variantAsked, type Endpoint } from './ports';
 import { carriesFrames } from './protocols';
 import { deviceById, list, messageById, realizationsOf, severalPublishers } from './routing';

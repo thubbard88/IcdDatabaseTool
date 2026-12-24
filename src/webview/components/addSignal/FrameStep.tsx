@@ -13,7 +13,7 @@ import { busByName, list, messageById, signalById } from '../../lib/routing';
 import type { CodeField } from '../../model/types';
 import { PayloadMap } from '../frame/PayloadMap';
 import { KeyValue, Panel } from '../ui';
-import { Check, Pick, Text } from './fields';
+import { Check, Pick, Text } from '../guided/fields';
 import type { StepProps } from './SignalStep';
 import '../frame/frame.css';
 

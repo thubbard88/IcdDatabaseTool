@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
-import { DraftBar } from './components/addSignal/DraftBar';
+import { DraftBar } from './components/guided/DraftBar';
 import { BackToReview, TargetGone, useGone } from './components/review/BackToReview';
 import './components/review/review.css';
 import { Header } from './components/Header';

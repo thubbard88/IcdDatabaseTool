@@ -31,6 +31,7 @@ const typeName = (t: DeviceType) => (t.revision ? `${t.name}, revision ${t.revis
 /** One pass over each collection, so that hundreds of devices and thousands of messages stay quick. */
 export function deviceRows(p: Project, findings: Finding[]): DeviceRow[] {
   const types = new Map((p.deviceTypes ?? []).map((t) => [t.id, t]));
+  const subsystems = new Map(p.subsystems.map((s) => [s.id, s.name]));
   const known = new Set(p.signals.map((s) => s.id));
   const mapped = new Map<string, Set<string>>();
   for (const m of p.mappings) {
@@ -64,7 +65,7 @@ export function deviceRows(p: Project, findings: Finding[]): DeviceRow[] {
   for (const row of rows.values()) {
     const d = row.device;
     row.unsampled = row.receives.length > 0 && !d.sampling?.rateHz;
-    row.hay = [d.id, d.title, d.uid, row.type, row.partNumber, d.hardwarePart, d.softwarePart, ...row.buses, ...[...row.sends, ...row.receives].flatMap((m) => [m.name, m.id])]
+    row.hay = [d.id, d.title, d.uid, row.type, row.partNumber, subsystems.get(d.subsystemId ?? ''), d.hardwarePart, d.softwarePart, ...row.buses, ...[...row.sends, ...row.receives].flatMap((m) => [m.name, m.id])]
       .filter(Boolean).join(' ').toLowerCase();
   }
   return [...rows.values()];

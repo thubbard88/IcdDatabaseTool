@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
+import { AddLru } from '../components/addLru/AddLru';
 import { DeviceCatalogue } from '../components/devices/DeviceCatalogue';
 import { DeleteDevice } from '../components/devices/DeleteDevice';
 import { IdentityPanel, PowerPanel } from '../components/devices/DeviceFields';
@@ -9,6 +10,7 @@ import { useArrival } from '../components/useArrival';
 import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { TypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
 import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
+import { ADD_LRU, beginLru } from '../lib/addLruSession';
 import { channelsOf } from '../lib/analogPolicy';
 import { errorCount, warningCount } from '../lib/checks';
 import { checksOf } from '../lib/shared';
@@ -40,11 +42,12 @@ interface Done { id: string; made: boolean; was?: string }
 
 /** The catalogue, or one device in detail when the address names it. */
 export function Devices({ param, target }: ScreenProps) {
-  const { project } = useProject();
+  const { project, opening, source } = useProject();
   // Kept here so the search, sort and grouping survive a visit to a device and back.
   const [view, setView] = useState(DEFAULT_DEVICE_VIEW);
   const [adding, setAdding] = useState(false);
   const [showTypes, setShowTypes] = useState(false);
+  const typesOpen = showTypes || !!target?.type;
   const [last, setLast] = useState<Done>();
   const [lastParam, setLastParam] = useState(param);
   // A finding about one port names it as "FCC-A CAN-1".
@@ -60,6 +63,7 @@ export function Devices({ param, target }: ScreenProps) {
   const notice = !holds ? '' : last.was ? `Renamed ${last.was} to ${last.id}.` : last.made ? `Created ${last.id}.` : `Deleted ${last.id}. Undo brings it back until you save.`;
   const said = <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>;
 
+  if (param === ADD_LRU) return <AddLru target={target} />;
   if (device) return <DeviceDetail key={device.uid ?? device.id} device={device} port={device.ports.find((x) => `${device.id} ${x.name}` === param)?.name} target={target} said={said} onDone={setLast} />;
   if (param !== undefined) {
     return (
@@ -72,12 +76,13 @@ export function Devices({ param, target }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Device catalogue" lede="Every LRU, with the buses it is on, what it sends and receives, and what is still open. Select a device to see and edit its ports, identity, sampling and power.">
-        <button type="button" className="btn" aria-expanded={showTypes} title="Hardware, defined once and installed as often as needed" onClick={() => setShowTypes(!showTypes)}>LRU types</button>
-        <button type="button" className="btn primary" aria-expanded={adding} onClick={() => { setLast(undefined); setAdding(!adding); }}>New device</button>
+        <button type="button" className="btn" aria-expanded={typesOpen} title="Hardware, defined once and installed as often as needed" onClick={() => { setShowTypes(!typesOpen); if (target?.type) navigate('devices'); }}>LRU types</button>
+        <button type="button" className="btn" aria-expanded={adding} title="Only its name, title and LRU type" onClick={() => { setLast(undefined); setAdding(!adding); }}>New device</button>
+        <button type="button" className="btn primary" title="Its hardware, ports, wiring and sampling, step by step" onClick={() => { setAdding(false); beginLru(project, { opening, folder: source.folder }, { screen: 'devices' }); }}>Add LRU</button>
       </PageHead>
       {said}
       {adding && <NewDevice onCancel={() => setAdding(false)} onCreated={(id) => { setLast({ id, made: true }); navigate('devices', id); }} />}
-      <DeviceCatalogue view={view} onView={setView} showTypes={showTypes} />
+      <DeviceCatalogue key={target?.type} view={view} onView={setView} showTypes={typesOpen} typeId={target?.type} />
     </Page>
   );
 }

@@ -22,6 +22,8 @@ export interface Target {
   requirement?: string;
   /** Part of the screen to open or bring into view. */
   show?: Show;
+  /** DeviceType.id: the definition to open for editing. */
+  type?: string;
   /** Finding.id the link was followed from, so the screen can offer the way back. */
   finding?: string;
   /** The tab of the Timing screen to open. */
@@ -29,7 +31,7 @@ export interface Target {
 }
 /** `new` and `unused` on Signals, `published` and `ports` on Devices, `report` on Timing, `compare` on Baselines. */
 export type Show = 'new' | 'unused' | 'published' | 'ports' | 'report' | 'compare';
-const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'port', 'requirement', 'show', 'finding', 'tab'] as const;
+const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'port', 'requirement', 'show', 'type', 'finding', 'tab'] as const;
 
 export interface Route {
   screen: ScreenId;

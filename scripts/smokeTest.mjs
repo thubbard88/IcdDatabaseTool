@@ -89,7 +89,7 @@ try {
   const D = `const d = document.getElementById('active-frame').contentDocument, w = d.defaultView;
     const by = (css, t) => [...d.querySelectorAll(css)].find((x) => (x.getAttribute('aria-label') ?? x.textContent).trim() === t);
     const click = (css, t) => { const e = by(css, t); if (!e) return false; e.click(); return true; };
-    const type = (label, v) => { const i = [...d.querySelectorAll('label')].find((l) => l.textContent.startsWith(label))?.querySelector('input'); if (!i) return false; Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(i, v); i.dispatchEvent(new w.Event('input', { bubbles: true })); return true; };`;
+    const type = (label, v) => { const l = [...d.querySelectorAll('label')].find((l) => l.textContent.startsWith(label)); const i = l && (l.querySelector('input') ?? d.getElementById(l.htmlFor)); if (!i) return false; Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(i, v); i.dispatchEvent(new w.Event('input', { bubbles: true })); return true; };`;
   const ui = (body) => view.run(`(() => { ${D} ${body} })()`);
   const has = (t) => until('text: ' + t, () => ui(`return d.body.textContent.includes(${JSON.stringify(t)})`));
   const click = (css, t) => until(`click ${t}`, () => ui(`return click(${JSON.stringify(css)}, ${JSON.stringify(t)})`));
@@ -182,6 +182,15 @@ try {
   await click('button', 'Discard 1 unsaved edit');
   await has('No unsaved changes');
   done('Discard changes asks first, and then drops the edit');
+  await click('header a, nav a', 'Devices');
+  await click('button', 'Add LRU');
+  await until('the workflow', () => ui(`return d.body.textContent.includes('Sampling and wiring') && type('Name', 'SMOKE-2')`));
+  await shot('0-add-lru');
+  await click('button', 'Cancel draft');
+  await click('button', 'Discard the draft');
+  await has('Device catalogue');
+  await has('No unsaved changes');
+  done('Add LRU opens its workflow, and cancelling leaves the project as it was');
   await click('header a, nav a', 'Devices');
   await until('the search box', () => ui(`return type('Search', 'air data')`));
   await until('fewer devices', () => ui(`return !!by('main th a', 'ADC-1') && !by('main th a', 'DCU')`));
