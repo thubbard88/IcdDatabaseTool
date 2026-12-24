@@ -5,17 +5,22 @@ import { EDITING } from '../components/inspector/RouteProperties';
 import { openPanel, useOwnRow } from '../components/inspector/rows';
 import { BulkRoles, ConfirmRole } from '../components/routing/EditBar';
 import { MatrixGrid, MOST_PICKED, type MatrixHandle } from '../components/routing/MatrixGrid';
-import { RoleCell, RoleChoice } from '../components/routing/RoleCell';
+import { FamilyCell, RoleCell, RoleChoice } from '../components/routing/RoleCell';
+import { SourceBar } from '../components/routing/SourceBar';
 import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
 import { beginMessage } from '../lib/addMessageSession';
+import { connectionsOf } from '../lib/connections';
+import { calledIn, membersOf, type Family } from '../lib/instances/families';
+import { publishOwn, roleProblems, setRolesAt, stepFor, type Step } from '../lib/instances/roles';
+import type { InstanceView } from '../lib/instances/view';
 import { evaluateRoute, explainIssue, type RouteEvaluation } from '../lib/interfaces';
 import { cellKey, consequences, roleLabel, setRole, type RoleCellId } from '../lib/roleEdit';
 import { enterPanel, NARROW } from '../lib/panel';
 import { openTarget, type Inspected } from '../lib/routeTarget';
 import { byLink, cameBack, Go, select as selectRoute } from '../lib/router';
 import { rolesOf } from '../lib/lookup';
-import { carrierBuses, deviceById, list, messageById, plural, roleOf, routingIssues } from '../lib/routing';
-import { arrangeMessages, DEFAULT_MATRIX_VIEW, deviceTexts, findDevices, isLarge, matrixRows, passesFilter, unfiltered, type MatrixView, type MessageGroup } from '../lib/routingMatrix';
+import { busesOf, carrierBuses, deviceById, list, messageById, plural, realizationsOf, roleOf, routingIssues } from '../lib/routing';
+import { arrangeMessages, DEFAULT_MATRIX_VIEW, deviceTexts, findDevices, isLarge, matrixRows, passesFilter, unfiltered, withFamilies, type MatrixEntry, type MatrixView, type MessageGroup } from '../lib/routingMatrix';
 import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
 import type { Device, Message, Project, Role } from '../model/types';
@@ -34,15 +39,15 @@ const FIRST = 20;
 const keyOf = (at: Inspected | undefined) => (at ? cellKey({ messageId: at.messageId, device: at.device ?? '' }) : '');
 
 /** Says what a role just set does and does not do, with the way to the drawing and to the ports. */
-function AfterRole({ project: p, messageId, device }: { project: Project; messageId: string; device: string }) {
+function AfterRole({ project: p, messageId, device, name }: { project: Project; messageId: string; device: string; name?: string }) {
   const m = messageById(p, messageId);
   if (!m || !deviceById(p, device)) return null;
   const role = roleOf(p, messageId, device);
-  if (!role) return <p className="callout">{device} has no role in {m.name} now.</p>;
+  if (!role) return <p className="callout">{device} has no role in {name ?? m.name} now.</p>;
   const buses = carrierBuses(p, messageId, device);
   return (
     <p className={`callout${buses.length ? '' : ' warn'}`}>
-      {device} now {role === 'P' ? 'publishes' : 'subscribes to'} {m.name}.{' '}
+      {device} now {role === 'P' ? 'publishes' : 'subscribes to'} {name ?? m.name}.{' '}
       {buses.length ? `${role === 'P' ? 'It can send it' : 'It receives it'} on ${list(buses)}.` : `It is pending: no wiring carries it ${role === 'P' ? 'from' : 'to'} ${device} yet, because a role wires nothing.`}{' '}
       <Go to="topology" param={m.id} target={role === 'P' ? { publisher: device } : { receiver: device }}>Show on Topology</Go>
       {!buses.length && <> · <Go to="devices" param={device}>Wire the ports of {device}</Go></>}
@@ -52,7 +57,8 @@ function AfterRole({ project: p, messageId, device }: { project: Project; messag
 
 const counted = (shown: number, all: number, what: string) => (shown === all ? plural(all, what) : `${shown} of ${plural(all, what)}`);
 
-export function Routing({ param, target }: ScreenProps) {
+/** `instances` holds the shared definitions. Without it, or without a definition that several LRUs publish, there is a row for each message. */
+export function Routing({ param, target, instances }: ScreenProps & { instances?: InstanceView }) {
   const { project, update, opening, source } = useProject();
   const [kept, setView] = useView<MatrixView>('routing', DEFAULT_MATRIX_VIEW);
   /** A link starts with a view of its own, as a filter must not hide what it is about. Until it is kept, it is held here. */
@@ -71,6 +77,11 @@ export function Routing({ param, target }: ScreenProps) {
   // Always opens in Review: only the switch leads to Edit.
   const [mode, setMode] = useState<Mode>('review');
   const editing = mode === 'edit';
+  const design = instances?.design;
+  const members = useMemo(() => membersOf(design), [design]);
+  const recordAt = (c: RoleCellId) => ({ messageId: c.messageId, device: deviceById(project, c.device)?.uid ?? c.device });
+  /** The view with nothing in the way of a message, the heading of its definition included. */
+  const showing = (v: MatrixView, messageId?: string): MatrixView => ({ ...unfiltered(v), folded: v.folded.filter((id) => id !== members.get(messageId ?? '')?.family.id) });
   // The properties beside the matrix apply nothing in Review either.
   const [told, tellEditing] = useView(EDITING, false);
   useEffect(() => { if (told !== editing) tellEditing(editing); }, [told, editing, tellEditing]);
@@ -97,7 +108,7 @@ export function Routing({ param, target }: ScreenProps) {
 
   /** The cell whose roles are offered, and a role that waits for a yes. */
   const [choosing, setChoosing] = useState<RoleCellId>();
-  const [asking, setAsking] = useState<{ cell: RoleCellId; role: Role }>();
+  const [asking, setAsking] = useState<{ cell: RoleCellId; role: Role; step?: Exclude<Step, { kind: 'set' }> }>();
   /** Cells selected for one change, by ID, so that filters and turning the matrix do not lose them. */
   const [picks, setPicks] = useState<ReadonlyMap<string, RoleCellId>>(new Map());
   const [tooMany, setTooMany] = useState(0);
@@ -113,7 +124,7 @@ export function Routing({ param, target }: ScreenProps) {
     setFollowed({ param, target });
     if (target && byLink()) {
       // A filter must not hide the cell the link is about.
-      setFresh(unfiltered(view));
+      setFresh(showing(view, at?.messageId));
       dropEdit();
     }
   }
@@ -133,6 +144,13 @@ export function Routing({ param, target }: ScreenProps) {
     if (toCell.current && at) reach(at);
     toCell.current = false;
   }, [view]);
+  /** A cell of a message that was just added, to go to once it is there. */
+  const added = useRef<RoleCellId>(undefined);
+  useEffect(() => {
+    if (!added.current || !messageById(project, added.current.messageId)) return;
+    reach(added.current);
+    added.current = undefined;
+  });
 
   const select = (next: Inspected, pressed: boolean) => {
     dropEdit();
@@ -161,15 +179,31 @@ export function Routing({ param, target }: ScreenProps) {
   /** The role set last, for as long as this screen is open: what it leads to is worked out from the project as it is now. */
   const [changed, setChanged] = useState<RoleCellId>();
   /** What a change of several roles did, for as long as the project is the one it made. */
-  const [done, setDone] = useState<{ text: string; roles: Project['roles'] }>();
-  const apply = (cell: RoleCellId, role: Role) => {
+  const [done, setDone] = useState<{ text: string; holds: (p: Project) => boolean }>();
+  const apply = (cell: RoleCellId, role: Role, input?: string) => {
     dropEdit();
+    if (instances) {
+      const [why] = instances.run((d) => setRolesAt(d, [recordAt(cell)], role, input)).problems;
+      if (why) return setAsking({ cell, role, step: { kind: 'refused', why } });
+    }
     setDone(undefined);
     setChanged(cell);
     // What a link said about a role may no longer be so.
     if (notes.length && at) chosen(at);
-    update((p) => setRole(p, cell, role));
+    if (!instances) update((p) => setRole(p, cell, role));
     grid.current!.show(cell.messageId, cell.device, true);
+  };
+  const addOwn = (cell: RoleCellId) => {
+    dropEdit();
+    const { design: next, problems: [why] } = instances!.run((d, newId) => publishOwn(d, recordAt(cell), newId));
+    if (why) return setAsking({ cell, role: 'P', step: { kind: 'refused', why } });
+    const own = { messageId: next.messages.at(-1)!.id, device: cell.device };
+    const family = membersOf(next).get(own.messageId)?.family.id;
+    if (family && view.folded.includes(family)) set({ folded: view.folded.filter((id) => id !== family) });
+    setDone(undefined);
+    setChanged(own);
+    chosen(own);
+    added.current = own;
   };
   const back = (cell: RoleCellId) => {
     setChoosing(undefined);
@@ -178,6 +212,11 @@ export function Routing({ param, target }: ScreenProps) {
   };
   const choose = (cell: RoleCellId, role: Role) => {
     if (roleOf(project, cell.messageId, cell.device) === role) return back(cell);
+    const step = design && stepFor(design, recordAt(cell), role);
+    if (step && step.kind !== 'set') {
+      setChoosing(undefined);
+      return setAsking({ cell, role, step });
+    }
     if (!consequences(project, cell, role).length) return apply(cell, role);
     setChoosing(undefined);
     setAsking({ cell, role });
@@ -186,7 +225,7 @@ export function Routing({ param, target }: ScreenProps) {
   // Typing stays quick: the boxes follow the keys and the matrix catches up. A cleared search counts at once, for links.
   const [lateSearch, lateDevices] = [useDeferredValue(view.search), useDeferredValue(view.deviceSearch)];
   const [forMessages, forDevices] = [view.search && lateSearch, view.deviceSearch && lateDevices];
-  const { bus, protocol, subsystem, device, openOnly, withRole, group, transposed } = view;
+  const { bus, protocol, subsystem, device, openOnly, withRole, group, transposed, folded } = view;
   const rows = useMemo(() => matrixRows(project), [project]);
   const texts = useMemo(() => deviceTexts(project), [project]);
   const groups = useMemo(
@@ -194,6 +233,7 @@ export function Routing({ param, target }: ScreenProps) {
     [project, rows, bus, protocol, subsystem, openOnly, flagged, forMessages, group],
   );
   const messages = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
+  const arranged = useMemo(() => withFamilies(groups, members, folded), [groups, members, folded]);
   const devices = useMemo(() => {
     const found = findDevices(device ? project.devices.filter((d) => d.id === device) : project.devices, texts, forDevices);
     if (!withRole) return found;
@@ -207,6 +247,12 @@ export function Routing({ param, target }: ScreenProps) {
     const [ms, ds] = [new Set(messages.map((m) => m.id)), new Set(devices.map((d) => d.id))];
     return (c: Inspected) => ms.has(c.messageId) && (c.device === undefined || ds.has(c.device));
   }, [messages, devices]);
+  const isFolded = (c: Inspected) => folded.includes(members.get(c.messageId)?.family.id ?? '');
+  const fold = ({ family, folded: shut }: { family: Family; folded: boolean }) => {
+    // What is folded away is not left selected for a change.
+    if (!shut) setPicks(new Map([...picks].filter(([, c]) => members.get(c.messageId)?.family.id !== family.id)));
+    set({ folded: shut ? folded.filter((id) => id !== family.id) : [...folded, family.id] });
+  };
   const picked = useMemo(() => {
     const all = [...picks.values()];
     return { shown: all.filter(inView), hidden: all.filter((c) => !inView(c)) };
@@ -229,11 +275,26 @@ export function Routing({ param, target }: ScreenProps) {
     else setTooMany(next.size);
   };
 
+  const nameOf = (id: string) => { const m = messageById(project, id); return m ? calledIn(members, m) : id; };
+  const problems = useMemo(() => design && ((cells: RoleCellId[], role: Role) => roleProblems(design, cells.map(recordAt), role)), [design, project]);
+  /** How many LRUs a device reads the message of this one from as well. */
+  const sourcesAt = (m: Message, device: string) => members.get(m.id)?.family.messages.filter((id) => roleOf(project, id, device) === 'S').length;
+  type FamilyEntry = Extract<MatrixEntry, { family: unknown }>;
+  const undeliveredIn = (f: FamilyEntry, device?: string) => f.messages.reduce((n, m) => n + connectionsOf(project, m.id).routes.filter((x) => !x.paths.length && (device === undefined || x.receiver === device)).length, 0);
+  const familyCell = (f: FamilyEntry, d: Device) => {
+    const at = f.messages.map((m) => roleOf(project, m.id, d.id));
+    const reads = at.filter((x) => x === 'S').length;
+    return <FamilyCell publishes={at.filter((x) => x === 'P').length} reads={reads} undelivered={reads ? undeliveredIn(f, d.id) : 0} />;
+  };
+  const headline = (f: FamilyEntry) => {
+    const lost = undeliveredIn(f);
+    return <>{counted(f.messages.length, f.family.messages.length, 'source')}{lost > 0 && <span className="error"> · {lost} not delivered</span>}</>;
+  };
   const cellOf = (m: Message, d: Device, tabIndex: number) => {
     const role = roleOf(project, m.id, d.id);
     const cell = { messageId: m.id, device: d.id };
-    if (choosing?.messageId === m.id && choosing.device === d.id) return <RoleChoice message={m} device={d} role={role} onChoose={(r) => choose(cell, r)} onCancel={(focusBack) => (focusBack ? back(cell) : setChoosing(undefined))} />;
-    return <RoleCell message={m} device={d} role={role} buses={role ? carrierBuses(project, m.id, d.id) : []} route={role === 'S' ? routeOf(m.id, d.id) : undefined} tabIndex={tabIndex} compact={large} />;
+    if (choosing?.messageId === m.id && choosing.device === d.id) return <RoleChoice message={m} name={calledIn(members, m)} device={d} role={role} onChoose={(r) => choose(cell, r)} onCancel={(focusBack) => (focusBack ? back(cell) : setChoosing(undefined))} />;
+    return <RoleCell message={m} device={d} role={role} buses={role ? carrierBuses(project, m.id, d.id) : []} route={role === 'S' ? routeOf(m.id, d.id) : undefined} tabIndex={tabIndex} compact={large} name={calledIn(members, m)} sources={role === 'S' ? sourcesAt(m, d.id) : undefined} />;
   };
   const shownIssues = large && !allIssues ? issues.slice(0, FIRST) : issues;
   const protocols = [...new Set(project.buses.map((b) => b.protocol))];
@@ -279,7 +340,7 @@ export function Routing({ param, target }: ScreenProps) {
       </PageHead>
 
       {target?.finding && <p style={{ fontSize: 13 }}><Go to="checks" target={{ finding: target.finding }}>Back to the finding</Go></p>}
-      <div role="status">{done ? done.roles === project.roles && <p className="callout">{done.text}</p> : changed && <AfterRole project={project} {...changed} />}</div>
+      <div role="status">{done ? done.holds(project) && <p className="callout">{done.text}</p> : changed && <AfterRole project={project} {...changed} name={nameOf(changed.messageId)} />}</div>
       {!at && notes.map((n) => <p key={n} className="callout warn" role="status">{n}</p>)}
 
       <div className="cols">
@@ -310,25 +371,32 @@ export function Routing({ param, target }: ScreenProps) {
             <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>
               <span aria-live="polite">{counted(messages.length, project.messages.length, 'message')}, {counted(devices.length, project.devices.length, 'device')}.</span>
               {at && !inView(at) && (
-                <span className="warn"> The filters hide the selected {at.device ? 'cell' : 'message'}. <button type="button" className="sig-link" onClick={() => { toCell.current = true; setView(unfiltered(view)); }}>Show it</button></span>
+                <span className="warn"> The filters hide the selected {at.device ? 'cell' : 'message'}. <button type="button" className="sig-link" onClick={() => { toCell.current = true; setView(showing(view, at.messageId)); }}>Show it</button></span>
+              )}
+              {at && inView(at) && isFolded(at) && (
+                <span> The selected {at.device ? 'cell' : 'message'} is in a message that is folded. <button type="button" className="sig-link" onClick={() => { toCell.current = true; setView({ ...view, folded: showing(view, at.messageId).folded }); }}>Show it</button></span>
               )}
             </p>
             <MatrixGrid
-              ref={grid} groups={groups} devices={devices} transposed={transposed} whole={!large} editing={editing} describedBy="matrix-keys" view={viewKey}
+              ref={grid} groups={arranged} devices={devices} transposed={transposed} whole={!large} editing={editing} describedBy="matrix-keys" view={viewKey}
               selected={at ?? (param && messageById(project, param) ? { messageId: param } : undefined)} picked={(c) => picks.has(cellKey(c))}
-              empty={project.messages.length ? 'No messages match the filter.' : 'No messages yet.'} cell={cellOf} onSelect={select} onPick={pick} onToggle={toggle} onEscape={escape}
+              empty={project.messages.length ? 'No messages match the filter.' : 'No messages yet.'} cell={cellOf} busesOf={(m) => list(busesOf(realizationsOf(project, m.id))) || 'no bus'} summary={familyCell} headline={headline} onFold={fold} onSelect={select} onPick={pick} onToggle={toggle} onEscape={escape}
             />
             {tooMany > 0 && <p className="callout warn" role="status" style={{ marginTop: 10 }}>That would select {tooMany} cells. At most {MOST_PICKED} can be changed at once, so nothing is selected. Narrow the matrix with the filters.</p>}
-            {asking && <ConfirmRole project={project} cell={asking.cell} role={asking.role} onApply={() => apply(asking.cell, asking.role)} onCancel={() => back(asking.cell)} />}
+            {asking?.step && <SourceBar key={cellKey(asking.cell)} step={asking.step} device={asking.cell.device} message={messageById(project, asking.cell.messageId)?.name ?? asking.cell.messageId} label={nameOf(asking.cell.messageId)} onInput={(input) => apply(asking.cell, asking.role, input)} onOwn={() => addOwn(asking.cell)} onCancel={() => back(asking.cell)} />}
+            {asking && !asking.step && <ConfirmRole project={project} name={nameOf(asking.cell.messageId)} cell={asking.cell} role={asking.role} onApply={() => apply(asking.cell, asking.role)} onCancel={() => back(asking.cell)} />}
             {picks.size > 0 && (
               <BulkRoles
                 project={project} cells={picked.shown} hidden={picked.hidden} withHidden={withHidden?.view === viewKey && withHidden.picks === picks}
                 onWithHidden={(on) => setWithHidden(on ? { view: viewKey, picks } : undefined)} onCancel={() => { dropEdit(); if (at) reach(at); }}
+                problems={problems} nameOf={(x) => nameOf(x.messageId)}
                 onApply={(change, role) => {
                   dropEdit();
                   setChanged(undefined);
-                  update(() => change.project);
-                  setDone({ roles: change.project.roles, text: `${role ? `Set ${plural(change.changed, 'cell')} to ${roleLabel(role)}` : `Removed ${plural(change.changed, 'role')}`}.${change.pending ? ` ${change.pending} pending until wiring carries the message.` : ''}${change.refused ? ` ${change.refused} refused and left as they were.` : ''} Undo takes it back as one step.` });
+                  const cells = change.rows.filter((x) => !x.why);
+                  if (instances) instances.run((d) => setRolesAt(d, cells.map(recordAt), role));
+                  else update(() => change.project);
+                  setDone({ holds: (p) => (instances ? cells.every((c) => roleOf(p, c.messageId, c.device) === role) : p.roles === change.project.roles), text: `${role ? `Set ${plural(change.changed, 'cell')} to ${roleLabel(role)}` : `Removed ${plural(change.changed, 'role')}`}.${change.pending ? ` ${change.pending} pending until wiring carries the message.` : ''}${change.refused ? ` ${change.refused} refused and left as they were.` : ''} Undo takes it back as one step.` });
                   if (at) reach(at);
                 }}
               />
@@ -362,7 +430,7 @@ export function Routing({ param, target }: ScreenProps) {
                   <div>
                     <div style={{ fontWeight: 500 }}>
                       <span className="sr-only">{issue.level}: </span>
-                      {issue.name}
+                      {nameOf(issue.messageId)}
                     </div>
                     <div className="secondary">{issue.text}</div>
                   </div>

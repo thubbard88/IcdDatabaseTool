@@ -5,19 +5,19 @@ import type { Project, Role } from '../../model/types';
 import { ChipGroup } from '../ui';
 
 /** Stays at the lower edge of the window while the matrix is in view. */
-function Bar({ label, onEscape, children }: { label: string; onEscape: () => void; children: ReactNode }) {
+export function Bar({ label, onEscape, children }: { label: string; onEscape: () => void; children: ReactNode }) {
   const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onEscape(); } };
   return <div className="edit-bar" role="group" aria-label={label} onKeyDown={onKeyDown}>{children}</div>;
 }
 
 /** What a role takes away or breaks, asked before it is set. */
-export function ConfirmRole({ project, cell, role, onApply, onCancel }: { project: Project; cell: RoleCellId; role: Role; onApply: () => void; onCancel: () => void }) {
+export function ConfirmRole({ project, cell, role, name = messageById(project, cell.messageId)?.name, onApply, onCancel }: { project: Project; name?: string; cell: RoleCellId; role: Role; onApply: () => void; onCancel: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current!.focus({ preventScroll: true }), []);
   const lines = consequences(project, cell, role);
   return (
     <Bar label="Confirm the role" onEscape={onCancel}>
-      <h3 ref={heading} tabIndex={-1} aria-describedby="role-consequences">{role ? `Set ${cell.device} to ${roleLabel(role)}` : `Remove the role of ${cell.device}`} in {messageById(project, cell.messageId)?.name}?</h3>
+      <h3 ref={heading} tabIndex={-1} aria-describedby="role-consequences">{role ? `Set ${cell.device} to ${roleLabel(role)}` : `Remove the role of ${cell.device}`} in {name}?</h3>
       <ul id="role-consequences">{lines.map((x) => <li key={x}>{x}</li>)}</ul>
       <div className="row">
         <button type="button" className="btn primary" onClick={onApply}>{role ? `Set to ${roleLabel(role)}` : 'Remove the role'}</button>
@@ -31,7 +31,7 @@ const rank = (r: BulkRow) => (!r.why ? 0 : r.same ? 2 : 1);
 const NOW: Record<Role, string> = { '': 'None', P: 'Publish', S: 'Subscribe' };
 
 /** Sets one role on all selected cells, after showing each of them and what becomes of it. */
-export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, onApply, onCancel }: {
+export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, problems, nameOf = (r) => r.name, onApply, onCancel }: {
   project: Project;
   /** Selected and in the matrix as it is filtered. */
   cells: RoleCellId[];
@@ -39,11 +39,18 @@ export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, on
   hidden: RoleCellId[];
   withHidden: boolean;
   onWithHidden: (on: boolean) => void;
+  /** Why the interface of an LRU does not permit the role, for each cell. */
+  problems?: (cells: RoleCellId[], role: Role) => (string | undefined)[];
+  /** What to call a message that shares its name. */
+  nameOf?: (r: BulkRow) => string;
   onApply: (change: BulkChange, role: Role) => void;
   onCancel: () => void;
 }) {
   const [role, setRole] = useState<Role>();
-  const change = useMemo(() => (role === undefined ? undefined : setRoles(project, withHidden ? [...cells, ...hidden] : cells, role)), [project, cells, hidden, withHidden, role]);
+  const change = useMemo(() => {
+    const all = withHidden ? [...cells, ...hidden] : cells;
+    return role === undefined ? undefined : setRoles(project, all, role, problems?.(all, role));
+  }, [project, cells, hidden, withHidden, role, problems]);
   const shown = cells.length;
   const behind = useMemo(() => new Set(hidden.map(cellKey)), [hidden]);
   // What changes comes first, then what is refused.
@@ -73,7 +80,7 @@ export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, on
               <tbody>
                 {rows.map((r) => (
                   <tr key={cellKey(r)}>
-                    <th scope="row">{r.name}{behind.has(cellKey(r)) && <span className="warn"> (hidden)</span>}</th>
+                    <th scope="row">{nameOf(r)}{behind.has(cellKey(r)) && <span className="warn"> (hidden)</span>}</th>
                     <td>{r.device}</td>
                     <td>{NOW[r.before]}</td>
                     <td>{r.same ? <span className="muted">{r.why}</span> : r.why ? <span className="warn">Refused. {r.why}</span> : !role ? 'Role removed' : r.buses.length ? `${NOW[role]}, on ${list(r.buses)}` : `${NOW[role]}, pending`}</td>
