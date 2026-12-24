@@ -60,7 +60,7 @@ export function resolveAnalog(p: Project, param: string | undefined, target: Scr
 function AnalogScreen({ param, target }: ScreenProps) {
   const { project: p, update } = useProject();
   const links = p.buses.filter((b) => b.protocol === 'Analog');
-  const [picked, setPicked] = useState<{ bus?: string; channel?: string }>();
+  const [picked, setPicked] = useState<{ bus?: string; channel?: string; field?: string; opens?: number }>();
   const [adding, setAdding] = useState(false);
   const [said, setSaid] = useState('');
   const found = picked ? resolveAnalog(p, picked.bus, picked.channel ? { channel: picked.channel } : undefined) : resolveAnalog(p, param, target);
@@ -68,7 +68,8 @@ function AnalogScreen({ param, target }: ScreenProps) {
   const realizations = bus ? p.realizations.filter((r) => r.bus === bus.name) : [];
   const realization = realizations.find((r) => channelsOf(p, r).some((c) => c.id === found.channel));
   const channel = realization && channelsOf(p, realization).find((c) => c.id === found.channel);
-  const pick = (name: string, id?: string) => { setPicked({ bus: name, channel: id }); setSaid(''); };
+  /** With a field its form is opened, each time it is asked for. */
+  const pick = (name: string, id?: string, field?: string) => { setPicked((was) => ({ bus: name, channel: id, ...(field ? { field, opens: (was?.opens ?? 0) + 1 } : {}) })); setSaid(''); };
   /** After a removal the address may name what has gone, so it is left behind. */
   const leave = (name?: string) => { setPicked({ bus: name }); if (param || target) navigate('analog', name); };
 
@@ -95,7 +96,7 @@ function AnalogScreen({ param, target }: ScreenProps) {
           <div className="an-main">
             {!bus ? <Panel><p className="muted">Choose a link to see its channels.</p></Panel> : (
               <Panel title={`Channels on ${bus.name}`} actions={<Go to="topology" param={bus.name}>Show on Topology</Go>}>
-                {realizations.length ? <ChannelTable project={p} realizations={realizations} selected={channel?.id} onPick={(id) => pick(bus.name, id)} /> : (
+                {realizations.length ? <ChannelTable project={p} realizations={realizations} selected={channel?.id} onPick={(id, field) => pick(bus.name, id, field)} /> : (
                   <div className="row"><span className="muted">This link carries nothing.</span><button type="button" className="btn danger" onClick={() => { update((q) => removeAnalogLink(q, bus.name)); leave(); setSaid(`Removed ${bus.name}.`); }}>Remove link</button></div>
                 )}
                 {realizations.flatMap((r) => openSignals(p, r).map((s) => (
@@ -105,7 +106,7 @@ function AnalogScreen({ param, target }: ScreenProps) {
             )}
             {bus && !channel && realizations.length > 0 && <Panel><p className="muted">Choose a channel to see its ends, errors and delay.</p></Panel>}
             {bus && realization && channel && (
-              <ChannelDetail key={channel.id} project={p} bus={bus} realization={realization} channel={channel} receiver={picked ? undefined : target?.receiver} field={picked ? undefined : target?.field} onRemoved={(text) => { leave(bus.name); setSaid(text); }} />
+              <ChannelDetail key={`${channel.id}/${picked?.opens ?? 0}`} project={p} bus={bus} realization={realization} channel={channel} receiver={picked ? undefined : target?.receiver} field={picked ? picked.field : target?.field} onRemoved={(text) => { leave(bus.name); setSaid(text); }} />
             )}
           </div>
         </div>
@@ -178,7 +179,7 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
           {open === 'accuracy' && signal && <Panel><FieldForm field={ACCURACY} name={signal.name} value={signal.accuracy} onCancel={() => setOpen(undefined)} onApply={(v) => { update((q) => setAccuracy(q, signal.id, v as number | undefined)); setOpen(undefined); }} /></Panel>}
           <Panel title={`Delay to ${end.device}`} actions={<Go to="timing">All paths on Timing</Go>}><AnalogTerms result={result} onField={setOpen} /></Panel>
           <FilterPanel c={c} r={end} signal={signal} onField={setOpen} />
-          <ReadingPanel c={c} r={end} signal={signal} />
+          <ReadingPanel c={c} r={end} signal={signal} onField={setOpen} />
         </>
       )}
     </>

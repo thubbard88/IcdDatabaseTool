@@ -268,7 +268,10 @@ export interface Reading {
   state: 'ok' | 'unsafe' | 'unassessed';
   detected?: boolean;
   verdict: string;
+  /** The field that would settle it, by end and key. */
+  gap?: Gap;
 }
+export interface Gap { at: 'channel' | 'source' | 'receiver'; key: string }
 
 /** What one receiver reads in five conditions, in the way of readDiscrete. */
 export function readings(c: AnalogChannel, r: AnalogReceiverEnd, signal: Signal | undefined): Reading[] {
@@ -290,25 +293,25 @@ export function readings(c: AnalogChannel, r: AnalogReceiverEnd, signal: Signal 
     const base = { key, condition, elec, ...(code === undefined ? {} : { code }), ...(eng === undefined ? {} : { eng }), detected };
     if (key === 'low' || key === 'high') return detected ? { ...base, state: 'unsafe', verdict: 'No, a good value is declared invalid' } : { ...base, state: 'ok', verdict: 'Yes, read as a value' };
     if (detected) return { ...base, state: 'ok', verdict: 'Yes, declared invalid' };
-    if (!direct && !codes) return { ...base, state: 'unassessed', verdict: `Not known: ${converterProblem(r)}` };
-    if (!span) return { ...base, state: 'unassessed', verdict: 'Not known: the valid span is not stated' };
+    if (!direct && !codes) return { ...base, state: 'unassessed', verdict: `Not known: ${converterProblem(r)}`, ...(!r.converter ? { gap: { at: 'receiver', key: 'converter' } } : !r.range ? { gap: { at: 'receiver', key: 'range' } } : {}) };
+    if (!span) return { ...base, state: 'unassessed', verdict: 'Not known: the valid span is not stated', ...(line ? {} : { gap: { at: 'channel', key: 'scaling' } }) };
     const slack = (span.high - span.low) * 1e-9 + (codes ? codes.lsb / 2 : 0);
     if (seen >= span.low - slack && seen <= span.high + slack) return { ...base, state: 'unsafe', verdict: 'No, reads as a valid value' };
-    return thresholds ? { ...base, state: 'unsafe', verdict: 'No, out of range but taken as a value' } : { ...base, state: 'unassessed', verdict: 'Not known: outside the valid span, but no threshold is stated' };
+    return thresholds ? { ...base, state: 'unsafe', verdict: 'No, out of range but taken as a value' } : { ...base, state: 'unassessed', verdict: 'Not known: outside the valid span, but no threshold is stated', gap: { at: 'receiver', key: 'invalidBelow' } };
   };
-  const unknown = (key: Condition, condition: string, why: string): Reading => ({ key, condition, state: 'unassessed', verdict: `Not known: ${why}` });
+  const unknown = (key: Condition, condition: string, why: string, gap?: Gap): Reading => ({ key, condition, state: 'unassessed', verdict: `Not known: ${why}`, ...(gap ? { gap } : {}) });
   const limit = (key: 'low' | 'high', condition: string, eng: number | undefined): Reading =>
-    (eng === undefined ? unknown(key, condition, 'the signal has no numeric range') : !line ? unknown(key, condition, 'the scaling is not stated') : read(key, condition, line.toElec(eng)));
+    (eng === undefined ? unknown(key, condition, 'the signal has no numeric range') : !line ? unknown(key, condition, 'the scaling is not stated', { at: 'channel', key: 'scaling' }) : read(key, condition, line.toElec(eng)));
   const open = (key: Condition, condition: string): Reading => {
-    if (!r.openInput) return unknown(key, condition, 'what the input reads with the wire open is not stated');
+    if (!r.openInput) return unknown(key, condition, 'what the input reads with the wire open is not stated', { at: 'receiver', key: 'openInput' });
     if (r.openInput === 'floating') return { key, condition, state: 'unsafe', detected: false, verdict: 'No, a floating input can read any value' };
-    return r.range ? read(key, condition, r.openInput === 'low' ? r.range.low : r.range.high) : unknown(key, condition, 'the range of the input is not stated');
+    return r.range ? read(key, condition, r.openInput === 'low' ? r.range.low : r.range.high) : unknown(key, condition, 'the range of the input is not stated', { at: 'receiver', key: 'range' });
   };
   const { unpowered, device } = c.source;
   return [
     limit('low', `${device} at minimum`, signal?.min),
     limit('high', `${device} at maximum`, signal?.max),
-    !unpowered ? unknown('unpowered', `${device} unpowered`, `what ${device} outputs unpowered is not stated`) : unpowered === 'open' ? open('unpowered', `${device} unpowered`) : read('unpowered', `${device} unpowered`, 0),
+    !unpowered ? unknown('unpowered', `${device} unpowered`, `what ${device} outputs unpowered is not stated`, { at: 'source', key: 'unpowered' }) : unpowered === 'open' ? open('unpowered', `${device} unpowered`) : read('unpowered', `${device} unpowered`, 0),
     open('open', 'Wire open'),
     // No voltage across the pair; or the current takes the short and none reaches the receiver.
     read('short', 'Wire shorted to return', 0),

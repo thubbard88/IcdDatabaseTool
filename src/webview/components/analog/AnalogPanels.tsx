@@ -128,7 +128,7 @@ export function BudgetPanel({ c, r, signal, onField, accuracy }: Props & { accur
         {b.missing.length > 0 && <li className="warn">Not stated: {b.missing.join(', ')}.</li>}
         {b.estimates.length > 0 && <li>Not datasheet limits: {b.estimates.join(', ')}.</li>}
         {load.loadOhm !== undefined && <li>{c.quantity === 'voltage' ? 'The receivers together load the source with' : 'The loop resistance is'} {digits(load.loadOhm)} ohms.</li>}
-        {drive && <li className={drive.ok === false ? 'error' : drive.ok ? undefined : 'warn'}>{drive.ok === undefined ? `Whether the output can drive the loop is not known. Not stated: ${drive.missing.join(', ')}.` : `The loop needs ${digits(drive.neededV!)} V at full current and ${c.source.device} can drive ${digits(drive.hasV!)} V${drive.ok ? '' : ', which is not enough'}.`}</li>}
+        {drive && <li className={drive.ok === false ? 'error' : drive.ok ? undefined : 'warn'}>{drive.ok === undefined ? `Whether the output can drive the loop is not known. Not stated: ${drive.missing.join(', ')}.` : `The loop needs ${digits(drive.neededV!)} V at full current and ${c.source.device} can drive ${digits(drive.hasV!)} V${drive.ok ? '' : ', which is not enough'}.`}{drive.ok === undefined && !c.source.complianceV && <> <NotStated label={`the compliance voltage of ${c.source.device}`} onClick={() => onField(fieldRef('source', 'complianceV'))} /></>}</li>}
         <li>The error from sampling is a separate figure, under Delay.</li>
       </ul>
     </Panel>
@@ -165,7 +165,7 @@ export function FilterPanel({ c, r, signal, onField }: Props) {
 
 const STATE = { ok: ['ok', 'Safe'], unsafe: ['error', 'Unsafe'], unassessed: ['warn', 'Not assessed'] } as const;
 
-export function ReadingPanel({ c, r, signal }: Omit<Props, 'onField'>) {
+export function ReadingPanel({ c, r, signal, onField }: Props) {
   const eng = withUnit(signal);
   return (
     <Panel title={`What ${r.device} reads`}>
@@ -179,7 +179,7 @@ export function ReadingPanel({ c, r, signal }: Omit<Props, 'onField'>) {
                 <td className="mono">{x.elec === undefined ? 'Not known' : `${digits(x.elec)} ${unitOf(c)}`}</td>
                 <td className="mono">{x.code === undefined ? (r.kind === 'direct' ? 'None' : 'Not known') : String(x.code).replace('-', '−')}</td>
                 <td className="mono">{x.eng === undefined ? 'Not known' : eng(x.eng)}</td>
-                <td><span className={`badge ${STATE[x.state][0]}`}>{STATE[x.state][1]}</span> {x.verdict}</td>
+                <td><span className={`badge ${STATE[x.state][0]}`}>{STATE[x.state][1]}</span> {x.verdict}{x.gap && <> <NotStated label={`what is missing for ${x.condition}`} onClick={() => onField(fieldRef(x.gap!.at === 'receiver' ? receiverSide(r.device) : x.gap!.at, x.gap!.key))} /></>}</td>
               </tr>
             ))}
           </tbody>

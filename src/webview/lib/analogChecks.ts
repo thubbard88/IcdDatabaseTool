@@ -203,6 +203,7 @@ function channelChecks(p: Project, x: AnalogItem, judge: Judge, skip: (text: str
       ? base('Warning', `The smallest change one sample shows above noise at ${e.device} is ${digits(noise)}${unit}, coarser than the resolution the signal needs.`, { actual: `${digits(noise)}${unit}`, expected: `${digits(required)}${unit} or finer` }, where) : undefined);
     const lsb = codesOf(e)?.lsb;
     const dnl = e.errors?.dnl && termSize(e, e.errors.dnl);
+    if (!e.errors?.dnl) skip(`The differential non-linearity of ${e.device} is not stated, so missing codes are not checked.`);
     judge('analog-dnl', id, typeof dnl !== 'number' || !lsb ? null : dnl / lsb >= 1 - 1e-9
       ? base('Warning', `Differential non-linearity of ${e.device} is ${digits(dnl / lsb)} LSB. At 1 LSB or more, codes can be missing.`, { actual: `${digits(dnl / lsb)} LSB`, expected: 'below 1 LSB' }, where) : undefined);
   }

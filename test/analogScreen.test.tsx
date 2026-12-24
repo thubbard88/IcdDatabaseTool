@@ -13,7 +13,7 @@ import { topology } from '../src/webview/lib/topology';
 import { changeId } from '../src/webview/lib/diff';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
-import { A, analogProject, B, channelOf, editReceiver, surfaceSignal, trimSignal } from './analogFixture';
+import { A, analogProject, B, channelOf, editChannel, editReceiver, surfaceSignal, trimSignal } from './analogFixture';
 
 let project: Project;
 const Grab = () => { project = useProject().project; return null; };
@@ -86,6 +86,25 @@ describe('Analog I/O screen', () => {
     open(q, `#/signals/${surfaceSignal.id}`);
     fireEvent.click(within(screen.getByRole('region', { name: 'Delay terms to DCU' })).getByRole('link', { name: 'Not stated' }));
     expect(screen.getByRole('form', { name: 'Conversion of DCU' })).toBeTruthy();
+  });
+
+  it('leads from what is not known to the field that would settle it', () => {
+    const q = editChannel(editReceiver(p, A, { openInput: undefined, converter: undefined }), A, ({ scaling: _gone, ...c }) => c);
+    open(q, '#/analog/ANA-SPL');
+    const form = (name: string) => expect(screen.getByRole('form', { name })).toBeTruthy();
+    const table = () => within(screen.getByRole('region', { name: 'Analog channels' }));
+    fireEvent.click(table().getByRole('button', { name: 'Not stated: enter the bits of DCU' }));
+    form('Bits and coding of DCU');
+    fireEvent.keyDown(screen.getByRole('form', { name: 'Bits and coding of DCU' }), { key: 'Escape' });
+    // Asked for again, it opens again.
+    fireEvent.click(table().getByRole('button', { name: 'Not stated: enter the bits of DCU' }));
+    form('Bits and coding of DCU');
+    fireEvent.click(within(screen.getByRole('region', { name: 'What DCU reads' })).getByRole('button', { name: 'Not stated: enter what is missing for Wire open' }));
+    form('With the wire open of DCU');
+    cleanup();
+    open(q, '#/messages/ICD-MSG-0163');
+    fireEvent.click(table().getAllByRole('link', { name: 'Not stated: enter the scaling' })[0]);
+    expect(screen.getByRole('form', { name: /^Scaling/ })).toBeTruthy();
   });
 
   it('adds a link end to end, and removes it again', () => {

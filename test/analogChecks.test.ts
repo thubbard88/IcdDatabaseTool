@@ -35,7 +35,7 @@ const cases: [rule: string, about: string, level: string, fails: Project, passes
   ['analog-saturation', `${A}/receiver/DCU`, 'Error', rcv(A, { range: { low: 0, high: 4 } }), base, rcv(A, { range: undefined }), /range of DCU is not stated/],
   ['analog-resolution', `${A}/receiver/DCU`, 'Error', rcv(A, { converter: { bits: 10, coding: 'unsigned' } }), base, sig(S, { resolution: undefined }), /no required resolution/],
   ['analog-noise', `${A}/receiver/DCU`, 'Warning', base, rcv(A, { errors: { ...errorsA, noise: { ...errorsA.noise!, value: 0.1 } } }), rcv(A, { errors: { ...errorsA, noise: undefined } }), /noise of DCU is not stated/],
-  ['analog-dnl', `${A}/receiver/DCU`, 'Warning', rcv(A, { errors: { ...errorsA, dnl: { ...errorsA.dnl!, value: 1 } } }), base, rcv(A, { errors: { ...errorsA, dnl: undefined } })],
+  ['analog-dnl', `${A}/receiver/DCU`, 'Warning', rcv(A, { errors: { ...errorsA, dnl: { ...errorsA.dnl!, value: 1 } } }), base, rcv(A, { errors: { ...errorsA, dnl: undefined } }), /non-linearity of DCU is not stated, so missing codes/],
   ['analog-accuracy', `${A}/DCU`, 'Warning', base, sig(S, { accuracy: 1 }), sig(S, { accuracy: undefined }), /no accuracy/],
   ['analog-accuracy', `${A}/DCU`, 'Error', sig(S, { accuracy: 0.2 }), sig(S, { accuracy: 1 }), editSignal(rcv(A, { errors: { ...errorsA, gain: undefined } }), S, { accuracy: 1 }), /budget to DCU is incomplete: gain of DCU/],
   ['analog-compliance', B, 'Error', loop(k(5)), loop(k(5.4)), loop(), /compliance voltage of FCC-A/],
@@ -78,6 +78,15 @@ describe('analog findings', () => {
       [`analog-schedule:${A}/receiver/DCU`, rcv(A, { channelsInScan: 50 }), rcv(A, { channelsInScan: 60 })],
       [`latency:${A}`, sig(S, { latencyMs: 10 }), editReceiver(sig(S, { latencyMs: 10 }), A, { transferMs: ms(0.06) })],
       [`analog-fault:${A}/DCU`, rcv(A, { openInput: 'floating' }), rcv(A, { invalidBelow: undefined, invalidAbove: undefined, openInput: 'high', range: { low: 0, high: 4.5 } })],
+      [`analog-scaling:${A}`, sig(S, { max: 31 }), sig(S, { max: 32 })],
+      [`analog-saturation:${A}/receiver/DCU`, rcv(A, { range: { low: 0, high: 4 } }), rcv(A, { range: { low: 0, high: 3.9 } })],
+      [`analog-resolution:${A}/receiver/DCU`, rcv(A, { converter: { bits: 10, coding: 'unsigned' } }), rcv(A, { converter: { bits: 9, coding: 'unsigned' } })],
+      [`analog-dnl:${A}/receiver/DCU`, rcv(A, { errors: { ...errorsA, dnl: { ...errorsA.dnl!, value: 1 } } }), rcv(A, { errors: { ...errorsA, dnl: { ...errorsA.dnl!, value: 2 } } })],
+      [`analog-compliance:${B}`, loop(k(5)), loop(k(4))],
+      [`analog-rate:${A}/receiver/DCU`, rcv(A, { sampleRateHz: 50 }), rcv(A, { sampleRateHz: 40 })],
+      [`analog-nyquist:${A}/DCU`, sig(S, { bandwidthHz: 500 }), sig(S, { bandwidthHz: 600 })],
+      [`analog-filter:${A}/DCU/rejection`, rcv(A, { filter: { ...filterA, requiredRejectionDb: k(40) } }), rcv(A, { filter: { ...filterA, requiredRejectionDb: k(50) } })],
+      [`analog-settling:${B}`, src(B, { settleMs: ms(11) }), src(B, { settleMs: ms(12) })],
     ];
     for (const [id, a, b] of pairs) expect(evidence(a, id)).not.toBe(evidence(b, id));
   });
