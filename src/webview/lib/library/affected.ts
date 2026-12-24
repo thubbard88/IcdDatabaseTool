@@ -1,9 +1,11 @@
+import { busLoad } from '../busLoad';
 import { codegenBuses } from '../codegen';
 import { asProject, trialIds } from '../instances/sharedEdit';
 import { routeChanges } from '../interfaces';
 import type { InstanceDesign } from '../instances/types';
 import { upgradeWith, type Picks } from '../instances/upgrade';
 import { definitionRevision, deviceName, messageLabel, messageOf } from '../instances/values';
+import { carriesChannels } from '../protocols';
 import { once } from '../once';
 import { delayChanges, headerChanges, requirementChanges, type DelayChange, type RequirementChanges } from '../replaceLru';
 import { list } from '../routing';
@@ -12,6 +14,8 @@ import { list } from '../routing';
 export interface Affected {
   /** Each message that is another revision afterwards, to each of its receivers. */
   routes: string[];
+  /** Bus loads, as a rate shows there and not in the delays. */
+  loads: string[];
   delays: DelayChange[];
   /** Software variables of those receivers and senders, and signals that have none yet. */
   mappings: string[];
@@ -51,7 +55,15 @@ export function affectedBy(before: InstanceDesign, after: InstanceDesign): Affec
       }
     }
   }
-  return { routes, delays: delayChanges(p, q), mappings, headers: headerChanges(p, q, codegenBuses(q).map((b) => b.name)), requirements: requirementChanges(p, q, [...touched]) };
+  // Nothing else can change on the other buses.
+  const carrying = new Set([...before.realizations, ...after.realizations].filter((r) => moved.some((m) => m.id === r.messageId)).map((r) => r.bus));
+  const loads = q.buses.flatMap((b) => {
+    const old = p.buses.find((x) => x.id === b.id);
+    if (!old || !carrying.has(b.id) || carriesChannels(b)) return [];
+    const [x, y] = [busLoad(p, old).text, busLoad(q, b).text];
+    return x === y ? [] : [`${b.name}: ${x} becomes ${y}`];
+  });
+  return { routes, loads, delays: delayChanges(p, q), mappings, headers: headerChanges(p, q, codegenBuses(q).filter((b) => carrying.has(b.id)).map((b) => b.name)), requirements: requirementChanges(p, q, [...touched]) };
 }
 
 /** The same for every LRU that is on an earlier revision of an interface, were it to move. Nothing when there is none. */

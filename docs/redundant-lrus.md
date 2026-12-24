@@ -99,7 +99,7 @@ To import one, press **Import package** and choose the file. Nothing changes yet
 
 One such line stops the whole import. Otherwise press **Import**. It is one step for **Undo**, and it only adds. All LRUs stay on the revision they have, and so do your baselines.
 
-When a newer version comes, import it in the same way. Before you do, the preview says which routes, delays, software variables and generated files would change if the LRUs on the older revision moved. Then press **Move LRUs to it** at the new revision, and tick those that should move.
+When a newer version comes, import it in the same way. Before you do, the preview says which routes, bus loads, delays, software variables and generated files would change if the LRUs on the older revision moved. Then press **Move LRUs to it** at the new revision, and tick those that should move.
 
 The hash of a package shows that the file is whole. It does not show who made it. The design is in [supplier-libraries.md](design/supplier-libraries.md).
 

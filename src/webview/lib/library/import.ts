@@ -125,12 +125,21 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
     }
 
     const signals = known(next.signals);
+    const named = new Map<string, Signal[]>();
+    const active = next.signals.filter((x) => !x.retiredBy);
+    const old = new Set(active.flatMap((x) => x.replaces ?? []));
+    const name = (s: Signal) => { const k = plainName(s.name); const xs = named.get(k); if (xs) xs.push(s); else named.set(k, [s]); };
+    for (const s of active) if (!old.has(s.id)) name(s);
+    const twinOf = (s: Signal, not: string | undefined) => named.get(plainName(s.name))?.find((x) => x.id !== not && !old.has(x.id));
+    const add = (s: Signal) => { next.signals.push(s); if (s.replaces !== undefined) old.add(s.replaces); name(s); };
     // One that replaces another comes after it.
-    const waiting = new Set(c.signals);
-    while (waiting.size) {
-      const ready = [...waiting].filter((s) => ![...waiting].some((x) => x !== s && x.id === s.replaces));
-      if (!ready.length) { for (const s of waiting) broken(s, 'It replaces a signal that replaces it.'); break; }
-      for (const s of ready) { waiting.delete(s); signal(next, signals, s); }
+    const waiting = new Map(c.signals.map((s) => [s.id, s]));
+    for (const first of c.signals) {
+      const line: Signal[] = [];
+      for (let s = waiting.get(first.id); s; s = s.replaces === undefined ? undefined : waiting.get(s.replaces)) { line.push(s); waiting.delete(s.id); }
+      const end = line.at(-1);
+      if (end?.replaces !== undefined && line.some((x) => x.id === end.replaces)) { for (const s of line) broken(s, 'It replaces a signal that replaces it.'); continue; }
+      for (const s of line.reverse()) signal(signals, twinOf, add, s);
     }
 
     definitions(next);
@@ -153,7 +162,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
     else { next.busTypes = [...(next.busTypes ?? []), t]; say('Bus type', row, 'new'); }
   }
 
-  function signal(next: InstanceDesign, all: Map<string, Signal>, s: Signal): void {
+  function signal(all: Map<string, Signal>, twinOf: (s: Signal, not: string | undefined) => Signal | undefined, add: (s: Signal) => void, s: Signal): void {
     const replaces = s.replaces === undefined ? undefined : ids.get(s.replaces);
     if (s.replaces !== undefined && replaces === undefined) lacks(s.replaces);
     const had = all.get(s.id);
@@ -165,9 +174,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
       else say('Signal', s, 'same', words ? 'Its description and other remarks stay as the project has them.' : undefined, had.id);
       return;
     }
-    const active = next.signals.filter((x) => !x.retiredBy);
-    const old = new Set(active.flatMap((x) => x.replaces ?? []));
-    const twin = active.find((x) => plainName(x.name) === plainName(s.name) && !old.has(x.id) && x.id !== replaces);
+    const twin = twinOf(s, replaces);
     if (twin) {
       const off = differ(s, twin, SPEC);
       if (off.length) say('Signal', s, 'conflict', `The project has another signal of that name, which differs in ${list(off)}. Replace that one by a signal with these values first, or ask the supplier for another name.`, twin.id);
@@ -176,7 +183,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
     }
     const { libraryIds: _l, retiredBy: _r, replaces: _old, ...rest } = s;
     const id = place(s.id, 'ICD-SIG-', () => newId('signal'));
-    next.signals.push({ ...rest, id, ...(replaces === undefined ? {} : { replaces }), libraryIds: [s.id] });
+    add({ ...rest, id, ...(replaces === undefined ? {} : { replaces }), libraryIds: [s.id] });
     say('Signal', s, 'new', replaces === undefined ? undefined : `It takes the place of ${replaces} in newer revisions. That one stays for the older ones.`, id);
   }
 

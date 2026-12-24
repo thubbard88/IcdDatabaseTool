@@ -281,7 +281,8 @@ describe('what a newer version would change', () => {
     const { devices, affected: a } = affectedByMove(design(q), result.revision!);
     expect(devices).toHaveLength(3);
     expect(a!.routes).toEqual(['ADC-L.AirData_Status to FCC-1 on CAN-A', 'ADC-C.AirData_Status to FCC-2 on CAN-B', 'ADC-R.AirData_Status to FCC-3 on CAN-C']);
-    expect(a!.delays.length).toBeGreaterThan(0);
+    expect(a!.loads).toEqual(['CAN-A', 'CAN-B', 'CAN-C'].map((b) => expect.stringMatching(new RegExp(`^${b}: .* becomes `))));
+    expect(a!.delays.map((x) => [x.signal, x.before, x.receiver])).toEqual(['FCC-1', 'FCC-2', 'FCC-3'].map((r) => ['[Total Pressure]', 'Not delivered', r]));
     expect(a!.mappings).toContainEqual(expect.stringMatching(/^FCC-1, ADC-L\.AirData_Status: air_cas for .* stays/));
     expect(a!.mappings).toContainEqual('FCC-1, ADC-L.AirData_Status: [Total Pressure] is new and has no variable.');
     expect(a!.headers).toHaveLength(3);
@@ -305,6 +306,17 @@ describe('two people who import the same package', () => {
     expect(conflicts).toEqual([]);
     expect(design(merged)).toEqual(design(ann));
   });
+  it('take a file with as many signals as the limit allows, in a few seconds', () => {
+    const s = supplier();
+    const many = forged(read(packed(s.d, s.interface).text), (x) => {
+      const one = x.content.signals[0];
+      const base = x.content.signals.length;
+      for (let i = base; i < 20_000; i++) x.content.signals.push({ ...one, id: `${library.namespace}/ICD-SIG-${200_000 + i}`, name: `[Extra ${i}]`, ...(i > base ? { replaces: `${library.namespace}/ICD-SIG-${200_000 + i - 1}` } : {}) });
+    });
+    const start = performance.now();
+    expect(fits(customer(), many).p.signals).toHaveLength(20_000);
+    expect(performance.now() - start).toBeLessThan(10_000);
+  }, 30_000);
   it('are told when the records got different numbers', () => {
     const s = supplier();
     const d = design(fits(customer(), read(packed(s.d, s.interface).text)).p);
@@ -312,6 +324,7 @@ describe('two people who import the same package', () => {
     twice.interfaces.push(JSON.parse(JSON.stringify(d.interfaces[0]).replaceAll(d.interfaces[0].id, 'ICD-IFC-700001').replace(/"id":"([^"]*)\/ICD-IFC-700001/, '"id":"$1/' + d.interfaces[0].id)));
     twice.signals.push({ ...copy(d.signals[0]), id: 'ICD-SIG-700001' });
     expect(recordProblems(twice).map((x) => x.text)).toEqual(expect.arrayContaining([expect.stringMatching(/^More than one signal is /), expect.stringMatching(/^More than one interface revision is /)]));
+    expect(runChecks(projectOf(twice)).findings.filter((f) => /of a supplier library/.test(f.text)).map((f) => f.level)).toEqual(['Error', 'Error']);
   });
 });
 

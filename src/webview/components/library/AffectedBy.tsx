@@ -1,5 +1,5 @@
 import type { Affected } from '../../lib/library/affected';
-import { list, plural } from '../../lib/routing';
+import { plural } from '../../lib/routing';
 
 /** Lines shown of one kind. The rest are counted. */
 const MOST = 100;
@@ -9,11 +9,12 @@ export function AffectedBy({ affected: a, title }: { affected: Affected; title: 
   const r = a.requirements;
   const kinds: [string, string[]][] = [
     ['Routes', a.routes],
+    ['Bus load', a.loads],
     ['Delays', a.delays.map((x) => `${x.signal}, ${x.message}, at ${x.receiver}: ${x.before} becomes ${x.after}`)],
     ['Software variables', a.mappings],
     ['Generated files', [
       ...a.headers.map((x) => `Header ${x}`),
-      ...([['new', r.added], ['changed', r.changed], ['gone', r.removed]] as const).flatMap(([word, ids]) => (ids.length ? [`${plural(ids.length, 'requirement')} ${word}: ${list(ids.slice(0, 5))}${ids.length > 5 ? ` and ${ids.length - 5} more` : ''}`] : [])),
+      ...([['new', r.added], ['changed', r.changed], ['gone', r.removed]] as const).flatMap(([word, ids]) => (ids.length ? [`${plural(ids.length, 'requirement')} ${word}: ${ids.slice(0, 5).join(', ')}${ids.length > 5 ? ` and ${ids.length - 5} more` : ''}`] : [])),
     ]],
   ];
   return (

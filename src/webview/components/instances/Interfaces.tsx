@@ -44,10 +44,10 @@ export function Interfaces({ view, selected, revision, onSelect }: {
   return (
     <Panel
       title="Interfaces" note="What an LRU sends and needs, defined once for all LRUs of a kind"
-      actions={<>
+      actions={<div className="row">
         <button type="button" className="btn" aria-expanded={making === 'import'} title="From another project or a supplier" onClick={() => start('import')}>Import package</button>
         <button type="button" className="btn" aria-expanded={making === 'new'} onClick={() => start('new')}>New interface</button>
-      </>}
+      </div>}
     >
       <div className="stack">
         <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
