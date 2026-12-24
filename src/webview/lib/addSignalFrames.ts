@@ -51,6 +51,23 @@ export interface Assignment {
 
 export interface Draft extends Routed {
   assignments: Record<string, Assignment>;
+  /** Only the definition is wanted: the draft that asked for it is about the message. */
+  alone?: true;
+}
+
+/** A place in the layout and an encoding, as typed. */
+export type Placement = Pick<Assignment, 'raw' | 'start' | 'width' | 'scale' | 'offset'>;
+
+/** What the auto-assignment made of a signal, to be edited. Without it, 32 bits from the start. */
+export function placementOf(bus: Bus, s: Signal, layout?: Layout, field?: LayoutField): Placement {
+  const code = field && codeEntries(field)[0];
+  const bits = layout && field ? codeSpan(layout, field, code!).width : 32;
+  const bnr = isBnr(bus, s);
+  return {
+    raw: (RAW_TYPES as readonly string[]).includes(code?.raw ?? '') ? (code!.raw as RawType) : 'u32',
+    // The width of a BNR value counts its sign, which auto-assign draws as a field of its own.
+    start: String(bnr ? BNR_END - bits : field?.start ?? 0), width: String(bnr ? bits : field?.len ?? bits), scale: bnr && code?.scale === undefined ? '' : String(code?.scale ?? 1), offset: String(code?.offset ?? 0),
+  };
 }
 
 /** What an encoding rests on. When it changes, the encoding has to be looked at again. */
@@ -136,16 +153,12 @@ export function proposeField(p: Project, d: Routed, busName: string, frameId?: s
   const here = realizationsOf(p, messageId).find((r) => r.bus === busName);
   const realizationId = here?.id ?? freshId(p, 'realizations', taken);
   const bits = field && got ? codeSpan(got.layout, field, code!).width : 32;
-  const bnr = isBnr(bus, s);
   const rate = Math.max(s.onChange ? 0 : s.rateHz ?? 0, got?.frame.rateHz ?? 0);
   const base: Assignment = {
     bus: busName, realizationId, frameId: nextFrameId(p, realizationId), newFrame: true,
     label: got?.frame.label && isNamed(bus) ? got.frame.label : '', address: '', rateHz: rate ? String(rate) : '',
     payloadBytes: String(fixedBytes(bus) ?? got?.frame.payloadBytes ?? Math.ceil(bits / 8)),
-    raw: (RAW_TYPES as readonly string[]).includes(code?.raw ?? '') ? (code!.raw as RawType) : 'u32',
-    // The width of a BNR value counts its sign, which auto-assign draws as a field of its own.
-    start: String(bnr ? BNR_END - bits : field?.start ?? 0), width: String(bnr ? bits : field?.len ?? bits), scale: bnr && code?.scale === undefined ? '' : String(code?.scale ?? 1), offset: String(code?.offset ?? 0),
-    invalid: '', reserved: '', byteOrder: got?.layout.byteOrder ?? '', basis: encodingBasis(s),
+    ...placementOf(bus, s, got?.layout, field), invalid: '', reserved: '', byteOrder: got?.layout.byteOrder ?? '', basis: encodingBasis(s),
   };
   const fits = (c: FrameChoice) => {
     const l = c.frame!.layout!;

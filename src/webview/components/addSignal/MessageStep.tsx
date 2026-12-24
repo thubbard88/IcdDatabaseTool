@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { allReceivers, audienceImpact, draftPublishers, messageIdOf, NEW_SUBSYSTEM, provisional, provisionalProblem, publisherOf, signalOf, type MessageForm } from '../../lib/addSignal';
+import { allReceivers, audienceImpact, draftPublishers, messageIdOf, provisional, provisionalProblem, publisherOf, signalOf, type MessageForm } from '../../lib/addSignal';
 import { existingMessage, withSubsystems } from '../../lib/addSignalReview';
 import { unmade } from '../../lib/addSignalSession';
 import { list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from '../../lib/routing';
 import { StepByStep } from '../addLru/StepByStep';
 import { ChipGroup, KeyValue, Panel } from '../ui';
-import { Check, controlId, Pick, problemOf, Text } from '../guided/fields';
+import { MessageFields } from './MessageFields';
+import { Check, controlId, Pick, problemOf } from '../guided/fields';
 import type { StepProps } from './SignalStep';
 
 export function MessageStep({ base, draft, edit, problems }: StepProps) {
@@ -20,8 +21,6 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
   const publishers = draftPublishers(base, draft);
   const fixed = !!m && publishersOf(base, m).length > 0;
   const impact = audienceImpact(base, draft);
-  const text = (field: 'name' | 'newSubsystem' | 'description' | 'requirements', label: string, more: { rows?: number; hint?: string; wide?: boolean } = {}) =>
-    <Text field={field} label={label} value={f[field]} onChange={(v) => set({ [field]: v })} problems={problems} {...more} />;
   const separate = () => set({ mode: 'new', publisher: publisherOf(base, draft), accepted: undefined, subsystem: f.subsystem || m?.subsystemId || '' });
   const modeErrors = problemOf(problems, 'mode');
 
@@ -45,15 +44,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
           )}
           {f.mode === 'new' && (
             <div className="as-form as-gap">
-              {text('name', 'Message name')}
-              <Pick field="subsystem" label="Subsystem" value={f.subsystem} problems={problems} onChange={(subsystem) => set({ subsystem })}>
-                <option value="">Choose a subsystem</option>
-                {subsystems.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                <option value={NEW_SUBSYSTEM}>New subsystem</option>
-              </Pick>
-              {f.subsystem === NEW_SUBSYSTEM && text('newSubsystem', 'Name of the new subsystem')}
-              {text('description', 'Purpose of the message, optional', { rows: 2, wide: true })}
-              {text('requirements', 'Message requirements, optional', { rows: 2, wide: true, hint: 'One to a line: the ID, then its title' })}
+              <MessageFields value={f} subsystems={subsystems} problems={problems} onChange={set} />
             </div>
           )}
         </Panel>

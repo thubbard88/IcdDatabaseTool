@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { messageIdOf, signalIdOf } from '../../lib/addSignal';
-import { asksOrder, assignmentProblems, buildAssignment, fixedBytes, frameChoices, isBnr, newLayout, proposeField, RAW_LABEL, RAW_TYPES, sendsWords, sharedEffect, spareCodes, type Assignment } from '../../lib/addSignalFrames';
+import { asksOrder, assignmentProblems, buildAssignment, fixedBytes, frameChoices, isBnr, newLayout, proposeField, sendsWords, sharedEffect, spareCodes, type Assignment } from '../../lib/addSignalFrames';
 import { loadText } from '../../lib/addSignalReview';
 import { leftOut, type RouteCheck } from '../../lib/addSignalRoutes';
 import { busLoad } from '../../lib/busLoad';
@@ -14,6 +14,7 @@ import type { CodeField } from '../../model/types';
 import { PayloadMap } from '../frame/PayloadMap';
 import { KeyValue, Panel } from '../ui';
 import { Check, Pick, Text } from '../guided/fields';
+import { EncodingFields, SpareCodes } from './EncodingFields';
 import type { StepProps } from './SignalStep';
 import '../frame/frame.css';
 
@@ -88,17 +89,7 @@ function BusAssignment({ draft, edit, check, a }: Props & { a: Assignment }) {
           {choices.filter((c) => c.blocked).map((c) => <p key={c.id} className="as-hint as-gap">{c.label}: {c.blocked}</p>)}
           <h3 style={{ margin: '18px 0 10px' }}>Field</h3>
           <div className="as-form">
-            {s.type === 'bool' || bnr ? <div className="field"><span>Raw type</span><div className="readonly">{bnr ? 'BNR, two’s complement' : 'Boolean'}</div></div> : (
-              <Pick field={`${a.bus}-raw`} label="Raw type" value={a.raw} problems={problems} onChange={(v) => set({ raw: v as Assignment['raw'] })}>
-                {RAW_TYPES.filter((t) => s.type !== 'enum' || (t !== 'float' && t !== 'double')).map((t) => <option key={t} value={t}>{RAW_LABEL[t]}</option>)}
-              </Pick>
-            )}
-            {!bnr && text('start', `First ${unit}`, { numeric: true, hint: words ? 'Counted from 0, so 10 is bit 11 of the word' : undefined })}
-            {text('width', bnr ? 'Width with the sign, bits' : `Width, ${unit}s`, { numeric: true, hint: bnr ? 'Data ends at bit 28, the sign is bit 29' : undefined })}
-            {scaled && text('scale', `Scale${s.unit ? `, ${s.unit}` : ''} per count`, { numeric: true })}
-            {scaled && !bnr && text('offset', `Offset${s.unit ? `, ${s.unit}` : ''}`, { numeric: true })}
-            {!float && !bnr && s.type !== 'bool' && text('invalid', 'Invalid codes', { hint: 'For example 255. Blank if none' })}
-            {!float && !bnr && s.type !== 'bool' && text('reserved', 'Reserved codes', { hint: 'For example 251-254' })}
+            <EncodingFields prefix={a.bus} signal={s} value={a} unit={unit} words={words} bnr={bnr} problems={problems} onChange={set} />
             {open && (
               <Pick field={`${a.bus}-byteOrder`} label="Byte order" value={a.byteOrder} problems={problems} onChange={(v) => set({ byteOrder: v as Assignment['byteOrder'] })} hint={a.newFrame ? undefined : 'Not recorded for this frame yet'}>
                 <option value="">Not chosen</option>
@@ -108,11 +99,7 @@ function BusAssignment({ draft, edit, check, a }: Props & { a: Assignment }) {
             )}
           </div>
           <div className="row as-gap">
-            {spare && !a.invalid.trim() && !a.reserved.trim() && (
-              <button type="button" className="btn" onClick={() => set({ invalid: String(spare.to), reserved: spare.to > spare.from ? rangeOfCodes({ from: spare.from, to: spare.to - 1 }) : '' })}>
-                Set {spare.to} as invalid{spare.to > spare.from ? ` and ${rangeOfCodes({ from: spare.from, to: spare.to - 1 })} as reserved` : ''}
-              </button>
-            )}
+            {spare && <SpareCodes value={a} spare={spare} onChange={set} />}
             <button type="button" className="btn" onClick={() => propose(a.newFrame ? '' : a.frameId)}>Propose again</button>
           </div>
           {shared && (

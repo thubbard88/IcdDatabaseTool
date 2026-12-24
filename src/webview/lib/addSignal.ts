@@ -242,6 +242,25 @@ export function audienceImpact(p: Project, d: Logical): Impact | undefined {
   return { extra, added, carried: m.signalIds.map((id) => signalById(p, id)?.name ?? id), evidence: JSON.stringify([m.id, extra, added, m.signalIds]) };
 }
 
+/** What is wrong with the name and the subsystem of a new message. */
+export function newMessageProblems(p: Project, f: Pick<MessageForm, 'name' | 'subsystem' | 'newSubsystem'>, id: string): Problem[] {
+  const out: Problem[] = [];
+  const add = (field: keyof MessageForm, text: string) => void out.push({ field, text });
+  const name = f.name.trim();
+  if (!name) add('name', 'Give the message a name.');
+  const twin = p.messages.find((x) => plainName(x.name) === plainName(name));
+  if (name && twin) add('name', `${twin.name} already exists as ${twin.id}. Choose it instead, or use another name.`);
+  const bad = name && !twin && nameAdvice(name);
+  if (bad) add('name', bad);
+  if (messageById(p, id)) add('name', `The ID ${id} is taken now.`);
+  if (!f.subsystem) add('subsystem', 'Choose a subsystem.');
+  else if (f.subsystem === NEW_SUBSYSTEM) {
+    if (!f.newSubsystem.trim()) add('newSubsystem', 'Name the new subsystem.');
+    else if (p.subsystems.some((s) => plainName(s.name) === plainName(f.newSubsystem))) add('newSubsystem', 'A subsystem with this name exists. Choose it from the list.');
+  } else if (!p.subsystems.some((s) => s.id === f.subsystem)) add('subsystem', 'That subsystem is no longer in the project. Choose another.');
+  return out;
+}
+
 export function messageProblems(p: Project, d: Logical): Problem[] {
   const f = d.message;
   const out: Problem[] = [];
@@ -254,18 +273,7 @@ export function messageProblems(p: Project, d: Logical): Problem[] {
     const several = severalPublishers(p, m);
     if (several) add('existing', several);
   } else {
-    const name = f.name.trim();
-    if (!name) add('name', 'Give the message a name.');
-    const twin = p.messages.find((x) => plainName(x.name) === plainName(name));
-    if (name && twin) add('name', `${twin.name} already exists as ${twin.id}. Choose it instead, or use another name.`);
-    const bad = name && !twin && nameAdvice(name);
-    if (bad) add('name', bad);
-    if (messageById(p, d.ids.message)) add('name', `The ID ${d.ids.message} is taken now.`);
-    if (!f.subsystem) add('subsystem', 'Choose a subsystem.');
-    else if (f.subsystem === NEW_SUBSYSTEM) {
-      if (!f.newSubsystem.trim()) add('newSubsystem', 'Name the new subsystem.');
-      else if (p.subsystems.some((s) => plainName(s.name) === plainName(f.newSubsystem))) add('newSubsystem', 'A subsystem with this name exists. Choose it from the list.');
-    } else if (!p.subsystems.some((s) => s.id === f.subsystem)) add('subsystem', 'That subsystem is no longer in the project. Choose another.');
+    out.push(...newMessageProblems(p, f, d.ids.message));
   }
   const publishers = draftPublishers(p, d);
   const receivers = allReceivers(p, d);

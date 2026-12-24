@@ -91,9 +91,9 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
   const { project, update, opening, source } = useProject();
   const any = guide as unknown as AnyGuide;
   const { rules } = guide;
-  const { steps } = rules;
   const s = guide.use() as Session<D, S, H>;
   const { base, draft, step } = s;
+  const steps = guide.stepsOf(draft);
   const place = { opening, folder: source.folder };
   const stale = any.isStale(s, project, place);
   const last = lastStep(steps);
@@ -153,14 +153,14 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
     <>
       <nav aria-label="Steps">
         <ol className="as-steps">
-          {steps.map(({ id, label }) => {
+          {steps.map(({ id, label }, i) => {
             const x = states[id];
             const again = x.changed.length > 0 || (!!s.confirmed[id] && !x.done && id !== last);
             const can = id <= step || x.open;
             return (
               <li key={id} className={x.done ? 'done' : again ? 'again' : ''}>
                 <button type="button" aria-current={id === step ? 'step' : undefined} disabled={!can} onClick={() => go(id)}>
-                  <span className="as-mark" aria-hidden="true">{x.done ? '✓' : again ? '!' : id}</span>
+                  <span className="as-mark" aria-hidden="true">{x.done ? '✓' : again ? '!' : i + 1}</span>
                   <span>{label}<span className="as-state">{id === step ? 'You are here' : x.done ? 'Done' : again ? 'Confirm again' : 'To do'}</span></span>
                 </button>
               </li>
