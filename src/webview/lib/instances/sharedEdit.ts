@@ -2,15 +2,15 @@ import { named } from '../../../storage/names';
 import { emptyProject } from '../../model/empty';
 import type { Bus, Frame, Project } from '../../model/types';
 import { busLoad } from '../busLoad';
-import { frameAddress } from '../frames';
+import { addressTwins, frameAddress } from '../frames';
 import { draftOf as settingsOf, editFrame } from '../frameSettings';
 import { isPositive } from '../inputFaults';
 import { addressChange, addressProblem, addressWords, valueOf } from '../protocols';
 import { toMessages } from './form';
-import { previewOf, type Preview } from './preview';
+import { previewOf, reachOf, type Preview } from './preview';
 import { editDefinition } from './revisions';
 import type { DefinitionContent, DefinitionRevision, Edited, InstanceDesign, NewId, Setting, Transmission } from './types';
-import { effective, messageOf, setHere, sharedFrame, type SettingValues } from './values';
+import { effective, messageLabel, messageOf, setHere, sharedFrame, type SettingValues } from './values';
 import { setValue } from './installations';
 
 /** Changing what several LRUs share, and what one of them sets for itself: the forms, and what a change does. */
@@ -37,10 +37,11 @@ export interface TransmissionRow {
 }
 export interface SharedPreview extends Preview {
   rows: TransmissionRow[];
+  /** Frame IDs that are then used twice on a bus and were not before. */
+  clashes: string[];
 }
 
-const loadsOf = (d: InstanceDesign) => {
-  const p = asProject(d);
+const loadsOf = (p: Project) => {
   const known = new Map<string, string>();
   return (id: string): string => {
     const bus = p.buses.find((b) => b.id === id);
@@ -49,19 +50,49 @@ const loadsOf = (d: InstanceDesign) => {
   };
 };
 
-/** What an edit of a shared revision reaches: every transmission, who receives it, and the load of its bus before and after. */
-export function sharedPreview(before: InstanceDesign, after: InstanceDesign, revisionId: string): SharedPreview {
-  const preview = previewOf(before, after, revisionId);
-  const [was, is] = [loadsOf(before), loadsOf(after)];
-  const mine = new Set(preview.transmissions);
-  const reached = new Set(preview.subscriptions);
+/** The frames of the given transmissions whose ID another frame on the bus has, as Checks judges it. By frame ID. */
+function clashesOf(d: InstanceDesign, p: Project, transmissions: ReadonlySet<string>): Map<string, string> {
+  const out = new Map<string, string>();
+  const labels = new Map(d.realizations.map((r) => { const m = messageOf(d, r.messageId); return [r.id, m ? messageLabel(d, m) : r.messageId]; }));
+  for (const bus of p.buses) {
+    const on = p.realizations.filter((r) => r.bus === bus.name && !r.example);
+    if (!on.some((r) => transmissions.has(r.id))) continue;
+    const here = on.flatMap((r) => r.frames.map((f) => ({ r, f }))).filter((x) => frameAddress(bus, x.f));
+    for (const x of here.filter((y) => transmissions.has(y.r.id))) {
+      const [twin] = addressTwins(bus, here, x.f);
+      if (twin) out.set(x.f.id, `${frameAddress(bus, x.f)} of ${labels.get(x.r.id)} is already used on ${bus.name}, by ${labels.get(twin.r.id)} (${twin.r.id}).`);
+    }
+  }
+  return out;
+}
+
+/** What an edit of shared revisions reaches: every transmission, who receives it, and the load of its bus before and after. */
+export function sharedPreview(before: InstanceDesign, after: InstanceDesign, revisionIds: string[]): SharedPreview {
+  const reach = revisionIds.map((id) => reachOf(after, id));
+  const [mine, reached] = [new Set(reach.flatMap((x) => x.transmissions)), new Set(reach.flatMap((x) => x.subscriptions))];
+  const [p, q] = [asProject(before), asProject(after)];
+  const [was, is] = [loadsOf(p), loadsOf(q)];
+  const had = clashesOf(before, p, mine);
   return {
-    ...preview,
+    ...previewOf(before, after, revisionIds[0]),
+    installations: [...new Set(reach.flatMap((x) => x.installations))], transmissions: [...mine], subscriptions: [...reached],
+    clashes: [...clashesOf(after, q, mine)].flatMap(([id, text]) => (had.get(id) === text ? [] : [text])),
     rows: after.realizations.filter((r) => mine.has(r.id)).map((r) => ({
       id: r.id, publisher: messageOf(after, r.messageId)?.publisher, bus: r.bus,
       receivers: after.subscriptions.filter((s) => s.messageId === r.messageId && reached.has(s.id)).map((s) => s.device),
       load: { before: was(r.bus), after: is(r.bus) },
     })),
+  };
+}
+
+/** What values set for one LRU do to its buses: a frame ID that is used already, and loads that change. */
+export function ownEffect(before: InstanceDesign, after: InstanceDesign, messageId: string): { clashes: string[]; loads: { bus: string; before: string; after: string }[] } {
+  const sent = after.realizations.filter((r) => r.messageId === messageId);
+  const [p, q] = [asProject(before), asProject(after)];
+  const [was, is] = [loadsOf(p), loadsOf(q)];
+  return {
+    clashes: [...clashesOf(after, q, new Set(sent.map((r) => r.id))).values()],
+    loads: [...new Set(sent.map((r) => r.bus))].map((id) => ({ bus: q.buses.find((b) => b.id === id)?.name ?? id, before: was(id), after: is(id) })).filter((x) => x.before !== x.after),
   };
 }
 
