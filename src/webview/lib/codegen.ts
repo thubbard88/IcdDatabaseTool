@@ -1,6 +1,6 @@
 import type { Bus, LayoutField, Project, Signal } from '../model/types';
 import { boundsProblems } from './encoding';
-import { addressProblem, codeEntries, frameAddress, frameName, frameSignals } from './frames';
+import { codeEntries, frameAddress, frameName, frameProblem, frameSignals } from './frames';
 import { FILTERS } from './jinja';
 import { overlaps } from './layout';
 import { busByName } from './routing';
@@ -156,7 +156,7 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
         return cpp ? t : `${ident}_${t}_t`;
       };
 
-      const bad = addressProblem(bus, frameAddress(bus, f));
+      const bad = frameProblem(bus, f);
       if (bad) notes.push(bad);
       if (bus) notes.push(...boundsProblems(bus, f));
       notes.push(...overlaps(layout).map(([a, b]) => `${a.name} and ${b.name} overlap.`));
