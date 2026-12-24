@@ -39,3 +39,7 @@ it('keeps what takes the focus clear of the bars at the top, whose height is mea
   expect(readFileSync('src/webview/components/guided/guided.css', 'utf8')).toMatch(/html:has\(\.as-bar\) { scroll-padding-bottom: \d+px; }/);
   expect(readFileSync('src/webview/components/inspector/PlaceBar.tsx', 'utf8')).toContain("setProperty('--bars'");
 });
+
+it('links are underlined, also in a paragraph, where the editor would take that away', () => {
+  expect(css).toMatch(/\na { color: var\(--accent\); text-decoration: underline; }/);
+});
