@@ -12,6 +12,7 @@ import { navigate, parseHash } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { releasable } from './releaseFixture';
+import { complete } from './simulinkFixture';
 
 /* Issue #141 through the whole app. */
 
@@ -96,6 +97,22 @@ describe('a release, step by step', () => {
     expect(now.dirty).toBe(false);
     press('Close');
     expect(title()).toBe('Baselines and export');
+  });
+
+  it('makes MATLAB files for Simulink when that is asked for', async () => {
+    const { disk } = hosted(complete());
+    await open();
+    toReview();
+    expect(page()).not.toContain('icd_bus_CAN_A.m');
+    fireEvent.click(screen.getByRole('checkbox', { name: /MATLAB files for Simulink/ }));
+    expect(page()).toContain('simulink/icd_bus_CAN_A.m');
+    press('Choose a folder');
+    await screen.findByText(/^\/out/);
+    press('Release 2.4 and save');
+    await screen.findByText(/The package is complete/);
+    const text = atob(disk.get('icd-release-2.4-r118/simulink/icd_lru_FCC_A.m')!);
+    expect(text).toContain(now.saved.baselines[0].checksum);
+    expect(atob(disk.get('icd-release-2.4-r118/release-manifest.csv')!)).toContain('simulink/icd_lru_FCC_A.m,included,');
   });
 
   it('writes no file while the release cannot be stored', async () => {

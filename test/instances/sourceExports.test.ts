@@ -53,7 +53,7 @@ describe('a release', () => {
       const b = made.project.baselines[0];
       const files = releaseFiles(b, 'values').filter((f) => f.key === 'requirements');
       let list = '';
-      await writeRelease(b, files, [], {}, async (path, content) => { if (path === MANIFEST) list = new TextDecoder().decode(content); return { outcome: 'saved' }; }, () => {});
+      await writeRelease(b, files, [], {}, async (path, content) => { if (path === MANIFEST) list = new TextDecoder().decode(content); return { outcome: 'saved' }; }, () => {}, { mode: 'values' });
       return parseCsv(list).filter((r) => r[0] === '# Warning').map((r) => r[1]);
     };
     expect(await listOf(working)).toEqual(['Uses the working revision AirData_Status 1.2', 'Uses the working revision ADC-500 air data 1.2']);

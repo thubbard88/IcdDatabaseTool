@@ -63,19 +63,19 @@ describe('on Code', () => {
 describe('in a release', () => {
   it('there are none unless asked for, and the other files stay the same', () => {
     const b = baseline(settled());
-    const [off, on] = [releaseFiles(b, 'values'), releaseFiles(b, 'values', DEFAULT_CODEC)];
+    const [off, on] = [releaseFiles(b, 'values'), releaseFiles(b, 'values', { codecs: DEFAULT_CODEC })];
     expect(off.some((f) => f.path.startsWith('codecs/'))).toBe(false);
     expect(on.slice(0, off.length).map((f) => [f.key, f.path, f.skip])).toEqual(off.map((f) => [f.key, f.path, f.skip]));
     const more = on.slice(off.length);
     expect(more.filter((f) => !f.skip).map((f) => f.path)).toEqual(['codecs/icd_can_a_codec.h', 'codecs/icd_can_a_codec.c', 'codecs/icd_can_a_codec_vectors.json']);
     for (const f of more.filter((x) => !x.skip)) {
       expect(text(f.make())).toContain(`baseline ${b.id}, revision ${b.revision}, checksum ${b.checksum}`);
-      expect(releaseFiles({ ...structuredClone(b), state: 'Superseded' }, 'values', DEFAULT_CODEC).find((x) => x.key === f.key)!.make()).toEqual(f.make());
+      expect(releaseFiles({ ...structuredClone(b), state: 'Superseded' }, 'values', { codecs: DEFAULT_CODEC }).find((x) => x.key === f.key)!.make()).toEqual(f.make());
     }
     expect(more.filter((f) => f.skip).map((f) => [f.path, f.skip])[0]).toEqual(['codecs/icd_a429_tx3_codec.h', expect.stringMatching(/^Not ready for integration\. AirData_Status, label 203: No field layout yet\./)]);
   });
   it('shows a bus without any codec as skipped', () => {
-    const more = releaseFiles(baseline(releasable()), 'values', DEFAULT_CODEC).filter((f) => f.path.includes('can_a_codec'));
+    const more = releaseFiles(baseline(releasable()), 'values', { codecs: DEFAULT_CODEC }).filter((f) => f.path.includes('can_a_codec'));
     expect(more.map((f) => [f.path, f.skip])).toEqual([['codecs/icd_can_a_codec.c', expect.stringContaining('No byte order is recorded')]]);
   });
   it('is asked for in the last step', () => {
@@ -83,7 +83,7 @@ describe('in a release', () => {
     function Step() {
       const [draft, setDraft] = useState<ReleaseDraft>(() => ({ ...newRelease(base), by: 'someone' }));
       const review = reviewRelease(base, draft, { saved: base, conflicts: 0, user: 'someone' }, NOW);
-      return <ConfirmStep base={base} draft={draft} edit={setDraft} review={review} files={releaseFiles(baseline(settled()), draft.mode, draft.codecs)} by="someone" saved={base} preview onFolder={() => {}} />;
+      return <ConfirmStep base={base} draft={draft} edit={setDraft} review={review} files={releaseFiles(baseline(settled()), draft.mode, draft)} by="someone" saved={base} preview onFolder={() => {}} />;
     }
     render(<Step />);
     const files = () => screen.getByRole('table', { name: 'Files to make' }).textContent!;
