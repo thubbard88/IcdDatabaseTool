@@ -22,11 +22,18 @@ export function Software({ param }: ScreenProps) {
   const { project, update } = useProject();
   // The address is a device, or "device~signal" to arrive at one signal's row.
   const [paramDevice, focusSignal] = (param ?? '').split('~');
-  const [device, setDevice] = useState(project.devices.some((d) => d.id === paramDevice) ? paramDevice : 'FCC-A');
+  const [picked, setDevice] = useState(paramDevice);
+  const [lastParam, setLastParam] = useState(paramDevice);
+  if (paramDevice !== lastParam) {
+    setLastParam(paramDevice);
+    if (paramDevice) setDevice(paramDevice);
+  }
+  const known = project.devices.some((d) => d.id === picked);
+  // Without a choice the first device is shown. One that was asked for and is not there is reported instead.
+  const device = known ? picked : picked ? '' : project.devices[0]?.id ?? '';
   useEffect(() => {
-    if (project.devices.some((d) => d.id === paramDevice)) setDevice(paramDevice);
     if (focusSignal) document.querySelector(`[data-signal="${focusSignal}"]`)?.scrollIntoView?.({ block: 'center' });
-  }, [paramDevice, focusSignal]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [paramDevice, focusSignal]);
   const [status, setStatus] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -58,13 +65,26 @@ export function Software({ param }: ScreenProps) {
     setStatus(`Imported ${r.applied} rows for ${device}${r.skipped ? `, skipped ${r.skipped}` : ''}. Save to keep them.`);
   };
 
+  const head = (
+    <PageHead
+      title="Software mapping"
+      lede="For one LRU, every signal it publishes or subscribes to, and the software variable and requirement that handle it. The signal list comes from Routing; the mapping belongs to this LRU alone."
+    />
+  );
+  if (!device) {
+    return (
+      <Page>
+        {head}
+        {picked && <p className="callout warn" role="status">{picked} is not a device in this project.{project.devices.length > 0 && ' Choose one below.'}</p>}
+        {project.devices.length > 0 ? <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={setDevice} /> : <p className="muted">No devices in this project.</p>}
+      </Page>
+    );
+  }
+
   return (
     <Page>
       <style>{css}</style>
-      <PageHead
-        title="Software mapping"
-        lede="For one LRU, every signal it publishes or subscribes to, and the software variable and requirement that handle it. The signal list comes from Routing; the mapping belongs to this LRU alone."
-      />
+      {head}
       <div className="sw-bar">
         <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={setDevice} />
         {status && <span role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}

@@ -115,8 +115,8 @@ export function Baselines(_: ScreenProps) {
               </div>
             </Panel>
 
-            <Panel title={`Compare · ${project.baseline} to working copy`}>
-              {!compared ? <p className="muted">The content of {project.baseline} was not recorded, so it cannot be compared.</p> : (
+            <Panel title={project.baseline ? `Compare · ${project.baseline} to working copy` : 'Compare with the working copy'}>
+              {!project.baseline ? <p className="muted">There is no baseline to compare with yet.</p> : !compared ? <p className="muted">The content of {project.baseline} was not recorded, so it cannot be compared.</p> : (
                 <div style={{ overflowX: 'auto' }}>
                   <table className="t" style={{ minWidth: 560 }}>
                     <thead><tr><th scope="col" style={{ width: '40%' }}>Item</th><th scope="col" style={{ width: '18%' }}>Change</th><th scope="col">Fields</th></tr></thead>

@@ -1,0 +1,73 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import type { ScreenId } from '../lib/checks';
+import { Go } from '../lib/router';
+import { isEmptyDesign, isEmptyProject } from '../model/empty';
+import { sampleProject } from '../model/sample';
+import { useProject } from '../model/store';
+import type { Project } from '../model/types';
+
+interface Need {
+  title: string;
+  text: ReactNode;
+}
+
+const signals = <Go to="signals">Signals</Go>;
+const buses = <Go to="buses">Buses</Go>;
+const messages = <Go to="messages">Messages</Go>;
+
+/** Said wherever it matters, because no screen can create these. Remove it when one can. */
+const BY_FILE = 'Messages and devices cannot be created on a screen yet. Once the project has been saved, add them to messages.json and devices.json in the data folder.';
+
+/** What a screen lacks before it can show anything, and what to create first. A screen that is not listed always has something to show. */
+const NEEDS: Partial<Record<ScreenId, (p: Project) => Need | false>> = {
+  signals: (p) => !p.signals.length && { title: 'No signals yet', text: 'Signals come first: messages, software and requirements all refer to them. Create one with New signal.' },
+  messages: (p) => !p.messages.length && { title: 'No messages yet', text: <>A message groups signals, so create those first on {signals}. {BY_FILE}</> },
+  devices: (p) => !p.devices.length && { title: 'No devices yet', text: <>A device is a unit that sends or receives messages. {BY_FILE} You can already describe the hardware under LRU types.</> },
+  buses: (p) => !p.buses.length && { title: 'No buses yet', text: 'Press Add bus or link to create the first one.' },
+  discretes: (p) => !p.discreteLinks.length && { title: 'No discretes yet', text: p.devices.length ? 'A discrete is a single wire between two devices.' : <>A discrete is a single wire between two devices, so the devices come first. {BY_FILE}</> },
+  connectors: (p) => !p.devices.length && { title: 'No devices to give connectors to', text: <>A connector belongs to a device, so the devices come first. {BY_FILE} You can already add connector types to the library.</> },
+  topology: (p) => !p.devices.length && !p.buses.length && { title: 'Nothing to draw yet', text: <>The diagram shows devices and the buses between them. Add a bus on {buses}. {BY_FILE}</> },
+  routing: (p) => (!p.messages.length || !p.devices.length) && { title: 'Nothing to route yet', text: <>Routing says which device publishes each message and which subscribe to it, so it needs both. {BY_FILE}</> },
+  timing: (p) => !p.realizations.length && { title: 'Nothing to time yet', text: <>A path needs a signal with a latency limit, in a message that is on a bus. Start with {signals} and {buses}{p.messages.length ? <>, then put a message on a bus on {messages}.</> : <>. {BY_FILE}</>}</> },
+  software: (p) => (!p.devices.length || !p.messages.length) && { title: 'Nothing to map yet', text: <>Software variables are mapped for each device, to the signals in the messages it handles. Create the signals first on {signals}. {BY_FILE}</> },
+  requirements: (p) => (!p.signals.length || !p.messages.length) && { title: 'No requirements to write yet', text: <>Requirements are written for signals that a message carries. Create the signals first on {signals}.{p.messages.length ? '' : ` ${BY_FILE}`}</> },
+  code: (p) => !p.realizations.length && { title: 'No code to generate yet', text: <>Code is generated for each bus from the messages on it. {p.buses.length ? '' : <>Add a bus on {buses}. </>}{p.messages.length ? <>Put a message on a bus on {messages}.</> : BY_FILE}</> },
+  checks: (p) => isEmptyDesign(p) && { title: 'Nothing to check yet', text: <>Every rule passes here only because there are no records. Start with {signals} and {buses}.</> },
+  changes: (p) => !p.history.length && isEmptyDesign(p) && { title: 'Nothing to commit yet', text: <>Whatever you create shows up here for review. Start with {signals} and {buses}.</> },
+  baselines: (p) => !p.baselines.length && isEmptyDesign(p.committed) && { title: 'Nothing to release yet', text: <>A baseline freezes what has been committed. Create the first records, then commit them on <Go to="changes">Changes</Go>.</> },
+};
+
+/** Above a screen that has nothing to show yet: what to create first and, while the whole project is empty, the way to the example. */
+export function StartHere({ screen }: { screen: ScreenId }) {
+  const { project, update } = useProject();
+  const empty = isEmptyProject(project);
+  const need = NEEDS[screen]?.(project);
+  // The button goes away with the panel, so the focus moves to the screen it filled.
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (!loaded.current || empty) return;
+    loaded.current = false;
+    const heading = document.querySelector<HTMLElement>('main h1');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus();
+  }, [empty]);
+  // An ordinary edit: Undo takes it back and nothing is stored until Save. Asked again of the project as it is then, so it never replaces anything.
+  const load = () => {
+    loaded.current = true;
+    update((p) => (isEmptyProject(p) ? sampleProject() : p));
+  };
+  if (!need && !empty) return null;
+  return (
+    <section className="panel start-here" aria-labelledby="start-here">
+      <h2 id="start-here">{need ? need.title : 'This project is empty'}</h2>
+      {need && <p>{need.text}</p>}
+      {empty && (
+        <>
+          <p className="secondary">This project is empty. To see how a finished one looks, load the example: an invented air data system with its own history and baselines. Undo removes it, and nothing is stored until you save.</p>
+          <button type="button" className="btn" onClick={load}>Load the example project</button>
+        </>
+      )}
+    </section>
+  );
+}

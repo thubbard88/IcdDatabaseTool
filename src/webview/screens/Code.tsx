@@ -100,12 +100,17 @@ export function Code({ param }: ScreenProps) {
 
   const hint = msg.text || (locked ? 'Built-in default, read only. Copy it to make changes.' : 'Edits update the header as you type.');
 
+  const head = (
+    <PageHead
+      title="Code generation"
+      lede="Turn each bus definition into C or C++ structs. Every header comes from a Jinja template: start from the default, or upload your own. Only complete, valid frames are included."
+    />
+  );
+  if (!bus) return <Page>{head}<p className="muted">No buses to generate code for.</p></Page>;
+
   return (
     <Page>
-      <PageHead
-        title="Code generation"
-        lede="Turn each bus definition into C or C++ structs. Every header comes from a Jinja template: start from the default, or upload your own. Only complete, valid frames are included."
-      />
+      {head}
 
       <section className="panel" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 36px' }}>
         <div className="stack" style={{ gap: 6 }}>
