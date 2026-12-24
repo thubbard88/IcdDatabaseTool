@@ -87,9 +87,10 @@ export interface RoutingIssue {
   settled?: true;
 }
 
-export function routingIssues(p: Project): RoutingIssue[] {
+/** Of all messages, or of those that are asked about. */
+export function routingIssues(p: Project, messages: readonly Message[] = p.messages): RoutingIssue[] {
   const out: RoutingIssue[] = [];
-  for (const m of p.messages) {
+  for (const m of messages) {
     const pubs = publishersOf(p, m);
     const { routes } = connectionsOf(p, m.id);
     const subs = routes.map((x) => x.receiver);
