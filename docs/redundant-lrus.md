@@ -76,11 +76,11 @@ If something else still needs the LRU, such as a discrete link to another LRU, n
 
 In the example, `AirData_Status` 1.2 is released, so it cannot be edited. While a definition is still *working*, step 2 is enough.
 
-1. On **Messages**, open `AirData_Status`. At revision 1.2 press **New revision**, and call it 1.3. Nothing uses it yet.
+1. On **Messages**, open `AirData_Status`. At revision 1.2 press **New revision**, and call it 1.3. Nothing uses it yet, and **Next steps** on the same page lists what is left, with links. A step goes from the list once it is done.
 2. At 1.3 press **Edit**, make the change, such as 100 Hz instead of 50 Hz, press **Preview the change**, and then **Change**. The preview says how many installations, transmissions and subscriptions it reaches, what it does to the load of each bus, and which findings of Checks come or go. Here it reaches none, as nobody sends 1.3 yet.
 3. On **Devices**, open **ADC-500 air data** in the list under **Interfaces**. Make a new revision there too, press **Edit**, and let it send `AirData_Status` 1.3. **Preview changes** and then **Change** puts it in.
 4. Do the same with **FCC-700 air data**. Let both inputs accept 1.3, *besides* 1.2.
-5. Move the receivers first: at the new revision of FCC-700 air data press **Move LRUs to it**. FCC-1 to FCC-4 are ticked already, so press **Upgrade 4 LRUs**. Then do the same for the ADCs. In this order every receiver can read what it gets at every step. Before you apply it, you see what changes at each LRU, and which findings of Checks are open after it.
+5. Move the receivers first: at the new revision of FCC-700 air data press **Upgrade LRUs**. FCC-1 to FCC-4 are ticked already, so press **Upgrade 4 LRUs**. Then do the same for the ADCs. In this order every receiver can read what it gets at every step. If you begin with the ADCs, the review warns you and names the receivers that do not accept 1.3 yet. Before you apply it, you see what changes at each LRU, and which findings of Checks are open after it.
 6. Look at **Checks**. That the message is now "Sent faster than required" is a note. When all is well, press **Release** at the new revisions of the interfaces. That releases the message definitions they use as well.
 
 You can also begin with the edit. Change a signal, the layout or a rate where you always do. If the definition is released, nothing is changed, and **Make revision 1.3 with this change** puts the edit into a new revision. This is also the way to change signals and layout, which the form in step 2 does not have.
@@ -93,7 +93,7 @@ There are two ways, for two different needs.
 
 **One value of one LRU**, such as its CAN ID: open its message and press **Set ID or rate for ADC-C only**, or press **Set values** on the page of ADC-C. The screens then show the value with the words "set here" and what the definition says, and **Use 0x18F** takes it back. Only what the interface allows can be set.
 
-**Another revision for one LRU**, such as a new software version that is tried on ADC-C first: make the new revisions as above, press **Move LRUs to it**, and take the ticks off the other two. On the page of ADC-C, **Upgrade…** does the same. The other two stay as they are. If the receivers do not accept the new revision yet, Checks reports:
+**Another revision for one LRU**, such as a new software version that is tried on ADC-C first: make the new revisions as above, press **Upgrade LRUs**, and take the ticks off the other two. On the page of ADC-C, **Upgrade LRUs** does the same. The other two stay as they are. If the receivers do not accept the new revision yet, Checks reports:
 
 - "FCC-2 does not accept this revision of ADC-C.AirData_Status at Air data 2."
 - "FCC-3 does not accept this revision of ADC-C.AirData_Status at Air data 1."

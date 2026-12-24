@@ -146,7 +146,7 @@ describe('an upgrade', () => {
     const s = threeAdcs();
     const { d, to, definition } = next(s);
     openLru(d, s.adcs[1]);
-    press('Upgrade…');
+    press('Upgrade LRUs');
     const review = screen.getByRole('region', { name: 'ADC-C' });
     expect(review.textContent).toContain('Interface 1.2 becomes 1.3.');
     expect(review.textContent).toContain(`${s.d.realizations[1].id} on CAN-B: rate 50 Hz becomes 100 Hz.`);
@@ -164,7 +164,7 @@ describe('an upgrade', () => {
     const { d, to } = next(s);
     openList(d);
     press('ADC-500 air data');
-    press('Move LRUs to it: 1.3');
+    press('Upgrade LRUs to 1.3');
     expect(screen.getByRole('button', { name: 'Upgrade 3 LRUs' })).toBeTruthy();
     tick(/ADC-R/);
     press('Upgrade 2 LRUs');
@@ -172,7 +172,7 @@ describe('an upgrade', () => {
     expect(pins(s)).toEqual([to, to, s.interface]);
   });
   const parts = () => screen.getAllByRole('region').map((x) => x.getAttribute('aria-label')).filter((x) => /^(ADC|FCC)-[A-Z0-9]\b/.test(x!));
-  const review = (d: InstanceDesign) => { openList(d); press('ADC-500 air data'); press('Move LRUs to it: 1.3'); };
+  const review = (d: InstanceDesign) => { openList(d); press('ADC-500 air data'); press('Upgrade LRUs to 1.3'); };
   it('tells a change that is the same for several LRUs once, with their names', () => {
     const s = threeAdcs();
     const { d } = next(s);
@@ -211,7 +211,7 @@ describe('an upgrade', () => {
     expect(within(bar()).getByRole('button', { name: 'Cancel' })).toBeTruthy();
     // It comes after everything it could hide, and in the review itself, so that it leaves with it.
     expect(bar().nextElementSibling).toBeNull();
-    expect(bar().parentElement!.getAttribute('aria-label')).toBe('Upgrade ADC-500 air data');
+    expect(bar().parentElement!.getAttribute('aria-label')).toBe('Upgrade LRUs: ADC-500 air data');
     set(/sets its own address/, 'off');
     expect(bar().textContent).toBe('Upgrade 3 LRUsCancel');
   });
@@ -223,7 +223,7 @@ describe('an upgrade', () => {
     for (const bus of ['CAN-A', 'CAN-B', 'CAN-C']) expect(screen.getByText(new RegExp(`${bus}: Load is .* over the 50% limit`))).toBeTruthy();
     expect(screen.getByText(/errors open after this/)).toBeTruthy();
     press('Upgrade 3 LRUs');
-    press('Move LRUs to it: 1.2');
+    press('Upgrade LRUs to 1.2');
     const settled = within(screen.getByRole('heading', { name: 'Settled by this' }).parentElement!);
     expect(settled.getAllByText(/Load is .* over the 50% limit/)).toHaveLength(3);
   });
@@ -241,7 +241,7 @@ describe('an upgrade', () => {
     press('ADC-500 air data');
     press('Edit 1.3');
     fireEvent.change(name()!, { target: { value: 'Another name' } });
-    for (const leave of [/^FCC-700/, 'ADC-500 air data', '1.2', 'Move LRUs to it: 1.3']) {
+    for (const leave of [/^FCC-700/, 'ADC-500 air data', '1.2', 'Upgrade LRUs to 1.3']) {
       press(leave);
       expect(screen.getByRole('alertdialog', { name: 'Discard the edits of the interface' })).toBeTruthy();
       press('Keep editing');
@@ -310,7 +310,7 @@ describe('an upgrade', () => {
     expect(instanceFindings(kept.design).map((f) => f.rule)).toContain('value');
 
     openLru(d, s.adcs[0]);
-    press('Upgrade…');
+    press('Upgrade LRUs');
     expect(screen.getByText(/is not permitted/)).toBeTruthy();
     set(/sets its own address/, 'off');
     expect(screen.queryByText(/is not permitted/)).toBeNull();

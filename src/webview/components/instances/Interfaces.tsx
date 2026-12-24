@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { waitingIn } from '../../lib/instances/adoption';
 import { encodingLabel } from '../../lib/instances/installed';
 import { releaseTogether, releaseTogetherProblems, workingDefinitions } from '../../lib/instances/interfaceEdit';
 import type { InstanceDesign, InterfaceDefinition, InterfaceRevision } from '../../lib/instances/types';
@@ -107,6 +108,7 @@ function OneInterface({ view, owner, revision, leave, onTouched, onRevision, onG
   // It stands below the list, which can be long.
   const heading = useArrival<HTMLHeadingElement>(undefined, true);
   const r = owner.revisions.find((x) => x.id === revision) ?? owner.revisions.at(-1)!;
+  const waiting = waitingIn(design, r);
   const go = (id: string) => { onRevision(id); setDoing(undefined); setSaid(''); };
   const select = (id: string) => leave(() => go(id));
   const done = (text: string) => { setDoing(undefined); setSaid(text); line.current?.focus(); };
@@ -118,13 +120,15 @@ function OneInterface({ view, owner, revision, leave, onTouched, onRevision, onG
       <Revisions
         view={view} owner={owner} selected={r.id} onSelect={select} onEdit={(id) => { if (doing?.what !== 'edit' || doing.id !== id) leave(() => { go(id); setDoing({ what: 'edit', id }); }); }} onGone={onGone}
         uses={(x) => <Lrus design={design} revisions={[x.id]} />}
-        actions={(x) => others(x.id) > 0 && <button type="button" className="btn" aria-label={`Move LRUs to it: ${x.label}`} onClick={() => leave(() => { go(x.id); setDoing({ what: 'upgrade', id: x.id }); })}>Move LRUs to it</button>}
+        actions={(x) => others(x.id) > 0 && <button type="button" className="btn" aria-label={`Upgrade LRUs to ${x.label}`} onClick={() => leave(() => { go(x.id); setDoing({ what: 'upgrade', id: x.id }); })}>Upgrade LRUs</button>}
         releaseWith={releaseTogether} problemsOf={releaseTogetherProblems}
         releaseNote={(x) => {
           const along = workingDefinitions(design, x.id).map((id) => { const m = definitionRevision(design, id)!; return `${m.name} ${m.label}`; });
           return along.length > 0 && <p>This also releases {plural(along.length, 'message definition')}: {list(along)}.</p>;
         }}
       />
+      {!doing && r.state === 'working' && r === owner.revisions.at(-1) && installed(design, [r.id]).length === 0 && others(r.id) > 0 && <p>No LRU has {r.label} yet. Edit it until it says what is new, and then press <strong>Upgrade LRUs</strong>.</p>}
+      {!doing && waiting.length > 0 && <p>Next steps for {waiting.map((x, i) => <span key={x.id}>{i > 0 && ', '}<Go to="messages" target={{ definition: design.definitions.find((y) => y.revisions.includes(x))!.id, revision: x.id }}>{x.name} {x.label}</Go></span>)}, which nobody sends yet.</p>}
       {doing?.what === 'upgrade' && <UpgradeReview key={doing.id} view={view} interfaceId={owner.id} to={doing.id} onCancel={() => setDoing(undefined)} onDone={done} />}
       {doing?.what === 'edit' ? <InterfaceEditor key={doing.id} view={view} revisionId={doing.id} onTouched={onTouched} onCancel={() => setDoing(undefined)} onDone={(_, text) => done(text)} />
         : <Content design={design} revision={interfaceRevision(design, r.id)!} />}

@@ -14,6 +14,7 @@ import { Panel } from '../ui';
 import { DefinitionForm } from './DefinitionForm';
 import { InstallationValues } from './InstallationValues';
 import { MoveReview } from './MoveReview';
+import { NextSteps } from './NextSteps';
 import { Revisions, RevisionState } from './Revisions';
 import { ValueFrom } from './ValueFrom';
 import './instances.css';
@@ -65,6 +66,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, onRevi
       <Panel title="Revisions" note={plural(revisions.length, 'revision')}>
         <Revisions view={view} owner={definition} selected={r.id} onSelect={select} onEdit={(id) => { select(id); setOpen({ what: 'all', id }); }} onGone={onGone} uses={uses} />
       </Panel>
+      <NextSteps design={d} revision={r} />
       <Panel
         title={`What ${r.name} ${r.label} is`} note={<RevisionState revision={r} />}
         actions={r.state === 'working' && !editing && <button type="button" className="btn" onClick={() => { setSaid(''); setOpen({ what: 'all', id: r.id }); }}>{installed.length > 1 ? `Edit for all ${installed.length}` : 'Edit'}</button>}
