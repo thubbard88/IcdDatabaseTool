@@ -1,4 +1,4 @@
-/* Timing lab. Bar colours are mixed from the theme tokens; letters and patterns carry the same meaning without colour. */
+/* Timing. Bar colours are mixed from the theme tokens; letters and patterns carry the same meaning without colour. */
 .tl-scroll:focus-visible { outline-offset: -2px; }
 .tl-scroll > .t thead th { position: sticky; top: 0; background: var(--panel); }
 .tl-scroll > .t tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); }

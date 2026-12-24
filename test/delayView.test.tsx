@@ -270,7 +270,7 @@ describe('receiver delays on Timing', () => {
     expect(links.length).toBeGreaterThan(16);
     expect(links.filter((a) => !a.getAttribute('href')!.includes('finding=late%3Ax')).map((a) => a.textContent)).toEqual([]);
     fireEvent.click(within(details()[0].closest('tr')!).getAllByRole('link')[0]);
-    expect(screen.getByText(/Back to review/i)).toBeTruthy();
+    expect(screen.getByText(/Back to Checks/i)).toBeTruthy();
   });
 
   it('flags unknown sampling, overload and estimates without passing them', () => {

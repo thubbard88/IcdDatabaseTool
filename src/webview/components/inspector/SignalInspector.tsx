@@ -203,7 +203,7 @@ function Place({ signal: s, chosen, shown, receiver, onHold }: { signal: Signal;
         }))} />
         <div className="row">
           {f && item && <button type="button" className="btn" aria-expanded={!!changing} onClick={() => setChanging(changing ? undefined : {})}>Change what is sent</button>}
-          {f ? <Go to="messages" param={carried.message.id} target={{ realization: r.id, frame: f.id, ...(field ? { field } : {}), signal: s.id }}>Open in the frame layout</Go>
+          {f ? <Go to="messages" param={carried.message.id} target={{ realization: r.id, frame: f.id, ...(field ? { field } : {}), signal: s.id }}>Open the frame in Messages</Go>
             : <Go to="analog" param={r.bus} target={{ realization: r.id, channel: channel!.id }}>Open the analog channel</Go>}
           <Go to={busScreen(p, r.bus)} param={r.bus}>Open {r.bus}</Go>
         </div>

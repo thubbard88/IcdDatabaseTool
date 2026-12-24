@@ -2,16 +2,13 @@ import { useEffect, useRef } from 'react';
 import type { ScreenId } from '../lib/checks';
 import { Go, type Target } from '../lib/router';
 import { realizationsOf } from '../lib/routing';
+import { screenLabel } from '../lib/dispositions';
 import { useProject } from '../model/store';
 import type { Message } from '../model/types';
 import './studioTabs.css';
 
 export type StudioTab = Extract<ScreenId, 'messages' | 'timing' | 'checks'>;
-const TABS: { screen: StudioTab; label: string }[] = [
-  { screen: 'messages', label: 'Frame layout' },
-  { screen: 'timing', label: 'Timing lab' },
-  { screen: 'checks', label: 'Review queue' },
-];
+const TABS: StudioTab[] = ['messages', 'timing', 'checks'];
 
 /** Set by a tab as it is followed, so that the focus lands on its counterpart and is not lost with the old screen. */
 let followed = false;
@@ -29,7 +26,7 @@ export function StudioTabs({ active, message, at, onLeave }: { active: StudioTab
   const target: Target = { ...at, ...(at.realization ?? only ? { realization: at.realization ?? only } : {}) };
   const on = real.find((r) => r.id === target.realization);
   // Without a realization the timing screen could only offer paths of other messages.
-  const untimed = on ? undefined : real.length ? 'Choose a realization in Frame layout to compare its timing.' : 'No realization yet, so there is no timing to compare.';
+  const untimed = on ? undefined : real.length ? 'Choose a realization in Messages to compare its timing.' : 'No realization yet, so there is no timing to compare.';
 
   const current = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
@@ -39,8 +36,10 @@ export function StudioTabs({ active, message, at, onLeave }: { active: StudioTab
 
   return (
     <div className="studio-tabs">
+      <span className="muted">This message:</span>
       <nav aria-label={`Views of ${message.name}`}>
-        {TABS.map(({ screen, label }) => {
+        {TABS.map((screen) => {
+          const label = screenLabel(screen);
           if (screen === 'timing' && untimed && active !== 'timing') return <span key={screen} role="link" aria-disabled="true" aria-describedby="studio-why">{label}</span>;
           return (
             <Go

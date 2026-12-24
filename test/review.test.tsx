@@ -151,11 +151,11 @@ describe('review queue', () => {
     list().scrollTop = 40;
     Object.defineProperty(window, 'scrollY', { value: 120, configurable: true, writable: true });
     press('Enter');
-    expect(screen.getByRole('link', { name: 'Timing', current: 'page' })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Timing', current: 'page' })[0]).toBeTruthy();
     expect(window.location.hash).toBe(href('timing', 'ICD-SIG-0612', { realization: 'ICD-PHY-0301', frame: 'ICD-PHY-0301-F1', signal: 'ICD-SIG-0612', receiver: 'FCC-A', finding: LATE }));
-    expect(bar().textContent).toMatch(/Opened from review: AirData_Status on CAN-A \(Error, still open\)/);
+    expect(bar().textContent).toMatch(/Opened from Checks: AirData_Status on CAN-A \(Error, still open\)/);
 
-    tabTo('Back to review');
+    tabTo('Back to Checks');
     press('Enter');
     expect(pressed('Errors 3')).toBe('true');
     expect(pressed('AirData_Status on CAN-A')).toBe('true');
@@ -179,7 +179,7 @@ describe('review queue', () => {
     // The routing screen stays: its message is still there.
     expect(screen.getByRole('link', { name: 'Routing', current: 'page' })).toBeTruthy();
     expect(screen.queryByText('This record cannot be opened')).toBeNull();
-    tabTo('Back to review');
+    tabTo('Back to Checks');
     press('Enter');
     expect(said()).toMatch(/Resolved: the checks no longer find a problem with FCC_ModeCmd.*Next open finding: AirData_Status on CAN-A/);
     expect(pressed('Errors 2')).toBe('true');
@@ -192,7 +192,7 @@ describe('review queue', () => {
     fireEvent.click(screen.getByRole('button', { name: 'AirData_Status on A429-TX3' }));
     fireEvent.click(screen.getByRole('link', { name: 'Compare rates: [Baro Altitude] to EICAS in label 203' }));
     change((p) => ({ ...p, signals: p.signals.map((s) => (s.id === 'ICD-SIG-0612' ? { ...s, endToEndMs: 500 } : s)) }));
-    fireEvent.click(within(bar()).getByRole('button', { name: 'Back to review' }));
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Back to Checks' }));
     expect(said()).toMatch(/still open: AirData_Status on A429-TX3\. \[Baro Altitude\] to EICAS in label 203 is no longer part of it/);
     expect(focused().textContent).toBe('AirData_Status on A429-TX3');
   });
@@ -208,7 +208,7 @@ describe('review queue', () => {
     press('Enter');
     press('Enter');
     change(noLimits);
-    tabTo('Back to review');
+    tabTo('Back to Checks');
     press('Enter');
     expect(focused().textContent).toBe('No open errors for AirData_Status.');
     expect(said()).toMatch(/Resolved.*Nothing else is open in this list/);
@@ -264,7 +264,7 @@ describe('review queue', () => {
   it('does not open a link whose frame is not there, even on a screen that exists', () => {
     open(sampleProject(), href('messages', MSG, { realization: 'ICD-PHY-0301', frame: 'GONE', finding: LATE }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('This record cannot be opened');
-    fireEvent.click(screen.getByRole('button', { name: 'Back to review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Checks' }));
     // Followed from a pasted address: the finding is still found and selected.
     expect(pressed('AirData_Status on CAN-A')).toBe('true');
     expect(focused().textContent).toBe('AirData_Status on CAN-A');

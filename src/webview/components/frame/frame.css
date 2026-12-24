@@ -1,4 +1,4 @@
-/* Frame layout: payload map, field table and inspector. Sized by the room it is given, not by the window. */
+/* A frame on Messages: payload map, field table and inspector. Sized by the room it is given, not by the window. */
 .frame { container-type: inline-size; min-width: 0; font-size: 13px; }
 .frame-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .frame-graphic { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
