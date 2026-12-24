@@ -26,7 +26,7 @@ const SCREENS: [id: string, label: string, icon: string][] = [
   ['signals', 'Signals', 'symbol-variable'], ['messages', 'Messages', 'mail'], ['devices', 'Devices', 'server'],
   ['buses', 'Buses', 'git-commit'], ['discretes', 'Discretes and analog I/O', 'symbol-boolean'], ['connectors', 'Connectors', 'plug'],
   ['topology', 'Topology', 'type-hierarchy'], ['routing', 'Routing', 'table'], ['timing', 'Timing', 'watch'],
-  ['software', 'Software', 'symbol-field'], ['requirements', 'Requirements', 'list-ordered'], ['code', 'Code', 'code'], ['checks', 'Checks', 'checklist'],
+  ['software', 'Software', 'symbol-field'], ['requirements', 'Requirements', 'list-ordered'], ['code', 'Code', 'code'], ['health', 'Health', 'pulse'], ['checks', 'Checks', 'checklist'],
   ['changes', 'Changes', 'diff'], ['baselines', 'Baselines', 'tag'],
 ];
 

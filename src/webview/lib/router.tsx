@@ -16,10 +16,12 @@ export interface Target {
   /** Device.id of the publisher or the receiving LRU. */
   publisher?: string;
   receiver?: string;
+  /** Result to list on Health, from lib/verdict.ts. */
+  verdict?: string;
   /** Finding.id the link was followed from, so the screen can offer the way back. */
   finding?: string;
 }
-const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'finding'] as const;
+const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'verdict', 'finding'] as const;
 
 export interface Route {
   screen: ScreenId;
@@ -43,6 +45,7 @@ export const SCREENS: { id: ScreenId; label: string }[] = [
   { id: 'software', label: 'Software' },
   { id: 'requirements', label: 'Requirements' },
   { id: 'code', label: 'Code' },
+  { id: 'health', label: 'Health' },
   { id: 'checks', label: 'Checks' },
   { id: 'changes', label: 'Changes' },
   { id: 'baselines', label: 'Baselines' },

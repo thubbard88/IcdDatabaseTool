@@ -1,7 +1,7 @@
 import type { Frame, Project, Realization } from '../model/types';
 import { referenceProblems } from '../../storage/validate';
 import { analogChains, analogChecks } from './analogChecks';
-import { busLoad, loadAssumption } from './busLoad';
+import { busLoad, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
 import { orderGaps } from './byteOrder';
 import { codeNameFaults } from './codeNameChecks';
 import { historyProblems, type HistoryProblem } from './commits';
@@ -27,7 +27,7 @@ import type { TimingPath } from './timing';
 
 export type ScreenId =
   | 'philosophy' | 'signals' | 'messages' | 'devices' | 'buses' | 'discretes' | 'analog' | 'connectors' | 'topology'
-  | 'routing' | 'timing' | 'software' | 'code' | 'checks' | 'changes' | 'baselines' | 'requirements';
+  | 'routing' | 'timing' | 'software' | 'code' | 'health' | 'checks' | 'changes' | 'baselines' | 'requirements';
 
 /** One place to go to look at or fix a finding. */
 export interface FindingTarget {
@@ -360,16 +360,16 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   for (const b of loaded.filter((x) => realizationsOn(p, x.name).some((r) => r.frames.length))) {
     const load = busLoad(p, b);
     // Even when the part that is known is already over the limit.
-    if (load.understated) unassessed.push({ item: b.name, text: `${load.understated}, so the load is understated.`, where: 'messages' });
+    const partial = loadPartial(load);
+    if (partial) unassessed.push({ item: b.name, text: partial, where: 'messages' });
     if (load.over) continue;
-    const why = load.unassessed ? `${load.unassessed}, so its load is not judged.`
-      : b.loadLimitPct === undefined ? `${b.name} has no load limit, so its load of ${load.text} is not judged.` : undefined;
+    const why = loadOpen(b, load);
     if (why) unassessed.push({ item: b.name, text: why, where: 'buses', param: b.name, gap: why.replace(load.text, '') });
-    if (why || load.understated) unjudged = true;
+    if (why || partial) unjudged = true;
   }
   const over = loaded.flatMap((b): Finding[] => {
     const load = busLoad(p, b);
-    return load.over ? [finding('bus-load', b.name, { item: b.name, level: 'Error', text: b.loadLimitPct === load.ceilingPct ? `Load is ${load.text}, over the ${b.loadLimitPct}% limit.` : `Load is ${load.text}, more than the bus can carry.`, actual: load.text, expected: `${load.ceilingPct}% or less`, where: 'buses', devices: devicesOn(p, b.name).map((d) => d.id), targets: [{ label: b.name, action: 'Open', screen: 'buses', param: b.name }] })] : [];
+    return load.over ? [finding('bus-load', b.name, { item: b.name, level: 'Error', text: loadFault(b, load)!, actual: load.text, expected: `${load.ceilingPct}% or less`, where: 'buses', devices: devicesOn(p, b.name).map((d) => d.id), targets: [{ label: b.name, action: 'Open', screen: 'buses', param: b.name }] })] : [];
   });
   rule('Every bus is under its load limit', over.length || !unjudged ? over : false);
   for (const b of loaded) {

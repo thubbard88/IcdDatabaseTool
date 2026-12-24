@@ -326,7 +326,7 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
                   <td>{r.publisher}</td>
                   <td>{r.rate}</td>
                   <td className="mono">{r.wire}</td>
-                  <td className="mono">{load.unassessed ? 'Not assessed' : `${r.pct.toFixed(2)}%`}</td>
+                  <td className="mono">{load.unassessed ? 'Unassessed' : `${r.pct.toFixed(2)}%`}</td>
                 </tr>
               ))}
             </tbody>

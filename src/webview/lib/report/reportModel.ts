@@ -16,6 +16,7 @@ import { checksum } from '../sha256';
 import { timingPaths, transmissionText, type TimingPath } from '../timing';
 import { compare, previewOf, type Candidate, type InputChange, type Preview } from '../timingCandidate';
 import { refKey, refOf, type PathRef } from '../timingSelection';
+import { outcomeVerdict } from '../verdict';
 import { short, signed, stamp } from './format';
 import { reconcile, subscriptionKey, type Subscription } from './reconcile';
 import { NO_FILTER, filterText, inScope, scopeText, type Filter, type Matchable, type Scope } from './scope';
@@ -574,12 +575,15 @@ function reportOn(input: ReportInput, { p, snapshot }: { p: Project; snapshot: R
 
 /** What became of a path, in words that never claim more than is known. */
 export function resultText(f: Figures): string {
-  if (f.status === 'overloaded') return f.limitMs === undefined ? 'Overloaded, no finite delay' : 'Overloaded, no finite margin';
-  if (f.limitMs === undefined) return f.status === 'incomplete' ? 'Incomplete' : `No end-to-end limit. Delay ${f.byEstimate ? 'estimated' : 'proven'}`;
-  if (f.status === 'incomplete') return f.late ? 'Over the limit on its known part, incomplete' : 'Incomplete, not a pass';
+  return `${outcomeVerdict(f)}: ${resultWords(f)}`;
+}
+function resultWords(f: Figures): string {
+  if (f.status === 'overloaded') return f.limitMs === undefined ? 'overloaded, no finite delay' : 'overloaded, no finite margin';
+  if (f.limitMs === undefined) return f.status === 'incomplete' ? 'incomplete' : `no end-to-end limit, delay ${f.byEstimate ? 'estimated' : 'proven'}`;
+  if (f.status === 'incomplete') return f.late ? 'over the limit on its known part, incomplete' : 'incomplete, not a pass';
   const basis = f.byEstimate ? 'estimated' : 'proven';
-  if (f.marginMs === 0) return `Exactly at the limit, ${basis}`;
-  return f.late ? `Over the limit, ${basis}` : f.byEstimate ? 'Within the limit by estimate only' : 'Within the limit, proven';
+  if (f.marginMs === 0) return `exactly at the limit, ${basis}`;
+  return f.late ? `over the limit, ${basis}` : f.byEstimate ? 'within the limit by estimate only' : 'within the limit, proven';
 }
 
 /** The margin as printed. An incomplete path gives the best it could be, and an overload gives none. */

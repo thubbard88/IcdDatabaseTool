@@ -183,6 +183,7 @@ export function Checks({ param, target }: ScreenProps) {
         />
       )}
       <PageHead title="Checks" lede="Every rule, run across the whole project after each edit. Errors block a release; warnings need a fix or a written reason.">
+        <Go to="health">What has been verified</Go>
         <button type="button" className="btn" onClick={() => saveFile('icd-checks-report.csv', reportCsv(report, sorted))}>Export report</button>
       </PageHead>
       <dl className="review-counts" aria-label="Whole project">
@@ -241,10 +242,10 @@ export function Checks({ param, target }: ScreenProps) {
           <>
             <Decisions sorted={sorted} onWithdraw={withdraw} />
             {report.unassessed.length > 0 && (
-              <Panel title="Not assessed" note={`${report.unassessed.length} not checked`}>
+              <Panel title="Unassessed or estimated" note={plural(report.unassessed.length, 'item')}>
                 <p className="secondary" style={{ fontSize: 13, marginBottom: 8 }}>Neither passed nor failed: data is missing, or the figure is only an estimate.</p>
                 <div style={{ overflowX: 'auto' }}>
-                  <table className="t" aria-label="Not assessed" style={{ minWidth: 680 }}>
+                  <table className="t" aria-label="Unassessed or estimated" style={{ minWidth: 680 }}>
                     <thead><tr><th scope="col" style={{ width: '24%' }}>Item</th><th scope="col" style={{ width: '56%' }}>Why</th><th scope="col" style={{ width: '20%' }}>Complete in</th></tr></thead>
                     <tbody>
                       {report.unassessed.map((u) => (
