@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type AnchorHTMLAttributes, type ReactNode, type Ref } from 'react';
 import type { ScreenId } from './checks';
 import { capture, type Spot } from './returnSpot';
+import { SCREENS } from './screens';
 
 /** Hash routing: #/screen, #/screen/param or #/screen/param?frame=...&signal=.... Works in a webview and in a browser. */
 
@@ -49,26 +50,7 @@ export interface Route {
   target?: Target;
 }
 
-export const SCREENS: { id: ScreenId; label: string }[] = [
-  { id: 'philosophy', label: 'Philosophy' },
-  { id: 'signals', label: 'Signals' },
-  { id: 'messages', label: 'Messages' },
-  { id: 'devices', label: 'Devices' },
-  { id: 'buses', label: 'Buses' },
-  { id: 'discretes', label: 'Discretes' },
-  { id: 'analog', label: 'Analog I/O' },
-  { id: 'connectors', label: 'Connectors' },
-  { id: 'topology', label: 'Topology' },
-  { id: 'routing', label: 'Routing' },
-  { id: 'timing', label: 'Timing' },
-  { id: 'software', label: 'Software' },
-  { id: 'requirements', label: 'Requirements' },
-  { id: 'code', label: 'Code' },
-  { id: 'health', label: 'Health' },
-  { id: 'checks', label: 'Checks' },
-  { id: 'changes', label: 'Changes' },
-  { id: 'baselines', label: 'Baselines' },
-];
+export { SCREENS };
 
 /** What the navigation shows. Discretes and Analog I/O are two tabs of one page, so one entry stands for both. */
 export const NAV: { id: ScreenId; label: string; also?: ScreenId[] }[] = SCREENS.flatMap((s) =>

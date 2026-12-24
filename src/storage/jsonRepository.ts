@@ -3,7 +3,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { Project } from '../model/types';
 import { checkFileFormat, checkFormat, extrasOf, FILES, FORMAT, fromFiles, ontoStored, sameFiles, toFiles, type Extras, type FileSet } from './jsonFiles';
-import { ConflictError, EMPTY, type ProjectRepository, type Stored } from './repository';
+import { ConflictError, EMPTY, ReadOnlyError, type ProjectRepository, type Stored } from './repository';
 
 /**
  * Keeps the project as JSON files in a folder.
@@ -38,6 +38,8 @@ export interface RepositoryOptions {
   replace?: (file: string, text: string) => Promise<void>;
   lockWaitMs?: number;
   settleMs?: number;
+  /** Rejects with ReadOnlyError in place of the lock, which every write here needs first. See readOnly.ts. */
+  readOnly?: boolean;
 }
 
 const code = (e: unknown) => (e as NodeJS.ErrnoException).code;
@@ -125,6 +127,7 @@ export class JsonRepository implements ProjectRepository {
   }
 
   private async withLock<T>(work: () => Promise<T>): Promise<T> {
+    if (this.options.readOnly) throw new ReadOnlyError('This folder was opened to read only.');
     const token = randomUUID();
     const until = Date.now() + (this.options.lockWaitMs ?? 2000);
     for (;;) {
