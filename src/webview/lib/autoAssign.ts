@@ -3,9 +3,11 @@ import { BNR_DATA_BITS, bnrFields, sizeBnr, type BnrSize } from './bnr';
 import { busLoad, limitText } from './busLoad';
 import { INTEL } from './byteOrder';
 import type { Outcome } from './endToEndDelay';
+import { frameLabel } from './frames';
 import { joins } from './ports';
 import { busByName, canTransmit, list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
 import { timingPaths } from './timing';
+import { numberFrames, usedIds } from './usedIds';
 
 /**
  * Proposes realizations for a message from its signal requirements: which
@@ -397,7 +399,7 @@ function buildA429(p: Project, bus: Bus, id: string, sized: Sized[], fastest: nu
   const used = new Set(
     p.realizations
       .filter((r) => r.bus === bus.name && !r.example && !replaced.includes(r.id))
-      .flatMap((r) => r.frames.flatMap((f) => (f.label ? [f.label] : []))),
+      .flatMap((r) => r.frames.flatMap((f) => { const label = frameLabel(bus, f) ?? f.label; return label ? [label] : []; })),
   );
   const numeric = sized.filter((z) => z.encoding === 'unsigned' || z.encoding === 'float32');
   const discrete = sized.filter((z) => z.encoding === 'bool' || z.encoding === 'enum');
@@ -465,7 +467,7 @@ function buildA429(p: Project, bus: Bus, id: string, sized: Sized[], fastest: nu
 // Proposal
 
 function nextIds(p: Project): () => string {
-  let n = Math.max(0, ...p.realizations.map((r) => /^ICD-PHY-(\d+)$/.exec(r.id)).map((m) => (m ? Number(m[1]) : 0)));
+  let n = Math.max(0, ...[...usedIds(p)].map((id) => /^ICD-PHY-(\d+)$/.exec(id)).map((m) => (m ? Number(m[1]) : 0)));
   return () => `ICD-PHY-${String(++n).padStart(4, '0')}`;
 }
 
@@ -622,6 +624,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
         : `, which ${list(chosen.slice(0, index).map((c) => c.bus.name))} ${index === 1 ? 'does' : 'do'} not`) +
       '. ' +
       (replaces.length ? `Replaces ${list(replaces)}.` : 'New realization.');
+    numberFrames(p, id, built.frames.map((f) => f.frame));
     const realization: Realization = {
       id,
       messageId: m.id,

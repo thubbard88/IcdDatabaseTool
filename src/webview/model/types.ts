@@ -397,6 +397,11 @@ export interface Disposition {
 export interface Project extends Design {
   /** Review decisions. Not part of the design, so they are not pending changes. */
   dispositions?: Disposition[];
+  /**
+   * Realization and frame IDs taken out of the project, each with what it was: ICD-PHY-0308, "AirData_Rates on A429-TX3".
+   * Kept so that they are never given out again, also when they were removed before being committed.
+   */
+  removedIds?: Record<string, string>;
   baselineLabel: string;
   baseline: string;
   nextRelease: string;

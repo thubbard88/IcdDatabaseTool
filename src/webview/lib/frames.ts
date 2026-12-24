@@ -33,14 +33,60 @@ export function placeOf(l: Layout | undefined, signalId: string): { field: Layou
   return undefined;
 }
 
-/** "label 206", "Frame 2", or "" for an only frame with no name. */
-export const frameName = (bus: Bus | undefined, f: Frame) => (f.label ? (bus?.protocol === 'ARINC 429' ? `label ${f.label}` : f.label) : '');
+const octal = (n: number) => n.toString(8).padStart(3, '0');
+const notLabel = (text: string) => `${text} is not a label. Labels are octal, from 0 to 377, such as 206.`;
 
-/** The address as text. An A429 label is its own address. */
-export function frameAddress(bus: Bus | undefined, f: Frame): string | undefined {
-  if (f.address?.trim()) return f.address.trim();
-  return bus?.protocol === 'ARINC 429' && f.label && /^[0-7]{1,3}$/.test(f.label) ? '0' + f.label : undefined;
+/** An ARINC 429 label as three octal digits. "206" and "0206" are the same label: labels are octal with or without a leading zero. */
+export function parseLabel(text: string | undefined): string | undefined {
+  const t = text?.trim() ?? '';
+  return /^0?[0-7]{1,3}$/.test(t) && parseInt(t, 8) <= 0o377 ? octal(parseInt(t, 8)) : undefined;
 }
+
+/**
+ * The label of an ARINC 429 frame, or why it is in doubt. Label and address are one thing, but earlier versions
+ * stored them apart and read an address without a leading zero as decimal. What such a frame should send is not
+ * guessed: it has no label until someone says which.
+ */
+function labelOf(f: Frame): { label?: string; doubt?: string } {
+  const named = f.label?.trim();
+  const id = f.address?.trim();
+  if (!named && !id) return {};
+  const label = parseLabel(named);
+  if (!id) return label ? { label } : { doubt: notLabel(named!) };
+  const ask = 'Type the right label, in octal, in ID on the bus.';
+  const called = named ? `This frame is called ${label ? `label ${label}` : named}, but its ID` : 'The ID of this frame';
+  const n = parseAddress(id);
+  // A single digit up to 7 is the same number in octal and decimal.
+  if (n !== undefined && /^[1-9]/.test(id) && n > 7) {
+    const meant = parseLabel(id);
+    return { doubt: `${called} was saved as the plain number ${id}. ${n <= 0o377 ? `It was read as decimal, which is label ${octal(n)}` : 'It was read as decimal, which is too large for a label'}${meant ? `, but label ${meant} may have been meant` : ''}. ${ask}` };
+  }
+  if (n === undefined || n > 0o377) return { doubt: `${called} is ${id}, which is not a label from 0 to 377. ${ask}` };
+  if (named && label !== octal(n)) return { doubt: `${called} is ${id}, which is label ${octal(n)}. ${ask}` };
+  return { label: octal(n) };
+}
+
+/** What to call a frame: its ARINC 429 label, or its short name. Undefined when it has none, or the label is in doubt. */
+export const frameLabel = (bus: Bus | undefined, f: Frame): string | undefined => (bus?.protocol === 'ARINC 429' ? labelOf(f).label : f.label);
+
+/** "label 206", "Frame 2", or "" for an only frame with no name. */
+export function frameName(bus: Bus | undefined, f: Frame): string {
+  const label = frameLabel(bus, f);
+  return label ? (bus?.protocol === 'ARINC 429' ? `label ${label}` : label) : '';
+}
+
+/** The address as text. An A429 label is its own address, written as a C octal literal: 0206. */
+export function frameAddress(bus: Bus | undefined, f: Frame): string | undefined {
+  if (bus?.protocol !== 'ARINC 429') return f.address?.trim() || undefined;
+  const { label } = labelOf(f);
+  return label && `0${label}`;
+}
+
+/** Why a stored label cannot be relied on. Only ARINC 429 frames can have this. */
+export const labelDoubt = (bus: Bus | undefined, f: Frame): string | undefined => (bus?.protocol === 'ARINC 429' ? labelOf(f).doubt : undefined);
+
+/** Why a frame cannot be sent under the ID it has, or undefined when it can. */
+export const frameProblem = (bus: Bus | undefined, f: Frame): string | undefined => labelDoubt(bus, f) ?? addressProblem(bus, frameAddress(bus, f));
 
 /** Value of a C integer literal: 399, 0x18F, or 0206 in octal. Undefined when it is not one. */
 export function parseAddress(text: string | undefined): number | undefined {
@@ -61,10 +107,11 @@ export const isExtended = (bus: Bus | undefined) => bus?.protocol === 'CAN' && /
 export function addressProblem(bus: Bus | undefined, text: string | undefined): string | undefined {
   const label = bus?.protocol === 'ARINC 429' ? 'label' : bus?.protocol === 'Ethernet' ? 'message ID' : 'frame ID';
   if (!text?.trim()) return `No ${label} has been chosen.`;
+  if (bus?.protocol === 'ARINC 429') return parseLabel(text) ? undefined : notLabel(text.trim());
   const n = parseAddress(text);
   if (n === undefined) return `${label[0].toUpperCase() + label.slice(1)} ${text.trim()} is not a number. Use a form such as 0x18F or 399.`;
-  const max = bus?.protocol === 'CAN' ? (isExtended(bus) ? 0x1fffffff : MAX_STANDARD_ID) : bus?.protocol === 'ARINC 429' ? 0o377 : 0xffffffff;
-  if (n > max) return `${label[0].toUpperCase() + label.slice(1)} ${text.trim()} is above the largest value, ${bus?.protocol === 'ARINC 429' ? '0' + max.toString(8) : '0x' + max.toString(16).toUpperCase()}.`;
+  const max = bus?.protocol === 'CAN' ? (isExtended(bus) ? 0x1fffffff : MAX_STANDARD_ID) : 0xffffffff;
+  if (n > max) return `${label[0].toUpperCase() + label.slice(1)} ${text.trim()} is above the largest value, 0x${max.toString(16).toUpperCase()}.`;
   return undefined;
 }
 
@@ -77,6 +124,25 @@ export function setFrame(p: Project, frameId: string, change: Partial<Frame>): P
   };
 }
 
+/**
+ * Sets, or with empty text clears, the ID a frame has on its bus. On ARINC 429 the label and the address change
+ * together, and so do the names auto-assign made from the old label, or the header would still say Label_206.
+ */
+export function setFrameAddress(p: Project, frameId: string, text: string): Project {
+  const r = p.realizations.find((x) => x.frames.some((f) => f.id === frameId));
+  const f = r?.frames.find((x) => x.id === frameId);
+  if (!r || !f) return p;
+  if (busByName(p, r.bus)?.protocol !== 'ARINC 429') return setFrame(p, frameId, { address: text.trim() || undefined });
+  const label = parseLabel(text);
+  const change: Partial<Frame> = { label, address: label && `0${label}` };
+  const old = f.label?.trim();
+  if (label && old) {
+    if (f.code?.name === `Label_${old}`) change.code = { ...f.code, name: `Label_${label}` };
+    if (f.layout) change.layout = { ...f.layout, fields: f.layout.fields.map((x) => (x.tag === 'LBL' && x.detail?.endsWith(`octal ${old}`) ? { ...x, detail: x.detail.slice(0, -old.length) + label } : x)) };
+  }
+  return setFrame(p, frameId, change);
+}
+
 const hz = (n: number) => `${n} Hz`;
 
 /** One line describing a realization as it is now, so it cannot fall behind the data. */
@@ -85,7 +151,7 @@ export function realizationTitle(p: Project, r: Realization): string {
   const bus = busByName(p, r.bus);
   const [f] = r.frames;
   if (!f) return `${r.bus} · no frames · ${r.id}`;
-  if (bus?.protocol === 'ARINC 429') return `${r.bus} · ${r.frames.length === 1 ? `label ${f.label ?? '?'}` : `labels ${r.frames.map((x) => x.label ?? '?').join(', ')}`} · ${r.id}`;
+  if (bus?.protocol === 'ARINC 429') return `${r.bus} · ${r.frames.length === 1 ? `label ${frameLabel(bus, f) ?? '?'}` : `labels ${r.frames.map((x) => frameLabel(bus, x) ?? '?').join(', ')}`} · ${r.id}`;
   const what = bus?.protocol === 'Ethernet' ? 'message ID' : 'frame ID';
   const size = (n: number | undefined) => (n === undefined ? 'size not set' : bus?.protocol === 'CAN' ? `DLC ${n}` : `${n} bytes`);
   if (r.frames.length === 1) return `${r.bus} · ${what} ${frameAddress(bus, f) ?? 'not set'} · ${size(f.payloadBytes)} · transmitted at ${hz(f.rateHz)} · ${r.id}`;
