@@ -27,7 +27,6 @@ import { useProject } from '../model/store';
 /** Exports the design calls for that do not exist yet. */
 const NOT_YET = [
   { title: 'ICD document', detail: 'PDF or Word' },
-  { title: 'CAN database', detail: 'DBC' },
   { title: 'ARINC 429 labels', detail: 'CSV' },
 ];
 
@@ -209,6 +208,10 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                     onClick={() => saveFile(pinFileName(chosen!.label), pinCsv(chosen!))}>Export</button>
                 </div>
                 <p className="muted">Prepare a release writes all files of a new baseline to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready.</p>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                  <div><div style={{ fontWeight: 500 }}>CAN database</div><div className="muted">DBC, for one CAN bus at a time</div></div>
+                  <Go to="buses">Export on Buses</Go>
+                </div>
                 {NOT_YET.map((e) => (
                   <div key={e.title} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
                     <div><div style={{ fontWeight: 500 }}>{e.title}</div><div className="muted">{e.detail}</div></div>
