@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { storeProblems } from '../../src/storage/storable';
 import { named } from '../../src/storage/names';
 import { keptDesign, withDesign } from '../../src/storage/records';
+import { consolidate } from '../../src/webview/lib/instances/consolidate';
+import { toInstances } from '../../src/webview/lib/instances/form';
+import { makeHardware, makeInterface, setHardware } from '../../src/webview/lib/instances/fromExisting';
+import { pinInterface } from '../../src/webview/lib/instances/installations';
 import type { InstanceDesign, NewId } from '../../src/webview/lib/instances/types';
 import { readFile } from '../../src/webview/lib/sheets/files';
 import { SHEETS } from '../../src/webview/lib/sheets/columns';
@@ -19,6 +23,7 @@ import type { Frame, Project } from '../../src/webview/model/types';
 import { plan, planCsv, utf8 } from '../sheetFixture';
 import { copy, dice, giver } from './fixtures';
 import { starts, step } from './randomEdits';
+import { ADC1, ADC2, ADC3, RATES, STATUS, threeCopies } from './threeCopies';
 
 /* Spreadsheets of projects whose LRUs share definitions (#184): version 2 of the format. */
 
@@ -372,6 +377,31 @@ describe('a file of version 2', () => {
     const made = keptDesign(got.project).definitions.filter((x) => !keptDesign(p).definitions.some((y) => y.id === x.id));
     expect(made).toHaveLength(1);
     expect(made[0].id).not.toBe(definition.id);
+    expect(storeProblems(got.project)).toEqual([]);
+  });
+});
+
+describe('a project in which every LRU still has a definition of its own', () => {
+  it('takes over what was combined in the file, and keeps every ID', async () => {
+    const newId = giver();
+    const done = (x: { design: InstanceDesign; problems: string[] }) => { expect(x.problems).toEqual([]); return x.design; };
+    const before = toInstances(threeCopies());
+    let d = done(makeHardware(before, ADC1, 'ADC-500', newId));
+    for (const id of [ADC2, ADC3]) d = done(setHardware(d, id, d.devices.find((x) => x.id === ADC1)!.typeId!));
+    d = done(makeInterface(d, ADC1, { name: 'Air data', label: '1', configurable: { [STATUS[0]]: ['address'] } }, newId));
+    for (const all of [STATUS, RATES]) d = done(consolidate(d, { into: all[0], messages: all }, newId));
+    for (const id of [ADC2, ADC3]) d = done(pinInterface(d, id, d.interfaces[0].revisions[0].id, newId));
+    const [p, q] = [project(before), project(d)];
+    const files = await book(sheetsOf(q));
+    const got = plan(p, files);
+    // The name is that of the definition, so it is not asked about either.
+    expect(got.conflicts).toEqual([]);
+    expect(got.faults).toEqual([]);
+    expect(got.rows.filter((r) => r.state === 'out').map((r) => `${r.place}: ${r.details[0]?.text}`)).toEqual([]);
+    const [a, b] = [keptDesign(got.project), keptDesign(q)];
+    const by = <T extends { id: string }>(x: T[]) => [...x].sort((m, n) => m.id.localeCompare(n.id));
+    expect(by(a.messages).map((m) => [m.id, m.definition, m.output])).toEqual(by(b.messages).map((m) => [m.id, m.definition, m.output]));
+    expect(by(a.realizations).map((r) => [r.id, r.encodingId, r.frames])).toEqual(by(b.realizations).map((r) => [r.id, r.encodingId, r.frames]));
     expect(storeProblems(got.project)).toEqual([]);
   });
 });
