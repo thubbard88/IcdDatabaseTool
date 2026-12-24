@@ -1,13 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { guideAt, keptText, placeDrafts, restoreDrafts, useDrafts, type Place } from '../lib/guided';
 import { Analyst } from '../lib/analyst';
-import { keptText, placeDrafts, restoreDrafts, useDrafts, type Place } from '../lib/guided';
 import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
 import { conflictId, diff, type Conflict } from '../lib/diff';
 import { cleanName, markChanges, withMarks } from '../lib/people';
 import { setBusTypes, withBusTypes } from '../lib/protocols';
-import { href, navigate, parseHash } from '../lib/router';
+import { forgetRecord, href, navigate, parseHash } from '../lib/router';
 import { named, settled, stored as inStoredForm } from '../../storage/names';
+import type { Kept } from '../../storage/messages';
 import { numberProblems, refusal } from '../../storage/storable';
 import { host, onHostMessage } from './host';
 import { emptyProject } from './empty';
@@ -18,7 +19,7 @@ import type { Project } from './types';
  * Holds the project. Screens read `project` and change it with `update`.
  *
  * Every edit, on every screen, goes into a working copy. Nothing is stored
- * until `save` has been confirmed by the host; `undo` steps back one edit and `cancel` returns to what was
+ * until `save` has been confirmed by the host; `undo` steps back one edit and `discard` returns to what was
  * last saved. Inside the extension, saving writes through the host's
  * repository, and a folder that holds nothing opens as an empty project. The plain
  * browser preview has no folder to open, so it shows the sample, in memory.
@@ -28,7 +29,7 @@ import type { Project } from './types';
  */
 
 /** Where the project on screen came from. */
-export interface Source {
+export interface Source extends Kept {
   /** Where the extension keeps the project, as text to show; absent in a browser or with no folder chosen. */
   folder?: string;
   /** False while nothing has been written to the folder yet. */
@@ -37,6 +38,8 @@ export interface Source {
   preview?: boolean;
   /** The name recorded with every change, once it is known. */
   user?: string;
+  /** The storage cannot be reached, or what it holds cannot be used, at the moment. */
+  trouble?: { offline: boolean; message: string };
 }
 
 interface Store {
@@ -56,7 +59,10 @@ interface Store {
   save: () => void;
   /** Records another name from now on. Without one, the editor asks for it; in a browser it is forgotten, and asked where it is needed. */
   setName: (name?: string) => void;
-  cancel: () => void;
+  /** Gives up every unsaved edit. What is stored, committed or not, stays. */
+  discard: () => void;
+  /** Asks the editor for a folder, which a project without one can then be saved to. */
+  chooseFolder: () => void;
   /** Something that happened to the stored files. */
   notice?: string;
   /** True from pressing Save until the host says how it went. */
@@ -174,10 +180,13 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         setError(undefined);
         // Nothing stored yet: start empty. Files that are damaged or incomplete never get here; the host reports them instead.
         const loaded = m.project ? named(m.project) : emptyProject();
-        setSource({ folder: m.folder, stored: m.project !== undefined, user: m.user });
+        setSource({ folder: m.folder, name: m.name, kind: m.kind, stored: m.project !== undefined, user: m.user });
         if (!s || m.reason === 'load') {
           setNotice(undefined);
           setReview({ unchecked: [] });
+          // Here and not once it is drawn, so that a link that comes right after is not lost with it.
+          const same = m.folder !== undefined && m.folder === place.current.folder;
+          if (s) forgetRecord((r) => same || !!guideAt(r));
           place.current = { opening: {}, folder: m.folder };
           setOpening(place.current.opening);
           put(fresh(loaded, { session: m.session, base: m.revision }));
@@ -186,6 +195,10 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         return;
       }
       if (!s || !('session' in m) || m.session !== s.session) return;
+      if (m.type === 'storage') {
+        setSource((src) => ({ ...src, trouble: m.trouble }));
+        return;
+      }
       if (m.type === 'restore') {
         put({ ...s, working: named(m.project), past: [s.saved], version: s.version + 1 });
         return;
@@ -195,7 +208,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         // Nothing edited since, or those edits given up: what is stored is what there is.
         const same = s.version === m.version || s.working === s.saved;
         setError(undefined);
-        setSource((src) => ({ ...src, folder: m.folder, stored: true }));
+        setSource((src) => ({ ...src, folder: m.folder, name: m.name, kind: m.kind, stored: true }));
         place.current = { ...place.current, folder: m.folder };
         placeDrafts(place.current);
         put({ ...s, failed: undefined, base: m.revision, saved: stored, ...(same ? { working: stored, past: [] } : { working: withMarks(s.working, stored.lastChanged), past: [stored] }) });
@@ -284,7 +297,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     if (s?.past.length) put({ ...s, working: s.past[s.past.length - 1], past: s.past.slice(0, -1), version: s.version + 1 });
   }, [put]);
 
-  const cancel = useCallback(() => {
+  const discard = useCallback(() => {
     lastTyped.current = null;
     const s = now.current;
     if (!s || s.saving) return;
@@ -293,6 +306,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const to = s.conflict ? { project: s.conflict.disk, base: s.conflict.revision } : { project: s.saved, base: s.base };
     put({ ...fresh(to.project, { session: s.session, base: to.base }), version: s.version + 1 });
   }, [put]);
+
+  const chooseFolder = useCallback(() => link?.postMessage({ type: 'chooseFolder' }), [link]);
 
   const setName = useCallback((name?: string) => {
     if (link) link.postMessage({ type: 'name', ...(name === undefined ? {} : { name: cleanName(name) }) });
@@ -334,11 +349,11 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
 
   const store = useMemo<Store | null>(
     () => (state ? {
-      project: state.working, saved: state.saved, source, session: state.session, update, undo, save, setName, cancel, notice, resolve, review, setReview, opening, analyst,
+      project: state.working, saved: state.saved, source, session: state.session, update, undo, save, setName, discard, chooseFolder, notice, resolve, review, setReview, opening, analyst,
       dirty: state.working !== state.saved, edits: state.past.length, saving: !!state.saving, failed: state.failed,
       conflicts: state.conflict ? mergeProjects(state.saved, state.working, state.conflict.disk).conflicts : [], blocked: !!state.conflict,
     } : null),
-    [state, source, update, undo, save, setName, cancel, notice, resolve, review, opening, analyst],
+    [state, source, update, undo, save, setName, discard, chooseFolder, notice, resolve, review, opening, analyst],
   );
 
   if (!store) {

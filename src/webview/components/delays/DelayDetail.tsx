@@ -55,7 +55,7 @@ export function DelayDetail({ row, review }: { row: DelayRow; review?: Target })
       <Facts title="Worked calculation">
         {delaySteps(r).map(([label, text]) => <Fact key={label} label={label}>{text}</Fact>)}
       </Facts>
-      <p><Go to="timing" param={row.signal.id} target={{ ...refOf(r), ...review }}>Compare changes to this path</Go></p>
+      <p><Go to="timing" param={row.signal.id} target={{ ...refOf(r), ...review, tab: 'rates' }}>Compare changes to this path</Go></p>
     </div>
   );
 }

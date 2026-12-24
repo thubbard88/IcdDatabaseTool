@@ -25,12 +25,14 @@ interface Props {
   saved: Project;
   dirty: boolean;
   conflicts: Conflict[];
+  /** Why the storage cannot be used at the moment. */
+  trouble?: string;
   /** The latest commit, as it is called. */
   revision: string;
   onTake: () => void;
 }
 
-export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, conflicts, revision, onTake }: Props) {
+export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, conflicts, trouble, revision, onTake }: Props) {
   const moved = movedText(base, draft);
   const now = useMemo(() => candidateOf(base), [base]);
   const latest = base.history[0];
@@ -79,6 +81,7 @@ export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, 
           <h3 style={{ marginTop: 14 }}>Not committed</h3>
           {pending ? <p className="error" style={{ fontSize: 13 }}>{plural(pending, 'change')}. <Go to="changes">Commit or discard on Changes</Go></p> : <p style={{ fontSize: 13 }}>Nothing. The working copy is what is committed.</p>}
           <h3 style={{ marginTop: 14 }}>Not saved</h3>
+          {trouble && <p className="error" style={{ fontSize: 13 }}>Nothing can be saved at the moment, so nothing can be released for good. {trouble}</p>}
           {!dirty ? <p style={{ fontSize: 13 }}>Nothing. Everything is stored.</p> : (
             <>
               <ul className="as-list warn">

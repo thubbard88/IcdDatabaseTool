@@ -7,23 +7,23 @@ import { marginText, outcomeTone } from '../../lib/timing';
 import { Go } from '../../lib/router';
 import { Status } from './Status';
 
-const ms2 = (n: number) => `${n.toFixed(2)} ms`;
+export const ms2 = (n: number) => `${n.toFixed(2)} ms`;
 
-function part(r: ReceiverDelay | undefined, key: DelayPart | 'bus'): ReactNode {
+export function part(r: ReceiverDelay | undefined, key: DelayPart | 'bus'): ReactNode {
   if (!r) return 'No path';
   const v = partOf(r, key);
   if ('none' in v) return <span className={v.none === 'No limit' ? 'error' : 'warn'}>{v.none}</span>;
   return `${v.atLeast ? 'at least ' : ''}${ms2(v.worst)}`;
 }
 
-function total(r: ReceiverDelay | undefined): ReactNode {
+export function total(r: ReceiverDelay | undefined): ReactNode {
   if (!r) return 'No path';
   if (!r.knownMs) return <span className="error">No finite delay</span>;
   return r.worstMs === undefined ? <span className="warn">{ms2(r.knownMs.worst)} known part</span> : ms2(r.worstMs);
 }
 
 /** Two decimals here, since this table is where exact values are read. */
-function exactMargin(r: ReceiverDelay | undefined): ReactNode {
+export function exactMargin(r: ReceiverDelay | undefined): ReactNode {
   if (!r) return 'No path';
   const m = r.marginMs;
   if (m === undefined || m === 0) return <span className={outcomeTone(r)}>{marginText(r)}</span>;
@@ -36,7 +36,7 @@ const outcome = (r: ReceiverDelay | undefined): ReactNode => (r && r.limitMs ===
 const verdict = (ok: boolean | undefined, text: string) => <span className={ok === undefined ? 'secondary' : ok ? 'ok' : 'error'}>{ok === undefined ? '' : ok ? 'OK: ' : 'Fails: '}{text}</span>;
 
 /** Exact slowest-case values, then the outcomes that a short delay says nothing about. */
-export function CompareTable({ cmp }: { cmp: Comparison }) {
+export function CompareTable({ cmp }: { cmp: Pick<Comparison, 'current' | 'candidate'> }) {
   const row = (label: string, of: (s: Side) => ReactNode, className?: string) => (
     <tr key={label} className={className}><th scope="row">{label}</th><td>{of(cmp.current)}</td><td>{of(cmp.candidate)}</td></tr>
   );

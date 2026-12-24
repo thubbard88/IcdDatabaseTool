@@ -1,7 +1,7 @@
-import { Fragment, memo, useCallback, useDeferredValue, useId, useMemo, useRef } from 'react';
+import { Fragment, memo, useCallback, useDeferredValue, useId, useMemo } from 'react';
 import {
   arrange, basis, clearFilters, delayRows, filterCounts, groupOrder, isFiltered, isOpen, setGroups, setSearch, signedFigure, sortBy, summarize, summaryParts, toggleGroup, toggleRow, verdict,
-  type DelayGroup, type DelayRow, type GroupKey, type SortKey, type StatusFilter,
+  isAnalogDelay, type DelayGroup, type DelayRow, type GroupKey, type SortKey, type StatusFilter,
 } from '../../lib/delayView';
 import type { AnalogDelay } from '../../lib/analogDelay';
 import type { ReceiverDelay } from '../../lib/endToEndDelay';
@@ -11,10 +11,11 @@ import { marginText, outcomeTone } from '../../lib/timing';
 import { useProject } from '../../model/store';
 import { CatalogueToolbar, SortHeader } from '../CatalogueControls';
 import { Definitions } from '../DelayTable';
+import { refOf, type PathRef } from '../../lib/timingSelection';
 import { useReviewTarget } from '../timing/useReviewTarget';
 import { Chip, ChipGroup, Panel } from '../ui';
 import { DelayDetail } from './DelayDetail';
-import { useDelayView, useReturnPlace } from './useDelayView';
+import { useDelayView } from './useDelayView';
 import '../timing/timing.css';
 import './delays.css';
 
@@ -51,13 +52,11 @@ const COLUMNS: Column[] = [
 ];
 
 /** End-to-end delay of every signal to every receiving LRU, to search, group and open row by row. */
-export function ReceiverDelays({ delays, analog }: { delays: ReceiverDelay[]; analog?: AnalogDelay[] }) {
+export function ReceiverDelays({ delays, analog, selected, onSelect }: { delays: ReceiverDelay[]; analog?: AnalogDelay[]; /** Key of the path shown beside the list. */ selected?: string; onSelect?: (ref: PathRef) => void }) {
   const { project } = useProject();
   const review = useReviewTarget();
   const id = useId();
-  const root = useRef<HTMLDivElement>(null);
   const [view, change] = useDelayView();
-  const notePlace = useReturnPlace(root);
   const rows = useMemo(() => delayRows(project, delays, analog), [project, delays, analog]);
   // Typing stays quick with a long list: the box follows the keys and the list catches up.
   const search = useDeferredValue(view.search);
@@ -78,7 +77,7 @@ export function ReceiverDelays({ delays, analog }: { delays: ReceiverDelay[]; an
       {rows.length === 0 ? (
         <p className="muted">No timing paths configured. A path needs a signal with a specified delay, in a frame with a rate, on a bus with a bit rate that an LRU receives. Set <Go to="signals" target={review}>specified delays</Go> or check <Go to="routing" target={review}>Routing</Go>.</p>
       ) : (
-        <div ref={root} className="dl" onClickCapture={notePlace}>
+        <div className="dl">
           <CatalogueToolbar
             search={view.search} placeholder="Signal, message, LRU, bus, frame or sampling method" onSearch={(x) => change((v) => setSearch(v, x))}
             groups={GROUPS} group={group} onGroup={(x) => change((v) => ({ ...v, group: x }))}
@@ -102,7 +101,7 @@ export function ReceiverDelays({ delays, analog }: { delays: ReceiverDelay[]; an
               </thead>
               {groups.length === 0 && <tbody><tr><td colSpan={columns.length} className="muted">No matching paths. Clear filters to see all {rows.length}.</td></tr></tbody>}
               {groups.map((g) => (
-                <Group key={g.key} group={g} by={group} open={isOpen(view, g.key)} expanded={view.expanded} span={columns.length} review={review} onToggle={() => change((v) => toggleGroup(v, g.key))} onRow={onRow} />
+                <Group key={g.key} group={g} by={group} open={isOpen(view, g.key)} expanded={view.expanded} span={columns.length} review={review} selected={selected} onSelect={onSelect} onToggle={() => change((v) => toggleGroup(v, g.key))} onRow={onRow} />
               ))}
             </table>
           </div>
@@ -115,7 +114,7 @@ export function ReceiverDelays({ delays, analog }: { delays: ReceiverDelay[]; an
   );
 }
 
-function Group({ group, by, open, expanded, span, review, onToggle, onRow }: { group: DelayGroup; by: GroupKey; open: boolean; expanded: ReadonlySet<string>; span: number; review?: Target; onToggle: () => void; onRow: (key: string) => void }) {
+function Group({ group, by, open, expanded, span, review, selected, onSelect, onToggle, onRow }: { group: DelayGroup; by: GroupKey; open: boolean; expanded: ReadonlySet<string>; span: number; review?: Target; selected?: string; onSelect?: (ref: PathRef) => void; onToggle: () => void; onRow: (key: string) => void }) {
   return (
     <tbody>
       {by !== 'none' && (
@@ -128,25 +127,27 @@ function Group({ group, by, open, expanded, span, review, onToggle, onRow }: { g
           </th>
         </tr>
       )}
-      {open && group.rows.map((r) => <Row key={r.key} row={r} showReceiver={by !== 'receiver'} open={expanded.has(r.key)} review={review} onToggle={onRow} />)}
+      {open && group.rows.map((r) => <Row key={r.key} row={r} showReceiver={by !== 'receiver'} open={expanded.has(r.key)} review={review} selected={r.key === selected} onSelect={onSelect} onToggle={onRow} />)}
     </tbody>
   );
 }
 
 /** Memoized, so that opening one row does not draw the other thousand again. */
-const Row = memo(function Row({ row, showReceiver, open, review, onToggle }: { row: DelayRow; showReceiver: boolean; open: boolean; review?: Target; onToggle: (key: string) => void }) {
+const Row = memo(function Row({ row, showReceiver, open, review, selected, onSelect, onToggle }: { row: DelayRow; showReceiver: boolean; open: boolean; review?: Target; selected: boolean; onSelect?: (ref: PathRef) => void; onToggle: (key: string) => void }) {
   const id = useId();
-  const tone = outcomeTone(row.detail);
+  const r = row.detail;
+  const tone = outcomeTone(r);
   const none = row.status === 'overloaded';
   return (
     <>
-      <tr data-place={row.key}>
+      <tr data-place={row.key} className={selected ? 'selected' : undefined}>
         <th scope="row">
           <div className="dl-name">
             <button type="button" className="dl-toggle" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={`Details of ${row.signal.name} to ${row.receiver} on ${row.bus}, ${row.frame}`} onClick={() => onToggle(row.key)}>
               <span aria-hidden="true">{open ? '▾' : '▸'}</span>
             </button>
             <Go to="signals" param={row.signal.id} target={review} title={row.signal.id}>{row.signal.name}</Go>
+            {onSelect && !isAnalogDelay(r) && <button type="button" className="btn dl-show" aria-pressed={selected} aria-label={`Show ${row.signal.name} to ${row.receiver} on ${row.bus}, ${row.frame}`} onClick={() => onSelect(refOf(r))}>{selected ? 'Shown' : 'Show'}</button>}
           </div>
         </th>
         <td className="dl-more">{row.message.name} · <span className="mono">{row.frame}</span></td>

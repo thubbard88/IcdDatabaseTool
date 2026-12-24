@@ -224,6 +224,8 @@ export function activate(context: vscode.ExtensionContext): void {
             };
           });
           if (answer) send(answer);
+        } else if (message.type === 'chooseFolder') {
+          await vscode.commands.executeCommand('icdWorkbench.chooseDataFolder');
         } else if (message.type === 'exportFolder') {
           const picked = await vscode.window.showOpenDialog({
             canSelectFiles: false, canSelectFolders: true, canSelectMany: false, defaultUri: vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir()),
@@ -330,6 +332,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
     task('findObject', () => find.object()),
     task('addSignal', () => find.addSignal()),
+    task('changeSignalRate', () => find.changeRate()),
     task('showPublishedMessages', () => find.publishedBy()),
     task('showOverloadedBuses', () => find.overloadedBuses()),
     task('showUnassignedSignals', () => find.unassignedSignals()),

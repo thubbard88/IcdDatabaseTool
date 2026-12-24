@@ -89,7 +89,13 @@ function Probe() {
     </div>
   );
 }
-const open = (p: Project, target?: Target, param?: string) => render(<ProjectProvider initial={settled(p)}><Probe /><Timing param={param} target={target} /></ProjectProvider>);
+const open = (p: Project, target?: Target, param?: string) => {
+  const view = render(<ProjectProvider initial={settled(p)}><Probe /><Timing param={param} target={target} /></ProjectProvider>);
+  // The comparison has a tab of its own since #126. A link that fits no path has none to open.
+  const rates = screen.queryByRole('tab', { name: 'Rate optimization' });
+  if (rates) fireEvent.click(rates);
+  return view;
+};
 const state = () => screen.getByTestId('state').textContent;
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -248,6 +254,7 @@ describe('changing data folder', () => {
     const send = (session: number) => act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'project', reason: 'load', session, revision: `r${session}`, folder: '/same', project: fixture() } })); });
     render(<store.ProjectProvider><Screen target={REF} /></store.ProjectProvider>);
     send(1);
+    fireEvent.click(screen.getByRole('tab', { name: 'Rate optimization' }));
     type('Frame rate, Hz', '100');
     press('Preview changes');
     send(2);

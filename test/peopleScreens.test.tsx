@@ -47,7 +47,7 @@ describe('the name on screen', () => {
     click('Change name');
     expect(posted[posted.length - 1]).toEqual({ type: 'name' });
     post({ type: 'user', user: 'Bob' });
-    expect(button('Your name: Bob')).toBeTruthy();
+    expect(button('Your name on changes: Bob')).toBeTruthy();
     click(/^Commit \d+ change/);
     expect(now.project.history[0].author).toBe('Bob');
     // Knowing or changing the name is not an edit.
@@ -56,7 +56,7 @@ describe('the name on screen', () => {
   it('typed for the first commit is remembered, and an email address is refused', async () => {
     await mount('Changes');
     load(edited(sampleProject(), 'x'));
-    expect(button('Your name: not set')).toBeTruthy();
+    expect(button('Your name on changes: not set')).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Change message, required/), { target: { value: 'why' } });
     const type = (value: string) => fireEvent.change(screen.getByLabelText('Author, required'), { target: { value } });
     type('ann@example.invalid');

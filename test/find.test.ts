@@ -109,6 +109,20 @@ describe('the task commands', () => {
     expect(t.lists[0].rows.find((r) => r.label === 'ADC-1')!.description).toBe(`publishes ${sent} messages`);
   });
 
+  it('start the change of a rate on the signal chosen, and offer no signal that is retired', async () => {
+    const [a, b] = p.signals;
+    const t = desk({ ...p, signals: p.signals.map((s) => (s === b ? { ...s, retiredBy: a.id } : s)) }, { choose: a.name });
+    await t.find.changeRate();
+    expect(t.opened).toEqual([{ screen: 'signals', param: 'change:rate', target: { show: 'new', signal: a.id } }]);
+    expect(t.lists[0].rows.some((r) => r.label === b.name)).toBe(false);
+    const none = desk({ ...p, signals: [] }, { press: 'Add Signal' });
+    await none.find.changeRate();
+    expect(none.opened[0].param).toBe('add-signal');
+    const dismissed = desk(p);
+    await dismissed.find.changeRate();
+    expect(dismissed.opened).toEqual([]);
+  });
+
   it('list the buses over their limit only, and do not call a bus fine whose load is not known', async () => {
     const tight = { ...p, buses: p.buses.map((b) => (b.name === 'CAN-A' ? { ...b, loadLimitPct: 0.01 } : b)) };
     const t = desk(tight, { choose: 'CAN-A' });

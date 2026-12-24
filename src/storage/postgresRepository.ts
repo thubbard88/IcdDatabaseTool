@@ -265,7 +265,7 @@ export class PostgresRepository implements ProjectRepository {
     return { revision, stamp: await this.readStamp(c), extras: unknownIn(target) };
   }
 
-  watch(onChange: (stored: Stored) => void, onError: (error: Error) => void): { dispose(): void } {
+  watch(onChange: (stored: Stored) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void): { dispose(): void } {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     /** Said once, not every few seconds while the database is away. */
@@ -291,6 +291,8 @@ export class PostgresRepository implements ProjectRepository {
         const stored = this.refused ? undefined : await check();
         if (!this.refused) said = '';
         if (stored && !stopped) onChange(stored);
+        // Only a stamp was compared, which says nothing about whether the content can be used.
+        else if (!this.refused && !stopped) onFine?.(false);
       } catch (e) {
         const error = this.explain(e, 'read') as Error;
         if (!stopped && error.message !== said) onError(error);

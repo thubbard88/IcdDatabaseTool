@@ -68,7 +68,7 @@ function Workflow() {
         switch (step) {
           case 1: return (
             <CandidateStep
-              {...{ base, draft, edit, you }} problems={shown} saved={saved} dirty={dirty} conflicts={conflicts} revision={latest ? labelOf(base.history, latest) : 'Nothing committed yet'}
+              {...{ base, draft, edit, you }} problems={shown} saved={saved} dirty={dirty} conflicts={conflicts} trouble={source.trouble?.message} revision={latest ? labelOf(base.history, latest) : 'Nothing committed yet'}
               onTake={() => { edit((d) => takeCandidate(base, d)); releaseGuide.patch({ confirmed: {}, notes: [] }); }}
             />
           );

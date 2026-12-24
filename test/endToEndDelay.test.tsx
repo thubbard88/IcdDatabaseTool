@@ -174,6 +174,7 @@ describe('the sample', () => {
     window.location.hash = '#/timing';
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     render(<ProjectProvider initial={serial()}><Shell /></ProjectProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Transmission' }));
     expect(screen.getByText('500 bytes × 10 bits / 500000 bit/s = 10 ms')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Bus transfer only' })).toBeNull();
     const table = within(screen.getByRole('region', { name: 'Signal paths' }));
