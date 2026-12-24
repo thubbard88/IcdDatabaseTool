@@ -23,7 +23,7 @@ function roleStyle(role: Role, pending: boolean, compact?: boolean): CSSProperti
 }
 
 /** The role of one device in one message, and how its route fares. The table cell around it takes the click: what that does depends on the mode. */
-export function RoleCell({ message: m, device: d, role, buses, route, tabIndex, compact }: {
+export function RoleCell({ message: m, device: d, role, buses, route, tabIndex, compact, name = m.name, sources = 1 }: {
   message: Message;
   device: Device;
   role: Role;
@@ -32,6 +32,10 @@ export function RoleCell({ message: m, device: d, role, buses, route, tabIndex, 
   tabIndex?: number;
   /** Every row has the same height, so long lists of buses are cut off. */
   compact?: boolean;
+  /** What the message is called where others share its name. */
+  name?: string;
+  /** From how many LRUs the device reads this message. */
+  sources?: number;
 }) {
   const pending = role !== '' && buses.length === 0;
   const busText = list(buses);
@@ -39,10 +43,10 @@ export function RoleCell({ message: m, device: d, role, buses, route, tabIndex, 
   return (
     <button
       type="button" className="role-cell" tabIndex={tabIndex} title={compact && buses.length > 1 ? busText : undefined}
-      aria-label={`${d.id} ${WORD[role]} ${m.name}${pending ? ', pending: no wiring carries it' : role ? ` on ${busText}` : ''}${status ? `. ${status}` : ''}`}
+      aria-label={`${d.id} ${WORD[role]} ${name}${pending ? ', pending: no wiring carries it' : role ? ` on ${busText}` : ''}${status ? `. ${status}` : ''}${sources > 1 ? `. One of its ${sources} sources` : ''}`}
     >
       <span className="mono" style={roleStyle(role, pending, compact)}>
-        <span>{LABEL[role]}</span>
+        <span>{LABEL[role]}{sources > 1 && <span style={{ fontSize: 11, fontWeight: 400 }}> · 1 of {sources}</span>}</span>
         {role && <span className="role-buses" style={{ fontSize: 11, fontWeight: 400 }}>{pending ? 'pending' : busText}</span>}
       </span>
       {route && <StatusBadge status={route.status} />}
@@ -52,7 +56,7 @@ export function RoleCell({ message: m, device: d, role, buses, route, tabIndex, 
 }
 
 /** The three roles, in place of the cell. Nothing is set until one is chosen, and Escape or leaving it sets nothing. */
-export function RoleChoice({ message, device, role, onChoose, onCancel }: { message: Message; device: Device; role: Role; onChoose: (role: Role) => void; onCancel: (back: boolean) => void }) {
+export function RoleChoice({ message, name = message.name, device, role, onChoose, onCancel }: { message: Message; name?: string; device: Device; role: Role; onChoose: (role: Role) => void; onCancel: (back: boolean) => void }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current!.querySelector<HTMLElement>('[aria-pressed="true"]')!.focus({ preventScroll: true }), []);
   const onKeyDown = (e: KeyboardEvent) => {
@@ -67,10 +71,22 @@ export function RoleChoice({ message, device, role, onChoose, onCancel }: { mess
   };
   return (
     <div
-      ref={box} className="role-choice" role="group" aria-label={`Role of ${device.id} in ${message.name}`} onKeyDown={onKeyDown} onClick={(e) => e.stopPropagation()}
+      ref={box} className="role-choice" role="group" aria-label={`Role of ${device.id} in ${name}`} onKeyDown={onKeyDown} onClick={(e) => e.stopPropagation()}
       onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) onCancel(false); }}
     >
       {ROLES.map((r) => <button key={r.value} type="button" aria-pressed={r.value === role} onClick={() => onChoose(r.value)}>{r.label}</button>)}
     </div>
+  );
+}
+
+/** What a device has to do with all instances of a definition, for their heading. */
+export function FamilyCell({ publishes, reads, undelivered }: { publishes: number; reads: number; undelivered: number }) {
+  if (!publishes && !reads) return <span className="muted" aria-label="no role">–</span>;
+  return (
+    <>
+      {publishes > 0 && <div>Publishes{publishes > 1 ? ` ${publishes}` : ''}</div>}
+      {reads > 0 && <div>Reads {reads}</div>}
+      {undelivered > 0 && <div className="error">{undelivered} not delivered</div>}
+    </>
   );
 }
