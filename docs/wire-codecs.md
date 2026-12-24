@@ -112,6 +112,7 @@ The word is a `uint32_t` with bit 1 in its least significant bit. How your inter
 - No allocation, no global data, no recursion, and no library calls except `memcpy` for a raw `float` or `double`.
 - Bytes are put together with shifts. No struct is cast to bytes, and nothing depends on the byte order of the computer.
 - Needs exact integer types of 8 to 64 bits, IEEE 754 `float` and `double`, and arithmetic that respects NaN. The code stops the compiler when it can tell that one is missing, such as with `-ffast-math`.
+- Tested with Clang and GCC on 64-bit computers. Not with Visual C++, a compiler for a flight computer, or a 16-bit or big-endian target.
 - Input and output must not overlap. Every member of a struct has to be set before it is passed in.
 
 ## The files
