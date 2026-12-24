@@ -11,9 +11,10 @@ import { inputIsTaken } from './instances/decisions';
 import { install, publishOutput, setValue, transmit, wire } from './instances/installations';
 import { subscribe } from './instances/subscriptions';
 import type { DefinitionRevision, Edited, Encoding, InstanceDesign, InterfaceInput, InterfaceOutput, InterfaceRevision, NewId, Note } from './instances/types';
-import { arrivesAt, permits } from './instances/inputPorts';
+import { permits } from './instances/inputPorts';
 import { definitionRevision, deviceName, inputsOf, interfaceRevision, messageLabel } from './instances/values';
 import { endpointsOf } from './ports';
+import { arrivalAt, sourceText, triedOut, wiresFor, type Arrival, type WireOffer } from './routeCause';
 import { addressWords, carriesFrames, portFits } from './protocols';
 import { draftId, usedIds } from './usedIds';
 
@@ -61,6 +62,8 @@ export interface InstallDraft {
   /** Name of the redundancy group, or '' for none. */
   group: string;
   lrus: LruForm[];
+  /** Free ports of LRUs that are there, to be wired along with it: Bus.id by `wireKey`. See `alsoWired`. */
+  also?: Record<string, string>;
 }
 export interface InstallStart {
   revision?: string;
@@ -77,6 +80,13 @@ export const nameOf = (x: LruForm, i: number) => x.name.trim() || `LRU ${i + 1}`
 
 /** Interface revisions that an LRU can be installed from, newest of each first. */
 export const installable = (d: InstanceDesign): InterfaceRevision[] => d.interfaces.flatMap((x) => [...x.revisions].reverse().filter((r) => r.typeIds.some((id) => d.deviceTypes?.some((t) => t.id === id))));
+/** The interfaces there are for one type of hardware, each by its newest revision. */
+export const interfacesOf = (p: Project, typeId: string): InterfaceRevision[] => {
+  if (!p.records?.interfaces.length) return [];
+  const d = keptDesign(p);
+  const fit = installable(d).filter((r) => r.typeIds.includes(typeId));
+  return d.interfaces.flatMap((x) => fit.find((r) => x.revisions.includes(r)) ?? []);
+};
 export const canInstall = (p: Project): boolean => !!p.records?.interfaces.length && installable(keptDesign(p)).length > 0;
 
 const blank = (p: Project, part: Partial<LruForm> = {}): LruForm => ({ id: draftId(p, 'devices'), name: '', title: '', channel: '', wires: {}, sends: {}, sources: {}, ...part });
@@ -246,38 +256,87 @@ function freeAddress(bus: Bus, others: Frame[], f: Frame): string | undefined {
 export interface Choice {
   key: string;
   label: string;
-  /** Whether it is wired to a bus that carries it. Without that nothing arrives. */
+  /** Whether it arrives, as things are wired and with what the draft wires. */
   reached: boolean;
+  /** Why not, in a few words, and in full where Checks says more. */
+  why?: string;
+  detail?: string;
+  /** Where a list has it. It stays there when a port is wired from the list. 'port': on the bus, but not with the port that takes it. */
+  place: 'reached' | 'port' | 'away';
+  /** A source: with the bus it is on and what becomes of it. */
+  text: string;
+  /** Ports of a reader that is there which the draft can wire, or does. Only for one that is chosen. */
+  wires: (WireOffer & { on: boolean })[];
+}
+const choice = (key: string, label: string, x: Arrival, wires: Choice['wires'] = [], place: Choice['place'] = x.by.length ? 'reached' : x.wrong ? 'port' : 'away'): Choice =>
+  ({ key, label, reached: !!x.by.length, ...(x.why ? { why: x.why } : {}), ...(x.detail ? { detail: x.detail } : {}), place, text: sourceText(label, x), wires });
+const reachedFirst = (xs: Choice[]) => [...xs.filter((c) => c.reached), ...xs.filter((c) => !c.reached)];
+
+export const wireKey = (x: Pick<WireOffer, 'device' | 'port'>) => `${x.device} ${x.port}`;
+/** What the draft wires of LRUs that are there: only free ports, and only for a reader that is chosen on that bus. */
+export function alsoWired({ d }: Setup, x: InstallDraft, sent: Sent[]): { device: string; port: string; bus: string }[] {
+  return Object.entries(x.also ?? {}).flatMap(([key, bus]) => {
+    const [device, port] = key.split(' ');
+    const free = d.devices.find((y) => y.id === device)?.ports.some((q) => q.id === port && !q.bus);
+    const used = sent.some((s) => s.bus.id === bus && sendOf(s.lru, s.output.id).readers.some((r) => r.split(' ')[0] === device));
+    return free && used ? [{ device, port, bus }] : [];
+  });
 }
 
-/** LRUs that are there and could read an output, those that it reaches first. */
-export function readersFor(at: Setup, sent: Sent[], lru: LruForm, o: InterfaceOutput): Choice[] {
-  return readersIn(at.d, o.definition, new Set(sent.filter((s) => s.lru === lru && s.output === o).map((s) => s.bus.id)));
+/** The project with the LRUs of the draft wired and sending, and nobody reading yet. What cannot decide a delivery is left out, so that no field of the draft that is still open stops it. */
+function wiredUp(at: Setup, x: InstallDraft, sent: Sent[]): Project {
+  const also = alsoWired(at, x, sent);
+  const bare: InstallDraft = {
+    revision: x.revision, typeId: x.typeId, subsystem: '', group: '',
+    lrus: x.lrus.map((l) => ({
+      id: l.id, name: l.id, title: l.id, channel: '', wires: l.wires, sources: {},
+      sends: Object.fromEntries(Object.entries(l.sends).map(([k, s]) => [k, { on: s.on, ports: s.ports, encoding: s.encoding, addresses: {}, readers: [] }])),
+    })),
+  };
+  return triedOut(at.p, JSON.stringify([bare, also]), () => editRecords(at.p, (d, newId) => installAll({ ...at, d }, bare, newId, also)).project);
 }
-/** LRUs that could read a definition sent on these buses. */
-export function readersIn(d: InstanceDesign, definition: string, buses: ReadonlySet<string>): Choice[] {
-  const out = d.devices.flatMap((dev): Choice[] => {
-    const reached = (i?: InterfaceInput) => [...buses].some((bus) => arrivesAt(d, dev, i, bus).length > 0);
+const nameIn = (p: Project, id: string) => p.devices.find((y) => (y.uid ?? y.id) === id)?.id ?? id;
+const draftMessage = (p: Project, lru: string, output: string) => keptDesign(p).messages.find((m) => m.publisher === lru && m.output === output)?.id ?? '';
+
+/** LRUs that are there and could read an output, those that it reaches first. */
+export function readersFor(at: Setup, x: InstallDraft, sent: Sent[], lru: LruForm, o: InterfaceOutput): Choice[] {
+  const p = wiredUp(at, x, sent);
+  return readersIn(at.d, p, o.definition, draftMessage(p, lru.id, o.id), { also: x.also ?? {}, chosen: sendOf(lru, o.id).readers });
+}
+/** LRUs of a design that could read a message with this definition, by the wiring of a project that has the message. */
+export function readersIn(d: InstanceDesign, p: Project, definition: string, messageId: string, wiring?: { also: Record<string, string>; chosen: string[] }): Choice[] {
+  const names = new Map(p.devices.map((y) => [y.uid ?? y.id, y.id]));
+  return reachedFirst(d.devices.flatMap((dev): Choice[] => {
     const name = deviceName(d, dev.id);
-    if (!interfaceRevision(d, dev.interfaceRevision)) return [{ key: readerKey(dev.id), label: name, reached: reached() }];
+    const here = names.get(dev.id) ?? dev.id;
+    const one = (key: string, label: string, i?: InterfaceInput) => {
+      const arrival = arrivalAt(p, messageId, here, i, '');
+      const done = Object.entries(wiring?.also ?? {}).flatMap(([k, bus]) => {
+        const port = dev.ports.find((q) => k === wireKey({ device: dev.id, port: q.id }) && !q.bus && permits(i, q));
+        const on = p.buses.find((b) => b.id === bus)?.name;
+        return port && on && arrival.on.includes(on) ? [{ device: dev.id, port: port.id, bus, text: `Wire ${port.name} of ${here} to ${on} as well`, on: true }] : [];
+      });
+      if (!wiring?.chosen.includes(key)) return choice(key, label, arrival);
+      const wires = [...done, ...wiresFor(p, messageId, here, i).map((w) => ({ ...w, on: false }))];
+      if (!done.length) return choice(key, label, arrival, wires);
+      const before = dev.ports.some((q) => q.bus && arrival.on.includes(p.buses.find((b) => b.id === q.bus)?.name ?? ''));
+      return choice(key, label, arrival, wires, before ? 'port' : 'away');
+    };
+    if (!interfaceRevision(d, dev.interfaceRevision)) return [one(readerKey(dev.id), name)];
     return inputsOf(d, dev.id).filter((i) => i.accepts.includes(definition) && !inputIsTaken(d.subscriptions.filter((s) => s.device === dev.id && s.input === i.id)))
-      .map((i) => ({ key: readerKey(dev.id, i.id), label: `${name}, ${i.name}`, reached: reached(i) }));
-  });
-  return [...out.filter((c) => c.reached), ...out.filter((c) => !c.reached)];
+      .map((i) => one(readerKey(dev.id, i.id), `${name}, ${i.name}`, i));
+  }));
 }
 /** What an input of one LRU can read: messages that are there, and what the others of this draft send. */
 export function sourcesFor(at: Setup, x: InstallDraft, sent: Sent[], lru: LruForm, input: InterfaceInput): Choice[] {
   const { d, own } = at;
-  const mine = new Set((at.type?.ports ?? []).filter((q) => q.direction !== 'Transmit' && permits(input, { portId: q.id })).map((q) => lru.wires[q.id]).filter(Boolean));
-  const on = new Map<string, string[]>();
-  for (const r of d.realizations) on.set(r.messageId, [...(on.get(r.messageId) ?? []), r.bus]);
-  const out = [
-    ...d.messages.filter((m) => m.publisher !== undefined && input.accepts.includes(m.definition)).map((m) => ({ key: m.id, label: messageLabel(d, m), reached: (on.get(m.id) ?? []).some((b) => mine.has(b)) })),
-    ...x.lrus.filter((y) => y !== lru).flatMap((y) => (own?.outputs ?? []).filter((o) => isSent(y, o) && input.accepts.includes(o.definition)).map((o) => ({
-      key: ownSource(y.id, o.id), label: `${nameOf(y, x.lrus.indexOf(y))}.${definitionRevision(d, o.definition)?.name ?? o.id}`, reached: sent.some((s) => s.lru === y && s.output === o && mine.has(s.bus.id)),
-    }))),
-  ];
-  return [...out.filter((c) => c.reached), ...out.filter((c) => !c.reached)];
+  const p = wiredUp(at, x, sent);
+  const arrival = (messageId: string) => arrivalAt(p, messageId, nameIn(p, lru.id), input, nameOf(lru, x.lrus.indexOf(lru)));
+  return reachedFirst([
+    ...d.messages.filter((m) => m.publisher !== undefined && input.accepts.includes(m.definition)).map((m) => choice(m.id, messageLabel(d, m), arrival(m.id))),
+    ...x.lrus.filter((y) => y !== lru).flatMap((y) => (own?.outputs ?? []).filter((o) => isSent(y, o) && input.accepts.includes(o.definition)).map((o) =>
+      choice(ownSource(y.id, o.id), `${nameOf(y, x.lrus.indexOf(y))}.${definitionRevision(d, o.definition)?.name ?? o.id}`, arrival(draftMessage(p, y.id, o.id))))),
+  ]);
 }
 
 // ---------------------------------------------------------------------------
@@ -338,7 +397,7 @@ export const installStates = (p: Project, x: InstallDraft, so: Confirmed, proble
 // The edit
 
 /** Makes everything in the draft, as one edit of the records. Stops at the first thing that is refused. */
-export function installAll(at: Setup, x: InstallDraft, newId: NewId): Edited {
+export function installAll(at: Setup, x: InstallDraft, newId: NewId, also?: ReturnType<typeof alsoWired>): Edited {
   let design = at.d;
   const notes: Note[] = [];
   const problems: string[] = [];
@@ -368,6 +427,7 @@ export function installAll(at: Setup, x: InstallDraft, newId: NewId): Edited {
       s.frames.forEach((f, i) => { const address = f.frame.address; if (address !== s.encoding.frames[i].address) run((d) => setValue(d, frames[i].id, 'address', { address })); });
     }
   }
+  for (const w of also ?? alsoWired(at, x, sent)) run((d) => wire(d, w.device, w.port, w.bus));
   for (const l of x.lrus) for (const o of at.own?.outputs ?? []) {
     if (isSent(l, o)) for (const key of sendOf(l, o.id).readers) { const [device, input] = key.split(' '); run((d) => subscribe(d, { messageId: messageOf(l.id, o.id), device, ...(input ? { input } : {}) })); }
   }
@@ -422,5 +482,11 @@ export function rebaseInstall(p: Project, x: InstallDraft): { draft: InstallDraf
       })),
     };
   });
-  return { draft: { ...x, lrus }, notes: [...new Set(notes)] };
+  const also = Object.entries(x.also ?? {}).filter(([key, bus]) => {
+    const [device, port] = key.split(' ');
+    const free = buses.has(bus) && d.devices.find((y) => y.id === device)?.ports.some((q) => q.id === port && !q.bus);
+    if (!free) notes.push(`A port of ${deviceName(d, device)} that was to be wired as well is no longer free, and is left as it is.`);
+    return free;
+  });
+  return { draft: { ...x, lrus, ...(x.also ? { also: Object.fromEntries(also) } : {}) }, notes: [...new Set(notes)] };
 }

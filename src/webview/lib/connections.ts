@@ -161,17 +161,38 @@ function portsNamed(p: Project, d: Device, i: InterfaceInput): SeenPort[] {
 export const joinsFor = (p: Project, from: Device, to: Device, bus: string, messageId: string): { from: Endpoint; to: Endpoint }[] =>
   joins(p, from, to, bus, messageId).filter((x) => letsIn(p, messageId, to, x.to));
 
-/** Where a message is only at ports of a receiver that its input does not take: which input, what it takes and where it would arrive. */
-export function wrongPort(p: Project, messageId: string, receiver: string): { input: string; named: string[]; takes: SeenPort[]; at: SeenPort[] } | undefined {
-  const d = deviceById(p, receiver);
-  const inputs = d && inputsFor(p, messageId, d);
-  if (!d || !inputs) return undefined;
+/** Ports that a message would arrive at and may not. */
+export interface WrongPort { input: string; named: string[]; takes: SeenPort[]; at: SeenPort[] }
+/** What the wiring does with a message at one receiver, whether or not that reads it. */
+export interface Reach {
+  /** Buses that its publisher sends it on. */
+  on: string[];
+  /** Those of them that bring it to a port where it is taken. */
+  by: string[];
+  /** It is only at ports that the input does not take. */
+  wrong?: WrongPort;
+}
+function reachOf(p: Project, messageId: string, d: Device, inputs: InterfaceInput[] | undefined): Reach {
   const sent = connectionsOf(p, messageId).sent.filter((x) => x.senders.length);
-  const pairs = sent.flatMap((x) => fitting(x.senders, listenersOn(p, d, x.bus)));
-  if (!pairs.length || pairs.some((x) => letsIn(p, messageId, d, x.to))) return undefined;
+  const pairs = sent.flatMap((x) => fitting(x.senders, listenersOn(p, d, x.bus)).map(({ to }) => ({ bus: x.bus, to })));
+  const right = inputs ? pairs.filter((x) => inputs.some((i) => permits(i, x.to))) : pairs;
+  const reach = { on: [...new Set(sent.map((x) => x.bus))], by: [...new Set(right.map((x) => x.bus))] };
+  if (!inputs || !pairs.length || right.length) return reach;
   const at = [...new Map(pairs.map(({ to }) => [`${to.name}/${to.bus}`, { name: to.name, bus: to.bus }])).values()];
   const own = endpointsOf(p, d).filter((e) => !e.missing && inputs.some((i) => e.portId !== undefined && i.ports.includes(e.portId)));
-  return { input: inputs.map((i) => i.name).join(' or '), named: inputs.flatMap((i) => i.ports), takes: own.map((e) => ({ name: e.name, bus: e.bus })), at };
+  return { ...reach, wrong: { input: inputs.map((i) => i.name).join(' or '), named: inputs.flatMap((i) => i.ports), takes: own.map((e) => ({ name: e.name, bus: e.bus })), at } };
+}
+/** What would become of a message that a receiver is to read at this input, for a choice that is not made yet. */
+export function reachAt(p: Project, messageId: string, receiver: string, input: InterfaceInput | undefined): Reach {
+  const d = deviceById(p, receiver);
+  return d ? reachOf(p, messageId, d, input && [input]) : { on: [], by: [] };
+}
+
+/** Where a message is only at ports of a receiver that its input does not take: which input, what it takes and where it would arrive. */
+export function wrongPort(p: Project, messageId: string, receiver: string): WrongPort | undefined {
+  const d = deviceById(p, receiver);
+  const inputs = d && inputsFor(p, messageId, d);
+  return d && inputs ? reachOf(p, messageId, d, inputs).wrong : undefined;
 }
 
 /** Why two ports on one bus do not pass a message on, although they could: a port or a path is named that is not this one. */

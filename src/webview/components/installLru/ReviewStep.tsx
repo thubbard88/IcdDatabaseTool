@@ -1,11 +1,12 @@
-import { nameOf, sendOf, isSent, readersFor, sourcesFor, type InstallDraft, type InstallReview, type Setup, type StepId } from '../../lib/installLru';
-import { definitionRevision } from '../../lib/instances/values';
+import { alsoWired, nameOf, sendOf, isSent, readersFor, sourcesFor, type InstallDraft, type InstallReview, type Setup, type StepId } from '../../lib/installLru';
+import { definitionRevision, deviceName } from '../../lib/instances/values';
 import { list, plural } from '../../lib/routing';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { Panel } from '../ui';
 
 export function ReviewStep({ at, draft, review: r, accepted, onAccept, onStep }: { at: Setup; draft: InstallDraft; review: InstallReview; accepted?: string; onAccept: (evidence: string | undefined) => void; onStep: (s: StepId) => void }) {
   const { own, type } = at;
+  const also = alsoWired(at, draft, r.sent);
   return (
     <div className="as-body two">
       <div className="as-main">
@@ -18,7 +19,7 @@ export function ReviewStep({ at, draft, review: r, accepted, onAccept, onStep }:
                 {draft.lrus.flatMap((l, i) => (own?.outputs ?? []).filter((o) => isSent(l, o)).flatMap((o) => {
                   const revision = definitionRevision(at.d, o.definition);
                   const { readers } = sendOf(l, o.id);
-                  const who = list(readersFor(at, r.sent, l, o).filter((c) => readers.includes(c.key)).map((c) => c.label)) || <span className="muted">Nobody yet</span>;
+                  const who = list(readersFor(at, draft, r.sent, l, o).filter((c) => readers.includes(c.key)).map((c) => c.label)) || <span className="muted">Nobody yet</span>;
                   const mine = r.sent.filter((s) => s.lru === l && s.output === o);
                   if (!mine.length) return [<tr key={`${l.id} ${o.id}`}><th scope="row">{nameOf(l, i)}</th><td>{revision?.name}</td><td colSpan={4} className="warn">Not sent on any bus</td><td>{who}</td></tr>];
                   return mine.map((s) => (
@@ -40,11 +41,15 @@ export function ReviewStep({ at, draft, review: r, accepted, onAccept, onStep }:
                 <tbody>
                   {draft.lrus.flatMap((l, i) => own.inputs.map((input) => {
                     const source = sourcesFor(at, draft, r.sent, l, input).find((c) => c.key === l.sources[input.id]);
-                    return <tr key={`${l.id} ${input.id}`}><th scope="row">{nameOf(l, i)}</th><td>{input.name}{input.required ? '' : ', optional'}</td><td>{source ? <>{source.label}{!source.reached && <span className="warn"> does not arrive</span>}</> : input.required ? <span className="error">No source is assigned</span> : <span className="muted">Not used</span>}</td></tr>;
+                    return <tr key={`${l.id} ${input.id}`}><th scope="row">{nameOf(l, i)}</th><td>{input.name}{input.required ? '' : ', optional'}</td><td>{source ? <>{source.label}{!source.reached && <span className="warn"> ({source.why})</span>}</> : input.required ? <span className="error">No source is assigned</span> : <span className="muted">Not used</span>}</td></tr>;
                   }))}
                 </tbody>
               </table>
             </div>
+          </>}
+          {also.length > 0 && <>
+            <h3 className="as-gap">Wired as well</h3>
+            <ul className="as-list">{also.map((w) => { const d = at.d.devices.find((x) => x.id === w.device)!; return <li key={`${w.device} ${w.port}`}>{d.ports.find((q) => q.id === w.port)?.name} of {deviceName(at.d, w.device)}, to {at.bus(w.bus)?.name}</li>; })}</ul>
           </>}
         </Panel>
         <FindingsPanel review={r} accepted={accepted} onAccept={onAccept} onStep={onStep} />

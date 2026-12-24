@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { isSent, lruField, nameOf, portsFor, portsUsed, readersFor, sendOf, sentBy, sourcesFor, type Choice, type LruForm, type SendForm, type Sent } from '../../lib/installLru';
+import { isSent, lruField, nameOf, portsFor, portsUsed, readersFor, sendOf, sentBy, sourcesFor, wireKey, type Choice, type LruForm, type SendForm, type Sent } from '../../lib/installLru';
 import type { InterfaceOutput } from '../../lib/instances/types';
 import { definitionRevision } from '../../lib/instances/values';
 import { addressWords } from '../../lib/protocols';
@@ -8,6 +8,7 @@ import { Check, Pick, Text } from '../guided/fields';
 import { Panel } from '../ui';
 import type { StepProps } from './InstallLru';
 
+const capital = (x: string) => x[0].toUpperCase() + x.slice(1);
 const toggled = (all: string[], x: string, on: boolean) => (on ? [...all, x] : all.filter((y) => y !== x));
 
 export function TrafficStep(props: StepProps) {
@@ -28,15 +29,15 @@ export function TrafficStep(props: StepProps) {
               {at.own?.inputs.map((input) => {
                 const choices = sourcesFor(at, draft, sent, l, input);
                 const chosen = l.sources[input.id] ?? '';
-                const far = choices.some((c) => c.key === chosen && !c.reached);
+                const far = choices.find((c) => c.key === chosen && !c.reached);
                 return (
                   <Pick
                     key={input.id} field={lruField(l, `source-${input.id}`)} label={`Source of ${input.name}${input.required ? '' : ', optional'}`} value={chosen} problems={problems}
                     onChange={(source) => editLru(l.id, (x) => ({ ...x, sources: { ...x.sources, [input.id]: source } }))}
-                    hint={!choices.length ? 'No LRU sends a message that it accepts' : far ? <span className="warn">Not on a bus that {nameOf(l, i)} is wired to for it, so it does not arrive</span> : !chosen && input.required ? <span className="warn">Required. It is an error until it has a source</span> : undefined}
+                    hint={!choices.length ? 'No LRU sends a message that it accepts' : far ? <span className="warn">It cannot be delivered. {far.detail ?? `${capital(far.why!)}.`}</span> : !chosen && input.required ? <span className="warn">Required. It is an error until it has a source</span> : undefined}
                   >
                     <option value="">{input.required ? 'Not assigned' : 'Not used'}</option>
-                    {choices.map((c) => <option key={c.key} value={c.key}>{c.label}{c.reached ? '' : ' (not on its bus)'}</option>)}
+                    {choices.map((c) => <option key={c.key} value={c.key}>{c.text}</option>)}
                   </Pick>
                 );
               })}
@@ -62,7 +63,7 @@ function Clashes({ sent, interfaceName }: { sent: Sent[]; interfaceName: string 
   );
 }
 
-function Output({ at, editLru, problems, lru: l, name, output: o, sent }: Omit<StepProps, 'draft'> & { lru: LruForm; name: string; output: InterfaceOutput; sent: Sent[] }) {
+function Output({ at, draft, edit, editLru, problems, lru: l, name, output: o, sent }: StepProps & { lru: LruForm; name: string; output: InterfaceOutput; sent: Sent[] }) {
   const form = sendOf(l, o.id);
   const set = (part: Partial<SendForm>) => editLru(l.id, (x) => ({ ...x, sends: { ...x.sends, [o.id]: { ...sendOf(x, o.id), ...part } } }));
   const revision = definitionRevision(at.d, o.definition);
@@ -106,22 +107,41 @@ function Output({ at, editLru, problems, lru: l, name, output: o, sent }: Omit<S
             })}
           </div>
         ))}
-        <Readers choices={readersFor(at, sent, l, o)} chosen={form.readers} title={title} name={name} field={(key) => lruField(l, `reader-${o.id}-${key}`)} onChange={(readers) => set({ readers })} />
+        <Readers
+          choices={readersFor(at, draft, sent, l, o)} chosen={form.readers} title={title} name={name} field={(key) => lruField(l, `reader-${o.id}-${key}`)} onChange={(readers) => set({ readers })}
+          onWire={(w, on) => edit((d) => { const { [wireKey(w)]: _was, ...also } = d.also ?? {}; return { ...d, also: on ? { ...also, [wireKey(w)]: w.bus } : also }; })}
+        />
       </>}
     </section>
   );
 }
 
-/** LRUs the message reaches come first. The others are there for wiring that is still to come. */
-export function Readers({ choices, chosen, title, name, field, onChange }: { choices: Choice[]; chosen: string[]; title: string; name: string; field: (key: string) => string; onChange: (readers: string[]) => void }) {
-  const box = (c: Choice) => <Check key={c.key} field={field(c.key)} checked={chosen.includes(c.key)} onChange={(on) => onChange(toggled(chosen, c.key, on))}>{c.label}</Check>;
-  const far = choices.filter((c) => !c.reached);
+/** LRUs the message reaches come first, then those on its bus that take it at another port, each with the reason. The others are there for wiring that is still to come. */
+export function Readers({ choices, chosen, title, name, field, onChange, onWire }: {
+  choices: Choice[]; chosen: string[]; title: string; name: string; field: (key: string) => string; onChange: (readers: string[]) => void;
+  /** Where the draft can wire a port of a reader as well. */
+  onWire?: (wire: Choice['wires'][number], on: boolean) => void;
+}) {
+  const box = (c: Choice) => (
+    <div key={c.key}>
+      <Check field={field(c.key)} checked={chosen.includes(c.key)} onChange={(on) => onChange(toggled(chosen, c.key, on))}>{c.label}{c.why && <>: <span className="warn">{c.why}</span></>}</Check>
+      {chosen.includes(c.key) && (
+        <div className="as-gap" style={{ marginLeft: 24 }}>
+          {!c.reached && <p className="warn">It cannot be delivered. {c.detail ?? `${capital(c.why!)}.`}</p>}
+          {onWire && c.wires.map((w) => <Check key={`${wireKey(w)} ${w.bus}`} field={`${field(c.key)}-wire-${w.port}-${w.bus}`} checked={w.on} onChange={(on) => onWire(w, on)}>{w.text}</Check>)}
+        </div>
+      )}
+    </div>
+  );
+  const of = (place: Choice['place']) => choices.filter((c) => c.place === place);
+  const away = of('away');
   return (
     <fieldset aria-label={`Received by, ${title} from ${name}`}>
       <legend>Received by</legend>
-      {choices.length === far.length && <p className="muted">No LRU on its bus can read it.</p>}
-      <div className="as-picks">{choices.filter((c) => c.reached).map(box)}</div>
-      {far.length > 0 && <details open={far.some((c) => chosen.includes(c.key)) || undefined}><summary>LRUs that are not on its bus</summary><div className="as-picks">{far.map(box)}</div></details>}
+      {!choices.some((c) => c.reached) && <p className="muted">{!choices.length ? 'No LRU has a free input that accepts it.' : 'As it is wired, it reaches no LRU that can read it.'}</p>}
+      <div className="as-picks">{of('reached').map(box)}</div>
+      <div className="as-picks">{of('port').map(box)}</div>
+      {away.length > 0 && <details open={away.some((c) => chosen.includes(c.key)) || undefined}><summary>LRUs that are not on its bus</summary><div className="as-picks">{away.map(box)}</div></details>}
     </fieldset>
   );
 }

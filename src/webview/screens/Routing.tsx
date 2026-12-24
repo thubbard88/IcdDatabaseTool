@@ -16,6 +16,7 @@ import { evaluateRoute, explainIssue, type RouteEvaluation } from '../lib/interf
 import { cellKey, consequences, roleLabel, type RoleCellId } from '../lib/roleEdit';
 import { enterPanel, NARROW } from '../lib/panel';
 import { openTarget, type Inspected } from '../lib/routeTarget';
+import { arrivalAt } from '../lib/routeCause';
 import { byLink, cameBack, Go, select as selectRoute } from '../lib/router';
 import { rolesOf } from '../lib/lookup';
 import { busesOf, carrierBuses, deviceById, list, messageById, plural, realizationsOf, roleOf, routingIssues } from '../lib/routing';
@@ -385,7 +386,7 @@ export function Routing({ param, target }: ScreenProps) {
               empty={project.messages.length ? 'No messages match the filter.' : 'No messages yet.'} cell={cellOf} busesOf={(m) => list(busesOf(realizationsOf(project, m.id))) || 'no bus'} summary={familyCell} headline={headline} onFold={fold} onSelect={select} onPick={pick} onToggle={toggle} onEscape={escape}
             />
             {tooMany > 0 && <p className="callout warn" role="status" style={{ marginTop: 10 }}>That would select {tooMany} cells. At most {MOST_PICKED} can be changed at once, so nothing is selected. Narrow the matrix with the filters.</p>}
-            {asking?.step && <SourceBar key={cellKey(asking.cell)} step={asking.step} device={asking.cell.device} messageId={asking.cell.messageId} message={messageById(project, asking.cell.messageId)?.name ?? asking.cell.messageId} label={nameOf(asking.cell.messageId)} onInput={(input) => apply(asking.cell, asking.role, input)} onOwn={() => addOwn(asking.cell)} onCancel={() => back(asking.cell)} />}
+            {asking?.step && <SourceBar key={cellKey(asking.cell)} step={asking.step} device={asking.cell.device} messageId={asking.cell.messageId} message={messageById(project, asking.cell.messageId)?.name ?? asking.cell.messageId} label={nameOf(asking.cell.messageId)} whyNot={(i) => arrivalAt(project, asking.cell.messageId, asking.cell.device, i).why} onInput={(input) => apply(asking.cell, asking.role, input)} onOwn={() => addOwn(asking.cell)} onCancel={() => back(asking.cell)} />}
             {asking && !asking.step && <ConfirmRole project={project} name={nameOf(asking.cell.messageId)} cell={asking.cell} role={asking.role} onApply={() => apply(asking.cell, asking.role)} onCancel={() => back(asking.cell)} />}
             {picks.size > 0 && (
               <BulkRoles

@@ -123,7 +123,7 @@ describe('sources of the inputs', () => {
     type('CAN1, CAN', option('CAN1, CAN', 'CAN-B')); press('Continue');
     expect(screen.getByText('Required. It is an error until it has a source')).toBeTruthy();
     const source = 'Source of Configuration';
-    expect([...(screen.getByLabelText(source) as HTMLSelectElement).options].map((o) => o.textContent)).toEqual(['Not assigned', 'CFG-2.Aircraft_Configuration', 'CFG-1.Aircraft_Configuration (not on its bus)']);
+    expect([...(screen.getByLabelText(source) as HTMLSelectElement).options].map((o) => o.textContent)).toEqual(['Not assigned', 'CFG-2.Aircraft_Configuration, on CAN-B: can be delivered', 'CFG-1.Aircraft_Configuration, on CAN-A: not on a bus of ADC-R']);
     press('Continue to review');
     expect(screen.getByText('No source is assigned')).toBeTruthy();
     press('Back');
