@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { callerOf, handBack, isElsewhere, useDrafts, waitsFor, type AnyGuide, type Guide, type Made, type Session, type Start } from '../../lib/guided/session';
 import { lastStep, type Applied, type Problem, type StepState, type Verdict } from '../../lib/guided/steps';
-import { navigate } from '../../lib/router';
+import { navigate, type Target } from '../../lib/router';
 import { list } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { Page, Panel } from '../ui';
@@ -22,14 +22,19 @@ export function leave(guide: AnyGuide): void {
 
 const draftName = (g: AnyGuide) => { const s = g.current(); return s && (g.rules.nameOf(s.base, s.draft) as string | undefined); };
 
-/** The page of a workflow: its draft, or why it cannot be worked on. `first` is how it starts when it is opened by its address. */
-export function Guided<D, S extends number, H, X extends object>({ guide: own, first, done, children }: { guide: Guide<D, S, H, X>; first: Start<H>; done: ReactNode; children: ReactNode }) {
+/** The page of a workflow: its draft, or why it cannot be worked on. `first` is how it starts when it is opened by its address, and `target` what that address asks for. */
+export function Guided<D, S extends number, H, X extends object>({ guide: own, first, target, done, children }: { guide: Guide<D, S, H, X>; first: Start<H>; target?: Target; done: ReactNode; children: ReactNode }) {
   const guide = own as unknown as AnyGuide;
   const { project, opening, source } = useProject();
   const s = guide.use();
   const place = { opening, folder: source.folder };
   // Reached by its address, with no draft yet.
   useEffect(() => { if (!s) guide.open(project, { opening, folder: source.folder }, first); }, [s, guide, project, opening, source.folder]);
+  // Asked for from the Command Palette. What is not finished is gone on with; what is, or was never begun, makes room.
+  useEffect(() => {
+    if (target?.show === 'new' && s && !waitsFor(guide.rules.key) && (guide.isApplied(s, project) || (!guide.isModified(s) && guide.isStale(s, project, place)))) guide.open(project, place, first);
+    // Only when the link arrives, or what was added could never be seen to be there.
+  }, [target]);
   // The one it waits for can be given up.
   useDrafts();
   const waits = waitsFor(guide.rules.key);

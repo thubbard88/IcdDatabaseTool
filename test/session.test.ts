@@ -64,6 +64,34 @@ async function editing(folder = A) {
   return { h, session, base: revision };
 }
 
+describe('what is shown', () => {
+  it('is the working copy with its unsaved edits, then what was saved, and nothing once closed', async () => {
+    const h = host();
+    expect(h.shown).toBeUndefined();
+    await h.start(at(A));
+    const { session, revision } = last('project');
+    const before = h.shown!;
+    expect(before.at).toEqual(at(A));
+    expect(h.shown!.project).toBe(before.project);
+    const edited = labelled('A edited');
+    await h.receive({ type: 'draft', session, version: 1, base: revision, project: edited });
+    expect(h.shown!.project).toBe(edited);
+    await h.receive({ type: 'draft', session, version: 2, base: revision });
+    expect(h.shown!.project).toBe(before.project);
+    await h.closed();
+    expect(h.shown).toBeUndefined();
+  });
+
+  it('is the other project after a switch', async () => {
+    const h = host();
+    await h.start(at(A));
+    const a = h.shown!.project;
+    await h.switchTo(at(B));
+    expect(h.shown!.at).toEqual(at(B));
+    expect(h.shown!.project).not.toBe(a);
+  });
+});
+
 describe('saving', () => {
   it('confirms the exact version, and keeps a later edit unsaved', async () => {
     const { h, session, base } = await editing();

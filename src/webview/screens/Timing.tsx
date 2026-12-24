@@ -46,7 +46,9 @@ export function Timing({ param, target }: ScreenProps) {
 
 function TimingScreen({ param, target }: ScreenProps) {
   const { project } = useProject();
-  const [reporting, setReporting] = useState(false);
+  const [reporting, setReporting] = useState(target?.show === 'report');
+  // Asked for again after it was closed.
+  useEffect(() => { if (target?.show === 'report') setReporting(true); }, [target]);
   /** What is being tried in the lab, for the report to compare. */
   const [trial, setTrial] = useState<Trial>();
   const paths = pathsOf(project);
