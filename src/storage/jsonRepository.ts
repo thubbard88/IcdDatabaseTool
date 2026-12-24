@@ -163,10 +163,26 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     return { own: [...own], strays: strays.sort() };
   }
 
-  private async read(): Promise<{ files: FileSet | undefined; strays: string[] }> {
+  /**
+   * What tells one state of a file from another without reading it. The time of the last change (ctime) is set by the
+   * system, so a program that writes other text of the same length and sets the time of writing back is seen as well.
+   */
+  private async look(name: string): Promise<string> {
+    try {
+      const s = await fs.stat(this.at(name), { bigint: true });
+      return `${s.ino} ${s.size} ${s.mtimeNs} ${s.ctimeNs}`;
+    } catch (e) {
+      if (code(e) === 'ENOENT' || code(e) === 'ENOTDIR') return '';
+      throw new Error(`${name} could not be read: ${(e as Error).message}`);
+    }
+  }
+
+  /** `looks`: each file as it was before it was read. */
+  private async read(looks = new Map<string, string>()): Promise<{ files: FileSet | undefined; strays: string[] }> {
     const { own, strays } = await this.names();
     const texts = new Map<string, string>();
     await each(own, async (name) => {
+      looks.set(name, await this.look(name));
       const text = await this.text(name);
       if (text !== undefined) texts.set(name, text);
     });
@@ -308,9 +324,13 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         await this.checkWritable();
         warning = await this.withLock(() => this.recover());
       }
-      const { files, strays } = await this.read();
-      const { files: again } = await this.read();
-      if (sameFiles(files ?? {}, again ?? {}) && (await this.text(JOURNAL)) === undefined) return { files, strays, warning };
+      const looks = new Map<string, string>();
+      const { files, strays } = await this.read(looks);
+      // Reading them all once more says the same and takes ten times as long.
+      const { own } = await this.names();
+      let same = own.length === looks.size;
+      await each(own, async (name) => { if (same && (await this.look(name)) !== looks.get(name)) same = false; });
+      if (same && (await this.text(JOURNAL)) === undefined) return { files, strays, warning };
       await sleep(25);
     }
     throw new Error('The files keep changing. Try again when the other program has finished.');
