@@ -9,6 +9,9 @@ import { Go, INTERFACE_EDIT } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { ExportPackage } from '../library/ExportPackage';
 import { ImportPackage } from '../library/ImportPackage';
+import { upgradable } from '../../lib/upgradeLrus';
+import { beginUpgrade } from '../../lib/upgradeLrusSession';
+import { useProject } from '../../model/store';
 import { Panel } from '../ui';
 import { useArrival } from '../useArrival';
 import { InterfaceEditor, NEW_INTERFACE, SETTING_NAMES } from './InterfaceEditor';
@@ -99,6 +102,8 @@ function OneInterface({ view, owner, revision, onRevision, onGone }: {
   const heading = useArrival<HTMLHeadingElement>(undefined, true);
   const r = owner.revisions.find((x) => x.id === revision) ?? owner.revisions.at(-1)!;
   const waiting = waitingIn(design, r);
+  const { project, opening, source } = useProject();
+  const guided = upgradable(design).some((x) => x.revisions.some((y) => r.outputs.some((o) => o.definition === y.id) || r.inputs.some((i) => i.accepts.includes(y.id))));
   const go = (id: string) => { onRevision(id); setDoing(undefined); setSaid(''); };
   const leave = (then: () => void) => leaving(then, INTERFACE_EDIT);
   const select = (id: string) => leave(() => go(id));
@@ -106,7 +111,10 @@ function OneInterface({ view, owner, revision, onRevision, onGone }: {
   const others = (id: string) => installed(design, owner.revisions.map((x) => x.id)).filter((x) => x.interfaceRevision !== id).length;
   return (
     <section className="stack" aria-label={r.name}>
-      <h3 ref={heading} tabIndex={-1}>{r.name}</h3>
+      <div className="row">
+        <h3 ref={heading} tabIndex={-1}>{r.name}</h3>
+        {guided && <button type="button" className="btn" title="A new revision of a message, the interfaces and the LRUs, as one edit" onClick={() => leave(() => beginUpgrade(project, { opening, folder: source.folder }, { screen: 'devices', target: { interface: owner.id, revision: r.id } }, { interface: owner.id }))}>Upgrade step by step</button>}
+      </div>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       <Revisions
         view={view} owner={owner} selected={r.id} onSelect={select} onEdit={(id) => { if (doing?.what !== 'edit' || doing.id !== id) leave(() => { go(id); setDoing({ what: 'edit', id }); }); }} onGone={onGone}

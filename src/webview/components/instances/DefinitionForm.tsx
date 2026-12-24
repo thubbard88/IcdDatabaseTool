@@ -1,10 +1,8 @@
-import { useId, useMemo, useState, type FormEvent } from 'react';
-import { frameName } from '../../lib/frames';
-import { byPriority } from '../../lib/frameSettings';
-import { addressIsLabel, at, definitionEdit, definitionText, sampleOf, type DefinitionText, type FrameText } from '../../lib/instances/sharedEdit';
+import { Fragment, useId, useMemo, useState, type FormEvent } from 'react';
+import { fieldsOfEncoding } from '../../lib/instances/definitionFields';
+import { at, definitionEdit, definitionText, type DefinitionText } from '../../lib/instances/sharedEdit';
 import type { DefinitionRevision } from '../../lib/instances/types';
 import type { InstanceView } from '../../lib/instances/view';
-import { addressWords, payloadRule, valueOf } from '../../lib/protocols';
 import '../frame/frameSettings.css';
 import { SharedEdit } from './SharedEdit';
 import { useChanged, useUnapplied } from '../Unapplied';
@@ -37,24 +35,15 @@ export function DefinitionForm({ view, revision: r, installations: n, onDone, on
       <div className="frame-setting-row">{field('name', 'Name', typed.name, (name) => setTyped({ ...typed, name }), true)}</div>
       <label className="field"><span>Description</span><textarea rows={3} value={typed.description} onChange={(e) => setTyped({ ...typed, description: e.target.value })} /></label>
       {r.encodings.map((e, i) => {
-        const bus = sampleOf(d, e.id)?.bus;
+        const { title, bus, frames } = fieldsOfEncoding(d, e, i, typed.frames);
         return (
           <div key={e.id} className="stack" role="group" aria-label={e.name ?? `Encoding ${i + 1}`}>
-            <h4>{e.name ?? (bus ? `As sent on ${bus.protocol}` : `Encoding ${i + 1}`)} <span className="mono muted">{e.id}</span></h4>
-            {e.frames.map((f) => {
-              const t = typed.frames[f.id];
-              const name = frameName(bus, f);
-              const value = (key: keyof FrameText, label: string) => field(at(f.id, key), `${label}${name ? `, ${name}` : ''}`, t[key], (v) => setTyped({ ...typed, frames: { ...typed.frames, [f.id]: { ...t, [key]: v } } }));
-              return (
-                <div key={f.id} className="frame-setting-row">
-                  {value('address', addressWords(bus).title)}
-                  {value('rate', 'Rate (Hz)')}
-                  {bus && !valueOf(payloadRule(bus.protocol))?.fixed && value('payload', 'Payload, bytes')}
-                  {bus && byPriority(bus) && !addressIsLabel(bus) && (!t.address.trim() || t.priority !== '') && value('priority', 'Priority')}
-                  {bus && value('jitter', 'Jitter, ms')}
-                </div>
-              );
-            })}
+            <h4>{title} <span className="mono muted">{e.id}</span></h4>
+            {frames.map(({ id, fields }) => (
+              <div key={id} className="frame-setting-row">
+                {fields.map(([key, label]) => <Fragment key={key}>{field(at(id, key), label, typed.frames[id][key], (v) => setTyped({ ...typed, frames: { ...typed.frames, [id]: { ...typed.frames[id], [key]: v } } }))}</Fragment>)}
+              </div>
+            ))}
             {!bus && <p className="muted">No LRU sends it this way yet. Its size and jitter can be set once one does.</p>}
           </div>
         );

@@ -74,7 +74,16 @@ If something else still needs the LRU, such as a discrete link to another LRU, n
 
 ## Change the message for all
 
-In the example, `AirData_Status` 1.2 is released, so it cannot be edited. While a definition is still *working*, step 2 is enough.
+In the example, `AirData_Status` 1.2 is released, so it cannot be edited. While a definition is still *working*, step 2 of the way by hand is enough.
+
+**Upgrade step by step** does all of it as one edit. It is on the page of the message, and on **Devices** at an interface that sends or receives it.
+
+1. Say what changes: a new revision with other values, or a revision that is there already. Signals and layout are changed on **Messages**. **Change signals or layout on Messages** goes there, and **Back to the draft** comes back.
+2. Look over the interfaces. A new revision of each is proposed, or a working one that is there. If LRUs have that one already, they change too, and the step names them.
+3. Tick the LRUs that move. If a receiver is not ticked and could not read what it gets, it is named.
+4. Look over the changes, bus loads and findings, and press **Apply to working copy**. One Undo takes all of it back. Nothing is released.
+
+LRUs without an interface are not part of it. The same by hand:
 
 1. On **Messages**, open `AirData_Status`. At revision 1.2 press **New revision**, and call it 1.3. Nothing uses it yet, and **Next steps** on the same page lists what is left, with links. A step goes from the list once it is done.
 2. At 1.3 press **Edit**, make the change, such as 100 Hz instead of 50 Hz, press **Preview the change**, and then **Change**. The preview says how many installations, transmissions and subscriptions it reaches, what it does to the load of each bus, and which findings of Checks come or go. Here it reaches none, as nobody sends 1.3 yet.
@@ -83,7 +92,7 @@ In the example, `AirData_Status` 1.2 is released, so it cannot be edited. While 
 5. Move the receivers first: at the new revision of FCC-700 air data press **Upgrade LRUs**. FCC-1 to FCC-4 are ticked already, so press **Upgrade 4 LRUs**. Then do the same for the ADCs. In this order every receiver can read what it gets at every step. If you begin with the ADCs, the review warns you and names the receivers that do not accept 1.3 yet. Before you apply it, you see what changes at each LRU, and which findings of Checks are open after it.
 6. Look at **Checks**. That the message is now "Sent faster than required" is a note. When all is well, press **Release** at the new revisions of the interfaces. That releases the message definitions they use as well.
 
-You can also begin with the edit. Change a signal, the layout or a rate where you always do. If the definition is released, nothing is changed, and **Make revision 1.3 with this change** puts the edit into a new revision. This is also the way to change signals and layout, which the form in step 2 does not have.
+You can also begin with the edit. Change a signal, the layout or a rate where you always do. If the definition is released, nothing is changed, and **Make revision 1.3 with this change** puts the edit into a new revision. If 1.3 is in work by then, **Change 1.3, which is in work** comes first and changes nothing else in it. A new revision beside it would be made from 1.2, without what is new in 1.3. This is also the way to change signals and layout, which the form in step 2 does not have.
 
 What an upgrade keeps: wiring, CAN IDs that are set for one LRU, who reads whom, and all IDs.
 
