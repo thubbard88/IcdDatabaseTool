@@ -219,7 +219,7 @@ export function ontoStored(own: FileSet, stored: FileSet | undefined, extras: Ex
       }
       if (name === PEOPLE_FILE) {
         // Places without a mark are no reason to write. What a Git merge left in the file is read, but not kept.
-        if (!Object.keys(value as Obj).length || (equal(value, now) && isJson(old))) return [name, old];
+        if (equal(value, now) && (!Object.keys(value as Obj).length || isJson(old))) return [name, old];
       } else if (!own && fixedAs(name, old, layout) ? equal(content(value), content(now)) : equal(value, now)) return [name, old];
     }
     return [name, has ? write(value) : text];

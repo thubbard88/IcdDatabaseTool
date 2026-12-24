@@ -233,6 +233,14 @@ export function carriedOver<T extends object>(held: T[], from: readonly T[], to:
   return next.length === held.length && next.every((x, i) => x === held[i]) ? held : next;
 }
 
+/** The project on screen with another design, as an edit of the records gives it. What did not change stays the same object. */
+export function withDesign(p: Project, design: InstanceDesign): Project {
+  const rest = Object.fromEntries(Object.entries(keptToShow(p)).filter(([k]) => !(INSTANCE_KEYS as readonly string[]).includes(k)));
+  const next = named(opened({ ...rest, ...design } as StoredProject));
+  // The rest is as it was, so what is remembered for it still counts.
+  return { ...next, committed: p.committed, history: p.history, baselines: p.baselines };
+}
+
 // ---------------------------------------------------------------------------
 // The step from the form before
 

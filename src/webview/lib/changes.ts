@@ -1,6 +1,5 @@
 import { FORM, named, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from '../../storage/names';
-import { designOfStored, designRead, INSTANCE_KEYS, isKept, keptToShow, keptDesign, namesFor, opened, readDesign, type AnyDesign } from '../../storage/records';
-import type { StoredProject } from '../../storage/storedProject';
+import { designOfStored, designRead, INSTANCE_KEYS, isKept, keptDesign, keptToShow, namesFor, readDesign, withDesign, type AnyDesign } from '../../storage/records';
 import { referenceProblems } from '../../storage/validate';
 import type { Design, Project, Revision } from '../model/types';
 import { designSum, findRevision, heads, newIdentity, nextRevision, rewindTo } from './commits';
@@ -273,8 +272,7 @@ export function commitChanges(p: Project, ids: string[], info: CommitInfo): Proj
 /** Puts the selected values back to what was last committed. */
 export function discardChanges(p: Project, ids: string[]): Project {
   const design = outcome(p, new Set(ids), 'discard');
-  const rest = Object.fromEntries(Object.entries(keptToShow(p)).filter(([k]) => !isKnown(k)));
-  return keepRemoved(p, named(opened({ ...rest, ...design } as StoredProject)));
+  return keepRemoved(p, withDesign(p, design));
 }
 
 /**

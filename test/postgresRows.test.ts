@@ -55,5 +55,5 @@ it('finds text that the database cannot hold, and only that', () => {
 
 it('does not change a form of the tables that databases already have', () => {
   // When this fails, put the step back as it was, and add another one after it.
-  expect(STEPS.map((s) => createHash('sha256').update(s).digest('hex').slice(0, 16))).toEqual(['d5db80bf2f3a179b', '23e766b1b403ecba']);
+  expect(STEPS.map((s) => createHash('sha256').update(s).digest('hex').slice(0, 16))).toEqual(['d5db80bf2f3a179b', '23e766b1b403ecba', 'f8d226864e243aea']);
 });

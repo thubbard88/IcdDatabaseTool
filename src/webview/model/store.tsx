@@ -53,6 +53,8 @@ interface Store {
   /** Changes each time a data folder is opened. Anything held outside the project belongs to one session. */
   session: number;
   update: (change: (p: Project) => Project) => void;
+  /** The working copy at this moment, also between an edit and the next drawing. */
+  current: () => Project;
   /** True when the working copy differs from what is saved. */
   dirty: boolean;
   /** Number of edits that Undo can step back through. */
@@ -302,6 +304,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     put({ ...s, working, past, version: s.version + 1 });
   }, [put]);
 
+  const current = useCallback(() => now.current!.working, []);
+
   const undo = useCallback(() => {
     lastTyped.current = null;
     const s = now.current;
@@ -360,11 +364,11 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
 
   const store = useMemo<Store | null>(
     () => (state ? {
-      project: state.working, saved: state.saved, source, session: state.session, update, undo, save, setName, discard, chooseFolder, notice, resolve, review, setReview, opening, analyst,
+      project: state.working, saved: state.saved, source, session: state.session, update, current, undo, save, setName, discard, chooseFolder, notice, resolve, review, setReview, opening, analyst,
       dirty: state.working !== state.saved, edits: state.past.length, saving: !!state.saving, failed: state.failed,
       conflicts: state.conflict ? mergeProjects(state.saved, state.working, state.conflict.disk).conflicts : [], blocked: !!state.conflict,
     } : null),
-    [state, source, update, undo, save, setName, discard, chooseFolder, notice, resolve, review, opening, analyst],
+    [state, source, update, current, undo, save, setName, discard, chooseFolder, notice, resolve, review, opening, analyst],
   );
 
   if (!store) {
