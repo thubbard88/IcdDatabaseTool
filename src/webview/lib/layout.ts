@@ -94,6 +94,33 @@ export function position(layout: Layout, f: { start: number; len: number }): str
   return a === b ? `${layout.unit} ${a}` : `${layout.unit}s ${a}–${b}`;
 }
 
+/** One row is one byte, so its columns count from the start of the byte and not of the frame. */
+const perByte = (layout: Layout) => layout.unit === 'bit' && layout.perRow === 8;
+
+/** Bits of the frame in one row, in the order they are drawn: "55–48". Undefined where the name of the row says it already. */
+export function rowBits(layout: Layout, row: number, reversed = layout.reversed): string | undefined {
+  if (!perByte(layout)) return undefined;
+  const first = row * 8 + layout.origin;
+  const last = Math.min(first + 7, layout.total - 1 + layout.origin);
+  return reversed ? `${last}–${first}` : `${first}–${last}`;
+}
+
+/** "Bit 52 is bit 4 of byte 6": ties a position to the numbers on the drawing. Undefined where they are the same numbers. */
+export function countedAs(layout: Layout, f: { start: number; len: number }): string | undefined {
+  if (!perByte(layout)) return undefined;
+  const at = (n: number) => `bit ${(n % 8) + layout.origin} of byte ${Math.floor(n / 8)}`;
+  const text = position(layout, f);
+  const end = f.start + f.len - 1;
+  return `${text[0].toUpperCase()}${text.slice(1)} ${f.len === 1 ? `is ${at(f.start)}` : `run from ${at(f.start)} to ${at(end)}`}`;
+}
+
+/** Rows worth drawing of a long frame: its first and last, and those at each end of the field with their neighbours. */
+export function rowsAround(layout: Layout, f: { start: number; len: number }): number[] {
+  const last = Math.ceil(layout.total / layout.perRow) - 1;
+  const [from, to] = [f.start, f.start + f.len - 1].map((n) => Math.floor(n / layout.perRow));
+  return [...new Set([0, from - 1, from, from + 1, to - 1, to, to + 1, last])].filter((r) => r >= 0 && r <= last).sort((a, b) => a - b);
+}
+
 export interface Usage {
   /** Units with at least one field on them, each counted once. */
   assigned: number;

@@ -17,17 +17,19 @@
 
 /* Padding leaves room for the outlines, which a scrolling box would cut off. */
 .frame-scroll { padding: 5px; margin: -5px; }
-.frame-map { min-width: 400px; display: flex; flex-direction: column; gap: 5px; }
+.frame-map { min-width: 440px; display: flex; flex-direction: column; gap: 5px; }
 .frame-map.wide { min-width: 620px; }
 .frame-row { display: flex; align-items: center; gap: 8px; }
 .frame-label { flex: 0 0 84px; position: relative; }
-.frame-map.bytes .frame-label { flex-basis: 28px; }
+.frame-map.bytes .frame-label { flex-basis: 76px; white-space: nowrap; }
+.frame-label b { display: inline-block; min-width: 2ch; color: var(--text); font-weight: 600; }
+.frame-gap { padding: 2px 0; border-block: 1px dashed var(--line-strong); text-align: center; font-size: 12px; }
 .frame-cells { position: relative; flex: 1; min-width: 0; display: flex; height: 36px; }
 .frame-columns { height: 16px; font-size: 11px; }
 .frame-columns > span { flex: 1 1 0; text-align: center; }
 .frame-seg { position: relative; min-width: 0; padding: 0 2px; border: 1px solid var(--ground); border-radius: 0; color: var(--on-accent); display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; font-size: 11px; font-weight: 500; }
 .frame-seg-text { overflow: hidden; text-overflow: ellipsis; }
-.frame-seg[aria-pressed='true'] { z-index: 2; box-shadow: 0 0 0 2px var(--text), inset 0 0 0 2px var(--on-accent); font-weight: 700; }
+.frame-seg[aria-pressed='true'], .frame-seg.on { z-index: 2; box-shadow: 0 0 0 2px var(--text), inset 0 0 0 2px var(--on-accent); font-weight: 700; }
 .frame-seg:focus-visible { z-index: 3; outline: 2px solid var(--accent); outline-offset: 3px; }
 /* Along the bottom edge only, so that no line runs through a name. */
 .frame-ticks { position: absolute; inset: auto 0 1px; height: 8px; z-index: 2; pointer-events: none; background-image: linear-gradient(to right, transparent calc(100% - 1px), color-mix(in srgb, var(--on-accent) 35%, transparent) calc(100% - 1px)), linear-gradient(to right, transparent calc(100% - 2px), var(--ground) calc(100% - 2px)); }
@@ -60,11 +62,18 @@
 .frame-values { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .frame-missing { display: flex; flex-direction: column; gap: 8px; }
 
+/* One signal's place in its frame, on the signal page. */
+.frame-place { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.frame-place summary { cursor: pointer; font-weight: 500; }
+.frame-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px; margin: 8px 0 0; padding: 0; list-style: none; }
+.frame-places li { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.frame-places .frame-swatch { align-self: center; }
+
 .vscode-high-contrast .frame-seg, .vscode-high-contrast-light .frame-seg { border-color: var(--text); }
 @media (forced-colors: active) {
   /* Keep the field colours and patterns, and use real outlines: shadows are not drawn here. */
   .frame-seg, .frame-swatch { forced-color-adjust: none; border-color: CanvasText; }
-  .frame-seg[aria-pressed='true'] { outline: 3px solid Highlight; }
+  .frame-seg[aria-pressed='true'], .frame-seg.on { outline: 3px solid Highlight; }
   .frame-seg:focus-visible { outline: 3px dashed CanvasText; }
   .frame-table .t tr.selected > * { border-block: 2px solid Highlight; }
 }

@@ -9,6 +9,7 @@ The rest of the program asks the registry and never compares a protocol with a n
 1. Write one file with a `CompleteEntry`. The compiler lists what is missing.
 2. Add it to the list in `index.ts`.
 3. Describe its settings in `docs/data-format.md`.
+4. Give each setting another value in `OTHER` in `test/hints.test.tsx`. The test then compares what its "?" says it changes with what it does change.
 
 Nothing else is needed. `test/protocolsEverywhere.test.tsx` does this with a made-up protocol, and takes it through every screen, a save, Checks and the generated header.
 
@@ -34,7 +35,7 @@ In an entry, a key that is left out is `unassessed`; a key set to `undefined` is
 |---|---|---|
 | `screen` | Where its links are edited | `screenOf` |
 | `carries` | Frames, channels or levels | `carriesFrames`, `carriesChannels`, `carriesLevels` |
-| `defaults` | Name prefix, bit rate, load limit, colours, which setting is the speed, and the settings: first text, how each is read, and what to enter when it cannot be | `defaultsOf`, `settingProblem`, `withSetting` |
+| `defaults` | Name prefix, bit rate, load limit, colours, which setting is the speed, and the settings: first text, what each means and changes, how it is read, and what to enter when it cannot be | `defaultsOf`, `settingHelp`, `settingProblem`, `withSetting` |
 | `kind` | The line next to the bus name | `kindText` |
 | `conflict` | Why settings that can each be read still cannot be calculated with | `notAssessed`, which also covers unread and missing settings |
 | `address` | Noun, heading, example, what is allowed, how it is stored, when two collide, the integer in the header | `addressWords`, `frameId`, `addressProblem`, `addressChange`, `addressesClash`, `addressCode` |

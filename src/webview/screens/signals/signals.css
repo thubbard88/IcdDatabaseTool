@@ -17,11 +17,6 @@
 .sig-node .label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .sig-arrow { align-self: center; color: var(--muted); }
 .sig-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 28px; }
-.sig-strip { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; }
-.sig-strip-row { display: flex; height: 18px; border-radius: 2px; overflow: hidden; }
-.sig-strip-row > span { display: block; background: var(--spare); border-right: 1px solid var(--ground); }
-.sig-strip-row > span.other { background: #4a4f5a; }
-.sig-strip-row > span.none { background: transparent; border: 0; }
 
 /* End-to-end completeness */
 .sig-marks { display: inline-flex; flex-wrap: wrap; gap: 3px; }

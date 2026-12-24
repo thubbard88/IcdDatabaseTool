@@ -11,6 +11,10 @@
 - The last step of New signal no longer lists something as newly not judged when it was not judged before either.
 - A signal being added is kept when the workbench is closed or the window reloaded, and checked again when it is opened.
 - Analog I/O: signals carried as a voltage or a current. Scaling, converters, an error budget, end-to-end delay, filters and wiring faults are worked out from what each end states, and what is not stated is said to be missing. Analog paths are in Timing, Checks, Requirements, Code and the latency report. **Earlier versions do not open a folder that holds an analog link.**
+- A "?" button explains Draft, every bus setting and other terms where they are used: what each one means, and what it changes or that it is only recorded.
+- The drawing of a frame on the signal page has byte numbers, bit numbers and field names, the same as on Messages. Long frames show the rows around the signal first.
+- Suggest names says what it filled, follows names that were just typed, and names the variables of a DCU `dcu_`, not `dc_`.
+- On Buses, the load limit is written under its mark on the load bar.
 - Topology shows what Routing asks for and no wiring delivers yet, as dashed lines with their messages listed below, and lists what each device publishes and subscribes to. Routing and Topology link to each other. Setting a role still wires nothing.
 - The Topology drawing shrinks to fit, and says so when there is more to scroll to.
 - Bus loading names every publisher of a message. It named only the first device, which hid the others.

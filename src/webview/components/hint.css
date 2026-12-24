@@ -1,0 +1,9 @@
+/* A "?" button and the explanation it opens. */
+.hint { display: inline-flex; vertical-align: middle; }
+/* The button is larger than the circle, so that it is easy to hit without making its row taller. */
+.hint-button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -4px 0; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--muted); }
+.hint-button > span { width: 16px; height: 16px; border: 1px solid currentColor; border-radius: 8px; font-size: 11px; font-weight: 600; line-height: 14px; text-align: center; }
+.hint-button:hover, .hint-button[aria-expanded='true'] { color: var(--accent); }
+.hint-text { position: fixed; z-index: 30; display: flex; flex-direction: column; gap: 8px; width: max-content; max-width: min(360px, calc(100vw - 24px)); padding: 10px 12px; border: 1px solid var(--accent); border-radius: 6px; background: var(--ground); color: var(--text); font-family: var(--font); font-size: 13px; font-weight: 400; line-height: 1.5; letter-spacing: normal; text-align: left; text-transform: none; white-space: normal; }
+.hint-text[hidden] { display: none; }
+.with-hint { display: inline-flex; align-items: center; gap: 2px; }

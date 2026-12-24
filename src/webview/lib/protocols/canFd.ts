@@ -1,4 +1,5 @@
 import { can, canAddress, extendedFrame, identifierLength, idText, idUnread, namesFd } from './can';
+import { identifierHelp, limitHelp, LOAD, recorded, samplePointHelp, terminationHelp } from './help';
 import { bitLayout, rateText, sizeText, speed, take } from './read';
 import { known, unassessed, type BusView, type CompleteEntry, type Reader } from './types';
 
@@ -58,14 +59,32 @@ export const canFd: CompleteEntry = {
   defaults: {
     prefix: 'CANFD-', bitRate: 500_000, loadLimitPct: 50, color: '#8fd6e8', fill: '#1f3a42', rateLabel: 'Bit rate',
     settings: [
-      { label: 'Bit rate', initial: '500 kbit/s', reader: speed('Enter a speed, for example 500 kbit/s.') },
-      { label: 'Data bit rate', initial: '2 Mbit/s', reader: dataRate },
-      { label: 'Identifier length', initial: '11-bit', reader: identifierLength },
-      { label: 'Frame format', initial: 'ISO 11898-1', reader: format },
-      { label: 'Sample point', initial: '80%' },
-      { label: 'Data sample point', initial: '80%' },
-      { label: 'Termination', initial: '120 Ω, both ends' },
-      { label: 'Load limit', initial: '50%' },
+      { label: 'Bit rate', initial: '500 kbit/s', reader: speed('Enter a speed, for example 500 kbit/s.'),
+        help: {
+          text: 'The speed of the start and end of every frame, where the devices decide who sends next.',
+          affects: LOAD,
+          changes: 'Load and transmission time, together with the data bit rate. Checks compare it with the rates each connected port supports.',
+        },
+      },
+      { label: 'Data bit rate', initial: '2 Mbit/s', reader: dataRate,
+        help: {
+          text: 'The faster speed of the middle of every frame, which holds the data.',
+          affects: LOAD,
+          changes: 'Load and transmission time. Every frame is taken to switch to it. If it is below the bit rate or cannot be read, load and timing are not assessed.',
+        },
+      },
+      { label: 'Identifier length', initial: '11-bit', reader: identifierLength, help: identifierHelp },
+      { label: 'Frame format', initial: 'ISO 11898-1', reader: format,
+        help: {
+          text: 'Which form of CAN FD the frames have. ISO 11898-1 is the standard one. The form before it has a different checksum.',
+          affects: LOAD,
+          changes: 'Load and timing are worked out for ISO 11898-1 only. With any other they are not assessed.',
+        },
+      },
+      { label: 'Sample point', initial: '80%', help: samplePointHelp },
+      { label: 'Data sample point', initial: '80%', help: recorded('The same as the sample point, for the bits sent at the data bit rate.') },
+      { label: 'Termination', initial: '120 Ω, both ends', help: terminationHelp },
+      { label: 'Load limit', initial: '50%', help: limitHelp },
     ],
   },
   kind: (bus) => {

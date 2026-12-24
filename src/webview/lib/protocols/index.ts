@@ -10,7 +10,7 @@ import { parsePercent } from './read';
 import { rs422 } from './rs422';
 import {
   known, none, unassessed, type AddressRule, type Answer, type BusView, type CompleteEntry, type Defaults, type DelayRule, type Drawing, type FrameId, type FrameView, type Load,
-  type LoadText, type PackingRule, type PayloadRule, type PortRule, type ProtocolEntry, type Rules, type WirePart,
+  type LoadText, type PackingRule, type PayloadRule, type PortRule, type ProtocolEntry, type Rules, type SettingHelp, type WirePart,
 } from './types';
 
 export * from './types';
@@ -72,6 +72,10 @@ export const carriesLevels = (bus: Pick<Bus, 'protocol'>) => carried(bus.protoco
 export const kindText = (bus: Pick<BusView, 'protocol' | 'settings' | 'bitRate'>): string => valueOf(rule(bus.protocol, 'kind'))?.(bus) ?? bus.protocol;
 
 const settingsOf = (protocol: string) => valueOf(defaultsOf(protocol))?.settings ?? [];
+
+/** What a setting means and changes. Undefined for one that came with the data and that the protocol does not define. */
+export const settingHelp = (protocol: string, label: string): SettingHelp | undefined =>
+  [...settingsOf(protocol), ...(valueOf(defaultsOf(protocol))?.alsoKept ?? [])].find((s) => s.label === label)?.help;
 
 /** Why a setting's text is not usable, or undefined when it is, or is only kept as text. */
 export function settingProblem(bus: BusView, label: string, text: string): string | undefined {
