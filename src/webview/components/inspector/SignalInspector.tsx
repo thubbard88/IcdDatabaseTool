@@ -12,7 +12,7 @@ import { signalRequirements } from '../../lib/requirements';
 import { Go } from '../../lib/router';
 import { selectSignal } from '../../lib/selection';
 import { busByName, busScreen, list, plural, signalById } from '../../lib/routing';
-import { definitionKey, messageText, messageTexts } from '../../lib/sources';
+import { definitionKey, messageText, messageTexts, realizationText } from '../../lib/sources';
 import { carriedBy, chosenPlace, pathTo, reachOf, type Carried, type Chosen, type Reach } from '../../lib/signalPlaces';
 import { missingParts } from '../../lib/targets';
 import { useProject } from '../../model/store';
@@ -156,7 +156,7 @@ function Places({ signal: s, carried, chosen }: { signal: Signal; carried: Carri
                 </button>
               );
             })}
-            {c.without.map((r) => <p key={r.id} className="warn">{r.id} on {r.bus}: no frame carries this signal.</p>)}
+            {c.without.map((r) => <p key={r.id} className="warn">{realizationText(p, r)}: no frame carries this signal.</p>)}
             {!c.places.length && !c.without.length && <p className="warn">Not on a bus.</p>}
           </li>
         ))}

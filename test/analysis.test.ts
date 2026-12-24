@@ -80,7 +80,7 @@ describe('frames through Apply and reload (#4)', () => {
     const last = q.realizations.find((r) => r.id === 'ICD-PHY-0302')!.frames.at(-1)!;
     const fields = last.layout!.fields.filter((f) => f.signalId);
     fields[1].start = fields[0].start;
-    expect(runChecks(q).findings.some((f) => f.item === 'ICD-PHY-0302 on A429-TX3' && /^Label 270: .* overlap/.test(f.text))).toBe(true);
+    expect(runChecks(q).findings.some((f) => f.record === 'ICD-PHY-0302' && /^Label 270: .* overlap/.test(f.text))).toBe(true);
   });
   it('moves an older layout to the frame it describes and guesses nothing else', () => {
     const files = format3(p);
@@ -145,7 +145,7 @@ describe('rates (#6)', () => {
   it('catches a slow frame with no specified delay and no layout', () => {
     const found = about(at(1), 'Error');
     expect(found).toHaveLength(3);
-    expect(found[0].text).toBe('Sent at 1 Hz in ICD-PHY-0303, slower than the 100 Hz it needs.');
+    expect(found[0].text).toBe('Sent at 1 Hz in AirData_Rates on CAN-A, slower than the 100 Hz it needs.');
     expect(rateNote(at(1), at(1).realizations.find((r) => r.id === 'ICD-PHY-0303')!)!.ok).toBe(false);
   });
   it('equal is fine, faster is information', () => {
@@ -177,7 +177,7 @@ describe('payload and bounds (#7)', () => {
   it('refuses nine bytes on Classic CAN, naming the frame', () => {
     const p = sampleProject();
     p.realizations.find((r) => r.id === 'ICD-PHY-0303')!.frames[0].payloadBytes = 9;
-    expect(runChecks(p).findings.find((x) => x.item === 'ICD-PHY-0303 on CAN-A' && x.level === 'Error')!.text).toMatch(/9 bytes, but Classic CAN carries at most 8/);
+    expect(runChecks(p).findings.find((x) => x.item === 'AirData_Rates on CAN-A' && x.level === 'Error')!.text).toMatch(/9 bytes, but Classic CAN carries at most 8/);
     expect(boundsProblems(can, f({ payloadBytes: 8 }))).toEqual([]);
     const fd = migrateCanFd({ ...can, settings: can.settings.map(([k, v]) => [k, k === 'Variant' ? 'CAN FD' : v]) as Bus['settings'] });
     expect(boundsProblems(fd, f({ payloadBytes: 12 }))).toEqual([]);

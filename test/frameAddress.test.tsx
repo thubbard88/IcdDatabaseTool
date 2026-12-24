@@ -53,7 +53,7 @@ describe('an ARINC 429 label typed in the ID box', () => {
     type(box, typed);
     expect(frameOf(project)).toMatchObject({ label: '206', address: '0206' });
     expect(box.value).toBe('0206');
-    expect(addressFindings(project).map((f) => f.text)).toEqual(['Label 206: 0206 is already used by ICD-PHY-0302 on this bus.']);
+    expect(addressFindings(project).map((f) => f.text)).toEqual(['Label 206: 0206 is already used by AirData_Status on A429-TX3.']);
   });
 
   it('shows the same label in the title, the summary and the header', () => {
@@ -179,7 +179,7 @@ describe('IDs on other buses', () => {
     expect(headerOf(project, 'CAN-A').message).toMatchObject({ id: '206' });
     // The sample's 0x18F is 399.
     type(box, '399');
-    expect(addressFindings(project).map((f) => f.text)).toEqual(['399 is already used by ICD-PHY-0301 on this bus.']);
+    expect(addressFindings(project).map((f) => f.text)).toEqual(['399 is already used by AirData_Status on CAN-A.']);
     type(box, '0x800');
     expect(screen.getByRole('alert').textContent).toBe('Frame ID 0x800 is above the largest value, 0x7FF.');
   });

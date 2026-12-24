@@ -1,4 +1,4 @@
-import type { Message, Project, SoftwareMapping } from '../model/types';
+import type { Message, Project, Realization, SoftwareMapping } from '../model/types';
 import type { Records } from './instances/types';
 import { deviceById, mappingOf, messageById, messagesAt, roleOf } from './lookup';
 import { once } from './once';
@@ -64,6 +64,8 @@ export function sourceOf(p: Project, messageId: string): string | undefined {
 export const fromSource = (p: Project, messageId: string): string => { const x = sourceOf(p, messageId); return x === undefined ? '' : ` from ${x}`; };
 /** "AirData_Status from ADC-L", or the name alone. While nobody publishes it, its ID tells it apart. */
 export const messageText = (p: Project, m: Message): string => (isShared(p, m.id) && !publishersOf(p, m).length ? `${m.name} (${m.id})` : m.name + fromSource(p, m.id));
+/** "AirData_Status from ADC-L on CAN-A": what a realization is called wherever its ID alone would say nothing. */
+export const realizationText = (p: Project, r: Pick<Realization, 'messageId' | 'bus'>): string => { const m = messageById(p, r.messageId); return `${m ? messageText(p, m) : r.messageId} on ${r.bus}`; };
 /** One text for each definition: "AirData_Status from ADC-L, ADC-C and ADC-R". */
 export function messageTexts(p: Project, messages: Message[]): string[] {
   const together = new Map<string, Message[]>();

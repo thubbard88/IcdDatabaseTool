@@ -152,7 +152,7 @@ describe('the three views', () => {
 
   it('a finding looked at earlier does not take over a link that names another message', () => {
     open(sampleProject(), '#/checks');
-    press('AirData_Status on CAN-A');
+    fireEvent.click(screen.getAllByRole('button', { name: 'AirData_Status on CAN-A' })[0]);
     fireEvent.click(screen.getByRole('link', { name: 'Compare rates: [Calibrated Airspeed] to FCC-A' }));
     act(() => navigate('messages', 'ICD-MSG-0150'));
     tab('Checks');

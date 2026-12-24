@@ -44,7 +44,7 @@ const header = (p: Project) => {
   return renderTemplate(BUILTIN_TEMPLATES[0].text, { ...generateHeader(p, r.bus, 'c', 'values').context });
 };
 const line = (text: string, name: string) => text.split('\n').find((l) => l.includes(` ${name};`) && l.includes('/*'))!;
-const open = (p: Project) => runChecks(p).unassessed.filter((u) => /byte order|bit 0|bits are numbered/i.test(u.text) && u.item.startsWith(realization(p).id));
+const open = (p: Project) => runChecks(p).unassessed.filter((u) => /byte order|bit 0|bits are numbered/i.test(u.text) && u.record === realization(p).id);
 
 const field = (over: Partial<LayoutField>): LayoutField => ({ tag: 'ALT', name: '[Baro Altitude]', start: 0, len: 16, color: '', detail: '', signalId: ALT, code: { name: 'baro_altitude', value: 'float', raw: 'u16', offset: -2000 }, ...over });
 /** The Crew_Alerts frame with a layout written by hand. */
@@ -145,7 +145,7 @@ describe('a layout with no byte order', () => {
     const loaded = named(fromFiles(toFiles(p)));
     expect(loaded).toEqual(p);
     const found = runChecks(loaded).unassessed.filter((u) => /byte order/.test(u.text));
-    expect(found).toEqual([expect.objectContaining({ item: 'ICD-PHY-0301 on CAN-A', text: expect.stringContaining('[Calibrated Airspeed], [Baro Altitude], [Mach] and [Static Air Temp]') })]);
+    expect(found).toEqual([expect.objectContaining({ item: 'AirData_Status on CAN-A', record: 'ICD-PHY-0301', text: expect.stringContaining('[Calibrated Airspeed], [Baro Altitude], [Mach] and [Static Air Temp]') })]);
   });
 });
 

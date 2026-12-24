@@ -203,7 +203,7 @@ describe('frame layout: links in and out', () => {
     open({ realization: 'ICD-PHY-0999' });
     expect(screen.getByRole('alert').textContent).toMatch(/ICD-PHY-0999 is no longer/);
     expect(screen.queryByRole('group', { name: 'Payload map' })).toBeNull();
-    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'ICD-PHY-0302 on A429-TX3' }));
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'AirData_Status on A429-TX3 (ICD-PHY-0302)' }));
     expect(screen.getByText('Bits 32–1')).toBeTruthy();
   });
 

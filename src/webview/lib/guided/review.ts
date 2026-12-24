@@ -30,7 +30,7 @@ export interface Effect<S extends number> {
 /** A route keeps its subject when the reason it does not work changes, for example from not wired to not assigned. */
 export const routeSubject = (f: Finding) => (f.rule.startsWith('routing-') ? f.id.slice(f.rule.length + 1) : undefined);
 
-const gapOf = (u: Unassessed) => u.gap ?? `${u.item}|${u.text}`;
+const gapOf = (u: Unassessed) => u.gap ?? `${u.about ?? u.item}|${u.text}`;
 /**
  * What is not judged now, but was judged or absent before. One that was open already is not new because its text now lists or counts the
  * signal being added too, or gives another figure. It is when any other signal joins it.

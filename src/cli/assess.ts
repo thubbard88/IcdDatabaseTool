@@ -75,7 +75,7 @@ export function validate(v: Version): Result {
   };
   const findings = report.findings.map(say).sort((a, b) => LEVELS[a.level] - LEVELS[b.level] || byKey(a, b));
   const unassessed = report.unassessed.map((u) => ({
-    key: `${mark(`unassessed:${u.where}/${u.param ?? u.item}`)}/${checksum(mark(u.gap ?? u.text)).slice(0, 8)}`, item: u.item, text: u.text, screen: u.where,
+    key: `${mark(`unassessed:${u.where}/${u.param ?? u.about ?? u.item}`)}/${checksum(mark(u.gap ?? u.text)).slice(0, 8)}`, item: u.item, text: u.text, screen: u.where,
   })).sort(byKey);
   const paths = pathsOf(v).filter((x) => x.critical);
   const critical = classesOf(paths);

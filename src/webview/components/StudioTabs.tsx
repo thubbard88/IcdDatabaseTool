@@ -3,6 +3,7 @@ import type { ScreenId } from '../lib/checks';
 import { Go, type Target } from '../lib/router';
 import { realizationsOf } from '../lib/routing';
 import { screenLabel } from '../lib/dispositions';
+import { messageText, realizationText } from '../lib/sources';
 import { useProject } from '../model/store';
 import type { Message } from '../model/types';
 import './studioTabs.css';
@@ -58,7 +59,7 @@ export function StudioTabs({ active, message, at, onLeave }: { active: StudioTab
           );
         })}
       </nav>
-      <p className="secondary">{message.name}{on && <> <span className="mono muted">{on.id}</span> on {on.bus}</>}</p>
+      <p className="secondary">{on ? <>{realizationText(p, on)} <span className="mono muted">{on.id}</span></> : messageText(p, message)}</p>
       {untimed && active !== 'timing' && <p id="studio-why" className="muted">{untimed}</p>}
     </div>
   );

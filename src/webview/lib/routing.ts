@@ -139,8 +139,8 @@ export function routingIssues(p: Project, messages: readonly Message[] = p.messa
     if (pubs.length) {
       for (const r of real) {
         if (!busByName(p, r.bus)) continue;
-        if (!isSent(p, r)) add('no-sender', r.id, 'Warning', `${r.id} on ${r.bus} has no sender.`, `${r.id} puts it on ${r.bus}, where ${list(pubs)} cannot transmit.`, pubs);
-        else if (subs.length && !receiversOf(p, r).length) add('no-reach', r.id, 'Warning', `${r.id} on ${r.bus} reaches no subscriber.`, `${r.id} puts it on ${r.bus}, where no subscriber can receive it.`, pubs);
+        if (!isSent(p, r)) add('no-sender', r.id, 'Warning', `It has no sender on ${r.bus}.`, `${r.id} puts it on ${r.bus}, where ${list(pubs)} cannot transmit.`, pubs);
+        else if (subs.length && !receiversOf(p, r).length) add('no-reach', r.id, 'Warning', `It reaches no subscriber on ${r.bus}.`, `${r.id} puts it on ${r.bus}, where no subscriber can receive it.`, pubs);
       }
     }
   }

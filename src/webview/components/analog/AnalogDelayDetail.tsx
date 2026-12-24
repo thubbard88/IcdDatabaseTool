@@ -68,7 +68,7 @@ export function AnalogDelayDetail({ result: r, review }: { result: AnalogDelay; 
     <div>
       <AnalogTerms result={r} />
       {chain && <p className="secondary">{chain.text}</p>}
-      <p><Go to="analog" param={r.item.bus.name} target={{ ...review, ...channelTarget(r) }}>Open {r.channel.id} on Analog I/O</Go></p>
+      <p><Go to="analog" param={r.item.bus.name} target={{ ...review, ...channelTarget(r) }}>Open {r.item.signal?.name ?? r.channel.id} on Analog I/O</Go></p>
     </div>
   );
 }

@@ -109,7 +109,7 @@ function press(key: string) {
   if (fireEvent.keyDown(el, { key }) && key === 'Enter' && (el.tagName === 'A' || el.tagName === 'BUTTON')) fireEvent.click(el);
 }
 const said = () => screen.getAllByRole('status').map((x) => x.textContent).join(' ');
-const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
+const pressed = (name: string) => screen.getAllByRole('button', { name })[0].getAttribute('aria-pressed');
 const details = () => within(screen.getByRole('region', { name: 'Finding details' }));
 const list = () => document.querySelector<HTMLElement>('.review-list')!;
 const bar = () => screen.getByRole('region', { name: 'Review' });
@@ -189,7 +189,7 @@ describe('review queue', () => {
 
   it('says when only the case that was opened is fixed', () => {
     open();
-    fireEvent.click(screen.getByRole('button', { name: 'AirData_Status on A429-TX3' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'AirData_Status on A429-TX3' })[0]);
     fireEvent.click(screen.getByRole('link', { name: 'Compare rates: [Baro Altitude] to EICAS in label 203' }));
     change((p) => ({ ...p, signals: p.signals.map((s) => (s.id === 'ICD-SIG-0612' ? { ...s, endToEndMs: 500 } : s)) }));
     fireEvent.click(within(bar()).getByRole('button', { name: 'Back to Checks' }));
@@ -214,7 +214,7 @@ describe('review queue', () => {
     expect(said()).toMatch(/Resolved.*Nothing else is open in this list/);
     tabTo(/^Show all levels/);
     press('Enter');
-    expect(focused().textContent).toBe('ICD-PHY-0302 on A429-TX3');
+    expect(focused().textContent).toBe('AirData_Status on A429-TX3');
     tabTo('Whole project');
     press('Enter');
     expect(screen.getByRole('button', { name: 'RS422-M1' })).toBeTruthy();
