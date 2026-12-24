@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react';
+import { emptyProject } from '../model/empty';
 import type { Project } from '../model/types';
 import { messageIdOf, signalIdOf } from './addSignal';
 import { withProposals, type Draft } from './addSignalFrames';
-import { confirm, newDraft, rebase, type Confirmed, type StepId } from './addSignalReview';
+import { confirm, newDraft, rebase, reviewOf, STEPS, stepStates, type Confirmed, type StepId } from './addSignalReview';
 import type { SetupTarget } from './addSignalRoutes';
 import { navigate } from './router';
 import type { View } from './signalCatalogue';
@@ -101,3 +102,44 @@ export function recheckDraft(live: Project, at: Place): void {
 }
 
 export const markApplied = (project: Project) => { if (current) set({ ...current, applied: { project, signal: signalIdOf(current.draft) } }); };
+
+// ---------------------------------------------------------------------------
+// Kept while the workbench is closed
+
+type Kept = Pick<Session, 'folder' | 'draft' | 'initial' | 'step' | 'confirmed' | 'origin' | 'view'>;
+
+/** What has to be kept of a draft so that closing the workbench does not lose it. Undefined when there is nothing to lose. */
+export function keptText(s: Session | undefined, live: Project): string | undefined {
+  if (!s || !isModified(s) || isApplied(s, live)) return undefined;
+  const { folder, draft, initial, step, confirmed, origin, view } = s;
+  const kept: Kept = { folder, draft, initial, step, confirmed, origin, view };
+  return JSON.stringify(kept);
+}
+
+/**
+ * Opens a kept draft again. Nothing it was checked against is kept with it: it is checked against the project as it is
+ * now, or, when it was started in another folder, held back until that one is open. False when it cannot be read, for
+ * example because another version of the workbench wrote it.
+ */
+export function restoreDraft(text: string, live: Project, at: Place): boolean {
+  // Something was started since. It is never replaced unasked.
+  if (current && isModified(current)) return true;
+  try {
+    const kept = JSON.parse(text) as Kept;
+    const here = kept.folder === at.folder;
+    const base = here ? live : emptyProject();
+    const { draft, notes } = here ? rebase(live, kept.draft) : { draft: kept.draft, notes: [] };
+    const next: Session = {
+      ...(here ? at : { opening: {}, folder: kept.folder }), draft, initial: kept.initial, base, step: kept.step, confirmed: kept.confirmed, origin: kept.origin, view: kept.view,
+      notes: ['This draft was kept while the workbench was closed.', ...notes],
+    };
+    // Goes through every step, so that a draft the screens could not show fails here instead.
+    reviewOf(base, draft);
+    stepStates(base, draft, next.confirmed);
+    if (!isModified(next) || !next.origin.screen || !STEPS.some((x) => x.id === next.step)) return false;
+    set(next);
+    return true;
+  } catch {
+    return false;
+  }
+}

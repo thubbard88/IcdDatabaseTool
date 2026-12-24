@@ -349,3 +349,82 @@ describe('another data folder', () => {
     expect(now.edits).toBe(1);
   });
 });
+
+describe('closing the workbench', () => {
+  let posted: ToHost[];
+  const send = (m: ToWebview) => act(() => void window.dispatchEvent(new MessageEvent('message', { data: m })));
+  const drafts = () => posted.filter((m) => m.type === 'signalDraft');
+  /** A webview that has just started: nothing in memory is left from the one before. */
+  const start = async (p: Project, folder: string | undefined = '/a') => {
+    cleanup();
+    posted = [];
+    vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: (m: ToHost) => void posted.push(m) }));
+    vi.resetModules();
+    const { Shell: S } = await import('../src/webview/App');
+    const store = await import('../src/webview/model/store');
+    const router = await import('../src/webview/lib/router');
+    const Watch = () => { now = store.useProject(); return null; };
+    act(() => router.navigate('signals'));
+    render(<store.ProjectProvider><Watch /><S /></store.ProjectProvider>);
+    send({ type: 'project', reason: 'load', session: 1, folder, revision: 'r1', project: p, user: 'T' });
+  };
+  const lastText = () => { const m = drafts().at(-1)!; return m.type === 'signalDraft' ? m.text : undefined; };
+  const back = (text: string) => send({ type: 'signalDraft', session: 1, text });
+
+  it('keeps the draft at its step, checks it again, and it can be applied', async () => {
+    await start(hardware());
+    // Nothing is said while there is nothing to keep, or a draft kept from before would be cleared.
+    press('New signal');
+    expect(drafts()).toEqual([]);
+    press('Cancel draft');
+    toReview();
+    const text = lastText()!;
+    await start(hardware());
+    expect(drafts()).toEqual([]);
+    back(text);
+    expect(screen.getByText(/Adding a signal: \[Probe Heater Current\]\. The draft is kept, at step 5 of 5/)).toBeTruthy();
+    expect(now.dirty).toBe(false);
+    press('Back to the draft');
+    expect(title()).toBe('Review and apply');
+    expect(screen.getByText('This draft was kept while the workbench was closed.')).toBeTruthy();
+    press('Apply to working copy');
+    expect(now.edits).toBe(1);
+    // It is in the project now, whose unsaved edits are guarded themselves.
+    expect(lastText()).toBeUndefined();
+    act(() => now.undo());
+    expect(lastText()).toBeTruthy();
+  });
+  it('gives the draft another ID when its own was taken, and says so', async () => {
+    await start(hardware());
+    defineSignal();
+    const text = lastText()!;
+    const p = hardware();
+    const id = JSON.parse(text).draft.ids.signal as string;
+    const after = id.replace(/\d+$/, (n) => String(Number(n) + 1).padStart(4, '0'));
+    await start({ ...p, signals: [...p.signals, { id, name: '[Other]', type: 'bool' }] });
+    back(text);
+    press('Back to the draft');
+    expect(screen.getByText(new RegExp(`${id} was taken in the meantime\\. The signal is now ${after}`))).toBeTruthy();
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Probe Heater Current');
+  });
+  it('holds a draft of another folder back, and forgets one that is discarded', async () => {
+    await start(hardware());
+    defineSignal();
+    const text = lastText()!;
+    await start(hardware(), '/b');
+    back(text);
+    press('Back to the draft');
+    expect(screen.getByText(/was started in \/a\. It cannot be applied here/)).toBeTruthy();
+    expect(lastText()).toBeTruthy();
+    press('Discard the draft');
+    expect(lastText()).toBeUndefined();
+  });
+  it.each([['no JSON', '{"draft":'], ['another shape', '{"folder":"/a","draft":{"ids":{}},"step":1}']])('says when it cannot be read: %s', async (_what, text) => {
+    await start(hardware());
+    back(text);
+    expect(screen.getByRole('alert').textContent).toMatch(/could not be read, so it was not put back/);
+    expect(drafts()).toEqual([{ type: 'signalDraft' }]);
+    press('New signal');
+    expect(title()).toBe('Define the signal');
+  });
+});
