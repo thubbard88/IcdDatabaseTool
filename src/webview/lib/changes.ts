@@ -21,7 +21,7 @@ import { migrateCanFd } from './protocols/migrateCanFd';
  * them has the names: see `shownOf`.
  */
 
-export type Collection = keyof Design;
+export type Collection = Exclude<keyof Design, 'records'>;
 
 /** The changes to one record: a signal, a message's routing, one mapping. */
 export interface ChangedItem {

@@ -7,7 +7,7 @@ import { compareDesigns } from './changes';
 import type { Finding } from './checks';
 import { codegenBuses, generateHeader, headerFileName } from './codegen';
 import { deviceMessages, type DeviceMessage } from './coverage';
-import { editTransmission } from './designEdits';
+import { editTransmission, handOver } from './designEdits';
 import { deviceNameProblem, IDENTITY_FIELDS, POWER_FIELDS, setDevicePower, setDeviceText, type DeviceText, type PowerField } from './deviceEdit';
 import { readPins, sameType, wireProblem } from './guided/hardware';
 import { effectOf, type Effect } from './guided/review';
@@ -454,7 +454,7 @@ function asNewDevice(p: Project, old: Device, uid: string, name: string, title: 
   let code = name;
   if (p.requirementIds) code = freeCode(p, 'devices')(name);
   else for (let n = 2; codes.has(code); n++) code = `${name}-${n}`;
-  return keepRemoved(p, { ...q, devices: q.devices.map((x) => (x.uid === old.uid ? { ...x, uid, code, title: title || x.title } : x)), ...(p.dispositions ? { dispositions: p.dispositions } : {}) });
+  return keepRemoved(p, { ...handOver(q, old.uid!, uid), devices: q.devices.map((x) => (x.uid === old.uid ? { ...x, uid, code, title: title || x.title } : x)), ...(p.dispositions ? { dispositions: p.dispositions } : {}) });
 }
 
 /** The project with only the identity changed. What is measured against it shows the new hardware and not the new name. */

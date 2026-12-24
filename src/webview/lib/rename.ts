@@ -1,4 +1,5 @@
 import { named, stored, withId } from '../../storage/names';
+import { withFreshRecords } from '../../storage/records';
 import type { Bus, Device, Project } from '../model/types';
 import { kindLabel, type Collection } from './changes';
 import { diff, type Change } from './diff';
@@ -37,10 +38,13 @@ function apart(p: Project, kind: Renamable, id: string): Project {
   return devices === p.devices && buses === p.buses ? p : { ...p, devices, buses };
 }
 
+/** Without the records, which are by ID and whose names are in what is read. */
+const plain = ({ records: _records, ...p }: Project) => p;
+
 /** With the one name changed, in stored form. The code stays, so an older record without one is given its first name. */
 function changed(p: Project, kind: Renamable, id: string, to: string): Project {
   // Read afresh: a record from before there was such a device may still hold its name in plain text, and would lose it now.
-  const s = stored(structuredClone(apart(p, kind, id)));
+  const s = withFreshRecords(stored(structuredClone(apart(p, kind, id))));
   const change = <T extends Device | Bus>(x: T): T => (x.id === id ? { ...x, name: to, code: x.code ?? x.name } : x);
   return kind === 'devices' ? { ...s, devices: s.devices.map(change) } : { ...s, buses: s.buses.map(change) };
 }
@@ -60,7 +64,7 @@ export function renameProblem(p: Project, kind: Renamable, from: string, name: s
   if (same) return `A ${NOUN[kind]} named ${same} already exists.`;
   // Something may use the name already without there being such a record, and would then be taken to mean this one.
   const next = changed(p, kind, id, to);
-  const [caught] = diff(next, stored(structuredClone(named(next))));
+  const [caught] = diff(plain(next), plain(stored(structuredClone(named(next)))));
   return caught && `${place(p, caught)} already uses the name ${to} for something else. Change that first, or choose another name.`;
 }
 
