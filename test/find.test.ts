@@ -1,9 +1,11 @@
 import { ADD_BUS } from '../src/webview/lib/addBusSession';
 import { ADD_LRU } from '../src/webview/lib/addLruSession';
+import { REPLACE_LRU } from '../src/webview/lib/replaceLruSession';
 import { describe, expect, it } from 'vitest';
 import { Find, type Answers, type Desk, type Row, type Shown } from '../src/extension/find';
 import type { Place } from '../src/extension/objectIndex';
 import { stored } from '../src/storage/names';
+import { PREPARE_RELEASE } from '../src/webview/lib/prepareReleaseSession';
 import { rename } from '../src/webview/lib/rename';
 import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
@@ -129,6 +131,16 @@ describe('the task commands', () => {
     expect(dismissed.opened).toEqual([]);
   });
 
+  it('start the replacement of the device chosen, and say what hardware each has', async () => {
+    const t = desk(p, { choose: 'ADC-1' });
+    await t.find.replaceLru();
+    expect(t.opened).toEqual([{ screen: 'devices', param: REPLACE_LRU, target: { show: 'new', device: p.devices.find((d) => d.id === 'ADC-1')!.uid } }]);
+    expect(t.lists[0].rows.find((r) => r.label === 'ADC-1')!.description).toBe('no LRU type · 2 connections');
+    const none = desk(emptyProject(), { press: 'Open Devices' });
+    await none.find.replaceLru();
+    expect(none.opened).toEqual([{ screen: 'devices' }]);
+  });
+
   it('list the buses over their limit only, and do not call a bus fine whose load is not known', async () => {
     const tight = { ...p, buses: p.buses.map((b) => (b.name === 'CAN-A' ? { ...b, loadLimitPct: 0.01 } : b)) };
     const t = desk(tight, { choose: 'CAN-A' });
@@ -164,4 +176,10 @@ describe('the task commands', () => {
     await none.find.compareBaseline();
     expect(none.opened).toEqual([{ screen: 'baselines' }]);
   });
+});
+
+it('Prepare Release opens the guided release, at the address it has', () => {
+  const t = desk(p);
+  t.find.prepareRelease();
+  expect(t.opened).toEqual([{ screen: 'baselines', param: PREPARE_RELEASE, target: { show: 'new' } }]);
 });

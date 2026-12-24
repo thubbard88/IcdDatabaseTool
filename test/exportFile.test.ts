@@ -1,10 +1,10 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { exportFile, type SaveUi } from '../src/extension/exportFile';
+import { exportFile, type FolderUi, type SaveUi } from '../src/extension/exportFile';
 import { toBase64 } from '../src/webview/lib/saveFile';
 
 let folder: string;
@@ -38,5 +38,29 @@ describe('host export', () => {
     const short = await exportFile(message(new Uint8Array(3), { size: 4 }), ui({ choose: async () => { asked = true; return 'x'; } }));
     expect(short).toMatchObject({ outcome: 'failed', message: expect.stringContaining('3 of 4 bytes') });
     expect(asked).toBe(false);
+  });
+});
+
+describe('several files into one folder', () => {
+  const below = (): FolderUi => ({
+    read: async (path) => { try { return readFileSync(join(folder, path)); } catch { return undefined; } },
+    write: async (path, bytes) => { mkdirSync(dirname(join(folder, path)), { recursive: true }); await writeFile(join(folder, path), bytes); },
+  });
+  const never = ui({ choose: async () => { throw new Error('asked'); } });
+  const put = (name: string, bytes: Uint8Array, id = 3) => exportFile(message(bytes, { name, folder: id }), never, (x) => (x === 3 ? below() : undefined));
+
+  it('asks nothing, and says a file that is there already with the same content is saved', async () => {
+    const bytes = new Uint8Array([1, 2, 3]);
+    for (let i = 0; i < 2; i++) expect(await put('icd-release-2.4-r118/headers/icd_can_a.h', bytes)).toEqual({ type: 'exported', id: 7, outcome: 'saved' });
+    expect([...readFileSync(join(folder, 'icd-release-2.4-r118/headers/icd_can_a.h'))]).toEqual([1, 2, 3]);
+  });
+  it('never replaces a file with other content', async () => {
+    await put('a.csv', new Uint8Array([1]));
+    expect(await put('a.csv', new Uint8Array([2]))).toMatchObject({ outcome: 'failed', message: expect.stringContaining('not replaced') });
+    expect([...readFileSync(join(folder, 'a.csv'))]).toEqual([1]);
+  });
+  it('stays below the folder, and needs one that was chosen', async () => {
+    for (const name of ['../a.csv', '/a.csv', 'x/../../a.csv', 'x\\a.csv', '']) expect(await put(name, new Uint8Array(1))).toMatchObject({ outcome: 'failed' });
+    expect(await put('a.csv', new Uint8Array(1), 4)).toMatchObject({ outcome: 'failed', message: expect.stringContaining('Choose it again') });
   });
 });

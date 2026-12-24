@@ -5,7 +5,7 @@ import { findingsOf } from '../../lib/recordFindings';
 import { Go, select } from '../../lib/router';
 import { busScreen, carrierBuses, list, plural } from '../../lib/routing';
 import { methodChoice } from '../../lib/sampling';
-import { deviceOf } from '../../lib/selection';
+import { deviceOf } from '../../lib/lookup';
 import { useProject } from '../../model/store';
 import type { Device, Message } from '../../model/types';
 import { IdentityPanel, PowerPanel } from '../devices/DeviceFields';

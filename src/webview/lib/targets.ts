@@ -1,6 +1,7 @@
 import type { Project } from '../model/types';
 import type { ScreenId } from './checks';
 import { frameSignals, layoutSignals } from './frames';
+import { busOf, deviceOf } from './lookup';
 import type { Target } from './router';
 import { busByName, deviceById, messageById, roleOf, signalById } from './routing';
 
@@ -73,8 +74,8 @@ export function missingParts(p: Project, { screen, param, target: t = {} }: Plac
     }
   }
 
-  if (t.device && !deviceById(p, t.device)) gone('device', t.device);
-  if (t.bus && !busByName(p, t.bus)) gone('bus', t.bus);
+  if (t.device && !deviceOf(p, t.device)) gone('device', t.device);
+  if (t.bus && !busOf(p, t.bus)) gone('bus', t.bus);
 
   const message = about ?? messageById(p, (realization ?? home)?.messageId ?? t.message ?? '');
   for (const [id, role, verb] of [[t.publisher, 'P', 'publishes'], [t.receiver, 'S', 'subscribes to']] as const) {

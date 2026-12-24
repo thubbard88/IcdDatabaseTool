@@ -19,8 +19,9 @@ export interface Target {
   /** Device.id of the publisher or the receiving LRU. */
   publisher?: string;
   receiver?: string;
-  /** A device or a bus selected on a screen that shows many: its permanent ID, or its name. */
+  /** The device selected on a screen that shows many, or the one that Replace LRU starts from: its permanent ID, or its name. */
   device?: string;
+  /** The bus selected on such a screen, likewise. */
   bus?: string;
   /** Port.name on the device the link is about. */
   port?: string;
@@ -202,6 +203,9 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** The route as it is now, for what runs later and must know it has not changed. */
+export const currentRoute = (): Route => snapshot();
+
 export function useRoute(): Route {
   const route = useSyncExternalStore(subscribe, snapshot);
   if (route.screen === 'discretes' || route.screen === 'analog') lastIo = route.screen;
@@ -264,8 +268,6 @@ export function useHistory(): { back?: number; forward?: number; routeAt: (i: nu
 export const cameBack = () => returned === current;
 /** Whether a link led to what is open now. A choice on the page or beside it leaves the focus and the filters alone. */
 export const byLink = () => returned !== current && selected !== current;
-/** The address of the open page, for what does not draw it. */
-export const routeNow = () => current;
 
 /** Where to put the reader back, once. Undefined unless they came by travel(). */
 export function takeArrival(): Spot | undefined {

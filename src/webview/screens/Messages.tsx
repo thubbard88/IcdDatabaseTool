@@ -6,7 +6,7 @@ import { fillNote } from '../lib/fillNote';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
 import { findMessages } from '../lib/messageSearch';
 import { useForgetOther } from '../lib/review';
-import { byLink, Go, href, navigate, routeNow, type Target } from '../lib/router';
+import { byLink, Go, href, navigate, currentRoute, type Target } from '../lib/router';
 import { selectSignal } from '../lib/selection';
 import { busByName, carrierBuses, list, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
 import { delayText, outcomeTone } from '../lib/timing';
@@ -345,7 +345,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
     setRemoving(undefined);
     const { item: other, ...named } = w;
     const only = other?.startsWith('signal:') ? other.slice(7) : undefined;
-    const next: Target = { ...named, ...(routeNow().param ? {} : { message: message.id }), ...(only ? { signal: only } : {}), ...(finding ? { finding } : {}) };
+    const next: Target = { ...named, ...(currentRoute().param ? {} : { message: message.id }), ...(only ? { signal: only } : {}), ...(finding ? { finding } : {}) };
     setPicked({ from: target, to: addressOf(next), wanted: { ...w, ...(finding ? { finding } : {}) } });
     selectSignal(next);
   };

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { enterPanel } from '../../lib/panel';
 import { findingsOf } from '../../lib/recordFindings';
 import { openTarget } from '../../lib/routeTarget';
-import { routeNow, select } from '../../lib/router';
+import { currentRoute, select } from '../../lib/router';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
 import { RouteInspector } from '../interfaces/RouteInspector';
@@ -19,7 +19,7 @@ export function RouteProperties({ id, path }: InspectorProps) {
   const { project } = useProject();
   const [editing] = useView(EDITING, false);
   const { at, notes } = useMemo(() => openTarget(project, id, { ...path, message: id }), [project, id, path]);
-  const onRouting = routeNow().screen === 'routing';
+  const onRouting = currentRoute().screen === 'routing';
   if (!at) return <Gone id={id} what="message" onClear={() => select(undefined, !onRouting)} />;
   return (
     <>

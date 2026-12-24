@@ -1,0 +1,145 @@
+import { emptyProject } from '../model/empty';
+import type { Baseline, Project } from '../model/types';
+import { baselineProject, exportProblem, identityRows, inFileName, pinCsv, pinFileName } from './baselines';
+import { codegenBuses, generateHeader, headerFileName, type StructMode } from './codegen';
+import { defaultTemplate, type CodeLanguage } from './codeTemplates';
+import { toCsv } from './csv';
+import { tryRender } from './jinja';
+import { withBusTypes } from './protocols';
+import { reportCsv } from './report/reportCsv';
+import { buildReport, reportFileName, type ReportInput } from './report/reportModel';
+import { reportPdf } from './report/reportPdf';
+import { NO_FILTER } from './report/scope';
+import { projectRequirements, requirementsCsv } from './requirements';
+import { plural } from './routing';
+import type { SaveResult } from './saveFile';
+import { sha256 } from './sha256';
+
+/**
+ * The files of a release. All of them are made from the baseline alone, never from the working copy, and carry its label,
+ * revision and checksum. The same baseline always gives the same bytes, so what failed can be made again later.
+ */
+
+export interface ReleaseFile {
+  key: string;
+  /** Below the folder of the package. */
+  path: string;
+  title: string;
+  type: string;
+  /** Why it is not made. */
+  skip?: string;
+  make: () => Uint8Array;
+}
+
+export const MANIFEST = 'release-manifest.csv';
+export const packageFolder = (b: Pick<Baseline, 'label' | 'revision'>) => `icd-release-${inFileName(b.label)}-${inFileName(b.revision ?? '')}`;
+
+const bytes = (text: string) => new TextEncoder().encode(text);
+const once = <T>(work: () => T) => { let had: { is: T } | undefined; return () => (had ??= { is: work() }).is; };
+
+export function releaseFiles(b: Baseline, mode: StructMode): ReleaseFile[] {
+  // With nothing else in it, nothing of the working copy can get into a file. Being superseded later changes no file either.
+  const of: Baseline = { ...b, state: 'Released' };
+  const whole: Project = { ...emptyProject(), baseline: b.label, baselines: [of] };
+  const p = baselineProject(whole, of);
+  if (!p) return [];
+  const csv = 'text/csv';
+  const input: ReportInput = {
+    project: whole, source: { kind: 'baseline', label: b.label }, scope: { kind: 'project' }, filter: NO_FILTER, breakdown: 'limiting', now: new Date(b.date ?? 0), timeZone: 'UTC',
+  };
+  const report = once(() => { const r = buildReport(input); if ('problem' in r) throw new Error(r.problem); return r.report; });
+  const reportName = (extension: 'pdf' | 'csv') => reportFileName(input, { snapshot: { checksum: b.checksum ?? '' } }, extension);
+  const header = (bus: string, lang: CodeLanguage): ReleaseFile | undefined => {
+    const h = generateHeader(p, bus, lang, mode, { source: `baseline ${b.id ?? b.label}, revision ${b.revision}, checksum ${b.checksum}` });
+    const parts = h.definitions.filter((d) => !d.example);
+    // As on Health: a bus with nothing to generate lacks nothing.
+    if (!parts.length && !h.problems.length) return undefined;
+    const wrong = parts.filter((d) => d.state !== 'included');
+    const why = [...h.problems, ...wrong.slice(0, 3).map((d) => `${d.title}: ${d.notes.join(' ')}`), ...(wrong.length > 3 ? [`And ${wrong.length - 3} more, see Code.`] : [])];
+    return {
+      key: `${lang}:${bus}`, path: `headers/${headerFileName(bus, lang)}`, title: `${lang === 'c' ? 'C' : 'C++'} header, ${bus}`, type: 'text/plain',
+      ...(h.ready ? {} : { skip: `Not ready for integration. ${why.join(' ')}`.trim() }),
+      make: () => {
+        const r = tryRender(defaultTemplate(lang).text, { ...h.context });
+        if (r.error) throw new Error(r.error);
+        return bytes(r.output);
+      },
+    };
+  };
+  return withBusTypes(p.busTypes, () => [
+    { key: 'pins', path: pinFileName(b.label), title: 'Pin lists', type: csv, make: () => bytes(pinCsv(b)) },
+    { key: 'requirements', path: `generated-requirements-${inFileName(b.label)}.csv`, title: 'Generated requirements', type: csv, make: () => withBusTypes(p.busTypes, () => bytes(requirementsCsv(p, projectRequirements(p), identityRows(b)))) },
+    { key: 'latency-pdf', path: reportName('pdf'), title: 'Latency report, PDF', type: 'application/pdf', make: () => reportPdf(report()) },
+    { key: 'latency-csv', path: reportName('csv'), title: 'Latency report, CSV', type: csv, make: () => bytes(reportCsv(report())) },
+    ...codegenBuses(p).flatMap((bus) => (['c', 'cpp'] as const).flatMap((lang) => header(bus.name, lang) ?? [])),
+  ]);
+}
+
+export type FileResult =
+  /** In the folder. */
+  | { state: 'written'; sum: string }
+  /** Given to the browser as a download. Whether it was stored is not known. */
+  | { state: 'handed'; sum: string }
+  | { state: 'skipped' | 'failed'; why: string };
+export type Results = Record<string, FileResult>;
+
+const there = (r: FileResult | undefined): r is Extract<FileResult, { sum: string }> => r?.state === 'written' || r?.state === 'handed';
+
+/** What was released with what checksum. The same choice of files gives the same text. */
+function manifest(b: Baseline, files: ReleaseFile[], off: string[], results: Results): Uint8Array {
+  return bytes(toCsv([
+    ...identityRows(b), ['file', 'result', 'sha256', 'reason'],
+    ...files.map((f) => {
+      const r = results[f.key];
+      if (off.includes(f.key)) return [f.path, 'left out', '', 'Not selected'];
+      return there(r) ? [f.path, 'included', r.sum, ''] : [f.path, 'skipped', '', r && 'why' in r ? r.why : ''];
+    }),
+  ]));
+}
+
+/**
+ * Writes the files that are wanted and not there yet, one after the other, and says after each how it went. A file that
+ * fails holds up none of the others, except the list of all of them: that is only written once nothing has failed.
+ */
+export async function writeRelease(
+  b: Baseline, files: ReleaseFile[], off: string[], before: Results, write: (path: string, content: Uint8Array, type: string) => Promise<SaveResult>, tell: (r: Results) => void,
+): Promise<Results> {
+  let results = { ...before };
+  const put = (key: string, r: FileResult) => { results = { ...results, [key]: r }; tell(results); };
+  const save = async (key: string, path: string, type: string, make: () => Uint8Array) => {
+    try {
+      const altered = exportProblem(b);
+      if (altered) return put(key, { state: 'failed', why: altered });
+      const content = make();
+      const r = await write(path, content, type);
+      if (r.outcome === 'saved' || r.outcome === 'started') return put(key, { state: r.outcome === 'saved' ? 'written' : 'handed', sum: sha256(content) });
+      put(key, { state: 'failed', why: r.outcome === 'failed' ? r.message : 'It was cancelled.' });
+    } catch (e) {
+      put(key, { state: 'failed', why: e instanceof Error ? e.message : String(e) });
+    }
+  };
+  const wanted = files.filter((f) => !off.includes(f.key));
+  for (const f of wanted) {
+    if (there(results[f.key])) continue;
+    if (f.skip) put(f.key, { state: 'skipped', why: f.skip });
+    else await save(f.key, f.path, f.type, f.make);
+  }
+  if (there(results[MANIFEST]) || !wanted.length) return results;
+  if (wanted.some((f) => results[f.key]?.state === 'failed')) put(MANIFEST, { state: 'skipped', why: 'It is written last, once no other file fails.' });
+  else await save(MANIFEST, MANIFEST, 'text/csv', () => manifest(b, files, off, results));
+  return results;
+}
+
+export interface Outcome { tone: 'ok' | 'warn' | 'error'; text: string; /** Something failed, so it can be tried again. */ failed: number }
+
+/** What may be said about the package as a whole. It is complete only when everything asked for is in the folder. */
+export function outcomeOf(files: ReleaseFile[], off: string[], results: Results): Outcome {
+  const wanted = [...files.filter((f) => !off.includes(f.key)).map((f) => f.key), MANIFEST];
+  const count = (state: FileResult['state']) => wanted.filter((k) => results[k]?.state === state).length;
+  const [written, handed, skipped, failed] = (['written', 'handed', 'skipped', 'failed'] as const).map(count);
+  const tally = [written && `${written} written`, handed && `${handed} handed to the browser`, skipped && `${skipped} skipped`, failed && `${failed} failed`].filter(Boolean).join(', ');
+  if (failed) return { tone: 'error', text: `The package is not complete: ${tally}.`, failed };
+  if (skipped || written + handed < wanted.length) return { tone: 'warn', text: `The package is not complete: ${tally}.`, failed };
+  if (handed) return { tone: 'warn', text: `${plural(handed, 'file')} handed to the browser as downloads. Whether each was stored cannot be seen from here.`, failed };
+  return { tone: 'ok', text: `The package is complete: ${plural(written, 'file')} written.`, failed };
+}

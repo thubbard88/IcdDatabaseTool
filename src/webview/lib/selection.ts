@@ -2,7 +2,8 @@ import type { ScreenId } from './checks';
 import { screenLabel } from './dispositions';
 import { frameName } from './frames';
 import { guideAt } from './guided';
-import { navigate, routeNow, select, type Route, type Target } from './router';
+import { navigate, currentRoute, select, type Route, type Target } from './router';
+import { busOf, deviceOf } from './lookup';
 import { busByName, deviceById, messageById, signalById } from './routing';
 import type { Project } from '../model/types';
 
@@ -43,8 +44,6 @@ const SELECTS: Partial<Record<ScreenId, (r: Route, p: Project) => Selected | und
 export const selectedOn = (r: Route, p: Project): Selected | undefined => SELECTS[r.screen]?.(r, p);
 export const keyOf = (s: Pick<Selected, 'kind' | 'id'>) => `${s.kind}:${s.id}`;
 
-export const deviceOf = (p: Project, id: string) => p.devices.find((d) => d.uid === id) ?? deviceById(p, id);
-export const busOf = (p: Project, id: string) => p.buses.find((b) => b.id === id) ?? busByName(p, id);
 /** What a record is called, or its ID once it is gone. */
 export const nameOf = (p: Project, { kind, id }: Pick<Selected, 'kind' | 'id'>): string =>
   (kind === 'signal' ? signalById(p, id)?.name : kind === 'device' ? deviceOf(p, id)?.id : kind === 'bus' ? busOf(p, id)?.name : messageById(p, id)?.name) ?? id;
@@ -54,7 +53,7 @@ export const nameOf = (p: Project, { kind, id }: Pick<Selected, 'kind' | 'id'>):
  * On Messages the page is one message, so a place in another one opens that.
  */
 export function selectSignal(t: Target | undefined): void {
-  const { screen, param } = routeNow();
+  const { screen, param } = currentRoute();
   if (screen !== 'messages') return select(t);
   const { message, ...rest } = t ?? {};
   if (message && param && message !== param) navigate('messages', message, rest);

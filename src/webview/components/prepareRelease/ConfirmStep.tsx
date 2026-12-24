@@ -1,0 +1,87 @@
+import { useMemo } from 'react';
+import { unsavedEdits, type ReleaseDraft, type ReleaseReview } from '../../lib/prepareRelease';
+import { MANIFEST, packageFolder, type ReleaseFile } from '../../lib/releaseFiles';
+import { list, plural } from '../../lib/routing';
+import { chooseExportFolder, type ExportFolder } from '../../lib/saveFile';
+import type { Project } from '../../model/types';
+import { ChipGroup, KeyValue, Panel } from '../ui';
+
+interface Props {
+  base: Project;
+  draft: ReleaseDraft;
+  edit: (change: (d: ReleaseDraft) => ReleaseDraft) => void;
+  review: ReleaseReview;
+  files?: ReleaseFile[];
+  by: string;
+  saved: Project;
+  folder?: ExportFolder;
+  /** In a plain browser there is no folder to choose. */
+  preview: boolean;
+  onFolder: (folder: ExportFolder) => void;
+}
+
+export function ConfirmStep({ base, draft, edit, review, files, by, saved, folder, preview, onFolder }: Props) {
+  const b = review.baseline;
+  const unsaved = useMemo(() => unsavedEdits(base, saved), [base, saved]);
+  const others = unsaved.items.length + unsaved.other.length;
+  if (!b || !files) return <div className="as-body"><Panel title="Nothing can be released yet"><p>What stands in the way is listed above. The files are shown here once it is settled.</p></Panel></div>;
+  const v = b.validation!;
+  const wanted = files.filter((f) => !draft.off.includes(f.key));
+  const toggle = (key: string, on: boolean) => edit((d) => ({ ...d, off: on ? d.off.filter((k) => k !== key) : [...d.off, key] }));
+  const below = packageFolder(b);
+  return (
+    <div className="as-body">
+      <div className="as-main">
+        <Panel title={`Baseline ${b.label}`} note="Frozen for good once it is saved">
+          <KeyValue rows={[
+            ['Baseline', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.id}</span>], ['Revision', <span className="mono">{b.revision}</span>], ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.checksum}</span>],
+            ['Released by', by], ['Checks', `${v.errors} errors, ${plural(v.warnings, 'open warning')}, ${v.accepted ?? 0} accepted, ${v.unassessed ?? 0} not assessed`],
+            ['Approvals', b.approvals?.missing.length ? <span className="warn">Will be released without {list(b.approvals.missing)}</span> : b.approvals?.given.length ? `Given: ${list(b.approvals.given.map((a) => a.role))}` : 'None asked for'],
+            ['Earlier baselines', base.baselines.length ? `${list(base.baselines.map((x) => x.label))} ${base.baselines.length === 1 ? 'stays' : 'stay'} as released` : undefined],
+          ]} />
+        </Panel>
+
+        <Panel title="Files" note={`${wanted.length} of ${files.length} selected`}>
+          <div style={{ marginBottom: 12 }}><div className="as-hint" style={{ marginBottom: 6 }}>Values in the headers</div><ChipGroup label="Values in the headers" options={[{ value: 'values' as const, label: 'Engineering values' }, { value: 'raw' as const, label: 'Raw counts' }]} value={draft.mode} onChange={(mode) => edit((d) => ({ ...d, mode }))} /></div>
+          <div className="scroll-x">
+            <table className="t" aria-label="Files to make" style={{ minWidth: 620 }}>
+              <thead><tr><th scope="col" style={{ width: '34%' }}>File</th><th scope="col">Name</th><th scope="col" style={{ width: '32%' }}>What happens</th></tr></thead>
+              <tbody>
+                {files.map((f) => {
+                  const on = !draft.off.includes(f.key);
+                  return (
+                    <tr key={f.key}>
+                      <th scope="row"><label className="as-check"><input type="checkbox" checked={on} onChange={(e) => toggle(f.key, e.target.checked)} /><span>{f.title}</span></label></th>
+                      <td className="mono" style={{ overflowWrap: 'anywhere' }}>{f.path}</td>
+                      <td>{!on ? <span className="muted">Left out</span> : f.skip ? <span className="warn">Will be skipped. {f.skip}</span> : 'Will be written'}</td>
+                    </tr>
+                  );
+                })}
+                {wanted.length > 0 && <tr><th scope="row">List of the files</th><td className="mono">{MANIFEST}</td><td>Written last, with the checksum of each file</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          {wanted.some((f) => f.skip) && <p className="callout warn as-gap">A header is only written when it is ready for integration. With a skipped file the package does not count as complete. Leave the file out, or mend the design first.</p>}
+        </Panel>
+
+        <Panel title="Where the files go">
+          {preview ? <p style={{ fontSize: 13 }}>Your browser downloads each file to its own place for downloads. The extension can write them to one folder.</p> : (
+            <div className="row">
+              <button type="button" className="btn" onClick={() => void chooseExportFolder().then((f) => f && onFolder(f))}>{folder ? 'Choose another folder' : 'Choose a folder'}</button>
+              <span className="mono" role="status" style={{ overflowWrap: 'anywhere', fontSize: 13 }}>{folder ? `${folder.path}/${below}/` : <span className="muted">{wanted.length ? 'Not chosen yet' : 'Not needed without files'}</span>}</span>
+            </div>
+          )}
+          {!preview && <p className="as-hint as-gap">A file that is there already with other content is never replaced.</p>}
+        </Panel>
+
+        <Panel title="What happens when you confirm">
+          <ol className="as-list">
+            <li>Revision {b.revision} is frozen as {b.label}.</li>
+            <li>The project is saved{others ? `, together with the unsaved edits listed in step 1` : ''}. From then on the release cannot be taken back.</li>
+            <li>{wanted.length ? 'The files are made from the stored baseline, one after the other. If one fails, you can try it again from the same baseline.' : 'No files are made.'}</li>
+          </ol>
+        </Panel>
+      </div>
+    </div>
+  );
+}

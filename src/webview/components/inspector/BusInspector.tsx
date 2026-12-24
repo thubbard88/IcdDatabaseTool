@@ -4,7 +4,7 @@ import { endpointsOf, rateText } from '../../lib/ports';
 import { findingsOf } from '../../lib/recordFindings';
 import { Go, select } from '../../lib/router';
 import { busScreen, devicesOn, list, messageById, plural, publishersOf, realizationsOn } from '../../lib/routing';
-import { busOf } from '../../lib/selection';
+import { busOf } from '../../lib/lookup';
 import { useProject } from '../../model/store';
 import { Findings } from './Findings';
 import type { InspectorProps } from './Inspector';

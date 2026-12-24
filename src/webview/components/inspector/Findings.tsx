@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { QUIET_MS } from '../../lib/analyst';
 import type { About, FindingsAbout } from '../../lib/recordFindings';
 import { drawnLate } from '../../lib/returnSpot';
-import { Go, routeNow } from '../../lib/router';
+import { Go, currentRoute } from '../../lib/router';
 import { checksOf } from '../../lib/shared';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
@@ -21,7 +21,7 @@ const FIRST = 10;
 export function Findings({ id, what, of }: { id: string; /** Such as "signal". */ what: string; of: (p: Project, id: string) => FindingsAbout }) {
   const { project } = useProject();
   const [all, setAll] = useState(false);
-  const { screen } = routeNow();
+  const { screen } = currentRoute();
   const [checked, setChecked] = useState<Project>();
   const ready = checked === project || checksOf.known(project);
   useEffect(() => {

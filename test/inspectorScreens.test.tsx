@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { evaluateRoute } from '../src/webview/lib/interfaces';
 import { setPanel } from '../src/webview/lib/panel';
+import { currentRoute, pinnedRoute } from '../src/webview/lib/currentName';
+import { missingParts } from '../src/webview/lib/targets';
 import { rename } from '../src/webview/lib/rename';
 import { navigate, parseHash, type Target } from '../src/webview/lib/router';
 import { crumbsOf } from '../src/webview/lib/selection';
@@ -245,6 +247,19 @@ describe('a narrow editor', () => {
     press('Close properties');
     await waitFor(() => expect(document.activeElement!.getAttribute('aria-label')).toMatch(/^FCC-A subscribes AirData_Status/));
     vi.unstubAllGlobals();
+  });
+});
+
+describe('a device or bus in an address', () => {
+  it('is found by permanent ID and by name, pinned by ID, and missed once it is gone', () => {
+    const p = sampleProject();
+    const [d, b] = [p.devices[0], p.buses[0]];
+    for (const target of [{ device: d.uid!, bus: b.id }, { device: d.id, bus: b.name }]) {
+      expect(missingParts(p, { screen: 'topology', target })).toEqual([]);
+      expect(currentRoute(p, { screen: 'topology', target }).target).toEqual({ device: d.id, bus: b.name });
+      expect(pinnedRoute(p, { screen: 'topology', target }).target).toEqual({ device: d.uid, bus: b.id });
+    }
+    expect(missingParts({ ...p, devices: [] }, { screen: 'topology', target: { device: d.uid! } }).map((x) => x.kind)).toEqual(['device']);
   });
 });
 
