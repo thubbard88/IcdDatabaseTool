@@ -2,6 +2,11 @@
 
 ## Not released yet
 
+- **Requirements, Changes, Timing and Messages open at once in a large project.** With 10,000 signals and 230,000 requirements, Requirements opens in about 0.3 s, where it took more than 13 s, and the others in less than 0.2 s.
+- Lists on Requirements, Changes and Timing with more than about 200 rows come a page at a time, with the number of rows and a box to go to a page. A link opens the page that has its row, and Back returns to the page you were on. Exports hold everything, as before.
+- Find in the editor sees only the page that is open. The search on Requirements therefore looks through all pages, and now also at the signal, the level and the verification. A long list on Changes has a search of its own.
+- Requirements keeps its search and filters when you go to another screen and come back.
+- In a very narrow editor, the label "Only devices with a role in these messages" on Routing stays beside its tick box.
 - **IDs of generated requirements keep their meaning.** Until now they were numbered by the order of messages, so another message or LRU could make `HLR-0611-010` stand for something else. Now an ID names all that its requirement is about: `HLR-0611-M0142-010` is signal 0611 in message 0142, `LLR-0611-CAN-A_P0301-F1-010` is that signal in one frame on CAN-A, and `LLR-0611-FCC-A_M0142-020` is the software of FCC-A. Whatever is added, removed, renamed or reordered, an ID stands for the same requirement or is gone.
   - New projects have these IDs from the start. **In an existing project nothing changes until you press Review the change, on Requirements.** It shows the old and new IDs, exports them as CSV for DOORS and test plans, and changes them in one step that Undo takes back. Everything has to be committed first.
   - Released baselines and earlier commits keep the IDs they had, and requirement IDs entered by people are not touched.
