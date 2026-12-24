@@ -25,6 +25,7 @@ import { Go, navigate } from '../lib/router';
 import { deviceById, messageById, plural, signalById } from '../lib/routing';
 import { useProject } from '../model/store';
 import type { AnalogChannel, Bus, Project, Realization } from '../model/types';
+import { calledWithSource } from '../lib/sources';
 
 /** Starts afresh for each link followed and each data folder opened. */
 export function Analog({ param, target }: ScreenProps) {
@@ -176,7 +177,7 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
         actions={<button type="button" className="btn danger" aria-expanded={deleting} onClick={onDelete}>Delete channel</button>}
       >
         <p className="secondary" style={{ marginBottom: 12, fontSize: 13 }}>
-          {signal ? <Go to="signals" param={signal.id}>Signal</Go> : <span className="error">Its signal is not in the project.</span>}{message && <> in <Go to="messages" param={message.id}>{message.name}</Go></>}. Select a value to change it.
+          {signal ? <Go to="signals" param={signal.id}>Signal</Go> : <span className="error">Its signal is not in the project.</span>}{message && <> in <Go to="messages" param={message.id}>{calledWithSource(p, message)}</Go></>}. Select a value to change it.
         </p>
         {findings.length > 0 && <ul className="an-notes" aria-label="Findings" style={{ margin: '0 0 14px', listStyle: 'none', padding: 0 }}>{findings.map((f) => <li key={f.id}><Level level={f.level} /> {f.text}{f.actual && !f.text.includes(f.actual) ? ` ${f.actual}.` : ''}{f.expected ? ` Needs ${f.expected}.` : ''}</li>)}</ul>}
         <div className="an-ends">

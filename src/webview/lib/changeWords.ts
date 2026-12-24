@@ -152,7 +152,10 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
     const m = s.messages.get(id);
     if (!m) return id;
     const name = s.definition(m.definition)?.name ?? id;
-    return isPlainMessage(id) ? name : m.publisher ? `${s.device(m.publisher)}.${name}` : name;
+    if (isPlainMessage(id)) return name;
+    // One that has lost its publisher goes by the one it had.
+    const by = m.publisher ? s.device(m.publisher) : was.messages.get(id)?.publisher && was.device(was.messages.get(id)!.publisher!);
+    return by ? `${by}.${name}` : `${name} (${id})`;
   };
 
   /** Which message a stored change is about, where it reads as before. */

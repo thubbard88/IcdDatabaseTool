@@ -33,6 +33,7 @@ import { Go, navigate, select, type Target } from '../lib/router';
 import { busScreen, deviceById, list, plural, publishersOf, receiversOn } from '../lib/routing';
 import { delayFaults, faultSentence, samplingFaults } from '../lib/inputFaults';
 import { DEFAULT_METHOD, methodChoice, samplingMethods, setDeviceSampling } from '../lib/sampling';
+import { calledWithSource } from '../lib/sources';
 import { useView } from '../lib/useView';
 import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useInstances } from '../model/instances';
@@ -197,11 +198,11 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
                       return (
                         <tr key={m.id + bus}>
                           <th scope="row">
-                            <div><Go to="messages" param={m.id}>{m.name}</Go></div>
+                            <div><Go to="messages" param={m.id}>{calledWithSource(project, m)}</Go></div>
                             <div><Id>{m.id}</Id></div>
                           </th>
                           <td><span className="mono" style={{ color: pub ? 'var(--accent)' : 'var(--warn)' }}>{pub ? 'PUB' : 'SUB'}</span></td>
-                          <td>{bus ? <Go to={busScreen(project, bus)} param={bus}>{bus}</Go> : <Go to="topology" param={m.id} target={pub ? { publisher: id } : { receiver: id }} aria-label={`${m.name} on no bus: show on Topology`}>No bus</Go>}</td>
+                          <td>{bus ? <Go to={busScreen(project, bus)} param={bus}>{bus}</Go> : <Go to="topology" param={m.id} target={pub ? { publisher: id } : { receiver: id }} aria-label={`${calledWithSource(project, m)} on no bus: show on Topology`}>No bus</Go>}</td>
                           <td>{bus ? rateOn(project, m.id, bus) : 'None'}</td>
                           <td>{others.length ? others.join(', ') : 'None'}</td>
                         </tr>

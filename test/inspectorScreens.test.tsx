@@ -174,11 +174,11 @@ describe('Routing', () => {
     open('routing', undefined, undefined, largeProject(60));
     const first = (name: RegExp) => within(screen.getByRole('grid')).getAllByRole('button', { name })[0];
     vi.mocked(runChecks).mockClear();
-    for (const name of [/^FCC-A subscribes AirData_Status/, /^FCC-B subscribes AirData_Status/, /^DCU no role AirData_Status/]) fireEvent.click(first(name));
+    for (const name of [/^FCC-A subscribes ADC-1\.AirData_Status/, /^FCC-B subscribes ADC-1\.AirData_Status/, /^DCU no role ADC-1\.AirData_Status/]) fireEvent.click(first(name));
     expect(shown().getByText('Checking…')).toBeTruthy();
     expect(runChecks).not.toHaveBeenCalled();
     await waitFor(() => expect(shown().queryByText('Checking…')).toBeNull());
-    fireEvent.click(first(/^FCC-A subscribes AirData_Status/));
+    fireEvent.click(first(/^FCC-A subscribes ADC-1\.AirData_Status/));
     expect(shown().queryByText('Checking…')).toBeNull();
     expect(runChecks).toHaveBeenCalledTimes(1);
   });

@@ -21,7 +21,7 @@ import { portLabel, transmitterConflicts } from './ports';
 import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes } from './protocols';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
-import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
+import { busByName, deviceById, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
 import { NO_SPECIFIED_DELAY, rateForDelay, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
 import { messageText } from './sources';
 import { addressOf } from './targets';
@@ -113,6 +113,9 @@ export function runChecks(p: Project, required = requiredDeliveries(p)): CheckRe
   return withBusTypes(p.busTypes, () => checksIn(p, required));
 }
 
+/** As `referenceProblems` calls the roles of a message. */
+const ROUTING_OF = 'Routing of ';
+
 function checksIn(p: Project, required: Deliveries): CheckReport {
   const findings: Finding[] = [];
   const passing: string[] = [];
@@ -123,10 +126,15 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   };
 
   // Everything below assumes records refer to records that exist, so say first where they do not.
-  rule('Every reference points to a record that exists', referenceProblems(p).filter((x) => !(x.where === 'signals' && x.text.startsWith('More than one'))).map((x) => finding('reference', `${x.item}/${x.text}`, {
-    item: x.item, level: 'Error', text: x.text, where: x.where, devices: [],
-    targets: [{ label: x.item, action: 'Open', screen: x.where, ...addressOf(p, x.where, x.item) }],
-  })));
+  /** Who still subscribes to a message that is gone. The finding is the same one when one of them no longer does. */
+  const readersOf = (item: string) => { const id = item.slice(ROUTING_OF.length); return item.startsWith(ROUTING_OF) && !messageById(p, id) ? Object.entries(p.roles[id] ?? {}).flatMap(([d, role]) => (role === 'S' && deviceById(p, d) ? [d] : [])) : []; };
+  rule('Every reference points to a record that exists', referenceProblems(p).filter((x) => !(x.where === 'signals' && x.text.startsWith('More than one'))).map((x) => {
+    const readers = x.where === 'routing' ? readersOf(x.item) : [];
+    return finding('reference', `${x.item}/${x.text}`, {
+      item: x.item, level: 'Error', text: x.text + (readers.length ? ` ${list(readers)} ${readers.length === 1 ? 'subscribes' : 'subscribe'} to it.` : ''), where: x.where, devices: readers,
+      targets: [{ label: x.item, action: 'Open', screen: x.where, ...addressOf(p, x.where, x.item) }, ...readers.map((d) => ({ label: d, action: 'Open' as const, screen: 'devices' as const, param: d }))],
+    });
+  }));
 
   // The forms refuse these too. A project that holds one still opens, so that it can be put right.
   findings.push(...inputProblems(p).map((x) => finding('invalid-input', x.about, {

@@ -7,6 +7,7 @@ import type { Device, Project } from '../../model/types';
 import { someOf, TypeFields } from '../addLru/DeviceStep';
 import { controlId, Pick, problemOf, Text } from '../guided/fields';
 import { KeyValue, Panel } from '../ui';
+import { calledWithSource } from '../../lib/sources';
 import { InterfacePanel } from './InterfacePanel';
 import type { StepProps } from './ReplaceLru';
 
@@ -93,7 +94,7 @@ const orNone = (xs: string[]) => (xs.length ? list(xs) : 'None');
 /** Everything that hangs on the device, so that nobody has to remember it. */
 export function InventoryPanel({ base, device }: { base: Project; device: Device }) {
   const v = inventoryOf(base, device);
-  const messages = (role: 'P' | 'S') => orNone(v.messages.filter((m) => m.role === role).map((m) => `${m.message.name}${m.buses.length ? ` on ${list(m.buses)}` : ', on no bus'}`));
+  const messages = (role: 'P' | 'S') => orNone(v.messages.filter((m) => m.role === role).map((m) => `${calledWithSource(base, m.message)}${m.buses.length ? ` on ${list(m.buses)}` : ', on no bus'}`));
   return (
     <Panel title={`What ${device.id} has now`} note={plural(v.connections.length, 'connection')}>
       <KeyValue rows={[

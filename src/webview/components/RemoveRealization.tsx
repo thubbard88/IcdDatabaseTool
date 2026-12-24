@@ -3,6 +3,7 @@ import { frameAddress, frameName } from '../lib/frames';
 import { remove, removalOf } from '../lib/removeRealization';
 import { busByName, list, plural, signalById } from '../lib/routing';
 import { useProject } from '../model/store';
+import { calledWithSource } from '../lib/sources';
 import { useEdit } from './instances/SharedGate';
 
 /** What is to be removed: a whole realization, or one of its frames. */
@@ -26,7 +27,7 @@ export function RemoveRealization({ asked, onRemoved, onCancel }: { asked: Remov
   if (!x) return null;
   const { realization: r, frame, frames } = x;
   const bus = busByName(p, r.bus);
-  const message = x.message?.name ?? r.messageId;
+  const message = x.message ? calledWithSource(p, x.message) : r.messageId;
   const nameOf = (f: (typeof frames)[number]) => frameName(bus, f) || 'only frame';
   const title = frame ? `Remove ${nameOf(frame)} from ${message} on ${r.bus}?` : `Remove ${message} from ${r.bus}?`;
   const go = () => {

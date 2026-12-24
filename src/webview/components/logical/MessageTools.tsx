@@ -6,7 +6,7 @@ import {
 import { beginMessage } from '../../lib/addMessageSession';
 import { Go, navigate } from '../../lib/router';
 import { list, plural, signalById } from '../../lib/routing';
-import { calledWithSource } from '../../lib/sharedRecords';
+import { calledWithSource } from '../../lib/sources';
 import { nextId } from '../../lib/usedIds';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
@@ -66,7 +66,7 @@ export function MessageTools({ message: m }: { message?: Message }) {
       )}
       {open === 'edit' && m && (
         <MessageFields
-          key={m.id} title={`Edit ${m.name}`} note={<span className="mono">{m.id}</span>} message={m} submit="Apply" onCancel={close}
+          key={m.id} title={`Edit ${called}`} note={<span className="mono">{m.id}</span>} message={m} submit="Apply" onCancel={close}
           onSubmit={(f) => {
             edit((q) => editMessage(q, m.id, f), close);
           }}
@@ -169,12 +169,12 @@ function MessageSignals({ message: m, onClose }: { message: Message; onClose: ()
     line.current?.focus();
   };
   return (
-    <Panel title={`Signals in ${m.name}`} note={plural(m.signalIds.length, 'signal')} actions={<button type="button" className="btn" onClick={onClose}>Close</button>}>
+    <Panel title={`Signals in ${calledWithSource(p, m)}`} note={plural(m.signalIds.length, 'signal')} actions={<button type="button" className="btn" onClick={onClose}>Close</button>}>
       <div className="edit-fields">
         <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
         {m.signalIds.length === 0 ? <p className="muted">No signals in this message yet.</p> : (
           <div className="scroll-x">
-            <table className="t edit-table" aria-label={`Signals in ${m.name}`}>
+            <table className="t edit-table" aria-label={`Signals in ${calledWithSource(p, m)}`}>
               <tbody>
                 {m.signalIds.map((id) => (
                   <tr key={id}>
@@ -190,11 +190,11 @@ function MessageSignals({ message: m, onClose }: { message: Message; onClose: ()
         )}
         {removing && out && (
           <Ask
-            title={`Take ${name(removing)} out of ${m.name}?`} action="Confirm" onCancel={() => { setRemoving(undefined); asker.current?.focus(); }}
+            title={`Take ${name(removing)} out of ${calledWithSource(p, m)}?`} action="Confirm" onCancel={() => { setRemoving(undefined); asker.current?.focus(); }}
             onDo={() => {
               edit((q) => takeOut(q, m.id, removing)?.project ?? q, () => {
                 setRemoving(undefined);
-                tell(`Took ${name(removing)} out of ${m.name}. It stays in the catalogue.`);
+                tell(`Took ${name(removing)} out of ${calledWithSource(p, m)}. It stays in the catalogue.`);
               });
             }}
           >

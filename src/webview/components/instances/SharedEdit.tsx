@@ -21,7 +21,7 @@ export function SharedReach({ before, after, revisionIds, notes = [], outcome }:
       {p.rows.length > 0 && (
         <div className="scroll-x shared-rows">
           <table className="t" aria-label="What changes" style={{ minWidth: 560 }}>
-            <thead><tr><th scope="col">LRU</th><th scope="col">Transmission</th><th scope="col">Bus</th><th scope="col">Received by</th><th scope="col">Bus load</th></tr></thead>
+            <thead><tr><th scope="col">LRU</th><th scope="col">Transmission</th><th scope="col">Bus</th><th scope="col">Subscribed to by</th><th scope="col">Bus load</th></tr></thead>
             <tbody>
               {p.rows.map((x) => (
                 <tr key={x.id}>

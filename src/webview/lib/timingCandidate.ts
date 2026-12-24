@@ -8,7 +8,7 @@ import { frameName, frameSignals } from './frames';
 import { receiversOf } from './connections';
 import { busByName, carrierBuses, deviceById, list, messageById, publishersOf, roleOf, routingIssues, signalById } from './routing';
 import { methodChoice, methodLabel, setDeviceSampling } from './sampling';
-import { fromSource } from './sources';
+import { calledWithSource, fromSource } from './sources';
 import { marginText, outcomeText, signalText, timingPaths, type TimingPath } from './timing';
 import { TERMS, type DelayPart } from './delayModel';
 import { refKey, refOf, type PathRef } from './timingSelection';
@@ -248,7 +248,7 @@ export function previewOf(p: Project, ref: PathRef, c: Candidate): Preview | und
     lrus: [...new Set([...(frameChanged ? [...publishersOf(next, now.message), ...now.receivers] : []), ref.receiver, ...affected.map((a) => a.ref.receiver)])],
     signals: [...new Set([...(frameChanged ? names(frameSignals(next, now.realization, now.frame).signalIds) : []), ...receives.flatMap((m) => names(m.signalIds)), ...affected.map((a) => a.after.path.signal.name)])],
     loads: frameChanged ? [{ bus: now.bus.name, before: `${cmp.current.load.pct.toFixed(2)}%`, after: `${cmp.candidate.load.pct.toFixed(2)}%`, ceiling: now.bus.loadLimitPct === undefined ? 'Not set' : `${now.bus.loadLimitPct}%` }] : [],
-    sharing: receives.filter((m) => m.id !== now.message.id).map((m) => ({ messageId: m.id, name: m.name, buses: carrierBuses(next, m.id, ref.receiver), signals: names(m.signalIds) })),
+    sharing: receives.filter((m) => m.id !== now.message.id).map((m) => ({ messageId: m.id, name: calledWithSource(next, m), buses: carrierBuses(next, m.id, ref.receiver), signals: names(m.signalIds) })),
   };
 }
 

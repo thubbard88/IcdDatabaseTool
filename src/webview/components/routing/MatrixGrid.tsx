@@ -46,7 +46,7 @@ interface Place { message?: string; device?: string }
  * and the cell in use wherever that is, so the focus is never lost by scrolling.
  * Tab stops at that one cell and the arrow keys move it.
  */
-export function MatrixGrid({ groups, devices, transposed, whole, selected, picked, editing, view, empty, describedBy, busesOf, cell, summary, headline, onFold, onSelect, onPick, onToggle, onEscape, ref }: {
+export function MatrixGrid({ groups, devices, transposed, whole, selected, picked, editing, view, empty, describedBy, called, busesOf, cell, summary, headline, onFold, onSelect, onPick, onToggle, onEscape, ref }: {
   groups: MatrixGroup[];
   devices: Device[];
   transposed: boolean;
@@ -60,6 +60,8 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
   view: string;
   empty: string;
   describedBy: string;
+  /** What a message is called where its name does not say which one is meant. */
+  called: (m: Message) => string;
   /** The buses an instance is meant for, beside its publisher. */
   busesOf: (m: Message) => string;
   cell: (m: Message, d: Device, tabIndex: number) => ReactNode;
@@ -84,7 +86,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
     const lineFor = (e: MatrixEntry, title: string): Line => {
       if ('family' in e) return { id: `${title}/${e.family.id}`, family: e, title: `${e.family.name} ${e.family.revisions}` };
       const { message, member } = e;
-      if (!member) return { id: message.id, message, note: title || message.id, title: message.name };
+      if (!member) return { id: message.id, message, note: title || message.id, title: called(message) };
       const revision = member.family.revisions === member.revision ? '' : ` · ${member.revision}`;
       return { id: message.id, message, note: `${message.id}${revision}`, source: member.publisher ?? 'No publisher', title: member.label };
     };
@@ -98,7 +100,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
       if ('id' in item) rowOf.set(item.id, i);
     });
     return { items, starts, rowOf, across, columnOf: new Map(across.map((x, i) => [x.id, i])) };
-  }, [groups, devices, transposed]);
+  }, [groups, devices, transposed, called]);
   const HEAD = !transposed ? 38 : across.some((x) => x.family) ? FAMILY : 56;
 
   // What is in view, in steps, so that most scroll events draw nothing.
@@ -258,7 +260,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
     const { family: f, message: m } = x;
     if (f) return <button type="button" className="matrix-fold" aria-expanded={!f.folded} tabIndex={tabIndex} onClick={() => onFold(f)}><span aria-hidden="true">{f.folded ? '▸' : '▾'}</span> {f.family.name} <span className="muted">{f.family.revisions}</span></button>;
     if (!m) return <Go to="devices" param={x.id} tabIndex={tabIndex}>{x.id}</Go>;
-    if (x.source === undefined) return <Go to="messages" param={x.id} tabIndex={tabIndex}>{m.name}</Go>;
+    if (x.source === undefined) return <Go to="messages" param={x.id} tabIndex={tabIndex}>{x.title}</Go>;
     return <><Go to="messages" param={x.id} tabIndex={tabIndex} aria-label={x.title}>{x.source}</Go> <span className="secondary">{busesOf(m)}</span></>;
   };
   const under = (x: Line) => (x.family ? headline(x.family) : x.note && <div className="mono muted" style={{ fontWeight: 400 }}>{x.note}</div>);

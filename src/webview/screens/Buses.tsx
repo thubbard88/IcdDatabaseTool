@@ -30,6 +30,7 @@ import { busScreen, devicesOn, plural, trafficOn } from '../lib/routing';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Bus, Device, Project } from '../model/types';
+import { calledWithSource } from '../lib/sources';
 
 const LEDE =
   'Define each bus, its electrical and protocol settings, and which device ports attach to it. Loading is computed from the messages assigned in Routing.';
@@ -314,7 +315,7 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
             <tbody>
               {load.rows.map((r) => (
                 <tr key={r.message.id}>
-                  <th scope="row"><Go to="messages" param={r.message.id}>{r.message.name}</Go>{members.has(r.message.id) && <div className="mono muted" style={{ fontWeight: 400 }}>{r.message.id}</div>}</th>
+                  <th scope="row"><Go to="messages" param={r.message.id}>{calledWithSource(project, r.message)}</Go>{members.has(r.message.id) && <div className="mono muted" style={{ fontWeight: 400 }}>{r.message.id}</div>}</th>
                   <td>{r.publisher}</td>
                   <td>{r.rate}</td>
                   <td className="mono">{r.wire}</td>

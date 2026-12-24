@@ -7,6 +7,7 @@ import '../components/topology/topology.css';
 import { Page, PageHead } from '../components/ui';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
+import { calledWithSource } from '../lib/sources';
 import { useView } from '../lib/useView';
 import { beginBus } from '../lib/addBusSession';
 import { boundsWith, curveD, flowLines, flowsOf, isOpen, type Flow } from '../lib/flows';
@@ -290,7 +291,7 @@ export function Topology({ param, target }: ScreenProps) {
           {lines.map((l) => (
             <button
               key={`${l.from}/${l.to}`} type="button" className="topo-flow" aria-pressed={l === picked}
-              aria-label={`${l.from} to ${l.to}: ${list(l.flows.map((f) => f.message.name))} not delivered`} title={list(l.flows.map((f) => f.message.name))}
+              aria-label={`${l.from} to ${l.to}: ${list(l.flows.map((f) => calledWithSource(project, f.message)))} not delivered`} title={list(l.flows.map((f) => calledWithSource(project, f.message)))}
               style={{ left: l.label.x - b.x, top: l.label.y - b.y, width: l.label.w, height: l.label.h }}
               onClick={() => setPair(l === picked ? undefined : { from: l.from, to: l.to })}
             >
@@ -312,14 +313,14 @@ export function Topology({ param, target }: ScreenProps) {
       {project.messages.length > 0 && project.devices.length > 0 && (
         <>
           <FlowPanel
-            project={project} members={members} all={flows} headingRef={flowHeading} marked={marked}
-            title={picked ? `Not delivered from ${picked.from} to ${picked.to}` : message ? `Routes of ${message.name}` : 'On Routing, not delivered yet'}
+            project={project} all={flows} headingRef={flowHeading} marked={marked}
+            title={picked ? `Not delivered from ${picked.from} to ${picked.to}` : message ? `Routes of ${calledWithSource(project, message)}` : 'On Routing, not delivered yet'}
             flows={picked ? picked.flows : about ?? open}
             empty={message ? 'It needs a publisher and a subscriber on Routing before there is a route.' : flows.length ? 'Wiring delivers every message to every device that subscribes to it.' : 'No message has both a publisher and a subscriber on Routing yet.'}
             onSelect={(f) => select({ message: f.message.id, publisher: f.publisher, receiver: f.receiver })}
             onAll={picked ? () => setPair(undefined) : undefined}
           />
-          <RolesPanel project={project} members={members} devices={drawn} buses={project.buses.filter((x) => visible.has(x.name))} flows={flows} selected={chosen} />
+          <RolesPanel project={project} devices={drawn} buses={project.buses.filter((x) => visible.has(x.name))} flows={flows} selected={chosen} />
         </>
       )}
 
@@ -331,7 +332,7 @@ export function Topology({ param, target }: ScreenProps) {
             <li key={e.bus}><Go to={busScreen(project, e.bus)} param={e.bus} tabIndex={-1}>{e.bus}</Go>: {describe(e)}</li>
           ))}
           {frames.map((f) => <li key={`group ${f.group}`}>Redundancy group {f.group}: {list(f.members)}.</li>)}
-          {lines.map((l) => <li key={`${l.from}/${l.to}`}>{l.from} to {l.to}: {list(l.flows.map((f) => f.message.name))}, not delivered by any wiring.</li>)}
+          {lines.map((l) => <li key={`${l.from}/${l.to}`}>{l.from} to {l.to}: {list(l.flows.map((f) => calledWithSource(project, f.message)))}, not delivered by any wiring.</li>)}
         </ul>
       </section>
     </Page>

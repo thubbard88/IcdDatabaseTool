@@ -4,6 +4,7 @@ import { sortFindings } from './dispositions';
 import { once } from './once';
 import { messagesOf } from './review';
 import { checksOf } from './shared';
+import { messageText } from './sources';
 
 /** The findings of the project by the record they are about, worked out once for each version of it and not for each record that is looked at. */
 
@@ -54,6 +55,6 @@ export function findingsOfSignal(p: Project, id: string): FindingsAbout {
   const { signal, message } = indexOf(p);
   return {
     own: signal.get(id) ?? [],
-    inherited: p.messages.filter((m) => m.signalIds.includes(id) && message.has(m.id)).map((m) => ({ message: m.name, found: message.get(m.id)! })),
+    inherited: p.messages.filter((m) => m.signalIds.includes(id) && message.has(m.id)).map((m) => ({ message: messageText(p, m), found: message.get(m.id)! })),
   };
 }

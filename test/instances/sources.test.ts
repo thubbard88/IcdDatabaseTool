@@ -24,12 +24,14 @@ describe('the sources of a signal', () => {
     expect(messageText(base, base.messages[1])).toBe('AirData_Status from ADC-C');
     expect(new Set(s.messages.map((m) => definitionKey(base, m))).size).toBe(1);
   });
-  it('are not named without a second one, also when two messages have one name', () => {
+  it('are only instances of one definition: two messages with one name are not, and are told apart in words alone', () => {
     const p = sampleProject();
     const q = { ...p, messages: p.messages.map((m) => ({ ...m, name: 'Same' })) };
     for (const x of [p, q]) for (const m of x.messages) {
-      expect([isShared(x, m.id), sourceOf(x, m.id), messageText(x, m), definitionKey(x, m.id)]).toEqual([false, undefined, m.name, m.id]);
+      expect([isShared(x, m.id), sourceOf(x, m.id), definitionKey(x, m.id)]).toEqual([false, undefined, m.id]);
     }
+    for (const m of p.messages) expect(messageText(p, m)).toBe(m.name);
+    expect(new Set(q.messages.map((m) => messageText(q, m))).size).toBe(q.messages.length);
   });
   it('are named when nobody publishes one of them', () => {
     const d = copy(s.d);

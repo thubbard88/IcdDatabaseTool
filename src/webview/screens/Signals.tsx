@@ -24,7 +24,7 @@ import {
   type CatalogueRow, type GroupKey, type Implementation, type SignalTrace, type SortKey, type StatusFilter, type View,
 } from '../lib/signalCatalogue';
 import { carriedBy } from '../lib/signalPlaces';
-import { messageText, messageTexts } from '../lib/sources';
+import { calledWithSource, messageText, messageTexts } from '../lib/sources';
 import { SignalSources } from '../components/SignalSources';
 import { useView } from '../lib/useView';
 import { shade } from '../lib/shade';
@@ -473,7 +473,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
               {trace.software.map((u) => (
                 <tr key={rowOf(u)}>
                   <th scope="row"><Go to="devices" param={u.device}>{u.device}</Go>{u.source !== undefined && <div className="muted">from {u.source}</div>}</th>
-                  <td>{u.roles.join(', ')}<div className="muted">{u.messages.map((m) => m.name).join(', ')}</div></td>
+                  <td>{u.roles.join(', ')}<div className="muted">{(u.messages.length > 1 ? messageTexts(project, u.messages) : u.messages.map((m) => m.name)).join(', ')}</div></td>
                   {draft ? MAP_FIELDS.map((f) => (
                     <td key={f.key}>
                       <input
@@ -600,7 +600,7 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
         <span className="sig-arrow" aria-hidden="true">→</span>
         <div className="sig-node">
           <div className="label">Message</div>
-          <Go to="messages" param={impl.message.id}>{impl.message.name}</Go>
+          <Go to="messages" param={impl.message.id}>{calledWithSource(project, impl.message)}</Go>
           <div className="mono muted">{impl.message.id}</div>
         </div>
         <span className="sig-arrow" aria-hidden="true">→</span>

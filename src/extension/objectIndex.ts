@@ -6,8 +6,8 @@ import { formerIds } from '../webview/lib/requirementIds';
 import { plural } from '../webview/lib/routing';
 import { aboutSignal, signalNumber, signalRequirements } from '../webview/lib/requirements';
 import type { Target } from '../webview/lib/router';
-import { calledWithSource, pinOf, revisionIn, sharedOf, type Revised } from '../webview/lib/sharedRecords';
-import { sourceOf } from '../webview/lib/sources';
+import { pinOf, revisionIn, sharedOf, type Revised } from '../webview/lib/sharedRecords';
+import { calledWithSource, sourceOf } from '../webview/lib/sources';
 import type { Bus, Message, Project, Requirement, Signal } from '../webview/model/types';
 
 /** Everything in a project that has a place in the workbench, for Find Object. Pure: knows nothing of the editor. */

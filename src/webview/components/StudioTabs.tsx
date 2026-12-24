@@ -4,6 +4,7 @@ import { Go, type Target } from '../lib/router';
 import { realizationsOf } from '../lib/routing';
 import { useProject } from '../model/store';
 import type { Message } from '../model/types';
+import { calledWithSource } from '../lib/sources';
 import './studioTabs.css';
 
 export type StudioTab = Extract<ScreenId, 'messages' | 'timing' | 'checks'>;
@@ -39,7 +40,7 @@ export function StudioTabs({ active, message, at, onLeave }: { active: StudioTab
 
   return (
     <div className="studio-tabs">
-      <nav aria-label={`Views of ${message.name}`}>
+      <nav aria-label={`Views of ${calledWithSource(p, message)}`}>
         {TABS.map(({ screen, label }) => {
           if (screen === 'timing' && untimed && active !== 'timing') return <span key={screen} role="link" aria-disabled="true" aria-describedby="studio-why">{label}</span>;
           return (

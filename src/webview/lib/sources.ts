@@ -62,8 +62,31 @@ export function sourceOf(p: Project, messageId: string): string | undefined {
 }
 /** " from ADC-L", or nothing where there is one source. */
 export const fromSource = (p: Project, messageId: string): string => { const x = sourceOf(p, messageId); return x === undefined ? '' : ` from ${x}`; };
-/** "AirData_Status from ADC-L", or the name alone. While nobody publishes it, its ID tells it apart. */
-export const messageText = (p: Project, m: Message): string => (isShared(p, m.id) && !publishersOf(p, m).length ? `${m.name} (${m.id})` : m.name + fromSource(p, m.id));
+
+/**
+ * What the name of a message does not say, where others go by the same one: instances of its definition, or messages of
+ * LRUs that were set up one by one and share nothing yet. `id` while its publisher does not tell it apart either.
+ */
+const beside = once((p: Project) => {
+  const named = new Map<string, Message[]>();
+  for (const m of p.messages) { const same = named.get(m.name); if (same) same.push(m); else named.set(m.name, [m]); }
+  const out = new Map<string, { from: string; id: boolean }>();
+  for (const same of named.values()) {
+    if (same.length < 2 && !isShared(p, same[0].id)) continue;
+    const from = same.map((m) => list(publishersOf(p, m)));
+    const times = new Map<string, number>();
+    for (const x of from) times.set(x, (times.get(x) ?? 0) + 1);
+    same.forEach((m, i) => out.set(m.id, { from: from[i], id: !from[i] || times.get(from[i])! > 1 }));
+  }
+  return out;
+});
+const withId = (p: Project, m: Message) => (beside(p).get(m.id)?.id ? ` (${m.id})` : '');
+/** Who publishes a message, where its name does not say which one is meant. Nothing while nobody does. */
+export const publishedBy = (p: Project, m: Message): string | undefined => beside(p).get(m.id)?.from || undefined;
+/** "ADC-L.AirData_Status", or the name alone where that says it. For display: nothing refers to it. */
+export const calledWithSource = (p: Project, m: Message): string => { const from = publishedBy(p, m); return (from ? `${from}.` : '') + m.name + withId(p, m); };
+/** The same in a sentence: "AirData_Status from ADC-L". */
+export const messageText = (p: Project, m: Message): string => { const from = publishedBy(p, m); return m.name + (from ? ` from ${from}` : '') + withId(p, m); };
 /** One text for each definition: "AirData_Status from ADC-L, ADC-C and ADC-R". */
 export function messageTexts(p: Project, messages: Message[]): string[] {
   const together = new Map<string, Message[]>();

@@ -12,6 +12,7 @@ import { isPositive } from './inputFaults';
 import { readNumber } from './newSignal';
 import { receiversOf } from './connections';
 import { busByName, list, messageById, plural, signalById } from './routing';
+import { messageText } from './sources';
 import type { InputChange } from './timingCandidate';
 import type { PathRef } from './timingSelection';
 
@@ -71,7 +72,7 @@ export function placesOf(p: Project, signalId: string): { places: RatePlace[]; u
     if (!message || !bus) continue;
     for (const frame of realization.frames) {
       const { signalIds, ambiguous } = frameSignals(p, realization, frame);
-      const at = `${message.name} on ${bus.name}, ${frameName(bus, frame) || frameAddress(bus, frame) || frame.id}`;
+      const at = `${messageText(p, message)} on ${bus.name}, ${frameName(bus, frame) || frameAddress(bus, frame) || frame.id}`;
       if (ambiguous && message.signalIds.includes(signalId)) unclear.push(at);
       if (signalIds.includes(signalId)) places.push({ reach: frameReach(p, frame.id, 'rate'), realization, frame, message, bus, at, others: signalIds.flatMap((id) => (id === signalId ? [] : signalById(p, id) ?? [])), receivers: receiversOf(p, realization) });
     }

@@ -2,7 +2,7 @@ import type { Project, Signal } from '../model/types';
 import type { ScreenId } from './checks';
 import { carriesChannels } from './protocols';
 import { publishersOf, subscribersOf } from './routing';
-import { messageText } from './sources';
+import { calledWithSource, messageText, publishedBy } from './sources';
 import { userOf, type Implementation, type SignalTrace } from './signalCatalogue';
 
 /**
@@ -70,7 +70,7 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
       ];
     }), { screen: 'routing', label: 'Open Routing' });
 
-  const at = (i: Implementation) => `${i.bus.name}${i.source === undefined ? '' : ` from ${i.source}`}`;
+  const at = (i: Implementation) => { const from = publishedBy(p, i.message) ?? i.source; return i.bus.name + (from === undefined ? '' : ` from ${from}`); };
   const real = trace.implementations.filter((i) => !i.realization.example);
   const physical = make('physical', messages.length === 0
     ? [[false, 'Nothing to place on a bus until a message carries it.']]
@@ -88,7 +88,7 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
         ...impls.filter((i) => i.timing?.slow).map((i): [boolean, string] => [false, `Updated too slowly on ${at(i)} for its specified delay of ${s.latencyMs} ms.`]),
         ...subscribersOf(p, m).map((d): [boolean, string] => [reached.has(d), `${d} receives ${messageText(p, m)} but no bus carries it there.`]),
       ];
-    }), { screen: 'messages', param: messages[0]?.id, label: messages.length ? `Open ${messages[0].name}` : 'Open Messages' });
+    }), { screen: 'messages', param: messages[0]?.id, label: messages.length ? `Open ${calledWithSource(p, messages[0])}` : 'Open Messages' });
 
   const lrus = trace.software;
   const none: [boolean, string][] = [[false, 'No LRU publishes or receives it yet.']];

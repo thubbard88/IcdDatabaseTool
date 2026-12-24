@@ -122,7 +122,7 @@ export function reviewOf(base: Project, d: Draft): Review {
   const signal = signalById(candidate, id);
   const message = messageById(candidate, messageIdOf(d));
   // The route of another message is not part of this draft, so no step mends it.
-  const effect = effectOf(base, candidate, (f) => (routeSubject(f) && f.item !== message?.name ? undefined : stepOf(f)), signal?.name);
+  const effect = effectOf(base, candidate, (f) => (routeSubject(f) && routeSubject(f)!.split('/')[0] !== message?.id ? undefined : stepOf(f)), signal?.name);
   const [before, after] = [base, candidate].map((p) => timingPaths(p).flatMap((x) => x.results));
   const old = new Map(before.map((r) => [delayKey(r), r]));
   const fresh = new Map(after.map((r) => [delayKey(r), r]));

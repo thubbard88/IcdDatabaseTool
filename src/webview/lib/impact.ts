@@ -13,7 +13,7 @@ import { carriesChannels, withBusTypes } from './protocols';
 import { deviceById, publishersOf, subscribersOf } from './routing';
 import { checksum } from './sha256';
 import { signalTrace } from './signalCatalogue';
-import { mappingFor } from './sources';
+import { calledWithSource, mappingFor } from './sources';
 import { outcomeText } from './timing';
 
 /**
@@ -79,7 +79,7 @@ function pathsIn(p: Project, signalId: string): ImpactPath[] {
   return trace.messages.flatMap((m) => {
     const row = (device: string, role: ImpactPath['role']): ImpactPath[] => {
       const mapping = mappingFor(p, device, signalId, m.id);
-      const base = { device, role, signalId, signalName: trace.signal.name, messageId: m.id, messageName: m.name, variable: mapping?.variable || undefined, requirement: mapping?.requirement || undefined };
+      const base = { device, role, signalId, signalName: trace.signal.name, messageId: m.id, messageName: calledWithSource(p, m), variable: mapping?.variable || undefined, requirement: mapping?.requirement || undefined };
       const by = role === 'Publisher' ? sentBy(p, m.id, device) : pathsTo(p, m.id, device).map((x) => x.realization);
       const on = trace.implementations.filter((i) => by.includes(i.realization));
       if (!on.length) return [{ ...base, key: [role, device, signalId, m.id].join('|') }];

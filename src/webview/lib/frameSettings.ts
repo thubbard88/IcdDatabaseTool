@@ -8,6 +8,7 @@ import { frameFaults } from './inputFaults';
 import { frameAddress, frameName, parseAddress } from './frames';
 import { addressWords, delayRule, payloadRule, valueOf } from './protocols';
 import { busByName, messageById, realizationsOn } from './routing';
+import { messageText } from './sources';
 import { estimateMs, timingPaths } from './timing';
 import { pathKey } from './timingWhatIf';
 
@@ -158,17 +159,18 @@ export function effectOf(p: Project, next: Project, r: Realization, frameId: str
     const x = s.bounds.get(id);
     return x?.status === 'bounded' ? x.ms : x?.status === 'unknown' && !x.invalid && Number.isFinite(x.ms ?? s.estimate) ? x.ms ?? s.estimate : undefined;
   };
+  const nameOf = (id: string) => { const m = messageById(next, id); return m ? messageText(next, m) : id; };
   const rows = realizationsOn(next, r.bus).flatMap((x) => x.frames.map((f): DelayRow => {
     const [was, is] = [ms(a, f.id), ms(b, f.id)];
     const called = frameName(b.bus, f);
     return {
-      frameId: f.id, name: (messageById(next, x.messageId)?.name ?? x.messageId) + (called ? `, ${called}` : ''),
+      frameId: f.id, name: nameOf(x.messageId) + (called ? `, ${called}` : ''),
       before: delayText(a.bounds.get(f.id), a.estimate), after: delayText(b.bounds.get(f.id), b.estimate),
       ...(was !== undefined && is !== undefined ? { worse: is > was } : {}),
     };
   }));
   const bound = b.bounds.get(frameId);
-  const flips = (from: typeof a, to: typeof a) => [...new Set([...to.paths].filter(([k, t]) => t.late && from.paths.has(k) && !from.paths.get(k)!.late).map(([, t]) => `${t.signal.name} in ${t.message.name}`))];
+  const flips = (from: typeof a, to: typeof a) => [...new Set([...to.paths].filter(([k, t]) => t.late && from.paths.has(k) && !from.paths.get(k)!.late).map(([, t]) => `${t.signal.name} in ${messageText(next, t.message)}`))];
   return {
     rows: [...rows.filter((x) => x.frameId === frameId), ...rows.filter((x) => x.frameId !== frameId && x.before !== x.after)],
     ...(bound && bound.status !== 'bounded' ? { reason: bound.reason, ...(bound.status === 'unknown' && !bound.invalid && Number.isFinite(bound.ms ?? b.estimate) ? { estimated: bound.ms !== undefined ? estimateBasis(bound) : 'An estimate does not count jitter or priority.' } : {}) } : {}),
