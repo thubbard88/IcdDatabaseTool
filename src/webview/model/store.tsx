@@ -160,7 +160,10 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       const s = now.current;
       if (m.type === 'error') setError(m.message);
       if (m.type === 'user') setSource((src) => ({ ...src, user: m.user }));
-      if (m.type === 'navigate') navigate(parseHash(href(m.screen as ScreenId, m.param)).screen, m.param);
+      if (m.type === 'navigate') {
+        const to = parseHash(href(m.screen as ScreenId, m.param, m.target));
+        navigate(to.screen, m.param, to.target);
+      }
       if (m.type === 'project') {
         if (s && m.session < s.session) return;
         if (s && m.reason === 'external' && m.session !== s.session) return;

@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **The side bar shows what is on each bus and device.** Open a bus to see its messages, and a message to see its signals; a discrete link shows its discretes, and a bus with nothing on it says "empty" and has no arrow. Under a bus a message lists the signals its frames or channels carry there, not always the whole message. Open a device to see its buses, then the messages it sends or receives on each (marked with an arrow), then their signals. Messages a device handles that are on no bus are under "No bus". Messages open to their subsystem and signals too. Clicking an item opens its record, and for a message under a bus, on its frame; the arrow beside it opens and closes it. What you have opened stays open when the project is saved. Items are made when opened, so large projects load as fast as before.
 - **Discretes and Analog I/O are one page with two tabs.** The heading and the text under it are the same on both and stay in place when you change tab. The tabs are the only place that names Discretes and Analog I/O, and the add button is at the same spot on both. The navigation and the side bar have one entry, which is marked on either tab and opens the tab you used last. Every link and address that opened either screen works as before.
 
 ## 0.0.19

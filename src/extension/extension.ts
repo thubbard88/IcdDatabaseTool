@@ -116,7 +116,7 @@ export function activate(context: vscode.ExtensionContext): void {
   /** The project as last loaded or saved, for the side bar. */
   let latest: Project | undefined;
   /** Screen to show once the panel has loaded. */
-  let pending: { screen: string; param?: string } | undefined;
+  let pending: { screen: string; param?: string; target?: Record<string, string> } | undefined;
   /** Settings are being written one after the other, so what they say together means nothing yet. */
   let settling = false;
 
@@ -157,8 +157,8 @@ export function activate(context: vscode.ExtensionContext): void {
     set: (text) => void context.workspaceState.update(SIGNAL_DRAFT, text),
   });
 
-  const open = (screen?: string, param?: string) => {
-    const route = typeof screen === 'string' ? { screen, param } : undefined;
+  const open = (screen?: string, param?: string, target?: Record<string, string>) => {
+    const route = typeof screen === 'string' ? { screen, param, target } : undefined;
     if (panel) {
       panel.reveal();
       if (route) send({ type: 'navigate', ...route });

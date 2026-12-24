@@ -16,13 +16,15 @@ export class Sidebar implements vscode.TreeDataProvider<Node> {
     const state = !node.children ? vscode.TreeItemCollapsibleState.None
       : node.expanded ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
     const item = new vscode.TreeItem(node.label, state);
+    item.id = node.id;
     item.description = node.description;
+    item.tooltip = node.tooltip;
     if (node.icon) item.iconPath = new vscode.ThemeIcon(node.icon);
-    if (node.open) item.command = { command: 'icdWorkbench.open', title: 'Open', arguments: [node.open.screen, node.open.param] };
+    if (node.open) item.command = { command: 'icdWorkbench.open', title: 'Open', arguments: [node.open.screen, node.open.param, node.open.target] };
     return item;
   }
 
   async getChildren(node?: Node): Promise<Node[]> {
-    return node ? node.children ?? [] : sidebarTree(await this.project());
+    return node ? node.children?.() ?? [] : sidebarTree(await this.project());
   }
 }
