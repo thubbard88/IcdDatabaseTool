@@ -6,7 +6,8 @@
  * A path names the way down from the project: ['signals', 'ICD-SIG-0611',
  * 'rateHz']. Elements of a list are named by their key (ID, name, tag), never
  * by position. A list whose elements have no unique key, or which has been
- * reordered, is compared as one value.
+ * reordered, is compared as one value. The order of the records of a design
+ * says nothing, so those are compared one by one in any order.
  */
 
 export interface Change {
@@ -58,6 +59,16 @@ export function same(a: unknown, b: unknown): boolean {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => same(a[k], b[k]));
 }
 
+/**
+ * The lists of records in a design. Nobody can put them in another order, but Git can: each has a file of its own that says
+ * its place, and after a merge the committed records and those worked on can stand in another order.
+ */
+const RECORDS = new Set([
+  'signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'subscriptions', 'realizations', 'devices', 'buses', 'mappings', 'discreteLinks', 'connectors',
+  'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes',
+]);
+const isRecords = (path: string[]) => RECORDS.has(path.at(-1) ?? '') && (path.length === 1 || (path.length === 2 && path[0] === 'committed'));
+
 export function diff(before: unknown, after: unknown, path: string[] = []): Change[] {
   if (Object.is(before, after)) return [];
   if (isObj(before) && isObj(after)) {
@@ -70,7 +81,7 @@ export function diff(before: unknown, after: unknown, path: string[] = []): Chan
     if (a && b && (a.length || b.length)) {
       const inA = new Set(a);
       const inB = new Map(b.map((k, j) => [k, j]));
-      if (same(a.filter((k) => inB.has(k)), b.filter((k) => inA.has(k)))) {
+      if (isRecords(path) || same(a.filter((k) => inB.has(k)), b.filter((k) => inA.has(k)))) {
         return [
           ...a.flatMap((k, i): Change[] => {
             const j = inB.get(k);
