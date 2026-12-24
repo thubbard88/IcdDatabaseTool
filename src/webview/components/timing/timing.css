@@ -5,6 +5,7 @@
 .tl-scroll > .t tr.selected > :first-child { background: var(--selected); }
 .t.tl-delays { min-width: 1580px; }
 .tl-delays td .mono, .tl-delays td.tl-to { white-space: nowrap; }
+.tl-delays td.tl-method { min-width: 180px; }
 .tl-unit { font-weight: 400; letter-spacing: 0; text-transform: none; }
 
 .tl-defs { margin-bottom: 12px; font-size: 13px; }
@@ -27,7 +28,8 @@
 .tl-bar { margin-bottom: 12px; }
 .tl-bar-head { position: relative; z-index: 3; width: fit-content; padding-right: 8px; background: var(--panel); font-size: 13px; }
 .tl-track { display: flex; gap: 0; height: 30px; margin-top: 4px; }
-.tl-seg { min-width: 1px; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 12px; font-style: normal; border-right: 2px solid var(--panel); color: var(--on-accent); }
+/* Widths are the axis: a segment never gives way to what follows it. */
+.tl-seg { flex: none; min-width: 1px; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 12px; font-style: normal; border-right: 2px solid var(--panel); color: var(--on-accent); }
 .tl-seg > span { padding: 0 4px; border-radius: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; background: inherit; }
 .tl-seg.send { background-color: var(--accent); }
 .tl-seg.bus { background-color: color-mix(in srgb, var(--violet) 45%, var(--ground)); color: var(--text); background-image: repeating-linear-gradient(45deg, currentColor 0 1px, transparent 1px 7px); }
@@ -35,7 +37,7 @@
 .tl-seg.method { background-color: color-mix(in srgb, var(--accent) 40%, var(--ground)); color: var(--text); background-image: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 6px); }
 /* The label sits on plain colour so that no pattern runs through it. */
 .tl-seg > span { background-image: none; }
-.tl-open { display: flex; align-items: center; padding: 0 8px; border: 1px dashed currentColor; font-size: 12px; white-space: nowrap; }
+.tl-open { min-width: 0; overflow: hidden; display: flex; align-items: center; padding: 0 8px; border: 1px dashed currentColor; font-size: 12px; white-space: nowrap; }
 .tl-axis { position: relative; height: 20px; border-top: 1px solid var(--line-strong); font-size: 11px; color: var(--muted); }
 .tl-axis span { position: absolute; top: 3px; transform: translateX(-50%); }
 .tl-axis span:first-child { transform: none; }

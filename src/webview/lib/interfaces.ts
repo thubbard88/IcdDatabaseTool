@@ -1,0 +1,463 @@
+import type { Device, DeviceType, Port, PortType, Project, Protocol } from '../model/types';
+import { applyAssignment, proposeAssignment, type Proposal } from './autoAssign';
+import { addBus, BUS_PROTOCOLS, isBusProtocol, parseBitRate, setBusSetting, suggestBusName } from './busEdit';
+import { same } from './diff';
+import { connectorFor } from './pins';
+import {
+  busVariant, commonRates, endpointsOf, gaps, joins, portLabel, protocolOf, rateText, receives, sends, typeOf, variantsDiffer, wiringFaults, type Endpoint,
+} from './ports';
+import { busByName, carrierBuses, deviceById, list, messageById, realizationsOf, roleOf, type RoutingIssue } from './routing';
+
+/**
+ * Whether each subscription is delivered, how, and if not, what stands in the
+ * way. Delivery itself is decided by `joins` in ports.ts, as everywhere else;
+ * this explains it and proposes wiring. A proposal is never delivery.
+ */
+
+export type RouteStatus = 'Unknown' | 'Unrealized' | 'Incompatible' | 'Realized';
+
+export const STATUS_MEANING: Record<RouteStatus, string> = {
+  Unknown: 'The hardware is not fully defined, so it is not known whether this can be delivered.',
+  Unrealized: 'Compatible interfaces exist, but the wiring or the message assignment is not complete.',
+  Incompatible: 'The defined hardware rules out every way to deliver this as things stand.',
+  Realized: 'A configured path carries the message to this receiver.',
+};
+
+export interface RoutePath {
+  publisher: string;
+  from: Endpoint;
+  bus: string;
+  realizationIds: string[];
+  to: Endpoint;
+  /** Capabilities this path rests on that nobody has defined. Empty when all are confirmed. */
+  unconfirmed: string[];
+}
+
+export interface Rejection {
+  option: string;
+  reason: string;
+}
+
+/** A way to complete a route. Nothing in it exists until it is applied. */
+export interface Connection {
+  messageId: string;
+  from: Endpoint;
+  to: Endpoint;
+  bus: string;
+  /** Set when no bus in the project suits both ports. */
+  newBus?: { protocol: Protocol; bitRate?: number; variant?: string };
+  /** What has to be done, in order. */
+  steps: string[];
+}
+
+export interface RouteEvaluation {
+  messageId: string;
+  receiver: string;
+  publishers: string[];
+  status: RouteStatus;
+  paths: RoutePath[];
+  /** True when at least one path rests only on defined capabilities. */
+  confirmed: boolean;
+  rejected: Rejection[];
+  /** Compatible ports not wired to anything. */
+  spare: Endpoint[];
+  /** What is not defined and would have to be to judge every option. */
+  unknown: string[];
+  missing: string[];
+  connections: Connection[];
+  /** What the paths have in common, when there is more than one. */
+  shared: string[];
+}
+
+const unique = <T>(xs: T[]) => [...new Set(xs)];
+const where = (e: Endpoint) => portLabel(e) + (e.bus ? ` on ${e.bus}` : '');
+const undefinedText = (e: Endpoint, what: string[]) => `${portLabel(e)}: ${list(what)} not defined.`;
+
+function typeGap(p: Project, d: Device): string[] {
+  const type = typeOf(p, d);
+  if (type) return type.ports.length ? [] : [`${type.name}, the LRU type of ${d.id}, lists no ports.`];
+  return [d.typeId === undefined ? `${d.id} has no LRU type, so its interfaces are not fully known.` : `${d.id} refers to LRU type ${d.typeId}, which does not exist.`];
+}
+
+/** Buses both ports could be put on, those already carrying the message first; or a new one. */
+function busesFor(p: Project, messageId: string, a: Endpoint, b: Endpoint, protocol: Protocol): Pick<Connection, 'bus' | 'newBus'>[] {
+  const carrying = new Set(realizationsOf(p, messageId).map((r) => r.bus));
+  const fit = p.buses.filter((bus) => bus.protocol === protocol && bus.bitRate && !wiringFaults(p, a, bus.name, messageId).length && !wiringFaults(p, b, bus.name, messageId).length);
+  if (fit.length) return [...fit.filter((x) => carrying.has(x.name)), ...fit.filter((x) => !carrying.has(x.name))].map((x) => ({ bus: x.name }));
+  if (!isBusProtocol(protocol)) return [];
+  const rates = commonRates(a, b) ?? [];
+  const usual = BUS_PROTOCOLS[protocol].bitRate;
+  const variant = a.type?.variant ?? b.type?.variant;
+  return [{ bus: suggestBusName(p, protocol), newBus: { protocol, bitRate: rates.includes(usual) ? usual : Math.max(...rates), ...(protocol === 'CAN' && variant ? { variant } : {}) } }];
+}
+
+export function evaluateRoute(p: Project, messageId: string, receiver: string): RouteEvaluation {
+  const to = deviceById(p, receiver);
+  const pubs = p.devices.filter((d) => d.id !== receiver && roleOf(p, messageId, d.id) === 'P');
+  const on = unique(realizationsOf(p, messageId).map((r) => r.bus));
+  const paths: RoutePath[] = [];
+  const rejected: Rejection[] = [];
+  const connections: Connection[] = [];
+  const spare: Endpoint[] = [];
+  const unknown: string[] = [];
+  /** Fits, but sits on another bus: the hardware allows it and the wiring does not. */
+  const apart: string[] = [];
+  const samePort = (x: Endpoint, y: Endpoint) => x.device === y.device && x.index === y.index;
+  const reject = (option: string, reasons: string[]) => rejected.push({ option, reason: reasons.join(' ') });
+
+  const inputs = to ? endpointsOf(p, to) : [];
+  if (to) unknown.push(...typeGap(p, to));
+  for (const e of inputs) {
+    if (e.missing) unknown.push(`${portLabel(e)} refers to port ${e.portId}, which its LRU type does not have.`);
+    else if (!receives(e)) reject(where(e), [`${portLabel(e)} can only transmit.`]);
+  }
+  const listeners = inputs.filter((e) => !e.missing && receives(e));
+
+  for (const pub of to ? pubs : []) {
+    for (const bus of on) {
+      for (const pair of joins(p, pub, to!, bus)) {
+        const variant = busVariant(busByName(p, bus));
+        const open = (e: Endpoint, other: Endpoint) => { const g = gaps(e, other.type?.variant ?? variant); return g.length ? [undefinedText(e, g)] : []; };
+        paths.push({ publisher: pub.id, ...pair, bus, realizationIds: realizationsOf(p, messageId).filter((r) => r.bus === bus).map((r) => r.id), unconfirmed: [...open(pair.from, pair.to), ...open(pair.to, pair.from)] });
+      }
+    }
+    unknown.push(...typeGap(p, pub));
+    const outputs = endpointsOf(p, pub);
+    for (const e of outputs) {
+      if (e.missing) unknown.push(`${portLabel(e)} refers to port ${e.portId}, which its LRU type does not have.`);
+      else if (!sends(e)) reject(where(e), [`${portLabel(e)} can only receive.`]);
+    }
+    const senders = outputs.filter((e) => !e.missing && sends(e));
+    // Said once per port, not once per pair of ports that never had anything to do with each other.
+    const alone = (mine: Endpoint[], others: Endpoint[], device: string, can: string) => {
+      for (const e of mine) {
+        const protocol = protocolOf(p, e);
+        if (protocol && others.every((x) => { const k = protocolOf(p, x); return k && k !== protocol; })) reject(where(e), [`${device} has no ${protocol} port that can ${can}.`]);
+      }
+    };
+    alone(senders, listeners, receiver, 'receive');
+    alone(listeners, senders, pub.id, 'transmit');
+
+    for (const a of senders) for (const b of listeners) {
+      if (a.index !== undefined && b.index !== undefined && paths.some((x) => samePort(x.from, a) && samePort(x.to, b))) continue;
+      const [ka, kb] = [protocolOf(p, a), protocolOf(p, b)];
+      if (ka && kb && ka !== kb) continue;
+      const option = `${where(a)} to ${where(b)}`;
+      const missing = [[a, b], [b, a]].flatMap(([e, other]) => { const g = gaps(e, other.type?.variant); return g.length ? [undefinedText(e, g)] : []; });
+      if (!ka || !kb) { unknown.push(...missing); continue; }
+      const faults: string[] = [];
+      if (ka === 'Discrete') faults.push('A discrete line does not carry messages.');
+      if (variantsDiffer(a.type?.variant, b.type?.variant)) faults.push(`${portLabel(a)} is ${a.type!.variant}, but ${portLabel(b)} is ${b.type!.variant}.`);
+      const rates = commonRates(a, b);
+      if (rates && !rates.length) faults.push(`They support no common bit rate: ${a.type!.rates!.map(rateText).join(', ')} against ${b.type!.rates!.map(rateText).join(', ')}.`);
+      // Two ports on different buses are each judged where they are; otherwise both on the bus either is on.
+      const at = a.bus || b.bus;
+      faults.push(...wiringFaults(p, a, a.bus || at || 'a new bus', messageId), ...wiringFaults(p, b, b.bus || at || 'a new bus', messageId));
+      if (faults.length) { reject(option, unique(faults)); continue; }
+      if (a.bus && b.bus && a.bus !== b.bus) {
+        reject(option, [`${a.bus} and ${b.bus} are separate buses, and no path between them is modelled.`]);
+        if (missing.length) unknown.push(...missing);
+        else apart.push(`Wire ${portLabel(a)} and ${portLabel(b)} to the same bus.`);
+        continue;
+      }
+      const assign = (bus: string) => (on.includes(bus) ? [] : [`Assign the message to ${bus}.`]);
+      if (a.bus && a.bus === b.bus) {
+        connections.push({ messageId, from: a, to: b, bus: a.bus, steps: assign(a.bus) });
+        continue;
+      }
+      if (missing.length) { unknown.push(...missing); continue; }
+      const free = [a, b].filter((e) => !e.bus);
+      spare.push(...free);
+      const wire = (bus: string) => free.map((e) => `Wire ${portLabel(e)} to ${bus}.`);
+      if (at) connections.push({ messageId, from: a, to: b, bus: at, steps: [...wire(at), ...assign(at)] });
+      else for (const x of busesFor(p, messageId, a, b, ka)) connections.push({ messageId, from: a, to: b, ...x, steps: [...(x.newBus ? [`Add ${ka} bus ${x.bus}${x.newBus.bitRate ? ` at ${rateText(x.newBus.bitRate)}` : ''}.`] : []), ...wire(x.bus), ...assign(x.bus)] });
+    }
+  }
+  connections.sort((x, y) => x.steps.length - y.steps.length);
+
+  const status: RouteStatus = paths.length ? 'Realized' : connections.length || apart.length ? 'Unrealized' : unknown.length || !pubs.length || !to ? 'Unknown' : 'Incompatible';
+  const missing: string[] = [];
+  if (!to) missing.push(`${receiver} is not a device in this project.`);
+  if (to && !pubs.length) missing.push('Choose a publisher.');
+  if (status === 'Unrealized') missing.push(...(connections[0]?.steps ?? [apart[0]]));
+  if (status === 'Unknown' && unknown.length) missing.push('Define the missing capabilities in Devices.');
+  return {
+    messageId, receiver, publishers: pubs.map((d) => d.id), status, paths, confirmed: paths.some((x) => !x.unconfirmed.length),
+    rejected, spare: spare.filter((e, i) => spare.findIndex((x) => portLabel(x) === portLabel(e)) === i),
+    unknown: unique(status === 'Realized' ? paths.flatMap((x) => x.unconfirmed) : unknown), missing, connections, shared: sharedBy(p, paths),
+  };
+}
+
+/** What several paths have in common. An empty answer would not prove them independent: only what is modelled is compared. */
+function sharedBy(p: Project, paths: RoutePath[]): string[] {
+  if (paths.length < 2) return [];
+  const repeated = (name: string, xs: (string | undefined)[]) => unique(xs.filter((x, i): x is string => !!x && xs.indexOf(x) !== i)).map((x) => `${name} ${x}`);
+  const connector = (e: Endpoint) => { const c = connectorFor(p, e.device, e.bus); return c && `${e.device} ${c}`; };
+  return [
+    ...repeated('LRU', [...paths.map((x) => x.publisher), ...paths.map((x) => x.to.device)]),
+    ...repeated('Port', [...paths.map((x) => portLabel(x.from)), ...paths.map((x) => portLabel(x.to))]),
+    ...repeated('Bus', paths.map((x) => x.bus)),
+    ...repeated('Connector', [...paths.map((x) => connector(x.from)), ...paths.map((x) => connector(x.to))]),
+  ];
+}
+
+/** Every subscription, delivered or not. */
+export const subscriptionsOf = (p: Project) => p.messages.flatMap((m) => p.devices.filter((d) => roleOf(p, m.id, d.id) === 'S').map((d) => ({ message: m, receiver: d.id })));
+
+const statusOf = (p: Project, messageId: string, receiver: string): RouteStatus =>
+  (carrierBuses(p, messageId, receiver).length ? 'Realized' : evaluateRoute(p, messageId, receiver).status);
+
+export interface RouteChange {
+  messageId: string;
+  name: string;
+  receiver: string;
+  before: RouteStatus;
+  after: RouteStatus;
+  /** Buses that stop, or start, bringing it the message. */
+  lost: string[];
+  gained: string[];
+}
+
+/** Subscriptions whose delivery differs between two versions of a project. */
+export function routeChanges(p: Project, next: Project): RouteChange[] {
+  return subscriptionsOf(next).flatMap(({ message, receiver }): RouteChange[] => {
+    if (roleOf(p, message.id, receiver) !== 'S') return [];
+    const [was, now] = [carrierBuses(p, message.id, receiver), carrierBuses(next, message.id, receiver)];
+    const [before, after] = [statusOf(p, message.id, receiver), statusOf(next, message.id, receiver)];
+    const lost = was.filter((b) => !now.includes(b));
+    const gained = now.filter((b) => !was.includes(b));
+    return before !== after || lost.length || gained.length ? [{ messageId: message.id, name: message.name, receiver, before, after, lost, gained }] : [];
+  });
+}
+
+/** Why a subscription is not delivered, in words that differ for each status. */
+export function routeSentence(e: RouteEvaluation): string {
+  switch (e.status) {
+    case 'Realized': return `${e.receiver} receives it on ${list(unique(e.paths.map((x) => x.bus)))}.`;
+    case 'Unknown': return `${e.receiver} subscribes, but it is not known whether it can receive this. ${e.unknown.length ? e.unknown.join(' ') : e.missing.join(' ')}`;
+    case 'Unrealized': return `${e.receiver} subscribes and has a compatible interface, but nothing delivers it yet. ${e.missing.join(' ')}`;
+    case 'Incompatible': return `${e.receiver} subscribes, but the defined hardware cannot deliver it. ${unique(e.rejected.map((x) => x.reason)).join(' ')}`;
+  }
+}
+
+/** A routing issue in terms of the interfaces, once a device in the route has an LRU type. Without types it stays as it is. */
+export function explainIssue(p: Project, issue: RoutingIssue): RoutingIssue {
+  if (issue.kind !== 'undelivered') return issue;
+  if (!issue.devices.some((d) => deviceById(p, d)?.typeId !== undefined)) return issue;
+  const e = evaluateRoute(p, issue.messageId, issue.about);
+  const text = e.status === 'Unknown' ? `Not known whether ${issue.about} can receive it.` : e.status === 'Unrealized' ? `${issue.about} is not connected yet.` : `No interface can deliver it to ${issue.about}.`;
+  return { ...issue, text, detail: routeSentence(e) };
+}
+
+/** Wired ports that their type says cannot be on that bus. The ID is the port's name, with the bus only when that name is used twice. */
+export const wiringProblems = (p: Project): { id: string; endpoint: Endpoint; faults: string[] }[] =>
+  p.devices.filter((d) => typeOf(p, d)).flatMap((d) => {
+    const all = endpointsOf(p, d);
+    return all.flatMap((endpoint) => {
+      const faults = endpoint.bus ? wiringFaults(p, endpoint, endpoint.bus) : [];
+      const id = all.filter((x) => x.name === endpoint.name).length > 1 ? `${d.id}/${endpoint.name}/${endpoint.bus}` : `${d.id}/${endpoint.name}`;
+      return faults.length ? [{ id, endpoint, faults }] : [];
+    });
+  });
+
+// ---------------------------------------------------------------------------
+// Wiring
+
+const editDevice = (p: Project, id: string, change: (d: Device) => Device): Project => ({ ...p, devices: p.devices.map((d) => (d.id === id ? change(d) : d)) });
+const editPort = (p: Project, e: Endpoint, change: (x: Port) => Port): Project => editDevice(p, e.device, (d) => ({ ...d, ports: d.ports.map((x, i) => (i === e.index ? change(x) : x)) }));
+
+/** Wires one port of one installation, or leaves the project as it is when that is not possible. '' disconnects it. */
+export function wirePort(p: Project, e: Endpoint, bus: string): Project {
+  if (bus === e.bus || (bus && (!busByName(p, bus) || e.missing || wiringFaults(p, e, bus).length))) return p;
+  if (e.index !== undefined) return editPort(p, e, (x) => ({ ...x, bus }));
+  return editDevice(p, e.device, (d) => {
+    let name = e.name;
+    for (let n = 2; d.ports.some((x) => x.name === name); n++) name = `${e.name} (${n})`;
+    return { ...d, ports: [...d.ports, { name, bus, portId: e.portId }] };
+  });
+}
+
+/** Says which port of its type an installation's port is. */
+export const matchPort = (p: Project, e: Endpoint, portId: string): Project => editPort(p, e, (x) => ({ ...x, portId }));
+export const removePort = (p: Project, e: Endpoint): Project => editDevice(p, e.device, (d) => ({ ...d, ports: d.ports.filter((_, i) => i !== e.index) }));
+
+export interface ConnectionPreview {
+  project: Project;
+  /** The realization to be added, when the message is assigned as well. */
+  assignment?: Proposal;
+  /** Why the message cannot be assigned automatically. */
+  blocked?: string;
+  changes: RouteChange[];
+}
+
+/** The project with a proposed connection made. Changes nothing itself. */
+export function previewConnection(p: Project, c: Connection, assign = true): ConnectionPreview {
+  let q = p;
+  if (c.newBus && isBusProtocol(c.newBus.protocol)) {
+    const { protocol, bitRate, variant } = c.newBus;
+    q = addBus(q, c.bus, protocol);
+    const { rateLabel, bitRate: usual } = BUS_PROTOCOLS[protocol];
+    if (bitRate && bitRate !== usual) q = setBusSetting(q, c.bus, rateLabel, protocol === 'ARINC 429' && bitRate < 50_000 ? `Low, ${rateText(bitRate)}` : rateText(bitRate));
+    if (variant && variantsDiffer(variant, busVariant(busByName(q, c.bus)))) q = setBusSetting(q, c.bus, 'Variant', variant.split(/[,;]/)[0].trim());
+  }
+  for (const e of [c.from, c.to]) q = wirePort(q, e, c.bus);
+  const out: ConnectionPreview = { project: q, changes: [] };
+  if (assign && !realizationsOf(q, c.messageId).some((r) => r.bus === c.bus)) {
+    const proposal = proposeAssignment(q, c.messageId, { buses: [c.bus] });
+    if (proposal.realizations.length) {
+      out.assignment = proposal;
+      out.project = applyAssignment(q, proposal);
+    } else out.blocked = proposal.empty ?? `The message cannot be assigned to ${c.bus}.`;
+  }
+  out.changes = routeChanges(p, out.project);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// LRU types
+
+const installationsOf = (p: Project, typeId: string) => p.devices.filter((d) => d.typeId === typeId);
+
+/** An ID no type has, now or in the last commit. */
+export function nextTypeId(p: Project): string {
+  const top = Math.max(0, ...[...(p.deviceTypes ?? []), ...(p.committed.deviceTypes ?? [])].map((t) => Number(/^ICD-LRU-(\d+)$/.exec(t.id)?.[1] ?? 0)));
+  return `ICD-LRU-${String(top + 1).padStart(4, '0')}`;
+}
+
+/** The part of a device that its existing ports already tell. What they do not is left out, for someone to confirm. */
+export function typeFromDevice(p: Project, d: Device): { type: DeviceType; unread: string[] } {
+  const ports: PortType[] = [];
+  const unread: string[] = [];
+  for (const port of d.ports) {
+    const protocol = busByName(p, port.bus)?.protocol;
+    const id = port.name.trim();
+    if (!protocol || !id || ports.some((x) => x.id === id)) unread.push(port.name);
+    else ports.push({ id, protocol, ...(port.role ? { direction: port.role === 'Transmitter' ? 'Transmit' as const : 'Receive' as const } : {}) });
+  }
+  return { type: { id: nextTypeId(p), name: d.title, ...(d.supplier ? { manufacturer: d.supplier } : {}), ...(d.hardwarePart ? { partNumber: d.hardwarePart } : {}), ports }, unread };
+}
+
+/**
+ * Fills what a type leaves open with what its installations are wired to do
+ * today. Offered in the editor, where someone reads it before it is applied.
+ */
+export function fillFromWiring(p: Project, type: DeviceType, extra: Device[] = []): DeviceType {
+  const at = [...installationsOf(p, type.id), ...extra].flatMap((d) => d.ports.map((x) => ({ ...x, id: x.portId ?? x.name })));
+  return {
+    ...type,
+    ports: type.ports.map((def) => {
+      const mine = at.filter((x) => x.id === def.id && x.bus);
+      const buses = mine.flatMap((x) => busByName(p, x.bus) ?? []).filter((b) => b.protocol === def.protocol);
+      if (!buses.length) return def;
+      const roles = unique(mine.map((x) => x.role));
+      const rates = unique(buses.flatMap((b) => (b.bitRate ? [b.bitRate] : [])));
+      const variant = busVariant(buses[0]);
+      return {
+        ...def,
+        direction: def.direction ?? (roles.length === 1 && roles[0] ? (roles[0] === 'Transmitter' ? 'Transmit' : 'Receive') : 'Bidirectional'),
+        ...(def.rates?.length || !rates.length ? {} : { rates }),
+        ...(def.variant || !variant ? {} : { variant }),
+      };
+    }),
+  };
+}
+
+export const saveType = (p: Project, type: DeviceType): Project => {
+  const types = p.deviceTypes ?? [];
+  return { ...p, deviceTypes: types.some((t) => t.id === type.id) ? types.map((t) => (t.id === type.id ? type : t)) : [...types, type] };
+};
+
+export function deleteType(p: Project, id: string): Project {
+  if (installationsOf(p, id).length) return p;
+  const { deviceTypes = [], ...rest } = p;
+  const left = deviceTypes.filter((t) => t.id !== id);
+  return left.length ? { ...rest, deviceTypes: left } : rest;
+}
+
+/** Makes a device an installation of a type. Its ports and wiring stay; a port named like one of the type's is taken to be that port. */
+export function installType(p: Project, device: string, typeId: string | undefined): Project {
+  const type = (p.deviceTypes ?? []).find((t) => t.id === typeId);
+  return editDevice(p, device, (d) => {
+    const { typeId: _was, ...rest } = d;
+    const taken = new Set<string>();
+    const ports = d.ports.map((port): Port => {
+      const { portId: _old, ...bare } = port;
+      const def = type?.ports.find((x) => !taken.has(x.id) && (x.id === port.portId || x.id.toLowerCase() === port.name.trim().toLowerCase()));
+      if (!def) return bare;
+      taken.add(def.id);
+      return { ...bare, portId: def.id };
+    });
+    return type ? { ...rest, typeId: type.id, ports } : { ...rest, ports };
+  });
+}
+
+export interface TypeImpact {
+  project: Project;
+  removed: string[];
+  changed: string[];
+  /** Every installation, with what the change does to its wiring. */
+  installations: { device: string; notes: string[] }[];
+  routes: RouteChange[];
+}
+
+/** What saving a type would do to its installations and to the routes through them. */
+export function typeImpact(p: Project, type: DeviceType): TypeImpact {
+  const before = (p.deviceTypes ?? []).find((t) => t.id === type.id);
+  const project = saveType(p, type);
+  const removed = (before?.ports ?? []).filter((x) => !type.ports.some((y) => y.id === x.id)).map((x) => x.id);
+  const changed = (before?.ports ?? []).filter((x) => { const now = type.ports.find((y) => y.id === x.id); return now && !same(now, x); }).map((x) => x.id);
+  const installations = installationsOf(p, type.id).map((d) => ({
+    device: d.id,
+    notes: [
+      ...d.ports.filter((x) => removed.includes(x.portId ?? '')).map((x) => `${x.name}${x.bus ? `, wired to ${x.bus},` : ''} will refer to a port that no longer exists. It is kept for repair.`),
+      ...endpointsOf(project, d).filter((e) => e.bus).flatMap((e) => wiringFaults(project, e, e.bus)),
+    ],
+  }));
+  return { project, removed, changed, installations, routes: routeChanges(p, project) };
+}
+
+/** Why a type cannot be saved as it stands. */
+export function typeProblems(type: DeviceType): string[] {
+  const out: string[] = [];
+  if (!type.name.trim()) out.push('Give the type a name.');
+  const ids = type.ports.map((x) => x.id.trim());
+  if (ids.some((x) => !x)) out.push('Give every port an ID.');
+  for (const id of unique(ids.filter((x, i) => x && ids.indexOf(x) !== i))) out.push(`More than one port is called ${id}.`);
+  return out;
+}
+
+const A429_RATES: Record<string, number> = { high: 100_000, low: 12_500 };
+
+/**
+ * Reads supported bit rates: "125, 250, 500 kbit/s", "High / low". A number
+ * with no unit takes the unit of the next one that has it. Undefined when any
+ * part cannot be read; empty text is no rates.
+ */
+export function parseRates(text: string): number[] | undefined {
+  const parts = text.split(/,|;|\s\/\s|\band\b/).map((x) => x.trim()).filter(Boolean);
+  const out: number[] = [];
+  let unit = '';
+  for (const part of parts.reverse()) {
+    const named = A429_RATES[part.toLowerCase().replace(/\s*speed$/, '')];
+    if (named) { out.push(named); continue; }
+    const m = /^(\d+(?:\.\d+)?)\s*([a-zA-Z/]*)$/.exec(part);
+    if (!m) return undefined;
+    if (m[2]) {
+      if (!/^[kMG]?(bit\/s|bits\/s|bps|baud|b\/s)$/i.test(m[2])) return undefined;
+      unit = m[2];
+    }
+    const rate = parseBitRate(`${m[1]} ${unit}`);
+    if (!rate) return undefined;
+    out.push(rate);
+  }
+  return unique(out).sort((a, b) => a - b);
+}
+
+export const ratesText = (rates: number[] | undefined) => (rates ?? []).map(rateText).join(', ');
+
+export const requiredOf = (p: Project, messageId: string) => {
+  const signals = (messageById(p, messageId)?.signalIds ?? []).flatMap((id) => p.signals.find((s) => s.id === id) ?? []);
+  const rates = signals.flatMap((s) => (s.rateHz && !s.onChange ? [s.rateHz] : []));
+  const limits = signals.flatMap((s) => (s.latencyMs !== undefined ? [s.latencyMs] : []));
+  return { rateHz: rates.length ? Math.max(...rates) : undefined, latencyMs: limits.length ? Math.min(...limits) : undefined };
+};
