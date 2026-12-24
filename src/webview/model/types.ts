@@ -42,6 +42,8 @@ export interface Signal {
   staleAfter?: string;
   valueOnLoss?: string;
   positiveDirection?: string;
+  /** Requirements this signal answers itself, besides those of its message. */
+  requirements?: Requirement[];
   /** Set on a retired signal: the ID of the signal that replaced it. */
   retiredBy?: string;
   /** Set on a replacement: the ID of the signal it replaced. */
@@ -162,6 +164,12 @@ export interface Bus {
   diagram: BusDiagram;
 }
 
+/** Raw counts, both ends included. */
+export interface CodeRange {
+  from: number;
+  to: number;
+}
+
 /** How one field of a layout appears in generated code. */
 export interface CodeField {
   name: string;
@@ -177,6 +185,10 @@ export interface CodeField {
   bitLength?: number;
   /** The signal this entry carries, when one layout field packs several. */
   signalId?: string;
+  /** Raw counts that say the value is not valid. They decode to no engineering value. */
+  invalid?: number[];
+  /** Raw counts set aside. A sender never uses them and a receiver treats them as invalid. */
+  reserved?: CodeRange[];
 }
 
 export interface LayoutField {
@@ -202,6 +214,8 @@ export interface Layout {
   reversed: boolean;
   /** Number shown for the first unit: 0 or 1. */
   origin: number;
+  /** Order of the bytes in a value longer than one. Absent when it is not recorded. A layout in bits is always little-endian. */
+  byteOrder?: 'little' | 'big';
   colLeft: string;
   colRight: string;
   tickNote: string;

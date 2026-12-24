@@ -1,4 +1,4 @@
-import type { Bus, CodeField, Frame, Layout, LayoutField, Signal } from '../model/types';
+import type { Bus, CodeField, CodeRange, Frame, Layout, LayoutField, Signal } from '../model/types';
 import { codeEntries } from './frames';
 
 /** Whether frames, layouts and encodings can hold what they are said to. */
@@ -89,6 +89,36 @@ export function representable(c: CodeField, width: number): { min: number; max: 
   };
 }
 
+export const rangeOfCodes = (r: CodeRange) => (r.from === r.to ? String(r.from) : `${r.from} to ${r.to}`);
+
+/** First and last raw count that stand for the signal's functional range. */
+export function validCounts(s: Signal, c: CodeField): CodeRange | undefined {
+  if (s.type === 'bool') return { from: 0, to: 1 };
+  if (s.min === undefined || s.max === undefined || !/^[ui]/.test(c.raw) || c.scale === 0) return undefined;
+  const ends = [s.min, s.max].map((v) => (v - (c.offset ?? 0)) / (c.scale ?? 1)).sort((a, b) => a - b);
+  // Both ends of the range have to be sent, so round outwards, less the noise of decimal scales.
+  return { from: Math.floor(ends[0] + 1e-6), to: Math.ceil(ends[1] - 1e-6) };
+}
+
+/** Invalid and reserved counts that also stand for a value of the signal. */
+export function codeClashes(s: Signal, c: CodeField): string[] {
+  const listed = s.type === 'enum' ? (s.enumValues ?? []).filter((v) => !v.reserved).map((v): CodeRange => ({ from: v.value, to: v.value })) : [validCounts(s, c)].filter((x) => !!x);
+  const set = [...(c.invalid ?? []).map((n) => ({ what: 'invalid', from: n, to: n })), ...(c.reserved ?? []).map((r) => ({ what: 'reserved', ...r }))];
+  return set.flatMap((x) => (listed.some((v) => x.from <= v.to && v.from <= x.to) ? [`count ${rangeOfCodes(x)} is set as ${x.what} but also stands for a value of the signal`] : []));
+}
+
+/** What one raw count means to a receiver. */
+export function decodeRaw(s: Signal, c: CodeField, raw: number): { kind: 'value' | 'invalid' | 'reserved' | 'outside'; text: string } {
+  if (c.invalid?.includes(raw)) return { kind: 'invalid', text: 'Invalid' };
+  if (c.reserved?.some((r) => raw >= r.from && raw <= r.to)) return { kind: 'reserved', text: 'Reserved' };
+  const named = s.enumValues?.find((v) => v.value === raw) ?? (s.type === 'bool' && (raw === 0 || raw === 1) ? { name: String(raw === 1), reserved: false } : undefined);
+  if (s.type === 'enum' || s.type === 'bool') return !named ? { kind: 'outside', text: 'No meaning defined' } : named.reserved ? { kind: 'reserved', text: `Reserved, ${named.name}` } : { kind: 'value', text: named.name };
+  const value = Number((raw * (c.scale ?? 1) + (c.offset ?? 0)).toPrecision(9));
+  const text = `${show(value)}${s.unit ? ' ' + s.unit : ''}`;
+  const ok = validCounts(s, c);
+  return ok && (raw < ok.from || raw > ok.to) ? { kind: 'outside', text: `${text}, outside the functional range` } : { kind: 'value', text };
+}
+
 /** Checks one signal's encoding against its range and resolution. */
 export function assess(s: Signal, l: Layout, f: LayoutField, c: CodeField | undefined): Assessment {
   const unassessed = (why: string): Assessment => ({ status: 'unassessed', reasons: [why] });
@@ -98,6 +128,8 @@ export function assess(s: Signal, l: Layout, f: LayoutField, c: CodeField | unde
   const unit = s.unit ? ' ' + s.unit : '';
   const scale = c.scale ?? 1;
   if (scale === 0) return { status: 'fails', reasons: ['its scale is zero'] };
+  const clashes = codeClashes(s, c);
+  if (clashes.length) return { status: 'fails', reasons: clashes };
   if (s.type === 'bool') return { status: 'fits', reasons: [] };
   const range = representable(c, width);
   if (s.type === 'enum') {

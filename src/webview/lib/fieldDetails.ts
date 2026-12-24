@@ -1,5 +1,5 @@
 import type { Bus, CodeField, Frame, Layout, Project, Signal } from '../model/types';
-import { assess, codeSpan, layoutBits, representable } from './encoding';
+import { assess, codeSpan, layoutBits, rangeOfCodes, representable } from './encoding';
 import { codeEntries, placeOf } from './frames';
 import type { FrameItem } from './frameSelection';
 import { position } from './layout';
@@ -58,6 +58,8 @@ export interface Encoding {
   offset?: string;
   /** Bits read by the software, when they are not simply the field's own. */
   bits?: string;
+  /** Raw counts that stand for no value. */
+  codes?: string;
   /** Values the encoding can hold. */
   holds?: string;
   fit?: { status: 'fits' | 'fails' | 'unassessed'; text: string };
@@ -77,6 +79,7 @@ export function encodingOf(layout: Layout, item: Extract<FrameItem, { field: unk
     offset: offsetText(c, s),
     bits: span && (span.start !== own.start || span.width !== own.width)
       ? position({ ...layout, unit: 'bit', origin: layout.unit === 'bit' ? layout.origin : 0 }, { start: span.start, len: span.width }) : undefined,
+    codes: c && [...(c.invalid?.length ? [`${c.invalid.join(', ')} invalid`] : []), ...(c.reserved?.length ? [`${c.reserved.map(rangeOfCodes).join(', ')} reserved`] : [])].join('; ') || undefined,
     holds: range && `${num(range.min)} to ${withUnit(range.max, unit)}`,
     fit: got && {
       status: got.status,
@@ -96,7 +99,7 @@ export function unlistedValues(s: Signal, bits: number): number[] {
 export function conventionText(bus: Bus | undefined, l: Layout | undefined): string | undefined {
   if (!l) return undefined;
   if (bus?.protocol === 'ARINC 429') return `Bits ${l.origin} to ${l.total - 1 + l.origin} of one word`;
-  if (l.unit === 'byte') return `Bytes counted from ${l.origin}. Byte order: Unknown`;
+  if (l.unit === 'byte') return `Bytes counted from ${l.origin}. Byte order: ${l.byteOrder ? `${l.byteOrder}-endian` : 'Unknown'}`;
   return `Intel byte order, bit ${l.origin} is the lowest bit of byte 0`;
 }
 

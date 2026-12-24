@@ -140,22 +140,22 @@ function size(s: Signal, index: number, warnings: string[]): Sized {
 // ---------------------------------------------------------------------------
 // Fields
 
-const snake = (name: string) =>
+export const snake = (name: string) =>
   bare(name)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_|_$/g, '');
-const pascal = (name: string) =>
+export const pascal = (name: string) =>
   bare(name)
     .split(/[^A-Za-z0-9]+/)
     .filter(Boolean)
     .map((w) => w[0].toUpperCase() + w.slice(1))
     .join('');
-const codeUnit = (u: string) => u.replace(/°C/g, 'degC').replace(/°F/g, 'degF').replace(/°/g, 'deg');
+export const codeUnit = (u: string) => u.replace(/°C/g, 'degC').replace(/°F/g, 'degF').replace(/°/g, 'deg');
 const rawType = (bits: number) => (bits <= 8 ? 'u8' : bits <= 16 ? 'u16' : 'u32');
 
 /** Short uppercase abbreviation, unique within `taken`. */
-function makeTag(name: string, taken: Set<string>): string {
+export function makeTag(name: string, taken: Set<string>): string {
   const words = bare(name).split(/[^A-Za-z0-9]+/).filter(Boolean);
   let base = words.length > 1 ? words.slice(0, 4).map((w) => w[0]).join('') : (words[0] ?? 'SIG').slice(0, 4);
   base = base.toUpperCase() || 'SIG';
@@ -259,14 +259,21 @@ function packBits(sized: Sized[], fastest: number, capacity: number): Packed[] {
   return frames;
 }
 
-function bitLayout(total: number): Layout {
+export function bitLayout(total: number): Layout {
   return {
     unit: 'bit', total, perRow: 8, major: 8, reversed: true, origin: 0, colLeft: 'bit 7', colRight: 'bit 0',
     tickNote: 'One row per byte, thin lines between bits.', fields: [],
   };
 }
 
-function a429Layout(): Layout {
+export function byteLayout(total: number): Layout {
+  return {
+    unit: 'byte', total, perRow: 8, major: 4, reversed: false, origin: 0, colLeft: 'byte +0', colRight: 'byte +7',
+    tickNote: 'Eight bytes per row, thin lines between bytes, heavy lines every 4.', fields: [],
+  };
+}
+
+export function a429Layout(): Layout {
   return {
     unit: 'bit', total: 32, perRow: 32, major: 8, reversed: true, origin: 1, colLeft: 'bit 32', colRight: 'bit 1',
     tickNote: 'One 32-bit word, thin lines between bits, heavy lines every 8.', fields: [],
@@ -351,10 +358,7 @@ function buildEthernet(bus: Bus, id: string, sized: Sized[], fastest: number, wa
   // Four-byte values first, so every one sits on a four-byte boundary.
   const ordered = [...sized.filter((z) => bytesOf(z) === 4), ...sized.filter((z) => bytesOf(z) !== 4)];
   const total = Math.max(1, ordered.reduce((n, z) => n + bytesOf(z), 0));
-  const layout: Layout = {
-    unit: 'byte', total, perRow: 8, major: 4, reversed: false, origin: 0, colLeft: 'byte +0', colRight: 'byte +7',
-    tickNote: 'Eight bytes per row, thin lines between bytes, heavy lines every 4.', fields: [],
-  };
+  const layout = byteLayout(total);
   const tags = new Set<string>();
   let at = 0;
   for (const z of ordered) {
@@ -371,7 +375,7 @@ function buildEthernet(bus: Bus, id: string, sized: Sized[], fastest: number, wa
   };
 }
 
-function a429Protocol(label: string, ssm: string): LayoutField[] {
+export function a429Protocol(label: string, ssm: string): LayoutField[] {
   return [
     { tag: 'LBL', name: 'Label', start: 0, len: 8, color: PROTOCOL_COLORS.label, detail: `bits 1–8 · octal ${label}` },
     { tag: 'SDI', name: 'Source / destination', start: 8, len: 2, color: PROTOCOL_COLORS.sdi, detail: 'bits 9–10 · 00 = all receivers', code: { name: 'sdi', value: 'u8', raw: 'u8' } },
