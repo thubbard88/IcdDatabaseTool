@@ -13,6 +13,7 @@
 - A "?" button explains Draft, every bus setting and other terms where they are used: what each one means, and what it changes or that it is only recorded.
 - The drawing of a frame on the signal page has byte numbers, bit numbers and field names, the same as on Messages. Long frames show the rows around the signal first.
 - Suggest names says what it filled, follows names that were just typed, and names the variables of a DCU `dcu_`, not `dc_`.
+- On Buses, the load limit is written under its mark on the load bar.
 
 ## 0.0.17
 

@@ -157,6 +157,23 @@ function AddBus({ project, onCreate, onCancel }: { project: Project; onCreate: (
   );
 }
 
+/**
+ * The scale under the load bar. The limit is centred under its mark, but kept half its own width (about 2.7em) from
+ * either end so that it never sticks out. Near an end it takes the place of the number there.
+ */
+function LoadScale({ limit }: { limit: number | undefined }) {
+  const at = limit === undefined ? undefined : Math.min(limit, 100);
+  return (
+    <div className="muted" style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, margin: '6px 0 14px' }}>
+      <span style={{ visibility: at !== undefined && at < 20 ? 'hidden' : undefined }}>0%</span>
+      {at === undefined
+        ? <span className="warn">No limit set, so the load is not judged below 100%</span>
+        : <span className="warn" style={{ position: 'absolute', left: `clamp(2.7em, ${at}%, 100% - 2.7em)`, transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>limit {limit}%</span>}
+      <span style={{ visibility: at !== undefined && at > 80 ? 'hidden' : undefined }}>100%</span>
+    </div>
+  );
+}
+
 function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
   const { update } = useProject();
   const uid = useId();
@@ -242,15 +259,10 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
         >
           <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${width}%`, background: `var(--${tone})`, borderRadius: 2 }} />
           {limit !== undefined && (
-            <div style={{ position: 'absolute', left: `${limit}%`, top: -4, bottom: -4, width: 2, background: 'var(--warn)' }} />
+            <div style={{ position: 'absolute', left: `${Math.min(limit, 100)}%`, top: -4, bottom: -4, width: 2, background: 'var(--warn)' }} />
           )}
         </div>
-        <div className="muted" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, margin: '6px 0 14px' }}>
-          <span>0%</span>
-          {limit !== undefined && <span className="warn">limit {limit}%</span>}
-          {limit === undefined && <span className="warn">No limit set, so the load is not judged below 100%</span>}
-          <span>100%</span>
-        </div>
+        <LoadScale limit={limit} />
         {load.understated && <p className="warn" style={{ fontSize: 13, marginBottom: 10 }}>{load.understated}, so the load is understated.</p>}
         {assumes && <p className="muted" style={{ fontSize: 12, marginBottom: 10 }}>{assumes}</p>}
         <div className="scroll-x">

@@ -120,6 +120,18 @@ describe('bus settings', () => {
   });
 });
 
+describe('the limit under the load bar', () => {
+  it.each([[1, true, false], [50, false, false], [80, false, false], [100, false, true]])('is written under its mark at %i%%', (limit, hidesStart, hidesEnd) => {
+    render(<ProjectProvider initial={setBusSetting(sampleProject(), 'CAN-A', 'Load limit', `${limit}%`)}><Buses param="CAN-A" /></ProjectProvider>);
+    const label = screen.getByText(`limit ${limit}%`);
+    const mark = screen.getByRole('img', { name: /^Bus load/ }).lastElementChild as HTMLElement;
+    expect(mark.style.left).toBe(`${limit}%`);
+    expect(label.style.left).toBe(`clamp(2.7em, ${limit}%, 100% - 2.7em)`);
+    const [start, , end] = [...label.parentElement!.children] as HTMLElement[];
+    expect([start.style.visibility === 'hidden', end.style.visibility === 'hidden']).toEqual([hidesStart, hidesEnd]);
+  });
+});
+
 describe('the hint button', () => {
   const button = () => screen.getByRole('button', { name: 'About Draft' });
   const text = () => document.getElementById(button().getAttribute('aria-describedby')!)!;
