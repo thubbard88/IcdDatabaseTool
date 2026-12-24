@@ -39,7 +39,7 @@ export function InterfaceStep({ d, draft, plan, edit, problems }: StepProps) {
       <Panel title="What it sends">
         <p style={{ fontSize: 13 }}>Tick what an installation may set for itself. The rest is edited once, for all of them.</p>
         <div className="scroll-x as-gap">
-          <table className="t" aria-label="Outputs" style={{ minWidth: 640 }}>
+          <table className="t" aria-label="Outputs">
             <thead><tr><th scope="col">Message</th>{SETTINGS.map((s) => <th key={s} scope="col" title={SETTING_NOTE[s]}>Own {SETTING[s]}</th>)}<th scope="col">Every LRU has it</th></tr></thead>
             <tbody>
               {slots.map((s) => (

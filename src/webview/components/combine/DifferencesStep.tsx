@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { encodingField, KEEP_ENCODING, realizationOf, remedyFor, withEncoding, withSetting, type Slot, type StepId } from '../../lib/combine';
 import type { Comparison, Difference } from '../../lib/instances/consolidate';
 import type { Encoding, InstanceDesign } from '../../lib/instances/types';
@@ -44,7 +45,7 @@ function Table({ d, draft, edit, problems, slot, comparison, go }: StepProps & {
   const seen = new Set<string>();
   return (
     <div className="scroll-x">
-      <table className="t" aria-label={`Differences of ${slot.name}`} style={{ minWidth: 720 }}>
+      <table className="t" aria-label={`Differences of ${slot.name}`}>
         <thead><tr><th scope="col">LRU</th><th scope="col">What</th><th scope="col">Its own</th><th scope="col">Shared</th><th scope="col">What becomes of it</th></tr></thead>
         <tbody>
           {comparison.differences.map((y, i) => {
@@ -59,15 +60,17 @@ function Table({ d, draft, edit, problems, slot, comparison, go }: StepProps & {
             const about = `${lru}${r ? ` on ${busName(d, r.bus)}` : ''}`;
             const bad = problems.some((p) => r && p.field === encodingField(r.id)) || undefined;
             return (
-              <tr key={i}>
-                <th scope="row">{lru}{r && <div className="muted">{busName(d, r.bus)}</div>}</th>
+              <Fragment key={i}>
+              <tr>
+                <th scope="row" style={{ whiteSpace: 'nowrap' }}>{lru}{r && <div className="muted">{busName(d, r.bus)}</div>}</th>
                 <td>{whatOf(y.what)}</td><td style={{ overflowWrap: 'anywhere' }}>{own}</td><td style={{ overflowWrap: 'anywhere' }}>{shared}</td>
-                <td>
-                  <span className={`badge ${TONE[y.outcome]}`}>{LABEL[y.outcome]}</span>
-                  {y.outcome === 'in the way' && (
-                    <>
+                <td><span className={`badge ${TONE[y.outcome]}`}>{LABEL[y.outcome]}</span></td>
+              </tr>
+              {y.outcome === 'in the way' && (
+                <tr>
+                  <td colSpan={5}>
                       <p>{y.text}</p>
-                      <div className="row">
+                      <div className="row" style={{ marginTop: 8 }}>
                         {can.choose && (
                           <select id={field} aria-label={`Encoding for ${about}`} aria-invalid={bad} value="" onChange={(e) => edit((x) => withEncoding(x, r!.id, e.target.value))}>
                             <option value="">Choose an encoding</option>
@@ -79,10 +82,10 @@ function Table({ d, draft, edit, problems, slot, comparison, go }: StepProps & {
                         {can.keep && !can.choose && <button type="button" id={can.permit ? undefined : field} className="btn" aria-label={`Keep the encoding of ${about}`} onClick={() => edit((x) => withEncoding(x, r!.id, KEEP_ENCODING))}>Keep its own encoding</button>}
                         {can.edit && <><button type="button" className="btn" onClick={() => navigate('messages', y.message)}>Open the message of {lru}</button><button type="button" className="btn" onClick={() => go(3)}>Do not share it</button></>}
                       </div>
-                    </>
-                  )}
-                </td>
-              </tr>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             );
           })}
         </tbody>

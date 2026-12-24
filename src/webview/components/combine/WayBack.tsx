@@ -16,7 +16,7 @@ export function WayBack({ view: { design: d, run }, device }: { view: InstanceVi
   const names = (ids: (string | undefined)[]) => list([...new Set(ids)].flatMap((id) => (id ? [deviceName(d, id)] : [])));
   const shared = publishedBy(d, device).flatMap((m) => {
     const others = d.messages.filter((x) => x !== m && x.definition === m.definition);
-    return others.length ? [{ m, name: definitionRevision(d, m.definition)?.name ?? m.id, with: names(others.map((x) => x.publisher)) }] : [];
+    return others.length ? [{ m, name: definitionRevision(d, m.definition)?.name ?? m.id, with: names([device, ...others.map((x) => x.publisher)]) }] : [];
   });
   if (!pin && !shared.length && !said) return null;
   const same = pin ? names(d.devices.filter((x) => x.id !== device && x.interfaceRevision === pin.id).map((x) => x.id)) : '';
@@ -39,7 +39,7 @@ export function WayBack({ view: { design: d, run }, device }: { view: InstanceVi
         <ul style={{ margin: '12px 0 0', paddingLeft: 18, fontSize: 13, lineHeight: 1.6 }}>
           {shared.map((x) => (
             <li key={x.m.id}>
-              {x.name} is defined once for {name} and {x.with}.{' '}
+              {x.name} is defined once for {x.with}.{' '}
               {!pin && <button type="button" className="sig-link" aria-label={`Separate ${x.name}`} onClick={() => act((y, newId) => separate(y, x.m.id, newId), `${x.name} of ${name} has a definition of its own, with the values and names it had.`)}>Separate it</button>}
             </li>
           ))}
