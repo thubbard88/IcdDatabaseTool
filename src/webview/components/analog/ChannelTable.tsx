@@ -48,7 +48,7 @@ export function ChannelTable({ project: p, realizations, selected, onPick }: { p
                 <td className="mono">{span ? `${digits(span.low)} to ${digits(span.high)} ${unitOf(c)}` : noScaling || <span className="warn">Not known</span>}</td>
                 <td className="mono">{!ends.length ? 'None' : sided.map(({ side, e }, i) => <span key={side}>{i > 0 && ', '}{e.converter?.bits ?? open(fieldRef(side, 'converter'), `the bits of ${e.device}`)}</span>)}</td>
                 <td className="mono">{!ends.length ? 'None' : steps.length ? `${digits(Math.max(...steps))}${unit}` : noCode || <span className="warn">Not known</span>}</td>
-                <td className="mono">{worst?.worst.eng === undefined ? noScaling || <span className="warn">Not known</span> : <span className={{ pass: 'ok', over: 'warn', fails: 'error', incomplete: 'warn', 'no-limit': undefined }[worst.result]}>{digits(worst.worst.eng)}{unit}{worst.complete ? '' : ', known part'}</span>}</td>
+                <td className="mono">{worst?.worst.eng === undefined ? noScaling || <span className="warn">Not known</span> : <span className={{ pass: 'ok', estimate: 'warn', over: 'warn', fails: 'error', incomplete: 'warn', 'no-limit': undefined }[worst.result]}>{digits(worst.worst.eng)}{unit}{worst.complete ? '' : ', known part'}</span>}</td>
                 <td className="mono">{!path || !path.governing ? 'No receiver' : <DelayOutcome outcome={path} />}</td>
                 <td>{path && items.some((i) => i.channel.id === c.id) ? <Status outcome={path} /> : 'Not checked'}</td>
               </tr>

@@ -1,0 +1,2 @@
+# The same line ends on every computer, whatever Git is set to: tests compare files to the letter.
+* text=auto eol=lf
