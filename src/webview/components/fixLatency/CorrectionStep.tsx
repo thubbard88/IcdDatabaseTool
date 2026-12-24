@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { beginRate } from '../../lib/changeRateSession';
-import { diagnose, hasPriority, optionsFor, standing } from '../../lib/fixLatency';
+import { diagnose, hasPriority, optionsFor, reachIn, standing, type Correction } from '../../lib/fixLatency';
 import { FIX_LATENCY } from '../../lib/fixLatencySession';
+import { reachText, usersOf } from '../../lib/frameReach';
 import { frameAddress } from '../../lib/frames';
 import { addressWords } from '../../lib/protocols';
 import { list } from '../../lib/routing';
@@ -19,7 +20,9 @@ export function CorrectionStep({ base, draft: d, edit, problems }: StepProps) {
   const found = useMemo(() => (r && ref ? optionsFor(base, r, ref) : undefined), [base, r, ref]);
   if (!ref || !r || !found) return <div className="as-body"><Panel title="Nothing to try yet"><p>No delay can be worked out for this path. Go back to see what is missing.</p></Panel></div>;
   const { bus, frame } = r.path;
-  const same = (set: { receiverHz: string; method: string; address: string }) => set.receiverHz === d.receiverHz && set.method === d.method && set.address === d.address;
+  const same = (set: Correction) => set.receiverHz === d.receiverHz && set.method === d.method && set.address === d.address && !!set.only === !!d.only;
+  const reach = reachIn(base, ref, 'address');
+  const all = reach ? usersOf(base, reach.uses) : [];
   // The steps made for rates also cover the other signals in the frame, and lead back here.
   const changeRate = (rateHz?: number) => { edit((x) => ({ ...x, away: true })); beginRate(project, { opening, folder: source.folder }, { screen: 'timing', param: FIX_LATENCY }, { signal: ref.signal, ref, rateHz }); };
   return (
@@ -37,7 +40,7 @@ export function CorrectionStep({ base, draft: d, edit, problems }: StepProps) {
                     <th scope="row">
                       {o.label}
                       <div style={{ marginTop: 6 }}>
-                        {o.set ? <button type="button" className="btn" disabled={o.blocking.length > 0 || same(o.set)} aria-label={`Use: ${o.label}`} onClick={() => edit((x) => ({ ...x, ...o.set }))}>{same(o.set) ? 'In use' : 'Use this'}</button>
+                        {o.set ? <button type="button" className="btn" disabled={o.blocking.length > 0 || same(o.set)} aria-label={`Use: ${o.label}`} onClick={() => edit(({ only: _was, ...x }) => ({ ...x, ...o.set! }))}>{same(o.set) ? 'In use' : 'Use this'}</button>
                           : <button type="button" className="btn" disabled={o.blocking.length > 0} aria-label={`Change the rate: ${o.label}`} onClick={() => changeRate(o.frameHz)}>Change the rate</button>}
                       </div>
                     </th>
@@ -63,7 +66,14 @@ export function CorrectionStep({ base, draft: d, edit, problems }: StepProps) {
             {samplingMethods(base).filter((m) => m.id !== r.sampling.choice.id || m.id === d.method).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
           </Pick>
           {hasPriority(base, bus) && <Text field="address" label={addressWords(bus).title} value={d.address} placeholder={frameAddress(bus, frame) ? `${frameAddress(bus, frame)} now` : 'Not set'} onChange={(address) => edit((x) => ({ ...x, address }))} problems={problems} hint={`The lowest goes first on ${bus.name}`} />}
+          {hasPriority(base, bus) && reach?.permitted && !reach.set && (
+            <Pick field="address-for" label="Change the ID for" value={d.only ? 'installation' : 'definition'} onChange={(v) => edit(({ only: _was, ...x }) => ({ ...x, ...(v === 'installation' ? { only: true as const } : {}) }))} problems={problems}>
+              <option value="definition">{all.length > 1 ? `All ${all.length} that send ${reach.definition}` : `The definition, ${reach.definition}`}</option>
+              <option value="installation">{reach.lru} only</option>
+            </Pick>
+          )}
         </div>
+        {d.address.trim() && reach && !reach.set && !d.only && all.length > 1 && <p className="as-gap" style={{ fontSize: 13 }}>Another ID changes {reach.definition} for {list(all)}: {reachText(reach.uses)}.</p>}
         <p className="as-hint as-gap">A frame rate is changed in steps of its own, which lead back here. <button type="button" className="sig-link" onClick={() => changeRate()}>Change the frame rate step by step</button></p>
       </Panel>
     </div>

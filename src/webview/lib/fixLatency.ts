@@ -3,7 +3,8 @@ import { frameGap, invalidInputs } from './busLoad';
 import type { Finding } from './checks';
 import { signalNow } from './changeRate';
 import { partOf, plain, TERMS, type DelayPart } from './delayModel';
-import { forReading, setFrame } from './designEdits';
+import { forReading } from './designEdits';
+import { frameReach, meantFor, reachProblem, setFrameFor, type FrameReach } from './frameReach';
 import { designImpact, movedTerms, type DesignImpact } from './designImpact';
 import { receiverDelays, type ReceiverDelay } from './endToEndDelay';
 import { addressProblem, addressTwins, frameAddress, frameName, frameProblem, parseAddress, setFrameAddress } from './frames';
@@ -39,6 +40,8 @@ export interface Correction {
   method: string;
   /** The ID of the frame, where that decides which frame goes first. */
   address: string;
+  /** The ID is for this LRU only, and not for everyone who sends the message. */
+  only?: true;
 }
 export interface FixDraft extends Correction {
   ref?: PathRef;
@@ -103,13 +106,20 @@ export const contributors = (r: ReceiverDelay): { part: DelayPart; label: string
 
 const numberOf = (text: string) => { const n = readNumber(text); return isPositive(n) ? n : undefined; };
 
+/** Whom another ID or rate of the frame is for, where that can be asked. */
+export const reachIn = (p: Project, ref: PathRef, setting: 'address' | 'rate'): FrameReach | undefined => frameReach(p, ref.frame, setting);
+function withAddress(p: Project, ref: PathRef, address: string, only: boolean): Project {
+  const meant = meantFor(reachIn(p, ref, 'address'), only);
+  return meant === 'definition' ? setFrameAddress(p, ref.frame, address) : meant ? setFrameFor(p, ref.frame, 'address', only, { address, priority: undefined }) : p;
+}
+
 /** The design with the correction in it. The same object when that changes nothing. */
 export function candidateOf(p: Project, d: FixDraft | (Correction & { ref: PathRef })): Project {
   if (!d.ref) return p;
   const hz = numberOf(d.receiverHz);
   let next = p;
   if (hz !== undefined || d.method) next = setDeviceSampling(next, d.ref.receiver, { ...(hz === undefined ? {} : { rateHz: hz }), ...(d.method ? { method: d.method } : {}) });
-  if (d.address.trim()) next = setFrameAddress(next, d.ref.frame, d.address.trim());
+  if (d.address.trim()) next = withAddress(next, d.ref, d.address.trim(), !!d.only);
   return next;
 }
 
@@ -165,6 +175,13 @@ function optionsIn(p: Project, r: ReceiverDelay, ref: PathRef): Options {
   const { bus, frame, bound } = r.path;
   const { receiver } = ref;
   const own = refKey(ref);
+  // A released definition cannot be changed, so there a change of the frame is for this LRU, if its interface permits that.
+  const rate = reachIn(p, ref, 'rate');
+  const onlyHere = !!rate?.released && rate.permitted;
+  const rateFixed = reachProblem(rate, onlyHere, 'rate');
+  const id = reachIn(p, ref, 'address');
+  const here = id?.released && id.permitted ? { only: true as const } : {};
+  const idFixed = reachProblem(id, !!here.only, 'address');
   const add = (id: string, label: string, next: Project, after: ReceiverDelay, more: Pick<Option, 'set' | 'frameHz'>) => {
     const impact = designImpact(p, next);
     options.push({ id, label, after, ...more, blocking: impact.blocking, regressions: impact.paths.filter((x) => x.after?.late && !x.before?.late && refKey(x.ref) !== own).map((x) => x.label) });
@@ -180,33 +197,35 @@ function optionsIn(p: Project, r: ReceiverDelay, ref: PathRef): Options {
   if (r.status === 'overloaded') {
     notes.push(`How often ${receiver} reads does not matter while the bus holds the frame up without a limit.`);
     // Less traffic is the only way out, as far as what the signals need allows it.
-    const slower = STANDARD_RATES_HZ.filter((hz) => hz < frame.rateHz).reverse();
+    const slower = rateFixed ? [] : STANDARD_RATES_HZ.filter((hz) => hz < frame.rateHz).reverse();
     for (const frameHz of slower) {
-      const next = setFrame(p, frame.id, 'undecided', { rateHz: frameHz });
+      const next = setFrameFor(p, frame.id, 'rate', onlyHere, { rateHz: frameHz });
       const after = again(next, ref);
       if (!after || after.status === 'overloaded' || after.late) continue;
       add('frame', `Send the frame at ${frameHz} Hz`, next, after, { frameHz });
       break;
     }
-    if (!options.some((o) => o.id === 'frame')) notes.push('Sending this frame alone less often is not enough. Others on the bus have to be sent less often, or be moved to another bus.');
+    if (rateFixed) notes.push(rateFixed);
+    else if (!options.some((o) => o.id === 'frame')) notes.push('Sending this frame alone less often is not enough. Others on the bus have to be sent less often, or be moved to another bus.');
   }
 
   const rates = STANDARD_RATES_HZ.filter((hz) => hz > (r.sampling.rateHz ?? 0));
   const k = r.sampling.choice.method?.delay.worst ?? 0;
   const quick = methodLabel(methodChoice(p, { id: '', title: '', ports: [], diagram: { x: 0, y: 0 }, sampling: { method: DEFAULT_METHOD } }));
-  const ahead = hasPriority(p, bus) && bound.status !== 'unknown' ? placesAhead(p, ref) : [];
+  const ahead = !idFixed && hasPriority(p, bus) && bound.status !== 'unknown' ? placesAhead(p, ref) : [];
   const reading = (more: Partial<Correction>, id: string, label: string) => rates.some((hz) => tryOut(id, `${receiver} reads at ${hz} Hz${label}`, { ...NOTHING, receiverHz: String(hz), ...more }));
   if (r.status !== 'overloaded') {
     if (!reading({}, 'receiver', '')) notes.push(`No standard rate up to ${rates.at(-1) ?? r.sampling.rateHz} Hz at which ${receiver} could read is enough by itself.`);
     if (k > 0 && !tryOut('method', `${receiver} uses ${quick}`, { ...NOTHING, method: DEFAULT_METHOD })) notes.push(`${quick} in place of the sampling method of ${receiver} is not enough by itself.`);
   }
   if (!hasPriority(p, bus)) { if (r.status !== 'overloaded') notes.push(`Which frame goes first on ${bus.name} is not set by a frame ID, so no other order can be tried here.`); }
+  else if (idFixed) notes.push(idFixed);
   else if (bound.status === 'unknown') notes.push(`Another frame ID cannot be judged yet: ${bound.reason} Until the order is known, every other frame is taken to go first once.`);
   else if (!ahead.length) notes.push(`${frameName(bus, frame) || frame.id} has no free ID ahead of the one it has, so its place on the bus cannot be improved.`);
   else {
-    const move = (address: string) => tryOut('order', `The frame gets the ID ${address}, ahead of ${plural(ahead.indexOf(address) + 1, 'more frame')}`, { ...NOTHING, address });
+    const move = (address: string) => tryOut('order', `The frame gets the ID ${address}, ahead of ${plural(ahead.indexOf(address) + 1, 'more frame')}`, { ...NOTHING, address, ...here });
     // Going first helps the most, so where that is not enough nothing between is.
-    const enough = cures(again(candidateOf(p, { ...NOTHING, address: ahead.at(-1)!, ref }), ref));
+    const enough = cures(again(candidateOf(p, { ...NOTHING, address: ahead.at(-1)!, ...here, ref }), ref));
     if (enough) ahead.some(move);
     else notes.push(`Even with the first place on ${bus.name} the frame ID is not enough by itself.`);
   }
@@ -215,25 +234,26 @@ function optionsIn(p: Project, r: ReceiverDelay, ref: PathRef): Options {
     const first = ahead.at(-1);
     void (
       (k > 0 && reading({ method: DEFAULT_METHOD }, 'both', ` and uses ${quick}`))
-      || (first && reading({ address: first }, 'both', `, and the frame gets the ID ${first}`))
-      || (k > 0 && first && reading({ method: DEFAULT_METHOD, address: first }, 'both', ` and uses ${quick}, and the frame gets the ID ${first}`))
+      || (first && reading({ address: first, ...here }, 'both', `, and the frame gets the ID ${first}`))
+      || (k > 0 && first && reading({ method: DEFAULT_METHOD, address: first, ...here }, 'both', ` and uses ${quick}, and the frame gets the ID ${first}`))
     );
   }
 
   if (r.status !== 'overloaded') {
     // A faster frame helps only a method that waits for more of them, and only while the frame is what it waits for.
-    const faster = STANDARD_RATES_HZ.filter((hz) => hz > frame.rateHz);
+    const faster = rateFixed ? [] : STANDARD_RATES_HZ.filter((hz) => hz > frame.rateHz);
     const helps = (after: ReceiverDelay | undefined) => !!after?.knownMs && after.knownMs.worst < r.knownMs!.worst - 1e-9;
     let any = false;
     for (const frameHz of faster) {
-      const next = setFrame(p, frame.id, 'undecided', { rateHz: frameHz });
+      const next = setFrameFor(p, frame.id, 'rate', onlyHere, { rateHz: frameHz });
       const after = again(next, ref);
       any ||= helps(after);
       if (!helps(after) || !cures(after)) continue;
       add('frame', `Send the frame at ${frameHz} Hz`, next, after, { frameHz });
       break;
     }
-    if (!options.some((o) => o.id === 'frame')) {
+    if (rateFixed) notes.push(rateFixed);
+    else if (!options.some((o) => o.id === 'frame')) {
       notes.push(any ? 'A faster frame shortens the reconstruction, but not enough by itself.' : 'A faster frame does not shorten this delay: the wait for the next transmission is already inside the specified delay.');
     }
   }
@@ -271,11 +291,13 @@ const step2 = (p: Project, d: FixDraft): Problem[] => withBusTypes(p.busTypes, (
     else if (methodChoice(p, device).id === d.method) out.push({ field: 'method', text: `${d.ref.receiver} uses this method already. Leave it as it is, or choose another.` });
   }
   if (d.address.trim() && bus && frame && realization) {
-    const next = setFrameAddress(p, frame.id, d.address.trim());
+    const next = withAddress(p, d.ref, d.address.trim(), !!d.only);
+    const fixed = reachProblem(reachIn(p, d.ref, 'address'), !!d.only, 'address');
     const f = next.realizations.find((r) => r.id === realization.id)!.frames.find((x) => x.id === frame.id)!;
     const why = !hasPriority(p, bus) ? `Another ${addressWords(bus).noun} does not change which frame goes first on ${bus.name}.` : frameProblem(bus, f);
     const [twin] = why ? [] : addressTwins(bus, realizationsOn(next, bus.name).flatMap((r) => r.frames.map((x) => ({ f: x, r }))), f);
-    if (why) out.push({ field: 'address', text: why });
+    if (fixed) out.push({ field: 'address', text: fixed });
+    else if (why) out.push({ field: 'address', text: why });
     else if (twin) out.push({ field: 'address', text: `${twin.f.id} of ${twin.r.id} has this ID already.` });
     else if (parseAddress(d.address) === parseAddress(frameAddress(bus, frame))) out.push({ field: 'address', text: 'The frame has this ID already. Leave it blank, or enter another.' });
   }
@@ -315,7 +337,7 @@ export const impactOf = (p: Project, d: FixDraft): DesignImpact => answerOf(p, d
 function inputs(p: Project, d: FixDraft, step: StepId): Record<string, string> {
   const x = d.ref && diagnose(p, d.ref);
   const out: Record<string, string> = { 'the delivery': JSON.stringify(d.ref ?? null), 'its delay now': JSON.stringify([x?.problem, x?.missing.map((m) => m.text), x?.result?.status, x?.result?.knownDelayMs, x?.result?.limitMs]) };
-  if (step >= 2) out['the correction'] = JSON.stringify([d.receiverHz.trim(), d.method, d.address.trim()]);
+  if (step >= 2) out['the correction'] = JSON.stringify([d.receiverHz.trim(), d.method, d.address.trim(), ...(d.only ? ['only'] : [])]);
   if (step >= 3) {
     const { paths, loads } = impactOf(p, d);
     out['the results'] = JSON.stringify([paths.map((y) => [y.ref, ...[y.before, y.after].map((r) => [r?.status, r?.knownDelayMs, r?.limitMs, r?.error?.worst])]), loads.map((l) => [l.bus.name, l.before.pct, l.after.pct, l.bus.loadLimitPct])]);
@@ -366,6 +388,12 @@ export interface FixReview extends Effect<StepId>, Verdict<StepId> {
 
 const STEP_OF: Record<string, StepId> = { latency: 2, 'delay-unlimited': 2, address: 2, 'address-reused': 2, 'bus-load': 2 };
 
+/** ", for ADC-L only", or nothing where nobody has to be told. */
+function whom(p: Project, d: FixDraft): string {
+  const x = d.ref && reachIn(p, d.ref, 'address');
+  return !x ? '' : meantFor(x, !!d.only) === 'installation' ? `, for ${x.lru} only` : `, in ${x.definition}`;
+}
+
 /** One review for each draft: Comparison, Review and Apply all ask for it. */
 const reviews = new WeakMap<FixDraft, { p: Project; review: FixReview }>();
 export function reviewFix(p: Project, d: FixDraft): FixReview {
@@ -404,7 +432,7 @@ function reviewed(p: Project, d: FixDraft): FixReview {
     blocking: [...wrong, ...problems[3].map((problem) => ({ step: 2 as StepId, problem }))],
     changes: wrong.length || !d.ref ? [] : [
       ...inputChanges(p, next, d.ref),
-      ...(d.address.trim() && frame && bus ? [{ record: `${message ? messageText(p, message) : ''} on ${bus.name} (${frame.id})`, field: addressWords(bus).title, before: frameAddress(bus, frame) ?? 'Not set', after: d.address.trim() }] : []),
+      ...(d.address.trim() && frame && bus ? [{ record: `${message ? messageText(p, message) : ''} on ${bus.name} (${frame.id})`, field: `${addressWords(bus).title}${whom(p, d)}`, before: frameAddress(bus, frame) ?? 'Not set', after: d.address.trim() }] : []),
     ],
   };
 }

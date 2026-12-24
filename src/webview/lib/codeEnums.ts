@@ -9,6 +9,8 @@ export const enumEntries = (s: Signal) => (s.enumValues ?? []).filter((v) => !v.
 const text = (s: Signal) => JSON.stringify(enumEntries(s).map((v) => [v.value, v.name]).sort((a, b) => Number(a[0]) - Number(b[0]) || (a[1] < b[1] ? -1 : 1)));
 /** One declaration does for both. */
 export const sameEnum = (a: Signal, b: Signal) => a === b || text(a) === text(b);
+/** The same one under the same name. Two that only happen to have the same values are not. */
+export const sameNamedEnum = (a: Signal, b: Signal) => squash(a.name) === squash(b.name) && sameEnum(a, b);
 
 export interface NamedEnum {
   signal: Signal;

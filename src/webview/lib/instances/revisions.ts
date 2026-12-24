@@ -125,14 +125,22 @@ export function releaseProblems(d: InstanceDesign, revisionId: string): string[]
     ...[...named].flatMap((id) => { const r = definitionRevision(d, id); return r?.state === 'working' ? [`${r.name} ${r.label} is not released yet.`] : []; }),
   ];
 }
-/** Makes the content of a revision final. */
-export const release = (d: InstanceDesign, revisionId: string, by: string, date: string): Edited => edit(d, (next) => {
-  const problems = releaseProblems(next, revisionId);
-  if (problems.length) return problems;
-  const r = allRevisions(next).find((x) => x.id === revisionId)!;
-  r.state = 'released';
-  r.released = { by, date, checksum: revisionSum(r) };
+/** Makes the content of revisions final, in one edit: all of them, or none. A definition goes before the interface that names it. */
+export const releaseAll = (d: InstanceDesign, ids: string[], by: string, date: string): Edited => edit(d, (next) => {
+  const problems: string[] = [];
+  const isInterface = new Set(next.interfaces.flatMap((x) => x.revisions.map((r) => r.id)));
+  const revisions = new Map(allRevisions(next).map((r) => [r.id, r]));
+  for (const id of [...ids].sort((a, b) => Number(isInterface.has(a)) - Number(isInterface.has(b)))) {
+    const wrong = releaseProblems(next, id);
+    problems.push(...wrong);
+    if (wrong.length) continue;
+    const r = revisions.get(id)!;
+    r.state = 'released';
+    r.released = { by, date, checksum: revisionSum(r) };
+  }
+  return problems;
 });
+export const release = (d: InstanceDesign, revisionId: string, by: string, date: string): Edited => releaseAll(d, [revisionId], by, date);
 
 /** Copies a released revision into a new working one. Its parts keep their IDs, and nothing uses it yet. */
 export const reviseFrom = (d: InstanceDesign, revisionId: string, label: string, newId: NewId): Edited => edit(d, (next) => {

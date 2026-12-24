@@ -13,6 +13,7 @@ export function ReviewStep({ review: r, accepted, onAccept, onStep }: { review: 
               <tbody>{r.changes.map((c) => <tr key={c.record + c.field}><th scope="row">{c.record}</th><td>{c.field}</td><td>{c.before}</td><td>{c.after}</td></tr>)}</tbody>
             </table>
           </div>
+          {r.shared.map((x) => <p key={x} className="as-gap" style={{ fontSize: 13 }}>Changes for everyone who sends {x}.</p>)}
           <p className="as-hint as-gap">{r.impact.loads.length ? 'Every other frame keeps its rate.' : 'No frame is changed.'} How receivers read is not changed.</p>
         </Panel>
         {r.newId && (
