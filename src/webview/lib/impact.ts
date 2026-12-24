@@ -155,6 +155,14 @@ function hasNoUser(item: ChangedItem, sides: InstanceDesign[]): boolean {
 
 const RANK = { Update: 0, Unknown: 1, 'Read only': 2, None: 3 } as const;
 
+export const inRank = (rows: ImpactRow[]) => rows.sort((a, b) => RANK[a.action] - RANK[b.action] || a.role.localeCompare(b.role) || a.device.localeCompare(b.device));
+/** Each LRU once, by the first of its rows, which has the most to do. */
+export function impactDevices(rows: ImpactRow[]): Impact['devices'] {
+  const most = new Map<string, ImpactRow['action']>();
+  for (const r of rows) if (!most.has(r.device)) most.set(r.device, r.action);
+  return [...most].map(([id, action]) => ({ id, action }));
+}
+
 export function impactOf(p: Project, changed: ChangedItem[], before: Design = p.committed, after: Design = p): Impact {
   // Both versions in the names of the later one, so that a device with another name is not one gone and one new.
   const [first, last] = [asStored(before), asStored(after)];
@@ -198,8 +206,7 @@ export function impactOf(p: Project, changed: ChangedItem[], before: Design = p.
       });
     }
   }
-  const list = [...rows.values()].sort((a, b) => RANK[a.action] - RANK[b.action] || a.role.localeCompare(b.role) || a.device.localeCompare(b.device));
-  const devices = [...new Set(list.map((r) => r.device))].map((id) => ({ id, action: list.find((r) => r.device === id)!.action }));
+  const list = inRank([...rows.values()]);
   const requirements = [...new Set(list.filter((r) => r.action !== 'None').flatMap((r) => [r.before?.requirement, r.after?.requirement].filter((x): x is string => !!x)))];
   const unused: string[] = [];
   // Each by itself: a list of LRUs that another change reaches must not look like all there is to say.
@@ -207,7 +214,7 @@ export function impactOf(p: Project, changed: ChangedItem[], before: Design = p.
     if (hasNoUser(i, [keptDesign(before), keptDesign(after)])) unused.push(`No LRU uses what changed in ${i.name} yet.`);
     else untraced.push(`${i.name}: what changed in it is not traced to signals, so its effect on LRUs is not known.`);
   }
-  return { rows: list, devices, requirements, untraced, ...(unused.length ? { unused } : {}) };
+  return { rows: list, devices: impactDevices(list), requirements, untraced, ...(unused.length ? { unused } : {}) };
 }
 
 const known = (x: ImpactPath | undefined) => (x ? x.margin ?? 'not known' : 'none');
@@ -215,7 +222,14 @@ export const marginChange = (r: ImpactRow) => (r.role === 'Publisher' ? '' : r.b
 export const loadChange = (r: ImpactRow) => (r.before?.loadText === r.after?.loadText ? r.after?.loadText ?? '' : `${r.before?.loadText ?? 'none'} to ${r.after?.loadText ?? 'none'}`);
 
 /** The exact content of a project, in short, with the commit it is on. */
-export const contentOf = (p: Project) => `${checksum(keptDesign(p)).slice(0, 12)}, on ${p.history[0]?.rev ?? 'no revision'}`;
+export const contentOf = (p: Project) => `${checksum(keptDesign(p)).slice(0, 12)}, ${p.history[0] ? `on ${p.history[0].rev}` : 'nothing committed yet'}`;
+
+/** Why a path is listed, for the screen. That a path came or went is said by the route, so it is not said again as a kind of change. */
+export function reasonOf(r: ImpactRow): string {
+  const kinds = r.natures.filter((n) => n !== 'Added or removed');
+  if (kinds.length === r.natures.length) return r.why;
+  return r.why.replace(`${r.natures.join(', ')} changed.`, kinds.length ? `${kinds.join(', ')} changed.` : r.route === 'Retained' ? 'Something on this path was added or removed.' : '').replace(/\s+/g, ' ').trim();
+}
 
 /** Plain text for a review record. `candidate` names the exact content reviewed. */
 export function impactSummary(p: Project, items: ChangedItem[], impact: Impact, candidate: string): string {
@@ -225,7 +239,7 @@ export function impactSummary(p: Project, items: ChangedItem[], impact: Impact, 
     `Change impact. Candidate ${candidate}`,
     '',
     'Changes:',
-    ...items.map((i) => `- ${i.name} (${shownId(i) || kindLabel(i.collection)}), ${i.kind}: ${[...new Set(i.rows.map((r) => r.nature))].join(', ')}`),
+    ...items.map((i) => `- ${i.name} (${shownId(i) || kindLabel(i.collection)}), ${i.replacedBy ? `replaced by ${i.replacedBy}` : i.kind}: ${[...new Set(i.rows.map((r) => r.nature))].join(', ')}`),
     '',
     `LRUs: ${impact.devices.map((d) => `${d.id} (${d.action.toLowerCase()})`).join(', ') || 'none found'}`,
     ...impact.rows.filter((r) => r.action !== 'None').map(row),

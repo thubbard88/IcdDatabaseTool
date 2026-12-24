@@ -56,7 +56,7 @@ export function ReviewStep({ at, draft, review: r, accepted, onAccept, onStep }:
       </div>
       <aside className="as-side" aria-label="About the change">
         <Panel title="What stays as it is"><p style={{ fontSize: 13 }}>{own?.name} {own?.label} and its messages are used as they are. {(() => { const n = at.p.devices.filter((d) => d.interfaceRevision === own?.id).length; return n ? `${plural(n, 'LRU')} installed from it before ${n === 1 ? 'does' : 'do'} not change.` : ''; })()}</p></Panel>
-        <EditsPanel items={r.items} />
+        <EditsPanel of={r} />
         <OneEdit />
       </aside>
     </div>

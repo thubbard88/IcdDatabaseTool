@@ -131,7 +131,7 @@ describe('a library package on Devices', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/does not fit its hash/);
     await choose(v2);
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByText(/another signal of that name, which differs in rate/)).toBeTruthy();
+    expect(screen.getByText(/another signal of that name, which differs in "Update rate"/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Import' })).toHaveProperty('disabled', true);
     expect(screen.getByText('1 point to settle first')).toBeTruthy();
   });

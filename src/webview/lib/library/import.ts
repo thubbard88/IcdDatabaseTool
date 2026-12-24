@@ -3,6 +3,7 @@ import { builtInProtocols } from '../../../model/protocols';
 import type { BusType, DeviceType, Project, Signal } from '../../model/types';
 import { subsystemId } from '../editMessage';
 import { SPEC } from '../editSignal';
+import { FIELDS, quoted, type Table } from '../fieldWords';
 import { edit, revisionSum, type AnyRevision } from '../instances/edit';
 import type { DefinitionRevision, Edited, InstanceDesign, InterfaceRevision, NewId, Origin, RevisionHead } from '../instances/types';
 import { plainName } from '../newSignal';
@@ -46,11 +47,7 @@ const local = (id: string) => id.slice(id.indexOf('/') + 1);
 const PORT = ['protocol', 'variant', 'direction', 'rates', 'capacity', 'resource'] as const;
 const RULES = ['base', 'maxPayloadBytes', 'overheadBits', 'bitsPerByte', 'address'] as const;
 /** The fields in which two records differ, in words. */
-const differ = <T extends object>(a: T, b: T, keys: readonly (keyof T)[]) => keys.filter((k) => !same(a[k], b[k])).map((k) => WORDS[k as string] ?? String(k));
-const WORDS: Record<string, string> = {
-  signalIds: 'signals', typeIds: 'LRU types', rateHz: 'rate', onChange: 'sending on change', latencyMs: 'specified delay', endToEndMs: 'end-to-end limit', bandwidthHz: 'bandwidth', maxRate: 'fastest change',
-  enumValues: 'named values', min: 'minimum', max: 'maximum', maxPayloadBytes: 'largest payload', overheadBits: 'overhead', bitsPerByte: 'bits for each byte', address: 'frame IDs', capacity: 'number of messages', resource: 'shared resource',
-};
+const differ = <T extends object>(table: Table, a: T, b: T, keys: readonly (keyof T)[]) => keys.filter((k) => !same(a[k], b[k])).map((k) => quoted(table, String(k)));
 const contentOf = (r: AnyRevision): Record<string, unknown> => {
   const { id: _i, label: _l, state: _s, released: _r, basedOn: _b, origin: _o, ...x } = r;
   const { subsystemId: _folder, aside: _aside, ...content } = x as Record<string, unknown>;
@@ -61,7 +58,7 @@ const contentOf = (r: AnyRevision): Record<string, unknown> => {
 const portsOff = (needed: DeviceType, has: DeviceType) => needed.ports.flatMap((x) => {
   const own = has.ports.find((y) => y.id === x.id);
   if (!own) return [`it has no port ${x.id}`];
-  const off = differ(x, own, PORT);
+  const off = differ(FIELDS.deviceTypes.ports.parts, x, own, PORT);
   return off.length ? [`port ${x.id} differs in ${list(off)}`] : [];
 });
 
@@ -111,7 +108,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
       if (had) {
         ids.set(t.id, had.id);
         const off = portsOff(t, had);
-        const words = differ(t, had, ['name', 'manufacturer', 'partNumber', 'revision']);
+        const words = differ(FIELDS.deviceTypes, t, had, ['name', 'manufacturer', 'partNumber', 'revision']);
         if (off.length) say('LRU type', t, 'conflict', `${had.name} of the project is another version of it: ${list(off)}. Change it under LRU types, or ask the supplier for a type of its own.`, had.id);
         else say('LRU type', t, 'same', words.length ? `Its ${list(words)} stays as the project has it.` : undefined, had.id);
         continue;
@@ -157,7 +154,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
     const row = { id: t.name, name: t.name };
     if ((builtInProtocols() as string[]).includes(t.name)) { broken(row, 'It has the name of a protocol that the workbench knows.'); return; }
     const had = next.busTypes?.find((x) => x.name === t.name);
-    const off = had ? differ(t, had, RULES) : [];
+    const off = had ? differ(FIELDS.busTypes, t, had, RULES) : [];
     if (off.length) say('Bus type', row, 'conflict', `The project has a bus type of that name that differs in ${list(off)}. One of the two needs another name.`);
     else if (had) say('Bus type', row, 'same');
     else { next.busTypes = [...(next.busTypes ?? []), t]; say('Bus type', row, 'new'); }
@@ -172,7 +169,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
     const had = all.get(s.id);
     if (had) {
       ids.set(s.id, had.id);
-      const off = differ(s, had, ['name', ...SPEC]);
+      const off = differ(FIELDS.signals, s, had, ['name', ...SPEC]);
       const words = (Object.keys(s) as (keyof Signal)[]).some((k) => !['id', 'name', 'replaces', 'libraryIds', 'retiredBy', ...SPEC].includes(k) && !same(s[k], had[k]));
       if (off.length) say('Signal', s, 'conflict', `The project has it with another ${list(off)}. A signal of a released interface does not change: the supplier has to make a new signal, or the project's was changed.`, had.id);
       else say('Signal', s, 'same', words ? 'Its description and other remarks stay as the project has them.' : undefined, had.id);
@@ -180,7 +177,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
     }
     const twin = twinOf(s, replaces);
     if (twin) {
-      const off = differ(s, twin, SPEC);
+      const off = differ(FIELDS.signals, s, twin, SPEC);
       if (off.length) say('Signal', s, 'conflict', `The project has another signal of that name, which differs in ${list(off)}. Replace that one by a signal with these values first, or ask the supplier for another name.`, twin.id);
       else { link(twin, s.id); say('Signal', s, 'used', 'The project has this signal already, with the same specification. It is used.', twin.id); }
       return;
@@ -264,7 +261,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
         const [now, was] = [contentOf(make(r, part, had)), contentOf(had)];
         const [told, own] = [now, was].map((y) => (y.requirements as unknown[] | undefined)?.length ?? 0);
         // One of the two was exported without them.
-        const off = differ(now, was, [...new Set([...Object.keys(now), ...Object.keys(was)])].filter((k) => k !== 'requirements' || (told > 0 && own > 0)));
+        const off = differ((record === 'definition' ? FIELDS.definitions : FIELDS.interfaces).revisions.parts, now, was, [...new Set([...Object.keys(now), ...Object.keys(was)])].filter((k) => k !== 'requirements' || (told > 0 && own > 0)));
         if (off.length) say(kind, row, 'conflict', `The project has ${had.id} with the same library ID and another content. It differs in ${list(off)}. A released revision never changes, so ask the supplier for a new one.`, had.id);
         else say(kind, row, 'same', told && !own ? 'The project has it without the requirements that the file names. It stays so, as a released revision never changes.' : undefined, had.id);
         continue;

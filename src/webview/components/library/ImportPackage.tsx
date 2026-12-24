@@ -39,9 +39,9 @@ export function ImportPackage({ view, onDone, onCancel }: { view: InstanceView; 
   const trial = useMemo(() => {
     if (!pack) return undefined;
     const done = importPackage(design, pack, aroundOf(project), instanceIds(project));
-    return { ...done, project: projectWith(project, done.design), move: done.revision === undefined ? undefined : moveAll(done.design, done.revision) };
+    return { ...done, project: done.problems.length ? undefined : projectWith(project, done.design), move: done.revision === undefined ? undefined : moveAll(done.design, done.revision) };
   }, [design, project, pack]);
-  const outcome = useOutcome(project, trial && !trial.problems.length ? trial.project : undefined);
+  const outcome = useOutcome(project, trial?.project);
   const added = trial?.rows.filter((r) => r.state === 'new' || r.state === 'used').length ?? 0;
   const name = pack && `${pack.package.name} ${pack.package.version}`;
   const apply = () => {

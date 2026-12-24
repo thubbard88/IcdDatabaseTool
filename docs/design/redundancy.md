@@ -496,7 +496,7 @@ Every field is in [data-format.md](../data-format.md), and the tables are in [da
 **What people read about changes.** The records are not what an engineer changed: a new rate is a value deep in a definition, and a removed message is a change of up to four kinds of record. So the stored changes and the words for them are apart (`lib/changeWords.ts`).
 
 - A message that one LRU sends, with one working revision, reads as it did before format 4: "Realization AirData_Status on CAN-A, rateHz, 50, 100". The answers recorded with format 1 hold for the screens without any translation.
-- What is shared is said by name, revision and LRU: "AirData_Status, 1.3 · rate, for ADC-L, ADC-C, ADC-R: 50 Hz becomes 100 Hz". "FCC-2: Air data 2, source: ADC-C.AirData_Status becomes ADC-R.AirData_Status".
+- What is shared is said by name, revision and LRU: "AirData_Status, 1.3 · Rate, for ADC-L, ADC-C, ADC-R: 50 Hz becomes 100 Hz". "FCC-2: Air data 2, source: ADC-C.AirData_Status becomes ADC-R.AirData_Status".
 - A new revision is told by what differs from the one it was made from. An upgrade says the same of a revision that was committed before, so the effect is said once, and not left out.
 - A tick on Changes still stands for the stored changes behind a line. What is committed did not change. The numbers on the screens count lines.
 

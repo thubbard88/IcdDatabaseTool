@@ -61,7 +61,7 @@ function Workflow({ session: s }: { session: Session<SheetDraft, StepId> }) {
                 <PreviewNotes notes={review.plan.notes} none={NONE_LEFT} />
                 <FindingsPanel review={review} accepted={accepted} onAccept={(x) => sheetGuide.patch({ accepted: x })} onStep={go} />
               </div>
-              <aside className="as-side" aria-label="About the change"><EditsPanel items={review.items} /><OneEdit /></aside>
+              <aside className="as-side" aria-label="About the change"><EditsPanel of={review} /><OneEdit /></aside>
             </div>
           );
         }

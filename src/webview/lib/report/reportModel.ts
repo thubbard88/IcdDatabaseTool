@@ -4,7 +4,6 @@ import { analogDelays, analogPaths, columnOf, timedPaths, type AnalogDelay, type
 import { baselineProject, exportProblem, GENERATOR } from '../baselines';
 import { estimateBasis } from '../busBound';
 import { busLoad, loadAssumption } from '../busLoad';
-import { pendingItems } from '../changes';
 import { partOf, type DelayPart } from '../delayModel';
 import { analogKey, arrange, delayRows, filterRows, groupOrder, isAnalogDelay, isFiltered, searchRows, type DelayRow } from '../delayView';
 import { receiverDelays, slowText, type DelayStatus, type ReceiverDelay } from '../endToEndDelay';
@@ -15,6 +14,7 @@ import { subscriptionOf } from '../sources';
 import { busByName, deviceById, list, plural, signalById } from '../routing';
 import { methodChoice, methodLabel } from '../sampling';
 import { checksum } from '../sha256';
+import { pendingOf } from '../shared';
 import { timingPaths, transmissionText, type TimingPath } from '../timing';
 import { compare, previewOf, type Candidate, type InputChange, type Preview } from '../timingCandidate';
 import { refKey, refOf, type PathRef } from '../timingSelection';
@@ -466,13 +466,13 @@ function snapshotOf({ project, source }: ReportInput): { p: Project; snapshot: R
       snapshot: { kind: 'baseline', title: `Baseline ${b.label}${b.revision ? `, revision ${b.revision}` : ''}`, state: `${b.state} snapshot. Later edits are not in it.`, checksum: b.checksum ?? checksum(b.snapshot) },
     };
   }
-  const pending = pendingItems(project).length;
+  const pending = pendingOf(project).length;
   const rev = project.history[0]?.rev;
   return {
     p: project,
     snapshot: {
       kind: 'working', title: `Working copy based on baseline ${project.baseline}${rev ? `, revision ${rev}` : ''}`,
-      state: `Draft, not a release. ${pending ? `${plural(pending, 'record')} changed since the last commit` : 'No uncommitted changes'}${source.unsaved ? ', and it holds edits that are not saved' : ''}.`,
+      state: `Draft, not a release. ${pending ? `${plural(pending, 'item')} changed since the last commit` : 'No uncommitted changes'}${source.unsaved ? ', and it holds edits that are not saved' : ''}.`,
       checksum: checksum(designOfStored(keptToShow(project))),
     },
   };

@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { latestLabel } from '../lib/commits';
 import { conflictId } from '../lib/diff';
-import { showValue } from '../lib/changes';
+import { clashWords, namesFrom } from '../lib/changeLines';
 import { plural } from '../lib/routing';
 import { pendingOf } from '../lib/shared';
 import { Stopped } from './Stopped';
@@ -151,7 +151,8 @@ function Question({ name, count, blocked, onKeep, onDiscard }: { name: string; c
 
 /** Values changed both here and in the stored files. Each needs an answer before anything can be saved. */
 function Conflicts() {
-  const { conflicts, resolve } = useProject();
+  const { project, conflicts, resolve } = useProject();
+  const nameOf = useMemo(() => namesFrom(project.committed, project), [project]);
   const [choice, setChoice] = useState<Record<string, 'local' | 'disk'>>({});
   const open = conflicts.filter((c) => !choice[conflictId(c)]).length;
   return (
@@ -166,21 +167,21 @@ function Conflicts() {
           <tbody>
             {conflicts.flatMap((c) => {
               const id = conflictId(c);
-              const cell = (v: unknown) => (v === undefined ? <span className="muted">(none)</span> : <pre className="mono" style={{ margin: 0, whiteSpace: 'pre-wrap', maxHeight: 160, overflow: 'auto' }}>{showValue(v)}</pre>);
-              return c.said.map((said, i) => (
+              const cell = (v: string | undefined) => (v === undefined ? <span className="muted">(none)</span> : <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 160, overflow: 'auto' }}>{v}</div>);
+              return c.said.map((said, i) => { const { label, text } = clashWords(said.path, nameOf); return (
                 <tr key={`${i}/${id}`}>
-                  <th scope="row" className="mono">{said.path.join(' › ')}</th>
-                  <td>{cell(said.base)}</td><td>{cell(said.local)}</td><td>{cell(said.disk)}</td>
+                  <th scope="row">{label}</th>
+                  {[said.base, said.local, said.disk].map((v, n) => <td key={n}>{cell(v === undefined ? undefined : text(v))}</td>)}
                   {i === 0 && (
                     <td rowSpan={c.said.length}>
-                      <div role="radiogroup" aria-label={`Keep for ${said.path.join(' ')}${c.said.length > 1 ? ` and ${c.said.length - 1} more` : ''}`}>
+                      <div role="radiogroup" aria-label={`Keep for ${label}${c.said.length > 1 ? ` and ${c.said.length - 1} more` : ''}`}>
                         <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'local'} onChange={() => setChoice({ ...choice, [id]: 'local' })} /> Mine</label>
                         <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'disk'} onChange={() => setChoice({ ...choice, [id]: 'disk' })} /> Stored</label>
                       </div>
                     </td>
                   )}
                 </tr>
-              ));
+              ); });
             })}
           </tbody>
         </table>

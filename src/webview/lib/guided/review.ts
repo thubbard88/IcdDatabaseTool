@@ -1,6 +1,8 @@
 import type { Project } from '../../model/types';
+import { namesFrom } from '../changeLines';
 import { compareDesigns, type ChangedItem } from '../changes';
 import type { CheckReport, Finding, Unassessed } from '../checks';
+import type { NameOf } from '../fieldWords';
 import { checksOf } from '../shared';
 import { missingParts } from '../targets';
 
@@ -18,6 +20,8 @@ export interface Followup<S extends number> {
 
 export interface Effect<S extends number> {
   items: ChangedItem[];
+  /** What the IDs in the values of the items are called. */
+  nameOf: NameOf;
   added: Followup<S>[];
   resolved: Finding[];
   /** Findings the project had already, that this does not change. */
@@ -78,7 +82,7 @@ export function effectOf<S extends number>(base: Project, candidate: Project, st
   }));
   const errors = added.filter((x) => x.finding.level === 'Error' && !x.was);
   return {
-    items: compareDesigns(withLists(base, candidate), candidate), added,
+    items: compareDesigns(withLists(base, candidate), candidate), nameOf: namesFrom(base, candidate), added,
     resolved: was.findings.filter((f) => !left.has(f.id) && !added.some((x) => x.was === f)),
     existing: now.findings.length - added.length,
     unassessed: newlyOpen(was.unassessed, now.unassessed, adding),

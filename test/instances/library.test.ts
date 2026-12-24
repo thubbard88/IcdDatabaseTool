@@ -191,7 +191,7 @@ describe('export and import again', () => {
       expect(again.result.rows.some((r) => /without the requirements/.test(r.text ?? ''))).toBe(says);
     }
     const other = forged(read(full.text), (x) => { x.content.definitions[0].revisions[0].requirements![0].id = 'MSG-2'; });
-    expect(taken(fits(customer(), read(full.text)).p, other).result.rows.filter((r) => r.state === 'conflict').map((r) => r.text)).toEqual([expect.stringMatching(/differs in requirements/)]);
+    expect(taken(fits(customer(), read(full.text)).p, other).result.rows.filter((r) => r.state === 'conflict').map((r) => r.text)).toEqual([expect.stringMatching(/differs in "Linked system requirements"/)]);
   });
 
   it('refuses a working revision', () => {
@@ -213,24 +213,24 @@ describe('what stops an import', () => {
 
   it('is a released revision with other content, at the interface and at a message', () => {
     const { p } = fits(customer(), pack);
-    expect(refused(p, forged(pack, (x) => { x.content.interfaces[0].revisions[0].outputs[0].required = false; }))).toMatch(/conflict: ADC-500 air data 1.2: .*differs in outputs/);
-    expect(refused(p, forged(pack, (x) => { x.content.definitions[0].revisions[0].encodings[0].frames[0].rateHz = 10; }))).toMatch(/conflict: AirData_Status 1.2: .*differs in encodings/);
+    expect(refused(p, forged(pack, (x) => { x.content.interfaces[0].revisions[0].outputs[0].required = false; }))).toMatch(/conflict: ADC-500 air data 1.2: .*differs in "Outputs"/);
+    expect(refused(p, forged(pack, (x) => { x.content.definitions[0].revisions[0].encodings[0].frames[0].rateHz = 10; }))).toMatch(/conflict: AirData_Status 1.2: .*differs in "Encodings"/);
   });
   it('is a signal with another specification, known or only of that name', () => {
     const other = forged(pack, (x) => { x.content.signals[0].unit = 'furlong'; });
-    expect(refused(fits(customer(), pack).p, other)).toMatch(/conflict: .*another unit/);
+    expect(refused(fits(customer(), pack).p, other)).toMatch(/conflict: .*another "Unit"/);
     const named = projectOf({ ...design(customer()), signals: [{ ...copy(s.d.signals[0]), id: 'ICD-SIG-0001', rateHz: 1 }] });
-    expect(refused(named, pack)).toMatch(/^conflict: .*another signal of that name, which differs in rate.*$/);
+    expect(refused(named, pack)).toMatch(/^conflict: .*another signal of that name, which differs in "Update rate"\..*$/);
   });
   it('is hardware or a bus type that differs, while more ports do not matter', () => {
     const { p } = fits(customer(), pack);
-    expect(refused(p, forged(pack, (x) => { x.content.deviceTypes[0].ports[0].direction = 'Receive'; }))).toMatch(/conflict: ADC-500: .*port CAN1 differs in direction/);
+    expect(refused(p, forged(pack, (x) => { x.content.deviceTypes[0].ports[0].direction = 'Receive'; }))).toMatch(/conflict: ADC-500: .*port CAN1 differs in "Direction"/);
     const more = made(p, (d) => ({ design: { ...d, deviceTypes: d.deviceTypes!.map((t) => ({ ...t, ports: [...t.ports, { id: 'X', protocol: 'CAN' }] })) }, problems: [], notes: [] }));
     fits(more, pack);
     const bus = { name: 'House bus', base: 'shared', settings: [], color: '#fff', fill: '#000' };
     const own = forged(pack, (x) => { x.content.busTypes = [bus]; x.content.deviceTypes[0].ports.push({ id: 'H1', protocol: 'House bus' }); });
     expect(design(fits(customer(), own).p).busTypes).toEqual([bus]);
-    expect(refused(projectOf({ ...design(customer()), busTypes: [{ ...bus, base: 'point-to-point' }] }), own)).toMatch(/conflict: House bus: .*differs in base/);
+    expect(refused(projectOf({ ...design(customer()), busTypes: [{ ...bus, base: 'point-to-point' }] }), own)).toMatch(/conflict: House bus: .*differs in "Start from"/);
   });
   it('is a record that is needed and not in the file, by name', () => {
     expect(refused(customer(), forged(pack, (x) => { x.content.signals.shift(); }))).toMatch(/^missing: \[.*\]: It is needed/);

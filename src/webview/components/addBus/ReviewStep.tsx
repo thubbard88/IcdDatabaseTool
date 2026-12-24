@@ -23,7 +23,7 @@ export function ReviewStep({ draft, review: r, accepted, onAccept, onStep }: { d
       </div>
       <aside className="as-side" aria-label="About the change">
         <Unavailable of={r} />
-        <EditsPanel items={r.items} />
+        <EditsPanel of={r} />
         <OneEdit />
       </aside>
     </div>

@@ -1,8 +1,9 @@
 import type { CodeField, Frame, Layout, LayoutField, Project, Signal } from '../model/types';
-import { runChecks } from './checks';
+import { runChecks, type CheckReport } from './checks';
 import { editDefinition, editEncoding, editTransmission, type OwnPart } from './designEdits';
 import { same } from './diff';
 import { sortFindings } from './dispositions';
+import { labelWithUnit } from './fieldWords';
 import { codeEntries, frameName, placeOf } from './frames';
 import { bracketed, formProblems, isNumeric, nextSignalId, signalOf, type Problems, type SignalForm } from './newSignal';
 import { signalRequirements } from './requirements';
@@ -20,10 +21,6 @@ import { keepRemoved } from './usedIds';
 
 export const SPEC = ['type', 'unit', 'range', 'resolution', 'min', 'max', 'accuracy', 'rateHz', 'onChange', 'latencyMs', 'endToEndMs', 'bandwidthHz', 'maxRate', 'enumValues'] as const;
 type SpecKey = (typeof SPEC)[number];
-const SPEC_LABEL: Record<SpecKey, string> = {
-  type: 'Type', unit: 'Unit', range: 'Functional range', resolution: 'Resolution', min: 'Minimum', max: 'Maximum', accuracy: 'Accuracy, plus or minus', rateHz: 'Update rate (Hz)', onChange: 'Sent on change',
-  latencyMs: 'Specified delay (ms)', endToEndMs: 'End-to-end limit (ms)', bandwidthHz: 'Bandwidth (Hz)', maxRate: 'Fastest change, per second', enumValues: 'Enumeration values',
-};
 
 /** Where the specification is already fixed: "the committed design", "baseline 2.3". Undefined while it can be edited in place. */
 export function fixedIn(p: Project, id: string): string | undefined {
@@ -219,28 +216,13 @@ function places(p: Project, id: string) {
 const channelsWith = (p: Project, id: string) => p.realizations.flatMap((r) => (r.channels ?? []).filter((c) => c.signalId === id)
   .map((c) => ({ r, c, at: `${nameOfMessage(p, r.messageId)} on ${r.bus} (${c.id}${r.example ? ', example' : ''})` })));
 
-/** What replacing the signal would do, worked out by doing it and comparing. */
-export function replacementOf(p: Project, id: string, form: SignalForm): Replacement | undefined {
-  const old = signalById(p, id);
-  const after = replaceSignal(p, id, form);
-  if (!old || after === p) return undefined;
-  const now = after.signals[after.signals.length - 1];
-  // Minimum and maximum are shown as the range they make up, unless the range does not show the change.
-  const differ = SPEC.filter((k) => !same(old[k], now[k]) && !((k === 'min' || k === 'max') && old.range !== now.range));
+/** What followed the new signal but was made for the old one, or no longer passes. `p` has the old one in its place. */
+export function attentionOf([p, had]: [Project, CheckReport], [after, has]: [Project, CheckReport], old: Signal, now: Signal): string[] {
+  const id = old.id;
   const at = places(p, id);
   const analog = channelsWith(p, id);
   const mappings = p.mappings.filter((m) => m.signalId === id);
   const numbered = signalRequirements(p, id).length;
-  const follows = [
-    ...p.messages.filter((m) => m.signalIds.includes(id)).map((m) => `Message ${m.name} (${m.id})`),
-    ...at.map((x) => (x.field ? `Field ${x.field.name} in ${x.at}` : `Frame of ${x.at}`)),
-    ...analog.map((x) => `Analog channel of ${x.at}`),
-    ...p.realizations.filter((r) => placeOf(r.unassignedLayout, id)).map((r) => `The layout set aside in ${r.id}`),
-    ...mappings.map((m) => `Software mapping in ${m.device}${m.variable ? `: ${m.variable}` : ''}`),
-    ...VALIDITY.some((k) => old[k]) ? ['Validity, loss and owner, as they are now'] : [],
-    ...old.requirements?.length ? [`Requirements ${old.requirements.map((r) => r.id).join(', ')}`] : [],
-  ];
-
   const attention: string[] = [];
   const reads = old.type !== now.type ? `type ${old.type}` : old.unit !== now.unit ? (old.unit ?? 'no unit') : old.type === 'enum' && !same(old.enumValues, now.enumValues) ? 'the old values' : undefined;
   if (reads) {
@@ -253,7 +235,6 @@ export function replacementOf(p: Project, id: string, form: SignalForm): Replace
   for (const m of mappings) if (m.requirement) attention.push(`${m.requirement} in ${m.device} was written against ${id}.`);
 
   // Problems that were there before are the same ones under the new ID.
-  const [had, has] = [checksOf(p), runChecks(after)];
   const plain = (text: string) => text.replaceAll(now.id, id);
   const line = (x: { item: string; text: string }) => plain(`${x.item}: ${x.text}`);
   const known = new Set([...had.findings, ...had.unassessed].map(line));
@@ -261,10 +242,39 @@ export function replacementOf(p: Project, id: string, form: SignalForm): Replace
   const accepted = new Set(sortFindings(had, p.dispositions).accepted.map((a) => a.finding.id));
   for (const s of sortFindings(has, after.dispositions).stale) if (accepted.has(s.finding.id)) attention.push(`The accepted warning on ${s.finding.item} opens again, because it was accepted for ${id}.`);
   if (numbered) attention.push(`Its ${numbered} generated requirements get new numbers, with ${now.id.replace(/^ICD-SIG-/, '')} in place of ${id.replace(/^ICD-SIG-/, '')}.`);
+  return [...new Set(attention)];
+}
+
+/** The project as it is, with a signal in the place that another took over. For what was not so before the replacement. */
+export function beforeReplacing(p: Project, old: Signal, by: string): Project {
+  const { retiredBy: _now, ...was } = old;
+  const q = redirected(p, by, old.id);
+  return { ...q, signals: q.signals.flatMap((s) => (s.id === by ? [] : [s.id === old.id ? was : s])) };
+}
+
+/** What replacing the signal would do, worked out by doing it and comparing. */
+export function replacementOf(p: Project, id: string, form: SignalForm): Replacement | undefined {
+  const old = signalById(p, id);
+  const after = replaceSignal(p, id, form);
+  if (!old || after === p) return undefined;
+  const now = after.signals[after.signals.length - 1];
+  // Minimum and maximum are shown as the range they make up, unless the range does not show the change.
+  const differ = SPEC.filter((k) => !same(old[k], now[k]) && !((k === 'min' || k === 'max') && old.range !== now.range));
+  const at = places(p, id);
+  const mappings = p.mappings.filter((m) => m.signalId === id);
+  const follows = [
+    ...p.messages.filter((m) => m.signalIds.includes(id)).map((m) => `Message ${m.name} (${m.id})`),
+    ...at.map((x) => (x.field ? `Field ${x.field.name} in ${x.at}` : `Frame of ${x.at}`)),
+    ...channelsWith(p, id).map((x) => `Analog channel of ${x.at}`),
+    ...p.realizations.filter((r) => placeOf(r.unassignedLayout, id)).map((r) => `The layout set aside in ${r.id}`),
+    ...mappings.map((m) => `Software mapping in ${m.device}${m.variable ? `: ${m.variable}` : ''}`),
+    ...VALIDITY.some((k) => old[k]) ? ['Validity, loss and owner, as they are now'] : [],
+    ...old.requirements?.length ? [`Requirements ${old.requirements.map((r) => r.id).join(', ')}`] : [],
+  ];
 
   return {
-    id: now.id, follows, attention: [...new Set(attention)],
-    spec: [...differ.map((k) => ({ label: SPEC_LABEL[k], before: show(old[k]), after: show(now[k]) })), ...(old.description === now.description ? [] : [{ label: 'Description', before: show(old.description), after: show(now.description) }])],
+    id: now.id, follows, attention: attentionOf([p, checksOf(p)], [after, runChecks(after)], old, now),
+    spec: [...differ.map((k) => ({ label: labelWithUnit('signals', k), before: show(old[k]), after: show(now[k]) })), ...(old.description === now.description ? [] : [{ label: 'Description', before: show(old.description), after: show(now.description) }])],
   };
 }
 

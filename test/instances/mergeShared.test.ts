@@ -46,7 +46,7 @@ describe('two people who change one shared definition', () => {
     const [mine, disk] = [made(p, rate(definition, 20)), made(p, rate(definition, 10))];
     const { conflicts } = both(p, mine, disk);
     expect(conflicts).toHaveLength(1);
-    expect(withWords(p, conflicts[0], [mine, disk]).said).toEqual([{ path: ['Message definition', 'AirData_Status', '1.2 · rate, for ADC-L, ADC-C, ADC-R'], base: '50 Hz', local: '20 Hz', disk: '10 Hz' }]);
+    expect(withWords(p, conflicts[0], [mine, disk]).said).toEqual([{ path: ['Message definition', 'AirData_Status', '1.2 · Rate, for ADC-L, ADC-C, ADC-R'], base: '50 Hz', local: '20 Hz', disk: '10 Hz' }]);
     expect(rateOf(both(p, mine, disk, 'local').merged, definition)).toBe(20);
     expect(rateOf(both(p, mine, disk, 'disk').merged, definition)).toBe(10);
   });
@@ -83,7 +83,7 @@ describe('two people who change one shared definition', () => {
     expect(conflicts.map((c) => c.path.length)).toEqual([4]);
     const said = withWords(p, conflicts[0], [mine, disk]).said;
     expect(said.map((x) => [x.path.at(-1), x.base, x.local, x.disk])).toEqual([
-      ['1.2 · state', 'working', 'released by Own, 2026-12-24', 'working'], ['1.2 · rate, for ADC-L, ADC-C, ADC-R', '50 Hz', '50 Hz', '10 Hz'],
+      ['1.2 · state', 'working', 'released by Own, 2026-12-24', 'working'], ['1.2 · Rate, for ADC-L, ADC-C, ADC-R', '50 Hz', '50 Hz', '10 Hz'],
     ]);
     for (const [pick, state, hz] of [['local', '1.2 released', 50], ['disk', '1.2 working', 10]] as const) {
       const { merged } = both(p, mine, disk, pick);
@@ -142,7 +142,7 @@ describe('what does not fit once it is put together', () => {
     const { conflicts } = both(base, mine, disk);
     expect(conflicts).toHaveLength(1);
     const [said] = withWords(base, conflicts[0], [mine, disk]).said;
-    expect([said.path.join(' '), said.local, said.disk]).toEqual([expect.stringMatching(/ADC-L\.AirData_Status on CAN-A .*address, set here/), '0x3FF', undefined]);
+    expect([said.path.join(' '), said.local, said.disk]).toEqual([expect.stringMatching(/ADC-L\.AirData_Status on CAN-A .*ID on the bus, set here/), '0x3FF', undefined]);
     // Kept for a frame that the definition no longer has, the value goes with it, and that is said.
     const { merged, notes } = both(base, mine, disk, 'local');
     expect(design(merged).realizations[0].frames).toHaveLength(1);

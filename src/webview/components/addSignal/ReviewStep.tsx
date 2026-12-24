@@ -74,7 +74,7 @@ export function ReviewStep({ base, draft, review: r, accepted, onAccept, onStep 
         )}
       </div>
       <aside className="as-side" aria-label="About the change">
-        <EditsPanel items={r.items} />
+        <EditsPanel of={r} />
         <Panel title="Bus load" note="All traffic on the bus">
           <KeyValue rows={r.loads.map((l) => [l.bus, <span className={l.limit !== undefined && l.after > l.limit ? 'error' : undefined}>{loadText(l.before)} to {loadText(l.after)}{l.limit === undefined ? ', no limit set, not judged' : `, limit ${l.limit}%${l.after > l.limit ? ', over' : ''}`}</span>])} />
         </Panel>

@@ -10,6 +10,10 @@
 - **An empty project offers to start with a signal**, on the first page and in the side bar. The ways to start can be hidden, and keep out of the way of a workflow that is open. New signal lets you name the first LRU where it asks for a publisher.
 - **Ports are added, renamed and removed on the page of an LRU.** Before a port that is wired is removed, you see which messages no longer arrive. Where the ports come from an LRU type, the page says so and opens that type.
 - **The panel of a route in Routing says first why the message does not arrive**, and offers only what mends it, such as attaching the LRU to the bus that carries the message, with the form filled in.
+- **Changes shows a replaced signal as one change**, with the old and the new value of each field that differs, what needs attention, and each LRU once for each path. A comparison with a baseline shows it as one item too.
+- **Changes shows fields under the names that they have where you edit them**, and a new record field by field. **Show as stored** gives the names and values of the files. Guided workflows, comparisons, and the question when somebody else changed the same value use the same names.
+- Reports count the changed items as Changes does.
+- **An interface can go to another project as a library package**, with its messages, signals and LRU types. **Export** on a released revision on Devices writes the file, and **Import package** reads it, after showing what it would do. A new version is added beside the old one, and no LRU moves to it by itself. See [docs/design/supplier-libraries.md](docs/design/supplier-libraries.md).
 
 ## 0.0.24
 

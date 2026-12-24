@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { baselineDesign, candidateOf } from '../../lib/baselines';
-import { compareDesigns, kindLabel, pendingCount, type Collection, type ShownConflict } from '../../lib/changes';
+import { comparedOf, pendingCount } from '../../lib/shared';
+import { clashWords } from '../../lib/changeLines';
+import { kindLabel, type ShownConflict } from '../../lib/changes';
 import type { Problem } from '../../lib/guided/steps';
 import { moment } from '../../lib/people';
 import { movedText, unsavedEdits, type ReleaseDraft } from '../../lib/prepareRelease';
@@ -40,7 +42,7 @@ export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, 
   const unsaved = useMemo(() => unsavedEdits(base, saved), [base, saved]);
   const pending = useMemo(() => pendingCount(base), [base]);
   const before = useMemo(() => (draft.against ? baselineDesign(base, draft.against) : undefined), [base, draft.against]);
-  const compared = useMemo(() => before && compareDesigns(before, base), [before, base]);
+  const compared = useMemo(() => before && comparedOf(before, base), [before, base]);
   const nameErrors = problemOf(problems, 'by');
   return (
     <div className="as-body">
@@ -73,7 +75,7 @@ export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, 
           <h3>Someone else saved other values</h3>
           {conflicts.length ? (
             <>
-              <ul className="as-list error">{conflicts.slice(0, FIRST).map((c) => { const [x, ...more] = c.said; return <li key={c.path.join('/')}>{kindLabel(x.path[0] as Collection)} {x.path.slice(1).join(' › ')}{more.length > 0 && ` and ${more.length} more`}</li>; })}</ul>
+              <ul className="as-list error">{conflicts.slice(0, FIRST).map((c) => { const [x, ...more] = c.said; return <li key={c.path.join('/')}>{clashWords(x.path).label}{more.length > 0 && ` and ${more.length} more`}</li>; })}</ul>
               {conflicts.length > FIRST && <p className="as-hint">And {conflicts.length - FIRST} more.</p>}
               <p className="as-hint">Choose which to keep in the bar at the top. Until then nothing can be released.</p>
             </>
@@ -96,7 +98,7 @@ export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, 
 
         <WorkingRevisions base={base} you={you} />
 
-        <Panel title="Changes since a baseline" note={compared && plural(compared.length, 'record')}>
+        <Panel title="Changes since a baseline" note={compared && plural(compared.length, 'item')}>
           <div className="as-form" style={{ marginBottom: 12 }}>
             <Pick field="against" label="Compare with" problems={problems} value={draft.against} onChange={(against) => edit((d) => ({ ...d, against }))}>
               <option value="">No baseline</option>

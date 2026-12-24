@@ -93,7 +93,7 @@ export function formatAnswers(p: Project): Record<string, unknown> {
     bounds: p.buses.map((b) => [b.name, busBounds(p, b)]),
     delays: { paths, receivers: receiverDelays(paths) },
     // The checksum of a working copy covers the form it is stored in, so it is not an answer about the design.
-    latency: 'problem' in latency ? latency : lines(reportCsv(latency.report)).map((l) => l.replace(/[0-9a-f]{64}/g, '(checksum)').replace(/\d+ records changed/, `${pending.length} records changed`)),
+    latency: 'problem' in latency ? latency : lines(reportCsv(latency.report)).map((l) => l.replace(/[0-9a-f]{64}/g, '(checksum)').replace(/\d+ items changed/, `${pending.length} records changed`)),
     requirements: lines(requirementsCsv(p, projectRequirements(p))),
     headers: p.buses.map((b) => [b.name, headers(p, b.name)]),
     software: p.devices.map((d) => [d.id, lines(mappingsToCsv(p, d.id))]),

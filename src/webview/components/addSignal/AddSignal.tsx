@@ -66,7 +66,7 @@ function Workflow({ session: s }: { session: Session }) {
                 {defined && <Panel title={defined.name} note={draft.signal.mode === 'new' ? 'New definition' : 'From the catalogue'}><Definition signal={defined} /></Panel>}
                 <FindingsPanel review={review} accepted={s.accepted} onAccept={(accepted) => patchSession({ accepted })} onStep={go} />
               </div>
-              <aside className="as-side" aria-label="About the change"><EditsPanel items={review.items} /></aside>
+              <aside className="as-side" aria-label="About the change"><EditsPanel of={review} /></aside>
             </div>
           ) : <ReviewStep base={base} draft={draft} review={review} accepted={s.accepted} onAccept={(accepted) => patchSession({ accepted })} onStep={go} />);
         }

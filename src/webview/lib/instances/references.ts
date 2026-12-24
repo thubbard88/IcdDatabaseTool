@@ -90,7 +90,9 @@ const end = {
   },
   responseMs: stated, transferMs: stated, convertMs: stated,
 } as const;
-const head = { id: 'own', label: 'text', released: { by: 'text', date: 'text', checksum: 'text' }, basedOn: sibling, origin: { id: 'text', label: 'text', supplier: 'text', source: 'text', hash: 'text' } } as const;
+/** What a library package calls something, and where it is from, leads to nothing in the project. */
+const origin = { id: 'text', label: 'text', supplier: 'text', source: 'text', hash: 'text' } as const;
+const head = { id: 'own', label: 'text', released: { by: 'text', date: 'text', checksum: 'text' }, basedOn: sibling, origin } as const;
 
 /** Of names within words, such as in a title or beside a pin, the last name is shown when the record is gone. So those are text. */
 export const REFERENCES: Described<InstanceDesign> = {

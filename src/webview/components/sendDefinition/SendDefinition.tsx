@@ -128,7 +128,7 @@ function Review({ at, draft, review: r, accepted, onAccept, onStep }: { at: Setu
         </Panel>
         <FindingsPanel review={r} accepted={accepted} onAccept={onAccept} onStep={onStep} />
       </div>
-      <aside className="as-side" aria-label="About the change"><EditsPanel items={r.items} /><OneEdit /></aside>
+      <aside className="as-side" aria-label="About the change"><EditsPanel of={r} /><OneEdit /></aside>
     </div>
   );
 }
