@@ -3,6 +3,8 @@ import type { ScreenProps } from '../App';
 import { AddSignal } from '../components/addSignal/AddSignal';
 import { CatalogueToolbar, SortHeader } from '../components/CatalogueControls';
 import { NewSignal } from '../components/NewSignal';
+import { SignalEditor } from '../components/logical/SignalEditor';
+import { ValidityPanel } from '../components/logical/ValidityPanel';
 import { RichText } from '../components/RichText';
 import { ChipGroup, Columns, Id, KeyValue, Page, Panel, Stat } from '../components/ui';
 import { layoutRows } from '../lib/layout';
@@ -24,8 +26,6 @@ import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
 import type { Signal, SoftwareMapping } from '../model/types';
 import './signals/signals.css';
-
-const OWNER_PLACEHOLDER = '[OWNER]';
 
 const num = (v: number | undefined, unit: string) => (v === undefined ? undefined : `${v} ${unit}`);
 const rate = (s: Signal) => (s.onChange ? 'On change' : num(s.rateHz, 'Hz'));
@@ -61,7 +61,7 @@ export function Signals({ param }: ScreenProps) {
   if (param === ADD_SIGNAL) return <AddSignal />;
   if (param) {
     return trace ? (
-      <SignalDetail trace={trace} />
+      <SignalDetail key={trace.signal.id} trace={trace} />
     ) : (
       <Page>
         <p><Go to="signals">Signal catalogue</Go></p>
@@ -92,7 +92,7 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
       <div className="page-head">
         <div>
           <h1>Signal catalogue</h1>
-          <p className="lede">Every signal, defined once and shared by every message, bus and device that uses it. A specification is fixed; changing it creates a new signal and retires the old one. Select a signal to see where it is implemented.</p>
+          <p className="lede">Every signal, defined once and shared by every message, bus and device that uses it. Once committed, a specification is fixed, and changing it creates a new signal and retires the old one. Select a signal to see where it is implemented.</p>
         </div>
         <div className="row">
           <button
@@ -272,6 +272,8 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
         </div>
       )}
 
+      <SignalEditor signal={s} />
+
       <Columns
         main={
           <>
@@ -325,7 +327,6 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 ['Update rate', rate(s) ?? '—'],
                 ['Max latency', num(s.latencyMs, 'ms') ?? '—'],
                 ['Bandwidth', num(s.bandwidthHz, 'Hz') ?? '—'],
-                ['Owner', s.owner ?? OWNER_PLACEHOLDER],
                 ...(s.requirements?.length ? [['Requirements', s.requirements.map((r) => [r.id, r.title].filter(Boolean).join(' ')).join(', ')] as [string, ReactNode]] : []),
               ]} />
             </Panel>
@@ -340,10 +341,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 <p className="mono muted" style={{ marginTop: 10 }}>{[...new Set(trace.messages.flatMap((m) => m.requirements.map((r) => r.id)))].join(' · ')}</p>
               )}
             </Panel>
-            <Panel title="Validity and loss">
-              <KeyValue rows={[['Valid when', s.validWhen], ['Stale after', s.staleAfter], ['Value on loss', s.valueOnLoss], ['Positive direction', s.positiveDirection]]} />
-              <p className="muted" style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>Every receiver uses these rules, so a lost signal is handled the same way in each device.</p>
-            </Panel>
+            <ValidityPanel signal={s} />
             {(prev || next) && (
               <Panel title="Lineage">
                 <KeyValue rows={[

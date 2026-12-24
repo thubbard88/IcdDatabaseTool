@@ -48,10 +48,11 @@ describe('sample project', () => {
   it('FCC-A: 10 of 15 signals not mapped', () => {
     expect(find(report, 'FCC-A')[0]).toMatchObject({ level: 'Warning', where: 'software', text: '10 of 15 signals are not mapped to software.' });
   });
-  it('ten rules pass', () => {
+  it('eleven rules pass', () => {
     expect(report.passing).toEqual([
       'Every reference points to a record that exists',
       'Signal names and IDs are unique',
+      'No message holds a retired signal',
       'Every message has exactly one publisher',
       'No fields overlap in any frame or word',
       'Every frame and field fits its payload',
@@ -132,7 +133,7 @@ describe('empty project parts', () => {
     const r = runChecks(empty());
     expect(r.findings).toEqual([]);
     // Rules with nothing to judge do not claim a pass.
-    expect(r.passing).toHaveLength(8);
+    expect(r.passing).toHaveLength(9);
     expect(r.passing).not.toContain('Every field assessed holds its signal’s full range and resolution');
   });
   it('no realizations: no timing or overlap findings, but routing errors remain', () => {
