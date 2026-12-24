@@ -3,7 +3,7 @@ import { Go } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import type { Project } from '../../model/types';
 import { Panel } from '../ui';
-import { calledWithSource } from '../../lib/sources';
+import { messageText } from '../../lib/sources';
 
 /** Signals named one by one. The findings and Timing have the rest. */
 const SHOWN = 8;
@@ -24,7 +24,7 @@ export function DeliveriesPanel({ project, deliveries }: { project: Project; del
         {free.length > 0 && <div>{unlimitedText(free)}</div>}
         {uneven.slice(0, SHOWN).map(({ message, signal, groups }) => (
           <div key={`${message.id}/${signal.id}`}>
-            <Go to="routing" param={message.id}>{signal.name}</Go> in {calledWithSource(project, message)}: {groups.map((g) => `${list(g.receivers)} ${g.state}`).join('; ')}
+            <Go to="routing" param={message.id}>{signal.name}</Go> in {messageText(project, message)}: {groups.map((g) => `${list(g.receivers)} ${g.state}`).join('; ')}
           </div>
         ))}
         {uneven.length > SHOWN && <div className="muted">{plural(uneven.length - SHOWN, 'more signal')} with different results or none at a receiver.</div>}

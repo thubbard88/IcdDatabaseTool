@@ -120,7 +120,7 @@ describe('what is not delivered', () => {
     open(p, 'checks');
     const rows = [...screen.getByText('Required deliveries').closest('section')!.querySelectorAll('div')].map((x) => x.textContent!).filter((x) => /disconnected$/.test(x) && x.startsWith('['));
     expect(rows).toHaveLength(p.messages[1].signalIds.length);
-    for (const x of rows) expect(x).toContain('in ADC-C.AirData_Status: FCC-2 and FCC-3 disconnected');
+    for (const x of rows) expect(x).toContain('in AirData_Status from ADC-C: FCC-2 and FCC-3 disconnected');
   });
   it('names the LRU in the findings of a signal', () => {
     const found = findingsOfSignal(p, airspeed).inherited.map((x) => x.message);

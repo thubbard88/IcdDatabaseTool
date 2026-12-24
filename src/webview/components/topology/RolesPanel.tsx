@@ -43,7 +43,7 @@ const BusRow = memo(function BusRow({ project: p, bus, flows, selected }: RowPro
       const to = [...new Set(here.map((f) => f.receiver))];
       const pubs = publishersOf(p, m);
       return [{
-        key: id, text: <><Go to="topology" param={id}>{calledWithSource(p, m)}</Go>{here.length ? ` from ${list(from)} to ${list(to)}` : pubs.length ? ` from ${list(pubs)}` : ''}</>,
+        key: id, text: <><Go to="topology" param={id}>{m.name}</Go>{here.length ? ` from ${list(from)} to ${list(to)}` : pubs.length ? ` from ${list(pubs)}` : ''}</>,
         note: here.length ? undefined : 'assigned here, but reaches no subscriber',
       }];
     });
