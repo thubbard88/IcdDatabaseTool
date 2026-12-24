@@ -192,7 +192,7 @@ export const flexray: CompleteEntry = {
     total: (bus, l) => { const { slots } = scheduleOf(bus)!; return `${Number(((l.pct * slots) / 100).toFixed(2))} of ${slots} static slots a cycle, on the busier channel`; },
     counts: 'frame',
   },
-  delay: { kind: 'schedule', bounds },
+  delay: { kind: 'schedule', noPriority: 'FlexRay frames in static slots have no priority. The slot decides when a frame is sent.', bounds },
   assumption: () => 'Counts static slots in use. Delay assumes a frame can be queued just after its slot has begun, so it waits one whole repetition. The dynamic segment is not modelled.',
   singleTransmitter: false,
   packing: { style: 'bits', note: 'Each frame needs a static slot of its own. FlexRay sets no byte order, so this proposal uses little-endian, with bit 0 the least significant bit of byte 0. Confirm it with every unit.' },

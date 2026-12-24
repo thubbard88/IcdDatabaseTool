@@ -232,8 +232,9 @@ export interface Packing extends Omit<PackingRule, 'capacityBits'> {
 /** How auto-assign fills a frame: up to the payload limit, in a size that can be sent. */
 export const packing = (bus: BusView): Answer<Packing> => then(rule(bus.protocol, 'packing'), (r) => {
   const limit = payloadLimit(bus);
-  if (limit.status !== 'known' && r.capacityBits === undefined) return unassessed(limit.reason);
-  const capacityBits = r.capacityBits ?? valueOf(limit)!.bytes * 8;
+  // One datagram takes everything, so it can be proposed before anybody knows whether it fits.
+  if (limit.status !== 'known' && r.capacityBits === undefined && r.style !== 'bytes') return unassessed(limit.reason);
+  const capacityBits = r.capacityBits ?? (valueOf(limit)?.bytes ?? Infinity) * 8;
   const most = valueOf(limit)?.bytes ?? capacityBits / 8;
   const size = valueOf(payloadRule(bus.protocol));
   const next = (n: number) => size?.fixed?.bytes ?? (size?.sizes ? size.sizes.next(n) : n);

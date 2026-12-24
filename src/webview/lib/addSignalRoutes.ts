@@ -2,7 +2,8 @@ import type { Project } from '../model/types';
 import { allReceivers, messageIdOf, publisherOf, withLogical, type Logical, type Problem } from './addSignal';
 import { evaluateRoute, type Connection, type Rejection } from './interfaces';
 import { pinFaults, withStaged, type StagedEdit } from './addSignalSetup';
-import { busVariant, endpointsOf, gaps, joins, portLabel, typeOf, type Endpoint } from './ports';
+import { endpointsOf, gaps, joins, portLabel, typeOf, variantAsked, type Endpoint } from './ports';
+import { carriesFrames } from './protocols';
 import { deviceById, list, messageById, realizationsOf } from './routing';
 
 /**
@@ -75,12 +76,12 @@ function evaluate(p: Project, d: Routed, receiver: string): Omit<ReceiverRoute, 
   const options: RouteOption[] = [];
   const open: { text: string; setup: SetupTarget }[] = [];
   const pins: string[] = [];
-  for (const bus of p.buses.filter((b) => b.protocol !== 'Discrete')) {
+  for (const bus of p.buses.filter(carriesFrames)) {
     const good: RouteOption[] = [];
     const here: typeof open = [];
     for (const pair of joins(p, from, to, bus.name, messageId)) {
       const lacking = ([[pair.from, pair.to], [pair.to, pair.from]] as const).flatMap(([e, other]) => {
-        const what = gaps(e, other.type?.variant ?? busVariant(bus));
+        const what = gaps(e, variantAsked(e, other, bus));
         return what.length ? [{ text: `${portLabel(e)}: ${list(what)} not defined.`, setup: { screen: 'lru' as const, device: e.device } }] : [];
       });
       const clash = [pair.from, pair.to].flatMap((e) => pinFaults(p, e));

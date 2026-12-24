@@ -53,6 +53,12 @@ function canEstimate(bus: Bus): boolean {
   return kind !== undefined && kind !== 'schedule';
 }
 
+/** How the time of a frame is worked out: "1000 × 135 bits / 500000 bit/s", with a term for each rate. */
+export const transmissionText = (t: Pick<TimingPath, 'wire'>) => t.wire.map((w) => `1000 × ${w.bits} bits / ${w.bitRate} bit/s`).join(' + ');
+
+/** Time every frame of a bus takes once, for a first guess at the wait. NaN where that says nothing about it. */
+export const estimateMs = (p: Project, bus: Bus): number => (canEstimate(bus) ? busCycleMs(p, bus) : NaN);
+
 /** Why a frame has no time on the bus, not even an estimate. Reads on as "..., so the delay is not checked". */
 export function untimedReason(p: Project, bus: Bus, f: Frame, bounds = canEstimate(bus) ? undefined : busBounds(p, bus)): string | undefined {
   const why = notAssessed(bus) ?? (f.rateHz > 0 ? undefined : `${frameName(bus, f) || f.id} has no valid rate`);

@@ -113,7 +113,8 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
 | `baselineLabel` | text | yes | Shown in the header: "Baseline 2.3 + working copy" |
 | `baseline` | text | yes | Label of the latest baseline |
 | `nextRelease` | text | yes | Label proposed for the next one |
-| `approvals` | list of text | yes | Approvals to get before a release. The workbench lists them and does not record whether they were given |
+| `approvals` | list of text | yes | Approvals to get before a release, each a role: "Systems approval" |
+| `approvalRecords` | list of [approval records](#approval-record) | no | Approvals that were given, also for earlier content. Leave the writing to the Baselines screen |
 | `commitDraft` | text | yes | Change message being written on the Changes screen |
 | `samplingMethods` | list of [sampling methods](#sampling-method) | no | Methods this project adds to the built-in ones: `zoh`, `foh`, `interp`, `predictive-foh`, `nearest` |
 | `deviceTypes` | list of [device types](#device-type) | no | Hardware definitions. The screens call them LRU types |
@@ -177,6 +178,18 @@ A field that is left out has not been defined. That is not the same as "not poss
 | `connectorPins` | text | no | Connector and pins it comes out at |
 | `capacity` | number | no | Most messages it can handle, when the hardware sets a limit |
 | `resource` | text | no | Ports that name the same resource share it, so only one of them can be wired |
+
+### Approval record
+
+Who approved what. A note in a file that others can edit, not a signature. It counts only while nothing is uncommitted and `checksum` is that of the committed design. One record for each role and checksum.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `role` | text, not empty | yes | The entry of `approvals` it was given for |
+| `name` | text | yes | Who approved, as typed by whoever recorded it |
+| `date` | text | yes | ISO 8601 date and time it was recorded |
+| `revision` | text | yes | `rev` of the latest commit at that time. That commit can get another label later, so go by `checksum` |
+| `checksum` | text | yes | SHA-256 of the committed design that was approved |
 
 ### Disposition
 
@@ -726,6 +739,9 @@ In this example `committed` is left out, because it is as long as the other file
 | `validation.accepted` | number | no | Accepted warnings. When absent, `warnings` counts every warning |
 | `validation.reopened` | number | no | Open warnings that had been accepted on other evidence |
 | `validation.decisions` | list of [dispositions](#disposition) | no | The accepted warnings, copied |
+| `approvals` | object | no | Who had approved the released design. Absent on releases from before this was kept |
+| `approvals.given` | list of [approval records](#approval-record) | yes | Approvals that counted, copied. Required inside `approvals` |
+| `approvals.missing` | list of text | yes | Roles asked for that had not approved. Required inside `approvals` |
 | `snapshot` | a [design](#design) | no | The released design. Without it, nothing can be exported |
 
 ### Design

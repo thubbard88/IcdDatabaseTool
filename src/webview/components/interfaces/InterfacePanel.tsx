@@ -4,6 +4,7 @@ import { connectorFor } from '../../lib/pins';
 import { busVariant, directionOf, endpointsOf, gaps, protocolOf, typeOf, wiringFaults, type Endpoint } from '../../lib/ports';
 import { Go } from '../../lib/router';
 import { busByName, list, plural, trafficOn } from '../../lib/routing';
+import { carriesFrames, portFits } from '../../lib/protocols';
 import { useProject } from '../../model/store';
 import type { Device, Project } from '../../model/types';
 import { Panel } from '../ui';
@@ -78,13 +79,13 @@ export function InterfacePanel({ device, onDefine, onEdit }: { device: Device; o
               const direction = directionOf(e);
               const none = <span className="muted">Not defined</span>;
               // Buses of another protocol are left out, except the one it is on.
-              const buses = project.buses.filter((b) => !protocol || b.protocol === protocol || b.name === e.bus);
+              const buses = project.buses.filter((b) => !protocol || portFits(b.protocol, e.type ?? { protocol }) || b.name === e.bus);
               return (
                 <tr key={e.index ?? `type-${e.portId}`}>
                   <th scope="row">{e.name}{e.portId && e.portId !== e.name && <div className="mono muted">{e.portId}</div>}</th>
                   <td>{protocol ?? none}{e.type?.variant && <div className="muted">{e.type.variant}</div>}</td>
                   <td>{direction ?? none}</td>
-                  <td>{e.type?.rates?.length ? ratesText(e.type.rates) : protocol === 'Discrete' ? 'None' : none}</td>
+                  <td>{e.type?.rates?.length ? ratesText(e.type.rates) : protocol && !carriesFrames({ protocol }) ? 'None' : none}</td>
                   <td>
                     <select aria-label={`Bus for ${e.name}`} value={e.bus} disabled={e.missing && !e.bus} onChange={(ev) => wire(e, ev.target.value)}>
                       <option value="">Not wired</option>
@@ -115,7 +116,7 @@ export function InterfacePanel({ device, onDefine, onEdit }: { device: Device; o
                 </tr>
               );
             })}
-            {!ends.length && <tr><td colSpan={8} className="muted">No ports yet. Give it an LRU type that has some.</td></tr>}
+            {!ends.length && <tr><td colSpan={8} className="muted">No ports yet. Attach it to a bus on Buses, or give it an LRU type that has ports.</td></tr>}
           </tbody>
         </table>
       </div>

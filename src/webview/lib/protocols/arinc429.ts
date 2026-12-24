@@ -127,7 +127,7 @@ export const arinc429: CompleteEntry = {
     total: (bus, l) => `${l.framesPerSecond} words/s × ${wordTime(bus)} bit times of ${kbit(bus.bitRate!)} kbit/s`,
     counts: 'label',
   },
-  delay: orderNotRecorded,
+  delay: orderNotRecorded('ARINC 429 has no priority. One LRU sends every word on the bus, in the order of its own schedule, which is not recorded here.'),
   assumption: (bus) => `Assumes the minimum gap of ${gap(bus)} bit times between words.`,
   singleTransmitter: true,
   packing: { style: 'words', capacityBits: A429_DATA.bits },

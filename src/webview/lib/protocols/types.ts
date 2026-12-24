@@ -96,7 +96,7 @@ export interface AddressRule {
   /** Why text that is not empty cannot be used. */
   problem: (bus: BusView, text: string) => string | undefined;
   of: (f: Frame) => FrameId;
-  /** What else changes in a frame with its address. Left out where nothing does. */
+  /** What a frame changes when it is given an address. Left out where that is only the address. */
   change?: (f: Frame, text: string) => Partial<Frame>;
   /** Whether two usable addresses would collide on the bus. */
   clash: (a: string, b: string) => boolean;
@@ -118,13 +118,14 @@ export interface PayloadRule {
   dlc?: boolean;
 }
 
+/** `noPriority` says what decides the order instead, where a frame has no priority to set. */
 export type DelayRule =
-  /** Frames wait for each other in the order of their addresses, lowest first, and are never interrupted. */
-  | { kind: 'priority' }
+  /** Frames wait for each other in the order of their addresses, lowest first, and are never interrupted. `highest` is the largest there is. */
+  | { kind: 'priority'; highest: (bus: BusView) => number }
   /** Frames are sent when a schedule says so, whatever their size. */
-  | { kind: 'schedule'; bounds: (bus: BusView, frames: Frame[]) => Map<string, BusBound> }
+  | { kind: 'schedule'; noPriority: string; bounds: (bus: BusView, frames: Frame[]) => Map<string, BusBound> }
   /** The order is not known. A frame alone on the bus still has a bound. */
-  | { kind: 'unknown'; reason: (bus: BusView) => string };
+  | { kind: 'unknown'; noPriority: string; reason: (bus: BusView) => string };
 
 /** How auto-assign fills frames. They are never larger than the payload limit, which has only one source. */
 export interface PackingRule {

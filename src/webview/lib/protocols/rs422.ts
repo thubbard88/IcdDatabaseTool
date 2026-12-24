@@ -40,7 +40,7 @@ export const rs422: CompleteEntry = {
     row: sizeText,
     total: (bus) => `of ${Math.floor(bus.bitRate! / byteTime(bus)).toLocaleString('en-US').replace(/,/g, ' ')} bytes/s at ${byteTime(bus)} bit times per byte`,
   },
-  delay: orderNotRecorded,
+  delay: orderNotRecorded('RS-422 has no priority. The one sender decides the order, which is not recorded here.'),
   assumption: (bus) => {
     const stop = take(bus, 'Stop bits', stopBits);
     return `Assumes one start bit, ${take(bus, 'Data bits', dataBits)} data bits${take(bus, 'Parity', parity) ? ', one parity bit' : ''} and ${stop === 1 ? 'one stop bit' : `${stop} stop bits`}, with no gap between bytes.`;

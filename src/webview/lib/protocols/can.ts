@@ -1,5 +1,5 @@
 import { bitLayout, kbit, numberAddress, oneRate, parseAddress, rateText, sizeText, speed, take, textOf } from './read';
-import { known, unassessed, type BusView, type CompleteEntry, type FrameView, type Reader } from './types';
+import { known, unassessed, type AddressRule, type BusView, type CompleteEntry, type FrameView, type Reader } from './types';
 
 export const CLASSIC_PAYLOAD_BYTES = 8;
 /** Largest 11-bit identifier. A larger one can only be sent in an extended frame. */
@@ -18,7 +18,11 @@ export function extendedFrame(bus: BusView, f: FrameView): boolean | undefined {
 export const idText = (bus: BusView) => `${idBits(bus)}-bit identifiers`;
 export const idUnread = (bus: BusView) => unassessed(`Identifier length of ${bus.name} cannot be read.`);
 
-export const canAddress = numberAddress('frame ID', '0x18F', (bus) => (extendedBus(bus) ? 0x1fffffff : MAX_STANDARD_ID));
+export const canAddress: AddressRule = {
+  ...numberAddress('frame ID', '0x18F', (bus) => (extendedBus(bus) ? 0x1fffffff : MAX_STANDARD_ID)),
+  // The ID is the priority, so one that stood in for it until now must not go on overruling it.
+  change: (_f, text) => { const address = text.trim() || undefined; return address ? { address, priority: undefined } : { address }; },
+};
 
 /**
  * Longest classic data frame, with the 3 bits of space after it.
@@ -70,7 +74,7 @@ export const can: CompleteEntry = {
   },
   load: undefined,
   loadText: { row: sizeText, total: (bus, l) => `${kbit(l.bitsPerSecond)} of ${kbit(bus.bitRate!)} kbit/s, worst-case bit stuffing` },
-  delay: { kind: 'priority' },
+  delay: { kind: 'priority', highest: (bus) => (extendedBus(bus) ? 0x1fffffff : MAX_STANDARD_ID) },
   assumption: (bus) => `Assumes ${idText(bus)} and the most stuff bits a frame can need.`,
   singleTransmitter: false,
   packing: { style: 'bits', note: 'Intel byte order; bit 0 is the least significant bit of byte 0.' },

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { DeleteDevice } from '../components/devices/DeleteDevice';
+import { IdentityPanel, PowerPanel } from '../components/devices/DeviceFields';
+import { NewDevice } from '../components/devices/NewDevice';
 import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { TypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
 import { Columns, ChipGroup, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
@@ -7,7 +10,6 @@ import { errorCount, warningCount } from '../lib/checks';
 import { checksOf } from '../lib/shared';
 import { coverage, deviceMessages } from '../lib/coverage';
 import { typeFromDevice } from '../lib/interfaces';
-import { typeOf } from '../lib/ports';
 import { Go } from '../lib/router';
 import { deviceById, list, plural, publishersOf, realizationsOf, receiversOn } from '../lib/routing';
 import { DEFAULT_METHOD, methodChoice, samplingMethods, setDeviceSampling } from '../lib/sampling';
@@ -35,6 +37,8 @@ export function Devices({ param, target }: ScreenProps) {
   const [picked, setPicked] = useState<string | undefined>(param);
   const [lastParam, setLastParam] = useState(param);
   const [draft, setDraft] = useState<TypeDraft>();
+  const [asking, setAsking] = useState<'new' | 'delete'>();
+  const [last, setLast] = useState<{ id: string; made: boolean }>();
   if (param !== lastParam) {
     setLastParam(param);
     if (param) setPicked(param);
@@ -44,11 +48,23 @@ export function Devices({ param, target }: ScreenProps) {
     ? project.devices[0]
     : deviceById(project, picked) ?? project.devices.find((d) => d.ports.some((port) => `${d.id} ${port.name}` === picked));
   const lede = 'Everything one LRU exposes: its ports, what it sends and receives, its power, and the hardware and software it is defined against.';
-  const chips = <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={device?.id ?? ''} onChange={setPicked} />;
+  const chips = <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={device?.id ?? ''} onChange={(id) => { setPicked(id); setLast(undefined); if (asking === 'delete') setAsking(undefined); }} />;
+  const ask = (what: 'new' | 'delete') => { setLast(undefined); setAsking(asking === what ? undefined : what); };
+  const newButton = <button type="button" className="btn primary" aria-expanded={asking === 'new'} onClick={() => ask('new')}>New device</button>;
+  // Undo can take back what was just said.
+  const holds = last && !!deviceById(project, last.id) === last.made;
+  const notice = !holds ? '' : last.made ? `Created ${last.id}.` : `Deleted ${last.id}. Undo brings it back until you save.`;
+  const said = (
+    <>
+      <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>
+      {asking === 'new' && <NewDevice onCancel={() => setAsking(undefined)} onCreated={(id) => { setAsking(undefined); setPicked(id); setLast({ id, made: true }); }} />}
+    </>
+  );
   if (!device) {
     return (
       <Page>
-        <PageHead title="Devices" lede={project.devices.length ? lede : undefined} />
+        <PageHead title="Devices" lede={project.devices.length ? lede : undefined}>{newButton}</PageHead>
+        {said}
         {project.devices.length ? <p className="callout warn" role="status">{picked} is not a device in this project. Choose one below.</p> : <p className="muted">No devices in this project.</p>}
         {project.devices.length > 0 && chips}
         <TypePanel draft={draft} onDraft={setDraft} />
@@ -63,7 +79,6 @@ export function Devices({ param, target }: ScreenProps) {
   const warnings = warningCount({ findings });
   const checkTone = errors > 0 ? 'var(--error)' : warnings > 0 ? 'var(--warn)' : undefined;
 
-  const type = typeOf(project, device);
   const define = () => {
     const { type: found, unread } = typeFromDevice(project, device);
     setDraft({
@@ -79,11 +94,15 @@ export function Devices({ param, target }: ScreenProps) {
 
   const choice = methodChoice(project, device);
   const standard = samplingMethods(project).find((m) => m.id === DEFAULT_METHOD)!;
-  const placeholder = (v: string | undefined, text: string) => v ?? text;
 
   return (
     <Page>
-      <PageHead title="Devices" lede={lede} />
+      <PageHead title="Devices" lede={lede}>
+        <button type="button" className="btn danger" aria-expanded={asking === 'delete'} onClick={() => ask('delete')}>Delete {id}</button>
+        {newButton}
+      </PageHead>
+      {said}
+      {asking === 'delete' && <DeleteDevice key={id} id={id} onCancel={() => setAsking(undefined)} onDeleted={() => { setAsking(undefined); setPicked(undefined); setLast({ id, made: false }); }} />}
       {chips}
       <Columns
         main={
@@ -134,18 +153,7 @@ export function Devices({ param, target }: ScreenProps) {
         }
         aside={
           <>
-            <Panel title="Identity">
-              <KeyValue
-                rows={[
-                  ['Name', device.title],
-                  ['LRU type', type ? `${type.name}${type.revision ? `, revision ${type.revision}` : ''}` : undefined],
-                  ['Supplier', placeholder(type?.manufacturer ?? device.supplier, '[SUPPLIER]')],
-                  ['Hardware part', placeholder(type?.partNumber ?? device.hardwarePart, '[PART NUMBER]')],
-                  ['Software part', placeholder(device.softwarePart, '[PART NUMBER]')],
-                  ['Assurance level', placeholder(device.assuranceLevel, '[DAL]')],
-                ]}
-              />
-            </Panel>
+            <IdentityPanel key={`identity-${id}`} device={device} />
             <Panel title="Sampling">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <label className="field">
@@ -175,17 +183,7 @@ export function Devices({ param, target }: ScreenProps) {
               <p className="muted" style={{ marginTop: 6, fontSize: 13, lineHeight: 1.5 }}>One setting covers the whole LRU. If several tasks read received data at different rates, enter the rate of the task that uses the signal of interest: the others are not modelled.</p>
               <div style={{ marginTop: 8, fontSize: 13 }}><Go to="timing">End-to-end delay</Go></div>
             </Panel>
-            <Panel title="Power">
-              <KeyValue
-                rows={[
-                  ['Supply', placeholder(device.power?.supply, '[VOLTAGE]')],
-                  ['Power, typical', placeholder(device.power?.typical, '[WATTS]')],
-                  ['Power, maximum', placeholder(device.power?.maximum, '[WATTS]')],
-                  ['Hold-up time', placeholder(device.power?.holdUp, '[MS]')],
-                  ['Power-up to first message', placeholder(device.power?.powerUp, '[MS]')],
-                ]}
-              />
-            </Panel>
+            <PowerPanel key={`power-${id}`} device={device} />
             <Panel title="Status">
               <KeyValue
                 rows={[

@@ -78,7 +78,7 @@ export const ethernet: CompleteEntry = {
     row: ([first], bits) => `${first.payloadBytes ?? 0}-byte payload${bits === undefined ? '' : `, ${bits / 8} on wire`}`,
     total: (bus, l) => `${kbit(l.bitsPerSecond)} kbit/s of ${bus.bitRate! / 1e6} Mbit/s, including headers and frame gap`,
   },
-  delay: orderNotRecorded,
+  delay: orderNotRecorded('Ethernet has no priority between frames unless switches are set up for it (VLAN priority, 0 to 7, highest first). That is not modelled here, so there is no priority to set.'),
   assumption,
   singleTransmitter: false,
   packing: { style: 'bytes' },

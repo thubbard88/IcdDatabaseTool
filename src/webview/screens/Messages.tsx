@@ -10,20 +10,23 @@ import { Go, navigate, type Target } from '../lib/router';
 import { busByName, carrierBuses, list, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
 import { marginText, outcomeTone } from '../lib/timing';
 import { FieldInspector } from '../components/frame/FieldInspector';
+import { FrameSettings } from '../components/frame/FrameSettings';
 import { FrameHeader, FrameView } from '../components/frame/FrameView';
 import { FrameAddress } from '../components/FrameAddress';
 import { RequirementLinks } from '../components/RequirementLinks';
 import { RemoveRealization, type Removing } from '../components/RemoveRealization';
 import { SoftwareTrace } from '../components/SoftwareTrace';
 import { StudioTabs } from '../components/StudioTabs';
+import { MessageTools } from '../components/logical/MessageTools';
 import { pendingItems } from '../lib/changes';
 import { frameLabel, frameSignals, rateNote, realizationTitle } from '../lib/frames';
+import { addressWords, carriesLevels, payloadRule, valueOf } from '../lib/protocols';
 import { useProject } from '../model/store';
 import type { Message, Project, Signal } from '../model/types';
 import './messages/messages.css';
 
 const SIGNALS_NOTE =
-  "Signals are global definitions with unique names, shared by every message and bus that carries them. A signal's specification is fixed: changing its range, resolution, rate, latency or bandwidth creates a new signal with a new ID.";
+  "Signals are global definitions with unique names, shared by every message and bus that carries them. Once a signal is committed its specification is fixed: changing its range, resolution, rate, latency or bandwidth creates a new signal with a new ID.";
 
 const hz = (n: number) => `${n} Hz`;
 const ms = (n: number) => `${n} ms`;
@@ -88,7 +91,7 @@ function Sidebar({ selectedId, onPick, search, onSearch }: { selectedId?: string
       })}
       <div className="msg-grp">Buses and links</div>
       {p.buses.map((b) => (
-        <Go key={b.name} to={b.protocol === 'Discrete' ? 'discretes' : 'buses'} param={b.name} className="msg-tree">
+        <Go key={b.name} to={carriesLevels(b) ? 'discretes' : 'buses'} param={b.name} className="msg-tree">
           {b.name} <span className="muted">{b.kind}{b.draft ? ' · draft' : ''}</span>
         </Go>
       ))}
@@ -517,7 +520,7 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
           <div className="scroll-x">
             <table className="t" aria-label={`Frames of ${real.id}`} style={{ minWidth: 640 }}>
               <thead>
-                <tr><th scope="col">{bus?.protocol === 'ARINC 429' ? 'Label' : 'Frame'}</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Signals</th><th scope="col">Layout</th>{real.frames.length > 1 && <th scope="col"><span className="sr-only">Remove</span></th>}</tr>
+                <tr><th scope="col">{addressWords(bus).isName ? addressWords(bus).title : 'Frame'}</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Signals</th><th scope="col">Layout</th>{real.frames.length > 1 && <th scope="col"><span className="sr-only">Remove</span></th>}</tr>
               </thead>
               <tbody>
                 {real.frames.map((f) => {
@@ -531,7 +534,7 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
                       </th>
                       <td><FrameAddress frameId={f.id} /></td>
                       <td>{hz(f.rateHz)}</td>
-                      <td>{f.payloadBytes !== undefined ? plural(f.payloadBytes, 'byte') : bus?.protocol === 'ARINC 429' ? '32-bit word' : '—'}</td>
+                      <td>{f.payloadBytes !== undefined ? plural(f.payloadBytes, 'byte') : (bus && valueOf(payloadRule(bus.protocol))?.fixed?.text) ?? '—'}</td>
                       <td>{carried.ambiguous ? <span className="warn">Not stated</span> : carried.signalIds.map((id) => signalById(p, id)?.name ?? id).join(', ')}</td>
                       <td>{f.layout ? 'Defined' : <span className="warn">Not defined</span>}</td>
                       {real.frames.length > 1 && (
@@ -546,6 +549,7 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
           {frame && (
             <>
               <FrameHeader message={message} realization={real} frame={frame} />
+              <FrameSettings key={frame.id} realization={real} frame={frame} />
               {carried?.ambiguous && <p className="warn" style={{ fontSize: 13 }}>The data does not say which signals this frame carries.</p>}
               <FrameView
                 frame={frame} items={items} selected={item?.key} onSelect={(x) => want(wantItem(x))} note={real.note}
@@ -665,6 +669,7 @@ export function Messages({ param, target, search = '', onSearch }: ScreenProps) 
     <div className="msg-shell">
       <Sidebar selectedId={message?.id} onPick={pick} search={search} onSearch={onSearch} />
       <main className="msg-main">
+        <MessageTools message={message} />
         {message ? <Editor message={message} target={chosen === param ? target : undefined} />
           : project.messages.length === 0 ? <p className="muted">No messages in this project yet.</p>
           : <p className="callout warn" role="alert">{named || asked} is no longer in this project. Choose a message from the project tree.</p>}

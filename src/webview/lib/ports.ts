@@ -1,4 +1,8 @@
 import type { Bus, Device, DeviceType, PortType, Project, Protocol } from '../model/types';
+import { carriesFrames, portFits, singleTransmitter } from './protocols';
+import { rateText } from './protocols/read';
+
+export { rateText };
 
 /**
  * The one rule for whether ports can pass a message over a bus. Routing, and
@@ -57,13 +61,6 @@ export const receives = (e: Endpoint) => directionOf(e) !== 'Transmit';
 
 export const protocolOf = (p: Project, e: Endpoint): Protocol | undefined => e.type?.protocol ?? busOf(p, e.bus)?.protocol;
 
-/** "500 kbit/s" */
-export function rateText(bps: number): string {
-  if (bps >= 1e9) return `${bps / 1e9} Gbit/s`;
-  if (bps >= 1e6) return `${bps / 1e6} Mbit/s`;
-  return bps >= 1e3 ? `${bps / 1e3} kbit/s` : `${bps} bit/s`;
-}
-
 /** Variants a text names, separated by commas. The CAN names for classic frames all mean the same thing on the wire. */
 function variants(text: string): string[] {
   return text.split(/[,;]/).map((x) => x.trim().toLowerCase().replace(/\s+/g, ' ')).filter(Boolean)
@@ -75,6 +72,15 @@ export function variantsDiffer(a: string | undefined, b: string | undefined): bo
   return !variants(a).some((x) => other.includes(x));
 }
 export const busVariant = (bus: Bus | undefined) => bus?.settings.find(([label]) => label === 'Variant')?.[1];
+/** What the variant of a port is held against: the port at the other end, or else the bus. A CAN port on a CAN FD bus has to be one that can send CAN FD. */
+export const variantAsked = (e: Endpoint, other: Endpoint, bus: Bus | undefined) =>
+  other.type?.variant ?? busVariant(bus) ?? (bus && e.type && e.type.protocol !== bus.protocol ? bus.protocol : undefined);
+/** Variants are compared within one protocol. Between two, `portFits` has the say. */
+export const portsDiffer = (a: Endpoint, b: Endpoint) => a.type?.protocol === b.type?.protocol && variantsDiffer(a.type?.variant, b.type?.variant);
+
+type Fitting = { protocol: string; variant?: string };
+/** Protocols of a bus that both ports could be wired to. */
+export const sharedProtocols = (a: Fitting, b: Fitting): string[] => [...new Set([a.protocol, b.protocol])].filter((x) => portFits(x, a) && portFits(x, b));
 
 const rates = (e: Endpoint) => (e.type?.rates?.length ? e.type.rates : undefined);
 /** Bit rates both ports support, or undefined when either has none defined. */
@@ -105,14 +111,14 @@ export function wiringFaults(p: Project, e: Endpoint, busName: string, messageId
   const bus = busOf(p, busName);
   const out: string[] = [];
   if (bus) {
-    if (bus.protocol !== type.protocol) return [`${portLabel(e)} is ${type.protocol}, but ${bus.name} is ${bus.protocol}.`];
-    if (variantsDiffer(type.variant, busVariant(bus))) out.push(`${portLabel(e)} is ${type.variant}, but ${bus.name} is ${busVariant(bus)}.`);
+    if (!portFits(bus.protocol, type)) return [`${portLabel(e)} is ${type.protocol}, but ${bus.name} is ${bus.protocol}.`];
+    if (bus.protocol === type.protocol && variantsDiffer(type.variant, busVariant(bus))) out.push(`${portLabel(e)} is ${type.variant}, but ${bus.name} is ${busVariant(bus)}.`);
     if (bus.bitRate && type.rates?.length && !type.rates.includes(bus.bitRate)) {
       out.push(`${bus.name} runs at ${rateText(bus.bitRate)}, but ${portLabel(e)} supports only ${type.rates.map(rateText).join(', ')}.`);
     }
-    if (bus.protocol === 'ARINC 429' && directionOf(e) === 'Transmit') {
+    if (singleTransmitter(bus.protocol) && directionOf(e) === 'Transmit') {
       const other = p.devices.flatMap((x) => endpointsOf(p, x)).find((x) => x.bus === bus.name && directionOf(x) === 'Transmit' && !(x.device === e.device && (x.index === e.index || x.portId === e.portId)));
-      if (other) out.push(`${bus.name} already has a transmitter, ${portLabel(other)}. An ARINC 429 bus takes one.`);
+      if (other) out.push(`${bus.name} already has a transmitter, ${portLabel(other)}. ${/^[aeiou]/i.test(bus.protocol) ? 'An' : 'A'} ${bus.protocol} bus takes one.`);
     }
   }
   const wired = d.ports.filter((x, i) => x.bus && i !== e.index);
@@ -145,7 +151,7 @@ export function joins(p: Project, from: Device, to: Device, bus: string, message
   const fit = (e: Endpoint) => !messageId || usable(p, e, messageId);
   const listeners = listenersOn(p, to, bus).filter(fit);
   if (!listeners.length) return [];
-  return sendersOn(p, from, bus).filter(fit).flatMap((a) => listeners.filter((b) => !variantsDiffer(a.type?.variant, b.type?.variant)).map((b) => ({ from: a, to: b })));
+  return sendersOn(p, from, bus).filter(fit).flatMap((a) => listeners.filter((b) => !portsDiffer(a, b)).map((b) => ({ from: a, to: b })));
 }
 
 /** Capabilities of a port that nobody has defined. `otherVariant` is what it has to match, if that states a variant. */
@@ -154,7 +160,7 @@ export function gaps(e: Endpoint, otherVariant?: string): string[] {
   if (!e.type) return ['capabilities'];
   const out: string[] = [];
   if (!e.type.direction) out.push('direction');
-  if (e.type.protocol !== 'Discrete' && !e.type.rates?.length) out.push('supported rates');
+  if (carriesFrames(e.type) && !e.type.rates?.length) out.push('supported rates');
   if (!e.type.variant?.trim() && otherVariant?.trim()) out.push('protocol variant');
   return out;
 }

@@ -4,6 +4,7 @@ import { assess, codeSpan, layoutBits, rangeOfCodes, representable } from './enc
 import { codeEntries, placeOf } from './frames';
 import type { FrameItem } from './frameSelection';
 import { position } from './layout';
+import { ownConvention, payloadRule, valueOf } from './protocols';
 
 /** The words and numbers shown for a field in the frame table and inspector. Undefined means the data does not say. */
 

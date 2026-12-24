@@ -1,8 +1,9 @@
 import type { Device, DeviceType, Project } from '../model/types';
-import { addBus, BUS_PROTOCOLS, busNameProblem, setBusSetting, settingProblem, type BusProtocol } from './busEdit';
+import { addBus, busNameProblem, isBusProtocol, setBusSetting, settingProblem } from './busEdit';
 import { deleteType, installType, saveType, typeImpact, typeProblems, wirePort } from './interfaces';
 import { endpointsOf, portLabel, typeOf, wiringFaults, type Endpoint } from './ports';
 import { busByName, deviceById, list } from './routing';
+import { defaultsOf, valueOf } from './protocols';
 import { samplingMethods, setDeviceSampling } from './sampling';
 import { CARD_W } from './topology';
 
@@ -18,7 +19,7 @@ export type StagedEdit =
   | { kind: 'device'; id: string; title: string; typeId: string }
   | { kind: 'install'; device: string; typeId: string }
   | { kind: 'sampling'; device: string; rateHz?: number; method: string }
-  | { kind: 'bus'; name: string; protocol: BusProtocol; settings: Record<string, string> }
+  | { kind: 'bus'; name: string; protocol: string; settings: Record<string, string> }
   | { kind: 'busSetting'; bus: string; label: string; value: string }
   /** `port` is a PortType.id, or the port's name where the LRU has no type. */
   | { kind: 'wire'; device: string; port: string; bus: string };
@@ -99,6 +100,7 @@ export function editProblem(p: Project, e: StagedEdit): string | undefined {
     case 'bus': {
       const wrong = busNameProblem(p, e.name);
       if (wrong) return wrong;
+      if (!isBusProtocol(e.protocol)) return `${e.protocol} is not a protocol a bus can be made with here.`;
       const bus = busByName(addBus(p, e.name, e.protocol), e.name.trim())!;
       return Object.entries(e.settings).map(([label, value]) => settingProblem(bus, label, value)).find(Boolean);
     }
@@ -179,7 +181,10 @@ export function editText(p: Project, e: StagedEdit): string {
     case 'device': return `Install ${e.id} as ${typeName(e.typeId)}`;
     case 'install': return `${e.device} is an installation of ${typeName(e.typeId)}`;
     case 'sampling': return `${e.device} reads ${e.rateHz ? `at ${e.rateHz} Hz` : 'at a rate not set'}`;
-    case 'bus': return `Bus ${e.name}, ${e.protocol}${e.settings[BUS_PROTOCOLS[e.protocol].rateLabel] ? `, ${e.settings[BUS_PROTOCOLS[e.protocol].rateLabel]}` : ''}`;
+    case 'bus': {
+      const rate = e.settings[valueOf(defaultsOf(e.protocol))?.rateLabel ?? ''];
+      return `Bus ${e.name}, ${e.protocol}${rate ? `, ${rate}` : ''}`;
+    }
     case 'busSetting': return `${e.bus}: ${e.label.toLowerCase()} ${e.value}`;
     case 'wire': return `Wire ${e.device} ${e.port} to ${e.bus}`;
   }

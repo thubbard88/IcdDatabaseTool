@@ -4,6 +4,7 @@ import { contactIds, EMPTY_PIN } from './connectorFace';
 import { connectorLibrary, findType } from './connectorTypes';
 import { same } from './diff';
 import { directionOf, endpointsOf, typeOf, wiringFaults } from './ports';
+import { carriesLevels } from './protocols';
 import { busByName, deviceById, devicesOn, isAttached, plural } from './routing';
 import { BAR_H, CARD_H, CARD_W, straightPoints, topology } from './topology';
 
@@ -188,7 +189,7 @@ const against = (side: Side): PortType['direction'] => (side === 'from' ? 'Recei
 /** Discrete ports of the LRU's type that are not wired yet and work in this direction. */
 export function freePorts(p: Project, device: string, side: Side): string[] {
   const d = deviceById(p, device);
-  return d ? endpointsOf(p, d).filter((e) => !e.bus && e.type?.protocol === 'Discrete' && directionOf(e) !== against(side)).map((e) => e.name) : [];
+  return d ? endpointsOf(p, d).filter((e) => !e.bus && e.type && carriesLevels(e.type) && directionOf(e) !== against(side)).map((e) => e.name) : [];
 }
 
 function suggestPort(p: Project, device: string, side: Side): string {
@@ -353,7 +354,7 @@ function portFault(p: Project, d: Device, port: string, side: Side): string | un
   const e = endpointsOf(q, wired).find((x) => x.bus === NEW);
   if (!e) return undefined;
   if (e.missing) return `${typeOf(p, d)?.name} has no port ${e.portId}, which ${port} refers to.`;
-  if (e.type && e.type.protocol !== 'Discrete') return `${d.id} ${port} is a ${e.type.protocol} port, not a discrete one.`;
+  if (e.type && !carriesLevels(e.type)) return `${d.id} ${port} is a ${e.type.protocol} port, not a discrete one.`;
   if (directionOf(e) === against(side)) return `${d.id} ${port} can only ${side === 'from' ? 'receive' : 'transmit'}.`;
   return wiringFaults(q, e, NEW)[0];
 }
@@ -380,7 +381,7 @@ export function formProblems(p: Project, f: DiscreteForm): Problems {
   else if (link === NEW) {
     const bad = busNameProblem(p, f.busName);
     if (bad) add('busName', bad.replace('Give the bus', 'Give the link'));
-  } else if (busByName(p, link)?.protocol !== 'Discrete') add('link', `${link} is not in the project as a discrete link. Choose New link.`);
+  } else if (!carriesLevels(busByName(p, link) ?? { protocol: '' })) add('link', `${link} is not in the project as a discrete link. Choose New link.`);
   limitProblems(p, f, add);
   return out;
 }

@@ -10,7 +10,7 @@ import type { Message, Project, Requirement } from '../model/types';
 export function webAddress(text: string | undefined): string | undefined {
   try {
     const url = new URL((text ?? '').trim());
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : undefined;
+    return ['https:', 'http:'].includes(url.protocol) ? url.href : undefined;
   } catch {
     return undefined;
   }

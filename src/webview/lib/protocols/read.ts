@@ -107,7 +107,7 @@ export function numberAddress(noun: string, placeholder: string, max: (bus: BusV
 /** A whole frame at the bit rate of the bus. */
 export const oneRate = (bus: BusView, what: string, bits: number): WirePart[] => [{ what, bits, bitRate: bus.bitRate }];
 
-export const orderNotRecorded: DelayRule = { kind: 'unknown', reason: (bus) => `The order in which ${bus.name} sends its frames is not recorded.` };
+export const orderNotRecorded = (noPriority: string): DelayRule => ({ kind: 'unknown', noPriority, reason: (bus) => `The order in which ${bus.name} sends its frames is not recorded.` });
 
 /** Intel order: bit 0 is the least significant bit of the first byte. */
 export const INTEL: Required<Pick<Layout, 'byteOrder' | 'bitNumbering'>> = { byteOrder: 'little', bitNumbering: 'lsb0' };

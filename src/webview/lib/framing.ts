@@ -3,7 +3,7 @@ import { assumption, payloadLimit as limitOf, valueOf } from './protocols';
 
 /** What the registry says about the framing of a bus, for views that show nothing where there is nothing to show. */
 
-export { limitUnread, notAssessed } from './protocols';
+export { carriesFrames, limitUnread, notAssessed } from './protocols';
 
 /** Largest payload of one frame. Undefined when the protocol sets none, and also when nobody knows: ask the registry to tell the two apart. */
 export const payloadLimit = (bus: Bus): { bytes: number; why: string } | undefined => valueOf(limitOf(bus));

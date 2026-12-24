@@ -7,10 +7,11 @@ import { partOf, type DelayPart } from '../delayModel';
 import { arrange, delayRows, filterRows, groupOrder, isFiltered, searchRows, type DelayRow } from '../delayView';
 import { receiverDelays, type DelayStatus, type ReceiverDelay } from '../endToEndDelay';
 import { frameAddress, frameName } from '../frames';
+import { addressWords } from '../protocols';
 import { busByName, list, plural } from '../routing';
 import { methodLabel } from '../sampling';
 import { checksum } from '../sha256';
-import { timingPaths, type TimingPath } from '../timing';
+import { timingPaths, transmissionText, type TimingPath } from '../timing';
 import { compare, previewOf, type Candidate, type InputChange, type Preview } from '../timingCandidate';
 import { refKey, refOf, type PathRef } from '../timingSelection';
 import { short, signed, stamp } from './format';
@@ -132,8 +133,8 @@ export interface Explanation {
   frames: string[];
   current: Figures;
   candidate?: Figures;
-  frameBits: number;
-  bitRate: number;
+  /** "1000 × 135 bits / 500000 bit/s" */
+  transmission: string;
   rows: string[];
 }
 
@@ -235,7 +236,7 @@ function allRows(p: Project, delays: DelayRow[], after: Map<string, ReceiverDela
       ...figures(r), key: `P${String(i + 1).padStart(digits, '0')}`, id, limiting: false, receiver: r.receiver, publisher: list(publishers) || 'No publisher',
       message: message.name, messageId: message.id, realizationId: realization.id, bus: bus.name, protocol: bus.protocol, frameId: frame.id,
       // A label is its own address, so it is not written twice.
-      frame: bus.protocol === 'ARINC 429' && name ? name : [name, frameAddress(bus, frame)].filter(Boolean).join(' ') || 'no frame ID',
+      frame: addressWords(bus).isName && name ? name : [name, frameAddress(bus, frame)].filter(Boolean).join(' ') || `no ${addressWords(bus).noun}`,
       signal: signal.name, signalId: signal.id, requiredHz: signal.onChange ? undefined : signal.rateHz, limitMs: r.limitMs,
       ...(next ? { candidate: figures(next) } : {}),
     };
@@ -281,7 +282,7 @@ function explain(rows: Row[], pathOf: Map<string, TimingPath>, every: boolean): 
   const groups = new Map<string, Row[]>();
   const calculation = (f: Figures | undefined) => f && { ...figuresOf(f), late: undefined, marginMs: undefined, knownMarginMs: undefined };
   for (const r of rows) {
-    const key = JSON.stringify([r.receiver, r.bus, pathOf.get(r.id)!.frameBits, calculation(r), calculation(r.candidate)]);
+    const key = JSON.stringify([r.receiver, r.bus, transmissionText(pathOf.get(r.id)!), calculation(r), calculation(r.candidate)]);
     const group = groups.get(key);
     if (group) group.push(r);
     else groups.set(key, [r]);
@@ -292,7 +293,7 @@ function explain(rows: Row[], pathOf: Map<string, TimingPath>, every: boolean): 
       const path = pathOf.get(g[0].id)!;
       return {
         id: `E${i + 1}`, receiver: g[0].receiver, bus: g[0].bus, frames: [...new Set(g.map((r) => r.frame))], current: figuresOf(g[0]), candidate: g[0].candidate,
-        frameBits: path.frameBits, bitRate: path.bus.bitRate!, rows: g.map((r) => r.key),
+        transmission: transmissionText(path), rows: g.map((r) => r.key),
       };
     });
 }

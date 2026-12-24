@@ -1,4 +1,4 @@
-import { canAddress, extendedFrame, identifierLength, idText, idUnread, namesFd } from './can';
+import { can, canAddress, extendedFrame, identifierLength, idText, idUnread, namesFd } from './can';
 import { bitLayout, rateText, sizeText, speed, take } from './read';
 import { known, unassessed, type BusView, type CompleteEntry, type Reader } from './types';
 
@@ -89,7 +89,7 @@ export const canFd: CompleteEntry = {
     row: (frames, bits) => sizeText(frames, bits) + (bits === undefined ? '' : ' at two rates'),
     total: (bus, l) => `${Number(l.framesPerSecond.toFixed(1))} frames/s at ${rateText(bus.bitRate!)} and ${rateText(dataBitRate(bus)!)}, worst-case bit stuffing`,
   },
-  delay: { kind: 'priority' },
+  delay: can.delay,
   assumption: (bus) => `Assumes ISO CAN FD frames with ${idText(bus)}, the most stuff bits a frame can need, and every frame switching to the data bit rate.`,
   singleTransmitter: false,
   packing: { style: 'bits', note: 'Intel byte order; bit 0 is the least significant bit of byte 0. CAN FD has only some payload lengths, so the end of a frame can be spare.' },

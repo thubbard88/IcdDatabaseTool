@@ -4,6 +4,7 @@ import { boundsProblems } from './encoding';
 import { codeEntries, frameAddress, frameName, frameProblem, frameSignals } from './frames';
 import { FILTERS } from './jinja';
 import { overlaps } from './layout';
+import { addressCode, addressWords } from './protocols';
 import { busByName } from './routing';
 import type { CodeLanguage } from './codeTemplates';
 
@@ -214,10 +215,12 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
       own.forEach(([x, by]) => symbols.set(x, by));
       newEnums.forEach((e) => enums.set(e.name, e));
       definition('included');
+      const address = frameAddress(bus, f)!;
       messages.push({
         name,
-        icd_id: comment(f.code.icdId ?? (r.frames.length > 1 ? f.id : r.id)),
-        id: frameAddress(bus, f)!,
+        // What the number leaves out, such as the cycles a slot is used in, is still said in the comment.
+        icd_id: comment((f.code.icdId ?? (r.frames.length > 1 ? f.id : r.id)) + (addressCode(bus, address) === address ? '' : `, ${addressWords(bus).noun} ${address}`)),
+        id: addressCode(bus, address),
         rate_hz: f.rateHz,
         bytes: f.code.bytes,
         fields,

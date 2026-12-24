@@ -270,7 +270,7 @@ function explanation(f: Flow, e: Explanation, rows: Map<string, Row>): void {
     rows: [
       term(TERMS.send.label, 'send', `Half a frame period, or a whole one. Period: ${both((x) => period(x.frameHz))}`),
       term(TERMS.access.label, 'access', both((x) => x.busBasis)),
-      term(TERMS.frame.label, 'frame', `1000 × ${e.frameBits} bits / ${e.bitRate} bit/s`),
+      term(TERMS.frame.label, 'frame', e.transmission),
       term(TERMS.receive.label, 'receive', both((x) => (x.receiverHz ? `Half a sample period, or a whole one. Period: ${period(x.receiverHz)}` : 'The receiver has no sampling rate, so this is unknown, not zero'))),
       term(TERMS.method.label, 'method', both((x) => x.method)),
       { cells: [{ text: 'Processing in either LRU', bold: true }, 'Not modelled', 'Not modelled', ...(next ? ['Not modelled', 'Not modelled'] : [])] },

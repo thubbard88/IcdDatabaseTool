@@ -1,68 +1,15 @@
-import type { Bus, Port, Project, Protocol } from '../model/types';
-import { framingProblem, isLowSpeed, RATE_LABEL, readRate } from './framing';
+import type { Bus, Port, Project } from '../model/types';
+import { busProtocols, defaultsOf, kindText, valueOf, withSetting } from './protocols';
 import { CARD_H, CARD_W } from './topology';
 import { keepRemoved, nextId } from './usedIds';
 
-export { parseBitRate } from './framing';
+export { settingProblem } from './protocols';
+export { parseBitRate, parsePercent } from './protocols/read';
 
 /** Creating and editing buses, and attaching devices to them. All functions return a new project. */
 
-interface ProtocolDefaults {
-  /** Short prefix suggested for a new bus name. */
-  prefix: string;
-  bitRate: number;
-  loadLimitPct: number;
-  color: string;
-  fill: string;
-  settings: [string, string][];
-  /** The setting that holds the speed, which the load and timing calculations read. */
-  rateLabel: string;
-  /** True when one device transmits and the rest receive. */
-  singleTransmitter?: boolean;
-}
-
-export const BUS_PROTOCOLS: Record<Exclude<Protocol, 'Discrete'>, ProtocolDefaults> = {
-  CAN: {
-    prefix: 'CAN-', bitRate: 500_000, loadLimitPct: 50, color: '#6cb0ff', fill: '#243a55', rateLabel: RATE_LABEL.CAN,
-    settings: [['Bit rate', '500 kbit/s'], ['Identifier length', '11-bit'], ['Variant', 'Classic CAN 2.0'], ['Sample point', '87.5%'], ['Termination', '120 Ω, both ends'], ['Load limit', '50%']],
-  },
-  'ARINC 429': {
-    prefix: 'A429-', bitRate: 100_000, loadLimitPct: 80, color: '#f2a654', fill: '#3a2f20', rateLabel: RATE_LABEL['ARINC 429'], singleTransmitter: true,
-    settings: [['Speed', 'High, 100 kbit/s'], ['Parity', 'Odd'], ['Minimum word gap', '4 bit times'], ['Load limit', '80%']],
-  },
-  Ethernet: {
-    prefix: 'ETH-', bitRate: 100_000_000, loadLimitPct: 30, color: '#7dd3a8', fill: '#23382d', rateLabel: RATE_LABEL.Ethernet,
-    settings: [['Speed', '100BASE-TX'], ['Duplex', 'Full'], ['Transport', 'UDP over IPv4'], ['VLAN', 'None'], ['MTU', '1500 bytes'], ['Load limit', '30%']],
-  },
-  'RS-422': {
-    prefix: 'RS422-', bitRate: 115_200, loadLimitPct: 70, color: '#b8c0cc', fill: '#2a2d34', rateLabel: RATE_LABEL['RS-422'],
-    settings: [['Baud rate', '115200'], ['Data bits', '8'], ['Parity', 'None'], ['Stop bits', '1'], ['Duplex', 'Full, point to point'], ['Load limit', '70%']],
-  },
-};
-
-export type BusProtocol = keyof typeof BUS_PROTOCOLS;
-export const isBusProtocol = (x: string): x is BusProtocol => x in BUS_PROTOCOLS;
-
-/** "50%" or "50" → 50. Undefined unless it is above 0 and at most 100. */
-export function parsePercent(text: string): number | undefined {
-  const m = /^\s*(\d+(?:\.\d+)?)\s*%?\s*$/.exec(text);
-  const value = m ? Number(m[1]) : NaN;
-  return value > 0 && value <= 100 ? value : undefined;
-}
-
-function rateText(bps: number): string {
-  if (bps >= 1e9) return `${bps / 1e9} Gbit/s`;
-  if (bps >= 1e6) return `${bps / 1e6} Mbit/s`;
-  if (bps >= 1e3) return `${bps / 1e3} kbit/s`;
-  return `${bps} bit/s`;
-}
-
-/** One-line description shown next to the bus name. It names only the speed the calculations use. */
-export function kindOf(protocol: Protocol, bitRate: number | undefined): string {
-  if (protocol === 'ARINC 429') return bitRate ? `ARINC 429, ${isLowSpeed(bitRate) ? 'low' : 'high'} speed` : protocol;
-  if (protocol === 'RS-422') return bitRate ? `RS-422, ${bitRate} baud` : 'RS-422';
-  return bitRate ? `${protocol}, ${rateText(bitRate)}` : protocol;
-}
+/** Whether buses of this protocol are made on the Buses screen. */
+export const isBusProtocol = (x: string): boolean => busProtocols().includes(x);
 
 /** Why a name cannot be used for a new bus, or undefined when it can. */
 export function busNameProblem(p: Project, name: string): string | undefined {
@@ -74,8 +21,8 @@ export function busNameProblem(p: Project, name: string): string | undefined {
 }
 
 /** A free name such as CAN-B, following the names already in use. */
-export function suggestBusName(p: Project, protocol: BusProtocol): string {
-  const { prefix } = BUS_PROTOCOLS[protocol];
+export function suggestBusName(p: Project, protocol: string): string {
+  const prefix = valueOf(defaultsOf(protocol))?.prefix ?? 'BUS-';
   const taken = new Set(p.buses.map((b) => b.name.toLowerCase()));
   for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') if (!taken.has((prefix + letter).toLowerCase())) return prefix + letter;
   for (let n = 1; ; n++) if (!taken.has(`${prefix}${n}`.toLowerCase())) return `${prefix}${n}`;
@@ -93,42 +40,20 @@ export function diagramFor(p: Project): Bus['diagram'] {
   return { kind: 'bar', x: left, y: (bottoms.length ? Math.max(...bottoms) : 300) + 72, w: right - left };
 }
 
-export function addBus(p: Project, name: string, protocol: BusProtocol): Project {
-  if (busNameProblem(p, name)) return p;
-  const d = BUS_PROTOCOLS[protocol];
-  const settings = d.settings.map(([l, v]): [string, string] => [l, v]);
+export function addBus(p: Project, name: string, protocol: string): Project {
+  const d = valueOf(defaultsOf(protocol));
+  if (!d || busNameProblem(p, name)) return p;
+  const settings = d.settings.map((s): [string, string] => [s.label, s.initial]);
   const bus: Bus = {
-    name: name.trim(), id: nextId(p, 'buses'), protocol, kind: kindOf(protocol, d.bitRate), bitRate: d.bitRate, loadLimitPct: d.loadLimitPct,
+    name: name.trim(), id: nextId(p, 'buses'), protocol, kind: kindText({ protocol, settings, bitRate: d.bitRate }), bitRate: d.bitRate, loadLimitPct: d.loadLimitPct,
     settings, draft: true, color: d.color, fill: d.fill, diagram: diagramFor(p),
   };
   return { ...p, buses: [...p.buses, bus] };
 }
 
-/** Why a setting's text is not usable, or undefined when it is. Only what the calculations read is interpreted. */
-export function settingProblem(bus: Bus, label: string, value: string): string | undefined {
-  if (label === 'Load limit' && parsePercent(value) === undefined) return 'Enter a percentage from 1 to 100.';
-  return framingProblem(bus, label, value);
-}
-
-/**
- * Changes one setting. The text is always kept as typed. A speed or load
- * limit that cannot be read is no longer known, so nothing goes on using the
- * last one that could.
- */
-export function setBusSetting(p: Project, busName: string, label: string, value: string): Project {
-  return {
-    ...p,
-    buses: p.buses.map((b) => {
-      if (b.name !== busName) return b;
-      const settings = b.settings.map(([l, v]): [string, string] => [l, l === label ? value : v]);
-      const next: Bus = { ...b, settings };
-      if (isBusProtocol(b.protocol) && label === RATE_LABEL[b.protocol]) next.bitRate = readRate(b.protocol, value);
-      if (label === 'Load limit') next.loadLimitPct = parsePercent(value);
-      next.kind = kindOf(b.protocol, next.bitRate);
-      return next;
-    }),
-  };
-}
+/** Changes one setting, and with it what follows from it. */
+export const setBusSetting = (p: Project, busName: string, label: string, value: string): Project =>
+  ({ ...p, buses: p.buses.map((b) => (b.name === busName ? withSetting(b, label, value) : b)) });
 
 export const setBusDraft = (p: Project, busName: string, draft: boolean): Project => ({
   ...p,

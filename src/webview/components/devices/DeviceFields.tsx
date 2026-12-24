@@ -1,0 +1,66 @@
+import type { ReactNode } from 'react';
+import { IDENTITY_FIELDS, POWER_FIELDS, setDevicePower, setDeviceText, setDeviceTitle, type DeviceText } from '../../lib/deviceEdit';
+import { typeOf } from '../../lib/ports';
+import { useProject } from '../../model/store';
+import type { Device } from '../../model/types';
+import { Panel } from '../ui';
+
+function Text({ label, value, hint, onChange }: { label: string; value?: string; hint?: string; onChange: (text: string) => void }) {
+  return (
+    <label className="field">
+      <span>{label}{hint ? `, for example ${hint}` : ''}</span>
+      <input type="text" autoComplete="off" aria-label={label} placeholder="Not set" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}
+
+function Fixed({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="field"><span>{label}</span><div className="readonly">{children}</div></div>;
+}
+
+/** Who made it and what it is. What the LRU type says holds for every installation, so it is shown here and changed there. */
+export function IdentityPanel({ device }: { device: Device }) {
+  const { project, update } = useProject();
+  const type = typeOf(project, device);
+  const fromType: Partial<Record<DeviceText, string>> = { supplier: type?.manufacturer?.trim() || undefined, hardwarePart: type?.partNumber?.trim() || undefined };
+  return (
+    <Panel title="Identity">
+      <div className="stack">
+        <div>
+          <Fixed label="Name"><span className="mono">{device.id}</span></Fixed>
+          <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>The name cannot be changed yet, because routing, buses, connectors and software mappings refer to the device by it.</p>
+        </div>
+        <Text label="Title" value={device.title} onChange={(text) => update((p) => setDeviceTitle(p, device.id, text))} />
+        {IDENTITY_FIELDS.map(([field, label]) => {
+          const given = fromType[field];
+          const own = device[field];
+          if (!given) return <Text key={field} label={label} value={own} hint={field === 'assuranceLevel' ? 'DAL A' : undefined} onChange={(text) => update((p) => setDeviceText(p, device.id, field, text))} />;
+          return (
+            <div key={field}>
+              <Fixed label={`${label}, from the LRU type`}>{given}</Fixed>
+              {own && own !== given && (
+                <p className="warn" style={{ marginTop: 4, fontSize: 13 }}>
+                  {own} is recorded on the device itself and is not used.{' '}
+                  <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} aria-label={`Clear the ${label.toLowerCase()} on the device`} onClick={() => update((p) => setDeviceText(p, device.id, field, ''))}>Clear it</button>
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Panel>
+  );
+}
+
+export function PowerPanel({ device }: { device: Device }) {
+  const { update } = useProject();
+  return (
+    <Panel title="Power">
+      <div className="stack">
+        {POWER_FIELDS.map(([field, label, hint]) => (
+          <Text key={field} label={label} hint={hint} value={device.power?.[field]} onChange={(text) => update((p) => setDevicePower(p, device.id, field, text))} />
+        ))}
+      </div>
+    </Panel>
+  );
+}
