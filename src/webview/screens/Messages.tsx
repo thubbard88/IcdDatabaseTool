@@ -76,7 +76,7 @@ function Sidebar({ selectedId, onPick }: { selectedId?: string; onPick: (id: str
       })}
       <div className="msg-grp">Buses and links</div>
       {p.buses.map((b) => (
-        <Go key={b.name} to={b.protocol === 'Discrete' ? 'discretes' : 'buses'} param={b.name} className="msg-tree">
+        <Go key={b.name} to={b.protocol === 'Discrete' ? 'discretes' : b.protocol === 'Analog' ? 'analog' : 'buses'} param={b.name} className="msg-tree">
           {b.name} <span className="muted">{b.kind}{b.draft ? ' · draft' : ''}</span>
         </Go>
       ))}

@@ -6,6 +6,7 @@ import { SaveBar } from './components/SaveBar';
 import type { ScreenId } from './lib/checks';
 import { navigate, useRoute, type Target } from './lib/router';
 import { ProjectProvider, useProject } from './model/store';
+import { Analog } from './screens/Analog';
 import { Baselines } from './screens/Baselines';
 import { Requirements } from './screens/Requirements';
 import { Buses } from './screens/Buses';
@@ -30,7 +31,7 @@ export interface ScreenProps {
 }
 
 const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
-  signals: Signals, messages: Messages, devices: Devices, buses: Buses, discretes: Discretes,
+  signals: Signals, messages: Messages, devices: Devices, buses: Buses, discretes: Discretes, analog: Analog,
   connectors: Connectors, topology: Topology, routing: Routing, timing: Timing, software: Software,
   code: Code, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
 };

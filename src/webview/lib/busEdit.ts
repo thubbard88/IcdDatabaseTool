@@ -17,7 +17,7 @@ interface ProtocolDefaults {
   singleTransmitter?: boolean;
 }
 
-export const BUS_PROTOCOLS: Record<Exclude<Protocol, 'Discrete'>, ProtocolDefaults> = {
+export const BUS_PROTOCOLS: Record<Exclude<Protocol, 'Discrete' | 'Analog'>, ProtocolDefaults> = {
   CAN: {
     prefix: 'CAN-', bitRate: 500_000, loadLimitPct: 50, color: '#6cb0ff', fill: '#243a55', rateLabel: 'Bit rate',
     settings: [['Bit rate', '500 kbit/s'], ['Identifier length', '11-bit'], ['Variant', 'Classic CAN 2.0'], ['Sample point', '87.5%'], ['Termination', '120 Ω, both ends'], ['Load limit', '50%']],
@@ -95,13 +95,13 @@ export function suggestBusName(p: Project, protocol: BusProtocol): string {
 }
 
 /** IDs are never reused: the next one follows the highest that exists. */
-function nextBusId(p: Project): string {
+export function nextBusId(p: Project): string {
   const top = Math.max(0, ...p.buses.map((b) => Number(/^ICD-BUS-(\d+)$/.exec(b.id)?.[1] ?? 0)));
   return `ICD-BUS-${String(top + 1).padStart(4, '0')}`;
 }
 
 /** New buses are drawn as a bar under everything already on the connectivity diagram. */
-function diagramFor(p: Project): Bus['diagram'] {
+export function diagramFor(p: Project): Bus['diagram'] {
   const xs = p.devices.map((d) => d.diagram.x);
   const bottoms = [
     ...p.devices.map((d) => d.diagram.y + CARD_H),

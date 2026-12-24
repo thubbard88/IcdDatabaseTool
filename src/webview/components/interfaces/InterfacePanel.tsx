@@ -84,7 +84,7 @@ export function InterfacePanel({ device, onDefine, onEdit }: { device: Device; o
                   <th scope="row">{e.name}{e.portId && e.portId !== e.name && <div className="mono muted">{e.portId}</div>}</th>
                   <td>{protocol ?? none}{e.type?.variant && <div className="muted">{e.type.variant}</div>}</td>
                   <td>{direction ?? none}</td>
-                  <td>{e.type?.rates?.length ? ratesText(e.type.rates) : protocol === 'Discrete' ? 'None' : none}</td>
+                  <td>{e.type?.rates?.length ? ratesText(e.type.rates) : protocol === 'Discrete' || protocol === 'Analog' ? 'None' : none}</td>
                   <td>
                     <select aria-label={`Bus for ${e.name}`} value={e.bus} disabled={e.missing && !e.bus} onChange={(ev) => wire(e, ev.target.value)}>
                       <option value="">Not wired</option>

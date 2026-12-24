@@ -61,7 +61,30 @@ const layout = obj(
 const frame = obj({ rateHz: num }, { id: key, label: str, address: str, payloadBytes: num, signalIds: list(str), layout, code: obj({}, { name: str, bytes: num, icdId: str }), priority: num, jitterMs: num });
 const span = obj({ nominal: num, worst: num });
 
-const PROTOCOL = oneOf('CAN', 'ARINC 429', 'Ethernet', 'RS-422', 'Discrete');
+const PROTOCOL = oneOf('CAN', 'ARINC 429', 'Ethernet', 'RS-422', 'Discrete', 'Analog');
+
+/** Analog channels: every figure that has a source carries its basis. */
+const BASIS = oneOf('datasheet', 'measured', 'assumed');
+const stated = obj({ value: num, basis: BASIS }, { ref: str });
+const statedSpan = obj({ worst: num, basis: BASIS }, { nominal: num, ref: str });
+const errorTerm = obj({ value: num, basis: BASIS, unit: oneOf('LSB', '%FS', 'ppmFS', 'abs') }, { ref: str });
+const driftTerm = obj({ value: num, basis: BASIS, unit: oneOf('LSB/°C', 'ppmFS/°C', 'abs/°C') }, { ref: str });
+const analogEnd = {
+  required: { device: key, kind: oneOf('converter', 'direct'), wiring: oneOf('single-ended', 'differential') },
+  optional: {
+    port: str, description: str, converter: obj({ bits: num, coding: oneOf('unsigned', 'twos-complement') }, { description: str }), range: obj({ low: num, high: num }), impedanceOhm: stated,
+    errors: obj({}, { offset: errorTerm, gain: errorTerm, linearity: errorTerm, dnl: errorTerm, reference: errorTerm, noise: errorTerm, offsetDrift: driftTerm, gainDrift: driftTerm, referenceDrift: driftTerm,
+      tempC: obj({ min: num, max: num, statedAt: num }), enob: stated }),
+    filter: obj({ response: oneOf('none', 'butterworth', 'other') }, { order: num, cutoffHz: stated, delayMs: statedSpan, requiredRejectionDb: stated }),
+    pins: obj({ connector: str, high: str }, { low: str, shield: str }), responseMs: statedSpan,
+  },
+};
+const analogChannel = obj({
+  id: key, signalId: str, quantity: oneOf('voltage', 'current'),
+  source: obj(analogEnd.required, { ...analogEnd.optional, updateRateHz: num, transferMs: statedSpan, convertMs: statedSpan, settleMs: statedSpan, clamp: bool, unpowered: oneOf('zero', 'open'), complianceV: stated }),
+  receivers: list(obj(analogEnd.required, { ...analogEnd.optional, sampleRateHz: num, trigger: oneOf('free-running', 'software'), channelsInScan: num, muxMs: statedSpan, acquireMs: statedSpan, convertMs: statedSpan,
+    transferMs: statedSpan, senseOhm: stated, openInput: oneOf('low', 'high', 'floating'), invalidBelow: num, invalidAbove: num, onInvalid: str })),
+}, { description: str, scaling: obj({ engLow: num, engHigh: num, elecLow: num, elecHigh: num }), cable: obj({}, { description: str, resistanceOhm: stated }), code: obj({}, { name: str }) });
 
 const disposition = obj({ finding: key, item: str, text: str, evidence: str, reason: str, reviewer: str, date: str });
 
@@ -73,7 +96,7 @@ const COLLECTIONS: Record<string, Check> = {
     { manufacturer: str, partNumber: str, revision: str })),
   dispositions: list(disposition),
   signals: list(obj({ id: key, name: str, type: oneOf('float', 'bool', 'enum', 'uint') }, {
-    description: str, unit: str, range: str, resolution: str, min: num, max: num, rateHz: num, onChange: bool, latencyMs: num, bandwidthHz: num,
+    description: str, unit: str, range: str, resolution: str, min: num, max: num, rateHz: num, onChange: bool, latencyMs: num, accuracy: num, bandwidthHz: num,
     enumValues: list(obj({ value: num, name: str, meaning: str }, { reserved: bool })), owner: str, validWhen: str, staleAfter: str, valueOnLoss: str,
     positiveDirection: str, retiredBy: str, replaces: str,
   })),
@@ -85,7 +108,7 @@ const COLLECTIONS: Record<string, Check> = {
   buses: list(obj({ name: key, id: key, protocol: PROTOCOL, kind: str, settings: list(tuple(2)), color: str, fill: str,
     diagram: obj({ kind: oneOf('bar', 'link', 'stub') }, { x: num, y: num, w: num, route: oneOf('over', 'straight') }) }, { bitRate: num, loadLimitPct: num, draft: bool })),
   realizations: list(obj({ id: key, messageId: str, bus: str, title: str, frames: list(frame) }, {
-    example: bool, rateNote: str, note: str, unassignedLayout: layout,
+    example: bool, rateNote: str, note: str, unassignedLayout: layout, channels: list(analogChannel),
     // Written before each frame had its own layout; moved to the frame on load.
     layout, code: obj({ id: str, bytes: num }, { name: str, icdId: str }),
   })),
@@ -119,7 +142,7 @@ export interface ReferenceProblem {
   /** ID or name of the record to repair. */
   item: string;
   text: string;
-  where: 'signals' | 'messages' | 'devices' | 'buses' | 'routing' | 'software' | 'connectors' | 'discretes';
+  where: 'signals' | 'messages' | 'devices' | 'buses' | 'routing' | 'software' | 'connectors' | 'discretes' | 'analog';
 }
 
 type Design = Pick<Project, (typeof DESIGN_KEYS)[number]>;
@@ -134,6 +157,7 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
   dupes('messages', 'subsystem', p.subsystems.map((s) => s.id));
   dupes('messages', 'realization', p.realizations.map((r) => r.id));
   dupes('messages', 'frame', p.realizations.flatMap((r) => r.frames.map((f) => f.id)));
+  dupes('analog', 'analog channel', p.realizations.flatMap((r) => (r.channels ?? []).map((c) => c.id)));
   dupes('devices', 'device', p.devices.map((d) => d.id));
   dupes('buses', 'bus', p.buses.map((b) => b.id));
   dupes('buses', 'bus', p.buses.map((b) => b.name));
@@ -175,6 +199,10 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
     for (const f of r.frames) {
       positive(f.rateHz, f.id, 'messages');
       for (const id of new Set([...(f.signalIds ?? []), ...(f.layout?.fields.flatMap((x) => (x.signalId ? [x.signalId] : [])) ?? [])])) need(signals, id, 'signal', f.id, 'messages');
+    }
+    for (const c of r.channels ?? []) {
+      need(signals, c.signalId, 'signal', c.id, 'analog');
+      for (const d of new Set([c.source.device, ...c.receivers.map((x) => x.device)])) need(devices, d, 'device', c.id, 'analog');
     }
   }
   for (const [id, row] of Object.entries(p.roles)) {

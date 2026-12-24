@@ -37,6 +37,8 @@ export function keyOf(list: string, el: unknown): string | undefined {
     case 'baselines': return text('label');
     case 'dispositions': case 'decisions': return text('finding');
     case 'fields': return text('tag');
+    // The receiver ends of an analog channel.
+    case 'receivers': return text('device');
     default: return text('id') ?? text('name');
   }
 }

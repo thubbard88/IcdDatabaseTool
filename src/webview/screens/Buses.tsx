@@ -15,7 +15,7 @@ const LEDE =
   'Define each bus, its electrical and protocol settings, and which device ports attach to it. Loading is computed from the messages assigned in Routing.';
 const ONE_DEVICE = 'Only one device is attached. A link needs at least two.';
 
-/** Buses that carry framed traffic. Discrete links (no bit rate) live on the Discretes screen. */
+/** Buses that carry framed traffic. Discrete and analog links have no bit rate and their own screens. */
 export const loadableBuses = (p: Project) => p.buses.filter((b) => b.bitRate !== undefined);
 
 /** What a device does on this bus: its port role when the link sets one, otherwise its traffic. */
@@ -143,7 +143,7 @@ function AddBus({ project, onCreate, onCancel }: { project: Project; onCreate: (
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </form>
       <p id="add-bus-help" className={touched && problem ? 'error' : 'muted'} role={touched && problem ? 'alert' : undefined} style={{ marginTop: 10, fontSize: 13 }}>
-        {touched && problem ? problem : 'It starts as a draft with the usual settings for its protocol, which you can change below. Discrete links are added on the Discretes screen.'}
+        {touched && problem ? problem : 'It starts as a draft with the usual settings for its protocol, which you can change below. Discrete links are added on the Discretes screen, and analog links on Analog I/O.'}
       </p>
     </Panel>
   );

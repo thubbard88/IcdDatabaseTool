@@ -154,7 +154,7 @@ export function gaps(e: Endpoint, otherVariant?: string): string[] {
   if (!e.type) return ['capabilities'];
   const out: string[] = [];
   if (!e.type.direction) out.push('direction');
-  if (e.type.protocol !== 'Discrete' && !e.type.rates?.length) out.push('supported rates');
+  if (e.type.protocol !== 'Discrete' && e.type.protocol !== 'Analog' && !e.type.rates?.length) out.push('supported rates');
   if (!e.type.variant?.trim() && otherVariant?.trim()) out.push('protocol variant');
   return out;
 }
