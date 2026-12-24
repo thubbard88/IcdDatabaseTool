@@ -201,7 +201,8 @@ export function natureOf(c: Change): Nature {
   if (collection === 'mappings') return 'Software';
   if (collection === 'connectors' || collection === 'connectorTypes' || collection === 'discreteLinks') return 'Hardware';
   if (collection === 'samplingMethods') return 'Rate and timing';
-  if (rest.length === 0) return 'Added or removed';
+  // A frame that comes or goes is a word on the bus, not a change to how one is encoded.
+  if (rest.length === 0 || (collection === 'realizations' && rest.length === 2 && rest[0] === 'frames')) return 'Added or removed';
   if (field) return 'Rate and timing';
   switch (collection) {
     case 'signals': return rest[0] === 'retiredBy' || rest[0] === 'replaces' ? 'Added or removed' : rest[0] === 'name' ? 'Definition' : 'Encoding';

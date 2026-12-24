@@ -28,3 +28,8 @@
 .msg-prop p { margin: 0; }
 .msg-prop-stats { display: flex; flex-wrap: wrap; gap: 12px 32px; }
 .msg-margins, .msg-warnings { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+/* Asking before a realization or a frame is removed. */
+.msg-remove { display: flex; flex-direction: column; gap: 10px; }
+.msg-remove h3 { font-size: 14px; font-weight: 600; margin: 0; }
+.msg-remove ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.msg-remove li { overflow-wrap: anywhere; }

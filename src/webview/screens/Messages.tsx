@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
 import { deviceMessages } from '../lib/coverage';
+import { fillNote } from '../lib/fillNote';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
 import { useForgetOther } from '../lib/review';
 import { Go, navigate, type Target } from '../lib/router';
@@ -10,6 +11,7 @@ import { marginText, outcomeTone } from '../lib/timing';
 import { FieldInspector } from '../components/frame/FieldInspector';
 import { FrameHeader, FrameView } from '../components/frame/FrameView';
 import { FrameAddress } from '../components/FrameAddress';
+import { RemoveRealization, type Removing } from '../components/RemoveRealization';
 import { StudioTabs } from '../components/StudioTabs';
 import { pendingItems } from '../lib/changes';
 import { frameSignals, rateNote, realizationTitle } from '../lib/frames';
@@ -299,6 +301,7 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
   const rateHz = Number(rate);
   const valid = buses.some((b) => b.name === bus) && Number.isFinite(rateHz) && rateHz > 0;
   const pubs = publishersOf(p, message);
+  const fill = useMemo(() => (bus ? fillNote(p, message.id, bus) : undefined), [p, message.id, bus]);
   const create = () => {
     if (!valid) return;
     update((q) => ({ ...q, realizations: [...q.realizations, emptyRealization(q, message.id, bus, rateHz)] }));
@@ -341,7 +344,7 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
           </button>
         </div>
       )}
-      <p className="muted" style={{ fontSize: 12 }}>Creates one frame with no layout. Use auto-assign to size and pack the fields.</p>
+      {fill && <p aria-live="polite" className={fill.fills ? 'secondary' : 'warn'} style={{ fontSize: 13 }}>{fill.text}</p>}
       <div className="row">
         <button type="button" className="btn" onClick={onClose}>
           Cancel
@@ -361,7 +364,17 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
   const wanted: Wanted = picked && picked.from === target ? picked.wanted : target ?? {};
   const { realization: real, frame, item, signal, receiver, missing } = resolveSelection(p, message, wanted);
   const finding = target?.finding;
-  const want = (w: Wanted) => setPicked({ from: target, wanted: { ...w, ...(finding ? { finding } : {}) } });
+  const [removing, setRemoving] = useState<Removing>();
+  const asker = useRef<HTMLElement | null>(null);
+  const want = (w: Wanted) => {
+    setRemoving(undefined);
+    setPicked({ from: target, wanted: { ...w, ...(finding ? { finding } : {}) } });
+  };
+  const askRemove = (what: Removing, from: HTMLElement) => {
+    asker.current = from;
+    setStatus('');
+    setRemoving(what);
+  };
   const here = { realization: real?.id, frame: frame?.id };
   const bus = real && busByName(p, real.bus);
   const note = real && rateNote(p, real);
@@ -386,6 +399,7 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
     el?.scrollIntoView?.({ block: 'center' });
   });
 
+  const said = useRef<HTMLParagraphElement>(null);
   const forgetOther = useForgetOther();
   const open = (which: 'auto' | 'add') => {
     setStatus('');
@@ -414,7 +428,7 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
           </button>
         </div>
       </div>
-      <p role="status" className={status ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>
+      <p ref={said} tabIndex={-1} role="status" className={status ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>
         {status}
       </p>
       {panel === 'auto' && (
@@ -468,13 +482,31 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
       ) : (
         <>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div className="mono secondary">{realizationTitle(p, real)}</div>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <div className="mono secondary" style={{ flex: '1 1 260px', minWidth: 0, overflowWrap: 'anywhere' }}>{realizationTitle(p, real)}</div>
+              <button type="button" className="msg-btn" onClick={(e) => askRemove({ realization: real.id }, e.currentTarget)}>Remove realization</button>
+            </div>
             {note && <div className={note.ok ? 'ok' : 'error'} style={{ fontSize: 13 }}>{note.text}</div>}
           </div>
+          {removing?.realization === real.id && (
+            <RemoveRealization
+              asked={removing}
+              onCancel={() => {
+                setRemoving(undefined);
+                asker.current?.focus();
+              }}
+              onRemoved={(text) => {
+                want(removing.frame ? { realization: real.id } : {});
+                setStatus(text);
+                // The button that asked may have gone with the record, so the focus goes to what happened.
+                said.current?.focus();
+              }}
+            />
+          )}
           <div className="scroll-x">
             <table className="t" aria-label={`Frames of ${real.id}`} style={{ minWidth: 640 }}>
               <thead>
-                <tr><th scope="col">{bus?.protocol === 'ARINC 429' ? 'Label' : 'Frame'}</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Signals</th><th scope="col">Layout</th></tr>
+                <tr><th scope="col">{bus?.protocol === 'ARINC 429' ? 'Label' : 'Frame'}</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Signals</th><th scope="col">Layout</th>{real.frames.length > 1 && <th scope="col"><span className="sr-only">Remove</span></th>}</tr>
               </thead>
               <tbody>
                 {real.frames.map((f) => {
@@ -491,6 +523,9 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
                       <td>{f.payloadBytes !== undefined ? plural(f.payloadBytes, 'byte') : bus?.protocol === 'ARINC 429' ? '32-bit word' : '—'}</td>
                       <td>{carried.ambiguous ? <span className="warn">Not stated</span> : carried.signalIds.map((id) => signalById(p, id)?.name ?? id).join(', ')}</td>
                       <td>{f.layout ? 'Defined' : <span className="warn">Not defined</span>}</td>
+                      {real.frames.length > 1 && (
+                        <td><button type="button" className="msg-btn" aria-label={`Remove frame ${f.label ?? f.id}`} onClick={(e) => askRemove({ realization: real.id, frame: f.id }, e.currentTarget)}>Remove</button></td>
+                      )}
                     </tr>
                   );
                 })}
