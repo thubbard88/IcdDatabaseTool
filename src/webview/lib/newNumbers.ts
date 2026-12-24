@@ -22,6 +22,8 @@ export interface Numbers {
   source(prefix: string, taken: ReadonlySet<string>): () => string;
   /** One ID that nobody else is given, for a draft that writes it down. */
   take(prefix: string, taken: ReadonlySet<string>): string;
+  /** Of the IDs that are offered, those that a record has now are never offered again: not after Undo, and not in another project or Git branch that is opened in the same window and does not have the record. */
+  use(ids: () => ReadonlySet<string>): void;
   /** What has been offered and is not taken, to be offered again after a reload. */
   offered(taken: ReadonlySet<string>): Record<string, string[]>;
   offer(ids: unknown): void;
@@ -57,6 +59,14 @@ export function numbers(random: Random = cryptoRandom): Numbers {
       pool.set(prefix, poolOf(prefix).filter((x) => x !== id));
       given.add(id);
       return id;
+    },
+    use(ids) {
+      if (![...pool.values()].some((x) => x.length)) return;
+      const there = ids();
+      for (const [prefix, own] of pool) {
+        own.filter((id) => there.has(id)).forEach((id) => given.add(id));
+        pool.set(prefix, own.filter((id) => !there.has(id)));
+      }
     },
     offered: (taken) => Object.fromEntries([...pool].map(([prefix, ids]) => [prefix, ids.filter((id) => !taken.has(id))]).filter(([, ids]) => ids.length)),
     offer(ids) {

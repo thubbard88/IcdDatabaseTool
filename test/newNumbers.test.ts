@@ -21,7 +21,7 @@ describe('the number of a new record', () => {
     expect(numbers(() => 543_211).source('X-', new Set(all.filter((x) => x !== free)))()).toBe(free);
     expect(numbers().source('X-', new Set(all))).toThrow(/no free numbers/);
   });
-  it('is the same for everyone who asks until a record has it, and again after Undo', () => {
+  it('is the same for everyone who asks until a record has it', () => {
     const from = numbers(cryptoRandom);
     const p = sampleProject();
     const id = nextId(p, 'signals', from);
@@ -29,6 +29,14 @@ describe('the number of a new record', () => {
     const q = { ...p, signals: [...p.signals, { ...p.signals[0], id, name: 'New' }] };
     expect(nextId(q, 'signals', from)).not.toBe(id);
     expect(nextId(p, 'signals', from)).toBe(id);
+  });
+  it('is not offered again once a record has it, whatever project asks', () => {
+    const from = numbers(cryptoRandom);
+    const [used, shown] = [from.source('X-', none)(), from.source('Y-', none)()];
+    from.use(() => new Set([used, 'X-123']));
+    expect(from.source('X-', none)()).not.toBe(used);
+    expect(from.source('Y-', none)()).toBe(shown);
+    expect(from.offered(none)['X-']).not.toContain(used);
   });
   it('that a draft has written down is offered to nobody else', () => {
     const from = numbers(() => 0);
