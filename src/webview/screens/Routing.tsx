@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { CatalogueToolbar } from '../components/CatalogueControls';
 import { EDITING } from '../components/inspector/RouteProperties';
@@ -10,7 +10,7 @@ import { SourceBar } from '../components/routing/SourceBar';
 import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
 import { beginMessage } from '../lib/addMessageSession';
 import { connectionsOf } from '../lib/connections';
-import { calledIn, membersOf, type Family } from '../lib/instances/families';
+import { membersOf, type Family } from '../lib/instances/families';
 import { publishOwn, roleProblems, setRolesAt, stepFor, type Step } from '../lib/instances/roles';
 import { evaluateRoute, explainIssue, type RouteEvaluation } from '../lib/interfaces';
 import { cellKey, consequences, roleLabel, type RoleCellId } from '../lib/roleEdit';
@@ -20,6 +20,7 @@ import { byLink, cameBack, Go, select as selectRoute } from '../lib/router';
 import { rolesOf } from '../lib/lookup';
 import { busesOf, carrierBuses, deviceById, list, messageById, plural, realizationsOf, roleOf, routingIssues } from '../lib/routing';
 import { arrangeMessages, DEFAULT_MATRIX_VIEW, deviceTexts, findDevices, isLarge, matrixRows, passesFilter, unfiltered, withFamilies, type MatrixEntry, type MatrixView, type MessageGroup } from '../lib/routingMatrix';
+import { calledWithSource } from '../lib/sources';
 import { useView } from '../lib/useView';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
@@ -79,6 +80,7 @@ export function Routing({ param, target }: ScreenProps) {
   const [mode, setMode] = useState<Mode>('review');
   const editing = mode === 'edit';
   const members = useMemo(() => membersOf(design), [design]);
+  const called = useCallback((m: Message) => calledWithSource(project, m), [project]);
   const recordAt = (c: RoleCellId) => ({ messageId: c.messageId, device: deviceById(project, c.device)?.uid ?? c.device });
   /** The view with nothing in the way of a message, the heading of its definition included. */
   const showing = (v: MatrixView, messageId?: string): MatrixView => ({ ...unfiltered(v), folded: v.folded.filter((id) => id !== members.get(messageId ?? '')?.family.id) });
@@ -272,7 +274,7 @@ export function Routing({ param, target }: ScreenProps) {
     else setTooMany(next.size);
   };
 
-  const nameOf = (id: string) => { const m = messageById(project, id); return m ? calledIn(members, m) : id; };
+  const nameOf = (id: string) => { const m = messageById(project, id); return m ? called(m) : id; };
   const problems = useMemo(() => design && ((cells: RoleCellId[], role: Role) => roleProblems(design, cells.map(recordAt), role)), [design, project]);
   /** How many LRUs a device reads the message of this one from as well. */
   const sourcesAt = (m: Message, device: string) => members.get(m.id)?.family.messages.filter((id) => roleOf(project, id, device) === 'S').length;
@@ -295,8 +297,8 @@ export function Routing({ param, target }: ScreenProps) {
   const cellOf = (m: Message, d: Device, tabIndex: number) => {
     const role = roleOf(project, m.id, d.id);
     const cell = { messageId: m.id, device: d.id };
-    if (choosing?.messageId === m.id && choosing.device === d.id) return <RoleChoice message={m} name={calledIn(members, m)} device={d} role={role} onChoose={(r) => choose(cell, r)} onCancel={(focusBack) => (focusBack ? back(cell) : setChoosing(undefined))} />;
-    return <RoleCell message={m} device={d} role={role} buses={role ? carrierBuses(project, m.id, d.id) : []} route={role === 'S' ? routeOf(m.id, d.id) : undefined} tabIndex={tabIndex} compact={large} name={calledIn(members, m)} sources={role === 'S' ? sourcesAt(m, d.id) : undefined} />;
+    if (choosing?.messageId === m.id && choosing.device === d.id) return <RoleChoice message={m} name={called(m)} device={d} role={role} onChoose={(r) => choose(cell, r)} onCancel={(focusBack) => (focusBack ? back(cell) : setChoosing(undefined))} />;
+    return <RoleCell message={m} device={d} role={role} buses={role ? carrierBuses(project, m.id, d.id) : []} route={role === 'S' ? routeOf(m.id, d.id) : undefined} tabIndex={tabIndex} compact={large} name={called(m)} sources={role === 'S' ? sourcesAt(m, d.id) : undefined} />;
   };
   const shownIssues = large && !allIssues ? issues.slice(0, FIRST) : issues;
   const protocols = [...new Set(project.buses.map((b) => b.protocol))];
@@ -382,7 +384,7 @@ export function Routing({ param, target }: ScreenProps) {
             <MatrixGrid
               ref={grid} groups={arranged} devices={devices} transposed={transposed} whole={!large} editing={editing} describedBy="matrix-keys" view={viewKey}
               selected={at ?? (param && messageById(project, param) ? { messageId: param } : undefined)} picked={(c) => picks.has(cellKey(c))}
-              empty={project.messages.length ? 'No messages match the filter.' : 'No messages yet.'} cell={cellOf} busesOf={(m) => list(busesOf(realizationsOf(project, m.id))) || 'no bus'} summary={familyCell} headline={headline} onFold={fold} onSelect={select} onPick={pick} onToggle={toggle} onEscape={escape}
+              empty={project.messages.length ? 'No messages match the filter.' : 'No messages yet.'} cell={cellOf} called={called} busesOf={(m) => list(busesOf(realizationsOf(project, m.id))) || 'no bus'} summary={familyCell} headline={headline} onFold={fold} onSelect={select} onPick={pick} onToggle={toggle} onEscape={escape}
             />
             {tooMany > 0 && <p className="callout warn" role="status" style={{ marginTop: 10 }}>That would select {tooMany} cells. At most {MOST_PICKED} can be changed at once, so nothing is selected. Narrow the matrix with the filters.</p>}
             {asking?.step && <SourceBar key={cellKey(asking.cell)} step={asking.step} device={asking.cell.device} messageId={asking.cell.messageId} message={messageById(project, asking.cell.messageId)?.name ?? asking.cell.messageId} label={nameOf(asking.cell.messageId)} onInput={(input) => apply(asking.cell, asking.role, input)} onOwn={() => addOwn(asking.cell)} onCancel={() => back(asking.cell)} />}

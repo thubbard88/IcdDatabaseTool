@@ -49,6 +49,3 @@ const membersIn = once((d: InstanceDesign): Members => {
 });
 /** By Message.id. Empty without shared definitions. */
 export const membersOf = (d: InstanceDesign | undefined): Members => (d ? membersIn(d) : NONE);
-
-/** What a message is called where others of its name can stand beside it. */
-export const calledIn = (members: Members, m: { id: string; name: string }): string => members.get(m.id)?.label ?? m.name;

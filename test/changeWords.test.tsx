@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { EMPTY } from '../src/storage/repository';
 import { named } from '../src/storage/names';
@@ -20,7 +20,7 @@ import type { Edited, InstanceDesign } from '../src/webview/lib/instances/types'
 import { recordsOf } from '../src/webview/lib/sharedRecords';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { sampleProject } from '../src/webview/model/sample';
-import { ProjectProvider } from '../src/webview/model/store';
+import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Changes } from '../src/webview/screens/Changes';
 import { done, giver } from './instances/fixtures';
@@ -236,4 +236,32 @@ it('the example keeps its definitions and interfaces after saving and opening ag
     expect(back.devices).toEqual(p.devices);
     expect(pendingChanges(back)).toEqual([]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+describe('a new revision of an interface, with one LRU upgraded to it', () => {
+  const g = giver();
+  const made = edited(redundantExample(), (d) => reviseFrom(d, 'ICD-IFC-0001-R1', '1.3', g));
+  const sends = keptDesign(made).interfaces[0].revisions[1].id;
+  const up = (q: Project) => edited(q, (d) => upgrade(d, [id(q, 'ADC-C')], sends, g));
+  let store: ReturnType<typeof useProject>;
+  const Held = () => { store = useProject(); return <Changes />; };
+  const show = (p: Project) => { render(<ProjectProvider initial={p}><Held /></ProjectProvider>); };
+  const pin = () => keptDesign(store.project).devices.find((d) => d.name === 'ADC-C')!.interfaceRevision;
+  const untick = (name: string) => fireEvent.click(screen.getByRole('checkbox', { name }));
+  it('is discarded only with the LRU, which is said first', () => {
+    show(up(made));
+    untick('Include Device ADC-C');
+    fireEvent.click(screen.getByRole('button', { name: /^Discard selected/ }));
+    expect(screen.getByText(/These have to be discarded as well/).parentElement!.textContent).toMatch(/Device ADC-C/);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm discard' }));
+    expect(pin()).toBe('ICD-IFC-0001-R1');
+    expect(pendingItems(store.project)).toEqual([]);
+  });
+  it('is asked about again when something was edited in between', () => {
+    show(made);
+    fireEvent.click(screen.getByRole('button', { name: /^Discard selected/ }));
+    expect(screen.getByRole('button', { name: 'Confirm discard' })).toBeTruthy();
+    act(() => { store.update(up); });
+    expect(screen.queryByRole('button', { name: 'Confirm discard' })).toBeNull();
+  });
 });

@@ -19,12 +19,15 @@ export interface RecordsOf {
   edit: (p: Project, edit: (d: InstanceDesign, newId: NewId) => Edited) => { project: Project; result: Edited };
 }
 type Change = (p: Project) => Project;
-/** Carries out an edit, and `then` once it is made: at once, or when it was confirmed. True when it was made at once. */
-type Edit = (change: Change, then?: () => void) => boolean;
+/** The same edit for one LRU, where its interface lets it have a value of its own. `what` is that value: "frame ID". */
+export interface OwnEdit { lru: string; what: string; change: Change }
+/** Carries out an edit, and `then` once it is made: at once, or when it was confirmed. True when it was made at once. `own` is offered beside a new revision. */
+type Edit = (change: Change, then?: () => void, own?: OwnEdit) => boolean;
 
 interface Held {
   change: Change;
   then?: () => void;
+  own?: OwnEdit;
   from: Project;
   to: Project;
   before: InstanceDesign;
@@ -42,7 +45,7 @@ interface Held {
 export function useSharedGate(update: (change: Change) => unknown, records: RecordsOf, onRevised?: (definition: string, revision: string) => void): { update: Edit; asking: ReactNode; drop: () => void } {
   const [held, setHeld] = useState<Held>();
   const drop = useCallback(() => setHeld(undefined), []);
-  const gated = useCallback<Edit>((change, then) => {
+  const gated = useCallback<Edit>((change, then, own) => {
     let stopped: Held | undefined;
     // Looked at from inside the edit, so that it is judged by the project as it is and not as it was last drawn.
     const done = update((from) => {
@@ -51,7 +54,7 @@ export function useSharedGate(update: (change: Change) => unknown, records: Reco
       const [before, after] = [records.read(from), records.read(to)];
       const found = definitionChanges(before, after);
       if (!found.released.length && !found.shared.length) return to;
-      stopped = { change, then, from, to, before, after, ...found };
+      stopped = { change, then, own, from, to, before, after, ...found };
       return from;
     });
     if (stopped) setHeld(stopped);
@@ -105,6 +108,10 @@ function Asking({ held, records, update, onRevised, onClose }: { held: Held; rec
     if (update((p) => (p === held.from ? held.to : held.change(p))) !== false) after.current = held.then;
     onClose();
   };
+  const setOwn = (own: OwnEdit) => {
+    if (update(own.change) !== false) after.current = held.then;
+    onClose();
+  };
   const revise = () => {
     let result: Edited | undefined;
     update((p) => { const done = records.edit(p, intoNewRevisions(held.released, held.after)); result = done.result; return done.project; });
@@ -123,11 +130,13 @@ function Asking({ held, records, update, onRevised, onClose }: { held: Held; rec
         {refused
           ? <p>Nothing was changed. What the edit changes in {names} can go into {changes.length === 1 ? 'a new revision' : 'new revisions'}: {list(changes.map((x) => `${x.before.name} ${labelFor(x)}`))}. Nothing else of the edit is made, and no LRU uses {changes.length === 1 ? 'the new revision' : 'the new revisions'} until it is moved there.</p>
           : <SharedReach before={held.before} after={held.after} revisionIds={ids} outcome={outcome} />}
+        {refused && held.own && <p>The interface of {held.own.lru} lets it have its own {held.own.what}. The other LRUs then stay as they are.</p>}
         <Problems title="Nothing was changed" problems={failed} />
         <div className="row">
           {refused
             ? <button type="button" className="btn primary" onClick={revise}>{changes.length === 1 ? `Make revision ${labelFor(changes[0])} with this change` : 'Make new revisions with this change'}</button>
             : <button type="button" className="btn primary" disabled={outcome.state === 'pending'} onClick={apply}>{changeAll(held.after, ids)}</button>}
+          {refused && held.own && <button type="button" className="btn" onClick={() => setOwn(held.own!)}>Set for {held.own.lru}</button>}
           <button type="button" className="btn" onClick={onClose}>{refused ? 'Close' : 'Do not change'}</button>
         </div>
       </div>

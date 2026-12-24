@@ -11,7 +11,7 @@ describe('App', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     window.location.hash = `#/${id}`;
     const { container } = render(<App />);
-    expect(screen.getByRole('link', { name: label, current: 'page' })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: label, current: 'page' })[0]).toBeTruthy();
     expect(container.querySelector('h1')).not.toBeNull();
     expect(errors.mock.calls).toEqual([]);
     errors.mockRestore();
@@ -30,8 +30,8 @@ describe('App', () => {
   it('switches screens when a nav link is clicked', () => {
     window.location.hash = '#/messages';
     render(<App />);
-    fireEvent.click(screen.getByRole('link', { name: 'Timing' }));
-    expect(screen.getByRole('link', { name: 'Timing', current: 'page' })).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('link', { name: 'Timing' })[0]);
+    expect(screen.getAllByRole('link', { name: 'Timing', current: 'page' })[0]).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).not.toBe('AirData_Status');
   });
 
@@ -50,6 +50,6 @@ describe('App', () => {
   it('opens Messages for an unknown address', () => {
     window.location.hash = '#/nowhere';
     render(<App />);
-    expect(screen.getByRole('link', { name: 'Messages', current: 'page' })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Messages', current: 'page' })[0]).toBeTruthy();
   });
 });

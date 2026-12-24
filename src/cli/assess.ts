@@ -68,14 +68,14 @@ export function validate(v: Version): Result {
   const say = (f: Finding) => {
     const parts = new Set(f.targets.flatMap((t) => [t.target?.realization, t.target?.frame, t.target?.channel].filter((x) => x !== undefined)));
     return {
-      key: mark(f.id), rule: f.rule, level: f.level, status: accepted.has(f) ? 'accepted' : reopened.has(f) ? 'reopened' : 'open', item: f.item, text: f.text, actual: f.actual ?? null, expected: f.expected ?? null,
+      key: mark(f.id), rule: f.rule, level: f.level, status: accepted.has(f) ? 'accepted' : reopened.has(f) ? 'reopened' : 'open', item: f.item, realizations: f.record === undefined ? [] : [f.record], text: f.text, actual: f.actual ?? null, expected: f.expected ?? null,
       records: [...recordsOf(p, f), ...[...parts].map((id) => ({ kind: 'part', id }))].sort((a, b) => compare(`${a.kind}:${a.id}`, `${b.kind}:${b.id}`)),
       reason: accepted.get(f)?.reason ?? null,
     };
   };
   const findings = report.findings.map(say).sort((a, b) => LEVELS[a.level] - LEVELS[b.level] || byKey(a, b));
   const unassessed = report.unassessed.map((u) => ({
-    key: `${mark(`unassessed:${u.where}/${u.param ?? u.about ?? u.item}`)}/${checksum(mark(u.gap ?? u.text)).slice(0, 8)}`, item: u.item, text: u.text, screen: u.where,
+    key: `${mark(`unassessed:${u.where}/${u.param ?? u.about ?? u.item}`)}/${checksum(mark(u.gap ?? u.text)).slice(0, 8)}`, item: u.item, realizations: u.record?.split(', ') ?? [], text: u.text, screen: u.where,
   })).sort(byKey);
   const paths = pathsOf(v).filter((x) => x.critical);
   const critical = classesOf(paths);

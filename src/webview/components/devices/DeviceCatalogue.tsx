@@ -3,6 +3,7 @@ import type { Finding } from '../../lib/checks';
 import { arrangeDevices, DEFAULT_DEVICE_VIEW, deviceRows, passes, type DeviceFilter, type DeviceGroup, type DeviceRow, type DeviceSort, type DeviceView } from '../../lib/deviceCatalogue';
 import { Go, select, type Target } from '../../lib/router';
 import { deviceById, plural } from '../../lib/routing';
+import { calledWithSource } from '../../lib/sources';
 import { AnalysisNote, useAnalysis } from '../../model/analysis';
 import { useProject } from '../../model/store';
 import type { Message } from '../../model/types';
@@ -109,7 +110,10 @@ const Row = memo(function Row({ row: r, id, place, selected, tab }: { row: Devic
   );
 });
 
-const Count = ({ of }: { of: Message[] }) => (of.length ? <span title={of.map((m) => m.name).join('\n')}>{of.length}</span> : <span className="muted">0</span>);
+function Count({ of }: { of: Message[] }) {
+  const { project } = useProject();
+  return of.length ? <span title={of.map((m) => calledWithSource(project, m)).join('\n')}>{of.length}</span> : <span className="muted">0</span>;
+}
 
 function Problems({ errors, warnings }: { errors: Finding[]; warnings: Finding[] }) {
   if (!errors.length && !warnings.length) return <span className="ok">None</span>;

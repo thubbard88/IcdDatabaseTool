@@ -15,7 +15,7 @@ import { once } from './once';
 import { connectorFor } from './pins';
 import { busByName, deviceById, list, publishersOf, receiversOn, subscribersOf } from './routing';
 import { analogOf, pathsOf } from './shared';
-import { definitionKey, isShared, mappingFor, messageTexts, severalSources, sourceOf, subscriptionOf } from './sources';
+import { definitionKey, isShared, mappingFor, messageTexts, publishedBy, severalSources, sourceOf, subscriptionOf } from './sources';
 import { hasDelay, rateForDelay } from './endToEndDelay';
 import type { TimingPath } from './timing';
 
@@ -204,7 +204,8 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
     const real = implementations.filter((i) => !i.realization.example);
     if (real.length === 0) problems.push('Not on any bus yet.');
     for (const i of real) {
-      const on = `on ${i.bus.name}${i.source === undefined ? '' : ` from ${i.source}`}`;
+      const from = publishedBy(p, i.message) ?? i.source;
+      const on = `on ${i.bus.name}${from === undefined ? '' : ` from ${from}`}`;
       if (i.timing?.status === 'overloaded') problems.push(`No limit can be put on its delay ${on}.`);
       else if (i.timing?.late) problems.push(`Can arrive ${(-i.timing.knownMarginMs!).toFixed(1)} ms past its ${signal.endToEndMs} ms end-to-end limit ${on}.`);
       if (i.timing && 'periodMs' in i.timing && i.timing.slow) problems.push(`Sent at ${i.sentHz} Hz ${on}, too slow for its specified delay of ${signal.latencyMs} ms, which needs ${rateForDelay(signal.latencyMs!)} or faster.`);

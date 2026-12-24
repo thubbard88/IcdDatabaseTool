@@ -6,6 +6,7 @@ import { asIs, told } from './changeWords';
 import { designSum, findRevision, heads, newIdentity, nextRevision, rewindTo } from './commits';
 import { applyChanges, changeId, diff, keyOf, valueAt, type Change, type Conflict } from './diff';
 import { boundsProblems } from './encoding';
+import { newlyDangling, nowhere, referencesOf } from './instances/references';
 import type { InstanceDesign } from './instances/types';
 import { standingsIn, type Standing } from './people';
 import { overlaps } from './layout';
@@ -92,22 +93,30 @@ function callerOf(of: AnyDesign): (collection: Collection, id: string) => string
   /** In a version with names, or for a device that is gone, the ID stays as it is. */
   const deviceName = (id: string) => { const x = devices().get(id); return x ? x.name ?? x.id : id; };
   const busName = (ref: string) => buses().get(ref)?.name ?? ref;
+  const named = later(() => { const times = new Map<string, number>(); for (const m of d.messages) times.set(m.name, (times.get(m.name) ?? 0) + 1); return times; });
+  /** "ADC-1.AirData_Status" where another message has the name, and its ID where nobody publishes it. */
+  const messageName = (id: string) => {
+    const name = messages().get(id)?.name;
+    if (name === undefined || named().get(name)! < 2) return name;
+    const by = Object.entries(d.roles[id] ?? {}).flatMap(([device, role]) => (role === 'P' ? [deviceName(device)] : []));
+    return by.length ? `${by.join(' and ')}.${name}` : `${name} (${id})`;
+  };
   return (collection, id) => {
     switch (collection) {
       case 'devices': { const x = devices().get(id); return x && (x.name ?? x.id); }
       case 'discreteLinks': return d.discreteLinks.some((l) => l.bus === id) ? busName(id) : undefined;
       case 'signals': return signals().get(id)?.name;
-      case 'messages': return messages().get(id)?.name;
-      case 'roles': return messages().get(id)?.name;
+      case 'messages': return messageName(id);
+      case 'roles': return messageName(id);
       case 'definitions': return definitions().get(id)?.revisions.at(-1)?.name;
       case 'interfaces': return interfaces().get(id)?.revisions.at(-1)?.name;
-      case 'subscriptions': { const s = subscriptions().get(id); return s && `${messages().get(s.messageId)?.name ?? s.messageId} to ${deviceName(s.device)}`; }
+      case 'subscriptions': { const s = subscriptions().get(id); return s && `${messageName(s.messageId) ?? s.messageId} to ${deviceName(s.device)}`; }
       case 'subsystems': return d.subsystems.find((s) => s.id === id)?.name;
       case 'buses': return buses().get(id)?.name;
       case 'deviceTypes': return d.deviceTypes?.find((t) => t.id === id)?.name || undefined;
       case 'realizations': {
         const r = realizations().get(id);
-        return r && `${messages().get(r.messageId)?.name ?? r.messageId} on ${busName(r.bus)}`;
+        return r && `${messageName(r.messageId) ?? r.messageId} on ${busName(r.bus)}`;
       }
       case 'mappings': {
         const [device, signalId, subscription] = id.split('|');
@@ -277,28 +286,28 @@ export function showValue(v: unknown): string {
   return JSON.stringify(v, null, 1);
 }
 
-/** Problems a version of the design has in itself: dangling references, retired signals still in a message, and fields that collide. */
-const problemsOf = (of: InstanceDesign, names: Names): Set<string> => new Set([...problemsIn(namedDesign(designRead(of), names)), ...apartProblems(of)]);
-/** Records that say something only together: a message and its definition, a transmission and the frames it sends. */
+/** Problems a version of the design has in itself: dangling references, retired signals still in a message, and fields that collide. By what makes each the same problem in another version, in words. */
+const problemsOf = (of: InstanceDesign, names: Names): Map<string, string> => new Map([
+  ...referencesOf(of, 'dangling').map((x) => [x.key, nowhere(x, (id) => String(shownValue(names, id)))] as const),
+  ...[...problemsIn(namedDesign(designRead(of), names)), ...apartProblems(of)].map((x) => [x, x] as const),
+]);
+/** Records that say something only together, where no reference between them leads nowhere. */
 function apartProblems(d: InstanceDesign): string[] {
   const revisions = new Map(d.definitions.flatMap((x) => x.revisions.map((r) => [r.id, r] as const)));
   const messages = new Map(d.messages.map((m) => [m.id, m]).reverse() as [string, InstanceDesign['messages'][number]][]);
   const used = new Set(d.messages.map((m) => m.definition));
   const list = (xs: (string | undefined)[]) => xs.join(' ');
   return [
-    ...d.messages.filter((m) => !revisions.has(m.definition)).map((m) => `${m.id}: Its definition ${m.definition} is not there.`),
     ...d.definitions.filter((x) => x.revisions.every((r) => r.state === 'working' && !used.has(r.id))).map((x) => `${x.id}: No message uses this definition.`),
-    ...d.subscriptions.filter((s) => !messages.has(s.messageId)).map((s) => `${s.id}: The message ${s.messageId} is not there.`),
     ...d.realizations.flatMap((r) => {
       if (r.encodingId === undefined) return r.frames.some((f) => f.of !== undefined) ? [`${r.id}: It does not say in which encoding it is sent.`] : [];
       const encoding = revisions.get(messages.get(r.messageId)?.definition ?? '')?.encodings.find((e) => e.id === r.encodingId);
-      if (!encoding) return [`${r.id}: Its encoding ${r.encodingId} is not there.`];
-      return list(encoding.frames.map((f) => f.id)) === list(r.frames.map((f) => f.of)) ? [] : [`${r.id}: Its frames are not those of its definition.`];
+      return !encoding || list(encoding.frames.map((f) => f.id)) === list(r.frames.map((f) => f.of)) ? [] : [`${r.id}: Its frames are not those of its definition.`];
     }),
   ];
 }
 const problemsIn = (d: Design): Set<string> => withBusTypes(d.busTypes, () => new Set([
-  ...referenceProblems(d).map((x) => `${x.item}: ${x.text}`),
+  ...referenceProblems(d, false).map((x) => `${x.item}: ${x.text}`),
   ...retiredInUse(d).map((x) => `${x.message.id}: Holds ${x.signal.name} (${x.signal.id}), which is retired.`),
   ...d.realizations.flatMap((r) => r.frames.flatMap((f) => {
     const bus = d.buses.find((b) => b.name === r.bus);
@@ -314,7 +323,7 @@ export interface Coupling {
 }
 
 /** The version that results from committing (or discarding) some of the pending changes. */
-function outcome(shown: Project, ids: Set<string>, how: 'commit' | 'discard'): InstanceDesign {
+function outcome(shown: Project, ids: ReadonlySet<string>, how: 'commit' | 'discard'): InstanceDesign {
   const p = keptToShow(shown);
   const working = designOfStored(p);
   const all = pendingChanges(shown);
@@ -329,21 +338,49 @@ export function coupled(p: Project, selected: string[], how: 'commit' | 'discard
   const s = stored(p);
   // Every version in the same names, so that a rename is not taken for a new problem.
   const names = namesOf(s, s);
-  const allowed = new Set([...problemsOf(keptToShow(p).committed, names), ...problemsOf(designOfStored(keptToShow(p)), names)]);
-  const broken = (ids: Set<string>) => [...problemsOf(outcome(p, ids, how), names)].filter((x) => !allowed.has(x));
+  const allowed = new Set([keptToShow(p).committed, designOfStored(keptToShow(p))].flatMap((d) => [...problemsOf(d, names).keys()]));
+  const broken = (ids: ReadonlySet<string>) => {
+    const result = outcome(p, ids, how);
+    return { texts: [...problemsOf(result, names)].flatMap(([key, text]) => (allowed.has(key) ? [] : [text])), lost: () => referencesOf(result, 'dangling').filter((x) => !allowed.has(x.key)) };
+  };
   const ids = new Set(selected);
   let left = broken(ids);
-  const reasons = left;
-  const others = pendingItems(p).map((i) => i.changes.map(changeId)).filter((x) => x.some((id) => !ids.has(id)));
-  while (left.length) {
-    // The record whose changes mend most, taken whole.
-    const ranked = others.filter((x) => x.some((id) => !ids.has(id))).map((x) => ({ x, left: broken(new Set([...ids, ...x])) })).sort((a, b) => a.left.length - b.left.length);
-    if (!ranked.length) break;
-    ranked[0].x.forEach((id) => ids.add(id));
-    left = ranked[0].left;
+  const reasons = [...new Set(left.texts)];
+  const others = pendingItems(p).map((i) => ({ all: i.changes.map(changeId), changes: i.changes, says: JSON.stringify(i.changes) })).filter((x) => x.all.some((id) => !ids.has(id)));
+  const add = (xs: string[][]) => { xs.flat().forEach((id) => ids.add(id)); left = broken(ids); };
+  const open = () => others.map((x) => ({ ...x, x: x.all.filter((id) => !ids.has(id)) })).filter((x) => x.x.length);
+  // A reference says itself what has to go with it: to discard, the record it stands in, and to commit, the one it leads to.
+  for (let next = [selected]; next.length && left.texts.length;) {
+    const lost = left.lost();
+    const [records, targets] = [new Set(lost.map((x) => x.record.join('/'))), new Set(lost.map((x) => x.id))];
+    next = open().filter((i) => i.changes.some((c) => (how === 'discard' ? records.has(c.path.slice(0, 2).join('/')) : c.path.some((x) => targets.has(x)) || [...targets].some((id) => JSON.stringify(c.after ?? '').includes(`"id":${JSON.stringify(id)}`))))).map((i) => i.x);
+    if (next.length) add(next);
+  }
+  const taken: string[][] = [];
+  while (left.texts.length) {
+    // The record whose changes mend most, taken whole. One that has to do with a reference that leads nowhere is tried first, as trying all takes long.
+    const best = (from: ReturnType<typeof open>) => from.map(({ x }) => ({ x, left: broken(new Set([...ids, ...x])) })).sort((a, b) => a.left.texts.length - b.left.texts.length)[0];
+    const about = left.lost().flatMap((x) => [x.id, x.record[1]]).map((x) => JSON.stringify(x).slice(1, -1));
+    const near = best(open().filter((x) => about.some((id) => x.says.includes(id))));
+    const next = near && near.left.texts.length < left.texts.length ? near : best(open());
+    if (!next) break;
+    next.x.forEach((id) => ids.add(id));
+    taken.push(next.x);
+    left = next.left;
+  }
+  // One taken early, before it could mend anything, may not be needed after all. Nobody is to give up more than that.
+  if (!left.texts.length && taken.length > 1) for (const x of taken) {
+    const without = new Set([...ids].filter((id) => !x.includes(id)));
+    if (!broken(without).texts.length) x.forEach((id) => ids.delete(id));
   }
   return { extra: [...ids].filter((id) => !selected.includes(id)), reasons };
 }
+
+/**
+ * Whether some of the pending changes can be committed or discarded by themselves without a reference that leads nowhere
+ * and did not before. `coupled` says what has to go with them; this is the last look, whoever asks for it.
+ */
+const standsAlone = (p: Project, result: InstanceDesign): boolean => !newlyDangling(result, keptToShow(p).committed, designOfStored(keptToShow(p))).length;
 
 export interface CommitInfo {
   message: string;
@@ -353,7 +390,7 @@ export interface CommitInfo {
   request?: string;
 }
 
-/** Moves the selected changes into the committed design and records them. */
+/** Moves the selected changes into the committed design and records them. Gives the same project when they cannot go by themselves: see `coupled`. */
 export function commitChanges(p: Project, ids: string[], info: CommitInfo): Project {
   const chosen = new Set(ids);
   const changes = pendingChanges(p).filter((c) => chosen.has(changeId(c)));
@@ -361,13 +398,15 @@ export function commitChanges(p: Project, ids: string[], info: CommitInfo): Proj
   const request = info.request?.trim();
   const made = { format: FORM, parents: heads(p.history), message: info.message.trim(), author: info.author.trim(), date: info.date, ...(request ? { request } : {}), changes };
   const committed = outcome(p, chosen, 'commit');
+  if (!standsAlone(p, committed)) return p;
   const revision: Revision = { rev: nextRevision(p.history), id: newIdentity(made), ...made, design: designSum(committed) };
   return { ...p, committed: designRead(committed), history: [revision, ...p.history], commitDraft: '' };
 }
 
-/** Puts the selected values back to what was last committed. */
+/** Puts the selected values back to what was last committed. Gives the same project when they cannot go by themselves: see `coupled`. */
 export function discardChanges(p: Project, ids: string[]): Project {
   const design = outcome(p, new Set(ids), 'discard');
+  if (!standsAlone(p, design)) return p;
   return keepRemoved(p, withDesign(p, design));
 }
 

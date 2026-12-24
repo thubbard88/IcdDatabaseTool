@@ -3,7 +3,7 @@ import type { ScreenId } from '../lib/checks';
 import { Go, type Target } from '../lib/router';
 import { realizationsOf } from '../lib/routing';
 import { screenLabel } from '../lib/dispositions';
-import { messageText, realizationText } from '../lib/sources';
+import { calledWithSource, messageText, realizationText } from '../lib/sources';
 import { useProject } from '../model/store';
 import type { Message } from '../model/types';
 import './studioTabs.css';
@@ -38,7 +38,7 @@ export function StudioTabs({ active, message, at, onLeave }: { active: StudioTab
   return (
     <div className="studio-tabs">
       <span className="muted">This message:</span>
-      <nav aria-label={`Views of ${message.name}`}>
+      <nav aria-label={`Views of ${calledWithSource(p, message)}`}>
         {TABS.map((screen) => {
           const label = screenLabel(screen);
           if (screen === 'timing' && untimed && active !== 'timing') return <span key={screen} role="link" aria-disabled="true" aria-describedby="studio-why">{label}</span>;

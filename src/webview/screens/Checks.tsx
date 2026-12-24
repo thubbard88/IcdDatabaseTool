@@ -19,6 +19,7 @@ import type { Analysis, Results } from '../lib/analyst';
 import { checksOf } from '../lib/shared';
 import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useProject } from '../model/store';
+import { calledWithSource } from '../lib/sources';
 
 const FILTERS: { value: Filter; label: string; noun: string }[] = [
   { value: 'all', label: 'All', noun: 'findings' }, { value: 'Error', label: 'Errors', noun: 'errors' },
@@ -213,7 +214,7 @@ function Report({ param, target, results, state }: ScreenProps & { results: Resu
       </dl>
       <Columns
         main={
-          <Panel title={<span data-review="heading" tabIndex={-1}>Open</span>} note={narrowed ? `Only ${message.name}. ${sorted.open.length - inScope.length} more elsewhere in the project.` : 'Whole project'}>
+          <Panel title={<span data-review="heading" tabIndex={-1}>Open</span>} note={narrowed ? `Only ${calledWithSource(project, message)}. ${sorted.open.length - inScope.length} more elsewhere in the project.` : 'Whole project'}>
             <div className={`row${note || outdated ? ' callout' : ''}`} style={note || outdated ? { marginBottom: 10 } : undefined}>
               <p role="status">{note}</p>
               {outdated && <button type="button" className="btn" onClick={recheck}>Recheck</button>}
@@ -224,7 +225,7 @@ function Report({ param, target, results, state }: ScreenProps & { results: Resu
               </div>
               <div className="chips" role="group" aria-label="Scope">
                 <Chip pressed={!narrowed} onClick={() => show({ narrowed: false })}>Whole project</Chip>
-                <Chip pressed={narrowed} disabled={!message} title={message ? undefined : 'Select a finding about one message to narrow the list to it'} onClick={() => show({ narrowed: true })}>{message ? `Only ${message.name}` : 'Only one message'}</Chip>
+                <Chip pressed={narrowed} disabled={!message} title={message ? undefined : 'Select a finding about one message to narrow the list to it'} onClick={() => show({ narrowed: true })}>{message ? `Only ${calledWithSource(project, message)}` : 'Only one message'}</Chip>
               </div>
             </div>
             {review.narrowed && !message && <p className="warn" style={{ marginBottom: 10 }}>The message this list was narrowed to is not in the project any more, so the whole project is shown.</p>}
@@ -243,7 +244,7 @@ function Report({ param, target, results, state }: ScreenProps & { results: Resu
             ) : (
               <div className="stack">
                 <p data-review="empty" tabIndex={-1}>
-                  {sorted.open.length === 0 ? 'No open findings in the whole project.' : `No open ${noun}${narrowed ? ` for ${message.name}` : ' in the project'}.`}
+                  {sorted.open.length === 0 ? 'No open findings in the whole project.' : `No open ${noun}${narrowed ? ` for ${calledWithSource(project, message)}` : ' in the project'}.`}
                   {sorted.open.length === 0 && report.unassessed.length > 0 && ` ${report.unassessed.length} could not be assessed and are listed below.`}
                 </p>
                 <div className="row">
@@ -280,7 +281,7 @@ function Report({ param, target, results, state }: ScreenProps & { results: Resu
         }
         aside={
           <>
-            <DeliveriesPanel deliveries={required} />
+            <DeliveriesPanel project={current} deliveries={required} />
             <Panel title="Passing" actions={<span className="ok">{report.passing.length} rules</span>}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, lineHeight: 1.5 }}>
                 {report.passing.map((p) => <div key={p}>{p}</div>)}

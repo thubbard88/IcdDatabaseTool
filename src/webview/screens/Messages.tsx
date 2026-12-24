@@ -10,7 +10,7 @@ import { findMessages } from '../lib/messageSearch';
 import { useForgetOther } from '../lib/review';
 import { byLink, Go, href, navigate, currentRoute, type Target } from '../lib/router';
 import { selectSignal } from '../lib/selection';
-import { busByName, carrierBuses, list, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
+import { busByName, carrierBuses, list, messageById, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
 import { delayText, outcomeTone } from '../lib/timing';
 import { FieldInspector } from '../components/frame/FieldInspector';
 import { FrameSettings } from '../components/frame/FrameSettings';
@@ -41,7 +41,7 @@ import { transmit as send } from '../lib/instances/installations';
 import { waysToSend } from '../lib/instances/sendAs';
 import { entriesOf, sharedDefinition, type Entry } from '../lib/instances/tree';
 import type { InstanceView } from '../lib/instances/view';
-import { calledWithSource } from '../lib/sharedRecords';
+import { calledWithSource } from '../lib/sources';
 import type { Message, Project, Realization, Signal } from '../model/types';
 import './messages/messages.css';
 
@@ -70,6 +70,7 @@ function Sidebar({ view, selected, onPick, search, onSearch }: { view: InstanceV
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const toggle = (id: string) => setFolded((f) => ({ ...f, [id]: !(f[id] ?? !!p.subsystems.find((s) => s.id === id)?.collapsed) }));
   const searching = search.trim() !== '';
+  const nameOf = (x: Entry) => { const m = x.definition ? undefined : messageById(p, x.id); return m ? calledWithSource(p, m) : x.name; };
   const all = useMemo(() => entriesOf(p.messages, view.design), [p.messages, view.design]);
   const hits = new Set(searching ? findMessages(p, search).map((m) => m.id) : []);
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
@@ -107,7 +108,7 @@ function Sidebar({ view, selected, onPick, search, onSearch }: { view: InstanceV
             {open &&
               msgs.map((m) => (
                 <button key={m.id} type="button" className="msg-tree leaf" aria-current={m.id === selected ? 'true' : undefined} onClick={() => onPick(m)}>
-                  {m.name}{m.definition && <span className="muted"> · {plural(m.messages.length, 'LRU')}</span>}
+                  {nameOf(m)}{m.definition && <span className="muted"> · {plural(m.messages.length, 'LRU')}</span>}
                 </button>
               ))}
           </div>
@@ -232,7 +233,7 @@ function AutoAssignPanel({ message, onApplied, onClose }: { message: Message; on
   return (
     <section className="msg-auto" aria-labelledby="msg-auto-title">
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h3 id="msg-auto-title">Auto-assign preview · {message.name}</h3>
+        <h3 id="msg-auto-title">Auto-assign preview · {calledWithSource(p, message)}</h3>
         <label className="msg-check">
           <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
           Replace existing realizations on these buses
@@ -311,7 +312,9 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
       if (!done.problems.length) onAdded(done.design.realizations[done.design.realizations.length - 1].id);
       return;
     }
-    edit((q) => transmit(q, emptyRealization(q, message.id, bus, rateHz)), () => onAdded(emptyRealization(p, message.id, bus, rateHz).id));
+    // Before the edit, which uses the ID up.
+    const { id } = emptyRealization(p, message.id, bus, rateHz);
+    edit((q) => transmit(q, emptyRealization(q, message.id, bus, rateHz)), () => onAdded(id));
   };
   return (
     <form
@@ -322,12 +325,12 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
         create();
       }}
     >
-      <h3 id="msg-add-title">Add realization · {message.name}</h3>
+      <h3 id="msg-add-title">Add realization · {calledWithSource(p, message)}</h3>
       {buses.length === 0 ? (
         <p className="callout">
           {pubs.length !== 1
-            ? `${message.name} needs exactly one publisher before it can go on a bus.`
-            : `${message.name} is already on every bus ${pubs[0]} transmits on.`}
+            ? `${calledWithSource(p, message)} needs exactly one publisher before it can go on a bus.`
+            : `${calledWithSource(p, message)} is already on every bus ${pubs[0]} transmits on.`}
         </p>
       ) : (
         <div className="row" style={{ alignItems: 'flex-end' }}>
@@ -636,8 +639,9 @@ function Traceability({ message }: { message: Message }) {
   );
 }
 
-function Editor({ message, target, called }: { message: Message; target?: Target; /** Its name with the LRU, below the page of its definition. */ called?: string }) {
+function Editor({ message, target, shared }: { message: Message; target?: Target; /** Below the page of its definition. */ shared: boolean }) {
   const { project: p } = useProject();
+  const called = calledWithSource(p, message);
   const signals = messageSignals(p, message);
   // Counted, so that asking again from further down the page brings the open signal back into view.
   const [open, setOpen] = useState<{ id?: string; asked: number; note?: string }>({ asked: 0 });
@@ -667,8 +671,8 @@ function Editor({ message, target, called }: { message: Message; target?: Target
           <div className="mono muted">
             {subsystem?.name ?? message.subsystemId} › {message.name} · {message.id}
           </div>
-          {called ? <h2 data-instance tabIndex={-1} style={{ margin: '4px 0 6px', outline: 'none' }}>{called}</h2> : <h1 style={{ margin: '4px 0 6px' }}>{message.name}</h1>}
-          {!called && message.description && <p style={{ color: 'var(--text-2)', maxWidth: 620, lineHeight: 1.5 }}>{message.description}</p>}
+          {shared ? <h2 data-instance tabIndex={-1} style={{ margin: '4px 0 6px', outline: 'none' }}>{called}</h2> : <h1 style={{ margin: '4px 0 6px' }}>{called}</h1>}
+          {!shared && message.description && <p style={{ color: 'var(--text-2)', maxWidth: 620, lineHeight: 1.5 }}>{message.description}</p>}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px 28px' }}>
           {stats.map(([label, value, tone]) => (
@@ -752,7 +756,7 @@ function MessageScreen({ param, target, search = '', onSearch }: ScreenProps) {
             revisionId={wanted === undefined ? undefined : target?.revision} onRevision={(revision) => navigate('messages', undefined, { definition: definition.id, revision })}
           />
         )}
-        {message ? <Editor key={message.id} message={message} target={chosen === from ? target : undefined} called={definition && calledWithSource(project, message)} />
+        {message ? <Editor key={message.id} message={message} target={chosen === from ? target : undefined} shared={!!definition} />
           : definition ? null
           : project.messages.length === 0 && wanted === undefined ? <p className="muted">No messages in this project yet.</p>
           : <p className="callout warn" role="alert">{wanted ?? (named || asked)} is no longer in this project. Choose a message from the project tree.</p>}

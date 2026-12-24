@@ -2,7 +2,6 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { timedPaths, type AnalogDelay } from '../../lib/analogDelay';
 import { isAnalogDelay } from '../../lib/delayView';
 import { worstFirst, type ReceiverDelay } from '../../lib/endToEndDelay';
-import { calledIn, membersOf } from '../../lib/instances/families';
 import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Connection, type RoutePath } from '../../lib/interfaces';
 import { portLabel, rateText, type Endpoint } from '../../lib/ports';
 import type { Inspected } from '../../lib/routeTarget';
@@ -11,8 +10,8 @@ import { realizationText } from '../../lib/sources';
 import { receiversOf } from '../../lib/connections';
 import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, roleOf, subscribersOf } from '../../lib/routing';
 import { analogOf, pathsOf, untimedOf } from '../../lib/shared';
+import { calledWithSource } from '../../lib/sources';
 import { delayText, marginText } from '../../lib/timing';
-import { useInstances } from '../../model/instances';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { channelTarget } from '../analog/AnalogDelayDetail';
@@ -49,13 +48,12 @@ export function RouteInspector({ at, notes, editable, locked, onSelect }: {
   onSelect: (at: Inspected) => void;
 }) {
   const { project } = useProject();
-  const members = membersOf(useInstances().design);
   const message = messageById(project, at.messageId);
   if (!message) return null;
   const role = at.device ? roleOf(project, message.id, at.device) : '';
   return (
     <section aria-labelledby="route-inspector">
-      <h2 id="route-inspector" tabIndex={-1} style={{ marginBottom: 8 }}>{calledIn(members, message)}{at.device ? ` at ${at.device}` : ''}</h2>
+      <h2 id="route-inspector" tabIndex={-1} style={{ marginBottom: 8 }}>{calledWithSource(project, message)}{at.device ? ` at ${at.device}` : ''}</h2>
       {notes.map((n) => <p key={n} className="callout warn" style={{ marginBottom: 8 }}>{n}</p>)}
       <p className="row" style={{ ...small, marginBottom: 10 }}>
         <Go to="messages" param={message.id}>Open the message</Go>

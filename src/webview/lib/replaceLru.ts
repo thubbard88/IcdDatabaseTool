@@ -22,6 +22,7 @@ import { signalRequirements } from './requirements';
 import { busByName, list, messageById, plural, roleOf, signalById } from './routing';
 import { samplingMethods, setDeviceSampling } from './sampling';
 import { analogOf, pathsOf } from './shared';
+import { realizationText } from './sources';
 import { missingParts } from './targets';
 import { delayText, marginText } from './timing';
 import { keepRemoved, draftId, usedIds } from './usedIds';
@@ -504,7 +505,7 @@ function margins(p: Project): Map<string, Omit<DelayChange, 'before' | 'after'> 
   const all = [...pathsOf(p).map((x) => ({ x, part: x.frame.id })), ...analogOf(p).map((x) => ({ x, part: x.channel.id }))];
   return new Map(all.flatMap(({ x, part }) => x.results.map((r) => {
     const key = [x.realization.id, part, x.signal.id, r.receiver].join('|');
-    return [key, { key, signal: x.signal.name, message: `${x.message.name} on ${x.bus.name}`, receiver: r.receiver, text: r.limitMs === undefined ? `Delay ${delayText(r)}` : marginText(r) }] as const;
+    return [key, { key, signal: x.signal.name, message: realizationText(p, { messageId: x.message.id, bus: x.bus.name }), receiver: r.receiver, text: r.limitMs === undefined ? `Delay ${delayText(r)}` : marginText(r) }] as const;
   })));
 }
 

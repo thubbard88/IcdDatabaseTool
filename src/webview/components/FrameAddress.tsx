@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
+import { frameReach, setFrameFor } from '../lib/frameReach';
 import { addressProblem, frameAddress, frameLabel, labelDoubt, setFrameAddress } from '../lib/frames';
+import { addressIsLabel } from '../lib/instances/sharedEdit';
 import { addressChange, addressWords } from '../lib/protocols';
 import { busByName } from '../lib/routing';
 import { useProject } from '../model/store';
+import type { Project } from '../model/types';
+import { useEdit } from './instances/SharedGate';
 
 /** Shows a frame's address on the bus, and lets it be set. Applied when the box is left or Enter is pressed. */
 export function FrameAddress({ frameId }: { frameId: string }) {
-  const { project, update } = useProject();
+  const { project } = useProject();
+  const edit = useEdit();
   const r = project.realizations.find((x) => x.frames.some((f) => f.id === frameId));
   const f = r?.frames.find((x) => x.id === frameId);
   const bus = r && busByName(project, r.bus);
@@ -22,7 +27,9 @@ export function FrameAddress({ frameId }: { frameId: string }) {
     if (problem || text.trim() === saved) return;
     // 206 typed over 0206 is the same label, so there is nothing to change.
     if (saved && addressChange(bus, f, text).address === saved) { setText(saved); return; }
-    if (!update((p) => setFrameAddress(p, frameId, text))) setText(saved);
+    const reach = addressIsLabel(bus) ? undefined : frameReach(project, frameId, 'address');
+    const own = reach?.permitted ? { lru: reach.lru, what: 'frame ID', change: (p: Project) => setFrameFor(p, frameId, 'address', true, addressChange(bus, f, text)) } : undefined;
+    if (!edit((p) => setFrameAddress(p, frameId, text), undefined, own)) setText(saved);
   };
   return (
     <>

@@ -12,7 +12,7 @@ import { signalRequirements } from '../../lib/requirements';
 import { Go } from '../../lib/router';
 import { selectSignal } from '../../lib/selection';
 import { busByName, busScreen, list, plural, signalById } from '../../lib/routing';
-import { definitionKey, messageText, messageTexts, realizationText } from '../../lib/sources';
+import { calledWithSource, isShared, definitionKey, messageText, messageTexts, realizationText } from '../../lib/sources';
 import { carriedBy, chosenPlace, pathTo, reachOf, type Carried, type Chosen, type Reach } from '../../lib/signalPlaces';
 import { missingParts } from '../../lib/targets';
 import { useProject } from '../../model/store';
@@ -279,12 +279,12 @@ function Requirements({ project: p, signal: s, carried }: { project: Project; si
   // What is linked to a definition is linked for every LRU that sends it.
   const own = s.requirements ?? [];
   const once = carried.filter((c, i) => carried.findIndex((x) => definitionKey(p, x.message.id) === definitionKey(p, c.message.id)) === i);
-  const inherited = once.flatMap((c) => c.message.requirements.map((r, i) => line(r, `${c.message.id} ${i}`, fromMessage(c.message.name))));
+  const inherited = once.flatMap((c) => c.message.requirements.map((r, i) => line(r, `${c.message.id} ${i}`, fromMessage(isShared(p, c.message.id) ? c.message.name : calledWithSource(p, c.message)))));
   return (
     <Section title="Requirements">
       {own.length + inherited.length === 0 ? <p className="warn">No requirement linked.</p> : <ul className="inspector-list" aria-label="Linked requirements">{own.map((r, i) => line(r, String(i)))}{inherited}</ul>}
       {made.length > 0 && <p><Go to="requirements" param={s.id}>{plural(made.length, 'generated requirement')}</Go>{open ? <span className="warn">, {open} incomplete</span> : null} {COMPUTED}</p>}
-      {once.map((c) => <p key={c.message.id}><Go to="messages" param={c.message.id}>Link one to {c.message.name}</Go></p>)}
+      {once.map((c) => <p key={c.message.id}><Go to="messages" param={c.message.id}>Link one to {isShared(p, c.message.id) ? c.message.name : calledWithSource(p, c.message)}</Go></p>)}
     </Section>
   );
 }

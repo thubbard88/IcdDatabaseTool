@@ -38,7 +38,9 @@ export function Changes({ param }: ScreenProps) {
   const you = useYourName();
   const [request, setRequest] = useState('');
   const [error, setError] = useState('');
-  const [asking, setAsking] = useState<{ how: 'commit' | 'discard'; coupling: Coupling }>();
+  const [asked, setAsking] = useState<{ how: 'commit' | 'discard'; coupling: Coupling; of: typeof project }>();
+  // What has to go together was worked out for these changes. After another edit, or Undo, it may be something else.
+  const asking = asked?.of === reviewed ? asked : undefined;
   const [notice, setNotice] = useState('');
 
   const ids = useMemo(() => [...new Set(items.flatMap((i) => i.changes.map(changeId)))], [items]);
@@ -93,7 +95,7 @@ export function Changes({ param }: ScreenProps) {
     setError('');
     const coupling = coupled(project, selected, how);
     if (how === 'commit' && !coupling.extra.length) commit(selected);
-    else setAsking({ how, coupling });
+    else setAsking({ how, coupling, of: reviewed });
   };
   const also = asking ? items.filter((i) => i.changes.some((c) => asking.coupling.extra.includes(changeId(c)))) : [];
 

@@ -191,7 +191,7 @@ describe('analog and discrete links', () => {
 
 describe('the panel on Checks', () => {
   it('keeps what passes in view, with counts, and names the receivers', () => {
-    render(<DeliveriesPanel deliveries={requiredDeliveries(unreached())} />);
+    render(<DeliveriesPanel project={unreached()} deliveries={requiredDeliveries(unreached())} />);
     expect(screen.getByText('1 of 2 required deliveries proven, 1 disconnected')).toBeTruthy();
     expect(screen.getByText(/in AirData: Other disconnected; RX-1 proven$/)).toBeTruthy();
   });
