@@ -184,27 +184,36 @@ export class Find {
       over.map(({ bus, load }) => ({ label: bus.name, description: `${load.text}, over ${limitText(bus, load)}`, detail: bus.kind, icon: 'warning', value: `bus:${bus.id}` })), (e) => e.place);
   }
 
+  prepareRelease(): void {
+    this.desk.open({ screen: 'baselines', param: 'prepare:release', target: { show: 'new' } });
+  }
+
   async publishedBy(): Promise<void> {
     await this.device('Show Messages Published by Device', (p) => {
       const count = new Map<string, number>();
       for (const m of p.messages) for (const d of publishersOf(p, m)) count.set(d, (count.get(d) ?? 0) + 1);
       return (d) => `publishes ${plural(count.get(d.id) ?? 0, 'message')}`;
-    }, 'published');
+    }, (e) => ({ ...e.place, target: { show: 'published' } }));
   }
 
   async defineInterface(): Promise<void> {
     await this.device('Define Physical Interface', (p) => (d) => {
       const type = typeOf(p, d);
       return `${plural(d.ports.length, 'port')} · ${type ? `LRU type ${type.name}` : 'no LRU type'}`;
-    }, 'ports');
+    }, (e) => ({ ...e.place, target: { show: 'ports' } }));
   }
 
-  private async device(title: string, about: (p: Project) => (d: Project['devices'][number]) => string, show: 'published' | 'ports'): Promise<void> {
+  async replaceLru(): Promise<void> {
+    await this.device('Replace LRU', (p) => (d) => `${typeOf(p, d)?.name ?? 'no LRU type'} · ${plural(d.ports.filter((x) => x.bus).length, 'connection')}`,
+      (e) => ({ screen: 'devices', param: 'replace:lru', target: { show: 'new', device: e.id } }));
+  }
+
+  private async device(title: string, about: (p: Project) => (d: Project['devices'][number]) => string, place: (e: Entry) => Place): Promise<void> {
     const asked = await this.desk.shown();
     const p = named(asked.project);
     if (!p.devices.length) return this.offer('There are no devices in this project yet.', 'Open Devices', { screen: 'devices' });
     const say = about(p);
-    await this.choose(title, 'Device', asked, p.devices.map((d) => ({ label: d.id, description: say(d), detail: d.title, icon: 'server', value: `device:${d.uid ?? d.id}` })), (e) => ({ ...e.place, target: { show } }));
+    await this.choose(title, 'Device', asked, p.devices.map((d) => ({ label: d.id, description: say(d), detail: d.title, icon: 'server', value: `device:${d.uid ?? d.id}` })), place);
   }
 
   async compareBaseline(): Promise<void> {

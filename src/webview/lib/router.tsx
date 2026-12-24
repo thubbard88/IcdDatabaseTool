@@ -19,6 +19,8 @@ export interface Target {
   /** Device.id of the publisher or the receiving LRU. */
   publisher?: string;
   receiver?: string;
+  /** Device.uid of the device a workflow is about. */
+  device?: string;
   /** Port.name on the device the link is about. */
   port?: string;
   /** ID of a generated requirement of the signal the link is about. */
@@ -36,7 +38,7 @@ export interface Target {
 }
 /** `new` on a guided workflow, `unused` on Signals, `published` and `ports` on Devices, `report` on Timing, `compare` on Baselines. */
 export type Show = 'new' | 'unused' | 'published' | 'ports' | 'report' | 'compare';
-const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
+const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'device', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
 
 export interface Route {
   screen: ScreenId;
@@ -194,6 +196,9 @@ function subscribe(listener: () => void): () => void {
     window.removeEventListener('hashchange', listener);
   };
 }
+
+/** The route as it is now, for what runs later and must know it has not changed. */
+export const currentRoute = (): Route => snapshot();
 
 export function useRoute(): Route {
   const route = useSyncExternalStore(subscribe, snapshot);

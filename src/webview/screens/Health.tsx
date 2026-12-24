@@ -68,12 +68,7 @@ export function Health({ param, target }: ScreenProps) {
       </Panel>
       {health && (
         <Panel title={<span data-health="counts" tabIndex={-1}>Counts</span>} note="Select a count to see what is in it">
-          <div className="scroll-x">
-            <table className={`t health-counts${state === 'current' ? '' : ' old'}`} aria-label="Health">
-              <thead><tr><th scope="col">What is counted</th>{VERDICTS.map((v) => <th key={v} scope="col"><VerdictWord verdict={v} /></th>)}<th scope="col">Total</th></tr></thead>
-              <tbody>{health.rows.map((r) => <CountRow key={r.id} row={r} open={at} />)}</tbody>
-            </table>
-          </div>
+          <HealthCounts health={health} old={state !== 'current'} open={at} />
           {health.unlimited > 0 && (
             <p className="callout" style={{ marginTop: 12 }}>
               {plural(health.unlimited, 'required delivery', 'required deliveries')} of signals {health.unlimited === 1 ? 'has' : 'have'} no end-to-end limit, so whether {health.unlimited === 1 ? 'it arrives' : 'they arrive'} in time is not judged.{' '}
@@ -91,6 +86,18 @@ export function Health({ param, target }: ScreenProps) {
         <p className="secondary" style={{ fontSize: 13, marginTop: 10 }}>Accepting a warning in Checks changes none of these. It says who decided to live with it.</p>
       </Panel>
     </Page>
+  );
+}
+
+/** How many of each kind have which result. Each count leads to its list. */
+export function HealthCounts({ health, old, open }: { health: Pick<ReturnType<typeof healthOf>, 'rows'>; old?: boolean; open?: string }) {
+  return (
+    <div className="scroll-x">
+      <table className={`t health-counts${old ? ' old' : ''}`} aria-label="Health">
+        <thead><tr><th scope="col">What is counted</th>{VERDICTS.map((v) => <th key={v} scope="col"><VerdictWord verdict={v} /></th>)}<th scope="col">Total</th></tr></thead>
+        <tbody>{health.rows.map((r) => <CountRow key={r.id} row={r} open={open} />)}</tbody>
+      </table>
+    </div>
   );
 }
 

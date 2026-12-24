@@ -33,9 +33,12 @@ export type ToHost =
   /**
    * The same for a file that is not text. The bytes travel as base64, which every
    * editor carries unchanged, with their count so a damaged file is never written.
-   * Answered by `exported` with the same `id`.
+   * Answered by `exported` with the same `id`. With `folder`, the ID of an `exportFolder` that was answered, nothing is
+   * asked: it goes there, `name` being a path below it, and never replaces a file with other content.
    */
-  | { type: 'exportBytes'; id: number; name: string; base64: string; size: number };
+  | { type: 'exportBytes'; id: number; name: string; base64: string; size: number; folder?: number }
+  /** Ask for a folder that several files will go to. Answered by `exportFolder` with the same `id`. */
+  | { type: 'exportFolder'; id: number };
 
 export type ToWebview =
   /**
@@ -65,6 +68,10 @@ export type ToWebview =
   | { type: 'conflict'; session: number; version: number; revision: string; project?: Project }
   /** Show this screen, from the side bar. */
   | { type: 'navigate'; screen: string; param?: string; target?: Record<string, string> }
+  /** Open the form or the question the workbench has for this: Add, Edit or Delete of a device, bus, message or signal. */
+  | { type: 'action'; action: 'add' | 'edit' | 'delete'; kind: 'device' | 'bus' | 'message' | 'signal'; param?: string }
   /** How an `exportBytes` went. */
   | { type: 'exported'; id: number; outcome: 'saved' | 'cancelled' | 'failed'; message?: string }
+  /** The folder that was chosen, as text to show. Without one it was dismissed. */
+  | { type: 'exportFolder'; id: number; path?: string }
   | { type: 'error'; message: string };

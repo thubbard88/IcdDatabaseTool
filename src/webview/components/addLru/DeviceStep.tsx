@@ -9,6 +9,18 @@ import type { StepProps } from './AddLru';
 const NAMED = 8;
 export const someOf = (ids: string[]) => (ids.length > NAMED ? `${ids.slice(0, NAMED).join(', ')} and ${ids.length - NAMED} more` : ids.join(', '));
 
+/** What a new type is called. */
+export function TypeFields({ type, onChange, problems }: { type: LruDraft['type']; onChange: (part: Partial<LruDraft['type']>) => void; problems: StepProps['problems'] }) {
+  return (
+    <>
+      <Text field="type-name" label="Type name" value={type.name} onChange={(name) => onChange({ name })} problems={problems} hint="For example ADC 3000" />
+      <Text field="type-manufacturer" label="Manufacturer, optional" value={type.manufacturer} onChange={(manufacturer) => onChange({ manufacturer })} problems={problems} />
+      <Text field="type-partNumber" label="Part number, if known" value={type.partNumber} onChange={(partNumber) => onChange({ partNumber })} problems={problems} />
+      <Text field="type-revision" label="Revision, optional" value={type.revision} onChange={(revision) => onChange({ revision })} problems={problems} />
+    </>
+  );
+}
+
 export function DeviceStep({ base, draft, edit, problems }: StepProps) {
   const f = draft.device;
   const set = (part: Partial<LruDraft['device']>) => edit((d) => ({ ...d, device: { ...d.device, ...part } }));
@@ -43,12 +55,7 @@ export function DeviceStep({ base, draft, edit, problems }: StepProps) {
               {types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.revision ? `, revision ${t.revision}` : ''}</option>)}
               <option value={NEW_TYPE}>New type</option>
             </Pick>
-            {isNew && <>
-              <Text field="type-name" label="Type name" value={draft.type.name} onChange={(name) => setType({ name })} problems={problems} hint="For example ADC 3000" />
-              <Text field="type-manufacturer" label="Manufacturer, optional" value={draft.type.manufacturer} onChange={(manufacturer) => setType({ manufacturer })} problems={problems} />
-              <Text field="type-partNumber" label="Part number, if known" value={draft.type.partNumber} onChange={(partNumber) => setType({ partNumber })} problems={problems} />
-              <Text field="type-revision" label="Revision, optional" value={draft.type.revision} onChange={(revision) => setType({ revision })} problems={problems} />
-            </>}
+            {isNew && <TypeFields type={draft.type} onChange={setType} problems={problems} />}
             {type && !type.partNumber && <Text field="hardwarePart" label="Part number of this device, if known" value={f.hardwarePart} onChange={(hardwarePart) => set({ hardwarePart })} problems={problems} hint="The type gives none. It is kept on this device only" />}
           </div>
         </Panel>

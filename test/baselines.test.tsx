@@ -10,15 +10,8 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Baselines } from '../src/webview/screens/Baselines';
+import { releasable } from './releaseFixture';
 
-/** The sample with its three errors mended and everything committed. */
-export function releasable(): Project {
-  const p = sampleProject();
-  delete p.roles['ICD-MSG-0150'].EICAS;
-  p.signals = p.signals.map((s) => ({ ...s, latencyMs: undefined }));
-  p.signals.forEach((s) => delete s.latencyMs);
-  return { ...p, committed: designOf(stored(p)) };
-}
 const NOW = '2026-05-06T07:08:09Z';
 
 it('hashes as SHA-256', () => {
@@ -84,7 +77,7 @@ describe('Baselines screen', () => {
     render(<ProjectProvider><Baselines /></ProjectProvider>);
     // Approvals can be recorded, but not while there are uncommitted changes.
     for (const b of screen.getAllByRole('button', { name: /^Record .*approval$/ })) expect((b as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getAllByText('Not available yet')).toHaveLength(4);
+    expect(screen.getAllByText('Not available yet')).toHaveLength(3);
     expect((screen.getByRole('button', { name: 'Export Pin lists' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Release 2.4' }) as HTMLButtonElement).disabled).toBe(true);
   });

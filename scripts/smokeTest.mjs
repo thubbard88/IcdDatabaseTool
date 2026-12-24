@@ -104,7 +104,7 @@ try {
     ['Find Object', 'ICD-PHY-0301-F1', 'Payload map'], ['Find Object', 'HLR-0611-020', 'Generated requirements', 'HLR-0611-020'], ['Find Object', 'FCC-A CAN1', 'FCC-A · ports', 'CAN1'],
     ['Show Messages Published by Device', 'ADC-1', 'Messages it publishes', 'AirData_Rates'], ['Define Physical Interface', 'FCC-A', 'FCC-A · ports', 'Define a type from these ports'],
     ['Compare with Baseline', '2.2', 'Compare · 2.2 to working copy', 'Compare · 2.2'], ['Generate Latency Report', undefined, 'Whole project'], ['Change Signal Rate', 'ICD-SIG-0611', 'Propose a rate'], ['Resolve Late or Unassessed Delivery', '[Calibrated Airspeed] to FCC-A', 'Find out why'],
-    ['Add Signal', undefined, 'Define the signal'], ['Add LRU', undefined, 'Name the LRU and its hardware'], ['Add Bus', undefined, 'Choose the protocol and its settings'],
+    ['Replace LRU', 'FCC-A', 'What FCC-A has now'], ['Prepare Release', undefined, 'Choose what to release'], ['Add Signal', undefined, 'Define the signal'], ['Add LRU', undefined, 'Name the LRU and its hardware'], ['Add Bus', undefined, 'Choose the protocol and its settings'],
   ]) {
     await command(title);
     if (choice) {
@@ -203,6 +203,18 @@ try {
   await has('Physical layer');
   await has('No unsaved changes');
   done('Add bus and connect opens its workflow, and cancelling leaves the project as it was');
+  await click('header a, nav a', 'Devices');
+  await click('main th a', 'FCC-A');
+  await click('button', 'Replace FCC-A');
+  await has('What FCC-A has now');
+  await until('the choice of a new device', () => ui(`const i = [...d.querySelectorAll('input[type=radio]')].find((x) => x.parentElement.textContent.startsWith('No, a new device')); if (!i) return false; i.click(); return true;`));
+  await until('its name', () => ui(`return type('Name of the new device', 'SMOKE-3')`));
+  await shot('0-replace-lru');
+  await click('button', 'Cancel draft');
+  await click('button', 'Discard the draft');
+  await has('FCC-A · ports');
+  await has('No unsaved changes');
+  done('Replace opens its workflow for a device, and cancelling leaves the project as it was');
   await click('header a, nav a', 'Devices');
   await until('the search box', () => ui(`return type('Search', 'air data')`));
   await until('fewer devices', () => ui(`return !!by('main th a', 'ADC-1') && !by('main th a', 'DCU')`));
