@@ -80,6 +80,8 @@ icd-workbench export <folder> [--baseline <label>] [--without <file>]... [--opti
 | `codecs` | `yes` adds [wire codecs](wire-codecs.md) |
 | `codec-out-of-range` | With codecs: `refuse` (without the option) or `clip` a value out of range |
 | `codec-label` | With codecs: an ARINC 429 label as `sent` (without the option) or as a `number` |
+| `codec-python` | With codecs: `yes` adds them [in Python](wire-codecs.md#python) |
+| `codec-wireshark` | With codecs: `yes` adds [Wireshark dissectors](wire-codecs.md#wireshark) for CAN and CAN FD |
 | `simulink` | `yes` adds [MATLAB files for Simulink](simulink.md) |
 
 Without a baseline it makes the checks report, the requirements and the latency report of the working copy. `--without` leaves files out, by the `key` in the JSON, such as `latency-pdf`.

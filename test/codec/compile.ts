@@ -1,7 +1,8 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { busNamespace } from '../../src/webview/lib/codegen';
 import type { CodecOptions } from '../../src/webview/lib/codec/cCodec';
 import type { Codec } from '../../src/webview/lib/codec/codecFiles';
@@ -41,6 +42,29 @@ export function folder(): string {
 }
 export const cleanup = () => dir;
 
+const run = promisify(execFile);
+/**
+ * The same as `build` for a large program, beside each other. The program is compiled once by each compiler, as C, and linked
+ * with the codec in every language, which has the names of C in each.
+ */
+export async function buildOnce(codec: Codec, main: string): Promise<string[]> {
+  const at = folder();
+  for (const f of codec.files) writeFileSync(join(at, f.name), f.text);
+  const source = codec.files.find((f) => f.name.endsWith('.c'))!.name;
+  writeFileSync(join(at, 'main.c'), `#include "${source.replace(/c$/, 'h')}"\n${main}`);
+  return (await Promise.all(compilers.map(async (cc, n) => {
+    const object = join(at, `main${n}.o`);
+    const program = run(cc.c, ['-std=c99', '-O0', ...WARNINGS, ...cc.sanitize.filter((x) => x.includes('address')).map(() => '-fsanitize=address'), '-c', '-o', object, join(at, 'main.c')]);
+    return Promise.all(LANGUAGES.map(async ([lang, std], i) => {
+      const exe = join(at, `run${n}${i}.exe`);
+      const tool = lang === 'c' ? cc.c : cc.cpp;
+      await Promise.all([program, run(tool, ['-x', lang === 'c' ? 'c' : 'c++', std, '-O2', ...WARNINGS, ...cc.sanitize, '-c', '-o', `${exe}.o`, join(at, source)])]);
+      await run(tool, [...cc.sanitize, '-o', exe, `${exe}.o`, object]);
+      return (await run(exe, [])).stdout.replace(/\r/g, '');
+    }));
+  }))).flat();
+}
+
 /** Compiles as C and as C++ and runs it. Returns what it printed each time. */
 export function build(codec: Codec, main: string, flags: string[] = []): string[] {
   const at = folder();
@@ -66,6 +90,7 @@ function literal(f: WireField, v: number | bigint | boolean): string {
     return v === -(2n ** 63n) ? '(-INT64_C(9223372036854775807) - 1)' : v < 0n ? `-INT64_C(${-v})` : `INT64_C(${v})`;
   }
   if (!Number.isFinite(v)) return Number.isNaN(v) ? 'NAN' : v < 0 ? '-INFINITY' : 'INFINITY';
+  if (Object.is(v, -0)) return '-0.0';
   return /[.e]/.test(String(v)) ? String(v) : `${v}.0`;
 }
 
