@@ -77,8 +77,7 @@ With a PostgreSQL database, the tables have a version of their own. See [Version
 |---|---|---|
 | VS Code 1.85.0 on Linux | Yes | The smoke test installs the package, opens a project, edits and saves it. It runs on the very file that is released |
 | Current VS Code on Linux | Yes | The same. The release notes name the version |
-| macOS | By hand | The same test, for the versions listed in the [README](../README.md#tested-with), not for every release |
-| Windows | **No** | |
+| Windows and macOS | Not with the released file | The [README](../README.md#tested-with) lists what has been tried there. What it does not list has not been tested |
 | Positron | **No** | It is built on VS Code and installs `.vsix` files, but nobody has tried the workbench in it |
 | VS Code in a browser | Does not work | The extension needs a computer to run on |
 | Remote windows (SSH, WSL, containers) | **No** | |

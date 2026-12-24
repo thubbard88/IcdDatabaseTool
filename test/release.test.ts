@@ -73,7 +73,8 @@ describe('before a release', () => {
   });
 });
 
-describe('the files of a release', () => {
+// Only Linux makes a release. Windows has neither zip nor unzip.
+describe.skipIf(process.platform === 'win32')('the files of a release', () => {
   const VSIX = 'tested/icd-workbench-0.1.0.vsix';
   /** A package as vsce lays it out, with something in it changed. */
   const pack = (change: Record<string, string> = {}, preRelease = true) => {

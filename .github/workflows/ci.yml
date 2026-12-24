@@ -2,7 +2,6 @@ name: CI
 on:
   push:
     branches: [main]
-  pull_request:
   # From release.yml, which goes on only when every job here has passed.
   workflow_call:
     outputs:
@@ -15,6 +14,7 @@ on:
       stable:
         description: The current VS Code it was tested on
         value: ${{ jobs.smoke.outputs.stable }}
+  pull_request:
 permissions:
   contents: read
 # Actions are pinned to a commit, because a tag can be moved to other code.
