@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { trialIds } from '../../lib/instances/sharedEdit';
-import { changesOf, findingsBetween, upgradeWith, type Picks } from '../../lib/instances/upgrade';
+import { findingsBetween, upgradeWith, type Picks } from '../../lib/instances/upgrade';
 import { deviceName, interfaceRevision } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { plural } from '../../lib/routing';
-import { Level } from '../ui';
-import { Problems } from './Revisions';
+import { partsOf, ReviewEnd, ReviewParts, useReviewBox } from './ReviewParts';
 import './installation.css';
 
 /** Moves installations of one interface to another revision of it: what changes for each, what no longer fits, and what the person has to choose. One edit. */
@@ -28,8 +27,7 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
   const [ticked, setTicked] = useState(() => new Set(devices ?? movable.map((x) => x.id)));
   const [picks, setPicks] = useState<Picks>({});
   const [failed, setFailed] = useState<string[]>([]);
-  const box = useRef<HTMLElement>(null);
-  useEffect(() => { box.current?.focus(); box.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
+  const box = useReviewBox();
 
   const chosen = movable.filter((x) => ticked.has(x.id)).map((x) => x.id);
   const key = chosen.join(' ');
@@ -37,7 +35,7 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
     const ids = key ? key.split(' ') : [];
     if (!ids.length) return undefined;
     const done = upgradeWith(design, ids, target, picks, trialIds());
-    return { ...done, each: ids.map((id) => ({ id, changes: changesOf(design, done.design, id) })), ...findingsBetween(design, done.design) };
+    return { ...done, parts: partsOf(design, done, ids), ...findingsBetween(design, done.design) };
   }, [design, key, target, picks]);
 
   const label = interfaceRevision(design, target)?.label ?? target;
@@ -72,43 +70,11 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
           ))}
         </fieldset>
       )}
-      {trial?.each.map(({ id, changes }) => {
-        const mine = trial.choices.filter((c) => c.device === id);
-        const lost = trial.notes.filter((n) => n.device === id && n.kind === 'value lost');
-        return (
-          <section key={id} aria-label={deviceName(design, id)} className="inst-each">
-            <h4>{deviceName(design, id)}</h4>
-            {changes.length > 0 && <ul className="edit-list">{changes.map((x, i) => <li key={i}>{x}</li>)}</ul>}
-            {lost.map((n) => <p key={n.record} className="warn">{n.text}</p>)}
-            {mine.map((c) => (
-              <label key={c.key} className="field inst-choice">
-                <span className="warn">{c.text}</span>
-                <select value={picks[c.key] ?? ''} disabled={!c.options.length} onChange={(e) => setPicks({ ...picks, [c.key]: e.target.value })}>
-                  <option value="">{c.otherwise}</option>
-                  {c.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-              </label>
-            ))}
-          </section>
-        );
-      })}
-      {trial && !trial.problems.length && (
-        <>
-          <div className="inst-open">
-            <h4>Open after this</h4>
-            {trial.comes.length === 0 ? <p>No new findings.</p> : <ul className="edit-list">{trial.comes.map((f, i) => <li key={i}><Level level={f.level === 'Information' ? 'Info' : f.level} /> {f.text}</li>)}</ul>}
-          </div>
-          {trial.goes.length > 0 && <div className="inst-open"><h4>Settled by this</h4><ul className="edit-list">{trial.goes.map((f, i) => <li key={i}>{f.text}</li>)}</ul></div>}
-          <p className="muted">Wiring, sources that still fit and values set here stay, unless you chose otherwise above. LRUs that are not ticked stay as they are.</p>
-        </>
-      )}
-      <Problems title="This cannot be done" problems={failed.length ? failed : trial?.problems ?? []} />
-      <div className="row">
-        <button type="button" className="btn primary" disabled={!trial || trial.problems.length > 0} onClick={apply}>
-          {chosen.length === 1 ? `Upgrade ${deviceName(design, chosen[0])}` : `Upgrade ${plural(chosen.length, 'LRU')}`}
-        </button>
-        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-      </div>
+      {trial && <ReviewParts parts={trial.parts} picks={picks} onPicks={setPicks} />}
+      <ReviewEnd
+        trial={trial} failed={failed} stays="Wiring, sources that still fit and values set here stay, unless you chose otherwise above."
+        apply={chosen.length === 1 ? `Upgrade ${deviceName(design, chosen[0])}` : `Upgrade ${plural(chosen.length, 'LRU')}`} onApply={apply} onCancel={onCancel}
+      />
     </section>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { latestLabel } from '../lib/commits';
 import { conflictId } from '../lib/diff';
-import { shownConflict, showValue } from '../lib/changes';
+import { showValue } from '../lib/changes';
 import { plural } from '../lib/routing';
 import { pendingOf } from '../lib/shared';
 import { useProject, type Source } from '../model/store';
@@ -148,7 +148,7 @@ function Question({ name, count, blocked, onKeep, onDiscard }: { name: string; c
 
 /** Values changed both here and in the stored files. Each needs an answer before anything can be saved. */
 function Conflicts() {
-  const { conflicts, resolve, project } = useProject();
+  const { conflicts, resolve } = useProject();
   const [choice, setChoice] = useState<Record<string, 'local' | 'disk'>>({});
   const open = conflicts.filter((c) => !choice[conflictId(c)]).length;
   return (
@@ -161,22 +161,23 @@ function Conflicts() {
         <table className="t" style={{ minWidth: 760 }}>
           <thead><tr><th scope="col">Value</th><th scope="col">When you loaded it</th><th scope="col">Yours</th><th scope="col">Stored now</th><th scope="col">Keep</th></tr></thead>
           <tbody>
-            {conflicts.map((c) => {
+            {conflicts.flatMap((c) => {
               const id = conflictId(c);
-              const said = shownConflict(project, c);
               const cell = (v: unknown) => (v === undefined ? <span className="muted">(none)</span> : <pre className="mono" style={{ margin: 0, whiteSpace: 'pre-wrap', maxHeight: 160, overflow: 'auto' }}>{showValue(v)}</pre>);
-              return (
-                <tr key={id}>
+              return c.said.map((said, i) => (
+                <tr key={`${i}/${id}`}>
                   <th scope="row" className="mono">{said.path.join(' › ')}</th>
                   <td>{cell(said.base)}</td><td>{cell(said.local)}</td><td>{cell(said.disk)}</td>
-                  <td>
-                    <div role="radiogroup" aria-label={`Keep for ${said.path.join(' ')}`}>
-                      <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'local'} onChange={() => setChoice({ ...choice, [id]: 'local' })} /> Mine</label>
-                      <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'disk'} onChange={() => setChoice({ ...choice, [id]: 'disk' })} /> Stored</label>
-                    </div>
-                  </td>
+                  {i === 0 && (
+                    <td rowSpan={c.said.length}>
+                      <div role="radiogroup" aria-label={`Keep for ${said.path.join(' ')}${c.said.length > 1 ? ` and ${c.said.length - 1} more` : ''}`}>
+                        <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'local'} onChange={() => setChoice({ ...choice, [id]: 'local' })} /> Mine</label>
+                        <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'disk'} onChange={() => setChoice({ ...choice, [id]: 'disk' })} /> Stored</label>
+                      </div>
+                    </td>
+                  )}
                 </tr>
-              );
+              ));
             })}
           </tbody>
         </table>

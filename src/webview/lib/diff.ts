@@ -185,6 +185,8 @@ export interface Conflict {
   base: unknown;
   local: unknown;
   disk: unknown;
+  /** What else goes along with this choice, as the variables of a source do. */
+  also?: Omit<Conflict, 'also'>[];
 }
 export const conflictId = (c: Conflict) => c.path.join('/');
 
@@ -197,20 +199,46 @@ export function valueAt(node: unknown, path: string[], list = ''): unknown {
 
 const within = (a: string[], b: string[]) => a.length <= b.length && a.every((x, i) => x === b[i]);
 
+/** Lists whose order says nothing. One that was only put in another order is no change to all of it. */
+const UNORDERED = new Set(['subscriptions', 'mappings']);
+/** A list in the order of another one, with what only it has at the end. */
+export function inOrderOf<T>(like: unknown, xs: T, list: string): T {
+  const [a, b] = [like, xs].map((x) => (Array.isArray(x) ? keys(list, x) : undefined));
+  if (!a || !b) return xs;
+  const at = new Map(a.map((k, i) => [k, i]));
+  const place = (k: string) => at.get(k) ?? a.length;
+  const order = b.map((k, i) => [k, i] as const).sort((x, y) => place(x[0]) - place(y[0]) || x[1] - y[1]).map(([, i]) => i);
+  return order.every((from, i) => from === i) ? xs : order.map((i) => (xs as unknown[])[i]) as T;
+}
+
 /**
  * Combines two sets of edits to the same base. Edits to different values are
  * both kept. Where both sides changed the same value differently, `choose`
  * decides; until every conflict has an answer the merge is not complete.
  * Two versions of a project are combined with `mergeProjects` in commits.ts,
- * which knows that commit records are all kept.
+ * which knows that commit records are all kept. `whole` names values of which nobody can take half: where both sides
+ * changed something in one, it is one conflict. Each of `units` is several values that are chosen together.
  */
-export function merge<T>(base: T, local: T, disk: T, choose: Record<string, 'local' | 'disk'> = {}): { merged: T; conflicts: Conflict[] } {
-  const mine = diff(base, local);
-  const theirs = diff(base, disk);
+export function merge<T>(base: T, own: T, stored: T, choose: Record<string, 'local' | 'disk'> = {}, whole: string[][] = [], units: string[][][] = []): { merged: T; conflicts: Conflict[] } {
+  let [local, disk] = [own, stored];
+  let [mine, theirs] = [diff(base, local), diff(base, disk)];
+  // Both changed one of these lists, and one of the two has it in another order: then it is compared by its elements.
+  const moved = [...mine, ...theirs].map((c) => c.path).filter((p) => UNORDERED.has(p.at(-1)!) && p.length <= 2 && [mine, theirs].every((cs) => cs.some((c) => within(p, c.path))));
+  if (moved.length) {
+    [local, disk] = [local, disk].map((x) => applyChanges(x, moved.map((path) => ({ path, after: inOrderOf(valueAt(base, path), valueAt(x, path), path.at(-1)!) }))));
+    [mine, theirs] = [diff(base, local), diff(base, disk)];
+  }
   const conflicts: Conflict[] = [];
   const keep: Change[] = [];
+  for (const u of units) {
+    const parts = u.map((path) => ({ path, base: valueAt(base, path), local: valueAt(local, path), disk: valueAt(disk, path) })).filter((x) => !same(x.local, x.base) || !same(x.disk, x.base));
+    const first = parts.find((x) => !same(x.local, x.disk));
+    if (first) conflicts.push({ ...first, also: parts.filter((x) => x !== first) });
+  }
   for (const m of mine) {
-    const hit = theirs.filter((t) => within(m.path, t.path) || within(t.path, m.path));
+    if (units.some((u) => u.some((w) => within(w, m.path)))) continue;
+    const unit = whole.find((w) => within(w, m.path) && theirs.some((t) => within(w, t.path)));
+    const hit = unit ? [{ path: unit }] : theirs.filter((t) => within(m.path, t.path) || within(t.path, m.path));
     if (hit.length === 0) {
       keep.push(m);
       continue;
@@ -220,6 +248,6 @@ export function merge<T>(base: T, local: T, disk: T, choose: Record<string, 'loc
     if (!same(c.local, c.disk) && !conflicts.some((x) => conflictId(x) === conflictId(c))) conflicts.push(c);
   }
   // Take the wider value whole where the local side was chosen.
-  const chosen = conflicts.filter((c) => choose[conflictId(c)] === 'local').map((c): Change => ({ path: c.path, ...(c.local === undefined ? {} : { after: c.local }) }));
+  const chosen = conflicts.filter((c) => choose[conflictId(c)] === 'local').flatMap((c) => [c, ...(c.also ?? [])]).map((c): Change => ({ path: c.path, ...(c.local === undefined ? {} : { after: c.local }) }));
   return { merged: applyChanges(disk, [...keep, ...chosen], local), conflicts };
 }
