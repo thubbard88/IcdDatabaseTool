@@ -5,6 +5,7 @@ import { countRows, pendingChanges, pendingItems, type ChangedItem } from './cha
 import { runChecks, type CheckReport } from './checks';
 import { requiredDeliveries, type Deliveries } from './deliveries';
 import { once } from './once';
+import { joinReplaced } from './replacedSignals';
 import { projectRequirements, type SignalRequirement } from './requirements';
 import { timingPaths, untimed, type TimingPath } from './timing';
 
@@ -17,5 +18,5 @@ export const deliveriesOf = once((p: Project): Deliveries => requiredDeliveries(
 export const checksOf = once((p: Project): CheckReport => runChecks(p, deliveriesOf(p)));
 export const requirementsOf = once((p: Project): SignalRequirement[] => projectRequirements(p));
 /** What waits to be committed, as Changes shows it. */
-export const pendingOf = once((p: Project): ChangedItem[] => (pendingChanges(p).length ? eachNamed(pendingItems(p)) : []));
+export const pendingOf = once((p: Project): ChangedItem[] => (pendingChanges(p).length ? joinReplaced(eachNamed(pendingItems(p)), p.committed, p) : []));
 export const pendingCount = (p: Project): number => countRows(pendingOf(p));

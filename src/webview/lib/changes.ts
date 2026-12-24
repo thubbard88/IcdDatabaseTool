@@ -42,6 +42,10 @@ export interface ChangedItem {
   changes: Change[];
   /** What is shown of them. */
   rows: ChangedRow[];
+  /** ID of the signal that took the place of this one. Then the rows are what differs between the two: see replacedSignals.ts. */
+  replacedBy?: string;
+  /** Where the rows are of several records, what each of these has stored. */
+  stored?: ChangedRow[];
 }
 /** One value, in the words people know. */
 export interface ChangedRow {

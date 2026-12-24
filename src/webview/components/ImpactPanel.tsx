@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ChangedItem } from '../lib/changes';
 import { contentOf, impactOf, impactSummary, loadChange, marginChange, reasonOf, type ImpactRow } from '../lib/impact';
+import { joinPaths } from '../lib/replacedSignals';
 import { latestLabel } from '../lib/commits';
 import { Go } from '../lib/router';
 import { plural } from '../lib/routing';
@@ -12,7 +13,7 @@ const LABEL: Record<ImpactRow['action'], string> = { Update: 'Needs update', Unk
 
 /** Which LRUs and software a change reaches, from the committed and the working design. */
 export function ImpactPanel({ project, items, title }: { project: Project; items: ChangedItem[]; title: string }) {
-  const impact = useMemo(() => impactOf(project, items), [project, items]);
+  const impact = useMemo(() => joinPaths(impactOf(project, items), project.committed, project), [project, items]);
   const candidate = useMemo(() => contentOf(project), [project]);
   const [text, setText] = useState<string>();
   const [copied, setCopied] = useState('');

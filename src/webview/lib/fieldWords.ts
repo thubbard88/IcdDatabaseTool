@@ -237,10 +237,15 @@ const inside = (text: string) => text.split('\n').map((l) => `  ${l}`).join('\n'
 /** A label with its value, which goes below it when it takes several lines. */
 const line = (label: string, text: string) => (text.includes('\n') ? `${label}:\n${inside(text)}` : `${label}: ${text}`);
 
+/** Fields as the table has them, and then those that it does not know. */
+export function inTableOrder(table: Table | undefined, fields: string[]): string[] {
+  const at = new Map(Object.keys(table ?? {}).map((k, i) => [k, i]));
+  return fields.sort((a, b) => (at.get(a) ?? at.size) - (at.get(b) ?? at.size));
+}
+
 /** The fields of a record, each with its label and what it holds, in the order of the table. */
 export function fieldsOf(table: Table | undefined, record: Record<string, unknown>, nameOf?: NameOf): { key: string; label: string; text: string }[] {
-  const at = new Map(Object.keys(table ?? {}).map((k, i) => [k, i]));
-  return Object.keys(record).filter((k) => record[k] !== undefined).sort((a, b) => (at.get(a) ?? at.size) - (at.get(b) ?? at.size)).flatMap((k) => {
+  return inTableOrder(table, Object.keys(record).filter((k) => record[k] !== undefined)).flatMap((k) => {
     const word = wordOf(table, k);
     const v = record[k];
     // What a group is called adds nothing when its parts say it.
