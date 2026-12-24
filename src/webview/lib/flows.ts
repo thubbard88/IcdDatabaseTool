@@ -103,6 +103,9 @@ const along = ([a, b, c, d]: FlowLine['curve'], t: number): Point => {
 interface Rect { x: number; y: number; w: number; h: number }
 const meets = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
+/** Where a label is tried, along its line: near the middle first. The small steps find the room between two bars. */
+const SPOTS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88, ...Array.from({ length: 77 }, (_, i) => 0.12 + i / 100)];
+
 /** One line for each pair of devices with open flows between them, its label where it covers least. */
 export function flowLines(g: Pick<TopologyGeometry, 'cards' | 'boxes' | 'labels'>, flows: Flow[]): FlowLine[] {
   const card = new Map(g.cards.map((c) => [c.id, c]));
@@ -120,7 +123,7 @@ export function flowLines(g: Pick<TopologyGeometry, 'cards' | 'boxes' | 'labels'
   return [...pairs.values()].map((own) => {
     const { publisher: from, receiver: to } = own[0];
     const curve = curveOf(card.get(from)!, card.get(to)!);
-    const spots = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88].map((t) => {
+    const spots = SPOTS.map((t) => {
       const [x, y] = along(curve, t);
       return { x: x - FLOW_LABEL_W / 2, y: y - FLOW_LABEL_H / 2, w: FLOW_LABEL_W, h: FLOW_LABEL_H };
     });

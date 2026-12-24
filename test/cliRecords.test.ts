@@ -3,13 +3,18 @@ import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { open } from '../src/cli/project';
 import { run } from '../src/cli/run';
-import { stored } from '../src/storage/names';
+import { named, stored } from '../src/storage/names';
+import { keptDesign, withDesign } from '../src/storage/records';
 import { approve, askFor, removeApproval } from '../src/webview/lib/approvals';
 import { candidateOf, release } from '../src/webview/lib/baselines';
 import { changeId } from '../src/webview/lib/diff';
 import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
+import { revisionSum } from '../src/webview/lib/instances/edit';
+import { reviseFrom } from '../src/webview/lib/instances/revisions';
+import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { fixture, folderOf, held, link, released, scratch } from './cliFolder';
+import { copy, threeAdcs } from './instances/fixtures';
 
 /* Issues #181 and #182, step 1: `records` finds a commit or a release that is gone or changed between two states of a folder. */
 
@@ -106,6 +111,21 @@ describe.each([...readdirSync('test/fixtures/released').sort().map((v) => `relea
     }
     expect(held(before)).toEqual(files);
   });
+});
+
+it('finds that a released revision of a definition or an interface is gone or changed, also when its checksum was worked out again', async () => {
+  const { d, definition, newId } = threeAdcs();
+  const p = named(withDesign(sampleProject(), d));
+  const after = (change: (x: typeof d) => void) => { const x = copy(keptDesign(p)); change(x); return named(withDesign(p, x)); };
+  const own = d.interfaces[0].revisions[0].id;
+  expect(await between(p, p)).toMatchObject({ code: 0, findings: [] });
+  // A working revision beside it is what the workbench makes.
+  expect(await between(p, named(withDesign(p, reviseFrom(keptDesign(p), definition, '1.3', newId).design)))).toMatchObject({ code: 0, findings: [] });
+  expect(keys(await between(p, after((x) => { const r = x.definitions[0].revisions[0]; r.description = 'Other'; r.released!.checksum = revisionSum(r); })))).toEqual([`revision-changed:${definition}`]);
+  expect(keys(await between(p, after((x) => { const r = x.interfaces[0].revisions[0]; r.state = 'working'; delete r.released; })))).toEqual([`revision-changed:${own}`]);
+  const gone = await between(p, sampleProject());
+  expect(gone.code).toBe(20);
+  expect(keys(gone)).toEqual(expect.arrayContaining([`revision-removed:${definition}`, `revision-removed:${own}`]));
 });
 
 it('finds that a name in old commits got another meaning', async () => {

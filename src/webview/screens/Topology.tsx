@@ -12,11 +12,12 @@ import { beginBus } from '../lib/addBusSession';
 import { boundsWith, curveD, flowLines, flowsOf, isOpen, type Flow } from '../lib/flows';
 import { membersOf } from '../lib/instances/families';
 import { messagesAt } from '../lib/lookup';
+import { barsApart } from '../lib/barRows';
 import { boundsAround, FRAME_PAD, sideBySide } from '../lib/redundancyFrames';
 import { Go, select } from '../lib/router';
 import { busByName, busScreen, deviceById, devicesOn, list, messageById, plural, publishersOf, roleOf, subscribersOf } from '../lib/routing';
 import { shade, tint } from '../lib/shade';
-import { BAR_H, CARD_H, CARD_W, dropLabel, LABEL_H, linkLabel, pathD, topology, type BusEntry } from '../lib/topology';
+import { BAR_H, CARD_H, CARD_W, dropLabel, LABEL_H, lineD, linkLabel, topology, type BusEntry } from '../lib/topology';
 
 const LEDE = 'How the LRUs are wired. Bars are shared buses; arrows are single-transmitter links. A role set on Routing wires nothing: until wiring delivers it, it shows here as a dashed line of its own.';
 const NOTE = 'Select a device or bus to see its properties. Its name opens its page. A dashed line lists its messages below.';
@@ -71,7 +72,7 @@ export function Topology({ param, target }: ScreenProps) {
   };
   const { design } = useInstances();
   const members = useMemo(() => membersOf(design), [design]);
-  const { project: placed, frames } = useMemo(() => sideBySide(project, design), [project, design]);
+  const { project: placed, frames } = useMemo(() => barsApart(sideBySide(project, design)), [project, design]);
   // A choice in the drawing draws the page again, and changes nothing of what is worked out here.
   const g = useMemo(() => topology(placed, { buses: visible, onlyConnected }), [placed, visible, onlyConnected]);
 
@@ -210,7 +211,7 @@ export function Topology({ param, target }: ScreenProps) {
               <path
                 key={i}
                 data-bus={l.bus}
-                d={pathD(l.points)}
+                d={lineD(l)}
                 strokeWidth={l.label && lit.has(l.label) ? 5 : undefined}
                 stroke={shade(l.color)}
                 strokeLinecap={l.dashed ? undefined : 'round'}
@@ -223,23 +224,6 @@ export function Topology({ param, target }: ScreenProps) {
 
           {frames.map((f) => f.members.some((x) => g.cards.some((c) => c.id === x)) && (
             <div key={f.group} aria-hidden="true" className="topo-group" style={{ ...at(f.x, f.y), width: f.w, height: f.h, padding: `4px ${FRAME_PAD}px` }}>{f.group}</div>
-          ))}
-
-          {g.boxes.map((x) => (
-            <div
-              key={x.bus} {...pick(x.bus)} aria-label={x.bus} role="group"
-              style={{
-                ...at(x.x, x.y), width: x.w, height: BAR_H, boxSizing: 'border-box', padding: '0 16px',
-                display: 'flex', alignItems: 'center', background: tint(x.fill),
-                border: `1px ${x.kind === 'stub' ? 'dashed' : 'solid'} ${shade(x.color)}`, borderRadius: 4, fontSize: 14,
-                ...(ringed(x.bus) ? selectedRing : {}),
-              }}
-            >
-              <span>
-                <Go to={busScreen(project, x.bus)} param={x.bus} aria-current={chosen === x.bus ? 'true' : undefined} style={{ color: 'inherit', fontWeight: 700 }}>{x.bus}</Go>
-                {' · '}{x.summary}
-              </span>
-            </div>
           ))}
 
           {lines.length > 0 && (
@@ -258,6 +242,23 @@ export function Topology({ param, target }: ScreenProps) {
               ))}
             </svg>
           )}
+
+          {g.boxes.map((x) => (
+            <div
+              key={x.bus} {...pick(x.bus)} aria-label={x.bus} role="group"
+              style={{
+                ...at(x.x, x.y), width: x.w, height: BAR_H, boxSizing: 'border-box', padding: '0 16px',
+                display: 'flex', alignItems: 'center', background: tint(x.fill),
+                border: `1px ${x.kind === 'stub' ? 'dashed' : 'solid'} ${shade(x.color)}`, borderRadius: 4, fontSize: 14,
+                ...(ringed(x.bus) ? selectedRing : {}),
+              }}
+            >
+              <span>
+                <Go to={busScreen(project, x.bus)} param={x.bus} aria-current={chosen === x.bus ? 'true' : undefined} style={{ color: 'inherit', fontWeight: 700 }}>{x.bus}</Go>
+                {' · '}{x.summary}
+              </span>
+            </div>
+          ))}
 
           {g.cards.map((c) => (
             <div

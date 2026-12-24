@@ -15,7 +15,9 @@ import { ConflictError, EMPTY, UnreachableError } from '../src/storage/repositor
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { hasReal, real, servers, type Server } from './postgresServer';
-import { stored } from '../src/storage/names';
+import { named, stored } from '../src/storage/names';
+import { keptDesign, received, withDesign } from '../src/storage/records';
+import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { checked, jsonRepository, postgresRepository, toFiles } from './present';
 
 const old = stored(sampleProject());
@@ -178,6 +180,23 @@ describe.each(servers)('on %s', (_name, start) => {
     });
     await expect(r.save(old, EMPTY)).rejects.toThrow(/not known whether it was stored. Save again/);
     expect(await r.save(old, EMPTY)).toBe((await r.load())!.revision);
+  });
+
+  it('is not given a reference that leads nowhere unless somebody wants it', async () => {
+    const name = fresh();
+    await repo(name).save(stored(redundantExample()), EMPTY);
+    const posts: ToWebview[] = [];
+    let asked = 0;
+    const host = new SessionHost((at) => checked(repo((at as DatabaseLocation).project)), { post: (m) => posts.push(m), ask: async () => { asked += 1; return undefined; }, error: () => {}, show: () => {}, reopen: () => {} }, { known: 'me', need: async () => 'me' });
+    tidy.push(() => host.closed());
+    await host.start(server.at(name));
+    const { session, revision, project } = posts.find((m) => m.type === 'project')!;
+    const p = named(received(project!));
+    const lost = withDesign(p, { ...keptDesign(p), devices: keptDesign(p).devices.map((d) => (d.name === 'ADC-C' ? { ...d, interfaceRevision: 'ICD-IFC-0001-R2' } : d)) });
+    await host.receive({ type: 'save', session, version: 1, base: revision, project: lost });
+    expect(posts.at(-1)).toMatchObject({ type: 'saveFailed', message: expect.stringMatching(/lead nowhere/) });
+    expect(asked).toBe(1);
+    expect((await repo(name).load())!.revision).toBe(revision);
   });
 
   it('shows two people who save what the other did, and loses neither', async () => {

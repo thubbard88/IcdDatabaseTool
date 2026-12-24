@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { candidateOf, release } from '../src/webview/lib/baselines';
 import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
 import { changeId } from '../src/webview/lib/diff';
+import { cryptoRandom, NUMBERS, numbers } from '../src/webview/lib/newNumbers';
 import { NONE, SHEETS } from '../src/webview/lib/sheets/columns';
 import { readFile } from '../src/webview/lib/sheets/files';
 import { newImport, withFiles, withUses } from '../src/webview/lib/sheets/draft';
@@ -297,6 +298,8 @@ it('drops what was decided about rows that are read in another way', async () =>
 
 describe('a large file', () => {
   it('imports 10,000 signals in 500 messages in reasonable time', async () => {
+    // As in the product. Counting up from one number, as tests do, goes past all given before for each new one.
+    Object.assign(NUMBERS, numbers(cryptoRandom));
     const signals = ['Name,Description,Type,Unit,Minimum,Maximum,Rate'];
     const messages = ['Name,Subsystem'];
     const members = ['Message,Signal'];
