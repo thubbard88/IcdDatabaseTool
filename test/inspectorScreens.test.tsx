@@ -261,6 +261,21 @@ describe('a narrow editor', () => {
     await waitFor(() => expect(document.activeElement!.getAttribute('aria-label')).toMatch(/^FCC-A subscribes AirData_Status/));
     vi.unstubAllGlobals();
   });
+  it('closes the drawer when the keyboard goes on to the page beneath it, and not within it or to the bars', () => {
+    vi.stubGlobal('innerWidth', 600);
+    open('routing');
+    fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: /^FCC-A subscribes AirData_Status/ }));
+    const drawer = screen.getByRole('dialog', { name: 'Properties' });
+    act(() => within(drawer).getByRole('link', { name: 'Open the message' }).focus());
+    act(() => within(drawer).getByRole('button', { name: 'Close properties' }).focus());
+    act(() => screen.getByRole('button', { name: 'Details' }).focus());
+    expect(drawer.hidden).toBe(false);
+    act(() => within(drawer).getByRole('button', { name: 'Close properties' }).focus());
+    act(() => screen.getByRole('button', { name: 'Edit' }).focus());
+    expect(drawer.hidden).toBe(true);
+    expect((document.activeElement as HTMLElement).textContent).toBe('Edit');
+    vi.unstubAllGlobals();
+  });
 });
 
 describe('a device or bus in an address', () => {
