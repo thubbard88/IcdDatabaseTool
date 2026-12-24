@@ -7,6 +7,9 @@ import { instanceIds, keepRemoved } from '../lib/usedIds';
 import { useProject } from './store';
 import type { Project } from './types';
 
+/** The project as an edit of its records leaves it, also one that is only tried. */
+export const projectWith = (p: Project, d: InstanceDesign): Project => settled(keepRemoved(p, withDesign(p, d)));
+
 /**
  * One edit of the records of a project. With a problem the project stays the same object, as when nothing changed. A
  * project that was changed past its records is not edited further, since the edit would lose that change.
@@ -19,7 +22,7 @@ export function editRecords(p: Project, edit: (d: InstanceDesign, newId: NewId) 
   }
   const result = edit(design, instanceIds(p));
   if (result.problems.length || result.design === design) return { project: p, result };
-  const project = settled(keepRemoved(p, withDesign(p, result.design)));
+  const project = projectWith(p, result.design);
   return { project, result: { ...result, design: designOfStored(kept(project)) } };
 }
 
@@ -27,7 +30,7 @@ export function editRecords(p: Project, edit: (d: InstanceDesign, newId: NewId) 
 export function useInstances(): InstanceView {
   const { project, current, take } = useProject();
   return useMemo(() => ({
-    design: designOfStored(keptToShow(project)),
+    design: designOfStored(keptToShow(project)), project,
     run: (edit) => {
       const { project: next, result } = editRecords(current(), edit);
       let why = 'The edit was not taken, so nothing was changed.';

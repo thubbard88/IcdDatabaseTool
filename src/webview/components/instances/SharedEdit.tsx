@@ -1,19 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { InstanceFinding } from '../../lib/instances/findings';
 import { sharedPreview, trialIds } from '../../lib/instances/sharedEdit';
 import { reachOf } from '../../lib/instances/preview';
 import type { Edited, InstanceDesign, NewId, Note } from '../../lib/instances/types';
 import { definitionRevision, deviceName, interfaceRevision } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { list, plural } from '../../lib/routing';
+import { useOutcome } from '../../model/analysis';
+import { projectWith } from '../../model/instances';
+import { Findings } from './Findings';
 import { Problems } from './Revisions';
 import './instances.css';
 
-/** More rows than this scroll within the preview, so that Apply stays in reach. */
-const FINDINGS_SHOWN = 20;
-
-/** How much a change of shared revisions reaches: each transmission with the load of its bus, and what comes or goes with it. */
-export function SharedReach({ before, after, revisionIds, notes = [] }: { before: InstanceDesign; after: InstanceDesign; revisionIds: string[]; notes?: Note[] }) {
+/** How much a change of shared revisions reaches: each transmission with the load of its bus, and what comes or goes with it, where the screen does not say that itself. */
+export function SharedReach({ before, after, revisionIds, notes = [], outcome }: { before: InstanceDesign; after: InstanceDesign; revisionIds: string[]; notes?: Note[]; outcome?: ReturnType<typeof useOutcome> }) {
   const p = useMemo(() => sharedPreview(before, after, revisionIds), [before, after, revisionIds]);
   const busName = (id: string) => after.buses.find((b) => b.id === id)?.name ?? id;
   return (
@@ -37,9 +36,7 @@ export function SharedReach({ before, after, revisionIds, notes = [] }: { before
           </table>
         </div>
       )}
-      {p.clashes.length > 0 && <div><h4 className="error">Used twice on one bus</h4><ul className="edit-list">{p.clashes.slice(0, FINDINGS_SHOWN).map((x) => <li key={x}>{x}</li>)}</ul></div>}
-      <Findings title="New findings" tone="warn" of={p.comes} />
-      <Findings title="Findings that go" of={p.goes} />
+      {outcome && <Findings of={outcome} />}
       {notes.length > 0 && <div><h4>To settle afterwards</h4><ul className="edit-list">{notes.map((x) => <li key={x.record + x.text}>{x.text}</li>)}</ul></div>}
       <p className="muted">Wiring, values set on one LRU, and who listens to whom stay as they are.</p>
     </>
@@ -66,6 +63,7 @@ export function SharedEdit({ view, revisionId, edit, onApplied, onCancel }: {
 }) {
   const d = view.design;
   const tried = useMemo(() => edit(d, trialIds()), [d, edit]);
+  const outcome = useOutcome(view.project, useMemo(() => projectWith(view.project, tried.design), [view.project, tried]));
   const ids = useMemo(() => [revisionId], [revisionId]);
   const [failed, setFailed] = useState<string[]>([]);
   const head = useRef<HTMLHeadingElement>(null);
@@ -76,24 +74,12 @@ export function SharedEdit({ view, revisionId, edit, onApplied, onCancel }: {
     <section className="callout stack shared-edit" aria-label="Preview of the change" onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}>
       <h3 ref={head} tabIndex={-1}>Change {r?.name} {r?.label} ({r?.state})</h3>
       <Problems title="This cannot be done" problems={tried.problems} />
-      {can && <SharedReach before={d} after={tried.design} revisionIds={ids} notes={tried.notes} />}
+      {can && <SharedReach before={d} after={tried.design} revisionIds={ids} notes={tried.notes} outcome={outcome} />}
       <Problems title="Nothing was changed" problems={failed} />
       <div className="row">
-        {can && <button type="button" className="btn primary" onClick={() => { const done = view.run(edit); setFailed(done.problems); if (!done.problems.length) onApplied(done); }}>{changeAll(tried.design, ids)}</button>}
+        {can && <button type="button" className="btn primary" disabled={outcome.state === 'pending'} onClick={() => { const done = view.run(edit); setFailed(done.problems); if (!done.problems.length) onApplied(done); }}>{changeAll(tried.design, ids)}</button>}
         <button type="button" className="btn" onClick={onCancel}>{can ? 'Back' : 'Close'}</button>
       </div>
     </section>
-  );
-}
-
-function Findings({ title, tone, of }: { title: string; tone?: 'warn'; of: InstanceFinding[] }) {
-  return of.length > 0 && (
-    <div>
-      <h4 className={tone}>{title}</h4>
-      <ul className="edit-list">
-        {of.slice(0, FINDINGS_SHOWN).map((f, i) => <li key={i}>{f.level}: {f.text}</li>)}
-        {of.length > FINDINGS_SHOWN && <li className="muted">And {of.length - FINDINGS_SHOWN} more.</li>}
-      </ul>
-    </div>
   );
 }

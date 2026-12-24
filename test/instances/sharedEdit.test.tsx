@@ -21,7 +21,7 @@ let steps: InstanceDesign[] = [];
 function Host({ d, messageId }: { d: InstanceDesign; messageId?: string }) {
   const local = useLocalView(d);
   // Each run is one step that Undo takes back.
-  view = { design: local.design, run: (edit) => { const x = local.run(edit); if (!x.problems.length) steps.push(x.design); return x; } };
+  view = { ...local, run: (edit) => { const x = local.run(edit); if (!x.problems.length) steps.push(x.design); return x; } };
   return <DefinitionPage view={view} definition={view.design.definitions[0]} messageId={messageId} />;
 }
 const open = (d: InstanceDesign, messageId?: string) => { steps = []; return render(<ProjectProvider initial={sampleProject()}><Host d={d} messageId={messageId} /></ProjectProvider>); };
@@ -60,6 +60,16 @@ describe('an edit for all', () => {
     expect(steps).toHaveLength(1);
     expect(asProject(view.design).realizations.map((r) => r.frames[0].rateHz)).toEqual([100, 100, 100]);
     for (const k of ['devices', 'subscriptions', 'messages', 'realizations', 'buses'] as const) expect(view.design[k]).toEqual(s.d[k]);
+  });
+  it('says which findings come and which go, of all that Checks shows', () => {
+    open(working().d);
+    const preview = (rate: string) => { press('Edit for all 3'); type('Rate (Hz)', rate); press('Preview the change'); };
+    const under = (heading: string) => screen.getByRole('heading', { name: heading }).parentElement!.textContent;
+    preview('3000');
+    expect(under('Open after this')).toMatch(/CAN-A: Load is .* over the 50% limit/);
+    press('Change all 3');
+    preview('50');
+    expect(under('Settled by this')).toMatch(/CAN-A: Load is .* over the 50% limit/);
   });
   it('keeps an ID that one LRU has set', () => {
     withOwn();

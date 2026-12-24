@@ -9,6 +9,7 @@ import { toMessages } from './instances/form';
 import { makeHardware, makeInterface, setHardware } from './instances/fromExisting';
 import { pinInterface } from './instances/installations';
 import { removeRevision } from './instances/revisions';
+import { nameSources } from './instances/subscriptions';
 import type { Edited, InstalledDevice, InstalledPort, InstanceDesign, InterfaceRevision, NewId, Note, PublishedMessage, Setting, Subscription, Transmission } from './instances/types';
 import { definitionRevision, deviceName, deviceOf, effectiveFrame, fieldsOf, interfaceRevision, messageLabel, messageOf, SETTINGS } from './instances/values';
 import { portFits } from './protocols';
@@ -356,11 +357,20 @@ const followReaders = (d: InstanceDesign, moved: Map<string, string>): Edited =>
   }
 });
 
-/** What the calculations read, without what this is to change: the hardware, and the names of these messages. */
+/** An LRU that reads several messages which become one keeps its variable for each of them, as when it is given another source. */
+const keepVariables = (d: InstanceDesign, merging: string[]): Edited => edit(d, (next) => {
+  for (const device of next.devices) {
+    const read = next.subscriptions.filter((s) => s.device === device.id && merging.includes(s.messageId));
+    if (read.length > 1) nameSources(next, device.id, read[0].messageId);
+  }
+});
+
+/** What the calculations read, without what this is to change: the hardware, the names of these messages, and which source a variable is for. */
 const read = (d: InstanceDesign, ids: Set<string>) => {
   const { deviceTypes: _types, ...rest } = toMessages(d);
   return canonical({
     ...rest,
+    mappings: unique(d.mappings.map(({ subscriptionId: _source, ...m }) => canonical(m))).sort(),
     devices: rest.devices.map(({ typeId: _type, ...y }) => ({ ...y, ports: y.ports.map(({ portId: _port, ...p }) => p) })),
     messages: rest.messages.map((m) => (ids.has(m.id) ? { ...m, name: '' } : m)),
     realizations: rest.realizations.map((r) => (ids.has(r.messageId) ? { ...r, frames: r.frames.map((f) => (f.code ? { ...f, code: { ...f.code, name: '' } } : f)) } : r)),
@@ -424,6 +434,8 @@ export function planOf(start: InstanceDesign, x: CombineDraft, newId: NewId): Pl
     }));
     if (comparison.problems.length) continue;
     const was = d;
+    const into = messageOf(d, slot.into.id)!.definition;
+    run(4, keepVariables(d, d.messages.filter((m) => m.definition === into || what.messages.includes(m.id)).map((m) => m.id)));
     if (!run(4, consolidate(d, what, newId))) continue;
     for (const m of messages) { moved.set(m.definition, messageOf(d, slot.into.id)!.definition); changed.add(m.id); }
     for (const n of comparison.names) {

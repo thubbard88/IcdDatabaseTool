@@ -1,3 +1,4 @@
+import type { Project } from '../../model/types';
 import type { Edited, InstanceDesign, NewId } from './types';
 
 /**
@@ -7,6 +8,8 @@ import type { Edited, InstanceDesign, NewId } from './types';
  */
 export interface InstanceView {
   design: InstanceDesign;
+  /** The project that the design is of. */
+  project: Project;
   /** Carries out one edit, as one step that Undo takes back. With a problem nothing is changed, and the problems are for the person to read. */
   run(edit: (d: InstanceDesign, newId: NewId) => Edited): Edited;
 }

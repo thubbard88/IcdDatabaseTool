@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
-import type { InstanceFinding } from '../../lib/instances/findings';
 import type { InstanceDesign, Note } from '../../lib/instances/types';
 import { changesTogether, type Choice, type Picks, type Upgraded } from '../../lib/instances/upgrade';
 import { deviceName } from '../../lib/instances/values';
 import { list, plural } from '../../lib/routing';
-import { Level } from '../ui';
+import type { useOutcome } from '../../model/analysis';
+import { Findings } from './Findings';
 import { Problems } from './Revisions';
 import '../guided/guided.css';
 import './installation.css';
@@ -58,9 +58,10 @@ export function ReviewParts({ parts, picks, onPicks }: { parts: Part[]; picks: P
 }
 
 /** What is open and settled afterwards, and the way to apply it, which stays in sight while the review is longer than the window. */
-export function ReviewEnd({ trial, failed, stays, apply, onApply, onCancel }: {
+export function ReviewEnd({ trial, outcome, failed, stays, apply, onApply, onCancel }: {
   /** Nothing when no LRU is ticked. */
-  trial?: { comes: InstanceFinding[]; goes: InstanceFinding[]; problems: string[] };
+  trial?: { problems: string[] };
+  outcome: ReturnType<typeof useOutcome>;
   /** Why it was refused when it was applied. */
   failed: string[];
   /** Says what the edit leaves alone. */
@@ -71,22 +72,19 @@ export function ReviewEnd({ trial, failed, stays, apply, onApply, onCancel }: {
   onCancel: () => void;
 }) {
   const fits = trial && !trial.problems.length;
-  const errors = fits ? trial.comes.filter((f) => f.level === 'Error').length : 0;
+  const errors = fits ? outcome.outcome?.comes.filter((f) => f.level === 'Error').length ?? 0 : 0;
+  const waits = fits && outcome.state === 'pending';
   return (
     <>
       {fits && (
         <>
-          <div className="inst-open">
-            <h4>Open after this</h4>
-            {trial.comes.length === 0 ? <p>No new findings.</p> : <ul className="edit-list">{trial.comes.map((f, i) => <li key={i}><Level level={f.level === 'Information' ? 'Info' : f.level} /> {f.text}</li>)}</ul>}
-          </div>
-          {trial.goes.length > 0 && <div className="inst-open"><h4>Settled by this</h4><ul className="edit-list">{trial.goes.map((f, i) => <li key={i}>{f.text}</li>)}</ul></div>}
+          <Findings of={outcome} />
           <p className="muted">{stays} LRUs that are not ticked stay as they are.</p>
         </>
       )}
       <Problems title="This cannot be done" problems={failed.length ? failed : trial?.problems ?? []} />
       <div className="as-bar">
-        <button type="button" className="btn primary" disabled={!fits} onClick={onApply}>{apply}</button>
+        <button type="button" className="btn primary" disabled={!fits || waits} onClick={onApply}>{apply}</button>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         {errors > 0 && <span className="error">{plural(errors, 'error')} open after this</span>}
       </div>

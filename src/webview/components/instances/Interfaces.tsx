@@ -93,7 +93,7 @@ function OneInterface({ view, owner, revision, onRevision, onGone }: { view: Ins
       <Revisions
         view={view} owner={owner} selected={r.id} onSelect={select} onEdit={(id) => { select(id); setDoing({ what: 'edit', id }); }} onGone={onGone}
         uses={(x) => <Lrus design={design} revisions={[x.id]} />}
-        actions={(x) => others(x.id) > 0 && <button type="button" className="btn" aria-label={`Upgrade LRUs to ${x.label}`} onClick={() => { select(x.id); setDoing({ what: 'upgrade', id: x.id }); }}>Move LRUs to it</button>}
+        actions={(x) => others(x.id) > 0 && <button type="button" className="btn" aria-label={`Move LRUs to it: ${x.label}`} onClick={() => { select(x.id); setDoing({ what: 'upgrade', id: x.id }); }}>Move LRUs to it</button>}
         releaseWith={releaseTogether} problemsOf={releaseTogetherProblems}
         releaseNote={(x) => {
           const along = workingDefinitions(design, x.id).map((id) => { const m = definitionRevision(design, id)!; return `${m.name} ${m.label}`; });

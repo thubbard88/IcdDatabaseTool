@@ -218,6 +218,17 @@ describe('moving an LRU without an interface', () => {
     for (const name of ['ADC-L', 'ICD-MSG-9009']) expect(within(review.getByRole('region', { name })).getByRole('combobox').textContent).toContain('Slow');
     expect(within(review.getByRole('region', { name: 'ADC-C and ADC-R' })).queryByRole('combobox')).toBeNull();
   });
+  it('tells of all that Checks finds before it is made', () => {
+    const s = withoutInterface(true);
+    const { d } = revised(s, (c) => { c.encodings[0].frames[0].rateHz = 3000; return c; });
+    open(projectOf(d));
+    go('messages', undefined, { definition: d.definitions[0].id });
+    press('Move to another revision');
+    const review = within(screen.getByRole('region', { name: 'Move to another revision of AirData_Status' }));
+    expect(review.queryByText('No new findings.')).toBeNull();
+    expect(review.getByText(/CAN-B: Load is .* over the 50% limit/)).toBeTruthy();
+    expect(review.getByText(/errors open after this/)).toBeTruthy();
+  });
   it('is not offered where an interface says which revision it is', () => {
     const s = threeAdcs();
     const { d, to } = revised(s);

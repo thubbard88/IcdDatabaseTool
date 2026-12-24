@@ -6,6 +6,7 @@ import { runChecks } from '../../src/webview/lib/checks';
 import { barred, connectionsOf, joinsFor, pathsTo } from '../../src/webview/lib/connections';
 import { deviceMessages } from '../../src/webview/lib/coverage';
 import { requiredDeliveries } from '../../src/webview/lib/deliveries';
+import { outcomeOf } from '../../src/webview/lib/guided/review';
 import { healthOf } from '../../src/webview/lib/health';
 import { evaluateRoute, previewConnection } from '../../src/webview/lib/interfaces';
 import { newCombination, planOf, withPairs, withPorts as withPortsOf } from '../../src/webview/lib/combine';
@@ -18,11 +19,12 @@ import { stepFor } from '../../src/webview/lib/instances/roles';
 import { bindPaths, changeSource, subscribe } from '../../src/webview/lib/instances/subscriptions';
 import type { Edited, InstanceDesign, InterfaceInput, NewId } from '../../src/webview/lib/instances/types';
 import { deviceOf } from '../../src/webview/lib/instances/values';
-import { findingsBetween, upgradeWith } from '../../src/webview/lib/instances/upgrade';
+import { upgradeWith } from '../../src/webview/lib/instances/upgrade';
 import { lookUp, newInstall, readersIn, sourcesFor as choicesFor } from '../../src/webview/lib/installLru';
 import { carrierBuses } from '../../src/webview/lib/routing';
+import { checksOf } from '../../src/webview/lib/shared';
 import { timingPaths } from '../../src/webview/lib/timing';
-import { editRecords } from '../../src/webview/model/instances';
+import { editRecords, projectWith } from '../../src/webview/model/instances';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
 import type { Project } from '../../src/webview/model/types';
 import { dice, done, giver } from './fixtures';
@@ -201,8 +203,9 @@ describe('choosing a source', () => {
     const next = design(q).interfaces.flatMap((x) => x.revisions).find((r) => r.name === 'FCC-700 air data' && r.label === '1.1')!;
     const moved = made(q, (d, n) => editInterface(d, next.id, (c) => ({ ...c, inputs: c.inputs.map((i, k) => (k ? i : { ...i, ports: ['CAN2'] })) }), n));
     const d = design(moved);
-    const { comes } = findingsBetween(d, upgradeWith(d, [idOf(p, 'FCC-1')], next.id, {}, () => { throw new Error('Nothing new.'); }).design);
-    expect(comes.map((f) => f.text)).toContain('FCC-1 takes ADC-L.AirData_Status for Air data 1 at CAN2 only, and it would arrive at CAN1, on CAN-A. Wire CAN2 of FCC-1 to CAN-A.');
+    const after = projectWith(moved, upgradeWith(d, [idOf(p, 'FCC-1')], next.id, {}, () => { throw new Error('Nothing new.'); }).design);
+    const { comes } = outcomeOf(checksOf(moved), checksOf(after));
+    expect(comes.map((f) => f.text)).toContain('FCC-1 takes it for Air data 1 at CAN2 only, and it would arrive at CAN1, on CAN-A. Wire CAN2 of FCC-1 to CAN-A.');
   });
 });
 
@@ -255,7 +258,7 @@ describe('random projects', () => {
 });
 
 describe('the page of the LRU', () => {
-  const page = (p: Project) => render(<Installation view={{ design: design(p), run: () => { throw new Error('Nothing is changed here.'); } }} project={p} device={idOf(p, 'FCC-1')} />);
+  const page = (p: Project) => render(<Installation view={{ design: design(p), project: p, run: () => { throw new Error('Nothing is changed here.'); } }} project={p} device={idOf(p, 'FCC-1')} />);
   const row = () => within(screen.getByRole('table', { name: 'Needs' })).getByRole('row', { name: /Air data 2/ });
   it('says Not delivered under Needs, and Delivered after the wiring', () => {
     const { unmount } = page(reading());

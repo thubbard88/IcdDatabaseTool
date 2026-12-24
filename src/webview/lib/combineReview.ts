@@ -31,6 +31,8 @@ export interface CombineReview extends Effect<StepId> {
   candidate: Project;
   blocking: { step: StepId; problem: Problem }[];
   plan: Plan;
+  /** Everything is delivered as before, and as fast. */
+  same: boolean;
   /** Transmissions of theirs, which all stay. */
   transmissions: number;
   routes: RouteChange[];
@@ -55,7 +57,7 @@ export function reviewCombination(p: Project, x: CombineDraft): CombineReview {
   const moved = routes.filter((r) => r.lost.length || r.gained.length);
   const problems = (Object.entries(plan.problems) as unknown as [string, Problem[]][]).flatMap(([step, all]) => all.map((problem) => ({ step: Number(step) as StepId, problem })));
   return {
-    ...effect, candidate, plan, transmissions: sent.length, routes, delays,
+    ...effect, candidate, plan, same: !moved.length && !delays.length, transmissions: sent.length, routes, delays,
     blocking: [
       ...problems,
       ...(result?.problems ?? []).map((text) => ({ step: 1 as const, problem: { text } })),

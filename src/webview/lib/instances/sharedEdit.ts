@@ -7,7 +7,7 @@ import { draftOf as settingsOf, editFrame } from '../frameSettings';
 import { isPositive } from '../inputFaults';
 import { addressChange, addressProblem, addressWords, valueOf } from '../protocols';
 import { toMessages } from './form';
-import { previewOf, reachOf, type Preview } from './preview';
+import { reachOf, type Reach } from './preview';
 import { editDefinition } from './revisions';
 import type { DefinitionContent, DefinitionRevision, Edited, InstanceDesign, NewId, Setting, Transmission } from './types';
 import { effective, messageLabel, messageOf, setHere, sharedFrame, type SettingValues } from './values';
@@ -35,10 +35,8 @@ export interface TransmissionRow {
   receivers: string[];
   load: { before: string; after: string };
 }
-export interface SharedPreview extends Preview {
+export interface SharedPreview extends Reach {
   rows: TransmissionRow[];
-  /** Frame IDs that are then used twice on a bus and were not before. */
-  clashes: string[];
 }
 
 const loadsOf = (p: Project) => {
@@ -72,11 +70,8 @@ export function sharedPreview(before: InstanceDesign, after: InstanceDesign, rev
   const [mine, reached] = [new Set(reach.flatMap((x) => x.transmissions)), new Set(reach.flatMap((x) => x.subscriptions))];
   const [p, q] = [asProject(before), asProject(after)];
   const [was, is] = [loadsOf(p), loadsOf(q)];
-  const had = clashesOf(before, p, mine);
   return {
-    ...previewOf(before, after, revisionIds[0]),
     installations: [...new Set(reach.flatMap((x) => x.installations))], transmissions: [...mine], subscriptions: [...reached],
-    clashes: [...clashesOf(after, q, mine)].flatMap(([id, text]) => (had.get(id) === text ? [] : [text])),
     rows: after.realizations.filter((r) => mine.has(r.id)).map((r) => ({
       id: r.id, publisher: messageOf(after, r.messageId)?.publisher, bus: r.bus,
       receivers: after.subscriptions.filter((s) => s.messageId === r.messageId && reached.has(s.id)).map((s) => s.device),

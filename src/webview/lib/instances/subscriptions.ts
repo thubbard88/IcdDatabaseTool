@@ -41,7 +41,7 @@ const sourceName = (d: InstanceDesign, messageId: string) => { const m = message
  * was for. Otherwise it would go to the new one when the old one ends. One that several messages share is kept for each.
  * What the device publishes itself keeps its variable, which is for no source. Gives those that were written down.
  */
-function nameSources(next: InstanceDesign, device: string, messageId: string): SourceMapping[] {
+export function nameSources(next: InstanceDesign, device: string, messageId: string): SourceMapping[] {
   const written: SourceMapping[] = [];
   const definitionOf = (id: string) => { const m = messageOf(next, id)!; return next.definitions.find((x) => x.revisions.some((r) => r.id === m.definition))!.id; };
   const coming = signalsOf(next, messageId);
