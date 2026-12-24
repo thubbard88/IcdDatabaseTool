@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
-import { deviceMessages } from '../lib/coverage';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
 import { useForgetOther } from '../lib/review';
 import { Go, navigate, type Target } from '../lib/router';
@@ -10,15 +9,13 @@ import { marginText, outcomeTone } from '../lib/timing';
 import { FieldInspector } from '../components/frame/FieldInspector';
 import { FrameHeader, FrameView } from '../components/frame/FrameView';
 import { FrameAddress } from '../components/FrameAddress';
+import { SoftwareTrace } from '../components/SoftwareTrace';
 import { StudioTabs } from '../components/StudioTabs';
 import { pendingItems } from '../lib/changes';
 import { frameLabel, frameSignals, rateNote, realizationTitle } from '../lib/frames';
 import { useProject } from '../model/store';
 import type { Message, Project, Signal } from '../model/types';
 import './messages/messages.css';
-
-/** Device whose software mapping is shown under Traceability, as in the design. */
-const MAPPING_DEVICE = 'FCC-A';
 
 const SIGNALS_NOTE =
   "Signals are global definitions with unique names, shared by every message and bus that carries them. A signal's specification is fixed: changing its range, resolution, rate, latency or bandwidth creates a new signal with a new ID.";
@@ -544,9 +541,6 @@ function PubSub({ message }: { message: Message }) {
 }
 
 function Traceability({ message }: { message: Message }) {
-  const { project: p } = useProject();
-  const dm = deviceMessages(p, MAPPING_DEVICE).find((m) => m.message.id === message.id);
-  const unmapped = dm ? dm.signals.length - dm.mapped : 0;
   return (
     <section className="panel">
       <h2 style={{ marginBottom: 12 }}>Traceability</h2>
@@ -559,27 +553,7 @@ function Traceability({ message }: { message: Message }) {
           </div>
         ))}
       </div>
-      {dm && (
-        <>
-          <div className="msg-label">Software mapping · {MAPPING_DEVICE}</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
-            {dm.signals
-              .filter((s) => s.mapping)
-              .map(({ signal, mapping }) => (
-                <div key={signal.id}>
-                  <div>{signal.name}</div>
-                  <div className="mono secondary">
-                    {mapping!.variable} · {mapping!.requirement}
-                  </div>
-                </div>
-              ))}
-            {unmapped > 0 && <div className="warn">{plural(unmapped, 'signal')} not yet mapped</div>}
-            <div>
-              <Go to="software" param={MAPPING_DEVICE}>Open {MAPPING_DEVICE} software mapping</Go>
-            </div>
-          </div>
-        </>
-      )}
+      <SoftwareTrace message={message} />
     </section>
   );
 }
