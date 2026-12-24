@@ -22,7 +22,7 @@ async function mount() {
   vi.resetModules();
   const { ProjectProvider, useProject } = await import('../src/webview/model/store');
   function Probe() {
-    const { project, source, update, save, cancel, undo, dirty, notice, failed, conflicts, resolve } = useProject();
+    const { project, source, update, save, discard, undo, dirty, notice, failed, conflicts, resolve } = useProject();
     return (
       <div>
         <p data-testid="label">{project.baselineLabel}</p>
@@ -37,7 +37,7 @@ async function mount() {
         <button onClick={() => update((p) => ({ ...p, baselineLabel: p.baselineLabel + '!' }))}>edit</button>
         <button onClick={() => update((p) => ({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, latencyMs: NaN })) }))}>bad number</button>
         <button onClick={save}>save</button>
-        <button onClick={cancel}>cancel</button>
+        <button onClick={discard}>discard</button>
         <button onClick={undo}>undo</button>
       </div>
     );
@@ -102,7 +102,7 @@ describe('store inside the extension', () => {
     expect(saves()).toHaveLength(1);
   });
 
-  it('undoes one edit at a time and cancels back to what was saved', async () => {
+  it('undoes one edit at a time and discards back to what was saved', async () => {
     await mount();
     fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: 'x' }, folder: '/data/icd' });
     click('edit');
@@ -117,7 +117,7 @@ describe('store inside the extension', () => {
     confirm();
     click('edit');
     click('edit');
-    click('cancel');
+    click('discard');
     expect(label()).toBe('x!');
     expect(saves()).toHaveLength(1);
   });
@@ -134,7 +134,7 @@ describe('store inside the extension', () => {
     expect(screen.getByTestId('source').textContent).toBe('/data/icd true');
   });
 
-  it('tells the host about unsaved edits, and that they are gone after Save or Cancel', async () => {
+  it('tells the host about unsaved edits, and that they are gone after Save or Discard changes', async () => {
     await mount();
     fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: 'x' }, folder: '/data/icd' });
     const drafts = () => posted.filter((m) => m.type === 'draft');
@@ -149,7 +149,7 @@ describe('store inside the extension', () => {
     expect(last()).not.toHaveProperty('project');
     click('edit');
     act(() => { vi.advanceTimersByTime(1000); });
-    click('cancel');
+    click('discard');
     act(() => { vi.advanceTimersByTime(1000); });
     expect(last()).not.toHaveProperty('project');
   });
@@ -161,18 +161,18 @@ describe('store inside the extension', () => {
     expect(label()).toBe('x, edited before closing');
     expect(screen.getByTestId('dirty').textContent).toBe('true');
     expect(saves()).toEqual([]);
-    click('cancel');
+    click('discard');
     expect(label()).toBe('x');
   });
 
-  it('keeps unsaved edits when the files change on disk, and Cancel loads the new files', async () => {
+  it('keeps unsaved edits when the files change on disk, and Discard changes loads the new files', async () => {
     await mount();
     fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: 'x' }, folder: '/data/icd' });
     click('edit');
     fromHost({ type: 'project', reason: 'external', project: { ...sampleProject(), baselineLabel: 'disk' }, folder: '/data/icd' });
     expect(label()).toBe('x!');
     expect(screen.getByTestId('blocked').textContent).toBe('baselineLabel: x / x! / disk');
-    click('cancel');
+    click('discard');
     expect(label()).toBe('disk');
     expect(screen.getByTestId('blocked').textContent).toBe('');
   });
@@ -250,7 +250,7 @@ describe('store inside the extension', () => {
 
     fromHost({ type: 'project', revision: 'empty', session: 2 });
     click('edit');
-    click('cancel');
+    click('discard');
     post({ type: 'savedAs', session: 2, version: 1, revision: 'r1', project: stored, folder: '/new' });
     expect([dirty(), label()]).toEqual(['false', stored.baselineLabel]);
   });

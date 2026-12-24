@@ -93,7 +93,7 @@ These are three separate steps.
 
 | Step | Where | What it does |
 |---|---|---|
-| **Save** | The bar under the header | Writes your edits to the files. Until then they are only on screen: **Undo** steps back one edit, and **Cancel** drops them all |
+| **Save** | The bar under the header | Writes your edits to the files. Until then they are only on screen: **Undo** steps back one edit, and **Discard changes** drops them all, after asking. The bar also shows the project, where Save writes, and any conflict or problem with the storage; **Details** has the rest |
 | **Commit** | The Changes screen | Records what changed, who changed it and why, as a revision such as r119 **inside the data files**. Baselines are made from committed changes only. It is an edit like any other, so save it |
 | `git commit` | Git, outside the workbench | Records a version of the files themselves, for sharing and backup |
 

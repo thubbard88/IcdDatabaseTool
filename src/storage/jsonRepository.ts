@@ -284,7 +284,7 @@ export class JsonRepository implements ProjectRepository {
     });
   }
 
-  watch(onChange: (stored: Stored) => void, onError: (error: Error) => void): { dispose(): void } {
+  watch(onChange: (stored: Stored) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void): { dispose(): void } {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     const check = async () => {
@@ -292,7 +292,8 @@ export class JsonRepository implements ProjectRepository {
         await this.queue;
         const { files, warning } = await this.settled();
         const revision = revisionOf(files);
-        if (stopped || revision === this.known) return;
+        if (stopped) return;
+        if (revision === this.known) return onFine?.(true);
         if (!files) throw new Error('The data files are gone from the folder. What is on screen has been kept.');
         const project = fromFiles(files);
         this.known = revision;

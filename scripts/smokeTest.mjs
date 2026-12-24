@@ -74,7 +74,7 @@ try {
   const click = (css, t) => until(`click ${t}`, () => ui(`return click(${JSON.stringify(css)}, ${JSON.stringify(t)})`));
   const shot = async (name) => { await wait(300); const { result } = await win.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(out, name + '.png'), Buffer.from(result.data, 'base64')); };
   await has('No unsaved changes');
-  if (await ui(`return d.body.textContent.includes('No data folder, not saved')`)) throw new Error('Did not open the data folder');
+  if (await ui(`return d.body.textContent.includes('No folder selected')`)) throw new Error('Did not open the data folder');
   done('opens the data folder');
   // Fails when a font is missing from the package or the content security policy stops the style sheet or a font.
   for (const font of ['14px Inter', '600 14px Inter', "12px 'JetBrains Mono'", '16px KaTeX_Main', 'italic 16px KaTeX_Math']) {
@@ -104,6 +104,18 @@ try {
   await click('button', 'Undo');
   await has('No unsaved changes');
   done('New device creates a device, and Undo takes it back');
+  await click('button', 'New device');
+  await until('the device form', () => ui(`return type('Name', 'SMOKE-2')`));
+  await click('button', 'Create device');
+  await click('button', 'Discard changes');
+  await until('Keep editing has the focus', () => ui(`return d.activeElement.textContent === 'Keep editing'`));
+  await shot('0-discard');
+  await click('button', 'Keep editing');
+  await has('Unsaved changes · 1 edit');
+  await click('button', 'Discard changes');
+  await click('button', 'Discard 1 unsaved edit');
+  await has('No unsaved changes');
+  done('Discard changes asks first, and then drops the edit');
   await click('button', 'ADC-1');
   await click('button', 'Rename ADC-1');
   await until('the rename form', () => ui(`return type('New name for ADC-1', 'ADC-X')`));

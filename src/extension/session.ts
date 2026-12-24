@@ -1,6 +1,6 @@
 import { copyProject, type Copied } from '../storage/copyProject';
 import type { ToHost, ToWebview } from '../storage/messages';
-import { labelOf, sameLocation, type Location } from '../storage/location';
+import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
 import { stored as inStoredForm } from '../storage/names';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
 import { historyProblems } from '../webview/lib/commits';
@@ -50,6 +50,8 @@ interface Session {
   /** Projects by revision, so unsaved edits can be put back on the version they were made on. */
   versions: Map<string, Project | undefined>;
   watching?: { dispose(): void };
+  /** What is wrong with the storage, as last told to the webview. */
+  trouble?: { offline: boolean; message: string };
   /** What was last said about its commit history, so that it is not repeated on every reload. */
   warned?: string;
 }
@@ -106,9 +108,21 @@ export class SessionHost {
     return { id: this.nextId++, at, label: at && labelOf(at), repository, revision: EMPTY, versions: new Map() };
   }
 
+  private kept(s: Session) {
+    return s.at ? { name: nameOf(s.at), kind: s.at.kind } : {};
+  }
+
+  /** Tells the webview that the storage cannot be used at the moment, or without an error that it can again. */
+  private tell(s: Session, e?: Error) {
+    const trouble = e && { offline: e instanceof UnreachableError, message: e.message };
+    if (trouble?.message === s.trouble?.message) return;
+    s.trouble = trouble;
+    if (this.active === s) this.ui.post({ type: 'storage', session: s.id, trouble });
+  }
+
   private announce(s: Session, stored: Stored | undefined, reason: 'load' | 'external') {
     this.ui.show(stored?.project);
-    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, user: this.names.known });
+    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known });
     if (stored?.warning) this.ui.error(stored.warning);
     const doubt = stored ? historyProblems(stored.project).map((x) => x.text).join(' ') : '';
     if (doubt && doubt !== s.warned) this.ui.error(`The commit history and the committed design do not agree. ${doubt} Nothing has been changed. Checks lists this too.`);
@@ -124,6 +138,7 @@ export class SessionHost {
   }
 
   private takeIn(s: Session, stored: Stored) {
+    this.tell(s);
     if (s.versions.size === 0) return this.present(s, stored);
     this.remember(s, stored.revision, stored.project);
     this.announce(s, stored, 'external');
@@ -139,7 +154,10 @@ export class SessionHost {
         if (this.active !== s) return;
         const what = e instanceof UnreachableError ? 'Changes by others cannot be seen at the moment; the last version read is still shown.' : 'The stored data changed but was not loaded; the last good version is still shown.';
         this.ui.error(`${what} ${e.message}`);
+        if (s.versions.size) this.tell(s, e);
       },
+      // An answer ends that it could not be reached. That it could not be used ends when it has been read.
+      (read) => { if (read || s.trouble?.offline) this.tell(s); },
     );
   }
 
@@ -327,7 +345,7 @@ export class SessionHost {
     this.draft = later && { ...later, session: s, base: stored.revision, project: withMarks(later.project, stored.project.lastChanged) };
     this.watch(s);
     this.ui.show(stored.project);
-    this.ui.post({ type: 'savedAs', session: s.id, version, revision: stored.revision, project: stored.project, folder: s.label! });
+    this.ui.post({ type: 'savedAs', session: s.id, version, revision: stored.revision, project: stored.project, folder: s.label!, ...this.kept(s) });
   }
 
   /** Reads the current project again. */
@@ -336,10 +354,14 @@ export class SessionHost {
     if (!s?.repository) return;
     try {
       const stored = await s.repository.load();
-      if (this.active !== s || !stored || (stored.revision === s.revision && s.versions.size)) return;
+      if (this.active !== s || !stored) return;
+      this.tell(s);
+      if (stored.revision === s.revision && s.versions.size) return;
       this.takeIn(s, stored);
     } catch (e) {
-      if (this.active === s) this.ui.error((e as Error).message);
+      if (this.active !== s) return;
+      this.ui.error((e as Error).message);
+      if (s.versions.size) this.tell(s, e as Error);
     }
   }
 
@@ -421,9 +443,11 @@ export class SessionHost {
           else this.draft = { ...this.draft, base: revision, project: withMarks(this.draft.project, project.lastChanged) };
         }
         if (this.active !== s) return;
+        this.tell(s);
         this.ui.show(project);
         this.ui.post({ type: 'saved', ...answer, revision, lastChanged: project.lastChanged });
       } catch (e) {
+        if (e instanceof UnreachableError) this.tell(s, e);
         if (e instanceof ConflictError) {
           if (e.stored) this.remember(s, e.stored.revision, e.stored.project);
           this.ui.post({ type: 'conflict', ...answer, revision: e.stored?.revision ?? EMPTY, project: e.stored?.project });

@@ -100,6 +100,36 @@ describe('saving', () => {
   });
 });
 
+describe('trouble with the storage', () => {
+  it('is told once, and again when it is over', async () => {
+    let fail = (_e: Error) => {};
+    let fine = (_read: boolean) => {};
+    let away = false;
+    wrap = (_f, r) => ({ ...bound(r), save: async (p, b) => { if (away) throw new UnreachableError('no answer'); return r.save(p, b); }, watch: (_on, onError, onFine) => { fail = onError; fine = onFine!; return { dispose() {} }; } });
+    const { h, session, base } = await editing();
+    posts = [];
+    const told = () => posts.flatMap((m) => (m.type === 'storage' ? [m.trouble ?? 'over'] : []));
+    fail(new UnreachableError('no answer'));
+    fail(new UnreachableError('no answer'));
+    expect(told()).toEqual([{ offline: true, message: 'no answer' }]);
+    fine(false);
+    expect(told().slice(1)).toEqual(['over']);
+    // That it answers does not mean that what it holds can be used.
+    fail(new Error('damaged'));
+    fine(false);
+    expect(told().slice(2)).toEqual([{ offline: false, message: 'damaged' }]);
+    fine(true);
+    expect(told().slice(3)).toEqual(['over']);
+    away = true;
+    const save = () => h.receive({ type: 'save', session, version: 1, base, project: labelled('A edited') });
+    await save();
+    expect([told().length, h.unsaved, last('saveFailed').message]).toEqual([5, true, 'no answer']);
+    away = false;
+    await save();
+    expect([told().at(-1), h.unsaved, last('saved').version]).toEqual(['over', false, 1]);
+  });
+});
+
 describe('changing folder', () => {
   it('offers to save to A first, and leaves B untouched', async () => {
     const { h } = await editing();
@@ -597,7 +627,8 @@ it('posts nothing of a project with the wrong shape, however it came: opened, ch
   change!();
   expect(errors[0]).toMatch(/last good version is still shown.*signals: expected a list/);
   await e.h.receive({ type: 'save', session: e.session, version: 1, base: e.base, project: labelled('mine') });
-  expect(posts.map((m) => m.type)).toEqual(['saveFailed']);
+  // What is wrong with the storage was told when it was seen.
+  expect(posts.map((m) => m.type)).toEqual(['storage', 'saveFailed']);
   expect(last('saveFailed').message).toMatch(/^Nothing was written.*signals: expected a list/);
   expect(e.h.unsaved).toBe(true);
 });

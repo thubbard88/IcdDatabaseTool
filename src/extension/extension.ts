@@ -188,6 +188,8 @@ export function activate(context: vscode.ExtensionContext): void {
             write: async (target, bytes) => vscode.workspace.fs.writeFile(target, bytes),
           });
           if (answer) send(answer);
+        } else if (message.type === 'chooseFolder') {
+          await vscode.commands.executeCommand('icdWorkbench.chooseDataFolder');
         } else {
           await host.receive(message);
         }

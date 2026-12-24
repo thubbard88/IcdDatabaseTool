@@ -157,7 +157,8 @@ describe('on screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(acceptedHere()).toBe('');
     acceptLone();
-    fireEvent.click(within(screen.getByRole('region', { name: 'Unsaved changes' })).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Discard \d+ unsaved edit/ }));
     expect(acceptedHere()).toBe('');
     expect(screen.getByRole('button', { name: 'Warnings 11' })).toBeTruthy();
   });

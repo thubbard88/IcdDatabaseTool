@@ -9,6 +9,8 @@
 - **A project started without a data folder can be saved.** Run **Choose Data Folder** and pick an empty folder: the workbench shows its full path and offers **Save project here** or **Discard and open**, or you cancel and stay. Connecting to a new project in a database offers the same. The project counts as saved only once it is stored, and is never written over one that is there already. If anything goes wrong it stays open and unsaved. A signal you are adding stays.
 - Unsaved edits that you chose to discard are kept if the other project then cannot be opened.
 - Unsaved edits are no longer lost when you choose another folder or database while the workbench is reopening with them. You are asked to save or discard them first, and they are put back when you cancel.
+- **The bar with Save shows which project is open and where Save writes**, with the full path of the folder or the name of the database. It also shows the last commit and the baseline, conflicts that wait for an answer, and when a database cannot be reached or changed files cannot be read. **Details** has the rest, and all of it in a narrow panel. The header no longer repeats it.
+- **Discard changes** replaces Cancel there. It names the project and the number of edits and asks first. What is saved stays, committed or not. A project without a folder has **Save to a folder...** in place of Save. Buttons that cannot be used say why, also to a screen reader.
 
 ## 0.0.19
 
