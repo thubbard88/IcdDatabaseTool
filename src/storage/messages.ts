@@ -14,7 +14,13 @@ export type ToHost =
   /** The working copy while it has unsaved edits, or no project once it is clean. Lets the host ask before they are lost. */
   | { type: 'draft'; session: number; version: number; base: string; project?: Project }
   /** Write a report or CSV where the user chooses. */
-  | { type: 'export'; name: string; text: string };
+  | { type: 'export'; name: string; text: string }
+  /**
+   * The same for a file that is not text. The bytes travel as base64, which every
+   * editor carries unchanged, with their count so a damaged file is never written.
+   * Answered by `exported` with the same `id`.
+   */
+  | { type: 'exportBytes'; id: number; name: string; base64: string; size: number };
 
 export type ToWebview =
   /**
@@ -31,4 +37,6 @@ export type ToWebview =
   | { type: 'conflict'; session: number; version: number; revision: string; project?: Project }
   /** Show this screen, from the side bar. */
   | { type: 'navigate'; screen: string; param?: string }
+  /** How an `exportBytes` went. */
+  | { type: 'exported'; id: number; outcome: 'saved' | 'cancelled' | 'failed'; message?: string }
   | { type: 'error'; message: string };
