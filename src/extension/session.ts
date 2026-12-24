@@ -1,6 +1,6 @@
 import type { ToHost, ToWebview } from '../storage/messages';
 import { labelOf, sameLocation, type Location } from '../storage/location';
-import { ConflictError, EMPTY, type ProjectRepository, type Stored } from '../storage/repository';
+import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
 import { historyProblems } from '../webview/lib/commits';
 import type { Project } from '../webview/model/types';
 
@@ -90,7 +90,11 @@ export class SessionHost {
         this.remember(s, stored.revision, stored.project);
         this.announce(s, stored, first ? 'load' : 'external');
       },
-      (e) => { if (this.active === s) this.ui.error(`The stored data changed but was not loaded; the last good version is still shown. ${e.message}`); },
+      (e) => {
+        if (this.active !== s) return;
+        const what = e instanceof UnreachableError ? 'Changes by others cannot be seen at the moment; the last version read is still shown.' : 'The stored data changed but was not loaded; the last good version is still shown.';
+        this.ui.error(`${what} ${e.message}`);
+      },
     );
   }
 

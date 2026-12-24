@@ -3,17 +3,17 @@ import { checked } from '../src/storage/checked';
 import { ConflictError, EMPTY } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/model/types';
-import type { Storage } from './storages';
+import type { AsyncStorage } from './storages';
 
 /**
  * The rules of ProjectRepository, as tests. A new backend describes itself as
  * a `Storage` (storages.ts) and passes all of them, opened through `checked`
  * as the extension opens it.
  */
-export function repositoryContract(name: string, make: () => Storage): void {
+export function repositoryContract(name: string, make: () => AsyncStorage | Promise<AsyncStorage>): void {
   describe(`${name} keeps the rules of a repository`, () => {
-    let at: Storage;
-    beforeEach(() => { at = make(); });
+    let at: AsyncStorage;
+    beforeEach(async () => { at = await make(); });
     afterEach(() => at.dispose());
 
     const open = () => checked(at.open());
@@ -27,7 +27,7 @@ export function repositoryContract(name: string, make: () => Storage): void {
 
     it('gives nothing only when nothing is stored', async () => {
       expect(await open().load()).toBeUndefined();
-      at.put(old);
+      await at.put(old);
       expect((await open().load())!.project).toEqual(old);
     });
 
@@ -54,14 +54,14 @@ export function repositoryContract(name: string, make: () => Storage): void {
       const r = open();
       const first = await r.save(old, EMPTY);
       const second = await open().save(next, first);
-      const before = at.held();
+      const before = await at.held();
       const e = await failure(r.save({ ...old, baselineLabel: 'mine' }, base(first)));
       expect(e).toBeInstanceOf(ConflictError);
       expect(e.stored).toMatchObject({ project: next, revision: second });
-      expect(at.held()).toEqual(before);
+      expect(await at.held()).toEqual(before);
       // What it told is a good base to go on from.
       await r.save({ ...e.stored.project, baselineLabel: 'mine' }, e.stored.revision);
-      expect(at.label()).toBe('mine');
+      expect(await at.label()).toBe('mine');
     });
 
     it('refuses a save based on a project that is no longer there', async () => {
@@ -87,11 +87,11 @@ export function repositoryContract(name: string, make: () => Storage): void {
 
     it('stores all of a project or none of it', async () => {
       const first = await open().save(old, EMPTY);
-      const before = at.held();
+      const before = await at.held();
       const e = await failure(checked(at.openBroken()).save(next, first));
       expect(e).not.toBeInstanceOf(ConflictError);
       expect(e.message).toMatch(/disk full/);
-      expect(at.held()).toEqual(before);
+      expect(await at.held()).toEqual(before);
       expect(await open().load()).toMatchObject({ project: old, revision: first });
     });
 
@@ -106,46 +106,46 @@ export function repositoryContract(name: string, make: () => Storage): void {
       const r = open();
       const { buses: _gone, ...rest } = next;
       const bad = [rest, { ...next, signals: 'x' }, { ...next, signals: next.signals.map((s, i) => (i ? s : { ...s, latencyMs: NaN })) }] as unknown as Project[];
-      const empty = at.held();
+      const empty = await at.held();
       for (const p of bad) await expect(r.save(p, EMPTY)).rejects.toThrow(/^Nothing was written/);
-      expect(at.held()).toEqual(empty);
+      expect(await at.held()).toEqual(empty);
       const first = await r.save(old, EMPTY);
-      const before = at.held();
+      const before = await at.held();
       for (const p of bad) await expect(r.save(p, first)).rejects.toThrow(/^Nothing was written/);
-      expect(at.held()).toEqual(before);
+      expect(await at.held()).toEqual(before);
     });
 
     it('does not give out, or write over, what has the wrong shape', async () => {
       const r = open();
       const first = await r.save(old, EMPTY);
-      at.spoil('signals', 'x');
-      const before = at.held();
+      await at.spoil('signals', 'x');
+      const before = await at.held();
       await expect(open().load()).rejects.toThrow(/signals.*: expected a list, found string "x"/);
       const e = await failure(r.save(next, first));
       expect(e).not.toBeInstanceOf(ConflictError);
       expect(e.message).toMatch(/^Nothing was written.*signals.*expected a list/);
-      expect(at.held()).toEqual(before);
+      expect(await at.held()).toEqual(before);
     });
 
     it('keeps what this version does not know', async () => {
       await open().save(old, EMPTY);
-      at.addUnknown('from the future');
+      await at.addUnknown('from the future');
       const r = open();
       const stored = (await r.load())!;
       expect(stored.project).toEqual(old);
       await r.save(next, stored.revision);
-      expect(JSON.stringify(at.held())).toContain('from the future');
+      expect(JSON.stringify(await at.held())).toContain('from the future');
       expect((await open().load())!.project).toEqual(next);
     });
 
     it('leaves a newer form alone', async () => {
       const r = open();
       const first = await r.save(old, EMPTY);
-      at.makeNewer();
-      const before = at.held();
+      await at.makeNewer();
+      const before = await at.held();
       await expect(open().load()).rejects.toThrow(/format 99/);
       for (const base of [first, EMPTY]) await expect(r.save(next, base)).rejects.toThrow(/format 99/);
-      expect(at.held()).toEqual(before);
+      expect(await at.held()).toEqual(before);
     });
 
     it('if it watches, tells of changes by others, not of its own, nor of any once stopped', async () => {
@@ -162,14 +162,14 @@ export function repositoryContract(name: string, make: () => Storage): void {
       at.notify();
       await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
       expect(onChange.mock.calls[0][0]).toMatchObject({ project: { baselineLabel: 'theirs' }, revision: third });
-      at.spoil('signals', 'x');
+      await at.spoil('signals', 'x');
       at.notify();
       await vi.waitFor(() => expect(onError).toHaveBeenCalled());
       expect(onError.mock.calls[0][0].message).toMatch(/signals.*expected a list/);
       expect(onChange).toHaveBeenCalledTimes(1);
       watching.dispose();
       onError.mockClear();
-      at.put(old);
+      await at.put(old);
       await quiet();
       expect(onChange).toHaveBeenCalledTimes(1);
       expect(onError).not.toHaveBeenCalled();

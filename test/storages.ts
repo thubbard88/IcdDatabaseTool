@@ -8,6 +8,10 @@ import { toFiles } from '../src/storage/jsonFiles';
 import { JsonRepository, replaceFile, type RepositoryOptions } from '../src/storage/jsonRepository';
 import { ConflictError, EMPTY, type ProjectRepository, type Stored } from '../src/storage/repository';
 
+/** The same for storage that cannot answer at once. */
+export type AsyncStorage = Pick<Storage, 'path' | 'open' | 'openBroken' | 'notify'>
+  & { [K in 'put' | 'held' | 'label' | 'spoil' | 'addUnknown' | 'makeNewer' | 'dispose']: (...given: Parameters<Storage[K]>) => ReturnType<Storage[K]> | Promise<ReturnType<Storage[K]>> };
+
 /** One place that holds one project, or nothing yet, and what a test has to be able to do to it behind the repository's back. */
 export interface Storage {
   /** Names it in a location. */

@@ -7,6 +7,7 @@ import { SessionHost } from '../src/extension/session';
 import { FILES, fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { checked } from '../src/storage/checked';
 import { JsonRepository } from '../src/storage/jsonRepository';
+import type { FolderLocation } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
 import { addBus } from '../src/webview/lib/busEdit';
 import { release, candidateOf, releaseBlockers } from '../src/webview/lib/baselines';
@@ -22,7 +23,7 @@ let shown: (Project | undefined)[];
 beforeEach(() => { folder = mkdtempSync(join(tmpdir(), 'icd-empty-')); posts = []; shown = []; });
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
-const host = () => new SessionHost((at) => checked(new JsonRepository(at.path)), { post: (m) => posts.push(m), ask: async () => undefined, error: () => {}, show: (p) => shown.push(p), reopen: () => {} });
+const host = () => new SessionHost((at) => checked(new JsonRepository((at as FolderLocation).path)), { post: (m) => posts.push(m), ask: async () => undefined, error: () => {}, show: (p) => shown.push(p), reopen: () => {} });
 
 describe('a folder without data', () => {
   it('is announced as holding nothing, and one edit and Save write no sample data', async () => {

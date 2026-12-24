@@ -3,5 +3,5 @@
   // The rest of the repository runs on the current Node and is checked by tsconfig.json.
   "extends": "./tsconfig.json",
   "compilerOptions": { "types": ["node"], "typeRoots": ["./types", "./node_modules/@types"] },
-  "include": ["src/extension"]
+  "include": ["src/extension", "src/storage/pg.d.ts"]
 }

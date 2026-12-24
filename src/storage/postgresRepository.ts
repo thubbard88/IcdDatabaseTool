@@ -1,0 +1,311 @@
+import type { Project } from '../model/types';
+import { checkFormat, FORMAT } from './jsonFiles';
+import { fromRows, partChanges, plain, revisionOf, rowChanges, toParts, toRows, unknownIn, unstorable, type Content, type Part, type Row, type Rows } from './postgresRows';
+import { SCHEMA, STEPS, TABLES, TABLES_FORMAT } from './postgresTables';
+import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from './repository';
+
+/**
+ * Keeps projects as rows in a PostgreSQL database (postgresTables.ts), any
+ * number of them side by side, told apart by name.
+ *
+ * A save reads what is stored, refuses when that is not what the edits were
+ * made on, and writes only the rows that differ, all in one transaction. The
+ * revision is worked out from the rows each time and is not kept in the
+ * database: so a change made with SQL, by a script or by hand, counts like any
+ * other and is never written over unseen.
+ */
+
+/** The part of a database driver that is used here. */
+export interface Connection {
+  /** One statement with its values, or several without any. Rejects with UnreachableError when the connection, and not the statement, is at fault. */
+  query(sql: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
+  close(): void;
+  /** It broke while nobody was using it. */
+  readonly lost: boolean;
+}
+
+export interface PostgresOptions {
+  /** Opens a connection. Asked again after one was lost. */
+  connect: () => Promise<Connection>;
+  /** The account, for messages. */
+  user: string;
+  /** How often to look for changes by others. */
+  pollMs?: number;
+}
+
+/** The database can be reached, but has no tables for the workbench yet, or older ones. */
+export class NotSetUpError extends Error {}
+/** The database does not let this account in. Trying again by itself could lock the account. */
+export class RefusedError extends UnreachableError {}
+
+const sqlState = (e: unknown) => (e as { code?: unknown }).code;
+const TABLE_NAMES = Object.values(TABLES).map((t) => t.table);
+
+/** Turns away what this version cannot work with. Gives the form of the tables, 0 when there are none. */
+async function tablesFormat(c: Connection): Promise<number> {
+  const there = (await c.query('select to_regclass($1) is not null as there', [`${SCHEMA}.meta`])).rows[0].there;
+  const format = there ? ((await c.query(`select format from ${SCHEMA}.meta`)).rows[0]?.format as number | undefined) ?? 0 : 0;
+  if (format > TABLES_FORMAT) throw new Error(`The tables are in format ${format}, made by a newer version of ICD Workbench. This version knows formats up to ${TABLES_FORMAT}, so it leaves the database alone. Update the extension to open it.`);
+  return format;
+}
+
+async function needTables(c: Connection): Promise<void> {
+  const format = await tablesFormat(c);
+  if (format < TABLES_FORMAT) {
+    throw new NotSetUpError(`${format ? `The tables are in format ${format}, from an older version of ICD Workbench, and have to be brought up to date.` : 'The database has no tables for ICD Workbench yet.'} Run "ICD Workbench: Connect to Database".`);
+  }
+}
+
+/** Runs work in a transaction that is undone as a whole when any of it fails. */
+async function transaction<T>(c: Connection, mode: string, work: () => Promise<T>): Promise<T> {
+  // Someone who stops half way, or goes to sleep, does not keep the others out for long.
+  await c.query(`begin ${mode}; set local lock_timeout = '10s'; set local idle_in_transaction_session_timeout = '60s'`);
+  let result: T;
+  try {
+    result = await work();
+  } catch (e) {
+    await c.query('rollback').catch(() => c.close());
+    throw e;
+  }
+  try {
+    await c.query('commit');
+  } catch (e) {
+    if (!(e instanceof UnreachableError)) throw e;
+    throw new UnreachableError('The connection was lost while the save was being confirmed, so it is not known whether it was stored. Save again: if it was, nothing is written twice.');
+  }
+  return result;
+}
+
+const READ = 'isolation level repeatable read read only';
+const WRITE = 'isolation level repeatable read';
+
+/** Makes the tables, or brings them up to date. Does nothing when they are. */
+export async function setUpTables(c: Connection): Promise<void> {
+  await transaction(c, '', async () => {
+    // Two people pressing the button at once: the second finds the work done.
+    await c.query(`select pg_advisory_xact_lock(hashtext('${SCHEMA}'))`);
+    for (const step of STEPS.slice(await tablesFormat(c))) await c.query(step);
+  });
+}
+
+export async function tablesReady(c: Connection): Promise<boolean> {
+  return (await tablesFormat(c)) === TABLES_FORMAT;
+}
+
+/** The names of the projects in the database. */
+export async function projectNames(c: Connection): Promise<string[]> {
+  return (await c.query(`select name from ${SCHEMA}.projects order by name`)).rows.map((r) => r.name as string);
+}
+
+const READ_ROWS = TABLE_NAMES.map((t) => `select '${t}' as in_table, record, copy, position, data::text as data from ${SCHEMA}.${t} where project_id = $1`).join(' union all ');
+
+/**
+ * Differs whenever a row of the project has been written or removed, by
+ * whatever means. xmin is the transaction that wrote a row, so any update
+ * raises the sum, and only a removal lowers the count. Reads no content.
+ */
+const READ_STAMP = `select count(*) || ':' || coalesce(sum(x::text::bigint), 0) as stamp from (
+  select xmin as x from ${SCHEMA}.projects where name = $1 ${['project_parts', ...TABLE_NAMES]
+    .map((t) => `union all select t.xmin from ${SCHEMA}.${t} t join ${SCHEMA}.projects p on p.id = t.project_id where p.name = $1`).join(' ')}) as rows`;
+
+interface Held { id: string; format: number; content: Content; parts: Part[]; rows: Rows }
+
+async function read(c: Connection, name: string, lock = ''): Promise<Held | undefined> {
+  const project = (await c.query(`select id, format from ${SCHEMA}.projects where name = $1 ${lock}`, [name])).rows[0] as { id: string; format: number } | undefined;
+  if (!project) return undefined;
+  // Before the rest: records in a newer form may make no sense here.
+  checkFormat(project.format, 'The format of the project');
+  const parts = (await c.query(`select name, kind, value::text as value from ${SCHEMA}.project_parts where project_id = $1`, [project.id])).rows as unknown as Part[];
+  const rows: Rows = Object.fromEntries(TABLE_NAMES.map((t) => [t, []]));
+  for (const r of (await c.query(READ_ROWS, [project.id])).rows as unknown as (Row & { in_table: string })[]) {
+    rows[r.in_table].push({ record: r.record, copy: r.copy, position: Number(r.position), data: r.data });
+  }
+  return { ...project, content: fromRows(parts, rows), parts, rows };
+}
+
+async function write(c: Connection, id: string, held: Pick<Held, 'parts' | 'rows'>, content: Content): Promise<void> {
+  const parts = toParts(content);
+  const rows = toRows(content, held.rows);
+  const bad = unstorable(parts, rows);
+  if (bad) throw new Error(`Nothing was written. ${bad} holds a character that a PostgreSQL database cannot store (NUL, or half of a two-part character). Remove it and save again.`);
+  const p = partChanges(held.parts, parts);
+  if (p.gone.length) await c.query(`delete from ${SCHEMA}.project_parts where project_id = $1 and name = any ($2::text[])`, [id, p.gone.map((x) => x.name)]);
+  if (p.put.length) {
+    await c.query(`insert into ${SCHEMA}.project_parts (project_id, name, kind, value) select $1, * from unnest($2::text[], $3::text[], $4::json[])
+      on conflict (project_id, name) do update set kind = excluded.kind, value = excluded.value`, [id, p.put.map((x) => x.name), p.put.map((x) => x.kind), p.put.map((x) => x.value)]);
+  }
+  for (const table of TABLE_NAMES) {
+    const { gone, put } = rowChanges(held.rows[table] ?? [], rows[table]);
+    if (gone.length) {
+      await c.query(`delete from ${SCHEMA}.${table} where project_id = $1 and (record, copy) in (select * from unnest($2::text[], $3::integer[]))`, [id, gone.map((r) => r.record), gone.map((r) => r.copy)]);
+    }
+    if (put.length) {
+      await c.query(`insert into ${SCHEMA}.${table} (project_id, record, copy, position, data) select $1, * from unnest($2::text[], $3::integer[], $4::double precision[], $5::json[])
+        on conflict (project_id, record, copy) do update set position = excluded.position, data = excluded.data`,
+      [id, put.map((r) => r.record), put.map((r) => r.copy), put.map((r) => r.position), put.map((r) => r.data)]);
+    }
+  }
+}
+
+/** Someone else got in between: start over, and see what they did. */
+const OVERTAKEN = new Set<unknown>(['40001', '40P01', '23505']);
+const ATTEMPTS = 5;
+
+export class PostgresRepository implements ProjectRepository {
+  private connection?: Connection;
+  private watching = false;
+  private queue: Promise<unknown> = Promise.resolve();
+  /** Revision last loaded or saved here, so that our own writes are not reported as outside changes. */
+  private known = '';
+  /** The stamp that went with it. */
+  private stamp = '';
+  /** Values not known here, as last seen, for when the project is removed while it is open. */
+  private extras: Content = {};
+  /** The last attempt was turned away, so do not keep knocking. Cleared by a load or a save, which someone asked for. */
+  private refused = false;
+
+  constructor(private readonly name: string, private readonly options: PostgresOptions) {}
+
+  /** One thing at a time, in the order asked for, on one connection. It is kept only while someone watches. */
+  private run<T>(work: (c: Connection) => Promise<T>): Promise<T> {
+    const next = this.queue.then(async () => {
+      try {
+        if (this.connection?.lost) this.drop();
+        const c = (this.connection ??= await this.options.connect());
+        const result = await work(c);
+        this.refused = false;
+        return result;
+      } catch (e) {
+        this.refused = e instanceof RefusedError;
+        // After a refusal by the workbench itself the connection is fine. After anything else, take a new one.
+        if (!(e instanceof ConflictError)) this.drop();
+        throw e;
+      } finally {
+        if (!this.watching) this.drop();
+      }
+    });
+    this.queue = next.catch(() => {});
+    return next;
+  }
+
+  private drop() {
+    this.connection?.close();
+    this.connection = undefined;
+  }
+
+  private async readStamp(c: Connection) {
+    return (await c.query(READ_STAMP, [this.name])).rows[0].stamp as string;
+  }
+
+  private give(held: Held): Stored {
+    const unknown = unknownIn(held.content);
+    // As it is, of whatever shape: `checked` looks at it.
+    return { project: held.content as unknown as Project, revision: revisionOf(held.content), ...(Object.keys(unknown).length ? { unknown } : {}) };
+  }
+
+  private explain(e: unknown, doing: 'read' | 'save'): unknown {
+    switch (sqlState(e)) {
+      case '42501': return new Error(doing === 'save' ? `Nothing was written. The account "${this.options.user}" may read this project but not change it.` : `The account "${this.options.user}" may not read the ICD Workbench tables. Ask whoever runs the database for access.`);
+      case '55P03': return new Error('Someone else is saving to this project. Try again in a moment.');
+      default: return e;
+    }
+  }
+
+  private look(c: Connection): Promise<{ held?: Held; stamp: string }> {
+    return transaction(c, READ, async () => {
+      await needTables(c);
+      return { held: await read(c, this.name), stamp: await this.readStamp(c) };
+    });
+  }
+
+  load(): Promise<Stored | undefined> {
+    return this.run(async (c) => {
+      const { held, stamp } = await this.look(c);
+      const stored = held && this.give(held);
+      this.known = stored?.revision ?? EMPTY;
+      this.stamp = stamp;
+      if (stored) this.extras = stored.unknown ?? {};
+      return stored;
+    }).catch((e) => { throw this.explain(e, 'read'); });
+  }
+
+  save(project: Project, base: string, unknown?: Record<string, unknown>): Promise<string> {
+    // Taken now: what the caller does with the project later is not part of this save.
+    const own = plain(project);
+    return this.run(async (c) => {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const saved = await transaction(c, WRITE, () => this.publish(c, own, base, unknown));
+          this.stamp = saved.stamp;
+          this.extras = saved.extras;
+          return (this.known = saved.revision);
+        } catch (e) {
+          if (attempt === ATTEMPTS || !OVERTAKEN.has(sqlState(e))) throw e;
+        }
+      }
+    }).catch((e) => { throw this.explain(e, 'save'); });
+  }
+
+  private async publish(c: Connection, own: Content, base: string, unknown?: Content): Promise<{ revision: string; stamp: string; extras: Content }> {
+    await needTables(c);
+    // Locks the project, so that of two saves at once the second waits, and then finds itself overtaken.
+    const held = await read(c, this.name, 'for update');
+    const extras = unknown ?? (held ? unknownIn(held.content) : this.extras);
+    const target: Content = { ...plain(extras), ...own };
+    const revision = revisionOf(target);
+    const current = held ? revisionOf(held.content) : EMPTY;
+    if (revision !== current) {
+      if (current !== base) throw new ConflictError(held && this.give(held));
+      const id = held?.id ?? ((await c.query(`insert into ${SCHEMA}.projects (name, format) values ($1, $2) returning id`, [this.name, FORMAT])).rows[0].id as string);
+      await write(c, id, held ?? { parts: [], rows: {} }, target);
+      await c.query(`update ${SCHEMA}.projects set format = $2, saved_at = now(), saved_by = current_user where id = $1`, [id, FORMAT]);
+    }
+    return { revision, stamp: await this.readStamp(c), extras: unknownIn(target) };
+  }
+
+  watch(onChange: (stored: Stored) => void, onError: (error: Error) => void): { dispose(): void } {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    /** Said once, not every few seconds while the database is away. */
+    let said = '';
+    const check = () => this.run(async (c) => {
+      if (stopped || (await this.readStamp(c)) === this.stamp) return undefined;
+      const { held, stamp } = await this.look(c);
+      this.stamp = stamp;
+      if (!held) {
+        if (this.known === EMPTY) return undefined;
+        this.known = EMPTY;
+        throw new Error('The project is gone from the database. What is on screen has been kept.');
+      }
+      const stored = this.give(held);
+      if (stored.revision === this.known) return undefined;
+      this.known = stored.revision;
+      this.extras = stored.unknown ?? {};
+      return stored;
+    });
+    const again = () => { if (!stopped) timer = setTimeout(() => void look(), this.options.pollMs ?? 5000); };
+    const look = async () => {
+      try {
+        const stored = this.refused ? undefined : await check();
+        if (!this.refused) said = '';
+        if (stored && !stopped) onChange(stored);
+      } catch (e) {
+        const error = this.explain(e, 'read') as Error;
+        if (!stopped && error.message !== said) onError(error);
+        said = error.message;
+      }
+      again();
+    };
+    this.watching = true;
+    again();
+    return {
+      dispose: () => {
+        stopped = true;
+        this.watching = false;
+        clearTimeout(timer);
+        // After what is still under way.
+        void this.queue.then(() => { if (!this.watching) this.drop(); });
+      },
+    };
+  }
+}

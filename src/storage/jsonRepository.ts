@@ -208,20 +208,22 @@ export class JsonRepository implements ProjectRepository {
   async load(): Promise<Stored | undefined> {
     const { files, warning } = await this.settled();
     const revision = revisionOf(files);
-    const stored = files ? { project: fromFiles(files), revision, ...(warning ? { warning } : {}) } : undefined;
+    const extras = files && extrasOf(files);
+    const unknown = Object.assign({}, ...Object.values(extras ?? {})) as Record<string, unknown>;
+    const stored = files ? { project: fromFiles(files), revision, ...(warning ? { warning } : {}), ...(Object.keys(unknown).length ? { unknown } : {}) } : undefined;
     this.known = revision;
-    if (files) this.extras = extrasOf(files);
+    if (extras) this.extras = extras;
     return stored;
   }
 
   /** Saves run one after another, in the order they were asked for. */
-  save(project: Project, base: string): Promise<string> {
-    const next = this.queue.then(() => this.publish(project, base));
+  save(project: Project, base: string, unknown?: Record<string, unknown>): Promise<string> {
+    const next = this.queue.then(() => this.publish(project, base, unknown));
     this.queue = next.catch(() => {});
     return next;
   }
 
-  private async publish(project: Project, base: string): Promise<string> {
+  private async publish(project: Project, base: string, unknown?: Record<string, unknown>): Promise<string> {
     const own = toFiles(project);
     await this.checkWritable();
     await fs.mkdir(this.folder, { recursive: true });
@@ -231,7 +233,8 @@ export class JsonRepository implements ProjectRepository {
       const current = revisionOf(disk);
       let target: FileSet;
       try {
-        target = ontoStored(own, disk, this.extras);
+        // Which file a value not known here belongs in is not known either. project.json holds what belongs to the whole project.
+        target = ontoStored(own, disk, unknown ? { 'project.json': unknown } : this.extras);
       } catch (e) {
         throw new Error(`Nothing was written, because the stored files cannot be read. ${(e as Error).message}`);
       }
