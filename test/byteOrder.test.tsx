@@ -12,7 +12,7 @@ import { signalRequirements } from '../src/webview/lib/requirements';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Layout, LayoutField, Project } from '../src/webview/model/types';
 import { altered } from './folder';
-import { fromFiles, toFiles } from './present';
+import { byHand as changed, fromFiles, toFiles } from './present';
 
 const ALT = 'ICD-SIG-0612';
 const MACH = 'ICD-SIG-0613';
@@ -49,7 +49,7 @@ const open = (p: Project) => runChecks(p).unassessed.filter((u) => /byte order|b
 const field = (over: Partial<LayoutField>): LayoutField => ({ tag: 'ALT', name: '[Baro Altitude]', start: 0, len: 16, color: '', detail: '', signalId: ALT, code: { name: 'baro_altitude', value: 'float', raw: 'u16', offset: -2000 }, ...over });
 /** The Crew_Alerts frame with a layout written by hand. */
 function byHand(layout: Partial<Layout>, fields: LayoutField[], bus = 'RS422-M1'): Project {
-  const p = assigned(bus);
+  const p = changed(structuredClone(assigned(bus)));
   const f = frame(p);
   f.layout = { unit: 'bit', total: 64, perRow: 8, major: 8, reversed: true, origin: 0, colLeft: '', colRight: '', tickNote: '', ...layout, fields };
   Object.assign(f, { signalIds: [ALT], payloadBytes: 8, code: { bytes: 8 } });

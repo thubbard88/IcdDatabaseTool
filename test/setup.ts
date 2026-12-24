@@ -23,11 +23,10 @@ const isDesign = (x: unknown): x is Shown => typeof x === 'object' && x !== null
 const without = (x: object, ...keys: string[]) => Object.fromEntries(Object.entries(x).filter(([k, v]) => v !== undefined && !keys.includes(k)));
 /** With only what the other side has as well. The keys in order, as a list, so that this is not asked again about what it gives. */
 function comparable(d: Shown, other: Shown) {
-  const numbered = (x: Shown) => x.devices.every((v) => v.ports.every((p) => p.id !== undefined));
   const mapped = (x: Shown) => x.mappings.every((m) => m.subscriptionId !== undefined);
   const next = {
     ...(d.records && !other.records ? without(d, 'records') : without(d)),
-    ...(numbered(d) && !numbered(other) ? { devices: d.devices.map((x) => ({ ...x, ports: x.ports.map((p) => without(p, 'id')) })) } : {}),
+    devices: d.devices.map((x, i) => ({ ...x, ports: x.ports.map((p, k) => (other.devices[i]?.ports[k] && other.devices[i].ports[k].id === undefined ? without(p, 'id') : p)) })),
     ...(mapped(d) && !mapped(other) ? { mappings: d.mappings.map((m) => without(m, 'subscriptionId')) } : {}),
   };
   return Object.entries(next).sort(([x], [y]) => (x < y ? -1 : 1));

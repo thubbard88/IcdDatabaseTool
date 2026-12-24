@@ -176,13 +176,22 @@ export function keptToShow(p: Project): StoredProject {
     const s = stored(p);
     const had = shownInstead.get(s);
     if (had) return had;
-    const { records: _wrong, ...rest } = s;
-    const next = kept(rest);
+    const next = kept(asRead(s));
     shownInstead.set(s, next);
     return next;
   }
 }
 const shownInstead = new WeakMap<Project, StoredProject>();
+
+/** A design by what is read of it alone, as one from before there were records. What only records can say is not in it. */
+export function asRead<D extends Design>(d: D): D {
+  const { records: _own, ...rest } = d;
+  return {
+    ...rest,
+    devices: d.devices.map(({ interfaceRevision: _i, redundancy: _r, ...x }) => ({ ...x, ports: x.ports.map(({ id: _id, ...port }) => port) })),
+    mappings: d.mappings.map(({ subscriptionId: _s, ...m }) => m),
+  } as unknown as D;
+}
 
 /** The project in memory, by ID. `named` goes on top of it for the screens. */
 export function opened(s: StoredProject): Project {
