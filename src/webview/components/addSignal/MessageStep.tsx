@@ -8,6 +8,7 @@ import { reachText } from '../../lib/frameReach';
 import { usesInstances } from '../../lib/instances/shown';
 import { StepByStep } from '../addLru/StepByStep';
 import { ChipGroup, KeyValue, Panel } from '../ui';
+import { calledWithSource } from '../../lib/sources';
 import { MessageFields } from './MessageFields';
 import { Check, controlId, Pick, problemOf } from '../guided/fields';
 import type { StepProps } from './SignalStep';
@@ -92,7 +93,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
           <Panel title="Effect on this message">
             <div className="stack" style={{ fontSize: 13 }}>
               {impact.shared && <p><strong>{list(impact.shared.senders)}</strong> send {impact.shared.name}. The signal is added to the definition, so it reaches {reachText(impact.shared.uses)}.</p>}
-              {impact.extra.length > 0 && <p><strong>{list(impact.extra)}</strong> {impact.extra.length === 1 ? 'receives' : 'receive'} {m.name} already and will receive this signal too. Nobody is removed from the message.</p>}
+              {impact.extra.length > 0 && <p><strong>{list(impact.extra)}</strong> {impact.extra.length === 1 ? 'receives' : 'receive'} {calledWithSource(base, m)} already and will receive this signal too. Nobody is removed from the message.</p>}
               {impact.added.length > 0 && <p><strong>{list(impact.added)}</strong> will start to receive the whole message, which also carries {list(impact.carried)}.</p>}
               <Check field="accepted" problems={problems} checked={f.accepted === impact.evidence} onChange={(on) => set({ accepted: on ? impact.evidence : undefined })}>I have reviewed this effect</Check>
               <div><button type="button" className="btn" onClick={separate}>Create a separate message instead</button></div>
@@ -102,7 +103,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
       </div>
       <aside className="as-side" aria-label="About this message">
         {m && (
-          <Panel title={`${m.name} now`}>
+          <Panel title={`${calledWithSource(base, m)} now`}>
             <KeyValue rows={[['ID', <span className="mono">{m.id}</span>], ['Published by', list(publishersOf(base, m)) || undefined], ['Received by', list(subs) || undefined], ['Signals', m.signalIds.length ? <>{m.signalIds.map((id) => <div key={id}>{signalById(base, id)?.name ?? id}</div>)}</> : 'None']]} />
             <h3 className="as-gap">Sent on</h3>
             {realizationsOf(base, m.id).length ? <ul className="as-list">{realizationsOf(base, m.id).map((r) => <li key={r.id}>{r.bus}, {r.channels?.length ? plural(r.channels.length, 'analog channel') : plural(r.frames.length, 'frame')} <span className="mono muted">{r.id}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 13 }}>No bus yet.</p>}
@@ -111,7 +112,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
         <Panel title="Publish and subscribe">
           <div className="scroll-x">
             <table className="t" aria-label="Publish and subscribe">
-              <thead><tr><th scope="col">LRU</th><th scope="col">{f.mode === 'existing' ? m?.name ?? 'Message' : f.name.trim() || 'New message'}</th></tr></thead>
+              <thead><tr><th scope="col">LRU</th><th scope="col">{f.mode === 'existing' ? (m ? calledWithSource(base, m) : 'Message') : f.name.trim() || 'New message'}</th></tr></thead>
               <tbody>
                 {[...publishers, ...allReceivers(base, draft)].map((id, i) => <tr key={id}><th scope="row">{id}</th><td>{i < publishers.length ? 'P, publishes' : 'S, subscribes'}</td></tr>)}
                 {!publishers.length && !allReceivers(base, draft).length && <tr><td colSpan={2} className="muted">Nobody yet.</td></tr>}

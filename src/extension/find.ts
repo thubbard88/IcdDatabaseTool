@@ -2,7 +2,7 @@ import { sameLocation, type Location } from '../storage/location';
 import { busLoad, limitText } from '../webview/lib/busLoad';
 import { carriesFrames, withBusTypes } from '../webview/lib/protocols';
 import { messageById, plural, publishersOf } from '../webview/lib/routing';
-import { calledWithSource } from '../webview/lib/sharedRecords';
+import { calledWithSource } from '../webview/lib/sources';
 import { typeOf } from '../webview/lib/ports';
 import { requiredDeliveries } from '../webview/lib/deliveries';
 import { refKey } from '../webview/lib/timingSelection';

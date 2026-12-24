@@ -5,7 +5,8 @@ import { guideAt } from './guided';
 import { navigate, currentRoute, select, type Route, type Target } from './router';
 import { busOf, deviceOf } from './lookup';
 import { busByName, deviceById, messageById, signalById } from './routing';
-import { calledWithSource, recordsOf, revisionIn, type Revised } from './sharedRecords';
+import { recordsOf, revisionIn, type Revised } from './sharedRecords';
+import { calledWithSource } from './sources';
 import type { Project } from '../model/types';
 
 /**

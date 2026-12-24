@@ -7,7 +7,7 @@ import { frameAddress, frameName, placeOf } from '../../lib/frames';
 import { Go } from '../../lib/router';
 import { sendersOf } from '../../lib/connections';
 import { deviceById } from '../../lib/routing';
-import { definitionKey } from '../../lib/sources';
+import { calledWithSource, definitionKey } from '../../lib/sources';
 import { signalText, type TimingPath } from '../../lib/timing';
 import { isUnresolved } from '../../lib/unresolved';
 import { refKey, refOf, type PathRef } from '../../lib/timingSelection';
@@ -79,7 +79,7 @@ export function PathDetail({ result: r, note, finding, paths, trial, tab, onTab,
           <dl className="tl-facts">
             <div><dt>Publisher and port</dt><dd>{publishers.length ? publishers.map((d) => `${d.id}, ${d.ports.filter((x) => x.bus === bus.name).map((x) => x.name).join(' and ') || 'no port'}`).join('; ') : <span className="warn">No publisher on this bus</span>}</dd></div>
             <div><dt>Bus</dt><dd><Go to="buses" param={bus.name} target={review}>{bus.name}</Go></dd></div>
-            <div><dt>Message and frame</dt><dd>{message.name}, {where} <span className="mono muted">{realization.id}</span> <Go to="messages" param={message.id} target={target}>{field ? 'Locate field' : 'Open frame'}</Go></dd></div>
+            <div><dt>Message and frame</dt><dd>{calledWithSource(project, message)}, {where} <span className="mono muted">{realization.id}</span> <Go to="messages" param={message.id} target={target}>{field ? 'Locate field' : 'Open frame'}</Go></dd></div>
             <div><dt>Receiver</dt><dd><Go to="devices" param={receiver} target={{ receiver, ...review }}>{receiver}</Go></dd></div>
           </dl>
           {path.slow && <p className="callout error tl-note">{slowText(signal.latencyMs!, frame.rateHz)}</p>}

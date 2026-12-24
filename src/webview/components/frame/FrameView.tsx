@@ -9,6 +9,7 @@ import { busByName, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Frame, Layout, Message, Realization } from '../../model/types';
 import { Hint } from '../Hint';
+import { calledWithSource } from '../../lib/sources';
 import { FieldTable } from './FieldTable';
 import { PayloadMap } from './PayloadMap';
 import './frame.css';
@@ -19,7 +20,7 @@ export function FrameHeader({ message, realization: r, frame: f }: { message: Me
   const bus = busByName(p, r.bus);
   const id = addressWords(bus);
   const facts: [string, string | undefined][] = [
-    ['Message', message.name],
+    ['Message', calledWithSource(p, message)],
     ['Bus', r.bus],
     [id.title, id.isName ? frameLabel(bus, f) : frameAddress(bus, f)],
     ['Rate', `${f.rateHz} Hz`],

@@ -174,7 +174,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
   /** Why a signal does not get to a receiver, in the words of the finding where there is one. */
   function lost(d: SignalDelivery): Reason {
     const f = byId.get(`routing-undelivered:${d.message.id}/${d.receiver}`);
-    if (d.state === 'disconnected') return f ? failed(f) : { verdict: 'Failed', text: d.publishers.length ? `No route brings it to ${d.receiver}.` : `Nobody publishes ${d.message.name}, so it does not arrive at ${d.receiver}.` };
+    if (d.state === 'disconnected') return f ? failed(f) : { verdict: 'Failed', text: d.publishers.length ? `No route brings it to ${d.receiver}.` : `Nobody publishes ${messageText(p, d.message)}, so it does not arrive at ${d.receiver}.` };
     const missing = notCarried.get(d.message.id)?.find((x) => x.evidence.split(', ').includes(d.signal.id));
     return { ...(missing ? failed(missing) : { verdict: 'Failed' as const }), text: `No frame or channel carries it to ${d.receiver}.` };
   }
@@ -199,7 +199,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
     }
     const signals = deliveries.placed.map(({ message: m, signal: s, carriers }): HealthItem => {
       const reasons: Reason[] = [];
-      for (const f of issues.get(m.id) ?? []) reasons.push(f.rule === 'routing-no-subscriber' ? { ...failed(f), verdict: 'Unassessed', text: `No device subscribes to ${m.name}, so nobody can say where it has to go.` } : failed(f));
+      for (const f of issues.get(m.id) ?? []) reasons.push(f.rule === 'routing-no-subscriber' ? { ...failed(f), verdict: 'Unassessed', text: `No device subscribes to ${messageText(p, m)}, so nobody can say where it has to go.` } : failed(f));
       const gone = retired.get(`retired-signal:${m.id}/${s.id}`);
       if (gone) reasons.push(failed(gone));
       const to = arriving.get(`${m.id}\n${s.id}`) ?? [];

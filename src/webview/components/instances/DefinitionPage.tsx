@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { connectionsOf } from '../../lib/connections';
 import { frameAddress, frameName } from '../../lib/frames';
 import type { AnyRevision } from '../../lib/instances/edit';
 import { ownValue, sampleOf } from '../../lib/instances/sharedEdit';
@@ -8,6 +9,7 @@ import { byInterface } from '../../lib/instances/move';
 import type { InstanceView } from '../../lib/instances/view';
 import { Go } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
+import type { Project } from '../../model/types';
 import { Panel } from '../ui';
 import { DefinitionForm } from './DefinitionForm';
 import { InstallationValues } from './InstallationValues';
@@ -78,7 +80,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, onRevi
         {open?.what === 'move' && <MoveReview view={view} definition={definition} to={moveTo} onCancel={() => setOpen(undefined)} onDone={(text, id) => { select(id); setOpen(undefined); setSaid(text); line.current?.focus(); }} />}
         {revisions.length > 1 && held.length > 0 && <p className="muted">{list(held.map((m) => nameOf(d, m)))} {held.length === 1 ? 'has' : 'have'} the revision that {held.length === 1 ? 'its interface says. Upgrade it' : 'their interfaces say. Upgrade them'} on <Go to="devices">Devices</Go>.</p>}
         {!installed.length ? <p className="muted">No LRU sends this revision.</p> : (
-          <Installations d={d} revision={r} installed={installed} selected={messageId} open={open?.what === 'one' ? open.id : undefined} onInstance={onInstance} onSet={(id) => { setSaid(''); setOpen(open?.what === 'one' && open.id === id ? undefined : { what: 'one', id }); }} />
+          <Installations project={view.project} d={d} revision={r} installed={installed} selected={messageId} open={open?.what === 'one' ? open.id : undefined} onInstance={onInstance} onSet={(id) => { setSaid(''); setOpen(open?.what === 'one' && open.id === id ? undefined : { what: 'one', id }); }} />
         )}
         {open?.what === 'one' && installed.some((m) => m.id === open.id) && <InstallationValues key={open.id} view={view} messageId={open.id} onClose={() => setOpen(undefined)} />}
       </Panel>
@@ -134,7 +136,7 @@ function Content({ d, revision: r }: { d: InstanceDesign; revision: DefinitionRe
   );
 }
 
-function Installations({ d, revision, installed, selected, open, onInstance, onSet }: { d: InstanceDesign; revision: DefinitionRevision; installed: PublishedMessage[]; selected?: string; open?: string; onInstance?: (id: string) => void; onSet: (id: string) => void }) {
+function Installations({ project, d, revision, installed, selected, open, onInstance, onSet }: { project: Project; d: InstanceDesign; revision: DefinitionRevision; installed: PublishedMessage[]; selected?: string; open?: string; onInstance?: (id: string) => void; onSet: (id: string) => void }) {
   return (
     <div className="scroll-x shared-rows">
       <table className="t" aria-label="Installations" style={{ minWidth: 720 }}>
@@ -142,7 +144,7 @@ function Installations({ d, revision, installed, selected, open, onInstance, onS
         <tbody>
           {installed.flatMap((m) => {
             const device = deviceOf(d, m.publisher);
-            const readers = d.subscriptions.filter((s) => s.messageId === m.id).map((s) => deviceName(d, s.device));
+            const { routes } = connectionsOf(project, m.id);
             const sent = d.realizations.filter((r) => r.messageId === m.id).flatMap((r): { r: Transmission; f?: FrameAssignment }[] => (r.frames.length ? r.frames.map((f) => ({ r, f })) : [{ r }]));
             const rows = Math.max(1, sent.length);
             return Array.from({ length: rows }, (_, i) => {
@@ -169,7 +171,7 @@ function Installations({ d, revision, installed, selected, open, onInstance, onS
                   ) : <td colSpan={4}><span className="warn">Not sent on any bus</span></td>}
                   {i === 0 && (
                     <>
-                      <td rowSpan={rows}>{list(readers) || <span className="muted">Nobody</span>}</td>
+                      <td rowSpan={rows}>{routes.length ? routes.map((x) => <div key={x.receiver}>{x.receiver}{!x.paths.length && <> <span className="error">not delivered</span></>}</div>) : <span className="muted">Nobody</span>}</td>
                       <td rowSpan={rows}>
                         {m.publisher && <button type="button" className="btn" aria-expanded={open === m.id} title={configurable(d, m).length ? undefined : 'Its interface does not let it set values of its own'} onClick={() => onSet(m.id)}>Set for {nameOf(d, m)}</button>}
                       </td>

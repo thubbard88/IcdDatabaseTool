@@ -8,7 +8,8 @@ import { WireCodecs } from '../components/WireCodecs';
 import { HINTS } from '../lib/hints';
 import { carriesChannels } from '../lib/protocols';
 import { Go } from '../lib/router';
-import { busByName } from '../lib/routing';
+import { busByName, messageById } from '../lib/routing';
+import { isShared, publishedBy } from '../lib/sources';
 import { useProject } from '../model/store';
 import { codegenBuses, generateHeader, headerBanner, headerFileName, type StructMode } from '../lib/codegen';
 import { payloadBuses, sharedPayloads } from '../lib/codePayloads';
@@ -77,6 +78,8 @@ export function Code({ param }: ScreenProps) {
     // The banner is added here, so a custom template cannot leave it out.
     return r.error ? r : { ...r, output: headerBanner(header) + r.output };
   }, [cur.text, header, part, lang]);
+  /** The titles go into files too, and name the source of a shared definition only. */
+  const fromWhom = (id: string) => { const m = messageById(project, id); const from = m && !isShared(project, id) && publishedBy(project, m); return from ? ` from ${from}` : ''; };
   const at = busByName(project, bus);
   const analog = !!at && carriesChannels(at);
   const ready = (part ?? header).ready;
@@ -242,7 +245,7 @@ export function Code({ param }: ScreenProps) {
             <tbody>
               {header.definitions.map((d) => (
                 <tr key={d.frameId}>
-                  <th scope="row"><Go to="messages" param={d.messageId}>{d.title}</Go><div className="mono muted" style={{ fontWeight: 400 }}>{d.frameId}</div></th>
+                  <th scope="row"><Go to="messages" param={d.messageId}>{d.title}{fromWhom(d.messageId)}</Go><div className="mono muted" style={{ fontWeight: 400 }}>{d.frameId}</div></th>
                   <td><span className={'badge ' + { included: 'ok', draft: 'error', omitted: 'warn', blocked: 'error' }[d.state]}>{{ included: 'Included', draft: 'Draft only', omitted: 'Left out', blocked: 'Blocked' }[d.state]}</span></td>
                   <td>{analog ? 'None' : <FrameAddress frameId={d.frameId} />}</td>
                   <td>{d.notes.length ? d.notes.join(' ') : <span className="muted">—</span>}</td>

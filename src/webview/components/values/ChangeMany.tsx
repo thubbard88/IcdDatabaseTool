@@ -4,6 +4,7 @@ import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
 import type { Message, Signal } from '../../model/types';
+import { calledWithSource } from '../../lib/sources';
 
 /** Sets one needed value on several signals of a message, as one edit. */
 export function ChangeMany({ message, signals, onClose, onDone }: { message: Message; signals: Signal[]; onClose: () => void; onDone: (text: string) => void }) {
@@ -31,7 +32,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
         edit((q) => changeMany(q, ids, key, value).project, () => onDone(`${label} needed is now ${value.trim()} ${unit} for ${list(doing.map((r) => r.name))}.${replaced.length ? ` New signals: ${list(replaced.map((r) => r.newId!))}.` : ''} What each bus sends is unchanged.`));
       }}
     >
-      <h3>Change several signals in {message.name}</h3>
+      <h3>Change several signals in {calledWithSource(p, message)}</h3>
       <p className="secondary">This changes the logical layer: what the signals need, in every message that holds them. The rate each bus sends at is set apart, under Edit on a signal.</p>
       <div className="values-fields">
         <label className="field">

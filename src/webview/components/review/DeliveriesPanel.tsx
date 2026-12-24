@@ -1,13 +1,15 @@
 import { countText, limitedOf, unevenOf, unlimitedText, type Deliveries } from '../../lib/deliveries';
 import { Go } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
+import type { Project } from '../../model/types';
 import { Panel } from '../ui';
+import { calledWithSource } from '../../lib/sources';
 
 /** Signals named one by one. The findings and Timing have the rest. */
 const SHOWN = 8;
 
 /** What has to arrive and what is known of it, with the receivers named where they differ. */
-export function DeliveriesPanel({ deliveries }: { deliveries: Deliveries }) {
+export function DeliveriesPanel({ project, deliveries }: { project: Project; deliveries: Deliveries }) {
   const limited = limitedOf(deliveries);
   const free = [...deliveries.signals.filter((x) => x.signal.endToEndMs === undefined), ...deliveries.discretes];
   if (!limited.length && !free.length) return null;
@@ -22,7 +24,7 @@ export function DeliveriesPanel({ deliveries }: { deliveries: Deliveries }) {
         {free.length > 0 && <div>{unlimitedText(free)}</div>}
         {uneven.slice(0, SHOWN).map(({ message, signal, groups }) => (
           <div key={`${message.id}/${signal.id}`}>
-            <Go to="routing" param={message.id}>{signal.name}</Go> in {message.name}: {groups.map((g) => `${list(g.receivers)} ${g.state}`).join('; ')}
+            <Go to="routing" param={message.id}>{signal.name}</Go> in {calledWithSource(project, message)}: {groups.map((g) => `${list(g.receivers)} ${g.state}`).join('; ')}
           </div>
         ))}
         {uneven.length > SHOWN && <div className="muted">{plural(uneven.length - SHOWN, 'more signal')} with different results or none at a receiver.</div>}

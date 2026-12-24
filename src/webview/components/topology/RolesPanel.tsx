@@ -1,11 +1,11 @@
 import { memo, type ReactNode } from 'react';
 import { flowsWith, receivedNote, sentNote, type Flow } from '../../lib/flows';
-import { calledIn, membersOf, type Members } from '../../lib/instances/families';
 import { messagesAt } from '../../lib/lookup';
 import { Go } from '../../lib/router';
 import { busScreen, list, messageById, publishersOf, realizationsOn, roleOf } from '../../lib/routing';
 import type { Bus, Device, Project, Role } from '../../model/types';
 import { Panel } from '../ui';
+import { calledWithSource } from '../../lib/sources';
 
 const List = ({ items, none }: { items: { key: string; text: ReactNode; note?: string }[]; none: string }) =>
   (items.length ? <ul className="topo-roles">{items.map((x) => <li key={x.key}>{x.text}{x.note && <span className="error"> ({x.note})</span>}</li>)}</ul> : <span className="muted">{none}</span>);
@@ -13,13 +13,13 @@ const List = ({ items, none }: { items: { key: string; text: ReactNode; note?: s
 interface RowProps { project: Project; flows: Flow[]; selected: boolean }
 
 /** Memoized, as are the buses: a choice in the drawing draws only the two rows it changes. */
-const DeviceRow = memo(function DeviceRow({ project: p, device: d, members, flows, selected }: RowProps & { device: Device; members: Members }) {
+const DeviceRow = memo(function DeviceRow({ project: p, device: d, flows, selected }: RowProps & { device: Device }) {
   const at = messagesAt(p, d.id);
   const roles = (role: Role) => at.filter((m) => roleOf(p, m.id, d.id) === role).map((m) => {
     const own = flowsWith(flows).get(m.id)?.filter((f) => (role === 'P' ? f.publisher : f.receiver) === d.id) ?? [];
     return {
       key: m.id, note: role === 'P' ? sentNote(own) : receivedNote(own),
-      text: <Go to="routing" param={m.id} target={role === 'P' ? { publisher: d.id } : { receiver: d.id }} aria-label={`${calledIn(members, m)} at ${d.id} on Routing`}>{role === 'S' ? calledIn(members, m) : m.name}</Go>,
+      text: <Go to="routing" param={m.id} target={role === 'P' ? { publisher: d.id } : { receiver: d.id }} aria-label={`${calledWithSource(p, m)} at ${d.id} on Routing`}>{calledWithSource(p, m)}</Go>,
     };
   });
   return (
@@ -43,7 +43,7 @@ const BusRow = memo(function BusRow({ project: p, bus, flows, selected }: RowPro
       const to = [...new Set(here.map((f) => f.receiver))];
       const pubs = publishersOf(p, m);
       return [{
-        key: id, text: <><Go to="topology" param={id}>{m.name}</Go>{here.length ? ` from ${list(from)} to ${list(to)}` : pubs.length ? ` from ${list(pubs)}` : ''}</>,
+        key: id, text: <><Go to="topology" param={id}>{calledWithSource(p, m)}</Go>{here.length ? ` from ${list(from)} to ${list(to)}` : pubs.length ? ` from ${list(pubs)}` : ''}</>,
         note: here.length ? undefined : 'assigned here, but reaches no subscriber',
       }];
     });
@@ -57,14 +57,14 @@ const BusRow = memo(function BusRow({ project: p, bus, flows, selected }: RowPro
 });
 
 /** What each device publishes and subscribes to on Routing, delivered or not, and what each bus carries. */
-export function RolesPanel({ project: p, devices, buses, flows, selected, members = membersOf(undefined) }: { project: Project; members?: Members; devices: Device[]; buses: Bus[]; flows: Flow[]; selected?: string }) {
+export function RolesPanel({ project: p, devices, buses, flows, selected }: { project: Project; devices: Device[]; buses: Bus[]; flows: Flow[]; selected?: string }) {
   return (
     <Panel title="Published and subscribed" note="Roles come from Routing" actions={<Go to="routing" style={{ fontSize: 13 }}>Open Routing</Go>}>
       <div className="scroll-x" role="region" aria-label="Published and subscribed by device" tabIndex={0}>
         <table className="t" style={{ minWidth: 560 }}>
           <thead><tr><th scope="col" style={{ width: '16%' }}>Device</th><th scope="col">Publishes</th><th scope="col">Subscribes to</th></tr></thead>
           <tbody>
-            {devices.map((d) => <DeviceRow key={d.id} project={p} device={d} members={members} flows={flows} selected={selected === d.id} />)}
+            {devices.map((d) => <DeviceRow key={d.id} project={p} device={d} flows={flows} selected={selected === d.id} />)}
           </tbody>
         </table>
       </div>

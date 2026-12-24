@@ -118,9 +118,9 @@ describe('links to shared records', () => {
     expect(placeText(p, { screen: 'devices', target: { interface: 'ICD-IFC-0001' } })).toBe('Device catalogue › ADC-500 air data 1.2');
     expect(placeText(p, { screen: 'messages', param: 'ICD-MSG-0203' })).toBe('Messages › ADC-R.AirData_Status');
   });
-  it('keep the plain name of a message that nobody publishes', () => {
+  it('name a message that nobody publishes by its ID', () => {
     const q: Project = { ...p, roles: { ...p.roles, 'ICD-MSG-0203': Object.fromEntries(Object.entries(p.roles['ICD-MSG-0203']).filter(([, r]) => r !== 'P')) } };
-    expect(placeText(q, { screen: 'messages', param: 'ICD-MSG-0203' })).toBe('Messages › AirData_Status');
+    expect(placeText(q, { screen: 'messages', param: 'ICD-MSG-0203' })).toBe('Messages › AirData_Status (ICD-MSG-0203)');
     expect(walk(sidebarTree(q)).filter((n) => n.description?.startsWith('nobody'))).toEqual([]);
   });
   it('say what is gone', () => {

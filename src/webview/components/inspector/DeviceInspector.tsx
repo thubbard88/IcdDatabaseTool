@@ -9,6 +9,7 @@ import { deviceOf } from '../../lib/lookup';
 import { useProject } from '../../model/store';
 import type { Device, Message } from '../../model/types';
 import { IdentityPanel, PowerPanel } from '../devices/DeviceFields';
+import { calledWithSource } from '../../lib/sources';
 import { Findings } from './Findings';
 import type { InspectorProps } from './Inspector';
 import { Facts, Gone, Mark, More, Section } from './parts';
@@ -101,7 +102,7 @@ function Messages({ of, device, role }: { of: Message[]; device: string; role: '
       const buses = carrierBuses(p, m.id, device);
       return (
         <li key={m.id}>
-          <Go to="routing" param={m.id} target={role === 'P' ? { publisher: device } : { receiver: device }} aria-label={`${m.name} at ${device} on Routing`}>{m.name}</Go>{' '}
+          <Go to="routing" param={m.id} target={role === 'P' ? { publisher: device } : { receiver: device }} aria-label={`${calledWithSource(p, m)} at ${device} on Routing`}>{calledWithSource(p, m)}</Go>{' '}
           {buses.length ? `on ${list(buses)}` : <span className="warn">pending, no wiring carries it</span>}
         </li>
       );

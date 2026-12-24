@@ -5,6 +5,7 @@ import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { LoadFigure } from '../LoadFigure';
 import { Panel } from '../ui';
+import { calledWithSource } from '../../lib/sources';
 import { part } from './CompareTable';
 import { useReviewTarget } from './useReviewTarget';
 
@@ -24,7 +25,7 @@ export function BusTab({ result: r }: { result: ReceiverDelay }) {
             <tbody>
               {load.rows.map((x) => (
                 <tr key={x.message.id} className={x.message.id === message.id ? 'selected' : undefined}>
-                  <th scope="row">{x.message.name}{x.message.id === message.id && <span className="muted"> (this path)</span>}</th>
+                  <th scope="row">{calledWithSource(project, x.message)}{x.message.id === message.id && <span className="muted"> (this path)</span>}</th>
                   <td>{x.publisher}</td>
                   <td>{x.rate}</td>
                   <td className="mono">{load.unassessed ? 'Not assessed' : `${x.pct.toFixed(2)}%`}</td>
