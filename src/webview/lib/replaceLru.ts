@@ -521,7 +521,7 @@ export function delayChanges(p: Project, next: Project): DelayChange[] {
 
 export interface RequirementChanges { added: string[]; removed: string[]; changed: string[]; same: number }
 
-function requirementChanges(p: Project, next: Project, signals: string[]): RequirementChanges {
+export function requirementChanges(p: Project, next: Project, signals: string[]): RequirementChanges {
   const of = (q: Project) => new Map(signals.flatMap((id) => signalRequirements(q, id)).map((r) => [r.id, JSON.stringify([r.text, r.allocatedTo])]));
   const [was, now] = [of(p), of(next)];
   const both = [...now.keys()].filter((id) => was.has(id));
@@ -530,7 +530,7 @@ function requirementChanges(p: Project, next: Project, signals: string[]): Requi
 }
 
 /** Generated headers whose content differs. */
-function headerChanges(p: Project, next: Project, buses: string[]): string[] {
+export function headerChanges(p: Project, next: Project, buses: string[]): string[] {
   const made = new Set(codegenBuses(p).map((b) => b.name));
   const text = (q: Project, bus: string) => JSON.stringify(generateHeader(q, bus, 'c', 'values').context);
   return buses.filter((bus) => made.has(bus) && text(p, bus) !== text(next, bus)).map((bus) => headerFileName(bus, 'c'));

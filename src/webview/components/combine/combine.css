@@ -1,0 +1,5 @@
+/* Names of messages can be long, and have no place to break. In a table only the cells that hold one may break it, or every column would be cut to letters. */
+.combine { overflow-wrap: anywhere; }
+.combine .t, .combine .kv dt { overflow-wrap: normal; }
+.combine .t .long { overflow-wrap: anywhere; }
+@media (max-width: 480px) { .combine .t th, .combine .t td { padding-inline: 4px; } }

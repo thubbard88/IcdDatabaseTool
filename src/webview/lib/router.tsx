@@ -23,7 +23,7 @@ export interface Target {
   /** Device.id of the publisher or the receiving LRU. */
   publisher?: string;
   receiver?: string;
-  /** The device selected on a screen that shows many, or the one that Replace LRU starts from: its permanent ID, or its name. */
+  /** The device selected on a screen that shows many, or the one that Replace LRU or Combine LRUs starts from: its permanent ID, or its name. */
   device?: string;
   /** The bus selected on such a screen, likewise. */
   bus?: string;
