@@ -10,3 +10,4 @@
 .discrete-form .field > .error { color: var(--error); }
 .discrete-form fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .discrete-form legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.discrete-form-list { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }

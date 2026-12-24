@@ -1,22 +1,28 @@
 import type { Bus, Connector, Device, Discrete, DiscreteLink, PinDef, PortType, Project } from '../model/types';
-import { attachDevice, busNameProblem, diagramFor, portProblem } from './busEdit';
+import { attachDevice, busNameProblem, detachDevice, diagramFor, portProblem } from './busEdit';
 import { contactIds, EMPTY_PIN } from './connectorFace';
 import { connectorLibrary, findType } from './connectorTypes';
+import { same } from './diff';
 import { directionOf, endpointsOf, typeOf, wiringFaults } from './ports';
-import { busByName, deviceById, isAttached } from './routing';
+import { busByName, deviceById, devicesOn, isAttached, plural } from './routing';
 import { BAR_H, CARD_H, CARD_W, straightPoints, topology } from './topology';
 
 /**
- * The rules behind Discretes, Add discrete.
+ * The rules behind adding, editing and deleting a discrete.
  *
  * A discrete is one wire of a link between two LRUs. Creating one also makes
  * whatever it needs and does not find: the link, a port at each end, a
  * connector and its pin. What may be left out is listed by `notSet`, so that
  * the form and the screen can say so.
+ *
+ * Editing one is judged against the project without it (`without`), so that its
+ * own name and pins do not stand in its way, and then puts it back.
  */
 
 /** In place of a link or connector that exists: make a new one. Not a possible name, since names have no spaces. */
 export const NEW = '+ new';
+/** In place of a connector: the discrete names a pin that no connector has. Kept as written until another is chosen. */
+export const AS_WRITTEN = '+ as written';
 
 export type Side = 'from' | 'to';
 
@@ -29,6 +35,8 @@ export interface EndForm {
   newRef: string;
   newType: string;
   pin: string;
+  /** The pin as the discrete had it, when no connector has it. */
+  written?: string;
 }
 
 type State = Discrete['activeState'];
@@ -47,6 +55,8 @@ export interface DiscreteForm {
   /** Electrical characteristics as typed, by label. */
   source: Record<string, string>;
   receiver: Record<string, string>;
+  /** The discrete being edited, and where it was. Absent for a new one. */
+  own?: { id: string; bus: string; from: EndForm; to: EndForm };
 }
 
 /** What to call the control a problem belongs to: "name", "from.pin", "source.Leakage when open". */
@@ -111,6 +121,68 @@ export function needsPort(p: Project, f: DiscreteForm, side: Side): boolean {
   return !!d && link !== '' && (link === NEW || !isAttached(d, link));
 }
 
+/** Pins kept for a discrete on a connector, when its text leads to a pin that carries its link. */
+function ownPin(p: Project, device: string, text: string, bus: string): { ref: string; pin: string } | undefined {
+  for (const c of connectorsOf(p, device)) {
+    const pin = Object.keys(c.pins).find((id) => `${c.ref}-${id}` === text && c.pins[id][1] === bus);
+    if (pin !== undefined) return { ref: c.ref, pin };
+  }
+  return undefined;
+}
+
+const UNASSIGNED = 'not assigned';
+const pinTexts = (d: Discrete): Record<Side, string> => {
+  const [from, to = ''] = d.pins.split(' to ').map((x) => (x === UNASSIGNED ? '' : x));
+  return { from, to };
+};
+
+const locate = (p: Project, id: string) => {
+  const link = p.discreteLinks.find((l) => l.discretes.some((d) => d.id === id));
+  return link && { link, discrete: link.discretes.find((d) => d.id === id)! };
+};
+
+/** The form as it stands for a discrete that exists. */
+export function formOf(p: Project, id: string): DiscreteForm | undefined {
+  const at = locate(p, id);
+  if (!at) return undefined;
+  const { link, discrete: d } = at;
+  const end = (side: Side): EndForm => {
+    const device = link[side];
+    const text = pinTexts(d)[side];
+    const own = ownPin(p, device, text, link.bus);
+    return {
+      ...emptyEnd(), device, port: suggestPort(p, device, side), newRef: suggestRef(p, device),
+      ...(own ? { connector: own.ref, pin: own.pin } : text ? { connector: AS_WRITTEN, written: text } : {}),
+    };
+  };
+  const [from, to] = [end('from'), end('to')];
+  return {
+    ...emptyForm(p), name: d.name, activeState: d.activeState, trueLabel: d.trueLabel, falseLabel: d.falseLabel, unpoweredSource: d.unpoweredSource,
+    from, to, link: link.bus, source: Object.fromEntries(link.source), receiver: Object.fromEntries(link.receiver), own: { id, bus: link.bus, from, to },
+  };
+}
+
+const freeing = (p: Project, taken: (c: Connector, id: string) => boolean): Project => ({
+  ...p, connectors: p.connectors.map((c) => {
+    const left = Object.entries(c.pins).filter(([id]) => !taken(c, id));
+    return left.length === Object.keys(c.pins).length ? c : { ...c, pins: Object.fromEntries(left) };
+  }),
+});
+
+/** The project with one discrete taken off its link and its pins free. The link stays, even with nothing on it. */
+export function without(p: Project, id: string | undefined): Project {
+  const at = id === undefined ? undefined : locate(p, id);
+  if (!at) return p;
+  const { link, discrete } = at;
+  const texts = pinTexts(discrete);
+  const mine = (['from', 'to'] as const).flatMap((side) => {
+    const own = ownPin(p, link[side], texts[side], link.bus);
+    return own ? [`${link[side]}|${own.ref}|${own.pin}`] : [];
+  });
+  const q = freeing(p, (c, pin) => mine.includes(`${c.dev}|${c.ref}|${pin}`));
+  return { ...q, discreteLinks: p.discreteLinks.map((l) => (l === link ? { ...l, discretes: l.discretes.filter((d) => d !== discrete) } : l)) };
+}
+
 const against = (side: Side): PortType['direction'] => (side === 'from' ? 'Receive' : 'Transmit');
 
 /** Discrete ports of the LRU's type that are not wired yet and work in this direction. */
@@ -146,8 +218,8 @@ function suggestRef(p: Project, device: string): string {
 /** Pins that discretes say they use at a device, as "J4-1". The connector may not say so, or not exist yet. */
 function claimedPins(p: Project, device: string): Set<string> {
   return new Set(p.discreteLinks.flatMap((l) => l.discretes.flatMap((d) => {
-    const [a, b] = d.pins.split(' to ');
-    return [l.from === device ? a : '', l.to === device ? b ?? '' : ''].filter(Boolean);
+    const { from, to } = pinTexts(d);
+    return [l.from === device ? from : '', l.to === device ? to : ''].filter(Boolean);
   })));
 }
 
@@ -162,14 +234,24 @@ export function freePins(p: Project, e: EndForm): string[] {
   return type ? contactIds(type).filter((id) => !c?.pins[id]?.some(Boolean) && !claimed.has(`${refOf(e)}-${id}`)) : [];
 }
 
-const pinText = (e: EndForm) => (e.connector && e.pin ? `${refOf(e)}-${e.pin}` : '');
+const pinText = (e: EndForm) => (e.connector === AS_WRITTEN ? e.written ?? '' : e.connector && e.pin ? `${refOf(e)}-${e.pin}` : '');
+const sameEnd = (a: EndForm, b: EndForm) => a.device === b.device && a.connector === b.connector && a.pin === b.pin;
 
-function addPin(p: Project, f: DiscreteForm, side: Side, bus: string): Project {
+const pinName = (name: string) => inner(name).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '') || 'DISCRETE';
+
+/** Puts one end on its pin. `before` is the project with the discrete where it was, so what someone wrote for the pin moves with it. */
+function addPin(p: Project, f: DiscreteForm, side: Side, bus: string, before: Project): Project {
   const e = f[side];
-  const at = pinText(e);
-  if (!at) return p;
+  if (!e.connector || e.connector === AS_WRITTEN) return p;
   const ref = refOf(e);
-  const other = f[side === 'from' ? 'to' : 'from'];
+  const far = side === 'from' ? 'to' : 'from';
+  const other = f[far];
+  const was = f.own?.[side];
+  const old = was && was.device === e.device ? connectorsOf(before, was.device).find((c) => c.ref === was.connector)?.pins[was.pin] : undefined;
+  const oldName = f.own && locate(before, f.own.id)?.discrete.name;
+  // A name made here follows the discrete; one that someone chose does not.
+  const chosen = old && oldName !== undefined && (oldName === bracketed(f.name) || !new RegExp(`^${pinName(oldName)}(_\\d+)?$`).test(old[0])) ? old[0] : '';
+  const goes = pinText(other) ? `${other.device} ${pinText(other)}` : '';
   const made: Connector[] = e.connector === NEW ? [{ dev: e.device, ref, type: e.newType, gender: 'pin', pins: {} }] : [];
   return {
     ...p,
@@ -177,10 +259,10 @@ function addPin(p: Project, f: DiscreteForm, side: Side, bus: string): Project {
       if (c.dev !== e.device || c.ref !== ref) return c;
       // Two pins of a connector may not share a name.
       const names = new Set(Object.values(c.pins).map((x) => x[0]));
-      const base = inner(f.name).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '') || 'DISCRETE';
+      const base = chosen || pinName(f.name);
       let name = base;
       for (let n = 2; names.has(name); n++) name = `${base}_${n}`;
-      const pin: PinDef = [name, bus, side === 'from' ? 'Out' : 'In', EMPTY_PIN[3], pinText(other) ? `${other.device} ${pinText(other)}` : ''];
+      const pin: PinDef = [name, bus, old?.[2] || (side === 'from' ? 'Out' : 'In'), old?.[3] ?? EMPTY_PIN[3], old && sameEnd(f.own![far], other) ? old[4] : goes];
       return { ...c, pins: { ...c.pins, [e.pin]: pin } };
     }),
   };
@@ -191,17 +273,23 @@ function addPin(p: Project, f: DiscreteForm, side: Side, bus: string): Project {
 export interface Limit {
   label: string;
   value: string;
-  /** Already recorded on the link, for all its discretes. Adding one more does not change it. */
+  /** Already recorded on a link the discrete is put on, for all its discretes. Joining them does not change it. */
   fixed: boolean;
+  /** The same as is stored. */
+  kept: boolean;
 }
 
 /** The characteristics of one end: what the link has, then what is typed. */
 export function limits(p: Project, f: DiscreteForm, end: 'source' | 'receiver'): Limit[] {
-  const has = existingLink(p, f)?.[end] ?? [];
+  const link = existingLink(p, f);
+  const has = link?.[end] ?? [];
+  const own = link !== undefined && link.bus === f.own?.bus;
   const labels = [...new Set([...has.map(([l]) => l), ...(end === 'source' ? SOURCE : RECEIVER).map(([l]) => l)])];
   return labels.map((label) => {
     const stored = has.find(([l]) => l === label)?.[1] ?? '';
-    return { label, value: stored || (f[end][label] ?? ''), fixed: stored !== '' };
+    const typed = f[end][label];
+    const value = own ? typed ?? stored : stored || (typed ?? '');
+    return { label, value, fixed: !own && stored !== '', kept: value === stored };
   });
 }
 
@@ -217,14 +305,14 @@ function limitProblems(p: Project, f: DiscreteForm, add: (field: string, text: s
   const all = (['source', 'receiver'] as const).flatMap((end) => limits(p, f, end).map((x) => ({ ...x, field: `${end}.${x.label}` })));
   for (const x of all) {
     const q = QUANTITY.get(x.label);
-    if (q && !x.fixed && x.value.trim() && readLimit(x.label, x.value) === undefined) add(x.field, `Enter a ${q} with its unit, for example ${EXAMPLES[x.label]}.`);
+    if (q && !x.kept && x.value.trim() && readLimit(x.label, x.value) === undefined) add(x.field, `Enter a ${q} with its unit, for example ${EXAMPLES[x.label]}.`);
   }
   const compare = (low: string, high: string, ok: (a: number, b: number) => boolean, text: (a: string, b: string) => string) => {
     const [a, b] = [low, high].map((label) => all.find((x) => x.label === label)!);
     const [x, y] = [readLimit(low, a.value), readLimit(high, b.value)];
     if (x === undefined || y === undefined || ok(x, y)) return;
-    // Two values the link already had are not this discrete's to mend.
-    const typed = [b, a].find((l) => !l.fixed);
+    // Two values that were there before are not what is being changed.
+    const typed = [b, a].find((l) => !l.kept);
     if (typed) add(typed.field, text(a.value.trim(), b.value.trim()));
   };
   compare('Voltage when closed', 'Reads ground below', (a, b) => a < b, (a, b) => `The closed output is at ${a}, but the receiver reads ground only below ${b}.`);
@@ -242,7 +330,8 @@ function endProblems(p: Project, f: DiscreteForm, side: Side, add: (field: strin
     const bad = portProblem(p, d.id, e.port) ?? portFault(p, d, e.port.trim(), side);
     if (bad) add(`${side}.port`, bad);
   }
-  if (!e.connector) return;
+  // A pin that stays where it was is not judged again, so a fault it already had does not stop other edits.
+  if (!e.connector || e.connector === AS_WRITTEN || (f.own && sameEnd(f.own[side], e) && e.connector !== NEW)) return;
   if (e.connector === NEW) {
     const ref = e.newRef.trim();
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(ref)) add(`${side}.newRef`, 'Name the connector with letters and digits, for example J4.');
@@ -298,12 +387,13 @@ export function formProblems(p: Project, f: DiscreteForm): Problems {
 
 /** What may be left out and has been, in plain words. */
 export function notSet(p: Project, f: DiscreteForm): string[] {
-  const pins = (['from', 'to'] as const).filter((side) => f[side].device && !pinText(f[side])).map((side) => `a pin on ${f[side].device}`);
+  const pins = (['from', 'to'] as const).filter((side) => f[side].device)
+    .flatMap((side) => (!pinText(f[side]) ? [`a pin on ${f[side].device}`] : f[side].connector === AS_WRITTEN ? [`a connector on ${f[side].device} with pin ${pinText(f[side])}`] : []));
   const blank = (['source', 'receiver'] as const).flatMap((end) => limits(p, f, end).filter((x) => !x.value.trim()).map((x) => `${end} ${x.label.toLowerCase()}`));
   return [...pins, ...blank];
 }
 
-/* ---------- Creating it ---------- */
+/* ---------- Saving it ---------- */
 
 /** A straight line between the two LRUs when nothing is in its way, otherwise a bar below the diagram as for a new bus. */
 function placeLink(p: Project, from: Device, to: Device): Bus['diagram'] {
@@ -319,9 +409,21 @@ function placeLink(p: Project, from: Device, to: Device): Bus['diagram'] {
   return lands && !inWay && !doubled ? { kind: 'link', route: 'straight' } : diagramFor(p);
 }
 
-/** The project with the discrete and everything made for it. Unchanged when the form has a problem. */
-export function addDiscrete(p: Project, f: DiscreteForm): Project {
-  if (Object.keys(formProblems(p, f)).length) return p;
+/** The link an edit would leave with nothing on it. */
+export function emptied(p: Project, f: DiscreteForm): string | undefined {
+  const link = chosenLink(p, f);
+  return f.own && link && link !== f.own.bus && !p.discreteLinks.find((l) => l.bus === f.own!.bus)?.discretes.length ? f.own.bus : undefined;
+}
+
+/**
+ * The project with the discrete added, or changed, and everything made for it.
+ * Unchanged when the form has a problem or says nothing new.
+ */
+export function saveDiscrete(before: Project, f: DiscreteForm): Project {
+  const was = f.own && locate(before, f.own.id);
+  if (f.own && !was) return before;
+  const p = without(before, f.own?.id);
+  if (Object.keys(formProblems(p, f)).length) return before;
   const old = existingLink(p, f);
   const bus = old?.bus ?? f.busName.trim();
   const [from, to] = [deviceById(p, f.from.device)!, deviceById(p, f.to.device)!];
@@ -329,16 +431,77 @@ export function addDiscrete(p: Project, f: DiscreteForm): Project {
   let q: Project = old ? p : { ...p, buses: [...p.buses, made] };
   for (const side of ['from', 'to'] as const) {
     if (needsPort(p, f, side)) q = attachDevice(q, bus, f[side].device, f[side].port);
-    q = addPin(q, f, side, bus);
+    q = addPin(q, f, side, bus, before);
   }
   const pins = [pinText(f.from), pinText(f.to)];
+  const texts = was && pinTexts(was.discrete);
   const discrete: Discrete = {
-    id: nextDiscreteId(p), name: bracketed(f.name), type: 'Open / ground', activeState: f.activeState as State, unpoweredSource: f.unpoweredSource as State,
-    pins: pins.some(Boolean) ? pins.map((x) => x || 'not assigned').join(' to ') : '', trueLabel: f.trueLabel.trim(), falseLabel: f.falseLabel.trim(),
+    id: was?.discrete.id ?? nextDiscreteId(p), name: bracketed(f.name), type: was?.discrete.type ?? 'Open / ground', activeState: f.activeState as State, unpoweredSource: f.unpoweredSource as State,
+    // Text that says the same is left as someone wrote it.
+    pins: texts && texts.from === pins[0] && texts.to === pins[1] ? was.discrete.pins : pins.some(Boolean) ? pins.map((x) => x || UNASSIGNED).join(' to ') : '',
+    trueLabel: f.trueLabel.trim(), falseLabel: f.falseLabel.trim(),
   };
-  const rows = (end: 'source' | 'receiver') => limits(p, f, end).map((x): [string, string] => [x.label, x.fixed ? x.value : x.value.trim()])
+  const rows = (end: 'source' | 'receiver') => limits(p, f, end).map((x): [string, string] => [x.label, x.kept ? x.value : x.value.trim()])
     // A link keeps the rows it has; one it lacks is added only with a value.
     .filter(([label, value]) => !old || value !== '' || old[end].some(([l]) => l === label));
-  const link: DiscreteLink = { bus, from: from.id, to: to.id, discretes: [...(old?.discretes ?? []), discrete], source: rows('source'), receiver: rows('receiver') };
-  return { ...q, discreteLinks: old ? q.discreteLinks.map((l) => (l === old ? link : l)) : [...q.discreteLinks, link] };
+  const place = was && was.link.bus === bus ? was.link.discretes.indexOf(was.discrete) : old?.discretes.length ?? 0;
+  const link: DiscreteLink = { bus, from: from.id, to: to.id, discretes: [...(old?.discretes ?? [])], source: rows('source'), receiver: rows('receiver') };
+  link.discretes.splice(place, 0, discrete);
+  q = { ...q, discreteLinks: old ? q.discreteLinks.map((l) => (l === old ? link : l)) : [...q.discreteLinks, link] };
+  const left = emptied(p, f);
+  if (left && !removal(q, left)?.inUse.length) q = removeDiscrete(q, left);
+  return same(q, before) ? before : q;
+}
+
+/* ---------- Deleting ---------- */
+
+export interface Removal {
+  /** The link goes too: it was asked for, or this is the last discrete on it. */
+  whole: boolean;
+  discretes: Discrete[];
+  /** Pins made free: "FCC-A J4-1". */
+  pins: string[];
+  /** Ports taken off the LRUs: "FCC-A DISC OUT". */
+  ports: string[];
+  /** What else refers to the link. It can be deleted only when this is empty. */
+  inUse: string[];
+}
+
+const linkPin = (link: DiscreteLink) => (c: Connector, id: string) => (c.dev === link.from || c.dev === link.to) && c.pins[id][1] === link.bus;
+const pinsWhere = (p: Project, test: (c: Connector, id: string) => boolean) => p.connectors.flatMap((c) => Object.keys(c.pins).filter((id) => test(c, id)).map((id) => `${c.dev} ${c.ref}-${id}`));
+
+/** What deleting a discrete, or with no ID its whole link, takes with it and what stands in the way. */
+export function removal(p: Project, bus: string, id?: string): Removal | undefined {
+  const link = p.discreteLinks.find((l) => l.bus === bus);
+  const one = link?.discretes.find((d) => d.id === id);
+  if (!link || (id !== undefined && !one)) return undefined;
+  if (one && link.discretes.length > 1) {
+    const q = without(p, one.id);
+    const all = (x: Project) => pinsWhere(x, () => true);
+    return { whole: false, discretes: [one], pins: all(p).filter((x) => !all(q).includes(x)), ports: [], inUse: [] };
+  }
+  const mine = linkPin(link);
+  const carried = p.realizations.filter((r) => r.bus === bus).map((r) => r.id);
+  const others = devicesOn(p, bus).filter((d) => d.id !== link.from && d.id !== link.to).map((d) => d.id);
+  const pins = pinsWhere(p, (c, x) => c.pins[x][1] === bus && !mine(c, x));
+  return {
+    whole: true, discretes: link.discretes, pins: pinsWhere(p, mine),
+    ports: [...new Set([link.from, link.to])].flatMap((dev) => (deviceById(p, dev)?.ports ?? []).filter((x) => x.bus === bus).map((x) => `${dev} ${x.name}`)),
+    inUse: [
+      ...(carried.length ? [`${plural(carried.length, 'realization')} on it: ${carried.join(', ')}`] : []),
+      ...(others.length ? [`a port on ${others.join(', ')}`] : []),
+      ...(pins.length ? [`${plural(pins.length, 'pin')} on other LRUs: ${pins.join(', ')}`] : []),
+      ...(p.discreteLinks.filter((l) => l.bus === bus).length > 1 ? ['another link with the same name'] : []),
+    ],
+  };
+}
+
+/** Deletes a discrete, or with no ID the link with its bus, ports and pins. Connectors stay. Unchanged while something else refers to it. */
+export function removeDiscrete(p: Project, bus: string, id?: string): Project {
+  const out = removal(p, bus, id);
+  if (!out || out.inUse.length) return p;
+  if (!out.whole) return without(p, id);
+  const link = p.discreteLinks.find((l) => l.bus === bus)!;
+  const q = [link.from, link.to].reduce((x, dev) => detachDevice(x, bus, dev), freeing(p, linkPin(link)));
+  return { ...q, buses: q.buses.filter((b) => b.name !== bus), discreteLinks: q.discreteLinks.filter((l) => l !== link) };
 }

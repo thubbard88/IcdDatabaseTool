@@ -2,7 +2,8 @@ import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from
 import { totalContacts } from '../lib/connectorFace';
 import { connectorLibrary } from '../lib/connectorTypes';
 import {
-  chosenLink, connectorsOf, emptyForm, EXAMPLES, formProblems, freePins, freePorts, limits, linksBetween, needsPort, NEW, nextDiscreteId, notSet, withDevice,
+  AS_WRITTEN, chosenLink, connectorsOf, emptied, emptyForm, EXAMPLES, formOf, formProblems, freePins, freePorts, limits, linksBetween, needsPort, NEW, nextDiscreteId, notSet, removal,
+  withDevice, without,
   type DiscreteForm, type EndForm, type Side,
 } from '../lib/discreteEdit';
 import { list, plural } from '../lib/routing';
@@ -12,21 +13,23 @@ import './discreteEditor.css';
 
 const ENDS = { from: 'Source', to: 'Receiver' } as const;
 
-/** Asks for one discrete and what it is wired to. What is typed stays here until Create is pressed without a problem. */
-export function DiscreteEditor({ project, onCreate, onCancel }: { project: Project; onCreate: (form: DiscreteForm) => void; onCancel: () => void }) {
-  const [form, setForm] = useState(() => emptyForm(project));
+/** Asks for one discrete and what it is wired to, new or, with an ID, one that exists. What is typed stays here until it is saved without a problem. */
+export function DiscreteEditor({ project: stored, id: editing, onSave, onCancel }: { project: Project; id?: string; onSave: (form: DiscreteForm) => void; onCancel: () => void }) {
+  // Its own name and pins must not count as taken.
+  const project = useMemo(() => without(stored, editing), [stored, editing]);
+  const [form, setForm] = useState(() => (editing && formOf(stored, editing)) || emptyForm(stored));
   // Problems are shown from the first attempt on, so that an empty form does not open full of errors.
   const [tried, setTried] = useState(false);
   const ref = useRef<HTMLFormElement>(null);
   const uid = useId();
-  const id = useMemo(() => nextDiscreteId(project), [project]);
+  const id = useMemo(() => editing ?? nextDiscreteId(stored), [stored, editing]);
   const problems = tried ? formProblems(project, form) : {};
   const set = (patch: Partial<DiscreteForm>) => setForm({ ...form, ...patch });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const now = formProblems(project, form);
-    if (!Object.keys(now).length) { onCreate(form); return; }
+    if (!Object.keys(now).length) { onSave(form); return; }
     setTried(true);
     const first = [...ref.current!.querySelectorAll<HTMLElement>('[data-field]')].find((x) => x.dataset.field! in now);
     first?.focus();
@@ -64,12 +67,19 @@ export function DiscreteEditor({ project, onCreate, onCancel }: { project: Proje
   const links = linksBetween(project, form.from.device, form.to.device);
   const bothEnds = form.from.device !== '' && form.to.device !== '';
   const missing = notSet(project, form);
+  const title = editing ? 'Edit discrete' : 'Add a discrete';
+  const own = link !== '' && link === form.own?.bus;
+  const sharing = links.find((l) => l.bus === link)?.discretes.length ?? 0;
+  const left = emptied(project, form);
 
   const end = (side: Side) => {
     const e = form[side];
     const setEnd = (patch: Partial<EndForm>) => set({ [side]: { ...e, ...patch } });
     const ports = freePorts(project, e.device, side);
-    const pins = freePins(project, e);
+    const free = freePins(project, e);
+    // The pin it already has stays on offer, even when the connector's type does not have it.
+    const was = form.own?.[side];
+    const pins = was?.pin && was.device === e.device && was.connector === e.connector && !free.includes(was.pin) ? [was.pin, ...free] : free;
     return (
       <fieldset key={side}>
         <legend>{ENDS[side]}</legend>
@@ -85,13 +95,14 @@ export function DiscreteEditor({ project, onCreate, onCancel }: { project: Proje
           {e.device && select(`${side}.connector`, 'Connector', e.connector, (connector) => setEnd({ connector, pin: '' }), <>
             <option value="">Not assigned yet</option>
             {connectorsOf(project, e.device).map((c) => <option key={c.ref} value={c.ref}>{c.ref} · {c.type}</option>)}
+            {e.written && <option value={AS_WRITTEN}>{e.written}, on no connector yet</option>}
             <option value={NEW}>New connector</option>
           </>)}
           {e.connector === NEW && <>
             {text(`${side}.newRef`, 'New connector name', e.newRef, (newRef) => setEnd({ newRef, pin: '' }))}
             {select(`${side}.newType`, 'Connector type', e.newType, (newType) => setEnd({ newType, pin: '' }), connectorLibrary(project).map((t) => <option key={t.id} value={t.id}>{t.label}, {totalContacts(t)} contacts</option>))}
           </>}
-          {e.connector && select(`${side}.pin`, 'Pin', e.pin, (pin) => setEnd({ pin }), <>
+          {e.connector && e.connector !== AS_WRITTEN && select(`${side}.pin`, 'Pin', e.pin, (pin) => setEnd({ pin }), <>
             <option value="">{pins.length ? 'Choose' : 'No free pins'}</option>
             {pins.map((x) => <option key={x} value={x}>{x}</option>)}
           </>, pins.length ? `${plural(pins.length, 'pin')} free. Used pins are left out.` : 'Every pin is used, or the connector type is not in the library. Choose another connector.')}
@@ -113,9 +124,9 @@ export function DiscreteEditor({ project, onCreate, onCancel }: { project: Proje
 
   const state = <><option value="">Choose</option><option value="Ground">Ground</option><option value="Open">Open</option></>;
   return (
-    <Panel title="Add a discrete" note={<>Its ID will be <span className="mono">{id}</span></>}>
+    <Panel title={title} note={editing ? <span className="mono">{id}</span> : <>Its ID will be <span className="mono">{id}</span></>}>
       <form
-        ref={ref} className="discrete-form" aria-label="Add a discrete" noValidate onSubmit={submit}
+        ref={ref} className="discrete-form" aria-label={title} noValidate onSubmit={submit}
         onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}
       >
         <div className="discrete-form-grid">
@@ -137,24 +148,55 @@ export function DiscreteEditor({ project, onCreate, onCancel }: { project: Proje
             <div className="discrete-form-grid">
               {links.length > 0 && select('link', `Link from ${form.from.device} to ${form.to.device}`, link, (v) => set({ link: v }), <>
                 <option value="">Choose</option>
-                {links.map((l) => <option key={l.bus} value={l.bus}>{l.bus} · {plural(l.discretes.length, 'discrete')}</option>)}
+                {links.map((l) => <option key={l.bus} value={l.bus}>{l.bus} · {plural(l.discretes.length, l.bus === form.own?.bus ? 'other discrete' : 'discrete')}</option>)}
                 <option value={NEW}>New link</option>
               </>)}
+              {left && <p className="warn discrete-form-note">{left} has no other discrete, so it is deleted.</p>}
               {link === NEW && text('busName', 'Name of the new link', form.busName, (busName) => set({ busName }))}
             </div>
           </fieldset>
         )}
         <div>
           <div className="discrete-form-ends">{electrical('source')}{electrical('receiver')}</div>
-          <p className="muted discrete-form-note" style={{ marginTop: 10 }}>These belong to the link and apply to every discrete on it.{link && link !== NEW ? ` What ${link} already has is not changed here.` : ''}</p>
+          <p className="muted discrete-form-note" style={{ marginTop: 10 }}>These belong to the link and apply to every discrete on it.{own ? (sharing ? ` A change here also applies to ${plural(sharing, 'other discrete')} on ${link}.` : '') : link && link !== NEW ? ` What ${link} already has is not changed here.` : ''}</p>
         </div>
-        {missing.length > 0 && <p className="callout discrete-form-note">You can create it without these, and they will show as not set: {list(missing)}.</p>}
+        {missing.length > 0 && <p className="callout discrete-form-note">{editing ? 'Not set yet' : 'You can create it without these, and they will show as not set'}: {list(missing)}.</p>}
         <div className="row">
-          <button type="submit" className="btn primary">Create</button>
+          <button type="submit" className="btn primary">{editing ? 'Apply' : 'Create'}</button>
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-          <span role="status" className="error discrete-form-note">{Object.keys(problems).length > 0 ? 'Not created yet. Fix the marked fields first.' : ''}</span>
+          <span role="status" className="error discrete-form-note">{Object.keys(problems).length > 0 ? `Not ${editing ? 'changed' : 'created'} yet. Fix the marked fields first.` : ''}</span>
         </div>
       </form>
+    </Panel>
+  );
+}
+
+/** Says what deleting a discrete, or with no ID its link, takes with it, and what stands in the way. */
+export function DeleteDiscrete({ project, bus, id, onDelete, onCancel }: { project: Project; bus: string; id?: string; onDelete: () => void; onCancel: () => void }) {
+  const out = removal(project, bus, id);
+  if (!out) return null;
+  const what = id === undefined ? bus : out.discretes[0].name;
+  const blocked = out.inUse.length > 0;
+  return (
+    <Panel title={`Delete ${what}`}>
+      <div className="discrete-form-note" role="group" aria-label={`Delete ${what}`} onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}>
+        {blocked ? (
+          <p className="callout warn">{bus} cannot be deleted while something else refers to it: {list(out.inUse)}.</p>
+        ) : (
+          <>
+            {out.whole && id !== undefined && <p>It is the only discrete on {bus}, so the link is deleted with it.</p>}
+            <ul className="discrete-form-list">
+              {out.whole && <li>Deletes the link {bus}{out.discretes.length ? ` with ${list(out.discretes.map((d) => d.name))}` : ''}.</li>}
+              <li>{out.pins.length ? `Frees ${plural(out.pins.length, 'pin')}: ${out.pins.join(', ')}. The connectors stay.` : 'No connector pin is assigned to it.'}</li>
+              {out.ports.length > 0 && <li>Removes {plural(out.ports.length, 'port')}: {out.ports.join(', ')}.</li>}
+            </ul>
+          </>
+        )}
+        <div className="row" style={{ marginTop: 12 }}>
+          {!blocked && <button type="button" className="btn danger" onClick={onDelete}>Delete</button>}
+          <button type="button" className="btn" onClick={onCancel} autoFocus>{blocked ? 'Close' : 'Cancel'}</button>
+        </div>
+      </div>
     </Panel>
   );
 }
