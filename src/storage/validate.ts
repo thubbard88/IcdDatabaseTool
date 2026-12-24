@@ -1,4 +1,5 @@
 import { builtInProtocols } from '../model/protocols';
+import type { InstanceDesign } from '../model/instances';
 import type { Project } from '../model/types';
 
 /**
@@ -304,6 +305,64 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
     need(buses, l.bus, 'bus', l.bus, 'discretes');
     need(devices, l.from, 'device', l.bus, 'discretes');
     need(devices, l.to, 'device', l.bus, 'discretes');
+  }
+  return out;
+}
+
+/**
+ * The same for the records of format 4, as far as the present form does not show it and the rules in
+ * lib/instances/findings.ts do not judge it: IDs used twice, and what definitions and interfaces refer to.
+ */
+export function recordProblems(d: InstanceDesign): ReferenceProblem[] {
+  const out: ReferenceProblem[] = [];
+  const say = (where: ReferenceProblem['where'], item: string, text: string) => { out.push({ item, text, where }); };
+  const dupes = (where: ReferenceProblem['where'], what: string, ids: string[]) => repeated(ids).forEach((id) => say(where, id, `More than one ${what} has this ID.`));
+  const need = (set: { has(id: string): boolean }, id: string, what: string, item: string, where: ReferenceProblem['where']) => {
+    if (!set.has(id)) say(where, item, `Refers to ${what} ${id || '(blank)'}, which does not exist.`);
+  };
+  const [signals, subsystems, published] = [new Set(d.signals.map((x) => x.id)), new Set(d.subsystems.map((x) => x.id)), new Set(d.messages.map((m) => m.definition))];
+  const types = new Map((d.deviceTypes ?? []).map((t) => [t.id, t]));
+  const revisions = new Map(d.definitions.flatMap((x) => x.revisions).map((r) => [r.id, r]));
+
+  dupes('messages', 'definition', d.definitions.map((x) => x.id));
+  dupes('devices', 'interface', d.interfaces.map((x) => x.id));
+  dupes('messages', 'revision', d.definitions.flatMap((x) => x.revisions.map((r) => r.id)));
+  dupes('devices', 'revision', d.interfaces.flatMap((x) => x.revisions.map((r) => r.id)));
+  dupes('routing', 'subscription', d.subscriptions.map((x) => x.id));
+  for (const x of d.devices) for (const id of repeated(x.ports.map((p) => p.id))) say('devices', x.name ?? x.id, `More than one port has the ID ${id}.`);
+  for (const [where, owners] of [['messages', d.definitions], ['devices', d.interfaces]] as const) for (const x of owners) {
+    if (!x.revisions.length) say(where, x.id, 'Has no revision.');
+    const own = new Set<string>(x.revisions.map((r) => r.id));
+    for (const label of repeated(x.revisions.map((r) => r.label))) say(where, x.id, `More than one revision has the label ${label}. Give one of them another.`);
+    for (const r of x.revisions) if (r.basedOn !== undefined) need(own, r.basedOn, 'revision', r.id, where);
+  }
+  for (const r of revisions.values()) {
+    dupes('messages', `encoding of ${r.name} ${r.label}`, r.encodings.map((e) => e.id));
+    dupes('messages', `frame of ${r.name} ${r.label}`, r.encodings.flatMap((e) => e.frames.map((f) => f.id)));
+    // Of one that a message uses, the message is reported.
+    if (published.has(r.id)) continue;
+    need(subsystems, r.subsystemId, 'subsystem', r.id, 'messages');
+    for (const id of new Set(r.signalIds)) need(signals, id, 'signal', r.id, 'messages');
+  }
+  for (const r of d.interfaces.flatMap((x) => x.revisions)) {
+    const name = `${r.name} ${r.label}`;
+    dupes('devices', `output of ${name}`, r.outputs.map((o) => o.id));
+    dupes('devices', `input of ${name}`, r.inputs.map((i) => i.id));
+    for (const id of r.typeIds) need(types, id, 'LRU type', r.id, 'devices');
+    const ports = new Set(r.typeIds.flatMap((id) => types.get(id)?.ports.map((p) => p.id) ?? []));
+    for (const o of r.outputs) {
+      need(revisions, o.definition, 'definition revision', o.id, 'devices');
+      const encodings = new Set(revisions.get(o.definition)?.encodings.map((e) => e.id));
+      if (revisions.has(o.definition)) for (const id of o.encodings) need(encodings, id, 'encoding', o.id, 'devices');
+    }
+    for (const i of r.inputs) for (const id of i.accepts) need(revisions, id, 'definition revision', i.id, 'devices');
+    for (const x of [...r.outputs, ...r.inputs]) for (const id of x.ports) need(ports, id, 'port type', x.id, 'devices');
+  }
+  const messages = new Map(d.messages.map((m) => [m.id, m]));
+  for (const x of d.realizations) {
+    // Without the message or its encoding, that is what is reported.
+    const encoding = revisions.get(messages.get(x.messageId)?.definition ?? '')?.encodings.find((e) => e.id === x.encodingId);
+    if (encoding) for (const f of x.frames) if (f.of !== undefined) need(new Set(encoding.frames.map((y) => y.id)), f.of, 'frame', f.id, 'messages');
   }
   return out;
 }

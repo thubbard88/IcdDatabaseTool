@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
 import { ProjectFileError } from '../src/storage/checked';
 import type { ToWebview } from '../src/storage/messages';
+import { layoutOf, type FilePlace } from '../src/storage/layout';
+import { migrate } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
 import { format2, readFolder, writeFolder } from './folder';
 import { approvalStates } from '../src/webview/lib/approvals';
@@ -69,9 +71,21 @@ describe.each(NAMES)('the %s folder', (name) => {
     expect(written.baselines).toEqual(old.changes.baselines);
     // To the letter: the order of the fields too.
     expect(JSON.stringify(written.baselines)).toBe(JSON.stringify(old.changes.baselines));
-    const people = json('people.json') as Record<string, { by: string }>;
-    expect(Object.entries(people).filter(([, m]) => m?.by === 'Zoe').map(([k]) => k)).toEqual([`signals/${view.signals[1].id}`]);
-    expect(Object.values(people).filter((m) => m && m.by !== 'Zoe').map((m) => m.by).sort()).toEqual(Object.entries(old.people as typeof people).filter(([k]) => k !== `signals/${view.signals[1].id}`).map(([, m]) => m.by).sort());
+    const people = written.lastChanged ?? {};
+    expect(Object.entries(people).filter(([, m]) => m.by === 'Zoe').map(([k]) => k)).toEqual([`signals/${view.signals[1].id}`]);
+// The rest keep their names. Where a message and its roles are one record now, the later of the two counts.
+    for (const [k, m] of Object.entries(old.people as NonNullable<Project['lastChanged']>)) {
+      const [collection, id] = [k.slice(0, k.indexOf('/')), k.slice(k.indexOf('/') + 1)];
+      // Devices went by name in format 1.
+      const device = collection === 'devices' ? view.devices.find((x) => x.id === id)?.uid : undefined;
+      // One that was renamed since has a mark for its new name too.
+      if (collection === 'devices' && !device) continue;
+      const now = people[device ? `devices/${device}` : k.replace(/^roles\//, 'messages/')];
+      expect(now, k).toBeDefined();
+      if (now.by !== 'Zoe') expect(now.at >= m.at, k).toBe(true);
+    }
+    const said = (marks: object) => new Set(Object.values(marks as Record<string, { by: string; at: string }>).map((m) => `${m.by} ${m.at}`));
+    expect([...said(people)].filter((x) => !x.startsWith('Zoe ') && !said(old.people).has(x))).toEqual([]);
 
     const back = named((await repo().load())!.project);
     expect(pendingChanges(back).map(changeId).filter((x) => !pending.includes(x))).toEqual([`signals/${view.signals[1].id}/description`]);
@@ -166,7 +180,10 @@ describe('names that are hard to refer to', () => {
 });
 
 describe('files of format 1 and 2 together', () => {
-  const [old, now] = [readAll(source('worked')), format2(fromFiles(readAll(source('worked'))))];
+  const old = readAll(source('worked'));
+  // With the marks as format 2 has them, for messages and roles. Reading moves them to the records of format 4.
+  const raw = Object.assign({}, ...layoutOf(2).places.map((p) => { const { file, keys } = p as FilePlace; const v = JSON.parse(old[file]); return keys.length === 1 ? { [keys[0]]: v } : v; }));
+  const now = format2({ ...fromFiles(old), lastChanged: migrate(raw).lastChanged });
   const whole = seen(fromFiles(old));
   /** Reads it right, or says in plain words why not. Never anything else. */
   const outcome = (files: Record<string, string>): 'right' | string => {
