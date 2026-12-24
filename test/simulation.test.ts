@@ -122,6 +122,8 @@ describe('the file for simulation', () => {
     expect(one.lrus.map((l) => [l.name, !!l.peer]).sort()).toEqual([['ADC-C', true], ['ADC-L', true], ['FCC-2', false]]);
     expect(one.subscriptions.map((s) => s.source)).toEqual([idOf(f, 'ADC-L'), idOf(f, 'ADC-C')]);
     expect(simulationFile(p, SOURCE, 'ADC-C').subscriptions.map((s) => s.lru)).toEqual([idOf(f, 'FCC-2'), idOf(f, 'FCC-3')]);
+    // FCC-3 reads ADC-R on another port, which is not what this file is about.
+    expect(simulationFile(p, SOURCE, 'ADC-C').lrus.find((l) => l.name === 'FCC-3')!.ports.map((x) => x.id)).toEqual(['P1']);
     expect(() => simulationFile(p, SOURCE, 'ADC-X')).toThrow('There is no LRU ADC-X.');
     const sample = exampleProject();
     const part = simulationFile(sample, SOURCE, 'ADC-1');
@@ -202,6 +204,9 @@ describe('the example harness', () => {
     expect(states([{ lru: idOf(f, 'ADC-C'), port: 'P1', fromMs: 500 }])).toEqual({ ...ok, 'ADC-C>FCC-2': 'stale', 'ADC-C>FCC-3': 'stale' });
     expect(states([{ lru: idOf(f, 'FCC-2'), port: 'P2', fromMs: 500 }])).toEqual({ ...ok, 'ADC-C>FCC-2': 'stale' });
     expect(states([{ bus: idOf(f, 'CAN-A') }])).toEqual({ ...ok, 'ADC-L>FCC-1': 'stale', 'ADC-L>FCC-2': 'stale' });
+    const sent = run(f, { cuts: [{ lru: idOf(f, 'ADC-C'), port: 'P1', fromMs: 500 }] }).sent.filter((x) => x.lost);
+    expect(sent.map((x) => [x.source, x.lost]).every(([source, lost]) => source === idOf(f, 'ADC-C') && lost === 'cut')).toBe(true);
+    expect(sent[0].tMs).toBe(500);
     expect(() => run(f, { cuts: [{ lru: idOf(f, 'ADC-C'), port: 'P9' }] })).toThrow('no port P9');
   });
   it('changes neither the file nor the ICD, and says what it assumes', () => {
