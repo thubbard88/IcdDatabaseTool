@@ -20,6 +20,7 @@ import { renameNote } from '../lib/rename';
 import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
 import type { Revision } from '../model/types';
+import { useUnapplied } from '../components/Unapplied';
 
 export { nextRevision };
 
@@ -37,6 +38,7 @@ export function Changes({ param }: ScreenProps) {
   const setMessage = (commitDraft: string) => update((p) => (p.commitDraft === commitDraft ? p : { ...p, commitDraft }));
   const you = useYourName();
   const [request, setRequest] = useState('');
+  useUnapplied('commit', 'Change request', request.trim() !== '');
   const [error, setError] = useState('');
   const [asked, setAsking] = useState<{ how: 'commit' | 'discard'; coupling: Coupling; of: typeof project }>();
   // What has to go together was worked out for these changes. After another edit, or Undo, it may be something else.

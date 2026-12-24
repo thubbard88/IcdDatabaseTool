@@ -3,6 +3,7 @@ import { emptyProject } from '../../model/empty';
 import type { Project } from '../../model/types';
 import type { ScreenId } from '../checks';
 import { NUMBERS } from '../newNumbers';
+import { leaving } from '../openEdits';
 import { navigate, type Route, type Target } from '../router';
 import { usedIds } from '../usedIds';
 import type { StagedEdit } from './hardware';
@@ -150,10 +151,12 @@ export function createGuide<D, S extends number, H = undefined, X extends object
     open: begin,
     /** From a button that starts the workflow. A draft with something in it is never replaced unasked. */
     start(live: Project, at: Place, how: Start<H>, extra: Partial<X> = {}): void {
-      const s = current();
-      if (s && !isApplied(s, live) && isModified(s)) patch({ asked: how } as Partial<Mine>);
-      else begin(live, at, how, extra);
-      navigate(rules.at.screen, rules.at.param);
+      leaving(() => {
+        const s = current();
+        if (s && !isApplied(s, live) && isModified(s)) patch({ asked: how } as Partial<Mine>);
+        else begin(live, at, how, extra);
+        navigate(rules.at.screen, rules.at.param);
+      });
     },
     edit: (change: (d: D) => D) => { const s = current(); if (s) set({ ...s, draft: change(s.draft) }); },
     /** What was being made for this draft goes with it: it rests on what the draft had staged. */

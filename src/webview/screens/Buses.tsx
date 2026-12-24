@@ -31,6 +31,8 @@ import { busScreen, devicesOn, plural, trafficOn } from '../lib/routing';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Bus, Device, Project } from '../model/types';
+import { useChanged, useUnapplied } from '../components/Unapplied';
+import { leaving } from '../lib/openEdits';
 
 const LEDE =
   'Define each bus, its electrical and protocol settings, and which device ports attach to it. Loading is computed from the messages assigned in Routing.';
@@ -125,7 +127,7 @@ function BusCatalogue({ param, target }: ScreenProps) {
                 key={b.name}
                 type="button"
                 aria-pressed={on}
-                onClick={() => setPicked(b.name)}
+                onClick={() => { if (!on) leaving(() => setPicked(b.name), 'attach', 'rename'); }}
                 style={{
                   textAlign: 'left',
                   background: on ? 'var(--selected)' : 'var(--panel)',
@@ -165,6 +167,7 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
   const [protocol, setProtocol] = useState(first !== undefined && busProtocols().includes(first) ? first : busProtocols()[0]);
   const [name, setName] = useState(() => suggestBusName(project, protocol));
   const [touched, setTouched] = useState(false);
+  useUnapplied('bus', 'Add a bus or link', useChanged([protocol, name]));
   const problem = busNameProblem(project, name);
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -236,6 +239,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
     attachTo.current?.scrollIntoView?.({ block: 'center' });
     return focusHere(attachTo.current);
   }, [attaching, target]);
+  useUnapplied('attach', `Attach device to ${bus.name}`, useChanged(attaching ? [device, port, role] : undefined));
   const chosen = free.some((d) => d.id === device) ? device : free[0]?.id ?? '';
   const single = singleTransmitter(bus.protocol);
   const portIssue = portProblem(project, chosen, port, bus.name, single ? role : undefined);

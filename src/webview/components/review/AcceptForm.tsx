@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { Finding } from '../../lib/checks';
 import { cleanName } from '../../lib/people';
 import { NameField, useYourName } from '../YourName';
+import { useUnapplied } from '../Unapplied';
 
 /** Asks for the reason and the name that an accepted warning is recorded with. */
 export function AcceptForm({ finding, onAccept, onCancel }: { finding: Finding; onAccept: (reason: string, reviewer: string) => void; onCancel: () => void }) {
   const [reason, setReason] = useState('');
+  useUnapplied('accept', 'Reason for accepting', reason !== '');
   const you = useYourName();
   // The list scrolls in its own box, and the form makes the row taller.
   const form = useRef<HTMLFormElement>(null);

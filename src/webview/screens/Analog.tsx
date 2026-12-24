@@ -25,6 +25,7 @@ import { Go, navigate } from '../lib/router';
 import { deviceById, messageById, plural, signalById } from '../lib/routing';
 import { useProject } from '../model/store';
 import type { AnalogChannel, Bus, Project, Realization } from '../model/types';
+import { leaving } from '../lib/openEdits';
 
 /** Starts afresh for each link followed and each data folder opened. */
 export function Analog({ param, target }: ScreenProps) {
@@ -121,7 +122,7 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
             {links.map((b) => {
               const n = p.realizations.filter((r) => r.bus === b.name).reduce((k, r) => k + channelsOf(p, r).length, 0);
               return (
-                <button key={b.name} type="button" className="an-link" aria-pressed={b.name === bus?.name} onClick={() => pick(b.name)}>
+                <button key={b.name} type="button" className="an-link" aria-pressed={b.name === bus?.name} onClick={() => leaving(() => pick(b.name), 'field', 'rename')}>
                   <strong>{b.name}</strong><span className="secondary" style={{ fontSize: 13 }}>{plural(n, 'channel')}{b.draft ? ', draft' : ''}</span>
                 </button>
               );

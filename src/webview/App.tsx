@@ -32,6 +32,7 @@ import { Signals } from './screens/Signals';
 import { Software } from './screens/Software';
 import { Timing } from './screens/Timing';
 import { Topology } from './screens/Topology';
+import { AskLeave } from './components/Unapplied';
 
 export interface ScreenProps {
   /** Item to select, from the URL: a message ID, device, bus or signal ID. */
@@ -66,7 +67,7 @@ function useNamedRoute(project: Project): Route {
 
 /** Header plus the current screen. Needs a ProjectProvider above it. */
 export function Shell() {
-  return <SharedGate><Workbench /></SharedGate>;
+  return <SharedGate><Workbench /><AskLeave /></SharedGate>;
 }
 
 function Workbench() {

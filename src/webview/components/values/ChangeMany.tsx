@@ -4,6 +4,7 @@ import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
 import type { Message, Signal } from '../../model/types';
+import { useChanged, useUnapplied } from '../Unapplied';
 
 /** Sets one needed value on several signals of a message, as one edit. */
 export function ChangeMany({ message, signals, onClose, onDone }: { message: Message; signals: Signal[]; onClose: () => void; onDone: (text: string) => void }) {
@@ -13,6 +14,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
   const [value, setValue] = useState('');
   const [off, setOff] = useState<string[]>([]);
   const [reviewing, setReviewing] = useState(false);
+  useUnapplied('many', 'Change several signals', useChanged([key, value, off]));
   const ids = useMemo(() => signals.map((s) => s.id).filter((id) => !off.includes(id)), [signals, off]);
   const change = useMemo(() => changeMany(p, ids, key, value), [p, ids, key, value]);
   const attention = useMemo(() => (reviewing ? manyAttention(p, ids, key, value) : []), [reviewing, p, ids, key, value]);

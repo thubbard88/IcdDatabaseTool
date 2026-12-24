@@ -10,6 +10,7 @@ import { list, plural } from '../lib/routing';
 import type { Project } from '../model/types';
 import { Panel } from './ui';
 import './discreteEditor.css';
+import { useChanged, useUnapplied } from './Unapplied';
 
 const ENDS = { from: 'Source', to: 'Receiver' } as const;
 
@@ -20,6 +21,7 @@ export function DiscreteEditor({ project: stored, id: editing, onSave, onCancel 
   const [form, setForm] = useState(() => (editing && formOf(stored, editing)) || emptyForm(stored));
   // Problems are shown from the first attempt on, so that an empty form does not open full of errors.
   const [tried, setTried] = useState(false);
+  useUnapplied('discrete', editing ? `Edit ${editing}` : 'New discrete', useChanged(form));
   const ref = useRef<HTMLFormElement>(null);
   const uid = useId();
   const id = useMemo(() => editing ?? nextDiscreteId(stored), [stored, editing]);

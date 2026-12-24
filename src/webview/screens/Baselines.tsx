@@ -23,6 +23,7 @@ import { list, plural } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
 import { IMPORT_SHEETS } from '../lib/sheets/session';
 import { useProject } from '../model/store';
+import { useUnapplied } from '../components/Unapplied';
 
 /** Exports the design calls for that do not exist yet. */
 const NOT_YET = [
@@ -47,6 +48,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   const [candidate, setCandidate] = useState<Candidate>();
   const [label, setLabel] = useState(project.nextRelease);
   const you = useYourName();
+  useUnapplied('baseline', 'Release', !!candidate && (label !== project.nextRelease || (!you.known && you.typed !== '')));
   const [problem, setProblem] = useState('');
   const [notice, setNotice] = useState('');
   const [exportLabel, setExportLabel] = useState(project.baselines[0]?.label ?? '');

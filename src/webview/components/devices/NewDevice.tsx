@@ -3,6 +3,8 @@ import { addDevice, deviceNameProblem } from '../../lib/deviceEdit';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';
+import { useChanged, useUnapplied } from '../Unapplied';
+import { applied } from '../../lib/openEdits';
 
 /** Asks for the name of a new device and what hardware it is. */
 export function NewDevice({ onCreated, onCancel }: { onCreated: (id: string) => void; onCancel: () => void }) {
@@ -12,6 +14,7 @@ export function NewDevice({ onCreated, onCancel }: { onCreated: (id: string) => 
   const [typeId, setTypeId] = useState('');
   // The problem is shown from the first attempt on, so that an empty form does not open with an error.
   const [tried, setTried] = useState(false);
+  useUnapplied('device', 'New device', useChanged([name, title, typeId]));
   const box = useRef<HTMLInputElement>(null);
   const uid = useId();
   useEffect(() => box.current?.focus(), []);
@@ -31,6 +34,7 @@ export function NewDevice({ onCreated, onCancel }: { onCreated: (id: string) => 
             return;
           }
           update((p) => addDevice(p, name, title, typeId || undefined));
+          applied('device');
           onCreated(name.trim());
         }}
         onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}
