@@ -14,6 +14,8 @@ import { analogDelays, timedPaths } from '../lib/analogDelay';
 import { PathDetail } from '../components/timing/PathDetail';
 import { SamplingMethods } from '../components/timing/SamplingMethods';
 import type { Trial } from '../components/timing/TimingLab';
+import { FixLatency } from '../components/fixLatency/FixLatency';
+import { FIX_LATENCY } from '../lib/fixLatencySession';
 import { TERMS, type DelayPart } from '../lib/delayModel';
 import { hasDelay, receiverDelays, slowText, type Outcome } from '../lib/endToEndDelay';
 import { frameSignals } from '../lib/frames';
@@ -41,6 +43,7 @@ const withoutDelay = (p: Project) => [...new Set(p.realizations.filter((r) => !r
 /** Starts afresh for each link followed and each data folder opened, so no selection or trial value outlives what it was for. */
 export function Timing({ param, target }: ScreenProps) {
   const { session } = useProject();
+  if (param === FIX_LATENCY) return <FixLatency target={target} />;
   return <TimingScreen key={JSON.stringify([session, param, target])} param={param} target={target} />;
 }
 
