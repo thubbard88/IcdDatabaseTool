@@ -22,4 +22,4 @@ export function isEmptyProject(p: Project): boolean {
 }
 
 /** True for a design without a single record. */
-export const isEmptyDesign = (d: Design): boolean => (Object.keys(noDesign()) as (keyof Design)[]).every((k) => blank(d[k])) && blank(d.deviceTypes) && blank(d.samplingMethods);
+export const isEmptyDesign = (d: Design): boolean => (Object.keys(noDesign()) as (keyof Design)[]).every((k) => blank(d[k])) && blank(d.deviceTypes) && blank(d.samplingMethods) && blank(d.busTypes);

@@ -119,6 +119,7 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
 | `commitDraft` | text | yes | Change message being written on the Changes screen |
 | `samplingMethods` | list of [sampling methods](#sampling-method) | no | Methods this project adds to the built-in ones: `zoh`, `foh`, `interp`, `predictive-foh`, `nearest` |
 | `deviceTypes` | list of [device types](#device-type) | no | Hardware definitions. The screens call them LRU types |
+| `busTypes` | list of [bus types](#bus-type) | no | Kinds of bus this project defines itself |
 | `dispositions` | list of [dispositions](#disposition) | no | Warnings somebody accepted, with the reason |
 | `removedIds` | object of text by ID | no | IDs of records that were removed, each with what it was. Never remove an entry |
 
@@ -171,7 +172,7 @@ A field that is left out has not been defined. That is not the same as "not poss
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `id` | text, not empty | yes | Unique within the device type: `A429-TX2` |
-| `protocol` | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay`, `Discrete` or `Analog` | yes | What it can be wired to |
+| `protocol` | text, not empty | yes | What it can be wired to: a [protocol](#bus) or the `name` of a [bus type](#bus-type) |
 | `variant` | text | no | "CAN 2.0B" |
 | `direction` | `Transmit`, `Receive` or `Bidirectional` | no | Which way data can go |
 | `rates` | list of numbers | no | Bit rates it supports, in bit/s |
@@ -179,6 +180,51 @@ A field that is left out has not been defined. That is not the same as "not poss
 | `connectorPins` | text | no | Connector and pins it comes out at |
 | `capacity` | number | no | Most messages it can handle, when the hardware sets a limit |
 | `resource` | text | no | Ports that name the same resource share it, so only one of them can be wired |
+
+### Bus type
+
+A kind of bus the workbench has no rules for, defined by the project. A bus or port has it when its `protocol` is the `name`. Whatever is left out is not known: figures that need it are shown as not assessed, never as zero.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text, not empty | yes | Unique, and not the name of a protocol: "TTP" |
+| `description` | text | no | What it is, in a sentence |
+| `base` | text, not empty | yes | Where its rules come from. `shared`: any device may send. `single-sender`: one sends, the rest receive. `time-triggered`: a schedule decides. `point-to-point`: two devices. Or a protocol, such as `CAN`, whose load, delay, sizes and IDs it then follows |
+| `settings` | list of [bus type settings](#bus-type-setting) | yes | What a new bus of the type starts with. `Bit rate` and `Load limit` are always there on a bus. With a protocol as `base`, its settings are too, and the speed has the name it has there |
+| `maxPayloadBytes` | number | no | Largest payload of one frame |
+| `overheadBits` | number | no | Bits sent with every frame besides its payload, the gap before the next one included |
+| `bitsPerByte` | number | no | Bits sent for each payload byte: 8, or 10 with a start and a stop bit |
+| `address` | object | no | How frames are told apart |
+| `address.kind` | `number`, `text` or `none` | yes | `none` means that frames have no ID |
+| `address.noun` | text | no | What the ID is called. "frame ID" without it |
+| `address.max` | number | no | Largest number that can be used |
+| `color` | text | yes | CSS colour a new bus gets for its lines and text |
+| `fill` | text | yes | CSS colour a new bus gets for its background |
+
+`maxPayloadBytes`, `overheadBits`, `bitsPerByte` and `address` have no effect when `base` is a protocol. Load is (`overheadBits` + payload × `bitsPerByte`) × rate, over the bit rate of the bus.
+
+```json
+{
+  "name": "House bus",
+  "base": "shared",
+  "settings": [{ "name": "Bit rate", "value": "1 Mbit/s" }, { "name": "Load limit", "value": "40%" }, { "name": "Round", "unit": "ms", "value": "5" }],
+  "maxPayloadBytes": 16,
+  "overheadBits": 72,
+  "bitsPerByte": 8,
+  "address": { "kind": "number", "max": 63 },
+  "color": "#c792ea",
+  "fill": "#3a3045"
+}
+```
+
+### Bus type setting
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text, not empty | yes | Unique within the type. A bus stores the text under it in `settings` |
+| `unit` | text | no | `ms`. The text of a bus then reads `5 ms` |
+| `value` | text | no | What a new bus starts with, without the unit. Without it, `Not set` |
+| `description` | text | no | What it is, in a sentence. Shown with it on every bus |
 
 ### Approval record
 
@@ -391,7 +437,7 @@ A list of buses and point-to-point links.
 |---|---|---|---|
 | `name` | text, not empty | yes | Short name, unique. Ports, realizations and discrete links refer to the bus by it |
 | `id` | text, not empty | yes | `ICD-BUS-0001` |
-| `protocol` | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay`, `Discrete` or `Analog` | yes | Any other name is refused. An `Analog` bus is a link that carries voltages or currents: it has no `bitRate`, no `loadLimitPct` and no settings |
+| `protocol` | text, not empty | yes | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay`, `Discrete` or `Analog`, or the `name` of a [bus type](#bus-type) of this project. Any other name is kept, shown as an unknown bus type and listed on the Checks screen. An `Analog` bus is a link that carries voltages or currents: it has no `bitRate`, no `loadLimitPct` and no settings |
 | `kind` | text | yes | One line about it: "CAN, 500 kbit/s" |
 | `bitRate` | number | no | In bit/s. Load and timing use this one, not the text in `settings`. Keep the two in step |
 | `loadLimitPct` | number | no | Highest acceptable load, in percent |
@@ -942,6 +988,7 @@ What `committed` and `snapshot` hold: the content of the other files, by collect
 | `connectorTypes` | as in [`connectors.json`](#connectorsjson) | yes | |
 | `samplingMethods` | as in [`project.json`](#projectjson) | no | |
 | `deviceTypes` | as in [`project.json`](#projectjson) | no | |
+| `busTypes` | as in [`project.json`](#projectjson) | no | |
 
 ## Format version
 
@@ -954,7 +1001,7 @@ The number goes up when an extension that knows only the version before would mi
 - a stored value moves, is renamed, or changes its meaning, unit or type;
 - a new value has to be kept in step with others that the older extension can edit.
 
-It stays the same for an added value that can be ignored. It also stays the same for a new choice of an existing value, such as the protocol `Analog` and the `channels` of a realization on it: an extension that does not know the protocol reports it and does not open the folder, so it cannot do harm. `formatVersion` itself always stays where it is.
+It stays the same for an added value that can be ignored. It also stays the same for a new choice of an existing value, such as the protocol `Analog` and the `channels` of a realization on it: version 0.0.17 and earlier report a protocol they do not know and do not open the folder, and later ones keep such a bus as it is and show it as an unknown bus type. Neither can do harm. `formatVersion` itself always stays where it is.
 
 Version 0.0.15 and earlier do not look at the number. They open the folder if its shape suits them, and drop `formatVersion` and every other top-level value they do not know when they save. A later form that must keep them out has to make a file they cannot read, for example by leaving out a value they require.
 

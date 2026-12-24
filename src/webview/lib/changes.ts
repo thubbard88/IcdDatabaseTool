@@ -7,6 +7,7 @@ import { boundsProblems } from './encoding';
 import { overlaps } from './layout';
 import { retiredInUse } from './routing';
 import { keepRemoved } from './usedIds';
+import { withBusTypes } from './protocols';
 import { migrateCanFd } from './protocols/migrateCanFd';
 
 /**
@@ -29,7 +30,7 @@ export interface ChangedItem {
 
 const KIND: Record<Collection, string> = {
   signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'Device', buses: 'Bus', realizations: 'Realization', roles: 'Routing',
-  mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type',
+  mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type', busTypes: 'Bus type',
 };
 /** A newer version may have recorded changes to a collection that has no name here. */
 export const kindLabel = (c: Collection) => KIND[c] ?? c;
@@ -100,14 +101,14 @@ export function showValue(v: unknown): string {
 }
 
 /** Problems a version of the design has in itself: dangling references, retired signals still in a message, and fields that collide. */
-const problemsOf = (d: Design): Set<string> => new Set([
+const problemsOf = (d: Design): Set<string> => withBusTypes(d.busTypes, () => new Set([
   ...referenceProblems(d).map((x) => `${x.item}: ${x.text}`),
   ...retiredInUse(d).map((x) => `${x.message.id}: Holds ${x.signal.name} (${x.signal.id}), which is retired.`),
   ...d.realizations.flatMap((r) => r.frames.flatMap((f) => {
     const bus = d.buses.find((b) => b.name === r.bus);
     return [...(f.layout ? overlaps(f.layout).map(([a, b]) => `${f.id}: ${a.name} and ${b.name} overlap.`) : []), ...(bus ? boundsProblems(bus, f).map((t) => `${f.id}: ${t}`) : [])];
   })),
-]);
+]));
 
 export interface Coupling {
   /** Changes that have to go with the selected ones. */
@@ -169,6 +170,7 @@ export function discardChanges(p: Project, ids: string[]): Project {
   const next: Project = { ...p, ...design };
   if (design.samplingMethods === undefined) delete next.samplingMethods;
   if (design.deviceTypes === undefined) delete next.deviceTypes;
+  if (design.busTypes === undefined) delete next.busTypes;
   return keepRemoved(p, next);
 }
 
@@ -227,7 +229,7 @@ export function natureOf(c: Change): Nature {
   if (collection === 'roles') return 'Routing';
   if (collection === 'mappings') return 'Software';
   if (collection === 'connectors' || collection === 'connectorTypes' || collection === 'discreteLinks') return 'Hardware';
-  if (collection === 'samplingMethods') return 'Rate and timing';
+  if (collection === 'samplingMethods' || (collection === 'busTypes' && rest.length)) return 'Rate and timing';
   // A frame that comes or goes is a word on the bus, not a change to how one is encoded.
   if (rest.length === 0 || (collection === 'realizations' && rest.length === 2 && rest[0] === 'frames')) return 'Added or removed';
   if (field) return 'Rate and timing';

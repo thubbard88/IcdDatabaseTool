@@ -3,7 +3,7 @@ import { busBounds, type BusBound } from './busBound';
 import { frameBits } from './busLoad';
 import { receiverDelay, spare, type Outcome, type ReceiverDelay } from './endToEndDelay';
 import { frameName, frameSignals } from './frames';
-import { carriesFrames, delayRule, notAssessed, sendMs, valueOf, wireParts, type WirePart } from './protocols';
+import { carriesFrames, delayRule, notAssessed, sendMs, valueOf, wireParts, withBusTypes, type WirePart } from './protocols';
 import { busByName, messageById, realizationsOn, receiversOn, sendingBuses, signalById } from './routing';
 
 /**
@@ -86,6 +86,10 @@ function withResults(p: Project, parts: Parts): TimingPath {
 }
 
 export function timingPaths(p: Project): TimingPath[] {
+  return withBusTypes(p.busTypes, () => pathsIn(p));
+}
+
+function pathsIn(p: Project): TimingPath[] {
   const out: TimingPath[] = [];
   const busOf = new Map<string, { bounds: Map<string, BusBound>; estimateMs: number }>();
   for (const realization of p.realizations) {
@@ -125,6 +129,10 @@ export function timingPaths(p: Project): TimingPath[] {
 
 /** Signals with a latency limit that reach a bus but cannot be timed, with the input that is missing. */
 export function untimed(p: Project): { signal: Signal; realization: Realization; reason: string }[] {
+  return withBusTypes(p.busTypes, () => untimedIn(p));
+}
+
+function untimedIn(p: Project): { signal: Signal; realization: Realization; reason: string }[] {
   return p.realizations.filter((r) => !r.example).flatMap((realization) => {
     const bus = busByName(p, realization.bus);
     if (!bus || !carriesFrames(bus)) return [];

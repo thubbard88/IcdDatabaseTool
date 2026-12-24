@@ -6,7 +6,8 @@ import { boundsProblems } from './encoding';
 import { codeEntries, frameAddress, frameName, frameProblem, frameSignals } from './frames';
 import { FILTERS } from './jinja';
 import { overlaps } from './layout';
-import { addressCode, addressProblem, addressWords, carriesChannels } from './protocols';
+import { parseAddress } from './protocols/read';
+import { addressCode, addressProblem, addressWords, carriesChannels, carriesFrames, withBusTypes } from './protocols';
 import { busByName } from './routing';
 import type { CodeLanguage } from './codeTemplates';
 
@@ -121,6 +122,10 @@ const isIdentifier = (s: string, cpp: boolean) => !refusedName(s, cpp);
 export const comment = (s: string) => s.replace(/[\r\n]+/g, ' ').replace(/\*\//g, '* /').replace(/\\/g, '/');
 
 export function generateHeader(project: Project, busName: string, lang: CodeLanguage, mode: StructMode, options: CodegenOptions = {}): GeneratedHeader {
+  return withBusTypes(project.busTypes, () => headerFor(project, busName, lang, mode, options));
+}
+
+function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: StructMode, options: CodegenOptions): GeneratedHeader {
   const cpp = lang === 'cpp';
   const ident = busIdent(busName);
   const bus = busByName(project, busName);
@@ -169,6 +174,9 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
       // A header must not declare a number nobody has checked.
       const readable = bus && addressProblem(bus, '0');
       if (readable?.status === 'unassessed') notes.push(readable.reason);
+      if (readable?.status === 'none' && bus && carriesFrames(bus)) notes.push(`Frames on ${busName} have no ID, and the header declares one for each.`);
+      const id = frameAddress(bus, f);
+      if (!bad && id && parseAddress(addressCode(bus, id)) === undefined) notes.push(`The header declares ${addressWords(bus).noun} ${id} as a number, and it is not one.`);
       if (bus) notes.push(...boundsProblems(bus, f));
       notes.push(...overlaps(layout).map(([a, b]) => `${a.name} and ${b.name} overlap.`));
       if (!isIdentifier(name, cpp)) notes.push(`${name} cannot be used as a name in code.`);

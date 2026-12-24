@@ -2,6 +2,8 @@
 
 ## Not released yet
 
+- **Bus types** on Buses: a project can define its own kinds of bus, such as TTP, starting from a shared bus, a single-sender link, a time-triggered bus, a serial line or a protocol. They can be used wherever a protocol can. Figures that need something the type does not say are shown as not assessed. **Versions up to 0.0.17 refuse a folder with a bus or port of such a type.**
+- A folder with a bus type this version does not know opens, and shows that bus as an unknown type.
 - CAN FD and FlexRay are protocols of their own, with load, delay, frame sizes, Checks and generated headers. A CAN bus with the variant CAN FD becomes a CAN FD bus when the folder is opened. Fill in its data bit rate on Buses: load and delay are not worked out without it. **Versions up to 0.0.17 refuse a folder with a CAN FD or FlexRay bus.**
 - Auto-assign fills CAN FD frames up to 64 bytes.
 - The rules of each protocol are in one place, so adding one no longer means changes all over the program.
