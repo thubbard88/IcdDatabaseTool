@@ -5,6 +5,7 @@ import {
 } from '../../lib/busTypes';
 import { builtInProtocols, busProtocols } from '../../lib/protocols';
 import { list } from '../../lib/routing';
+import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';
 import { useChanged, useUnapplied } from '../Unapplied';
@@ -17,9 +18,13 @@ export interface TypeForm {
 }
 export const newType = (): TypeForm => ({ draft: newBusType('shared') });
 
+const keyOf = (f: TypeForm) => f.was ?? `new ${f.draft.settings[0].key}`;
+
 /** The kinds of bus the project defines itself, and the form for one. */
-export function BusTypes({ form, onForm, onSaved }: { form: TypeForm | undefined; onForm: (f: TypeForm | undefined) => void; onSaved: (name: string, isNew: boolean) => void }) {
+export function BusTypes({ form, onForm: put, onSaved }: { form: TypeForm | undefined; onForm: (f: TypeForm | undefined) => void; onSaved: (name: string, isNew: boolean) => void }) {
   const { project, update } = useProject();
+  /** Another form takes the place of the one that is open. */
+  const onForm = (next: TypeForm) => { if (!form || keyOf(next) !== keyOf(form)) leaving(() => put(next), 'busType'); };
   const types = project.busTypes ?? [];
   const unknown = unknownTypes(project);
   return (
@@ -44,7 +49,7 @@ export function BusTypes({ form, onForm, onSaved }: { form: TypeForm | undefined
                         <button type="button" className="btn" aria-label={`Copy ${t.name}`} onClick={() => onForm({ draft: { ...draftOfType(t), name: '' } })}>Copy</button>
                         <button
                           type="button" className="btn danger" aria-label={`Delete ${t.name}`} disabled={used.length > 0} title={used.length ? `Cannot delete: ${used.join(', ')}.` : undefined}
-                          onClick={() => { update((p) => removeBusType(p, t.name)); if (form?.was === t.name) onForm(undefined); }}
+                          onClick={() => { update((p) => removeBusType(p, t.name)); if (form?.was === t.name) put(undefined); }}
                         >
                           Delete
                         </button>
@@ -63,7 +68,7 @@ export function BusTypes({ form, onForm, onSaved }: { form: TypeForm | undefined
           <button type="button" className="btn" onClick={() => onForm({ draft: draftForUnknown(project, name) })}>Define {name}</button>
         </div>
       ))}
-      {form && <Editor key={form.was ?? `new ${form.draft.settings[0].key}`} form={form} onClose={() => onForm(undefined)} onSaved={onSaved} />}
+      {form && <Editor key={keyOf(form)} form={form} onClose={() => put(undefined)} onSaved={onSaved} />}
     </Panel>
   );
 }

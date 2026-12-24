@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { delayFaults, errorFaults, faultSentence } from '../../lib/inputFaults';
 import { addSamplingMethod, DEFAULT_METHOD, methodProblem, removeSamplingMethod, samplingMethods, updateSamplingMethod } from '../../lib/sampling';
+import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import type { SamplingMethod } from '../../model/types';
 import { Panel } from '../ui';
@@ -43,7 +44,7 @@ export function SamplingMethods() {
     </label>
   );
   return (
-    <Panel title="Sampling methods" actions={<button type="button" className="btn" aria-expanded={adding} onClick={() => (adding ? close() : setAdding(true))}>Add method</button>}>
+    <Panel title="Sampling methods" actions={<button type="button" className="btn" aria-expanded={adding} onClick={() => (adding ? leaving(close, 'sampling') : setAdding(true))}>Add method</button>}>
       {adding && (
         <form onSubmit={submit} noValidate aria-label={editing ? 'Change sampling method' : 'Add sampling method'} style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid var(--line)' }}>
           <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }}>
@@ -86,7 +87,7 @@ export function SamplingMethods() {
                   <td className="mono">{factor(m.error.nominal)} / {factor(m.error.worst)}, n = {m.error.order}{[...delayFaults(m), ...errorFaults(m)].map((x) => <div key={x.field} className="error">{faultSentence(x)}</div>)}</td>
                   <td>
                     {users.length ? users.join(', ') : <span className="muted">None</span>}
-                    {m.custom && <div className="row" style={{ gap: 6 }}><button type="button" className="btn" style={{ minHeight: 26, padding: '1px 8px', marginTop: 4 }} aria-label={`Change ${m.label}`} onClick={() => change(m)}>Change</button><button type="button" className="btn danger" style={{ minHeight: 26, padding: '1px 8px', marginTop: 4 }} aria-label={`Remove ${m.label}`} onClick={() => { if (editing === m.id) close(); update((p) => removeSamplingMethod(p, m.id)); }}>Remove</button></div>}
+                    {m.custom && <div className="row" style={{ gap: 6 }}><button type="button" className="btn" style={{ minHeight: 26, padding: '1px 8px', marginTop: 4 }} aria-label={`Change ${m.label}`} onClick={() => leaving(() => change(m), 'sampling')}>Change</button><button type="button" className="btn danger" style={{ minHeight: 26, padding: '1px 8px', marginTop: 4 }} aria-label={`Remove ${m.label}`} onClick={() => { if (editing === m.id) close(); update((p) => removeSamplingMethod(p, m.id)); }}>Remove</button></div>}
                   </td>
                 </tr>
               );

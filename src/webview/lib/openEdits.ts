@@ -18,7 +18,11 @@ let question: Question | undefined;
 const listeners = new Set<() => void>();
 const put = (next: Question | undefined) => { if (next !== question) { question = next; listeners.forEach((l) => l()); } };
 
-const among = (keys: string[]) => [...open].filter((x) => !keys.length || keys.includes(x.key));
+/** The properties panel keeps its forms while the page changes, so only a button of the panel itself, which names the key, asks about them. */
+const PANEL = 'panel:';
+export const inPanel = (key: string): string => PANEL + key;
+
+const among = (keys: string[]) => [...open].filter((x) => (keys.length ? keys.includes(x.key) : !x.key.startsWith(PANEL)));
 
 /** Returns what takes it off again. */
 export function opened(edit: OpenEdit): () => void {
@@ -43,7 +47,8 @@ export function applied(key: string): void {
 
 /** The same for an edit that does not say which form it came from: it is that of the only one open. */
 export function appliedAlone(): void {
-  if (open.size === 1) open.clear();
+  const all = among([]);
+  if (all.length === 1) open.delete(all[0]);
 }
 
 export function answer(discard: boolean): void {
@@ -60,4 +65,4 @@ export function useQuestion(): OpenEdit[] | undefined {
   return now && among(now.keys);
 }
 
-export const hasOpenEdits = (): boolean => open.size > 0;
+export const hasOpenEdits = (): boolean => among([]).length > 0;

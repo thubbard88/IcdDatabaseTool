@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { beginDraft } from '../../lib/addSignalSession';
 import { deliveriesOf, summaryOf } from '../../lib/delivered';
 import { perSecond } from '../../lib/sampling';
+import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import { rowProps, useRows } from '../inspector/rows';
 import type { Message, Signal } from '../../model/types';
@@ -31,7 +32,7 @@ export function SignalTable({ message, signals, open, onOpen, selected, onSelect
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <h2>Logical layer · signal requirements</h2>
         <div className="row">
-          {signals.length > 1 && <button type="button" className="msg-btn plain" aria-expanded={many} onClick={() => { pick(); setMany(!many); }}>Change several signals</button>}
+          {signals.length > 1 && <button type="button" className="msg-btn plain" aria-expanded={many} onClick={() => leaving(() => { pick(); setMany(!many); }, 'many', 'sent', 'signal')}>Change several signals</button>}
           <button type="button" className="msg-btn plain" onClick={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'messages', param: message.id }, { messageId: message.id })}>Add signal from catalogue</button>
         </div>
       </div>
@@ -67,7 +68,7 @@ export function SignalTable({ message, signals, open, onOpen, selected, onSelect
                     <div>{s.name}</div>
                     <div className="mono muted" style={{ fontWeight: 400 }}>{s.id}</div>
                   </th>
-                  <td><button type="button" className="msg-btn accent" data-edit={s.id} aria-label={`Edit ${s.name}`} aria-expanded={s.id === open} onClick={() => pick(s.id === open ? undefined : s.id)}>Edit</button></td>
+                  <td><button type="button" className="msg-btn accent" data-edit={s.id} aria-label={`Edit ${s.name}`} aria-expanded={s.id === open} onClick={() => leaving(() => pick(s.id === open ? undefined : s.id), 'many', 'sent', 'signal')}>Edit</button></td>
                   <td>{s.type}</td>
                   <td>{s.unit}</td>
                   <td>{s.range}</td>

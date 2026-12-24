@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { addLink, linkProblems, oneLine, removeLink, webAddress, type LinkForm } from '../lib/requirementLinks';
+import { leaving } from '../lib/openEdits';
 import { useEdit } from './instances/SharedGate';
 import type { Message } from '../model/types';
 import { useChanged, useUnapplied } from './Unapplied';
@@ -97,7 +98,7 @@ export function RequirementLinks({ message }: { message: Message }) {
       )}
       <div>
         {/* Stays while the form is open, so that the focus has somewhere to return to. */}
-        <button ref={opener} type="button" className="msg-btn dashed" aria-expanded={open} onClick={() => { if (open) close(); else { setDone(undefined); setForm(BLANK); } }}>
+        <button ref={opener} type="button" className="msg-btn dashed" aria-expanded={open} onClick={() => { if (open) leaving(close, 'requirement'); else { setDone(undefined); setForm(BLANK); } }}>
           Link a requirement
         </button>
       </div>

@@ -9,6 +9,7 @@ import { nextDiscreteId, notSet, removeDiscrete, saveDiscrete, without, type Dis
 import { rename } from '../lib/rename';
 import { Go } from '../lib/router';
 import { list } from '../lib/routing';
+import { leaving } from '../lib/openEdits';
 import { useProject } from '../model/store';
 import type { Project } from '../model/types';
 
@@ -32,7 +33,10 @@ export function Discretes({ param }: ScreenProps) {
   const opener = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const [done, setDone] = useState<{ text: string; missing: string[]; project: Project }>();
-  const show = (e: MouseEvent<HTMLElement>, next: NonNullable<typeof open>) => { opener.current = e.currentTarget; setOpen(open?.kind === next.kind && open.id === next.id && open.bus === next.bus ? undefined : next); };
+  const show = (e: MouseEvent<HTMLElement>, next: NonNullable<typeof open>) => {
+    const from = e.currentTarget;
+    leaving(() => { opener.current = from; setOpen(open?.kind === next.kind && open.id === next.id && open.bus === next.bus ? undefined : next); }, 'discrete', 'rename');
+  };
   const close = () => { setOpen(undefined); (opener.current?.isConnected ? opener.current : addButton.current)?.focus(); };
   /** One edit, and what is said about it for as long as it is the last one. */
   const apply = (change: (p: Project) => Project, text: string, missing: string[] = []) => {

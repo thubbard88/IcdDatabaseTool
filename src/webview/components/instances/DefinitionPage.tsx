@@ -8,6 +8,7 @@ import { byInterface } from '../../lib/instances/move';
 import type { InstanceView } from '../../lib/instances/view';
 import { Go } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
+import { leaving } from '../../lib/openEdits';
 import { Panel } from '../ui';
 import { DefinitionForm } from './DefinitionForm';
 import { InstallationValues } from './InstallationValues';
@@ -51,6 +52,8 @@ export function DefinitionPage({ view, definition, messageId, revisionId, onRevi
     if (!who.length && !interfaces.length) return <span className="muted">Not used</span>;
     return <>{who.length > 8 ? plural(who.length, 'LRU') : list(who)}{interfaces.length > 0 && <div className="muted">{list(interfaces)}</div>}</>;
   };
+  /** The two forms of this page take each other's place. */
+  const leave = (go: () => void) => leaving(go, 'definition', 'installation');
   const editing = open?.what === 'all' && open.id === r.id && r.state === 'working';
   return (
     <div className="stack definition-page">
@@ -61,11 +64,11 @@ export function DefinitionPage({ view, definition, messageId, revisionId, onRevi
       </div>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       <Panel title="Revisions" note={plural(revisions.length, 'revision')}>
-        <Revisions view={view} owner={definition} selected={r.id} onSelect={select} onEdit={(id) => { select(id); setOpen({ what: 'all', id }); }} onGone={onGone} uses={uses} />
+        <Revisions view={view} owner={definition} selected={r.id} onSelect={(id) => leave(() => select(id))} onEdit={(id) => { if (!editing || id !== r.id) leave(() => { select(id); setOpen({ what: 'all', id }); }); }} onGone={onGone} uses={uses} />
       </Panel>
       <Panel
         title={`What ${r.name} ${r.label} is`} note={<RevisionState revision={r} />}
-        actions={r.state === 'working' && !editing && <button type="button" className="btn" onClick={() => { setSaid(''); setOpen({ what: 'all', id: r.id }); }}>{installed.length > 1 ? `Edit for all ${installed.length}` : 'Edit'}</button>}
+        actions={r.state === 'working' && !editing && <button type="button" className="btn" onClick={() => leave(() => { setSaid(''); setOpen({ what: 'all', id: r.id }); })}>{installed.length > 1 ? `Edit for all ${installed.length}` : 'Edit'}</button>}
       >
         {editing
           ? <DefinitionForm key={r.id} view={view} revision={r} installations={installed.length} onClose={() => setOpen(undefined)} onDone={(text) => { setOpen(undefined); setSaid(text); line.current?.focus(); }} />
@@ -73,12 +76,12 @@ export function DefinitionPage({ view, definition, messageId, revisionId, onRevi
       </Panel>
       <Panel
         title="Sent by" note={plural(installed.length, 'installation')}
-        actions={revisions.length > 1 && all.some((m) => !byInterface(d, m)) && <button type="button" className="btn" aria-expanded={open?.what === 'move'} onClick={() => { setSaid(''); setOpen(open?.what === 'move' ? undefined : { what: 'move', id: r.id }); }}>Move to another revision</button>}
+        actions={revisions.length > 1 && all.some((m) => !byInterface(d, m)) && <button type="button" className="btn" aria-expanded={open?.what === 'move'} onClick={() => leave(() => { setSaid(''); setOpen(open?.what === 'move' ? undefined : { what: 'move', id: r.id }); })}>Move to another revision</button>}
       >
         {open?.what === 'move' && <MoveReview view={view} definition={definition} to={moveTo} onCancel={() => setOpen(undefined)} onDone={(text, id) => { select(id); setOpen(undefined); setSaid(text); line.current?.focus(); }} />}
         {revisions.length > 1 && held.length > 0 && <p className="muted">{list(held.map((m) => nameOf(d, m)))} {held.length === 1 ? 'has' : 'have'} the revision that {held.length === 1 ? 'its interface says. Upgrade it' : 'their interfaces say. Upgrade them'} on <Go to="devices">Devices</Go>.</p>}
         {!installed.length ? <p className="muted">No LRU sends this revision.</p> : (
-          <Installations d={d} revision={r} installed={installed} selected={messageId} open={open?.what === 'one' ? open.id : undefined} onInstance={onInstance} onSet={(id) => { setSaid(''); setOpen(open?.what === 'one' && open.id === id ? undefined : { what: 'one', id }); }} />
+          <Installations d={d} revision={r} installed={installed} selected={messageId} open={open?.what === 'one' ? open.id : undefined} onInstance={onInstance} onSet={(id) => leave(() => { setSaid(''); setOpen(open?.what === 'one' && open.id === id ? undefined : { what: 'one', id }); })} />
         )}
         {open?.what === 'one' && installed.some((m) => m.id === open.id) && <InstallationValues key={open.id} view={view} messageId={open.id} onClose={() => setOpen(undefined)} />}
       </Panel>

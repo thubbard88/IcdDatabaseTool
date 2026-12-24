@@ -16,7 +16,7 @@ import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
-import { threeAdcs } from './instances/fixtures';
+import { threeAdcs, withConfiguration } from './instances/fixtures';
 import { analogProject } from './analogFixture';
 import { releasable } from './releaseFixture';
 
@@ -25,7 +25,9 @@ import { releasable } from './releaseFixture';
 let store: ReturnType<typeof useProject>;
 const Grab = () => { store = useProject(); return null; };
 const main = () => within(screen.getByRole('main'));
-const press = (name: string | RegExp) => fireEvent.click(main().getAllByRole('button', { name })[0]);
+/** The button pressed last: for a form that is open, the one that opened it. */
+let opener: HTMLElement | undefined;
+const press = (name: string | RegExp) => { opener = main().getAllByRole('button', { name })[0]; fireEvent.click(opener); };
 const question = () => screen.queryByRole('alertdialog', { name: 'Discard the edits?' });
 const answer = (name: string) => fireEvent.click(within(question()!).getByRole('button', { name }));
 const step = (name: 'Back' | 'Forward') => fireEvent.click(document.querySelector(`.place-bar [aria-label="Go ${name.toLowerCase()}"]`)!);
@@ -33,7 +35,7 @@ const menu = (name: string) => fireEvent.click(within(screen.getByRole('navigati
 const boxes = () => [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('main input, main textarea, main select')];
 
 type At = [ScreenId, string?, Target?];
-interface Form { name: string; at: At; of?: () => Project; open: () => void; /** The label of a box in it. */ box: string | RegExp; value?: string }
+interface Form { name: string; at: At; of?: () => Project; open: () => void; /** The label of a box in it. */ box: string | RegExp; value?: string; /** The button that closes it, where that is not the one that opened it. */ around?: string | RegExp }
 const sample = sampleProject;
 /** Three LRUs with one interface, which can still be edited, as can the message they send. */
 const ADC = threeAdcs({ released: false });
@@ -61,10 +63,11 @@ const FORMS: Form[] = [
   { name: 'Frame settings', at: ['messages'], open: () => undefined, box: /^Short name/ },
   { name: 'Add realization', at: ['messages'], of: unsent, open: () => press(/^Add realization|^Add by hand/), box: /^Transmit rate/ , value: '7' },
   { name: 'Change what is sent', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press(/^Change what is sent|^Change (on|here)/); }, box: /^Send rate/, value: '7' },
+  { name: 'Change what is needed', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press('Change what is needed'); }, box: /^Unit/ },
   { name: 'Change several signals', at: ['messages'], open: () => press(/^Change several/), box: /^(New value|Value)/, value: '7' },
   { name: 'New device', at: ['devices'], open: () => press(QUICK_ADD), box: /^Name/ },
-  { name: 'New LRU type', at: ['devices'], open: () => { press('LRU types'); press(/^(New|Define|Add).*type/); }, box: /^Name|^Type name/ },
-  { name: 'Edit an interface', at: INTERFACE, of: shared, open: () => press(/^Edit \d/), box: 'Name' },
+  { name: 'New LRU type', at: ['devices'], open: () => { press('LRU types'); press(/^(New|Define|Add).*type/); }, box: /^Name|^Type name/, around: 'LRU types' },
+  { name: 'Edit an interface', at: INTERFACE, of: shared, open: () => press(/^Edit \d/), box: 'Name', around: 'Interfaces' },
   { name: 'New revision', at: INTERFACE, of: finished, open: () => press(/^New revision from/), box: /^Label of the new revision/ },
   { name: 'Release a revision', at: INTERFACE, of: shared, open: () => press(/^Release 1/), box: 'Released by' },
   { name: 'Redundancy group', at: ['devices', ADC.adcs[0]], of: shared, open: () => press(/^(Change|Set) group$/), box: 'Group' },
@@ -72,22 +75,36 @@ const FORMS: Form[] = [
   { name: 'Edit a definition', at: ['messages'], of: shared, open: () => press(/^Edit(?! message)/), box: 'Name' },
   { name: 'Add a port', at: ['devices', 'EICAS'], open: () => press('Add port'), box: 'Port name' },
   { name: 'Rename a port', at: ['devices', 'EICAS'], open: () => press(/^Rename (?!EICAS$)/), box: /^New name of/ },
-  { name: 'A figure of an analog link', at: ['analog', 'ANA-SPL'], of: analogProject, open: () => press(/: change description/), box: /^Description/ },
+  { name: 'A figure of an analog link', at: ['analog', 'ANA-SPL'], of: analogProject, open: () => press(/: change description/), box: /^Description/, around: /^[\w ]+ of ICD-PHY-0308-A1$/ },
   { name: 'Accept a finding', at: ['checks'], open: () => press(/^Accept warning/), box: /reason/i },
   { name: 'Release', at: ['baselines'], of: releasable, open: () => press(/^Release /), box: 'Label' },
   { name: 'New interface', at: ['devices'], of: shared, open: () => press('New interface'), box: 'Name' },
   { name: 'Rename a device', at: ['devices', 'FCC-A'], open: () => press('Rename FCC-A'), box: /^New name for/ },
-  { name: 'Bus type', at: ['buses'], open: () => { press('Bus types'); press('Define a bus type'); }, box: 'Bus type name' },
+  { name: 'Bus type', at: ['buses'], open: () => { press('Bus types'); press('Define a bus type'); }, box: 'Bus type name', around: 'Bus types' },
   { name: 'Add a bus', at: ['buses'], open: () => press(QUICK_ADD), box: 'Name' },
   { name: 'Attach device', at: ['buses'], open: () => press('Attach device'), box: /^Port/ },
   { name: 'Rename a bus', at: ['buses'], open: () => press(/^Rename/), box: /^New name for/ },
   { name: 'Add discrete', at: ['discretes'], open: () => press('Add discrete'), box: /^Name/ },
+  { name: 'Edit a discrete', at: ['discretes'], open: () => press('Edit discrete'), box: /^Name/ },
+  { name: 'Rename a discrete link', at: ['discretes'], open: () => press(/^Rename link/), box: /^New name for/ },
+  { name: 'Rename an analog link', at: ['analog', 'ANA-SPL'], of: analogProject, open: () => press(/^Rename link/), box: /^New name for/ },
   { name: 'Add analog link', at: ['analog'], open: () => press('Add analog link'), box: /name/i },
   { name: 'New connector type', at: ['connectors'], open: () => undefined, box: /^Name/ },
   { name: 'Sampling method', at: ['timing'], open: () => { fireEvent.click(main().getAllByRole('tab').find((t) => /Sampling|Error/i.test(t.textContent!))!); press('Add method'); }, box: /^Name/ },
   { name: 'Approval', at: ['baselines'], open: () => undefined, box: 'Ask for another approval' },
+  { name: 'Record an approval', at: ['baselines'], of: releasable, open: () => press(/^Record /), box: /name|by/i },
   { name: 'Change request', at: ['changes'], open: () => act(() => store.update((p) => ({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, owner: 'x' })) }))), box: /^Change request/ },
 ];
+
+/** The forms that no button closes again, and why. */
+const GOES = 'its button gives way to the form';
+const STAYS = 'it is always there';
+const NOT_CLOSED: Record<string, string> = {
+  'Description': GOES, 'Software names': GOES, 'Validity, loss and owner': GOES, 'Fastest change': GOES, 'Edit a definition': 'its button only opens it',
+  'Frame settings': STAYS, 'New connector type': STAYS, 'Approval': STAYS, 'Change request': STAYS,
+  'Rename a port': 'its button only opens it', 'Accept a finding': GOES, 'Release': 'its button is off while it is open',
+};
+const closer = (f: Form) => (f.around ? main().getAllByRole('button', { name: f.around })[0] : opener);
 
 function open(f: Form) {
   act(() => navigate('philosophy'));
@@ -96,6 +113,7 @@ function open(f: Form) {
   act(() => navigate(...f.at));
   act(() => navigate('health'));
   step('Back');
+  opener = undefined;
   f.open();
 }
 const find = (f: Form) => { const all = main().queryAllByLabelText(f.box).filter((x): x is HTMLInputElement => x.matches('input:not([type=search],[type=checkbox],[readonly]), textarea') && !(x as HTMLInputElement).disabled); return all[all.length - 1]; };
@@ -129,6 +147,39 @@ describe('a form with values that are not applied', () => {
     answer('Discard the edits');
     expect(currentRoute().screen).toBe('code');
     expect(question()).toBeNull();
+  });
+  it.each(FORMS)('$name asks before the button that opened it closes it', (f) => {
+    open(f);
+    const typed = f.value ?? 'Typed by hand';
+    fireEvent.change(find(f), { target: { value: typed } });
+    const by = closer(f);
+    const again = by?.isConnected && !(by as HTMLButtonElement).disabled ? by : undefined;
+    expect(again?.getAttribute('aria-expanded') !== 'true').toBe(f.name in NOT_CLOSED);
+    if (!again) return;
+    fireEvent.click(again);
+    // Pressed again, the others do nothing to the form.
+    if (f.name in NOT_CLOSED) return void [expect(question()).toBeNull(), expect(find(f).value).toBe(typed)];
+    expect(question()).toBeTruthy();
+    answer('Keep editing');
+    expect(question()).toBeNull();
+    expect(find(f).value).toBe(typed);
+    const from = currentRoute().screen;
+    fireEvent.click(again);
+    answer('Discard the edits');
+    expect(question()).toBeNull();
+    expect(find(f)?.value).not.toBe(typed);
+    expect(again.getAttribute('aria-expanded')).toBe('false');
+    expect(currentRoute().screen).toBe(from);
+    // Nothing is left behind that would ask on the way out.
+    menu('Code');
+    expect(question()).toBeNull();
+  });
+  it.each(FORMS.filter((f) => !(f.name in NOT_CLOSED)))('$name is closed unasked by that button while nothing is typed', (f) => {
+    open(f);
+    const by = closer(f)!;
+    fireEvent.click(by);
+    expect(question()).toBeNull();
+    expect(by.getAttribute('aria-expanded')).toBe('false');
   });
   it.each(FORMS)('$name closes unasked while nothing is typed', (f) => {
     open(f);
@@ -254,6 +305,156 @@ describe('the rule', () => {
     expect(question()).toBeNull();
     menu('Signals');
     expect(document.querySelector<HTMLInputElement>('.inspector-record [aria-describedby="validity-owner"]')!.value).toBe('Somebody');
+  });
+  /** Keeps the edits, tries again and gives them up. */
+  const asksFor = (go: () => void, label: string | RegExp, value: string) => {
+    const boxOf = () => main().queryAllByLabelText<HTMLInputElement>(label)[0]?.value;
+    go();
+    expect(question()).toBeTruthy();
+    answer('Keep editing');
+    expect(boxOf()).toBe(value);
+    go();
+    answer('Discard the edits');
+    expect(question()).toBeNull();
+    expect(boxOf()).not.toBe(value);
+  };
+  it('asks before another form takes the place of the open one', () => {
+    show(sampleProject(), 'messages');
+    press('Edit message');
+    type(/^Name/, 'Typed by hand');
+    asksFor(() => press('Subsystems'), /^Name/, 'Typed by hand');
+    act(() => navigate('discretes'));
+    press('Add discrete');
+    type(/^Name/, 'Typed by hand');
+    asksFor(() => press('Edit discrete'), /^Name/, 'Typed by hand');
+    act(() => navigate('devices', 'EICAS'));
+    press('Add port');
+    type('Port name', 'X9');
+    asksFor(() => press(/^Rename (?!EICAS$)/), 'Port name', 'X9');
+    act(() => navigate('checks'));
+    press(/^Accept warning/);
+    type(/^Reason/, 'Known');
+    asksFor(() => press(/^Accept warning/), /^Reason/, 'Known');
+  });
+  it('asks before another figure of an analog link is opened', () => {
+    show(analogProject(), 'analog', 'ANA-SPL');
+    press(/: change description/);
+    type(/^Description/, 'Typed by hand');
+    asksFor(() => press(/^Not stated: enter|: change (?!description)/), /^Description/, 'Typed by hand');
+  });
+  it('asks before Edit or Change several signals closes a form about one signal', () => {
+    show(sampleProject(), 'messages');
+    for (const go of [() => press(/^Edit \[/), () => press('Change several signals'), () => press('Close')]) {
+      press(/^Edit \[/);
+      press(/^Change what is sent/);
+      type(/^Send rate/, '7');
+      asksFor(go, /^Send rate/, '7');
+      if (main().queryByRole('button', { name: 'Change several signals', expanded: true })) press('Change several signals');
+      if (main().queryByRole('button', { name: 'Close' })) press('Close');
+    }
+  });
+  const ID = /^(ID|Frame ID|CAN ID|Address)/i;
+  it('asks before the page of a shared message puts another form or revision in the place of the open one', () => {
+    // One LRU follows no interface, so it can be moved to another revision by itself.
+    const { d } = threeAdcs();
+    show(holding({ ...d, devices: d.devices.map((x) => { if (x.name !== ADC.adcs[0] && x.id !== ADC.adcs[0]) return x; const { interfaceRevision: _i, ...free } = x; return free; }) }), 'messages');
+    press(/^New revision from/);
+    press(/^(Make|Create|Add).*revision|^New revision$/);
+    const shown = (label: string) => press(new RegExp(`^${label}$`));
+    // Those who send the released one, whose values can be set for one LRU alone.
+    const start = () => { if (!main().queryByRole('button', { name: /^Set for/, expanded: true })) { shown('1.2'); press(/^Set for/); } type(ID, '0x3AB'); };
+    for (const go of [() => press(/^Set for/), () => press(/^Move to another/), () => shown('1.3'), () => press('Edit 1.3')]) {
+      start();
+      asksFor(go, ID, '0x3AB');
+    }
+  });
+  it('asks before the form for all takes the place of the one for one LRU', () => {
+    show(shared(), 'messages');
+    press(/^Set for/);
+    type(ID, '0x3AB');
+    asksFor(() => press(/^Edit for all/), ID, '0x3AB');
+  });
+  it('asks before another type, method or bus type takes the place of the open one', () => {
+    show({ ...shared(), samplingMethods: [{ id: 'mine', label: 'Mine', summary: '', delay: { nominal: 1, worst: 1 }, error: { order: 1, nominal: 1, worst: 1 } }] }, 'devices');
+    press('LRU types');
+    press('New type');
+    type(/^Name|^Type name/, 'Typed by hand');
+    asksFor(() => press('Edit ADC-500'), /^Name|^Type name/, 'Typed by hand');
+    act(() => navigate('timing'));
+    fireEvent.click(main().getAllByRole('tab').find((t) => /Sampling|Error/i.test(t.textContent!))!);
+    press('Add method');
+    type(/^Name/, 'Typed by hand');
+    asksFor(() => press(/^Change/), /^Name/, 'Typed by hand');
+    act(() => navigate('buses'));
+    press('Bus types');
+    press('Define a bus type');
+    type('Bus type name', 'Typed by hand');
+    press(QUICK_ADD);
+    asksFor(() => press('New bus type'), 'Bus type name', 'Typed by hand');
+    type('Bus type name', 'Typed by hand');
+    asksFor(() => press('Define a bus type'), 'Bus type name', 'Typed by hand');
+  });
+  it('asks before another channel is chosen', () => {
+    const p = analogProject();
+    const a = p.realizations.find((x) => x.bus === 'ANA-SPL')!;
+    const b = p.realizations.find((x) => x !== a && x.channels?.length)!;
+    show({ ...p, realizations: p.realizations.map((x) => (x === a ? { ...a, channels: [...a.channels!, { ...b.channels![0], id: 'ICD-PHY-0999-A1' }] } : x)) }, 'analog', 'ANA-SPL');
+    const row = (n: number) => fireEvent.click(document.querySelectorAll('main .an-pick')[n]);
+    row(0);
+    press(/: change description/);
+    type(/^Description/, 'Typed by hand');
+    // The one on show stays, and so does its form.
+    row(0);
+    expect(question()).toBeNull();
+    expect(main().getAllByLabelText<HTMLInputElement>(/^Description/)[0].value).toBe('Typed by hand');
+    asksFor(() => row(1), /^Description/, 'Typed by hand');
+  });
+  it('asks only for its own row where each has a form', () => {
+    const { d, adcs } = withConfiguration();
+    show(holding(d), 'devices', adcs[0]);
+    const rows = () => main().getAllByRole('button', { name: /^(Change source of|Assign) / });
+    expect(rows().length).toBeGreaterThan(0);
+    fireEvent.click(rows()[0]);
+    const select = () => boxes().filter((b): b is HTMLSelectElement => b.matches('table[aria-label="Needs"] select'))[0];
+    fireEvent.change(select(), { target: { value: [...select().options].find((o) => o.value)!.value } });
+    const typed = select().value;
+    fireEvent.click(rows()[0]);
+    expect(question()).toBeTruthy();
+    answer('Keep editing');
+    expect(select().value).toBe(typed);
+    fireEvent.click(rows()[1]);
+    expect(question()).toBeNull();
+    expect(rows()[1].getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(rows()[0]);
+    answer('Discard the edits');
+    expect(rows()[0].getAttribute('aria-expanded')).toBe('false');
+  });
+  it('asks in the properties panel only for the button that closes the form there', () => {
+    show(sampleProject(), 'signals');
+    const panel = () => within(document.querySelector<HTMLElement>('.inspector-record:not([hidden])')!);
+    const button = () => panel().getAllByRole('button', { name: 'Change what is sent' })[0];
+    const rate = () => panel().queryAllByLabelText<HTMLInputElement>(/^Send rate/)[0];
+    const choose = () => fireEvent.click(document.querySelector('main [data-record="ICD-SIG-0611"]')!.querySelectorAll('td')[1]);
+    choose();
+    const place = () => fireEvent.click(panel().getByRole('button', { name: /^CAN-A ICD-PHY-0301-F1/ }));
+    place();
+    fireEvent.click(button());
+    fireEvent.change(rate(), { target: { value: '7' } });
+    menu('Messages');
+    expect(question()).toBeNull();
+    menu('Signals');
+    choose();
+    place();
+    fireEvent.click(button());
+    expect(question()).toBeTruthy();
+    answer('Keep editing');
+    expect(rate().value).toBe('7');
+    fireEvent.click(button());
+    answer('Discard the edits');
+    expect(rate()).toBeUndefined();
+    fireEvent.click(button());
+    fireEvent.click(button());
+    expect(question()).toBeNull();
   });
   it('goes away with the form, and the newest way out counts', () => {
     show(sampleProject(), 'messages');

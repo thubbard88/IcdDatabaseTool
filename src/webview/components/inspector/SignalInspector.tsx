@@ -15,6 +15,7 @@ import { busByName, busScreen, list, plural, signalById } from '../../lib/routin
 import { definitionKey, messageText, messageTexts } from '../../lib/sources';
 import { carriedBy, chosenPlace, pathTo, reachOf, type Carried, type Chosen, type Reach } from '../../lib/signalPlaces';
 import { missingParts } from '../../lib/targets';
+import { inPanel, leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import type { Project, Requirement, Signal } from '../../model/types';
 import { FastestChange } from '../logical/FastestChange';
@@ -202,7 +203,7 @@ function Place({ signal: s, chosen, shown, receiver, onHold }: { signal: Signal;
           mark: row.key === 'rate' ? (channel ? undefined : <Mark kind="inherited" from="the frame" title="Set for the frame, and so for every signal in it" />) : COMPUTED,
         }))} />
         <div className="row">
-          {f && item && <button type="button" className="btn" aria-expanded={!!changing} onClick={() => setChanging(changing ? undefined : {})}>Change what is sent</button>}
+          {f && item && <button type="button" className="btn" aria-expanded={!!changing} onClick={() => leaving(() => setChanging(changing ? undefined : {}), inPanel('sent'), inPanel('signal'))}>Change what is sent</button>}
           {f ? <Go to="messages" param={carried.message.id} target={{ realization: r.id, frame: f.id, ...(field ? { field } : {}), signal: s.id }}>Open in the frame layout</Go>
             : <Go to="analog" param={r.bus} target={{ realization: r.id, channel: channel!.id }}>Open the analog channel</Go>}
           <Go to={busScreen(p, r.bus)} param={r.bus}>Open {r.bus}</Go>

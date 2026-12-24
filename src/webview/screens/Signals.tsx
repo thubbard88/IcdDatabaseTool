@@ -41,6 +41,7 @@ import { hasDelay } from '../lib/endToEndDelay';
 import { DelayOutcome } from '../components/timing/Status';
 import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
+import { leaving } from '../lib/openEdits';
 import type { Project, Signal, SoftwareMapping } from '../model/types';
 import './signals/signals.css';
 import { useChanged, useUnapplied } from '../components/Unapplied';
@@ -134,7 +135,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
           <Go to="baselines" param={FILES} className="btn">Import and export</Go>
           <AddButtons
             what="signal" full="Its definition, message, route and place in a frame, step by step" quick="Only its definition, without a message or a bus"
-            open={adding} quickRef={addButton} onQuick={() => setAdding(!adding)}
+            open={adding} quickRef={addButton} onQuick={() => leaving(() => setAdding(!adding), 'signal')}
             onFull={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'signals' }, { view })}
           />
         </div>

@@ -90,11 +90,11 @@ function BusCatalogue({ param, target }: ScreenProps) {
     <Page>
       <PageHead title="Physical layer · buses and links" lede={LEDE}>
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
-        <button type="button" className="btn" aria-expanded={!!types} onClick={() => setTypes(types ? undefined : {})}>Bus types</button>
+        <button type="button" className="btn" aria-expanded={!!types} onClick={() => leaving(() => setTypes(types ? undefined : {}), 'busType')}>Bus types</button>
         <button type="button" className="btn" title="Messages and signals of a CAN bus, with a preview" onClick={() => beginImport(project, { opening, folder: source.folder }, { screen: 'buses', param }, bus?.name)}>Import DBC</button>
         <AddButtons
           what="bus" full="Its settings and the ports on it, step by step" quick="Only its protocol and name, with the usual settings and no ports"
-          open={adding} onQuick={() => setAdding(!adding)}
+          open={adding} onQuick={() => leaving(() => setAdding(!adding), 'bus')}
           onFull={() => beginBus(project, { opening, folder: source.folder }, { screen: 'buses' })}
         />
       </PageHead>
@@ -111,7 +111,7 @@ function BusCatalogue({ param, target }: ScreenProps) {
 
       {adding && (
         <AddBus
-          key={made} first={made} onNewType={() => setTypes({ form: newType() })}
+          key={made} first={made} onNewType={() => leaving(() => setTypes({ form: newType() }), 'busType')}
           project={project}
           onCancel={() => setAdding(false)}
           onCreate={(name, protocol) => {
@@ -278,7 +278,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
             </span>
             {!carriesChannels(bus) && <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} title={`A new message that goes on ${bus.name}, step by step`} onClick={() => beginMessage(project, { opening, folder: source.folder }, { screen: 'buses', param: bus.name }, { bus: bus.name })}>Add message on this bus</button>}
             {isDbcBus(bus) && <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={exporting} onClick={() => setExporting(!exporting)}>Export DBC</button>}
-            <button ref={renameButton} type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={renaming} onClick={() => { setSaid(undefined); setRenaming(!renaming); }}>Rename bus</button>
+            <button ref={renameButton} type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={renaming} onClick={() => leaving(() => { setSaid(undefined); setRenaming(!renaming); }, 'rename')}>Rename bus</button>
             <button
               type="button" className="btn danger" style={{ minHeight: 32, padding: '6px 12px' }}
               disabled={inUse.length > 0} title={inUse.length ? `Cannot delete: ${inUse.join(', ')}.` : 'Delete this bus'}
@@ -360,7 +360,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
           <button
             type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={attaching}
             disabled={free.length === 0} title={project.devices.length === 0 ? 'There are no devices yet' : free.length === 0 ? 'Every device is already attached' : undefined}
-            onClick={() => setAttaching(!attaching)}
+            onClick={() => leaving(() => setAttaching(!attaching), 'attach')}
           >
             Attach device
           </button>
