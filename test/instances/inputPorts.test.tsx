@@ -169,7 +169,7 @@ describe('choosing a source', () => {
     const [, second] = inputs(p);
     expect(sourcesFor(d, idOf(p, 'FCC-1'), second.id).map((m) => m.publisher)[0]).toBe(idOf(p, 'ADC-R'));
     const definition = d.messages.find((m) => m.id === messageOf(p, 'ADC-S'))!.definition;
-    const at = (q: Project) => readersIn(design(q), definition, new Set([busOf(q, 'CAN-A')])).find((c) => c.label === 'FCC-1, Air data 2')!.reached;
+    const at = (q: Project) => readersIn(design(q), q, definition, messageOf(q, 'ADC-S')).find((c) => c.label === 'FCC-1, Air data 2')!.reached;
     expect([at(p), at(fourth()), at(wired(fourth(), 'CAN-A'))]).toEqual([false, false, true]);
   });
   it('does so in the workflow to install, by the wiring of the draft', () => {
@@ -276,8 +276,8 @@ describe('the page of the LRU', () => {
   it('puts sources that do not arrive at a port of the input in a group of their own', () => {
     page(wired(fourth(), 'CAN-C'));
     fireEvent.click(screen.getByRole('button', { name: 'Assign Air data 2' }));
-    const far = screen.getByRole('group', { name: 'LRUs that are not on its bus' });
-    expect(within(far).getAllByRole('option').map((o) => o.textContent)).toEqual(expect.arrayContaining(['ADC-S.AirData_Status 1.2']));
+    const far = screen.getByRole('group', { name: 'Cannot be delivered as it is wired' });
+    expect(within(far).getAllByRole('option').map((o) => o.textContent)).toEqual(expect.arrayContaining(['ADC-S.AirData_Status 1.2, on CAN-A: port CAN2 of FCC-1 is wired to CAN-C']));
     expect(within(far).queryByRole('option', { name: /ADC-R/ })).toBeNull();
   });
 });

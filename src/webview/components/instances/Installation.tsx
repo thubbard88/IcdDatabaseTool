@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { connectionsOf } from '../../lib/connections';
 import { publishOutput, setValue } from '../../lib/instances/installations';
-import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, shownOf, isReached, sourceLabel, sourcesFor, type Needed, type Sent } from '../../lib/instances/installed';
+import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, shownOf, sourceLabel, sourcesFor, type Needed, type Sent } from '../../lib/instances/installed';
 import { inTurn } from '../../lib/instances/sharedEdit';
 import { changeSource, subscribe, unsubscribe } from '../../lib/instances/subscriptions';
 import type { InstalledDevice, Transmission } from '../../lib/instances/types';
@@ -9,6 +9,7 @@ import { configurable, definitionRevision, deviceName, deviceOf, interfaceRevisi
 import type { InstanceView } from '../../lib/instances/view';
 import { rateOn } from '../../lib/rateOn';
 import { Go, type Target } from '../../lib/router';
+import { arrivalAt, sourceText } from '../../lib/routeCause';
 import { busScreen, list } from '../../lib/routing';
 import type { Project } from '../../model/types';
 import { Panel } from '../ui';
@@ -214,10 +215,11 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
   const button = useRef<HTMLButtonElement>(null);
   const name = deviceName(design, device);
   const label = input?.name ?? 'No input';
-  const options = input && choosing !== undefined ? sourcesFor(design, device, input.id, choosing || undefined) : [];
-  const near = options.filter((m) => isReached(design, device, input!.id, m.id));
-  const far = options.filter((m) => !near.includes(m));
-  const option = (m: (typeof options)[number]) => <option key={m.id} value={m.id}>{sourceLabel(design, m)}</option>;
+  const options = input && choosing !== undefined ? sourcesFor(design, device, input.id, choosing || undefined).map((m) => ({ m, arrival: arrivalAt(project, m.id, name, input) })) : [];
+  const near = options.filter((x) => x.arrival.by.length);
+  const far = options.filter((x) => !x.arrival.by.length);
+  const missed = far.find((x) => x.m.id === picked)?.arrival;
+  const option = ({ m, arrival }: (typeof options)[number]) => <option key={m.id} value={m.id}>{sourceText(sourceLabel(design, m), arrival)}</option>;
   const start = (id: string) => { setPicked(''); setChoosing(choosing === id ? undefined : id); };
   const stop = () => { setChoosing(undefined); button.current?.focus(); };
   const assign = () => {
@@ -277,10 +279,11 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
                 <select id={uid} autoFocus value={picked} onChange={(e) => setPicked(e.target.value)}>
                   <option value="">Choose…</option>
                   {near.map(option)}
-                  {far.length > 0 && <optgroup label="LRUs that are not on its bus">{far.map(option)}</optgroup>}
+                  {far.length > 0 && <optgroup label="Cannot be delivered as it is wired">{far.map(option)}</optgroup>}
                 </select>
                 <button type="button" className="btn primary" disabled={!picked} onClick={assign}>Use this source</button>
                 <button type="button" className="btn" onClick={stop}>Cancel</button>
+                {missed && <p className="warn" role="status" style={{ flexBasis: '100%' }}>It cannot be delivered: {missed.why}. {missed.detail}</p>}
               </div>
             )}
           </td>

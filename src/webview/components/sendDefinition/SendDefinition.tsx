@@ -122,7 +122,7 @@ function Review({ at, draft, review: r, accepted, onAccept, onStep }: { at: Setu
           <KeyValue rows={[
             ['Definition', `${revision?.name} ${revision?.label}`],
             ['Sent through', list(outs.filter((o) => o.on).map((o) => `${o.name} on ${o.bus.name}`)) || <span className="warn">No bus</span>],
-            ['Received by', list(readers.filter((c) => draft.readers.includes(c.key)).map((c) => (c.reached ? c.label : `${c.label} (not on its bus)`))) || <span className="muted">Nobody yet</span>],
+            ['Received by', list(readers.filter((c) => draft.readers.includes(c.key)).map((c) => (c.reached ? c.label : `${c.label} (${c.why})`))) || <span className="muted">Nobody yet</span>],
           ]} />
           {senders.length > 0 && <p className="as-hint as-gap">{list(senders)} {senders.length === 1 ? 'sends the same definition and does' : 'send the same definition and do'} not change.</p>}
         </Panel>

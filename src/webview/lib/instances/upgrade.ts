@@ -30,7 +30,7 @@ interface OpenChoice extends Choice {
 function openChoices(before: InstanceDesign, d: InstanceDesign, devices: string[]): OpenChoice[] {
   const out: OpenChoice[] = [];
   const old = new Set(before.messages.map((m) => m.id));
-  const sources = (device: string, input: string, instead?: string) => sourcesFor(d, device, input, instead).filter((m) => old.has(m.id)).map((m) => ({ value: m.id, label: `${sourceLabel(d, m)}${isReached(d, device, input, m.id) ? '' : ' (not on its bus)'}` }));
+  const sources = (device: string, input: string, instead?: string) => sourcesFor(d, device, input, instead).filter((m) => old.has(m.id)).map((m) => ({ value: m.id, label: `${sourceLabel(d, m)}${isReached(d, device, input, m.id) ? '' : ' (cannot be delivered)'}` }));
   const off = { value: OFF, label: 'Take it off' };
   const keep = 'Keep it, as an error';
   for (const device of devices) {
@@ -57,7 +57,7 @@ function openChoices(before: InstanceDesign, d: InstanceDesign, devices: string[
         } else {
           out.push({
             key: `input:${s.id}`, device, text: `${name} reads ${messageLabel(d, m)}, and ${now} has no input for it.`, otherwise: keep,
-            options: [...inputsFor(d, s).map((i) => ({ value: i.id, label: `Read it at ${i.name}${isReached(d, device, i.id, s.messageId) ? '' : ' (not on its bus)'}` })), off], step: (x, to) => (to === OFF ? unsubscribe(x, s.id) : setInput(x, s.id, to)),
+            options: [...inputsFor(d, s).map((i) => ({ value: i.id, label: `Read it at ${i.name}${isReached(d, device, i.id, s.messageId) ? '' : ' (cannot be delivered)'}` })), off], step: (x, to) => (to === OFF ? unsubscribe(x, s.id) : setInput(x, s.id, to)),
           });
         }
       }
