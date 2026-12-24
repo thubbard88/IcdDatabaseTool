@@ -25,8 +25,8 @@ describe('an empty project', () => {
   it.each(SCREENS)('shows $label without an error, what to create first and the example', ({ id }) => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { container } = open(`#/${id}`, emptyProject());
-    // Philosophy explains the layers and lacks nothing, so it only says where things stand.
-    expect(start()!.querySelector('h2')!.textContent).toMatch(id === 'philosophy' ? /^This project is empty$/ : /yet$|^No devices to give connectors to$/);
+    // Philosophy explains the layers and Health counts nothing. Neither lacks a record of its own, so each only says where things stand.
+    expect(start()!.querySelector('h2')!.textContent).toMatch(id === 'philosophy' || id === 'health' ? /^This project is empty$/ : /yet$|^No devices to give connectors to$/);
     expect(within(start()!).getByRole('button', LOAD)).toBeTruthy();
     expect(container.textContent).not.toMatch(/undefined|NaN|FCC-A|ICD-SIG-0611/);
     expect(errors.mock.calls).toEqual([]);

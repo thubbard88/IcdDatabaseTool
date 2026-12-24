@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { canSetMaxRate, changeProblems, editSignal, fixedIn, formOf, nameIsFixed, onlyMaxRate, replaceProblem, replaceSignal, replacementOf, setMaxRate } from '../../lib/editSignal';
-import { nextSignalId, readNumber, type SignalForm } from '../../lib/newSignal';
+import { changeProblems, editSignal, fixedFor, fixedIn, formOf, nameIsFixed, openFields, replaceProblem, replaceSignal, replacementOf } from '../../lib/editSignal';
+import { same } from '../../lib/diff';
+import { nextSignalId, type SignalForm } from '../../lib/newSignal';
 import { useProject } from '../../model/store';
 import type { Project, Signal } from '../../model/types';
+import { useUnfinished } from '../inspector/unfinished';
 import { SignalDefinition } from '../NewSignal';
 import { Panel } from '../ui';
 import './logical.css';
@@ -11,7 +13,7 @@ import './logical.css';
 export function wayText(p: Project, s: Signal): string {
   const fixed = fixedIn(p, s.id);
   return s.retiredBy ? 'This signal is retired, so its specification stays as it was.'
-    : fixed ? `The specification is fixed, because it is in ${fixed}. A change makes a new signal and retires this one.`
+    : fixed ? `The specification is fixed, because it is in ${fixed}. A change makes a new signal and retires this one.${openFields(p, s).length ? ` The ${openFields(p, s).join(' and the ')} can still be given without a new signal.` : ''}`
     : 'Not committed yet, so the specification can still be edited.';
 }
 
@@ -31,13 +33,19 @@ export function SignalChange({ signal: s, carried, onClose, onDone }: {
   // What was typed, kept while the review is open so that Back loses nothing.
   const [form, setForm] = useState<SignalForm>();
   const [reviewing, setReviewing] = useState(false);
+  useUnfinished(true);
+  // The form can stay open while the signal is changed elsewhere, or an edit of it is undone.
+  const [began] = useState(s);
+  const moved = !same(began, s) && <span className="callout warn" style={{ display: 'block', marginBottom: 8 }}>{s.name} has changed since you began this edit. What you apply is what the form says, so compare it first, or cancel and begin again.</span>;
   const initial = form ?? { ...formOf(s), ...carried };
 
-  if (!fixedIn(p, s.id)) {
+  const fixed = fixedIn(p, s.id);
+  const open = openFields(p, s);
+  if (!fixed) {
     return (
       <SignalDefinition
         title={`Edit ${s.name}`} note={<span className="mono">{s.id}</span>} initial={initial} fixedName={nameIsFixed(p, s) ? s.name : undefined}
-        intro={`Every message, layout and software mapping that uses it keeps pointing at it.${nameIsFixed(p, s) ? '' : ' A new name is also written into layouts and into texts that name it. Names in code and software variables stay as they are.'}`}
+        intro={<>{moved}Every message, layout and software mapping that uses it keeps pointing at it.{nameIsFixed(p, s) ? '' : ' A new name is also written into layouts and into texts that name it. Names in code and software variables stay as they are.'}</>}
         problemsOf={(f) => changeProblems(p, s, f)} submit="Apply" notYet="Not changed yet. Fix the marked fields first." onCancel={onClose}
         onSubmit={(f) => {
           update((q) => editSignal(q, s.id, f));
@@ -60,13 +68,12 @@ export function SignalChange({ signal: s, carried, onClose, onDone }: {
   return (
     <SignalDefinition
       title={`Replace ${s.name}`} note={<>The new signal will be <span className="mono">{nextSignalId(p)}</span></>} initial={initial} fixedName={s.name}
-      intro={`Change what has to change. The next step shows what will follow the new signal and what needs attention. ${s.id} stays in the catalogue as retired.${canSetMaxRate(p, s) ? ' If only the fastest change is filled in, it is put on this signal and nothing is replaced.' : ''}`}
+      intro={<>{moved}{`Change what has to change. The next step shows what will follow the new signal and what needs attention. ${s.id} stays in the catalogue as retired.${open.length ? ` If only the ${open.join(' or the ')} is filled in, it is put on this signal and nothing is replaced.` : ''}`}</>}
       problemsOf={(f) => changeProblems(p, s, f)} submit="Review replacement" notYet="Fix the marked fields first." onCancel={onClose}
       onSubmit={(f) => {
-        if (onlyMaxRate(p, s, f)) {
-          update((q) => setMaxRate(q, s.id, readNumber(f.maxRate)));
-          onDone(s.id);
-          return;
+        if (!fixedFor(p, s.id, f)) {
+          update((q) => editSignal(q, s.id, f));
+          return onDone(s.id);
         }
         const no = replaceProblem(p, s.id, f);
         if (no) return no;

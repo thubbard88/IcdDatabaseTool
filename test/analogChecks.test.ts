@@ -47,7 +47,8 @@ const cases: [rule: string, about: string, level: string, fails: Project, passes
   ['analog-schedule', `${A}/receiver/DCU`, 'Error', rcv(A, { channelsInScan: 50 }), base, rcv(A, { acquireMs: undefined }), /can keep its scan is not checked/],
   ['analog-schedule', `${B}/source/FCC-A`, 'Error', src(B, { convertMs: ms(11) }), base, src(B, { convertMs: undefined }), /conversion of FCC-A is not stated/],
   ['analog-settling', B, 'Warning', src(B, { settleMs: ms(11) }), base, src(B, { settleMs: undefined }), /settling of FCC-A is not stated/],
-  ['latency', A, 'Error', sig(S, { latencyMs: 10 }), base, rcv(A, { transferMs: undefined }), /delay is incomplete: transfer to software of DCU/],
+  ['latency', A, 'Error', sig(S, { endToEndMs: 25 }), base, rcv(A, { transferMs: undefined }), /delay is incomplete: transfer to software of DCU/],
+  ['specified-delay', A, 'Error', sig(S, { latencyMs: 1 }), base, src(A, { responseMs: undefined }), undefined],
   ['analog-fault', `${A}/DCU`, 'Warning', rcv(A, { openInput: 'floating' }), base, rcv(A, { openInput: undefined }), /wire open is not stated/],
   ['analog-pins', `${B}/source/FCC-A`, 'Warning', pinned({ pins: { connector: 'J4', high: '4' } }), base, undefined],
 ];
@@ -76,7 +77,7 @@ describe('analog findings', () => {
       [`analog-accuracy:${A}/DCU`, base, src(A, { impedanceOhm: k(5000) })],
       [`analog-noise:${A}/receiver/DCU`, base, rcv(A, { errors: { ...errorsA, noise: { ...errorsA.noise!, value: 0.6 } } })],
       [`analog-schedule:${A}/receiver/DCU`, rcv(A, { channelsInScan: 50 }), rcv(A, { channelsInScan: 60 })],
-      [`latency:${A}`, sig(S, { latencyMs: 10 }), editReceiver(sig(S, { latencyMs: 10 }), A, { transferMs: ms(0.06) })],
+      [`latency:${A}`, sig(S, { endToEndMs: 25 }), editReceiver(sig(S, { endToEndMs: 25 }), A, { transferMs: ms(0.06) })],
       [`analog-fault:${A}/DCU`, rcv(A, { openInput: 'floating' }), rcv(A, { invalidBelow: undefined, invalidAbove: undefined, openInput: 'high', range: { low: 0, high: 4.5 } })],
       [`analog-scaling:${A}`, sig(S, { max: 31 }), sig(S, { max: 32 })],
       [`analog-saturation:${A}/receiver/DCU`, rcv(A, { range: { low: 0, high: 4 } }), rcv(A, { range: { low: 0, high: 3.9 } })],
@@ -95,11 +96,14 @@ describe('analog findings', () => {
     expect(r.findings.some((f) => f.id === `latency:${A}`)).toBe(false);
   });
   it('an estimated path is never a proven pass', () => {
-    const PROVEN = 'Every signal with a latency limit is proven to arrive in time';
-    const only = (p: Project): Project => ({ ...p, realizations: p.realizations.filter((r) => r.channels) });
+    const PROVEN = 'Every signal with an end-to-end limit is proven to arrive in time';
+    const only = (p: Project): Project => {
+      const realizations = p.realizations.filter((r) => r.channels);
+      return { ...p, realizations, messages: p.messages.filter((m) => realizations.some((r) => r.messageId === m.id)) };
+    };
     expect(runChecks(only(base)).passing).not.toContain(PROVEN);
-    expect(analogChecks(base).unassessed.map((x) => x.text)).toContain('Within its latency limit by estimate, not proven: response of SPT-L (assumed).');
-    const proven = editReceiver(src(A, { responseMs: ms(2) }), B, { responseMs: ms(1) });
+    expect(analogChecks(base).unassessed.map((x) => x.text)).toContain('Within its end-to-end limit by estimate, not proven: response of PTA (assumed).');
+    const proven = editReceiver(base, B, { responseMs: ms(1) });
     expect(runChecks(only(proven)).passing).toContain(PROVEN);
   });
   it('a stated rejection is the only one used', () => {

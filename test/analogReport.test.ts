@@ -128,7 +128,7 @@ describe('analog paths in the latency report', () => {
 
   it('list a subscription that cannot be timed, with the reason', () => {
     const why = (p: Project, id = LEFT) => build(p, of(id)).omissions.map((o) => o.reasons.join('; ')).join();
-    expect(why(editSignal(base, surfaceSignal.id, { latencyMs: undefined }))).toBe('No latency limit is set');
+    expect(why(editSignal(base, surfaceSignal.id, { latencyMs: undefined, endToEndMs: undefined }))).toBe('Neither a specified delay nor an end-to-end limit is set');
     expect(why({ ...base, realizations: base.realizations.map((r) => (r.channels ? { ...r, channels: [] } : r)) }, TRIM)).toContain('has no channels');
     expect(why(editChannel(base, A, (c) => ({ ...c, receivers: [] })))).toBe(`${A} on ANA-SPL has no input at DCU`);
     expect(why(editChannel(base, A, (c) => ({ ...c, signalId: trimSignal.id })))).toBe('No channel on ANA-SPL carries it');

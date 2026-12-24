@@ -248,11 +248,11 @@ describe('LRU types', () => {
 });
 
 describe('an older project', () => {
-  it('has the same findings as before, and delivers what it did, not confirmed', () => {
+  it('has the same findings as before but for the end-to-end limits it has none of, and delivers what it did, not confirmed', () => {
     const p = beforeAnalog();
     const { findings } = runChecks(p);
     expect(findings.map((f) => f.id).sort()).toEqual([
-      'latency:ICD-PHY-0301', 'latency:ICD-PHY-0302', 'lone-device:RS422-M1', 'ports-without-pins:all', 'rate-faster:ICD-PHY-0301',
+      'lone-device:RS422-M1', 'ports-without-pins:all', 'rate-faster:ICD-PHY-0301',
       'routing-no-subscriber:ICD-MSG-0170', 'routing-undelivered:ICD-MSG-0150/EICAS', 'unmapped:FCC-A', 'not-carried:ICD-PHY-0302',
     ].sort());
     expect(findings.find((f) => f.id === 'routing-undelivered:ICD-MSG-0150/EICAS')!.text).toBe('EICAS subscribes but is on no bus that carries this message.');

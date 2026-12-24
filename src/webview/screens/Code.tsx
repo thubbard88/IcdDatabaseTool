@@ -24,7 +24,7 @@ const controlLabel: CSSProperties = { fontSize: 13, color: 'var(--muted)' };
 
 const USES: [name: string, holds: ReactNode][] = [
   ['icd', <><span className="mono">source</span>, the revision the header comes from</>],
-  ['bus', <><span className="mono">name</span>, and <span className="mono">ident</span> for use in code</>],
+  ['bus', <><span className="mono">name</span>, <span className="mono">ident</span> for use in code, and <span className="mono">namespace</span>, which is <span className="mono">ident</span> in lower case. A header is not ready when C++ cannot use the namespace, or when either starts with a digit, whatever its template makes of them. Letters a template adds or changes itself are not checked</>],
   ['language', <><span className="mono">c</span> or <span className="mono">cpp</span></>],
   ['enums', <>A list. Each has <span className="mono">name</span> and <span className="mono">values</span>, each value with <span className="mono">name</span> and <span className="mono">value</span></>],
   ['messages', <>A list. Each has <span className="mono">name, icd_id, id, rate_hz, bytes, fields</span></>],
@@ -113,7 +113,7 @@ export function Code({ param }: ScreenProps) {
   const head = (
     <PageHead
       title="Code generation"
-      lede="Turn each bus definition into C or C++ structs. Every header comes from a Jinja template: start from the default, or upload your own. Only complete, valid frames are included."
+      lede="Turn each bus definition into C or C++ structs. Every header comes from a Jinja template: start from the default, or upload your own. Only complete frames are included. A header with a mistake in it can be looked at, but is marked as not for integration."
     />
   );
   if (!bus) return <Page>{head}<p className="muted">No buses to generate code for.</p></Page>;
@@ -215,7 +215,7 @@ export function Code({ param }: ScreenProps) {
               {header.definitions.map((d) => (
                 <tr key={d.frameId}>
                   <th scope="row"><Go to="messages" param={d.messageId}>{d.title}</Go><div className="mono muted" style={{ fontWeight: 400 }}>{d.frameId}</div></th>
-                  <td><span className={'badge ' + { included: 'ok', omitted: 'warn', blocked: 'error' }[d.state]}>{{ included: 'Included', omitted: 'Left out', blocked: 'Blocked' }[d.state]}</span></td>
+                  <td><span className={'badge ' + { included: 'ok', draft: 'error', omitted: 'warn', blocked: 'error' }[d.state]}>{{ included: 'Included', draft: 'Draft only', omitted: 'Left out', blocked: 'Blocked' }[d.state]}</span></td>
                   <td>{analog ? 'None' : <FrameAddress frameId={d.frameId} />}</td>
                   <td>{d.notes.length ? d.notes.join(' ') : <span className="muted">—</span>}</td>
                 </tr>

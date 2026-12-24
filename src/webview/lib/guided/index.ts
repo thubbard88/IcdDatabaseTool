@@ -2,5 +2,6 @@
 import '../addLruSession';
 import '../addSignalSession';
 import '../replaceLruSession';
+import '../changeRateSession';
 
 export * from './session';

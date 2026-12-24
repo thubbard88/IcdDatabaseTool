@@ -29,6 +29,14 @@ export function labelOf(at: Location): string {
   }
 }
 
+/** The project by its shortest name. Two folders can share it, so it is only shown beside, or as part of, the whole label. */
+export function nameOf(at: Location): string {
+  switch (at.kind) {
+    case 'folder': return at.path.split(/[\\/]/).filter(Boolean).pop() ?? at.path;
+    case 'postgres': return at.project || 'a project with no name';
+  }
+}
+
 export function sameLocation(a: Location | undefined, b: Location | undefined): boolean {
   if (!a || !b) return a === b;
   switch (a.kind) {

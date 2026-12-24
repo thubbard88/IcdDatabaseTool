@@ -8,7 +8,7 @@ import { once } from './once';
 import { carriesChannels, withBusTypes } from './protocols';
 import { carrierBuses, deviceById, publishersOf, subscribersOf } from './routing';
 import { signalTrace } from './signalCatalogue';
-import { marginText } from './timing';
+import { outcomeText } from './timing';
 
 /**
  * Which LRUs a change reaches, worked out from both the committed and the
@@ -29,7 +29,7 @@ export interface ImpactPath {
   frame?: string;
   variable?: string;
   requirement?: string;
-  /** Timing margin at this LRU, in words. */
+  /** Timing margin at this LRU in words, or its delay when the signal has no end-to-end limit. */
   margin?: string;
   loadText?: string;
 }
@@ -75,7 +75,7 @@ function pathsIn(p: Project, signalId: string): ImpactPath[] {
       const buses = carrierBuses(p, m.id, device);
       const on = trace.implementations.filter((i) => i.message.id === m.id && !i.realization.example && buses.includes(i.bus.name));
       if (!on.length) return [{ ...base, key: [role, device, signalId, m.id].join('|') }];
-      const margin = (i: (typeof on)[number]) => { const r = i.timing?.results.find((x) => x.receiver === device); return r && marginText(r); };
+      const margin = (i: (typeof on)[number]) => { const r = i.timing?.results.find((x) => x.receiver === device); return r && outcomeText(r); };
       return on.map((i) => ({
         ...base, key: [role, device, signalId, m.id, i.realization.id].join('|'),
         bus: i.bus.name, realizationId: i.realization.id, frame: i.frame ? frameName(i.bus, i.frame) || undefined : undefined,

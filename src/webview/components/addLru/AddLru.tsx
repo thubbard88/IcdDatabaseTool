@@ -3,7 +3,7 @@ import { applyLru, editsOf, lruStates, nameOfLru, problemsByStep, reviewLru, typ
 import { lruGuide } from '../../lib/addLruSession';
 import { ratesText } from '../../lib/interfaces';
 import { typeOf } from '../../lib/ports';
-import { navigate } from '../../lib/router';
+import { navigate, type Target } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { PortType, Project } from '../../model/types';
@@ -36,9 +36,9 @@ export const portFacts = (x: PortType, rated: boolean) => ({
 });
 
 /** Guided Add LRU, at devices/add:lru. */
-export function AddLru() {
+export function AddLru({ target }: { target?: Target }) {
   const s = lruGuide.use();
-  return <Guided guide={lruGuide} first={{ origin: { screen: 'devices' } }} done={<Done />}>{s && <Workflow />}</Guided>;
+  return <Guided guide={lruGuide} first={{ origin: { screen: 'devices' } }} target={target} done={<Done />}>{s && <Workflow />}</Guided>;
 }
 
 function Workflow() {

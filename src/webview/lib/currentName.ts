@@ -39,3 +39,32 @@ export function currentRoute(p: Project, route: Route): Route {
   const same = param === route.param && target?.publisher === route.target?.publisher && target?.receiver === route.target?.receiver;
   return same ? route : { ...route, param, ...(target ? { target } : {}) };
 }
+
+/**
+ * The route with permanent IDs in place of names: the way to remember a page. The names in it are what things are
+ * called now, so take it while the page is open. The same route when it names no device or bus.
+ */
+export function pinnedRoute(p: Project, route: Route): Route {
+  const device = (name: string) => p.devices.find((d) => d.id === name)?.uid;
+  const idOf = (name: string, kinds: Renamable[]) => {
+    const ids = kinds.map((k) => (k === 'devices' ? device(name) : p.buses.find((b) => b.name === name)?.id)).filter((x) => x !== undefined);
+    // A device and a bus can share a name. Then it stays, as the ID would settle which one was meant.
+    return ids.length === 1 ? ids[0] : undefined;
+  };
+  const kinds = KINDS[route.screen] ?? [];
+  let { param } = route;
+  if (param !== undefined && kinds.length) {
+    // The two forms currentRoute() knows: "FCC-A~ICD-SIG-0611" and "FCC-A CAN1".
+    const cut = [param.length, param.indexOf('~'), param.indexOf(' ')].filter((i) => i >= 0);
+    for (const i of cut) {
+      const id = idOf(param.slice(0, i), kinds);
+      if (id === undefined) continue;
+      param = id + param.slice(i);
+      break;
+    }
+  }
+  const target: Target | undefined = route.target && { ...route.target };
+  for (const k of ['publisher', 'receiver'] as const) if (target?.[k]) target[k] = device(target[k]) ?? target[k];
+  const same = param === route.param && target?.publisher === route.target?.publisher && target?.receiver === route.target?.receiver;
+  return same ? route : { ...route, param, ...(target ? { target } : {}) };
+}

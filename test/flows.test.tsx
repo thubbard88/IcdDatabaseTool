@@ -90,7 +90,11 @@ describe('a role set on Routing', () => {
     const wiring = container.querySelectorAll('path[data-bus]').length;
     fireEvent.click(screen.getByRole('link', { name: 'Set roles on Routing' }));
     const before = project;
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(screen.getByRole('button', { name: /^DCU no role AirData_Status/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    expect(edits).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Set to Publish' }));
     expect(edits).toBe(1);
     expect(project.devices).toBe(before.devices);
     expect(project.realizations).toBe(before.realizations);

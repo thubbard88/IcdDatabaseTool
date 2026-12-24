@@ -3,7 +3,7 @@ import type { Problem } from '../../lib/guided/steps';
 import { applyReplacement, problemsByStep, replaceStates, resultId, reviewReplacement, type ReplaceDraft, type StepId } from '../../lib/replaceLru';
 import { replaceGuide } from '../../lib/replaceLruSession';
 import { typeOf } from '../../lib/ports';
-import { navigate } from '../../lib/router';
+import { navigate, type Target } from '../../lib/router';
 import { list } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
@@ -32,9 +32,9 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
 };
 
 /** Guided replacement of an LRU, at devices/replace:lru. */
-export function ReplaceLru() {
+export function ReplaceLru({ target }: { target?: Target }) {
   const s = replaceGuide.use();
-  return <Guided guide={replaceGuide} first={{ origin: { screen: 'devices' } }} done={<Done />}>{s && <Workflow />}</Guided>;
+  return <Guided guide={replaceGuide} first={{ origin: { screen: 'devices' } }} target={target} done={<Done />}>{s && <Workflow />}</Guided>;
 }
 
 function Workflow() {

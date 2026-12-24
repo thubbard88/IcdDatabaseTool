@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { messageIdOf } from '../../lib/addSignal';
 import { applyDraft, problemsByStep, reviewOf, stepStates, type StepId } from '../../lib/addSignalReview';
 import { checkRoutes } from '../../lib/addSignalRoutes';
@@ -25,15 +25,8 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
 
 /** Guided Add signal, at signals/add-signal. */
 export function AddSignal({ target }: { target?: Target }) {
-  const { project, opening, source } = useProject();
   const s = signalGuide.use();
-  // Asked for from the Command Palette. What is not finished is gone on with; what is, or was never begun, makes room.
-  useEffect(() => {
-    const place = { opening, folder: source.folder };
-    if (target?.show === 'new' && s && (signalGuide.isApplied(s, project) || (!signalGuide.isModified(s) && signalGuide.isStale(s, project, place)))) signalGuide.open(project, place, { origin: { screen: 'signals' } });
-    // Only when the link arrives, or a signal could never be seen to have been added.
-  }, [target]);
-  return <Guided guide={signalGuide} first={{ origin: { screen: 'signals' } }} done={s && <Done session={s} />}>{s && <Workflow session={s} />}</Guided>;
+  return <Guided guide={signalGuide} first={{ origin: { screen: 'signals' } }} target={target} done={s && <Done session={s} />}>{s && <Workflow session={s} />}</Guided>;
 }
 
 function Workflow({ session: s }: { session: Session }) {

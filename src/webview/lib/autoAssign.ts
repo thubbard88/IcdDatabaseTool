@@ -1,13 +1,13 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal } from '../model/types';
 import { BNR_DATA_BITS, bnrFields, sizeBnr, type BnrSize } from './bnr';
 import { busLoad, limitText } from './busLoad';
-import type { Outcome } from './endToEndDelay';
+import { worstFirst, slowText, tooSlow, type Outcome } from './endToEndDelay';
 import { frameLabel } from './frames';
 import { joins } from './ports';
 import { addressWords, carriesFrames, emptyLayout, packing, payloadRule, valueOf, withBusTypes, type Packing } from './protocols';
 import { A429_DATA, A429_WORD_BYTES } from './protocols/arinc429';
 import { busByName, canTransmit, list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
-import { timingPaths, untimed } from './timing';
+import { rateFor, timingPaths, untimed } from './timing';
 import { idSource, keepRemoved, nextId, numberFrames } from './usedIds';
 
 /**
@@ -22,7 +22,7 @@ export interface AssignOptions {
   replace?: boolean;
   /**
    * Send a signal faster than its update rate when that is what it takes to
-   * meet its latency limit. On unless set to false.
+   * meet its specified delay or end-to-end limit. On unless set to false.
    */
   meetLatency?: boolean;
   /** Consider only these buses. */
@@ -60,7 +60,11 @@ export interface ProposedFrame {
 export interface SignalMargin extends Outcome {
   signalId: string;
   name: string;
-  limitMs: number;
+  specifiedMs?: number;
+  /** The frame is not sent often enough for the specified delay. */
+  slow: boolean;
+  /** Rate at which its frame would meet the end-to-end limit too. Absent when it does already, or when no rate would. */
+  helpHz?: number;
 }
 
 export interface ProposedRealization {
@@ -87,8 +91,8 @@ export interface Proposal {
   warnings: string[];
   /** Set when there is nothing to assign: says why. */
   empty?: string;
-  /** Signals sent faster than their update rate so they meet their latency limit. */
-  raised: { bus: string; signalId: string; name: string; neededHz?: number; sentHz: number; limitMs: number }[];
+  /** Signals sent faster than their update rate, and which of their times asks for it. */
+  raised: { bus: string; signalId: string; name: string; neededHz?: number; sentHz: number; why: string }[];
 }
 
 /** The nine signal colours of the sample, in order. */
@@ -437,9 +441,10 @@ const unpackable = (b: Bus): string | undefined => [packing(b), emptyLayout(b, 1
 
 /**
  * Proposes realizations for a message. The first pass sends every frame at the
- * fastest update rate its signals need. A signal whose worst-case latency
- * (a full frame period plus bus transfer) then exceeds its limit is given the
- * slowest standard rate that meets the limit, and the frames are packed again.
+ * fastest update rate its signals need. A signal that would then wait longer to
+ * be sent than its specified delay, or arrive past its end-to-end limit where a
+ * faster rate helps, is given the slowest standard rate that is enough, and the
+ * frames are packed again.
  */
 export function proposeAssignment(p: Project, messageId: string, options: AssignOptions = {}): Proposal {
   return withBusTypes(p.busTypes, () => proposalFor(p, messageId, options));
@@ -453,16 +458,15 @@ function proposalFor(p: Project, messageId: string, options: AssignOptions): Pro
     const next: RateOverrides = JSON.parse(JSON.stringify(overrides));
     let changed = false;
     for (const pr of proposal.realizations) {
-      for (const late of pr.margins.filter((x) => x.late)) {
-        const sentHz = pr.frames.find((f) => f.signalIds.includes(late.signalId))?.frame.rateHz;
-        // With no limit on the wait for the bus, sending more often only makes it worse.
-        if (!sentHz || late.knownMarginMs === undefined) continue;
-        // What is left for the wait to send once bus transfer is taken out.
-        const budgetMs = late.knownMarginMs + 1000 / sentHz;
-        const rate = budgetMs > 0 ? STANDARD_RATES_HZ.find((r) => r > sentHz && 1000 / r <= budgetMs) : undefined;
-        if (!rate) continue;
-        (next[pr.realization.bus] ??= {})[late.signalId] = rate;
-        changed = true;
+      for (const { frame, signalIds } of pr.frames) {
+        for (const id of signalIds) {
+          const specifiedMs = signalById(p, id)?.latencyMs;
+          const enough = tooSlow(specifiedMs, frame.rateHz) ? STANDARD_RATES_HZ.find((r) => !tooSlow(specifiedMs, r)) : undefined;
+          const rate = Math.max(enough ?? 0, pr.margins.find((m) => m.signalId === id)?.helpHz ?? 0);
+          if (rate <= frame.rateHz) continue;
+          (next[pr.realization.bus] ??= {})[id] = rate;
+          changed = true;
+        }
       }
     }
     if (!changed) break;
@@ -473,11 +477,14 @@ function proposalFor(p: Project, messageId: string, options: AssignOptions): Pro
     const bus = pr.realization.bus;
     const raised = Object.entries(overrides[bus] ?? {}).flatMap(([signalId, sentHz]) => {
       const signal = signalById(p, signalId);
-      return signal && signal.latencyMs !== undefined ? [{ bus, signalId, name: signal.name, neededHz: signal.onChange ? undefined : signal.rateHz, sentHz, limitMs: signal.latencyMs }] : [];
+      if (!signal) return [];
+      const neededHz = signal.onChange ? undefined : signal.rateHz;
+      const byDelay = tooSlow(signal.latencyMs, neededHz) || (neededHz === undefined && signal.latencyMs !== undefined);
+      return [{ bus, signalId, name: signal.name, neededHz, sentHz, why: byDelay ? `so that it waits no longer than its specified delay of ${signal.latencyMs} ms` : `to arrive within its end-to-end limit of ${signal.endToEndMs} ms` }];
     });
     if (!raised.length) continue;
     proposal.raised.push(...raised);
-    const note = ' ' + raised.map((r) => `${r.name} is sent at ${hz(r.sentHz)}${r.neededHz ? `, faster than the ${hz(r.neededHz)} it needs,` : ''} to arrive within its ${r.limitMs} ms limit.`).join(' ');
+    const note = ' ' + raised.map((r) => `${r.name} is sent at ${hz(r.sentHz)}${r.neededHz ? `, faster than the ${hz(r.neededHz)} it needs,` : ','} ${r.why}.`).join(' ');
     pr.realization.rateNote = (pr.realization.rateNote ?? '').replace(/, the fastest rate any of its signals needs,/, '') + note;
   }
   return proposal;
@@ -574,7 +581,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
     const replaces = replace ? existingOn(bus.name) : [];
     const id = replaces[0] ?? newId();
     const warnings: string[] = [];
-    // On this bus, a signal that must be sent faster to meet its latency limit packs as if it needed that rate.
+    // On this bus, a signal that must be sent faster to meet its specified delay or end-to-end limit packs as if it needed that rate.
     const faster = overrides[bus.name] ?? {};
     const sizedHere = sized.map((z) => (faster[z.signal.id] ? { ...z, signal: { ...z.signal, rateHz: faster[z.signal.id], onChange: false } } : z));
     const fastestHere = Math.max(fastest, ...Object.values(faster));
@@ -630,20 +637,24 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
     const worst = new Map<string, SignalMargin>();
     for (const t of paths.filter((x) => x.realization.id === pr.realization.id)) {
       const prev = worst.get(t.signal.id);
-      const { status, byEstimate, late, marginMs, knownMarginMs } = t;
-      if (!prev || (knownMarginMs ?? -Infinity) < (prev.knownMarginMs ?? -Infinity)) worst.set(t.signal.id, { signalId: t.signal.id, name: t.signal.name, limitMs: t.limitMs, status, byEstimate, late, marginMs, knownMarginMs });
+      const { status, byEstimate, late, limitMs, knownDelayMs, marginMs, knownMarginMs, specifiedMs, slow } = t;
+      if (!prev || worstFirst(t, prev) < 0) {
+        worst.set(t.signal.id, { signalId: t.signal.id, name: t.signal.name, specifiedMs, slow, limitMs, knownDelayMs, status, byEstimate, late, marginMs, knownMarginMs, ...(late && status !== 'overloaded' ? { helpHz: rateFor(t, STANDARD_RATES_HZ) } : {}) });
+      }
     }
     pr.margins = signals.flatMap((s) => (worst.has(s.id) ? [worst.get(s.id)!] : []));
     const open = skipped.find((x) => x.realization.id === pr.realization.id)?.reason;
     if (open) pr.untimed = open;
     const stuck = pr.margins.filter((x) => x.status === 'overloaded');
-    if (stuck.length) out.warnings.push(`${bus.name}: no limit can be put on the latency of ${list(stuck.map((x) => x.name))}, because the bus is overloaded.`);
+    if (stuck.length) out.warnings.push(`${bus.name}: no limit can be put on the delay of ${list(stuck.map((x) => x.name))}, because the bus is overloaded.`);
     const late = pr.margins.filter((x) => x.late && x.knownMarginMs !== undefined);
     if (late.length) {
       out.warnings.push(
-        `${bus.name}: ${list(late.map((x) => x.name))} can arrive past ${late.length === 1 ? 'its' : 'their'} latency limit (worst ${(-Math.min(...late.map((x) => x.knownMarginMs!))).toFixed(1)} ms late). Send faster or relax the limit.`,
+        `${bus.name}: ${list(late.map((x) => x.name))} can arrive past ${late.length === 1 ? 'its' : 'their'} end-to-end limit (worst ${(-Math.min(...late.map((x) => x.knownMarginMs!))).toFixed(1)} ms late). Shorten the specified delay, let the receiver read more often, or relax the limit.`,
       );
     }
+    const slow = pr.frames.flatMap((f) => f.signalIds.flatMap((id) => { const s = signalById(p, id); return s?.latencyMs !== undefined && tooSlow(s.latencyMs, f.frame.rateHz) ? [`${s.name}: ${slowText(s.latencyMs, f.frame.rateHz)}`] : []; }));
+    out.warnings.push(...slow.map((text) => `${bus.name}, ${text}`));
   }
   return out;
 }

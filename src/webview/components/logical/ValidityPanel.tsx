@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { setValidity, type Validity } from '../../lib/editSignal';
 import { useProject } from '../../model/store';
 import type { Signal } from '../../model/types';
+import { useUnfinished } from '../inspector/unfinished';
 import { KeyValue, Panel } from '../ui';
 import './logical.css';
 
@@ -17,6 +18,7 @@ const FIELDS: { key: keyof Validity; label: string; hint: string }[] = [
 export function ValidityPanel({ signal: s }: { signal: Signal }) {
   const { update } = useProject();
   const [draft, setDraft] = useState<Validity>();
+  useUnfinished(!!draft);
   const button = useRef<HTMLButtonElement>(null);
   const close = () => {
     setDraft(undefined);

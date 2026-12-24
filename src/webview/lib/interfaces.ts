@@ -37,6 +37,8 @@ export interface RoutePath {
 export interface Rejection {
   option: string;
   reason: string;
+  /** Ports to look at or correct. */
+  ports: Endpoint[];
 }
 
 /** A way to complete a route. Nothing in it exists until it is applied. */
@@ -112,13 +114,13 @@ function routeIn(p: Project, messageId: string, receiver: string): RouteEvaluati
   /** Fits, but sits on another bus: the hardware allows it and the wiring does not. */
   const apart: string[] = [];
   const samePort = (x: Endpoint, y: Endpoint) => x.device === y.device && x.index === y.index;
-  const reject = (option: string, reasons: string[]) => rejected.push({ option, reason: reasons.join(' ') });
+  const reject = (option: string, reasons: string[], ...ports: Endpoint[]) => rejected.push({ option, reason: reasons.join(' '), ports });
 
   const inputs = to ? endpointsOf(p, to) : [];
   if (to) unknown.push(...typeGap(p, to));
   for (const e of inputs) {
     if (e.missing) unknown.push(`${portLabel(e)} refers to port ${e.portId}, which its LRU type does not have.`);
-    else if (!receives(e)) reject(where(e), [`${portLabel(e)} can only transmit.`]);
+    else if (!receives(e)) reject(where(e), [`${portLabel(e)} can only transmit.`], e);
   }
   const listeners = inputs.filter((e) => !e.missing && receives(e));
 
@@ -133,14 +135,14 @@ function routeIn(p: Project, messageId: string, receiver: string): RouteEvaluati
     const outputs = endpointsOf(p, pub);
     for (const e of outputs) {
       if (e.missing) unknown.push(`${portLabel(e)} refers to port ${e.portId}, which its LRU type does not have.`);
-      else if (!sends(e)) reject(where(e), [`${portLabel(e)} can only receive.`]);
+      else if (!sends(e)) reject(where(e), [`${portLabel(e)} can only receive.`], e);
     }
     const senders = outputs.filter((e) => !e.missing && sends(e));
     // Said once per port, not once per pair of ports that never had anything to do with each other.
     const alone = (mine: Endpoint[], others: Endpoint[], device: string, can: string) => {
       for (const e of mine) {
         const protocol = protocolOf(p, e);
-        if (protocol && others.every((x) => { const k = protocolOf(p, x); return k && !sharedProtocols({ protocol, variant: e.type?.variant }, { protocol: k, variant: x.type?.variant }).length; })) reject(where(e), [`${device} has no ${protocol} port that can ${can}.`]);
+        if (protocol && others.every((x) => { const k = protocolOf(p, x); return k && !sharedProtocols({ protocol, variant: e.type?.variant }, { protocol: k, variant: x.type?.variant }).length; })) reject(where(e), [`${device} has no ${protocol} port that can ${can}.`], e);
       }
     };
     alone(senders, listeners, receiver, 'receive');
@@ -162,9 +164,9 @@ function routeIn(p: Project, messageId: string, receiver: string): RouteEvaluati
       // Two ports on different buses are each judged where they are; otherwise both on the bus either is on.
       const at = a.bus || b.bus;
       faults.push(...wiringFaults(p, a, a.bus || at || 'a new bus', messageId), ...wiringFaults(p, b, b.bus || at || 'a new bus', messageId));
-      if (faults.length) { reject(option, unique(faults)); continue; }
+      if (faults.length) { reject(option, unique(faults), a, b); continue; }
       if (a.bus && b.bus && a.bus !== b.bus) {
-        reject(option, [`${a.bus} and ${b.bus} are separate buses, and no path between them is modelled.`]);
+        reject(option, [`${a.bus} and ${b.bus} are separate buses, and no path between them is modelled.`], a, b);
         if (missing.length) unknown.push(...missing);
         else apart.push(`Wire ${portLabel(a)} and ${portLabel(b)} to the same bus.`);
         continue;
@@ -466,6 +468,7 @@ export const ratesText = (rates: number[] | undefined) => (rates ?? []).map(rate
 export const requiredOf = (p: Project, messageId: string) => {
   const signals = (messageById(p, messageId)?.signalIds ?? []).flatMap((id) => p.signals.find((s) => s.id === id) ?? []);
   const rates = signals.flatMap((s) => (s.rateHz && !s.onChange ? [s.rateHz] : []));
-  const limits = signals.flatMap((s) => (s.latencyMs !== undefined ? [s.latencyMs] : []));
-  return { rateHz: rates.length ? Math.max(...rates) : undefined, latencyMs: limits.length ? Math.min(...limits) : undefined };
+  const limits = signals.flatMap((s) => (s.endToEndMs !== undefined ? [s.endToEndMs] : []));
+  const delays = signals.flatMap((s) => (s.latencyMs !== undefined ? [s.latencyMs] : []));
+  return { rateHz: rates.length ? Math.max(...rates) : undefined, latencyMs: delays.length ? Math.min(...delays) : undefined, endToEndMs: limits.length ? Math.min(...limits) : undefined };
 };

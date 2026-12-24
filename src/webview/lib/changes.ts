@@ -288,7 +288,7 @@ export function compareDesigns(before: Design, after: Design): ChangedItem[] {
 export type Nature = 'Added or removed' | 'Routing' | 'Encoding' | 'Rate and timing' | 'Software' | 'Hardware' | 'Definition' | 'Documentation';
 
 const DOCUMENTATION = new Set(['description', 'title', 'rateNote', 'note', 'detail', 'color', 'summary', 'tickNote', 'colLeft', 'colRight', 'diagram', 'request']);
-const TIMING = new Set(['rateHz', 'latencyMs', 'onChange', 'bandwidthHz', 'maxRate', 'sampling', 'jitterMs', 'priority', 'bitRate', 'loadLimitPct', 'settings']);
+const TIMING = new Set(['rateHz', 'latencyMs', 'endToEndMs', 'onChange', 'bandwidthHz', 'maxRate', 'sampling', 'jitterMs', 'priority', 'bitRate', 'loadLimitPct', 'settings']);
 
 /** Delay terms and rates of an analog channel. Whatever else it holds decides what a voltage or a code means. */
 const ANALOG_TIMING = new Set(['updateRateHz', 'sampleRateHz', 'transferMs', 'convertMs', 'settleMs', 'responseMs', 'muxMs', 'acquireMs', 'delayMs', 'trigger', 'channelsInScan']);

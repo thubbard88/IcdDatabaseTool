@@ -65,13 +65,12 @@ export function Devices({ param, target }: ScreenProps) {
   const notice = !holds ? '' : last.was ? `Renamed ${last.was} to ${last.id}.` : last.made ? `Created ${last.id}.` : `Deleted ${last.id}. Undo brings it back until you save.`;
   const said = <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>;
 
-  if (param === ADD_LRU) return <AddLru />;
-  if (param === REPLACE_LRU) return <ReplaceLru />;
-  if (device) return <DeviceDetail key={device.uid ?? device.id} device={device} target={target} said={said} onDone={setLast} />;
+  if (param === ADD_LRU) return <AddLru target={target} />;
+  if (param === REPLACE_LRU) return <ReplaceLru target={target} />;
+  if (device) return <DeviceDetail key={device.uid ?? device.id} device={device} port={device.ports.find((x) => `${device.id} ${x.name}` === param)?.name} target={target} said={said} onDone={setLast} />;
   if (param !== undefined) {
     return (
       <Page>
-        <p><Go to="devices">Device catalogue</Go></p>
         <Panel title="No such device"><p className="muted" role="status">{param} is not a device in this project. Find it in the catalogue by its name, title or ID.</p></Panel>
       </Page>
     );
@@ -90,7 +89,7 @@ export function Devices({ param, target }: ScreenProps) {
   );
 }
 
-function DeviceDetail({ device, target, said, onDone }: { device: Device; target?: Target; said: ReactNode; onDone: (d: Done | undefined) => void }) {
+function DeviceDetail({ device, port, target, said, onDone }: { device: Device; port?: string; target?: Target; said: ReactNode; onDone: (d: Done | undefined) => void }) {
   const { project, update, opening, source } = useProject();
   const id = device.id;
   const messages = useArrival<HTMLDivElement>(target, target?.show === 'published');
@@ -143,7 +142,7 @@ function DeviceDetail({ device, target, said, onDone }: { device: Device; target
   return (
     <Page>
       <div>
-        <p className="mono muted" style={{ marginBottom: 6 }}><Go to="devices">Device catalogue</Go> › {device.uid ?? id}</p>
+        <p className="mono muted" style={{ marginBottom: 6 }}>{device.uid ?? id}</p>
         <PageHead title={id} lede={`${device.title ? `${device.title}. ` : ''}Its ports, what it sends and receives, its power, and the hardware and software it is defined against.`}>
           <button ref={renameButton} type="button" className="btn" aria-expanded={asking === 'rename'} onClick={() => ask('rename')}>Rename {id}</button>
           <button type="button" className="btn" title="Give it other hardware, and see what that does to every connection first" onClick={() => beginReplace(project, { opening, folder: source.folder }, device)}>Replace {id}</button>
@@ -157,7 +156,7 @@ function DeviceDetail({ device, target, said, onDone }: { device: Device; target
         main={
           <>
             <InterfacePanel
-              key={id} device={device} target={target} onDefine={define}
+              key={id} device={device} port={port} target={target} onDefine={define}
               onEdit={(typeId) => { const t = project.deviceTypes?.find((x) => x.id === typeId); if (t) setDraft({ type: t }); }}
             />
             <TypePanel draft={draft} onDraft={setDraft} />
@@ -222,7 +221,7 @@ function DeviceDetail({ device, target, said, onDone }: { device: Device; target
                   />
                 </label>
               </div>
-              {badDelay && <p className="error" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{faultSentence(badDelay)} Until it is corrected on <Go to="timing">Timing</Go>, delay to this LRU is incomplete.</p>}
+              {badDelay && <p className="error" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{faultSentence(badDelay)} Until it is corrected on <Go to="timing" target={{ tab: 'sampling' }}>Timing</Go>, delay to this LRU is incomplete.</p>}
               {choice.method
                 ? <p className="secondary" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{choice.source === 'default' ? 'No method is chosen, so the default is used. ' : ''}{choice.method.summary}</p>
                 : <p className="error" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>The method "{choice.id}" no longer exists in this project. Choose another: until then, delay to this LRU is incomplete.</p>}

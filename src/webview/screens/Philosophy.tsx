@@ -15,7 +15,7 @@ export function Philosophy() {
 
   return (
     <Page>
-      <PageHead title="Philosophy" lede="The workbench describes one system four times over, and each layer answers a different question. They are kept apart on purpose: where two of them disagree, there is something to fix." />
+      <PageHead title="Philosophy" lede="The workbench describes one system four times over, and each layer answers a different question. They are kept apart on purpose: where two of them disagree, there is something to fix."><Go to="health">Health of this project</Go></PageHead>
 
       <ol className="phil-layers" aria-label="Layers">
         {LAYERS.map((l) => (
