@@ -219,9 +219,12 @@ export class JsonRepository implements ProjectRepository {
       if (Date.now() > until) throw new Error('Another program is saving to this folder. Try again in a moment.');
       await sleep(25);
     }
+    // Converting a long history on a slow disk may take longer than a lock is believed.
+    const alive = setInterval(() => { const now = new Date(); fs.utimes(this.at(LOCK), now, now).catch(() => {}); }, STALE_MS / 6);
     try {
       return await work();
     } finally {
+      clearInterval(alive);
       if ((await this.text(LOCK).catch(() => undefined)) === token) await fs.rm(this.at(LOCK), { force: true });
     }
   }
