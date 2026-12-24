@@ -4,6 +4,7 @@ import { checkRoutes, type RouteCheck, type Routed } from './addSignalRoutes';
 import { codeUnit, makeTag, pascal, proposeAssignment, SIGNAL_COLORS, snake } from './autoAssign';
 import { BNR_DATA_BITS, bnrFields } from './bnr';
 import { byteOrderOf } from './byteOrder';
+import { forReading } from './designEdits';
 import { assess, boundsProblems, codeSpan, payloadLimit, rangeOfCodes, validCounts } from './encoding';
 import { addressProblem, codeEntries, frameAddress, frameLabel, frameName, frameSignals, labelDoubt, realizationTitle } from './frames';
 import { overlaps, position, usage } from './layout';
@@ -132,7 +133,7 @@ export function nextFrameId(p: Project, realizationId: string): string {
 /** Puts the message's own realizations out of the way, so that only the new signal is sized and packed. */
 function alone(p: Project, messageId: string, signalId: string): Project {
   const m = messageById(p, messageId)!;
-  return { ...p, messages: p.messages.map((x) => (x === m ? { ...m, signalIds: [signalId] } : x)), realizations: p.realizations.map((r) => (r.messageId === messageId ? { ...r, messageId: '' } : r)) };
+  return forReading(p, { messages: p.messages.map((x) => (x === m ? { ...m, signalIds: [signalId] } : x)), realizations: p.realizations.map((r) => (r.messageId === messageId ? { ...r, messageId: '' } : r)) });
 }
 
 /**

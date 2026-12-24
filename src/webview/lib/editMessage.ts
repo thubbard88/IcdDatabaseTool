@@ -1,5 +1,6 @@
-import type { Message, Project, SoftwareMapping } from '../model/types';
+import type { Message, Project, Realization, SoftwareMapping } from '../model/types';
 import { nameAdvice } from './codeNames';
+import { addDefinition, editDefinition, editEncoding, editTransmission, removeMessage } from './designEdits';
 import { fieldWithout, type Reference } from './editSignal';
 import { frameName, frameSignals, layoutSignals } from './frames';
 import { plainName, type Problems } from './newSignal';
@@ -94,14 +95,14 @@ function filled(p: Project, f: MessageForm, m: Message): { project: Project; mes
 export function addMessage(p: Project, f: MessageForm): Project {
   if (Object.keys(messageProblems(p, f)).length) return p;
   const { project, message } = filled(p, f, { id: nextId(p, 'messages'), name: '', subsystemId: '', signalIds: [], requirements: [] });
-  return { ...project, messages: [...project.messages, message] };
+  return addDefinition(project, message);
 }
 
 export function editMessage(p: Project, id: string, f: MessageForm): Project {
   const m = messageById(p, id);
   if (!m || Object.keys(messageProblems(p, f, id)).length) return p;
   const { project, message } = filled(p, f, m);
-  return same(m, message) ? p : { ...project, messages: project.messages.map((x) => (x === m ? message : x)) };
+  return same(m, message) ? p : editDefinition(project, m, () => message);
 }
 
 /** Everything that refers to a message. It cannot be deleted while there is any. */
@@ -114,8 +115,7 @@ export function messageReferences(p: Project, id: string): Reference[] {
 
 export function deleteMessage(p: Project, id: string): Project {
   if (!messageById(p, id) || messageReferences(p, id).length) return p;
-  const { [id]: _row, ...roles } = p.roles;
-  return keepRemoved(p, { ...p, messages: p.messages.filter((m) => m.id !== id), roles });
+  return keepRemoved(p, removeMessage(p, id));
 }
 
 /**
@@ -125,16 +125,10 @@ export function deleteMessage(p: Project, id: string): Project {
  */
 export function explicitMembership(p: Project, messageId: string): Project {
   if (!realizationsOf(p, messageId, true).some((r) => r.frames.some((f) => !f.signalIds))) return p;
-  return {
-    ...p,
-    realizations: p.realizations.map((r) => (r.messageId !== messageId ? r : {
-      ...r,
-      frames: r.frames.map((f) => {
-        const { signalIds, ambiguous } = frameSignals(p, r, f);
-        return f.signalIds || ambiguous ? f : { ...f, signalIds };
-      }),
-    })),
-  };
+  return editEncoding(p, (r) => r.messageId === messageId, 'definition', (frames, r) => frames.map((f) => {
+    const { signalIds, ambiguous } = frameSignals(p, r, f);
+    return f.signalIds || ambiguous ? f : { ...f, signalIds };
+  }));
 }
 
 /** Signals the message could take: in use, and not in it yet. */
@@ -143,8 +137,7 @@ export const addable = (p: Project, m: Message) => p.signals.filter((s) => !s.re
 export function addToMessage(p: Project, messageId: string, signalId: string): Project {
   const m = messageById(p, messageId);
   if (!m || !addable(p, m).some((s) => s.id === signalId)) return p;
-  const q = explicitMembership(p, messageId);
-  return { ...q, messages: q.messages.map((x) => (x.id === messageId ? { ...x, signalIds: [...x.signalIds, signalId] } : x)) };
+  return editDefinition(explicitMembership(p, messageId), messageId, (x) => ({ ...x, signalIds: [...x.signalIds, signalId] }));
 }
 
 export interface TakeOut {
@@ -166,24 +159,23 @@ export function takeOut(p: Project, messageId: string, signalId: string): TakeOu
   if (!m || !s || !m.signalIds.includes(signalId)) return undefined;
   const frames: TakeOut['frames'] = [];
   const channels = p.realizations.filter((r) => r.messageId === messageId).flatMap((r) => (r.channels ?? []).filter((c) => c.signalId === signalId).map((c) => `${r.bus} (${c.id}${r.example ? ', example' : ''})`));
-  const realizations = p.realizations.map((r) => (r.messageId !== messageId ? r : {
-    ...r, ...(r.channels ? { channels: r.channels.filter((c) => c.signalId !== signalId) } : {}),
-    frames: r.frames.map((f) => {
-      const carried = frameSignals(p, r, f).signalIds;
-      if (!carried.includes(signalId) && !layoutSignals(f.layout).includes(signalId)) return f;
-      const touched = (f.layout?.fields ?? []).map((x) => ({ x, next: fieldWithout(x, s) })).filter(({ x, next }) => x !== next);
-      const name = frameName(busByName(p, r.bus), f);
-      frames.push({
-        at: `${r.bus}${name ? `, ${name}` : ''} (${f.id}${r.example ? ', example' : ''})`, empty: carried.every((id) => id === signalId),
-        fields: touched.filter((t) => !t.next).map((t) => t.x.name), shared: touched.filter((t) => t.next).map((t) => t.x.name),
-      });
-      return {
-        ...f, ...(f.signalIds ? { signalIds: f.signalIds.filter((id) => id !== signalId) } : {}),
-        ...(f.layout && touched.length ? { layout: { ...f.layout, fields: f.layout.fields.flatMap((x) => fieldWithout(x, s) ?? []) } } : {}),
-      };
-    }),
+  const mine = (r: Realization) => r.messageId === messageId;
+  const unwired = editTransmission(p, (r) => mine(r) && !!r.channels, (r) => ({ ...r, channels: r.channels!.filter((c) => c.signalId !== signalId) }));
+  const unframed = editEncoding(unwired, mine, 'definition', (all, r) => all.map((f) => {
+    const carried = frameSignals(p, r, f).signalIds;
+    if (!carried.includes(signalId) && !layoutSignals(f.layout).includes(signalId)) return f;
+    const touched = (f.layout?.fields ?? []).map((x) => ({ x, next: fieldWithout(x, s) })).filter(({ x, next }) => x !== next);
+    const name = frameName(busByName(p, r.bus), f);
+    frames.push({
+      at: `${r.bus}${name ? `, ${name}` : ''} (${f.id}${r.example ? ', example' : ''})`, empty: carried.every((id) => id === signalId),
+      fields: touched.filter((t) => !t.next).map((t) => t.x.name), shared: touched.filter((t) => t.next).map((t) => t.x.name),
+    });
+    return {
+      ...f, ...(f.signalIds ? { signalIds: f.signalIds.filter((id) => id !== signalId) } : {}),
+      ...(f.layout && touched.length ? { layout: { ...f.layout, fields: f.layout.fields.flatMap((x) => fieldWithout(x, s) ?? []) } } : {}),
+    };
   }));
-  const bare = { ...p, realizations, messages: p.messages.map((x) => (x === m ? { ...m, signalIds: m.signalIds.filter((id) => id !== signalId) } : x)) };
+  const bare = editDefinition(unframed, m, (x) => ({ ...x, signalIds: x.signalIds.filter((id) => id !== signalId) }));
   const handle = new Set(softwareFor(bare, signalId).map((u) => u.device));
   const lost = new Set(softwareFor(p, signalId).map((u) => u.device).filter((d) => !handle.has(d)));
   const mappings = p.mappings.filter((x) => x.signalId === signalId && lost.has(x.device));

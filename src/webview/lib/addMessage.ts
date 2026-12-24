@@ -6,6 +6,7 @@ import { buildPlan, fitPlan, newRealizationId, proposePlan, renamePlan, type Mad
 import type { Finding } from './checks';
 import { generateHeader, type Definition } from './codegen';
 import { requiredDeliveries, type SignalDelivery } from './deliveries';
+import { editDefinition } from './designEdits';
 import { designImpact, type DesignImpact } from './designImpact';
 import { unstage, withStaged, type StagedEdit } from './guided/hardware';
 import { effectOf, type Effect } from './guided/review';
@@ -69,8 +70,7 @@ export const asSignalDraft = (d: MessageDraft, signalId: string, mode: MessageFo
 function withMessage(p: Project, d: MessageDraft): Project {
   const signalIds = d.signals.filter((id) => signalById(p, id));
   if (!signalIds.length) return p;
-  const next = withLogical(p, asSignalDraft(d, signalIds[0], 'new'));
-  return { ...next, messages: next.messages.map((m) => (m.id === d.id ? { ...m, signalIds } : m)) };
+  return editDefinition(withLogical(p, asSignalDraft(d, signalIds[0], 'new')), d.id, (m) => ({ ...m, signalIds }));
 }
 
 /** Whether the publisher reaches each receiver. `project` has the message in it, but no frame. */
