@@ -2,7 +2,6 @@ import { keptDesign } from '../../storage/records';
 import type { DeviceType, Project } from '../model/types';
 import type { InterfaceRevision } from './instances/types';
 import { definitionRevision, deviceOf, interfaceRevision } from './instances/values';
-import { list } from './routing';
 
 /** What the interface of an LRU needs of its hardware, held against other hardware. */
 export interface InterfaceFit {
