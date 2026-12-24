@@ -303,7 +303,7 @@ describe('two Git branches', () => {
     expect(runChecks(p).findings.filter((f) => f.rule === 'history')).toMatchObject([{ level: 'Warning', where: 'changes' }]);
     const said: string[] = [];
     const h = new SessionHost(() => repo(), { post: () => {}, ask: async () => undefined, error: (m) => said.push(m), show: () => {}, reopen: () => {} });
-    await h.start(dir);
+    await h.start({ kind: 'folder', path: dir });
     expect(said).toEqual([expect.stringMatching(/history and the committed design do not agree/)]);
     // Committing on top does not hide it.
     expect(historyProblems(commit(describeSignal(p, 'later', 2), 'C'))).toHaveLength(1);

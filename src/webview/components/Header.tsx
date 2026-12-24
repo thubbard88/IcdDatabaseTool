@@ -1,7 +1,7 @@
-import { useMemo, useRef } from 'react';
+import { useRef } from 'react';
 import { Go, SCREENS, type Route } from '../lib/router';
-import { pendingItems } from '../lib/changes';
 import { plural } from '../lib/routing';
+import { pendingOf } from '../lib/shared';
 import { useProject } from '../model/store';
 
 export function Header({ route, search, onSearch }: { route: Route; search: string; onSearch: (text: string) => void }) {
@@ -10,7 +10,7 @@ export function Header({ route, search, onSearch }: { route: Route; search: stri
   const origin = source.preview ? 'Sample data, not saved' : !source.folder ? 'No data folder, not saved' : source.stored ? source.folder : `Not stored yet. Save writes to ${source.folder}`;
   const box = useRef<HTMLInputElement>(null);
   const onMessages = route.screen === 'messages';
-  const pending = useMemo(() => pendingItems(project).length, [project]);
+  const pending = pendingOf(project).length;
   return (
     <header className="header">
       <div className="brand">ICD Workbench</div>

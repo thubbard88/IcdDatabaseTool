@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import type { Project } from '../webview/model/types';
+import type { Project } from '../model/types';
 import { checkFileFormat, checkFormat, extrasOf, FILES, FORMAT, fromFiles, ontoStored, sameFiles, toFiles, type Extras, type FileSet } from './jsonFiles';
 import { ConflictError, EMPTY, type ProjectRepository, type Stored } from './repository';
 
