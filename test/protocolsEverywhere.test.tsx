@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sidebarTree } from '../src/extension/sidebarTree';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, settled } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
 import { applyAssignment, proposeAssignment } from '../src/webview/lib/autoAssign';
@@ -31,6 +30,9 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { ADC, FCC, hardware, logical, wired as hook } from './addSignalFixture';
 import { setFrame } from './setFrame';
+import { format3 } from './folder';
+import { asRead } from '../src/storage/records';
+import { fromFiles, toFiles, byHand } from './present';
 
 /** A bus of each new protocol, and of a made-up one, taken through the whole program (#46). */
 
@@ -49,10 +51,10 @@ const M = 'ICD-MSG-NEW';
 
 /** Two LRUs on the bus, and a message of three numbers and a flag between them. */
 function wired(p: Project): Project {
-  const at = (id: string, role: 'Transmitter' | 'Receiver') => ({ id, title: id, diagram: { x: 0, y: 0 }, ports: [{ name: 'P1', bus: 'NEW-1', role }], ...(role === 'Receiver' ? { sampling: { method: 'zoh', rateHz: 200 } } : {}) });
+  const at = (id: string, role: 'Transmitter' | 'Receiver') => ({ id, uid: role === 'Receiver' ? 'ICD-DEV-0902' : 'ICD-DEV-0901', code: id, title: id, diagram: { x: 0, y: 0 }, ports: [{ name: 'P1', bus: 'NEW-1', role }], ...(role === 'Receiver' ? { sampling: { method: 'zoh', rateHz: 200 } } : {}) });
   const number = (n: number) => ({ id: `ICD-SIG-9${n}`, name: `[Value ${n}]`, type: 'uint' as const, min: 0, max: 65535, range: '0 to 65535', resolution: '1', rateHz: 50, latencyMs: 60 });
   return {
-    ...p, devices: [...p.devices, at('TX-9', 'Transmitter'), at('RX-9', 'Receiver')],
+    ...byHand(p), devices: [...p.devices, at('TX-9', 'Transmitter'), at('RX-9', 'Receiver')],
     signals: [...p.signals, number(1), number(2), number(3), { id: 'ICD-SIG-94', name: '[Flag]', type: 'bool', rateHz: 50, latencyMs: 60 }],
     messages: [...p.messages, { id: M, name: 'New_Message', subsystemId: p.subsystems[0].id, signalIds: ['ICD-SIG-91', 'ICD-SIG-92', 'ICD-SIG-93', 'ICD-SIG-94'], requirements: [] }],
     roles: { ...p.roles, [M]: { 'TX-9': 'P', 'RX-9': 'S' } },
@@ -265,12 +267,13 @@ describe('folders from before CAN FD was a protocol', () => {
     const p = structuredClone(sampleProject());
     const fd = <T extends { buses: Project['buses'] }>(d: T): T => ({ ...d, buses: d.buses.map((b) => (b.name === 'CAN-A' ? { ...b, settings: b.settings.map(([l, v]): [string, string] => [l, l === 'Variant' ? 'CAN FD' : v]) } : b)) });
     const q = fd(p);
-    const committed = fd(reload(p).committed!);
+    const committed = fd(asRead(reload(p).committed!));
     return { ...q, committed, baselines: [{ ...p.baselines[0], label: 'OLD', snapshot: structuredClone(committed) }, ...p.baselines] } as Project;
   };
+  const upgraded = () => named(fromFiles(format3(old())));
   it('open with a CAN FD bus, nothing pending and nothing lost', () => {
     const was = old();
-    const now = reload(was);
+    const now = upgraded();
     const bus = busOf(now, 'CAN-A');
     expect(bus.protocol).toBe('CAN FD');
     const { protocol: _p, settings: _s, kind: _k, ...rest } = busOf(was, 'CAN-A');
@@ -281,13 +284,13 @@ describe('folders from before CAN FD was a protocol', () => {
     expect(reload(now)).toEqual(now);
   });
   it('keep their baselines as released, and compare with them without a change nobody made', () => {
-    const now = reload(old());
+    const now = upgraded();
     const kept = now.baselines.find((b) => b.label === 'OLD')!.snapshot!;
     expect(busOf(kept as Project, 'CAN-A')).toMatchObject({ protocol: 'CAN' });
     expect(compareDesigns(kept, now.committed!)).toEqual([]);
   });
   it('say that the data bit rate is missing, and work once it is there', () => {
-    const now = reload(old());
+    const now = upgraded();
     expect(runChecks(now).unassessed.some((x) => /Data bit rate of CAN-A is not set/.test(x.text))).toBe(true);
     expect(busLoad(setBusSetting(now, 'CAN-A', 'Data bit rate', '2 Mbit/s'), busOf(setBusSetting(now, 'CAN-A', 'Data bit rate', '2 Mbit/s'), 'CAN-A')).pct).toBeGreaterThan(0);
   });

@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import { designOf } from '../src/storage/migrate';
 import { EMPTY } from '../src/storage/repository';
 import { referenceProblems } from '../src/storage/validate';
@@ -22,6 +21,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project, Signal } from '../src/webview/model/types';
 import { stored, named } from '../src/storage/names';
+import { jsonRepository } from './present';
 
 const CAS = 'ICD-SIG-0611';
 const SAT = 'ICD-SIG-0618';
@@ -42,8 +42,8 @@ const type = (label: string, value: string) => fireEvent.change(screen.getByLabe
 const reload = async (p: Project) => {
   const dir = mkdtempSync(join(tmpdir(), 'icd-edit-signal-'));
   try {
-    await new JsonRepository(dir).save(p, EMPTY);
-    return named((await new JsonRepository(dir).load())!.project);
+    await jsonRepository(dir).save(p, EMPTY);
+    return named((await jsonRepository(dir).load())!.project);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 };
 
@@ -228,7 +228,7 @@ describe('replacing', () => {
     expect(sig(store.project, NEW)).toMatchObject({ name: '[Calibrated Airspeed]', resolution: '0.125', replaces: CAS });
     const back = await reload(store.project);
     expect(sig(back, CAS).retiredBy).toBe(NEW);
-    expect(pendingItems(back).map((i) => i.id)).toEqual(expect.arrayContaining([CAS, NEW, 'ICD-MSG-0142', 'ICD-PHY-0301', `ICD-DEV-0004|${NEW}`]));
+    expect(pendingItems(back).map((i) => i.id)).toEqual(expect.arrayContaining([CAS, NEW, 'ICD-DEF-0142', `ICD-DEV-0004|${NEW}`]));
     fireEvent.click(screen.getByRole('link', { name: /0.0625 kt, retired/ }));
     expect(screen.getByRole('link', { name: NEW })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Replace signal' })).toBeNull();
@@ -248,7 +248,7 @@ describe('a message that still holds a retired signal', () => {
     expect(retired(p)).toEqual([]);
     expect(runChecks(p).passing).toContain('No message holds a retired signal');
     // Only the change to the message is discarded, without what goes with it.
-    const half = discardChanges(p, idsOf(p, ['messages/ICD-MSG-0142']));
+    const half = discardChanges(p, idsOf(p, ['definitions/ICD-DEF-0142']));
     expect(retired(half)).toMatchObject([{ item: 'AirData_Status', level: 'Error', targets: [{ screen: 'messages', param: 'ICD-MSG-0142' }, { screen: 'signals', param: NEW }] }]);
     expect(retired(half)[0].text).toBe(`Holds [Calibrated Airspeed] (${CAS}), which was retired in favour of ${NEW}.`);
   });
@@ -258,11 +258,11 @@ describe('a message that still holds a retired signal', () => {
     const signals = idsOf(p, [`signals/${CAS}`, `signals/${NEW}`]);
     const commit = coupled(p, signals, 'commit');
     expect(commit.reasons.join()).toContain('which is retired');
-    expect(commit.extra).toContain('messages/ICD-MSG-0142/signalIds');
+    expect(commit.extra).toContain('definitions/ICD-DEF-0142/revisions/ICD-DEF-0142-R1/signalIds');
     const done = commitChanges(p, [...signals, ...commit.extra], { message: 'm', author: 'a', date: '2026-01-01' });
     expect(retired({ ...done, ...done.committed })).toEqual([]);
 
-    const message = idsOf(p, ['messages/ICD-MSG-0142']);
+    const message = idsOf(p, ['definitions/ICD-DEF-0142']);
     const discard = coupled(p, message, 'discard');
     expect(discard.extra).toContain(`signals/${CAS}/retiredBy`);
     expect(retired(discardChanges(p, [...message, ...discard.extra]))).toEqual([]);

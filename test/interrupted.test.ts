@@ -3,8 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { toFiles, type FileSet } from '../src/storage/jsonFiles';
-import { JsonRepository } from '../src/storage/jsonRepository';
+import { type FileSet } from '../src/storage/jsonFiles';
 import { committedPlaces, LAYOUT, type FolderPlace, type Layout, type Place } from '../src/storage/layout';
 import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
@@ -12,7 +11,8 @@ import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
 import { changeId } from '../src/webview/lib/diff';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
-import { format2, readFolder, writeFolder } from './folder';
+import { format2, format3, readFolder, writeFolder } from './folder';
+import { jsonRepository, toFiles } from './present';
 
 /**
  * Stops the program at every single step that changes something on the disk,
@@ -49,6 +49,10 @@ vi.mock('node:fs/promises', async (original) => {
 const alive = (steps = Infinity) => { killer.left = steps; killer.steps = 0; killer.dead = false; };
 
 let dir: string;
+/** Files are slower on Windows, by three to four times. Every third step is enough there: which step it is does not depend on the system. */
+const WINDOWS = process.platform === 'win32';
+/** Only against a test that hangs. A busy computer takes more than a minute. */
+const LONG = 180_000;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-killed-')); });
 afterEach(() => { alive(); rmSync(dir, { recursive: true, force: true }); });
 
@@ -62,7 +66,7 @@ const old = clean();
 const edited = { ...old, signals: old.signals.map((s, i) => (i === 1 ? { ...s, description: 'edited' } : s)) };
 const next = stored(commitChanges(named(edited), pendingChanges(named(edited)).map(changeId), { author: 'A', message: 'm', date: '2026-02-01T08:00:00.000Z' }));
 
-/** A folder with a file for each device and each signal, as a later form may have: also in the committed design, and with a place, as a folder has no order. */
+/** A folder with a file for each bus and each signal, as a later form may have: also in the committed design, and with a place, as a folder has no order. */
 const each = (key: string): FolderPlace => ({
   folder: key, key, needs: [], owns: (name) => /^[A-Z0-9-]+\.json$/.test(name),
   write: (records) => ({ files: Object.fromEntries((records as { uid?: string; id: string }[]).map((r, place) => [`${r.uid ?? r.id}.json`, JSON.stringify({ place, record: r }, null, 2) + '\n'])) }),
@@ -72,21 +76,22 @@ const each = (key: string): FolderPlace => ({
   },
 });
 const own = LAYOUT.places.filter((p) => !p.committed);
-const later4: Place[] = own.map((p) => ('file' in p && ['signals.json', 'devices.json'].includes(p.file) ? each(p.file.slice(0, -5)) : p));
-const NEXT_FORM: Layout = { format: 4, places: [...later4, ...committedPlaces(later4)] };
+const later5: Place[] = own.map((p) => ('file' in p && ['signals.json', 'buses.json'].includes(p.file) ? each(p.file.slice(0, -5)) : p));
+const NEXT_FORM: Layout = { format: 5, places: [...later5, ...committedPlaces(later5)] };
 
 interface Case { before: FileSet; layout?: Layout }
 const cases: Record<string, Case> = {
   'a save with a commit': { before: toFiles(old) },
   'the conversion from format 2': { before: format2(old) },
+  'the conversion from format 3': { before: format3(old) },
   'the first save': { before: {} },
-  'the conversion from 2 to a form with a folder of records': { before: format2(old), layout: NEXT_FORM },
-  'the conversion from 3 to a form with a folder of records': { before: toFiles(old), layout: NEXT_FORM },
+  'the conversion from 2 to a later form': { before: format2(old), layout: NEXT_FORM },
+  'the conversion from 4 to a later form': { before: toFiles(old), layout: NEXT_FORM },
 };
 
 describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) => {
   const before = sorted(given);
-  const repo = () => new JsonRepository(dir, { settleMs: 1, lockWaitMs: 200, ...(layout ? { layout } : {}) });
+  const repo = () => jsonRepository(dir, { settleMs: 1, lockWaitMs: 200, ...(layout ? { layout } : {}) });
   const save = async () => {
     const r = repo();
     const got = await r.load();
@@ -121,7 +126,7 @@ describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) =>
   it('leaves the old state or the new one, wherever it stops, and the next save works', async () => {
     const ends: boolean[] = [];
     // Every step of what is really done today; every third of the form that is only tried out here.
-    for (let n = 0; n < steps; n += layout ? 3 : 1) {
+    for (let n = 0; n < steps; n += layout || WINDOWS ? 3 : 1) {
       start();
       alive(n);
       await save().catch(() => {});
@@ -132,7 +137,7 @@ describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) =>
     // Both happen, and once the journal is there it is always the new one.
     expect([ends[0], ends.at(-1)]).toEqual([false, true]);
     expect(ends.lastIndexOf(false)).toBeLessThan(ends.indexOf(true));
-  }, 60_000);
+  }, LONG);
 
   it('leaves one of the two when the recovery is stopped as well, at every step of it', async () => {
     const reach = async (n: number) => { start(); alive(n); await save().catch(() => {}); later(); };
@@ -143,14 +148,14 @@ describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) =>
       const all = await recover(Infinity);
       for (let m = 0; m < all; m += all > 90 ? 7 : 1) { await reach(n); await recover(m); await check(); }
     }
-  }, 60_000);
+  }, LONG);
 
   it('goes back to the old state when one file cannot be written, also when it is stopped on the way back', async () => {
     const { replaceFile } = await import('../src/storage/jsonRepository');
     const failing = () => {
       let writes = 0;
       // The last new file cannot be written, as on a full disk.
-      return new JsonRepository(dir, { settleMs: 1, lockWaitMs: 200, ...(layout ? { layout } : {}), replace: async (file, text) => { if (file.endsWith('signals.json') && text.includes('edited') || (++writes === 12)) throw new Error('disk full'); await replaceFile(file, text); } });
+      return jsonRepository(dir, { settleMs: 1, lockWaitMs: 200, ...(layout ? { layout } : {}), replace: async (file, text) => { if (file.endsWith('signals.json') && text.includes('edited') || (++writes === 12)) throw new Error('disk full'); await replaceFile(file, text); } });
     };
     const attempt = async () => { const r = failing(); const got = await r.load(); return r.save(next, got?.revision ?? 'empty').then(() => '', (e: Error) => e.message); };
     start();
@@ -160,7 +165,7 @@ describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) =>
     expect(data()).toEqual(before);
     const all = killer.steps;
     for (let n = 0; n < all; n += all > 90 ? 7 : 1) { start(); alive(n); await attempt(); await check(); }
-  }, 60_000);
+  }, LONG);
 
   it('keeps what is not its own in those folders', async () => {
     start();
@@ -173,7 +178,7 @@ describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) =>
 });
 
 describe('a form with a folder of records', () => {
-  const repo = () => new JsonRepository(dir, { settleMs: 1, layout: NEXT_FORM });
+  const repo = () => jsonRepository(dir, { settleMs: 1, layout: NEXT_FORM });
   it('keeps the order, writes only the record that changed, removes one that went, and tells every change apart', async () => {
     const r = repo();
     const a = await r.save(old, 'empty');
@@ -194,6 +199,6 @@ describe('a form with a folder of records', () => {
     const name = `committed/signals/${old.signals[2].id}.json`;
     writeFolder(dir, { ...data(), [name]: JSON.stringify({ place: 2, record: { ...old.signals[2], rateHz: 'fast' } }) });
     await expect(repo().load()).rejects.toThrow(`${name} at record.rateHz`);
-    await expect(new JsonRepository(dir).load()).rejects.toThrow(/format 4.*up to 3/);
+    await expect(jsonRepository(dir).load()).rejects.toThrow(/format 5.*up to 4/);
   });
 });

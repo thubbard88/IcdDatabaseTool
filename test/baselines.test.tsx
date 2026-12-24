@@ -1,7 +1,7 @@
+import { keptDesign } from '../src/storage/records';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { candidateOf, exportProblem, pinCsv, release, releaseBlockers } from '../src/webview/lib/baselines';
@@ -11,6 +11,7 @@ import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Baselines } from '../src/webview/screens/Baselines';
 import { releasable } from './releaseFixture';
+import { fromFiles, toFiles } from './present';
 
 const NOW = '2026-05-06T07:08:09Z';
 
@@ -25,7 +26,7 @@ describe('release', () => {
     const { project, error } = release(p, candidateOf(p), '2.4', 'someone', NOW);
     expect(error).toBeUndefined();
     expect(project.baselines[0]).toMatchObject({ label: '2.4', state: 'Released', revision: 'r118', actor: 'someone', date: NOW, validation: { errors: 0 } });
-    expect(project.baselines[0].snapshot).toEqual(p.committed);
+    expect(project.baselines[0]).toMatchObject({ format: 4, snapshot: keptDesign(p.committed) });
     expect(project.baselines.slice(1).every((b) => b.state === 'Superseded')).toBe(true);
     expect(project.nextRelease).toBe('2.5');
   });

@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { Shell } from '../src/webview/App';
@@ -23,6 +22,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { A, analogProject, surfaceSignal } from './analogFixture';
+import { fromFiles, toFiles } from './present';
 
 /** What the rest of the workbench makes of a realization that has channels and no frames. */
 

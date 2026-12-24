@@ -1,7 +1,7 @@
 import { copyProject, type Copied } from '../storage/copyProject';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
-import { stored as inStoredForm } from '../storage/names';
+import { keptToShow, received } from '../storage/records';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
 import { historyProblems } from '../webview/lib/commits';
 import { diff } from '../webview/lib/diff';
@@ -9,6 +9,7 @@ import { withMarks } from '../webview/lib/people';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
 import { prepareSave } from './prepareSave';
+import type { SavingNotice } from './savingNotice';
 
 /**
  * Pairs what the workbench shows with the place it came from, and keeps them
@@ -21,6 +22,8 @@ export interface Ui {
   /** Asks a question; undefined when it is dismissed. */
   ask(message: string, detail: string, ...choices: string[]): Promise<string | undefined>;
   error(message: string): void;
+  /** Asked for before each save, to show how far a long one is. */
+  saving?(converting: boolean): SavingNotice;
   /** What is stored now, for the side bar. */
   show(project: Project | undefined): void;
   /** Opens the workbench again after it was closed. */
@@ -71,7 +74,7 @@ const NOTHING = emptyProject();
 const FILES_NAMED = 3;
 
 /** The same project, whoever is recorded as having changed it. */
-const sameContent = (a: Project, b: Project) => diff(withMarks(inStoredForm(a), undefined), withMarks(inStoredForm(b), undefined)).length === 0;
+const sameContent = (a: Project, b: Project) => diff(withMarks(keptToShow(a), undefined), withMarks(keptToShow(b), undefined)).length === 0;
 
 export class SessionHost {
   private active?: Session;
@@ -392,7 +395,10 @@ export class SessionHost {
     const conversion = await s.repository!.conversion?.();
     if (conversion && (await this.ui.ask('This save changes how the project is stored.', `${s.label}\n\n${conversion}`, 'Convert and save')) === undefined) throw new Error(NOT_CONVERTED);
     if (overtaken()) throw new Error('Another place was chosen before anything was written.');
-    return { revision: await s.repository!.save(ready.project, base, unknown), project: ready.project };
+    const notice = this.ui.saving?.(conversion !== undefined);
+    try {
+      return { revision: await s.repository!.save(ready.project, base, unknown, notice?.report), project: ready.project };
+    } finally { notice?.end(); }
   }
 
   /**
@@ -437,17 +443,18 @@ export class SessionHost {
     else if (m.type === 'draft') {
       const s = this.active;
       if (!s || s.id !== m.session) return;
-      if (m.project) this.draft = { session: s, version: m.version, base: m.base, project: m.project };
+      if (m.project) this.draft = { session: s, version: m.version, base: m.base, project: received(m.project) };
       else if (this.draft?.session === s && this.draft.version <= m.version) this.draft = undefined;
     } else if (m.type === 'save') {
       const s = this.active;
       const answer = { session: m.session, version: m.version };
       if (!s || s.id !== m.session) return this.ui.post({ type: 'saveFailed', ...answer, message: 'Another project was opened before this was saved, so nothing was written.' });
       // Until the write succeeds these are unsaved edits, whatever becomes of the panel.
-      if (!this.draft || this.draft.version <= m.version) this.draft = { session: s, version: m.version, base: m.base, project: m.project };
+      const given = received(m.project);
+      if (!this.draft || this.draft.version <= m.version) this.draft = { session: s, version: m.version, base: m.base, project: given };
       if (!s.repository) return this.ui.post({ type: 'saveFailed', ...answer, message: NO_FOLDER });
       try {
-        const { revision, project } = await this.store(s, m.project, m.base);
+        const { revision, project } = await this.store(s, given, m.base);
         this.remember(s, revision, project);
         if (this.draft?.session === s) {
           if (this.draft.version <= m.version) this.draft = undefined;

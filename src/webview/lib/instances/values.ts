@@ -53,12 +53,12 @@ export function sharedFrame(d: InstanceDesign, r: Transmission, f: FrameAssignme
 const present = <T extends object>(x: T): Partial<T> => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined)) as Partial<T>;
 
 /** The frame as it is sent: what is set here, and otherwise what the definition says. Undefined when it has no shared frame and does not hold everything itself. */
-export function effectiveFrame(d: InstanceDesign, r: Transmission, f: FrameAssignment): Frame | undefined {
+export function frameOver(base: EncodingFrame | undefined, f: FrameAssignment): Frame | undefined {
   const { of, ...own } = f;
-  const base = sharedFrame(d, r, f);
   if (!base) return of === undefined && f.rateHz !== undefined ? (own as Frame) : undefined;
   return { ...base, ...present(own), id: f.id };
 }
+export const effectiveFrame = (d: InstanceDesign, r: Transmission, f: FrameAssignment): Frame | undefined => frameOver(sharedFrame(d, r, f), f);
 
 export interface Effective<T> {
   value: T | undefined;

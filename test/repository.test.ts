@@ -1,15 +1,15 @@
 // @vitest-environment node
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, normalize } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { toFiles } from '../src/storage/jsonFiles';
-import { JsonRepository, replaceFile } from '../src/storage/jsonRepository';
+import { replaceFile } from '../src/storage/jsonRepository';
 import { ConflictError, EMPTY } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { stored } from '../src/storage/names';
 import { readFolder, writeFolder } from './folder';
+import { jsonRepository, toFiles } from './present';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-repo-')); });
@@ -22,18 +22,18 @@ const next: Project = stored({
   ...sample, baselineLabel: 'new', signals: sample.signals.map((s, i) => (i ? s : { ...s, description: 'new' })),
   buses: sample.buses.map((b, i) => (i ? b : { ...b, loadLimitPct: 44 })), roles: { ...sample.roles, 'ICD-MSG-0170': { EICAS: 'P', DCU: 'S' } },
 });
-const CHANGED = Object.keys(toFiles(old)).filter((n) => toFiles(old)[n] !== toFiles(next)[n]);
+const CHANGED = Object.keys({ ...toFiles(old), ...toFiles(next) }).filter((n) => toFiles(old)[n] !== toFiles(next)[n]);
 const put = (p: Project) => writeFolder(dir, toFiles(p));
 const disk = () => Object.fromEntries(Object.entries(readFolder(dir)).filter(([n]) => !n.startsWith('.')));
 const leftovers = () => readdirSync(dir).filter((n) => n.startsWith('.icd'));
-const repo = (options = {}) => new JsonRepository(dir, { settleMs: 5, ...options });
+const repo = (options = {}) => jsonRepository(dir, { settleMs: 5, ...options });
 
 it('the fixture changes several files', () => expect(CHANGED).toHaveLength(4));
 
 describe('load', () => {
   it('starts empty only when there is nothing at all', async () => {
     expect(await repo().load()).toBeUndefined();
-    expect(await new JsonRepository(join(dir, 'not-there')).load()).toBeUndefined();
+    expect(await jsonRepository(join(dir, 'not-there')).load()).toBeUndefined();
     writeFileSync(join(dir, 'signals.json'), '[]');
     await expect(repo().load()).rejects.toThrow('project.json is missing.');
   });
@@ -60,7 +60,7 @@ describe('save', () => {
   it.each(CHANGED.map((n, i) => [i + 1, n]))('puts everything back when write %i, of %s, fails; the same save then works', async (_i, name) => {
     put(old);
     let broken = true;
-    const r = repo({ replace: async (file: string, text: string) => { if (broken && file.endsWith(String(name)) && text === toFiles(next)[name]) throw new Error('disk full'); await replaceFile(file, text); } });
+    const r = repo({ replace: async (file: string, text: string) => { if (broken && file.endsWith(normalize(String(name))) && text === toFiles(next)[name]) throw new Error('disk full'); await replaceFile(file, text); } });
     const { revision } = (await r.load())!;
     await expect(r.save(next, revision)).rejects.toThrow(new RegExp(`${name} could not be written: disk full.*as they were`));
     expect(disk()).toEqual(toFiles(old));
@@ -73,7 +73,7 @@ describe('save', () => {
     put(old);
     // From this file on nothing can be written, not even to undo: as if the program had been killed.
     let dead = false;
-    const r = repo({ replace: async (file: string, text: string) => { if (file.endsWith(String(name))) dead = true; if (dead) throw new Error('killed'); await replaceFile(file, text); } });
+    const r = repo({ replace: async (file: string, text: string) => { if (file.endsWith(normalize(String(name)))) dead = true; if (dead) throw new Error('killed'); await replaceFile(file, text); } });
     const { revision } = (await r.load())!;
     await expect(r.save(next, revision)).rejects.toThrow(/killed/);
     const back = (await repo().load())!.project;
@@ -83,7 +83,7 @@ describe('save', () => {
 
   it('completes a save whose journal was written and nothing more', async () => {
     put(old);
-    const files = Object.fromEntries(CHANGED.map((n) => [n, { before: toFiles(old)[n], after: toFiles(next)[n] }]));
+    const files = Object.fromEntries(CHANGED.map((n) => [n, { before: toFiles(old)[n] ?? null, after: toFiles(next)[n] }]));
     writeFileSync(join(dir, CHANGED[0]), toFiles(next)[CHANGED[0]]);
     writeFileSync(join(dir, '.icd-journal.json'), JSON.stringify({ direction: 'forward', files }));
     expect((await repo().load())!.project).toEqual(next);
@@ -155,7 +155,7 @@ describe('save', () => {
 
   it('makes the folder when it is not there', async () => {
     const at = join(dir, 'a', 'b');
-    await new JsonRepository(at).save(old, EMPTY);
+    await jsonRepository(at).save(old, EMPTY);
     expect(existsSync(join(at, 'signals.json'))).toBe(true);
     mkdirSync(join(dir, 'c'));
   });

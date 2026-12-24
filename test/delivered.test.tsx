@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { pendingItems } from '../src/webview/lib/changes';
@@ -16,6 +15,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project, Signal } from '../src/webview/model/types';
 import { Messages } from '../src/webview/screens/Messages';
+import { fromFiles, toFiles } from './present';
 
 const RATE = 'ICD-SIG-0621';
 const CAS = 'ICD-SIG-0611';
@@ -63,7 +63,7 @@ describe('the two questions of the user, on AirData_Rates', () => {
     const back = named(fromFiles(toFiles(store.project)));
     expect(frame(back, RATES_FRAME).rateHz).toBe(200);
     expect(code(back, RATES_FRAME, RATE)).toMatchObject({ raw: 'i16', scale: 0.01 });
-    expect(pendingItems(back).map((i) => [i.collection, i.id])).toEqual([['realizations', 'ICD-PHY-0303']]);
+    expect(pendingItems(back).map((i) => [i.collection, i.id])).toEqual([['definitions', 'ICD-DEF-0143']]);
     expect(sent('CAN-A').getByText('200 Hz')).toBeTruthy();
   });
 

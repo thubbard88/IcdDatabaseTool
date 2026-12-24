@@ -8,7 +8,6 @@ import { SessionHost } from '../src/extension/session';
 import type { ToWebview } from '../src/storage/messages';
 import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import { commitChanges, designAt, pendingChanges } from '../src/webview/lib/changes';
 import { approvedRevision } from '../src/webview/lib/approvals';
 import { candidateOf } from '../src/webview/lib/baselines';
@@ -23,12 +22,14 @@ import { keepRemoved } from '../src/webview/lib/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { readFolder } from './folder';
+import { jsonRepository, byHand } from './present';
+import { received } from '../src/storage/records';
 
 /** What two people who work in Git clones get: real branches, saved through the extension host, and merged by Git with no settings of its own. */
 
 let dir: string;
 const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } });
-const repo = () => new JsonRepository(dir, { settleMs: 5 });
+const repo = () => jsonRepository(dir, { settleMs: 5 });
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)), commitDraft: '' }; };
 type Edit = (p: Project) => Project;
 
@@ -41,7 +42,7 @@ async function open(who = 'me') {
   await h.start({ kind: 'folder', path: dir });
   const shown = posts.find((m) => m.type === 'project');
   const failed = posts.find((m) => m.type === 'error');
-  return { h, posts, said, asked, project: shown?.type === 'project' ? named(shown.project!) : undefined, failed: failed?.type === 'error' ? failed.message : undefined, at: shown?.type === 'project' ? shown : undefined };
+  return { h, posts, said, asked, project: shown?.type === 'project' ? named(received(shown.project!)) : undefined, failed: failed?.type === 'error' ? failed.message : undefined, at: shown?.type === 'project' ? shown : undefined };
 }
 async function work(who: string, edit: Edit) {
   const { h, posts, project, at, failed } = await open(who);
@@ -67,8 +68,9 @@ beforeEach(async () => {
   await repo().save(clean(), 'empty');
   git('add', '-A');
   git('commit', '-qm', 'base');
-});
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+}, 30_000);
+// Git may still be tidying up in the background.
+afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 
 /** Both edits from the same start, each on a branch, and then merged. Gives the files Git stopped at. */
 async function branches(a: Edit, b: Edit): Promise<string[]> {
@@ -141,7 +143,7 @@ describe('two branches that each hold a commit', () => {
 
   it('can be released and changed over to lasting requirement IDs at once, from both together', async () => {
     const LONG = '2026-02-03T08:00:00.000Z';
-    const more = (i: number): Edit => (p) => ({ ...p, messages: p.messages.map((m, k) => (k === i ? { ...m, signalIds: [...m.signalIds, p.signals.find((s) => !m.signalIds.includes(s.id) && !s.retiredBy)!.id] } : m)) });
+    const more = (i: number): Edit => (p) => ({ ...byHand(p), messages: p.messages.map((m, k) => (k === i ? { ...m, signalIds: [...m.signalIds, p.signals.find((s) => !m.signalIds.includes(s.id) && !s.retiredBy)!.id] } : m)) });
     expect(await branches(commit('Ann', EARLY, more(1)), commit('Ben', LATE, more(3)))).toEqual([]);
     const { project: p } = await open();
     const tops = p!.history.slice(0, 2).map((h) => `r119 (${h.id!.slice(0, 6)})`).join(' + ');
@@ -173,25 +175,25 @@ describe('two branches that change what all records share', () => {
   /** Adds a device, a signal and a message, with the IDs that one of two people would draw. */
   const addThree = (n: string, name: string): Edit => (p) => addMessage(
     addDevice({ ...p, signals: [...p.signals, { id: `ICD-SIG-${n}`, name: `[${name}]`, type: 'float' }] }, name, name, undefined, { uid: `ICD-DEV-${n}` }), { ...messageForm(p), name, subsystem: p.subsystems[0].id } as MessageForm);
-  const renamed = (from: string, to: string, edit: Edit): Edit => (p) => { const q = edit(p); return { ...q, messages: q.messages.map((m) => (m.id === from ? { ...m, id: to } : m)) }; };
+  const renamed = (from: string, to: string, edit: Edit): Edit => (p) => { const q = edit(p); return { ...byHand(q), messages: q.messages.map((m) => (m.id === from ? { ...m, id: to } : m)) }; };
 
-  it('stop where both add at the end of a list; with both kept, no ID meets another', async () => {
+  it('stop where both add at the end of a list, which signals still are; with both kept, no ID meets another', async () => {
     const files = await branches(
       commit('Ann', EARLY, renamed('ICD-MSG-100000', 'ICD-MSG-482137', addThree('482137', 'ONE'))),
       commit('Ben', LATE, renamed('ICD-MSG-100000', 'ICD-MSG-731906', addThree('731906', 'TWO'))),
     );
-    const lists = ['devices.json', 'messages.json', 'signals.json'];
-    expect(files.filter((n) => n !== 'people.json')).toEqual([...lists.map((n) => `committed/${n}`), ...lists]);
-    expect((await open()).failed).toMatch(/devices\.json, messages\.json, signals\.json, committed\/devices\.json/);
+    expect(files.filter((n) => n !== 'people.json')).toEqual(['committed/signals.json', 'signals.json']);
+    expect((await open()).failed).toMatch(/signals\.json, committed\/signals\.json hold a Git merge/);
     // What a person does in an editor: keep both records. Nothing is done to people.json.
     for (const n of files.filter((x) => x !== 'people.json')) {
       const [ours, theirs] = ['HEAD', 'a'].map((at) => JSON.parse(git('show', `${at}:${n}`)));
       const both = (x: { id: string }[], y: { id: string }[]) => [...x, ...y.filter((r) => !x.some((o) => o.id === r.id))];
-      writeFileSync(join(dir, n), JSON.stringify(Array.isArray(ours) ? both(ours, theirs) : { ...ours, messages: both(ours.messages, theirs.messages) }, null, 2) + '\n');
+      writeFileSync(join(dir, n), JSON.stringify(both(ours, theirs), null, 2) + '\n');
     }
     const { project: p, said } = await open();
     expect(said).toEqual([]);
-    expect([p!.devices, p!.signals, p!.messages].map((l) => l.slice(-2).map((x) => String('uid' in x ? x.uid : x.id).slice(-6)))).toEqual(Array(3).fill(['731906', '482137']));
+    // Devices and messages have files of their own, and both came last: the ID decides.
+    expect([p!.devices, p!.messages, p!.signals].map((l) => l.slice(-2).map((x) => String('uid' in x ? x.uid : x.id).slice(-6)))).toEqual([['482137', '731906'], ['482137', '731906'], ['731906', '482137']]);
     expect(historyProblems(p!)).toEqual([]);
     expect(p!.history.slice(0, 2).map((h) => designAt(p!, identityOf(h))?.devices.at(-1)?.name)).toEqual(['TWO', 'ONE']);
     await work('Cat', words(1, 'by Cat'));
@@ -219,8 +221,8 @@ describe('two branches that change what all records share', () => {
 
   it('open with an error when both chose one frame ID on a bus', async () => {
     // Each gives another frame on CAN-A the ID 0x2AA, and sees nothing wrong with it.
-    await work('Zoe', commit('Zoe', EARLY, (p) => ({ ...p, realizations: [...p.realizations, ...['0330', '0331', '0332'].map((n, i) => ({ ...p.realizations[0], id: `ICD-PHY-${n}`, messageId: p.messages[i + 1].id, frames: [{ id: `ICD-PHY-${n}-F1`, address: `0x10${i}`, rateHz: 10, payloadBytes: 8 }] }))] })));
-    const choose = (id: string): Edit => (p) => ({ ...p, realizations: p.realizations.map((r) => (r.id === id ? { ...r, frames: r.frames.map((f) => ({ ...f, address: '0x2AA' })) } : r)) });
+    await work('Zoe', commit('Zoe', EARLY, (p) => ({ ...byHand(p), realizations: [...p.realizations, ...['0330', '0331', '0332'].map((n, i) => ({ ...p.realizations[0], id: `ICD-PHY-${n}`, messageId: p.messages[i + 1].id, frames: [{ id: `ICD-PHY-${n}-F1`, address: `0x10${i}`, rateHz: 10, payloadBytes: 8 }] }))] })));
+    const choose = (id: string): Edit => (p) => ({ ...byHand(p), realizations: p.realizations.map((r) => (r.id === id ? { ...r, frames: r.frames.map((f) => ({ ...f, address: '0x2AA' })) } : r)) });
     const errors = (p: Project) => runChecks(p).findings.filter((f) => f.level === 'Error' && JSON.stringify(f).includes('0x2AA'));
     expect(errors(choose('ICD-PHY-0330')((await open()).project!))).toEqual([]);
     expect(await branches(commit('Ann', EARLY, choose('ICD-PHY-0330')), commit('Ben', LATE, choose('ICD-PHY-0332')))).toEqual([]);
@@ -230,8 +232,8 @@ describe('two branches that change what all records share', () => {
   it('open with an error when one removed what the other uses', async () => {
     const gone = clean().signals.at(-1)!.id;
     expect(await branches(
-      commit('Ann', EARLY, (p) => keepRemoved(p, { ...p, signals: p.signals.filter((s) => s.id !== gone), messages: p.messages.map((m) => ({ ...m, signalIds: m.signalIds.filter((x) => x !== gone) })), mappings: p.mappings.filter((m) => m.signalId !== gone), realizations: p.realizations.map((r) => ({ ...r, frames: r.frames.map((f) => (f.signalIds ? { ...f, signalIds: f.signalIds.filter((x) => x !== gone) } : f)) })) })),
-      commit('Ben', LATE, (p) => ({ ...p, messages: p.messages.map((m, i) => (i ? m : { ...m, signalIds: [gone, ...m.signalIds] })) })),
+      commit('Ann', EARLY, (p) => keepRemoved(p, { ...byHand(p), signals: p.signals.filter((s) => s.id !== gone), messages: p.messages.map((m) => ({ ...m, signalIds: m.signalIds.filter((x) => x !== gone) })), mappings: p.mappings.filter((m) => m.signalId !== gone), realizations: p.realizations.map((r) => ({ ...r, frames: r.frames.map((f) => (f.signalIds ? { ...f, signalIds: f.signalIds.filter((x) => x !== gone) } : f)) })) })),
+      commit('Ben', LATE, (p) => ({ ...byHand(p), messages: p.messages.map((m, i) => (i ? m : { ...m, signalIds: [gone, ...m.signalIds] })) })),
     )).toEqual([]);
     const { project: p } = await open();
     expect(runChecks(p!).findings.filter((f) => f.level === 'Error').map((f) => f.text).join('\n')).toContain(`signal ${gone}, which does not exist`);

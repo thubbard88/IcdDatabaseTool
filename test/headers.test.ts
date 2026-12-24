@@ -1,3 +1,4 @@
+import { byHand } from './present';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,7 +18,7 @@ const AIR = 'ICD-MSG-0142';
 function assigned(): Project {
   const p = sampleProject();
   const q = applyAssignment(p, proposeAssignment(p, AIR, { replace: true }));
-  return { ...q, realizations: q.realizations.filter((r) => r.messageId === AIR && !r.example) };
+  return { ...byHand(q), realizations: q.realizations.filter((r) => r.messageId === AIR && !r.example) };
 }
 const complete = () => ['0x18F', '0x190', '0x191'].reduce((p, address, i) => setFrame(p, `ICD-PHY-0301-F${i + 1}`, { address }), assigned());
 const text = (p: Project, bus: string, lang: CodeLanguage, mode: StructMode, examples = false) => {

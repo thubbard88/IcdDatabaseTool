@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { checked } from '../src/storage/checked';
 import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
 import { ConflictError, EMPTY } from '../src/storage/repository';
@@ -9,6 +8,7 @@ import { projectRequirements } from '../src/webview/lib/requirements';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/model/types';
 import type { AsyncStorage } from './storages';
+import { checked } from './present';
 
 /**
  * The rules of ProjectRepository, as tests. A new backend describes itself as

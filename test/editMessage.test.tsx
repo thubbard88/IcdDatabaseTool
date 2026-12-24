@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import { designOf } from '../src/storage/migrate';
 import { EMPTY } from '../src/storage/repository';
 import { referenceProblems } from '../src/storage/validate';
@@ -17,6 +16,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { stored, named } from '../src/storage/names';
+import { jsonRepository } from './present';
 
 const AIR = 'ICD-MSG-0142';
 const CREW = 'ICD-MSG-0170';
@@ -36,8 +36,8 @@ const type = (label: string, value: string) => fireEvent.change(screen.getByLabe
 const reload = async (p: Project) => {
   const dir = mkdtempSync(join(tmpdir(), 'icd-edit-message-'));
   try {
-    await new JsonRepository(dir).save(p, EMPTY);
-    return named((await new JsonRepository(dir).load())!.project);
+    await jsonRepository(dir).save(p, EMPTY);
+    return named((await jsonRepository(dir).load())!.project);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 };
 
@@ -61,7 +61,7 @@ describe('a new message', () => {
     const back = await reload(store.project);
     expect(msg(back, NEW)).toEqual(want);
     expect(back.subsystems.at(-1)).toEqual({ id: 'fuel', name: 'Fuel' });
-    expect(pendingItems(back).map((i) => [i.id, i.kind])).toEqual([['fuel', 'added'], [NEW, 'added']]);
+    expect(pendingItems(back).map((i) => [i.id, i.kind])).toEqual([['fuel', 'added'], ['ICD-DEF-100000', 'added'], [NEW, 'added']]);
     expect(referenceProblems(back)).toEqual([]);
   });
 
@@ -97,7 +97,7 @@ it('edits name, description and subsystem as one step', async () => {
   const back = await reload(store.project);
   expect(msg(back, AIR)).toMatchObject({ name: 'AirData_Main', subsystemId: 'flight' });
   expect(msg(back, AIR)).not.toHaveProperty('description');
-  expect(pendingItems(back).map((i) => [i.id, i.kind])).toEqual([[AIR, 'modified']]);
+  expect(pendingItems(back).map((i) => [i.id, i.kind])).toEqual([['ICD-DEF-0142', 'modified']]);
 });
 
 describe('the signals in a message', () => {

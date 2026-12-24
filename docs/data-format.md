@@ -1,6 +1,6 @@
 # The data folder
 
-A project is a folder of JSON files, in UTF-8: ten files with the design as it is worked on, one with who changed what, and three folders for what was committed and released. This page is the reference for scripts and other tools that read or write them. A folder with none of these files opens as an empty project, and one with only some of them is reported and left alone.
+A project is a folder of JSON files, in UTF-8. What several people add at the same time has a file for each record: devices, messages, their definitions and who receives them. The rest is in a file for each kind. Three more folders hold what was committed and released. This page is the reference for scripts and other tools that read or write them. A folder with none of these files opens as an empty project, and one with only some of them is reported and left alone.
 
 A project can also be kept in a [PostgreSQL database](database.md). The records there have the same fields.
 
@@ -8,22 +8,25 @@ A project can also be kept in a [PostgreSQL database](database.md). The records 
 |---|---|
 | [`project.json`](#projectjson) | an object: format version, labels, review decisions, and definitions that apply to the whole project |
 | [`signals.json`](#signalsjson) | a list of signals |
-| [`messages.json`](#messagesjson) | an object: the subsystems, and the messages that group signals |
-| [`devices.json`](#devicesjson) | a list of devices (LRUs) and their ports |
+| [`subsystems.json`](#subsystemsjson) | a list of the folders that messages are sorted into |
+| [`definitions/`](#definitions) | one file for each revision of a message definition: what a message is, its signals, frames and layouts |
+| [`messages/`](#messages) | one file for each message as one LRU publishes it, with the buses it is sent on |
+| [`subscriptions/`](#subscriptions) | one file for each LRU that receives a message |
+| [`devices/`](#devices) | one file for each device (LRU), with its ports |
+| [`interfaces/`](#interfaces) | one file for each revision of an interface: what every LRU of one kind sends and receives |
+| [`unplaced.json`](#unplacedjson) | an object: what belongs to no message. Absent when there is nothing |
 | [`buses.json`](#busesjson) | a list of buses and links |
-| [`realizations.json`](#realizationsjson) | a list: which message is on which bus, in which frames, at which bits |
-| [`routing.json`](#routingjson) | an object: who publishes and who subscribes to each message |
 | [`software.json`](#softwarejson) | a list: the variable and requirement for a signal in one device |
 | [`discretes.json`](#discretesjson) | a list of discrete links |
 | [`connectors.json`](#connectorsjson) | an object: the connectors with their pins, and the connector types the project adds |
-| [`people.json`](#peoplejson) | an object: who last changed each record, and when. May be absent |
+| [`people.json`](#peoplejson) | an object: who last changed each record of a list, and when. May be absent |
 | [`history/`](#history) | one file for each commit |
 | [`baselines/`](#baselines) | one file for each release |
 | [`committed/`](#committed) | the design as last committed, in files like the ones above |
 
-Folders before format 3 have `changes.json` in place of the three folders. See [Version 3](#version-3).
+Older folders have other files, see [Version 4](#version-4) and [Version 3](#version-3).
 
-In terms of the layers on the Philosophy page: the **Logical Layer**, what must be true, is in `signals.json`, `messages.json` and `routing.json`. The **Physical Layer**, what is true, is in `devices.json`, `buses.json`, `realizations.json`, `discretes.json` and `connectors.json`. What the software team thinks is needed, its **Requirements**, is known here only by the IDs in `software.json`, next to the variable of each signal. **Code** is generated and not stored.
+In terms of the layers on the Philosophy page: the **Logical Layer**, what must be true, is in `signals.json`, in the signals of `definitions/`, and in `messages/` and `subscriptions/`. The **Physical Layer**, what is true, is in `devices/`, `buses.json`, `discretes.json` and `connectors.json`, in the realizations of `messages/` and in the frames of `definitions/`. What the software team thinks is needed, its **Requirements**, is known here only by the IDs in `software.json`, next to the variable of each signal. **Code** is generated and not stored.
 
 To get a folder to look at, run `npm run sample-data -- <folder>` in this repository, or press **Load the example project** in an empty project and save. The examples below come from it.
 
@@ -33,7 +36,7 @@ To get a folder to look at, run `npm run sample-data -- <folder>` in this reposi
 - Keep numbers in the range their description gives. A folder with one outside it, such as a negative `jitterMs`, still opens so that it can be corrected. Checks reports it as an error, and no delay that rests on it is worked out.
 - "text" may be empty unless the table says otherwise. IDs and other keys must not be empty.
 - A number is an ordinary JSON number, never text. Rates are in Hz, delays in ms and bit rates in bit/s.
-- Lists keep their order, and the screens show it.
+- Lists keep their order, and the screens show it. Records with a file each have a number for it, see [One file for each record](#one-file-for-each-record).
 - A field of the wrong type stops the folder from opening. So does a file in which Git left a merge unfinished. The message names the file, the record and the field, and nothing is overwritten.
 - A reference to a record that does not exist does not stop the folder from opening. It is listed on the Checks screen as an error, as are two records with the same ID.
 
@@ -43,6 +46,9 @@ To get a folder to look at, run `npm run sample-data -- <folder>` in this reposi
 |---|---|---|
 | Signal | `ICD-SIG-0611` | `id` |
 | Message | `ICD-MSG-0142` | `id` |
+| Message definition | `ICD-DEF-0142` | the ID of a revision, `ICD-DEF-0142-R1` |
+| Interface | `ICD-IFC-0001` | the ID of a revision, `ICD-IFC-0001-R1` |
+| Subscription | `ICD-SUB-0142-0004` | `id`. Made of the message and the device |
 | Bus | `ICD-BUS-0001` | `id`, never its name `CAN-A` |
 | Realization | `ICD-PHY-0301` | `id` |
 | Frame | `ICD-PHY-0301-F1` | `id` |
@@ -53,7 +59,7 @@ To get a folder to look at, run `npm run sample-data -- <folder>` in this reposi
 
 An ID is never given out twice, also after its record is gone, because a requirements database or released code may still name it. A new record gets **a random number of six digits**, from 100000 to 999999: `ICD-DEV-482137`. Two people who each add a device in a copy of their own then get different IDs, and nobody has to ask what is free. IDs with four digits are from before that and stay as they are. A frame or a channel goes on counting within its realization: `-F1`, `-F2`.
 
-When a script adds a record, draw such a number, and draw again if it is found **anywhere in the folder**, folders within it included: `history/`, `baselines/`, `committed/` and `removedIds` hold IDs that are no longer in use. The number says nothing about when a record was made. The order of the list does: put a new record at the end.
+When a script adds a record, draw such a number, and draw again if it is found **anywhere in the folder**, folders within it included: `history/`, `baselines/`, `committed/` and `removedIds` hold IDs that are no longer in use. The number says nothing about when a record was made. The order of the list does, or the `place` of a record with a file of its own: put a new record at the end.
 
 ### References to devices and buses
 
@@ -61,11 +67,12 @@ The names of devices and buses can change, so nothing refers to them by name. Ev
 
 A few texts for people mention a device or a bus: where a pin goes to, the interface of a pin, the start of the title of a realization, a setting of a bus, and the text of an accepted warning. There the ID is stored in braces, `{ICD-BUS-0001} stub, high`, and the screens show `CAN-A stub, high`. The braces are read only when a device or bus has that ID.
 
-To find a record by name, look it up in `devices.json` or `buses.json` first:
+To find a record by name, look it up in `devices/` or `buses.json` first:
 
 ```text
-const fcc = devices.find((d) => d.name === 'FCC-A').id;   // ICD-DEV-0004
-const publisher = Object.entries(routing['ICD-MSG-0142']).find(([, role]) => role === 'P')?.[0];
+const read = (folder) => readdirSync(folder).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(folder, f), 'utf8')));
+const fcc = read('devices').find((x) => x.device.name === 'FCC-A').device.id;   // ICD-DEV-0004
+const heard = read('subscriptions').filter((x) => x.subscription.device === fcc).map((x) => x.subscription.messageId);
 ```
 
 Two forms are rare, and only come from older data:
@@ -95,8 +102,9 @@ const file = join(folder, 'signals.json');
 const signals = JSON.parse(readFileSync(file, 'utf8'));
 
 // A number that no signal has or had, also not one that is gone.
-const everything = ['.', 'history', 'baselines', 'committed'].flatMap((part) => readdirSync(join(folder, part))
-  .filter((name) => name.endsWith('.json')).map((name) => readFileSync(join(folder, part, name), 'utf8'))).join();
+const texts = (at) => readdirSync(at, { withFileTypes: true }).filter((e) => !e.name.startsWith('.'))
+  .flatMap((e) => (e.isDirectory() ? texts(join(at, e.name)) : e.name.endsWith('.json') ? [readFileSync(join(at, e.name), 'utf8')] : []));
+const everything = texts(folder).join();
 let id;
 do id = 'ICD-SIG-' + randomInt(100000, 1000000); while (everything.includes(id));
 
@@ -118,11 +126,13 @@ writeFileSync(file + '.tmp', JSON.stringify(signals, null, 2) + '\n');
 renameSync(file + '.tmp', file);
 ```
 
+A record with a file of its own is easier: write a new file, and no other changes. For a new receiver of a message that is all there is to do.
+
 An open workbench loads the result by itself. If it has unsaved edits, changes to other values are combined with them, and the user chooses where both changed the same value. The new signal then shows on the Changes screen as not committed, last saved by "Not recorded": a script leaves no name.
 
 A script that writes more than one file should hold the lock while it does: create `.icd-lock` in the folder, failing if it exists (`flag: 'wx'` in Node), and delete it afterwards. The workbench waits up to two seconds for it before it says that another program is saving. A lock older than 30 seconds counts as left behind and is removed.
 
-Do not change anything in `history/`, `baselines/` or `committed/`. The workbench works out what is not committed by comparing the other files with `committed/`. It reports a commit or a release whose file has changed, and refuses to export from a baseline that no longer matches its checksum.
+Do not change anything in `history/`, `baselines/` or `committed/`, or a file in `definitions/` or `interfaces/` that starts with `sum`: that revision is released. The workbench works out what is not committed by comparing the other files with `committed/`. It reports a commit or a release whose file has changed, and refuses to export from a baseline that no longer matches its checksum.
 
 ## Other files in the folder
 
@@ -163,7 +173,7 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
 
 ```json
 {
-  "formatVersion": 3,
+  "formatVersion": 4,
   "baselineLabel": "Baseline 2.3 + working copy",
   "baseline": "2.3",
   "nextRelease": "2.4",
@@ -400,27 +410,25 @@ A requirement kept in another database.
 | `title` | text | yes | Its title |
 | `url` | text | no | Where to read it |
 
-## `messages.json`
+## One file for each record
+
+Devices, messages, subscriptions, and revisions of definitions and interfaces have a file each, so that two people who add one each, on two Git branches, add two files. The name of the file is the ID of the record. An ID that a script made, and that does not look like `ICD-DEV-0004`, has a file called `x-` and the first 24 digits of the SHA-256 of the ID.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `subsystems` | list of [subsystems](#subsystem) | yes | Folders that messages are sorted into. A device can name one too |
-| `messages` | list of [messages](#message) | yes | Groups of signals |
+| `place` | number | yes | Where the record comes among those of its kind: lowest first, and of two with the same number the lower ID. A new record at the end gets the highest number plus one. It need not be whole: 2.5 is between 2 and 3 |
+| `changed` | a [last change](#last-change) | no | Who last changed the record, and when. A script leaves it as it is |
+
+Beside these is the record, under the name of its kind: `device`, `message`, `subscription` or `revision`. When two people both add at the end their records get the same `place`, and nothing has to be settled.
+
+Only the workbench writes a second file for an ID, called `ICD-DEV-0004~2.json`, for data in which two records have one ID. Both are shown on the Checks screen.
+
+## `subsystems.json`
 
 ```json
-{
-  "subsystems": [{ "id": "air", "name": "Air data" }],
-  "messages": [
-    {
-      "id": "ICD-MSG-0143",
-      "name": "AirData_Rates",
-      "subsystemId": "air",
-      "description": "Rates of change of the primary air data.",
-      "signalIds": ["ICD-SIG-0621", "ICD-SIG-0622", "ICD-SIG-0623"],
-      "requirements": []
-    }
-  ]
-}
+[
+  { "id": "air", "name": "Air data" }
+]
 ```
 
 ### Subsystem
@@ -431,197 +439,127 @@ A requirement kept in another database.
 | `name` | text | yes | Name on screen |
 | `collapsed` | true or false | no | Starts closed in the lists |
 
-### Message
+## `definitions/`
 
-A named group of signals. It has no rate or delay of its own: those belong to its signals and to the frames that carry it.
+What a message is, once, however many LRUs send it. `definitions/ICD-DEF-0142/R1.json` is the first revision of `ICD-DEF-0142`. A message names the revision that it is, so that one LRU can go to a new revision before the others.
+
+```json
+{
+  "place": 2,
+  "order": 1,
+  "of": "ICD-DEF-0143",
+  "revision": {
+    "id": "ICD-DEF-0143-R1",
+    "name": "AirData_Rates",
+    "label": "1",
+    "state": "working",
+    "subsystemId": "air",
+    "description": "Rates of change of the primary air data.",
+    "signalIds": [
+      "ICD-SIG-0621",
+      "ICD-SIG-0622",
+      "ICD-SIG-0623"
+    ],
+    "requirements": [],
+    "encodings": [
+      {
+        "id": "ICD-DEF-0143-E0303",
+        "frames": [
+          {
+            "id": "ICD-DEF-0143-E0303-F1",
+            "rateHz": 100,
+            "payloadBytes": 8
+          }
+        ]
+      }
+    ]
+  }
+}
+```
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `id` | text, not empty | yes | `ICD-MSG-0142` |
+| `sum` | text | no | On a released revision, as in [`history/`](#history). Such a file is never written again, and the workbench says so when it was changed |
+| `place` | number | yes | Order of the definition. The lowest of its revisions counts |
+| `order` | number | yes | Order of the revision within the definition |
+| `of` | text | yes | ID of the definition |
+| `revision` | a [definition revision](#definition-revision) | yes | The revision |
+| `changed` | a [last change](#last-change) | no | Who last changed the definition. In the file of its latest revision |
+
+### Definition revision
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-DEF-0142-R1` |
+| `label` | text | yes | For people: "1.2". Unique within the definition |
+| `state` | `working` or `released` | yes | A released one never changes. Leave the releasing to the workbench: a file that says `released` and has no `sum` is refused |
+| `released` | object | no | How it was released |
+| `released.by` | text | yes | Who released it: a recorded name. Required inside `released`, as are the other two |
+| `released.date` | text | yes | ISO 8601 date and time |
+| `released.checksum` | text | yes | SHA-256 of the revision without its state |
+| `basedOn` | text | no | ID of the revision it was copied from |
 | `name` | text | yes | `AirData_Status`. Also used in generated code |
 | `subsystemId` | text | yes | ID of a subsystem |
 | `description` | text | no | What it is for |
 | `signalIds` | list of text | yes | IDs of its signals. A signal may be in several messages |
 | `requirements` | list of [requirements](#requirement) | yes | May be empty |
+| `encodings` | list of [encodings](#encoding) | yes | The ways it is put on a bus |
+| `aside` | object | no | Values of an older folder under a name that has another meaning now, kept as they were. Any other record can have this too |
 
-## `devices.json`
+### Encoding
 
-A list of devices. A device is one unit (LRU) that sends or receives.
-
-```json
-[
-  {
-    "id": "ICD-DEV-0001",
-    "name": "ADC-1",
-    "code": "ADC-1",
-    "title": "Air data computer",
-    "diagram": { "x": 160, "y": 216 },
-    "ports": [
-      { "name": "CAN1", "bus": "ICD-BUS-0001" },
-      { "name": "A429 TX3", "bus": "ICD-BUS-0002", "role": "Transmitter" }
-    ]
-  }
-]
-```
-
-### Device
+One way to put the message on a bus. Its ID and those of its frames are the same in every revision that has them.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `id` | text, not empty | yes | `ICD-DEV-0004`. Permanent |
-| `uid` | text | no | Never stored: the name the program itself has for `id` while it runs |
-| `name` | text | no | Short name, unique: `FCC-A`. Always write it. A device without it is one of format 1, whose `id` is its name |
-| `code` | text | no | What IDs of requirements call it: `FCC-A`. Set once and never changed, also when the name is. Unique among devices. Leave it out for a new one, and it is given a code that no other device ever had |
-| `kept` | object | no | Values that an older folder had under `uid`, `name` or `code`, and that meant something else |
-| `title` | text | yes | What it is: "Flight control, ch. A" |
-| `subsystemId` | text | no | ID of the [subsystem](#subsystem) it belongs to |
-| `typeId` | text | no | ID of the device type it is one of |
-| `ports` | list of [ports](#port) | yes | May be empty |
-| `supplier` | text | no | Who supplies it |
-| `hardwarePart` | text | no | Hardware part number |
-| `softwarePart` | text | no | Software part number |
-| `assuranceLevel` | text | no | Design assurance level |
-| `power` | object of text | no | Power data, each with its unit |
-| `power.supply` | text | no | Supply voltage |
-| `power.typical` | text | no | Typical power |
-| `power.maximum` | text | no | Maximum power |
-| `power.holdUp` | text | no | How long it runs after power is lost |
-| `power.powerUp` | text | no | Time from power on to its first message |
-| `sampling` | object | no | How it samples what it receives |
-| `sampling.method` | text | yes | ID of a sampling method, built in or from `project.json`. Required inside `sampling` |
-| `sampling.rateHz` | number | no | How often it samples. Above zero. Until it is set, timing results for this device are incomplete |
-| `diagram` | object | yes | Where it is on the Topology diagram |
-| `diagram.x` | number | yes | Left edge |
-| `diagram.y` | number | yes | Top edge |
+| `id` | text, not empty | yes | `ICD-DEF-0142-E0301` |
+| `name` | text | no | Name for people |
+| `frames` | list of [frames](#frame) | yes | The frames, with IDs of their own: `ICD-DEF-0142-E0301-F1` |
 
-### Port
-
-| Field | Type | Required | Meaning |
-|---|---|---|---|
-| `name` | text | yes | Name on the device: `CAN1` |
-| `bus` | text | yes | ID of the bus it is wired to. Empty while it is not wired |
-| `portId` | text | no | ID of the port in the device type |
-| `role` | `Transmitter` or `Receiver` | no | On a link with one transmitter, such as ARINC 429 |
-
-## `buses.json`
-
-A list of buses and point-to-point links.
+A frame with a layout:
 
 ```json
-[
-  {
-    "name": "CAN-A",
-    "id": "ICD-BUS-0001",
-    "protocol": "CAN",
-    "kind": "CAN, 500 kbit/s",
-    "bitRate": 500000,
-    "loadLimitPct": 50,
-    "color": "#6cb0ff",
-    "fill": "#243a55",
-    "diagram": { "kind": "bar", "x": 128, "y": 376, "w": 912 },
-    "settings": [["Bit rate", "500 kbit/s"], ["Identifier length", "11-bit"], ["Variant", "Classic CAN 2.0"], ["Load limit", "50%"]],
-    "code": "CAN-A"
-  }
-]
-```
-
-### Bus
-
-| Field | Type | Required | Meaning |
-|---|---|---|---|
-| `name` | text, not empty | yes | Short name, unique: `CAN-A` |
-| `id` | text, not empty | yes | `ICD-BUS-0001`. Permanent. Ports, realizations and discrete links refer to the bus by it |
-| `code` | text | no | What IDs of requirements call it: `CAN-A`. Set once and never changed, also when the name is. Unique among buses. Leave it out for a new one, and it is given a code that no other bus ever had |
-| `kept` | object | no | A value that an older folder had under `code`, and that meant something else |
-| `protocol` | text, not empty | yes | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay`, `Discrete` or `Analog`, or the `name` of a [bus type](#bus-type) of this project. Any other name is kept, shown as an unknown bus type and listed on the Checks screen. An `Analog` bus is a link that carries voltages or currents: it has no `bitRate`, no `loadLimitPct` and no settings |
-| `kind` | text | yes | One line about it: "CAN, 500 kbit/s" |
-| `bitRate` | number | no | In bit/s. Above zero. Load and timing use this one, not the text in `settings`. Keep the two in step |
-| `loadLimitPct` | number | no | Highest acceptable load, in percent. Above zero |
-| `settings` | list of pairs of text | yes | Label and value, in the order shown. See below |
-| `draft` | true or false | no | Not settled yet |
-| `color` | text | yes | CSS colour of its lines and text |
-| `fill` | text | yes | CSS colour of its background |
-| `diagram` | object | yes | How the Topology diagram draws it |
-| `diagram.kind` | `bar`, `link` or `stub` | yes | A shared bus, a line between two devices, or a bus with nothing on it yet |
-| `diagram.x` | number | no | Left edge, for `bar` and `stub` |
-| `diagram.y` | number | no | Top edge, for `bar` and `stub` |
-| `diagram.w` | number | no | Width, for `bar` and `stub` |
-| `diagram.route` | `over` or `straight` | no | Path of the line, for `link` |
-
-A bus may have any settings. These are read, because the length of a frame on the wire depends on them. One that is absent has its usual value, or, where the table says not known, has the same effect as one that cannot be read. One that cannot be read stops load and timing from being worked out for that bus.
-
-| Protocol | Setting | Read as | When absent |
-|---|---|---|---|
-| CAN | `Identifier length` | `11-bit` or `29-bit` | 11-bit |
-| CAN | `Variant` | `Classic CAN 2.0` | Classic |
-| CAN FD | `Data bit rate` | a speed no lower than the bit rate. `Not set` is the text for one nobody has given | not known |
-| CAN FD | `Identifier length` | `11-bit` or `29-bit` | 11-bit |
-| CAN FD | `Frame format` | `ISO 11898-1`. `Non-ISO` is kept, and not modelled | ISO |
-| ARINC 429 | `Minimum word gap` | bit times, 4 or more | 4 |
-| Ethernet | `Transport` | `UDP over IPv4` or `UDP over IPv6` | IPv4 |
-| Ethernet | `VLAN` | `None`, `802.1Q` or `802.1ad` | None |
-| Ethernet | `MTU` | bytes | 1500 |
-| RS-422 | `Data bits` | 5 to 9 | 8 |
-| RS-422 | `Parity` | `None`, `Even`, `Odd`, `Mark` or `Space` | None |
-| RS-422 | `Stop bits` | 1, 1.5 or 2 | 1 |
-| FlexRay | `Cycle time` | with a unit, up to 16 ms: `5 ms` | not known |
-| FlexRay | `Static slots` | 2 to 1023 | not known |
-| FlexRay | `Static slot length` | with a unit: `50 µs` | not known |
-| FlexRay | `Payload length` | of every static frame, 0 to 127 words, or in bytes: `16 words` | not known |
-| FlexRay | `Channels` | `A`, `B` or `A and B` | not known |
-
-The speed is `Bit rate` on CAN, CAN FD and FlexRay, `Speed` on ARINC 429 and Ethernet, and `Baud rate` on RS-422.
-
-## `realizations.json`
-
-A list. A realization puts one message on one bus, in one or more frames.
-
-```json
-[
-  {
-    "id": "ICD-PHY-0301",
-    "messageId": "ICD-MSG-0142",
-    "bus": "ICD-BUS-0001",
-    "title": "{ICD-BUS-0001} · frame ID 0x18F · DLC 8 · transmitted at 50 Hz · ICD-PHY-0301",
-    "frames": [
+{
+  "id": "ICD-PHY-0301-F1",
+  "address": "0x18F",
+  "rateHz": 50,
+  "payloadBytes": 8,
+  "layout": {
+    "unit": "bit",
+    "total": 64,
+    "perRow": 8,
+    "major": 8,
+    "reversed": true,
+    "origin": 0,
+    "byteOrder": "little",
+    "bitNumbering": "lsb0",
+    "colLeft": "bit 7",
+    "colRight": "bit 0",
+    "tickNote": "One row per byte, thin lines between bits.",
+    "fields": [
       {
-        "id": "ICD-PHY-0301-F1",
-        "address": "0x18F",
-        "rateHz": 50,
-        "payloadBytes": 8,
-        "layout": {
-          "unit": "bit", "total": 64, "perRow": 8, "major": 8, "reversed": true, "origin": 0,
-          "byteOrder": "little", "bitNumbering": "lsb0",
-          "colLeft": "bit 7", "colRight": "bit 0", "tickNote": "One row per byte, thin lines between bits.",
-          "fields": [
-            {
-              "tag": "CAS", "name": "[Calibrated Airspeed]", "start": 0, "len": 16, "color": "#6cb0ff",
-              "detail": "bits 0–15 · unsigned · 0.0625 kt/LSB · offset 0", "signalId": "ICD-SIG-0611",
-              "code": { "name": "calibrated_airspeed", "unit": "kt", "value": "float", "raw": "u16", "scale": 0.0625 }
-            }
-          ]
-        },
-        "code": { "bytes": 8 }
+        "tag": "CAS",
+        "name": "[Calibrated Airspeed]",
+        "start": 0,
+        "len": 16,
+        "color": "#6cb0ff",
+        "detail": "bits 0–15 · unsigned · 0.0625 kt/LSB · offset 0",
+        "signalId": "ICD-SIG-0611",
+        "code": {
+          "name": "calibrated_airspeed",
+          "unit": "kt",
+          "value": "float",
+          "raw": "u16",
+          "scale": 0.0625
+        }
       }
     ]
+  },
+  "code": {
+    "bytes": 8
   }
-]
+}
 ```
-
-### Realization
-
-| Field | Type | Required | Meaning |
-|---|---|---|---|
-| `id` | text, not empty | yes | `ICD-PHY-0301` |
-| `messageId` | text | yes | ID of the message |
-| `bus` | text | yes | ID of the bus |
-| `example` | true or false | no | For illustration only: left out of load, timing and routing |
-| `title` | text | yes | One line about it |
-| `rateNote` | text | no | Remark about the rate |
-| `note` | text | no | Any other remark |
-| `frames` | list of [frames](#frame) | yes | What is sent. Empty on an analog link |
-| `channels` | list of [analog channels](#analog-channel) | no | On an analog link, in place of frames: one for each signal of the message |
-| `unassignedLayout` | a [layout](#layout) | no | A layout from an older folder that could not be matched to a frame |
 
 ### Frame
 
@@ -697,6 +635,85 @@ The engineering value is the raw count × `scale` + `offset`.
 |---|---|---|---|
 | `from` | number | yes | First raw count |
 | `to` | number | yes | Last raw count, included |
+
+## `messages/`
+
+A message as one LRU publishes it. Two air data computers that send the same message have a file each, with one definition. Its ID is what a message had as its ID before format 4.
+
+```json
+{
+  "place": 2,
+  "message": {
+    "id": "ICD-MSG-0143",
+    "definition": "ICD-DEF-0143-R1",
+    "publisher": "ICD-DEV-0001"
+  },
+  "realizations": [
+    {
+      "place": 3,
+      "realization": {
+        "id": "ICD-PHY-0303",
+        "title": "{ICD-BUS-0001} · DLC 8 · transmitted at 100 Hz · ICD-PHY-0303",
+        "messageId": "ICD-MSG-0143",
+        "bus": "ICD-BUS-0001",
+        "frames": [
+          {
+            "id": "ICD-PHY-0303-F1",
+            "of": "ICD-DEF-0143-E0303-F1"
+          }
+        ],
+        "encodingId": "ICD-DEF-0143-E0303"
+      }
+    }
+  ]
+}
+```
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `place` | number | yes | See [One file for each record](#one-file-for-each-record) |
+| `message` | a [published message](#published-message) | yes | The message |
+| `realizations` | list | yes | Its transmissions, each with a `place` among all realizations of the project, a `realization` and, if somebody changed it, `changed` |
+| `changed` | a [last change](#last-change) | no | Who last changed `message` |
+
+### Published message
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-MSG-0142` |
+| `definition` | text, not empty | yes | ID of a [definition revision](#definition-revision) |
+| `publisher` | text | no | ID of the device that sends it. Absent while nobody is chosen |
+| `output` | text | no | ID of the [output](#interface-output) of the publisher's interface that this is |
+| `code` | text | no | End of its names in generated code, to tell it from the same message of another LRU: `ADC_L`. Set once |
+| `publishersToSettle` | list of text | no | Only from an older folder in which a message had several publishers. One of them has to be chosen |
+
+### Realization
+
+One message on one bus, in one or more frames. The frames themselves are in the definition, for everyone who sends the message that way.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-PHY-0301` |
+| `messageId` | text | yes | ID of the message |
+| `bus` | text | yes | ID of the bus |
+| `example` | true or false | no | For illustration only: left out of load, timing and routing |
+| `title` | text | yes | One line about it |
+| `rateNote` | text | no | Remark about the rate |
+| `note` | text | no | Any other remark |
+| `frames` | list of [frame assignments](#frame-assignment) | yes | What is sent. Empty on an analog link. In a commit or a release from before format 4, a list of whole [frames](#frame) |
+| `channels` | list of [analog channels](#analog-channel) | no | On an analog link, in place of frames: one for each signal of the message |
+| `unassignedLayout` | a [layout](#layout) | no | A layout from an older folder that could not be matched to a frame |
+
+### Frame assignment
+
+A frame as this LRU sends it.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-PHY-0301-F1` |
+| `of` | text | no | ID of the frame in the definition. Without it the realization belongs to no message, and this is a whole [frame](#frame) |
+
+Any other field of a [frame](#frame) can be here too, and then counts for this LRU in place of the one in the definition: another `address`, for instance. The workbench allows it where the interface of the LRU does.
 
 ### Analog channel
 
@@ -866,19 +883,246 @@ A [stated figure](#stated) with a unit per degree.
 |---|---|---|---|
 | `unit` | `LSB/°C`, `ppmFS/°C` or `abs/°C` | yes | As in an error term, for each °C |
 
-## `routing.json`
+## `subscriptions/`
 
-An object with an entry per message ID. Each holds an entry per device ID: `"P"` when the device publishes the message, and `"S"` when it subscribes. `""` is the same as no entry. A message has exactly one publisher.
+One LRU that receives one message.
 
 ```json
 {
-  "ICD-MSG-0142": { "ICD-DEV-0001": "P", "ICD-DEV-0004": "S", "ICD-DEV-0005": "S", "ICD-DEV-0003": "S" }
+  "place": 1,
+  "subscription": {
+    "id": "ICD-SUB-0142-0004",
+    "messageId": "ICD-MSG-0142",
+    "device": "ICD-DEV-0004"
+  }
 }
 ```
 
+### Subscription
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-SUB-0142-0004`, made of the numbers of the message and the device. So two people who both add this receiver add one record |
+| `messageId` | text, not empty | yes | ID of the message |
+| `device` | text, not empty | yes | ID of the device |
+| `input` | text | no | ID of the [input](#interface-input) of the device's interface that it feeds |
+| `bindings` | list of [receiver bindings](#receiver-binding) | no | Where it is received. Without any, the wiring decides |
+
+### Receiver binding
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `realizationId` | text, not empty | yes | ID of the realization it is received from |
+| `port` | text, not empty | yes | ID of the port of the receiving device |
+
+## `devices/`
+
+A device is one unit (LRU) that sends or receives.
+
+```json
+{
+  "place": 1,
+  "device": {
+    "id": "ICD-DEV-0001",
+    "name": "ADC-1",
+    "title": "Air data computer",
+    "diagram": {
+      "x": 160,
+      "y": 216
+    },
+    "ports": [
+      {
+        "id": "P1",
+        "name": "CAN1",
+        "bus": "ICD-BUS-0001"
+      },
+      {
+        "id": "P2",
+        "name": "A429 TX3",
+        "bus": "ICD-BUS-0002",
+        "role": "Transmitter"
+      }
+    ],
+    "code": "ADC-1"
+  }
+}
+```
+
+### Device
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-DEV-0004`. Permanent |
+| `uid` | text | no | Never stored: the name the program itself has for `id` while it runs |
+| `name` | text | no | Short name, unique: `FCC-A`. Always write it. A device without it is one of format 1, whose `id` is its name |
+| `code` | text | no | What IDs of requirements call it: `FCC-A`. Set once and never changed, also when the name is. Unique among devices. Leave it out for a new one, and it is given a code that no other device ever had |
+| `kept` | object | no | Values that an older folder had under `uid`, `name` or `code`, and that meant something else |
+| `title` | text | yes | What it is: "Flight control, ch. A" |
+| `subsystemId` | text | no | ID of the [subsystem](#subsystem) it belongs to |
+| `typeId` | text | no | ID of the device type it is one of |
+| `ports` | list of [ports](#port) | yes | May be empty |
+| `supplier` | text | no | Who supplies it |
+| `hardwarePart` | text | no | Hardware part number |
+| `softwarePart` | text | no | Software part number |
+| `assuranceLevel` | text | no | Design assurance level |
+| `power` | object of text | no | Power data, each with its unit |
+| `power.supply` | text | no | Supply voltage |
+| `power.typical` | text | no | Typical power |
+| `power.maximum` | text | no | Maximum power |
+| `power.holdUp` | text | no | How long it runs after power is lost |
+| `power.powerUp` | text | no | Time from power on to its first message |
+| `interfaceRevision` | text | no | ID of the [interface revision](#interface-revision) it is built to |
+| `redundancy` | object | no | Which of several like it this one is. For people: nothing is routed or worked out by it |
+| `redundancy.group` | text | yes | "Air data". Required inside `redundancy`, as is `channel` |
+| `redundancy.channel` | text | yes | "L" |
+| `sampling` | object | no | How it samples what it receives |
+| `sampling.method` | text | yes | ID of a sampling method, built in or from `project.json`. Required inside `sampling` |
+| `sampling.rateHz` | number | no | How often it samples. Above zero. Until it is set, timing results for this device are incomplete |
+| `diagram` | object | yes | Where it is on the Topology diagram |
+| `diagram.x` | number | yes | Left edge |
+| `diagram.y` | number | yes | Top edge |
+
+### Port
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text | no | `P1`: unique in the device, and never used again in it. Required in a file. A device in a commit or a release from before format 4 has none |
+| `name` | text | yes | Name on the device: `CAN1` |
+| `bus` | text | yes | ID of the bus it is wired to. Empty while it is not wired |
+| `portId` | text | no | ID of the port in the device type |
+| `role` | `Transmitter` or `Receiver` | no | On a link with one transmitter, such as ARINC 429 |
+
+## `interfaces/`
+
+What every LRU of one kind sends and receives, defined once. A device names the revision that it is built to. The files are like those of [`definitions/`](#definitions), with an [interface revision](#interface-revision) as the `revision`.
+
+### Interface revision
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-IFC-0001-R1` |
+| `label` | text | yes | For people. Unique within the interface |
+| `state` | `working` or `released` | yes | As for a [definition revision](#definition-revision), and so are `released` and `basedOn` |
+| `name` | text | yes | Name on screen |
+| `description` | text | no | What it is for |
+| `typeIds` | list of text | yes | IDs of the [device types](#device-type) it runs on |
+| `outputs` | list of [outputs](#interface-output) | yes | What it sends |
+| `inputs` | list of [inputs](#interface-input) | yes | What it receives |
+
+### Interface output
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-IFC-0001-O1`. The same in every revision that has it |
+| `definition` | text, not empty | yes | ID of the definition revision it sends |
+| `required` | true or false | yes | Every LRU of this kind sends it |
+| `ports` | list of text | yes | IDs of the [port types](#port-type) it may be sent from |
+| `encodings` | list of text | yes | IDs of the encodings it may use. The first is the usual one |
+| `configurable` | list of `address`, `rate` or `layout` | yes | What each LRU may set for itself |
+
+### Interface input
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-IFC-0001-I1`. The same in every revision that has it |
+| `name` | text | yes | "Air data 1" |
+| `accepts` | list of text | yes | IDs of the definition revisions it can read |
+| `required` | true or false | yes | It has to be fed |
+| `ports` | list of text | yes | IDs of the port types it may be received on |
+
+## `unplaced.json`
+
+What belongs to no message, from older or damaged data. It is kept, because the checksums of old commits cover it, and reported on the Checks screen where it means something. The file is absent when there is nothing.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `roles` | list of [unplaced roles](#unplaced-role) | no | Roles for a message that is gone, and empty ones |
+| `realizations` | list | no | Realizations of a message that is gone, as in [`messages/`](#messages) |
+
+```json
+{ "roles": [{ "messageId": "ICD-MSG-0999", "device": "ICD-DEV-0004", "role": "S" }] }
+```
+
+### Unplaced role
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `messageId` | text | yes | ID the message had |
+| `device` | text | no | ID of the device. Absent when nobody had a role |
+| `role` | text | no | `P` for a publisher, `S` for a subscriber |
+
+## `buses.json`
+
+A list of buses and point-to-point links.
+
+```json
+[
+  {
+    "name": "CAN-A",
+    "id": "ICD-BUS-0001",
+    "protocol": "CAN",
+    "kind": "CAN, 500 kbit/s",
+    "bitRate": 500000,
+    "loadLimitPct": 50,
+    "color": "#6cb0ff",
+    "fill": "#243a55",
+    "diagram": { "kind": "bar", "x": 128, "y": 376, "w": 912 },
+    "settings": [["Bit rate", "500 kbit/s"], ["Identifier length", "11-bit"], ["Variant", "Classic CAN 2.0"], ["Load limit", "50%"]],
+    "code": "CAN-A"
+  }
+]
+```
+
+### Bus
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text, not empty | yes | Short name, unique: `CAN-A` |
+| `id` | text, not empty | yes | `ICD-BUS-0001`. Permanent. Ports, realizations and discrete links refer to the bus by it |
+| `code` | text | no | What IDs of requirements call it: `CAN-A`. Set once and never changed, also when the name is. Unique among buses. Leave it out for a new one, and it is given a code that no other bus ever had |
+| `kept` | object | no | A value that an older folder had under `code`, and that meant something else |
+| `protocol` | text, not empty | yes | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay`, `Discrete` or `Analog`, or the `name` of a [bus type](#bus-type) of this project. Any other name is kept, shown as an unknown bus type and listed on the Checks screen. An `Analog` bus is a link that carries voltages or currents: it has no `bitRate`, no `loadLimitPct` and no settings |
+| `kind` | text | yes | One line about it: "CAN, 500 kbit/s" |
+| `bitRate` | number | no | In bit/s. Above zero. Load and timing use this one, not the text in `settings`. Keep the two in step |
+| `loadLimitPct` | number | no | Highest acceptable load, in percent. Above zero |
+| `settings` | list of pairs of text | yes | Label and value, in the order shown. See below |
+| `draft` | true or false | no | Not settled yet |
+| `color` | text | yes | CSS colour of its lines and text |
+| `fill` | text | yes | CSS colour of its background |
+| `diagram` | object | yes | How the Topology diagram draws it |
+| `diagram.kind` | `bar`, `link` or `stub` | yes | A shared bus, a line between two devices, or a bus with nothing on it yet |
+| `diagram.x` | number | no | Left edge, for `bar` and `stub` |
+| `diagram.y` | number | no | Top edge, for `bar` and `stub` |
+| `diagram.w` | number | no | Width, for `bar` and `stub` |
+| `diagram.route` | `over` or `straight` | no | Path of the line, for `link` |
+
+A bus may have any settings. These are read, because the length of a frame on the wire depends on them. One that is absent has its usual value, or, where the table says not known, has the same effect as one that cannot be read. One that cannot be read stops load and timing from being worked out for that bus.
+
+| Protocol | Setting | Read as | When absent |
+|---|---|---|---|
+| CAN | `Identifier length` | `11-bit` or `29-bit` | 11-bit |
+| CAN | `Variant` | `Classic CAN 2.0` | Classic |
+| CAN FD | `Data bit rate` | a speed no lower than the bit rate. `Not set` is the text for one nobody has given | not known |
+| CAN FD | `Identifier length` | `11-bit` or `29-bit` | 11-bit |
+| CAN FD | `Frame format` | `ISO 11898-1`. `Non-ISO` is kept, and not modelled | ISO |
+| ARINC 429 | `Minimum word gap` | bit times, 4 or more | 4 |
+| Ethernet | `Transport` | `UDP over IPv4` or `UDP over IPv6` | IPv4 |
+| Ethernet | `VLAN` | `None`, `802.1Q` or `802.1ad` | None |
+| Ethernet | `MTU` | bytes | 1500 |
+| RS-422 | `Data bits` | 5 to 9 | 8 |
+| RS-422 | `Parity` | `None`, `Even`, `Odd`, `Mark` or `Space` | None |
+| RS-422 | `Stop bits` | 1, 1.5 or 2 | 1 |
+| FlexRay | `Cycle time` | with a unit, up to 16 ms: `5 ms` | not known |
+| FlexRay | `Static slots` | 2 to 1023 | not known |
+| FlexRay | `Static slot length` | with a unit: `50 µs` | not known |
+| FlexRay | `Payload length` | of every static frame, 0 to 127 words, or in bytes: `16 words` | not known |
+| FlexRay | `Channels` | `A`, `B` or `A and B` | not known |
+
+The speed is `Bit rate` on CAN, CAN FD and FlexRay, `Speed` on ARINC 429 and Ethernet, and `Baud rate` on RS-422.
+
 ## `software.json`
 
-A list. Each entry says where one device keeps one signal, and which of its software requirements covers it. There is at most one for a device and signal.
+A list. Each entry says where one device keeps one signal, and which of its software requirements covers it. There is at most one for a device and signal, or for each source of that signal.
 
 ```json
 [
@@ -896,6 +1140,7 @@ A list. Each entry says where one device keeps one signal, and which of its soft
 | `type` | text | yes | Its type in that software. Free text |
 | `requirement` | text | yes | ID of the software requirement. Empty while there is none |
 | `simulation` | text | no | Name of the signal in the simulation that stands in for the variable |
+| `subscriptionId` | text | no | ID of the [subscription](#subscription) that the variable is for, where the device receives the signal from several LRUs |
 
 ## `discretes.json`
 
@@ -1027,7 +1272,7 @@ A folder has no order that means anything. A commit comes after those it was mad
 | `rev` | text, not empty | yes | Label for people: `r` and a number, one higher than the last. Two people can both make an `r120`, so it does not identify the commit |
 | `id` | text, not empty | no | What identifies the commit. Absent on commits from before this was kept |
 | `parents` | list of text | no | IDs of the commits it was made on. Several when it is the first after two lines were combined |
-| `format` | number | no | 2 when `changes` and `design` refer to devices and buses by ID. Absent on a commit from before, which names them. See [old names](#old-names) |
+| `format` | number | no | The form that `changes` and `design` are about. 4: that of this page. 2: devices and buses are referred to by ID, and messages are as in a [design before format 4](#design). Absent on a commit from before, which names them. See [old names](#old-names) |
 | `design` | text | no | SHA-256 of the committed design it left behind |
 | `message` | text | yes | What changed and why |
 | `author` | text | no | Who committed it: a recorded name, not proof of identity. Absent on old commits, which read "Not recorded" |
@@ -1064,7 +1309,7 @@ One file for each release, written once and never changed. The name is made from
 | `revision` | text | no | `rev` of the commit it was made from |
 | `actor` | text | no | Who released it: a recorded name. Absent on old releases |
 | `checksum` | text | no | SHA-256 of `snapshot`, as it was stored at the release. Exports are refused when it does not match |
-| `format` | number | no | 2 when `snapshot` refers to devices and buses by ID. Absent on a release from before, which names them. Such a release is never rewritten |
+| `format` | number | no | The form of `snapshot`, as for a [commit](#revision). A release is never rewritten in a newer form |
 | `generator` | text | no | Version of the workbench that made it |
 | `validation` | object | no | How the checks stood |
 | `validation.errors` | number | yes | Always 0 on a release. Required inside `validation` |
@@ -1076,27 +1321,27 @@ One file for each release, written once and never changed. The name is made from
 | `approvals` | object | no | Who had approved the released design. Absent on releases from before this was kept |
 | `approvals.given` | list of [approval records](#approval-record) | yes | Approvals that counted, copied. Required inside `approvals` |
 | `approvals.missing` | list of text | yes | Roles asked for that had not approved. Required inside `approvals` |
-| `snapshot` | a [design](#design) | no | The released design. Without it, nothing can be exported |
+| `snapshot` | object | no | The released design, by collection. With `format` 4 it holds `definitions`, `interfaces`, `devices`, `messages`, `subscriptions`, `realizations` and `unplaced`, each a list of the records alone, and the lists of the other files. An older one is a [design](#design). Without it, nothing can be exported |
 
 ## `committed/`
 
-The design as last committed, as the workbench last wrote it: `committed/signals.json` holds the signals in the form of [`signals.json`](#signalsjson), and so on for every file that holds a part of the design. `committed/project.json` holds the sampling methods, device types and bus types. There is no `committed/people.json`.
+The design as last committed, as the workbench last wrote it: `committed/signals.json` holds the signals in the form of [`signals.json`](#signalsjson), and `committed/devices/ICD-DEV-0004.json` a device, and so on for every file that holds a part of the design. `changed` is left out there. `committed/project.json` holds the sampling methods, device types and bus types. There is no `committed/people.json`.
 
-When all is committed, each of these files has the same content as the one of its name beside the folder. That helps when Git stops at one: settle both the same way.
+When all is committed, each of these files has the same content as the one of its name beside the folder, but for `changed`. That helps when Git stops at one: settle both the same way.
 
 ### Design
 
-What `committed/` holds together, and what `snapshot` of a baseline holds: the content of the files, by collection.
+What `snapshot` of a baseline from before format 4 holds: the design by collection, with each message whole.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `signals` | as [`signals.json`](#signalsjson) | yes | |
-| `subsystems` | as in [`messages.json`](#messagesjson) | yes | |
-| `messages` | as in [`messages.json`](#messagesjson) | yes | |
-| `devices` | as [`devices.json`](#devicesjson) | yes | |
+| `subsystems` | as [`subsystems.json`](#subsystemsjson) | yes | |
+| `messages` | list of [messages](#message) | yes | |
+| `devices` | list of [devices](#device) | yes | |
 | `buses` | as [`buses.json`](#busesjson) | yes | |
-| `realizations` | as [`realizations.json`](#realizationsjson) | yes | |
-| `roles` | as [`routing.json`](#routingjson) | yes | |
+| `realizations` | list of [realizations](#realization), with whole frames | yes | |
+| `roles` | object | yes | An entry for each message ID, and in it one for each device ID: `P` when the device publishes the message, `S` when it subscribes |
 | `mappings` | as [`software.json`](#softwarejson) | yes | |
 | `discreteLinks` | as [`discretes.json`](#discretesjson) | yes | |
 | `connectors` | as in [`connectors.json`](#connectorsjson) | yes | |
@@ -1106,9 +1351,22 @@ What `committed/` holds together, and what `snapshot` of a baseline holds: the c
 | `busTypes` | as in [`project.json`](#projectjson) | no | |
 | `requirementIds` | as in [`project.json`](#projectjson) | no | A baseline without it goes on giving the IDs it gave |
 
+### Message
+
+Only in the snapshot of a baseline from before format 4. Now its [definition](#definition-revision) says this.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-MSG-0142` |
+| `name` | text | yes | `AirData_Status`. Also used in generated code |
+| `subsystemId` | text | yes | ID of a subsystem |
+| `description` | text | no | What it is for |
+| `signalIds` | list of text | yes | IDs of its signals. A signal may be in several messages |
+| `requirements` | list of [requirements](#requirement) | yes | May be empty |
+
 ## `people.json`
 
-Who last changed each record, and when. An object of [last changes](#last-change) by collection and key, such as `signals/ICD-SIG-0611` or `mappings/ICD-DEV-0004|ICD-SIG-0611`. A value that is not a list goes by its own name, such as `missingApprovals`. The file may be absent.
+Who last changed each record of a list, and when. A record with a file of its own has this in the file, under `changed`. An object of [last changes](#last-change) by collection and key, such as `signals/ICD-SIG-0611` or `mappings/ICD-DEV-0004|ICD-SIG-0611`. A value that is not a list goes by its own name, such as `missingApprovals`. The file may be absent.
 
 The workbench writes it on every save, and marks only what that save changed. There is one entry for each record, not a log, so the file does not grow with every save. Commits, releases and decisions hold a name of their own, in their own files and in `project.json`. The commit message being written is not marked.
 
@@ -1128,7 +1386,7 @@ The name comes from the person's own settings. It is **recorded, not proven**: a
 }
 ```
 
-Every record has a place from the start, with `null` in it until somebody changes the record. The key is on one line and the entry on the next, sorted by key. So two people who change two records change two lines that are apart, and Git merges them, also for neighbours. The last line is there so that no other line ever gains or loses a comma.
+Every record of a list has a place from the start, with `null` in it until somebody changes the record. The key is on one line and the entry on the next, sorted by key. So two people who change two records change two lines that are apart, and Git merges them, also for neighbours. The last line is there so that no other line ever gains or loses a comma.
 
 Git still stops where both changed one record, or both added records that come next to each other here. There is nothing to choose: the workbench reads this one file with the markers of an unfinished merge in it, or with the comma missing that Git's `merge=union` can lose. It takes the later entry for a record that is there twice, and writes the file properly when it next saves a change. For Git, mark it as settled with `git add people.json`. The form with one line for each entry, from before format 3, is read too.
 
@@ -1144,7 +1402,7 @@ A script need not write this file. When it changes a record, `content` no longer
 
 ## Format version
 
-`formatVersion`, at the top of `project.json`, is a whole number. This form is version **3**. A folder without the number was written before it was recorded and counts as version 1. Opening an older folder does not write to it. The next save writes it in this form, number included.
+`formatVersion`, at the top of `project.json`, is a whole number. This form is version **4**. A folder without the number was written before it was recorded and counts as version 1. Opening an older folder does not write to it. The next save writes it in this form, number included.
 
 A folder with a higher number than the extension knows is not opened, and nothing in it is written: no save, no recovery of an interrupted save, no lock file. The same goes for a number that makes no sense, and for a save that a newer version left unfinished.
 
@@ -1155,7 +1413,29 @@ The number goes up when an extension that knows only the version before would mi
 
 It stays the same for an added value that can be ignored. It also stays the same for a new choice of an existing value, such as the protocol `Analog` and the `channels` of a realization on it: version 0.0.17 and earlier report a protocol they do not know and do not open the folder, and later ones keep such a bus as it is and show it as an unknown bus type. Neither can do harm. `formatVersion` itself always stays where it is.
 
-Version 0.0.15 and earlier do not look at the number. They open a folder of version 1 or 2 if its shape suits them, and drop `formatVersion` and every other top-level value they do not know when they save. They do not open a folder of version 3, because `changes.json` is missing.
+Version 0.0.15 and earlier do not look at the number. They open a folder of version 1 or 2 if its shape suits them, and drop `formatVersion` and every other top-level value they do not know when they save. They do not open a folder of version 3 or 4, because `changes.json` is missing.
+
+### Version 4
+
+Up to version 3 the messages, devices, realizations and roles were four lists, in `messages.json`, `devices.json`, `realizations.json` and `routing.json`. Two branches that each added an LRU stopped Git at every one of them. And what a message is stood again for every LRU that sent it. Now a record has a file of its own, and what a message is stands once.
+
+| Before | Now |
+|---|---|
+| A message in `messages.json` | A [definition](#definitions) with one revision, `ICD-DEF-0142` for `ICD-MSG-0142`, and a [published message](#messages) that keeps the ID |
+| `"P"` in `routing.json` | `publisher` of the message. Several of them become `publishersToSettle` |
+| `"S"` in `routing.json` | A [subscription](#subscriptions) |
+| A role that is empty or for a message that is gone | An entry in [`unplaced.json`](#unplacedjson) |
+| A frame in `realizations.json` | A frame of the definition, and a [frame assignment](#frame-assignment) that keeps the ID |
+| A list entry in `devices.json` | A file in [`devices/`](#devices), with an ID for each port |
+| `subsystems` in `messages.json` | `subsystems.json` |
+
+- **Everybody who works on a project has to update at the same time**, as for version 3. A folder of version 1, 2 or 3 goes to version 4 in one save, after one question.
+- **Merge open Git branches first, then convert.** A branch from before that is merged later leaves the old files beside the new ones. The workbench does not open such a mixture, and names them. Undo the merge, open the older branch with this version and save it, then merge again.
+- The new IDs are made from the old ones, so two people who convert the same folder get the same files.
+- Nothing is a change to the design: the Changes screen lists nothing new. Two messages with one name stay two definitions. Requirement IDs stay.
+- Commits and releases stay as they were, to the letter, with their checksums.
+- Values that the extension does not know at the top of the four old files move to `project.json`.
+- The first save writes many files, each forced onto the disk. A project with 200 LRUs, 1000 messages and 4000 receivers has about 12,400 files, and this save takes a minute or more, once. One with 40 LRUs, 200 messages and 800 receivers has about 2500 files and takes 10 to 20 seconds, and the sample takes less than one. The editor shows how far it is. If it is closed all the same, the next opening finishes the job. Later saves write only what changed. These figures are from a Mac. Windows with a virus scanner that looks at every file has not been measured, and may take longer.
 
 ### Version 3
 
@@ -1165,7 +1445,6 @@ Up to version 2 one file, `changes.json`, held all commits, all releases and the
 - **Merge open Git branches first, then convert.** The first save converts the folder, after asking. Opening alone changes nothing.
 - A branch from before the conversion that is merged later conflicts once more. Git keeps `changes.json` beside the new files, and the workbench does not open such a mixture, because `changes.json` may hold commits that are in no other file. Undo the merge, open the older branch with this version and save it, then merge again. Git then stops at the files in `committed/` that differ, as neither branch had them from the other. When all is committed on both sides, copy the merged file beside the folder over each.
 - Values at the top of `changes.json` that the extension does not know move to `project.json`.
-- A folder of version 1 goes to version 3 in one save.
 - In a [database](database.md) nothing changes. A commit and a release had a row each before.
 
 ### Version 2
@@ -1190,8 +1469,9 @@ These are still read, and written in the present form when that file is next sav
 
 ## What a save keeps
 
-- Values the extension does not know stay: at the top of a file that holds an object, inside a record, and inside the committed design and the baselines. They are taken from the files at the moment of saving, so a change someone else made to them is kept too. They are not shown as pending changes.
-- Other files in the folder are not touched. A `.json` file in `history/`, `baselines/` or `committed/` whose name the workbench would not give is left there and mentioned, as it is often a copy made by a program that keeps folders in step.
-- The file of a commit or a release is never written again. A save that would change or remove one is refused.
+- Values the extension does not know stay: at the top of a file that holds an object, beside a record in its own file, inside a record, and inside the committed design and the baselines. They are taken from the files at the moment of saving, so a change someone else made to them is kept too. They are not shown as pending changes.
+- Other files in the folder are not touched. A `.json` file in one of the folders whose name the workbench would not give is left there and mentioned, as it is often a copy made by a program that keeps folders in step.
+- The file of a commit, a release or a released revision is never written again. A save that would change or remove one is refused.
+- A record keeps the order of its fields, so that Git shows only the values that changed.
 - A file whose content did not change keeps its exact text, with its layout, its line ends and any byte order mark. Neither line ends nor a leading byte order mark count when reading, so a clone on Windows in which Git writes other line ends is the same project.
 - A project that could not be read back is refused, with the name of the record, and nothing is written. This covers NaN and Infinity, which JSON would turn into `null`.
