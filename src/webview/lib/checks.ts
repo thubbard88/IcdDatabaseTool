@@ -149,7 +149,9 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
 
   // Names and IDs
   const active = p.signals.filter((s) => !s.retiredBy);
-  rule('Signal names and IDs are unique', [...repeated(active.map((s) => s.name)), ...repeated(p.signals.map((s) => s.id))].map((x) => finding('unique-signal', x, { item: x, level: 'Error', text: 'Used by more than one signal.', where: 'signals', devices: [] })));
+  // One that a library brought to replace another stands beside it, for as long as some LRUs are on the older revision.
+  const replaced = new Set(active.flatMap((s) => s.replaces ?? []));
+  rule('Signal names and IDs are unique', [...repeated(active.filter((s) => !replaced.has(s.id)).map((s) => s.name)), ...repeated(p.signals.map((s) => s.id))].map((x) => finding('unique-signal', x, { item: x, level: 'Error', text: 'Used by more than one signal.', where: 'signals', devices: [] })));
   // The forms refuse such a range, so it can only have come from the files. A retired signal cannot be changed any more.
   rule('No signal has a minimum above its maximum', active.filter((s) => s.min !== undefined && s.max !== undefined && s.min > s.max).map((s) => finding('range', s.id, {
     item: s.name, level: 'Error', text: `The minimum, ${s.min}, is above the maximum, ${s.max}.`, where: 'signals', devices: [], targets: [{ label: s.name, action: 'Open', screen: 'signals', param: s.id }],

@@ -58,7 +58,7 @@ const same = (a: unknown, b: unknown) => canonical(a ?? null) === canonical(b ??
 /** What a definition says beside its name, which may differ, and its encodings, which are compared one by one. */
 const WORDS: Record<string, string> = { signalIds: 'signals', subsystemId: 'subsystem', aside: 'older values' };
 const contentOf = (r: DefinitionRevision): Record<string, unknown> => {
-  const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, name: _name, encodings: _encodings, ...rest } = r;
+  const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, origin: _origin, name: _name, encodings: _encodings, ...rest } = r;
   return rest;
 };
 /** The name in code is a name, and not part of the layout. */

@@ -120,8 +120,9 @@ export const RECORDS: RecordsPlace = {
         const names = x.revisions.map((r) => `${folders[i]}/${name(revisionName(x.id, r.id))}.json`);
         const orders = placesFor(names, known(names.map((n) => [n, storedIn.get(folders[i])?.get(n)?.order])));
         x.revisions.forEach((r, k) => {
-          // The mark is about all of it, and goes with the latest revision.
-          const body = { place: places[i], order: orders[k], of: x.id, revision: inFixedOrder(r), ...(k === x.revisions.length - 1 ? mark(`${key}/${x.id}`) : {}) };
+          // The mark is about all of it, and goes with the latest revision. One from a library has none, but in
+          // people.json: two people who import the same package on two branches so write the same file.
+          const body = { place: places[i], order: orders[k], of: x.id, revision: inFixedOrder(r), ...(k === x.revisions.length - 1 && !r.origin ? mark(`${key}/${x.id}`) : {}) };
           files[names[k]] = r.state === 'released' ? sealed(body) : json(body);
         });
       });

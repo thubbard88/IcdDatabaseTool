@@ -90,13 +90,13 @@ const end = {
   },
   responseMs: stated, transferMs: stated, convertMs: stated,
 } as const;
-const head = { id: 'own', label: 'text', released: { by: 'text', date: 'text', checksum: 'text' }, basedOn: sibling } as const;
+const head = { id: 'own', label: 'text', released: { by: 'text', date: 'text', checksum: 'text' }, basedOn: sibling, origin: { id: 'text', label: 'text', supplier: 'text', source: 'text', hash: 'text' } } as const;
 
 /** Of names within words, such as in a title or beside a pin, the last name is shown when the record is gone. So those are text. */
 export const REFERENCES: Described<InstanceDesign> = {
   signals: {
     id: 'own', name: 'text', description: 'text', unit: 'text', range: 'text', resolution: 'text', enumValues: { name: 'text', meaning: 'text' }, owner: 'text', validWhen: 'text', staleAfter: 'text',
-    valueOnLoss: 'text', positiveDirection: 'text', requirements, retiredBy: signal, replaces: signal,
+    valueOnLoss: 'text', positiveDirection: 'text', requirements, retiredBy: signal, replaces: signal, libraryIds: 'text',
   },
   subsystems: { id: 'own', name: 'text' },
   definitions: { id: 'own', revisions: { ...head, name: 'text', subsystemId: subsystem, description: 'text', signalIds: signal, requirements, encodings: { id: 'own', name: 'text', frames: frame }, aside: 'text' } },
@@ -152,7 +152,7 @@ export const REFERENCES: Described<InstanceDesign> = {
   connectors: { dev: device, ref: 'own', type: { to: 'connector type', among: (x) => x.connectorTypes }, pins: { ...bus, only: /^ICD-BUS-\d+$/ } },
   connectorTypes: { id: 'own', label: 'text', standard: 'text', list: 'text' },
   samplingMethods: { id: 'own', label: 'text', summary: 'text' },
-  deviceTypes: { id: 'own', name: 'text', manufacturer: 'text', partNumber: 'text', revision: 'text', ports: { id: 'own', protocol, variant: 'text', electrical: 'text', connectorPins: 'text', resource: 'text' } },
+  deviceTypes: { id: 'own', name: 'text', manufacturer: 'text', partNumber: 'text', revision: 'text', libraryIds: 'text', ports: { id: 'own', protocol, variant: 'text', electrical: 'text', connectorPins: 'text', resource: 'text' } },
   // What it follows is built in.
   busTypes: { name: 'own', description: 'text', base: 'text', settings: { name: 'text', unit: 'text', value: 'text', description: 'text' }, color: 'text', fill: 'text', address: { noun: 'text' } },
   // What requirement IDs called something. It stays when that is gone.

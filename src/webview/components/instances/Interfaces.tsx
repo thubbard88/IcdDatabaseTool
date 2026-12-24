@@ -7,6 +7,8 @@ import { definitionRevision, interfaceRevision } from '../../lib/instances/value
 import type { InstanceView } from '../../lib/instances/view';
 import { Go } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
+import { ExportPackage } from '../library/ExportPackage';
+import { ImportPackage } from '../library/ImportPackage';
 import { Panel } from '../ui';
 import { useArrival } from '../useArrival';
 import { InterfaceEditor, SETTING_NAMES } from './InterfaceEditor';
@@ -34,7 +36,7 @@ export function Interfaces({ view, selected, revision, onSelect }: {
   onSelect: (id: string | undefined, revision?: string) => void;
 }) {
   const { design } = view;
-  const [making, setMaking] = useState(false);
+  const [making, setMaking] = useState<'new' | 'import'>();
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
   const tell = (text: string) => { setSaid(text); line.current?.focus(); };
@@ -45,10 +47,14 @@ export function Interfaces({ view, selected, revision, onSelect }: {
   const [asking, setAsking] = useState<{ go: () => void }>();
   const leave = (touched: boolean) => (go: () => void) => { if (touched) setAsking({ go }); else go(); };
   const leaveOpen = leave(edited);
+  const start = (what: 'new' | 'import') => leave(made)(() => { setSaid(''); setMaking(making === what ? undefined : what); });
   return (
     <Panel
       title="Interfaces" note="What an LRU sends and needs, defined once for all LRUs of a kind"
-      actions={<button type="button" className="btn" aria-expanded={making} onClick={() => leave(made)(() => { setSaid(''); setMaking(!making); })}>New interface</button>}
+      actions={<div className="row">
+        <button type="button" className="btn" aria-expanded={making === 'import'} title="From another project or a supplier" onClick={() => start('import')}>Import package</button>
+        <button type="button" className="btn" aria-expanded={making === 'new'} onClick={() => start('new')}>New interface</button>
+      </div>}
     >
       <div className="stack">
         <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
@@ -61,7 +67,8 @@ export function Interfaces({ view, selected, revision, onSelect }: {
             </div>
           </div>
         )}
-        {making && <InterfaceEditor view={view} onTouched={setMade} onCancel={() => setMaking(false)} onDone={(id, text) => { setMaking(false); onSelect(id); tell(text); }} />}
+        {making === 'new' && <InterfaceEditor view={view} onTouched={setMade} onCancel={() => setMaking(undefined)} onDone={(id, text) => { setMaking(undefined); onSelect(id); tell(text); }} />}
+        {making === 'import' && <ImportPackage view={view} onCancel={() => setMaking(undefined)} onDone={(id, r, text) => { setMaking(undefined); onSelect(id, r); tell(text); }} />}
         {design.interfaces.length === 0 ? !making && <p className="muted">No interfaces yet. An interface says what LRUs of one kind send and need, so that several of them are kept the same.</p> : (
           <div className="scroll-x">
             <table className="t" aria-label="Interfaces" style={{ minWidth: 560 }}>
@@ -71,7 +78,7 @@ export function Interfaces({ view, selected, revision, onSelect }: {
                   const last = x.revisions.at(-1)!;
                   return (
                     <tr key={x.id} className={x === open ? 'selected' : undefined}>
-                      <th scope="row"><button type="button" className="sig-link" aria-expanded={x === open} onClick={() => leaveOpen(() => { setSaid(''); onSelect(x === open ? undefined : x.id); })}>{last.name}</button><div className="mono muted">{x.id}</div></th>
+                      <th scope="row"><button type="button" className="sig-link" aria-expanded={x === open} onClick={() => leaveOpen(() => { setSaid(''); onSelect(x === open ? undefined : x.id); })}>{last.name}</button><div className="mono muted">{x.id}</div>{last.origin && <div className="muted">from {last.origin.supplier}</div>}</th>
                       <td>{list(x.revisions.map((r) => r.label))}{x.revisions.some((r) => r.state === 'working') && <div className="warn">{list(x.revisions.filter((r) => r.state === 'working').map((r) => r.label))} working</div>}</td>
                       <td>{hardware(design, last)}</td>
                       <td><Lrus design={design} revisions={x.revisions.map((r) => r.id)} /></td>
@@ -102,7 +109,7 @@ function OneInterface({ view, owner, revision, leave, onTouched, onRevision, onG
   onGone: () => void;
 }) {
   const { design } = view;
-  const [doing, setDoing] = useState<{ what: 'edit' | 'upgrade'; id: string }>();
+  const [doing, setDoing] = useState<{ what: 'edit' | 'upgrade' | 'export'; id: string }>();
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
   // It stands below the list, which can be long.
@@ -120,7 +127,10 @@ function OneInterface({ view, owner, revision, leave, onTouched, onRevision, onG
       <Revisions
         view={view} owner={owner} selected={r.id} onSelect={select} onEdit={(id) => { if (doing?.what !== 'edit' || doing.id !== id) leave(() => { go(id); setDoing({ what: 'edit', id }); }); }} onGone={onGone}
         uses={(x) => <Lrus design={design} revisions={[x.id]} />}
-        actions={(x) => others(x.id) > 0 && <button type="button" className="btn" aria-label={`Upgrade LRUs to ${x.label}`} onClick={() => leave(() => { go(x.id); setDoing({ what: 'upgrade', id: x.id }); })}>Upgrade LRUs</button>}
+        actions={(x) => <>
+          {others(x.id) > 0 && <button type="button" className="btn" aria-label={`Upgrade LRUs to ${x.label}`} onClick={() => leave(() => { go(x.id); setDoing({ what: 'upgrade', id: x.id }); })}>Upgrade LRUs</button>}
+          {x.state === 'released' && <button type="button" className="btn" aria-label={`Export ${x.label}`} title="As a file for other projects" onClick={() => leave(() => { go(x.id); setDoing({ what: 'export', id: x.id }); })}>Export</button>}
+        </>}
         releaseWith={releaseTogether} problemsOf={releaseTogetherProblems}
         releaseNote={(x) => {
           const along = workingDefinitions(design, x.id).map((id) => { const m = definitionRevision(design, id)!; return `${m.name} ${m.label}`; });
@@ -130,6 +140,7 @@ function OneInterface({ view, owner, revision, leave, onTouched, onRevision, onG
       {!doing && r.state === 'working' && r === owner.revisions.at(-1) && installed(design, [r.id]).length === 0 && others(r.id) > 0 && <p>No LRU has {r.label} yet. Edit it until it says what is new, and then press <strong>Upgrade LRUs</strong>.</p>}
       {!doing && waiting.length > 0 && <p>Next steps for {waiting.map((x, i) => <span key={x.id}>{i > 0 && ', '}<Go to="messages" target={{ definition: design.definitions.find((y) => y.revisions.includes(x))!.id, revision: x.id }}>{x.name} {x.label}</Go></span>)}, which nobody sends yet.</p>}
       {doing?.what === 'upgrade' && <UpgradeReview key={doing.id} view={view} interfaceId={owner.id} to={doing.id} onCancel={() => setDoing(undefined)} onDone={done} />}
+      {doing?.what === 'export' && <ExportPackage key={doing.id} design={design} revision={interfaceRevision(design, doing.id)!} onCancel={() => setDoing(undefined)} onDone={done} />}
       {doing?.what === 'edit' ? <InterfaceEditor key={doing.id} view={view} revisionId={doing.id} onTouched={onTouched} onCancel={() => setDoing(undefined)} onDone={(_, text) => done(text)} />
         : <Content design={design} revision={interfaceRevision(design, r.id)!} />}
     </section>
@@ -143,6 +154,7 @@ function Content({ design, revision: r }: { design: InstanceDesign; revision: In
   return (
     <div className="stack">
       <p><RevisionState revision={r} />. Runs on {hardware(design, r)}.</p>
+      {r.origin && <p>From {r.origin.supplier}{r.origin.source && `, ${r.origin.source}`}{r.origin.label !== r.label && `, where it is ${r.origin.label}`}. <span className="mono muted" style={{ overflowWrap: 'anywhere' }}>{r.origin.id}</span></p>}
       {r.description && <p>{r.description}</p>}
       <div className="scroll-x">
         <table className="t" aria-label={`Outputs of ${r.label}`} style={{ minWidth: 640 }}>

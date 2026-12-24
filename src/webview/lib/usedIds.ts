@@ -82,7 +82,7 @@ export function usedIds(p: Project): Set<string> {
 /** Gives out new IDs for one kind of record, one after the other. For several records made in one edit. */
 export const idSource = (p: Project, kind: NumberedKind, from = NUMBERS): (() => string) => from.source(PREFIX[kind], usedIds(p));
 
-const KIND_OF: Record<RecordKind, NumberedKind> = { device: 'devices', deviceType: 'deviceTypes', message: 'messages', realization: 'realizations', definition: 'definitions', interface: 'interfaces' };
+const KIND_OF: Record<RecordKind, NumberedKind> = { signal: 'signals', device: 'devices', deviceType: 'deviceTypes', message: 'messages', realization: 'realizations', definition: 'definitions', interface: 'interfaces' };
 /** New IDs for one edit of definitions, interfaces or installations. */
 export function instanceIds(p: Project, from = NUMBERS): NewId {
   const sources = new Map<RecordKind, () => string>();

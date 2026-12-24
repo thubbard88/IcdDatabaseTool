@@ -6,7 +6,7 @@ import { moveFrames } from './settle';
 import type { DefinitionRevision, Encoding, FrameAssignment, InstanceDesign, MessageDefinition, NewId, PublishedMessage, Records, Subscription, Transmission, UnplacedRole } from './types';
 import { frameOver } from './values';
 
-export type RecordKind = 'device' | 'deviceType' | 'message' | 'realization' | 'definition' | 'interface';
+export type RecordKind = 'signal' | 'device' | 'deviceType' | 'message' | 'realization' | 'definition' | 'interface';
 
 /**
  * The records as the workbench of today reads them, and the edits it makes. Messages with their content, roles and
@@ -228,8 +228,8 @@ export function setMessage(d: Records, at: number, m: Message): Records {
   const old = revisionsOf(d).get(d.messages[at].definition);
   if (!old) return refuse(`The definition of ${m.id} is not there, so it cannot be changed.`);
   const { id: _id, ...content } = m;
-  const { id, label, state, released, basedOn, encodings } = old;
-  const next = withRevision(d, { ...setAside(content, NEW.message), id, label, state, ...(released ? { released } : {}), ...(basedOn === undefined ? {} : { basedOn }), encodings } as DefinitionRevision);
+  const { id, label, state, released, basedOn, origin, encodings } = old;
+  const next = withRevision(d, { ...setAside(content, NEW.message), id, label, state, ...(released ? { released } : {}), ...(basedOn === undefined ? {} : { basedOn }), ...(origin ? { origin } : {}), encodings } as DefinitionRevision);
   return messageReadsAs(next, at, m);
 }
 

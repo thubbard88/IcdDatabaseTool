@@ -189,7 +189,7 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
 
     /** What one revision says differently from another, a row for each value. */
     const contrast = (a: AnyRevision, b: AnyRevision) => {
-      const content = ({ id: _i, label: _l, state: _s, released: _r, basedOn: _b, ...x }: AnyRevision) => x;
+      const content = ({ id: _i, label: _l, state: _s, released: _r, basedOn: _b, origin: _from, ...x }: AnyRevision) => x;
       return diff(content(a), content(b));
     };
     const revisionField = (path: string[]) => {

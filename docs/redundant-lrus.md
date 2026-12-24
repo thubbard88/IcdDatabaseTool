@@ -99,6 +99,24 @@ There are two ways, for two different needs.
 - "FCC-3 does not accept this revision of ADC-C.AirData_Status at Air data 1."
 - As a warning, for as long as they differ: "The LRUs of ADC do not all have the same interface and hardware."
 
+## Take an interface from a supplier
+
+An interface can go from one project to others as a file, a *library package*. It holds one released revision, with its messages, signals and LRU types, and the revisions it was made from.
+
+To export one, open the interface under **Interfaces** on **Devices** and press **Export** at a released revision. The first time, enter the name of the supplier. Save the project afterwards: it remembers a name for its packages, by which the next version is recognised. The file names no people. The requirements that messages and signals name are left out, unless you tick the box for them.
+
+To import one, press **Import package** and choose the file. Nothing changes yet. You see what is new, what the project has already, and what stands in the way:
+
+- **In conflict**: the project has a record with the same library ID or name, and it says something else. The line says what differs.
+- **Missing**: something the interface needs is not in the file.
+- **Does not fit**: the parts of the file contradict each other.
+
+One such line stops the whole import. Otherwise press **Import**. It is one step for **Undo**, and it only adds. All LRUs stay on the revision they have, and so do your baselines.
+
+When a newer version comes, import it in the same way. Before you do, the preview says which routes, bus loads, delays, software variables and generated files would change if the LRUs on the older revision moved. Then press **Move LRUs to it** at the new revision, and tick those that should move.
+
+The hash of a package shows whether the file was damaged. It does not show who made it, so take files only from where you trust. The design is in [supplier-libraries.md](design/supplier-libraries.md).
+
 ## When a wire is cut
 
 On **Devices**, open ADC-C and set its port CAN1 to **Not wired**. Nothing arrives from ADC-C any more. ADC-L and ADC-R still send, and that does not hide the loss. Checks reports:
