@@ -5,7 +5,7 @@ import { Installation } from '../../src/webview/components/instances/Installatio
 import { Interfaces } from '../../src/webview/components/instances/Interfaces';
 import { instanceFindings } from '../../src/webview/lib/instances/findings';
 import { setEncoding, setInput, setRedundancy } from '../../src/webview/lib/instances/installed';
-import { setValue } from '../../src/webview/lib/instances/installations';
+import { setValue, transmit } from '../../src/webview/lib/instances/installations';
 import { editDefinition, editInterface, release, reviseFrom } from '../../src/webview/lib/instances/revisions';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { changesOf, upgradeWith } from '../../src/webview/lib/instances/upgrade';
@@ -82,6 +82,17 @@ describe('one installed LRU', () => {
     d.devices.find((x) => x.id === s.fccs[2])!.ports[0].bus = '';
     openLru(d, s.adcs[1]);
     expect(row('Sends', 'AirData_Status').textContent).toContain('Not reached: FCC-3');
+  });
+  it('names the receivers of each transmission, when a message is sent on two buses', () => {
+    const s = threeAdcs();
+    let d = structuredClone(s.d);
+    d.deviceTypes![0].ports.push({ id: 'CAN2', protocol: 'CAN' });
+    d.devices.find((x) => x.id === s.adcs[0])!.ports.push({ id: 'P2', name: 'CAN2', bus: s.buses[1], portId: 'CAN2' });
+    d = done(transmit(d, s.messages[0], { bus: s.buses[1] }, s.newId));
+    openLru(d, s.adcs[0]);
+    const [, first, second] = within(screen.getByRole('table', { name: 'Sends' })).getAllByRole('row');
+    expect(first.textContent).toMatch(/CAN-A.*FCC-1 and FCC-2$/);
+    expect(second.textContent).toMatch(/CAN2.*CAN-B.*from 1\.2FCC-2$/);
   });
   it('assigns a source to an input, changes it and takes it off, one source at a time', () => {
     const s = withConfiguration();

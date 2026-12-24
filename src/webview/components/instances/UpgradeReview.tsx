@@ -94,12 +94,12 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
       })}
       {trial && !trial.problems.length && (
         <>
-          <div>
+          <div className="inst-open">
             <h4>Open after this</h4>
             {trial.comes.length === 0 ? <p>No new findings.</p> : <ul className="edit-list">{trial.comes.map((f, i) => <li key={i}><Level level={f.level === 'Information' ? 'Info' : f.level} /> {f.text}</li>)}</ul>}
           </div>
-          {trial.goes.length > 0 && <div><h4>Settled by this</h4><ul className="edit-list">{trial.goes.map((f, i) => <li key={i}>{f.text}</li>)}</ul></div>}
-          <p className="muted">Wiring, sources that still fit and values set here stay. LRUs that are not ticked stay as they are.</p>
+          {trial.goes.length > 0 && <div className="inst-open"><h4>Settled by this</h4><ul className="edit-list">{trial.goes.map((f, i) => <li key={i}>{f.text}</li>)}</ul></div>}
+          <p className="muted">Wiring, sources that still fit and values set here stay, unless you chose otherwise above. LRUs that are not ticked stay as they are.</p>
         </>
       )}
       <Problems title="This cannot be done" problems={failed.length ? failed : trial?.problems ?? []} />

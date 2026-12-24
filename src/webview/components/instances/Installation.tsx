@@ -190,10 +190,10 @@ function Needs({ view, project, device, run }: PartProps) {
   return (
     <Panel title="Needs">
       <div className="scroll-x">
-        <table className="t" aria-label="Needs" style={{ minWidth: 640 }}>
-          <thead><tr><th scope="col">Input</th><th scope="col">Accepts</th><th scope="col">Source</th><th scope="col">Delivery</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
+        <table className="t" aria-label="Needs" style={{ minWidth: 560 }}>
+          <thead><tr><th scope="col">Input</th><th scope="col">Source</th><th scope="col">Delivery</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={5} className="muted">Its interface has no inputs.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={4} className="muted">Its interface has no inputs.</td></tr>}
             {rows.map((x) => <NeedRow key={x.input?.id ?? x.sources[0].id} view={view} project={project} device={device} run={run} need={x} />)}
           </tbody>
         </table>
@@ -221,10 +221,10 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
   };
   const accepts = input?.accepts.map((id) => { const r = definitionRevision(design, id); return r ? `${r.name} ${r.label}` : id; });
   const first = (
-    <>
-      <th scope="row" rowSpan={Math.max(1, sources.length) + (choosing === undefined ? 0 : 1)}>{input ? input.name : <span className="error">Its interface has no input for this</span>}{input && <div className={input.required ? undefined : 'muted'}>{input.required ? 'required' : 'optional'}</div>}</th>
-      <td rowSpan={Math.max(1, sources.length) + (choosing === undefined ? 0 : 1)}>{accepts ? list(accepts) || 'Nothing' : ''}</td>
-    </>
+    <th scope="row" rowSpan={Math.max(1, sources.length) + (choosing === undefined ? 0 : 1)}>
+      {input ? <>{input.name} <span className={input.required ? undefined : 'muted'}>{input.required ? 'required' : 'optional'}</span></> : <span className="error">Its interface has no input for this</span>}
+      {accepts && <div className="muted">Accepts {list(accepts) || 'nothing'}</div>}
+    </th>
   );
   return (
     <>
