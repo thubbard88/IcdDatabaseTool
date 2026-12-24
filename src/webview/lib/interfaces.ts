@@ -2,6 +2,7 @@ import type { Device, DeviceType, Port, PortType, Project, Protocol } from '../m
 import { applyAssignment, proposeAssignment, type Proposal } from './autoAssign';
 import { addBus, isBusProtocol, parseBitRate, setBusSetting, suggestBusName } from './busEdit';
 import { same } from './diff';
+import { devicesWith } from './lookup';
 import { connectorFor } from './pins';
 import { busVariant, commonRates, endpointsOf, gaps, joins, portLabel, protocolOf, rateText, receives, sends, typeOf, variantsDiffer, wiringFaults, type Endpoint, portsDiffer, sharedProtocols, variantAsked } from './ports';
 import { busProtocols, carriesChannels, carriesLevels, defaultsOf, portFits, portRule, protocolNames, valueOf, withBusTypes } from './protocols';
@@ -101,7 +102,7 @@ export function evaluateRoute(p: Project, messageId: string, receiver: string): 
 
 function routeIn(p: Project, messageId: string, receiver: string): RouteEvaluation {
   const to = deviceById(p, receiver);
-  const pubs = p.devices.filter((d) => d.id !== receiver && roleOf(p, messageId, d.id) === 'P');
+  const pubs = devicesWith(p, messageId, 'P').filter((d) => d.id !== receiver);
   const on = unique(realizationsOf(p, messageId).map((r) => r.bus));
   const paths: RoutePath[] = [];
   const rejected: Rejection[] = [];
@@ -210,7 +211,7 @@ function sharedBy(p: Project, paths: RoutePath[]): string[] {
 }
 
 /** Every subscription, delivered or not. */
-export const subscriptionsOf = (p: Project) => p.messages.flatMap((m) => p.devices.filter((d) => roleOf(p, m.id, d.id) === 'S').map((d) => ({ message: m, receiver: d.id })));
+export const subscriptionsOf = (p: Project) => p.messages.flatMap((m) => devicesWith(p, m.id, 'S').map((d) => ({ message: m, receiver: d.id })));
 
 const statusOf = (p: Project, messageId: string, receiver: string): RouteStatus =>
   (carrierBuses(p, messageId, receiver).length ? 'Realized' : evaluateRoute(p, messageId, receiver).status);
