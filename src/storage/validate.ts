@@ -220,8 +220,8 @@ export function repeated(xs: string[]): string[] {
   return [...twice];
 }
 
-/** Duplicate IDs, references to records that do not exist, and rates that are not positive. */
-export function referenceProblems(p: Design): ReferenceProblem[] {
+/** Duplicate IDs, references to records that do not exist, and rates that are not positive. `references` is false where those are looked at by the table in lib/instances/references.ts. */
+export function referenceProblems(p: Design, references = true): ReferenceProblem[] {
   const out: ReferenceProblem[] = [];
   const dupes = (where: ReferenceProblem['where'], what: string, ids: string[]) =>
     repeated(ids).forEach((id) => out.push({ item: id, text: `More than one ${what} has this ID.`, where }));
@@ -244,7 +244,7 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
   dupes('buses', 'bus type', (p.busTypes ?? []).map((t) => t.name));
   const protocols = new Set([...builtInProtocols(), ...(p.busTypes ?? []).map((t) => t.name)]);
   const typed = (protocol: string, item: string, where: ReferenceProblem['where']) => {
-    if (!protocols.has(protocol)) out.push({ item, text: `Has the bus type ${protocol}, which this project does not define and this version does not know.`, where });
+    if (references && !protocols.has(protocol)) out.push({ item, text: `Has the bus type ${protocol}, which this project does not define and this version does not know.`, where });
   };
   for (const b of p.buses) typed(b.protocol, b.name, 'buses');
   for (const t of p.deviceTypes ?? []) for (const x of t.ports) typed(x.protocol, `${t.name} ${x.id}`, 'devices');
@@ -255,7 +255,7 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
   const devices = new Set(p.devices.map((d) => d.id));
   const subsystems = new Set(p.subsystems.map((s) => s.id));
   const need = (set: { has(id: string): boolean }, id: string, what: string, item: string, where: ReferenceProblem['where']) => {
-    if (!set.has(id)) out.push({ item, text: `Refers to ${what} ${id || '(blank)'}, which does not exist.`, where });
+    if (references && !set.has(id)) out.push({ item, text: `Refers to ${what} ${id || '(blank)'}, which does not exist.`, where });
   };
   const positive = (rate: number | undefined, item: string, where: ReferenceProblem['where']) => {
     if (rate !== undefined && !(rate > 0 && Number.isFinite(rate))) out.push({ item, text: `Has a rate of ${rate} Hz. A periodic rate must be above zero.`, where });
