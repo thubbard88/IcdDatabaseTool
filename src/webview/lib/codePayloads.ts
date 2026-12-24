@@ -1,6 +1,7 @@
 import type { Project, Signal } from '../model/types';
+import { enumEntries } from './codeEnums';
 import { recordsOf, type CodeRecords } from './codeInstances';
-import { busIdent, comment, enumEntries, frameCodeName, headerWithParts, type CodegenEnum, type CodegenMessage, type CodegenOptions, type Definition, type HeaderPart, type StructMode } from './codegen';
+import { busIdent, comment, frameCodeName, headerWithParts, type CodegenEnum, type CodegenMessage, type CodegenOptions, type Definition, type HeaderPart, type StructMode } from './codegen';
 import type { CodeLanguage } from './codeTemplates';
 import type { DefinitionRevision, Encoding, EncodingFrame, MessageDefinition } from './instances/types';
 import { setHere } from './instances/values';
