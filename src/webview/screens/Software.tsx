@@ -13,6 +13,7 @@ const css = `
 .sw-in{width:100%;box-sizing:border-box;font-family:var(--mono, 'JetBrains Mono', monospace);font-size:12px;padding:4px 6px}
 .sw-in.unmapped::placeholder{color:var(--warn);opacity:1;font-family:inherit;font-size:13px}
 .sw-in.req{color:var(--accent)}
+.sw-bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 0;background:var(--ground);border-bottom:1px solid var(--line)}
 `;
 
 export function Software({ param }: ScreenProps) {
@@ -21,30 +22,67 @@ export function Software({ param }: ScreenProps) {
   const [status, setStatus] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const messages = deviceMessages(project, device);
-  const total = coverage(project, device);
+  // Edits are held as a draft until saved. `past` holds earlier drafts for undo.
+  const [draft, setDraft] = useState<SoftwareMapping[]>();
+  const [past, setPast] = useState<SoftwareMapping[][]>([]);
+  /** The cell last typed in, so a run of keystrokes in one cell is a single undo step. */
+  const lastCell = useRef('');
+
+  const saved = project.mappings;
+  const working = draft ?? saved;
+  const view = draft ? { ...project, mappings: draft } : project;
+  const key = (m: SoftwareMapping) => `${m.device}\n${m.signalId}`;
+  const same = (a?: SoftwareMapping, b?: SoftwareMapping) => a?.variable === b?.variable && a?.type === b?.type && a?.requirement === b?.requirement;
+  const changed = draft
+    ? [...new Set([...saved, ...draft].map(key))].filter((k) => !same(saved.find((m) => key(m) === k), draft.find((m) => key(m) === k))).length
+    : 0;
+  const dirty = changed > 0;
+
+  const change = (next: SoftwareMapping[], cell: string) => {
+    if (cell !== lastCell.current || !draft) setPast((h) => [...h, working]);
+    lastCell.current = cell;
+    setDraft(next);
+    setStatus('');
+  };
+  const undo = () => {
+    const previous = past[past.length - 1];
+    if (!previous) return;
+    setPast(past.slice(0, -1));
+    setDraft(previous);
+    lastCell.current = '';
+    setStatus('Undid the last edit.');
+  };
+  const reset = (message: string) => {
+    setDraft(undefined);
+    setPast([]);
+    lastCell.current = '';
+    setStatus(message);
+  };
+  const save = () => {
+    if (draft) update((p) => ({ ...p, mappings: draft }));
+    reset(`Saved ${changed === 1 ? '1 change' : changed + ' changes'}.`);
+  };
+  const cancel = () => reset('Changes discarded.');
+
+  const messages = deviceMessages(view, device);
+  const total = coverage(view, device);
   const tone = (m: number, t: number) => (m === t ? 'var(--ok)' : 'var(--warn)');
 
-  const edit = (signalId: string, field: Field, value: string) =>
-    update((p) => {
-      const cur = p.mappings.find((m) => m.device === device && m.signalId === signalId);
-      const next: SoftwareMapping = { device, signalId, variable: '', type: '', requirement: '', ...cur, [field]: value };
-      const rest = p.mappings.filter((m) => m !== cur);
-      const empty = !next.variable && !next.type && !next.requirement;
-      return { ...p, mappings: empty ? rest : cur ? p.mappings.map((m) => (m === cur ? next : m)) : [...rest, next] };
-    });
+  const edit = (signalId: string, field: Field, value: string) => {
+    const cur = working.find((m) => m.device === device && m.signalId === signalId);
+    const next: SoftwareMapping = { device, signalId, variable: '', type: '', requirement: '', ...cur, [field]: value };
+    const rest = working.filter((m) => m !== cur);
+    const empty = !next.variable && !next.type && !next.requirement;
+    change(empty ? rest : cur ? working.map((m) => (m === cur ? next : m)) : [...rest, next], `${device}/${signalId}/${field}`);
+  };
 
-  const exportCsv = () => saveFile(`software-mapping-${device}.csv`, mappingsToCsv(project, device));
+  const exportCsv = () => saveFile(`software-mapping-${device}.csv`, mappingsToCsv(view, device));
 
   const importCsv = async (file: File) => {
-    const text = await file.text();
-    let result = { applied: 0, skipped: 0 };
-    update((p) => {
-      const r = applyCsv(p, device, text);
-      result = r;
-      return { ...p, mappings: r.mappings };
-    });
-    setStatus(`Imported ${result.applied} rows for ${device}${result.skipped ? `, skipped ${result.skipped}` : ''}.`);
+    const r = applyCsv(view, device, await file.text());
+    change(r.mappings, 'import');
+    lastCell.current = '';
+    setStatus(`Imported ${r.applied} rows for ${device}${r.skipped ? `, skipped ${r.skipped}` : ''}. Save to keep them.`);
   };
 
   return (
@@ -54,7 +92,17 @@ export function Software({ param }: ScreenProps) {
         title="Software mapping"
         lede="For one LRU, every signal it publishes or subscribes to, and the software variable and requirement that handle it. The signal list comes from Routing; the mapping belongs to this LRU alone."
       />
-      <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={setDevice} />
+      <div className="sw-bar">
+        <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={setDevice} />
+        <div className="row" style={{ marginLeft: 'auto' }}>
+          <span role="status" className={dirty ? 'warn' : 'muted'} style={{ fontSize: 13 }}>
+            {dirty ? `${changed === 1 ? '1 unsaved change' : changed + ' unsaved changes'}` : status || 'No unsaved changes'}
+          </span>
+          <button type="button" className="btn" onClick={undo} disabled={past.length === 0}>Undo</button>
+          <button type="button" className="btn" onClick={cancel} disabled={!draft}>Cancel</button>
+          <button type="button" className="btn primary" onClick={save} disabled={!dirty}>Save</button>
+        </div>
+      </div>
       <Columns
         main={
           <>
@@ -154,7 +202,6 @@ export function Software({ param }: ScreenProps) {
                   }}
                 />
               </div>
-              {status && <div role="status" style={{ fontSize: 13, marginTop: 10 }}>{status}</div>}
             </Panel>
           </>
         }
