@@ -1,8 +1,9 @@
 import type { Bus, Frame, Message, Project, Realization } from '../model/types';
+import { sendersOf } from './connections';
 import { frameName, frameSignals } from './frames';
 import { frameFaults, isPositive, type InputFault } from './inputFaults';
 import { addressProblem, addressWords, delayRule, loadOf, loadText, notAssessed, payloadRule, valueOf, wireBits, withBusTypes, type Load } from './protocols';
-import { canTransmit, deviceById, list, messageById, plural, publishersOf, realizationsOn } from './routing';
+import { list, messageById, plural, publishersOf, realizationsOn } from './routing';
 
 export { loadAssumption } from './framing';
 
@@ -74,9 +75,9 @@ const NO_LOAD: Load = { pct: 0, bitsPerSecond: 0, framesPerSecond: 0 };
  * message is meant to have one publisher: the others are more likely a mistake in Routing than frames to add up, and the
  * delays count each frame once too.
  */
-function countedOnce(p: Project, bus: Bus, m: Message): string | undefined {
-  const senders = publishersOf(p, m).filter((d) => canTransmit(p, deviceById(p, d)!, bus.name));
-  return senders.length > 1 ? `${m.name} is counted once, although ${list(senders)} would each send it` : undefined;
+function countedOnce(p: Project, r: Realization): string | undefined {
+  const senders = sendersOf(p, r);
+  return senders.length > 1 ? `${messageById(p, r.messageId)!.name} is counted once, although ${list(senders)} would each send it` : undefined;
 }
 
 /** Why the load of a bus is neither a pass nor a failure. Undefined when it is over a limit, or known and within the bus's own. */
@@ -126,7 +127,8 @@ function loadOn(p: Project, bus: Bus): BusLoad {
     : words?.counts ? `${plural(rows.length, 'message')}, ${plural(frames, words.counts)}` : `${plural(rows.length, 'message')} from ${plural(publishers, 'publisher')}`;
   const understated = [
     ...[...gaps].map(([gap, ids]) => `${list(ids)} ${ids.length === 1 ? 'has' : 'have'} a frame with ${gap}`),
-    ...[...new Set(rows.map((r) => r.message))].flatMap((m) => countedOnce(p, bus, m) ?? []),
+    // A message that is on the bus twice has the same senders both times.
+    ...[...new Map(on.map((r) => [r.messageId, r])).values()].flatMap((r) => countedOnce(p, r) ?? []),
   ].join('; ') || undefined;
   return {
     ...(unassessed ? { unassessed } : {}), ...(understated ? { understated } : {}),
