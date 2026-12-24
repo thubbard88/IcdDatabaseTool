@@ -1,6 +1,6 @@
 import type { Message, Project, Signal } from '../model/types';
 import { ANALOG_FORMULAS, analogRequirements, isAnalogReceiver } from './analogRequirements';
-import { toCsv } from './csv';
+import { toCsv, type Cell } from './csv';
 import { orderClause } from './byteOrder';
 import { codeSpan } from './encoding';
 import { addressWords } from './protocols';
@@ -244,9 +244,10 @@ export function repeatedIds(reqs: SignalRequirement[]): string[] {
   return [...repeated];
 }
 
-export function requirementsCsv(p: Project, reqs: SignalRequirement[]): string {
+/** `about` comes first: which release it is of. */
+export function requirementsCsv(p: Project, reqs: SignalRequirement[], about: Cell[][] = []): string {
   const name = (id: string) => p.signals.find((s) => s.id === id)?.name ?? id;
-  const rows = [['id', 'level', 'signal_id', 'signal', 'allocated_to', 'requirement', 'traces_to', 'verification', 'status']];
+  const rows: Cell[][] = [...about, ['id', 'level', 'signal_id', 'signal', 'allocated_to', 'requirement', 'traces_to', 'verification', 'status']];
   for (const r of reqs) rows.push([r.id, r.level, r.signalId, name(r.signalId), r.allocatedTo, r.text, r.traces.join('; '), r.verification, r.tbd ? 'Incomplete (TBD)' : 'Complete']);
   return toCsv(rows, { end: '\n' });
 }

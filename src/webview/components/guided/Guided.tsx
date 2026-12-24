@@ -82,12 +82,15 @@ interface FrameProps<D, S extends number, H, X extends object> {
   made: () => Made;
   /** A form that is open inside the step, with its own heading. */
   setup?: [title: string, lede: string];
+  /** On the button that ends it, and what is said beside it, where applying does more than edit the working copy. */
+  applyLabel?: string;
+  promise?: string;
   /** "and everything staged in it", said when the draft is given up. */
   besides?: string;
   children: (shown: Problem[], go: (to: S) => void) => ReactNode;
 }
 
-export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, besides, children }: FrameProps<D, S, H, X>) {
+export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', promise, besides, children }: FrameProps<D, S, H, X>) {
   const { project, update, opening, source } = useProject();
   const any = guide as unknown as AnyGuide;
   const { rules } = guide;
@@ -217,10 +220,10 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
       <div className="as-bar" role="group" aria-label="Draft">
         <button type="button" className="btn" disabled={at === 0 && !setup} onClick={() => (setup ? any.patch({ setup: undefined }) : go(steps[at - 1].id))}>Back</button>
         <button type="button" className="btn" onClick={cancel}>Cancel draft</button>
-        <span className="as-hint">Draft only. The project is not changed until you apply{caller ? ` the ${caller.rules.noun}` : ''}.</span>
+        <span className="as-hint">{promise ?? `Draft only. The project is not changed until you apply${caller ? ` the ${caller.rules.noun}` : ''}.`}</span>
         <span className="spacer" />
         {!setup && (step === last
-          ? <button type="button" className="btn primary" disabled={!ready} onClick={finish}>{caller ? `Use it for the ${caller.rules.noun}` : 'Apply to working copy'}</button>
+          ? <button type="button" className="btn primary" disabled={!ready} onClick={finish}>{caller ? `Use it for the ${caller.rules.noun}` : applyLabel}</button>
           : <button type="button" className="btn primary" onClick={next}>{step === before ? 'Continue to review' : 'Continue'}</button>)}
       </div>
     </>

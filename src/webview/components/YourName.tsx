@@ -7,9 +7,11 @@ import { useProject } from '../model/store';
  * it is shown and can be changed; not yet known, it is asked for where it is
  * first needed, and remembered once used.
  */
-export function useYourName() {
+export function useYourName(held?: [typed: string, setTyped: (name: string) => void]) {
   const { source, setName } = useProject();
-  const [typed, setTyped] = useState('');
+  const own = useState('');
+  // Text that a draft keeps outlives the form it is typed in.
+  const [typed, setTyped]: [string, (name: string) => void] = held ?? own;
   const name = source.user ?? typed;
   return {
     name, typed, setTyped, known: source.user !== undefined, problem: nameProblem(name),

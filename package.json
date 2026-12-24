@@ -94,6 +94,10 @@
         "title": "ICD Workbench: Define Physical Interface"
       },
       {
+        "command": "icdWorkbench.prepareRelease",
+        "title": "ICD Workbench: Prepare Release"
+      },
+      {
         "command": "icdWorkbench.pin",
         "title": "Pin",
         "category": "ICD Workbench"
