@@ -206,9 +206,9 @@ A way for a device to turn received samples into the value it uses.
 | `label` | text | yes | Name on screen |
 | `summary` | text | yes | What it does, in a sentence |
 | `delay` | object | yes | Delay it adds, in sample periods |
-| `delay.nominal` | number | yes | Usual delay. Zero or more |
-| `delay.worst` | number | yes | Largest delay. No smaller than `delay.nominal` |
-| `error` | object | yes | Error in the value. For order 1 it is factor × `maxRate` of the signal × sample period in seconds. For order 2 it is factor × b × sample period², where b is how sharply the signal can bend: 2π × bandwidth × `maxRate`, or (2π × bandwidth)² × half the range if that is less |
+| `delay.nominal` | number | yes | Usual delay, in periods of the slower of frame and receiver. Zero or more |
+| `delay.worst` | number | yes | Largest delay, in frame period plus sample period of the receiver. No smaller than `delay.nominal` |
+| `error` | object | yes | Error in the value. For order 1 it is factor × `maxRate` of the signal × Δ, the longest time between two values the receiver uses, in seconds: frame period plus sample period of the receiver. For order 2 it is factor × b × Δ², where b is how sharply the signal can bend: 2π × bandwidth × `maxRate`, or (2π × bandwidth)² × half the range if that is less |
 | `error.order` | 1 or 2 | yes | 1 for a method that holds a value, 2 for one that draws a line through the samples |
 | `error.nominal` | number | yes | Factor for the average error while the signal changes at its fastest. Zero or more |
 | `error.worst` | number | yes | Factor for the largest error. No smaller than `error.nominal` |

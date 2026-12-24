@@ -54,7 +54,7 @@ export function AnalogTerms({ result: r, onField }: { result: AnalogDelay; onFie
         {r.slow && <li className="error">{r.slow}</li>}
         {r.schedules.map((s) => <li key={s.end}>{s.device} schedule: {s.text}. {s.over ? <span className="error">It cannot keep up, so no limit can be put on the delay.</span> : s.missing.length ? <span className="warn">Not stated: {s.missing.join(', ')}.</span> : 'It fits.'}</li>)}
         {r.estimates.length > 0 && <li className="warn">Not proven, because these are not datasheet limits: {r.estimates.join(', ')}.</li>}
-        <li>Value error from sampling: {r.error && r.item.signal && r.errorMethod ? errorText({ signal: r.item.signal, method: r.errorMethod, spacingMs: r.spacingMs!, error: r.error }) : <NoError gap={r.errorGap} signal={r.channel.signalId} />}</li>
+        <li>Value error from sampling: {r.error && r.item.signal && r.errorMethod ? errorText({ signal: r.item.signal, method: r.errorMethod, spacingMs: r.spacingMs!.worst, error: r.error }) : <NoError gap={r.errorGap} signal={r.channel.signalId} />}</li>
       </ul>
     </>
   );
