@@ -1,7 +1,6 @@
 import { carriesFrames } from '../src/webview/lib/framing';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { busBounds } from '../src/webview/lib/busBound';
@@ -14,6 +13,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Messages } from '../src/webview/screens/Messages';
+import { fromFiles, toFiles } from './present';
 
 const F = 'ICD-PHY-0303-F1';
 const WITH_LAYOUT = 'ICD-PHY-0301-F1';

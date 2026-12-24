@@ -1,6 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { designOf } from '../src/storage/migrate';
 import { named, stored, settled } from '../src/storage/names';
 import { referenceProblems } from '../src/storage/validate';
@@ -28,6 +27,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { BusType, Project } from '../src/webview/model/types';
 import { setFrame } from './setFrame';
+import { fromFiles, toFiles } from './present';
 
 /** Bus types a project defines itself (#80). */
 

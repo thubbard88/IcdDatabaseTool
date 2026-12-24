@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { candidateOf, exportProblem, pinCsv, release, releaseBlockers } from '../src/webview/lib/baselines';
@@ -11,6 +10,7 @@ import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Baselines } from '../src/webview/screens/Baselines';
 import { releasable } from './releaseFixture';
+import { fromFiles, toFiles } from './present';
 
 const NOW = '2026-05-06T07:08:09Z';
 

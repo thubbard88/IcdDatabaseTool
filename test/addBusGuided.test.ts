@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { referenceProblems } from '../src/storage/validate';
 import {
@@ -17,6 +16,7 @@ import { devicesOn } from '../src/webview/lib/routing';
 import { topology } from '../src/webview/lib/topology';
 import type { DeviceType, Project } from '../src/webview/model/types';
 import { ADC, FCC, hardware, logical } from './addSignalFixture';
+import { fromFiles, toFiles } from './present';
 
 /* Issue #136: a new bus, its settings, and the free ports that are wired to it. */
 

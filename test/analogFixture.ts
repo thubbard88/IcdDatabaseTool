@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fromFiles } from '../src/storage/jsonFiles';
 import { sampleAnalog } from '../src/webview/model/sampleAnalog';
 import { sampleProject } from '../src/webview/model/sample';
 import { designOf } from '../src/storage/migrate';
 import type { AnalogChannel, AnalogReceiverEnd, AnalogSourceEnd, Project, Signal } from '../src/webview/model/types';
 import { named, stored } from '../src/storage/names';
+import { fromFiles } from './present';
 
 /** The worked examples of the analog issue, with every figure stated. */
 export const A = 'ICD-PHY-0308-A1';

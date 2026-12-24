@@ -2,16 +2,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { checked } from '../src/storage/checked';
-import { fromFiles } from '../src/storage/jsonFiles';
 import { layoutOf, type FilePlace } from '../src/storage/layout';
 import { named } from '../src/storage/names';
-import { PostgresRepository, NotSetUpError, setUpTables, tablesReady, type Connection } from '../src/storage/postgresRepository';
+import { NotSetUpError, setUpTables, tablesReady, type Connection } from '../src/storage/postgresRepository';
 import { toParts, toRows, type Content } from '../src/storage/postgresRows';
 import { SCHEMA, setUpScript, STEPS } from '../src/storage/postgresTables';
 import { pendingChanges } from '../src/webview/lib/changes';
 import { formatAnswers } from './formatAnswers';
 import { servers, type Server } from './postgresServer';
+import { checked, fromFiles, postgresRepository } from './present';
 
 /** A database as version 0.0.18 left it, with a project in format 1, and what this version makes of it. */
 const dir = join(__dirname, 'fixtures/format1/worked');
@@ -27,7 +26,7 @@ const raw = (): Content => Object.assign({}, ...(layoutOf(1).places as FilePlace
 describe.each(servers)('a database with tables of form 1, on %s', (_name, start) => {
   let server: Server;
   let c: Connection;
-  const repo = () => checked(new PostgresRepository('p', { connect: () => server.connect(), user: 'me' }));
+  const repo = () => checked(postgresRepository('p', { connect: () => server.connect(), user: 'me' }));
   const rows = async (table: string) => server.sql(`select record, copy, data::text as data, xmin::text as written from ${SCHEMA}.${table} order by record, copy`);
   const ask = (sql: string) => server.sql(sql.replaceAll('from ', `from ${SCHEMA}.`));
 
@@ -80,11 +79,11 @@ describe.each(servers)('a database with tables of form 1, on %s', (_name, start)
     const { project, revision } = (await repo().load())!;
     const pending = pendingChanges(named(project)).length;
     await repo().save({ ...project, signals: project.signals.map((s, i) => (i ? s : { ...s, description: 'edited' })) }, revision);
-    expect(await server.sql(`select format from ${SCHEMA}.projects`)).toEqual([{ format: 2 }]);
+    expect(await server.sql(`select format from ${SCHEMA}.projects`)).toEqual([{ format: 4 }]);
     expect(await rows('history')).toEqual(history);
     expect(await rows('baselines')).toEqual(baselines);
-    // Nobody is named for the new form. A mark goes by the ID now, with the same person and time.
-    const who = (xs: Record<string, unknown>[]) => xs.map((r) => { const { by, at } = JSON.parse(r.data as string); return `${by} ${at}`; }).sort();
+    // Nobody is named for the new form. A mark goes by the ID now, with the same person and time, and that of a message to its definition as well.
+    const who = (xs: Record<string, unknown>[]) => [...new Set(xs.map((r) => { const { by, at } = JSON.parse(r.data as string); return `${by} ${at}`; }))].sort();
     expect(who(await rows('last_changed'))).toEqual(who(marks));
     const back = (await repo().load())!.project;
     expect(pendingChanges(named(back))).toHaveLength(pending + 1);

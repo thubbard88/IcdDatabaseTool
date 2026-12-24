@@ -5,10 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { format2, readFolder, writeFolder } from './folder';
 import { named, stored } from '../src/storage/names';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import { designOf } from '../src/storage/migrate';
 import { ConflictError } from '../src/storage/repository';
 import { candidateOf, release, releaseBlockers } from '../src/webview/lib/baselines';
@@ -18,6 +16,7 @@ import { heads, historyProblems, identityOf, labelOf, mergeProjects } from '../s
 import { changeId, conflictId, diff, revertChanges } from '../src/webview/lib/diff';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Design, Project } from '../src/webview/model/types';
+import { fromFiles, jsonRepository, toFiles } from './present';
 
 const DATE = '2026-01-02T03:04:05Z';
 /** The sample with nothing pending, at r118. */
@@ -63,7 +62,7 @@ describe('two people who both commit, in one folder', () => {
   it('ends the same way through a real folder, whoever saves second', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'icd-two-'));
     try {
-      const [a, b] = [new JsonRepository(dir), new JsonRepository(dir)];
+      const [a, b] = [jsonRepository(dir), jsonRepository(dir)];
       const revision = await a.save(base, 'empty');
       await a.save(theirs, revision);
       const e = await b.save(mine, revision).catch((x) => x);
@@ -248,7 +247,7 @@ describe('two Git branches of a folder in format 2, where commits are in one fil
 
   const git = (...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...a], { cwd: dir, encoding: 'utf8', stdio: 'pipe', env: { PATH: process.env.PATH, HOME: dir, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
   const read = (name: string) => readFileSync(join(dir, name), 'utf8');
-  const repo = () => new JsonRepository(dir);
+  const repo = () => jsonRepository(dir);
   /** Branches `a` and `main` from one start; gives the files Git could not merge. */
   const branches = (base: Project, a: Project, b: Project): string[] => {
     git('init', '-q', '-b', 'main');

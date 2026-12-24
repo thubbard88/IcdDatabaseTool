@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { applyAssignment, emptyRealization, proposeAssignment } from '../src/webview/lib/autoAssign';
@@ -11,6 +10,7 @@ import { remove } from '../src/webview/lib/removeRealization';
 import { idSource, keepRemoved, nextId, usedIds, type NumberedKind } from '../src/webview/lib/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
+import { fromFiles, toFiles } from './present';
 
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
 const reopen = (p: Project) => named(fromFiles(toFiles(p)));

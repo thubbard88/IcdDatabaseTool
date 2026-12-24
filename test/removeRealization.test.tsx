@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { applyAssignment, emptyRealization, proposeAssignment } from '../src/webview/lib/autoAssign';
@@ -19,6 +18,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Messages } from '../src/webview/screens/Messages';
+import { fromFiles, toFiles } from './present';
 
 const AIR = 'ICD-MSG-0142';
 const RATES = 'ICD-MSG-0143';

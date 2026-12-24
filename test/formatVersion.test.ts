@@ -4,8 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { toFiles } from '../src/storage/jsonFiles';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import type { ToWebview } from '../src/storage/messages';
 import { ConflictError, EMPTY } from '../src/storage/repository';
 import { candidateOf, exportProblem, release } from '../src/webview/lib/baselines';
@@ -15,6 +13,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { stored } from '../src/storage/names';
 import { format2, readFolder, writeFolder } from './folder';
+import { jsonRepository, toFiles } from './present';
 
 /** What the stored form promises: nothing it does not know is lost, and a newer form is left alone. */
 
@@ -33,27 +32,28 @@ const change = (name: string, how: (v: Json) => void) => { const v = json(name);
 const everything = () => readFolder(dir);
 const differing = (before: Record<string, string>) => { const now = everything(); return [...new Set([...Object.keys(before), ...Object.keys(now)])].filter((n) => before[n] !== now[n]); };
 const editSignal = (p: Project, description = 'edited'): Project => ({ ...p, signals: p.signals.map((s, i) => (i === 1 ? { ...s, description } : s)) });
-const repo = () => new JsonRepository(dir, { settleMs: 5, lockWaitMs: 100 });
+const repo = () => jsonRepository(dir, { settleMs: 5, lockWaitMs: 100 });
 
 /** A folder as it was before files carried a version. */
 const unmark = () => change('project.json', (v) => { delete v.formatVersion; });
 
 describe('values the extension does not know', () => {
-  const NAMES = ['project.json', 'messages.json', 'connectors.json'];
+  const NAMES = ['project.json', 'messages/ICD-MSG-0142.json', 'connectors.json'];
   const plant = () => {
     for (const name of NAMES) change(name, (v) => { v.futureThing = { keep: name }; });
   };
   const planted = () => NAMES.map((n) => json(n).futureThing);
   const all = NAMES.map((keep) => ({ keep }));
 
-  it('move from a file that format 3 no longer has to project.json', async () => {
+  it('move from a file that this format no longer has to project.json', async () => {
     writeFolder(dir, format2(sampleProject()));
-    for (const name of [...NAMES, 'changes.json']) change(name, (v) => { v.futureThing = { keep: name }; });
+    const OLD = ['project.json', 'connectors.json'];
+    for (const name of [...OLD, 'changes.json', 'messages.json']) change(name, (v) => { v.futureThing = { keep: name }; });
     change('changes.json', (v) => { v.other = 1; });
     const st = (await repo().load())!;
     await repo().save(editSignal(st.project), st.revision);
-    expect(planted()).toEqual(all);
-    expect(json('project.json')).toMatchObject({ other: 1, 'futureThing (changes.json)': { keep: 'changes.json' } });
+    expect(OLD.map((n) => json(n).futureThing.keep)).toEqual(OLD);
+    expect(json('project.json')).toMatchObject({ other: 1, 'futureThing (changes.json)': { keep: 'changes.json' }, 'futureThing (messages.json)': { keep: 'messages.json' } });
   });
 
   it('stay when something else is edited, and their files are not touched', async () => {
@@ -170,7 +170,7 @@ it('leaves a file alone whose only difference is how it is laid out', async () =
 
 describe('the format version', () => {
   it('is written, and a folder from before it loads, is not written on opening, and gets it with the first save, which writes the newer form', async () => {
-    expect(json('project.json').formatVersion).toBe(3);
+    expect(json('project.json').formatVersion).toBe(4);
     writeFolder(dir, format2(sampleProject()));
     unmark();
     const before = everything();
@@ -179,23 +179,23 @@ describe('the format version', () => {
     expect(st.project).toEqual(stored(sampleProject()));
     expect(differing(before)).toEqual([]);
     await r.save(editSignal(st.project), st.revision);
-    expect(differing(before).filter((n) => !n.includes('/')).sort()).toEqual(['changes.json', 'people.json', 'project.json', 'signals.json']);
+    expect(differing(before).filter((n) => !n.includes('/')).sort()).toEqual(['changes.json', 'devices.json', 'messages.json', 'people.json', 'project.json', 'realizations.json', 'routing.json', 'signals.json', 'subsystems.json']);
     expect(existsSync(join(dir, 'changes.json'))).toBe(false);
-    expect(json('project.json').formatVersion).toBe(3);
+    expect(json('project.json').formatVersion).toBe(4);
   });
 
-  const newer = () => change('project.json', (v) => { v.formatVersion = 4; v.newThing = 1; });
+  const newer = () => change('project.json', (v) => { v.formatVersion = 5; v.newThing = 1; });
 
   it('stops a newer folder from being opened, naming both versions', async () => {
     newer();
     const before = everything();
-    await expect(repo().load()).rejects.toThrow(/format 4.*up to 3/);
+    await expect(repo().load()).rejects.toThrow(/format 5.*up to 4/);
     expect(differing(before)).toEqual([]);
   });
 
-  it.each([['"3"'], ['null'], ['1.5'], ['0'], ['-1'], ['[1]']])('that makes no sense, %s, is refused too', async (value) => {
+  it.each([['"4"'], ['null'], ['1.5'], ['0'], ['-1'], ['[1]']])('that makes no sense, %s, is refused too', async (value) => {
     const { revision, project } = (await repo().load())!;
-    writeFileSync(join(dir, 'project.json'), text('project.json').replace('"formatVersion": 3', `"formatVersion": ${value}`));
+    writeFileSync(join(dir, 'project.json'), text('project.json').replace('"formatVersion": 4', `"formatVersion": ${value}`));
     const before = everything();
     await expect(repo().load()).rejects.toThrow(/formatVersion/);
     await expect(repo().save(project, revision)).rejects.toThrow(/formatVersion/);
@@ -207,9 +207,9 @@ describe('the format version', () => {
     const st = (await r.load())!;
     newer();
     const before = everything();
-    for (const base of [st.revision, EMPTY]) await expect(r.save(editSignal(st.project), base)).rejects.toThrow(/format 4/);
+    for (const base of [st.revision, EMPTY]) await expect(r.save(editSignal(st.project), base)).rejects.toThrow(/format 5/);
     // Not even when what is stored is otherwise the same.
-    await expect(r.save(st.project, st.revision)).rejects.toThrow(/format 4/);
+    await expect(r.save(st.project, st.revision)).rejects.toThrow(/format 5/);
     expect(differing(before)).toEqual([]);
   });
 
@@ -218,20 +218,20 @@ describe('the format version', () => {
     newer();
     write('.icd-journal.json', { direction: 'forward', files: { 'signals.json': { before: was, after: '[]' } } });
     const before = everything();
-    await expect(repo().load()).rejects.toThrow(/format 4/);
-    await expect(repo().save(sampleProject(), EMPTY)).rejects.toThrow(/format 4/);
+    await expect(repo().load()).rejects.toThrow(/format 5/);
+    await expect(repo().save(sampleProject(), EMPTY)).rejects.toThrow(/format 5/);
     expect(differing(before)).toEqual([]);
   });
 
   it.each([
-    ['says so', (): Json => ({ format: 4, direction: 'forward', files: { 'signals.json': { before: text('signals.json'), after: '[]' } } })],
-    ['holds a newer project.json', (): Json => ({ direction: 'forward', files: { 'project.json': { before: text('project.json'), after: text('project.json').replace('"formatVersion": 3', '"formatVersion": 4') } } })],
-    ['has files unknown here', (): Json => ({ format: 4, direction: 'forward', files: { 'power.json': { before: null, after: '[]' } } })],
+    ['says so', (): Json => ({ format: 5, direction: 'forward', files: { 'signals.json': { before: text('signals.json'), after: '[]' } } })],
+    ['holds a newer project.json', (): Json => ({ direction: 'forward', files: { 'project.json': { before: text('project.json'), after: text('project.json').replace('"formatVersion": 4', '"formatVersion": 5') } } })],
+    ['has files unknown here', (): Json => ({ format: 5, direction: 'forward', files: { 'power.json': { before: null, after: '[]' } } })],
   ])('stops recovery of an interrupted save by a newer version, when its journal %s', async (_what, journal) => {
     write('.icd-journal.json', journal());
     const before = everything();
-    await expect(repo().load()).rejects.toThrow(/format 4/);
-    await expect(repo().save(editSignal(sampleProject()), EMPTY)).rejects.toThrow(/format 4/);
+    await expect(repo().load()).rejects.toThrow(/format 5/);
+    await expect(repo().save(editSignal(sampleProject()), EMPTY)).rejects.toThrow(/format 5/);
     expect(differing(before)).toEqual([]);
   });
 
@@ -259,13 +259,13 @@ describe('the format version', () => {
     newer();
     const before = everything();
     await h.receive({ type: 'save', session, version: 1, base: revision, project });
-    expect(posts[posts.length - 1]).toMatchObject({ type: 'saveFailed', message: expect.stringMatching(/format 4/) });
+    expect(posts[posts.length - 1]).toMatchObject({ type: 'saveFailed', message: expect.stringMatching(/format 5/) });
     expect(h.unsaved).toBe(true);
     await h.closed();
-    expect(errors[0]).toMatch(/not saved.*format 4/);
+    expect(errors[0]).toMatch(/not saved.*format 5/);
     expect(reopened).toBe(1);
     await h.start({ kind: 'folder', path: dir });
-    expect(posts[posts.length - 1]).toMatchObject({ type: 'error', message: expect.stringMatching(/format 4/) });
+    expect(posts[posts.length - 1]).toMatchObject({ type: 'error', message: expect.stringMatching(/format 5/) });
     expect(differing(before)).toEqual([]);
   });
 });

@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { objectIndex } from '../src/extension/objectIndex';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, settled, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { calledInIds } from '../src/storage/requirementCodes';
@@ -23,6 +22,7 @@ import { largeProject } from './largeProject';
 import oldAnswers from './oldRequirementAnswers.json';
 import { releasable } from './releaseFixture';
 import { edit, random } from './requirementEdits';
+import { fromFiles, toFiles } from './present';
 
 const CAS = 'ICD-SIG-0611';
 /** The sample with nothing left to commit. */

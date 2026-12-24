@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { referenceProblems } from '../src/storage/validate';
@@ -14,6 +13,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Shell } from '../src/webview/App';
 import { navigate } from '../src/webview/lib/router';
+import { fromFiles, toFiles } from './present';
 
 const TYPE = { id: 'LRU-0001', name: 'ADC 3000', manufacturer: 'Acme', partNumber: 'P-1', ports: [{ id: 'CAN-1', protocol: 'CAN' as const }, { id: 'TX-1', protocol: 'ARINC 429' as const }] };
 /** The sample with nothing pending and one LRU type. */

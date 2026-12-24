@@ -144,11 +144,58 @@ const isOptional = (k: string) => (OPTIONAL_KEYS as readonly string[]).includes(
 const design: Check = (v, path, out) =>
   obj(Object.fromEntries(DESIGN_KEYS.filter((k) => !isOptional(k)).map((k) => [k, COLLECTIONS[k]])), Object.fromEntries(OPTIONAL_KEYS.map((k) => [k, COLLECTIONS[k]])))(v, path, out);
 COLLECTIONS.committed = design;
-COLLECTIONS.baselines = list(obj({ label: key, state: oneOf('Released', 'Superseded') }, {
-  format: num, date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation: obj({ errors: num, warnings: num }, { unassessed: num, accepted: num, reopened: num, decisions: list(disposition) }), approvals: obj({ given: list(approval), missing: list(str) }), snapshot: design,
-}));
+const releaseOf = (snapshot: Check) => obj({ label: key, state: oneOf('Released', 'Superseded') }, {
+  format: num, date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation: obj({ errors: num, warnings: num }, { unassessed: num, accepted: num, reopened: num, decisions: list(disposition) }), approvals: obj({ given: list(approval), missing: list(str) }), snapshot,
+});
+/** A release keeps the form it was made in. */
+COLLECTIONS.baselines = list(either((v) => isObj(v) && typeof v.format === 'number' && v.format >= 4, releaseOf((v, path, out) => instanceDesign(v, path, out)), releaseOf(design)));
 
-/** Problems with the shape of one collection. */
+/* ---------- Format 4: shared definitions, and an instance for each LRU that publishes one ---------- */
+
+const head = { id: key, label: str, state: oneOf('working', 'released') };
+const headMore = { released: obj({ by: str, date: str, checksum: str }), basedOn: key, aside: record(any) };
+/** Without anything beside its ID and revisions, as there is no file to keep it in. */
+const revised = (revision: Check): Check => (v, path, out) => {
+  obj({ id: key, revisions: list(revision) })(v, path, out);
+  if (!isObj(v)) return;
+  if (Array.isArray(v.revisions) && !v.revisions.length) fail(out, `${path}.revisions`, 'at least one revision', v.revisions);
+  for (const k of Object.keys(v)) if (k !== 'id' && k !== 'revisions') fail(out, `${path}.${k}`, 'nothing, as this belongs to a revision', v[k]);
+};
+const ends = (required: Record<string, Check>, optional: Record<string, Check> = {}) => obj({ id: key, required: bool, ports: list(str), ...required }, optional);
+const frameValues = { label: str, address: str, payloadBytes: num, rateHz: num, signalIds: list(str), layout, priority: num, jitterMs: num, code: obj({}, { name: str, bytes: num, icdId: str }) };
+const RECORD_COLLECTIONS: Record<string, Check> = {
+  definitions: list(revised(obj({ ...head, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str }, { url: str })),
+    encodings: list(obj({ id: key, frames: list(both(frame, obj({ id: key }))) }, { name: str })) }, { ...headMore, description: str, status: str }))),
+  interfaces: list(revised(obj({ ...head, name: str, typeIds: list(str), outputs: list(ends({ definition: key, encodings: list(str), configurable: list(oneOf('address', 'rate', 'layout')) })), inputs: list(ends({ name: str, accepts: list(str) })) },
+    { ...headMore, description: str }))),
+  messages: list(obj({ id: key, definition: key }, { publisher: key, output: key, code: str, publishersToSettle: list(key) })),
+  subscriptions: list(obj({ id: key, messageId: key, device: key }, { input: key, bindings: list(obj({ realizationId: key, port: key })) })),
+  devices: both(COLLECTIONS.devices, list(obj({ ports: list(obj({ id: key }, { aside: record(any) })) }, { interfaceRevision: key, redundancy: obj({ group: str, channel: str }), aside: record(any) }))),
+  // A frame has every value itself only where it is not one of a shared definition.
+  realizations: list(obj({ id: key, messageId: str, bus: str, title: str, frames: list(either((v) => isObj(v) && v.of !== undefined, obj({ id: key, of: key }, frameValues), both(frame, obj({ id: key })))) },
+    { port: key, encodingId: key, aside: record(any), example: bool, rateNote: str, note: str, unassignedLayout: layout, channels: list(analogChannel) })),
+  mappings: both(COLLECTIONS.mappings, list(obj({}, { subscriptionId: key, aside: record(any) }))),
+  unplaced: list(obj({ messageId: str }, { device: str, role: str })),
+};
+/** The parts of a design in format 4 that hold its shared definitions and what is made of them. */
+export const RECORD_KEYS = ['definitions', 'interfaces', 'devices', 'messages', 'realizations', 'subscriptions', 'unplaced'] as const;
+/** The parts of a design in format 4. */
+export const INSTANCE_KEYS: string[] = [...DESIGN_KEYS.filter((k) => k !== 'roles'), 'definitions', 'interfaces', 'subscriptions', 'unplaced'];
+const instanceDesign: Check = (v, path, out) => {
+  const optional = (k: string) => isOptional(k) || k === 'unplaced';
+  const of = (keep: (k: string) => boolean) => Object.fromEntries(INSTANCE_KEYS.filter(keep).map((k) => [k, RECORD_COLLECTIONS[k] ?? COLLECTIONS[k]]));
+  obj(of((k) => !optional(k)), of(optional))(v, path, out);
+};
+RECORD_COLLECTIONS.committed = instanceDesign;
+
+/** Problems with the shape of one collection of a project in format 4. */
+export function instanceShapeProblems(collection: string, value: unknown): ShapeProblem[] {
+  const out: ShapeProblem[] = [];
+  (RECORD_COLLECTIONS[collection] ?? COLLECTIONS[collection])?.(value, '', out);
+  return out;
+}
+
+/** Problems with the shape of one collection, up to format 3. */
 export function shapeProblems(collection: string, value: unknown): ShapeProblem[] {
   const out: ShapeProblem[] = [];
   COLLECTIONS[collection]?.(value, '', out);

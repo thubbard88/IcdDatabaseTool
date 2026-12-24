@@ -1,4 +1,4 @@
-import { fromFiles, type FileSet } from '../src/storage/jsonFiles';
+import { type FileSet } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { approvalStates } from '../src/webview/lib/approvals';
 import { baselineDesign, exportProblem, pinCsv } from '../src/webview/lib/baselines';
@@ -25,6 +25,7 @@ import { timingPaths } from '../src/webview/lib/timing';
 import { topology } from '../src/webview/lib/topology';
 import type { Project } from '../src/webview/model/types';
 import { inputFor } from './reportFixture';
+import { fromFiles } from './present';
 
 /**
  * What the program says about a folder in format 1, where devices and buses were referred to by name.
@@ -53,6 +54,10 @@ const asThen = (v: unknown): unknown => {
   const { code: _code, name, ...rest } = v as { id?: string; code?: string; name?: string };
   return /^ICD-DEV-\d+$/.test(rest.id ?? '') ? { ...rest, id: name } : /^ICD-BUS-/.test(rest.id ?? '') ? bare({ uid: '', ...v }) : v;
 };
+
+/** Answers with the keys sorted in each text that shows a whole record: their order is no answer, and form 4 does not keep it. */
+export const sameOrder = (answers: unknown): unknown => JSON.parse(JSON.stringify(answers), (_k, v: unknown) => (typeof v === 'string' && v.startsWith('{\n') ? JSON.stringify(sortedKeys(JSON.parse(v)), null, 1) : v));
+const sortedKeys = (v: unknown): unknown => (Array.isArray(v) ? v.map(sortedKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sortedKeys(x)])) : v);
 
 /** What the Changes screen shows of an item. IDs of the records themselves are left out: that they became permanent is the change. */
 const shown = (items: ChangedItem[]) => items.map((i) => [i.collection, i.name, i.kind, i.changes.map((c) => [showValue(asThen(shownOf(c).before)), showValue(asThen(shownOf(c).after))])]);

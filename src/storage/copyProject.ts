@@ -2,15 +2,15 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Project } from '../model/types';
 import { ConflictError, EMPTY, type ProjectRepository } from './repository';
 
-export interface Copied {
-  project: Project;
+export interface Copied<P = Project> {
+  project: P;
   /** Values this version does not know, which were taken along. */
   unknown: string[];
 }
 
 const TAKEN = 'There is a project already, and it was left alone. Choose a place that holds none.';
 /** Without differences that mean nothing: undefined for a value that is absent, and an empty list of who changed what for none. */
-const plain = ({ lastChanged, ...project }: Project, unknown: object = {}): unknown =>
+const plain = ({ lastChanged, ...project }: Pick<Project, 'lastChanged'>, unknown: object = {}): unknown =>
   JSON.parse(JSON.stringify([{ ...project, lastChanged: lastChanged ?? {} }, unknown]));
 
 /**
@@ -18,7 +18,7 @@ const plain = ({ lastChanged, ...project }: Project, unknown: object = {}): unkn
  * and baselines included, whatever backends keep them. Never writes over a
  * project. Reads the copy back and compares it before calling it done.
  */
-export async function copyProject(from: ProjectRepository, to: ProjectRepository): Promise<Copied> {
+export async function copyProject<P extends Pick<Project, 'lastChanged'>>(from: ProjectRepository<P>, to: ProjectRepository<P>): Promise<Copied<P>> {
   const stored = await from.load();
   if (!stored) throw new Error('Nothing is stored yet, so there is nothing to copy. Save the project first.');
   if (await to.load()) throw new Error(TAKEN);

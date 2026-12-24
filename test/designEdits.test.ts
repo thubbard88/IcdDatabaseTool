@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import {
   addDefinition, connect, editDefinition, editEncoding, editTransmission, forReading, publish, removeMessage, replaceTransmission, setFrame, stopTransmitting, subscribe, transmit, unsubscribe, unsubscribeAll,
@@ -8,6 +7,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import type { Message, Project, Realization } from '../src/webview/model/types';
 import { answer, EDITS, made, start } from './editAnswers';
 import before from './editAnswers.json';
+import { fromFiles, toFiles } from './present';
 
 /* Step 3 of docs/design/redundancy.md: one set of functions changes messages, roles and what a message is sent on. */
 
