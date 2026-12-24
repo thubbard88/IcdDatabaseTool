@@ -78,9 +78,9 @@ function CompareStep({ base, draft, edit, problems }: StepProps) {
       <PreviewCounts rows={plan.rows} />
       <ComeReleased released={plan.released} />
       <PreviewConflicts conflicts={plan.conflicts} kinds={CONFLICTS} problems={problems} onAnswer={(keys, value) => edit((d) => ({ ...d, answers: { ...d.answers, ...Object.fromEntries(keys.map((k) => [k, value])) } }))} />
+      <PreviewNotes notes={plan.notes} none={NONE_LEFT} />
       <PreviewRows title="Rows of the file" rows={plan.rows} without={draft.without} onTake={(key, on) => edit((d) => ({ ...d, without: on ? d.without.filter((k) => k !== key) : [...d.without, key] }))} />
       <PreviewKept kept={plan.kept} />
-      <PreviewNotes notes={plan.notes} none={NONE_LEFT} />
     </div>
   );
 }

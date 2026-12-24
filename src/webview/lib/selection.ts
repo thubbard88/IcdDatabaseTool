@@ -1,3 +1,4 @@
+import { FILES } from './files';
 import type { ScreenId } from './checks';
 import { screenLabel } from './dispositions';
 import { frameName } from './frames';
@@ -83,6 +84,7 @@ export function crumbsOf(p: Project, r: Route): Crumb[] {
   const orGone = (name: string | undefined, id: string) => name ?? `${id}, not in the project`;
   const guide = guideAt(r);
   if (guide) out.push({ label: guide.rules.doing });
+  else if (r.param === FILES) out.push({ label: 'Import and export' });
   else if (r.param !== undefined) {
     const [head, signal] = r.param.split('~');
     out.push({ label: record(head) ?? head });

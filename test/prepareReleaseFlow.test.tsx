@@ -96,7 +96,7 @@ describe('a release, step by step', () => {
     expect(now.saved.baselines[0]).toMatchObject({ label: '2.4', revision: 'r118' });
     expect(now.dirty).toBe(false);
     press('Close');
-    expect(title()).toBe('Baselines and export');
+    expect(title()).toBe('Baselines');
   });
 
   it('makes MATLAB files for Simulink when that is asked for', async () => {
@@ -174,7 +174,7 @@ describe('a release, step by step', () => {
     press('Go to step 3');
     expect(screen.getAllByText('Missing, blocks the release').length).toBeGreaterThan(0);
     fireEvent.click(within(screen.getByRole('main')).getAllByRole('link', { name: /Approvals on Baselines/ })[0]);
-    expect(title()).toBe('Baselines and export');
+    expect(title()).toBe('Baselines');
     act(() => now.update((p) => p.approvals.reduce((q, role) => approve(q, candidateOf(q), role, 'someone', NOW).project, p)));
     press('Back to the draft');
     expect(title()).toBe('Check the approvals');
@@ -250,7 +250,7 @@ describe('a release, step by step', () => {
     press('Cancel draft');
     press('Discard the draft');
     expect([now.project === p, now.edits, releaseGuide.current()]).toEqual([true, 0, undefined]);
-    expect(title()).toBe('Baselines and export');
+    expect(title()).toBe('Baselines');
   });
 
   it('opens by its address, as from the Command Palette', async () => {

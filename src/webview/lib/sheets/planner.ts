@@ -34,6 +34,7 @@ export interface Table<T> {
 }
 
 export const UNREAD = 'Cells that could not be read';
+export const KEPT = 'Cells that an import does not change';
 const NOUN: Record<Ref, string> = { subsystem: 'subsystem', signal: 'signal', message: 'message', type: 'LRU type', bus: 'bus', lru: 'LRU', transmission: 'transmission', frame: 'frame', channel: 'analog channel',
   definition: 'message definition', revision: 'revision of a message definition', encoding: 'encoding', sharedFrame: 'frame of a message definition', interface: 'interface', interfaceRevision: 'revision of an interface', output: 'interface output', input: 'interface input',
 };
@@ -52,6 +53,7 @@ export class Planner {
   readonly rows: PreviewRow[] = [];
   readonly conflicts: PreviewConflict[] = [];
   readonly notes: PreviewNote[] = [];
+  private readonly refused = new Map<string, Set<string>>();
   /** New revisions that come in as released, and by whom the file says. */
   readonly released: { name: string; by: string }[] = [];
   readonly kept: string[] = [];
@@ -106,8 +108,21 @@ export class Planner {
       return [];
     });
   }
-  unread(r: FileRow, c: Column, text: string, why: string, then: string) {
-    this.notes.push({ what: UNREAD, place: `${r.place}, ${c.heading}`, text: `“${text.length > 60 ? `${text.slice(0, 59)}…` : text}”: ${why}. ${then}` });
+  unread(r: FileRow, c: Column, text: string, why: string, then: string) { this.refuse(r, c, UNREAD, `“${text.length > 60 ? `${text.slice(0, 59)}…` : text}”: ${why}. ${then}`); }
+  /** A cell that says something, and the project does not take it. Told among the notes and on its row. */
+  refuse(r: FileRow, c: Column, what: string, text: string) {
+    this.notes.push({ what, place: `${r.place}, ${c.heading}`, text });
+    const so = this.refused.get(r.key);
+    const line = `${c.heading}: ${text}`;
+    if (!so) this.refused.set(r.key, new Set([line])); else so.add(line);
+  }
+  /** The rows, each with its cells that are not taken. */
+  told(): PreviewRow[] {
+    if (!this.refused.size) return this.rows;
+    return this.rows.map((r) => {
+      const cells = this.refused.get(r.key);
+      return !cells || r.state === 'out' ? r : { ...r, refused: cells.size, details: [...[...cells].map((text) => ({ text })), ...r.details] };
+    });
   }
 
   // ------------------------------------------------------------------ rows
@@ -341,7 +356,7 @@ export class Planner {
         value = Array.isArray(value) ? is : is[0];
       }
       if (equal(before, value)) continue;
-      if (was && c.once) { r.details.push({ text: `${c.heading} of a ${sheetOf(r.sheet).row} that exists is not changed by an import. It stays ${short(readable(c, before))}.` }); continue; }
+      if (was && c.once) { this.refuse(r, c, KEPT, `An import does not change it. It stays ${short(readable(c, before))}.`); continue; }
       if (was) { r.details.push({ text: `${c.heading}: ${short(readable(c, before))} → ${short(readable(c, value))}` }); changed = true; }
       next = put(next, c.path, value);
     }

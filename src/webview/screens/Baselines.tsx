@@ -3,15 +3,16 @@ import type { ScreenProps } from '../App';
 import { ApprovalsPanel } from '../components/ApprovalsPanel';
 import { ComparedItems } from '../components/ComparedItems';
 import { ImportSheets } from '../components/sheets/ImportSheets';
-import { SheetPanel } from '../components/sheets/SheetPanel';
 import { PrepareRelease } from '../components/prepareRelease/PrepareRelease';
 import { NameField, useYourName } from '../components/YourName';
+import { Files } from '../components/files/Files';
 import { Hint } from '../components/Hint';
 import { useArrival } from '../components/useArrival';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
+import { FILES } from '../lib/files';
 import { HINTS } from '../lib/hints';
 import { approvalsAt, NOT_VERIFIED } from '../lib/approvals';
-import { baselineDesign, candidateOf, canWithdraw, exportProblem, labelProblem, pinCsv, pinFileName, release, releaseBlockers, withdrawRelease, type Candidate } from '../lib/baselines';
+import { baselineDesign, candidateOf, canWithdraw, labelProblem, release, releaseBlockers, withdrawRelease, type Candidate } from '../lib/baselines';
 import { compareDesigns, pendingCount } from '../lib/changes';
 import { checksOf } from '../lib/shared';
 import { signedBy, sortFindings, tally } from '../lib/dispositions';
@@ -20,17 +21,11 @@ import { beginRelease, PREPARE_RELEASE } from '../lib/prepareReleaseSession';
 import { blocksRelease } from '../lib/releaseRule';
 import { Go } from '../lib/router';
 import { list, plural } from '../lib/routing';
-import { saveFile } from '../lib/saveFile';
 import { IMPORT_SHEETS } from '../lib/sheets/session';
 import { useProject } from '../model/store';
 
-/** Exports the design calls for that do not exist yet. */
-const NOT_YET = [
-  { title: 'ICD document', detail: 'PDF or Word' },
-  { title: 'ARINC 429 labels', detail: 'CSV' },
-];
-
 export function Baselines(props: ScreenProps) {
+  if (props.param === FILES) return <Files />;
   if (props.param === IMPORT_SHEETS) return <ImportSheets target={props.target} />;
   return props.param === PREPARE_RELEASE ? <PrepareRelease target={props.target} /> : <BaselinesScreen {...props} />;
 }
@@ -49,7 +44,6 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   const you = useYourName();
   const [problem, setProblem] = useState('');
   const [notice, setNotice] = useState('');
-  const [exportLabel, setExportLabel] = useState(project.baselines[0]?.label ?? '');
 
   const open = () => {
     setCandidate(candidateOf(project));
@@ -64,7 +58,6 @@ function BaselinesScreen({ param, target }: ScreenProps) {
     update(() => result.project);
     you.remember();
     setCandidate(undefined);
-    setExportLabel(label.trim());
     setNotice(`Released ${label.trim()} from ${candidate!.revision}. Save to store it.`);
   };
 
@@ -73,12 +66,11 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   const lost = param !== undefined && !project.baselines.some((b) => b.label === param);
   const before = baselineDesign(project, against);
   const compared = useMemo(() => before && compareDesigns(before, project), [before, project]);
-  const chosen = project.baselines.find((b) => b.label === exportLabel) ?? project.baselines[0];
-  const cannotExport = useMemo(() => exportProblem(chosen), [chosen]);
 
   return (
     <Page>
-      <PageHead title="Baselines and export" lede="A baseline is a frozen copy of the whole committed ICD. The files for other teams come from one, so everybody builds from the same revision. A spreadsheet can also hold the working copy.">
+      <PageHead title="Baselines" lede="A baseline is a frozen copy of the whole committed ICD. The files for other teams come from one, so everybody builds from the same revision.">
+        <Go to="baselines" param={FILES} className="btn">Import and export</Go>
         <button type="button" className="btn primary" onClick={() => beginRelease(project, { opening, folder: source.folder }, { screen: 'baselines' })}>Prepare a release</button>
         <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>
       </PageHead>
@@ -188,39 +180,6 @@ function BaselinesScreen({ param, target }: ScreenProps) {
               </dl>
             </Panel>
 
-            <Panel title="Export from a baseline">
-              {project.baselines.length > 0 && (
-                <label className="field" style={{ marginBottom: 12 }}>
-                  <span>Baseline</span>
-                  <select value={chosen?.label} onChange={(e) => setExportLabel(e.target.value)}>
-                    {project.baselines.map((b) => <option key={b.label} value={b.label}>{b.label}</option>)}
-                  </select>
-                </label>
-              )}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-                  <div>
-                    <div style={{ fontWeight: 500 }}>Pin lists</div>
-                    <div className="muted">CSV, every connector, for the harness team</div>
-                    {cannotExport && <div className="warn" id="export-reason">{cannotExport}</div>}
-                  </div>
-                  <button type="button" className="btn" style={{ flex: 'none' }} disabled={!!cannotExport} aria-describedby={cannotExport ? 'export-reason' : undefined} aria-label="Export Pin lists"
-                    onClick={() => saveFile(pinFileName(chosen!.label), pinCsv(chosen!))}>Export</button>
-                </div>
-                <p className="muted">Prepare a release writes all files of a new baseline to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready.</p>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-                  <div><div style={{ fontWeight: 500 }}>CAN database</div><div className="muted">DBC, for one CAN bus at a time</div></div>
-                  <Go to="buses">Export on Buses</Go>
-                </div>
-                {NOT_YET.map((e) => (
-                  <div key={e.title} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-                    <div><div style={{ fontWeight: 500 }}>{e.title}</div><div className="muted">{e.detail}</div></div>
-                    <span className="muted" style={{ flex: 'none' }}>Not available yet</span>
-                  </div>
-                ))}
-              </div>
-            </Panel>
-            <SheetPanel />
           </>
         }
       />

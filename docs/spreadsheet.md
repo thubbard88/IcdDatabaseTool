@@ -2,7 +2,7 @@
 
 An ICD can leave the workbench as an Excel workbook or as CSV files, be changed in a spreadsheet program, and come back. A workbook that never came from here can be read too, with its own sheets and headings.
 
-**Baselines and export** has the panel **Spreadsheet** with the exports and **Import spreadsheet**. The import is also in the Command Palette, and on the first screen of an empty project.
+**Import and export**, a button on Baselines, Signals, Messages, Devices and Buses, opens the page with **Import spreadsheet** and the exports. The import is also in the Command Palette, and on the first screen of an empty project.
 
 Two rules hold throughout:
 
@@ -33,7 +33,7 @@ A sheet or a column can be missing, and the order of both does not matter.
 | The column is not there | Nothing. The project keeps its value |
 | The cell is empty | Nothing. The project keeps its value, and the row says so |
 | `(none)` | The value is taken away |
-| Anything else | It becomes the value, or it is listed as unreadable and the value stays |
+| Anything else | It becomes the value. If it cannot be read, the value stays, and the row says **Not taken** |
 
 A new record without a value marked *needed* below is left out.
 

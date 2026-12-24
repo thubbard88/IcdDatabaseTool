@@ -13,6 +13,8 @@ export interface PreviewRow {
   state: RowState;
   /** What happens, one point each. `place` where that is not the place of the row. */
   details: { text: string; place?: string }[];
+  /** How many of its cells the project does not take, such as one that cannot be read. */
+  refused?: number;
 }
 
 /** Something that only a person can decide. */

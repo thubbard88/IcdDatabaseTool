@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { FindName } from '../components/FindName';
 import { Hint } from '../components/Hint';
+import { useArrival } from '../components/useArrival';
 import { Columns, Id, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { coverage, deviceMessages } from '../lib/coverage';
 import { applyCsv, mappingsToCsv } from '../lib/softwareCsv';
@@ -26,6 +27,7 @@ const css = `
 `;
 
 export function Software({ param, target }: ScreenProps) {
+  const files = useArrival<HTMLDivElement>(target, target?.show === 'files');
   const { project, update } = useProject();
   // The address is a device, or "device~signal" to arrive at one signal's row. `target` names the message where the LRU has the signal from several sources.
   const [paramDevice, focusSignal] = (param ?? '').split('~');
@@ -202,6 +204,7 @@ export function Software({ param, target }: ScreenProps) {
                 ))}
               </div>
             </Panel>
+            <div ref={files} tabIndex={-1}>
             <Panel title="Bulk edit">
               <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>
                 Mappings can be filled in from a spreadsheet or a script through the API, keyed by signal ID.
@@ -223,6 +226,7 @@ export function Software({ param, target }: ScreenProps) {
                 />
               </div>
             </Panel>
+            </div>
           </>
         }
       />

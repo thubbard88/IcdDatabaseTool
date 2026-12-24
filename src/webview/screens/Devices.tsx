@@ -17,6 +17,7 @@ import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { OneTypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
 import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
 import { ReplaceLru } from '../components/replaceLru/ReplaceLru';
+import { FILES } from '../lib/files';
 import { ADD_LRU, beginLru } from '../lib/addLruSession';
 import { beginCombine, COMBINE_LRUS } from '../lib/combineSession';
 import { INSTALL_LRU } from '../lib/installLruSession';
@@ -53,7 +54,8 @@ export function Devices({ param, target }: ScreenProps) {
   const typesOpen = showTypes || !!target?.type || target?.show === 'types';
   // Open from the start where there are any, as they are half of the page then.
   const [showInterfaces, setShowInterfaces] = useState<boolean>();
-  const interfacesOpen = !!target?.interface || (showInterfaces ?? instances.design.interfaces.length > 0);
+  const interfacesOpen = !!target?.interface || target?.show === 'interfaces' || (showInterfaces ?? instances.design.interfaces.length > 0);
+  const interfaces = useArrival<HTMLDivElement>(target, target?.show === 'interfaces');
   const [last, setLast] = useState<Done>();
   const [lastParam, setLastParam] = useState(param);
   // A finding about one port names it as "FCC-A CAN-1".
@@ -84,7 +86,8 @@ export function Devices({ param, target }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Device catalogue" lede="Every LRU, with the buses it is on, what it sends and receives, and what is still open. Select a row to see its properties beside the list, or open a device by its name to edit its ports, identity, sampling and power.">
-        <button type="button" className="btn" aria-expanded={interfacesOpen} title="What LRUs of one kind send and need, defined once" onClick={() => { setShowInterfaces(!interfacesOpen); if (target?.interface) navigate('devices'); }}>Interfaces</button>
+        <Go to="baselines" param={FILES} className="btn">Import and export</Go>
+        <button type="button" className="btn" aria-expanded={interfacesOpen} title="What LRUs of one kind send and need, defined once" onClick={() => { setShowInterfaces(!interfacesOpen); if (target?.interface || target?.show === 'interfaces') navigate('devices'); }}>Interfaces</button>
         <button type="button" className="btn" aria-expanded={typesOpen} title="Hardware, defined once and installed as often as needed" onClick={() => { setShowTypes(!typesOpen); if (target?.type || target?.show === 'types') navigate('devices'); }}>LRU types</button>
         <button type="button" className="btn" aria-expanded={adding} title="Only its name, title and LRU type" onClick={() => { setLast(undefined); setAdding(!adding); }}>New device</button>
         <button type="button" className="btn" title="Make LRUs that were entered one by one installations of one interface" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices' })}>Combine LRUs</button>
@@ -92,7 +95,7 @@ export function Devices({ param, target }: ScreenProps) {
       </PageHead>
       {said}
       {adding && <NewDevice onCancel={() => setAdding(false)} onCreated={(id) => { setLast({ id, made: true }); navigate('devices', id); }} />}
-      {interfacesOpen && <Interfaces view={instances} selected={target?.interface} revision={target?.revision} onSelect={(id, revision) => { setShowInterfaces(true); select(id === undefined ? undefined : { interface: id, revision }); }} />}
+      {interfacesOpen && <div ref={interfaces} tabIndex={-1}><Interfaces view={instances} selected={target?.interface} revision={target?.revision} onSelect={(id, revision) => { setShowInterfaces(true); select(id === undefined ? undefined : { interface: id, revision }); }} /></div>}
       <DeviceCatalogue key={target?.type} view={view} onView={setView} showTypes={typesOpen} typeId={target?.type} arrived={target?.show === 'types' ? target : undefined} selected={target?.device} />
     </Page>
   );

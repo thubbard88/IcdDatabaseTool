@@ -3,6 +3,7 @@ import {
   NEW_SUBSYSTEM, addMessage, addSubsystem, addToMessage, addable, deleteMessage, deleteSubsystem, editMessage, messageForm, messageProblems, messageReferences, soleSender,
   renameSubsystem, subsystemProblem, subsystemUses, takeOut, type MessageForm,
 } from '../../lib/editMessage';
+import { FILES } from '../../lib/files';
 import { beginMessage } from '../../lib/addMessageSession';
 import { Go, navigate } from '../../lib/router';
 import { list, plural, signalById } from '../../lib/routing';
@@ -53,7 +54,7 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
   return (
     <div className="edit-bar">
       <div className="edit-bar-head">
-        <div className="row"><button type="button" className="btn primary" title="Its signals, its route and its frames, step by step" onClick={() => beginMessage(p, { opening, folder: source.folder }, { screen: 'messages', ...(m ? { param: m.id } : {}) })}>Add message step by step</button>{button('new', 'New message')}{button('subsystems', 'Subsystems')}</div>
+        <div className="row"><button type="button" className="btn primary" title="Its signals, its route and its frames, step by step" onClick={() => beginMessage(p, { opening, folder: source.folder }, { screen: 'messages', ...(m ? { param: m.id } : {}) })}>Add message step by step</button>{button('new', 'New message')}{button('subsystems', 'Subsystems')}<Go to="baselines" param={FILES} className="btn">Import and export</Go></div>
         {m && <div className="row" role="group" aria-label={`Change ${called}`}>{button('edit', 'Edit message', shared && forAll(shared))}{button('signals', 'Change signals', shared && forAll(shared))}{button('delete', 'Delete message', shared && ` of ${publishedBy(p, m) || m.id}`)}</div>}
       </div>
       {shared?.released && <p className="muted">{shared.name} is released. A change to it goes into a new revision.</p>}

@@ -44,6 +44,15 @@ describe('the frame of the example', () => {
     expect(got.rows.find((r) => r.id === '0x18F')).toMatchObject({ state: 'out', details: [{ text: expect.stringMatching(/not recorded/) }] });
     expect(got.project).toBe(q);
   });
+  it('asks nothing about a message that is left out whatever the answer', () => {
+    const q = sampleProject();
+    const other = text.replace('AirData_Status: 8 ADC_1', 'AirData_Status: 8 FCC_A');
+    // With every field in the file, the sender is a question.
+    expect(plan(p, other).conflicts.map((c) => c.kind)).toEqual(['publisher']);
+    const got = plan(q, other.replace(/ SG_ mach.*\n/, '').replace(/.*\bmach\b.*\n/g, ''));
+    expect(got.rows.find((r) => r.id === '0x18F')!.state).toBe('out');
+    expect(got.conflicts).toEqual([]);
+  });
   it('moves one field and leaves names, colours, details and requirements of the others alone', () => {
     const line = text.split('\n').find((l) => l.includes(' SG_ mach'))!;
     expect(line).toBeTruthy();

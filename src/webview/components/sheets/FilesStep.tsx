@@ -6,7 +6,7 @@ import { infoOf } from '../../lib/sheets/mapping';
 import { plural } from '../../lib/routing';
 import { controlId, problemOf } from '../guided/fields';
 import { Panel } from '../ui';
-import { SaveTemplate } from './SheetPanel';
+import { SaveTemplate } from './SheetExport';
 import type { StepProps } from './ImportSheets';
 
 export function FilesStep({ draft, edit, problems }: StepProps) {
