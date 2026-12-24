@@ -294,7 +294,8 @@ try {
   await until('100 Hz on disk', () => rate() === 100);
   await has('No unsaved changes');
   done('Save writes the data folder');
-  const mark = JSON.parse(fs.readFileSync(file, 'utf8')).changed;
+  // Marked on the transmission while the session still works in the form before format 4. Then it is on the definition.
+  const mark = JSON.parse(fs.readFileSync(path.join(ws, 'icd/messages/ICD-MSG-0142.json'), 'utf8')).realizations.find((r) => r.realization.id === 'ICD-PHY-0301').changed;
   if (mark?.by !== 'Smoke Test') throw new Error('Save did not record who made the change');
   done('Save records the name from the setting');
   await click('button', 'Back to review');
