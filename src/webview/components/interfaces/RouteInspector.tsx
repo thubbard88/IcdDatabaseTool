@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { timedPaths, type AnalogDelay } from '../../lib/analogDelay';
 import { isAnalogDelay } from '../../lib/delayView';
 import { worstFirst, type ReceiverDelay } from '../../lib/endToEndDelay';
+import { calledIn, membersOf } from '../../lib/instances/families';
 import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Connection, type RoutePath } from '../../lib/interfaces';
 import { portLabel, rateText, type Endpoint } from '../../lib/ports';
 import type { Inspected } from '../../lib/routeTarget';
@@ -10,6 +11,7 @@ import { receiversOf } from '../../lib/connections';
 import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, roleOf, subscribersOf } from '../../lib/routing';
 import { analogOf, pathsOf, untimedOf } from '../../lib/shared';
 import { delayText, marginText } from '../../lib/timing';
+import { useInstances } from '../../model/instances';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { channelTarget } from '../analog/AnalogDelayDetail';
@@ -45,12 +47,13 @@ export function RouteInspector({ at, notes, editable, locked, onSelect }: {
   onSelect: (at: Inspected) => void;
 }) {
   const { project } = useProject();
+  const members = membersOf(useInstances().design);
   const message = messageById(project, at.messageId);
   if (!message) return null;
   const role = at.device ? roleOf(project, message.id, at.device) : '';
   return (
     <section aria-labelledby="route-inspector">
-      <h2 id="route-inspector" tabIndex={-1} style={{ marginBottom: 8 }}>{message.name}{at.device ? ` at ${at.device}` : ''}</h2>
+      <h2 id="route-inspector" tabIndex={-1} style={{ marginBottom: 8 }}>{calledIn(members, message)}{at.device ? ` at ${at.device}` : ''}</h2>
       {notes.map((n) => <p key={n} className="callout warn" style={{ marginBottom: 8 }}>{n}</p>)}
       <p className="row" style={{ ...small, marginBottom: 10 }}>
         <Go to="messages" param={message.id}>Open the message</Go>
@@ -80,6 +83,11 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
   return (
     <>
       <KeyValue rows={[['Publisher', pubs.length ? list(pubs) : 'None chosen'], ...(at.device && pubs.includes(at.device) ? [['Sent on', list(carrierBuses(project, m.id, at.device)) || 'No bus'] as [string, string]] : [])]} />
+      {pubs.length > 1 && (
+        <p className="warn" style={{ ...small, marginTop: 8 }}>
+          It needs exactly one publisher. Set the others to None on Routing, under Edit: {pubs.map((d, i) => <Fragment key={d}>{i > 0 && ', '}<Go to="routing" target={{ message: m.id, device: d }}>{d}</Go></Fragment>)}.
+        </p>
+      )}
       <Part title="Realizations">
         {real.length ? <Lines items={real.map((r) => {
           const to = receiversOf(project, r);
@@ -196,7 +204,7 @@ function Subscription({ messageId, receiver, editable, locked }: { messageId: st
   );
 }
 
-function ConnectionPreview({ connection: c, editable, locked, apply, onDone }: { connection: Connection; editable: boolean; locked: string; apply: (assign: boolean) => void; onDone: () => void }) {
+function ConnectionPreview({ connection: c, editable, locked, apply, onDone }: { connection: Connection; editable: boolean; locked: string; apply: (assign: boolean) => boolean; onDone: () => void }) {
   const { project } = useProject();
   const [assign, setAssign] = useState(true);
   const preview = useMemo(() => previewConnection(project, c, assign), [project, c, assign]);
@@ -219,7 +227,7 @@ function ConnectionPreview({ connection: c, editable, locked, apply, onDone }: {
       {preview.assignment?.warnings.map((w) => <p key={w} className="warn">{w}</p>)}
       <div style={{ marginTop: 6 }}><RouteChanges changes={preview.changes} /></div>
       <div className="row" style={{ marginTop: 8 }}>
-        <button type="button" className="btn primary" disabled={nothing || !editable} title={editable ? undefined : locked} onClick={() => { apply(assign); onDone(); }}>Apply</button>
+        <button type="button" className="btn primary" disabled={nothing || !editable} title={editable ? undefined : locked} onClick={() => { if (apply(assign)) onDone(); }}>Apply</button>
         <button type="button" className="btn" onClick={onDone}>Cancel</button>
         {!editable && <span className="muted">{locked}</span>}
       </div>
