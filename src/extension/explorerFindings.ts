@@ -1,11 +1,12 @@
 import { runChecks, type Finding } from '../webview/lib/checks';
 import { sortFindings } from '../webview/lib/dispositions';
 import { messageById, signalById } from '../webview/lib/routing';
+import { recordsOf as sharedRecords } from '../webview/lib/sharedRecords';
 import type { Project } from '../webview/model/types';
 
 /** The open errors and warnings of the checks, by the record they are about, for the badges in the side bar. */
 
-export type Kind = 'device' | 'bus' | 'message' | 'signal';
+export type Kind = 'device' | 'bus' | 'message' | 'signal' | 'definition' | 'interface';
 /** A record by its permanent ID: a device by its `uid`, a bus by its `id`. */
 export interface Ref { kind: Kind; id: string }
 export const keyOf = (r: Ref) => `${r.kind}:${r.id}`;
@@ -31,10 +32,13 @@ export function recordsOf(p: Project, f: Finding): Ref[] {
   const bus = (name: string | undefined) => { const b = p.buses.find((x) => x.name === name); if (b) add('bus', b.id); };
   const message = (id: string | undefined) => { if (id && messageById(p, id)) add('message', id); };
   const signal = (id: string | undefined) => { if (id && signalById(p, id)) add('signal', id); };
+  const shared = sharedRecords(p);
   for (const name of f.devices) device(name);
   for (const t of f.targets) {
     const r = p.realizations.find((x) => x.id === t.target?.realization);
     if (r) { message(r.messageId); bus(r.bus); }
+    if (shared?.definitions.some((x) => x.id === t.target?.definition)) add('definition', t.target?.definition);
+    if (shared?.interfaces.some((x) => x.id === t.target?.interface)) add('interface', t.target?.interface);
     signal(t.target?.signal); device(t.target?.publisher); device(t.target?.receiver);
     if (!t.param) continue;
     switch (t.screen) {

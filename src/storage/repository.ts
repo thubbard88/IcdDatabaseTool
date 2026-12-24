@@ -24,6 +24,9 @@ export class ConflictError<P = Project> extends Error {
   }
 }
 
+/** How far a save is: files written, of how many. */
+export type Progress = (done: number, of: number) => void;
+
 /** Storage cannot be reached at the moment. Says nothing about what it holds. */
 export class UnreachableError extends Error {}
 
@@ -51,8 +54,10 @@ export interface ProjectRepository<P = Project> {
    *
    * `unknown` is for a copy into storage that holds nothing: values from
    * elsewhere to keep beside the project, as `load` gave them.
+   *
+   * `progress` is called where a save can take long.
    */
-  save(project: P, base: string, unknown?: Record<string, unknown>): Promise<string>;
+  save(project: P, base: string, unknown?: Record<string, unknown>, progress?: Progress): Promise<string>;
   /** What the next save does to what is stored beside storing the project, such as bringing it to a newer form, to tell people before it. Undefined when nothing. Absent where there is no such thing. */
   conversion?(): Promise<string | undefined>;
   /** Names of what else is kept in the same place and is no part of a project, to tell people before a first save. Absent where there is no such thing. */

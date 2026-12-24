@@ -14,13 +14,6 @@ import { Revisions, RevisionState } from './Revisions';
 import { ValueFrom } from './ValueFrom';
 import './instances.css';
 
-/** A message that one LRU sends and no interface names is shown as it always was: it shares nothing. */
-export const isShared = (d: InstanceDesign, x: MessageDefinition): boolean => {
-  const mine = new Set(x.revisions.map((r) => r.id));
-  return x.revisions.length > 1 || x.revisions.some((r) => r.state === 'released') || d.messages.filter((m) => mine.has(m.definition)).length !== 1
-    || d.interfaces.some((i) => i.revisions.some((r) => r.outputs.some((o) => mine.has(o.definition)) || r.inputs.some((y) => y.accepts.some((a) => mine.has(a)))));
-};
-
 const nameOf = (d: InstanceDesign, m: PublishedMessage) => (m.publisher ? deviceName(d, m.publisher) : m.id);
 
 /** A message that several LRUs send: its revisions, who sends it and how, and what they share. */

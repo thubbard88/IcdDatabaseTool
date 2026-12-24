@@ -1,9 +1,12 @@
 import type { ToWebview } from '../storage/messages';
-import type { Kind } from './explorerFindings';
+import type { Kind as AnyKind } from './explorerFindings';
 import type { Node } from './sidebarTree';
 
 /** What the context menu of the side bar asks the workbench to open. The forms and previews are the workbench's own. */
 export type Action = 'add' | 'edit' | 'delete';
+
+/** A definition or an interface is opened and pinned from here. Its edits start on its page. */
+type Kind = Exclude<AnyKind, 'definition' | 'interface'>;
 
 export interface Asked {
   action: Action;
@@ -18,7 +21,7 @@ export interface Asked {
  */
 export function actionFor(action: Action, node: Node): Asked | undefined {
   const kind = action === 'add' ? node.adds ?? node.ref?.kind : node.ref?.kind;
-  if (!kind) return undefined;
+  if (!kind || kind === 'definition' || kind === 'interface') return undefined;
   if (action === 'edit' && kind !== 'message' && kind !== 'signal') return undefined;
   // A bus is deleted at once, with no question to look at first, so the menu does not offer it.
   if (action === 'delete' && kind === 'bus') return undefined;

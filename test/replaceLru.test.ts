@@ -101,7 +101,7 @@ describe('a drop-in replacement', () => {
     expect(q.devices.filter((d) => d.uid !== uid)).toEqual(p.devices.filter((d) => d.uid !== uid));
     expect(projectRequirements(q).map((r) => r.id)).toEqual(projectRequirements(p).map((r) => r.id));
     expect(reviewReplacement(p, placed(p, start(p), BOTH))).toMatchObject({ routes: [], delays: [] });
-    expect(reopened(q).devices).toEqual(named(stored(q)).devices);
+    expect(reopened(q)).toEqual({ ...named(stored(q)), committed: reopened(q).committed });
     expect(referenceProblems(reopened(q))).toEqual(referenceProblems(reopened(p)));
   });
   it('changes nothing in place', () => {
