@@ -1,0 +1,77 @@
+import type { Device, Message, Project } from '../model/types';
+import { grouped, hasWords, wordsOf, type Group } from './catalogue';
+import { deviceRows } from './deviceCatalogue';
+import { searchText } from './messageSearch';
+
+/** What the routing matrix of a large project shows, and which part of it is drawn. */
+
+/** Up to this many cells the matrix is drawn whole. */
+export const WHOLE = 1000;
+export const isLarge = (p: Project) => p.messages.length * p.devices.length > WHOLE;
+
+export type MessageGroup = 'none' | 'subsystem';
+const NO_SUBSYSTEM = 'No subsystem';
+
+export interface MatrixRow {
+  message: Message;
+  place: number;
+  subsystem: string;
+  /** What a search looks through, in lower case. */
+  hay: string;
+}
+
+export function matrixRows(p: Project): MatrixRow[] {
+  const names = new Map(p.subsystems.map((s) => [s.id, s.name]));
+  return p.messages.map((message, place) => {
+    const subsystem = names.get(message.subsystemId) ?? NO_SUBSYSTEM;
+    return { message, place, subsystem, hay: `${searchText(p, message)}\n${subsystem.toLowerCase()}` };
+  });
+}
+
+/** The messages a search leaves, in project order. */
+export function arrangeMessages(rows: MatrixRow[], search: string, group: MessageGroup): Group<Message>[] {
+  const words = wordsOf(search);
+  return grouped(rows.filter((r) => hasWords(r.hay, words)), (r) => [group === 'subsystem' ? r.subsystem : ''], (a, b) => a.place - b.place, [], NO_SUBSYSTEM)
+    .map((g) => ({ title: g.title, rows: g.rows.map((r) => r.message) }));
+}
+
+/** What a device can be found by, as in the device catalogue. */
+export const deviceTexts = (p: Project) => new Map(deviceRows(p, []).map((r) => [r.device.id, r.hay]));
+
+export function findDevices(devices: Device[], texts: Map<string, string>, search: string): Device[] {
+  const words = wordsOf(search);
+  return words.length ? devices.filter((d) => hasWords(texts.get(d.id) ?? '', words)) : devices;
+}
+
+/** One record that is drawn, or a run of records whose place is only kept free. */
+export type Piece = { at: number } | { from: number; to: number };
+
+/** The records `first` to `last`, and `also` wherever it is, with the gaps around them. */
+export function pieces(count: number, first: number, last: number, also: number): Piece[] {
+  const drawn: number[] = [];
+  for (let i = Math.max(0, first); i <= Math.min(count - 1, last); i++) drawn.push(i);
+  if (also >= 0 && also < count && !(also >= first && also <= last)) {
+    if (also < first) drawn.unshift(also);
+    else drawn.push(also);
+  }
+  const out: Piece[] = [];
+  let next = 0;
+  for (const at of drawn) {
+    if (at > next) out.push({ from: next, to: at });
+    out.push({ at });
+    next = at + 1;
+  }
+  if (next < count) out.push({ from: next, to: count });
+  return out;
+}
+
+/** Which record lies at a distance from the start. `starts` holds where each begins and, last, where all of them end. */
+export function recordAt(starts: number[], distance: number): number {
+  let [low, high] = [0, Math.max(0, starts.length - 2)];
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (starts[middle] <= distance) low = middle;
+    else high = middle - 1;
+  }
+  return low;
+}
