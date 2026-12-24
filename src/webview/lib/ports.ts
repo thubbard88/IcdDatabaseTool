@@ -100,25 +100,35 @@ function handled(p: Project, e: Endpoint, bus: string, extra?: string): number {
   return ids.size;
 }
 
+/** Ports wired to a bus that takes one transmitter and that transmit, whatever tells so: their type or their role. */
+export const transmittersOn = (p: Project, bus: Bus): Endpoint[] =>
+  singleTransmitter(bus.protocol) ? p.devices.flatMap((d) => endpointsOf(p, d)).filter((x) => x.bus === bus.name && directionOf(x) === 'Transmit') : [];
+
+export const transmitterFault = (bus: Bus, other: Endpoint) =>
+  `${bus.name} already has a transmitter, ${portLabel(other)}. ${/^[aeiou]/i.test(bus.protocol) ? 'An' : 'A'} ${bus.protocol} bus takes one.`;
+
 /**
- * Why a port cannot be on a bus, judged only on what its type defines. Used
- * both for wiring that exists and for wiring about to be made.
+ * Why a port cannot be on a bus. The single transmitter rule needs only the
+ * direction, which a role can give; the rest is judged on what its type defines.
+ * `single` is false to leave that rule out, where it is reported once for the bus.
+ * Used both for wiring that exists and for wiring about to be made.
  */
-export function wiringFaults(p: Project, e: Endpoint, busName: string, messageId?: string): string[] {
+export function wiringFaults(p: Project, e: Endpoint, busName: string, messageId?: string, single = true): string[] {
   const { type } = e;
   const d = p.devices.find((x) => x.id === e.device);
-  if (!type || !d || !busName) return [];
+  if (!d || !busName) return [];
   const bus = busOf(p, busName);
   const out: string[] = [];
+  if (single && bus && directionOf(e) === 'Transmit') {
+    const other = transmittersOn(p, bus).find((x) => !(x.device === e.device && (e.index !== undefined ? x.index === e.index : e.portId !== undefined && x.portId === e.portId)));
+    if (other) out.push(transmitterFault(bus, other));
+  }
+  if (!type) return out;
   if (bus) {
     if (!portFits(bus.protocol, type)) return [`${portLabel(e)} is ${type.protocol}, but ${bus.name} is ${bus.protocol}.`];
     if (bus.protocol === type.protocol && variantsDiffer(type.variant, busVariant(bus))) out.push(`${portLabel(e)} is ${type.variant}, but ${bus.name} is ${busVariant(bus)}.`);
     if (bus.bitRate && type.rates?.length && !type.rates.includes(bus.bitRate)) {
       out.push(`${bus.name} runs at ${rateText(bus.bitRate)}, but ${portLabel(e)} supports only ${type.rates.map(rateText).join(', ')}.`);
-    }
-    if (singleTransmitter(bus.protocol) && directionOf(e) === 'Transmit') {
-      const other = p.devices.flatMap((x) => endpointsOf(p, x)).find((x) => x.bus === bus.name && directionOf(x) === 'Transmit' && !(x.device === e.device && (x.index === e.index || x.portId === e.portId)));
-      if (other) out.push(`${bus.name} already has a transmitter, ${portLabel(other)}. ${/^[aeiou]/i.test(bus.protocol) ? 'An' : 'A'} ${bus.protocol} bus takes one.`);
     }
   }
   const wired = d.ports.filter((x, i) => x.bus && i !== e.index);
@@ -164,3 +174,7 @@ export function gaps(e: Endpoint, otherVariant?: string): string[] {
   if (!e.type.variant?.trim() && otherVariant?.trim()) out.push('protocol variant');
   return out;
 }
+
+/** Buses that take one transmitter and have more, each with the ports that transmit on it. */
+export const transmitterConflicts = (p: Project): { bus: Bus; ports: Endpoint[] }[] =>
+  p.buses.map((bus) => ({ bus, ports: transmittersOn(p, bus) })).filter((x) => x.ports.length > 1);
