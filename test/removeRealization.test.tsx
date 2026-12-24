@@ -87,9 +87,10 @@ describe('removing one frame', () => {
     expect(real(p, A429)!.frames.map((f) => f.id)).toEqual([1, 2, 4].map((n) => `${A429}-F${n}`));
     expect(removalOf(clean(), A429, `${A429}-F3`)).toMatchObject({ lose: [], partly: [{ device: 'EICAS', signals: ['[Mach]'] }], dropped: [] });
     expect(runChecks(p).findings.find((f) => f.id === `not-carried:${A429}`)!.text).toMatch(/^No frame carries .*\[Mach\]/);
-    const [item, ...rest] = pendingItems(p);
-    expect(rest).toEqual([]);
-    expect(item.changes.map((c) => [c.path.slice(2).join('/'), c.after, natureOf(c)])).toEqual([[`frames/${A429}-F3`, undefined, 'Added or removed']]);
+    // The definition has it no more, and so this message does not send it.
+    expect(pendingItems(p).map((i) => [i.collection, ...i.changes.map((c) => [c.path.at(-1), c.after, natureOf(c)])])).toEqual([
+      ['definitions', ['ICD-DEF-0142-E0302-F3', undefined, 'Added or removed']], ['realizations', [`${A429}-F3`, undefined, 'Added or removed']],
+    ]);
   });
 
   it('does not let the last frame left take over the signals of the others', () => {

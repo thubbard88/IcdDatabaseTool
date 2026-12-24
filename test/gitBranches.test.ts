@@ -175,7 +175,7 @@ describe('two branches that change what all records share', () => {
   /** Adds a device, a signal and a message, with the IDs that one of two people would draw. */
   const addThree = (n: string, name: string): Edit => (p) => addMessage(
     addDevice({ ...p, signals: [...p.signals, { id: `ICD-SIG-${n}`, name: `[${name}]`, type: 'float' }] }, name, name, undefined, { uid: `ICD-DEV-${n}` }), { ...messageForm(p), name, subsystem: p.subsystems[0].id } as MessageForm);
-  const renamed = (from: string, to: string, edit: Edit): Edit => (p) => { const q = edit(p); return { ...q, messages: q.messages.map((m) => (m.id === from ? { ...m, id: to } : m)) }; };
+  const renamed = (from: string, to: string, edit: Edit): Edit => (p) => { const q = edit(p); return { ...byHand(q), messages: q.messages.map((m) => (m.id === from ? { ...m, id: to } : m)) }; };
 
   it('stop where both add at the end of a list, which signals still are; with both kept, no ID meets another', async () => {
     const files = await branches(
@@ -232,7 +232,7 @@ describe('two branches that change what all records share', () => {
   it('open with an error when one removed what the other uses', async () => {
     const gone = clean().signals.at(-1)!.id;
     expect(await branches(
-      commit('Ann', EARLY, (p) => keepRemoved(p, { ...p, signals: p.signals.filter((s) => s.id !== gone), messages: p.messages.map((m) => ({ ...m, signalIds: m.signalIds.filter((x) => x !== gone) })), mappings: p.mappings.filter((m) => m.signalId !== gone), realizations: p.realizations.map((r) => ({ ...r, frames: r.frames.map((f) => (f.signalIds ? { ...f, signalIds: f.signalIds.filter((x) => x !== gone) } : f)) })) })),
+      commit('Ann', EARLY, (p) => keepRemoved(p, { ...byHand(p), signals: p.signals.filter((s) => s.id !== gone), messages: p.messages.map((m) => ({ ...m, signalIds: m.signalIds.filter((x) => x !== gone) })), mappings: p.mappings.filter((m) => m.signalId !== gone), realizations: p.realizations.map((r) => ({ ...r, frames: r.frames.map((f) => (f.signalIds ? { ...f, signalIds: f.signalIds.filter((x) => x !== gone) } : f)) })) })),
       commit('Ben', LATE, (p) => ({ ...byHand(p), messages: p.messages.map((m, i) => (i ? m : { ...m, signalIds: [gone, ...m.signalIds] })) })),
     )).toEqual([]);
     const { project: p } = await open();

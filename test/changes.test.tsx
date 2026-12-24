@@ -143,7 +143,7 @@ describe('impact', () => {
     expect(fccB).toMatchObject({ action: 'Unknown', variable: undefined });
     expect(fccB.unknown).toMatch(/Not mapped/);
     const q = sampleProject();
-    const eicas = impactOf(q, only(q, 'subscriptions/ICD-SUB-0150-0007')).rows.filter((r) => r.device === 'EICAS');
+    const eicas = impactOf(q, only(q, 'subscriptions/ICD-SUB-0150-0003')).rows.filter((r) => r.device === 'EICAS');
     expect(eicas.length).toBeGreaterThan(0);
     expect(eicas.every((r) => r.route === 'Added' && r.bus === undefined && /No bus joins/.test(r.unknown!))).toBe(true);
   });
@@ -173,14 +173,14 @@ describe('Changes screen', () => {
     const { Shell } = await import('../src/webview/App');
     window.location.hash = '#/changes';
     render(<ProjectProvider><Shell /></ProjectProvider>);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Include Receiver Crew_Alerts to EICAS' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include Message Crew_Alerts' }));
     const list = () => screen.getByRole('group', { name: 'Changed items' });
     fireEvent.click(within(list()).getByRole('button', { name: /FCC_ModeCmd/ }));
     fireEvent.click(screen.getAllByRole('link', { name: 'EICAS' })[0]);
     expect(screen.queryByRole('group', { name: 'Changed items' })).toBeNull();
     fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: 'Changes' }));
     expect(within(list()).getByRole('button', { name: /FCC_ModeCmd/ }).getAttribute('aria-pressed')).toBe('true');
-    expect((screen.getByRole('checkbox', { name: 'Include Receiver Crew_Alerts to EICAS' }) as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByRole('checkbox', { name: 'Include Message Crew_Alerts' }) as HTMLInputElement).checked).toBe(false);
   });
 
 

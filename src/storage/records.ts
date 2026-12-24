@@ -242,8 +242,19 @@ export function carriedOver<T extends object>(held: T[], from: readonly T[], to:
   return next.length === held.length && next.every((x, i) => x === held[i]) ? held : next;
 }
 
+/** A list as an edit gives it, which can be of copies, with the records of before where they say the same. */
+function sameWhereAlike<T extends object>(old: readonly T[] | undefined, next: T[]): T[] {
+  if (!old || old === next) return next;
+  const idOf = (x: T) => (x as { id?: string }).id;
+  const had = new Map(old.map((x) => [idOf(x), x]));
+  const out = next.map((x, i) => { const own = idOf(x) === undefined ? old[i] : had.get(idOf(x)); return own && (own === x || alike(own, x)) ? own : x; });
+  return out.length === old.length && out.every((x, i) => x === old[i]) ? (old as T[]) : out;
+}
+
 /** The project on screen with another design, as an edit of the records gives it. What did not change stays the same object. */
-export function withDesign(p: Project, design: InstanceDesign): Project {
+export function withDesign(p: Project, given: InstanceDesign): Project {
+  const was = designOfStored(keptToShow(p));
+  const design = Object.fromEntries(Object.entries(given).map(([k, v]) => [k, Array.isArray(v) ? sameWhereAlike(was[k as keyof InstanceDesign] as object[] | undefined, v as object[]) : v])) as unknown as InstanceDesign;
   const rest = Object.fromEntries(Object.entries(keptToShow(p)).filter(([k]) => !(INSTANCE_KEYS as readonly string[]).includes(k)));
   const next = named(opened({ ...rest, ...design } as StoredProject));
   // The rest is as it was, so what is remembered for it still counts.
