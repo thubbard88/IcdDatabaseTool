@@ -2,7 +2,7 @@ import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Real
 import { BNR_DATA_BITS, bnrFields, sizeBnr, type BnrSize } from './bnr';
 import { busLoad, limitText } from './busLoad';
 import { replaceTransmission, stopTransmitting, transmit } from './designEdits';
-import { worstFirst, slowText, tooSlow, type Outcome } from './endToEndDelay';
+import { rateThatMeets, slowText, STANDARD_RATES_HZ, tooSlow, worstFirst, type Outcome } from './endToEndDelay';
 import { frameLabel } from './frames';
 import { joinsFor } from './connections';
 import { addressWords, carriesFrames, emptyLayout, packing, payloadRule, valueOf, withBusTypes, type Packing } from './protocols';
@@ -33,8 +33,6 @@ export interface AssignOptions {
 /** bus name → signal ID → the rate to send that signal at. */
 type RateOverrides = Record<string, Record<string, number>>;
 
-/** Rates a frame may be sent at when one has to be chosen. */
-const STANDARD_RATES_HZ = [1, 2, 5, 10, 20, 25, 40, 50, 100, 200, 250, 400, 500, 1000];
 
 /** One field in a proposed frame, before it is placed. */
 interface Sized {
@@ -462,7 +460,7 @@ function proposalFor(p: Project, messageId: string, options: AssignOptions): Pro
       for (const { frame, signalIds } of pr.frames) {
         for (const id of signalIds) {
           const specifiedMs = signalById(p, id)?.latencyMs;
-          const enough = tooSlow(specifiedMs, frame.rateHz) ? STANDARD_RATES_HZ.find((r) => !tooSlow(specifiedMs, r)) : undefined;
+          const enough = tooSlow(specifiedMs, frame.rateHz) ? rateThatMeets(specifiedMs!) : undefined;
           const rate = Math.max(enough ?? 0, pr.margins.find((m) => m.signalId === id)?.helpHz ?? 0);
           if (rate <= frame.rateHz) continue;
           (next[pr.realization.bus] ??= {})[id] = rate;

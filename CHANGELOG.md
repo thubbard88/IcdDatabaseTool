@@ -36,6 +36,8 @@
 - A finding about a subscription to a message that was deleted names the LRUs that subscribe to it.
 - Add signal: the review also recognizes the findings of a message whose name several LRUs share.
 - "Upgrade LRUs" is now the one name for moving LRUs to another revision of their interface. **Release** stands beside the state of a revision, away from Edit and Remove, because it is final.
+- **The hardware step of Add signal takes one visit to each form.** The ports of a new LRU show which fields the route needs, with usual values to choose from. A type that only LRUs of this draft use needs no review of other installations. A receiver without a read rate has a button to set it.
+- A signal is no longer reported as sent faster than required when its specified delay needs that rate.
 
 ## 0.0.24
 

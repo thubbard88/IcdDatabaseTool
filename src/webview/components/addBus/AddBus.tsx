@@ -50,7 +50,7 @@ function Workflow({ session: s }: { session: BusSession }) {
         const props = { base, draft, edit: busGuide.edit, problems: shown };
         if (setup) {
           return (
-            <LruSetup key={setup.device} device={setup.device} hardware={hardwareOf(base, draft)} receives onBack={() => busGuide.patch({ setup: undefined })}
+            <LruSetup key={setup.device} device={setup.device} stored={base} hardware={hardwareOf(base, draft)} use={{ sends: true, receives: true, protocols: [draft.protocol] }} onBack={() => busGuide.patch({ setup: undefined })}
               onStage={(edits) => { busGuide.edit((d) => ({ ...d, staged: [...d.staged, ...edits] })); busGuide.patch({ setup: undefined }); }} />
           );
         }
