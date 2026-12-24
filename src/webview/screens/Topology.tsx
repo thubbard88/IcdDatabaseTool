@@ -7,6 +7,7 @@ import '../components/topology/topology.css';
 import { Page, PageHead } from '../components/ui';
 import { useProject } from '../model/store';
 import { useView } from '../lib/useView';
+import { beginBus } from '../lib/addBusSession';
 import { boundsWith, curveD, flowLines, flowsOf, isOpen, type Flow } from '../lib/flows';
 import { Go, select } from '../lib/router';
 import { busByName, busScreen, deviceById, devicesOn, list, messageById, plural, publishersOf, roleOf, subscribersOf } from '../lib/routing';
@@ -44,7 +45,7 @@ function useRoom(): [number, (el: HTMLElement | null) => (() => void) | undefine
 }
 
 export function Topology({ param, target }: ScreenProps) {
-  const { project } = useProject();
+  const { project, opening, source } = useProject();
   const [view, setView] = useView('topology', DEFAULT_VIEW);
   const { hidden, onlyConnected, showFlows } = view;
   const setHidden = (next: ReadonlySet<string>) => setView({ ...view, hidden: next });
@@ -104,6 +105,7 @@ export function Topology({ param, target }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Device connectivity" lede={LEDE}>
+        <button type="button" className="btn primary" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'topology', ...(param ? { param } : {}) })}>Add bus and connect</button>
         <Go to="routing" style={{ fontSize: 14 }}>Set roles on Routing</Go>
         <Go to="messages" style={{ fontSize: 14 }}>Open message editor</Go>
       </PageHead>

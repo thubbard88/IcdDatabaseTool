@@ -1,3 +1,5 @@
+import { ADD_BUS } from '../src/webview/lib/addBusSession';
+import { ADD_LRU } from '../src/webview/lib/addLruSession';
 import { describe, expect, it } from 'vitest';
 import { Find, type Answers, type Desk, type Row, type Shown } from '../src/extension/find';
 import type { Place } from '../src/extension/objectIndex';
@@ -81,6 +83,11 @@ describe('Find Object', () => {
     }
   });
 
+  it('leads to the guided steps for an LRU and a bus', () => {
+    const t = desk(emptyProject());
+    t.find.addLru(); t.find.addBus();
+    expect(t.opened).toEqual([{ screen: 'devices', param: ADD_LRU, target: { show: 'new' } }, { screen: 'buses', param: ADD_BUS, target: { show: 'new' } }]);
+  });
   it('gives an empty project and a search without a result a next step', async () => {
     const t = desk(emptyProject(), { press: 'Add Signal' });
     await t.find.object();
@@ -106,6 +113,20 @@ describe('the task commands', () => {
     expect(t.opened).toEqual([{ screen: 'devices', param: 'ADC-1', target: { show: 'published' } }, { screen: 'devices', param: 'ADC-1', target: { show: 'ports' } }]);
     const sent = Object.values(p.roles).filter((r) => r['ADC-1'] === 'P').length;
     expect(t.lists[0].rows.find((r) => r.label === 'ADC-1')!.description).toBe(`publishes ${sent} messages`);
+  });
+
+  it('start the change of a rate on the signal chosen, and offer no signal that is retired', async () => {
+    const [a, b] = p.signals;
+    const t = desk({ ...p, signals: p.signals.map((s) => (s === b ? { ...s, retiredBy: a.id } : s)) }, { choose: a.name });
+    await t.find.changeRate();
+    expect(t.opened).toEqual([{ screen: 'signals', param: 'change:rate', target: { show: 'new', signal: a.id } }]);
+    expect(t.lists[0].rows.some((r) => r.label === b.name)).toBe(false);
+    const none = desk({ ...p, signals: [] }, { press: 'Add Signal' });
+    await none.find.changeRate();
+    expect(none.opened[0].param).toBe('add-signal');
+    const dismissed = desk(p);
+    await dismissed.find.changeRate();
+    expect(dismissed.opened).toEqual([]);
   });
 
   it('list the buses over their limit only, and do not call a bus fine whose load is not known', async () => {

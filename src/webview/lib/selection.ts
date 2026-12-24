@@ -79,7 +79,7 @@ export function crumbsOf(p: Project, r: Route): Crumb[] {
   const record = (id: string) => signalById(p, id)?.name ?? messageById(p, id)?.name ?? deviceById(p, id)?.id ?? busByName(p, id)?.name;
   const orGone = (name: string | undefined, id: string) => name ?? `${id}, not in the project`;
   const guide = guideAt(r);
-  if (guide) out.push({ label: `New ${guide.rules.noun}` });
+  if (guide) out.push({ label: guide.rules.doing });
   else if (r.param !== undefined) {
     const [head, signal] = r.param.split('~');
     out.push({ label: record(head) ?? head });
