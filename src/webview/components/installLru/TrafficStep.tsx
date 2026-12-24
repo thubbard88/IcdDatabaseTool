@@ -98,7 +98,7 @@ function Output({ at, draft: _draft, editLru, problems, lru: l, name, output: o,
                 <div key={f.key} className="stack" style={{ gap: 6 }}>
                   <Text
                     field={lruField(l, f.key)} label={`${heading}, ${where}`} value={form.addresses[f.key] ?? ''} placeholder={f.shared} problems={problems}
-                    onChange={(v) => set({ addresses: { ...form.addresses, [f.key]: v } })} hint={f.clash ? <span className="warn">{f.clash} has it too</span> : `${rate}. Blank is ${f.shared ?? 'not set'}, from ${title} ${s.revision.label}`}
+                    onChange={(v) => set({ addresses: { ...form.addresses, [f.key]: v } })} hint={f.clash ? <span className="warn">Also used by {f.clash}</span> : `${rate}. Blank is ${f.shared ?? 'not set'}, from ${title} ${s.revision.label}`}
                   />
                   {f.free && <div><button type="button" className="btn" aria-label={`Use ${f.free} for ${title} from ${name}`} onClick={() => set({ addresses: { ...form.addresses, [f.key]: f.free! } })}>Use {f.free}</button></div>}
                 </div>
