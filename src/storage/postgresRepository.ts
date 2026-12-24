@@ -64,7 +64,9 @@ async function transaction<T>(c: Connection, mode: string, work: () => Promise<T
   try {
     result = await work();
   } catch (e) {
-    await c.query('rollback').catch(() => c.close());
+    // On a connection that is gone there is nobody to tell: the server undoes the work when it notices.
+    if (e instanceof UnreachableError) c.close();
+    else await c.query('rollback').catch(() => c.close());
     throw e;
   }
   try {

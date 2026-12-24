@@ -1,12 +1,12 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SessionHost } from '../src/extension/session';
 import { checked } from '../src/storage/checked';
 import { copyProject } from '../src/storage/copyProject';
-import { FILES, toFiles } from '../src/storage/jsonFiles';
+import { toFiles } from '../src/storage/jsonFiles';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import type { DatabaseLocation } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
@@ -119,6 +119,15 @@ describe.each(servers)('on %s', (_name, start) => {
     await r.save(labelled('mine'), theirs);
   });
 
+  it('does not wait for an answer to a rollback on a connection that is gone', async () => {
+    const asked: string[] = [];
+    let closed = 0;
+    const r = repo(fresh(), async () => ({ lost: false, close: () => { closed += 1; }, query: async (sql) => { asked.push(sql); if (asked.length > 1) throw new UnreachableError('timeout'); return { rows: [] }; } }));
+    await expect(r.load()).rejects.toThrow('timeout');
+    expect(asked).toHaveLength(2);
+    expect(closed).toBeGreaterThan(0);
+  });
+
   it('does not keep knocking once it was turned away', async () => {
     const connecting = vi.fn(async (): Promise<Connection> => { throw new RefusedError('wrong password'); });
     const r = repo(fresh(), connecting);
@@ -189,7 +198,8 @@ describe.each(servers)('on %s', (_name, start) => {
     const [from, database, to] = [checked(new JsonRepository(first)), checked(repo(fresh())), checked(new JsonRepository(second))];
     expect((await copyProject(from, database)).unknown).toEqual(['later']);
     expect((await copyProject(database, to)).unknown).toEqual(['later']);
-    for (const name of Object.keys(FILES)) expect(readFileSync(join(second, name), 'utf8')).toBe(files[name]);
+    expect(readdirSync(second).sort()).toEqual(Object.keys(files).sort());
+    for (const name of Object.keys(files)) expect(readFileSync(join(second, name), 'utf8')).toBe(files[name]);
   });
 
   it('copies nothing over a project, from nothing, or that does not arrive whole', async () => {
