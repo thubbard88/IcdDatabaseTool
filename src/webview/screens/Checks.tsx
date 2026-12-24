@@ -106,7 +106,7 @@ export function Checks(_: ScreenProps) {
                   <thead><tr><th scope="col" style={{ width: '24%' }}>Item</th><th scope="col" style={{ width: '56%' }}>Why</th><th scope="col" style={{ width: '20%' }}>Complete in</th></tr></thead>
                   <tbody>
                     {report.unassessed.map((u) => (
-                      <tr key={u.item + u.text}><th scope="row">{u.item}</th><td>{u.text}</td><td><Go to={u.where}>{screenLabel(u.where)}</Go></td></tr>
+                      <tr key={u.item + u.text}><th scope="row">{u.item}</th><td>{u.text}</td><td><Go to={u.where} param={u.param}>{screenLabel(u.where)}</Go></td></tr>
                     ))}
                   </tbody>
                 </table>

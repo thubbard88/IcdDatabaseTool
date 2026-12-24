@@ -8,7 +8,8 @@ import { overlaps } from './layout';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById } from './routing';
-import { marginMs, timingPaths, verdict, type TimingPath } from './timing';
+import type { ReceiverDelay } from './endToEndDelay';
+import { timingPaths, untimed, type TimingPath } from './timing';
 
 /** Every rule, run across the whole project. */
 
@@ -52,6 +53,8 @@ export interface Unassessed {
   item: string;
   text: string;
   where: ScreenId;
+  /** The record to open there, when it is a single one. */
+  param?: string;
 }
 
 export interface CheckReport {
@@ -204,36 +207,50 @@ export function runChecks(p: Project): CheckReport {
   for (const path of timingPaths(p)) groups.set(path.realization.id, [...(groups.get(path.realization.id) ?? []), path]);
   let timed = 0;
   let proven = true;
+  const waiting = new Map<string, ReceiverDelay[]>();
   for (const paths of groups.values()) {
     const { message, bus } = paths[0];
     const item = `${message.name} on ${bus.name}`;
-    const of = (...vs: string[]) => paths.filter((x) => vs.includes(verdict(x, true)));
-    const devicesOf = (xs: TimingPath[]) => [...new Set(xs.flatMap((x) => x.receivers))];
-    // One target for each signal and receiver, so a reviewer goes straight to the case that fails.
-    const compare = (xs: TimingPath[]): FindingTarget[] => xs.flatMap((x) => x.receivers.map((receiver) => ({
-      label: [`${x.signal.name} to ${receiver}`, frameName(bus, x.frame)].filter(Boolean).join(' in '), action: 'Compare rates' as const, screen: 'timing' as const, param: x.signal.id,
-      target: { realization: x.realization.id, frame: x.frame.id, signal: x.signal.id, receiver },
+    const lateAt = (x: TimingPath) => x.results.filter((r) => r.late);
+    const devicesOf = (xs: TimingPath[]) => [...new Set(xs.flatMap(lateAt).map((r) => r.receiver))];
+    // One target for each signal and receiver that is late, so a reviewer goes straight to the case that fails.
+    const compare = (xs: TimingPath[]): FindingTarget[] => xs.flatMap((x) => (x.results.length ? lateAt(x).map((r) => r.receiver) : [undefined]).map((receiver) => ({
+      label: [`${x.signal.name}${receiver ? ` to ${receiver}` : ''}`, frameName(bus, x.frame)].filter(Boolean).join(' in '), action: 'Compare rates' as const, screen: 'timing' as const, param: x.signal.id,
+      target: { realization: x.realization.id, frame: x.frame.id, signal: x.signal.id, ...(receiver ? { receiver } : {}) },
     })));
     const about = paths[0].realization.id;
     timed += paths.length;
-    const stuck = of('overload');
+    const stuck = paths.filter((x) => x.status === 'overloaded');
     if (stuck.length) findings.push(finding('delay-unlimited', about, { item, level: 'Error', where: 'timing', text: `No limit can be put on the delay. ${stuck[0].bound.status === 'overload' ? stuck[0].bound.reason : ''}`.trim(), devices: devicesOf(stuck), targets: compare(stuck) }));
-    const late = of('late', 'estimated-late');
+    // A known part that is over the limit is late whatever is still missing, since the rest can only add.
+    const late = paths.filter((x) => x.late && x.status !== 'overloaded');
     if (late.length) {
-      const worst = Math.max(...late.map((x) => -marginMs(x, true)));
+      const worst = Math.max(...late.map((x) => -x.knownMarginMs!));
       const limits = [...new Set(late.map((x) => x.limitMs))];
+      const unset = [...new Set(late.flatMap(lateAt).filter((r) => r.missing.length).map((r) => r.receiver))];
       findings.push(finding('latency', about, {
         item, level: 'Error', where: 'timing', targets: compare(late),
-        actual: `${fmt(worst)} ms over`, expected: limits.map((x) => `${x} ms`).join(', '),
-        text: `${plural(late.length, 'signal')} can arrive ${fmt(worst)} ms past ${limits.length === 1 ? `their ${limits[0]} ms limit` : 'their limits'}${late.some((x) => x.bound.status !== 'bounded') ? ', by estimate' : ''}.`,
+        actual: `${fmt(worst)} ms over${unset.length ? ' or more' : ''}`, expected: limits.map((x) => `${x} ms`).join(', '),
+        text: `${plural(late.length, 'signal')} can arrive ${fmt(worst)} ms past ${limits.length === 1 ? `their ${limits[0]} ms limit` : 'their limits'}${late.some((x) => x.byEstimate) ? ', by estimate' : ''}.${unset.length ? ` The sampling of ${list(unset)} is not fully configured and can only add to this.` : ''}`,
         devices: devicesOf(late),
       }));
     }
-    const guess = of('estimated');
+    const guess = paths.filter((x) => x.results.some((r) => r.status === 'estimated' && !r.late));
     if (guess.length) unassessed.push({ item, where: 'timing', text: `${plural(guess.length, 'signal')} ${guess.length === 1 ? 'is' : 'are'} within the limit by estimate, not proven: every other frame is taken to go first once. ${guess[0].bound.status === 'unknown' ? guess[0].bound.reason : ''}`.trim() });
-    if (stuck.length || late.length || guess.length) proven = false;
+    const nowhere = paths.filter((x) => !x.results.length && !x.late);
+    if (nowhere.length) unassessed.push({ item, where: 'routing', param: message.id, text: `${plural(nowhere.length, 'signal')} with a latency limit ${nowhere.length === 1 ? 'reaches' : 'reach'} no receiver on this bus, so there is no end-to-end delay to judge.` });
+    for (const r of paths.flatMap((x) => x.results)) if (r.missing.length) waiting.set(r.receiver, [...(waiting.get(r.receiver) ?? []), r]);
+    if (paths.some((x) => x.status !== 'bounded' || x.late)) proven = false;
   }
-  if (timed && proven) passing.push('Every signal with a latency limit is proven to arrive in time');
+  // One entry for each LRU to fill in, however many signals wait for it.
+  for (const [device, results] of waiting) {
+    unassessed.push({ item: device, where: 'devices', param: device, text: `${list(results[0].missing)}. The delay of ${list([...new Set(results.map((r) => r.path.signal.name))])} to it is incomplete.` });
+  }
+  const skipped = untimed(p);
+  for (const reason of new Set(skipped.map((x) => x.reason))) {
+    unassessed.push({ item: [...new Set(skipped.filter((x) => x.reason === reason).map((x) => x.realization.id))].join(', '), where: 'messages', text: `${reason}, so the delay of ${list([...new Set(skipped.filter((x) => x.reason === reason).map((x) => x.signal.name))])} is not checked.` });
+  }
+  if (timed && proven && !skipped.length) passing.push('Every signal with a latency limit is proven to arrive in time');
 
   // Buses
   const loaded = p.buses.filter((b) => b.bitRate);

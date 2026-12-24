@@ -47,10 +47,31 @@ export function samplingMethods(p: Project): SamplingMethod[] {
 
 export const isStandardMethod = (id: string) => STANDARD_METHODS.some((m) => m.id === id);
 
-/** The device's method; zero-order hold when none is chosen or the one chosen no longer exists. */
-export function methodOf(p: Project, device: Device | undefined): SamplingMethod {
+/** How the method came about: chosen on the LRU, taken because none is chosen, or chosen but no longer in the project. */
+export type MethodSource = 'chosen' | 'default' | 'missing';
+
+export interface MethodChoice {
+  /** Absent when the one chosen no longer exists: nothing is put in its place. */
+  method?: SamplingMethod;
+  source: MethodSource;
+  /** The ID stored on the device; '' when none is. */
+  id: string;
+}
+
+export function methodChoice(p: Project, device: Device | undefined): MethodChoice {
+  const id = device?.sampling?.method ?? '';
   const all = samplingMethods(p);
-  return all.find((m) => m.id === device?.sampling?.method) ?? all.find((m) => m.id === DEFAULT_METHOD)!;
+  if (!id) return { method: all.find((m) => m.id === DEFAULT_METHOD), source: 'default', id };
+  const method = all.find((m) => m.id === id);
+  return { method, source: method ? 'chosen' : 'missing', id };
+}
+
+/** The device's method: the default when none is chosen, undefined when the one chosen no longer exists. */
+export const methodOf = (p: Project, device: Device | undefined): SamplingMethod | undefined => methodChoice(p, device).method;
+
+export function methodLabel(c: MethodChoice): string {
+  if (c.source === 'missing') return `Unknown method "${c.id}"`;
+  return c.source === 'default' ? `${c.method!.label}, the default` : c.method!.label;
 }
 
 export interface Span {
@@ -59,28 +80,40 @@ export interface Span {
 }
 
 export interface ReceiverSampling {
-  method: SamplingMethod;
+  choice: MethodChoice;
   /** The LRU's own sample rate, when it is set. */
   rateHz?: number;
-  /** Time between the samples the method works from: the slower of the frame and the LRU. */
+  /** Time between frames. */
+  framePeriodMs: number;
+  /** Time between the samples the method works from: the slower of the frame and the LRU, or the frame alone while the LRU has no rate. */
   spacingMs: number;
-  /** Quantization delay: the wait for the LRU's next sample after the data arrives. Zero when its rate is not set. */
-  sampleMs: Span;
-  /** Delay added by the method itself. */
-  methodMs: Span;
+  /** The wait for the LRU's next sample after the data arrives. Absent when its rate is not set: unknown, not zero. */
+  sampleMs?: Span;
+  /** Delay added by the method itself. Absent when the method is unknown. */
+  methodMs?: Span;
+  /** The method delay rests on the frame period alone, and a rate can only make it longer. */
+  methodAtLeast: boolean;
+  /** What has to be filled in before the delay is complete, in plain words. */
+  missing: string[];
 }
 
 /** Delay at one receiving LRU for data that arrives every `framePeriodMs`. */
 export function receiverSampling(p: Project, device: Device | undefined, framePeriodMs: number): ReceiverSampling {
-  const method = methodOf(p, device);
+  const choice = methodChoice(p, device);
+  const { method } = choice;
   const rateHz = device?.sampling?.rateHz && device.sampling.rateHz > 0 ? device.sampling.rateHz : undefined;
-  const ownMs = rateHz ? 1000 / rateHz : 0;
-  const spacingMs = Math.max(framePeriodMs, ownMs);
+  const ownMs = rateHz ? 1000 / rateHz : undefined;
+  const spacingMs = Math.max(framePeriodMs, ownMs ?? 0);
+  const who = device?.id ?? 'The receiver';
+  const missing: string[] = [];
+  if (!rateHz) missing.push(`${who} sampling rate is not configured`);
+  if (!method) missing.push(`${who} uses sampling method "${choice.id}", which no longer exists`);
   return {
-    method, rateHz, spacingMs,
+    choice, rateHz, framePeriodMs, spacingMs, missing,
     // The data lands at a random point in the LRU's cycle: half a cycle on average, a whole one at worst.
-    sampleMs: { nominal: ownMs / 2, worst: ownMs },
-    methodMs: { nominal: method.delay.nominal * spacingMs, worst: method.delay.worst * spacingMs },
+    sampleMs: ownMs === undefined ? undefined : { nominal: ownMs / 2, worst: ownMs },
+    methodMs: method && { nominal: method.delay.nominal * spacingMs, worst: method.delay.worst * spacingMs },
+    methodAtLeast: !rateHz && !!method && method.delay.worst > 0,
   };
 }
 
@@ -89,35 +122,55 @@ export interface ValueError extends Span {
   /** As a percentage of the functional range. */
   nominalPct: number;
   worstPct: number;
+  /** The figure was cut off at the full range. */
+  nominalCapped: boolean;
+  worstCapped: boolean;
+}
+
+/** Why no sampling error can be given, or undefined when it can. */
+export function errorProblem(method: SamplingMethod | undefined, signal: Signal): string | undefined {
+  if (!method) return 'The sampling method no longer exists.';
+  if (signal.bandwidthHz === undefined) return 'The signal has no bandwidth.';
+  if (!Number.isFinite(signal.bandwidthHz) || signal.bandwidthHz < 0) return 'The signal bandwidth is not a valid number.';
+  if (signal.min === undefined || signal.max === undefined) return 'The signal has no numeric range.';
+  if (!(signal.max > signal.min)) return 'The signal maximum is not above its minimum.';
+  return undefined;
 }
 
 /**
  * Error in the value from sampling, for a signal moving as fast as its
  * bandwidth allows: a sine of the full functional range at the bandwidth
  * frequency. With w = 2·pi·bandwidth·spacing and A = half the range, the error
- * is factor · w^order · A, capped at the range. Undefined without a bandwidth
- * and numeric range.
+ * is factor · w^order · A, capped at the range. The cap is a convention of this
+ * model: it does not show that an extrapolating method cannot overshoot.
+ * Undefined when errorProblem names a reason.
  */
-export function valueError(method: SamplingMethod, signal: Signal, spacingMs: number): ValueError | undefined {
-  if (signal.bandwidthHz === undefined || signal.min === undefined || signal.max === undefined || signal.max <= signal.min) return undefined;
-  const range = signal.max - signal.min;
-  const w = 2 * Math.PI * signal.bandwidthHz * (spacingMs / 1000);
-  const of = (factor: number) => Math.min(range, factor * Math.pow(w, method.error.order) * (range / 2));
-  const nominal = of(method.error.nominal);
-  const worst = of(method.error.worst);
-  return { nominal, worst, unit: signal.unit ?? '', nominalPct: (nominal / range) * 100, worstPct: (worst / range) * 100 };
+export function valueError(method: SamplingMethod | undefined, signal: Signal, spacingMs: number): ValueError | undefined {
+  if (!method || errorProblem(method, signal)) return undefined;
+  const range = signal.max! - signal.min!;
+  const w = 2 * Math.PI * signal.bandwidthHz! * (spacingMs / 1000);
+  const raw = (factor: number) => factor * Math.pow(w, method.error.order) * (range / 2);
+  const nominal = Math.min(range, raw(method.error.nominal));
+  const worst = Math.min(range, raw(method.error.worst));
+  return {
+    nominal, worst, unit: signal.unit ?? '', nominalPct: (nominal / range) * 100, worstPct: (worst / range) * 100,
+    nominalCapped: raw(method.error.nominal) > range, worstCapped: raw(method.error.worst) > range,
+  };
 }
 
+/** Sets an LRU's sampling. A method of '' means none is chosen, so the default applies and is labelled as such. */
 export function setDeviceSampling(p: Project, deviceId: string, change: { method?: string; rateHz?: number | null }): Project {
   return {
     ...p,
     devices: p.devices.map((d) => {
       if (d.id !== deviceId) return d;
-      const next = { method: d.sampling?.method ?? DEFAULT_METHOD, ...(d.sampling?.rateHz ? { rateHz: d.sampling.rateHz } : {}) };
+      const next: NonNullable<Device['sampling']> = { method: d.sampling?.method ?? '', ...(d.sampling?.rateHz ? { rateHz: d.sampling.rateHz } : {}) };
       if (change.method !== undefined) next.method = change.method;
       if (change.rateHz === null) delete next.rateHz;
       else if (change.rateHz !== undefined && change.rateHz > 0) next.rateHz = change.rateHz;
-      return { ...d, sampling: next };
+      if (next.method || next.rateHz) return { ...d, sampling: next };
+      const { sampling: _none, ...rest } = d;
+      return rest;
     }),
   };
 }

@@ -31,6 +31,8 @@ interface Store {
   /** The project as last saved or loaded. */
   saved: Project;
   source: Source;
+  /** Changes each time a data folder is opened. Anything held outside the project belongs to one session. */
+  session: number;
   update: (change: (p: Project) => Project) => void;
   /** True when the working copy differs from what is saved. */
   dirty: boolean;
@@ -249,7 +251,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
 
   const store = useMemo<Store | null>(
     () => (state ? {
-      project: state.working, saved: state.saved, source, update, undo, save, cancel, notice, resolve, review, setReview,
+      project: state.working, saved: state.saved, source, session: state.session, update, undo, save, cancel, notice, resolve, review, setReview,
       dirty: state.working !== state.saved, edits: state.past.length, saving: !!state.saving, failed: state.failed,
       conflicts: state.conflict ? merge(state.saved, state.working, state.conflict.disk).conflicts : [], blocked: !!state.conflict,
     } : null),

@@ -22,7 +22,7 @@ describe('sample project', () => {
   });
   it('AirData_Status on CAN-A: 3 signals 1.3 ms past their 20 ms limit', () => {
     const f = find(report, 'AirData_Status on CAN-A')[0];
-    expect(f).toMatchObject({ level: 'Error', where: 'timing', text: '3 signals can arrive 1.3 ms past their 20 ms limit, by estimate.' });
+    expect(f).toMatchObject({ level: 'Error', where: 'timing', text: '3 signals can arrive 1.3 ms past their 20 ms limit, by estimate. The sampling of FCC-A and FCC-B is not fully configured and can only add to this.' });
     expect(f.devices).toEqual(['FCC-A', 'FCC-B']);
   });
   it('AirData_Status on A429-TX3: 4 signals 1.4 ms past', () => {
