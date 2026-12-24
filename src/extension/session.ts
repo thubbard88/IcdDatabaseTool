@@ -72,7 +72,10 @@ const sameContent = (a: Project, b: Project) => diff(withMarks(inStoredForm(a), 
 export class SessionHost {
   private active?: Session;
   private draft?: Draft;
+  /** Edits from a workbench that was closed, until they are back on screen. */
   private restoring?: Draft;
+  /** The project being opened for a webview that has started. Dropped when another one opens first. */
+  private starting?: { at?: Location; done: Promise<void> };
   private nextId = 1;
   /** Grows with every choice of a place, also of the one that is open, so a slow load that has been overtaken is dropped. */
   private switches = 0;
@@ -85,7 +88,11 @@ export class SessionHost {
     return this.active?.at;
   }
   get unsaved(): boolean {
-    return !!this.draft;
+    return !!this.pending;
+  }
+  /** Edits that would be lost, on screen or waiting to be put back. */
+  private get pending(): Draft | undefined {
+    return this.draft ?? this.restoring;
   }
 
   private remember(s: Session, revision: string, project: Project | undefined) {
@@ -116,14 +123,17 @@ export class SessionHost {
     if (text) this.ui.post({ type: 'signalDraft', session: s.id, text });
   }
 
+  private takeIn(s: Session, stored: Stored) {
+    if (s.versions.size === 0) return this.present(s, stored);
+    this.remember(s, stored.revision, stored.project);
+    this.announce(s, stored, 'external');
+  }
+
   private watch(s: Session) {
     s.watching = s.repository?.watch?.(
       (stored) => {
         if (this.active !== s) return;
-        const first = s.versions.size === 0;
-        this.remember(s, stored.revision, stored.project);
-        this.announce(s, stored, first ? 'load' : 'external');
-        this.giveSignalDraft(s);
+        this.takeIn(s, stored);
       },
       (e) => {
         if (this.active !== s) return;
@@ -135,51 +145,63 @@ export class SessionHost {
 
   private activate(s: Session, stored: Stored | undefined) {
     this.active?.watching?.dispose();
+    this.starting = undefined;
     this.active = s;
-    this.remember(s, stored?.revision ?? EMPTY, stored?.project);
     this.watch(s);
-    this.announce(s, stored, 'load');
+    this.present(s, stored);
   }
 
-  /** The webview has started. Opens the project, or puts back edits from a workbench that was closed. */
-  async start(at: Location | undefined): Promise<void> {
+  /** Shows a project for the first time. With edits to put back: the version they were made on, then the edits, then anything that has changed since. */
+  private present(s: Session, stored: Stored | undefined) {
     const back = this.restoring;
     this.restoring = undefined;
+    const base = back?.session.versions.get(back.base);
+    const first = back ? base && { project: base, revision: back.base } : stored;
+    this.remember(s, first?.revision ?? EMPTY, first?.project);
+    this.announce(s, first, 'load');
+    if (back) {
+      this.draft = { ...back, session: s };
+      this.ui.post({ type: 'restore', session: s.id, project: back.project });
+      if (stored && stored.revision !== back.base) {
+        this.remember(s, stored.revision, stored.project);
+        this.announce(s, stored, 'external');
+      }
+    }
+    this.giveSignalDraft(s);
+  }
+
+  /** The webview has started. Opens the project, or puts back edits from a workbench that was closed. They wait until then, and nothing else opens before they are dealt with. */
+  start(at: Location | undefined): Promise<void> {
+    this.restoring = this.pending;
+    this.draft = undefined;
     this.owed = true;
-    const target = back ? back.session.at : at;
-    const turn = ++this.switches;
+    const target = this.restoring ? this.restoring.session.at : at;
     this.active?.watching?.dispose();
     this.active = undefined;
-    const repository = target ? this.open(target) : undefined;
-    const s = this.session(target, repository);
+    const starting = { at: target, done: Promise.resolve() };
+    this.starting = starting;
+    // Another project opened, or the workbench closed, in the meantime.
+    starting.done = this.load(target, () => this.starting !== starting);
+    return starting.done;
+  }
+
+  private async load(at: Location | undefined, overtaken: () => boolean): Promise<void> {
+    const repository = at ? this.open(at) : undefined;
+    const s = this.session(at, repository);
     if (!repository) this.ui.post({ type: 'error', message: 'No data folder. Run "ICD Workbench: Choose Data Folder" to save changes; until then edits are kept in memory only.' });
     let stored: Stored | undefined;
     try {
       stored = await repository?.load();
     } catch (e) {
-      if (turn !== this.switches) return;
+      if (overtaken()) return;
       // Nothing to show, and nothing may be written over it. Keep watching: the data may be mended.
+      this.starting = undefined;
       this.active = s;
       this.watch(s);
       this.ui.post({ type: 'error', message: `The data in ${s.label} was not loaded, and has not been changed. ${(e as Error).message}` });
-      if (back) this.restoring = back;
       return;
     }
-    if (turn !== this.switches) return;
-    if (!back) {
-      this.activate(s, stored);
-      return this.giveSignalDraft(s);
-    }
-    // Show the version the edits were made on, then the edits, then anything that has changed since.
-    const base = back.session.versions.get(back.base);
-    this.activate(s, base ? { project: base, revision: back.base } : undefined);
-    this.draft = { ...back, session: s };
-    this.ui.post({ type: 'restore', session: s.id, project: back.project });
-    if (stored && stored.revision !== back.base) {
-      this.remember(s, stored.revision, stored.project);
-      this.announce(s, stored, 'external');
-    }
-    this.giveSignalDraft(s);
+    if (!overtaken()) this.activate(s, stored);
   }
 
   /**
@@ -194,7 +216,11 @@ export class SessionHost {
       await this.refresh();
       return !overtaken();
     }
-    const from = this.active;
+    // The same place as the one that is about to be shown: let it.
+    if (!this.active && (this.starting || this.restoring) && sameLocation(this.starting ? this.starting.at : this.restoring!.session.at, to)) {
+      await this.starting?.done;
+      return !overtaken();
+    }
     let s: Session;
     let stored: Stored | undefined;
     /** Given up by the user, but kept until the other project is open. */
@@ -208,8 +234,9 @@ export class SessionHost {
       await read();
       for (;;) {
         if (overtaken()) return false;
-        const draft: Draft | undefined = this.draft;
-        if (!from || draft?.session !== from || draft === dropped) break;
+        const draft: Draft | undefined = this.pending;
+        if (!draft || draft === dropped) break;
+        const from = draft.session;
         if (!from.repository && s!.repository) {
           // Stored there already: the answer to an earlier save was lost on the way.
           if (stored && sameContent(stored.project, draft.project)) {
@@ -220,16 +247,16 @@ export class SessionHost {
           if (overtaken()) return false;
           if (choice === undefined) return false;
           if (choice === 'save') return await this.saveFirst(from, s!, overtaken);
-          dropped = this.draft;
+          dropped = this.pending;
           await read();
           continue;
         }
         const at = from.label ? ` to ${from.label}` : '';
         const choice = await this.ui.ask('There are unsaved changes.', `They belong to ${from.label ?? 'a project with no folder'}. Save them${at} before opening the other project, discard them, or cancel and stay.`, ...(from.repository ? ['Save', 'Discard'] : ['Discard']));
         if (overtaken()) return false;
-        if (choice === 'Discard') dropped = this.draft;
+        if (choice === 'Discard') dropped = this.pending;
         else if (choice === 'Save') {
-          const failed = this.draft && (await this.saveDraft(this.draft));
+          const failed = this.pending && (await this.saveDraft(this.pending));
           if (overtaken()) return false;
           if (failed) {
             this.ui.error(`Still using ${from.label}: the changes were not saved. ${failed}`);
@@ -242,9 +269,9 @@ export class SessionHost {
       if (!overtaken()) this.ui.error(`${to ? labelOf(to) : 'The sample'} was not opened, and has not been changed. ${(e as Error).message}`);
       return false;
     }
-    if (this.draft === dropped) this.draft = undefined;
+    this.draft = undefined;
+    this.restoring = undefined;
     this.activate(s!, stored);
-    this.giveSignalDraft(s!);
     return true;
   }
 
@@ -264,7 +291,7 @@ export class SessionHost {
 
   /** Saves a project that had no place to one that holds nothing, and goes on with it there. Until it is stored nothing changes here. */
   private async saveFirst(from: Session, s: Session, overtaken: () => boolean): Promise<boolean> {
-    const draft = this.draft;
+    const draft = this.pending;
     if (!draft) return false;
     try {
       const stored = await this.store(s, draft.project, EMPTY, undefined, overtaken);
@@ -286,6 +313,12 @@ export class SessionHost {
    * project, so the session keeps its ID: edits on their way here still count.
    */
   private settle(from: Session, s: Session, stored: Stored, version: number) {
+    if (this.active !== from) {
+      // It was still waiting to be put back, so the webview has not seen it.
+      this.draft = undefined;
+      this.restoring = undefined;
+      return this.activate(s, stored);
+    }
     from.watching?.dispose();
     s.id = from.id;
     this.active = s;
@@ -304,10 +337,7 @@ export class SessionHost {
     try {
       const stored = await s.repository.load();
       if (this.active !== s || !stored || (stored.revision === s.revision && s.versions.size)) return;
-      const first = s.versions.size === 0;
-      this.remember(s, stored.revision, stored.project);
-      this.announce(s, stored, first ? 'load' : 'external');
-      this.giveSignalDraft(s);
+      this.takeIn(s, stored);
     } catch (e) {
       if (this.active === s) this.ui.error((e as Error).message);
     }
@@ -356,6 +386,8 @@ export class SessionHost {
       const { revision, project } = await this.store(d.session, d.project, d.base);
       this.remember(d.session, revision, project);
       if (this.draft?.session === d.session && this.draft.version <= d.version) this.draft = undefined;
+      // The same edits, wherever they are by now: they may have been put back on screen while this was running.
+      if (this.pending?.project === d.project) this.draft = this.restoring = undefined;
       if (this.active === d.session) {
         this.ui.post({ type: 'saved', session: d.session.id, version: d.version, revision, lastChanged: project.lastChanged });
         this.ui.show(project);
@@ -402,8 +434,10 @@ export class SessionHost {
 
   /** The panel has gone. It cannot be stopped from closing, so ask straight afterwards; nothing is lost until there is an answer. */
   async closed(): Promise<void> {
-    const draft = this.draft;
+    const draft = this.pending;
     this.switches += 1;
+    this.starting = undefined;
+    this.restoring = undefined;
     this.active?.watching?.dispose();
     this.active = undefined;
     this.draft = undefined;

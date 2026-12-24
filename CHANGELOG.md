@@ -8,6 +8,7 @@
 - **The last choice of a data folder counts.** When a folder was slow to open and you chose the one you were in again, the slow one still opened afterwards. Now it is dropped, it reports no failure, and the settings follow the last choice only. The same holds for databases and for changes to the settings.
 - **A project started without a data folder can be saved.** Run **Choose Data Folder** and pick an empty folder: the workbench shows its full path and offers **Save project here** or **Discard and open**, or you cancel and stay. Connecting to a new project in a database offers the same. The project counts as saved only once it is stored, and is never written over one that is there already. If anything goes wrong it stays open and unsaved. A signal you are adding stays.
 - Unsaved edits that you chose to discard are kept if the other project then cannot be opened.
+- Unsaved edits are no longer lost when you choose another folder or database while the workbench is reopening with them. You are asked to save or discard them first, and they are put back when you cancel.
 
 ## 0.0.19
 

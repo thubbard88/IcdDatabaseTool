@@ -427,6 +427,94 @@ describe('closing', () => {
   });
 });
 
+describe('edits that wait to be put back', () => {
+  /** A was closed with unsaved edits and is opening again; its load takes until it is released. */
+  async function reopening() {
+    const { h } = await editing();
+    answer = () => 'Reopen';
+    await h.closed();
+    asked = []; posts = [];
+    answer = () => undefined;
+    return h;
+  }
+  const slowly = async (h: SessionHost, meanwhile: () => Promise<unknown>) => {
+    let release = () => {};
+    wrap = (f, r) => (f === A ? { ...bound(r), load: async () => { await new Promise<void>((d) => { release = d; }); return r.load(); } } : r);
+    const starting = h.start(at(A));
+    await meanwhile();
+    release();
+    await starting;
+  };
+  it('are not dropped when another folder is chosen while theirs is loading, but put back when that is cancelled', async () => {
+    const h = await reopening();
+    await slowly(h, async () => { expect(await h.switchTo(at(B))).toBe(false); expect(h.unsaved).toBe(true); });
+    expect(asked).toEqual([['Save', 'Discard']]);
+    expect(h.location).toEqual(at(A));
+    expect(posts.map((m) => m.type)).toEqual(['project', 'restore']);
+    expect(last('restore').project.baselineLabel).toBe('A edited');
+    expect(h.unsaved).toBe(true);
+  });
+  it('are saved where they belong, or discarded, before the other folder opens', async () => {
+    for (const [choice, stored] of [['Discard', 'A'], ['Save', 'A edited']]) {
+      const h = await reopening();
+      answer = () => choice;
+      await slowly(h, async () => { expect(await h.switchTo(at(B))).toBe(true); });
+      expect([label(A), label(B)]).toEqual([stored, 'B']);
+      expect(posts.map((m) => m.type)).toEqual(['project']);
+      expect([h.location, h.unsaved]).toEqual([at(B), false]);
+      wrap = (_f, r) => r;
+    }
+  });
+  it('stay when the other folder cannot be read, and when the same one is chosen', async () => {
+    const h = await reopening();
+    store(B).spoil('buses', null);
+    let same: Promise<boolean> | undefined;
+    await slowly(h, async () => { expect(await h.switchTo(at(B))).toBe(false); same = h.switchTo(at(A)); });
+    expect(await same).toBe(true);
+    expect(asked).toEqual([]);
+    expect(posts.map((m) => m.type)).toEqual(['project', 'restore']);
+    expect(h.unsaved).toBe(true);
+  });
+  it('are asked about when the workbench is closed again before they are back', async () => {
+    const h = await reopening();
+    answer = () => 'Save';
+    await slowly(h, () => h.closed());
+    expect(label(A)).toBe('A edited');
+    expect([posts, h.unsaved]).toEqual([[], false]);
+  });
+  it('are put back once data that could not be read is mended, or asked about before another folder opens', async () => {
+    const h = await reopening();
+    store(A).spoil('buses', null);
+    await h.start(at(A));
+    expect(h.unsaved).toBe(true);
+    expect(await h.switchTo(at(B))).toBe(false);
+    expect(asked).toEqual([['Save', 'Discard']]);
+    fill(A, labelled('A'));
+    posts = [];
+    await h.refresh();
+    expect(posts.map((m) => m.type)).toEqual(['project', 'restore']);
+    expect(last('restore').project.baselineLabel).toBe('A edited');
+  });
+  it('are put back when the webview starts again by itself', async () => {
+    const { h } = await editing();
+    posts = [];
+    await h.start(at(A));
+    expect(posts.map((m) => m.type)).toEqual(['project', 'restore']);
+    expect(h.unsaved).toBe(true);
+  });
+  it('can go to a first folder that is chosen before the workbench is back', async () => {
+    const empty = create();
+    const { h } = await homeless();
+    answer = () => 'Reopen';
+    await h.closed();
+    answer = () => SAVE;
+    expect(await h.switchTo(at(empty))).toBe(true);
+    expect(label(empty)).toBe('new');
+    expect(posts.map((m) => m.type)).toEqual(['project']);
+    expect(h.unsaved).toBe(false);
+  });
+});
+
 describe('the signal being added', () => {
   const types = () => posts.map((m) => m.type);
   it('is given back after the panel was closed or the window reloaded, once, and asks nothing', async () => {
