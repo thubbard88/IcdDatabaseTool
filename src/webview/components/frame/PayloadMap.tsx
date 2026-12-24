@@ -1,6 +1,7 @@
 import { Fragment, useRef, useState, type KeyboardEvent } from 'react';
 import { columnNumbers, layoutRows, position, rowBits, type Segment } from '../../lib/layout';
 import { fieldKey, isPlaced, type FrameItem, type Placed } from '../../lib/frameSelection';
+import { shade } from '../../lib/shade';
 import type { Layout } from '../../model/types';
 
 /**
@@ -79,7 +80,7 @@ export function PayloadMap({ layout, items, selected, onSelect, reversed, label,
                 const whole = cell.here.find((x) => x.key === selected) ?? cell.here[0];
                 const name = cell.here.map((x) => (x.kind === 'spare' ? 'Spare' : x.field.name)).join(' and ');
                 const part = position(layout, { start: seg.start, len: seg.span });
-                const look = { flex: `${seg.span} 1 0px`, ...(seg.kind === 'field' ? { backgroundColor: seg.field!.color } : {}) };
+                const look = { flex: `${seg.span} 1 0px`, ...(seg.kind === 'field' ? { backgroundColor: shade(seg.field!.color) } : {}) };
                 const kind = `frame-seg mono ${seg.kind === 'field' ? whole.kind : seg.kind}`;
                 const inside = <>{on && seg.span * 430 / layout.perRow >= 40 && <span aria-hidden="true">✓&nbsp;</span>}<span className="frame-seg-text">{seg.label}</span></>;
                 if (!onSelect) return <span key={seg.start} className={kind + (on ? ' on' : '')} style={look} title={`${name}, ${part}`}>{inside}</span>;
