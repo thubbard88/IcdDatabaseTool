@@ -42,6 +42,7 @@ interface Store {
 
 const Ctx = createContext<Store | null>(null);
 const UNDO_LIMIT = 200;
+const DRAFT_DELAY_MS = 250;
 
 interface State {
   saved: Project;
@@ -73,6 +74,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const stop = onHostMessage((m) => {
       if (m.type === 'error') setError(m.message);
       if (m.type === 'navigate') navigate(parseHash(href(m.screen as ScreenId, m.param)).screen, m.param);
+      if (m.type === 'restore') setState((st) => (st ? { saved: st.saved, working: m.project, past: [st.saved] } : st));
       if (m.type === 'project') {
         setError(undefined);
         // Nothing stored yet: start from the sample; it is written on the first save.
@@ -91,6 +93,23 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     link.postMessage({ type: 'ready' });
     return stop;
   }, [link]);
+
+  // Tell the host about unsaved edits, so it can warn if the panel is closed.
+  const working = state?.working;
+  const dirtyNow = !!state && state.working !== state.saved;
+  useEffect(() => {
+    if (!link) return;
+    const timer = setTimeout(() => link.postMessage(dirtyNow ? { type: 'draft', project: working } : { type: 'draft' }), DRAFT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [link, working, dirtyNow]);
+
+  // In a browser, ask before the tab is closed or reloaded.
+  useEffect(() => {
+    if (!dirtyNow) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirtyNow]);
 
   const update = useCallback((change: (p: Project) => Project) => {
     const typed = typingIn();

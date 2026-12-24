@@ -99,6 +99,35 @@ describe('store inside the extension', () => {
     expect(screen.getByTestId('source').textContent).toBe('/data/icd true');
   });
 
+  it('tells the host about unsaved edits, and that they are gone after Save or Cancel', async () => {
+    await mount();
+    fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: 'x' }, folder: '/data/icd' });
+    const drafts = () => posted.filter((m) => m.type === 'draft');
+    const last = () => drafts()[drafts().length - 1];
+    click('edit');
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(last()).toMatchObject({ type: 'draft', project: { baselineLabel: 'x!' } });
+    click('save');
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(last()).toEqual({ type: 'draft' });
+    click('edit');
+    act(() => { vi.advanceTimersByTime(1000); });
+    click('cancel');
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(last()).toEqual({ type: 'draft' });
+  });
+
+  it('puts back unsaved edits from a closed panel, still unsaved', async () => {
+    await mount();
+    fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: 'x' }, folder: '/data/icd' });
+    fromHost({ type: 'restore', project: { ...sampleProject(), baselineLabel: 'x, edited before closing' } });
+    expect(label()).toBe('x, edited before closing');
+    expect(screen.getByTestId('dirty').textContent).toBe('true');
+    expect(saves()).toEqual([]);
+    click('cancel');
+    expect(label()).toBe('x');
+  });
+
   it('keeps unsaved edits when the files change on disk, and Cancel loads the new files', async () => {
     await mount();
     fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: 'x' }, folder: '/data/icd' });

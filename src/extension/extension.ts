@@ -31,6 +31,10 @@ export function activate(context: vscode.ExtensionContext): void {
 
   /** The project as last loaded or saved, for the side bar. */
   let latest: Project | undefined;
+  /** The panel's working copy while it has unsaved edits. */
+  let unsaved: Project | undefined;
+  /** Unsaved edits to put back when the panel is reopened. */
+  let restore: Project | undefined;
   /** Screen to show once the panel has loaded. */
   let pending: { screen: string; param?: string } | undefined;
 
@@ -86,11 +90,16 @@ export function activate(context: vscode.ExtensionContext): void {
       try {
         if (message.type === 'ready') {
           await connect();
+          if (restore) send({ type: 'restore', project: restore });
+          restore = undefined;
           if (pending) send({ type: 'navigate', ...pending });
           pending = undefined;
         } else if (message.type === 'save') {
           await repository?.save(message.project);
+          unsaved = undefined;
           show(message.project);
+        } else if (message.type === 'draft') {
+          unsaved = message.project;
         }
         else if (message.type === 'export') {
           const base = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir());
@@ -102,7 +111,36 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     });
     view.html = html(view, root);
-    panel.onDidDispose(() => { watching?.dispose(); watching = undefined; repository = undefined; panel = undefined; }, null, context.subscriptions);
+    panel.onDidDispose(async () => {
+      const draft = unsaved;
+      const store = repository;
+      watching?.dispose();
+      watching = undefined;
+      repository = undefined;
+      panel = undefined;
+      unsaved = undefined;
+      if (!draft) return;
+      // A webview panel cannot refuse to close, so ask straight afterwards; nothing is lost until an answer is given.
+      const choice = await vscode.window.showWarningMessage(
+        'The ICD Workbench was closed with unsaved changes.',
+        { modal: true, detail: 'Save writes them to the data folder. Reopen puts them back in the workbench, still unsaved. Cancel discards them.' },
+        'Save', 'Reopen',
+      );
+      if (choice === 'Save') {
+        try {
+          if (!store) throw new Error('No data folder is set. Reopening the workbench instead.');
+          await store.save(draft);
+          show(draft);
+        } catch (e) {
+          void vscode.window.showErrorMessage(`ICD Workbench: could not save. ${(e as Error).message}`);
+          restore = draft;
+          open();
+        }
+      } else if (choice === 'Reopen') {
+        restore = draft;
+        open();
+      }
+    }, null, context.subscriptions);
   };
 
   // A visible way in, so the workbench does not depend on knowing the command name.
