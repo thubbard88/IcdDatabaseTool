@@ -11,7 +11,7 @@ npm install
 npm run package
 ```
 
-This writes `icd-workbench-0.0.4.vsix`. In VS Code or Positron, run **Extensions: Install from VSIX...** and pick that file, then click **ICD Workbench** in the status bar at the bottom left, or run **ICD Workbench: Open** from the Command Palette.
+This writes `icd-workbench-0.0.5.vsix`. In VS Code or Positron, run **Extensions: Install from VSIX...** and pick that file, then click **ICD Workbench** in the status bar at the bottom left, or run **ICD Workbench: Open** from the Command Palette.
 
 ## Develop it
 

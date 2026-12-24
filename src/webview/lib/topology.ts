@@ -145,14 +145,30 @@ export function busSummary(p: Project, bus: Bus): string {
   return `${bus.kind} · ${plural(n, 'device')} · ${plural(realizationsOn(p, bus.name).length, 'message')}`;
 }
 
-export function topology(p: Project): TopologyGeometry {
-  const cards: Card[] = p.devices.map((d) => ({ id: d.id, title: d.title, x: d.diagram.x, y: d.diagram.y }));
+export interface TopologyFilter {
+  /** Names of the buses to draw. Absent draws them all. */
+  buses?: ReadonlySet<string>;
+  /** Leave out devices that are on none of the drawn buses. */
+  onlyConnected?: boolean;
+}
+
+/**
+ * The diagram, optionally narrowed to some buses. The canvas keeps the size of
+ * the full diagram, so nothing moves when buses are switched on and off.
+ */
+export function topology(p: Project, filter: TopologyFilter = {}): TopologyGeometry {
+  const full = filter.buses || filter.onlyConnected ? topology(p).bounds : undefined;
+  const shown = (bus: string) => !filter.buses || filter.buses.has(bus);
+  const cards: Card[] = p.devices
+    .filter((d) => !filter.onlyConnected || d.ports.some((port) => shown(port.bus)))
+    .map((d) => ({ id: d.id, title: d.title, x: d.diagram.x, y: d.diagram.y }));
   const boxes: BusBox[] = [];
   const lines: Line[] = [];
   const labels: LinkLabel[] = [];
   const entries: BusEntry[] = [];
 
   for (const bus of p.buses) {
+    if (!shown(bus.name)) continue;
     const attached = devicesOn(p, bus.name);
     const g = bus.diagram;
     const base = { bus: bus.name, color: bus.color };
@@ -187,7 +203,7 @@ export function topology(p: Project): TopologyGeometry {
     entries.push(entry);
   }
 
-  return { cards, boxes, lines, labels, entries, bounds: boundsOf(cards, boxes, lines, labels) };
+  return { cards, boxes, lines, labels, entries, bounds: full ?? boundsOf(cards, boxes, lines, labels) };
 }
 
 function boundsOf(cards: Card[], boxes: BusBox[], lines: Line[], labels: LinkLabel[]): Bounds {

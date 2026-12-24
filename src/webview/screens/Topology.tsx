@@ -1,13 +1,17 @@
-import { useId, type CSSProperties } from 'react';
+import { useId, useState, type CSSProperties } from 'react';
 import type { ScreenProps } from '../App';
 import { Page, PageHead } from '../components/ui';
 import { useProject } from '../model/store';
 import { Go } from '../lib/router';
-import { list } from '../lib/routing';
+import { devicesOn, list, plural } from '../lib/routing';
 import { BAR_H, CARD_H, CARD_W, LABEL_H, pathD, topology, type BusEntry } from '../lib/topology';
 
 const LEDE = 'How the LRUs are wired. Bars are shared buses; arrows are single-transmitter links.';
 const NOTE = 'Select a device or bus to list the messages it carries.';
+
+/** Buses switched off, kept while the panel is open so the choice survives a visit to another screen. */
+let rememberedHidden: ReadonlySet<string> = new Set();
+let rememberedOnlyConnected = false;
 
 const selectedRing: CSSProperties = { outline: '2px solid var(--text)', outlineOffset: 3 };
 
@@ -20,7 +24,20 @@ function describe(e: BusEntry): string {
 
 export function Topology({ param }: ScreenProps) {
   const { project } = useProject();
-  const g = topology(project);
+  const [hidden, setHiddenState] = useState(rememberedHidden);
+  const [onlyConnected, setOnlyConnectedState] = useState(rememberedOnlyConnected);
+  const setHidden = (next: ReadonlySet<string>) => { rememberedHidden = next; setHiddenState(next); };
+  const setOnlyConnected = (next: boolean) => { rememberedOnlyConnected = next; setOnlyConnectedState(next); };
+
+  const all = project.buses.map((x) => x.name);
+  const visible = new Set(all.filter((name) => !hidden.has(name)));
+  const protocols = [...new Set(project.buses.map((x) => x.protocol))];
+  const toggle = (names: string[], show: boolean) => {
+    const next = new Set(hidden);
+    for (const name of names) show ? next.delete(name) : next.add(name);
+    setHidden(next);
+  };
+  const g = topology(project, { buses: visible, onlyConnected });
   const b = g.bounds;
   const uid = useId().replace(/:/g, '');
   const arrowColors = [...new Set(g.lines.filter((l) => l.arrow).map((l) => l.color))];
@@ -32,6 +49,50 @@ export function Topology({ param }: ScreenProps) {
       <PageHead title="Device connectivity" lede={LEDE}>
         <Go to="messages" style={{ fontSize: 14 }}>Open message editor</Go>
       </PageHead>
+
+      <section className="panel" aria-labelledby={`${uid}-show`}>
+        <div className="panel-head">
+          <h2 id={`${uid}-show`}>Buses shown</h2>
+          <span className="note" role="status">{visible.size} of {plural(all.length, 'bus', 'buses')}, {plural(g.cards.length, 'device')}</span>
+          <div className="row">
+            <button type="button" className="btn" onClick={() => setHidden(new Set())} disabled={hidden.size === 0}>Show all</button>
+            <button type="button" className="btn" onClick={() => setHidden(new Set(all))} disabled={visible.size === 0}>Hide all</button>
+          </div>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px 32px' }}>
+          {protocols.map((protocol) => {
+            const names = project.buses.filter((x) => x.protocol === protocol).map((x) => x.name);
+            const on = names.filter((name) => visible.has(name)).length;
+            return (
+              <fieldset key={protocol} style={{ border: 0, margin: 0, padding: 0, minWidth: 180 }}>
+                <legend style={{ padding: 0, marginBottom: 6 }}>
+                  <label className="topo-check" style={{ fontWeight: 600 }}>
+                    <input
+                      type="checkbox"
+                      checked={on === names.length}
+                      ref={(el) => { if (el) el.indeterminate = on > 0 && on < names.length; }}
+                      onChange={(e) => toggle(names, e.target.checked)}
+                    />
+                    All {protocol}
+                  </label>
+                </legend>
+                {project.buses.filter((x) => x.protocol === protocol).map((bus) => (
+                  <label key={bus.name} className="topo-check" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0 4px 20px', fontSize: 13 }}>
+                    <input type="checkbox" checked={visible.has(bus.name)} onChange={(e) => toggle([bus.name], e.target.checked)} />
+                    <span className="dot" style={{ background: bus.color }} aria-hidden="true" />
+                    <span>{bus.name}</span>
+                    <span className="muted">{plural(devicesOn(project, bus.name).length, 'device')}{bus.draft ? ', draft' : ''}</span>
+                  </label>
+                ))}
+              </fieldset>
+            );
+          })}
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, fontSize: 13 }}>
+          <input type="checkbox" checked={onlyConnected} onChange={(e) => setOnlyConnected(e.target.checked)} />
+          Hide devices that are on none of the buses shown
+        </label>
+      </section>
 
       <div className="scroll-x" role="region" aria-label="Connectivity diagram, scrolls horizontally" tabIndex={0}>
         <div data-testid="topology-canvas" style={{ position: 'relative', width: b.w, height: b.h, fontSize: 16 }}>
