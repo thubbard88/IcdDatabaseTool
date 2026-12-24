@@ -42,7 +42,7 @@ export function ExportPackage({ design, revision: r, onDone, onCancel }: { desig
       )}
       {c && <p>In the file: {list([plural(c.interfaces[0].revisions.length, 'interface revision'), plural(c.definitions.reduce((n, x) => n + x.revisions.length, 0), 'message definition revision'), plural(c.signals.length, 'signal'), plural(c.deviceTypes.length, 'LRU type')])}, with every revision they were made from. No LRUs, wiring or software variables.</p>}
       <label className="inst-tick"><input type="checkbox" checked={requirements} onChange={(e) => setRequirements(e.target.checked)} /><span>Put in the IDs, titles and links of the requirements that the messages and signals name</span></label>
-      <p className="muted">{!requirements ? 'Requirements are left out.' : told ? `${plural(told, 'requirement')} in the file, with links.` : 'The messages and signals name no requirements.'} The file says when each revision was released and by which supplier. It names no people: who released it and who owns a signal are left out. Descriptions go along as they are written.</p>
+      <p className="muted">{!requirements ? 'Requirements are left out.' : told ? `${plural(told, 'requirement')} in the file, with the links they have.` : 'The messages and signals name no requirements.'} The file says when each revision was released and by which supplier. It names no people: who released it and who owns a signal are left out. Descriptions go along as they are written.</p>
       <Problems title="It cannot be exported" problems={made.problems} />
       <Problems title="Nothing was exported" problems={failed} />
       <div className="row">

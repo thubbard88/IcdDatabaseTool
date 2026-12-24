@@ -159,7 +159,7 @@ describe('a library package on Devices', () => {
     expect(box).toHaveProperty('checked', false);
     expect(screen.getByText(/^Requirements are left out/)).toBeTruthy();
     fireEvent.click(box);
-    expect(screen.getByText(/name no requirements|in the file, with links/)).toBeTruthy();
+    expect(screen.getByText(/name no requirements|in the file, with the links/)).toBeTruthy();
     fireEvent.click(box);
     fireEvent.change(screen.getByLabelText(/^Supplier/), { target: { value: 'Example Avionics' } });
     expect(store.project.library).toBeUndefined();
