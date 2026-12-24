@@ -1,6 +1,6 @@
 import type { AnyDesign } from '../../storage/records';
 import { readDesign } from '../../storage/records';
-import { kindLabel, type ChangedItem, type ChangedRow, type Collection } from './changes';
+import { collectionOf, kindLabel, showValue, type ChangedItem, type ChangedRow, type Collection } from './changes';
 import { keyOf } from './diff';
 import { fieldsOf, labelled, textOf, type NameOf } from './fieldWords';
 
@@ -87,4 +87,24 @@ export function eachNamed(items: ChangedItem[]): ChangedItem[] {
       };
     });
   });
+}
+
+/** The label of one value for a list without columns. A record as a whole is what it is a record of. */
+export const labelOf = (r: ChangedRow): string => (r.shared ? r.field : labelled(r.at ?? r.path).label || 'All of it');
+
+/** What of a project is beside its design. */
+const BESIDE: Record<string, string> = {
+  history: 'Commit', baselines: 'Release', baselineLabel: 'Baseline it is based on', baseline: 'Baseline it is based on', nextRelease: 'Next release', approvals: 'Approvals asked for', approvalRecords: 'Approval given', dispositions: 'Accepted warning',
+  missingApprovals: 'Rule on missing approvals', commitDraft: 'Commit message being written', library: 'Name this project exports libraries under',
+};
+
+/** A clash of two edits, whose path has names already: what it is about, and a value of it as the forms show it. */
+export function clashWords(path: readonly string[], nameOf?: NameOf): { label: string; text: (v: unknown) => string } {
+  const early = path[0] === 'committed' || path[0] === 'Committed';
+  const [first, name, ...field] = early ? path.slice(1) : path;
+  const collection = collectionOf(first);
+  if (!collection) return { label: [BESIDE[path[0]] ?? path[0], ...path.slice(1)].join(' › '), text: showValue };
+  // What Changes calls a value can have several parts in one text.
+  const { label, word } = labelled([collection, name, ...field.flatMap((x) => x.split(' › '))]);
+  return { label: [...(early ? ['Committed'] : []), kindLabel(collection), name, label].filter(Boolean).join(' › '), text: (v) => (word ? textOf(word, v, field.at(-1), nameOf) : showValue(v)) };
 }

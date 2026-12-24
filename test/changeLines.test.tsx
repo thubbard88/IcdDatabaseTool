@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { designOf } from '../src/storage/migrate';
 import { stored } from '../src/storage/names';
-import { linesOf, namesFrom } from '../src/webview/lib/changeLines';
+import { ComparedItems } from '../src/webview/components/ComparedItems';
+import { EditsPanel } from '../src/webview/components/guided/ReviewParts';
+import { clashWords, linesOf, namesFrom } from '../src/webview/lib/changeLines';
 import { compareDesigns, countRows, pendingItems } from '../src/webview/lib/changes';
 import { changeId } from '../src/webview/lib/diff';
 import { pendingCount, pendingOf } from '../src/webview/lib/shared';
@@ -100,5 +102,27 @@ describe('the Changes screen', () => {
 
   it('says that nothing is committed yet', () => {
     expect(show(nothing()).container.textContent).toContain('Not committed yet.');
+  });
+});
+
+describe('the other lists of changes', () => {
+  it('names what two people changed as the forms do', () => {
+    const p = clean();
+    const words = (path: string[], v: unknown) => { const x = clashWords(path, namesFrom(p.committed, p)); return [x.label, x.text(v)]; };
+    expect(words(['signals', '[Calibrated Airspeed]', 'rateHz'], 100)).toEqual(['Signal › [Calibrated Airspeed] › Update rate', '100 Hz']);
+    // With the kind in words already, and a part of the design as it was committed.
+    expect(words(['Signal', '[Calibrated Airspeed]', 'rateHz'], 100)).toEqual(['Signal › [Calibrated Airspeed] › Update rate', '100 Hz']);
+    expect(words(['Committed', 'Signal', CAS, 'retiredBy'], 'ICD-SIG-0612')).toEqual([`Committed › Signal › ${CAS} › Replaced by`, '[Baro Altitude] (ICD-SIG-0612)']);
+    expect(words(['Message definition', 'AirData_Status', '1.2 · Rate, for ADC-L'], '50 Hz')).toEqual(['Message definition › AirData_Status › 1.2 · Rate, for ADC-L', '50 Hz']);
+    expect(words(['nextRelease'], '9.9')).toEqual(['Next release', '9.9']);
+    expect(words(['something newer', 'x'], 1)).toEqual(['something newer › x', '1']);
+  });
+
+  it('has the words of the forms in a review and in a comparison', () => {
+    const q = signal(clean(), { rateHz: 100 });
+    const items = pendingItems(q);
+    expect(render(<EditsPanel items={items} />).container.textContent).toContain('Update rate: 50 Hz becomes 100 Hz');
+    expect(render(<ComparedItems items={items} />).container.textContent).toMatch(/modifiedUpdate rate$/);
+    expect(render(<ComparedItems items={compareDesigns({ ...q, signals: q.signals.slice(1) }, q)} />).container.textContent).toMatch(/addedAll of it$/);
   });
 });

@@ -230,6 +230,9 @@ export function labelled([collection, , ...rest]: readonly string[]): { label: s
 /** The label with its unit, as a form has it: "Update rate (Hz)". */
 export const labelWithUnit = (collection: keyof typeof FIELDS, key: string): string => { const w = wordOf(tableOf(collection), key); return w ? `${w.label}${w.unit ? ` (${w.unit})` : ''}` : key; };
 
+/** What a field is called within a sentence: "Update rate", in quotes, as some labels are a phrase of their own. */
+export const quoted = (table: Table | undefined, key: string): string => `"${wordOf(table, key)?.label ?? key}"`;
+
 /** What an ID in a field stands for. Undefined for one that is nothing's. */
 export type NameOf = (field: string, id: string) => string | undefined;
 

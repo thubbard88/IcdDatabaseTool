@@ -71,6 +71,8 @@ const KIND: Record<Collection, string> = {
 };
 /** A newer version may have recorded changes to a collection that has no name here. */
 export const kindLabel = (c: Collection) => KIND[c] ?? c;
+/** The collection that a path or its label begins with. */
+export const collectionOf = (said: string | undefined): Collection | undefined => (said === undefined ? undefined : Object.hasOwn(KIND, said) ? (said as Collection) : (Object.keys(KIND) as Collection[]).find((k) => KIND[k] === said));
 /** The ID to show beside the name of an item. A software mapping has none, only a key made of three others. */
 export const shownId = (i: Pick<ChangedItem, 'collection' | 'label'>): string => (i.collection === 'mappings' ? '' : i.label);
 

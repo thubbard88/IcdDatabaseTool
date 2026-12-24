@@ -161,6 +161,8 @@ describe('a save', () => {
     expect(saves()).toEqual([]);
     click('1 conflict to settle');
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: /Someone else changed the same value/ }));
+    expect(screen.getByRole('rowheader', { name: 'Next release' }).closest('tr')!.textContent).toContain('9.9');
+    expect(screen.getByRole('radiogroup', { name: 'Keep for Next release' })).toBeTruthy();
     click('Discard changes');
     expect(screen.getByRole('alertdialog', { name: /^Discard 1 unsaved edit/ }).textContent).toMatch(/The version stored now is shown instead/);
   });

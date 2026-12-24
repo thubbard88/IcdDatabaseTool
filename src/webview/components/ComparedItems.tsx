@@ -1,7 +1,8 @@
+import { labelOf } from '../lib/changeLines';
 import { kindLabel, shownId, showValue, type ChangedItem, type ChangedRow } from '../lib/changes';
 import { Id } from './ui';
 
-const said = (r: ChangedRow) => (!r.shared ? r.field : r.before === undefined || r.after === undefined ? `${r.field}: ${showValue(r.before ?? r.after)}` : `${r.field}: ${showValue(r.before)} becomes ${showValue(r.after)}`);
+const said = (r: ChangedRow) => (!r.shared ? labelOf(r) : r.before === undefined || r.after === undefined ? `${r.field}: ${showValue(r.before ?? r.after)}` : `${r.field}: ${showValue(r.before)} becomes ${showValue(r.after)}`);
 
 const CHANGE_TONE = { added: 'ok', removed: 'error', modified: 'warn' } as const;
 
