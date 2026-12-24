@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY, type Memory } from '../src/extension/explorerMemory';
 import { indexFindings } from '../src/extension/explorerFindings';
@@ -96,9 +97,9 @@ describe('side bar provider', () => {
       await vi.advanceTimersByTimeAsync(1000);
       expect((await sidebar.getChildren()).length).toBe(top.length);
       const device = await down(sidebar, 'Physical architecture', 'Devices', 'ADC-1');
-      expect((sidebar.getTreeItem(device) as unknown as { contextValue: string }).contextValue).toBe('record kind-device unpinned');
+      expect((sidebar.getTreeItem(device) as unknown as { contextValue: string }).contextValue).toBe(' record kind-device unpinned ');
       const heading = await down(sidebar, 'Physical architecture', 'Devices');
-      expect((sidebar.getTreeItem(heading) as unknown as { contextValue: string }).contextValue).toBe('heading kind-device');
+      expect((sidebar.getTreeItem(heading) as unknown as { contextValue: string }).contextValue).toBe(' heading kind-device ');
     });
 
     it('pins, lists and unpins by record, and does not rebuild the tree for a recent item', async () => {
@@ -108,7 +109,7 @@ describe('side bar provider', () => {
       sidebar.pin(device.ref!);
       let tree = await sidebar.getChildren();
       expect(tree.find((n) => n.id === 'pinned')!.children!().map((n) => n.label)).toEqual(['ADC-1']);
-      expect((sidebar.getTreeItem(tree.find((n) => n.id === 'pinned')!.children!()[0]) as unknown as { contextValue: string }).contextValue).toContain(' pinned');
+      expect((sidebar.getTreeItem(tree.find((n) => n.id === 'pinned')!.children!()[0]) as unknown as { contextValue: string }).contextValue).toContain(' pinned ');
       sidebar.opened(device.ref!);
       expect(memory.read().recent).toEqual([device.ref]);
       tree = await sidebar.getChildren();
@@ -137,5 +138,46 @@ describe('side bar provider', () => {
     await sidebar.select('signals/sig:ICD-SIG-0000');
     await sidebar.select('nowhere');
     expect(reveal).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('the menus in package.json', () => {
+  const manifest = JSON.parse(readFileSync(`${process.cwd()}/package.json`, 'utf8')) as { contributes: { commands: { command: string }[]; menus: Record<string, { command: string; when?: string; group?: string }[]> } };
+  const menu = manifest.contributes.menus['view/item/context'];
+  const down = async (s: InstanceType<typeof Sidebar>, ...labels: string[]) => {
+    let node = undefined as Awaited<ReturnType<typeof s.getChildren>>[number] | undefined;
+    for (const l of labels) node = (await s.getChildren(node)).find((n) => n.label === l)!;
+    return node!;
+  };
+  /** The commands the menu offers for an item, by what its context value says, as the editor works it out. */
+  const offered = (contextValue: string) => menu.filter((m) => {
+    const asked = [...(m.when ?? '').matchAll(/viewItem =~ \/(.*?)\/(?: &&|$)/g)].map((x) => new RegExp(x[1]));
+    return asked.length > 0 && asked.every((r) => r.test(contextValue));
+  }).map((m) => m.command.replace('icdWorkbench.', ''));
+
+  it('has every command it offers, hidden from the palette, and the search button in the title bar', () => {
+    const declared = manifest.contributes.commands.map((c) => c.command);
+    for (const m of menu) expect(declared, m.command).toContain(m.command);
+    const hidden = manifest.contributes.menus.commandPalette.filter((m) => m.when === 'false').map((m) => m.command);
+    for (const m of menu) expect(hidden, m.command).toContain(m.command);
+    expect(manifest.contributes.menus['view/title'].some((m) => m.command === 'icdWorkbench.findObject' && m.when === 'view == icdWorkbench.explorer')).toBe(true);
+  });
+
+  it('offers each kind of item what the workbench can do for it, and nothing more', async () => {
+    const sidebar = new Sidebar(async () => sampleProject());
+    const item = async (...labels: string[]) => (sidebar.getTreeItem(await down(sidebar, ...labels)) as unknown as { contextValue: string }).contextValue;
+    expect(offered(await item('Physical architecture', 'Devices', 'ADC-1')).sort()).toEqual(['addRecord', 'deleteRecord', 'pin']);
+    expect(offered(await item('Physical architecture', 'Buses', 'CAN-A')).sort()).toEqual(['addRecord', 'pin']);
+    expect(offered(await item('Logical architecture', 'Messages', 'Air data', 'AirData_Status')).sort()).toEqual(['addRecord', 'deleteRecord', 'editRecord', 'pin']);
+    expect(offered(await item('Physical architecture', 'Devices')).sort()).toEqual(['addRecord']);
+    expect(offered(await item('Screens', 'Routing'))).toEqual([]);
+    const mark = { ...sampleProject() };
+    const pinned = new Sidebar(async () => mark, { read: () => ({ pinned: [{ kind: 'bus', id: sampleProject().buses[0].id }], recent: [{ kind: 'bus', id: sampleProject().buses[0].id }] }), write: () => undefined });
+    const top = await pinned.getChildren();
+    const inside = await pinned.getChildren(top.find((n) => n.id === 'pinned'));
+    const value = (pinned.getTreeItem(inside[0]) as unknown as { contextValue: string }).contextValue;
+    expect(offered(value)).toContain('unpin');
+    expect(offered(value)).not.toContain('pin');
+    expect(offered((pinned.getTreeItem(top.find((n) => n.id === 'recent')!) as unknown as { contextValue: string }).contextValue)).toEqual(['clearRecent']);
   });
 });

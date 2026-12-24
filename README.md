@@ -57,6 +57,8 @@ The side bar is a tree: the screens, what you pinned and opened lately, the logi
 - **Errors and warnings** from the checks show beside the items they are about, as words ("2 errors, 1 warning") and as a badge, and as a total on the view. The checks run a moment after the tree is shown, once for each saved revision. A finding that is about several records is counted once in the total. A finding you have accepted on Checks is not counted. **Show Findings** opens Checks, for a message on that message's findings.
 - **Add**, **Edit** and **Delete** in the right-click menu open the form or the question the workbench has for that record, with its preview of what depends on it. The side bar changes nothing itself. Duplicate is not offered, because the workbench has no way to duplicate a record, and a bus is not deleted from here, because the workbench deletes a bus at once, without a question.
 
+The magnifying glass at the top of the side bar is **Find Object**: what you choose there is selected in the tree.
+
 The side bar shows what is stored: the project as last loaded or saved. Edits you have not saved are in the workbench only, so a new device, or a rename, appears in the tree after **Save**. Its badges follow the same saved revision.
 
 

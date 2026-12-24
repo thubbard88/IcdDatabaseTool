@@ -95,7 +95,8 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
       const description = say ? [node.description, say].filter(Boolean).join(' · ') : node.description;
       return {
         ...node, id, description,
-        tooltip: (tooltip ?? (node.description ? `${node.label} · ${node.description}` : node.label)) + (say ? ` · ${say}` : ''),
+        // What the checks found is added to the tooltip by the editor, with the badge.
+        tooltip: tooltip ?? (node.description ? `${node.label} · ${node.description}` : node.label),
         ...(counts && say ? { counts, ...(here ? { finding: here.first } : {}) } : {}),
         ...(node.ref && pins.has(keyOf(node.ref)) ? { pinned: true } : {}),
         ...(kids ? { children: () => items(id, kids()) } : {}),
@@ -113,7 +114,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
     const counts = found?.byKind.get(adds);
     const say = counts && (counts.errors || counts.warnings) ? countText(counts) : undefined;
     return {
-      id: key, label, adds, description: [count(n), say].filter(Boolean).join(' · '), tooltip: `${label} · ${n}${say ? ` · ${say}` : ''}`,
+      id: key, label, adds, description: [count(n), say].filter(Boolean).join(' · '), tooltip: `${label} · ${n}`,
       ...(n ? { children: () => items(key, drafts()) } : {}), ...(say ? { counts } : {}), ...more,
     };
   };
@@ -269,7 +270,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
     { id: 'physical', group: true, label: 'Physical architecture', tooltip: 'Physical architecture · devices, their ports and the buses', icon: 'circuit-board', expanded: true, children: () => [devices, buses] },
     {
       id: 'analysis', label: 'Analysis and review', icon: 'checklist',
-      tooltip: `Analysis and review${total ? ` · ${countText(total)}` : ''}`, ...(total ? { description: countText(total), counts: total } : {}),
+      tooltip: 'Analysis and review', ...(total ? { description: countText(total), counts: total } : {}),
       children: () => items('analysis', SPOT.map((screen): Draft => {
         const [, label, icon] = SCREENS.find(([id]) => id === screen)!;
         return { key: screen, label, icon, open: { screen }, ...(screen === 'checks' && total ? { counts: total } : {}) };

@@ -285,37 +285,37 @@
       "view/item/context": [
         {
           "command": "icdWorkbench.pin",
-          "when": "view == icdWorkbench.explorer && viewItem =~ /\\bunpinned\\b/",
+          "when": "view == icdWorkbench.explorer && viewItem =~ / unpinned /",
           "group": "1_pin@1"
         },
         {
           "command": "icdWorkbench.unpin",
-          "when": "view == icdWorkbench.explorer && viewItem =~ /\\bpinned\\b/",
+          "when": "view == icdWorkbench.explorer && viewItem =~ / pinned /",
           "group": "1_pin@1"
         },
         {
           "command": "icdWorkbench.showFindings",
-          "when": "view == icdWorkbench.explorer && viewItem =~ /\\bfindings\\b/",
+          "when": "view == icdWorkbench.explorer && viewItem =~ / findings /",
           "group": "2_review@1"
         },
         {
           "command": "icdWorkbench.addRecord",
-          "when": "view == icdWorkbench.explorer && viewItem =~ /\\b(heading|record)\\b/",
+          "when": "view == icdWorkbench.explorer && viewItem =~ / (heading|record) /",
           "group": "3_change@1"
         },
         {
           "command": "icdWorkbench.editRecord",
-          "when": "view == icdWorkbench.explorer && viewItem =~ /\\brecord kind-(message|signal)\\b/",
+          "when": "view == icdWorkbench.explorer && viewItem =~ / record kind-(message|signal) /",
           "group": "3_change@2"
         },
         {
           "command": "icdWorkbench.deleteRecord",
-          "when": "view == icdWorkbench.explorer && viewItem =~ /\\brecord kind-(device|message|signal)\\b/",
+          "when": "view == icdWorkbench.explorer && viewItem =~ / record kind-(device|message|signal) /",
           "group": "3_change@3"
         },
         {
           "command": "icdWorkbench.clearRecent",
-          "when": "view == icdWorkbench.explorer && viewItem =~ /\\brecent\\b/",
+          "when": "view == icdWorkbench.explorer && viewItem =~ / recent /",
           "group": "1_pin@2"
         }
       ]

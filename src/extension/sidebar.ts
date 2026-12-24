@@ -55,12 +55,13 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
 
   /** What the menus ask about an item: what it is, whether it is pinned, whether the checks found something. */
   private contextOf(node: Node): string {
-    return [
+    // Padded, so that a menu can ask for a word with spaces round it.
+    return ' ' + [
       node.ref && `record kind-${node.ref.kind} ${node.pinned ? 'pinned' : 'unpinned'}`,
       node.adds && `heading kind-${node.adds}`,
       node.counts && 'findings',
       node.id === 'recent' && 'recent',
-    ].filter(Boolean).join(' ');
+    ].filter(Boolean).join(' ') + ' ';
   }
 
   provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
