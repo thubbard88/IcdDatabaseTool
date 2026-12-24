@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { audienceImpact, freshId, lookalikes, messageProblems, readCodes, signalOf, signalProblems, valueCount, withLogical, type SignalForm } from '../src/webview/lib/addSignal';
-import { assignmentProblems, candidateOf, framesProblems, frameChoices, proposeField, spareCodes, withProposals, type Assignment, type Draft } from '../src/webview/lib/addSignalFrames';
+import { assignmentProblems, buildAssignment, candidateOf, framesProblems, frameChoices, nextFrameId, proposeField, spareCodes, withProposals, type Assignment, type Draft } from '../src/webview/lib/addSignalFrames';
 import { applyDraft, confirm, existingMessage, loadText, rebase, reviewOf, stepStates } from '../src/webview/lib/addSignalReview';
 import { checkRoutes, routeProblems } from '../src/webview/lib/addSignalRoutes';
 import { typeEvidence, unstage, withStaged, readPins, type StagedEdit } from '../src/webview/lib/addSignalSetup';
@@ -234,6 +234,7 @@ describe('the field', () => {
     expect(framesProblems(p, d)).toEqual([]);
     const f = candidateOf(p, d).realizations.find((r) => r.bus === 'CAN-B')!.frames[0];
     expect(f).toMatchObject({ address: '0x190', rateHz: 20, payloadBytes: 1, signalIds: [d.ids.signal] });
+    expect(f.layout).toMatchObject({ byteOrder: 'little', bitNumbering: 'lsb0' });
     const code = f.layout!.fields[0].code as CodeField;
     expect(code).toEqual({ name: 'probe_heater_current', unit: 'A', value: 'float', raw: 'u8', scale: 0.1, invalid: [255], reserved: [{ from: 251, to: 254 }] });
     expect(decodeRaw(signalOf(p, d)!, code, 123).text).toBe('12.3 A');
@@ -295,6 +296,26 @@ describe('a message with frames already', () => {
     expect(assignmentProblems(check.project, d, own)).toEqual([]);
     expect(assignmentProblems(check.project, d, { ...own, rateHz: '100' }).map((x) => x.field)).toEqual(['CAN-A-accepted']);
     expect(assignmentProblems(check.project, d, { ...own, rateHz: '25' })[0].text).toMatch(/slower than \[Calibrated Airspeed\] needs/);
+  });
+  it('a value that spans bytes needs an order; one that is missing is asked for, and changing it for others is accepted knowingly', () => {
+    const q: Project = { ...p, realizations: p.realizations.map((r) => (r.id !== 'ICD-PHY-0301' ? r : { ...r, frames: r.frames.map((f) => {
+      const { byteOrder: _o, bitNumbering: _n, ...layout } = f.layout!;
+      return { ...f, layout: { ...layout, fields: layout.fields.slice(0, 2) } };
+    }) })) };
+    const d = signal(logical(q), { max: '1000' });
+    const full = { ...d, message: { ...d.message, ...existingMessage(q, 'ICD-MSG-0142') } };
+    const check = checkRoutes(q, full);
+    const own = proposeField(check.project, full, 'CAN-A', 'ICD-PHY-0301-F1')!;
+    expect(own).toMatchObject({ newFrame: false, width: '14', byteOrder: '' });
+    expect(assignmentProblems(check.project, full, own).map((x) => x.field)).toEqual(['CAN-A-byteOrder']);
+    const chosen = { ...own, byteOrder: 'little' as const };
+    expect(assignmentProblems(check.project, full, chosen).map((x) => x.field)).toEqual(['CAN-A-accepted']);
+    expect(buildAssignment(check.project, full, chosen)!.frame.layout).toMatchObject({ byteOrder: 'little', bitNumbering: 'lsb0' });
+  });
+  it('never gives a new frame the ID of one that was removed', () => {
+    const q: Project = { ...p, removedIds: { 'ICD-PHY-0301-F2': 'frame', 'ICD-PHY-0400': 'realization' } };
+    expect(nextFrameId(q, 'ICD-PHY-0301')).toBe('ICD-PHY-0301-F3');
+    expect(freshId(q, 'ICD-PHY-')).toBe('ICD-PHY-0401');
   });
   it('a frame without a layout cannot take it', () => {
     expect(frameChoices(p, 'ICD-MSG-0143', 'CAN-A')[0].blocked).toMatch(/no bit layout/);

@@ -1,6 +1,7 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal } from '../model/types';
 import { BNR_DATA_BITS, bnrFields, sizeBnr, type BnrSize } from './bnr';
 import { busLoad, limitText } from './busLoad';
+import { INTEL } from './byteOrder';
 import type { Outcome } from './endToEndDelay';
 import { frameLabel } from './frames';
 import { joins } from './ports';
@@ -258,16 +259,17 @@ function packBits(sized: Sized[], fastest: number, capacity: number): Packed[] {
   return frames;
 }
 
-export function bitLayout(total: number): Layout {
+/** `order` is left out when it is not known: a layout never gets one by default. */
+export function bitLayout(total: number, order: Pick<Layout, 'byteOrder' | 'bitNumbering'> = {}): Layout {
   return {
-    unit: 'bit', total, perRow: 8, major: 8, reversed: true, origin: 0, colLeft: 'bit 7', colRight: 'bit 0',
+    unit: 'bit', total, perRow: 8, major: 8, reversed: true, origin: 0, ...order, colLeft: 'bit 7', colRight: 'bit 0',
     tickNote: 'One row per byte, thin lines between bits.', fields: [],
   };
 }
 
-export function byteLayout(total: number): Layout {
+export function byteLayout(total: number, order: Pick<Layout, 'byteOrder'> = {}): Layout {
   return {
-    unit: 'byte', total, perRow: 8, major: 4, reversed: false, origin: 0, colLeft: 'byte +0', colRight: 'byte +7',
+    unit: 'byte', total, perRow: 8, major: 4, reversed: false, origin: 0, ...order, colLeft: 'byte +0', colRight: 'byte +7',
     tickNote: 'Eight bytes per row, thin lines between bytes, heavy lines every 4.', fields: [],
   };
 }
@@ -307,7 +309,8 @@ function buildBitPacked(message: Message, bus: Bus, id: string, sized: Sized[], 
   const frames = packed.map((p, n): ProposedFrame => {
     const used = p.fields.reduce((n, z) => n + z.bits, 0);
     const bytes = Math.max(1, Math.ceil(used / 8));
-    const layout = bitLayout(bytes * 8);
+    // A choice on both: neither CAN nor RS-422 sets an order. The note says which was made.
+    const layout = bitLayout(bytes * 8, INTEL);
     const tags = new Set<string>();
     let at = 0;
     for (const z of p.fields) {
@@ -347,7 +350,7 @@ function buildBitPacked(message: Message, bus: Bus, id: string, sized: Sized[], 
       packed.map((p) => `${p.label.toLowerCase()} at ${hz(p.rateHz)} carries ${names(p.fields)}`).join('; ') +
       '.' + rideNote;
   }
-  if (!can) note = (note ? note + ' ' : '') + 'Sync, length and checksum bytes are not drawn; add them to the layout as protocol fields.';
+  if (!can) note = (note ? note + ' ' : '') + 'RS-422 sets no byte order, so this proposal uses little-endian, with bit 0 the least significant bit of byte 0. Confirm it with both units. Sync, length and checksum bytes are not drawn; add them to the layout as protocol fields.';
   else note = (note ? note + ' ' : '') + 'Intel byte order; bit 0 is the least significant bit of byte 0.';
   return { frames, title, rateNote, note };
 }
@@ -357,7 +360,7 @@ function buildEthernet(bus: Bus, id: string, sized: Sized[], fastest: number, wa
   // Four-byte values first, so every one sits on a four-byte boundary.
   const ordered = [...sized.filter((z) => bytesOf(z) === 4), ...sized.filter((z) => bytesOf(z) !== 4)];
   const total = Math.max(1, ordered.reduce((n, z) => n + bytesOf(z), 0));
-  const layout = byteLayout(total);
+  const layout = byteLayout(total, { byteOrder: 'big' });
   const tags = new Set<string>();
   let at = 0;
   for (const z of ordered) {
@@ -370,7 +373,7 @@ function buildEthernet(bus: Bus, id: string, sized: Sized[], fastest: number, wa
     frames: [{ frame, signalIds: ordered.map((z) => z.signal.id), bitsUsed: total * 8, bitsTotal: total * 8, layout }],
     title: `${bus.name} · UDP port [PORT] · ${total}-byte payload · transmitted at ${hz(fastest)} · ${id}`,
     rateNote: `One datagram at ${hz(fastest)}, the fastest rate any of its signals needs, carries ${allOf(sized.length)}.`,
-    note: 'Ethernet, IP and UDP headers are not drawn. Numeric values are float32, others one byte each.',
+    note: 'Ethernet, IP and UDP headers are not drawn. Numeric values are float32, others one byte each. Values longer than one byte are big-endian, which is network order.',
   };
 }
 

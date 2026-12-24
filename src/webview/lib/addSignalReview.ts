@@ -1,6 +1,6 @@
 import type { Project, Signal } from '../model/types';
 import { allReceivers, emptyMessage, emptySignal, freshId, messageIdOf, messageProblems, publisherOf, signalIdOf, signalProblems, type Problem } from './addSignal';
-import { candidateOf, encodingBasis, framesProblems, type Draft } from './addSignalFrames';
+import { candidateOf, encodingBasis, framesProblems, nextFrameId, type Draft } from './addSignalFrames';
 import { checkRoutes, routeProblems, type RouteCheck } from './addSignalRoutes';
 import { busLoad } from './busLoad';
 import { compareDesigns, type ChangedItem } from './changes';
@@ -229,10 +229,9 @@ export function rebase(p: Project, d: Draft): { draft: Draft; notes: string[] } 
     const clash = a.newFrame && ((r && r !== here) || r?.frames.some((f) => f.id === a.frameId) || (here && here.id !== a.realizationId));
     if (!clash) { assignments[bus] = a; continue; }
     const realizationId = here?.id ?? freshId(p, 'ICD-PHY-', Object.values(assignments).map((x) => x.realizationId));
-    let n = (here?.frames.length ?? 0) + 1;
-    while (here?.frames.some((f) => f.id === `${realizationId}-F${n}`)) n += 1;
-    assignments[bus] = { ...a, realizationId, frameId: `${realizationId}-F${n}` };
-    notes.push(`The new frame on ${bus} is now ${realizationId}-F${n}.`);
+    const frameId = nextFrameId(p, realizationId);
+    assignments[bus] = { ...a, realizationId, frameId };
+    notes.push(`The new frame on ${bus} is now ${frameId}.`);
   }
   return { draft: { ...d, ids, assignments }, notes };
 }

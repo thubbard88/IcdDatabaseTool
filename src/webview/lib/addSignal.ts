@@ -1,6 +1,7 @@
 import type { CodeRange, Message, Project, Requirement, Signal } from '../model/types';
 import { frameSignals } from './frames';
 import { formProblems, isNumeric, nextSignalId, plainName, readNumber, signalOf as definitionOf, type SignalForm as DefinitionForm } from './newSignal';
+import { usedIds } from './usedIds';
 import { deviceById, list, messageById, publishersOf, realizationsOf, roleOf, signalById, subscribersOf } from './routing';
 
 /**
@@ -75,6 +76,7 @@ function everUsed(p: Project): Set<string> {
     for (const xs of [d.signals, d.messages, d.subsystems, d.buses, d.realizations, d.deviceTypes ?? []]) for (const x of xs) out.add(x.id);
   }
   for (const h of p.history) for (const c of h.changes ?? []) if (c.path[1]) out.add(c.path[1]);
+  for (const id of usedIds(p)) out.add(id);
   return out;
 }
 

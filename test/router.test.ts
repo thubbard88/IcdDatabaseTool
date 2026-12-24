@@ -12,10 +12,10 @@ describe('parseHash', () => {
     expect(parseHash('#/devices/FCC%20A')).toEqual({ screen: 'devices', param: 'FCC A' });
     expect(parseHash('#/signals/a%2Fb')).toEqual({ screen: 'signals', param: 'a/b' });
   });
-  it('defaults to messages for empty, bare hash and unknown screens', () => {
-    expect(parseHash('')).toEqual({ screen: 'messages', param: undefined });
-    expect(parseHash('#')).toEqual({ screen: 'messages', param: undefined });
-    expect(parseHash('#/')).toEqual({ screen: 'messages', param: undefined });
+  it('opens on Philosophy without an address, and on messages for an unknown one', () => {
+    expect(parseHash('')).toEqual({ screen: 'philosophy', param: undefined });
+    expect(parseHash('#')).toEqual({ screen: 'philosophy', param: undefined });
+    expect(parseHash('#/')).toEqual({ screen: 'philosophy', param: undefined });
     expect(parseHash('#/bogus/x')).toEqual({ screen: 'messages', param: 'x' });
   });
   it('trailing slash gives no param', () => {
@@ -25,7 +25,7 @@ describe('parseHash', () => {
     expect(parseHash('/checks')).toEqual({ screen: 'checks', param: undefined });
   });
   it('recognises every screen', () => {
-    expect(SCREENS).toHaveLength(15);
+    expect(SCREENS).toHaveLength(16);
     for (const s of SCREENS) expect(parseHash('#/' + s.id).screen).toBe(s.id);
   });
 });

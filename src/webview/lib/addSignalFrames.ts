@@ -3,9 +3,11 @@ import { freshId, messageIdOf, readCodes, readNumber, signalIdOf, type Problem }
 import { checkRoutes, type RouteCheck, type Routed } from './addSignalRoutes';
 import { a429Layout, a429Protocol, bitLayout, byteLayout, codeUnit, makeTag, pascal, proposeAssignment, SIGNAL_COLORS, snake } from './autoAssign';
 import { BNR_DATA_BITS, bnrFields } from './bnr';
+import { byteOrderOf, INTEL } from './byteOrder';
 import { assess, boundsProblems, codeSpan, payloadLimit, rangeOfCodes, validCounts } from './encoding';
 import { addressProblem, codeEntries, frameAddress, frameLabel, frameName, frameSignals, labelDoubt, parseAddress, parseLabel, realizationTitle } from './frames';
 import { overlaps, position, usage } from './layout';
+import { usedIds } from './usedIds';
 import { busByName, list, messageById, realizationsOf, realizationsOn, signalById } from './routing';
 
 /** Step 4: where the signal sits on each bus, and how it is encoded. */
@@ -58,7 +60,7 @@ const BNR_END = 29;
 
 const bitsPerUnit = (l: Pick<Layout, 'unit'>) => (l.unit === 'byte' ? 8 : 1);
 const newLayout = (bus: Bus, bytes: number, label: string, numeric: boolean): Layout => {
-  if (bus.protocol !== 'ARINC 429') return bus.protocol === 'Ethernet' ? byteLayout(bytes) : bitLayout(bytes * 8);
+  if (bus.protocol !== 'ARINC 429') return bus.protocol === 'Ethernet' ? byteLayout(bytes) : bitLayout(bytes * 8, INTEL);
   return { ...a429Layout(), fields: a429Protocol(label, numeric ? '11 = normal operation' : '00 = normal operation') };
 };
 
@@ -89,10 +91,12 @@ export function frameChoices(p: Project, messageId: string, busName: string, s?:
   }));
 }
 
-function nextFrameId(r: Realization): string {
-  let n = r.frames.length + 1;
-  while (r.frames.some((f) => f.id === `${r.id}-F${n}`)) n += 1;
-  return `${r.id}-F${n}`;
+/** The next frame ID of a realization that was never given out before. */
+export function nextFrameId(p: Project, realizationId: string): string {
+  const used = usedIds(p);
+  let n = 1;
+  while (used.has(`${realizationId}-F${n}`)) n += 1;
+  return `${realizationId}-F${n}`;
 }
 
 /** Puts the message's own realizations out of the way, so that only the new signal is sized and packed. */
@@ -122,13 +126,13 @@ export function proposeField(p: Project, d: Routed, busName: string, frameId?: s
   const bnr = isBnr(bus, s);
   const rate = Math.max(s.onChange ? 0 : s.rateHz ?? 0, got?.frame.rateHz ?? 0);
   const base: Assignment = {
-    bus: busName, realizationId, frameId: here ? nextFrameId(here) : `${realizationId}-F1`, newFrame: true,
+    bus: busName, realizationId, frameId: nextFrameId(p, realizationId), newFrame: true,
     label: got?.frame.label && bus.protocol === 'ARINC 429' ? got.frame.label : '', address: '', rateHz: rate ? String(rate) : '',
     payloadBytes: String(bus.protocol === 'ARINC 429' ? 4 : got?.frame.payloadBytes ?? Math.ceil(bits / 8)),
     raw: (RAW_TYPES as readonly string[]).includes(code?.raw ?? '') ? (code!.raw as RawType) : 'u32',
     // The width of a BNR value counts its sign, which auto-assign draws as a field of its own.
     start: String(bnr ? BNR_END - bits : field?.start ?? 0), width: String(bnr ? bits : field?.len ?? bits), scale: bnr && code?.scale === undefined ? '' : String(code?.scale ?? 1), offset: String(code?.offset ?? 0),
-    invalid: '', reserved: '', byteOrder: '', basis: encodingBasis(s),
+    invalid: '', reserved: '', byteOrder: got?.layout.byteOrder ?? '', basis: encodingBasis(s),
   };
   const fits = (c: FrameChoice) => {
     const l = c.frame!.layout!;
@@ -162,6 +166,16 @@ export function withProposals(base: Project, d: Draft, check: RouteCheck = check
   }
   return assignments === d.assignments ? d : { ...d, assignments };
 }
+
+/** Whether a layout leaves open how a value that spans bytes is sent. What is recorded is never changed here. */
+export const asksOrder = (bus: Bus | undefined, l: Pick<Layout, 'unit' | 'byteOrder' | 'bitNumbering'>) =>
+  bus?.protocol !== 'ARINC 429' && (!l.byteOrder || (l.unit === 'bit' && !l.bitNumbering));
+
+/** The order, and with bits the numbering that goes with it. */
+const orderFor = (l: Layout, byteOrder: 'little' | 'big'): Pick<Layout, 'byteOrder' | 'bitNumbering'> => {
+  const order = l.byteOrder ?? byteOrder;
+  return { byteOrder: order, ...(l.unit === 'bit' ? { bitNumbering: l.bitNumbering ?? (order === 'little' ? 'lsb0' : 'msb0') } : {}) };
+};
 
 // ---------------------------------------------------------------------------
 // Building
@@ -219,7 +233,7 @@ export function buildAssignment(p: Project, d: Logical4, a: Assignment): Built |
   const names = new Set(before.fields.flatMap((f) => codeEntries(f).map((c) => c.name)));
   const color = SIGNAL_COLORS[before.fields.filter((f) => f.signalId).length % SIGNAL_COLORS.length];
   const bnr = isBnr(bus, s);
-  const layout: Layout = { ...before, total, ...(before.unit === 'byte' && a.byteOrder ? { byteOrder: a.byteOrder } : {}) };
+  const layout: Layout = { ...before, total, ...(asksOrder(bus, before) && a.byteOrder ? orderFor(before, a.byteOrder) : {}) };
   const word = bnr ? bnrFields(
     { tag: makeTag(s.name, new Set([...tags, 'PAD', 'SGN'])), name: s.name, color, signalId: s.id },
     codeOf(s, { ...a, invalid: '', reserved: '' }, len, names), { dataBits: len - 1, neededBits: len - 1, scale: readNumber(a.scale) || undefined }, s.unit, (s.min ?? -1) < 0,
@@ -273,6 +287,7 @@ export function sharedEffect(p: Project, a: Assignment): Shared | undefined {
   const changes = [
     ...(rate !== undefined && rate !== f.rateHz ? [`Rate ${f.rateHz} Hz becomes ${rate} Hz.`] : []),
     ...(bytes !== undefined && f.payloadBytes !== undefined && bytes !== f.payloadBytes ? [`Payload ${f.payloadBytes} bytes becomes ${bytes} bytes.`] : []),
+    ...(f.layout && asksOrder(busByName(p, a.bus), f.layout) && a.byteOrder ? [`Its byte order, not recorded so far, becomes ${a.byteOrder}-endian.`] : []),
     ...(!f.address && a.address.trim() && busByName(p, a.bus)?.protocol !== 'ARINC 429' ? [`The frame ID, not set so far, becomes ${a.address.trim()}.`] : []),
   ];
   return signals.length && changes.length ? { signals, changes, evidence: JSON.stringify([f.id, signals, changes]) } : undefined;
@@ -382,7 +397,9 @@ export function assignmentProblems(p: Project, d: Draft, a: Assignment): Problem
     const both = codes[0].filter((x) => codes[1].some((y) => x.from <= y.to && y.from <= x.to));
     if (both.length) add('reserved', `Code ${list(both.map(rangeOfCodes))} is set as both invalid and reserved.`);
   }
-  if (l.unit === 'byte' && len > 1 && !a.byteOrder) add('byteOrder', 'Choose the byte order. A value longer than one byte cannot be read without it.');
+  const order = byteOrderOf(bus, l, made.field, codeEntries(made.field)[0]);
+  if (order?.state === 'conflict') add('byteOrder', 'The byte order of this frame does not agree with how its bits are numbered. Keep the value inside one byte, or use a new frame.');
+  else if (order && order.state !== 'known') add('byteOrder', 'Choose the byte order. A value that spans bytes cannot be read without it.');
   // Whatever is left concerns the frame as a whole, for example a length that CAN FD does not have.
   if (!out.length) for (const x of boundsProblems(bus, made.frame)) out.push({ field: `${a.bus}-payloadBytes`, text: x });
   const effect = sharedEffect(p, a);
