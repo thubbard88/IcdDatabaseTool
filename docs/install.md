@@ -44,7 +44,7 @@ It says where the file comes from. It does not say that the software is free of 
 
 ## Upgrade
 
-1. Save your work, and back up the project: commit the data folder to Git, or [back up the database](database.md).
+1. Save your work, and back up the project: [Running it](operations.md#back-up) has the commands. It also has the steps for a team, and what to do after a fault.
 2. Read the changes in the release notes. When they name a new data format, agree on a time with everyone who works on the project: older versions cannot open the project once it is saved in the new format.
 3. Install the new `.vsix` over the old one, and reload the window when the editor asks.
 
@@ -55,7 +55,7 @@ Opening a project does not change its files. The first save writes them in the f
 1. Install the older `.vsix`. In a terminal: `code --install-extension icd-workbench-<version>.vsix --force`
 2. Open the project. If it was not saved in a newer data format, that is all.
 
-If it was, the older version says that the data was written by a newer one, and does not open it. **It changes nothing in the folder or the database.** Then either install the newer version again, or go back to the copy from before the upgrade: check out that commit of the data folder, or restore the backup of the database. Edits made since are not in that copy.
+If it was, the older version says that the data was written by a newer one, and does not open it. **It changes nothing in the folder or the database.** Then either install the newer version again, or go back to the copy from before the upgrade: [restore](operations.md#restore) the folder or the database. Edits made since are not in that copy.
 
 There is no way to turn a project into an older format.
 
@@ -67,7 +67,8 @@ The number is `formatVersion` in `project.json`. [The data format](data-format.m
 |---|---|---|---|
 | 0.0.19 and later | 2 | 1 and 2 | Is refused and left alone |
 | 0.0.16 to 0.0.18 | 1 | 1 | Is refused and left alone |
-| 0.0.15 and earlier | 1, without the number | 1 | **Is not noticed. Do not use these on a project of a later version: saving loses data** |
+| 0.0.15 | 1, without the number | 1 | **Is not noticed. Do not use it on a project of a later version: saving loses data** |
+| 0.0.10 to 0.0.14 | 1, without the number | 1, from before 0.0.15 | Is refused and left alone. Versions before 0.0.10 have not been tried |
 
 With a PostgreSQL database, the tables have a version of their own. See [Versions](database.md#versions).
 
@@ -77,8 +78,8 @@ With a PostgreSQL database, the tables have a version of their own. See [Version
 |---|---|---|
 | VS Code 1.85.0 on Linux | Yes | The smoke test installs the package, opens a project, edits and saves it. It runs on the very file that is released |
 | Current VS Code on Linux | Yes | The same. The release notes name the version |
-| Windows and macOS | Not with the released file | The [README](../README.md#tested-with) lists what has been tried there. What it does not list has not been tested |
-| Positron | **No** | It is built on VS Code and installs `.vsix` files, but nobody has tried the workbench in it |
+| Windows and macOS, both versions of VS Code | Yes, but not with the released file | The same test, on a package built there from the same commit. [Running it](operations.md#where-it-has-been-run) says on which systems |
+| Positron | **No** | It is built on VS Code and installs `.vsix` files, but nobody has tried the workbench in it. A test is prepared, see [Running it](operations.md#where-it-has-been-run) |
 | VS Code in a browser | Does not work | The extension needs a computer to run on |
 | Remote windows (SSH, WSL, containers) | **No** | |
 | PostgreSQL | 17 only | See [the database](database.md) |

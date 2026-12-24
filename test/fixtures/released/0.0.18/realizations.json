@@ -1,0 +1,972 @@
+[
+  {
+    "id": "ICD-PHY-0301",
+    "messageId": "ICD-MSG-0142",
+    "bus": "CAN-A",
+    "frames": [
+      {
+        "id": "ICD-PHY-0301-F1",
+        "address": "0x18F",
+        "rateHz": 50,
+        "payloadBytes": 8,
+        "layout": {
+          "unit": "bit",
+          "total": 64,
+          "perRow": 8,
+          "major": 8,
+          "reversed": true,
+          "origin": 0,
+          "colLeft": "bit 7",
+          "colRight": "bit 0",
+          "tickNote": "One row per byte, thin lines between bits.",
+          "fields": [
+            {
+              "tag": "CAS",
+              "name": "[Calibrated Airspeed]",
+              "start": 0,
+              "len": 16,
+              "color": "#6cb0ff",
+              "signalId": "ICD-SIG-0611",
+              "detail": "bits 0–15 · unsigned · 0.0625 kt/LSB · offset 0",
+              "code": {
+                "name": "calibrated_airspeed",
+                "unit": "kt",
+                "value": "float",
+                "raw": "u16",
+                "scale": 0.0625
+              }
+            },
+            {
+              "tag": "ALT",
+              "name": "[Baro Altitude]",
+              "start": 16,
+              "len": 16,
+              "color": "#f2a654",
+              "signalId": "ICD-SIG-0612",
+              "detail": "bits 16–31 · unsigned · 1 ft/LSB · offset −2000 ft",
+              "code": {
+                "name": "baro_altitude",
+                "unit": "ft",
+                "value": "float",
+                "raw": "u16",
+                "offset": -2000
+              }
+            },
+            {
+              "tag": "MACH",
+              "name": "[Mach]",
+              "start": 32,
+              "len": 10,
+              "color": "#7dd3a8",
+              "signalId": "ICD-SIG-0613",
+              "detail": "bits 32–41 · unsigned · 0.001/LSB",
+              "code": {
+                "name": "mach",
+                "value": "float",
+                "raw": "u16",
+                "scale": 0.001
+              }
+            },
+            {
+              "tag": "SAT",
+              "name": "[Static Air Temp]",
+              "start": 42,
+              "len": 10,
+              "color": "#d7a6f5",
+              "signalId": "ICD-SIG-0618",
+              "detail": "bits 42–51 · unsigned · 0.25 °C/LSB · offset −100 °C",
+              "code": {
+                "name": "static_air_temp",
+                "unit": "degC",
+                "value": "float",
+                "raw": "u16",
+                "scale": 0.25,
+                "offset": -100
+              }
+            },
+            {
+              "tag": "VLD",
+              "name": "[Air Data Valid]",
+              "start": 52,
+              "len": 1,
+              "color": "#f28b8b",
+              "signalId": "ICD-SIG-0615",
+              "detail": "bit 52 · 1 = valid",
+              "code": {
+                "name": "air_data_valid",
+                "value": "bool",
+                "raw": "u8"
+              }
+            },
+            {
+              "tag": "SRC",
+              "name": "[Source Select]",
+              "start": 53,
+              "len": 2,
+              "color": "#e8d46a",
+              "signalId": "ICD-SIG-0616",
+              "detail": "bits 53–54 · 0 ADC1, 1 ADC2, 2 STBY",
+              "code": {
+                "name": "source_select",
+                "value": "SourceSelect",
+                "raw": "u8"
+              }
+            },
+            {
+              "tag": "CTR",
+              "name": "RollingCounter (protocol)",
+              "start": 60,
+              "len": 4,
+              "color": "#8fd6e8",
+              "detail": "bits 60–63 · added by this realization, not a logical signal · wraps at 15",
+              "code": {
+                "name": "rolling_counter",
+                "value": "u8",
+                "raw": "u8"
+              }
+            }
+          ]
+        },
+        "code": {
+          "bytes": 8
+        }
+      }
+    ],
+    "title": "CAN-A · frame ID 0x18F · DLC 8 · transmitted at 50 Hz · ICD-PHY-0301",
+    "rateNote": "One frame at 50 Hz meets all six update rates. Latency is checked in Timing. [Mach] is sent 2× and [Static Air Temp] 10× faster than required.",
+    "note": "Intel byte order; bit 0 is the least significant bit of byte 0."
+  },
+  {
+    "id": "ICD-PHY-0302",
+    "messageId": "ICD-MSG-0142",
+    "bus": "A429-TX3",
+    "frames": [
+      {
+        "id": "ICD-PHY-0302-F1",
+        "label": "206",
+        "address": "0206",
+        "rateHz": 50,
+        "signalIds": [
+          "ICD-SIG-0611"
+        ],
+        "layout": {
+          "unit": "bit",
+          "total": 32,
+          "perRow": 32,
+          "major": 8,
+          "reversed": true,
+          "origin": 1,
+          "colLeft": "bit 32",
+          "colRight": "bit 1",
+          "tickNote": "One 32-bit word, thin lines between bits, heavy lines every 8.",
+          "fields": [
+            {
+              "tag": "LBL",
+              "name": "Label",
+              "start": 0,
+              "len": 8,
+              "color": "#8fd6e8",
+              "detail": "bits 1–8 · octal 206"
+            },
+            {
+              "tag": "SDI",
+              "name": "Source / destination",
+              "start": 8,
+              "len": 2,
+              "color": "#e8d46a",
+              "detail": "bits 9–10 · 01 = ADC-1",
+              "code": {
+                "name": "sdi",
+                "value": "u8",
+                "raw": "u8"
+              }
+            },
+            {
+              "tag": "CAS",
+              "name": "[Calibrated Airspeed]",
+              "start": 10,
+              "len": 18,
+              "color": "#6cb0ff",
+              "signalId": "ICD-SIG-0611",
+              "detail": "bits 11–28 · BNR · 0.0625 kt/LSB",
+              "code": {
+                "name": "calibrated_airspeed",
+                "unit": "kt",
+                "value": "float",
+                "raw": "i32",
+                "scale": 0.0625,
+                "bitLength": 19
+              }
+            },
+            {
+              "tag": "SGN",
+              "name": "Sign",
+              "start": 28,
+              "len": 1,
+              "color": "#d7a6f5",
+              "detail": "bit 29 · always 0 (positive)"
+            },
+            {
+              "tag": "SSM",
+              "name": "Sign / status matrix",
+              "start": 29,
+              "len": 2,
+              "color": "#f28b8b",
+              "detail": "bits 30–31 · carries [Air Data Valid]: 11 = normal operation",
+              "code": {
+                "name": "ssm",
+                "value": "u8",
+                "raw": "u8"
+              }
+            },
+            {
+              "tag": "PAR",
+              "name": "Parity",
+              "start": 31,
+              "len": 1,
+              "color": "#7dd3a8",
+              "detail": "bit 32 · odd"
+            }
+          ]
+        },
+        "code": {
+          "name": "Label_206",
+          "bytes": 4
+        }
+      },
+      {
+        "id": "ICD-PHY-0302-F2",
+        "label": "203",
+        "address": "0203",
+        "rateHz": 50,
+        "signalIds": [
+          "ICD-SIG-0612"
+        ]
+      },
+      {
+        "id": "ICD-PHY-0302-F3",
+        "label": "205",
+        "address": "0205",
+        "rateHz": 25,
+        "signalIds": [
+          "ICD-SIG-0613"
+        ]
+      },
+      {
+        "id": "ICD-PHY-0302-F4",
+        "label": "213",
+        "address": "0213",
+        "rateHz": 5,
+        "signalIds": [
+          "ICD-SIG-0618"
+        ]
+      }
+    ],
+    "title": "A429-TX3 · label 206 of 4 · high speed · ICD-PHY-0302",
+    "rateNote": "Each label is sent at its own signal rate: 206 and 203 at 50 Hz, 205 at 25 Hz, 213 at 5 Hz.",
+    "note": "One label per signal: 206 airspeed, 203 altitude, 205 Mach, 213 temperature."
+  },
+  {
+    "id": "ICD-PHY-0303",
+    "messageId": "ICD-MSG-0143",
+    "bus": "CAN-A",
+    "frames": [
+      {
+        "id": "ICD-PHY-0303-F1",
+        "rateHz": 100,
+        "payloadBytes": 8
+      }
+    ],
+    "title": "CAN-A · DLC 8 · transmitted at 100 Hz · ICD-PHY-0303"
+  },
+  {
+    "id": "ICD-PHY-0304",
+    "messageId": "ICD-MSG-0150",
+    "bus": "CAN-A",
+    "frames": [
+      {
+        "id": "ICD-PHY-0304-F1",
+        "rateHz": 20,
+        "payloadBytes": 4
+      }
+    ],
+    "title": "CAN-A · DLC 4 · transmitted at 20 Hz · ICD-PHY-0304"
+  },
+  {
+    "id": "ICD-PHY-0305",
+    "messageId": "ICD-MSG-0161",
+    "bus": "CAN-A",
+    "frames": [
+      {
+        "id": "ICD-PHY-0305-F1",
+        "rateHz": 100,
+        "payloadBytes": 8
+      }
+    ],
+    "title": "CAN-A · DLC 8 · transmitted at 100 Hz · ICD-PHY-0305"
+  },
+  {
+    "id": "ICD-PHY-0306",
+    "messageId": "ICD-MSG-0162",
+    "bus": "CAN-A",
+    "frames": [
+      {
+        "id": "ICD-PHY-0306-F1",
+        "rateHz": 100,
+        "payloadBytes": 8
+      }
+    ],
+    "title": "CAN-A · DLC 8 · transmitted at 100 Hz · ICD-PHY-0306"
+  },
+  {
+    "id": "ICD-PHY-0307",
+    "messageId": "ICD-MSG-0170",
+    "bus": "ETH-AV1",
+    "frames": [
+      {
+        "id": "ICD-PHY-0307-F1",
+        "rateHz": 10,
+        "payloadBytes": 64
+      }
+    ],
+    "title": "ETH-AV1 · UDP · 64-byte payload · transmitted at 10 Hz · ICD-PHY-0307"
+  },
+  {
+    "id": "ICD-PHY-0308",
+    "messageId": "ICD-MSG-0163",
+    "bus": "ANA-SPL",
+    "title": "ANA-SPL · one analog channel · ICD-PHY-0308",
+    "frames": [],
+    "channels": [
+      {
+        "id": "ICD-PHY-0308-A1",
+        "signalId": "ICD-SIG-0670",
+        "quantity": "voltage",
+        "description": "Potentiometer output of the left surface position transducer, with a live zero so that a broken wire can be told from an end stop.",
+        "scaling": {
+          "engLow": -30,
+          "engHigh": 30,
+          "elecLow": 0.5,
+          "elecHigh": 4.5
+        },
+        "source": {
+          "device": "SPT-L",
+          "port": "OUT",
+          "kind": "direct",
+          "wiring": "differential",
+          "range": {
+            "low": 0.5,
+            "high": 4.5
+          },
+          "impedanceOhm": {
+            "value": 100,
+            "basis": "datasheet"
+          },
+          "unpowered": "zero",
+          "responseMs": {
+            "nominal": 1,
+            "worst": 2,
+            "basis": "assumed",
+            "ref": "Typical for this kind of transducer, to be confirmed by the supplier"
+          },
+          "errors": {
+            "offset": {
+              "value": 0.01,
+              "unit": "abs",
+              "basis": "datasheet"
+            },
+            "gain": {
+              "value": 0.25,
+              "unit": "%FS",
+              "basis": "datasheet"
+            },
+            "linearity": {
+              "value": 0.1,
+              "unit": "%FS",
+              "basis": "datasheet"
+            },
+            "noise": {
+              "value": 0.0002,
+              "unit": "abs",
+              "basis": "datasheet"
+            },
+            "offsetDrift": {
+              "value": 20,
+              "unit": "ppmFS/°C",
+              "basis": "datasheet"
+            },
+            "tempC": {
+              "min": -40,
+              "max": 85,
+              "statedAt": 25
+            }
+          }
+        },
+        "receivers": [
+          {
+            "device": "DCU",
+            "port": "AIN3",
+            "kind": "converter",
+            "wiring": "differential",
+            "converter": {
+              "bits": 12,
+              "coding": "unsigned"
+            },
+            "range": {
+              "low": 0,
+              "high": 5
+            },
+            "impedanceOhm": {
+              "value": 1000000,
+              "basis": "datasheet"
+            },
+            "errors": {
+              "offset": {
+                "value": 2,
+                "unit": "LSB",
+                "basis": "datasheet"
+              },
+              "gain": {
+                "value": 0.1,
+                "unit": "%FS",
+                "basis": "datasheet"
+              },
+              "linearity": {
+                "value": 1,
+                "unit": "LSB",
+                "basis": "datasheet"
+              },
+              "dnl": {
+                "value": 0.5,
+                "unit": "LSB",
+                "basis": "datasheet"
+              },
+              "reference": {
+                "value": 0.05,
+                "unit": "%FS",
+                "basis": "datasheet"
+              },
+              "noise": {
+                "value": 0.5,
+                "unit": "LSB",
+                "basis": "datasheet"
+              },
+              "offsetDrift": {
+                "value": 5,
+                "unit": "ppmFS/°C",
+                "basis": "datasheet"
+              },
+              "gainDrift": {
+                "value": 10,
+                "unit": "ppmFS/°C",
+                "basis": "datasheet"
+              },
+              "referenceDrift": {
+                "value": 10,
+                "unit": "ppmFS/°C",
+                "basis": "datasheet"
+              },
+              "tempC": {
+                "min": -40,
+                "max": 85,
+                "statedAt": 25
+              }
+            },
+            "filter": {
+              "response": "butterworth",
+              "order": 1,
+              "cutoffHz": {
+                "value": 50,
+                "basis": "datasheet"
+              }
+            },
+            "sampleRateHz": 1000,
+            "trigger": "free-running",
+            "channelsInScan": 8,
+            "muxMs": {
+              "worst": 0.01,
+              "basis": "datasheet"
+            },
+            "acquireMs": {
+              "worst": 0.002,
+              "basis": "datasheet"
+            },
+            "convertMs": {
+              "worst": 0.01,
+              "basis": "datasheet"
+            },
+            "transferMs": {
+              "worst": 0.05,
+              "basis": "datasheet"
+            },
+            "openInput": "low",
+            "invalidBelow": 0.25,
+            "invalidAbove": 4.75,
+            "onInvalid": "hold the last valid value for 100 ms, then declare the sensor failed"
+          }
+        ],
+        "cable": {
+          "description": "Shielded twisted pair, shield tied at DCU",
+          "resistanceOhm": {
+            "value": 2,
+            "basis": "datasheet"
+          }
+        },
+        "code": {
+          "name": "left_surface_sensor"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ICD-PHY-0309",
+    "messageId": "ICD-MSG-0164",
+    "bus": "ANA-TRIM",
+    "title": "ANA-TRIM · one analog channel · ICD-PHY-0309",
+    "frames": [],
+    "channels": [
+      {
+        "id": "ICD-PHY-0309-A1",
+        "signalId": "ICD-SIG-0671",
+        "quantity": "voltage",
+        "description": "Rate command to the pitch trim actuator drive. Zero volts is no motion.",
+        "scaling": {
+          "engLow": -2,
+          "engHigh": 2,
+          "elecLow": -8,
+          "elecHigh": 8
+        },
+        "source": {
+          "device": "FCC-A",
+          "port": "AOUT1",
+          "kind": "converter",
+          "wiring": "differential",
+          "converter": {
+            "bits": 12,
+            "coding": "twos-complement"
+          },
+          "range": {
+            "low": -10,
+            "high": 10
+          },
+          "impedanceOhm": {
+            "value": 0.5,
+            "basis": "datasheet"
+          },
+          "errors": {
+            "offset": {
+              "value": 1,
+              "unit": "LSB",
+              "basis": "datasheet"
+            },
+            "gain": {
+              "value": 0.05,
+              "unit": "%FS",
+              "basis": "datasheet"
+            },
+            "linearity": {
+              "value": 1,
+              "unit": "LSB",
+              "basis": "datasheet"
+            },
+            "dnl": {
+              "value": 0.5,
+              "unit": "LSB",
+              "basis": "datasheet"
+            },
+            "reference": {
+              "value": 0,
+              "unit": "%FS",
+              "basis": "datasheet",
+              "ref": "Included in gain"
+            },
+            "noise": {
+              "value": 0.1,
+              "unit": "LSB",
+              "basis": "datasheet"
+            },
+            "offsetDrift": {
+              "value": 2,
+              "unit": "ppmFS/°C",
+              "basis": "datasheet"
+            },
+            "gainDrift": {
+              "value": 5,
+              "unit": "ppmFS/°C",
+              "basis": "datasheet"
+            },
+            "referenceDrift": {
+              "value": 0,
+              "unit": "ppmFS/°C",
+              "basis": "datasheet",
+              "ref": "Included in gain drift"
+            },
+            "tempC": {
+              "min": -40,
+              "max": 85,
+              "statedAt": 25
+            }
+          },
+          "filter": {
+            "response": "butterworth",
+            "order": 1,
+            "cutoffHz": {
+              "value": 200,
+              "basis": "datasheet"
+            }
+          },
+          "updateRateHz": 100,
+          "transferMs": {
+            "worst": 0.02,
+            "basis": "datasheet"
+          },
+          "convertMs": {
+            "worst": 0.001,
+            "basis": "datasheet"
+          },
+          "settleMs": {
+            "worst": 0.05,
+            "basis": "datasheet"
+          },
+          "clamp": true,
+          "unpowered": "zero",
+          "pins": {
+            "connector": "J4",
+            "high": "4",
+            "low": "5"
+          }
+        },
+        "receivers": [
+          {
+            "device": "PTA",
+            "port": "CMD",
+            "kind": "direct",
+            "wiring": "differential",
+            "range": {
+              "low": -10,
+              "high": 10
+            },
+            "impedanceOhm": {
+              "value": 10000,
+              "basis": "datasheet"
+            },
+            "responseMs": {
+              "nominal": 0.5,
+              "worst": 1,
+              "basis": "assumed",
+              "ref": "To be confirmed by the supplier"
+            }
+          }
+        ],
+        "cable": {
+          "description": "Shielded twisted pair",
+          "resistanceOhm": {
+            "value": 1,
+            "basis": "datasheet"
+          }
+        },
+        "code": {
+          "name": "pitch_trim_rate_cmd"
+        }
+      }
+    ]
+  },
+  {
+    "id": "EXAMPLE-ETH",
+    "messageId": "ICD-MSG-0142",
+    "bus": "ETH-AV1",
+    "example": true,
+    "frames": [
+      {
+        "id": "EXAMPLE-ETH-F1",
+        "address": "0x008E",
+        "rateHz": 50,
+        "payloadBytes": 24,
+        "layout": {
+          "unit": "byte",
+          "total": 24,
+          "perRow": 8,
+          "major": 4,
+          "reversed": false,
+          "origin": 0,
+          "colLeft": "byte +0",
+          "colRight": "byte +7",
+          "tickNote": "Eight bytes per row, thin lines between bytes, heavy lines every 4.",
+          "fields": [
+            {
+              "tag": "ID",
+              "name": "Message ID (protocol)",
+              "start": 0,
+              "len": 2,
+              "color": "#8fd6e8",
+              "detail": "bytes 0–1 · uint16 · 0x008E"
+            },
+            {
+              "tag": "SEQ",
+              "name": "Sequence (protocol)",
+              "start": 2,
+              "len": 2,
+              "color": "#b8c0cc",
+              "detail": "bytes 2–3 · uint16 · increments each datagram",
+              "code": {
+                "name": "sequence",
+                "value": "u16",
+                "raw": "u16"
+              }
+            },
+            {
+              "tag": "CAS",
+              "name": "[Calibrated Airspeed]",
+              "start": 4,
+              "len": 4,
+              "color": "#6cb0ff",
+              "signalId": "ICD-SIG-0611",
+              "detail": "bytes 4–7 · float32 · kt",
+              "code": {
+                "name": "calibrated_airspeed",
+                "unit": "kt",
+                "value": "float",
+                "raw": "float"
+              }
+            },
+            {
+              "tag": "ALT",
+              "name": "[Baro Altitude]",
+              "start": 8,
+              "len": 4,
+              "color": "#f2a654",
+              "signalId": "ICD-SIG-0612",
+              "detail": "bytes 8–11 · float32 · ft",
+              "code": {
+                "name": "baro_altitude",
+                "unit": "ft",
+                "value": "float",
+                "raw": "float"
+              }
+            },
+            {
+              "tag": "MACH",
+              "name": "[Mach]",
+              "start": 12,
+              "len": 4,
+              "color": "#7dd3a8",
+              "signalId": "ICD-SIG-0613",
+              "detail": "bytes 12–15 · float32",
+              "code": {
+                "name": "mach",
+                "value": "float",
+                "raw": "float"
+              }
+            },
+            {
+              "tag": "SAT",
+              "name": "[Static Air Temp]",
+              "start": 16,
+              "len": 4,
+              "color": "#d7a6f5",
+              "signalId": "ICD-SIG-0618",
+              "detail": "bytes 16–19 · float32 · °C",
+              "code": {
+                "name": "static_air_temp",
+                "unit": "degC",
+                "value": "float",
+                "raw": "float"
+              }
+            },
+            {
+              "tag": "VLD",
+              "name": "[Air Data Valid]",
+              "start": 20,
+              "len": 1,
+              "color": "#f28b8b",
+              "signalId": "ICD-SIG-0615",
+              "detail": "byte 20 · uint8 · 1 = valid",
+              "code": {
+                "name": "air_data_valid",
+                "value": "bool",
+                "raw": "u8"
+              }
+            },
+            {
+              "tag": "SRC",
+              "name": "[Source Select]",
+              "start": 21,
+              "len": 1,
+              "color": "#e8d46a",
+              "signalId": "ICD-SIG-0616",
+              "detail": "byte 21 · uint8 · 0 ADC1, 1 ADC2, 2 STBY",
+              "code": {
+                "name": "source_select",
+                "value": "SourceSelect",
+                "raw": "u8"
+              }
+            }
+          ]
+        },
+        "code": {
+          "bytes": 24,
+          "icdId": "Example layout"
+        }
+      }
+    ],
+    "title": "ETH-AV1 · UDP port 5142 · 24-byte payload · big-endian",
+    "rateNote": "One datagram at 50 Hz carries all six signals.",
+    "note": "Example only: ADC-1 is not attached to ETH-AV1. Ethernet, IP and UDP headers are not drawn."
+  },
+  {
+    "id": "EXAMPLE-SER",
+    "messageId": "ICD-MSG-0142",
+    "bus": "RS422-M1",
+    "example": true,
+    "frames": [
+      {
+        "id": "EXAMPLE-SER-F1",
+        "address": "0x21",
+        "rateHz": 50,
+        "payloadBytes": 15,
+        "layout": {
+          "unit": "byte",
+          "total": 15,
+          "perRow": 8,
+          "major": 0,
+          "reversed": false,
+          "origin": 0,
+          "colLeft": "byte +0",
+          "colRight": "byte +7",
+          "tickNote": "Eight bytes per row, thin lines between bytes.",
+          "fields": [
+            {
+              "tag": "SYNC",
+              "name": "Sync (protocol)",
+              "start": 0,
+              "len": 2,
+              "color": "#8fd6e8",
+              "detail": "bytes 0–1 · 0xAA 0x55"
+            },
+            {
+              "tag": "LEN",
+              "name": "Length (protocol)",
+              "start": 2,
+              "len": 1,
+              "color": "#b8c0cc",
+              "detail": "byte 2 · payload length, 9"
+            },
+            {
+              "tag": "ID",
+              "name": "Frame ID (protocol)",
+              "start": 3,
+              "len": 1,
+              "color": "#e8d46a",
+              "detail": "byte 3 · 0x21"
+            },
+            {
+              "tag": "CAS",
+              "name": "[Calibrated Airspeed]",
+              "start": 4,
+              "len": 2,
+              "color": "#6cb0ff",
+              "signalId": "ICD-SIG-0611",
+              "detail": "bytes 4–5 · uint16 · 0.0625 kt/LSB",
+              "code": {
+                "name": "calibrated_airspeed",
+                "unit": "kt",
+                "value": "float",
+                "raw": "u16",
+                "scale": 0.0625
+              }
+            },
+            {
+              "tag": "ALT",
+              "name": "[Baro Altitude]",
+              "start": 6,
+              "len": 2,
+              "color": "#f2a654",
+              "signalId": "ICD-SIG-0612",
+              "detail": "bytes 6–7 · uint16 · 1 ft/LSB · offset −2000 ft",
+              "code": {
+                "name": "baro_altitude",
+                "unit": "ft",
+                "value": "float",
+                "raw": "u16",
+                "offset": -2000
+              }
+            },
+            {
+              "tag": "MACH",
+              "name": "[Mach]",
+              "start": 8,
+              "len": 2,
+              "color": "#7dd3a8",
+              "signalId": "ICD-SIG-0613",
+              "detail": "bytes 8–9 · uint16 · 0.001/LSB",
+              "code": {
+                "name": "mach",
+                "value": "float",
+                "raw": "u16",
+                "scale": 0.001
+              }
+            },
+            {
+              "tag": "SAT",
+              "name": "[Static Air Temp]",
+              "start": 10,
+              "len": 2,
+              "color": "#d7a6f5",
+              "signalId": "ICD-SIG-0618",
+              "detail": "bytes 10–11 · uint16 · 0.25 °C/LSB · offset −100 °C",
+              "code": {
+                "name": "static_air_temp",
+                "unit": "degC",
+                "value": "float",
+                "raw": "u16",
+                "scale": 0.25,
+                "offset": -100
+              }
+            },
+            {
+              "tag": "STS",
+              "name": "[Air Data Valid] + [Source Select]",
+              "start": 12,
+              "len": 1,
+              "color": "#f28b8b",
+              "detail": "byte 12 · bit 0 valid, bits 1–2 source",
+              "code": [
+                {
+                  "name": "air_data_valid",
+                  "value": "bool",
+                  "raw": "u8",
+                  "startBit": 96,
+                  "bitLength": 1,
+                  "signalId": "ICD-SIG-0615"
+                },
+                {
+                  "name": "source_select",
+                  "value": "SourceSelect",
+                  "raw": "u8",
+                  "startBit": 97,
+                  "bitLength": 2,
+                  "signalId": "ICD-SIG-0616"
+                }
+              ]
+            },
+            {
+              "tag": "CRC",
+              "name": "CRC-16 (protocol)",
+              "start": 13,
+              "len": 2,
+              "color": "#c9b79c",
+              "detail": "bytes 13–14 · over bytes 2–12"
+            }
+          ]
+        },
+        "code": {
+          "bytes": 15,
+          "icdId": "Example layout"
+        }
+      }
+    ],
+    "title": "RS422-M1 · frame ID 0x21 · 15 bytes · 115200 baud, 8N1",
+    "rateNote": "One frame at 50 Hz is 7500 of 115200 bit times per second: 6.5% of the link.",
+    "note": "Example only: ADC-1 is not attached to RS422-M1. Each byte is sent as start bit, 8 data bits, stop bit."
+  }
+]

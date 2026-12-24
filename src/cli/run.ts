@@ -2,6 +2,7 @@ import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { version } from '../../package.json';
 import { about, timing, TIMING_CLASSES, validate, VALIDATE_CLASSES } from './assess';
 import { diff, DIFF_CLASSES, impact, IMPACT_CLASSES, sides } from './compare';
+import { readOptions } from '../webview/lib/provenance';
 import { EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES } from './files';
 import { Output } from './output';
 import { open, versionOf, type Opened } from './project';
@@ -76,11 +77,15 @@ export const COMMANDS: Record<string, Command> = {
     },
   },
   export: {
-    usage: 'export <folder> [--baseline <label>] [--without <file>]... [--members values|raw] [--out <folder> [--replace]]', what: 'The files of a release, or the reports of the working copy', options: { baseline: text, without: many, members: text, out: text, replace: flag }, classes: EXPORT_CLASSES, failOn: [],
+    usage: 'export <folder> [--baseline <label>] [--without <file>]... [--option <name>=<value>]... [--out <folder> [--replace]]', what: 'The files of a release, or the reports of the working copy', options: { baseline: text, without: many, option: many, out: text, replace: flag }, classes: EXPORT_CLASSES, failOn: [],
     run: async (folder, v) => {
-      const mode = choice(v, 'members', MEMBERS, 'values');
+      // As the rows of a manifest have them, so that the files of a release can be made again from its manifest.
+      const said = Object.fromEntries(all(v, 'option').map((x) => { const at = x.indexOf('='); return at < 0 ? [x, ''] : [x.slice(0, at), x.slice(at + 1)]; }));
+      const { options, wrong } = readOptions(said);
+      if (wrong.length) throw new Refusal(EXIT.usage, wrong.join(' '));
+      if (v.option && one(v, 'baseline') === undefined) throw new Refusal(EXIT.usage, '--option is about the files of a release, so it needs --baseline.');
       const opened = await open(folder);
-      return { result: await exportFiles(opened, one(v, 'baseline'), mode, all(v, 'without'), await outputOf(v, folder)), opened, version: madeOf(v, opened) };
+      return { result: await exportFiles(opened, one(v, 'baseline'), options, all(v, 'without'), await outputOf(v, folder)), opened, version: madeOf(v, opened) };
     },
   },
   'release verify': {

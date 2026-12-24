@@ -371,7 +371,8 @@
     "check:package": "node scripts/checkPackage.mjs",
     "smoke": "node scripts/smokeTest.mjs",
     "sample-data": "esbuild scripts/writeSample.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=build/writeSample.js && node build/writeSample.js",
-    "sample-sheets": "esbuild scripts/writeSheets.ts --bundle --platform=node --format=esm --log-level=warning --outfile=build/writeSheets.mjs && node build/writeSheets.mjs"
+    "sample-sheets": "esbuild scripts/writeSheets.ts --bundle --platform=node --format=esm --log-level=warning --outfile=build/writeSheets.mjs && node build/writeSheets.mjs",
+    "benchmark": "esbuild scripts/benchmark.ts --bundle --platform=node --format=cjs --packages=external --log-level=warning --outfile=build/benchmark.cjs && node --expose-gc build/benchmark.cjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.2",

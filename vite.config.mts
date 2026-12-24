@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { sourceCommit } from './scripts/sourceCommit.mjs';
 
 /**
  * Keeps only the fonts the webview can use. The font packages list each face again as .woff and .ttf, which a
@@ -41,6 +42,7 @@ function listPackages(): Plugin {
 export default defineConfig({
   root: 'src/webview',
   base: './',
+  define: { __ICD_COMMIT__: JSON.stringify(sourceCommit()) },
   plugins: [neededFonts(), listPackages(), react()],
   build: {
     outDir: '../../dist/webview',
