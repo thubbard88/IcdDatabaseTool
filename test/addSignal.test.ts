@@ -322,6 +322,20 @@ describe('a message with frames already', () => {
   });
 });
 
+describe('where a finding is mended', () => {
+  it('offers no step for the route of another message, and one for its own', () => {
+    const p = strip(hardware({ ...only(), without: ['FCC-B'] }));
+    const d = logical(p);
+    const wired: Draft = { ...d, staged: [{ kind: 'wire', device: 'FCC-B', port: 'CAN2', bus: 'CAN-B' }] };
+    const routes = reviewOf(p, wired).added.filter((x) => x.finding.rule.startsWith('routing-') && x.finding.item !== 'Probe_Health');
+    expect(routes.length).toBeGreaterThan(0);
+    expect(routes.every((x) => x.step === undefined && x.target)).toBe(true);
+    const own = reviewOf(p, d).added.filter((x) => x.finding.rule.startsWith('routing-') && x.finding.item === 'Probe_Health');
+    expect(own.length).toBeGreaterThan(0);
+    expect(own.every((x) => x.step)).toBe(true);
+  });
+});
+
 describe('other protocols', () => {
   it('ARINC 429 gets a label, protocol bits and no CAN settings', () => {
     let p = hardware();

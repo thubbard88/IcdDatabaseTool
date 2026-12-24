@@ -149,7 +149,8 @@ export function reviewOf(base: Project, d: Draft): Review {
   const known = new Map(was.findings.map((f) => [f.id, f.evidence]));
   const left = new Set(now.findings.map((f) => f.id));
   const added = now.findings.filter((f) => known.get(f.id) !== f.evidence).map((finding): Followup => ({
-    finding, step: stepOf(finding),
+    // The route of another message is not part of this draft, so no step mends it.
+    finding, step: routeSubject(finding) && finding.item !== message?.name ? undefined : stepOf(finding),
     target: finding.targets.find((t) => (t.param || t.target) && !missingParts(base, t).length),
     was: routeSubject(finding) ? was.findings.find((f) => f.level === 'Error' && routeSubject(f) === routeSubject(finding)) : undefined,
   }));

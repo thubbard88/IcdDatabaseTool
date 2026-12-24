@@ -82,7 +82,7 @@ export function frameChoices(p: Project, messageId: string, busName: string, s?:
   return realizationsOf(p, messageId).filter((r) => r.bus === busName).flatMap((r) => r.frames.map((f): FrameChoice => {
     const name = [frameName(bus, f), frameAddress(bus, f) ?? 'ID not set'].filter(Boolean).join(', ');
     const at = { id: f.id, realization: r, frame: f, label: `${name || f.id} at ${f.rateHz} Hz` };
-    if (!f.layout) return { ...at, blocked: 'It has no bit layout, so its free space is not known. Lay it out in Messages first, or use a new frame.' };
+    if (!f.layout) return { ...at, blocked: 'It has no bit layout, so its free space is not known. Use a new frame, or auto-assign the message in Messages first.' };
     if (frameSignals(p, r, f).ambiguous) return { ...at, blocked: 'The data does not say which signals it carries.' };
     const doubt = labelDoubt(bus, f);
     if (doubt) return { ...at, blocked: doubt };
@@ -314,7 +314,7 @@ export function assignmentProblems(p: Project, d: Draft, a: Assignment): Problem
   if (!a.newFrame && !was) add('frameId', `Frame ${a.frameId} is no longer in the project. Choose another frame.`);
   const bnr = isBnr(bus, s);
   if (bnr && !a.newFrame) add('frameId', 'A number needs an ARINC 429 word of its own. Use a new frame.');
-  if (!a.newFrame && was && !was.layout) add('frameId', 'This frame has no bit layout, so its free space is not known. Use a new frame, or lay it out in Messages first.');
+  if (!a.newFrame && was && !was.layout) add('frameId', 'This frame has no bit layout, so its free space is not known. Use a new frame, or auto-assign the message in Messages first.');
 
   const read = (field: 'rateHz' | 'payloadBytes' | 'start' | 'width' | 'scale' | 'offset', label: string, whole = false) => {
     const n = readNumber(a[field]);
