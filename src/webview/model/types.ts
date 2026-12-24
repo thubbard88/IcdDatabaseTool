@@ -350,7 +350,11 @@ export interface Baseline {
   checksum?: string;
   /** Version of the tool that made it. */
   generator?: string;
-  validation?: { errors: number; warnings: number; unassessed?: number };
+  /**
+   * How the checks stood. `warnings` are the open ones; `reopened` is the part of them accepted before on other evidence.
+   * `accepted` is absent on releases made before decisions were kept: `warnings` then counts every warning.
+   */
+  validation?: { errors: number; warnings: number; unassessed?: number; accepted?: number; reopened?: number; decisions?: Disposition[] };
   /** Absent on baselines recorded before snapshots were kept; those cannot be exported. */
   snapshot?: Design;
 }
