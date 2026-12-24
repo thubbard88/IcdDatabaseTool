@@ -1,9 +1,11 @@
 # Changes
 
-## Not released yet
+## 0.0.16
 
 - Opens on a Philosophy page that explains what each layer means.
 - New signal: five steps from what a value means to its place in a frame, creating the message, devices and buses it needs.
+- Messages can be searched. Discretes can be added, edited and deleted.
+- System requirements can be linked to a message and removed.
 - A folder without data opens as an empty project, with an example to load.
 - Checks is a review queue: every problem links to the exact record, and a warning can be accepted with a reason.
 - Timing lab: compare the current rate and sampling with a candidate before applying it. Delays are shown for every receiver.

@@ -86,6 +86,15 @@ try {
     await until(s + ' is current', () => ui(`return by('a[aria-current="page"]', ${JSON.stringify(s)}) && !!d.querySelector('h1')`));
   }
   done('all 16 screens open');
+  await click('header a, nav a', 'Signals');
+  await click('button', 'New signal');
+  await until('the workflow', () => ui(`return !!d.querySelector('h1') && d.body.textContent.includes('Logical signal') && d.body.textContent.includes('Frame assignment')`));
+  await shot('0-new-signal');
+  await click('button', 'Cancel draft');
+  await click('header a, nav a', 'Signals');
+  await click('button', 'Definition only');
+  await until('the short form', () => ui(`return type('Name', 'Smoke Test Signal')`));
+  done('New signal and Definition only open their forms');
   await click('header a, nav a', 'Checks');
   await click('button', 'AirData_Status on CAN-A');
   await shot('1-review');
