@@ -476,6 +476,28 @@ The whole sample: 8 messages become 8 definitions and 8 instances, with 13 subsc
 - Opening converts nothing on disk. The first save does. **After that everyone on the project has to update.** Every project is affected, not only those with redundant LRUs, because messages are stored in another way.
 - **Merge open branches first.** A branch from before the change has edited `devices.json`, which is gone. Git reports a conflict and cannot settle it. Formats 3 and 4 are planned for one version of the extension, so that teams go through this once.
 
+### What was built, and where it differs
+
+Every field is in [data-format.md](../data-format.md), and the tables are in [database.md](../database.md).
+
+- **The files are those above**, with `subsystems.json` for the subsystems. The code is `storage/instanceFiles.ts` and `places.ts`.
+- **A place keeps its number.** A record that goes between two others gets a number between theirs, so the files of the others stay as they are. The records are only numbered afresh when there is no room left between two.
+- **A file of a revision has two numbers**: the place of the definition, and `order`, the place of the revision in it.
+- **Who last changed a record is in its own file**, as `changed`. The design had not said where. One list for all would have been a conflict for every two people who add something.
+- **A released revision starts with a checksum**, as commits and releases do, so a change by hand is noticed. It gets no new mark of who changed it, as the file is not written again.
+- **Two people who add the same receiver** still have to settle one line in Git: who added it and when.
+- **Names that are no safe file name**, and two records with one ID in damaged data, get a file of their own all the same. Nothing is lost before somebody decides.
+- **In the database `message_roles` stays**, empty for a project that was saved in format 4. To drop it, the update of the tables would have had to convert every project.
+- **The present form is worked out in memory** from the records, and not stored. A project that was changed past its records is refused, as proposed below, on the next edit and on saving.
+- **Old commits, releases and approvals** stay as stored and are found by the checksums they had.
+
+**What people read about changes.** The records are not what an engineer changed: a new rate is a value deep in a definition, and a removed message is a change of up to four kinds of record. So the stored changes and the words for them are apart (`lib/changeWords.ts`).
+
+- A message that one LRU sends, with one working revision, reads as it did before format 4: "Realization AirData_Status on CAN-A, rateHz, 50, 100". The answers recorded with format 1 hold for the screens without any translation.
+- What is shared is said by name, revision and LRU: "AirData_Status, 1.3 · rate, for ADC-L, ADC-C, ADC-R: 50 Hz becomes 100 Hz". "FCC-2: Air data 2, source: ADC-C.AirData_Status becomes ADC-R.AirData_Status".
+- A new revision is told by what differs from the one it was made from. An upgrade says the same of a revision that was committed before, so the effect is said once, and not left out.
+- A tick on Changes still stands for the stored changes behind a line. What is committed did not change. The numbers on the screens count lines.
+
 ### How the code can take the step
 
 The present form derives from the new one. This allows a way with less risk:
@@ -501,7 +523,7 @@ The list comes from searching the code for every use of roles, publishers, subsc
 | `lib/routing.ts`, `lookup.ts`, `ports.ts`, `interfaces.ts`, `flows.ts` | The functions of section 5 |
 | `storage/jsonFiles.ts`, `jsonRepository.ts`, `checked.ts`, `storable.ts`, `validate.ts`, `names.ts`, `migrate.ts`, `oldNames.ts` | Folders of records, format, shapes, references, names |
 | `storage/postgresTables.ts`, `postgresRows.ts`, `postgresRepository.ts`, `copyProject.ts`° | Tables and views |
-| `lib/diff.ts`, `changes.ts`, `commits.ts`, `baselines.ts`, `approvals.ts`° | New collections, keys, `Rewind`, `sumsOf`. Differences of a shared definition say how many installations they reach |
+| `lib/diff.ts`, `changes.ts`, `commits.ts`, `baselines.ts`, `approvals.ts`° | New collections, keys, `Rewind`, `sumsOf`. Differences of a shared definition say which LRUs they are for (`changeWords.ts`) |
 | `lib/usedIds.ts`, `newIds.ts`, `rename.ts`, `currentName.ts`, `people.ts`, `storage/peopleFile.ts`° | New kinds of ID, new numbers, marks and names. `newIds.ts` moves only devices and buses today |
 
 **Readers of `roles`**, which ask the functions instead: `extension/sidebarTree.ts`, `screens/Routing.tsx`, `screens/Signals.tsx`, and in `lib/` `addMessage`, `addSignal`, `addSignalReview`, `deviceCatalogue`, `deviceEdit`, `editMessage`, `fixLatency`, `flows`, `impact`, `lookup`, `ports`, `requirements`, `roleEdit`, `routing`, `signalCatalogue`, `suggestMappings`, `timingCandidate`, `usedIds`.
@@ -551,6 +573,31 @@ The list comes from searching the code for every use of roles, publishers, subsc
 | Change rate, Fix latency | For the definition, or for one installation if `rate` is configurable |
 | Add bus | The realizations of a port that is wired |
 | Prepare release | Names the working revisions that are in use, as a warning (decision 2) |
+
+### What was built, and where it differs
+
+As of 24 December 2026. "In review" means that the pull request is open.
+
+| Step | State |
+|---|---|
+| 1 to 3 | Built |
+| 4 | Files and database, and the project in memory: in review (#207, #204) |
+| 5 | Names in code are built (#198). Requirement texts and exports (#202), and mappings by source: in review |
+| 6 | Definitions (#195, #201) and interfaces with upgrades (#197) are built. Combining LRUs: in review (#209) |
+| 7 | Routing, Topology and Buses (#205), and the side bar, Find Object, Philosophy, the example and the guide (#199) are built. Signals, Timing, Software and Health: in review (#208) |
+| 8 | Five workflows in review (#200). Add message and Add signal follow |
+| 9 | Built, as an option on the Code screen (#198) |
+
+The screens that are built are given an `InstanceView`, and could be tried before the project held the records. They have to be connected once step 4 is in.
+
+- **Edits go through `lib/instances/present.ts`.** The table of "The one door" below named functions of `installations.ts` and `revisions.ts`. Those are for the new screens. The edits of before say what a message, a row of roles or a transmission is to be, and `present.ts` finds the records for it. So their callers did not change.
+- **Whom an edit is meant for** is asked in one place, `SharedGate`: an edit that reaches a shared definition waits for the preview, wherever it was made. The callers in the list below did not each need a question. A released definition is not changed: a new revision with the change in it is offered.
+- **Consolidation is a guided workflow**, Combine LRUs, and not a command for one message.
+- **Findings for instances** show only in a project that has an interface, a second revision or a definition that several messages use. Otherwise the rules of before say all there is.
+- **The second publisher of a message** is refused on Routing, and a message of its own is offered, as proposed.
+- **The code of an instance** ends its names on an analog link as well, so two of one name can be on one link.
+- **A second example** was added, with the scenario of section 1. The first one stays without redundancy.
+- **Links** to a definition or an interface are `#/messages?definition=...` and `#/devices?interface=...`, each with an optional `revision`.
 
 ### Screens
 
