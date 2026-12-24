@@ -59,7 +59,7 @@ export const isBnr = (bus: Bus | undefined, s: Signal | undefined) => bus?.proto
 const BNR_END = 29;
 
 const bitsPerUnit = (l: Pick<Layout, 'unit'>) => (l.unit === 'byte' ? 8 : 1);
-const newLayout = (bus: Bus, bytes: number, label: string, numeric: boolean): Layout => {
+export const newLayout = (bus: Bus, bytes: number, label: string, numeric: boolean): Layout => {
   if (bus.protocol !== 'ARINC 429') return bus.protocol === 'Ethernet' ? byteLayout(bytes) : bitLayout(bytes * 8, INTEL);
   return { ...a429Layout(), fields: a429Protocol(label, numeric ? '11 = normal operation' : '00 = normal operation') };
 };
@@ -172,7 +172,7 @@ export const asksOrder = (bus: Bus | undefined, l: Pick<Layout, 'unit' | 'byteOr
   bus?.protocol !== 'ARINC 429' && (!l.byteOrder || (l.unit === 'bit' && !l.bitNumbering));
 
 /** The order, and with bits the numbering that goes with it. */
-const orderFor = (l: Layout, byteOrder: 'little' | 'big'): Pick<Layout, 'byteOrder' | 'bitNumbering'> => {
+export const orderFor = (l: Layout, byteOrder: 'little' | 'big'): Pick<Layout, 'byteOrder' | 'bitNumbering'> => {
   const order = l.byteOrder ?? byteOrder;
   return { byteOrder: order, ...(l.unit === 'bit' ? { bitNumbering: l.bitNumbering ?? (order === 'little' ? 'lsb0' : 'msb0') } : {}) };
 };
@@ -180,7 +180,10 @@ const orderFor = (l: Layout, byteOrder: 'little' | 'big'): Pick<Layout, 'byteOrd
 // ---------------------------------------------------------------------------
 // Building
 
-function codeOf(s: Signal, a: Assignment, width: number, taken: Set<string>): CodeField {
+/** The parts of an assignment that say how a value is encoded. */
+export type Encoded = Pick<Assignment, 'raw' | 'scale' | 'offset' | 'invalid' | 'reserved'>;
+
+export function codeOf(s: Signal, a: Encoded, width: number, taken: Set<string>): CodeField {
   let name = snake(s.name) || 'signal';
   for (let n = 2; taken.has(name); n++) name = `${snake(s.name)}_${n}`;
   const [scale, offset] = [readNumber(a.scale), readNumber(a.offset)];
@@ -197,7 +200,7 @@ function codeOf(s: Signal, a: Assignment, width: number, taken: Set<string>): Co
   };
 }
 
-function detailOf(s: Signal, l: Layout, a: Assignment, at: { start: number; len: number }): string {
+export function detailOf(s: Signal, l: Layout, a: Pick<Encoded, 'raw' | 'scale' | 'offset'>, at: { start: number; len: number }): string {
   const unit = s.unit ? ' ' + s.unit : '';
   const what = s.type === 'bool' ? '1 = true' : s.type === 'enum' ? (s.enumValues ?? []).filter((v) => !v.reserved).map((v) => `${v.value} ${v.name}`).join(', ')
     : isFloat(a.raw) ? `${a.raw === 'float' ? 'float32' : 'float64'}${unit ? ' ·' + unit : ''}`
