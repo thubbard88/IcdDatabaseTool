@@ -1,14 +1,14 @@
-import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, Basis, Bus, Message, Project, Realization, Signal, StatedSpan } from '../model/types';
+import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, Basis, Bus, Message, Project, Realization, SamplingMethod, Signal, StatedSpan } from '../model/types';
 import { analogItems, type AnalogItem } from './analog';
 import { isLimit } from './analogPolicy';
 import { spare, type Outcome } from './endToEndDelay';
 import { deviceById, receiversOn } from './routing';
-import { errorProblem, methodChoice, methodLabel, STANDARD_METHODS, valueError, type Span, type ValueError } from './sampling';
+import { errorGap, methodChoice, methodLabel, STANDARD_METHODS, valueError, type ErrorGap, type Span, type ValueError } from './sampling';
 
 /**
  * Delay of an analog channel, from the source having a new value to one
  * receiver using it. Each sampler's wait is counted once, and a hold adds no
- * delay: its effect is the sampling error, worked at the slowest sampler.
+ * delay: its effect is the error in the value, worked at the slowest sampler.
  */
 
 export type DelayKey =
@@ -68,7 +68,9 @@ export interface AnalogDelay extends Outcome {
   /** The slowest sampler in the chain. */
   spacingMs?: number;
   error?: ValueError;
-  errorProblem?: string;
+  /** The method the error is worked with. Into a load it is the output's own hold. */
+  errorMethod?: SamplingMethod;
+  errorGap?: ErrorGap;
 }
 
 /** A channel, judged by its slowest receiver as a whole. */
@@ -127,7 +129,7 @@ export function analogDelay(p: Project, item: AnalogItem, end: AnalogReceiverEnd
     stated('sourceConvert', 'source', 'Conversion', source.convertMs);
     stated('settle', 'source', 'Settling', source.settleMs);
     filter('sourceFilter', 'source', 'Reconstruction filter', source, true);
-    add('hold', 'source', 'Zero-order hold', { ms: { nominal: 0, worst: 0 }, basis: 'derived', note: 'A hold adds no delay. Its effect is in the sampling-error estimate.' });
+    add('hold', 'source', 'Zero-order hold', { ms: { nominal: 0, worst: 0 }, basis: 'derived', note: 'A hold adds no delay. Its effect is an error in the value.' });
   } else {
     stated('sourceResponse', 'source', 'Response', source.responseMs);
     filter('sourceFilter', 'source', 'Filter', source, false);
@@ -189,10 +191,10 @@ export function analogDelay(p: Project, item: AnalogItem, end: AnalogReceiverEnd
   const complete = !!knownMs && !missing.length;
   const limitMs = signal?.latencyMs;
   const knownMarginMs = knownMs && limitMs !== undefined ? spare(limitMs, knownMs.worst) : undefined;
-  // Into a load the last sampler is the output's own hold. With no sampler at all there is no sampling error.
+  // Into a load the last sampler is the output's own hold. With no sampler at all there is no error from sampling.
   const method = converter ? choice.method : HOLD;
-  const problem = spacingMs === undefined ? (source.kind === 'direct' && !converter ? 'Nothing on this path samples the signal.' : 'No sample rate is stated.')
-    : missing.some((x) => /rate|what starts/.test(x)) ? 'A sample rate on this path is not stated.' : signal ? errorProblem(method, signal) : 'The signal no longer exists.';
+  const gap: ErrorGap | undefined = spacingMs === undefined ? { text: source.kind === 'direct' && !converter ? 'Nothing on this path samples the signal.' : 'No sample rate is stated.' }
+    : missing.some((x) => /rate|what starts/.test(x)) ? { text: 'A sample rate on this path is not stated.' } : signal ? errorGap(method, signal) : { text: 'The signal no longer exists.' };
   return {
     kind: 'analog', item, channel, end, receiver: end.device, terms, schedules, knownMs, missing, estimates, limitMs, spacingMs,
     status: overloaded ? 'overloaded' : !complete ? 'incomplete' : estimates.length ? 'estimated' : 'bounded',
@@ -201,7 +203,7 @@ export function analogDelay(p: Project, item: AnalogItem, end: AnalogReceiverEnd
     worstMs: complete ? knownMs.worst : undefined,
     knownMarginMs, marginMs: complete ? knownMarginMs : undefined,
     late: overloaded || (knownMarginMs !== undefined && knownMarginMs < 0),
-    error: problem || !signal || spacingMs === undefined ? undefined : valueError(method, signal, spacingMs), errorProblem: problem,
+    error: gap || !signal || spacingMs === undefined ? undefined : valueError(method, signal, spacingMs), errorMethod: method, errorGap: gap,
   };
 }
 

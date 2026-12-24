@@ -219,7 +219,7 @@ describe('delay', () => {
     expect([d.nominalMs!, d.worstMs!, d.marginMs!].map((x) => x.toFixed(4))).toEqual(['7.2551', '11.2551', '8.7449']);
     expect(d).toMatchObject({ status: 'estimated', byEstimate: true, late: false, estimates: ['response of SPT-L (assumed)'] });
     expect(d.schedules[0].needMs).toBeCloseTo(0.176, 9);
-    expect([d.error!.nominal, d.error!.worst].map((x) => x.toFixed(3))).toEqual(['2.356', '4.712']);
+    expect([d.error!.nominal, d.error!.worst].map((x) => x.toFixed(3))).toEqual(['0.150', '0.300']);
   });
   it('example A with interpolation', () => {
     const p = analogProject();
@@ -230,7 +230,7 @@ describe('delay', () => {
     const d = delays(analogProject(), B);
     expect(fixed(d)).toEqual(['update 5.0000 10.0000', 'sourceTransfer 0.0200 0.0200', 'sourceConvert 0.0010 0.0010', 'settle 0.0500 0.0500', 'sourceFilter 0.7958 0.7958', 'hold 0.0000 0.0000', 'response 0.5000 1.0000']);
     expect([d.nominalMs!, d.worstMs!, d.marginMs!].map((x) => x.toFixed(4))).toEqual(['6.3668', '11.8668', '18.1332']);
-    expect([d.error!.nominal, d.error!.worst].map((x) => x.toFixed(4))).toEqual(['0.1257', '0.2513']);
+    expect([d.error!.nominal, d.error!.worst].map((x) => x.toFixed(4))).toEqual(['0.0500', '0.1000']);
   });
   it('example C: an output into an input, each wait counted once', () => {
     const c: AnalogChannel = { ...channelA(), source: channelB().source };
