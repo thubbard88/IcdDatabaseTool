@@ -22,7 +22,7 @@ import { findingsBetween, upgradeWith } from '../../src/webview/lib/instances/up
 import { lookUp, newInstall, readersIn, sourcesFor as choicesFor } from '../../src/webview/lib/installLru';
 import { carrierBuses } from '../../src/webview/lib/routing';
 import { timingPaths } from '../../src/webview/lib/timing';
-import { editRecords } from '../../src/webview/model/instances';
+import { editRecords } from '../../src/webview/lib/editRecords';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
 import type { Project } from '../../src/webview/model/types';
 import { dice, done, giver } from './fixtures';
