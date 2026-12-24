@@ -5,6 +5,7 @@ import { Go } from '../lib/router';
 import { plural } from '../lib/routing';
 import { checksum } from '../lib/sha256';
 import { designOf } from '../../storage/migrate';
+import { stored } from '../../storage/names';
 import type { Project } from '../model/types';
 import { Panel } from './ui';
 
@@ -14,7 +15,7 @@ const LABEL: Record<ImpactRow['action'], string> = { Update: 'Needs update', Unk
 /** Which LRUs and software a change reaches, from the committed and the working design. */
 export function ImpactPanel({ project, items, title }: { project: Project; items: ChangedItem[]; title: string }) {
   const impact = useMemo(() => impactOf(project, items), [project, items]);
-  const candidate = useMemo(() => `${checksum(designOf(project)).slice(0, 12)}, on ${project.history[0]?.rev ?? 'no revision'}`, [project]);
+  const candidate = useMemo(() => `${checksum(designOf(stored(project))).slice(0, 12)}, on ${project.history[0]?.rev ?? 'no revision'}`, [project]);
   const [text, setText] = useState<string>();
   const [copied, setCopied] = useState('');
   const copy = () => {

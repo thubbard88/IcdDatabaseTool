@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { FILES, ProjectFileError, fromFiles, sameFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 
 describe('JSON file storage', () => {
   it('round-trips the whole project', () => {
     const project = sampleProject();
-    expect(fromFiles(toFiles(project))).toEqual(project);
+    expect(named(fromFiles(toFiles(project)))).toEqual(project);
   });
 
   it('stores every project key in exactly one file', () => {

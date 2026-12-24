@@ -13,6 +13,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { migrateCanFd } from '../src/webview/lib/protocols/migrateCanFd';
 import type { Bus, CodeField, Frame, Layout, Port, Project, Realization, Signal } from '../src/webview/model/types';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 
 const bus = (name: string, over: Partial<Bus> = {}): Bus => ({ ...sampleProject().buses[0], id: 'id-' + name, name, ...over });
 const device = (id: string, ports: Port[]) => ({ ...sampleProject().devices[0], id, title: id, ports });
@@ -64,7 +65,7 @@ describe('routes (#3)', () => {
 describe('frames through Apply and reload (#4)', () => {
   const p = sampleProject();
   const proposal = proposeAssignment(p, 'ICD-MSG-0142', { replace: true });
-  const after = fromFiles(toFiles(applyAssignment(p, proposal)));
+  const after = named(fromFiles(toFiles(applyAssignment(p, proposal))));
   it('keeps every layout exactly as proposed', () => {
     for (const pr of proposal.realizations) {
       const stored = after.realizations.find((r) => r.id === pr.realization.id)!;
@@ -92,14 +93,14 @@ describe('frames through Apply and reload (#4)', () => {
       }
       r.frames = frames.map(({ id: _i, layout: _l, code: _c, address: _a, ...f }) => f);
     }
-    const back = fromFiles({ ...files, 'realizations.json': JSON.stringify(old) }).realizations;
+    const back = named(fromFiles({ ...files, 'realizations.json': JSON.stringify(old) })).realizations;
     expect(back.find((r) => r.id === 'ICD-PHY-0302')!.frames.map((f) => !!f.layout)).toEqual([true, false, false, false]);
     const can = back.find((r) => r.id === 'ICD-PHY-0301')!.frames[0];
     expect(can).toMatchObject({ id: 'ICD-PHY-0301-F1', code: { bytes: 8 } });
     expect(can.address).toBeUndefined();
     // A label that matches no frame is set aside and reported, not attached to the first one.
     old.find((r) => r.id === 'ICD-PHY-0302')!.layout = { ...(old.find((r) => r.id === 'ICD-PHY-0302')!.layout as object), frame: '777' };
-    const lost = fromFiles({ ...files, 'realizations.json': JSON.stringify(old) });
+    const lost = named(fromFiles({ ...files, 'realizations.json': JSON.stringify(old) }));
     expect(lost.realizations.find((r) => r.id === 'ICD-PHY-0302')!.frames.every((f) => !f.layout)).toBe(true);
     expect(runChecks(lost).findings.some((f) => /matches none of its frames/.test(f.text))).toBe(true);
   });

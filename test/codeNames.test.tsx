@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named as readable } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
 import { messageProblems as draftMessageProblems, signalProblems } from '../src/webview/lib/addSignal';
 import { reviewOf } from '../src/webview/lib/addSignalReview';
@@ -25,7 +26,7 @@ import { A, analogProject, channelOf, editChannel, editReceiver, editSignal as p
 
 const AIR = 'ICD-MSG-0142';
 const SOURCE = 'ICD-SIG-0616';
-const reload = (p: Project) => fromFiles(toFiles(p));
+const reload = (p: Project) => readable(fromFiles(toFiles(p)));
 const named = (r: { findings: Finding[] }) => r.findings.filter((f) => f.rule === 'code-name');
 const messageNamed = (p: Project, name: string): Project => ({ ...p, messages: p.messages.map((m) => (m.id === AIR ? { ...m, name } : m)) });
 const valueNamed = (p: Project, name: string, value = 0): Project => ({ ...p, signals: p.signals.map((s) => (s.id === SOURCE ? { ...s, enumValues: s.enumValues!.map((v) => (v.value === value ? { ...v, name } : v)) } : s)) });

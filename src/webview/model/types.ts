@@ -149,9 +149,21 @@ export interface Port {
   role?: 'Transmitter' | 'Receiver';
 }
 
+/**
+ * A device. The screens and lib/ read a project in which `id` is its short name, as in every reference to it, and `uid`
+ * its permanent ID. In stored data `id` is the permanent ID and `name` the short name. See storage/names.ts.
+ */
 export interface Device {
-  /** Short name, unique: ADC-1, FCC-A. */
+  /** Short name, unique: ADC-1, FCC-A. In stored data the permanent ID: ICD-DEV-0001. */
   id: string;
+  /** Permanent ID, which outlives the name. Never stored, and absent on a device of an old baseline. */
+  uid?: string;
+  /** Short name. Only in stored data. */
+  name?: string;
+  /** What requirement IDs call it. Set once, so that they stay when the name changes. */
+  code?: string;
+  /** Values of an older folder under names that now mean something else, kept as they were. */
+  kept?: Record<string, unknown>;
   title: string;
   /** DeviceType.id: the hardware this is an installation of. */
   typeId?: string;
@@ -188,9 +200,14 @@ export type BusDiagram =
   | { kind: 'stub'; x: number; y: number; w: number };
 
 export interface Bus {
-  /** Short name, unique: CAN-A. */
+  /** Short name, unique: CAN-A. Other records refer to it by this, and in stored data by `id`. */
   name: string;
+  /** Permanent. */
   id: string;
+  /** What requirement IDs call it. Set once, so that they stay when the name changes. */
+  code?: string;
+  /** Values of an older folder under names that now mean something else, kept as they were. */
+  kept?: Record<string, unknown>;
   protocol: Protocol;
   /** One-line description: "CAN, 500 kbit/s". */
   kind: string;
@@ -509,6 +526,8 @@ export interface FieldChange {
 export interface Revision {
   /** Label for people, given in order. Two people can both make an r120, so it does not identify the commit. */
   rev: string;
+  /** Form of what `changes` and `design` describe: 2 refers to devices and buses by ID. Absent on a commit from before, which names them. */
+  format?: number;
   /** Tells commits apart wherever they were made. Absent on revisions recorded before this was kept. See lib/commits.ts. */
   id?: string;
   /** IDs of the commits it was made on: one, or several when it is the first after two lines were combined. */
@@ -549,6 +568,8 @@ export interface Design {
 /** A released, frozen copy of the committed design. */
 export interface Baseline {
   label: string;
+  /** Form of `snapshot`: 2 refers to devices and buses by ID. Absent on a release from before, which names them and stays as it is. */
+  format?: number;
   state: 'Released' | 'Superseded';
   date?: string;
   /** Unique identity of this release: label, revision and checksum of its content. */
@@ -603,7 +624,15 @@ export interface LastChange {
   content?: string;
 }
 
+/** What devices and buses were called when references to them became IDs, with their IDs. Old commits and releases are read with it. */
+export interface OldNames {
+  devices: Record<string, string>;
+  buses: Record<string, string>;
+}
+
 export interface Project extends Design {
+  /** Absent only on data in which some devices have no permanent ID yet. */
+  oldNames?: OldNames;
   /** By collection and key: "signals/ICD-SIG-0611". Set by the extension host on every save. */
   lastChanged?: Record<string, LastChange>;
   /** What a missing approval does to a release. Absent on projects from before there was a choice, which warn. */
@@ -618,7 +647,7 @@ export interface Project extends Design {
   baselineLabel: string;
   baseline: string;
   nextRelease: string;
-  /** The design as last committed. Pending changes are the difference from it. */
+  /** The design as last committed, always in its stored form. Pending changes are the difference from it. */
   committed: Design;
   commitDraft: string;
   history: Revision[];

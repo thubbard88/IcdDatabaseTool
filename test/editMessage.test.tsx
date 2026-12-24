@@ -16,12 +16,13 @@ import { nextId } from '../src/webview/lib/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
+import { stored, named } from '../src/storage/names';
 
 const AIR = 'ICD-MSG-0142';
 const CREW = 'ICD-MSG-0170';
 const NEW = 'ICD-MSG-0171';
 const CAS = 'ICD-SIG-0611';
-const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(p) }; };
+const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
 const msg = (p: Project, id: string) => p.messages.find((m) => m.id === id)!;
 
 let store: ReturnType<typeof useProject>;
@@ -36,7 +37,7 @@ const reload = async (p: Project) => {
   const dir = mkdtempSync(join(tmpdir(), 'icd-edit-message-'));
   try {
     await new JsonRepository(dir).save(p, EMPTY);
-    return (await new JsonRepository(dir).load())!.project;
+    return named((await new JsonRepository(dir).load())!.project);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 };
 
@@ -66,7 +67,7 @@ describe('a new message', () => {
 
   it('works in a project that has none', () => {
     const p = { ...clean(), messages: [], subsystems: [], realizations: [], roles: {} };
-    open({ ...p, committed: designOf(p) });
+    open({ ...p, committed: designOf(stored(p)) });
     press('New message');
     type('Name', 'First');
     type('Name of the new subsystem', 'Main');

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import { audienceImpact, freshId, lookalikes, messageProblems, readCodes, signalOf, signalProblems, valueCount, withLogical, type SignalForm } from '../src/webview/lib/addSignal';
 import { assignmentProblems, buildAssignment, candidateOf, framesProblems, frameChoices, nextFrameId, proposeField, spareCodes, withProposals, type Assignment, type Draft } from '../src/webview/lib/addSignalFrames';
 import { applyDraft, confirm, existingMessage, loadText, newlyOpen, rebase, reviewOf, stepStates } from '../src/webview/lib/addSignalReview';
@@ -508,7 +509,7 @@ describe('apply', () => {
     const got = applyDraft(p, p, d);
     expect(JSON.stringify(p)).toBe(before);
     if (!got.ok) throw new Error(got.text);
-    expect(fromFiles(toFiles(got.project))).toEqual(got.project);
+    expect(named(fromFiles(toFiles(got.project)))).toEqual(got.project);
     expect(got.project.devices).toHaveLength(p.devices.length);
     expect(got.project.buses).toBe(p.buses);
     expect(got.project.mappings).toBe(p.mappings);

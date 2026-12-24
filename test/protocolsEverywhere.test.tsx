@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sidebarTree } from '../src/extension/sidebarTree';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named, settled } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
 import { applyAssignment, proposeAssignment } from '../src/webview/lib/autoAssign';
 import { busBounds } from '../src/webview/lib/busBound';
@@ -41,7 +42,7 @@ const open = (hash: string, project: Project) => {
 let undo = () => {};
 afterEach(() => { undo(); undo = () => {}; });
 
-const reload = (p: Project) => fromFiles(toFiles(p));
+const reload = (p: Project) => named(fromFiles(toFiles(p)));
 const busOf = (p: Project, name = 'NEW-1') => p.buses.find((b) => b.name === name)!;
 const M = 'ICD-MSG-NEW';
 
@@ -87,7 +88,7 @@ describe.each([
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
     expect(busLoad(store.project, busOf(store.project)).text).toBe('Not assessed');
   });
-  const made = () => assigned(wired(addBus(sampleProject(), 'NEW-1', protocol)), address);
+  const made = () => settled(assigned(wired(addBus(sampleProject(), 'NEW-1', protocol)), address));
   it('is saved and read again without a change', () => {
     const p = made();
     expect(reload(p)).toEqual({ ...p, committed: reload(p).committed });
@@ -206,7 +207,7 @@ describe('a made-up protocol, added to the registry and nowhere else', () => {
     fireEvent.change(screen.getByLabelText('Protocol'), { target: { value: 'Made-up bus' } });
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'NEW-1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create bus' }));
-    const p = assigned(wired(reload(store.project)), '0x1');
+    const p = settled(assigned(wired(reload(store.project)), '0x1'));
     expect(reload(p)).toEqual({ ...p, committed: reload(p).committed });
     expect(own(p).frames[0].payloadBytes).toBe(7);
     // 156 bits, 50 times a second, at 1 Mbit/s.
@@ -232,7 +233,7 @@ describe('a made-up protocol, added to the registry and nowhere else', () => {
   it('known by name only, still opens, saves and shows, with nothing passed off as checked', () => {
     undo = registerProtocol({ name: 'Made-up bus' });
     const base = addBus(sampleProject(), 'NEW-1', 'CAN');
-    const p = wired({ ...base, buses: base.buses.map((b) => (b.name === 'NEW-1' ? { ...b, protocol: 'Made-up bus', kind: 'Made-up bus' } : b)) });
+    const p = settled(wired({ ...base, buses: base.buses.map((b) => (b.name === 'NEW-1' ? { ...b, protocol: 'Made-up bus', kind: 'Made-up bus' } : b)) }));
     const plan = proposeAssignment(p, M);
     expect(plan.realizations).toEqual([]);
     expect(plan.empty).toMatch(/cannot be proposed for NEW-1.*Made-up bus/);
@@ -250,7 +251,7 @@ describe('a made-up protocol, added to the registry and nowhere else', () => {
     undo = registerProtocol(madeUp);
     const files = toFiles(addBus(sampleProject(), 'NEW-1', 'Made-up bus'));
     undo(); undo = () => {};
-    const p = fromFiles(files);
+    const p = named(fromFiles(files));
     expect(toFiles(p)['buses.json']).toBe(files['buses.json']);
     expect(runChecks(p).findings.find((x) => x.item === 'NEW-1')).toMatchObject({ level: 'Error', text: expect.stringMatching(/Has the bus type Made-up bus, which this project does not define/) });
     expect(busLoad(p, busOf(p)).unassessed).toMatch(/Made-up bus is an unknown bus type/);
@@ -295,7 +296,7 @@ it('the entry for analog links carries channels and no frames', () => {
   const link = { name: 'NEW-1', id: 'ICD-BUS-9', protocol: 'Analog', kind: 'Analog, voltage', settings: [], color: '#c9b79c', fill: '#1f2126', diagram: { kind: 'link', route: 'straight' } } as Project['buses'][number];
   const p = reload({ ...sampleProject(), buses: [...sampleProject().buses, link] });
   expect([carriesFrames(link), carriesChannels(link)]).toEqual([false, true]);
-  expect(busOf(p)).toEqual(link);
+  expect(busOf(p)).toEqual({ ...link, code: 'NEW-1' });
   expect(busLoad(p, link).unassessed).toBeUndefined();
   expect(runChecks(p).unassessed.filter((x) => x.item === 'NEW-1')).toEqual([]);
 });

@@ -1,7 +1,7 @@
 import { draftPublishers } from '../../lib/addSignal';
 import type { Draft } from '../../lib/addSignalFrames';
 import { loadText, type Followup, type Review, type StepId } from '../../lib/addSignalReview';
-import { kindLabel, showValue } from '../../lib/changes';
+import { kindLabel, shownOf, showValue } from '../../lib/changes';
 import { signedFigure } from '../../lib/delayView';
 import type { ReceiverDelay } from '../../lib/endToEndDelay';
 import { frameAddress } from '../../lib/frames';
@@ -96,7 +96,7 @@ export function ReviewStep({ base, draft, review: r, accepted, onAccept, onStep 
               <li key={i.key} style={{ marginBottom: 6 }}>
                 <details>
                   <summary>{kindLabel(i.collection)} {i.kind}: {i.name}</summary>
-                  {i.kind === 'modified' ? <ul className="as-list">{i.changes.map((c) => <li key={c.path.join('/')} style={{ overflowWrap: 'anywhere' }}><span className="mono">{c.path.slice(2).join(' › ')}</span>: {c.before === undefined ? 'not set' : showValue(c.before)} becomes {c.after === undefined ? 'not set' : showValue(c.after)}</li>)}</ul> : <p className="mono muted" style={{ marginTop: 4 }}>{i.id}</p>}
+                  {i.kind === 'modified' ? <ul className="as-list">{i.changes.map((c) => [c.path.join('/'), shownOf(c)] as const).map(([key, c]) => <li key={key} style={{ overflowWrap: 'anywhere' }}><span className="mono">{c.path.slice(2).join(' › ')}</span>: {c.before === undefined ? 'not set' : showValue(c.before)} becomes {c.after === undefined ? 'not set' : showValue(c.after)}</li>)}</ul> : <p className="mono muted" style={{ marginTop: 4 }}>{i.label}</p>}
                 </details>
               </li>
             ))}

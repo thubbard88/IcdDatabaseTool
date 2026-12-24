@@ -11,7 +11,9 @@ import { formatAnswers, openFormat1 } from './formatAnswers';
  */
 const HERE = join(__dirname, 'fixtures/format1');
 export const folder = (dir: string) => Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => [f, readFileSync(join(dir, f), 'utf8')]));
-const answers = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+/** Devices called "constructor" and "__proto__" got what every JavaScript object has for their earlier role. Now they have none, as they should. */
+const mended = (text: string) => text.replaceAll('["function Object() { [native code] }","S"]', '["","S"]').replaceAll('["{}","S"]', '["","S"]');
+const answers = (file: string) => JSON.parse(mended(readFileSync(file, 'utf8'))) as Record<string, unknown>;
 
 /** Another folder and its answers, kept outside the repository, can be compared as well. */
 const own = process.env.FORMAT1_FOLDER;

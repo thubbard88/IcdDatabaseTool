@@ -1,9 +1,10 @@
 import { fromFiles, type FileSet } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import { approvalStates } from '../src/webview/lib/approvals';
 import { baselineDesign, exportProblem, pinCsv } from '../src/webview/lib/baselines';
 import { busBounds } from '../src/webview/lib/busBound';
 import { busLoad } from '../src/webview/lib/busLoad';
-import { compareDesigns, designAt, groupChanges, pendingItems, showValue, type ChangedItem } from '../src/webview/lib/changes';
+import { compareDesigns, designAt, groupChanges, pendingItems, shownOf, showValue, type ChangedItem } from '../src/webview/lib/changes';
 import { runChecks } from '../src/webview/lib/checks';
 import { generateHeader, headerBanner, headerFileName } from '../src/webview/lib/codegen';
 import { defaultTemplate } from '../src/webview/lib/codeTemplates';
@@ -31,17 +32,30 @@ import { inputFor } from './reportFixture';
  * so it holds answers in which permanent IDs had no part.
  */
 
-export const openFormat1 = (files: FileSet): Project => fromFiles(files);
+export const openFormat1 = (files: FileSet): Project => named(fromFiles(files));
 
 const lines = (text: string) => text.split('\n');
+/** A device or a bus without what it did not have in format 1. */
+const bare = (x: object): object => {
+  if (!('uid' in x) && !('protocol' in x && 'settings' in x)) return x;
+  const { uid: _uid, code: _code, ...rest } = x as { uid?: string; code?: string };
+  return rest;
+};
 /** Keys sorted: the order in which an object got its fields is no answer. */
 const plain = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (k, x: unknown) =>
   // A result points back at its path, which is listed itself.
   k === 'path' && !Array.isArray(x) ? undefined : typeof x === 'number' && !Number.isFinite(x) ? String(x)
-    : x instanceof Map ? [...x] : x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x) ?? 'null');
+    : x instanceof Map ? [...x] : x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(bare(x)).sort(([a], [b]) => (a < b ? -1 : 1))) : x) ?? 'null');
+
+/** A whole device or bus that came or went, without its permanent ID and code. */
+const asThen = (v: unknown): unknown => {
+  if (typeof v !== 'object' || v === null) return v;
+  const { code: _code, name, ...rest } = v as { id?: string; code?: string; name?: string };
+  return /^ICD-DEV-\d+$/.test(rest.id ?? '') ? { ...rest, id: name } : /^ICD-BUS-/.test(rest.id ?? '') ? bare({ uid: '', ...v }) : v;
+};
 
 /** What the Changes screen shows of an item. IDs of the records themselves are left out: that they became permanent is the change. */
-const shown = (items: ChangedItem[]) => items.map((i) => [i.collection, i.name, i.kind, i.changes.map((c) => [showValue(c.before), showValue(c.after)])]);
+const shown = (items: ChangedItem[]) => items.map((i) => [i.collection, i.name, i.kind, i.changes.map((c) => [showValue(asThen(shownOf(c).before)), showValue(asThen(shownOf(c).after))])]);
 
 /** A device as every screen reads it. */
 const device = ({ id, title, typeId, ports, supplier, hardwarePart, softwarePart, assuranceLevel, power, sampling, diagram }: Project['devices'][number]) =>
@@ -88,7 +102,7 @@ export function formatAnswers(p: Project): Record<string, unknown> {
       const old = buildReport(inputFor(p, { source: { kind: 'baseline', label: b.label } }));
       return { b, problem: exportProblem(b), pins: b.snapshot && lines(pinCsv(b)), against: was && shown(compareDesigns(was, p)), latency: 'problem' in old ? old : lines(reportCsv(old.report)) };
     }),
-    names: Object.keys(p.lastChanged ?? {}).length ? { devices: p.devices.map((d) => [d.id, standingText(standingOf(p, p, ['devices', (d as { uid?: string }).uid ?? d.id]))]), signals: p.signals.map((s) => [s.id, standingText(standingOf(p, p, ['signals', s.id]))]),
+    names: Object.keys(p.lastChanged ?? {}).length ? { devices: p.devices.map((d) => [d.id, standingText(standingOf(p, p, ['devices', d.uid ?? d.id]))]), signals: p.signals.map((s) => [s.id, standingText(standingOf(p, p, ['signals', s.id]))]),
       buses: p.buses.map((b) => [b.id, standingText(standingOf(p, p, ['buses', b.id]))]) } : null,
   }))) as Record<string, unknown>;
 }

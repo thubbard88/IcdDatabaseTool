@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import { shapeProblems } from '../src/storage/validate';
 import { openBuses, proposeAssignment } from '../src/webview/lib/autoAssign';
 import { runChecks } from '../src/webview/lib/checks';
@@ -85,7 +86,7 @@ describe('analog links', () => {
     expect(q.buses.at(-1)).toMatchObject({ protocol: 'Analog', draft: true });
     expect(q.buses.at(-1)!.bitRate).toBeUndefined();
     expect(shapeProblems('realizations', q.realizations)).toEqual([]);
-    expect(fromFiles(toFiles(q))).toEqual(q);
+    expect(named(fromFiles(toFiles(q)))).toEqual(q);
     const about = runChecks(q).findings.filter((f) => f.level === 'Error' && f.id.includes('ICD-PHY-0310'));
     expect(about).toEqual([]);
   });

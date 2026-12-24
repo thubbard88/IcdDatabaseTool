@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment } from '../src/webview/lib/autoAssign';
 import { overlaps } from '../src/webview/lib/layout';
 import { sampleProject } from '../src/webview/model/sample';
@@ -166,7 +167,7 @@ describe('applyAssignment', () => {
     expect(after.realizations).toHaveLength(p.realizations.length);
     expect(after.realizations[0].frames).toHaveLength(3);
     expect(after.realizations[1].frames).toHaveLength(5);
-    expect(fromFiles(toFiles(after))).toEqual(after);
+    expect(named(fromFiles(toFiles(after)))).toEqual(after);
     expect(JSON.parse(JSON.stringify(after))).toStrictEqual(after);
   });
 
@@ -175,7 +176,7 @@ describe('applyAssignment', () => {
     p.roles['ICD-MSG-0161'] = { DCU: 'P', 'FCC-A': 'S', EICAS: 'S' };
     const after = applyAssignment(p, proposeAssignment(p, 'ICD-MSG-0161'));
     expect(after.realizations.at(-1)!.id).toBe('ICD-PHY-0310');
-    expect(fromFiles(toFiles(after))).toEqual(after);
+    expect(named(fromFiles(toFiles(after)))).toEqual(after);
   });
 });
 

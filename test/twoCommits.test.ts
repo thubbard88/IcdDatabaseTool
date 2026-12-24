@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
 import { FILES, fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named, stored } from '../src/storage/names';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import { designOf } from '../src/storage/migrate';
 import { ConflictError } from '../src/storage/repository';
@@ -19,14 +20,14 @@ import type { Design, Project } from '../src/webview/model/types';
 
 const DATE = '2026-01-02T03:04:05Z';
 /** The sample with nothing pending, at r118. */
-const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(p), commitDraft: '' }; };
+const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)), commitDraft: '' }; };
 const commit = (p: Project, author: string, date = DATE) => commitChanges(p, pendingChanges(p).map(changeId), { author, message: `${author} did it`, date });
 const describeSignal = (p: Project, description: string, i = 1): Project => ({ ...p, signals: p.signals.map((s, k) => (k === i ? { ...s, description } : s)) });
 const addBus = (p: Project, name = 'CAN-C'): Project => ({ ...p, buses: [...p.buses, { ...p.buses[0], id: `ICD-BUS-${name}`, name }] });
 const hasBus = (d: Design | undefined, name = 'CAN-C') => d!.buses.some((b) => b.name === name);
 const words = (d: Design | undefined, i = 1) => d!.signals[i].description;
 const labels = (p: Project) => p.history.map((h) => h.rev);
-const reopen = (p: Project) => fromFiles(toFiles(p));
+const reopen = (p: Project) => named(fromFiles(toFiles(p)));
 
 /** Every version can be rebuilt, and the history agrees with the committed design. */
 const sound = (p: Project) => {
@@ -172,7 +173,7 @@ describe('labels people already cite', () => {
     const strip = (p: Project): Project => ({ ...p, history: p.history.map(({ id: _i, parents: _p, design: _d, ...r }) => r) });
     const old = strip(commit(addBus(commit(describeSignal(clean(), 'one'), 'A')), 'B'));
     const files = toFiles(old);
-    const p = fromFiles(files);
+    const p = named(fromFiles(files));
     expect(toFiles(p)).toEqual(files);
     expect(labels(p).slice(0, 3)).toEqual(['r120', 'r119', 'r118']);
     sound(p);

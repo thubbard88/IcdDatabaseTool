@@ -6,6 +6,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Timing } from '../src/webview/screens/Timing';
 import { fixture, overloaded, prioritised, REF, withSignal } from './timingFixture';
+import { settled } from '../src/storage/names';
 
 const frameHz = (p: Project) => p.realizations[0].frames[0].rateHz;
 
@@ -88,7 +89,7 @@ function Probe() {
     </div>
   );
 }
-const open = (p: Project, target?: Target, param?: string) => render(<ProjectProvider initial={p}><Probe /><Timing param={param} target={target} /></ProjectProvider>);
+const open = (p: Project, target?: Target, param?: string) => render(<ProjectProvider initial={settled(p)}><Probe /><Timing param={param} target={target} /></ProjectProvider>);
 const state = () => screen.getByTestId('state').textContent;
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));

@@ -7,6 +7,7 @@ import { candidateOf } from '../src/webview/lib/baselines';
 import { markChanges } from '../src/webview/lib/people';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
+import { stored } from '../src/storage/names';
 
 const NOW = '2026-05-06T07:08:09.000Z';
 const posted: ToHost[] = [];
@@ -21,7 +22,7 @@ function releasable(): Project {
   const p = sampleProject();
   delete p.roles['ICD-MSG-0150'].EICAS;
   p.signals.forEach((s) => delete s.latencyMs);
-  return { ...p, committed: designOf(p), approvals: ['Systems approval'] };
+  return { ...p, committed: designOf(stored(p)), approvals: ['Systems approval'] };
 }
 
 let now: ReturnType<typeof import('../src/webview/model/store').useProject>;

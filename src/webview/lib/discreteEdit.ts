@@ -1,3 +1,4 @@
+import { settled } from '../../storage/names';
 import type { Bus, Connector, Device, Discrete, DiscreteLink, PinDef, PortType, Project } from '../model/types';
 import { attachDevice, busNameProblem, detachDevice, diagramFor, portProblem } from './busEdit';
 import { contactIds, EMPTY_PIN } from './connectorFace';
@@ -430,7 +431,7 @@ export function saveDiscrete(before: Project, f: DiscreteForm): Project {
   const bus = old?.bus ?? f.busName.trim();
   const [from, to] = [deviceById(p, f.from.device)!, deviceById(p, f.to.device)!];
   const made: Bus = { name: bus, id: nextRecordId(p, 'buses'), protocol: 'Discrete', kind: 'Discrete, open / ground', color: '#d7a6f5', fill: '#1f2126', diagram: placeLink(p, from, to), settings: [] };
-  let q: Project = old ? p : { ...p, buses: [...p.buses, made] };
+  let q: Project = old ? p : settled({ ...p, buses: [...p.buses, made] });
   for (const side of ['from', 'to'] as const) {
     if (needsPort(p, f, side)) q = attachDevice(q, bus, f[side].device, f[side].port);
     q = addPin(q, f, side, bus, before);

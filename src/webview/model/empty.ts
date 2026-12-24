@@ -9,7 +9,7 @@ const noDesign = (): Design => ({
 export function emptyProject(): Project {
   return {
     ...noDesign(), committed: noDesign(),
-    baselineLabel: 'No baseline yet', baseline: '', nextRelease: '1.0', approvals: [], approvalRecords: [], commitDraft: '', history: [], baselines: [],
+    baselineLabel: 'No baseline yet', baseline: '', nextRelease: '1.0', approvals: [], approvalRecords: [], commitDraft: '', history: [], baselines: [], oldNames: { devices: {}, buses: {} },
   };
 }
 

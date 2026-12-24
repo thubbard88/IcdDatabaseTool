@@ -17,8 +17,9 @@ import { ConflictError, EMPTY, UnreachableError } from '../src/storage/repositor
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { hasReal, real, servers, type Server } from './postgresServer';
+import { stored } from '../src/storage/names';
 
-const old = sampleProject();
+const old = stored(sampleProject());
 const labelled = (baselineLabel: string): Project => ({ ...old, baselineLabel });
 const failure = (work: Promise<unknown>): Promise<any> => work.then(() => expect.fail('It was not refused.'), (e) => e);
 const withTables = async (server: Server) => { const c = await server.connect(); await setUpTables(c); c.close(); return server; };

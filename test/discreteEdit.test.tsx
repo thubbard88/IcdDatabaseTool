@@ -15,6 +15,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { beforeAnalog } from './analogFixture';
+import { named } from '../src/storage/names';
 
 /** The sample without its analog links, which use the last pins of J4 on FCC-A. */
 const p = beforeAnalog();
@@ -311,12 +312,12 @@ describe('the form on Discretes', () => {
     expect(screen.getByText('J1-2 to J1-2')).toBeTruthy();
     const before = pendingItems(p).map((x) => x.key);
     expect(pendingItems(now.project).map((x) => x.key).filter((k) => !before.includes(k)).sort()).toEqual(
-      ['buses/ICD-BUS-0006', 'connectors/DCU|J1', 'connectors/EICAS|J1', 'devices/DCU', 'devices/EICAS', 'discreteLinks/DISC-A']);
+      ['buses/ICD-BUS-0006', 'connectors/ICD-DEV-0002|J1', 'connectors/ICD-DEV-0003|J1', 'devices/ICD-DEV-0002', 'devices/ICD-DEV-0003', 'discreteLinks/ICD-BUS-0006']);
 
     const dir = mkdtempSync(join(tmpdir(), 'discrete-'));
     try {
       await new JsonRepository(dir).save(now.project, EMPTY);
-      const back = (await new JsonRepository(dir).load())!.project!;
+      const back = named((await new JsonRepository(dir).load())!.project!);
       expect(back.discreteLinks).toEqual(now.project.discreteLinks);
       expect(back.connectors).toEqual(now.project.connectors);
     } finally {
@@ -381,7 +382,7 @@ describe('the form on Discretes', () => {
     } finally {
       rmSync(dir, { recursive: true });
     }
-    expect(pendingItems(now.project).map((x) => x.key)).toEqual(expect.arrayContaining(['discreteLinks/DISC-J4', 'connectors/FCC-A|J4']));
+    expect(pendingItems(now.project).map((x) => x.key)).toEqual(expect.arrayContaining(['discreteLinks/ICD-BUS-0005', 'connectors/ICD-DEV-0004|J4']));
     fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
     expect(now.project).toBe(p);
   });
@@ -397,7 +398,7 @@ describe('the form on Discretes', () => {
     expect(now.edits).toBe(1);
     expect(now.project.discreteLinks).toEqual([]);
     expect(screen.getByText('Deleted DISC-J4. Undo brings it back.')).toBeTruthy();
-    expect(pendingItems(now.project).find((x) => x.key === 'discreteLinks/DISC-J4')!.kind).toBe('removed');
+    expect(pendingItems(now.project).find((x) => x.key === 'discreteLinks/ICD-BUS-0005')!.kind).toBe('removed');
     fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
     expect(now.project).toBe(p);
     expect(screen.queryByText(/Undo brings it back/)).toBeNull();

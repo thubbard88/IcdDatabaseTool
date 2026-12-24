@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named, stored } from '../src/storage/names';
 import { commitChanges, coupled, designAt, discardChanges, historyOf, natureOf, pendingChanges, pendingItems } from '../src/webview/lib/changes';
 import { applyChanges, changeId, diff, merge, revertChanges } from '../src/webview/lib/diff';
 import { impactOf, impactSummary } from '../src/webview/lib/impact';
@@ -11,8 +12,8 @@ import { designOf } from '../src/storage/migrate';
 import { Changes } from '../src/webview/screens/Changes';
 
 /** The sample with nothing pending. */
-const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(p) }; };
-const reopen = (p: Project) => fromFiles(toFiles(p));
+const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
+const reopen = (p: Project) => named(fromFiles(toFiles(p)));
 const info = { message: 'Why\n\nIn detail', author: 'reviewer', date: '2026-01-02T03:04:05Z', request: 'CR-7' };
 const editSignal = (p: Project, id: string, change: object): Project => ({ ...p, signals: p.signals.map((s) => (s.id === id ? { ...s, ...change } : s)) });
 const CAS = 'ICD-SIG-0611';
@@ -24,7 +25,7 @@ describe('pending changes', () => {
     expect(pendingChanges(p)).toEqual([]);
     p = editSignal(p, CAS, { description: 'New words' });
     p = { ...p, roles: { ...p.roles, 'ICD-MSG-0143': { ...p.roles['ICD-MSG-0143'], DCU: 'S' } }, mappings: [...p.mappings, { device: 'DCU', signalId: CAS, variable: 'cas', type: 'float', requirement: 'R-1' }] };
-    expect(pendingItems(p).map((i) => [i.collection, i.id, i.kind]).sort()).toEqual([['mappings', `DCU|${CAS}`, 'added'], ['roles', 'ICD-MSG-0143', 'modified'], ['signals', CAS, 'modified']]);
+    expect(pendingItems(p).map((i) => [i.collection, i.id, i.kind]).sort()).toEqual([['mappings', `ICD-DEV-0002|${CAS}`, 'added'], ['roles', 'ICD-MSG-0143', 'modified'], ['signals', CAS, 'modified']]);
     // Putting the values back removes the differences.
     expect(pendingChanges({ ...clean(), committed: clean().committed })).toEqual([]);
     expect(pendingChanges(editSignal(editSignal(clean(), CAS, { min: 5 }), CAS, { min: clean().signals.find((s) => s.id === CAS)!.min }))).toEqual([]);
@@ -115,7 +116,7 @@ describe('impact', () => {
     let p = clean();
     // AirData_Status and AirData_Rates both go from ADC-1 to FCC-A.
     p = { ...p, messages: p.messages.map((m) => (m.id === 'ICD-MSG-0143' ? { ...m, signalIds: [...m.signalIds, CAS] } : m)) };
-    p = { ...p, committed: designOf(p) };
+    p = { ...p, committed: designOf(stored(p)) };
     p = editSignal(p, CAS, { max: 600 });
     const i = impactOf(p, pendingItems(p));
     expect(new Set(i.rows.map((r) => r.messageId))).toEqual(new Set(['ICD-MSG-0142', 'ICD-MSG-0143']));

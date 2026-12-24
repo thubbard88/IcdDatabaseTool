@@ -17,9 +17,9 @@ const set = (p: Project, name: string, ...changes: [string, string][]) => change
 const frame = (payloadBytes?: number, address?: string): Frame => ({ id: 'f', rateHz: 1, payloadBytes, address });
 
 describe('the protocols there were before the registry', () => {
-  // The one answer changed on purpose: what to do about CAN FD, which was a variant of CAN.
+  // Two answers changed on purpose: what to do about CAN FD, which was a variant of CAN, and that a new bus has a code.
   const HINT = 'Enter Classic CAN 2.0. CAN FD is a protocol of its own, so add a CAN FD bus for it.';
-  const now = JSON.parse(JSON.stringify(protocolAnswers()).replaceAll(HINT, 'Enter Classic CAN 2.0 or CAN FD.')) as Record<string, unknown>;
+  const now = JSON.parse(JSON.stringify(protocolAnswers()).replaceAll(HINT, 'Enter Classic CAN 2.0 or CAN FD.').replaceAll('"code":"NEW-1",', '').replaceAll(',"code":"NEW-1"', '')) as Record<string, unknown>;
   it('are asked everything that was recorded', () => { expect(Object.keys(now).sort()).toEqual(Object.keys(before).sort()); });
   it.each(Object.keys(before))('give the same answers: %s', (part) => { expect([now[part]].flat()).toEqual((before as Record<string, unknown>)[part]); });
   it('a discrete link has nothing to say, which is not the same as unknown', () => {

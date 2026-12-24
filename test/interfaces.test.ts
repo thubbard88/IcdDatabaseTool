@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { beforeAnalog } from './analogFixture';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named, settled } from '../src/storage/names';
 import { referenceProblems, shapeProblems } from '../src/storage/validate';
 import { openBuses, proposeAssignment } from '../src/webview/lib/autoAssign';
 import { releaseBlockers } from '../src/webview/lib/baselines';
@@ -215,8 +216,8 @@ describe('LRU types', () => {
     expect(unconfirmed(filled)).toEqual([]);
   });
   it('is stored and loaded, and discarding it leaves the design as committed', () => {
-    const p = fleet();
-    const back = fromFiles(toFiles(p));
+    const p = settled(fleet());
+    const back = named(fromFiles(toFiles(p)));
     expect(back).toEqual(p);
     expect(shapeProblems('deviceTypes', back.deviceTypes)).toEqual([]);
     const s = sampleProject();

@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { Shell } from '../src/webview/App';
 import { currentDraft, endDraft } from '../src/webview/lib/addSignalSession';
@@ -103,7 +104,7 @@ describe('hardware that exists', () => {
     expect(now.project.buses).toBe(p.buses);
     expect(now.project.deviceTypes).toBe(p.deviceTypes);
     expect(screen.getByText('Pending in ADC-1, FCC-A and FCC-B')).toBeTruthy();
-    expect(fromFiles(toFiles(now.project))).toEqual(now.project);
+    expect(named(fromFiles(toFiles(now.project)))).toEqual(now.project);
 
     press('Undo this signal');
     expect(now.project).toBe(p);

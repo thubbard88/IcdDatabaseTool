@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import { pendingChanges, natureOf } from '../src/webview/lib/changes';
 import { generateHeader } from '../src/webview/lib/codegen';
 import { assess, decodeRaw, validCounts } from '../src/webview/lib/encoding';
@@ -27,12 +28,12 @@ function extended(): Project {
 describe('stored values', () => {
   it('an existing project loads unchanged and has no new pending change', () => {
     const p = sampleProject();
-    expect(fromFiles(toFiles(p))).toEqual(p);
+    expect(named(fromFiles(toFiles(p)))).toEqual(p);
     expect(JSON.stringify(toFiles(p))).not.toMatch(/"(invalid|byteOrder)\\?"/);
   });
   it('the new values survive a save and a reload, and are reported as changes', () => {
     const p = extended();
-    expect(fromFiles(toFiles(p))).toEqual(p);
+    expect(named(fromFiles(toFiles(p)))).toEqual(p);
     const own = pendingChanges(p).filter((c) => /invalid|reserved|byteOrder|requirements/.test(c.path.join('/')));
     expect(own.map((c) => c.path[c.path.length - 1]).sort()).toEqual(['byteOrder', 'invalid', 'requirements', 'reserved']);
     expect(natureOf(own.find((c) => c.path.includes('requirements'))!)).toBe('Definition');

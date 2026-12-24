@@ -1,3 +1,4 @@
+import { settled } from '../../storage/names';
 import type { Bus, Port, Project } from '../model/types';
 import { busProtocols, defaultsOf, kindText, valueOf, withSetting } from './protocols';
 import { CARD_H, CARD_W } from './topology';
@@ -48,7 +49,7 @@ export function addBus(p: Project, name: string, protocol: string): Project {
     name: name.trim(), id: nextId(p, 'buses'), protocol, kind: kindText({ protocol, settings, bitRate: d.bitRate }), bitRate: d.bitRate, loadLimitPct: d.loadLimitPct,
     settings, draft: true, color: d.color, fill: d.fill, diagram: diagramFor(p),
   };
-  return { ...p, buses: [...p.buses, bus] };
+  return settled({ ...p, buses: [...p.buses, bus] });
 }
 
 /** Changes one setting, and with it what follows from it. */

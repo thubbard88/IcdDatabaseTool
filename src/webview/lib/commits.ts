@@ -1,4 +1,6 @@
 import { designOf } from '../../storage/migrate';
+import { FORM, stored as inStoredForm } from '../../storage/names';
+import { fromOldForm, toOldForm, type OldForm } from '../../storage/oldNames';
 import type { Design, Project, Revision } from '../model/types';
 import { conflictId, diff, merge, revertChanges, same, valueAt, type Conflict } from './diff';
 import { checksum } from './sha256';
@@ -70,6 +72,33 @@ export function heads(history: Revision[]): string[] {
 /** The first value a record says it left behind that the design does not hold. */
 const mismatch = (d: Design, r: Revision) => r.changes?.find((c) => !same(valueAt(d, c.path), c.after));
 
+/**
+ * The committed design on its way back through the history. A commit from
+ * before devices had permanent IDs names them, and nobody rewrites it: the
+ * design is put in the form it had then, and is undone and compared in that.
+ */
+export class Rewind {
+  private old: OldForm | undefined;
+  constructor(private now: Design, private readonly names: Project['oldNames']) {}
+  private form(r: Revision): Design {
+    if (r.format) {
+      if (this.old) { this.now = fromOldForm(this.old, this.names); this.old = undefined; }
+      return this.now;
+    }
+    return (this.old ??= toOldForm(this.now, this.names)).design;
+  }
+  /** In the form that the record is in. */
+  sum(r: Revision): string { return designSum(this.form(r)); }
+  mismatch(r: Revision) { return mismatch(this.form(r), r); }
+  undo(r: Revision): void {
+    const d = revertChanges(this.form(r), r.changes ?? []);
+    if (this.old) this.old = { ...this.old, design: d };
+    else this.now = d;
+  }
+  /** The design at this point, in stored form. */
+  get design(): Design { return this.old ? fromOldForm(this.old, this.names) : this.now; }
+}
+
 /** A checksum of the whole design takes time, so only the newest records are checked by it. */
 const SUMS_CHECKED = 20;
 
@@ -84,7 +113,7 @@ export interface HistoryProblem {
  * merge that was settled by hand and lost a record. In words for the user.
  */
 export function historyProblems(p: Project): HistoryProblem[] {
-  const { history } = p;
+  const { history, committed, oldNames } = inStoredForm(p);
   const out: HistoryProblem[] = [];
   const say = (kind: string, r: Revision, text: string) => out.push({ about: `${kind}/${identityOf(r)}`, text });
   const name = (r: Revision) => labelOf(history, r);
@@ -96,24 +125,24 @@ export function historyProblems(p: Project): HistoryProblem[] {
   }
   for (const r of history) if (r.parents?.some((x) => !ids.has(x))) say('parent', r, `${name(r)} was made on a commit that is no longer in the history.`);
 
-  let d = p.committed;
+  const d = new Rewind(committed, oldNames);
   let sums = SUMS_CHECKED;
   for (const [i, r] of history.entries()) {
     if (!r.changes) break;
     // Only a record made on everything below it can say what the whole design was.
     if (sums > 0 && r.design && heads(history.slice(i)).length === 1) {
       sums -= 1;
-      if (designSum(d) !== r.design) {
+      if (d.sum(r) !== r.design) {
         say('design', r, `The committed design is not what ${name(r)} left. A change came in without a commit record, or its record was lost.`);
         sums = 0;
       }
     }
-    const wrong = mismatch(d, r);
+    const wrong = d.mismatch(r);
     if (wrong) {
       say('value', r, `${name(r)} does not agree with the committed design at ${wrong.path.join(' › ')}. Versions before it cannot be relied on.`);
       break;
     }
-    d = revertChanges(d, r.changes);
+    d.undo(r);
   }
   return out;
 }
@@ -131,9 +160,11 @@ const withoutCommits = ({ history: _history, committed: _committed, lastChanged:
 /** The committed design before, between and after the given newest records, oldest first. Undefined when they do not lead there. */
 function statesOf(p: Project, newest: Revision[]): Design[] | undefined {
   const out = [p.committed];
+  const d = new Rewind(p.committed, p.oldNames);
   for (const [i, r] of newest.entries()) {
-    if (p.history[i] !== r || !r.changes || mismatch(out[0], r)) return undefined;
-    out.unshift(revertChanges(out[0], r.changes));
+    if (p.history[i] !== r || !r.changes || d.mismatch(r)) return undefined;
+    d.undo(r);
+    out.unshift(d.design);
   }
   return out;
 }
@@ -162,9 +193,11 @@ function relabel(mine: Revision[], stored: Revision[], cited: Set<string>): stri
  * records what it changes in the stored design, so that every past version can
  * still be rebuilt. Where both committed a different value, the later commit
  * holds in the committed design, and `choose` settles the working copy; if the
- * stored value is kept there, going back to it is a pending change.
+ * stored value is kept there, going back to it is a pending change. Works on, and
+ * gives, projects in stored form, so that a rename meets no edit of the same record.
  */
-export function mergeProjects(base: Project, local: Project, disk: Project, choose: Record<string, 'local' | 'disk'> = {}): ProjectMerge {
+export function mergeProjects(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'> = {}): ProjectMerge {
+  const [base, local, disk] = [before, ours, theirs].map(inStoredForm);
   const work = merge(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose);
   const marks = disk.lastChanged ? { lastChanged: disk.lastChanged } : {};
   const notes: string[] = [];
@@ -200,7 +233,7 @@ export function mergeProjects(base: Project, local: Project, disk: Project, choo
     const parents = heads(history);
     const next = rebase(from, to, committed);
     const asMade = same(from, committed) && same(parents, mine[i].parents) && labels[i] === mine[i].rev;
-    history = [asMade ? mine[i] : { ...mine[i], rev: labels[i], parents, changes: diff(committed, next), design: designSum(next) }, ...history];
+    history = [asMade ? mine[i] : { ...mine[i], rev: labels[i], format: FORM, parents, changes: diff(committed, next), design: designSum(next) }, ...history];
     committed = next;
   }
   const merged: Project = { ...work.merged, ...marks, history, committed };

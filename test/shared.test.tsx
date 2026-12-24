@@ -18,6 +18,7 @@ import { designOf } from '../src/storage/migrate';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { largeProject } from './largeProject';
+import { stored } from '../src/storage/names';
 
 /** Work on the whole project must not be repeated for each signal, row or render. Calls are counted, so nothing here depends on the speed of the machine. */
 
@@ -70,7 +71,7 @@ describe('a project of over a thousand signals', () => {
 
   it('works out the impact of a bus change with one timing of each version and one load for each bus', () => {
     const p = largeProject(10);
-    const changed: Project = { ...p, committed: designOf(p), buses: p.buses.map((b) => (b.name === 'CAN-A' ? { ...b, bitRate: 250_000 } : b)) };
+    const changed: Project = { ...p, committed: designOf(stored(p)), buses: p.buses.map((b) => (b.name === 'CAN-A' ? { ...b, bitRate: 250_000 } : b)) };
     const { rows } = impactOf(changed, pendingItems(changed));
     expect(rows.length).toBeGreaterThan(100);
     expect(timingPaths).toHaveBeenCalledTimes(2);

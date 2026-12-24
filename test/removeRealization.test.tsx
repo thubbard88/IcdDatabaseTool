@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { applyAssignment, emptyRealization, proposeAssignment } from '../src/webview/lib/autoAssign';
 import { commitChanges, natureOf, pendingChanges, pendingItems } from '../src/webview/lib/changes';
@@ -22,8 +23,8 @@ import { Messages } from '../src/webview/screens/Messages';
 const AIR = 'ICD-MSG-0142';
 const RATES = 'ICD-MSG-0143';
 const A429 = 'ICD-PHY-0302';
-const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(p) }; };
-const reopen = (p: Project) => fromFiles(toFiles(p));
+const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
+const reopen = (p: Project) => named(fromFiles(toFiles(p)));
 const commit = (p: Project) => commitChanges(p, pendingChanges(p).map(changeId), { message: 'why', author: 'reviewer', date: '2026-01-02T03:04:05Z' });
 const add = (p: Project, message = RATES, bus = 'A429-TX3'): Project => ({ ...p, realizations: [...p.realizations, emptyRealization(p, message, bus, 100)] });
 const real = (p: Project, id: string) => p.realizations.find((r) => r.id === id);
@@ -147,7 +148,7 @@ describe('IDs are never reused', () => {
   it('loads a folder written before removed IDs were kept', () => {
     const files = toFiles(clean());
     const { removedIds: _new, ...old } = JSON.parse(files['project.json']) as Record<string, unknown>;
-    expect(fromFiles({ ...files, 'project.json': JSON.stringify(old) }).removedIds).toEqual({});
+    expect(named(fromFiles({ ...files, 'project.json': JSON.stringify(old) })).removedIds).toEqual({});
   });
 });
 

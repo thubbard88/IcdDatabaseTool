@@ -31,7 +31,9 @@ const header = (p: Project, bus: string) => { const h = generateHeader(p, bus, '
 function report(p: Project) {
   const built = buildReport(inputFor(p, { breakdown: 'every' }));
   if ('problem' in built) throw new Error(built.problem);
-  return { csv: lines(reportCsv(built.report)), pdf: readPdf(reportPdf(built.report)).texts.map((t) => t.text) };
+  // The report names the version that made it, which is another one with every release.
+  const anyVersion = (text: string) => text.replace(/(ICD Workbench) \d+\.\d+\.\d+/g, '$1 x.y.z');
+  return { csv: lines(reportCsv(built.report)).map(anyVersion), pdf: readPdf(reportPdf(built.report)).texts.map((t) => anyVersion(t.text)) };
 }
 
 function addedSignal() {

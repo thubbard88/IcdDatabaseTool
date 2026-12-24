@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { designOf } from '../src/storage/migrate';
+import { named, stored, settled } from '../src/storage/names';
 import { referenceProblems } from '../src/storage/validate';
 import { Shell } from '../src/webview/App';
 import { applyAssignment, proposeAssignment } from '../src/webview/lib/autoAssign';
@@ -46,7 +48,7 @@ const OWN: BusType = {
 };
 const busOf = (p: Project, name = 'NEW-1') => p.buses.find((b) => b.name === name)!;
 const own = (p: Project) => p.realizations.find((r) => r.messageId === M)!;
-const reload = (p: Project) => fromFiles(toFiles(p));
+const reload = (p: Project) => named(fromFiles(toFiles(p)));
 
 /** A bus of the type between two LRUs, and a message of two 16-bit numbers at 50 Hz on it. */
 function using(t: BusType, frames = true): Project {
@@ -136,7 +138,7 @@ describe('defining a bus type', () => {
 
 describe('a bus of a type the project defines', () => {
   it('is saved with the project, committed and discarded like any other record', () => {
-    const p = using(OWN);
+    const p = settled(using(OWN));
     expect(reload(p)).toEqual(p);
     expect(JSON.parse(toFiles(p)['project.json']).busTypes).toEqual([OWN]);
     expect(pendingItems(p).find((i) => i.collection === 'busTypes')).toMatchObject({ changes: [{ after: [OWN] }] });
@@ -273,8 +275,8 @@ describe('changing and deleting a type', () => {
     expect(store.project.busTypes).toBeUndefined();
   });
   it('shows the effect on load, each version by its own rules', () => {
-    const before = using(OWN);
-    const p: Project = saveBusType({ ...before, committed: reload({ ...before, committed: undefined as never }).committed }, { ...OWN, overheadBits: 1072 }, OWN.name);
+    const before = settled(using(OWN));
+    const p: Project = saveBusType({ ...before, committed: designOf(stored(before)) }, { ...OWN, overheadBits: 1072 }, OWN.name);
     const items = pendingItems(p);
     expect(items.map((i) => i.collection)).toEqual(['busTypes']);
     const { rows } = impactOf(p, items);
@@ -287,7 +289,7 @@ describe('a type nobody here knows', () => {
   /** As a newer version, or someone who left the definition out, would have written it. */
   const files = () => { const { busTypes: _gone, ...p } = using(OWN); return toFiles({ ...p, committed: { ...p.committed }, deviceTypes: [{ id: 'T', name: 'T', ports: [{ id: 'P1', protocol: 'House bus' }] }] }); };
   it('opens, is written back as it was, and is listed in Checks', () => {
-    const p = fromFiles(files());
+    const p = named(fromFiles(files()));
     expect(toFiles(p)).toEqual(files());
     expect(busOf(p)).toMatchObject({ protocol: 'House bus', kind: 'House bus, 1 Mbit/s', bitRate: 1_000_000 });
     expect(busLoad(p, busOf(p)).unassessed).toBe('House bus is an unknown bus type');
@@ -301,7 +303,7 @@ describe('a type nobody here knows', () => {
     }
   });
   it('is shown as unknown, and loses nothing when it is looked at or something else is edited', () => {
-    const p = fromFiles(files());
+    const p = named(fromFiles(files()));
     open('#/buses/NEW-1', p);
     expect(screen.getByText(/House bus is an unknown bus type\. It may come from a newer version/)).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Bit rate' }).disabled).toBe(true);
@@ -314,7 +316,7 @@ describe('a type nobody here knows', () => {
     expect((screen.getByLabelText('Protocol of P1') as HTMLSelectElement).selectedOptions[0].textContent).toBe('House bus (unknown type)');
   });
   it('can be defined from the bus, which keeps its settings and its rate', () => {
-    const p = fromFiles(files());
+    const p = named(fromFiles(files()));
     open('#/buses/NEW-1', p);
     press('Define House bus');
     type('Overhead of a frame, bits', '72');

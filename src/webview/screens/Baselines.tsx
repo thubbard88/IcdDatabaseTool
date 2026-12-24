@@ -138,7 +138,7 @@ export function Baselines(_: ScreenProps) {
                     <tbody>
                       {compared.map((r) => (
                         <tr key={r.key}>
-                          <th scope="row"><div>{r.name}</div><div className="muted" style={{ fontWeight: 400 }}>{kindLabel(r.collection)} <Id>{r.id}</Id></div></th>
+                          <th scope="row"><div>{r.name}</div><div className="muted" style={{ fontWeight: 400 }}>{kindLabel(r.collection)} <Id>{r.label}</Id></div></th>
                           <td><span className={CHANGE_TONE[r.kind]}>{r.kind}</span></td>
                           <td>{r.changes.slice(0, 4).map(fieldOf).join(', ')}{r.changes.length > 4 ? ` and ${r.changes.length - 4} more` : ''}</td>
                         </tr>

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { addBus, attachDevice, busInUse, busNameProblem, parseBitRate, parsePercent, removeBus, setBusSetting, suggestBusName } from '../src/webview/lib/busEdit';
 import { busLoad } from '../src/webview/lib/busLoad';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import { topology } from '../src/webview/lib/topology';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
@@ -44,7 +45,7 @@ describe('bus editing', () => {
     expect(() => topology(q)).not.toThrow();
     expect(addBus(q, 'CAN-B', 'CAN')).toBe(q);
     // Survives the JSON files.
-    expect(fromFiles(JSON.parse(JSON.stringify(toFiles(q)))).buses.find((b) => b.name === 'CAN-B')).toEqual(bus);
+    expect(named(fromFiles(JSON.parse(JSON.stringify(toFiles(q))))).buses.find((b) => b.name === 'CAN-B')).toEqual(bus);
   });
 
   it('changing the speed or load limit changes the calculations; after unreadable text the speed is not known', () => {

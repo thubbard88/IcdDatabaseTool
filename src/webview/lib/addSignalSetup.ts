@@ -1,3 +1,4 @@
+import { settled } from '../../storage/names';
 import type { Device, DeviceType, Project } from '../model/types';
 import { addBus, busNameProblem, isBusProtocol, setBusSetting, settingProblem } from './busEdit';
 import { deleteType, installType, saveType, typeImpact, typeProblems, wirePort } from './interfaces';
@@ -128,7 +129,7 @@ function place(p: Project): Device['diagram'] {
 export function applyEdit(p: Project, e: StagedEdit): Project {
   switch (e.kind) {
     case 'type': return saveType(p, e.type);
-    case 'device': return installType({ ...p, devices: [...p.devices, { id: e.id.trim(), title: e.title.trim(), ports: [], diagram: place(p) }] }, e.id.trim(), e.typeId);
+    case 'device': return installType(settled({ ...p, devices: [...p.devices, { id: e.id.trim(), title: e.title.trim(), ports: [], diagram: place(p) }] }), e.id.trim(), e.typeId);
     case 'install': return installType(p, e.device, e.typeId);
     case 'sampling': return setDeviceSampling(p, e.device, { method: e.method, rateHz: e.rateHz ?? null });
     case 'bus': return Object.entries(e.settings).reduce((q, [label, value]) => setBusSetting(q, e.name.trim(), label, value), addBus(p, e.name, e.protocol));
