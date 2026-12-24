@@ -14,6 +14,7 @@ export function SimulinkExport() {
   return (
     <Panel title="MATLAB and Simulink" actions={!open && <button type="button" className="btn" onClick={() => setOpen(true)}>Show MATLAB files</button>}>
       <p style={{ fontSize: 13 }}>One MATLAB function for each bus and each LRU. It returns Simulink bus objects with engineering values, others with raw counts, and the units, rates and software mappings that go with them. It replaces nothing in a workspace or data dictionary.</p>
+      <p className="as-hint" style={{ marginTop: 6 }}>These files have not been run in MATLAB yet. Try them on a copy first.</p>
       {open && <Choice />}
     </Panel>
   );

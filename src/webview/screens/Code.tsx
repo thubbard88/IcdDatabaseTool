@@ -4,6 +4,7 @@ import { Hint } from '../components/Hint';
 import { ChipGroup, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { FrameAddress } from '../components/FrameAddress';
 import { SimulinkExport } from '../components/SimulinkExport';
+import { WireCodecs } from '../components/WireCodecs';
 import { HINTS } from '../lib/hints';
 import { carriesChannels } from '../lib/protocols';
 import { Go } from '../lib/router';
@@ -226,6 +227,8 @@ export function Code({ param }: ScreenProps) {
           </table>
         </div>
       </Panel>
+
+      <WireCodecs bus={bus} />
 
       <SimulinkExport />
 

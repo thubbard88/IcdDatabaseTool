@@ -86,8 +86,8 @@ export interface ReceiverSampling {
   rateHz?: number;
   /** Time between frames. */
   framePeriodMs: number;
-  /** Time between the samples the method works from: the slower of the frame and the LRU, or the frame alone while the LRU has no rate. */
-  spacingMs: number;
+  /** Time between two values the method works from: see `spacing`. The frame alone while the LRU has no rate. */
+  spacingMs: Span;
   /** The wait for the LRU's next sample after the data arrives. Absent when its rate is not set: unknown, not zero. */
   sampleMs?: Span;
   /** Delay added by the method itself. Absent when the method is unknown, or its delay factors cannot be used. */
@@ -100,6 +100,13 @@ export interface ReceiverSampling {
   missing: string[];
 }
 
+/**
+ * Time between two values that get through a chain of samplers, each on its own
+ * clock: the longest period on average, and up to the sum of them, because a
+ * value can just miss each of them. A held value gets as old as that sum.
+ */
+export const spacing = (periodsMs: number[]): Span => ({ nominal: Math.max(...periodsMs), worst: periodsMs.reduce((sum, x) => sum + x, 0) });
+
 /** Delay at one receiving LRU for data that arrives every `framePeriodMs`. */
 export function receiverSampling(p: Project, device: Device | undefined, framePeriodMs: number): ReceiverSampling {
   const choice = methodChoice(p, device);
@@ -109,7 +116,7 @@ export function receiverSampling(p: Project, device: Device | undefined, framePe
   const [badDelay] = method ? delayFaults(method) : [];
   const usable = badDelay ? undefined : method;
   const ownMs = rateHz ? 1000 / rateHz : undefined;
-  const spacingMs = Math.max(framePeriodMs, ownMs ?? 0);
+  const spacingMs = spacing([framePeriodMs, ...(ownMs === undefined ? [] : [ownMs])]);
   const who = device?.id ?? 'The receiver';
   const missing: string[] = [];
   if (badRate) missing.push(invalidInput(badRate));
@@ -120,7 +127,7 @@ export function receiverSampling(p: Project, device: Device | undefined, framePe
     choice, rateHz, ...(badRate ? { rateInvalid: true as const } : {}), framePeriodMs, spacingMs, missing,
     // The data lands at a random point in the LRU's cycle: half a cycle on average, a whole one at worst.
     sampleMs: ownMs === undefined ? undefined : { nominal: ownMs / 2, worst: ownMs },
-    methodMs: usable && { nominal: usable.delay.nominal * spacingMs, worst: usable.delay.worst * spacingMs },
+    methodMs: usable && { nominal: usable.delay.nominal * spacingMs.nominal, worst: usable.delay.worst * spacingMs.worst },
     methodAtLeast: !rateHz && !!usable && usable.delay.worst > 0,
   };
 }
@@ -174,7 +181,7 @@ export function sharpestBend(s: Signal): { value: number; by: 'rate' | 'range' }
 
 /**
  * Error in the value from sampling, for a signal that changes by at most
- * `maxRate` a second. With D the time between samples: factor · maxRate · D
+ * `maxRate` a second. With D the longest time between samples: factor · maxRate · D
  * for a method that holds a value, factor · bend · D² for one that draws a line
  * between values. Capped at the range, where there is one. The cap is a
  * convention: it does not show that an extrapolating method cannot overshoot.

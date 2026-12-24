@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { baselineProject } from '../src/webview/lib/baselines';
-import { releaseFiles } from '../src/webview/lib/releaseFiles';
+import { DEFAULT_CODEC } from '../src/webview/lib/codec/cCodec';
+import { releaseFiles, type AlsoMake } from '../src/webview/lib/releaseFiles';
 import { quoted, refusedInMatlab, simulinkUnit } from '../src/webview/lib/simulink/matlab';
 import { simulinkFiles } from '../src/webview/lib/simulink/files';
 import { sampleProject } from '../src/webview/model/sample';
@@ -140,6 +141,12 @@ describe('the MATLAB files of the example', () => {
 
   it('are in a release only when asked for', () => {
     expect(releaseFiles(baseline, 'values').some((f) => f.path.endsWith('.m'))).toBe(false);
+    const keys = (also: AlsoMake) => releaseFiles(baseline, 'values', also).map((f) => f.key);
+    const [none, codecs, simulink, both] = [{}, { codecs: DEFAULT_CODEC }, { simulink: true }, { codecs: DEFAULT_CODEC, simulink: true }].map(keys);
+    const added = (all: string[]) => all.filter((k) => !none.includes(k));
+    expect(added(codecs).length).toBeGreaterThan(0);
+    expect(added(simulink)).toHaveLength(11);
+    expect(both).toEqual([...none, ...added(codecs), ...added(simulink)]);
   });
 });
 

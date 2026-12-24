@@ -80,7 +80,7 @@ export function BudgetTab({ result: r, terms, onTerms, trying, onRates }: { resu
         </div>
         <p className="tl-note mono">{sumText(r)}</p>
         <p className="tl-note secondary">
-          {r.byEstimate ? `The time on the bus is an estimate. ${bound.status === 'unknown' ? bound.reason : ''} The delay is not proven. ` : r.busMs ? 'The time on the bus is a proven bound. ' : ''}
+          {r.byEstimate ? `The time on the bus is an estimate. ${bound.status === 'unknown' ? bound.reason : ''} The delay is not proven. ` : r.busMs ? 'The time on the bus is a proven bound, without bus errors. ' : ''}
           Processing inside {r.receiver} is not included.
         </p>
       </div>

@@ -3,6 +3,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { Project } from '../model/types';
 import { checkFileFormat, checkFormat, extrasOf, FILES, FORMAT, fromFiles, ontoStored, sameFiles, toFiles, type Extras, type FileSet } from './jsonFiles';
+import { patiently } from './patiently';
 import { ConflictError, EMPTY, type ProjectRepository, type Stored } from './repository';
 
 /**
@@ -56,7 +57,7 @@ export async function replaceFile(file: string, text: string): Promise<void> {
     } finally {
       await handle.close();
     }
-    await fs.rename(temp, target);
+    await patiently(() => fs.rename(temp, target));
   } catch (e) {
     await fs.rm(temp, { force: true }).catch(() => {});
     throw e;
@@ -87,7 +88,7 @@ export class JsonRepository implements ProjectRepository {
   /** Text of a file, or undefined only when it does not exist. */
   private async text(name: string): Promise<string | undefined> {
     try {
-      return await fs.readFile(this.at(name), 'utf8');
+      return await patiently(() => fs.readFile(this.at(name), 'utf8'));
     } catch (e) {
       if (code(e) === 'ENOENT') return undefined;
       throw new Error(`${name} could not be read: ${(e as Error).message}`);
@@ -129,7 +130,7 @@ export class JsonRepository implements ProjectRepository {
     const until = Date.now() + (this.options.lockWaitMs ?? 2000);
     for (;;) {
       try {
-        await fs.writeFile(this.at(LOCK), token, { flag: 'wx' });
+        await patiently(() => fs.writeFile(this.at(LOCK), token, { flag: 'wx' }));
         break;
       } catch (e) {
         if (code(e) !== 'EEXIST') throw e;
@@ -151,7 +152,7 @@ export class JsonRepository implements ProjectRepository {
     try {
       return await work();
     } finally {
-      if ((await this.text(LOCK).catch(() => undefined)) === token) await fs.rm(this.at(LOCK), { force: true });
+      if ((await this.text(LOCK).catch(() => undefined)) === token) await patiently(() => fs.rm(this.at(LOCK), { force: true }));
     }
   }
 
@@ -163,7 +164,7 @@ export class JsonRepository implements ProjectRepository {
     if (text === undefined) return undefined;
     const setAside = async (why: string) => {
       const name = `.icd-journal-unused-${Date.now()}.txt`;
-      await fs.rename(this.at(JOURNAL), this.at(name));
+      await patiently(() => fs.rename(this.at(JOURNAL), this.at(name)));
       return `An earlier save was interrupted and ${why}. The files were left as they are; what that save held is in ${name}.`;
     };
     let journal: Journal;
@@ -180,12 +181,12 @@ export class JsonRepository implements ProjectRepository {
       if (now !== f.before && now !== f.after) return setAside(`${name} has been changed since`);
     }
     for (const [name, f] of entries) await this.put(name, journal.direction === 'back' ? f.before : f.after);
-    await fs.rm(this.at(JOURNAL), { force: true });
+    await patiently(() => fs.rm(this.at(JOURNAL), { force: true }));
     return undefined;
   }
 
   private async put(name: string, text: string | null): Promise<void> {
-    if (text === null) await fs.rm(this.at(name), { force: true });
+    if (text === null) await patiently(() => fs.rm(this.at(name), { force: true }));
     else if ((await this.text(name)) !== text) await this.replace(this.at(name), text);
   }
 
@@ -272,13 +273,13 @@ export class JsonRepository implements ProjectRepository {
         try {
           await replaceFile(this.at(JOURNAL), JSON.stringify({ ...journal, direction: 'back' }));
           for (const name of changed) await this.put(name, journal.files[name].before);
-          await fs.rm(this.at(JOURNAL), { force: true });
+          await patiently(() => fs.rm(this.at(JOURNAL), { force: true }));
         } catch {
           throw new Error(`${why} The files already written could not be put back yet; that is finished the next time the folder is opened.`);
         }
         throw new Error(`${why} The stored files are as they were.`);
       }
-      await fs.rm(this.at(JOURNAL), { force: true });
+      await patiently(() => fs.rm(this.at(JOURNAL), { force: true }));
       this.extras = extrasOf(target);
       return (this.known = revisionOf(target));
     });
