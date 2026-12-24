@@ -17,8 +17,9 @@ import { ConflictError, EMPTY, UnreachableError } from '../src/storage/repositor
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { hasReal, real, servers, type Server } from './postgresServer';
+import { stored } from '../src/storage/names';
 
-const old = sampleProject();
+const old = stored(sampleProject());
 const labelled = (baselineLabel: string): Project => ({ ...old, baselineLabel });
 const failure = (work: Promise<unknown>): Promise<any> => work.then(() => expect.fail('It was not refused.'), (e) => e);
 const withTables = async (server: Server) => { const c = await server.connect(); await setUpTables(c); c.close(); return server; };
@@ -271,7 +272,7 @@ describe.each(servers)('the tables, on %s', (_name, start) => {
 
     await c.query(`update ${SCHEMA}.meta set format = 99`);
     for (const work of [() => repo().load(), () => repo().save(labelled('x'), rev), () => setUpTables(c), () => tablesReady(c)]) expect((await failure(work())).message).toMatch(/tables are in format 99, made by a newer version/);
-    await c.query(`update ${SCHEMA}.meta set format = 1`);
+    await c.query(`update ${SCHEMA}.meta set format = 2`);
     expect((await repo().load())!.revision).toBe(rev);
   });
 });
@@ -326,7 +327,7 @@ describe.skipIf(!hasReal)('what only a real server can show', () => {
     expect((await failure(as(bob, 'choose-another').save(labelled('x'), rev))).message).toBe(`Nothing was written. The account "${bob}" may read this project but not change it.`);
     await as(ann, 'choose-a-password').save(labelled('edited'), rev);
     expect((await server.sql(`select saved_by from ${SCHEMA}.projects where name = 'Demo'`))[0].saved_by).toBe(ann);
-    expect(Object.keys((await server.sql(question))[0])).toEqual(['name', 'bus', 'rate_hz']);
+    expect(Object.keys((await server.sql(question))[0])).toEqual(['name', 'bus_name', 'rate_hz']);
 
     const e = await failure(as(bob, 'Wrong-pw-88').load());
     expect(e).toBeInstanceOf(RefusedError);

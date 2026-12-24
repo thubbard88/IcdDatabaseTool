@@ -7,10 +7,11 @@ import { historyProblems, identityOf } from '../src/webview/lib/commits';
 import { changeId } from '../src/webview/lib/diff';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
+import { stored as inStoredForm } from '../src/storage/names';
 
 /** Two people commit; the second one sees it happen on screen. */
 
-const base = (() => { const p = sampleProject(); return { ...p, committed: designOf(p), commitDraft: '' }; })();
+const base = (() => { const p = sampleProject(); return { ...p, committed: designOf(inStoredForm(p)), commitDraft: '' }; })();
 const words = (p: Project, text: string, i = 1): Project => ({ ...p, signals: p.signals.map((s, k) => (k === i ? { ...s, description: text } : s)) });
 const commit = (p: Project, author: string) => commitChanges(p, pendingChanges(p).map(changeId), { author, message: `${author} did it`, date: '2026-01-02T03:04:05Z' });
 const theirs = commit(words(base, 'A words'), 'A');
@@ -84,7 +85,7 @@ it('two commits with one label are listed, opened and compared apart', async () 
   const { Changes } = await import('../src/webview/screens/Changes');
   const [a, b] = [theirs.history[0], commit(words(base, 'B words', 2), 'B').history[0]];
   const both = words(words(base, 'A words'), 'B words', 2);
-  const initial = { ...both, committed: designOf(both), history: [b, a, ...base.history] };
+  const initial = { ...both, committed: designOf(inStoredForm(both)), history: [b, a, ...base.history] };
   render(<ProjectProvider initial={initial}><Changes /></ProjectProvider>);
   const name = (r: typeof a) => `r119 (${identityOf(r).slice(0, 6)})`;
   fireEvent.click(screen.getByRole('button', { name: name(a) }));

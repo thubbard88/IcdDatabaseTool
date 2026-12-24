@@ -1,0 +1,204 @@
+[
+  {
+    "id": "ICD-SIG-0611",
+    "name": "[Calibrated Airspeed]",
+    "description": "Airspeed corrected for instrument and position error, from impact pressure $q_c$ with sea-level standard pressure $p_0$ and speed of sound $a_0$.\n\n$$V_c = a_0 \\sqrt{5\\left[\\left(\\frac{q_c}{p_0} + 1\\right)^{2/7} - 1\\right]}$$\n\nValid for subsonic flight, $M < 1$.",
+    "type": "float",
+    "unit": "kt",
+    "range": "0 to 512",
+    "resolution": "0.0625",
+    "min": 0,
+    "max": 512,
+    "rateHz": 50,
+    "latencyMs": 20,
+    "bandwidthHz": 10
+  },
+  {
+    "id": "ICD-SIG-0612",
+    "name": "[Baro Altitude]",
+    "type": "float",
+    "unit": "ft",
+    "range": "−2000 to 60000",
+    "resolution": "1",
+    "min": -2000,
+    "max": 60000,
+    "rateHz": 50,
+    "latencyMs": 20,
+    "bandwidthHz": 5
+  },
+  {
+    "id": "ICD-SIG-0613",
+    "name": "[Mach]",
+    "description": "Ratio of true airspeed to the local speed of sound, from impact pressure $q_c$ and static pressure $p_s$.\n\n$$M = \\sqrt{5\\left[\\left(\\frac{q_c}{p_s} + 1\\right)^{2/7} - 1\\right]}$$",
+    "type": "float",
+    "range": "0 to 1.0",
+    "resolution": "0.001",
+    "min": 0,
+    "max": 1,
+    "rateHz": 25,
+    "latencyMs": 40,
+    "bandwidthHz": 5
+  },
+  {
+    "id": "ICD-SIG-0614",
+    "name": "[Static Air Temp]",
+    "type": "float",
+    "unit": "°C",
+    "range": "−100 to 60",
+    "resolution": "0.5",
+    "min": -100,
+    "max": 60,
+    "rateHz": 5,
+    "latencyMs": 200,
+    "bandwidthHz": 0.5,
+    "retiredBy": "ICD-SIG-0618"
+  },
+  {
+    "id": "ICD-SIG-0615",
+    "name": "[Air Data Valid]",
+    "type": "bool",
+    "range": "false, true",
+    "rateHz": 50,
+    "latencyMs": 20
+  },
+  {
+    "id": "ICD-SIG-0616",
+    "name": "[Source Select]",
+    "type": "enum",
+    "range": "ADC1, ADC2, STBY",
+    "onChange": true,
+    "latencyMs": 100,
+    "enumValues": [
+      {
+        "value": 0,
+        "name": "ADC1",
+        "meaning": "Data comes from air data computer 1"
+      },
+      {
+        "value": 1,
+        "name": "ADC2",
+        "meaning": "Data comes from air data computer 2"
+      },
+      {
+        "value": 2,
+        "name": "STBY",
+        "meaning": "Data comes from the standby source"
+      },
+      {
+        "value": 3,
+        "name": "Reserved",
+        "meaning": "Receiver treats it as invalid",
+        "reserved": true
+      }
+    ]
+  },
+  {
+    "id": "ICD-SIG-0618",
+    "name": "[Static Air Temp]",
+    "description": "Outside air temperature with the ram rise removed, from total air temperature $T_t$, Mach number $M$ and probe recovery factor $k$.\n\n$$T_s = \\frac{T_t}{1 + 0.2\\,k\\,M^2}$$\n\nComputed in kelvin, then reported in °C.",
+    "type": "float",
+    "unit": "°C",
+    "range": "−100 to 60",
+    "resolution": "0.25",
+    "min": -100,
+    "max": 60,
+    "rateHz": 5,
+    "latencyMs": 200,
+    "bandwidthHz": 0.5,
+    "replaces": "ICD-SIG-0614",
+    "validWhen": "[Air Data Valid] is true",
+    "positiveDirection": "Warmer"
+  },
+  {
+    "id": "ICD-SIG-0621",
+    "name": "[Airspeed Rate]",
+    "type": "float",
+    "unit": "kt/s",
+    "rateHz": 100
+  },
+  {
+    "id": "ICD-SIG-0622",
+    "name": "[Altitude Rate]",
+    "type": "float",
+    "unit": "ft/min",
+    "rateHz": 100
+  },
+  {
+    "id": "ICD-SIG-0623",
+    "name": "[Air Data Rates Valid]",
+    "type": "bool",
+    "range": "false, true",
+    "rateHz": 100
+  },
+  {
+    "id": "ICD-SIG-0650",
+    "name": "[Mode Command]",
+    "type": "enum",
+    "rateHz": 20
+  },
+  {
+    "id": "ICD-SIG-0651",
+    "name": "[Mode Valid]",
+    "type": "bool",
+    "range": "false, true",
+    "rateHz": 20
+  },
+  {
+    "id": "ICD-SIG-0660",
+    "name": "[Left Surface Position]",
+    "type": "float",
+    "unit": "deg",
+    "rateHz": 100
+  },
+  {
+    "id": "ICD-SIG-0661",
+    "name": "[Left Surface Valid]",
+    "type": "bool",
+    "range": "false, true",
+    "rateHz": 100
+  },
+  {
+    "id": "ICD-SIG-0662",
+    "name": "[Right Surface Position]",
+    "type": "float",
+    "unit": "deg",
+    "rateHz": 100
+  },
+  {
+    "id": "ICD-SIG-0663",
+    "name": "[Right Surface Valid]",
+    "type": "bool",
+    "range": "false, true",
+    "rateHz": 100
+  },
+  {
+    "id": "ICD-SIG-0670",
+    "name": "[Left Surface Sensor Position]",
+    "type": "float",
+    "unit": "deg",
+    "range": "−30 to 30",
+    "resolution": "0.05",
+    "min": -30,
+    "max": 30,
+    "rateHz": 100,
+    "latencyMs": 20,
+    "accuracy": 0.5,
+    "bandwidthHz": 5,
+    "positiveDirection": "Trailing edge down"
+  },
+  {
+    "id": "ICD-SIG-0671",
+    "name": "[Pitch Trim Rate Command]",
+    "type": "float",
+    "unit": "deg/s",
+    "range": "−2 to 2",
+    "resolution": "0.01",
+    "min": -2,
+    "max": 2,
+    "rateHz": 50,
+    "latencyMs": 30,
+    "accuracy": 0.05,
+    "bandwidthHz": 2,
+    "positiveDirection": "Nose up"
+  }
+]

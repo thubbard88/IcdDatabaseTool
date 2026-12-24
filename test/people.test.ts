@@ -8,6 +8,7 @@ import { SessionHost, type Names } from '../src/extension/session';
 import { gitUserName, UserName, type NameSources } from '../src/extension/userName';
 import { checked } from '../src/storage/checked';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named, stored } from '../src/storage/names';
 import type { ToWebview } from '../src/storage/messages';
 import { designOf } from '../src/storage/migrate';
 import { approve } from '../src/webview/lib/approvals';
@@ -30,7 +31,7 @@ function releasable(): Project {
   const p = sampleProject();
   delete p.roles['ICD-MSG-0150'].EICAS;
   p.signals.forEach((s) => delete s.latencyMs);
-  return { ...p, committed: designOf(p) };
+  return { ...p, committed: designOf(stored(p)) };
 }
 
 describe('marks of who changed what', () => {
@@ -82,8 +83,8 @@ describe('people.json', () => {
   const marked = markChanges(p, describeSignal(describeSignal(p, S1, 'a'), S2, 'a'), 'Ann "A" {x},', NOW);
   it('is absent until there is something in it, and an older folder opens without it', () => {
     expect(toFiles(p)['people.json']).toBeUndefined();
-    expect(fromFiles(toFiles(p)).lastChanged).toBeUndefined();
-    expect(fromFiles(toFiles(marked))).toEqual(marked);
+    expect(named(fromFiles(toFiles(p))).lastChanged).toBeUndefined();
+    expect(named(fromFiles(toFiles(marked)))).toEqual(marked);
     expect(toFiles(marked)['people.json'].split('\n')).toHaveLength(5);
   });
   it('refuses a mark of the wrong shape, and damaged text', () => {
@@ -111,7 +112,7 @@ describe('people.json', () => {
       // Without the attribute Git may stop, but never at the records themselves.
       expect(stopped).toEqual(expect.arrayContaining(open));
       const files = Object.fromEntries(Object.keys(toFiles(base)).map((n) => [n, readFileSync(join(dir, n), 'utf8')]));
-      const merged = fromFiles(files);
+      const merged = named(fromFiles(files));
       expect([S1, S2, last].map((id) => says(merged, 'signals', id).slice(0, 19))).toEqual(['Last saved by Ann, ', 'Last saved by Start', 'Last saved by Bob, ']);
     });
     it('reads what is left between Git markers, or without a comma, taking the later mark for one record', () => {
@@ -119,7 +120,7 @@ describe('people.json', () => {
       for (const text of [
         `{\n<<<<<<< HEAD\n${line('New', '02')}\n=======\n${line('Old', '01')}\n>>>>>>> a\n}\n`,
         `{\n${line('New', '02')}\n${line('Old', '01', ',')}\n}\n`,
-      ]) expect(fromFiles({ ...toFiles(p), 'people.json': text }).lastChanged![`signals/${S1}`].by).toBe('New');
+      ]) expect(named(fromFiles({ ...toFiles(p), 'people.json': text })).lastChanged![`signals/${S1}`].by).toBe('New');
     });
   });
 });

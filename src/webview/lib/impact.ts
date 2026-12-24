@@ -1,3 +1,4 @@
+import { asStored, named, namedDesign, namesAcross, shownKey, stored } from '../../storage/names';
 import type { Bus, Design, Project } from '../model/types';
 import { natureOf, type ChangedItem, type Nature } from './changes';
 import type { Change } from './diff';
@@ -133,9 +134,13 @@ function touches(c: Change, item: ChangedItem, r: ImpactPath, versions: Project[
 
 const RANK = { Update: 0, Unknown: 1, 'Read only': 2, None: 3 } as const;
 
-export function impactOf(p: Project, items: ChangedItem[], before: Design = p.committed, after: Design = p): Impact {
-  const old = versionOf(p, before);
-  const now = versionOf(p, after);
+export function impactOf(p: Project, changed: ChangedItem[], before: Design = p.committed, after: Design = p): Impact {
+  // Both versions in the names of the later one, so that a device with another name is not one gone and one new.
+  const [first, last] = [asStored(before), asStored(after)];
+  const names = namesAcross(last, first, stored(p));
+  const old = versionOf(p, namedDesign(first, names));
+  const now = versionOf(p, 'committed' in after ? named(after as Project) : namedDesign(last, names));
+  const items = changed.map((i) => ({ ...i, id: shownKey(names, i.collection, i.id), changes: i.changes.map((c) => ({ ...c, path: c.path.map((x, n) => (n > 1 ? shownKey(names, 'devices', x) : x)) })) }));
   const versions = [old, now];
   const rows = new Map<string, ImpactRow>();
   const untraced: string[] = [];
@@ -190,7 +195,7 @@ export function impactSummary(p: Project, items: ChangedItem[], impact: Impact, 
     `Change impact. Candidate ${candidate}`,
     '',
     'Changes:',
-    ...items.map((i) => `- ${i.name} (${i.id || i.collection}), ${i.kind}: ${[...new Set(i.changes.map(natureOf))].join(', ')}`),
+    ...items.map((i) => `- ${i.name} (${i.label || i.collection}), ${i.kind}: ${[...new Set(i.changes.map(natureOf))].join(', ')}`),
     '',
     `LRUs: ${impact.devices.map((d) => `${d.id} (${d.action.toLowerCase()})`).join(', ') || 'none found'}`,
     ...impact.rows.filter((r) => r.action !== 'None').map(row),

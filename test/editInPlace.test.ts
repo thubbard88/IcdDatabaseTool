@@ -4,6 +4,7 @@ import { addMessage, addSubsystem, addToMessage, deleteMessage, deleteSubsystem,
 import { clearLeftovers, deleteSignal, editSignal, formOf, replaceSignal, replacementOf, setValidity } from '../src/webview/lib/editSignal';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
+import { stored } from '../src/storage/names';
 
 /** Writing to a frozen object throws, so an edit that changes its project in place fails here. */
 function freeze<T>(x: T): T {
@@ -13,7 +14,7 @@ function freeze<T>(x: T): T {
 
 it('no edit of a signal, message or subsystem changes the project it is given, since check results are kept per project', () => {
   const draft = freeze(sampleProject());
-  const clean = freeze((() => { const p = sampleProject(); return { ...p, committed: designOf(p) }; })());
+  const clean = freeze((() => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; })());
   const bare = freeze({ ...sampleProject(), baselines: [], committed: { ...designOf(sampleProject()), signals: [], messages: [] } } as Project);
   const edits: Record<string, (p: Project) => Project> = {
     editSignal: (p) => editSignal(p, 'ICD-SIG-0611', { ...formOf(p.signals.find((s) => s.id === 'ICD-SIG-0611')!), name: 'Airspeed', max: '600' }),

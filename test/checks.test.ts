@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { errorCount, runChecks, warningCount } from '../src/webview/lib/checks';
@@ -86,7 +87,7 @@ describe('failing rules', () => {
   it('minimum above maximum, written by hand in the files', () => {
     const found = (min: number, max: number, more: Partial<Project['signals'][number]> = {}) => {
       const p = sampleProject();
-      const q = fromFiles(toFiles({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, min, max, ...more })) }));
+      const q = named(fromFiles(toFiles({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, min, max, ...more })) })));
       return runChecks(q).findings.filter((f) => f.rule === 'range');
     };
     expect(found(450, 30)).toEqual([expect.objectContaining({ id: 'range:ICD-SIG-0611', level: 'Error', text: 'The minimum, 450, is above the maximum, 30.', targets: [expect.objectContaining({ screen: 'signals', param: 'ICD-SIG-0611' })] })]);

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checked } from '../src/storage/checked';
+import { stored } from '../src/storage/names';
 import { ConflictError, EMPTY } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/model/types';
@@ -17,7 +18,7 @@ export function repositoryContract(name: string, make: () => AsyncStorage | Prom
     afterEach(() => at.dispose());
 
     const open = () => checked(at.open());
-    const old = sampleProject();
+    const old = stored(sampleProject());
     /** Differs in several collections, so that a save has several things to write. */
     const next: Project = {
       ...old, baselineLabel: 'next', signals: old.signals.slice(1).concat({ ...old.signals[0], description: 'new' }),

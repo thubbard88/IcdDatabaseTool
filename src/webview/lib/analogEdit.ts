@@ -1,3 +1,4 @@
+import { settled } from '../../storage/names';
 import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, AnalogSourceEnd, Bus, Project, Realization, Signal } from '../model/types';
 import { endKind, unitOf } from './analog';
 import { channelsOf } from './analogPolicy';
@@ -254,7 +255,7 @@ export function addAnalogLink(p: Project, x: NewLink): Project {
   const [publisher] = publishersOf(p, m); // linkProblem saw to it that there is exactly one.
   const name = x.name.trim();
   const bus: Bus = { name, id: nextId(p, 'buses'), protocol: 'Analog', kind: `Analog, ${x.quantity}`, settings: [], draft: true, color: '#c9b79c', fill: '#1f2126', diagram: x.receivers.length > 1 ? diagramFor(p) : { kind: 'link', route: 'straight' } };
-  let q: Project = { ...p, buses: [...p.buses, bus] };
+  let q: Project = settled({ ...p, buses: [...p.buses, bus] });
   const place = (device: string, side: 'source' | 'receiver', kind: AnalogEnd['kind']) => { const j = join(q, name, device, side, kind); q = j.project; return { device, port: j.port, kind, wiring: x.wiring }; };
   const source: AnalogSourceEnd = place(publisher, 'source', x.source);
   const receivers: AnalogReceiverEnd[] = x.receivers.map((r) => place(r.device, 'receiver', r.kind));

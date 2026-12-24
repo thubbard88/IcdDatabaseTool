@@ -37,9 +37,12 @@ export function Connectors({ param }: ScreenProps) {
   // Devices can arrive, or go with Undo, while the screen is open.
   const dev = project.devices.some((d) => d.id === picked) ? picked : initialDev();
   const [lastParam, setLastParam] = useState(param);
+  /** What a link named, until another device is chosen. */
+  const [lost, setLost] = useState(param);
   if (param !== lastParam) {
     setLastParam(param);
     if (param && project.devices.some((d) => d.id === param)) setDev(param);
+    setLost(param);
   }
   const [selRef, setSelRef] = useState('');
   const [pinSel, setPinSel] = useState('');
@@ -63,6 +66,7 @@ export function Connectors({ param }: ScreenProps) {
 
   const pickDevice = (d: string) => {
     setDev(d);
+    setLost(undefined);
     setSelRef('');
     setPinSel('');
     setMsg(null);
@@ -139,6 +143,7 @@ export function Connectors({ param }: ScreenProps) {
     <Page>
       <PageHead title="Connectors and pinout" lede="Give each device its connectors, choose a type from the library, then select a pin on the face to define it." />
 
+      {lost && !project.devices.some((d) => d.id === lost) && <p className="callout warn" role="status">{lost} is not a device in this project.{dev && ` ${dev} is shown.`}</p>}
       <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={dev} onChange={pickDevice} />
 
       <Columns

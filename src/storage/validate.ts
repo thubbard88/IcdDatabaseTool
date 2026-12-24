@@ -89,6 +89,10 @@ const disposition = obj({ finding: key, item: str, text: str, evidence: str, rea
 
 const approval = obj({ role: key, name: str, date: str, revision: str, checksum: str });
 
+/** A permanent ID goes with the name beside it. In an older folder a value of that name can be anything. */
+const namedDevice = either((v) => isObj(v) && typeof v.id === 'string' && /^ICD-DEV-\d+$/.test(v.id) && v.name !== undefined, obj({ name: key }, { code: str }), any);
+const both = (...checks: Check[]): Check => (v, path, out) => checks.forEach((c) => c(v, path, out));
+
 const COLLECTIONS: Record<string, Check> = {
   baselineLabel: str, baseline: str, nextRelease: str, commitDraft: str, approvals: list(str),
   samplingMethods: list(obj({ id: key, label: str, summary: str, delay: span, error: obj({ order: num, nominal: num, worst: num }) })),
@@ -109,9 +113,10 @@ const COLLECTIONS: Record<string, Check> = {
   })),
   subsystems: list(obj({ id: key, name: str }, { collapsed: bool })),
   messages: list(obj({ id: key, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str }, { url: str })) }, { description: str, status: str })),
-  devices: list(obj({ id: key, title: str, ports: list(obj({ name: str, bus: str }, { role: oneOf('Transmitter', 'Receiver'), portId: str })), diagram: obj({ x: num, y: num }) }, {
+  oldNames: obj({ devices: record(key), buses: record(key) }),
+  devices: list(both(namedDevice, obj({ id: key, title: str, ports: list(obj({ name: str, bus: str }, { role: oneOf('Transmitter', 'Receiver'), portId: str })), diagram: obj({ x: num, y: num }) }, {
     typeId: str, supplier: str, hardwarePart: str, softwarePart: str, assuranceLevel: str, power: record(str), sampling: obj({ method: str }, { rateHz: num }),
-  })),
+  }))),
   buses: list(obj({ name: key, id: key, protocol: key, kind: str, settings: list(tuple(2)), color: str, fill: str,
     diagram: obj({ kind: oneOf('bar', 'link', 'stub') }, { x: num, y: num, w: num, route: oneOf('over', 'straight') }) }, { bitRate: num, loadLimitPct: num, draft: bool })),
   realizations: list(obj({ id: key, messageId: str, bus: str, title: str, frames: list(frame) }, {
@@ -125,7 +130,7 @@ const COLLECTIONS: Record<string, Check> = {
     discretes: list(obj({ id: key, name: str, type: str, activeState: oneOf('Ground', 'Open'), unpoweredSource: oneOf('Ground', 'Open'), pins: str, trueLabel: str, falseLabel: str })) })),
   connectors: list(obj({ dev: key, ref: key, type: str, gender: oneOf('pin', 'socket'), pins: record(tuple(5)) })),
   connectorTypes: list(obj({ id: key, label: str, family: str, standard: str, shape: oneOf('D', 'round', 'rect'), rows: list(num), labels: oneOf('numbers', 'letters', 'list') }, { list: list(str) })),
-  history: list(obj({ rev: key, message: str }, { id: key, parents: list(key), design: str, author: str, date: str, request: str, items: list(str), changes: list(obj({ path: list(str) }, { before: any, after: any, prev: str })) })),
+  history: list(obj({ rev: key, message: str }, { format: num, id: key, parents: list(key), design: str, author: str, date: str, request: str, items: list(str), changes: list(obj({ path: list(str) }, { before: any, after: any, prev: str })) })),
   baselines: list(obj({ label: key, state: oneOf('Released', 'Superseded') }, { date: str })),
   changes: list(any), compare: list(any),
 };
@@ -138,7 +143,7 @@ const design: Check = (v, path, out) =>
   obj(Object.fromEntries(DESIGN_KEYS.filter((k) => !isOptional(k)).map((k) => [k, COLLECTIONS[k]])), Object.fromEntries(OPTIONAL_KEYS.map((k) => [k, COLLECTIONS[k]])))(v, path, out);
 COLLECTIONS.committed = design;
 COLLECTIONS.baselines = list(obj({ label: key, state: oneOf('Released', 'Superseded') }, {
-  date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation: obj({ errors: num, warnings: num }, { unassessed: num, accepted: num, reopened: num, decisions: list(disposition) }), approvals: obj({ given: list(approval), missing: list(str) }), snapshot: design,
+  format: num, date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation: obj({ errors: num, warnings: num }, { unassessed: num, accepted: num, reopened: num, decisions: list(disposition) }), approvals: obj({ given: list(approval), missing: list(str) }), snapshot: design,
 }));
 
 /** Problems with the shape of one collection. */
@@ -169,6 +174,13 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
   dupes('messages', 'frame', p.realizations.flatMap((r) => r.frames.map((f) => f.id)));
   dupes('analog', 'analog channel', p.realizations.flatMap((r) => (r.channels ?? []).map((c) => c.id)));
   dupes('devices', 'device', p.devices.map((d) => d.id));
+  // Devices that share an ID or a name, which only a Git merge can bring about, are told apart by the ID behind the name.
+  for (const id of new Set(p.devices.flatMap((d, i) => (d.uid !== undefined && p.devices.findIndex((x) => x.uid === d.uid) !== i ? [d.uid] : [])))) out.push({ item: id, text: 'More than one device has this ID.', where: 'devices' });
+  const shared = (where: 'devices' | 'buses', what: string, xs: { name: string; id?: string }[]) => {
+    for (const { name, id } of xs) if (id && name.endsWith(` (${id})`)) out.push({ item: name, text: `More than one ${what} has this name. Give one of them another.`, where });
+  };
+  shared('devices', 'device', p.devices.map((d) => ({ name: d.id, id: d.uid })));
+  shared('buses', 'bus', p.buses);
   dupes('buses', 'bus', p.buses.map((b) => b.id));
   dupes('buses', 'bus', p.buses.map((b) => b.name));
   dupes('buses', 'bus type', (p.busTypes ?? []).map((t) => t.name));

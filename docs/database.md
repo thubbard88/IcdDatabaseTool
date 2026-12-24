@@ -134,17 +134,19 @@ Everything is in the schema `icd_workbench`. Each collection has a table with on
 
 In each table, `data` is the whole record, in the form that [the data format](data-format.md) describes. The columns after it are read out of `data` by the database, for the fields that are asked for most. Any other field can be read with `data ->> 'fieldName'`.
 
+Records refer to a device or a bus by its ID, such as `ICD-DEV-0004`, so that its name can change. `devices` and `buses` have both, and their `code`, which is what requirement IDs are made of. Of the views, `routing` has `device_name` beside `device`, `frames` has `bus_name` beside `bus`, and `ports` has both. A project that nobody has saved since the tables were updated still refers by name: the columns that end in `_name` are right for it too, but in `devices` its name is in `id`.
+
 Which signals reach FCC-A, on which bus, and how often:
 
 ```sql
-select s.name, f.bus, f.rate_hz
+select s.name, f.bus_name, f.rate_hz
 from icd_workbench.projects p
-join icd_workbench.routing r on r.project_id = p.id and r.device = 'FCC-A' and r.role = 'S'
+join icd_workbench.routing r on r.project_id = p.id and r.device_name = 'FCC-A' and r.role = 'S'
 join icd_workbench.message_signals m on m.project_id = p.id and m.message_id = r.message_id
 join icd_workbench.signals s on s.project_id = p.id and s.id = m.signal_id
 join icd_workbench.frames f on f.project_id = p.id and f.message_id = r.message_id
 where p.name = 'Demo'
-order by s.name, f.bus;
+order by s.name, f.bus_name;
 ```
 
 Make changes in the workbench, not with SQL: the database does not check that a record makes sense. If a record is damaged, the workbench names it and does not open the project. Two things can only be done with SQL:
@@ -158,4 +160,11 @@ The second removes the project for good, with its commits and baselines.
 
 ## Versions
 
-The tables carry a version number in `meta`, and each project one in `projects`. A workbench that is older than either leaves the data alone and says so. When a newer workbench needs newer tables, **ICD Workbench: Connect to Database** offers to bring them up to date. Everyone has to update the extension then, so back up first and agree on a time.
+The tables carry a version number in `meta`, and each project one in `projects`. A workbench that is older than either leaves the data alone and says so. When a newer workbench needs newer tables, **ICD Workbench: Connect to Database** offers to update them. This needs the account that created the tables. **Show the SQL** gives the statements to run by hand. Everyone has to update the extension then, so back up first and agree on a time.
+
+| Tables | Needed since | What the update does |
+|---|---|---|
+| 1 | 0.0.18 | |
+| 2 | The version after 0.0.18 | Adds the columns `name` and `code`, and the names in `routing`, `ports` and `frames`. No stored record is changed, and the rights that were given stay |
+
+After the update, each project is brought to format 2 by the next save. Queries of your own that compare `device` or `bus` with a name have to use `device_name` or `bus_name` from then on.

@@ -1,3 +1,4 @@
+import { stored } from '../../storage/names';
 import type { LastChange, Project } from '../model/types';
 import { diff, same, valueAt } from './diff';
 import { checksum } from './sha256';
@@ -62,8 +63,9 @@ export interface Standing {
   outdated?: LastChange;
 }
 
-/** Who last saved a record, by its path. */
-export function standingOf(working: Project, saved: Project, path: string[]): Standing {
+/** Who last saved a record, by its path in stored form: a device by its permanent ID. */
+export function standingOf(shown: Project, savedAs: Project, path: string[]): Standing {
+  const [working, saved] = [stored(shown), stored(savedAs)];
   const now = valueAt(saved, path);
   const unsaved = !same(valueAt(working, path), now);
   const content = now === undefined ? undefined : contentOf(now);

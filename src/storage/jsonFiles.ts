@@ -1,5 +1,5 @@
 import type { Project } from '../model/types';
-import { assertStorable, isOptional, ProjectFileError, readProject } from './checked';
+import { isOptional, ProjectFileError, readProject, storable } from './checked';
 import { PEOPLE_FILE, readPeople, writePeople } from './peopleFile';
 import { describe } from './validate';
 
@@ -16,7 +16,7 @@ type Key = keyof Project;
 
 /** File name → the project keys it holds. A single key is stored bare; several as an object. A file whose only key is optional may be absent. */
 export const FILES: Record<string, Key[]> = {
-  'project.json': ['baselineLabel', 'baseline', 'nextRelease', 'approvals', 'approvalRecords', 'missingApprovals', 'commitDraft', 'samplingMethods', 'deviceTypes', 'busTypes', 'dispositions', 'removedIds'],
+  'project.json': ['baselineLabel', 'baseline', 'nextRelease', 'approvals', 'approvalRecords', 'missingApprovals', 'commitDraft', 'samplingMethods', 'deviceTypes', 'busTypes', 'dispositions', 'removedIds', 'oldNames'],
   'signals.json': ['signals'],
   'messages.json': ['subsystems', 'messages'],
   'devices.json': ['devices'],
@@ -46,8 +46,10 @@ export const FILES: Record<string, Key[]> = {
  * Whatever else changes, the number stays in this place under this name, so
  * that every version can find it. Version 0.0.15 and earlier do not look at
  * it; keeping those out takes a file they cannot read.
+ *
+ * 2: devices have a permanent ID, and everything refers to devices and buses by ID and no longer by name.
  */
-export const FORMAT = 1;
+export const FORMAT = 2;
 /** Added after the first release, so an older folder does not have it. */
 const mayLack = (name: string) => FILES[name].length === 1 && isOptional(FILES[name][0]);
 
@@ -60,8 +62,8 @@ const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !
 const write = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 
 /** Refuses a project that could not be read back. */
-export function toFiles(project: Project): FileSet {
-  assertStorable(project);
+export function toFiles(given: Project): FileSet {
+  const project = storable(given);
   const out: FileSet = {};
   for (const [name, keys] of Object.entries(FILES)) {
     const value = keys.length === 1 ? project[keys[0]] : Object.fromEntries(keys.map((k) => [k, project[k]]));

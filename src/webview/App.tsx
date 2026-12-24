@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { DraftBar } from './components/addSignal/DraftBar';
 import { BackToReview, TargetGone, useGone } from './components/review/BackToReview';
 import './components/review/review.css';
@@ -6,8 +6,10 @@ import { Header } from './components/Header';
 import { SaveBar } from './components/SaveBar';
 import { StartHere } from './components/StartHere';
 import type { ScreenId } from './lib/checks';
-import { navigate, useRoute, type Target } from './lib/router';
+import { currentRoute } from './lib/currentName';
+import { navigate, useRoute, type Route, type Target } from './lib/router';
 import { ProjectProvider, useProject } from './model/store';
+import type { Project } from './model/types';
 import { Analog } from './screens/Analog';
 import { Baselines } from './screens/Baselines';
 import { Philosophy } from './screens/Philosophy';
@@ -42,9 +44,23 @@ const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
   code: Code, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
 };
 
+/** The address with the names that devices and buses have now, as it may hold an earlier one, or an ID. The same object until either changes. */
+function useNamedRoute(project: Project): Route {
+  const address = useRoute();
+  const last = useRef<{ address: Route; route: Route }>(undefined);
+  const route = useMemo(() => {
+    const found = currentRoute(project, address);
+    const was = last.current;
+    return was && was.address === address && JSON.stringify(was.route) === JSON.stringify(found) ? was.route : found;
+  }, [project, address]);
+  useEffect(() => { last.current = { address, route }; }, [address, route]);
+  return route;
+}
+
 /** Header plus the current screen. Needs a ProjectProvider above it. */
 export function Shell() {
-  const route = useRoute();
+  const { opening, project } = useProject();
+  const route = useNamedRoute(project);
   const Screen = screens[route.screen];
   const finding = route.screen === 'checks' ? undefined : route.target?.finding;
   const gone = useGone(route);
@@ -52,7 +68,6 @@ export function Shell() {
   const [search, setSearch] = useState('');
 
   // A record named by a link belongs to the folder that was open then.
-  const { opening } = useProject();
   const opened = useRef(opening);
   useEffect(() => {
     if (opened.current === opening) return;

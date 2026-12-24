@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { pendingItems } from '../src/webview/lib/changes';
 import { addLink, linkProblems, removeLink, webAddress } from '../src/webview/lib/requirementLinks';
@@ -13,8 +14,8 @@ import { Messages } from '../src/webview/screens/Messages';
 
 const RATES = 'ICD-MSG-0143';
 const SIGNAL = 'ICD-SIG-0621';
-const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(p) }; };
-const reopen = (p: Project) => fromFiles(toFiles(p));
+const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
+const reopen = (p: Project) => named(fromFiles(toFiles(p)));
 const links = (p: Project, id = RATES) => p.messages.find((m) => m.id === id)!.requirements;
 const form = { id: 'SYS-REQ-3001', title: 'Air data rates', url: 'https://reqs.example/3001' };
 

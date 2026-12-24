@@ -1,3 +1,4 @@
+import { named } from '../storage/names';
 import { screenOf } from '../webview/lib/protocols';
 import type { Project } from '../webview/model/types';
 
@@ -24,7 +25,8 @@ const SCREENS: [id: string, label: string, icon: string][] = [
 const count = (n: number) => String(n);
 
 /** Pure: builds the tree from a project, or from none when the stored data cannot be read. */
-export function sidebarTree(p: Project | undefined): Node[] {
+export function sidebarTree(stored: Project | undefined): Node[] {
+  const p = stored && named(stored);
   const screens: Node = {
     label: 'Screens', expanded: true,
     children: SCREENS.map(([screen, label, icon]) => ({ label, icon, open: { screen } })),

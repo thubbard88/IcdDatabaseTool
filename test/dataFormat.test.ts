@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import manifest from '../package.json';
 import { FILES, fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import { referenceProblems } from '../src/storage/validate';
 import { pendingItems } from '../src/webview/lib/changes';
@@ -84,7 +85,7 @@ describe('the data format reference', () => {
     const whole = JSON.parse(files[file]) as Record<string, unknown>;
     const opensWithout = (key: string) => {
       const { [key]: _gone, ...rest } = whole;
-      try { fromFiles({ ...files, [file]: JSON.stringify(rest) }); return true; } catch { return false; }
+      try { named(fromFiles({ ...files, [file]: JSON.stringify(rest) })); return true; } catch { return false; }
     };
     expect(documented(file)).toEqual(Object.fromEntries([...(file === 'project.json' ? ['formatVersion'] : []), ...keys].map((k) => [k, !opensWithout(k)])));
   });

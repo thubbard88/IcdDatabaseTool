@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import { referenceProblems, shapeProblems } from '../src/storage/validate';
 import { attenuation, codesOf, commandCode, compliance, conversionOf, filterPoints, loading, noiseFreeStep, readings, scalingLine } from '../src/webview/lib/analog';
 import { errorBudget } from '../src/webview/lib/analogBudget';
@@ -14,14 +15,18 @@ import { A, analogProject, B, channelA, channelB, channelOf, editChannel, editRe
 describe('storage', () => {
   const dir = join(__dirname, 'fixtures/before-analog');
   const files = Object.fromEntries(readdirSync(dir).map((n) => [n, readFileSync(join(dir, n), 'utf8')]));
-  it('loads a folder written before analog links and saves it byte for byte the same', () => {
-    const p = fromFiles(files);
+  it('loads a folder written before analog links, and writes it the same way every time', () => {
+    const p = named(fromFiles(files));
     expect(p.realizations.length).toBeGreaterThan(0);
-    expect(toFiles(p)).toEqual(files);
+    // The first save brings the references to IDs. Files without any stay byte for byte the same.
+    const written = toFiles(p);
+    for (const n of ['signals.json', 'mechanical.json'].filter((x) => x in files)) expect(written[n]).toBe(files[n]);
+    expect(toFiles(named(fromFiles(written)))).toEqual(written);
+    expect(named(fromFiles(written))).toEqual(p);
   });
   it('round-trips a project with analog links', () => {
     const p = analogProject();
-    expect(fromFiles(toFiles(p))).toEqual(p);
+    expect(named(fromFiles(toFiles(p)))).toEqual(p);
   });
   it('refuses a shape the screens could not handle, and names the field', () => {
     const bad = (change: (c: AnalogChannel) => void) => { const p = analogProject(); change(channelOf(p, A)); return shapeProblems('realizations', p.realizations).map((x) => x.path.replace(/^\[\d+\]\./, '')); };

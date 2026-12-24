@@ -38,15 +38,35 @@ To get a folder to look at, run `npm run sample-data -- <folder>` in this reposi
 |---|---|---|
 | Signal | `ICD-SIG-0611` | `id` |
 | Message | `ICD-MSG-0142` | `id` |
-| Bus | `ICD-BUS-0001` | **`name`**, such as `CAN-A` |
+| Bus | `ICD-BUS-0001` | `id`, never its name `CAN-A` |
 | Realization | `ICD-PHY-0301` | `id` |
 | Frame | `ICD-PHY-0301-F1` | `id` |
 | Analog channel | `ICD-PHY-0308-A1` | `id` |
 | Device type | `ICD-LRU-0001` | `id` |
-| Device | its short name, such as `FCC-A` | `id` |
+| Device | `ICD-DEV-0004` | `id`, never its name `FCC-A` |
 | Subsystem | any text, such as `air` | `id` |
 
 An ID is never given out twice, also after its record is gone, because a requirements database or released code may still name it. When a script adds a record, take a number above every one found **anywhere in the eleven files**: `changes.json` and `removedIds` hold IDs that are no longer in use.
+
+### References to devices and buses
+
+The names of devices and buses can change, so nothing refers to them by name. Every field that holds "the ID of a device" or "the ID of a bus" below holds `ICD-DEV-0004` or `ICD-BUS-0001`. The screens, reports and generated code show the name that belongs to the ID.
+
+A few texts for people mention a device or a bus: where a pin goes to, the interface of a pin, the start of the title of a realization, a setting of a bus, and the text of an accepted warning. There the ID is stored in braces, `{ICD-BUS-0001} stub, high`, and the screens show `CAN-A stub, high`. The braces are read only when a device or bus has that ID.
+
+To find a record by name, look it up in `devices.json` or `buses.json` first:
+
+```text
+const fcc = devices.find((d) => d.name === 'FCC-A').id;   // ICD-DEV-0004
+const publisher = Object.entries(routing['ICD-MSG-0142']).find(([, role]) => role === 'P')?.[0];
+```
+
+Two forms are rare, and only come from older data:
+
+- `name:ICD-BUS-0001` is a reference to something *called* that, where nothing has the name. It is reported on the Checks screen.
+- `id:my bus` is a reference to a bus whose ID does not look like `ICD-BUS-0001`.
+
+Any other text in such a field is a name that nothing had when the folder was brought to this form. It is kept as it was, and reported on the Checks screen. To mend it, write an ID.
 
 ## Changing the files from a script
 
@@ -126,18 +146,32 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
 | `busTypes` | list of [bus types](#bus-type) | no | Kinds of bus this project defines itself |
 | `dispositions` | list of [dispositions](#disposition) | no | Warnings somebody accepted, with the reason |
 | `removedIds` | object of text by ID | no | IDs of records that were removed, each with what it was. Never remove an entry |
+| `oldNames` | [old names](#old-names) | yes | What devices and buses were called before references held IDs. Only a folder of format 1 lacks it. Leave it as it is |
 
 ```json
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "baselineLabel": "Baseline 2.3 + working copy",
   "baseline": "2.3",
   "nextRelease": "2.4",
   "approvals": ["Systems approval"],
   "commitDraft": "",
-  "removedIds": { "ICD-PHY-0308": "AirData_Rates on A429-TX3" }
+  "removedIds": { "ICD-PHY-0308": "AirData_Rates on A429-TX3" },
+  "oldNames": {
+    "devices": { "ADC-1": "ICD-DEV-0001", "FCC-A": "ICD-DEV-0004" },
+    "buses": { "CAN-A": "ICD-BUS-0001" }
+  }
 }
 ```
+
+### Old names
+
+Commits and releases made in format 1 hold names, and are never rewritten. This says which device or bus a name in them meant. Written once, when a folder is brought to format 2, and never changed by a rename.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `devices` | object of text by name | yes | The ID of each device, by the name it had then |
+| `buses` | object of text by name | yes | The same for buses |
 
 ### Sampling method
 
@@ -369,12 +403,14 @@ A list of devices. A device is one unit (LRU) that sends or receives.
 ```json
 [
   {
-    "id": "ADC-1",
+    "id": "ICD-DEV-0001",
+    "name": "ADC-1",
+    "code": "ADC-1",
     "title": "Air data computer",
     "diagram": { "x": 160, "y": 216 },
     "ports": [
-      { "name": "CAN1", "bus": "CAN-A" },
-      { "name": "A429 TX3", "bus": "A429-TX3", "role": "Transmitter" }
+      { "name": "CAN1", "bus": "ICD-BUS-0001" },
+      { "name": "A429 TX3", "bus": "ICD-BUS-0002", "role": "Transmitter" }
     ]
   }
 ]
@@ -384,7 +420,11 @@ A list of devices. A device is one unit (LRU) that sends or receives.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `id` | text, not empty | yes | Short name, unique: `FCC-A` |
+| `id` | text, not empty | yes | `ICD-DEV-0004`. Permanent |
+| `uid` | text | no | Never stored: the name the program itself has for `id` while it runs |
+| `name` | text | no | Short name, unique: `FCC-A`. Always write it. A device without it is one of format 1, whose `id` is its name |
+| `code` | text | no | What IDs of requirements call it: `FCC-A`. Set once and never changed, also when the name is. Unique among devices |
+| `kept` | object | no | Values that an older folder had under `uid`, `name` or `code`, and that meant something else |
 | `title` | text | yes | What it is: "Flight control, ch. A" |
 | `typeId` | text | no | ID of the device type it is one of |
 | `ports` | list of [ports](#port) | yes | May be empty |
@@ -410,7 +450,7 @@ A list of devices. A device is one unit (LRU) that sends or receives.
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `name` | text | yes | Name on the device: `CAN1` |
-| `bus` | text | yes | **Name** of the bus it is wired to. Empty while it is not wired |
+| `bus` | text | yes | ID of the bus it is wired to. Empty while it is not wired |
 | `portId` | text | no | ID of the port in the device type |
 | `role` | `Transmitter` or `Receiver` | no | On a link with one transmitter, such as ARINC 429 |
 
@@ -430,7 +470,8 @@ A list of buses and point-to-point links.
     "color": "#6cb0ff",
     "fill": "#243a55",
     "diagram": { "kind": "bar", "x": 128, "y": 376, "w": 912 },
-    "settings": [["Bit rate", "500 kbit/s"], ["Identifier length", "11-bit"], ["Variant", "Classic CAN 2.0"], ["Load limit", "50%"]]
+    "settings": [["Bit rate", "500 kbit/s"], ["Identifier length", "11-bit"], ["Variant", "Classic CAN 2.0"], ["Load limit", "50%"]],
+    "code": "CAN-A"
   }
 ]
 ```
@@ -439,8 +480,10 @@ A list of buses and point-to-point links.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `name` | text, not empty | yes | Short name, unique. Ports, realizations and discrete links refer to the bus by it |
-| `id` | text, not empty | yes | `ICD-BUS-0001` |
+| `name` | text, not empty | yes | Short name, unique: `CAN-A` |
+| `id` | text, not empty | yes | `ICD-BUS-0001`. Permanent. Ports, realizations and discrete links refer to the bus by it |
+| `code` | text | no | What IDs of requirements call it: `CAN-A`. Set once and never changed, also when the name is. Unique among buses |
+| `kept` | object | no | A value that an older folder had under `code`, and that meant something else |
 | `protocol` | text, not empty | yes | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay`, `Discrete` or `Analog`, or the `name` of a [bus type](#bus-type) of this project. Any other name is kept, shown as an unknown bus type and listed on the Checks screen. An `Analog` bus is a link that carries voltages or currents: it has no `bitRate`, no `loadLimitPct` and no settings |
 | `kind` | text | yes | One line about it: "CAN, 500 kbit/s" |
 | `bitRate` | number | no | In bit/s. Load and timing use this one, not the text in `settings`. Keep the two in step |
@@ -489,8 +532,8 @@ A list. A realization puts one message on one bus, in one or more frames.
   {
     "id": "ICD-PHY-0301",
     "messageId": "ICD-MSG-0142",
-    "bus": "CAN-A",
-    "title": "CAN-A · frame ID 0x18F · DLC 8 · transmitted at 50 Hz · ICD-PHY-0301",
+    "bus": "ICD-BUS-0001",
+    "title": "{ICD-BUS-0001} · frame ID 0x18F · DLC 8 · transmitted at 50 Hz · ICD-PHY-0301",
     "frames": [
       {
         "id": "ICD-PHY-0301-F1",
@@ -522,7 +565,7 @@ A list. A realization puts one message on one bus, in one or more frames.
 |---|---|---|---|
 | `id` | text, not empty | yes | `ICD-PHY-0301` |
 | `messageId` | text | yes | ID of the message |
-| `bus` | text | yes | **Name** of the bus |
+| `bus` | text | yes | ID of the bus |
 | `example` | true or false | no | For illustration only: left out of load, timing and routing |
 | `title` | text | yes | One line about it |
 | `rateNote` | text | no | Remark about the rate |
@@ -614,9 +657,9 @@ One signal on one pair of wires, from one source to one or more receivers. Elect
 {
   "id": "ICD-PHY-0308-A1", "signalId": "ICD-SIG-0670", "quantity": "voltage",
   "scaling": { "engLow": -30, "engHigh": 30, "elecLow": 0.5, "elecHigh": 4.5 },
-  "source": { "device": "SPT-L", "kind": "direct", "wiring": "differential", "impedanceOhm": { "value": 100, "basis": "datasheet" } },
+  "source": { "device": "ICD-DEV-0007", "kind": "direct", "wiring": "differential", "impedanceOhm": { "value": 100, "basis": "datasheet" } },
   "receivers": [
-    { "device": "DCU", "kind": "converter", "wiring": "differential", "converter": { "bits": 12, "coding": "unsigned" }, "range": { "low": 0, "high": 5 }, "sampleRateHz": 200 }
+    { "device": "ICD-DEV-0002", "kind": "converter", "wiring": "differential", "converter": { "bits": 12, "coding": "unsigned" }, "range": { "low": 0, "high": 5 }, "sampleRateHz": 200 }
   ]
 }
 ```
@@ -780,7 +823,7 @@ An object with an entry per message ID. Each holds an entry per device ID: `"P"`
 
 ```json
 {
-  "ICD-MSG-0142": { "ADC-1": "P", "FCC-A": "S", "FCC-B": "S", "EICAS": "S" }
+  "ICD-MSG-0142": { "ICD-DEV-0001": "P", "ICD-DEV-0004": "S", "ICD-DEV-0005": "S", "ICD-DEV-0003": "S" }
 }
 ```
 
@@ -790,7 +833,7 @@ A list. Each entry says where one device keeps one signal, and which of its soft
 
 ```json
 [
-  { "device": "FCC-A", "signalId": "ICD-SIG-0611", "variable": "adc_in.cas_kt", "type": "float32", "requirement": "SRS-FCC-0457", "simulation": "sim/adc1/cas_kt" }
+  { "device": "ICD-DEV-0004", "signalId": "ICD-SIG-0611", "variable": "adc_in.cas_kt", "type": "float32", "requirement": "SRS-FCC-0457", "simulation": "sim/adc1/cas_kt" }
 ]
 ```
 
@@ -812,9 +855,9 @@ A list with an entry per link of single wires between two devices.
 ```json
 [
   {
-    "bus": "DISC-J4",
-    "from": "FCC-A",
-    "to": "FCC-B",
+    "bus": "ICD-BUS-0005",
+    "from": "ICD-DEV-0004",
+    "to": "ICD-DEV-0005",
     "discretes": [
       { "id": "ICD-DSC-0001", "name": "[Channel A Healthy]", "type": "Open / ground", "activeState": "Ground", "unpoweredSource": "Open", "pins": "J4-1 to J4-1", "trueLabel": "Healthy", "falseLabel": "Not healthy" }
     ],
@@ -828,7 +871,7 @@ A list with an entry per link of single wires between two devices.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `bus` | text, not empty | yes | **Name** of a bus with protocol `Discrete` |
+| `bus` | text, not empty | yes | ID of a bus with protocol `Discrete` |
 | `from` | text | yes | ID of the device that drives it |
 | `to` | text | yes | ID of the device that reads it |
 | `discretes` | list of [discretes](#discrete) | yes | One for each wire |
@@ -859,12 +902,12 @@ A list with an entry per link of single wires between two devices.
 {
   "connectors": [
     {
-      "dev": "FCC-A",
+      "dev": "ICD-DEV-0004",
       "ref": "J1",
       "type": "DE-9",
       "gender": "pin",
       "pins": {
-        "1": ["CAN1_H", "CAN-A", "In / out", "Twisted pair, 120 Ω", "CAN-A stub, high"],
+        "1": ["CAN1_H", "ICD-BUS-0001", "In / out", "Twisted pair, 120 Ω", "{ICD-BUS-0001} stub, high"],
         "6": ["PWR_IN", "Power", "In", "", ""]
       }
     }
@@ -881,7 +924,7 @@ A list with an entry per link of single wires between two devices.
 | `ref` | text, not empty | yes | Reference on the device: `J1`. Unique within the device |
 | `type` | text | yes | ID of a connector type, built in or from `connectorTypes` |
 | `gender` | `pin` or `socket` | yes | Contacts on the device side |
-| `pins` | object by pin label | yes | Each pin is a list of exactly five texts: signal name, interface (the name of a bus, or a word such as Power), direction, wire, where it goes |
+| `pins` | object by pin label | yes | Each pin is a list of exactly five texts: signal name, interface (the ID of a bus, or a word such as Power), direction, wire, where it goes |
 
 ### Connector type
 
@@ -914,6 +957,7 @@ In this example `committed` is left out, because it is as long as the other file
     {
       "rev": "r119",
       "id": "5f0c2a9d41e7b83c6d1f0e92",
+      "format": 2,
       "message": "Send AirData_Status at 100 Hz, to meet its latency limit",
       "author": "A. Engineer",
       "date": "2026-01-15T09:30:00.000Z",
@@ -933,6 +977,7 @@ In this example `committed` is left out, because it is as long as the other file
 | `rev` | text, not empty | yes | Label for people: `r` and a number, one higher than the last. Two people can both make an `r120`, so it does not identify the commit |
 | `id` | text, not empty | no | What identifies the commit. Absent on commits from before this was kept |
 | `parents` | list of text | no | IDs of the commits it was made on. Several when it is the first after two lines were combined |
+| `format` | number | no | 2 when `changes` and `design` refer to devices and buses by ID. Absent on a commit from before, which names them. See [old names](#old-names) |
 | `design` | text | no | SHA-256 of the committed design it left behind |
 | `message` | text | yes | What changed and why |
 | `author` | text | no | Who committed it: a recorded name, not proof of identity. Absent on old commits, which read "Not recorded" |
@@ -944,7 +989,7 @@ In this example `committed` is left out, because it is as long as the other file
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `path` | list of text | yes | The way to the value: collection, then the key of the record, then field names. Records in a list go by their ID, or by what makes them unique (`FCC-A|ICD-SIG-0611` for a software mapping) |
+| `path` | list of text | yes | The way to the value: collection, then the key of the record, then field names. Records in a list go by their ID, or by what makes them unique (`ICD-DEV-0004|ICD-SIG-0611` for a software mapping) |
 | `before` | any value | no | Absent when it was added |
 | `after` | any value | no | Absent when it was removed |
 | `prev` | text | no | For a record that was added or removed: the key of the one before it in the list, or empty for the first |
@@ -959,7 +1004,8 @@ In this example `committed` is left out, because it is as long as the other file
 | `id` | text | no | Label, revision and the start of the checksum |
 | `revision` | text | no | `rev` of the commit it was made from |
 | `actor` | text | no | Who released it: a recorded name. Absent on old releases |
-| `checksum` | text | no | SHA-256 of `snapshot`. Exports are refused when it does not match |
+| `checksum` | text | no | SHA-256 of `snapshot`, as it was stored at the release. Exports are refused when it does not match |
+| `format` | number | no | 2 when `snapshot` refers to devices and buses by ID. Absent on a release from before, which names them. Such a release is never rewritten |
 | `generator` | text | no | Version of the workbench that made it |
 | `validation` | object | no | How the checks stood |
 | `validation.errors` | number | yes | Always 0 on a release. Required inside `validation` |
@@ -996,7 +1042,7 @@ What `committed` and `snapshot` hold: the content of the other files, by collect
 
 ## `people.json`
 
-Who last changed each record, and when. An object of [last changes](#last-change) by collection and key, such as `signals/ICD-SIG-0611` or `mappings/FCC-A|ICD-SIG-0611`. A value that is not a list goes by its own name, such as `missingApprovals`. The file may be absent.
+Who last changed each record, and when. An object of [last changes](#last-change) by collection and key, such as `signals/ICD-SIG-0611` or `mappings/ICD-DEV-0004|ICD-SIG-0611`. A value that is not a list goes by its own name, such as `missingApprovals`. The file may be absent.
 
 The workbench writes it on every save, and marks only what that save changed. There is one entry for each record, not a log, so the file does not grow with every save. Commits, releases and decisions hold a name of their own, in `changes.json` and `project.json`. The commit message being written is not marked.
 
@@ -1024,7 +1070,7 @@ A script need not write this file. When it changes a record, `content` no longer
 
 ## Format version
 
-`formatVersion`, at the top of `project.json`, is a whole number. This form is version **1**. A folder without the number was written before it was recorded and counts as version 1. Opening such a folder does not write to it, and the number is added the next time `project.json` changes for another reason.
+`formatVersion`, at the top of `project.json`, is a whole number. This form is version **2**. A folder without the number was written before it was recorded and counts as version 1. Opening an older folder does not write to it. The next save writes it in this form, number included.
 
 A folder with a higher number than the extension knows is not opened, and nothing in it is written: no save, no recovery of an interrupted save, no lock file. The same goes for a number that makes no sense, and for a save that a newer version left unfinished.
 
@@ -1036,6 +1082,16 @@ The number goes up when an extension that knows only the version before would mi
 It stays the same for an added value that can be ignored. It also stays the same for a new choice of an existing value, such as the protocol `Analog` and the `channels` of a realization on it: version 0.0.17 and earlier report a protocol they do not know and do not open the folder, and later ones keep such a bus as it is and show it as an unknown bus type. Neither can do harm. `formatVersion` itself always stays where it is.
 
 Version 0.0.15 and earlier do not look at the number. They open the folder if its shape suits them, and drop `formatVersion` and every other top-level value they do not know when they save. A later form that must keep them out has to make a file they cannot read, for example by leaving out a value they require.
+
+### Version 2
+
+In version 1 a device had its short name as its `id`, and everything referred to devices and buses by name. When a folder of version 1 is opened, every device gets a permanent ID, and every reference becomes an ID. The numbers go by name, first the devices that commits and releases know, and not by the order of any file. The result is the same on every computer, so two people who open the same folder get the same IDs. When each of them has added a device of their own, those two can get the same ID. If the files are then combined outside the workbench, the folder is refused with both names.
+
+- **Everybody who works on a project has to update at the same time.** Versions 0.0.16 to 0.0.18 refuse a folder of version 2 and leave it alone. Version 0.0.15 and earlier open it and show IDs in place of names: do not use them on it. If one saves the folder, it drops `oldNames`, and this version then says so and does not open the folder until `project.json` is put back.
+- The next save writes the new form. It is not a change to the design: the Changes screen does not list it, and `people.json` does not name the person who saved.
+- Commits and releases stay exactly as they were, with their checksums. They are translated when they are read, with the help of `oldNames`.
+- A reference to a name that nothing has stays as it is, and is reported as before. So are names that are used twice: a reference goes to the first one, as it did.
+- When a Git merge puts files of the two versions together, the references that still are names are brought to IDs on opening, as long as it is certain what each one means. Otherwise the folder is refused, with the name of the record. So is a folder with files of version 2 and a `project.json` of version 1: take `project.json` and `devices.json` from the newer side.
 
 ### Older folders
 

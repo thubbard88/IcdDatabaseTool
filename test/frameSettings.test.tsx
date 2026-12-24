@@ -2,6 +2,7 @@ import { carriesFrames } from '../src/webview/lib/framing';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { busBounds } from '../src/webview/lib/busBound';
 import { fieldOf, natureOf, pendingItems } from '../src/webview/lib/changes';
@@ -16,7 +17,7 @@ import { Messages } from '../src/webview/screens/Messages';
 
 const F = 'ICD-PHY-0303-F1';
 const WITH_LAYOUT = 'ICD-PHY-0301-F1';
-const start = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(p) }; };
+const start = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
 const frame = (p: Project, id: string) => p.realizations.flatMap((r) => r.frames).find((f) => f.id === id)!;
 const realization = (p: Project, id: string) => p.realizations.find((r) => r.frames.some((f) => f.id === id))!;
 const edit = (p: Project, id: string, change: object) => editFrame(p, id, { ...draftOf(frame(p, id)), ...change });
@@ -25,7 +26,7 @@ const ms = (p: Project, id: string) => { const b = busBounds(p, busByName(p, rea
 function ranked(): Project {
   let p = start();
   ['ICD-PHY-0303-F1', 'ICD-PHY-0304-F1', 'ICD-PHY-0305-F1', 'ICD-PHY-0306-F1'].forEach((id, i) => { p = edit(p, id, { priority: String(i + 1) }).project; });
-  return { ...p, committed: designOf(p) };
+  return { ...p, committed: designOf(stored(p)) };
 }
 
 let now: ReturnType<typeof useProject>;
@@ -52,7 +53,7 @@ describe('frame settings on the screen', () => {
     fireEvent.click(settings().getByRole('button', { name: 'Apply' }));
     expect(now.edits).toBe(1);
     expect(settings().getByText('Applied.')).toBeTruthy();
-    const p = fromFiles(toFiles(now.project));
+    const p = named(fromFiles(toFiles(now.project)));
     expect(frame(p, F)).toMatchObject({ label: 'Rates', priority: 32, jitterMs: 1.5, payloadBytes: 6 });
     const [item] = pendingItems(p);
     expect(item.changes.map((c) => fieldOf(c).split(' › ').at(-1)).sort()).toEqual(['jitterMs', 'label', 'payloadBytes', 'priority']);

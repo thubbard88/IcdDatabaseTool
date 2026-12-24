@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { applyAssignment, emptyRealization, proposeAssignment } from '../src/webview/lib/autoAssign';
 import { addBus, removeBus } from '../src/webview/lib/busEdit';
@@ -11,8 +12,8 @@ import { idSource, keepRemoved, nextId, usedIds, type NumberedKind } from '../sr
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 
-const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(p) }; };
-const reopen = (p: Project) => fromFiles(toFiles(p));
+const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
+const reopen = (p: Project) => named(fromFiles(toFiles(p)));
 const commit = (p: Project) => commitChanges(p, pendingChanges(p).map(changeId), { message: 'why', author: 'reviewer', date: '2026-01-02T03:04:05Z' });
 const discard = (p: Project) => discardChanges(p, pendingChanges(p).map(changeId));
 

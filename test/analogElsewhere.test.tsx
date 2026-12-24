@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { Shell } from '../src/webview/App';
 import { addAnalogLink, addChannel, removeAnalogLink, removeChannel } from '../src/webview/lib/analogEdit';
@@ -65,14 +66,14 @@ describe('IDs of analog records are never reused', () => {
   const second = 'ICD-SIG-0660';
   const two: Project = (() => {
     const p: Project = { ...base, messages: base.messages.map((m) => (m.id === M ? { ...m, signalIds: [...m.signalIds, second] } : m)) };
-    return { ...p, committed: designOf(p) };
+    return { ...p, committed: designOf(stored(p)) };
   })();
 
   it('for a channel removed before it was committed, after it, or in an earlier baseline', () => {
     const added = addChannel(two, R, second);
     expect(channels(added)).toEqual([A, `${R}-A2`]);
     for (const step of [(p: Project) => p, commit]) {
-      const later = fromFiles(toFiles(step(removeChannel(step(added), `${R}-A2`))));
+      const later = named(fromFiles(toFiles(step(removeChannel(step(added), `${R}-A2`)))));
       expect(channels(later)).toEqual([A]);
       expect(channels(addChannel(later, R, second))).toEqual([A, `${R}-A3`]);
     }

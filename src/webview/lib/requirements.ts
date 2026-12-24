@@ -22,7 +22,7 @@ import { scalingOf, signalTrace, type Implementation, type SignalTrace } from '.
  *        software), each traced to the HLRs it satisfies
  *
  * Identifiers are derived from the signal, bus and LRU, so they stay the same
- * each time the requirements are generated, whatever order the records are
+ * when a bus or an LRU gets another name (they hold its fixed code) and each time the requirements are generated, whatever order the records are
  * listed in. Where that would give two requirements the same identifier, one
  * keeps it and the others are qualified (see `assignIds`). A value the database
  * does not hold is written [TBD] and the requirement is marked incomplete.
@@ -109,6 +109,8 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     return requirement;
   };
   const add = (id: string, allocatedTo: string, text: string, traces: string[], verification: Verification) => push('HLR', id, allocatedTo, text, traces, verification);
+  /** What IDs call a device: the code it was given once, which is its first name. */
+  const codeOf = (device: string) => deviceById(p, device)?.code ?? device;
   const sections: Section[] = [];
   /** Starts a section and returns what adds to it. Its IDs are filled in by assignIds, once every section is known. */
   const section = (names: string[], rank: Section['rank']) => {
@@ -164,12 +166,15 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
 
   // ---- Low-level requirements: one set per bus ----
   for (const i of trace.implementations.filter((x) => !x.realization.example)) {
-    const bus = tag(i.bus.name);
+    const bus = tag(i.bus.code ?? i.bus.name);
     const inMessage = `${bus}.${short(i.message.id)}`;
     const inRealization = `${inMessage}.${short(i.realization.id)}`;
     const llr = section([bus, inMessage, inRealization], [0, i.message.id, i.realization.id, '']);
-    // The last two spell the name as written: FCC-A and FCC_A shorten to the same thing.
-    const receiving = (device: string) => section([`${bus}-${tag(device)}`, `${inMessage}-${tag(device)}`, `${inMessage}-${device}`, `${inRealization}-${device}`], [1, i.message.id, i.realization.id, device]);
+    // The last two spell the code as written: FCC-A and FCC_A shorten to the same thing.
+    const receiving = (device: string) => {
+      const code = codeOf(device);
+      return section([`${bus}-${tag(code)}`, `${inMessage}-${tag(code)}`, `${inMessage}-${code}`, `${inRealization}-${code}`], [1, i.message.id, i.realization.id, code]);
+    };
     const pubs = i.publishers.map((e) => e.device);
     const [sender, owners] = [subject(pubs), list(pubs) || TBD];
     const provide = provision(i.message.id);
@@ -201,7 +206,8 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
 
   // ---- Low-level requirements: one set per LRU ----
   for (const u of trace.software) {
-    const llr = section([tag(u.device), `LRU.${u.device}`], [2, '', '', u.device]);
+    const code = codeOf(u.device);
+    const llr = section([tag(code), `LRU.${code}`], [2, '', '', code]);
     const variable = u.mapping?.variable ? `${u.mapping.variable}${u.mapping.type ? ` of type ${u.mapping.type}` : ''}` : TBD;
     const parents = u.messages.map((m) => provision(m.id));
     const own = u.mapping?.requirement ? [u.mapping.requirement] : [];
@@ -248,7 +254,7 @@ export function requirementsCsv(p: Project, reqs: SignalRequirement[]): string {
  */
 export interface RequirementFormula {
   level: 'HLR' | 'LLR';
-  /** ID pattern: nnnn is the signal number, BUS and LRU are names. A repeated ID is qualified, as in BUS.MSG-0143. */
+  /** ID pattern: nnnn is the signal number, BUS and LRU are the names they had first. A repeated ID is qualified, as in BUS.MSG-0143. */
   id: string;
   kind: string;
   /** One requirement is written for each of these. */

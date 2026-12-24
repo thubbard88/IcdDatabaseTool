@@ -40,6 +40,8 @@ export function Code({ param }: ScreenProps) {
   const buses = codegenBuses(project);
   const [busPick, setBus] = useState<string>(() => (param && buses.some((b) => b.name === param) ? param : buses[0]?.name ?? ''));
   const bus = buses.some((b) => b.name === busPick) ? busPick : buses[0]?.name ?? '';
+  /** What the address named, until another one is chosen. */
+  const [lost, setLost] = useState(() => (param && !buses.some((b) => b.name === param) ? param : undefined));
   const [lang, setLang] = useState<CodeLanguage>('c');
   const [mode, setMode] = useState<StructMode>('values');
   const [custom, setCustom] = useState<CodeTemplate[]>([]);
@@ -119,11 +121,12 @@ export function Code({ param }: ScreenProps) {
   return (
     <Page>
       {head}
+      {lost && <p className="callout warn" role="status">{lost} is not a bus with generated code in this project. {bus} is shown.</p>}
 
       <section className="panel" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 36px' }}>
         <div className="stack" style={{ gap: 6 }}>
           <div style={controlLabel}>Bus or link</div>
-          <ChipGroup label="Bus or link" options={buses.map((b) => b.name)} value={bus} onChange={(v) => { setBus(v); say(''); }} />
+          <ChipGroup label="Bus or link" options={buses.map((b) => b.name)} value={bus} onChange={(v) => { setBus(v); setLost(undefined); say(''); }} />
         </div>
         <div className="stack" style={{ gap: 6 }}>
           <div style={controlLabel}>Language</div>

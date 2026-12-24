@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
 import { FILES, fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import { checked } from '../src/storage/checked';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import type { FolderLocation } from '../src/storage/location';
@@ -40,7 +41,7 @@ describe('a folder without data', () => {
     expect(Object.values(texts).join('\n')).not.toMatch(/ICD-SIG-0611|FCC-A|r118/);
     const changes = JSON.parse(texts['changes.json']);
     expect([changes.history, changes.baselines, changes.committed.buses]).toEqual([[], [], []]);
-    expect(fromFiles(texts).buses.map((b) => b.name)).toEqual(['CAN-1']);
+    expect(named(fromFiles(texts)).buses.map((b) => b.name)).toEqual(['CAN-1']);
   });
 
   it('is not what a folder with some of the files, or damaged ones, is taken for', async () => {
@@ -62,7 +63,7 @@ describe('a folder without data', () => {
 describe('the empty project', () => {
   it('counts as empty only while there is nothing to lose', () => {
     expect(isEmptyProject(emptyProject())).toBe(true);
-    expect(isEmptyProject(fromFiles(toFiles(emptyProject())))).toBe(true);
+    expect(isEmptyProject(named(fromFiles(toFiles(emptyProject()))))).toBe(true);
     const e = emptyProject();
     const kept: Project[] = [
       sampleProject(), addBus(e, 'CAN-1', 'CAN'), { ...e, history: [{ rev: 'r1', message: 'x' }] }, { ...e, committed: addBus(e, 'CAN-1', 'CAN') },

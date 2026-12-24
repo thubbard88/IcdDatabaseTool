@@ -1,4 +1,5 @@
 import { designOf } from '../../../storage/migrate';
+import { namedSnapshot, stored } from '../../../storage/names';
 import type { Basis, Project } from '../../model/types';
 import { analogDelays, analogPaths, columnOf, limitedPaths, type AnalogDelay, type DelayColumn } from '../analogDelay';
 import { exportProblem, GENERATOR } from '../baselines';
@@ -437,7 +438,7 @@ function snapshotOf({ project, source }: ReportInput): { p: Project; snapshot: R
     // Parts of a design that may be left out must not leak in from the working copy.
     const { samplingMethods: _methods, deviceTypes: _types, busTypes: _busTypes, ...rest } = project;
     return {
-      p: { ...rest, ...b.snapshot },
+      p: { ...rest, ...namedSnapshot(b)! },
       snapshot: { kind: 'baseline', title: `Baseline ${b.label}${b.revision ? `, revision ${b.revision}` : ''}`, state: `${b.state} snapshot. Later edits are not in it.`, checksum: b.checksum ?? checksum(b.snapshot) },
     };
   }
@@ -448,7 +449,7 @@ function snapshotOf({ project, source }: ReportInput): { p: Project; snapshot: R
     snapshot: {
       kind: 'working', title: `Working copy based on baseline ${project.baseline}${rev ? `, revision ${rev}` : ''}`,
       state: `Draft, not a release. ${pending ? `${plural(pending, 'record')} changed since the last commit` : 'No uncommitted changes'}${source.unsaved ? ', and it holds edits that are not saved' : ''}.`,
-      checksum: checksum(designOf(project)),
+      checksum: checksum(designOf(stored(project))),
     },
   };
 }

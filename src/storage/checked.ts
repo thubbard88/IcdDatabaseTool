@@ -1,5 +1,6 @@
 import type { Project } from '../model/types';
 import { migrate } from './migrate';
+import { stored as inStoredForm, TwoFormsError } from './names';
 import { ConflictError, type ProjectRepository, type Stored } from './repository';
 import { refusal, storeProblems } from './storable';
 import { describe, shapeProblems } from './validate';
@@ -20,7 +21,7 @@ const PARTS: Record<keyof Project, 'required' | 'optional'> = {
   roles: 'required', mappings: 'required', discreteLinks: 'required', connectors: 'required', connectorTypes: 'required',
   history: 'required', baselines: 'required',
   committed: 'optional', samplingMethods: 'optional', deviceTypes: 'optional', busTypes: 'optional', dispositions: 'optional', removedIds: 'optional', approvalRecords: 'optional',
-  lastChanged: 'optional', missingApprovals: 'optional',
+  lastChanged: 'optional', missingApprovals: 'optional', oldNames: 'optional',
 };
 export const PROJECT_KEYS = Object.keys(PARTS) as (keyof Project)[];
 export const isOptional = (key: keyof Project) => PARTS[key] === 'optional';
@@ -32,7 +33,8 @@ const place = (key: keyof Project, path: string) => (path ? `${key} at ${path}` 
 
 /**
  * Turns values read from storage into a project: checks the shape of every
- * collection, then brings older data up to date. Throws, naming the place, when
+ * collection, then brings older data up to date, in which devices and buses are
+ * referred to by ID (see names.ts). Throws, naming the place, when
  * the result would not be safe to show. Values not known here are left out.
  */
 export function readProject(raw: unknown, where: (key: keyof Project, path: string) => string = place): Project {
@@ -46,7 +48,19 @@ export function readProject(raw: unknown, where: (key: keyof Project, path: stri
     const more = problems.length - MAX_SHOWN;
     throw new ProjectFileError(problems.slice(0, MAX_SHOWN).join(' ') + (more > 0 ? ` And ${more} more.` : ''));
   }
-  return migrate(Object.fromEntries(present.map((k) => [k, values[k]])));
+  try {
+    return migrate(Object.fromEntries(present.map((k) => [k, values[k]])));
+  } catch (e) {
+    throw e instanceof TwoFormsError ? new ProjectFileError(e.message) : e;
+  }
+}
+
+/** The project in the form it is stored in. Throws, naming the record, when it could not be read back from that. */
+export function storable(given: Project): Project {
+  assertStorable(given);
+  const project = inStoredForm(given);
+  if (project !== given) assertStorable(project);
+  return project;
 }
 
 /** Throws, naming the record, when a project could not be read back once stored. */
@@ -64,8 +78,8 @@ export function checked(repository: ProjectRepository): ProjectRepository {
       const stored = await repository.load();
       return stored && accept(stored);
     },
-    async save(project, base, unknown) {
-      assertStorable(project);
+    async save(given, base, unknown) {
+      const project = storable(given);
       try {
         return await repository.save(project, base, unknown);
       } catch (e) {

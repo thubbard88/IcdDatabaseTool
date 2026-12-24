@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import { App } from '../src/webview/App';
 import { applyAssignment, proposeAssignment } from '../src/webview/lib/autoAssign';
 import { runChecks } from '../src/webview/lib/checks';
@@ -140,7 +141,7 @@ describe('a layout with no byte order', () => {
   });
   it('a folder from before loads unchanged and is flagged', () => {
     const p = sampleProject();
-    const loaded = fromFiles(toFiles(p));
+    const loaded = named(fromFiles(toFiles(p)));
     expect(loaded).toEqual(p);
     const found = runChecks(loaded).unassessed.filter((u) => /byte order/.test(u.text));
     expect(found).toEqual([expect.objectContaining({ item: 'ICD-PHY-0301 on CAN-A', text: expect.stringContaining('[Calibrated Airspeed], [Baro Altitude], [Mach] and [Static Air Temp]') })]);
@@ -173,7 +174,7 @@ describe('bit numbering', () => {
   it('survives a save and a reload, and refuses another word', () => {
     const p = byHand({ byteOrder: 'big', bitNumbering: 'msb0' }, [field({})]);
     const files = toFiles(p);
-    expect(fromFiles(files)).toEqual(p);
+    expect(named(fromFiles(files))).toEqual(p);
     const bad = files['realizations.json'].replace('"msb0"', '"motorola"');
     expect(bad).not.toBe(files['realizations.json']);
     expect(() => fromFiles({ ...files, 'realizations.json': bad })).toThrow(/bitNumbering/);

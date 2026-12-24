@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import { referenceProblems } from '../src/storage/validate';
 import { Shell } from '../src/webview/App';
 import { addChannel } from '../src/webview/lib/analogEdit';
@@ -39,7 +40,7 @@ describe('replacing a signal on an analog channel', () => {
     const broken = (p: Project) => runChecks(p).findings.filter((f) => ['analog-shape', 'not-carried', 'retired-signal'].includes(f.rule)).map((f) => f.id);
     expect(broken(q)).toEqual(broken(base));
     expect(broken(q).join()).not.toContain(R);
-    expect(fromFiles(toFiles(q))).toEqual(q);
+    expect(named(fromFiles(toFiles(q)))).toEqual(q);
     expect(JSON.stringify(base)).toBe(before);
   });
 

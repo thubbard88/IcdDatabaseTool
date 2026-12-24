@@ -1,5 +1,5 @@
 import type { ApprovalRecord, Project } from '../model/types';
-import { candidateOf, type Candidate } from './baselines';
+import { candidateOf, sumsOf, type Candidate } from './baselines';
 import { labelOf } from './commits';
 import { nameProblem } from './people';
 import { rolesAsked, rolesWithout } from './releaseRule';
@@ -41,10 +41,10 @@ const newestFirst = (a: ApprovalRecord, b: ApprovalRecord) => (a.date < b.date ?
 
 export function approvalStates(p: Project): ApprovalState[] {
   const records = p.approvalRecords ?? [];
-  const content = pendingCount(p) ? undefined : candidateOf(p).checksum;
+  const content = pendingCount(p) ? [] : sumsOf(p);
   return [...new Set([...p.approvals, ...records.map((r) => r.role)])].map((role) => {
     const mine = records.filter((r) => r.role === role).sort(newestFirst);
-    const current = mine.find((r) => r.checksum === content && r.name.trim());
+    const current = mine.find((r) => content.includes(r.checksum) && r.name.trim());
     return { role, asked: p.approvals.includes(role), ...(current ? { current } : {}), earlier: mine.filter((r) => r !== current) };
   });
 }
@@ -58,7 +58,7 @@ export function approvalsAt(p: Project): { given: ApprovalRecord[]; missing: str
 /** Approvals that a release needs and does not have, where `stored` counts as well. See releaseRule.ts. */
 export function approvalsLacking(p: Project, stored: Project): string[] {
   const roles = rolesAsked(p, stored);
-  return roles.length && !pendingCount(p) ? rolesWithout(roles, p.approvalRecords ?? [], candidateOf(p).checksum) : roles;
+  return roles.length && !pendingCount(p) ? rolesWithout(roles, p.approvalRecords ?? [], ...sumsOf(p)) : roles;
 }
 
 /** Why no approval can be recorded now. What is on screen has to be what is approved. */

@@ -1,5 +1,7 @@
+import { settled } from '../../storage/names';
 import type { Bus, Port, Project } from '../model/types';
 import { busProtocols, defaultsOf, kindText, valueOf, withSetting } from './protocols';
+import { nameTextProblem } from './rename';
 import { CARD_H, CARD_W } from './topology';
 import { keepRemoved, nextId } from './usedIds';
 
@@ -14,8 +16,8 @@ export const isBusProtocol = (x: string): boolean => busProtocols().includes(x);
 /** Why a name cannot be used for a new bus, or undefined when it can. */
 export function busNameProblem(p: Project, name: string): string | undefined {
   const n = name.trim();
-  if (!n) return 'Give the bus a name.';
-  if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(n)) return 'Use letters, digits, hyphens and underscores only, starting with a letter or digit.';
+  const bad = nameTextProblem(n, 'buses');
+  if (bad) return bad;
   if (p.buses.some((b) => b.name.toLowerCase() === n.toLowerCase())) return `A bus named ${p.buses.find((b) => b.name.toLowerCase() === n.toLowerCase())!.name} already exists.`;
   return undefined;
 }
@@ -48,7 +50,7 @@ export function addBus(p: Project, name: string, protocol: string): Project {
     name: name.trim(), id: nextId(p, 'buses'), protocol, kind: kindText({ protocol, settings, bitRate: d.bitRate }), bitRate: d.bitRate, loadLimitPct: d.loadLimitPct,
     settings, draft: true, color: d.color, fill: d.fill, diagram: diagramFor(p),
   };
-  return { ...p, buses: [...p.buses, bus] };
+  return settled({ ...p, buses: [...p.buses, bus] });
 }
 
 /** Changes one setting, and with it what follows from it. */

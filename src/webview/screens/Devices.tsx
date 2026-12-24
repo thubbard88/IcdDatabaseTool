@@ -3,14 +3,17 @@ import type { ScreenProps } from '../App';
 import { DeleteDevice } from '../components/devices/DeleteDevice';
 import { IdentityPanel, PowerPanel } from '../components/devices/DeviceFields';
 import { NewDevice } from '../components/devices/NewDevice';
+import { Rename } from '../components/Rename';
 import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { TypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
 import { Columns, ChipGroup, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
 import { channelsOf } from '../lib/analogPolicy';
 import { errorCount, warningCount } from '../lib/checks';
 import { checksOf } from '../lib/shared';
+import { currentName } from '../lib/currentName';
 import { coverage, deviceMessages } from '../lib/coverage';
 import { typeFromDevice } from '../lib/interfaces';
+import { rename } from '../lib/rename';
 import { Go } from '../lib/router';
 import { busScreen, deviceById, list, plural, publishersOf, realizationsOf, receiversOn } from '../lib/routing';
 import { DEFAULT_METHOD, methodChoice, samplingMethods, setDeviceSampling } from '../lib/sampling';
@@ -37,11 +40,12 @@ export function Devices({ param, target }: ScreenProps) {
     rate.current?.scrollIntoView?.({ block: 'center' });
   }, [param, target]);
   const { project, update } = useProject();
+  const renameButton = useRef<HTMLButtonElement>(null);
   const [picked, setPicked] = useState<string | undefined>(param);
   const [lastParam, setLastParam] = useState(param);
   const [draft, setDraft] = useState<TypeDraft>();
-  const [asking, setAsking] = useState<'new' | 'delete'>();
-  const [last, setLast] = useState<{ id: string; made: boolean }>();
+  const [asking, setAsking] = useState<'new' | 'delete' | 'rename'>();
+  const [last, setLast] = useState<{ id: string; made: boolean; was?: string }>();
   if (param !== lastParam) {
     setLastParam(param);
     if (param) setPicked(param);
@@ -49,14 +53,14 @@ export function Devices({ param, target }: ScreenProps) {
   // A finding about one port names it as "FCC-A CAN-1".
   const device = picked === undefined
     ? project.devices[0]
-    : deviceById(project, picked) ?? project.devices.find((d) => d.ports.some((port) => `${d.id} ${port.name}` === picked));
+    : deviceById(project, currentName(project, 'devices', picked)) ?? project.devices.find((d) => d.ports.some((port) => `${d.id} ${port.name}` === picked));
   const lede = 'Everything one LRU exposes: its ports, what it sends and receives, its power, and the hardware and software it is defined against.';
-  const chips = <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={device?.id ?? ''} onChange={(id) => { setPicked(id); setLast(undefined); if (asking === 'delete') setAsking(undefined); }} />;
-  const ask = (what: 'new' | 'delete') => { setLast(undefined); setAsking(asking === what ? undefined : what); };
+  const chips = <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={device?.id ?? ''} onChange={(id) => { setPicked(id); setLast(undefined); if (asking !== 'new') setAsking(undefined); }} />;
+  const ask = (what: 'new' | 'delete' | 'rename') => { setLast(undefined); setAsking(asking === what ? undefined : what); };
   const newButton = <button type="button" className="btn primary" aria-expanded={asking === 'new'} onClick={() => ask('new')}>New device</button>;
   // Undo can take back what was just said.
   const holds = last && !!deviceById(project, last.id) === last.made;
-  const notice = !holds ? '' : last.made ? `Created ${last.id}.` : `Deleted ${last.id}. Undo brings it back until you save.`;
+  const notice = !holds ? '' : last.was ? `Renamed ${last.was} to ${last.id}.` : last.made ? `Created ${last.id}.` : `Deleted ${last.id}. Undo brings it back until you save.`;
   const said = (
     <>
       <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>
@@ -101,10 +105,12 @@ export function Devices({ param, target }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Devices" lede={lede}>
+        <button ref={renameButton} type="button" className="btn" aria-expanded={asking === 'rename'} onClick={() => ask('rename')}>Rename {id}</button>
         <button type="button" className="btn danger" aria-expanded={asking === 'delete'} onClick={() => ask('delete')}>Delete {id}</button>
         {newButton}
       </PageHead>
       {said}
+      {asking === 'rename' && <Rename key={id} kind="devices" name={id} onCancel={() => { setAsking(undefined); renameButton.current?.focus(); }} onRename={(name) => { update((p) => rename(p, 'devices', id, name)); setAsking(undefined); renameButton.current?.focus(); setPicked(device.uid ?? name); setLast({ id: name, made: true, was: id }); }} />}
       {asking === 'delete' && <DeleteDevice key={id} id={id} onCancel={() => setAsking(undefined)} onDeleted={() => { setAsking(undefined); setPicked(undefined); setLast({ id, made: false }); }} />}
       {chips}
       <Columns

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { referenceProblems } from '../src/storage/validate';
 import { fieldOf, pendingItems } from '../src/webview/lib/changes';
@@ -17,7 +18,7 @@ const TYPE = { id: 'LRU-0001', name: 'ADC 3000', manufacturer: 'Acme', partNumbe
 /** The sample with nothing pending and one LRU type. */
 function start(): Project {
   const p = { ...sampleProject(), deviceTypes: [TYPE] };
-  return { ...p, committed: designOf(p) };
+  return { ...p, committed: designOf(stored(p)) };
 }
 let now: ReturnType<typeof useProject>;
 function Spy() {
@@ -36,13 +37,13 @@ describe('editing a device', () => {
       ['Supply', '28 V DC', 'power.supply'], ['Power, typical', '18 W', 'power.typical'], ['Power, maximum', '25 W', 'power.maximum'], ['Hold-up time', '50 ms', 'power.holdUp'], ['Power-up to first message', '800 ms', 'power.powerUp'],
     ];
     for (const [label, value] of values) type(label, value);
-    const p = fromFiles(toFiles(now.project));
+    const p = named(fromFiles(toFiles(now.project)));
     expect(p.devices.find((d) => d.id === 'DCU')).toMatchObject({
       title: 'Concentrator', supplier: 'Maker', hardwarePart: 'HW-9', softwarePart: 'SW-9', assuranceLevel: 'DAL B',
       power: { supply: '28 V DC', typical: '18 W', maximum: '25 W', holdUp: '50 ms', powerUp: '800 ms' },
     });
     const items = pendingItems(p);
-    expect(items.map((i) => i.key)).toEqual(['devices/DCU']);
+    expect(items.map((i) => i.key)).toEqual(['devices/ICD-DEV-0002']);
     expect(items[0].changes.map(fieldOf).sort()).toEqual(['assuranceLevel', 'hardwarePart', 'power', 'softwarePart', 'supplier', 'title']);
   });
 
@@ -50,7 +51,7 @@ describe('editing a device', () => {
     const { container } = open(start(), 'FCC-A');
     expect((screen.getByLabelText('Supplier') as HTMLInputElement).placeholder).toBe('Not set');
     expect(container.textContent).not.toMatch(/\[(SUPPLIER|PART NUMBER|DAL|VOLTAGE|WATTS|MS)\]/);
-    expect(screen.getByText(/name cannot be changed yet/)).toBeTruthy();
+    expect(screen.getByText(/Rename it at the top of this page/)).toBeTruthy();
   });
 
   it('leaves no trace of a value that is cleared again', () => {
@@ -86,10 +87,10 @@ describe('creating a device', () => {
     click('Create device');
     expect(screen.getByText('Created ADC-2.')).toBeTruthy();
     expect(screen.getByText('ADC-2 · ports')).toBeTruthy();
-    const p = fromFiles(toFiles(now.project));
+    const p = named(fromFiles(toFiles(now.project)));
     const d = p.devices.at(-1)!;
     expect(endpointsOf(p, d).map((e) => [e.name, e.bus])).toEqual([['CAN-1', ''], ['TX-1', '']]);
-    expect(pendingItems(p).map((i) => [i.key, i.kind])).toEqual([['devices/ADC-2', 'added']]);
+    expect(pendingItems(p).map((i) => [i.key, i.kind])).toEqual([['devices/ICD-DEV-0008', 'added']]);
     expect(now.edits).toBe(1);
   });
 
@@ -140,16 +141,16 @@ describe('deleting a device', () => {
     const p = addDevice(start(), 'SPARE', 'Spare');
     p.roles = { ...p.roles, 'ICD-MSG-0170': { ...p.roles['ICD-MSG-0170'], SPARE: '' } };
     p.connectors = [...p.connectors, { dev: 'SPARE', ref: 'J1', type: 'DE-9', gender: 'pin', pins: {} }];
-    open({ ...p, committed: designOf(p) }, 'SPARE');
+    open({ ...p, committed: designOf(stored(p)) }, 'SPARE');
     click('Delete SPARE');
     expect(now.edits).toBe(0);
     click('Confirm delete');
     expect(screen.getByText(/Deleted SPARE/)).toBeTruthy();
-    const q = fromFiles(toFiles(now.project));
+    const q = named(fromFiles(toFiles(now.project)));
     expect(q.devices.some((d) => d.id === 'SPARE')).toBe(false);
     expect(referenceProblems(q)).toEqual([]);
     expect(JSON.stringify(q.roles) + JSON.stringify(q.connectors)).not.toContain('SPARE');
-    expect(pendingItems(q).find((i) => i.key === 'devices/SPARE')!.kind).toBe('removed');
+    expect(pendingItems(q).find((i) => i.key === 'devices/ICD-DEV-0008')!.kind).toBe('removed');
     act(() => now.undo());
     expect(now.project.devices.some((d) => d.id === 'SPARE')).toBe(true);
     expect(screen.queryByText(/Deleted SPARE/)).toBeNull();

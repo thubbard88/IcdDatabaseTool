@@ -5,6 +5,7 @@ import { sampleAnalog } from '../src/webview/model/sampleAnalog';
 import { sampleProject } from '../src/webview/model/sample';
 import { designOf } from '../src/storage/migrate';
 import type { AnalogChannel, AnalogReceiverEnd, AnalogSourceEnd, Project, Signal } from '../src/webview/model/types';
+import { named, stored } from '../src/storage/names';
 
 /** The worked examples of the analog issue, with every figure stated. */
 export const A = 'ICD-PHY-0308-A1';
@@ -23,7 +24,7 @@ export const channelB = (): AnalogChannel => structuredClone(trim);
 export function analogProject(): Project {
   const p = sampleProject();
   const q = editChannel(p, A, () => channelA());
-  return { ...q, committed: designOf(q) };
+  return { ...q, committed: designOf(stored(q)) };
 }
 
 export const editChannel = (p: Project, id: string, change: (c: AnalogChannel) => AnalogChannel): Project => ({
@@ -40,4 +41,4 @@ export const channelOf = (p: Project, id: string) => p.realizations.flatMap((r) 
 const beforeDir = join(__dirname, 'fixtures/before-analog');
 /** The files of a folder written before there were analog links. */
 export const beforeFiles = () => Object.fromEntries(readdirSync(beforeDir).map((n) => [n, readFileSync(join(beforeDir, n), 'utf8')]));
-export const beforeAnalog = () => fromFiles(beforeFiles());
+export const beforeAnalog = () => named(fromFiles(beforeFiles()));

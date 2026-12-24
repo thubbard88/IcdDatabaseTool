@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
 import { RichText } from '../src/webview/components/RichText';
 import { parseRichText, plainText } from '../src/webview/lib/richText';
@@ -87,7 +88,7 @@ describe('signal description', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
     expect(current.signals.find((s) => s.id === 'ICD-SIG-0621')!.description).toBe(text);
-    expect(fromFiles(toFiles(current))).toEqual(current);
+    expect(named(fromFiles(toFiles(current)))).toEqual(current);
     expect(toFiles(current)['signals.json']).toContain('\\\\dot{V}_c');
   });
 

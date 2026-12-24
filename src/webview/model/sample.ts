@@ -1,4 +1,5 @@
 import { designOf } from '../../storage/migrate';
+import { named } from '../../storage/names';
 import { sampleAnalog } from './sampleAnalog';
 import type { Design, Layout, Project } from './types';
 
@@ -148,7 +149,8 @@ function committedDesign(d: Design): Design {
   };
 }
 
-export function sampleProject(): Project {
+/** As a folder from before devices had permanent IDs held it. */
+export function oldSample(): Project {
   const project = workingCopy();
   const committed = committedDesign(designOf({ ...project, committed: project }));
   return { ...project, committed };
@@ -344,3 +346,7 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
     approvals: ['Systems approval', 'Flight control software approval', 'Air data supplier approval'],
   };
 }
+
+let made: Project | undefined;
+/** The sample as an extension has it on screen. A new copy each time, with nothing shared. */
+export const sampleProject = (): Project => structuredClone((made ??= named(oldSample())));

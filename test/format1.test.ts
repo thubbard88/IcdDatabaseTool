@@ -1,0 +1,41 @@
+// @vitest-environment node
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { toFiles } from '../src/storage/jsonFiles';
+import { formatAnswers, openFormat1 } from './formatAnswers';
+
+/**
+ * Folders as the last version of format 1 wrote them, with what it said about them. "sample" is the bundled sample,
+ * "worked" has commits, a release, approvals, decisions and names of who saved what, and "messy" has references that lead
+ * nowhere, names used twice, and names with odd characters or another case.
+ */
+const HERE = join(__dirname, 'fixtures/format1');
+export const folder = (dir: string) => Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => [f, readFileSync(join(dir, f), 'utf8')]));
+/** Devices called "constructor" and "__proto__" got what every JavaScript object has for their earlier role. Now they have none, as they should. */
+const mended = (text: string) => text.replaceAll('["function Object() { [native code] }","S"]', '["","S"]').replaceAll('["{}","S"]', '["","S"]');
+/** A report names the version that made it, which is another one with every release. */
+const anyVersion = (text: string) => text.replace(/(ICD Workbench) \d+\.\d+\.\d+/g, '$1 x.y.z');
+const answers = (file: string) => JSON.parse(anyVersion(mended(readFileSync(file, 'utf8')))) as Record<string, unknown>;
+const answersNow = (p: ReturnType<typeof openFormat1>) => JSON.parse(anyVersion(JSON.stringify(formatAnswers(p)))) as Record<string, unknown>;
+
+/** Another folder and its answers, kept outside the repository, can be compared as well. */
+const own = process.env.FORMAT1_FOLDER;
+const cases: [string, string, string][] = [
+  ...['sample', 'worked', 'messy'].map((n): [string, string, string] => [n, join(HERE, n), join(HERE, `${n}.answers.json`)]),
+  ...(own && existsSync(own) ? [['own', own, `${own}.answers.json`] as [string, string, string]] : []),
+];
+
+describe.each(cases)('the %s folder in format 1', (_name, dir, file) => {
+  const before = answers(file);
+  const now = answersNow(openFormat1(folder(dir)));
+  it('is compared on every kind of answer', () => {
+    expect(Object.keys(now)).toEqual(Object.keys(before));
+  });
+  it.each(Object.keys(before))('gives the same %s', (kind) => {
+    expect(now[kind]).toEqual(before[kind]);
+  });
+  it('gives the same of everything once it is saved in the present form and opened again', () => {
+    expect(answersNow(openFormat1(toFiles(openFormat1(folder(dir)))))).toEqual(before);
+  });
+});

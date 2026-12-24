@@ -1,6 +1,28 @@
 # Stable references for buses, devices and ports
 
-Part 2 of issue #47. This is a proposal: nothing here is built. It needs the decisions listed at the end first, because it changes the stored form of every project.
+Part 2 of issue #47. Built for buses and devices, as the next section says. The sections after it are the proposal as it was written before, kept for its reasons.
+
+## What was built
+
+- **Stored data holds IDs, and the screens and `lib/` read names.** The two are turned into each other in one place, `src/storage/names.ts`: `stored()` and `named()`. So most of the files that read a name did not have to change, and distinct ID types were not needed to find them. A device on screen has its ID in `uid`.
+- **A version from before is brought to IDs in `src/storage/oldNames.ts`**, for a folder, a database and a mixture that a Git merge made. The IDs do not depend on who converts, or on the order of a file. What cannot be read for certain is refused, with the name of the file or record.
+- **`oldNames` in `project.json`** says what each name meant at that moment. Old commits and baselines are read with it and never written again. Those made since are marked `format: 2`.
+- **Differences are always taken between stored forms.** A rename is one changed value, and does not clash with an edit of the same record.
+- **Text that people wrote** and that holds the name of a device or bus, such as "goes to" on a pin, holds `{ICD-DEV-0003}` instead. It is found by name once, when the record is stored.
+
+The decisions, by the numbers at the end:
+
+| | Decided |
+|---|---|
+| 1 | Baselines and commits stay exactly as stored, and are translated when read |
+| 2 | Requirement IDs use a fixed `code`, set to the first name |
+| 3 | Generated code follows the new name, with a warning in Changes |
+| 4 | Buses and devices only. Nothing refers to a port |
+| 5 | Connectors and discrete links keep their keys, which now hold IDs |
+| 6 | Not part of this |
+| 7 | After the first version with a database. Its tables are updated by a second step |
+
+Proof that nothing was lost is in `test/format1.test.ts`. It compares what the program says about folders in format 1 with answers recorded before the change. `FORMAT1_FOLDER` lets it do the same for a folder of your own that has recorded answers beside it. `test/format2.test.ts` has what happens to such a folder afterwards.
 
 ## The problem
 

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { approvalBlocker, approvalStates, approve, approvedRevision, removeApproval } from '../src/webview/lib/approvals';
 import { candidateOf, release } from '../src/webview/lib/baselines';
@@ -21,7 +22,7 @@ function start(): Project {
   const p = sampleProject();
   delete p.roles['ICD-MSG-0150'].EICAS;
   p.signals.forEach((s) => delete s.latencyMs);
-  return { ...p, committed: designOf(p) };
+  return { ...p, committed: designOf(stored(p)) };
 }
 const describeFirst = (p: Project, description: string): Project => ({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, description })) });
 const commit = (p: Project) => commitChanges(p, pendingChanges(p).map(changeId), { message: 'why', author: 'a', date: NOW });
@@ -38,7 +39,7 @@ const click = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 
 describe('an approval', () => {
   it('records name, role, date, revision and checksum, and is not a change to the design', () => {
-    const p = fromFiles(toFiles(approved()));
+    const p = named(fromFiles(toFiles(approved())));
     expect(p.approvalRecords).toEqual([{ role: ROLE, name: 'R. Viewer', date: NOW, revision: 'r118', checksum: candidateOf(p).checksum }]);
     expect(state(p).current).toEqual(p.approvalRecords![0]);
     expect(pendingChanges(p)).toEqual([]);
@@ -147,7 +148,7 @@ describe('an approval', () => {
 
   it('goes into the release, together with the roles that had none', () => {
     const p = approved();
-    const b = fromFiles(toFiles(release(p, candidateOf(p), '2.4', 'someone', NOW).project)).baselines[0];
+    const b = named(fromFiles(toFiles(release(p, candidateOf(p), '2.4', 'someone', NOW).project))).baselines[0];
     expect(b.approvals).toEqual({ given: p.approvalRecords, missing: ['Flight control software approval', 'Air data supplier approval'] });
     expect(removeApproval(p, p.approvalRecords![0]).approvalRecords).toEqual([]);
   });
@@ -204,7 +205,7 @@ describe('the draft commit message', () => {
     expect(now.dirty).toBe(true);
     expect(now.edits).toBe(1);
     act(() => now.save());
-    const stored = fromFiles(toFiles(now.saved));
+    const stored = named(fromFiles(toFiles(now.saved)));
     expect(stored.commitDraft).toBe('Half a thought');
     expect(pendingChanges(stored)).toHaveLength(before);
     unmount();

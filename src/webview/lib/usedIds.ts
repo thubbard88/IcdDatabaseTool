@@ -11,7 +11,7 @@ import type { AnalogChannel, Design, FieldChange, Frame, Project } from '../mode
  */
 
 /** The kinds of record whose IDs are numbered by the tool, and how those IDs begin. */
-const PREFIX = { signals: 'ICD-SIG-', messages: 'ICD-MSG-', buses: 'ICD-BUS-', realizations: 'ICD-PHY-', deviceTypes: 'ICD-LRU-' } as const;
+const PREFIX = { devices: 'ICD-DEV-', signals: 'ICD-SIG-', messages: 'ICD-MSG-', buses: 'ICD-BUS-', realizations: 'ICD-PHY-', deviceTypes: 'ICD-LRU-' } as const;
 export type NumberedKind = keyof typeof PREFIX;
 const KINDS = Object.keys(PREFIX) as NumberedKind[];
 const isNumbered = (collection: string): collection is NumberedKind => (KINDS as string[]).includes(collection);
@@ -19,8 +19,8 @@ const isNumbered = (collection: string): collection is NumberedKind => (KINDS as
 /** The IDs held by a record, a list of them, or a value inside one: its own, and those of its frames and analog channels. */
 const idsOf = (value: unknown): string[] =>
   (Array.isArray(value) ? value : [value]).flatMap((x) => {
-    const r = x as { id?: string; frames?: Pick<Frame, 'id'>[]; channels?: Pick<AnalogChannel, 'id'>[] } | undefined;
-    return r?.id ? [r.id, ...[...(r.frames ?? []), ...(r.channels ?? [])].map((x) => x.id)] : [];
+    const r = x as { id?: string; uid?: string; frames?: Pick<Frame, 'id'>[]; channels?: Pick<AnalogChannel, 'id'>[] } | undefined;
+    return r?.id ? [r.uid ?? r.id, ...[...(r.frames ?? []), ...(r.channels ?? [])].map((x) => x.id)] : [];
   });
 
 const recordIds = (d: Partial<Design>): string[] => KINDS.flatMap((k) => idsOf(d[k] ?? []));
@@ -52,6 +52,9 @@ export function usedIds(p: Project): Set<string> {
     ...p.history.flatMap((h) => h.changes ?? []).flatMap(changedIds),
     // Removed before it was ever committed: nothing else remembers it.
     ...Object.keys(p.removedIds ?? {}),
+    ...Object.values(p.oldNames?.devices ?? {}), ...Object.values(p.oldNames?.buses ?? {}),
+    // A reference by ID to a device or a bus that is gone.
+    ...[...JSON.stringify([p.roles, p.devices, p.buses, p.realizations, p.mappings, p.connectors, p.discreteLinks, p.committed]).matchAll(/ICD-(?:DEV|BUS)-\d+/g)].map((m) => m[0]),
   ]);
 }
 
@@ -72,6 +75,7 @@ export const nextId = (p: Project, kind: NumberedKind): string => idSource(p, ki
 /** What each record, frame and channel is, in words, by ID. */
 function labels(p: Project): Map<string, string> {
   const out = new Map<string, string>();
+  for (const x of p.devices) if (x.uid) out.set(x.uid, x.id);
   for (const kind of ['signals', 'messages', 'buses', 'deviceTypes'] as const) for (const x of p[kind] ?? []) out.set(x.id, x.name);
   const messages = new Map(p.messages.map((m) => [m.id, m.name]));
   for (const r of p.realizations) for (const id of idsOf(r)) out.set(id, `${messages.get(r.messageId) ?? r.messageId} on ${r.bus}`);

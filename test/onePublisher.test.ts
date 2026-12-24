@@ -19,6 +19,9 @@ describe('a project with exactly one publisher for each message', () => {
     expect(Object.keys(now)).toEqual(Object.keys(before));
   });
   it.each(Object.keys(before))('gives the same %s as before', (kind) => {
-    expect(now[kind]).toEqual(before[kind]);
+    // The checksum of the working copy covers how references are written, which are IDs since format 2.
+    const anySum = (x: unknown) => JSON.stringify(x).replace(/\b[0-9a-f]{64}\b/g, 'sum').replace(/\b[0-9a-f]{12,63}\b/g, 'part');
+    if (kind === 'report') expect(JSON.parse(anySum(now[kind]))).toEqual(JSON.parse(anySum(before[kind])));
+    else expect(now[kind]).toEqual(before[kind]);
   });
 });

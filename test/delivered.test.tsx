@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { pendingItems } from '../src/webview/lib/changes';
 import { runChecks } from '../src/webview/lib/checks';
@@ -23,7 +24,7 @@ const CAN = 'ICD-PHY-0301-F1';
 const WORD = 'ICD-PHY-0302-F1';
 
 /** Everything committed. */
-const committed = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(p) }; };
+const committed = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
 /** The same, but the signal is new since the last commit. */
 const uncommitted = (id = RATE): Project => { const p = committed(); return { ...p, committed: { ...p.committed, signals: p.committed.signals.filter((s) => s.id !== id) } }; };
 const sig = (p: Project, id: string) => p.signals.find((s) => s.id === id)!;
@@ -59,7 +60,7 @@ describe('the two questions of the user, on AirData_Rates', () => {
     press('Apply to CAN-A');
     expect(store.edits).toBe(1);
     expect(store.project.signals).toBe(p.signals);
-    const back = fromFiles(toFiles(store.project));
+    const back = named(fromFiles(toFiles(store.project)));
     expect(frame(back, RATES_FRAME).rateHz).toBe(200);
     expect(code(back, RATES_FRAME, RATE)).toMatchObject({ raw: 'i16', scale: 0.01 });
     expect(pendingItems(back).map((i) => [i.collection, i.id])).toEqual([['realizations', 'ICD-PHY-0303']]);

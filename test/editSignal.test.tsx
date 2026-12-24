@@ -20,12 +20,13 @@ import { signalRequirements } from '../src/webview/lib/requirements';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project, Signal } from '../src/webview/model/types';
+import { stored, named } from '../src/storage/names';
 
 const CAS = 'ICD-SIG-0611';
 const SAT = 'ICD-SIG-0618';
 const NEW = 'ICD-SIG-0672';
 /** The sample with everything in it committed. */
-const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(p) }; };
+const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
 const sig = (p: Project, id: string) => p.signals.find((s) => s.id === id)!;
 const form = (p: Project, id: string, x = {}) => ({ ...formOf(sig(p, id)), ...x });
 
@@ -41,7 +42,7 @@ const reload = async (p: Project) => {
   const dir = mkdtempSync(join(tmpdir(), 'icd-edit-signal-'));
   try {
     await new JsonRepository(dir).save(p, EMPTY);
-    return (await new JsonRepository(dir).load())!.project;
+    return named((await new JsonRepository(dir).load())!.project);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 };
 
@@ -187,7 +188,7 @@ describe('replacing', () => {
     expect(sig(store.project, NEW)).toMatchObject({ name: '[Calibrated Airspeed]', resolution: '0.125', replaces: CAS });
     const back = await reload(store.project);
     expect(sig(back, CAS).retiredBy).toBe(NEW);
-    expect(pendingItems(back).map((i) => i.id)).toEqual(expect.arrayContaining([CAS, NEW, 'ICD-MSG-0142', 'ICD-PHY-0301', `FCC-A|${NEW}`]));
+    expect(pendingItems(back).map((i) => i.id)).toEqual(expect.arrayContaining([CAS, NEW, 'ICD-MSG-0142', 'ICD-PHY-0301', `ICD-DEV-0004|${NEW}`]));
     fireEvent.click(screen.getByRole('link', { name: /0.0625 kt, retired/ }));
     expect(screen.getByRole('link', { name: NEW })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Replace signal' })).toBeNull();

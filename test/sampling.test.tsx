@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named } from '../src/storage/names';
 import { App } from '../src/webview/App';
 import { runChecks } from '../src/webview/lib/checks';
 import { receiverDelays } from '../src/webview/lib/endToEndDelay';
@@ -89,7 +90,7 @@ describe('sampling methods', () => {
     expect(addSamplingMethod(q, { label: 'ZOH', summary: '', delay: { nominal: 2, worst: 1 }, error: { order: 1, nominal: 0, worst: 0 } })).toBe(q);
     q = setDeviceSampling(q, 'FCC-A', { method: 'boxcar-average', rateHz: 50 });
     expect(casOnCan(q).sampling.methodMs).toEqual({ nominal: 10, worst: 10 });
-    const back = fromFiles(JSON.parse(JSON.stringify(toFiles(q))));
+    const back = named(fromFiles(JSON.parse(JSON.stringify(toFiles(q)))));
     expect(back.samplingMethods).toEqual(q.samplingMethods);
     expect(fcc(back)!.sampling).toEqual({ method: 'boxcar-average', rateHz: 50 });
     q = removeSamplingMethod(q, 'boxcar-average');

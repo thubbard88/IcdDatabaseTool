@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { conflictId } from '../lib/diff';
-import { showValue } from '../lib/changes';
+import { shownConflict, showValue } from '../lib/changes';
 import { plural } from '../lib/routing';
 import { useProject } from '../model/store';
 
@@ -53,7 +53,7 @@ export function SaveBar() {
 
 /** Values changed both here and in the stored files. Each needs an answer before anything can be saved. */
 function Conflicts() {
-  const { conflicts, resolve } = useProject();
+  const { conflicts, resolve, project } = useProject();
   const [choice, setChoice] = useState<Record<string, 'local' | 'disk'>>({});
   const open = conflicts.filter((c) => !choice[conflictId(c)]).length;
   return (
@@ -68,13 +68,14 @@ function Conflicts() {
           <tbody>
             {conflicts.map((c) => {
               const id = conflictId(c);
+              const said = shownConflict(project, c);
               const cell = (v: unknown) => (v === undefined ? <span className="muted">(none)</span> : <pre className="mono" style={{ margin: 0, whiteSpace: 'pre-wrap', maxHeight: 160, overflow: 'auto' }}>{showValue(v)}</pre>);
               return (
                 <tr key={id}>
-                  <th scope="row" className="mono">{c.path.join(' › ')}</th>
-                  <td>{cell(c.base)}</td><td>{cell(c.local)}</td><td>{cell(c.disk)}</td>
+                  <th scope="row" className="mono">{said.path.join(' › ')}</th>
+                  <td>{cell(said.base)}</td><td>{cell(said.local)}</td><td>{cell(said.disk)}</td>
                   <td>
-                    <div role="radiogroup" aria-label={`Keep for ${c.path.join(' ')}`}>
+                    <div role="radiogroup" aria-label={`Keep for ${said.path.join(' ')}`}>
                       <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'local'} onChange={() => setChoice({ ...choice, [id]: 'local' })} /> Mine</label>
                       <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'disk'} onChange={() => setChoice({ ...choice, [id]: 'disk' })} /> Stored</label>
                     </div>

@@ -8,17 +8,19 @@ import { JsonRepository, replaceFile } from '../src/storage/jsonRepository';
 import { ConflictError, EMPTY } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
+import { stored } from '../src/storage/names';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-repo-')); });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-const old = sampleProject();
+const sample = sampleProject();
+const old = stored(sample);
 /** Differs from the sample in four files. */
-const next: Project = {
-  ...old, baselineLabel: 'new', signals: old.signals.map((s, i) => (i ? s : { ...s, description: 'new' })),
-  buses: old.buses.map((b, i) => (i ? b : { ...b, loadLimitPct: 44 })), roles: { ...old.roles, 'ICD-MSG-0170': { EICAS: 'P', DCU: 'S' } },
-};
+const next: Project = stored({
+  ...sample, baselineLabel: 'new', signals: sample.signals.map((s, i) => (i ? s : { ...s, description: 'new' })),
+  buses: sample.buses.map((b, i) => (i ? b : { ...b, loadLimitPct: 44 })), roles: { ...sample.roles, 'ICD-MSG-0170': { EICAS: 'P', DCU: 'S' } },
+});
 const CHANGED = Object.keys(FILES).filter((n) => toFiles(old)[n] !== toFiles(next)[n]);
 const put = (p: Project) => Object.entries(toFiles(p)).forEach(([n, t]) => writeFileSync(join(dir, n), t));
 const disk = () => Object.fromEntries(Object.keys(FILES).filter((n) => existsSync(join(dir, n))).map((n) => [n, readFileSync(join(dir, n), 'utf8')]));

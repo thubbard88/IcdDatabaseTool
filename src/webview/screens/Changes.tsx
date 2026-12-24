@@ -5,7 +5,7 @@ import { ImpactPanel } from '../components/ImpactPanel';
 import { NameField, useYourName } from '../components/YourName';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
 import {
-  commitChanges, compareDesigns, coupled, designAt, discardChanges, fieldOf, groupChanges, historyOf, markedItems, kindLabel, natureOf, nextRevision, showValue,
+  commitChanges, compareDesigns, coupled, designAt, discardChanges, fieldOf, groupChanges, historyOf, markedItems, kindLabel, natureOf, nextRevision, shownOf, showValue,
   type ChangedItem, type Coupling,
 } from '../lib/changes';
 import { pendingOf } from '../lib/shared';
@@ -13,6 +13,7 @@ import { findRevision, identityOf, labelOf } from '../lib/commits';
 import { changeId, type Change } from '../lib/diff';
 import { cleanName, moment, nameProblem, NOT_RECORDED, standingOf, standingText } from '../lib/people';
 import { list, plural } from '../lib/routing';
+import { renameNote } from '../lib/rename';
 import { useProject } from '../model/store';
 import type { Revision } from '../model/types';
 
@@ -40,7 +41,7 @@ export function Changes({ param }: ScreenProps) {
   const unchecked = new Set(review.unchecked);
   const selected = ids.filter((id) => !unchecked.has(id));
   const chosen = items.filter((i) => i.changes.some((c) => !unchecked.has(changeId(c))));
-  const find = (key: string | undefined) => items.find((i) => i.key === key || (key && i.id === key));
+  const find = (key: string | undefined) => items.find((i) => i.key === key || (key && (i.id === key || i.label === key || i.name === key)));
   const current = find(review.view) ?? find(param) ?? items[0];
   // The impact is worked out again for each new list, so typing a commit message must not make one.
   const shown = useMemo(() => (current ? [current] : []), [current]);
@@ -112,7 +113,7 @@ export function Changes({ param }: ScreenProps) {
                         <span style={{ fontWeight: 500 }}>{item.name}</span>
                         <span className={'mono ' + TONE[item.kind]}>{item.kind}</span>
                       </span>
-                      <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{kindLabel(item.collection)} <span className="mono">{item.id}</span></span>
+                      <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{kindLabel(item.collection)} <span className="mono">{item.label}</span></span>
                       <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{standingText(standings.get(item.key)!)}</span>
                     </button>
                   </div>
@@ -126,6 +127,7 @@ export function Changes({ param }: ScreenProps) {
             {current ? (
               <>
                 <Panel title={`${current.name} · what changed`} note={`${baseRev ?? 'Last commit'} → working copy`}>
+                  {renameNote(current.changes) && <p className="callout warn" style={{ marginBottom: 12 }}>{renameNote(current.changes)}</p>}
                   <ChangeTable changes={current.changes} before={baseRev ?? 'Last commit'} after="Working copy" selected={selected} onInclude={include} />
                 </Panel>
                 <ImpactPanel key={current.key} project={reviewed} items={shown} title={`Impact of ${current.name}`} />
@@ -203,8 +205,8 @@ function ChangeTable({ changes, before, after, selected, onInclude }: { changes:
                 {onInclude && <td><input type="checkbox" checked={selected!.includes(id)} onChange={(e) => onInclude([id], e.target.checked)} aria-label={`Include ${fieldOf(c)}`} /></td>}
                 <th scope="row" className="mono">{fieldOf(c)}</th>
                 <td>{natureOf(c)}</td>
-                <td>{value(c.before)}</td>
-                <td>{value(c.after)}</td>
+                <td>{value(shownOf(c).before)}</td>
+                <td>{value(shownOf(c).after)}</td>
               </tr>
             );
           })}
@@ -293,7 +295,7 @@ function RevisionDetail({ revision: h }: { revision: Revision }) {
     <div style={{ marginTop: 10 }}>
       <p style={{ whiteSpace: 'pre-wrap', marginBottom: 10 }}>{h.message}</p>
       {h.changes?.length === 0 ? <p className="muted">The stored version already held everything this commit changed when the two were combined.</p>
-        : h.changes ? <ItemList items={groupChanges(project.committed, project, h.changes)} before="Before" after={labelOf(project.history, h)} /> : <p className="muted">What this commit changed was not recorded.</p>}
+        : h.changes ? <ItemList items={groupChanges(project.committed, project, h.changes, project)} before="Before" after={labelOf(project.history, h)} /> : <p className="muted">What this commit changed was not recorded.</p>}
     </div>
   );
 }
@@ -304,7 +306,7 @@ function ItemList({ items, before, after }: { items: ChangedItem[]; before: stri
     <div className="stack" style={{ gap: 16, marginTop: 12 }}>
       {items.map((i) => (
         <section key={i.key} aria-label={i.name}>
-          <h3 style={heading}>{kindLabel(i.collection)} {i.name} <span className="mono">{i.id}</span> · {i.kind}</h3>
+          <h3 style={heading}>{kindLabel(i.collection)} {i.name} <span className="mono">{i.label}</span> · {i.kind}</h3>
           <ChangeTable changes={i.changes} before={before} after={after} />
         </section>
       ))}

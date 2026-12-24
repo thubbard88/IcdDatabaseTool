@@ -104,6 +104,18 @@ try {
   await click('button', 'Undo');
   await has('No unsaved changes');
   done('New device creates a device, and Undo takes it back');
+  await click('button', 'ADC-1');
+  await click('button', 'Rename ADC-1');
+  await until('the rename form', () => ui(`return type('New name for ADC-1', 'ADC-X')`));
+  await shot('0-rename');
+  await click('form button', 'Rename');
+  await has('Renamed ADC-1 to ADC-X.');
+  await click('header a, nav a', 'Routing');
+  await has('ADC-X');
+  await click('button', 'Undo');
+  await has('ADC-1');
+  await has('No unsaved changes');
+  done('Rename changes the name of a device on another screen too, and Undo takes it back');
   await click('header a, nav a', 'Checks');
   await click('button', 'AirData_Status on CAN-A');
   await shot('1-review');

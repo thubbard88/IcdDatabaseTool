@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named, stored } from '../src/storage/names';
 import { shapeProblems } from '../src/storage/validate';
 import { candidateOf, release, releaseBlockers } from '../src/webview/lib/baselines';
 import { runChecks, type CheckReport } from '../src/webview/lib/checks';
@@ -23,7 +24,7 @@ function releasable(): Project {
   const p = sampleProject();
   delete p.roles['ICD-MSG-0150'].EICAS;
   p.signals.forEach((s) => delete s.latencyMs);
-  return { ...p, committed: designOf(p) };
+  return { ...p, committed: designOf(stored(p)) };
 }
 
 /** Two frames that do not say what they carry: the same warning, word for word, on each. */
@@ -74,7 +75,7 @@ describe('sorting findings by decision', () => {
     const error = runChecks(p).findings[0];
     expect(error.level).toBe('Error');
     expect(acceptWarning(p, error, 'Please', 'someone', NOW)).toBe(p);
-    const forged = fromFiles(toFiles({ ...p, dispositions: runChecks(p).findings.filter((f) => f.level === 'Error').map((f) => ({ finding: f.id, item: f.item, text: f.text, evidence: f.evidence, reason: 'Please', reviewer: 'x', date: NOW })) }));
+    const forged = named(fromFiles(toFiles({ ...p, dispositions: runChecks(p).findings.filter((f) => f.level === 'Error').map((f) => ({ finding: f.id, item: f.item, text: f.text, evidence: f.evidence, reason: 'Please', reviewer: 'x', date: NOW })) })));
     expect(tally(sorted(forged))).toMatchObject({ errors: 3, accepted: 0 });
     expect(releaseBlockers(forged)).toContain('3 errors');
   });
@@ -90,12 +91,12 @@ describe('sorting findings by decision', () => {
 describe('storage', () => {
   it('survives save and reload, and an older project starts with none', () => {
     const p = accept(sampleProject(), LONE);
-    const back = fromFiles(toFiles(p));
+    const back = named(fromFiles(toFiles(p)));
     expect(back.dispositions).toEqual(p.dispositions);
     expect(sorted(back).accepted).toHaveLength(1);
     const old = toFiles(sampleProject());
     expect(old['project.json']).not.toContain('dispositions');
-    expect(sorted(fromFiles(old))).toMatchObject({ accepted: [], stale: [], resolved: [] });
+    expect(sorted(named(fromFiles(old)))).toMatchObject({ accepted: [], stale: [], resolved: [] });
   });
 
   it('combines decisions two people made at the same time', () => {
@@ -108,9 +109,9 @@ describe('storage', () => {
 
 describe('baseline readiness', () => {
   it('records open and accepted warnings apart, with the reasons, and the record passes the shape check', () => {
-    const p = accept(accept(releasable(), LONE, 'One end for now'), 'unmapped:FCC-A');
-    p.mappings = p.mappings.slice(1);
-    p.committed = { ...p.committed, mappings: p.mappings };
+    const decided = accept(accept(releasable(), LONE, 'One end for now'), 'unmapped:FCC-A');
+    const mapped = { ...decided, mappings: decided.mappings.slice(1) };
+    const p = { ...mapped, committed: designOf(stored(mapped)) };
     const { project, error } = release(p, candidateOf(p), '2.4', 'someone', NOW);
     expect(error).toBeUndefined();
     const total = runChecks(p).findings.filter((f) => f.level === 'Warning').length;

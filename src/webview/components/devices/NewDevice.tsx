@@ -41,7 +41,7 @@ export function NewDevice({ onCreated, onCancel }: { onCreated: (id: string) => 
               <span>Name</span>
               <input ref={box} type="text" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!shown} aria-describedby={uid} />
             </label>
-            <span id={uid} className={shown ? 'error' : 'muted'} style={{ fontSize: 13 }}>{shown ?? 'For example ADC-2. It cannot be changed later.'}</span>
+            <span id={uid} className={shown ? 'error' : 'muted'} style={{ fontSize: 13 }}>{shown ?? 'For example ADC-2. IDs of requirements keep this first name if you rename it later.'}</span>
           </div>
           <label className="field" style={{ flex: '1 1 180px' }}>
             <span>Title</span>

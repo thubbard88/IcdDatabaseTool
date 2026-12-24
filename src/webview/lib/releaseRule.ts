@@ -1,3 +1,5 @@
+import { toOldForm } from '../../storage/oldNames';
+import { checksum } from './sha256';
 import type { ApprovalRecord, Baseline, Project } from '../model/types';
 
 /**
@@ -11,8 +13,8 @@ type Rule = Pick<Project, 'approvals' | 'missingApprovals'>;
 
 export const blocksRelease = (...of: Rule[]): boolean => of.some((p) => p.missingApprovals === 'block');
 export const rolesAsked = (...of: Rule[]): string[] => [...new Set(of.flatMap((p) => p.approvals))];
-export const rolesWithout = (roles: string[], given: ApprovalRecord[], checksum: string | undefined): string[] =>
-  roles.filter((role) => !given.some((a) => a.role === role && a.checksum === checksum && a.name.trim()));
+export const rolesWithout = (roles: string[], given: ApprovalRecord[], ...checksums: (string | undefined)[]): string[] =>
+  roles.filter((role) => !given.some((a) => a.role === role && checksums.includes(a.checksum) && a.name.trim()));
 
 /** Two copies of the same release. One from before releases had an ID goes by its label. */
 export const sameRelease = (a: Baseline, b: Baseline) => a.label === b.label && a.id === b.id;
@@ -22,7 +24,7 @@ export function releaseRefusal(stored: Project, next: Project): string | undefin
   if (!blocksRelease(stored, next)) return undefined;
   for (const b of next.baselines) {
     if (stored.baselines.some((x) => sameRelease(x, b))) continue;
-    const missing = rolesWithout(rolesAsked(stored, next), b.approvals?.given ?? [], b.checksum);
+    const missing = rolesWithout(rolesAsked(stored, next), b.approvals?.given ?? [], b.checksum, b.format && b.snapshot ? checksum(toOldForm(b.snapshot, undefined, true).design) : undefined);
     if (missing.length) return `Release ${b.label} cannot be stored: this project blocks a release while an approval is missing, and it lacks ${missing.join(', ')}. Withdraw the release on Baselines, then release again once they are given.`;
   }
   return undefined;

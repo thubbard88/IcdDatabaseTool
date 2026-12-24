@@ -1,7 +1,10 @@
+import { settled } from '../../storage/names';
 import type { Device, Project } from '../model/types';
 import type { ScreenId } from './checks';
+import { nameTextProblem } from './rename';
 import { list, messageById, plural, signalById } from './routing';
 import { BAR_H, CARD_H, CARD_W } from './topology';
+import { keepRemoved, nextId } from './usedIds';
 
 /** Creating, editing and deleting devices. All functions that change something return a new project. */
 
@@ -20,10 +23,8 @@ export const POWER_FIELDS: [PowerField, string, string][] = [
 /** Why a name cannot be given to a new device, or undefined when it can. */
 export function deviceNameProblem(p: Project, name: string): string | undefined {
   const n = name.trim();
-  if (!n) return 'Give the device a name.';
-  if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(n)) return 'Use letters, digits, hyphens and underscores only, starting with a letter or digit.';
-  // Roles are looked up by device name, so a name every object already has would be found where there is none.
-  if (n in {}) return `${n} cannot be used as a name.`;
+  const bad = nameTextProblem(n, 'devices');
+  if (bad) return bad;
   const same = p.devices.find((d) => d.id.toLowerCase() === n.toLowerCase());
   return same && `A device named ${same.id} already exists.`;
 }
@@ -50,8 +51,8 @@ function freePlace(p: Project): Device['diagram'] {
 /** Adds a device. With an LRU type it has the ports of that type, none of them wired yet. */
 export function addDevice(p: Project, name: string, title: string, typeId?: string): Project {
   if (deviceNameProblem(p, name) || (typeId && !p.deviceTypes?.some((t) => t.id === typeId))) return p;
-  const device: Device = { id: name.trim(), title: title.trim(), ...(typeId ? { typeId } : {}), ports: [], diagram: freePlace(p) };
-  return { ...p, devices: [...p.devices, device] };
+  const device: Device = { id: name.trim(), uid: nextId(p, 'devices'), title: title.trim(), ...(typeId ? { typeId } : {}), ports: [], diagram: freePlace(p) };
+  return settled({ ...p, devices: [...p.devices, device] });
 }
 
 /** The same project when nothing changed, so that no Undo step is made. */
@@ -126,5 +127,5 @@ export function removeDevice(p: Project, id: string): Project {
     const { [id]: _gone, ...rest } = row;
     return [m, rest];
   }));
-  return { ...p, devices: p.devices.filter((d) => d.id !== id), connectors: p.connectors.filter((c) => c.dev !== id), roles };
+  return keepRemoved(p, { ...p, devices: p.devices.filter((d) => d.id !== id), connectors: p.connectors.filter((c) => c.dev !== id), roles });
 }

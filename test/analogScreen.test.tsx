@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { Shell } from '../src/webview/App';
 import { setAnalogField, addReceiver, receiverSide } from '../src/webview/lib/analogEdit';
@@ -147,8 +148,8 @@ describe('Analog I/O screen', () => {
 });
 
 describe('analog content in changes', () => {
-  const base: Project = { ...p, committed: { ...p.committed, signals: p.signals, realizations: p.realizations } };
-  const line = (x: Project) => pendingChanges(x).filter((c) => c.path[0] === 'realizations').map((c) => [fieldOf(c), c.before, c.after]);
+  const base: Project = { ...p, committed: { ...stored(p).committed, signals: stored(p).signals, realizations: stored(p).realizations } };
+  const line = (x: Project) => pendingItems(x).filter((i) => i.collection === 'realizations').flatMap((i) => i.changes).map((c) => [fieldOf(c), c.before, c.after]);
   it('shows one figure as one line, a basis alone too', () => {
     expect(line(setAnalogField(base, A, DCU, 'converter', { ...channelOf(base, A).receivers[0].converter, bits: 14 }))).toEqual([['ICD-PHY-0308-A1 · DCU · converter.bits', 12, 14]]);
     const z = channelOf(base, B).source.impedanceOhm!;
@@ -169,16 +170,16 @@ describe('analog content in changes', () => {
     const committed = commitChanges(edited, ids, { message: 'Slower', author: 'me', date: '2026-01-01' });
     const rate = (d: Pick<Project, 'realizations'>) => d.realizations.find((r) => r.id === 'ICD-PHY-0308')!.channels![0].receivers[0].sampleRateHz;
     expect(rate(committed.committed)).toBe(500);
-    expect(fromFiles(toFiles(committed))).toEqual(committed);
+    expect(named(fromFiles(toFiles(committed)))).toEqual(committed);
     // A release needs a design with no errors, which the sample has for reasons of its own.
     const clean = structuredClone(committed);
     delete clean.roles['ICD-MSG-0150'].EICAS;
     clean.signals.forEach((s) => delete s.latencyMs);
-    const ready = { ...clean, committed: designOf(clean) };
+    const ready = { ...clean, committed: designOf(stored(clean)) };
     const { project: released, error } = release(ready, candidateOf(ready), '9.0', 'me', '2026-01-02');
     expect(error).toBeUndefined();
     expect(rate(released.baselines[0].snapshot!)).toBe(500);
-    expect(rate(fromFiles(toFiles(released)).baselines[0].snapshot!)).toBe(500);
+    expect(rate(named(fromFiles(toFiles(released))).baselines[0].snapshot!)).toBe(500);
   });
 });
 

@@ -28,7 +28,7 @@ export function IdentityPanel({ device }: { device: Device }) {
       <div className="stack">
         <div>
           <Fixed label="Name"><span className="mono">{device.id}</span></Fixed>
-          <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>The name cannot be changed yet, because routing, buses, connectors and software mappings refer to the device by it.</p>
+          <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>{device.uid && <span className="mono">{device.uid}</span>}{device.uid ? '. ' : ''}{device.code && device.code !== device.id ? `IDs of requirements call it ${device.code}, its first name.` : 'Rename it at the top of this page.'}</p>
         </div>
         <Text label="Title" value={device.title} onChange={(text) => update((p) => setDeviceTitle(p, device.id, text))} />
         {IDENTITY_FIELDS.map(([field, label]) => {

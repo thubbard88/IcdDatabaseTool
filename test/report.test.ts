@@ -13,6 +13,7 @@ import type { Project } from '../src/webview/model/types';
 import { readCsv, readPdf } from './pdfReader';
 import { inputFor, issueInput, issueProject } from './reportFixture';
 import { fixture, overloaded, prioritised, REF, withSignal } from './timingFixture';
+import { stored } from '../src/storage/names';
 
 const build = (input: ReportInput): Report => { const b = buildReport(input); if ('problem' in b) throw new Error(b.problem); return b.report; };
 const receiver = (r: Report, id: string) => r.receivers.find((x) => x.receiver === id)!;
@@ -97,7 +98,7 @@ describe('the case in issue #23', () => {
     const { facts } = csv(r);
     expect(r.generated).toBe('2026-12-23 14:05:09 America/Los_Angeles (UTC−08:00)');
     expect(facts['# Generated']).toBe(r.generated);
-    expect(facts['# Snapshot checksum']).toBe(checksum(designOf(issueProject())));
+    expect(facts['# Snapshot checksum']).toBe(checksum(designOf(stored(issueProject()))));
     expect(facts['# State']).toContain('not saved');
     expect(Buffer.compare(Buffer.from(reportPdf(r)), Buffer.from(reportPdf(build(issueInput()))))).toBe(0);
     expect(reportCsv(build(issueInput()))).toBe(reportCsv(r));
