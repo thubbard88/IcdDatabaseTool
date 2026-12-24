@@ -68,7 +68,7 @@ export function Health({ param, target }: ScreenProps) {
       {health && (
         <Panel title={<span data-health="counts" tabIndex={-1}>Counts</span>} note="Select a count to see what is in it">
           <div className="scroll-x">
-            <table className={`t health-counts${state === 'current' ? '' : ' old'}`} aria-label="Health" style={{ minWidth: 720 }}>
+            <table className={`t health-counts${state === 'current' ? '' : ' old'}`} aria-label="Health">
               <thead><tr><th scope="col">What is counted</th>{VERDICTS.map((v) => <th key={v} scope="col"><VerdictWord verdict={v} /></th>)}<th scope="col">Total</th></tr></thead>
               <tbody>{health.rows.map((r) => <CountRow key={r.id} row={r} open={at} />)}</tbody>
             </table>
@@ -108,8 +108,8 @@ function CountRow({ row, open }: { row: HealthRow; open?: string }) {
   return (
     <tr>
       <th scope="row">{row.label}<div className="muted" style={{ fontSize: 12, fontWeight: 400 }}>{total ? `Counts ${row.unit}` : row.none}</div></th>
-      {total ? VERDICTS.map((v) => <td key={v}>{cell(row.counts[v], v)}</td>) : <td colSpan={VERDICTS.length} className="muted">Nothing to count, so nothing is verified</td>}
-      <td>{cell(total)}</td>
+      {total ? VERDICTS.map((v) => <td key={v}><div className="health-label" aria-hidden="true"><VerdictWord verdict={v} /></div>{cell(row.counts[v], v)}</td>) : <td colSpan={VERDICTS.length} className="muted">Nothing to count, so nothing is verified</td>}
+      {total > 0 ? <td><div className="health-label muted" aria-hidden="true">Total</div>{cell(total)}</td> : <td>{cell(0)}</td>}
     </tr>
   );
 }
