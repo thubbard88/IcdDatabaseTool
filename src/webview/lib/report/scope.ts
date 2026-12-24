@@ -1,4 +1,5 @@
 import type { Project } from '../../model/types';
+import type { DelayView } from '../delayView';
 import { busByName, deviceById, messageById, signalById } from '../routing';
 
 /** Which results a report shows. It never changes how they are worked out: every bus keeps all of its traffic. */
@@ -11,28 +12,23 @@ export interface Scope {
   id?: string;
 }
 
-/** The results a filter can ask for. Overloaded and incomplete ones are never among those within the limit. */
-export type ResultFilter = 'all' | 'late' | 'overloaded' | 'incomplete' | 'within' | 'estimated';
+/** The search and filters of the receiver delay list. */
+export type Filter = Pick<DelayView, 'search' | 'status' | 'estimated'>;
 
-export interface Filter {
-  text: string;
-  result: ResultFilter;
+export const NO_FILTER: Filter = { search: '', status: 'all', estimated: false };
+
+const STATUS_TEXT: Record<Filter['status'], string> = { all: '', late: 'late', overloaded: 'overloaded', incomplete: 'incomplete', within: 'within limit' };
+
+export function filterText(f: Filter): string {
+  return [f.search.trim() && `search "${f.search.trim()}"`, STATUS_TEXT[f.status], f.estimated && 'estimated'].filter(Boolean).join(', ') || 'none';
 }
 
-export const NO_FILTER: Filter = { text: '', result: 'all' };
-
-export const RESULT_LABEL: Record<ResultFilter, string> = {
-  all: 'All results', late: 'Over the limit', overloaded: 'Overloaded', incomplete: 'Incomplete', within: 'Within the limit', estimated: 'Estimated',
-};
-
-/** What a scope and a search are matched against. */
+/** What a scope is matched against. */
 export interface Matchable {
   signalId: string;
   messageId: string;
   receiver: string;
   buses: string[];
-  /** Everything a search looks through. */
-  text: string;
 }
 
 export function inScope(s: Scope, x: Matchable): boolean {
@@ -44,8 +40,6 @@ export function inScope(s: Scope, x: Matchable): boolean {
     case 'receiver': return x.receiver === s.id;
   }
 }
-
-export const matchesText = (f: Filter, x: Matchable) => x.text.toLowerCase().includes(f.text.trim().toLowerCase());
 
 /** The scope in words, or why it cannot be used. */
 export function scopeText(p: Project, s: Scope): { text: string; problem?: string } {

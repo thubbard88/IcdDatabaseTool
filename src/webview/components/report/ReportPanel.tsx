@@ -1,25 +1,28 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { exportProblem } from '../../lib/baselines';
+import { isFiltered } from '../../lib/delayView';
 import { signed } from '../../lib/report/format';
 import { reportCsv } from '../../lib/report/reportCsv';
 import { buildReport, reportFileName, type ReportInput } from '../../lib/report/reportModel';
 import { reportPdf } from '../../lib/report/reportPdf';
-import { RESULT_LABEL, type ResultFilter, type ScopeKind } from '../../lib/report/scope';
+import { filterText, NO_FILTER, type ScopeKind } from '../../lib/report/scope';
 import { plural } from '../../lib/routing';
 import { saveBytes, type SaveResult } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
+import { useDelayView } from '../delays/useDelayView';
 import { ChipGroup, Panel } from '../ui';
 
-const SCOPES: { value: ScopeKind; label: string }[] = [
-  { value: 'project', label: 'Whole project' }, { value: 'message', label: 'One message' }, { value: 'signal', label: 'One signal' }, { value: 'bus', label: 'One bus' }, { value: 'receiver', label: 'One receiver' },
+/** The whole project, one record, or what the list of receiver delays shows now. */
+type Choice = ScopeKind | 'filtered';
+const SCOPES: { value: Choice; label: string }[] = [
+  { value: 'project', label: 'Whole project' }, { value: 'filtered', label: 'As filtered in the list' }, { value: 'message', label: 'One message' }, { value: 'signal', label: 'One signal' }, { value: 'bus', label: 'One bus' }, { value: 'receiver', label: 'One receiver' },
 ];
 const BREAKDOWNS = [{ value: 'limiting' as const, label: 'Limiting and late paths' }, { value: 'every' as const, label: 'Every path' }];
-const RESULTS = Object.keys(RESULT_LABEL) as ResultFilter[];
 
-const recordsOf = (p: Project, kind: ScopeKind): { id: string; name: string }[] => {
+const recordsOf = (p: Project, kind: Choice): { id: string; name: string }[] => {
   switch (kind) {
-    case 'project': return [];
+    case 'project': case 'filtered': return [];
     case 'message': return p.messages.map((m) => ({ id: m.id, name: `${m.name} (${m.id})` }));
     case 'signal': return p.signals.map((s) => ({ id: s.id, name: `${s.name} (${s.id})` }));
     case 'bus': return p.buses.map((b) => ({ id: b.name, name: b.name }));
@@ -43,10 +46,9 @@ const said = (r: SaveResult, name: string): { text: string; bad?: boolean } => {
  */
 export function ReportPanel({ candidate, busOnlyShown, onClose }: { candidate?: ReportInput['candidate']; busOnlyShown: boolean; onClose: () => void }) {
   const { project, dirty } = useProject();
-  const [kind, setKind] = useState<ScopeKind>('project');
+  const [kind, setKind] = useState<Choice>('project');
   const [id, setId] = useState('');
-  const [text, setText] = useState('');
-  const [result, setResult] = useState<ResultFilter>('all');
+  const [view] = useDelayView();
   const [breakdown, setBreakdown] = useState<ReportInput['breakdown']>('limiting');
   const [baseline, setBaseline] = useState('');
   const [compared, setCompared] = useState(true);
@@ -56,13 +58,13 @@ export function ReportPanel({ candidate, busOnlyShown, onClose }: { candidate?: 
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => top.current?.focus(), []);
 
-  const search = useDeferredValue(text);
+  const { search, status, estimated } = useDeferredValue(view);
   const name = useDeferredValue(projectName);
   const used = compared && !baseline ? candidate : undefined;
   const input = useMemo<ReportInput>(() => ({
-    project, source: baseline ? { kind: 'baseline', label: baseline } : { kind: 'working', unsaved: dirty }, scope: kind === 'project' ? { kind } : { kind, id: id || undefined },
-    filter: { text: search, result }, breakdown, candidate: used, projectName: name, busOnlyShown, now: new Date(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-  }), [project, baseline, dirty, kind, id, search, result, breakdown, used, name, busOnlyShown]);
+    project, source: baseline ? { kind: 'baseline', label: baseline } : { kind: 'working', unsaved: dirty }, scope: kind === 'project' || kind === 'filtered' ? { kind: 'project' } : { kind, id: id || undefined },
+    filter: kind === 'filtered' ? { search, status, estimated } : NO_FILTER, breakdown, candidate: used, projectName: name, busOnlyShown, now: new Date(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  }), [project, baseline, dirty, kind, id, search, status, estimated, breakdown, used, name, busOnlyShown]);
   const built = useMemo(() => buildReport(input), [input]);
   const report = 'report' in built ? built.report : undefined;
   const releases = useMemo(() => project.baselines.map((b) => ({ label: b.label, problem: exportProblem(b) })), [project.baselines]);
@@ -87,8 +89,13 @@ export function ReportPanel({ candidate, busOnlyShown, onClose }: { candidate?: 
     <Panel title="Latency report" note="Nothing in the project changes">
       <div className="stack" ref={top} tabIndex={-1} role="group" aria-label="Latency report">
         <ChipGroup label="What the report covers" options={SCOPES} value={kind} onChange={(k) => { setKind(k); setId(''); }} />
+        {kind === 'filtered' && (
+          <p className="secondary" style={{ fontSize: 13 }}>
+            {isFiltered(view) ? `Follows the receiver delay list below: ${filterText(view)}. Closed groups still count.` : 'The receiver delay list below has no search or filter, so this is the whole project. Set them there and this follows.'}
+          </p>
+        )}
         <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }}>
-          {kind !== 'project' && (
+          {kind !== 'project' && kind !== 'filtered' && (
             <label className="field" style={{ flex: '1 1 220px', minWidth: 0 }}>
               <span>{kind[0].toUpperCase() + kind.slice(1)}</span>
               <select value={id} onChange={(e) => setId(e.target.value)}>
@@ -97,14 +104,6 @@ export function ReportPanel({ candidate, busOnlyShown, onClose }: { candidate?: 
               </select>
             </label>
           )}
-          <label className="field" style={{ flex: '1 1 200px', minWidth: 0 }}>
-            <span>Only paths that contain</span>
-            <input type="search" value={text} placeholder="Signal, message, LRU, bus or frame" onChange={(e) => setText(e.target.value)} />
-          </label>
-          <label className="field">
-            <span>Result</span>
-            <select value={result} onChange={(e) => setResult(e.target.value as ResultFilter)}>{RESULTS.map((x) => <option key={x} value={x}>{RESULT_LABEL[x]}</option>)}</select>
-          </label>
           <label className="field" style={{ minWidth: 0 }}>
             <span>Version</span>
             <select value={baseline} onChange={(e) => setBaseline(e.target.value)}>

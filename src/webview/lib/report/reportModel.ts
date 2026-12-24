@@ -4,9 +4,10 @@ import { exportProblem, GENERATOR } from '../baselines';
 import { busLoad, LOAD_ASSUMPTIONS } from '../busLoad';
 import { pendingItems } from '../changes';
 import { partOf, type DelayPart } from '../delayModel';
+import { arrange, delayRows, filterRows, groupOrder, isFiltered, searchRows, type DelayRow } from '../delayView';
 import { receiverDelays, type DelayStatus, type ReceiverDelay } from '../endToEndDelay';
 import { frameAddress, frameName } from '../frames';
-import { busByName, list, plural, publishersOf } from '../routing';
+import { busByName, list, plural } from '../routing';
 import { methodLabel } from '../sampling';
 import { checksum } from '../sha256';
 import { timingPaths, type TimingPath } from '../timing';
@@ -14,7 +15,7 @@ import { compare, previewOf, type Candidate, type InputChange, type Preview } fr
 import { refKey, refOf, type PathRef } from '../timingSelection';
 import { short, signed, stamp } from './format';
 import { reconcile, subscriptionKey, type Subscription } from './reconcile';
-import { inScope, matchesText, RESULT_LABEL, scopeText, type Filter, type Matchable, type ResultFilter, type Scope } from './scope';
+import { NO_FILTER, filterText, inScope, scopeText, type Filter, type Matchable, type Scope } from './scope';
 
 /**
  * One latency report, worked out once from one snapshot. The preview, the PDF
@@ -222,22 +223,16 @@ function figures(r: ReceiverDelay): Figures {
 const figuresOf = ({ status, byEstimate, late, nominalMs, worstMs, marginMs, knownNominalMs, knownWorstMs, knownMarginMs, frameHz, receiverHz, method, parts, reasons, busBasis }: Figures): Figures =>
   ({ status, byEstimate, late, nominalMs, worstMs, marginMs, knownNominalMs, knownWorstMs, knownMarginMs, frameHz, receiverHz, method, parts, reasons, busBasis });
 
-/** What each path is ordered by: no limit first, then unknown, then the least budget left. */
-const rank = (r: Figures) => (r.status === 'overloaded' ? 0 : r.status === 'incomplete' ? 1 : 2);
-function byNeed(a: Figures, b: Figures): number {
-  if (rank(a) !== rank(b)) return rank(a) - rank(b);
-  const d = (a.knownMarginMs ?? 0) - (b.knownMarginMs ?? 0);
-  return Math.abs(d) < TIE_MS ? 0 : d;
-}
-
-function allRows(p: Project, results: ReceiverDelay[], after: Map<string, ReceiverDelay> | undefined): Row[] {
-  const rows = results.map((r): Omit<Row, 'key' | 'limiting'> => {
+/** In the order of the receiver delay list: by receiver, then what has no finite result, then the smallest margin. */
+function allRows(p: Project, delays: DelayRow[], after: Map<string, ReceiverDelay> | undefined): Row[] {
+  const ordered = arrange(delays, { ...NO_FILTER, group: 'receiver', sort: 'margin', descending: false }, groupOrder(p, 'receiver')).flatMap((g) => g.rows);
+  const digits = Math.max(3, String(ordered.length).length);
+  return ordered.map(({ key: id, detail: r, publishers }, i): Row => {
     const { signal, message, realization, bus, frame } = r.path;
-    const id = refKey(refOf(r));
     const next = after?.get(id);
     const name = frameName(bus, frame);
     return {
-      ...figures(r), id, receiver: r.receiver, publisher: list(publishersOf(p, message)) || 'No publisher',
+      ...figures(r), key: `P${String(i + 1).padStart(digits, '0')}`, id, limiting: false, receiver: r.receiver, publisher: list(publishers) || 'No publisher',
       message: message.name, messageId: message.id, realizationId: realization.id, bus: bus.name, protocol: bus.protocol, frameId: frame.id,
       // A label is its own address, so it is not written twice.
       frame: bus.protocol === 'ARINC 429' && name ? name : [name, frameAddress(bus, frame)].filter(Boolean).join(' ') || 'no frame ID',
@@ -245,27 +240,15 @@ function allRows(p: Project, results: ReceiverDelay[], after: Map<string, Receiv
       ...(next ? { candidate: figures(next) } : {}),
     };
   });
-  const order = new Map(p.devices.map((d, i) => [d.id, i]));
-  rows.sort((a, b) => order.get(a.receiver)! - order.get(b.receiver)! || byNeed(a, b));
-  const digits = Math.max(3, String(rows.length).length);
-  return rows.map((r, i) => ({ ...r, key: `P${String(i + 1).padStart(digits, '0')}`, limiting: false }));
 }
 
-const matchable = (r: Row): Matchable => ({
-  signalId: r.signalId, messageId: r.messageId, receiver: r.receiver, buses: [r.bus],
-  text: [r.signal, r.signalId, r.message, r.messageId, r.publisher, r.receiver, r.bus, r.frame, r.frameId, r.realizationId, r.method].join('\n'),
-});
-
-const RESULT: Record<ResultFilter, (r: Figures) => boolean> = {
-  all: () => true, late: (r) => r.late && r.status !== 'overloaded', overloaded: (r) => r.status === 'overloaded', incomplete: (r) => r.status === 'incomplete',
-  within: (r) => !r.late && r.status !== 'incomplete', estimated: (r) => r.byEstimate,
-};
+const matchable = (r: Row): Matchable => ({ signalId: r.signalId, messageId: r.messageId, receiver: r.receiver, buses: [r.bus] });
 
 function tallyOf(rows: (Figures & { signalId: string })[]): Tally {
   const count = (test: (r: Figures) => boolean) => rows.filter(test).length;
   return {
-    paths: rows.length, signals: new Set(rows.map((r) => r.signalId)).size, over: count(RESULT.late), overIncomplete: count((r) => r.late && r.status === 'incomplete'),
-    overloaded: count(RESULT.overloaded), incomplete: count(RESULT.incomplete), within: count(RESULT.within),
+    paths: rows.length, signals: new Set(rows.map((r) => r.signalId)).size, over: count((r) => r.late && r.status !== 'overloaded'), overIncomplete: count((r) => r.late && r.status === 'incomplete'),
+    overloaded: count((r) => r.status === 'overloaded'), incomplete: count((r) => r.status === 'incomplete'), within: count((r) => !r.late && r.status !== 'incomplete'),
     estimated: count((r) => r.status === 'estimated'), bounded: count((r) => r.status === 'bounded'),
   };
 }
@@ -402,18 +385,23 @@ export function buildReport(input: ReportInput): { report: Report } | { problem:
   const cmp = input.candidate && compare(p, input.candidate.ref, input.candidate.values, paths);
   const preview = cmp?.changed ? previewOf(p, input.candidate!.ref, input.candidate!.values) : undefined;
   const after = cmp && preview ? new Map(receiverDelays(cmp.candidate.paths).map((r) => [refKey(refOf(r)), r])) : undefined;
-  const everyRow = allRows(p, results, after);
+  const delays = delayRows(p, results);
+  const everyRow = allRows(p, delays, after);
   const subscriptions = reconcile(p, results);
 
   // Then what the reader asked to see.
-  const wanted = (x: Matchable) => inScope(input.scope, x) && matchesText(input.filter, x);
-  const near = everyRow.filter((r) => wanted(matchable(r)));
-  const chosen = near.filter(RESULT[input.filter.result]);
+  const keysOf = (rows: DelayRow[]) => new Set(rows.map((r) => r.key));
+  const found = keysOf(searchRows(delays, input.filter.search));
+  const passed = keysOf(filterRows(delays, input.filter));
+  const near = everyRow.filter((r) => inScope(input.scope, matchable(r)) && found.has(r.id));
+  const chosen = near.filter((r) => passed.has(r.id));
   const subKey = (r: Row) => subscriptionKey(r.messageId, r.signalId, r.receiver);
   const nearKeys = new Set(near.map(subKey));
-  // A filter on results says nothing about what has no result, so subscriptions stay in.
-  const subs = subscriptions.filter((s) => (s.modelled ? nearKeys.has(subscriptionKey(s.messageId, s.signalId, s.receiver))
-    : wanted({ ...s, text: [s.signal, s.signalId, s.message, s.messageId, s.receiver, ...s.buses].join('\n') })));
+  const open = subscriptions.filter((s) => !s.modelled && inScope(input.scope, s))
+    .map((s) => ({ s, words: [s.signal, s.signalId, s.message, s.messageId, s.receiver, ...s.buses].join(' ').toLowerCase() }));
+  const openFound = new Set(searchRows(open, input.filter.search).map((x) => x.s));
+  // A filter on status says nothing about what has no result, so subscriptions stay in.
+  const subs = subscriptions.filter((s) => (s.modelled ? nearKeys.has(subscriptionKey(s.messageId, s.signalId, s.receiver)) : openFound.has(s)));
   const omissions = subs.filter((s) => !s.modelled);
 
   const receivers = receiverSummaries(p, chosen, omissions);
@@ -451,6 +439,7 @@ export function buildReport(input: ReportInput): { report: Report } | { problem:
   const listed = new Set(subscriptions.map((s) => subscriptionKey(s.messageId, s.signalId, s.receiver)));
   const extra = rows.filter((r) => !listed.has(subKey(r))).map((r) => r.key);
   const notices = [
+    ...(isFiltered(input.filter) ? [`Filtered by ${filterText(input.filter)}. ${plural(everyRow.length - rows.length, 'path')} of ${everyRow.length} ${everyRow.length - rows.length === 1 ? 'is' : 'are'} left out, so the finding is about the rest only.`] : []),
     ...(input.busOnlyShown ? ['The Timing screen was showing bus transfer only. This report always counts the full delay from publisher to receiver, so its margins are smaller than the ones on that screen.'] : []),
     ...(input.candidate && !preview ? ['The candidate was left out: it changes nothing, or its path is not in this version of the project.'] : []),
     ...(extra.length ? [`${plural(extra.length, 'path')} here ${extra.length === 1 ? 'carries a signal its message does' : 'carry signals their messages do'} not list. They are timed all the same, and are not counted as subscriptions.`] : []),
@@ -458,7 +447,7 @@ export function buildReport(input: ReportInput): { report: Report } | { problem:
   const report: Report = {
     title: input.scope.kind === 'project' ? 'Latency report' : `Latency report: ${where.text}`,
     projectName: input.projectName?.trim() || 'Not named', snapshot, generated: stamp(input.now, input.timeZone), createdAt: input.now.toISOString(), tool: GENERATOR, scope: where.text,
-    filters: [...(input.filter.text.trim() ? [`Search "${input.filter.text.trim()}"`] : []), ...(input.filter.result !== 'all' ? [RESULT_LABEL[input.filter.result]] : [])].join(', ') || 'None',
+    filters: filterText(input.filter),
     breakdown: input.breakdown, ...headline(tally, omissions.length), evidence: evidence(tally), notices, total: everyRow.length, excluded: everyRow.length - rows.length, tally,
     subscriptions: { requested: subs.length, modelled: subs.length - omissions.length, uncovered: omissions.length, excluded: subscriptions.length - subs.length },
     receivers, rows, omissions, leftOutRoutes: subs.filter((s) => s.routesLeftOut.length),
@@ -506,6 +495,6 @@ export function sumText(f: Figures, which: 'nominal' | 'worst'): string {
 
 /** "latency-report-ICD-MSG-0142-working-1a2b3c4d.pdf" */
 export function reportFileName(input: Pick<ReportInput, 'scope' | 'source' | 'filter'>, r: Report, extension: 'pdf' | 'csv'): string {
-  const parts = ['latency-report', input.scope.id ?? '', r.filters === 'None' ? '' : 'filtered', input.source.kind === 'baseline' ? `baseline-${input.source.label}` : 'working', r.snapshot.checksum.slice(0, 8)];
+  const parts = ['latency-report', input.scope.id ?? '', isFiltered(input.filter) ? 'filtered' : '', input.source.kind === 'baseline' ? `baseline-${input.source.label}` : 'working', r.snapshot.checksum.slice(0, 8)];
   return `${parts.map((x) => x.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '')).filter(Boolean).join('-')}.${extension}`;
 }
