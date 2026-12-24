@@ -1,14 +1,15 @@
 // @vitest-environment node
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FILES, toFiles } from '../src/storage/jsonFiles';
+import { toFiles } from '../src/storage/jsonFiles';
 import { JsonRepository, replaceFile } from '../src/storage/jsonRepository';
 import { ConflictError, EMPTY } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { stored } from '../src/storage/names';
+import { readFolder, writeFolder } from './folder';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-repo-')); });
@@ -21,9 +22,9 @@ const next: Project = stored({
   ...sample, baselineLabel: 'new', signals: sample.signals.map((s, i) => (i ? s : { ...s, description: 'new' })),
   buses: sample.buses.map((b, i) => (i ? b : { ...b, loadLimitPct: 44 })), roles: { ...sample.roles, 'ICD-MSG-0170': { EICAS: 'P', DCU: 'S' } },
 });
-const CHANGED = Object.keys(FILES).filter((n) => toFiles(old)[n] !== toFiles(next)[n]);
-const put = (p: Project) => Object.entries(toFiles(p)).forEach(([n, t]) => writeFileSync(join(dir, n), t));
-const disk = () => Object.fromEntries(Object.keys(FILES).filter((n) => existsSync(join(dir, n))).map((n) => [n, readFileSync(join(dir, n), 'utf8')]));
+const CHANGED = Object.keys(toFiles(old)).filter((n) => toFiles(old)[n] !== toFiles(next)[n]);
+const put = (p: Project) => writeFolder(dir, toFiles(p));
+const disk = () => Object.fromEntries(Object.entries(readFolder(dir)).filter(([n]) => !n.startsWith('.')));
 const leftovers = () => readdirSync(dir).filter((n) => n.startsWith('.icd'));
 const repo = (options = {}) => new JsonRepository(dir, { settleMs: 5, ...options });
 

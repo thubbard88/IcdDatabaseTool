@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,7 @@ import { SessionHost } from '../src/extension/session';
 import { checked } from '../src/storage/checked';
 import { copyProject } from '../src/storage/copyProject';
 import { toFiles } from '../src/storage/jsonFiles';
+import { readFolder, writeFolder } from './folder';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import type { DatabaseLocation } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
@@ -233,12 +234,11 @@ describe.each(servers)('on %s', (_name, start) => {
     const [first, second] = [folder(), folder()];
     const files = toFiles(old);
     files['project.json'] = JSON.stringify({ ...JSON.parse(files['project.json']), later: { a: 1 } }, null, 2) + '\n';
-    for (const [name, text] of Object.entries(files)) writeFileSync(join(first, name), text);
+    writeFolder(first, files);
     const [from, database, to] = [checked(new JsonRepository(first)), checked(repo(fresh())), checked(new JsonRepository(second))];
     expect((await copyProject(from, database)).unknown).toEqual(['later']);
     expect((await copyProject(database, to)).unknown).toEqual(['later']);
-    expect(readdirSync(second).sort()).toEqual(Object.keys(files).sort());
-    for (const name of Object.keys(files)) expect(readFileSync(join(second, name), 'utf8')).toBe(files[name]);
+    expect(readFolder(second)).toEqual(files);
   });
 
   it('keeps bus types, who changed what and the rule on approvals, each in its place', async () => {
@@ -270,7 +270,7 @@ describe.each(servers)('on %s', (_name, start) => {
     await host.copy({ kind: 'folder', path: first }, server.at(name));
     expect((await checked(repo(name)).load())!.project).toEqual(from);
     await host.copy(server.at(name), { kind: 'folder', path: second });
-    for (const file of readdirSync(first)) expect(readFileSync(join(second, file), 'utf8')).toBe(readFileSync(join(first, file), 'utf8'));
+    expect(readFolder(second)).toEqual(readFolder(first));
     await expect(host.copy(server.at(name), { kind: 'folder', path: second })).rejects.toThrow(/There is a project already/);
   });
 

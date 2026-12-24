@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -8,6 +8,7 @@ import { SessionHost, type Names } from '../src/extension/session';
 import { gitUserName, UserName, type NameSources } from '../src/extension/userName';
 import { checked } from '../src/storage/checked';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { readFolder, writeFolder } from './folder';
 import { named, stored } from '../src/storage/names';
 import type { ToWebview } from '../src/storage/messages';
 import { designOf } from '../src/storage/migrate';
@@ -81,11 +82,17 @@ describe('marks of who changed what', () => {
 describe('people.json', () => {
   const p = sampleProject();
   const marked = markChanges(p, describeSignal(describeSignal(p, S1, 'a'), S2, 'a'), 'Ann "A" {x},', NOW);
-  it('is absent until there is something in it, and an older folder opens without it', () => {
-    expect(toFiles(p)['people.json']).toBeUndefined();
+  it('has a place for every record from the start, holds no mark until there is one, and an older folder opens without it', () => {
+    const empty = toFiles(p)['people.json'];
+    for (const s of p.signals) expect(empty).toContain(`  "signals/${s.id}":\n    null,\n`);
     expect(named(fromFiles(toFiles(p))).lastChanged).toBeUndefined();
+    const { 'people.json': _none, ...without } = toFiles(p);
+    expect(named(fromFiles(without)).lastChanged).toBeUndefined();
     expect(named(fromFiles(toFiles(marked)))).toEqual(marked);
-    expect(toFiles(marked)['people.json'].split('\n')).toHaveLength(5);
+    // A mark changes one line and moves none.
+    const [a, b] = [empty, toFiles(marked)['people.json']].map((t) => t.split('\n'));
+    expect(b).toHaveLength(a.length);
+    expect(b.filter((line, i) => line !== a[i])).toHaveLength(2);
   });
   it('refuses a mark of the wrong shape, and damaged text', () => {
     const file = (text: string) => () => fromFiles({ ...toFiles(p), 'people.json': text });
@@ -98,9 +105,9 @@ describe('people.json', () => {
     beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-people-')); });
     afterEach(() => rmSync(dir, { recursive: true, force: true }));
     const git = (...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...a], { cwd: dir, encoding: 'utf8', stdio: 'pipe', env: { PATH: process.env.PATH, HOME: dir, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
-    const write = (q: Project) => Object.entries(toFiles(q)).forEach(([n, t]) => writeFileSync(join(dir, n), t));
+    const write = (q: Project) => writeFolder(dir, toFiles(q));
     const last = p.signals[p.signals.length - 1].id;
-    it.each([[false, ['people.json']], [true, []]])('two that edit different records load with both names (merge=union: %s)', (union, stopped) => {
+    it.each([false, true])('two that edit different records merge without a stop and load with both names (merge=union: %s)', (union) => {
       const base = markChanges(p, describeSignal(p, S2, 'start'), 'Start', NOW);
       git('init', '-q', '-b', 'main');
       if (union) writeFileSync(join(dir, '.gitattributes'), 'people.json merge=union\n');
@@ -109,9 +116,8 @@ describe('people.json', () => {
       git('checkout', '-q', 'main'); write(markChanges(base, describeSignal(base, last, 'B words'), 'Bob', NOW)); git('commit', '-qam', 'b');
       try { git('merge', '-q', 'a'); } catch { /* conflicts */ }
       const open = git('diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean);
-      // Without the attribute Git may stop, but never at the records themselves.
-      expect(stopped).toEqual(expect.arrayContaining(open));
-      const files = Object.fromEntries(Object.keys(toFiles(base)).map((n) => [n, readFileSync(join(dir, n), 'utf8')]));
+      expect(open).toEqual([]);
+      const files = Object.fromEntries(Object.entries(readFolder(dir)).filter(([n]) => !n.startsWith('.')));
       const merged = named(fromFiles(files));
       expect([S1, S2, last].map((id) => says(merged, 'signals', id).slice(0, 19))).toEqual(['Last saved by Ann, ', 'Last saved by Start', 'Last saved by Bob, ']);
     });

@@ -66,6 +66,7 @@ interface Draft {
 const NO_FOLDER = 'No data folder is set, so there is nowhere to save. Run "ICD Workbench: Choose Data Folder" and pick an empty folder: it then offers to save this project there. Your edits are still here.';
 const NO_NAME = 'Every change is stored with the name of who made it, and no name was given. Save again to be asked again, or fill in the setting "ICD Workbench: User Name". Your edits are still here.';
 const VERSIONS_KEPT = 8;
+const NOT_CONVERTED = 'Nothing was written, because this save would have brought the folder to a newer format. Your edits are still here. Save again when the others on the project are ready for it.';
 const NOTHING = emptyProject();
 const FILES_NAMED = 3;
 
@@ -388,6 +389,9 @@ export class SessionHost {
     const stored = s.versions.get(base) ?? [...s.versions.values()].filter((p) => p !== undefined).pop() ?? emptyProject();
     const ready = prepareSave(stored, project, name, new Date().toISOString());
     if ('refused' in ready) throw new Error(ready.refused);
+    const conversion = await s.repository!.conversion?.();
+    if (conversion && (await this.ui.ask('This save changes how the project is stored.', `${s.label}\n\n${conversion}`, 'Convert and save')) === undefined) throw new Error(NOT_CONVERTED);
+    if (overtaken()) throw new Error('Another place was chosen before anything was written.');
     return { revision: await s.repository!.save(ready.project, base, unknown), project: ready.project };
   }
 

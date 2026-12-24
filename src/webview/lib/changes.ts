@@ -2,7 +2,7 @@ import { designOf } from '../../storage/migrate';
 import { asStored, FORM, named, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from '../../storage/names';
 import { DESIGN_KEYS, referenceProblems } from '../../storage/validate';
 import type { Design, Project, Revision } from '../model/types';
-import { designSum, findRevision, heads, newIdentity, nextRevision, Rewind } from './commits';
+import { designSum, findRevision, heads, newIdentity, nextRevision, rewindTo } from './commits';
 import { applyChanges, changeId, diff, keyOf, valueAt, type Change, type Conflict } from './diff';
 import { boundsProblems } from './encoding';
 import { standingOf, type Standing } from './people';
@@ -216,18 +216,12 @@ export function discardChanges(p: Project, ids: string[]): Project {
 
 /**
  * The committed design, in stored form, as it was at a revision, by ID or by a label only one
- * has. Undefined when a later revision did not record its changes.
+ * has: with what it was made on, and without what was committed beside it on another Git
+ * branch. Undefined when a later revision did not record its changes.
  */
 export function designAt(p: Project, ref: string): Design | undefined {
   const at = findRevision(p.history, ref);
-  const { committed, oldNames } = stored(p);
-  const d = new Rewind(committed, oldNames);
-  for (const [i, h] of p.history.entries()) {
-    if (i === at) return d.design;
-    if (!h.changes) return undefined;
-    d.undo(h);
-  }
-  return undefined;
+  return at < 0 ? undefined : rewindTo({ ...stored(p), history: p.history }, at)?.design;
 }
 
 /** Everything a device or bus was ever called, by its ID. */

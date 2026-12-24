@@ -3,7 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checked } from '../src/storage/checked';
-import { FILES, fromFiles } from '../src/storage/jsonFiles';
+import { fromFiles } from '../src/storage/jsonFiles';
+import { layoutOf, type FilePlace } from '../src/storage/layout';
 import { named } from '../src/storage/names';
 import { PostgresRepository, NotSetUpError, setUpTables, tablesReady, type Connection } from '../src/storage/postgresRepository';
 import { toParts, toRows, type Content } from '../src/storage/postgresRows';
@@ -16,7 +17,7 @@ import { servers, type Server } from './postgresServer';
 const dir = join(__dirname, 'fixtures/format1/worked');
 const files = Object.fromEntries(readdirSync(dir).map((n) => [n, readFileSync(join(dir, n), 'utf8')]));
 /** The files as one object, untouched. */
-const raw = (): Content => Object.assign({}, ...Object.entries(FILES).filter(([n]) => files[n]).map(([n, keys]) => {
+const raw = (): Content => Object.assign({}, ...(layoutOf(1).places as FilePlace[]).filter((x) => files[x.file]).map(({ file: n, keys }) => {
   const value = JSON.parse(files[n]) as Content;
   if (keys.length === 1) return { [keys[0]]: value };
   const { formatVersion: _v, ...rest } = value;

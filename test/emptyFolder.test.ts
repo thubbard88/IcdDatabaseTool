@@ -1,11 +1,12 @@
 // @vitest-environment node
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { FILES, fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
+import { readFolder, writeFolder } from './folder';
 import { checked } from '../src/storage/checked';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import type { FolderLocation } from '../src/storage/location';
@@ -36,11 +37,10 @@ describe('a folder without data', () => {
     expect(readdirSync(folder)).toEqual([]);
     await h.receive({ type: 'save', session: opened.session, version: 1, base: opened.revision, project: addBus(emptyProject(), 'CAN-1', 'CAN') });
     expect(posts.at(-1)!.type).toBe('saved');
-    expect(readdirSync(folder).sort()).toEqual(Object.keys(FILES).sort());
-    const texts = Object.fromEntries(Object.keys(FILES).map((n) => [n, readFileSync(join(folder, n), 'utf8')]));
+    const texts = readFolder(folder);
+    expect(Object.keys(texts).sort()).toEqual(Object.keys(toFiles(emptyProject())).sort());
     expect(Object.values(texts).join('\n')).not.toMatch(/ICD-SIG-0611|FCC-A|r118/);
-    const changes = JSON.parse(texts['changes.json']);
-    expect([changes.history, changes.baselines, changes.committed.buses]).toEqual([[], [], []]);
+    expect([JSON.parse(texts['history/earlier.json']).commits, JSON.parse(texts['project.json']).releases, JSON.parse(texts['committed/buses.json'])]).toEqual([[], [], []]);
     expect(named(fromFiles(texts)).buses.map((b) => b.name)).toEqual(['CAN-1']);
   });
 
@@ -50,7 +50,7 @@ describe('a folder without data', () => {
     await host().start({ kind: 'folder', path: folder });
     expect(posts.map((m) => m.type)).toEqual(['error']);
     expect(posts[0]).toMatchObject({ message: expect.stringMatching(/was not loaded, and has not been changed\. .*is missing/) });
-    for (const [n, t] of Object.entries(files)) writeFileSync(join(folder, n), t);
+    writeFolder(folder, files);
     writeFileSync(join(folder, 'devices.json'), '{ broken');
     posts = [];
     await host().start({ kind: 'folder', path: folder });

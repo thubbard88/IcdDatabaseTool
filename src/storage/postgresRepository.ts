@@ -1,5 +1,5 @@
 import type { Project } from '../model/types';
-import { checkFormat, FORMAT } from './jsonFiles';
+import { checkFormat } from './jsonFiles';
 import { fromRows, partChanges, plain, revisionOf, rowChanges, toParts, toRows, unknownIn, unstorable, type Content, type Part, type Row, type Rows } from './postgresRows';
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT } from './postgresTables';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from './repository';
@@ -37,6 +37,12 @@ export interface PostgresOptions {
 export class NotSetUpError extends Error {}
 /** The database does not let this account in. Trying again by itself could lock the account. */
 export class RefusedError extends UnreachableError {}
+
+/**
+ * Form of the records in a project, numbered as for the folder. A database has a row for each commit and release
+ * already, so the split into files of form 3 changes nothing here, and versions that know form 2 go on working.
+ */
+const FORMAT = 2;
 
 const sqlState = (e: unknown) => (e as { code?: unknown }).code;
 const TABLE_NAMES = Object.values(TABLES).map((t) => t.table);

@@ -92,9 +92,9 @@ it('two commits with one label are listed, opened and compared apart', async () 
   expect(screen.getAllByText('A words').length).toBeGreaterThan(0);
   expect(screen.queryByText('B words')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: name(a) }));
-  // The two newest are chosen to begin with: from A's version to B's.
+  // The two newest are chosen to begin with: from A's version to B's. Neither was made on the other, so B's is without A's words.
   fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
-  expect(screen.getByRole('columnheader', { name: name(b) })).toBeTruthy();
+  expect(screen.getAllByRole('columnheader', { name: name(b) })).toHaveLength(2);
   expect(screen.getAllByText('B words').length).toBeGreaterThan(0);
-  expect(screen.queryByText('A words')).toBeNull();
+  expect(screen.getAllByText('A words').length).toBeGreaterThan(0);
 });

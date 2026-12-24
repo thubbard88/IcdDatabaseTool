@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { JsonRepository } from '../storage/jsonRepository';
+import { watchPattern } from '../storage/layout';
 import { checked } from '../storage/checked';
 import { labelOf, sameLocation, type DatabaseLocation, type Location } from '../storage/location';
 import type { Encryption } from '../storage/postgresDriver';
@@ -66,7 +67,8 @@ const questions: Questions = {
 };
 
 function watchFolder(folder: string, onEvent: () => void): vscode.Disposable {
-  const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(folder), '*.json'));
+  // The folders by their own names too: one that is removed whole does not report each file in it.
+  const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(folder), watchPattern()));
   watcher.onDidChange(onEvent);
   watcher.onDidCreate(onEvent);
   watcher.onDidDelete(onEvent);

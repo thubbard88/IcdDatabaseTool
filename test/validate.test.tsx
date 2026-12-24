@@ -1,6 +1,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { format2 } from './folder';
 import { named } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
 import { runChecks } from '../src/webview/lib/checks';
@@ -23,7 +24,9 @@ describe('shape', () => {
   });
 
   it('opens an older project that has no sampling methods or committed copy, with nothing pending', () => {
-    const old = altered('changes.json', ({ committed: _c, ...v }) => ({ ...v, changes: [{ id: 'x' }], compare: [] }));
+    const before = format2(sampleProject());
+    const { committed: _c, ...v } = JSON.parse(before['changes.json']);
+    const old = { ...before, 'changes.json': JSON.stringify({ ...v, changes: [{ id: 'x' }], compare: [] }) };
     const p = named(fromFiles(old));
     expect(p.samplingMethods).toBeUndefined();
     expect(p.committed.signals).toEqual(p.signals);

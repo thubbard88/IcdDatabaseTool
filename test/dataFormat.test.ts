@@ -11,6 +11,7 @@ import { JsonRepository } from '../src/storage/jsonRepository';
 import { referenceProblems } from '../src/storage/validate';
 import { pendingItems } from '../src/webview/lib/changes';
 import { sampleProject } from '../src/webview/model/sample';
+import { writeFolder } from './folder';
 
 /** docs/data-format.md is what people write scripts against, so it has to name every stored field, and no other. */
 
@@ -87,7 +88,7 @@ describe('the data format reference', () => {
       const { [key]: _gone, ...rest } = whole;
       try { named(fromFiles({ ...files, [file]: JSON.stringify(rest) })); return true; } catch { return false; }
     };
-    expect(documented(file)).toEqual(Object.fromEntries([...(file === 'project.json' ? ['formatVersion'] : []), ...keys].map((k) => [k, !opensWithout(k)])));
+    expect(documented(file)).toEqual(Object.fromEntries([...(file === 'project.json' ? ['formatVersion', 'releases'] : []), ...keys].map((k) => [k, !opensWithout(k)])));
   });
 
   it.each(Object.keys(FILES))('gives an example of %s that opens', (file) => {
@@ -99,7 +100,7 @@ describe('the data format reference', () => {
   it('gives a script that adds a signal the workbench loads', async () => {
     const folder = mkdtempSync(join(tmpdir(), 'icd-doc-'));
     try {
-      for (const [name, text] of Object.entries(toFiles(sampleProject()))) writeFileSync(join(folder, name), text);
+      writeFolder(folder, toFiles(sampleProject()));
       const before = (await new JsonRepository(folder).load())!.project;
       const script = join(folder, 'add-signal.mjs');
       writeFileSync(script, /```js\n([\s\S]*?)```/.exec(doc)![1]);

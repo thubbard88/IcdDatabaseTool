@@ -201,7 +201,7 @@ const contentOf = (value: unknown): string => checksum(value).slice(0, 12);
 /** Brings a project to the stored form, whatever mixture it is in. The same object when it is in that form already. */
 export function convertOld(p: Project): Project {
   const fresh = !p.oldNames;
-  const newer = fresh ? fileWithIds(p) ?? (fileWithIds(p.committed) && 'changes.json') : undefined;
+  const newer = fresh ? fileWithIds(p) ?? (fileWithIds(p.committed) && 'The committed design') : undefined;
   if (newer) refuse(`${newer} refers to devices and buses by ID, but project.json is from before that and has no "oldNames", which says what everything was called. This comes from combining a folder from before devices had permanent IDs with one from after. Take project.json and devices.json from the newer of the two, then open the folder again.`);
   if (fresh && [p, p.committed].some((d) => d.devices.some(isStoredDevice))) {
     refuse('Some devices have a permanent ID, but project.json has no "oldNames", which says what everything was called before. This comes from combining a folder from before devices had permanent IDs with one from after. Take project.json from the newer of the two, then open the folder again.');

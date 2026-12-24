@@ -2,7 +2,7 @@ import { designOf } from '../../storage/migrate';
 import { FORM, stored as inStoredForm } from '../../storage/names';
 import { fromOldForm, toOldForm, type OldForm } from '../../storage/oldNames';
 import type { Design, Project, Revision } from '../model/types';
-import { conflictId, diff, merge, revertChanges, same, valueAt, type Conflict } from './diff';
+import { applyChanges, conflictId, diff, merge, revertChanges, same, valueAt, type Change, type Conflict } from './diff';
 import { withFreeIds } from './newIds';
 import { checksum } from './sha256';
 
@@ -70,8 +70,41 @@ export function heads(history: Revision[]): string[] {
   return out;
 }
 
-/** The first value a record says it left behind that the design does not hold. */
-const mismatch = (d: Design, r: Revision) => r.changes?.find((c) => !same(valueAt(d, c.path), c.after));
+const placesOf = (history: Revision[]) => new Map(history.map((r, i) => [identityOf(r), i]).reverse() as [string, number][]);
+
+/** Positions of the commits that one was made on, and those were made on, and so on. */
+function madeOn(history: Revision[], index: number, places: Map<string, number>): Set<number> {
+  const out = new Set<number>();
+  const open = [index];
+  while (open.length) {
+    const i = open.pop()!;
+    const { parents } = history[i];
+    // One that does not say was made on everything below it.
+    const next = parents ? parents.flatMap((p) => places.get(p) ?? []) : history.slice(i + 1).map((_, k) => i + 1 + k);
+    for (const k of next) if (k > i && !out.has(k)) { out.add(k); if (parents) open.push(k); }
+  }
+  return out;
+}
+
+/** For each commit, whether all the others were made before or after it, and none beside it on another Git branch. */
+function inOneLine(history: Revision[]): boolean[] {
+  const places = placesOf(history);
+  /** Made on by something above, and not reached yet. */
+  const open = new Set<number>();
+  let below = false;
+  let beside = -1;
+  const reached = history.map((r, i) => {
+    if (i && !below && !open.has(i)) beside = i;
+    const only = [...open].every((k) => k === i);
+    open.delete(i);
+    if (r.parents) r.parents.forEach((p) => { const k = places.get(p); if (k !== undefined && k > i) open.add(k); });
+    else below = true;
+    return only;
+  });
+  return reached.map((only, i) => only && i > beside);
+}
+
+const overlap = (a: string[], b: string[]) => a.slice(0, b.length).every((x, i) => x === b[i]);
 
 /**
  * The committed design on its way back through the history. A commit from
@@ -90,14 +123,39 @@ export class Rewind {
   }
   /** In the form that the record is in. */
   sum(r: Revision): string { return designSum(this.form(r)); }
-  mismatch(r: Revision) { return mismatch(this.form(r), r); }
-  undo(r: Revision): void {
-    const d = revertChanges(this.form(r), r.changes ?? []);
+  /** The first value a record says it left behind that the design does not hold. */
+  mismatch(r: Revision, but: (c: Change) => boolean = () => false) { return r.changes?.find((c) => !this.has(r, c) && !but(c)); }
+  /** Whether the design holds what a change of this record left. */
+  has(r: Revision, c: Change): boolean { return same(valueAt(this.form(r), c.path), c.after); }
+  undo(r: Revision): void { this.put(revertChanges(this.form(r), r.changes ?? [])); }
+  redo(r: Revision): void { this.put(applyChanges(this.form(r), r.changes ?? [])); }
+  private put(d: Design) {
     if (this.old) this.old = { ...this.old, design: d };
     else this.now = d;
   }
   /** The design at this point, in stored form. */
   get design(): Design { return this.old ? fromOldForm(this.old, this.names) : this.now; }
+}
+
+/**
+ * The committed design taken back to what one commit left. After two Git
+ * branches were merged that is without the commits beside it: they are undone
+ * together with those that are mixed in with them, and the latter are done
+ * again. So it does not matter which value was kept where both changed one.
+ * Undefined when a record that is in the way did not record its changes.
+ */
+export function rewindTo(p: Pick<Project, 'history' | 'committed' | 'oldNames'>, index: number): Rewind | undefined {
+  const { history } = p;
+  const before = madeOn(history, index, placesOf(history));
+  let last = index - 1;
+  for (let i = index + 1; i < history.length; i++) if (!before.has(i)) last = i;
+  const d = new Rewind(p.committed, p.oldNames);
+  for (let i = 0; i <= last; i++) {
+    if (!history[i].changes) return undefined;
+    d.undo(history[i]);
+  }
+  for (let i = last; i >= index; i--) if (i === index || before.has(i)) d.redo(history[i]);
+  return d;
 }
 
 /** A checksum of the whole design takes time, so only the newest records are checked by it. */
@@ -127,18 +185,41 @@ export function historyProblems(p: Project): HistoryProblem[] {
   for (const r of history) if (r.parents?.some((x) => !ids.has(x))) say('parent', r, `${name(r)} was made on a commit that is no longer in the history.`);
 
   const d = new Rewind(committed, oldNames);
+  const line = inOneLine(history);
+  const places = placesOf(history);
+  const found = new Map<number, Set<number>>();
+  const below = (i: number) => {
+    const known = found.get(i) ?? madeOn(history, i, places);
+    found.set(i, known);
+    return known;
+  };
+  /** Commits on other Git branches that changed the same value, or a part of it. */
+  const rivals = (i: number, c: Change) =>
+    history.flatMap((x, k) => (k === i || line[k] || below(i).has(k) || below(k).has(i) ? [] : (x.changes ?? []).filter((y) => overlap(c.path, y.path)).map((y) => ({ k, x, y }))));
   let sums = SUMS_CHECKED;
   for (const [i, r] of history.entries()) {
     if (!r.changes) break;
-    // Only a record made on everything below it can say what the whole design was.
-    if (sums > 0 && r.design && heads(history.slice(i)).length === 1) {
+    if (sums > 0 && r.design && line[i]) {
       sums -= 1;
       if (d.sum(r) !== r.design) {
         say('design', r, `The committed design is not what ${name(r)} left. A change came in without a commit record, or its record was lost.`);
         sums = 0;
       }
+    } else if (sums > 0 && r.design) {
+      sums -= 1;
+      const then = rewindTo({ history, committed, oldNames }, i);
+      if (then && then.sum(r) !== r.design) say('version', r, `The design that ${name(r)} left cannot be worked out any more. A change came in without a commit record, or its record was lost.`);
     }
-    const wrong = d.mismatch(r);
+    const wrong = d.mismatch(r, (c) => {
+      if (line[i]) return false;
+      const others = rivals(i, c);
+      if (!others.length) return false;
+      // Whoever merged the branches chose. That is looked at once, with the first of the commits, while nothing of it is undone.
+      if (others.every(({ k }) => k > i) && !others.some(({ x, y }) => d.has(x, y))) {
+        say('settled', r, `${name(r)} and ${name(others[0].x)} both changed ${c.path.join(' › ')} on two Git branches, and the committed design holds neither value. It has no commit record.`);
+      }
+      return true;
+    });
     if (wrong) {
       say('value', r, `${name(r)} does not agree with the committed design at ${wrong.path.join(' › ')}. Versions before it cannot be relied on.`);
       break;

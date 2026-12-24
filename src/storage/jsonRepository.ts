@@ -2,15 +2,20 @@ import { createHash, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { Project } from '../model/types';
-import { checkFileFormat, checkFormat, extrasOf, FILES, FORMAT, fromFiles, ontoStored, sameFiles, toFiles, type Extras, type FileSet } from './jsonFiles';
+import { checkFileFormat, checkFormat, conversionOf, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, readFiles, sameFiles, toFiles, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
+import { allPlaces, isFolder, LAYOUT, PROJECT_FILE, type Layout } from './layout';
+import { PEOPLE_FILE, readPeople } from './peopleFile';
+import { plainText } from './recordFiles';
 import { ConflictError, EMPTY, type ProjectRepository, type Stored } from './repository';
 
 /**
- * Keeps the project as JSON files in a folder.
+ * Keeps the project as JSON files in a folder. Which files, layout.ts says: some
+ * have a fixed name, and some folders hold one file for each record, so what is
+ * there is found by looking. Names are paths from the data folder with "/".
  *
  * A save touches several files, so it is published through a journal: the old
  * and new text of every file that changes is written to `.icd-journal.json`
- * first, then each file is replaced, then the journal is removed. If the
+ * first, then each file is replaced or removed, then the journal is removed. If the
  * program stops half way, whoever opens the folder next finishes the job. A
  * lock file keeps two programs from publishing at the same time.
  *
@@ -28,7 +33,8 @@ interface Journal {
   /** Stored form of the texts in `after`. Absent before it was recorded. */
   format?: number;
   direction: 'forward' | 'back';
-  files: Record<string, { before: string | null; after: string }>;
+  /** null: there is no such file. */
+  files: Record<string, { before: string | null; after: string | null }>;
 }
 
 export interface RepositoryOptions {
@@ -38,6 +44,8 @@ export interface RepositoryOptions {
   replace?: (file: string, text: string) => Promise<void>;
   lockWaitMs?: number;
   settleMs?: number;
+  /** Another form of the folder than the one of today. For tests. */
+  layout?: Layout;
 }
 
 const code = (e: unknown) => (e as NodeJS.ErrnoException).code;
@@ -63,11 +71,39 @@ export async function replaceFile(file: string, text: string): Promise<void> {
   }
 }
 
+/**
+ * Identifies what is stored. Line ends do not count, as Git changes them on
+ * its own, and neither do the places in people.json that hold no mark.
+ */
 export function revisionOf(files: FileSet | undefined): string {
   if (!files) return EMPTY;
   const hash = createHash('sha256');
-  for (const name of Object.keys(FILES)) hash.update(`${name}\0${files[name] === undefined ? '-' : files[name].length + ':' + files[name]}\0`);
+  for (const name of Object.keys(files).sort()) {
+    const marks = name === PEOPLE_FILE ? readPeople(files[name]) : undefined;
+    if (marks && !Object.keys(marks).length) continue;
+    const text = marks ? JSON.stringify(marks) : plainText(files[name]);
+    hash.update(`${name}\0${text.length}:${text}\0`);
+  }
   return hash.digest('hex').slice(0, 24);
+}
+
+/** Files read or written side by side. More does not make it faster, and a program may only have so many open. */
+const AT_ONCE = 24;
+
+/** Runs over all, some side by side. After a failure nothing new is started, and what was under way is waited for. */
+async function each<T>(items: T[], work: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  let failed: { e: unknown } | undefined;
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, items.length) }, async () => {
+    while (next < items.length && !failed) {
+      try {
+        await work(items[next++]);
+      } catch (e) {
+        failed ??= { e };
+      }
+    }
+  }));
+  if (failed) throw failed.e;
 }
 
 export class JsonRepository implements ProjectRepository {
@@ -77,30 +113,64 @@ export class JsonRepository implements ProjectRepository {
   private extras: Extras = {};
   private queue: Promise<unknown> = Promise.resolve();
   private readonly replace: (file: string, text: string) => Promise<void>;
+  private readonly layout: Layout;
 
   constructor(private readonly folder: string, private readonly options: RepositoryOptions = {}) {
     this.replace = options.replace ?? replaceFile;
+    this.layout = options.layout ?? LAYOUT;
   }
 
-  private at = (name: string) => path.join(this.folder, name);
+  private at = (name: string) => path.join(this.folder, ...name.split('/'));
 
   /** Text of a file, or undefined only when it does not exist. */
   private async text(name: string): Promise<string | undefined> {
     try {
       return await fs.readFile(this.at(name), 'utf8');
     } catch (e) {
-      if (code(e) === 'ENOENT') return undefined;
+      if (code(e) === 'ENOENT' || code(e) === 'ENOTDIR') return undefined;
       throw new Error(`${name} could not be read: ${(e as Error).message}`);
     }
   }
 
-  private async read(): Promise<FileSet | undefined> {
-    const files: FileSet = {};
-    for (const name of Object.keys(FILES)) {
-      const text = await this.text(name);
-      if (text !== undefined) files[name] = text;
+  /** Names of the workbench's own files that are there, and of others beside them that look like data. */
+  private async names(): Promise<{ own: string[]; strays: string[] }> {
+    const places = allPlaces(this.layout);
+    const own = new Set(places.flatMap((p) => (isFolder(p) ? [] : [p.file])));
+    const strays: string[] = [];
+    for (const folder of new Set(places.flatMap((p) => (isFolder(p) ? [p.folder] : [])))) {
+      let held: string[];
+      try {
+        held = await fs.readdir(this.at(folder));
+      } catch (e) {
+        if (code(e) === 'ENOENT' || code(e) === 'ENOTDIR') continue;
+        throw new Error(`${folder} could not be read: ${(e as Error).message}`);
+      }
+      for (const name of held.map((n) => `${folder}/${n}`)) {
+        if (isOwn(name, this.layout)) own.add(name);
+        else if (name.endsWith('.json') && !name.includes('/.')) strays.push(name);
+      }
     }
-    return Object.keys(files).length ? files : undefined;
+    return { own: [...own], strays: strays.sort() };
+  }
+
+  private async read(): Promise<{ files: FileSet | undefined; strays: string[] }> {
+    const { own, strays } = await this.names();
+    const texts = new Map<string, string>();
+    await each(own, async (name) => {
+      const text = await this.text(name);
+      if (text !== undefined) texts.set(name, text);
+    });
+    // In one order, whatever came first.
+    const files = Object.fromEntries([...texts].sort(([a], [b]) => (a < b ? -1 : 1)));
+    return { files: texts.size ? files : undefined, strays };
+  }
+
+  /** The project in the files, with everything to tell the user in one text. */
+  private open(files: FileSet, strays: string[], warning?: string): Pick<ReadFiles, 'project'> & { warning?: string } {
+    const { project, warnings } = readFiles(files, this.layout);
+    const other = strays.length ? [`${strays.slice(0, 3).join(', ')}${strays.length > 3 ? ` and ${strays.length - 3} more` : ''} ${strays.length === 1 ? 'does' : 'do'} not have a name the workbench gives, so ${strays.length === 1 ? 'it was' : 'they were'} not read. Such a file is often a copy made by a program that keeps folders in step.`] : [];
+    const said = [...(warning ? [warning] : []), ...warnings, ...other];
+    return { project, ...(said.length ? { warning: said.join(' ') } : {}) };
   }
 
   /**
@@ -109,8 +179,9 @@ export class JsonRepository implements ProjectRepository {
    * is then unknown.
    */
   private async checkWritable(): Promise<void> {
-    const text = await this.text('project.json');
-    if (text !== undefined) checkFileFormat('project.json', text);
+    const newest = this.layout.format;
+    const text = await this.text(PROJECT_FILE);
+    if (text !== undefined) checkFileFormat(PROJECT_FILE, text, newest);
     const journal = await this.text(JOURNAL);
     if (journal === undefined) return;
     let held: Partial<Journal> | null;
@@ -119,9 +190,9 @@ export class JsonRepository implements ProjectRepository {
     } catch {
       return; // Not a record of anything; `recover` sets it aside.
     }
-    if (held?.format !== undefined) checkFormat(held.format, `${JOURNAL} at format`);
-    const project = held?.files?.['project.json'];
-    for (const version of [project?.before, project?.after]) if (typeof version === 'string') checkFileFormat('project.json', version);
+    if (held?.format !== undefined) checkFormat(held.format, `${JOURNAL} at format`, newest);
+    const project = held?.files?.[PROJECT_FILE];
+    for (const version of [project?.before, project?.after]) if (typeof version === 'string') checkFileFormat(PROJECT_FILE, version, newest);
   }
 
   private async withLock<T>(work: () => Promise<T>): Promise<T> {
@@ -167,65 +238,95 @@ export class JsonRepository implements ProjectRepository {
       return `An earlier save was interrupted and ${why}. The files were left as they are; what that save held is in ${name}.`;
     };
     let journal: Journal;
+    const isText = (v: unknown) => v === null || typeof v === 'string';
     try {
       journal = JSON.parse(text) as Journal;
-      if (!Object.entries(journal.files).every(([name, f]) => name in FILES && typeof f.after === 'string')) throw new Error();
+      if (!Object.entries(journal.files).every(([name, f]) => isOwn(name, this.layout) && isText(f.before) && isText(f.after))) throw new Error();
     } catch {
       return setAside('its record cannot be read');
     }
-    const entries = Object.entries(journal.files);
-    for (const [name, f] of entries) {
+    const names = Object.keys(journal.files);
+    let other: string | undefined;
+    await each(names, async (name) => {
       const now = (await this.text(name)) ?? null;
+      const { before, after } = journal.files[name];
       // Neither the old text nor the new: a checkout or an editor has been here since, and is not to be undone.
-      if (now !== f.before && now !== f.after) return setAside(`${name} has been changed since`);
-    }
-    for (const [name, f] of entries) await this.put(name, journal.direction === 'back' ? f.before : f.after);
+      if (now !== before && now !== after) other ??= name;
+    });
+    if (other) return setAside(`${other} has been changed since`);
+    await this.putAll(journal, journal.direction);
     await fs.rm(this.at(JOURNAL), { force: true });
     return undefined;
   }
 
   private async put(name: string, text: string | null): Promise<void> {
+    if ((await this.text(name)) === (text ?? undefined)) return;
     if (text === null) await fs.rm(this.at(name), { force: true });
-    else if ((await this.text(name)) !== text) await this.replace(this.at(name), text);
+    else await this.replace(this.at(name), text);
+  }
+
+  /** Brings the files to one side of a journal. New ones first, so that nothing is gone before what takes its place is there. */
+  private async putAll({ files }: Journal, direction: Journal['direction'], on: (name: string) => void = () => {}): Promise<void> {
+    const texts = Object.entries(files).map(([name, f]) => [name, direction === 'back' ? f.before : f.after] as const);
+    const folders = (of: typeof texts) => new Set(of.flatMap(([name]) => (name.includes('/') ? [name.slice(0, name.lastIndexOf('/'))] : [])));
+    const [put, gone] = [texts.filter(([, text]) => text !== null), texts.filter(([, text]) => text === null)];
+    const one = async ([name, text]: (typeof texts)[number]) => {
+      try {
+        await this.put(name, text);
+      } catch (e) {
+        on(name);
+        throw e;
+      }
+    };
+    for (const folder of folders(put)) await fs.mkdir(this.at(folder), { recursive: true });
+    await each(put, one);
+    await each(gone, one);
+    // Only when nothing else is in it.
+    for (const folder of folders(gone)) for (let at = folder; at; at = at.slice(0, Math.max(0, at.lastIndexOf('/')))) await fs.rmdir(this.at(at)).catch(() => {});
   }
 
   /** The files as one consistent set, not a mixture seen during someone else's save. */
-  private async settled(): Promise<{ files: FileSet | undefined; warning?: string }> {
+  private async settled(): Promise<{ files: FileSet | undefined; strays: string[]; warning?: string }> {
     let warning: string | undefined;
     for (let i = 0; i < 20; i++) {
       if ((await this.text(JOURNAL)) !== undefined) {
         await this.checkWritable();
         warning = await this.withLock(() => this.recover());
       }
-      const files = await this.read();
-      const again = await this.read();
-      if (revisionOf(files) === revisionOf(again) && (await this.text(JOURNAL)) === undefined) return { files, warning };
+      const { files, strays } = await this.read();
+      const { files: again } = await this.read();
+      if (sameFiles(files ?? {}, again ?? {}) && (await this.text(JOURNAL)) === undefined) return { files, strays, warning };
       await sleep(25);
     }
     throw new Error('The files keep changing. Try again when the other program has finished.');
   }
 
   async load(): Promise<Stored | undefined> {
-    const { files, warning } = await this.settled();
+    const { files, strays, warning } = await this.settled();
     const revision = revisionOf(files);
     // First, as it says best what is wrong with files that cannot be read.
-    const project = files && fromFiles(files);
-    const extras = files && extrasOf(files);
+    const got = files && this.open(files, strays, warning);
+    const extras = files && extrasOf(files, this.layout);
     this.known = revision;
-    if (!project || !extras) return undefined;
+    if (!got || !extras) return undefined;
     this.extras = extras;
     const unknown = Object.assign({}, ...Object.values(extras)) as Record<string, unknown>;
-    return { project, revision, ...(warning ? { warning } : {}), ...(Object.keys(unknown).length ? { unknown } : {}) };
+    return { ...got, revision, ...(Object.keys(unknown).length ? { unknown } : {}) };
   }
 
   /** Hidden files are left out: they say nothing about what the folder is for. */
   async others(): Promise<string[]> {
     try {
-      return (await fs.readdir(this.folder)).filter((name) => !name.startsWith('.') && !(name in FILES)).sort();
+      return (await fs.readdir(this.folder)).filter((name) => !name.startsWith('.') && !isOwn(name, this.layout)).sort();
     } catch (e) {
       if (code(e) === 'ENOENT') return [];
       throw new Error(`The folder could not be read: ${(e as Error).message}`);
     }
+  }
+
+  async conversion(): Promise<string | undefined> {
+    const text = await this.text(PROJECT_FILE);
+    return text === undefined ? undefined : conversionOf(text, this.layout);
   }
 
   /** Saves run one after another, in the order they were asked for. */
@@ -236,17 +337,17 @@ export class JsonRepository implements ProjectRepository {
   }
 
   private async publish(project: Project, base: string, unknown?: Record<string, unknown>): Promise<string> {
-    const own = toFiles(project);
+    const own = toFiles(project, this.layout);
     await this.checkWritable();
     await fs.mkdir(this.folder, { recursive: true });
     return this.withLock(async () => {
       await this.recover();
-      const disk = await this.read();
+      const { files: disk } = await this.read();
       const current = revisionOf(disk);
       let target: FileSet;
       try {
         // Which file a value not known here belongs in is not known either. project.json holds what belongs to the whole project.
-        target = ontoStored(own, disk, unknown ? { 'project.json': unknown } : this.extras);
+        target = ontoStored(own, disk, unknown ? { [PROJECT_FILE]: unknown } : this.extras, this.layout);
       } catch (e) {
         throw new Error(`Nothing was written, because the stored files cannot be read. ${(e as Error).message}`);
       }
@@ -255,23 +356,25 @@ export class JsonRepository implements ProjectRepository {
         if (!disk) throw new ConflictError(undefined);
         let project: Project;
         try {
-          project = fromFiles(disk);
+          project = fromFiles(disk, this.layout);
         } catch (e) {
           throw new Error(`Nothing was written, because the stored files have changed and cannot be read. ${(e as Error).message}`);
         }
         throw new ConflictError({ project, revision: current });
       }
-      const changed = Object.keys(target).filter((name) => disk?.[name] !== target[name]);
-      const journal: Journal = { format: FORMAT, direction: 'forward', files: Object.fromEntries(changed.map((name) => [name, { before: disk?.[name] ?? null, after: target[name] }])) };
+      const lost = disk && fixedProblem(disk, target, this.layout);
+      if (lost) throw new Error(lost);
+      const changed = [...new Set([...Object.keys(target), ...Object.keys(disk ?? {})])].filter((name) => disk?.[name] !== target[name]);
+      const journal: Journal = { format: this.layout.format, direction: 'forward', files: Object.fromEntries(changed.map((name) => [name, { before: disk?.[name] ?? null, after: target[name] ?? null }])) };
       await replaceFile(this.at(JOURNAL), JSON.stringify(journal));
-      let writing = '';
+      let writing = 'The folder';
       try {
-        for (writing of changed) await this.put(writing, target[writing]);
+        await this.putAll(journal, 'forward', (name) => { writing = name; });
       } catch (e) {
         const why = `${writing} could not be written: ${(e as Error).message}.`;
         try {
           await replaceFile(this.at(JOURNAL), JSON.stringify({ ...journal, direction: 'back' }));
-          for (const name of changed) await this.put(name, journal.files[name].before);
+          await this.putAll(journal, 'back');
           await fs.rm(this.at(JOURNAL), { force: true });
         } catch {
           throw new Error(`${why} The files already written could not be put back yet; that is finished the next time the folder is opened.`);
@@ -279,7 +382,7 @@ export class JsonRepository implements ProjectRepository {
         throw new Error(`${why} The stored files are as they were.`);
       }
       await fs.rm(this.at(JOURNAL), { force: true });
-      this.extras = extrasOf(target);
+      this.extras = extrasOf(target, this.layout);
       return (this.known = revisionOf(target));
     });
   }
@@ -290,15 +393,15 @@ export class JsonRepository implements ProjectRepository {
     const check = async () => {
       try {
         await this.queue;
-        const { files, warning } = await this.settled();
+        const { files, strays, warning } = await this.settled();
         const revision = revisionOf(files);
         if (stopped) return;
         if (revision === this.known) return onFine?.(true);
         if (!files) throw new Error('The data files are gone from the folder. What is on screen has been kept.');
-        const project = fromFiles(files);
+        const got = this.open(files, strays, warning);
         this.known = revision;
-        this.extras = extrasOf(files);
-        onChange({ project, revision, ...(warning ? { warning } : {}) });
+        this.extras = extrasOf(files, this.layout);
+        onChange({ ...got, revision });
       } catch (e) {
         if (!stopped) onError(e as Error);
       }

@@ -11,7 +11,7 @@ describe('JSON file storage', () => {
   });
 
   it('stores every project key in exactly one file', () => {
-    const stored = Object.values(FILES).flat().sort();
+    const stored = [...Object.values(FILES).flat(), 'history', 'baselines', 'committed'].sort();
     // These are optional: the sample has none.
     expect(stored.filter((k) => !['samplingMethods', 'deviceTypes', 'busTypes', 'dispositions', 'lastChanged', 'missingApprovals'].includes(k))).toEqual(Object.keys(sampleProject()).sort());
     expect(new Set(stored).size).toBe(stored.length);
@@ -30,7 +30,7 @@ describe('JSON file storage', () => {
     const after: Project = { ...before, roles: { ...before.roles, 'ICD-MSG-0170': { EICAS: 'P', DCU: 'S' } } };
     const a = toFiles(before);
     const b = toFiles(after);
-    const changed = Object.keys(FILES).filter((name) => a[name] !== b[name]);
+    const changed = Object.keys({ ...a, ...b }).filter((name) => a[name] !== b[name]);
     expect(changed).toEqual(['routing.json']);
   });
 
