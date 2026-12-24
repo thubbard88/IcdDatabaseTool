@@ -10,18 +10,25 @@ import { readOnLoss, readTime } from '../src/webview/lib/simulation/words';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { exampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
-import { kinds, words } from './codec/fixture';
+import { design, kinds, words } from './codec/fixture';
 import { faults } from './simulationSchema';
 
 const SOURCE: Source = { kind: 'working copy', checksum: '0'.repeat(64) };
-/** The three ADCs and four FCCs, with what a receiver does without a value and how bits are numbered. */
+/** The three ADCs and four FCCs, with a change. */
 function example(change: (p: Project) => void = () => {}): Project {
   const p = redundantExample();
-  for (const s of p.signals) Object.assign(s, { staleAfter: '100 ms', valueOnLoss: s.type === 'bool' ? 'false' : 'the last valid value' });
-  for (const r of p.realizations) for (const x of r.frames) if (x.layout) x.layout.bitNumbering = 'lsb0';
   change(p);
   return p;
 }
+/** The same, where nobody has said what a receiver does without a value. */
+const unsaid = () => example((p) => { for (const s of p.signals) { delete s.staleAfter; delete s.valueOnLoss; } });
+/** Frames that only CAN FD can carry, with values across bytes, far from the start and in both byte orders. */
+const long = () => design({ name: 'CANFD-T', protocol: 'CAN FD', settings: [['Identifier length', '29-bit']] }, [
+  { name: 'Little', address: '0x18FF0001', bytes: 64, order: 'little', numbering: 'lsb0', fields: [
+    { name: 'first', start: 0, len: 64, code: { value: 'i64', raw: 'i64' } }, { name: 'across', start: 250, len: 37, code: { value: 'u64', raw: 'u64' } }, { name: 'last', start: 501, len: 11, code: { value: 'double', raw: 'i16', scale: 0.125 } },
+  ] },
+  { name: 'Big', address: '0x18FF0002', bytes: 12, order: 'big', numbering: 'msb0', fields: [{ name: 'real', start: 32, len: 32, code: { value: 'float', raw: 'float' } }, { name: 'late', start: 83, len: 13, code: { value: 'float', raw: 'u16', scale: 0.0625 } }] },
+]);
 const system = (p: Project) => simulationFile(p, SOURCE);
 const idOf = (f: SimulationFile, name: string) => [...f.lrus, ...f.buses, ...f.signals].find((x) => x.name === name)!.id;
 const subscription = (f: SimulationFile, lru: string, source: string) => f.subscriptions.find((s) => s.lru === idOf(f, lru) && s.source === idOf(f, source))!;
@@ -55,7 +62,7 @@ describe('the file for simulation', () => {
   const f = system(p);
 
   it('follows its schema, leads nowhere wrong, and names every null it has', () => {
-    const files = [f, system(redundantExample()), system(exampleProject()), ...[p, exampleProject()].flatMap((x) => x.devices.map((d) => simulationFile(x, SOURCE, d.id)))];
+    const files = [f, system(unsaid()), system(exampleProject()), ...[p, exampleProject()].flatMap((x) => x.devices.map((d) => simulationFile(x, SOURCE, d.id)))];
     for (const x of files) {
       expect(faults(JSON.parse(simulationText(x)))).toEqual([]);
       expect(loose(x)).toEqual([]);
@@ -87,7 +94,7 @@ describe('the file for simulation', () => {
     expect([named(bare, 'sampling-rate'), named(bare, 'sampling-method')]).toEqual([[idOf(bare, 'FCC-1')], [idOf(bare, 'FCC-1')]]);
   });
   it('names what the ICD does not say, and passes words on without guessing', () => {
-    const none = system(redundantExample());
+    const none = system(unsaid());
     expect(named(none, 'stale-after')).toEqual(none.signals.map((s) => s.id));
     expect(none.signals.every((s) => s.stale.afterMs === null && s.loss.use === null)).toBe(true);
     const words = system(example((x) => { Object.assign(x.signals[0], { staleAfter: '3 frames', valueOnLoss: 'the other ADC' }); }));
@@ -202,9 +209,10 @@ describe('the example harness', () => {
     expect(sent.every((x) => x.bytes?.length === 8)).toBe(true);
     expect(assumptions.some((x) => x.startsWith('Values arrive as they were sent'))).toBe(false);
     const protocols = new Set<string>();
+    const sizes = new Set<number>();
     let n = 0;
     const options = { outOfRange: 'refuse', label: 'sent' } as const;
-    for (const q of [p, kinds(), words(), words('Even')]) for (const frames of system(q).transmissions.map((t) => t.frames)) for (const x of frames.filter((y) => y.encoding)) {
+    for (const q of [p, kinds(), long(), words(), words('Even')]) for (const frames of system(q).transmissions.map((t) => t.frames)) for (const x of frames.filter((y) => y.encoding)) {
       const wire = q.buses.flatMap((b) => wireFrames(q, b.name).frames).find((w) => w.frameId === x.id)!;
       const plain = (values: Record<string, unknown>) => Object.fromEntries(wire.fields.map((w) => [w.name, (values[`${w.name}_valid`] === false ? null : typeof values[w.name] === 'bigint' && Number.isSafeInteger(Number(values[w.name])) ? Number(values[w.name]) : values[w.name]) as Value]));
       for (const v of vectorsOf(wire, options)) {
@@ -215,17 +223,27 @@ describe('the example harness', () => {
         } else if (v.decode && v.decode.status !== 'LABEL') expect(() => decode(x.encoding!, Uint8Array.from(v.data!)), v.name).toThrow();
       }
       protocols.add(x.encoding!.protocol);
+      sizes.add(x.encoding!.bytes);
     }
     const half = { ...frame.encoding!, fields: frame.encoding!.fields.filter((x) => x.signalId === cas) };
     const [{ name, scale, offset }] = half.fields;
     expect([...encode(half, undefined, { [name]: offset + 2.5 * scale })]).toEqual([...encode(half, undefined, { [name]: offset + 3 * scale })]);
     expect(n).toBeGreaterThan(50);
-    expect([...protocols].sort()).toEqual(['ARINC 429', 'CAN']);
+    expect([...protocols].sort()).toEqual(['ARINC 429', 'CAN', 'CAN FD']);
+    expect([...sizes].sort((a, b) => a - b)).toEqual([4, 8, 12, 64]);
   });
   it('sends a value that is not valid, and uses the value on loss for it', () => {
     const g = system(example((x) => { for (const r of x.realizations) for (const y of r.frames[0].layout!.fields) if (y.signalId === cas && y.code && !Array.isArray(y.code)) y.code.invalid = [65535]; }));
     const r = run(g, { values: (e, s) => (s.type === 'bool' ? true : s.id === cas && e.tMs >= 500 ? null : 100) });
     expect([at(r, fromL, 490), at(r, fromL, 510)]).toMatchObject([{ state: 'ok', value: 100 }, { state: 'invalid', value: 100 }]);
+  });
+  it('shows with the example as it is that one source is stale when ADC-L is lost', () => {
+    const g = system(redundantExample());
+    expect(['stale-after', 'value-on-loss', 'value-on-loss-words', 'encoding'].flatMap((code) => named(g, code))).toEqual([]);
+    const adc = idOf(g, 'ADC-L');
+    const r = run(g, { ...apart(g), drop: (e) => e.source === adc && e.tMs >= 300 });
+    expect([at(r, fromL, 370), at(r, fromL, 500)]).toMatchObject([{ state: 'ok', value: 100 }, { state: 'stale', value: 100 }]);
+    expect(readsOf(r, fromC).filter((x) => x.tMs > 10 && x.state !== 'ok')).toEqual([]);
   });
   it('loses the frames that are dropped, from one source only', () => {
     const adc = idOf(f, 'ADC-C');
@@ -269,7 +287,7 @@ describe('the example harness', () => {
   it('changes neither the file nor the ICD, and says what it assumes', () => {
     expect(JSON.stringify(p)).toBe(before);
     expect(simulationText(system(p))).toBe(simulationText(f));
-    const open = run(system(redundantExample()));
+    const open = run(system(unsaid()));
     expect(open.assumptions.some((x) => x.startsWith('Never becomes stale') && x.includes('[Baro Altitude]'))).toBe(true);
     expect(open.assumptions.some((x) => x.startsWith('Frames do not wait'))).toBe(true);
     expect([...new Set(open.reads.map((x) => x.state))].sort()).toEqual(['none', 'unjudged']);
