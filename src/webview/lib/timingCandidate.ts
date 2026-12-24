@@ -4,7 +4,8 @@ import { busLoad, type BusLoad, limitText } from './busLoad';
 import { isPositive } from './inputFaults';
 import { NO_SPECIFIED_DELAY, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
 import { frameName, frameSignals, setFrame } from './frames';
-import { busByName, carrierBuses, deviceById, list, messageById, publishersOf, receiversOn, routingIssues, signalById } from './routing';
+import { receiversOf } from './connections';
+import { busByName, carrierBuses, deviceById, list, messageById, publishersOf, roleOf, routingIssues, signalById } from './routing';
 import { methodChoice, methodLabel, setDeviceSampling } from './sampling';
 import { marginText, outcomeText, timingPaths, type TimingPath } from './timing';
 import { TERMS, type DelayPart } from './delayModel';
@@ -58,7 +59,7 @@ export function sideOf(p: Project, ref: PathRef, paths: TimingPath[] = timingPat
   const needed = signal.onChange ? undefined : signal.rateHz;
   const slow = needed !== undefined && frame.rateHz < needed;
   const pubs = publishersOf(p, message);
-  const reached = receiversOn(p, message, bus.name).includes(ref.receiver);
+  const reached = receiversOf(p, realization).includes(ref.receiver);
   const trouble = routingIssues(p).filter((i) => i.messageId === message.id && i.level === 'Error' && (i.about === '' || i.about === ref.receiver || pubs.includes(i.about)));
   return {
     paths, result: paths.flatMap((x) => x.results).find((r) => refKey(refOf(r)) === refKey(ref)),
@@ -234,7 +235,7 @@ export function previewOf(p: Project, ref: PathRef, c: Candidate): Preview | und
   const [oldDevice, device] = [p, next].map((x) => deviceById(x, ref.receiver));
   const frameChanged = was.frame.rateHz !== now.frame.rateHz;
   const receiverChanged = oldDevice !== device;
-  const receives = receiverChanged ? next.messages.filter((m) => next.roles[m.id]?.[ref.receiver] === 'S') : [];
+  const receives = receiverChanged ? next.messages.filter((m) => roleOf(next, m.id, ref.receiver) === 'S') : [];
   const names = (ids: string[]) => ids.map((id) => signalById(next, id)?.name ?? id);
   return {
     basis: p, next, changes, affected, blocking, cautions,

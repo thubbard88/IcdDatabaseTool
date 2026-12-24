@@ -6,7 +6,8 @@ import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Conn
 import { portLabel, rateText, type Endpoint } from '../../lib/ports';
 import type { Inspected } from '../../lib/routeTarget';
 import { Go, currentRoute } from '../../lib/router';
-import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, receiversOn, roleOf, subscribersOf } from '../../lib/routing';
+import { receiversOf } from '../../lib/connections';
+import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, roleOf, subscribersOf } from '../../lib/routing';
 import { analogOf, pathsOf, untimedOf } from '../../lib/shared';
 import { delayText, marginText } from '../../lib/timing';
 import { useProject } from '../../model/store';
@@ -81,7 +82,7 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
       <KeyValue rows={[['Publisher', pubs.length ? list(pubs) : 'None chosen'], ...(at.device && pubs.includes(at.device) ? [['Sent on', list(carrierBuses(project, m.id, at.device)) || 'No bus'] as [string, string]] : [])]} />
       <Part title="Realizations">
         {real.length ? <Lines items={real.map((r) => {
-          const to = receiversOn(project, m, r.bus);
+          const to = receiversOf(project, r);
           return (
             <span aria-current={r.id === at.realization ? 'true' : undefined} style={r.id === at.realization ? { fontWeight: 600 } : undefined}>
               <Go to="messages" param={m.id} target={{ realization: r.id }}>{r.id}</Go> on {r.bus}, {to.length ? `received by ${list(to)}` : 'received by nobody'}{r.id === at.realization ? ' (the one linked to)' : ''}

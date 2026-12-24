@@ -1,11 +1,12 @@
 import type { AnalogChannel, Bus, Discrete, Frame, Message, Project, Realization, Signal } from '../model/types';
 import { analogPaths, type AnalogDelay, type AnalogPath } from './analogDelay';
+import { connectionsOf } from './connections';
 import type { Outcome, ReceiverDelay } from './endToEndDelay';
 import { frameSignals } from './frames';
 import { invalidInput, limitFaults } from './inputFaults';
 import { joins } from './ports';
 import { carriesChannels, withBusTypes } from './protocols';
-import { busByName, carrierBuses, deviceById, plural, publishersOf, subscribersOf } from './routing';
+import { busByName, deviceById, plural } from './routing';
 import { timingPaths, untimed, type TimingPath } from './timing';
 
 /**
@@ -116,8 +117,7 @@ function signalDeliveries(p: Project, { paths, untimed: skipped, analog }: Delay
         return { realization, bus, frame, holds: signalIds, unclear: ambiguous };
       });
     });
-    const publishers = publishersOf(p, message);
-    const reached = subscribersOf(p, message).map((receiver) => ({ receiver, buses: carrierBuses(p, message.id, receiver) }));
+    const reached = connectionsOf(p, message.id).routes.map(({ sources, receiver, paths }) => ({ sources, receiver, by: new Set(paths.map((x) => x.realization)) }));
     for (const id of new Set(message.signalIds)) {
       const signal = signalOf.get(id);
       if (!signal) continue;
@@ -125,14 +125,14 @@ function signalDeliveries(p: Project, { paths, untimed: skipped, analog }: Delay
       placed.push({ message, signal, carriers: holding });
       if (!holding.length) unsent.push({ message, signal });
       const [bad] = signal.endToEndMs === undefined ? [] : limitFaults(signal);
-      for (const { receiver, buses } of reached) {
-        const common = { kind: 'signal' as const, message, signal, publishers, receiver };
-        const here = holding.filter((c) => buses.includes(c.bus.name));
+      for (const { sources, receiver, by } of reached) {
+        const common = { kind: 'signal' as const, message, signal, publishers: sources, receiver };
+        const here = holding.filter((c) => by.has(c.realization));
         const ends = here.filter((c) => !c.channel || c.channel.receivers.some((r) => r.device === receiver));
         if (!ends.length) {
-          const unclear = !here.length && carriers.some((c) => c.unclear && buses.includes(c.bus.name));
+          const unclear = !here.length && carriers.some((c) => c.unclear && by.has(c.realization));
           // A channel that has no input at the subscriber does not reach it.
-          signals.push({ ...common, routes: [], state: unclear ? 'incomplete' : here.length || !buses.length ? 'disconnected' : 'not carried', reasons: unclear ? ['No frame is known to carry it'] : [] });
+          signals.push({ ...common, routes: [], state: unclear ? 'incomplete' : here.length || !by.size ? 'disconnected' : 'not carried', reasons: unclear ? ['No frame is known to carry it'] : [] });
           continue;
         }
         const routes = ends.map(({ realization, bus, frame, channel }): DeliveryRoute => {

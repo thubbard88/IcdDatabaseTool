@@ -4,7 +4,8 @@ import { encodingOf, entryOf, rangeText, rateText, unlistedValues } from '../../
 import { itemName, itemSignals, timingChoice, type FrameItem } from '../../lib/frameSelection';
 import { position } from '../../lib/layout';
 import { Go, navigate } from '../../lib/router';
-import { busByName, list, messageById, plural, publishersOf, receiversOn, signalById, subscribersOf } from '../../lib/routing';
+import { receiversOf } from '../../lib/connections';
+import { busByName, list, messageById, plural, publishersOf, signalById, subscribersOf } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Frame, Layout, Realization, Signal } from '../../model/types';
 import { KeyValue } from '../ui';
@@ -130,7 +131,7 @@ function Reach({ realization: r }: { realization: Realization }) {
   const { project: p } = useProject();
   const m = messageById(p, r.messageId);
   if (!m || r.example) return null;
-  const reached = receiversOn(p, m, r.bus);
+  const reached = receiversOf(p, r);
   const lost = subscribersOf(p, m).filter((d) => !reached.includes(d));
   return (
     <div>

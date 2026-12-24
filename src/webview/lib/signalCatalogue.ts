@@ -2,6 +2,7 @@ import type { AnalogChannel, Bus, CodeField, Frame, Layout, LayoutField, Message
 import { channelsOf } from './analogPolicy';
 import type { AnalogPath } from './analogDelay';
 import { grouped, hasWords, number, text, wordsOf, type Group as Rows } from './catalogue';
+import { receiversOf } from './connections';
 import { coverage } from './coverage';
 import { assess } from './encoding';
 import { completeCount, endToEnd, isComplete, type Stage } from './endToEnd';
@@ -162,7 +163,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
         sentHz: frame?.rateHz,
         rateOk: frame && signal.rateHz !== undefined && !signal.onChange ? frame.rateHz >= signal.rateHz : undefined,
         publishers,
-        receivers: realization.example ? [] : receiversOn(p, message, bus.name).map((d) => endpoint(p, d, bus.name, signalId)),
+        receivers: realization.example ? [] : receiversOf(p, realization).map((d) => endpoint(p, d, bus.name, signalId)),
         timing,
       });
     }

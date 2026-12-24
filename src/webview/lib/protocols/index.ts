@@ -51,6 +51,8 @@ function entriesOf(types: BusType[] | undefined): Own {
 /** The types of the project being worked on. */
 let own: Own = NONE;
 export function setBusTypes(types: BusType[] | undefined): void { own = entriesOf(types); }
+/** Stands for the types in use now. The same object for the same types, so that a result that rests on them can be kept by it. */
+export const busTypesInUse = (): object => own;
 /** Does some work with the bus types of one version of a design. */
 export function withBusTypes<T>(types: BusType[] | undefined, work: () => T): T {
   const was = own;

@@ -9,7 +9,8 @@ import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState, type Verdict } from './guided/steps';
 import { isPositive } from './inputFaults';
 import { readNumber } from './newSignal';
-import { busByName, list, messageById, plural, receiversOn, signalById } from './routing';
+import { receiversOf } from './connections';
+import { busByName, list, messageById, plural, signalById } from './routing';
 import type { InputChange } from './timingCandidate';
 import type { PathRef } from './timingSelection';
 
@@ -67,7 +68,7 @@ export function placesOf(p: Project, signalId: string): { places: RatePlace[]; u
       const { signalIds, ambiguous } = frameSignals(p, realization, frame);
       const at = `${message.name} on ${bus.name}, ${frameName(bus, frame) || frameAddress(bus, frame) || frame.id}`;
       if (ambiguous && message.signalIds.includes(signalId)) unclear.push(at);
-      if (signalIds.includes(signalId)) places.push({ realization, frame, message, bus, at, others: signalIds.flatMap((id) => (id === signalId ? [] : signalById(p, id) ?? [])), receivers: receiversOn(p, message, bus.name) });
+      if (signalIds.includes(signalId)) places.push({ realization, frame, message, bus, at, others: signalIds.flatMap((id) => (id === signalId ? [] : signalById(p, id) ?? [])), receivers: receiversOf(p, realization) });
     }
   }
   return { places, unclear };

@@ -12,7 +12,7 @@ import { faultSentence, invalidInput, isPositive, limitFaults } from './inputFau
 import { budgetOf, missingInputs, type BudgetInput } from './latencyBudget';
 import { readNumber } from './newSignal';
 import { addressWords, delayRule, valueOf, withBusTypes } from './protocols';
-import { busByName, list, messageById, plural, publishersOf, realizationsOn, signalById } from './routing';
+import { busByName, list, messageById, plural, publishersOf, realizationsOn, roleOf, signalById } from './routing';
 import { DEFAULT_METHOD, methodChoice, methodLabel, samplingMethods, setDeviceSampling } from './sampling';
 import { deliveriesOf } from './shared';
 import { timingPaths } from './timing';
@@ -394,7 +394,7 @@ function reviewed(p: Project, d: FixDraft): FixReview {
   }
   const reader = !!d.ref && (!!d.receiverHz.trim() || !!d.method);
   const { frame, bus, message } = d.ref ? partsOf(p, d.ref) : {};
-  const sharing = reader ? [...new Set(p.messages.filter((m) => p.roles[m.id]?.[d.ref!.receiver] === 'S').flatMap((m) => m.signalIds))].map((id) => signalById(p, id)?.name ?? id) : [];
+  const sharing = reader ? [...new Set(p.messages.filter((m) => roleOf(p, m.id, d.ref!.receiver) === 'S').flatMap((m) => m.signalIds))].map((id) => signalById(p, id)?.name ?? id) : [];
   return {
     ...effectOf(p, candidate, (f: Finding) => STEP_OF[f.rule]), candidate, next, impact, before, after, words, sharing,
     remaining: still.filter((x) => x.before?.late).map((x) => `${x.label}: ${standing(x.after)}`),
