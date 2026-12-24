@@ -102,6 +102,7 @@ signals.push({
   resolution: '0.25',
   rateHz: 5,
   latencyMs: 200,
+  endToEndMs: 400,
 });
 
 writeFileSync(file + '.tmp', JSON.stringify(signals, null, 2) + '\n');
@@ -295,7 +296,7 @@ A list of signals. A signal is what a value means, whatever carries it.
 
 ```json
 [
-  { "id": "ICD-SIG-0612", "name": "[Baro Altitude]", "type": "float", "unit": "ft", "range": "−2000 to 60000", "resolution": "1", "min": -2000, "max": 60000, "rateHz": 50, "latencyMs": 20, "bandwidthHz": 5, "maxRate": 200 },
+  { "id": "ICD-SIG-0612", "name": "[Baro Altitude]", "type": "float", "unit": "ft", "range": "−2000 to 60000", "resolution": "1", "min": -2000, "max": 60000, "rateHz": 50, "latencyMs": 20, "endToEndMs": 40, "bandwidthHz": 5, "maxRate": 200 },
   { "id": "ICD-SIG-0616", "name": "[Source Select]", "type": "enum", "range": "ADC1, ADC2, STBY", "onChange": true, "latencyMs": 100,
     "enumValues": [
       { "value": 0, "name": "ADC1", "meaning": "Data comes from air data computer 1" },
@@ -319,7 +320,8 @@ A list of signals. A signal is what a value means, whatever carries it.
 | `max` | number | no | Upper end of the range |
 | `rateHz` | number | no | Slowest update rate that is acceptable. Above zero |
 | `onChange` | true or false | no | Sent when it changes, not at a rate |
-| `latencyMs` | number | no | Longest acceptable time from publisher to use by a receiver. Above zero |
+| `latencyMs` | number | no | Specified delay, above zero: longest time, in ms, from a new value existing in the publisher until its message is in the output buffer. It includes the wait for the next transmission, so a frame has to be sent at least this often. The bus and the receiver come on top of it. Up to version 0.0.19 this was read as the limit from publisher to use by a receiver |
+| `endToEndMs` | number | no | End-to-end limit, above zero: longest acceptable time, in ms, from a new value at the publisher to its use by a receiver. The delay worked out is held against it. Without it the delay is shown with no verdict |
 | `accuracy` | number | no | Largest error allowed at a receiver, plus or minus, in the unit of the signal. Compared with the error budget of an analog channel |
 | `bandwidthHz` | number | no | Highest frequency in the signal that matters. Used to check for aliasing, and for the error that sampling adds where the receiver draws a line through the samples. Zero or more |
 | `maxRate` | number | no | Fastest change: the most the value can change in one second, in the unit of the signal. Above zero. Used for the error that sampling adds. Without it no such error is shown |
@@ -333,7 +335,7 @@ A list of signals. A signal is what a value means, whatever carries it.
 | `retiredBy` | text | no | On a retired signal: ID of the signal that replaced it |
 | `replaces` | text | no | On a replacement: ID of the signal it replaced |
 
-Once a signal is in a baseline, its type, unit, range, resolution, rate, latency, bandwidth and fastest change should not change. A `maxRate` that was never given can still be added. Make a new signal with `replaces`, and set `retiredBy` on the old one, which stays in the file.
+Once a signal is in a baseline, its type, unit, range, resolution, rate, specified delay, end-to-end limit, bandwidth and fastest change should not change. Make a new signal with `replaces`, and set `retiredBy` on the old one, which stays in the file. Two exceptions: `endToEndMs` and `maxRate` are newer than the rest, so each can be added to such a signal as long as neither the committed design nor a baseline has a value for it.
 
 ### Enum value
 
@@ -358,7 +360,7 @@ A requirement kept in another database.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `subsystems` | list of [subsystems](#subsystem) | yes | Folders that messages are sorted into |
+| `subsystems` | list of [subsystems](#subsystem) | yes | Folders that messages are sorted into. A device can name one too |
 | `messages` | list of [messages](#message) | yes | Groups of signals |
 
 ```json
@@ -381,13 +383,13 @@ A requirement kept in another database.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `id` | text, not empty | yes | What `subsystemId` of a message refers to |
+| `id` | text, not empty | yes | What `subsystemId` of a message or a device refers to |
 | `name` | text | yes | Name on screen |
 | `collapsed` | true or false | no | Starts closed in the lists |
 
 ### Message
 
-A named group of signals. It has no rate or latency of its own: those belong to its signals and to the frames that carry it.
+A named group of signals. It has no rate or delay of its own: those belong to its signals and to the frames that carry it.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -428,6 +430,7 @@ A list of devices. A device is one unit (LRU) that sends or receives.
 | `code` | text | no | What IDs of requirements call it: `FCC-A`. Set once and never changed, also when the name is. Unique among devices |
 | `kept` | object | no | Values that an older folder had under `uid`, `name` or `code`, and that meant something else |
 | `title` | text | yes | What it is: "Flight control, ch. A" |
+| `subsystemId` | text | no | ID of the [subsystem](#subsystem) it belongs to |
 | `typeId` | text | no | ID of the device type it is one of |
 | `ports` | list of [ports](#port) | yes | May be empty |
 | `supplier` | text | no | Who supplies it |
@@ -960,7 +963,7 @@ In this example `committed` is left out, because it is as long as the other file
       "rev": "r119",
       "id": "5f0c2a9d41e7b83c6d1f0e92",
       "format": 2,
-      "message": "Send AirData_Status at 100 Hz, to meet its latency limit",
+      "message": "Send AirData_Status at 100 Hz, to meet its specified delay",
       "author": "A. Engineer",
       "date": "2026-01-15T09:30:00.000Z",
       "request": "CR-204",

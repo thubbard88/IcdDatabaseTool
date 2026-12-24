@@ -6,6 +6,7 @@ import { analogPaths } from '../src/webview/lib/analogDelay';
 import { busBounds, responseTime } from '../src/webview/lib/busBound';
 import { busLoad } from '../src/webview/lib/busLoad';
 import { runChecks } from '../src/webview/lib/checks';
+import { frameRows } from '../src/webview/lib/delivered';
 import { editFrame, draftOf, effectOf } from '../src/webview/lib/frameSettings';
 import { parseBitRate } from '../src/webview/lib/protocols/read';
 import { reportCsv } from '../src/webview/lib/report/reportCsv';
@@ -18,13 +19,14 @@ import { ProjectProvider } from '../src/webview/model/store';
 import type { BusType, Frame, Project, SamplingMethod } from '../src/webview/model/types';
 import { Devices } from '../src/webview/screens/Devices';
 import { Timing } from '../src/webview/screens/Timing';
-import { A, analogProject, editReceiver } from './analogFixture';
+import { A, analogProject, B, editReceiver, editSource } from './analogFixture';
 import { inputFor } from './reportFixture';
 import { CAS, fixture, prioritised, withSignal } from './timingFixture';
 
 /** Issue #110: a number that cannot be right gives no figure and no pass, and is named. */
 
-const PROVEN = 'Every signal with a latency limit is proven to arrive in time';
+const PROVEN = 'Every signal with an end-to-end limit is proven to arrive in time';
+const OFTEN = 'Every frame is sent often enough for the specified delay of its signals';
 const alone = (change: Partial<Frame> = {}): Project => {
   const p = fixture();
   p.realizations.length = 1;
@@ -135,10 +137,46 @@ describe('other inputs with the same hole', () => {
     expectNoPass(p, /Invalid input: the sample rate of RX-1 is/);
     expect(invalid(p)).toMatchObject([{ where: 'devices', targets: [{ param: 'RX-1' }] }]);
   });
-  it.each([NaN, Infinity, -5])('a latency limit of %s', (latencyMs) => {
-    const p = withSignal(alone(), { latencyMs });
-    expectNoPass(p, /Invalid input: the latency limit of/);
+  it('valid numbers pass, so the cases below fail for their number alone', () => {
+    expect(runChecks(withSignal(alone(), { latencyMs: 20, endToEndMs: 40 })).passing).toEqual(expect.arrayContaining([PROVEN, OFTEN]));
+  });
+  it.each([NaN, Infinity, 0, -5])('a specified delay of %s', (latencyMs) => {
+    const p = withSignal(alone(), { latencyMs, endToEndMs: 40 });
+    expectNoPass(p, /Invalid input: the specified delay of/);
+    expect(runChecks(p).passing).not.toContain(OFTEN);
+    expect(runChecks(p).findings.filter((f) => f.rule === 'specified-delay')).toEqual([]);
     expect(invalid(p)).toMatchObject([{ where: 'signals', targets: [{ param: CAS }] }]);
+    const s = p.signals.find((x) => x.id === CAS)!;
+    expect(frameRows(s, p.realizations[0].frames[0]).find((r) => r.key === 'rate')).toMatchObject({ verdict: 'unknown' });
+  });
+  it.each([NaN, Infinity, 0, -5])('an end-to-end limit of %s', (endToEndMs) => {
+    const p = withSignal(alone(), { latencyMs: 20, endToEndMs });
+    expectNoPass(p, /Invalid input: the end-to-end limit of/);
+    expect(invalid(p)).toMatchObject([{ where: 'signals', targets: [{ param: CAS }] }]);
+    expect(timingPaths(p)).toEqual([]);
+  });
+  it('a frame rate that cannot be right is not often enough for a specified delay', () => {
+    for (const rateHz of [-50, 0, NaN, Infinity]) expect(runChecks(alone({ rateHz })).passing).not.toContain(OFTEN);
+  });
+  it.each<[string, object, RegExp]>([['specified delay', { latencyMs: -5 }, /specified delay of/], ['end-to-end limit', { endToEndMs: -5 }, /end-to-end limit of/]])('an analog channel whose signal has an invalid %s', (_what, change, why) => {
+    const base = analogProject();
+    const path = (p: Project) => analogPaths(p).find((x) => x.channel.id === A)!;
+    const p = { ...base, signals: base.signals.map((s) => (s.id === path(base).signal.id ? { ...s, ...change } : s)) };
+    expect(path(p)).toMatchObject({ status: 'incomplete', late: false, marginMs: undefined, slow: undefined });
+    expect(path(p).results[0].missing.join()).toMatch(why);
+    expect(runChecks(p).passing).not.toContain(PROVEN);
+  });
+  it.each<[string, (p: Project) => Project, RegExp]>([
+    [A, (p) => editSource(p, A, { responseMs: { worst: -1, basis: 'datasheet' } }), /worst response time of/],
+    [B, (p) => editSource(p, B, { updateRateHz: -100 }), /update rate of/],
+  ])('channel %s whose source cannot be held against the specified delay', (id, change, why) => {
+    const before = 'Every analog source is updated often enough for the specified delay of its signal';
+    expect(runChecks(analogProject()).passing).toContain(before);
+    const p = change(analogProject());
+    const path = analogPaths(p).find((x) => x.channel.id === id)!;
+    expect(path).toMatchObject({ status: 'incomplete', marginMs: undefined, slow: undefined });
+    expect(path.results[0].missing.join()).toMatch(why);
+    expect(runChecks(p).passing).not.toContain(before);
   });
   it.each<[SamplingMethod['error'], RegExp]>([[{ order: 1, nominal: -1, worst: 1 }, /nominal error factor/], [{ order: 1, nominal: 1, worst: 0.5 }, /below the nominal/], [{ order: 3 as 1, nominal: 0, worst: 1 }, /error order .* must be 1 or 2/]])('error factors %o give no sampling error, and leave the delay', (error, why) => {
     const p = sampled(method({ nominal: 0, worst: 0 }, error));
@@ -192,6 +230,7 @@ describe('forms', () => {
   });
   it('a stored method is corrected on Timing, and the LRUs that use it keep it', () => {
     show(sampled(method({ nominal: 0, worst: -1 })), <Timing />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Sampling error' }));
     const panel = within(screen.getByRole('heading', { name: 'Sampling methods' }).closest('section')!);
     expect(panel.getByText(/worst delay factor of the sampling method test is −1/)).toBeTruthy();
     fireEvent.click(panel.getByRole('button', { name: 'Change test' }));

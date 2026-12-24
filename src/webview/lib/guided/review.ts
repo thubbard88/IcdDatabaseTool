@@ -1,0 +1,68 @@
+import type { Project } from '../../model/types';
+import { compareDesigns, type ChangedItem } from '../changes';
+import { runChecks, type Finding, type Unassessed } from '../checks';
+import { missingParts } from '../targets';
+
+/** What a draft would do to the findings of the project, for the review at the end of a guided workflow. */
+
+export interface Followup<S extends number> {
+  finding: Finding;
+  /** Step of the draft where it is mended. */
+  step?: S;
+  /** The first record it is about that is in the project now, and so can be opened. */
+  target?: Finding['targets'][number];
+  /** The error the project had already about the same message and LRU, when this only restates it. */
+  was?: Finding;
+}
+
+export interface Effect<S extends number> {
+  items: ChangedItem[];
+  added: Followup<S>[];
+  resolved: Finding[];
+  /** Findings the project had already, that this does not change. */
+  existing: number;
+  unassessed: Unassessed[];
+  /** Set when errors are left that someone has to accept knowingly. */
+  evidence?: string;
+}
+
+/** A route keeps its subject when the reason it does not work changes, for example from not wired to not assigned. */
+export const routeSubject = (f: Finding) => (f.rule.startsWith('routing-') ? f.id.slice(f.rule.length + 1) : undefined);
+
+const gapOf = (u: Unassessed) => u.gap ?? `${u.item}|${u.text}`;
+/**
+ * What is not judged now, but was judged or absent before. One that was open already is not new because its text now lists or counts the
+ * signal being added too, or gives another figure. It is when any other signal joins it.
+ */
+export function newlyOpen(was: Unassessed[], now: Unassessed[], adding: string | undefined): Unassessed[] {
+  const had = new Map<string, Set<string>>();
+  for (const u of was) had.set(gapOf(u), new Set([...(had.get(gapOf(u)) ?? []), ...(u.covers ?? [])]));
+  return now.filter((u) => {
+    const before = had.get(gapOf(u));
+    return !before || u.covers?.some((x) => x !== adding && !before.has(x));
+  });
+}
+
+/** A project without a list, such as LRU types, has an empty one, so that its first record shows as added and by name. */
+const withLists = (base: Project, like: Project): Project =>
+  ({ ...Object.fromEntries(Object.entries(like).filter(([, v]) => Array.isArray(v)).map(([k]) => [k, []])), ...base });
+
+/** `adding` is the name of a signal being added. */
+export function effectOf<S extends number>(base: Project, candidate: Project, stepOf: (f: Finding) => S | undefined, adding?: string): Effect<S> {
+  const [was, now] = [runChecks(base), runChecks(candidate)];
+  const known = new Map(was.findings.map((f) => [f.id, f.evidence]));
+  const left = new Set(now.findings.map((f) => f.id));
+  const added = now.findings.filter((f) => known.get(f.id) !== f.evidence).map((finding): Followup<S> => ({
+    finding, step: stepOf(finding),
+    target: finding.targets.find((t) => (t.param || t.target) && !missingParts(base, t).length),
+    was: routeSubject(finding) ? was.findings.find((f) => f.level === 'Error' && routeSubject(f) === routeSubject(finding)) : undefined,
+  }));
+  const errors = added.filter((x) => x.finding.level === 'Error' && !x.was);
+  return {
+    items: compareDesigns(withLists(base, candidate), candidate), added,
+    resolved: was.findings.filter((f) => !left.has(f.id) && !added.some((x) => x.was === f)),
+    existing: now.findings.length - added.length,
+    unassessed: newlyOpen(was.unassessed, now.unassessed, adding),
+    ...(errors.length ? { evidence: JSON.stringify(errors.map((x) => [x.finding.id, x.finding.evidence])) } : {}),
+  };
+}

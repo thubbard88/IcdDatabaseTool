@@ -18,7 +18,7 @@ import { named } from '../src/storage/names';
 const bus = (name: string, over: Partial<Bus> = {}): Bus => ({ ...sampleProject().buses[0], id: 'id-' + name, name, ...over });
 const device = (id: string, ports: Port[]) => ({ ...sampleProject().devices[0], id, title: id, ports });
 const port = (on: string, role?: Port['role']): Port => ({ ...sampleProject().devices[0].ports[0], name: 'P-' + on, bus: on, role });
-const signal = (id: string, over: Partial<Signal> = {}): Signal => ({ id, name: `[${id}]`, type: 'float', rateHz: 10, latencyMs: 500, ...over }) as Signal;
+const signal = (id: string, over: Partial<Signal> = {}): Signal => ({ id, name: `[${id}]`, type: 'float', rateHz: 10, latencyMs: 500, endToEndMs: 1000, ...over }) as Signal;
 const real = (id: string, on: string, over: Partial<Realization> = {}): Realization => ({ id, messageId: 'M', bus: on, title: '', frames: [{ id: id + '-F1', rateHz: 10, payloadBytes: 8 }], ...over });
 
 /** TX publishes M to RX, with ports and realizations to taste. */
@@ -141,7 +141,7 @@ describe('range and resolution (#5)', () => {
 describe('rates (#6)', () => {
   const at = (rateHz: number, over: (p: Project) => void = () => {}) => { const p = sampleProject(); over(p); p.realizations.find((r) => r.id === 'ICD-PHY-0303')!.frames[0].rateHz = rateHz; return p; };
   const about = (p: Project, level: string) => runChecks(p).findings.filter((f) => f.level === level && /ICD-PHY-0303|AirData_Rates|Rate|Rates/.test(f.item + f.text) && f.where === 'messages');
-  it('catches a slow frame with no latency limit and no layout', () => {
+  it('catches a slow frame with no specified delay and no layout', () => {
     const found = about(at(1), 'Error');
     expect(found).toHaveLength(3);
     expect(found[0].text).toBe('Sent at 1 Hz in ICD-PHY-0303, slower than the 100 Hz it needs.');
@@ -152,7 +152,7 @@ describe('rates (#6)', () => {
     expect(about(at(200), 'Error')).toEqual([]);
     expect(about(at(200), 'Info')[0].text).toMatch(/at 200 Hz, needs 100 Hz/);
   });
-  it('a generous latency limit does not excuse a slow rate', () => {
+  it('a generous specified delay does not excuse a slow rate', () => {
     const p = at(50, (q) => q.signals.forEach((s) => { s.latencyMs = 10_000; }));
     expect(about(p, 'Error')).toHaveLength(3);
   });
@@ -233,10 +233,10 @@ describe('timing bounds (#13)', () => {
     const bare = network([port('A')], [port('A')], [real('R', 'A')]);
     // Not a pass until the receiver's sampling is known (#21).
     expect(timingPaths(bare)[0].status).toBe('incomplete');
-    expect(runChecks(bare).passing).not.toContain('Every signal with a latency limit is proven to arrive in time');
+    expect(runChecks(bare).passing).not.toContain('Every signal with an end-to-end limit is proven to arrive in time');
     const p = setDeviceSampling(bare, 'RX', { rateHz: 100 });
     expect(timingPaths(p)[0]).toMatchObject({ status: 'bounded', late: false });
-    expect(runChecks(p).passing).toContain('Every signal with a latency limit is proven to arrive in time');
+    expect(runChecks(p).passing).toContain('Every signal with an end-to-end limit is proven to arrive in time');
     const full = { ...p, buses: [{ ...p.buses[0], bitRate: 1000 }] };
     expect(timingPaths(full)[0]).toMatchObject({ status: 'overloaded', late: true });
     expect(timingPaths(full)[0].marginMs).toBeUndefined();
@@ -254,7 +254,7 @@ describe('timing bounds (#13)', () => {
     expect(roomy.conflicts).toEqual([]);
     p.buses[0].loadLimitPct = 0.5;
     const tight = whatIfFaster(p, timingPaths(p)[0])!;
-    expect(tight.leftMs).toBeGreaterThan(0);
+    expect([tight.path.slow, tight.path.late]).toEqual([false, false]);
     expect(tight.conflicts[0]).toMatch(/over its 0\.5% load limit/);
   });
 });

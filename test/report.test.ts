@@ -7,6 +7,7 @@ import { textWidth } from '../src/webview/lib/report/pdf';
 import { reportCsv } from '../src/webview/lib/report/reportCsv';
 import { buildReport, marginOf, reportFileName, resultText, type Report, type ReportInput } from '../src/webview/lib/report/reportModel';
 import { reportPdf } from '../src/webview/lib/report/reportPdf';
+import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { checksum } from '../src/webview/lib/sha256';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
@@ -35,7 +36,7 @@ function agrees(r: Report) {
   expect(rows).toHaveLength(t.paths);
   expect(facts['# Paths']).toBe(String(t.paths));
   expect(rows.filter((x) => x.over_limit === 'yes')).toHaveLength(t.over);
-  expect(facts['# Over the limit']).toBe(String(t.over));
+  expect(facts['# Over the end-to-end limit']).toBe(String(t.over));
   for (const [status, n] of [['overloaded', t.overloaded], ['incomplete', t.incomplete], ['estimated', t.estimated], ['bounded', t.bounded]] as const) expect(rows.filter((x) => x.status === status)).toHaveLength(n);
   expect(new Set(rows.map((x) => x.signal_id)).size).toBe(t.signals);
   for (const k of ['paths', 'over', 'overloaded', 'incomplete'] as const) expect(r.receivers.reduce((n, x) => n + x.tally[k], 0)).toBe(t[k]);
@@ -64,31 +65,31 @@ describe('the case in issue #23', () => {
 
   it('gives every figure in its table', () => {
     expect([r.tally.paths, r.comparison!.tally.paths]).toEqual([16, 16]);
-    expect([r.tally.over, r.comparison!.tally.over]).toEqual([10, 7]);
+    expect([r.tally.over, r.comparison!.tally.over]).toEqual([6, 3]);
     expect(r.tally.estimated).toBe(16);
     const pair = (id: string) => [receiver(r, id).minMarginMs!, receiver(r, id).candidate!.minMarginMs!].map(signed);
-    expect(pair('FCC-A')).toEqual(['−11.27', '−1.27']);
-    expect(pair('FCC-B')).toEqual(['−6.27', '+3.73']);
-    expect(pair('EICAS')).toEqual(['−41.44', '−41.44']);
+    expect(pair('FCC-A')).toEqual(['−6.27', '+8.73']);
+    expect(pair('FCC-B')).toEqual(['+13.73', '+13.73']);
+    expect(pair('EICAS')).toEqual(['−21.44', '−21.44']);
     expect(r.comparison!.loads).toEqual([{ bus: 'CAN-A', before: '9.83%', after: '11.18%', ceiling: '50%' }]);
   });
 
   it('shows the arithmetic for airspeed at FCC-A', () => {
     const pdf = agrees(r);
     nothingClipped(pdf);
-    expect(pdf.text).toContain('Current: nominal 10 + 0.27 + 5 + 0 = 15.27 ms. Slowest 20 + 1.27 + 10 + 0 = 31.27 ms.');
-    expect(pdf.text).toContain('Margin for P001 to P003: 20 − 31.27 = −11.27 ms, candidate 20 − 21.27 = −1.27 ms.');
+    expect(pdf.text).toContain('Current: nominal 20 + 0.27 + 12.5 + 0 = 32.77 ms. Slowest 20 + 1.27 + 25 + 0 = 46.27 ms.');
+    expect(pdf.text).toContain('Margin for P001 to P003: 40 − 46.27 = −6.27 ms, candidate 40 − 31.27 = +8.73 ms.');
     expect(pdf.text.replaceAll('\n', ' ')).toContain('4 of 5 frames on CAN-A have no frame ID');
-    expect(pdf.text).toContain('10 of 16 modelled paths are over the latency limit');
+    expect(pdf.text).toContain('6 of 16 modelled paths are over the end-to-end limit');
     const cas = r.rows.find((x) => x.signalId === 'ICD-SIG-0611' && x.receiver === 'FCC-A')!;
-    expect(cas).toMatchObject({ frame: '0x18F', publisher: 'ADC-1', limitMs: 20, limiting: true, realizationId: 'ICD-PHY-0301' });
-    expect(cas.worstMs! - cas.candidate!.worstMs!).toBeCloseTo(10, 9);
+    expect(cas).toMatchObject({ frame: '0x18F', publisher: 'ADC-1', limitMs: 40, limiting: true, realizationId: 'ICD-PHY-0301' });
+    expect(cas.worstMs! - cas.candidate!.worstMs!).toBeCloseTo(15, 9);
   });
 
   it('names every tie, the unchanged limiting paths and the omissions with reasons', () => {
-    expect(receiver(r, 'EICAS').limiting).toHaveLength(4);
-    expect(r.comparison!.unchangedLimiting).toEqual(receiver(r, 'EICAS').limiting);
-    expect(r.comparison!.noLongerLate).toEqual(receiver(r, 'FCC-B').limiting);
+    expect(receiver(r, 'EICAS').limiting).toHaveLength(2);
+    expect(r.comparison!.unchangedLimiting).toEqual([...receiver(r, 'FCC-B').limiting, ...receiver(r, 'EICAS').limiting]);
+    expect(r.comparison!.noLongerLate).toEqual(receiver(r, 'FCC-A').limiting);
     expect(r.comparison!.newlyLate).toEqual([]);
     expect(r.omissions.map((o) => [o.signalId, o.receiver, o.reasons])).toEqual([['ICD-SIG-0615', 'EICAS', ['No frame on A429-TX3 carries it']], ['ICD-SIG-0616', 'EICAS', ['No frame on A429-TX3 carries it']]]);
     expect(r.subscriptions).toMatchObject({ requested: 18, modelled: 16, uncovered: 2 });
@@ -135,9 +136,9 @@ describe('scope and filters', () => {
   it('the filters of the delay list count what they leave out, and keep what could not be modelled', () => {
     const r = build(issueInput({ filter: { search: 'eicas airdata', status: 'late', estimated: false } }));
     const { text } = agrees(r);
-    expect([r.tally.paths, r.excluded, r.omissions.length]).toEqual([4, 14, 2]);
+    expect([r.tally.paths, r.excluded, r.omissions.length]).toEqual([3, 15, 2]);
     expect(r.filters).toBe('search "eicas airdata", late');
-    expect(text.replaceAll('\n', ' ')).toContain('14 paths of 18 are left out, so the finding is about the rest only.');
+    expect(text.replaceAll('\n', ' ')).toContain('15 paths of 18 are left out, so the finding is about the rest only.');
     // The candidate still reaches paths that are not shown.
     expect(r.comparison).toMatchObject({ affected: [], affectedOutside: 12, newlyLateOutside: 0 });
     expect(text.replaceAll('\n', ' ')).toContain('Outside the scope of this report, 12 more paths are affected, and none of them would become late.');
@@ -172,12 +173,12 @@ describe('evidence', () => {
     expect(build(issueInput({ candidate: { ...issueInput().candidate!, values: { frameHz: 50 } } })).notices).toEqual([expect.stringContaining('The candidate was left out')]);
   });
   it('missing receiver settings leave a path incomplete, with no margin', () => {
-    const r = build(inputFor(sampleProject(), { scope: { kind: 'message', id: 'ICD-MSG-0142' } }));
+    const r = build(inputFor(['FCC-A', 'EICAS'].reduce((p, id) => setDeviceSampling(p, id, { rateHz: null }), sampleProject()), { scope: { kind: 'message', id: 'ICD-MSG-0142' } }));
     const { text } = agrees(r);
     expect(r.tally).toMatchObject({ paths: 16, incomplete: 16, within: 0 });
     expect(r.rows.every((x) => x.marginMs === undefined && x.reasons.length > 0)).toBe(true);
     expect(r.receivers.every((x) => x.minMarginMs === undefined)).toBe(true);
-    expect(text).toContain('None finite');
+    expect(text.replaceAll('\n', ' ')).toContain('None finite');
     expect(text.replaceAll('\n', ' ')).toContain('at least 21.27');
     expect(csv(r).rows[0]).toMatchObject({ receiver_wait_slowest_ms: 'not configured', reconstruction_slowest_ms: '0', margin_ms: '', slowest_ms: '' });
   });
@@ -197,13 +198,13 @@ describe('evidence', () => {
   });
   it('an estimate is never a pass, and a proven bound is', () => {
     const fast = { 'RX-1': { method: 'zoh', rateHz: 1000 } };
-    const roomy = (p: Project) => withSignal(p, { latencyMs: 100 });
+    const roomy = (p: Project) => withSignal(p, { endToEndMs: 100 });
     const guess = build(inputFor(roomy(fixture(fast))));
     expect(guess.tone).toBe('open');
     expect(guess.headline).toBe('None of 1 modelled path is over its limit, but every result is only an estimate');
-    expect(resultText(guess.rows[0])).toBe('Within the limit by estimate only');
+    expect(resultText(guess.rows[0])).toBe('Estimated: within the limit by estimate only');
     const proven = build(inputFor(roomy(prioritised(fixture(fast)))));
-    expect([proven.tone, resultText(proven.rows[0])]).toEqual(['good', 'Within the limit, proven']);
+    expect([proven.tone, resultText(proven.rows[0])]).toEqual(['good', 'Verified: within the limit, proven']);
     agrees(proven);
   });
   it('several routes stay apart', () => {
@@ -226,7 +227,7 @@ describe('evidence', () => {
   it('gives each reason for a subscription without a path', () => {
     const p = fixture();
     const reasons = (q: Project) => build(inputFor(q)).omissions.flatMap((o) => o.reasons).join('; ');
-    expect(reasons(withSignal(p, { latencyMs: undefined }))).toBe('No latency limit is set');
+    expect(reasons(withSignal(p, { latencyMs: undefined, endToEndMs: undefined }))).toBe('Neither a specified delay nor an end-to-end limit is set');
     expect(reasons({ ...p, devices: p.devices.map((d) => (d.id === 'RX-1' ? { ...d, ports: [] } : d)) })).toMatch(/^No route\. RX-1 is on no bus that carries this message\. Route status: /);
     expect(reasons({ ...p, realizations: p.realizations.map((r, i) => (i ? r : { ...r, frames: [{ id: 'a', rateHz: 1 }, { id: 'b', rateHz: 1 }] })) })).toContain('does not say which signals it carries');
     expect(reasons({ ...p, realizations: p.realizations.map((r, i) => (i ? r : { ...r, frames: [{ ...r.frames[0], rateHz: 0 }] })) })).toContain('has no valid rate');
@@ -235,10 +236,10 @@ describe('evidence', () => {
   it('compares before rounding and keeps the sign near zero', () => {
     const p = fixture();
     const worst = build(inputFor(p)).rows[0].worstMs!;
-    const at = (latencyMs: number) => build(inputFor(withSignal(p, { latencyMs }))).rows[0];
+    const at = (endToEndMs: number) => build(inputFor(withSignal(p, { endToEndMs }))).rows[0];
     expect([marginOf(at(worst - 0.0004)), at(worst - 0.0004).late]).toEqual(['−0.0004', true]);
     expect([marginOf(at(worst + 0.0004)), at(worst + 0.0004).late]).toEqual(['+0.0004', false]);
-    expect([marginOf(at(worst)), resultText(at(worst))]).toEqual(['0.00', 'Exactly at the limit, estimated']);
+    expect([marginOf(at(worst)), resultText(at(worst))]).toEqual(['0.00', 'Estimated: exactly at the limit, estimated']);
   });
 });
 
@@ -247,7 +248,7 @@ describe('other snapshots and views', () => {
     const p = issueProject();
     const snapshot = structuredClone(designOf(p));
     const later: Project = {
-      ...withSignal(p, { latencyMs: 1 }), baselines: [{ label: '9.0', state: 'Released', revision: 'r118', checksum: checksum(snapshot), snapshot }],
+      ...withSignal(p, { endToEndMs: 1 }), baselines: [{ label: '9.0', state: 'Released', revision: 'r118', checksum: checksum(snapshot), snapshot }],
       samplingMethods: [{ id: 'zoh2', label: 'Later', summary: '', delay: { nominal: 0, worst: 0 }, error: { order: 1, nominal: 0, worst: 0 } }],
     };
     const input = inputFor(later, { source: { kind: 'baseline', label: '9.0' } });
@@ -259,11 +260,6 @@ describe('other snapshots and views', () => {
     expect(buildReport({ ...input, project: { ...later, baselines: [{ ...later.baselines[0], checksum: 'x' }] } })).toMatchObject({ problem: expect.stringContaining('altered') });
     expect(buildReport(inputFor(sampleProject(), { source: { kind: 'baseline', label: '2.3' } }))).toMatchObject({ problem: expect.stringContaining('recorded before') });
   });
-  it('explains that bus-only mode is not what it reports', () => {
-    const r = build(issueInput({ busOnlyShown: true }));
-    expect(r.notices[0]).toContain('bus transfer only');
-    expect(readPdf(reportPdf(r)).text).toContain('Note: The Timing screen was showing bus transfer only.');
-  });
   it('explains every path when asked, and each path only once', () => {
     const every = build(issueInput({ breakdown: 'every' }));
     expect(every.explanations.flatMap((e) => e.rows).sort()).toEqual(every.rows.map((x) => x.key).sort());
@@ -272,7 +268,7 @@ describe('other snapshots and views', () => {
 
 describe('a thousand paths', () => {
   const base = fixture(Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`RX-${i + 1}`, i === 9 ? undefined : { method: 'zoh', rateHz: 50 * (i + 1) }])));
-  const signals = Array.from({ length: 100 }, (_, i) => ({ ...base.signals[0], id: `S-${i}`, name: `[A rather long signal name for measurement channel number ${i} with_a_long_suffix_that_must_wrap]`, latencyMs: 20 + i }));
+  const signals = Array.from({ length: 100 }, (_, i) => ({ ...base.signals[0], id: `S-${i}`, name: `[A rather long signal name for measurement channel number ${i} with_a_long_suffix_that_must_wrap]`, endToEndMs: 20 + i }));
   const p: Project = { ...base, signals, messages: base.messages.map((m, i) => (i ? m : { ...m, signalIds: signals.map((s) => s.id) })) };
 
   it('agree in the model, the CSV and the PDF, with headings on every page and nothing clipped', () => {

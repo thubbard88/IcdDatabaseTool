@@ -36,7 +36,7 @@ describe('requirements of a message with several publishers', () => {
 
   it('name each of them, in the text and in what they are allocated to', () => {
     expect(byId('HLR-0611-010')).toMatchObject({ allocatedTo: 'ADC-1 and DCU', text: 'Each of ADC-1 and DCU shall provide [Calibrated Airspeed] to FCC-A, FCC-B and EICAS in logical message AirData_Status.' });
-    expect(byId('HLR-0611-060').text).toBe('[Calibrated Airspeed] shall be available to each receiving LRU not later than 20 ms after each of ADC-1 and DCU determines its value.');
+    expect(byId('HLR-0611-060').text).toBe('Each of ADC-1 and DCU shall have each new value of [Calibrated Airspeed] ready to transmit not later than 20 ms after it determines that value.');
     expect(byId('LLR-0611-CAN-A-010')).toMatchObject({ allocatedTo: 'ADC-1 and DCU', text: expect.stringMatching(/^Each of ADC-1 and DCU shall transmit /) });
   });
 

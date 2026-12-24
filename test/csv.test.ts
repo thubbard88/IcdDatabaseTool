@@ -43,7 +43,7 @@ describe('names that look like formulas are written as text', () => {
     const col = (name: string) => rows.slice(at + 1).map((r) => r[rows[at].indexOf(name)]);
     const late = { ...built.report, rows: built.report.rows.map((r) => ({ ...r, marginMs: -1.27 })) };
     expect(readCsv(reportCsv(late))[at + 1][rows[at].indexOf('margin_ms')]).toBe('-1.27');
-    for (const name of ['margin_ms', 'nominal_ms', 'slowest_ms', 'limit_ms', 'frame_rate_hz']) expect(col(name).filter((c) => c !== '' && !isNumber(c)), name).toEqual([]);
+    for (const name of ['margin_ms', 'nominal_ms', 'slowest_ms', 'end_to_end_limit_ms', 'frame_rate_hz']) expect(col(name).filter((c) => c !== '' && !isNumber(c)), name).toEqual([]);
     expect(col('margin_ms').some(isNumber)).toBe(true);
   });
 

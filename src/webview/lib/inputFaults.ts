@@ -59,7 +59,11 @@ export const errorFaults = (m: Factors): InputFault[] => [
 ];
 
 export const samplingFaults = (d: Device | undefined) => check('sampling.rateHz', `sample rate of ${d?.id}`, d?.sampling?.rateHz, 'above zero', 'Hz');
-export const limitFaults = (s: Signal) => check('latencyMs', `latency limit of ${s.name}`, s.latencyMs, 'above zero', 'ms');
+/** The specified delay and the end-to-end limit. No frame can be sent often enough for a delay of zero, so that is refused as well. */
+export const limitFaults = (s: Signal) => [
+  ...check('latencyMs', `specified delay of ${s.name}`, s.latencyMs, 'above zero', 'ms'),
+  ...check('endToEndMs', `end-to-end limit of ${s.name}`, s.endToEndMs, 'above zero', 'ms'),
+];
 export const bandwidthFaults = (s: Signal) => check('bandwidthHz', `bandwidth of ${s.name}`, s.bandwidthHz, 'zero or more', 'Hz');
 export const maxRateFaults = (s: Signal) => check('maxRate', `fastest change of ${s.name}`, s.maxRate, 'above zero');
 export const bitRateFaults = (b: Pick<Bus, 'name' | 'bitRate'>) => check('bitRate', `bit rate of ${b.name}`, b.bitRate, 'above zero', 'bit/s');

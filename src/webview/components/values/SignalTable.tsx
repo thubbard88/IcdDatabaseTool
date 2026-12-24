@@ -34,11 +34,11 @@ export function SignalTable({ message, signals, open, onOpen }: { message: Messa
         </div>
       </div>
       <p style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5, marginBottom: 10, maxWidth: 760 }}>
-        The table shows what each signal needs, and under As sent whether every bus meets it. Latency is judged apart. <strong>Edit</strong> opens a signal with what it needs beside what each bus sends, and either can be changed there. A signal is shared by every message that holds it. Once it is committed its specification is fixed, and a change makes a new signal with a new ID.
+        The table shows what each signal needs, and under As sent whether every bus meets it. The end-to-end delay is judged on Timing. <strong>Edit</strong> opens a signal with what it needs beside what each bus sends, and either can be changed there. A signal is shared by every message that holds it. Once it is committed its specification is fixed, and a change makes a new signal with a new ID.
       </p>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>{said}</p>
       <div className="scroll-x">
-        <table className="t" style={{ minWidth: 1040 }}>
+        <table className="t" style={{ minWidth: 1100 }}>
           <thead>
             <tr>
               <th scope="col" style={{ width: '16%' }}>Signal</th>
@@ -48,10 +48,11 @@ export function SignalTable({ message, signals, open, onOpen }: { message: Messa
               <th scope="col" style={{ width: '11%' }}>Functional range</th>
               <th scope="col" style={{ width: '9%' }}>Resolution</th>
               <th scope="col" style={{ width: '6%' }}>Update rate</th>
-              <th scope="col" style={{ width: '15%' }}>As sent</th>
-              <th scope="col" style={{ width: '8%' }}>Max latency</th>
+              <th scope="col" style={{ width: '12%' }}>As sent</th>
+              <th scope="col" style={{ width: '7%' }}>Specified delay</th>
+              <th scope="col" style={{ width: '7%' }}>End-to-end limit</th>
               <th scope="col" style={{ width: '7%' }}>Bandwidth</th>
-              <th scope="col" style={{ width: '8%' }}>Fastest change</th>
+              <th scope="col" style={{ width: '7%' }}>Fastest change</th>
             </tr>
           </thead>
           <tbody>
@@ -72,6 +73,7 @@ export function SignalTable({ message, signals, open, onOpen }: { message: Messa
                   <td>{s.onChange ? 'On change' : s.rateHz !== undefined ? `${s.rateHz} Hz` : ''}</td>
                   <td className={TONE[sum.verdict]}>{sum.text}</td>
                   <td>{s.latencyMs !== undefined ? `${s.latencyMs} ms` : ''}</td>
+                  <td>{s.endToEndMs !== undefined ? `${s.endToEndMs} ms` : ''}</td>
                   <td>{s.bandwidthHz !== undefined ? `${s.bandwidthHz} Hz` : ''}</td>
                   <td>{s.maxRate !== undefined ? `${s.maxRate} ${perSecond(s.unit)}` : ''}</td>
                 </tr>

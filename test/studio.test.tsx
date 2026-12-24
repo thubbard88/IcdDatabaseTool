@@ -6,7 +6,7 @@ import { navigate, parseHash, type Target } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
-import { fixture, REF } from './timingFixture';
+import { fixture, REF, withSignal } from './timingFixture';
 
 /* The workflow of issue #20 through the whole app: finding, comparison, frame, one edit, and back to the list. */
 
@@ -27,6 +27,7 @@ const type = (label: string, value: string) => fireEvent.change(screen.getByLabe
 const compare = (row: string) => [...within(screen.getByRole('region', { name: 'Exact values' })).getByRole('rowheader', { name: row }).closest('tr')!.querySelectorAll('td')].map((c) => c.textContent);
 const inspector = () => within(screen.getByRole('region', { name: 'Field inspector' }));
 const rate = () => now.project.realizations[0].frames[0].rateHz;
+const reads = () => now.project.devices.find((d) => d.id === 'RX-2')!.sampling!.rateHz;
 
 const MSG = 'ICD-MSG-0142';
 const PHY = { realization: 'ICD-PHY-0301', frame: 'ICD-PHY-0301-F1' };
@@ -37,29 +38,46 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('from a late signal to one edit and back', () => {
   it('compares, applies once, comes back to the list resolved, and Undo brings the finding back', () => {
-    open(two(), '#/checks');
+    open(withSignal(two(), { endToEndMs: 28 }), '#/checks');
     press('Errors 1');
     press('AirData on CAN-A');
-    fireEvent.click(screen.getByRole('link', { name: 'Compare rates: [Calibrated Airspeed] to RX-2' }));
+    fireEvent.click(screen.getAllByRole('link', { name: 'Compare rates: [Calibrated Airspeed] to RX-2' })[0]);
     expect(route()).toEqual({ screen: 'timing', param: REF.signal, target: { ...REF, receiver: 'RX-2', finding: 'latency:R-CAS' } });
     expect(active()).toBe('Timing lab');
 
+    // What the publisher takes is stated, so sending more often is no help here. Reading more often is.
     type('Frame rate, Hz', '100');
-    expect(compare('Slowest modelled delay')).toEqual(['31.30 ms', '21.30 ms']);
-    type('Frame rate, Hz', '200');
-    expect(compare('Slowest modelled delay')).toEqual(['31.30 ms', '16.30 ms']);
+    expect(compare('Slowest modelled delay')).toEqual(['31.30 ms', '31.30 ms']);
+    type('Frame rate, Hz', '50');
+    type('RX-2 sample rate, Hz', '200');
+    expect(compare('Slowest modelled delay')).toEqual(['31.30 ms', '26.30 ms']);
     expect(now.dirty).toBe(false);
     press('Preview changes');
     press('Apply');
-    expect([rate(), now.edits, now.dirty]).toEqual([200, 1, true]);
+    expect([reads(), now.edits, now.dirty]).toEqual([200, 1, true]);
     expect(screen.getByRole('region', { name: 'Review' }).textContent).toMatch(/Resolved:/);
 
     press('Back to review');
     expect(screen.getByText(/Resolved: the checks no longer find a problem with AirData on CAN-A/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Errors 0' }).getAttribute('aria-pressed')).toBe('true');
     act(() => now.undo());
-    expect([rate(), now.edits, now.dirty]).toEqual([50, 0, false]);
+    expect([reads(), now.edits, now.dirty]).toEqual([100, 0, false]);
     expect(screen.getByRole('button', { name: 'Errors 1' })).toBeTruthy();
+  });
+
+  it('finds a frame too slow for the specified delay, with no end-to-end limit set, and one edit settles it', () => {
+    open(withSignal(two(), { latencyMs: 10, endToEndMs: undefined }), '#/checks');
+    press('Errors 1');
+    expect(screen.getByText(/A value can wait 20 ms, one period at 50 Hz, before it is sent\. That is longer than the specified delay of 10 ms, which needs 100 Hz or faster\./)).toBeTruthy();
+    act(() => navigate('timing', REF.signal, { ...REF, receiver: 'RX-2' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Rate optimization' }));
+    press('Try 100 Hz');
+    expect(compare('Rate for the specified delay')[1]).toMatch(/^OK/);
+    press('Preview changes');
+    press('Apply');
+    expect([rate(), now.edits]).toEqual([100, 1]);
+    act(() => navigate('checks'));
+    expect(screen.getByRole('button', { name: 'Errors 0' })).toBeTruthy();
   });
 
   it('keeps an applied candidate through Save', async () => {
@@ -73,6 +91,7 @@ describe('from a late signal to one edit and back', () => {
     const load: ToWebview = { type: 'project', reason: 'load', session: 1, revision: 'r1', project: fixture(), folder: '/data/1', user: 'me' };
     act(() => { window.dispatchEvent(new MessageEvent('message', { data: load })); });
     act(() => router.navigate('timing', REF.signal, REF));
+    fireEvent.click(screen.getByRole('tab', { name: 'Rate optimization' }));
     type('Frame rate, Hz', '100');
     press('Preview changes');
     press('Apply');
@@ -150,9 +169,9 @@ describe('the three views', () => {
 describe('a sampling rate that is not set', () => {
   it('links to the sampling of that LRU, and keeps the way back', () => {
     open(sampleProject(), '#/checks');
-    act(() => navigate('timing', 'ICD-SIG-0611', { ...PHY, signal: 'ICD-SIG-0611', receiver: 'FCC-A', finding: 'latency:ICD-PHY-0301' }));
-    fireEvent.click(screen.getAllByRole('link', { name: 'Not configured: set the sampling of FCC-A' })[0]);
-    expect(route()).toEqual({ screen: 'devices', param: 'FCC-A', target: { receiver: 'FCC-A', finding: 'latency:ICD-PHY-0301' } });
+    act(() => navigate('timing', 'ICD-SIG-0611', { ...PHY, signal: 'ICD-SIG-0611', receiver: 'FCC-B', finding: 'latency:ICD-PHY-0301' }));
+    fireEvent.click(screen.getAllByRole('link', { name: 'Not configured: set the sampling of FCC-B' })[0]);
+    expect(route()).toEqual({ screen: 'devices', param: 'FCC-B', target: { receiver: 'FCC-B', finding: 'latency:ICD-PHY-0301' } });
     expect(document.activeElement).toBe(screen.getByLabelText('Sample rate, Hz'));
     expect(screen.getByRole('button', { name: 'Back to review' })).toBeTruthy();
   });

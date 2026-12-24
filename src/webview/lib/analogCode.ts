@@ -76,6 +76,8 @@ export function analogCode(p: Project, busName: string, lang: CodeLanguage, mode
   const messages: AnalogCodeMessage[] = [];
   const definitions: Definition[] = [];
   const taken = new Map<string, string>();
+  /** Name of a struct → the realization it was made for. */
+  const structs = new Map<string, string>(lang === 'cpp' ? [['std', 'the C++ library']] : []);
   for (const r of p.realizations.filter((x) => x.bus === busName)) {
     const message = messageById(p, r.messageId)?.name ?? r.messageId;
     const out: AnalogCodeMessage = { name: message, icd_id: comment(r.id), fields: [], ends: [] };
@@ -99,7 +101,10 @@ export function analogCode(p: Project, busName: string, lang: CodeLanguage, mode
       if (!isName(base)) notes.push(`${base || '(blank)'} cannot be used as a name in code.`);
       if (!isName(message)) notes.push(`${message} cannot be used as a name in code.`);
       for (const { name } of named) { const by = taken.get(name.toUpperCase()); if (by) notes.push(`${name} is already declared by ${by}.`); }
+      const twin = structs.get(message);
+      if (twin && twin !== r.id) notes.push(`${message} is already declared by ${twin}.`);
       if (notes.length) { define('blocked'); continue; }
+      structs.set(message, r.id);
       for (const { e, input, name } of named) {
         taken.set(name.toUpperCase(), c.id);
         const end = endOf(c, e, name, input, s!, lang);

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { allReceivers, freshId, publisherOf } from '../../lib/addSignal';
 import type { Draft } from '../../lib/addSignalFrames';
 import type { RouteCheck, SetupTarget } from '../../lib/addSignalRoutes';
-import { editProblem, portKey, sameType, typeEvidence, wireProblem, withStaged, type StagedEdit } from '../../lib/addSignalSetup';
+import { editProblem, portKey, sameType, typeEvidence, wireProblem, withStaged, type StagedEdit } from '../../lib/guided/hardware';
 import { addBus, isBusProtocol, suggestBusName } from '../../lib/busEdit';
 import { busProtocols, defaultsOf, portFits, valueOf } from '../../lib/protocols';
 import { fillFromWiring, rateSetting, typeFromDevice, typeImpact } from '../../lib/interfaces';
@@ -13,7 +13,7 @@ import type { DeviceType, Project } from '../../model/types';
 import { PortTable, readType, rowOf, type Row } from '../interfaces/PortTable';
 import { RouteChanges } from '../interfaces/RouteChanges';
 import { Panel } from '../ui';
-import { Check, Pick, Text } from './fields';
+import { Check, Pick, Text } from '../guided/fields';
 
 /** One missing definition, completed inside the draft. Nothing is kept until it is staged. */
 

@@ -1,13 +1,16 @@
-import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
-import { DraftBar } from './components/addSignal/DraftBar';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { DraftBar } from './components/guided/DraftBar';
 import { BackToReview, TargetGone, useGone } from './components/review/BackToReview';
 import './components/review/review.css';
 import { Header } from './components/Header';
+import { Inspector } from './components/inspector/Inspector';
+import { PlaceBar } from './components/inspector/PlaceBar';
 import { SaveBar } from './components/SaveBar';
 import { StartHere } from './components/StartHere';
 import type { ScreenId } from './lib/checks';
-import { currentRoute } from './lib/currentName';
-import { navigate, useRoute, type Route, type Target } from './lib/router';
+import { currentRoute, pinnedRoute } from './lib/currentName';
+import { arrived } from './lib/returnSpot';
+import { belongTo, pinEntry, takeArrival, useRoute, type Route, type Target } from './lib/router';
 import { ProjectProvider, useProject } from './model/store';
 import type { Project } from './model/types';
 import { Baselines } from './screens/Baselines';
@@ -19,6 +22,7 @@ import { Checks } from './screens/Checks';
 import { Code } from './screens/Code';
 import { Connectors } from './screens/Connectors';
 import { Devices } from './screens/Devices';
+import { Health } from './screens/Health';
 import { Io } from './screens/Io';
 import { Messages } from './screens/Messages';
 import { Routing } from './screens/Routing';
@@ -42,7 +46,7 @@ export interface ScreenProps {
 const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
   philosophy: Philosophy, signals: Signals, messages: Messages, devices: Devices, buses: Buses, discretes: Io, analog: Io,
   connectors: Connectors, topology: Topology, routing: Routing, timing: Timing, software: Software,
-  code: Code, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
+  code: Code, health: Health, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
 };
 
 /** The address with the names that devices and buses have now, as it may hold an earlier one, or an ID. The same object until either changes. */
@@ -61,6 +65,7 @@ function useNamedRoute(project: Project): Route {
 /** Header plus the current screen. Needs a ProjectProvider above it. */
 export function Shell() {
   const { opening, project } = useProject();
+  belongTo(opening);
   const route = useNamedRoute(project);
   const Screen = screens[route.screen];
   const finding = route.screen === 'checks' ? undefined : route.target?.finding;
@@ -68,23 +73,23 @@ export function Shell() {
   // Kept here because the box is in the header and the list it narrows is on the screen.
   const [search, setSearch] = useState('');
 
-  // A record named by a link belongs to the folder that was open then.
-  const opened = useRef(opening);
-  useEffect(() => {
-    if (opened.current === opening) return;
-    opened.current = opening;
-    setSearch('');
-    if (route.target) navigate(route.screen);
-  }, [opening, route]);
+  useEffect(() => setSearch(''), [opening]);
+  useEffect(() => pinEntry((r) => pinnedRoute(project, currentRoute(project, r))), [project, route]);
+  // After the screen has drawn itself, and before what it does on arrival, which knows better.
+  useLayoutEffect(() => { const spot = takeArrival(); if (spot) arrived(spot); }, [route]);
 
   return (
     <div className="app">
       <Header route={route} search={search} onSearch={setSearch} />
       <SaveBar />
+      <PlaceBar route={route} />
       <DraftBar />
       <StartHere screen={route.screen} />
       {finding && <BackToReview route={route} finding={finding} />}
-      {finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen screen={route.screen} param={route.param} target={route.target} search={search} onSearch={setSearch} />}
+      <div className="work">
+        <div className="work-main">{finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen screen={route.screen} param={route.param} target={route.target} search={search} onSearch={setSearch} />}</div>
+        <Inspector route={route} />
+      </div>
     </div>
   );
 }

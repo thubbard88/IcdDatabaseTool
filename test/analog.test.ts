@@ -213,39 +213,53 @@ describe('anti-aliasing', () => {
 describe('delay', () => {
   const delays = (p: Project, id: string): AnalogDelay => { const item = analogItems(p).find((x) => x.channel.id === id)!; return analogDelay(p, item, item.channel.receivers[0]); };
   const fixed = (d: AnalogDelay) => d.terms.map((t) => `${t.key} ${t.ms!.nominal.toFixed(4)} ${t.ms!.worst.toFixed(4)}`);
-  it('example A', () => {
+  it('example A, with the response of the sensor inside the specified delay', () => {
     const d = delays(analogProject(), A);
-    expect(fixed(d)).toEqual(['sourceResponse 1.0000 2.0000', 'filter 3.1831 3.1831', 'mux 0.0100 0.0100', 'acquire 0.0020 0.0020', 'sample 0.5000 1.0000', 'convert 0.0100 0.0100', 'transfer 0.0500 0.0500', 'read 2.5000 5.0000', 'method 0.0000 0.0000']);
-    expect([d.nominalMs!, d.worstMs!, d.marginMs!].map((x) => x.toFixed(4))).toEqual(['7.2551', '11.2551', '8.7449']);
-    expect(d).toMatchObject({ status: 'estimated', byEstimate: true, late: false, estimates: ['response of SPT-L (assumed)'] });
+    expect(fixed(d)).toEqual(['specified 20.0000 20.0000', 'filter 3.1831 3.1831', 'mux 0.0100 0.0100', 'acquire 0.0020 0.0020', 'sample 0.5000 1.0000', 'convert 0.0100 0.0100', 'transfer 0.0500 0.0500', 'read 2.5000 5.0000', 'method 0.0000 0.0000']);
+    expect([d.nominalMs!, d.worstMs!, d.marginMs!].map((x) => x.toFixed(4))).toEqual(['26.2551', '29.2551', '10.7449']);
+    expect(d).toMatchObject({ status: 'bounded', byEstimate: false, late: false, estimates: [] });
     expect(d.schedules[0].needMs).toBeCloseTo(0.176, 9);
     expect([d.error!.nominal, d.error!.worst].map((x) => x.toFixed(3))).toEqual(['0.150', '0.300']);
   });
   it('example A with interpolation', () => {
     const p = analogProject();
     p.devices.find((d) => d.id === 'DCU')!.sampling!.method = 'interp';
-    expect(delays(p, A).worstMs!.toFixed(4)).toBe('16.2551');
+    expect(delays(p, A).worstMs!.toFixed(4)).toBe('34.2551');
   });
   it('example B, with the hold shown as zero', () => {
     const d = delays(analogProject(), B);
-    expect(fixed(d)).toEqual(['update 5.0000 10.0000', 'sourceTransfer 0.0200 0.0200', 'sourceConvert 0.0010 0.0010', 'settle 0.0500 0.0500', 'sourceFilter 0.7958 0.7958', 'hold 0.0000 0.0000', 'response 0.5000 1.0000']);
-    expect([d.nominalMs!, d.worstMs!, d.marginMs!].map((x) => x.toFixed(4))).toEqual(['6.3668', '11.8668', '18.1332']);
+    expect(fixed(d)).toEqual(['specified 30.0000 30.0000', 'sourceTransfer 0.0200 0.0200', 'sourceConvert 0.0010 0.0010', 'settle 0.0500 0.0500', 'sourceFilter 0.7958 0.7958', 'hold 0.0000 0.0000', 'response 0.5000 1.0000']);
+    expect([d.nominalMs!, d.worstMs!, d.marginMs!].map((x) => x.toFixed(4))).toEqual(['31.3668', '31.8668', '28.1332']);
     expect([d.error!.nominal, d.error!.worst].map((x) => x.toFixed(4))).toEqual(['0.0500', '0.1000']);
   });
   it('example C: an output into an input, each wait counted once', () => {
     const c: AnalogChannel = { ...channelA(), source: channelB().source };
-    const p = editSignal(editChannel(analogProject(), A, () => c), surfaceSignal.id, { latencyMs: 30 });
+    const p = editSignal(editChannel(analogProject(), A, () => c), surfaceSignal.id, { latencyMs: 30, endToEndMs: 45 });
     const d = delays(p, A);
-    expect([d.nominalMs!, d.worstMs!, d.marginMs!].map((x) => x.toFixed(4))).toEqual(['12.1219', '20.1219', '9.8781']);
+    expect([d.nominalMs!, d.worstMs!, d.marginMs!].map((x) => x.toFixed(4))).toEqual(['37.1219', '40.1219', '4.8781']);
     expect(d.spacingMs).toBe(10);
     // Every figure is a datasheet limit here.
     expect(d.status).toBe('bounded');
     expect(outcomeTone(d)).toBe('ok');
   });
   it('a measured figure stays an estimate', () => {
-    const p = editSource(analogProject(), A, { responseMs: { worst: 2, basis: 'measured' } });
-    expect(delays(p, A)).toMatchObject({ status: 'estimated', estimates: ['response of SPT-L (measured)'] });
-    expect(delays(editSource(p, A, { responseMs: { worst: 2, basis: 'datasheet' } }), A).status).toBe('bounded');
+    const p = editReceiver(analogProject(), A, { transferMs: { worst: 0.05, basis: 'measured' } });
+    expect(delays(p, A)).toMatchObject({ status: 'estimated', estimates: ['transfer to software of DCU (measured)'] });
+    expect(delays(editReceiver(p, A, { transferMs: { worst: 0.05, basis: 'datasheet' } }), A).status).toBe('bounded');
+  });
+  it('says when a source cannot meet the specified delay, with both numbers', () => {
+    const at = (latencyMs: number, id: string) => delays(editSignal(editSignal(analogProject(), surfaceSignal.id, { latencyMs }), trimSignal.id, { latencyMs }), id).slow;
+    expect(at(2, A)).toBeUndefined();
+    expect(at(1, A)).toBe('SPT-L takes up to 2 ms to respond. That is longer than the specified delay of 1 ms.');
+    expect(at(10, B)).toBeUndefined();
+    expect(at(5, B)).toBe('A value can wait 10 ms, one period at 100 Hz, before it is sent. That is longer than the specified delay of 5 ms, which needs 200 Hz or faster.');
+  });
+  it('without a specified delay it is incomplete, and without a limit it has no verdict', () => {
+    expect(delays(editSignal(analogProject(), surfaceSignal.id, { latencyMs: undefined }), A)).toMatchObject({ status: 'incomplete', worstMs: undefined, missing: ['Specified delay not set'] });
+    const free = delays(editSignal(analogProject(), surfaceSignal.id, { endToEndMs: undefined }), A);
+    expect(free).toMatchObject({ status: 'bounded', late: false, limitMs: undefined, marginMs: undefined });
+    expect(free.worstMs!.toFixed(4)).toBe('29.2551');
+    expect(outcomeTone(free)).toBeUndefined();
   });
   it('software-triggered conversion has no second wait', () => {
     const d = delays(editReceiver(analogProject(), A, { trigger: 'software', sampleRateHz: 200 }), A);
@@ -255,8 +269,8 @@ describe('delay', () => {
   it('is incomplete with a known part when a term is missing, and late when that part alone is over', () => {
     const p = editReceiver(analogProject(), A, { convertMs: undefined });
     expect(delays(p, A)).toMatchObject({ status: 'incomplete', worstMs: undefined, marginMs: undefined, late: false, missing: ['conversion of DCU is not stated'] });
-    expect(delays(p, A).knownMs!.worst).toBeCloseTo(11.2451, 4);
-    expect(delays(editSignal(p, surfaceSignal.id, { latencyMs: 5 }), A)).toMatchObject({ status: 'incomplete', late: true });
+    expect(delays(p, A).knownMs!.worst).toBeCloseTo(29.2451, 4);
+    expect(delays(editSignal(p, surfaceSignal.id, { endToEndMs: 25 }), A)).toMatchObject({ status: 'incomplete', late: true });
     const negative = delays(editReceiver(p, A, { convertMs: { worst: -5, basis: 'datasheet' } }), A);
     expect(negative.missing).toEqual([expect.stringMatching(/^Invalid input: the worst conversion time of DCU is −.* ms, and must be zero or more$/)]);
   });

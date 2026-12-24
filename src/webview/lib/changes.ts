@@ -57,6 +57,7 @@ function nameOf(d: Design, collection: Collection, id: string): string | undefin
     case 'roles': return d.messages.find((m) => m.id === id)?.name;
     case 'subsystems': return d.subsystems.find((s) => s.id === id)?.name;
     case 'buses': return d.buses.find((b) => b.id === id)?.name;
+    case 'deviceTypes': return d.deviceTypes?.find((t) => t.id === id)?.name || undefined;
     case 'realizations': {
       const r = d.realizations.find((x) => x.id === id);
       return r && `${d.messages.find((m) => m.id === r.messageId)?.name ?? r.messageId} on ${busName(d, r.bus)}`;
@@ -287,7 +288,7 @@ export function compareDesigns(before: Design, after: Design): ChangedItem[] {
 export type Nature = 'Added or removed' | 'Routing' | 'Encoding' | 'Rate and timing' | 'Software' | 'Hardware' | 'Definition' | 'Documentation';
 
 const DOCUMENTATION = new Set(['description', 'title', 'rateNote', 'note', 'detail', 'color', 'summary', 'tickNote', 'colLeft', 'colRight', 'diagram', 'request']);
-const TIMING = new Set(['rateHz', 'latencyMs', 'onChange', 'bandwidthHz', 'maxRate', 'sampling', 'jitterMs', 'priority', 'bitRate', 'loadLimitPct', 'settings']);
+const TIMING = new Set(['rateHz', 'latencyMs', 'endToEndMs', 'onChange', 'bandwidthHz', 'maxRate', 'sampling', 'jitterMs', 'priority', 'bitRate', 'loadLimitPct', 'settings']);
 
 /** Delay terms and rates of an analog channel. Whatever else it holds decides what a voltage or a code means. */
 const ANALOG_TIMING = new Set(['updateRateHz', 'sampleRateHz', 'transferMs', 'convertMs', 'settleMs', 'responseMs', 'muxMs', 'acquireMs', 'delayMs', 'trigger', 'channelsInScan']);

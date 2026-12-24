@@ -97,7 +97,7 @@ describe('CAN FD (#32, a protocol of its own since #46)', () => {
       const r = runChecks(q);
       expect(r.unassessed.some((u) => u.item === 'CAN-A' && why.test(u.text) && /load/.test(u.text))).toBe(true);
       expect(r.passing).not.toContain(RULE);
-      expect(r.passing).not.toContain('Every signal with a latency limit is proven to arrive in time');
+      expect(r.passing).not.toContain('Every signal with an end-to-end limit is proven to arrive in time');
       expect(assumptions(q).join()).not.toMatch(/CAN FD/);
     }
   });

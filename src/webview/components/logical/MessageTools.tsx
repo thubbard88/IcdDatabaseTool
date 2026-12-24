@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   NEW_SUBSYSTEM, addMessage, addSubsystem, addToMessage, addable, deleteMessage, deleteSubsystem, editMessage, messageForm, messageProblems, messageReferences,
-  renameSubsystem, subsystemProblem, takeOut, type MessageForm,
+  renameSubsystem, subsystemProblem, subsystemUses, takeOut, type MessageForm,
 } from '../../lib/editMessage';
 import { Go, navigate } from '../../lib/router';
 import { list, plural, signalById } from '../../lib/routing';
@@ -245,10 +245,10 @@ function Subsystems({ onClose }: { onClose: () => void }) {
         {p.subsystems.length === 0 ? <p className="muted">No subsystems yet.</p> : (
           <div className="scroll-x">
             <table className="t edit-table" aria-label="Subsystems" style={{ minWidth: 440 }}>
-              <thead><tr><th scope="col">Name</th><th scope="col" style={{ width: '22%' }}>Messages</th><th scope="col" style={{ width: '38%' }}><span className="sr-only">Change</span></th></tr></thead>
+              <thead><tr><th scope="col">Name</th><th scope="col" style={{ width: '22%' }}>Used by</th><th scope="col" style={{ width: '38%' }}><span className="sr-only">Change</span></th></tr></thead>
               <tbody>
                 {p.subsystems.map((s) => {
-                  const used = p.messages.filter((m) => m.subsystemId === s.id).length;
+                  const { messages, devices } = subsystemUses(p, s.id);
                   const mine = editing?.id === s.id ? editing : undefined;
                   const rename = () => attempt(s.id, subsystemProblem(p, mine!.name, s.id), () => { update((q) => renameSubsystem(q, s.id, mine!.name)); back(s.id); });
                   return (
@@ -264,14 +264,14 @@ function Subsystems({ onClose }: { onClose: () => void }) {
                           </>
                         ) : s.name}
                       </th>
-                      <td>{plural(used, 'message')}</td>
+                      <td>{plural(messages, 'message')}{devices > 0 && `, ${plural(devices, 'device')}`}</td>
                       <td>
                         <div className="row">
                           {mine ? <><button type="button" className="btn" onClick={rename}>Apply name</button><button type="button" className="btn" onClick={() => back(s.id)}>Cancel</button></> : (
                             <>
                               <button type="button" className="btn" data-rename={s.id} aria-label={`Rename ${s.name}`} onClick={() => { setProblem(undefined); setEditing({ id: s.id, name: s.name }); }}>Rename</button>
                               <button
-                                type="button" className="btn" aria-label={`Delete ${s.name}`} disabled={used > 0} title={used > 0 ? 'Move its messages to another subsystem first' : undefined}
+                                type="button" className="btn" aria-label={`Delete ${s.name}`} disabled={messages + devices > 0} title={messages ? 'Move its messages to another subsystem first' : devices ? 'Give its devices another subsystem on Devices first' : undefined}
                                 onClick={() => { update((q) => deleteSubsystem(q, s.id)); box.current?.querySelector<HTMLElement>('form input')?.focus(); }}
                               >
                                 Delete

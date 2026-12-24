@@ -1,6 +1,7 @@
 import type { CodeRange, Message, Project, Requirement, Signal } from '../model/types';
 import { nameAdvice } from './codeNames';
 import { NEW_SUBSYSTEM, explicitMembership, subsystemId } from './editMessage';
+import type { Problem } from './guided/steps';
 import { formProblems, isNumeric, plainName, readNumber, signalOf as definitionOf, type SignalForm as DefinitionForm } from './newSignal';
 import { idSource, type NumberedKind } from './usedIds';
 import { deviceById, messageById, publishersOf, roleOf, severalPublishers, signalById, subscribersOf } from './routing';
@@ -17,12 +18,7 @@ import { deviceById, messageById, publishersOf, roleOf, severalPublishers, signa
  * signal that is to be sent needs more of it filled in, which is added here.
  */
 
-/** A reason a step is not finished. `field` is the control that mends it. */
-export interface Problem {
-  field?: string;
-  text: string;
-}
-
+export type { Problem };
 export { readNumber };
 export type { EnumRow } from './newSignal';
 
@@ -88,7 +84,7 @@ export const readRequirements = (text: string): Requirement[] =>
   });
 
 export const emptySignal = (): SignalForm => ({
-  mode: 'new', reuse: '', name: '', description: '', type: 'float', unit: '', min: '', max: '', resolution: '', accuracy: '', update: 'periodic', rateHz: '', latencyMs: '',
+  mode: 'new', reuse: '', name: '', description: '', type: 'float', unit: '', min: '', max: '', resolution: '', accuracy: '', update: 'periodic', rateHz: '', latencyMs: '', endToEndMs: '',
   bandwidthHz: '', maxRate: '', owner: '', requirements: '', positiveDirection: '', validWhen: '', staleMs: '', valueOnLoss: '', enumValues: [], trueMeaning: '', falseMeaning: '',
 });
 export const emptyMessage = (): MessageForm => ({ mode: '', existing: '', name: '', description: '', requirements: '', subsystem: '', newSubsystem: '', publisher: '', receivers: [] });
@@ -194,7 +190,7 @@ export function signalNotes(p: Project, d: Logical): string[] {
       if (n > 0 && Math.abs(n - Math.round(n)) > 1e-6) out.push('The range is not a whole number of steps, so the highest value cannot be sent exactly from the lowest one.');
     }
   }
-  if (f.latencyMs.trim() === '') out.push('With no maximum latency, no delay or margin can be judged.');
+  if (f.latencyMs.trim() === '') out.push(f.endToEndMs.trim() ? 'The end-to-end delay stays incomplete without the specified delay.' : 'Without a specified delay, the delay to a receiver is not worked out.');
   return out;
 }
 

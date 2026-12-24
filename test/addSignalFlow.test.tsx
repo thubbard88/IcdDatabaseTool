@@ -38,7 +38,8 @@ const defineSignal = () => {
   type('Bandwidth, Hz, optional', '2');
   type('Fastest change, A/s, optional', '50');
   type('Minimum update rate, Hz', '20');
-  type('Maximum latency, ms, optional', '80');
+  type('Specified delay, ms, optional', '80');
+  type('End-to-end limit, ms, optional', '100');
   type('Stale after, ms, optional', '150');
   type('Value on loss, optional', 'Mark invalid');
 };
@@ -93,7 +94,7 @@ describe('hardware that exists', () => {
     press('Continue to review');
 
     const row = (id: string) => [...within(screen.getByRole('table', { name: 'Delay at each receiver' })).getByRole('rowheader', { name: id }).closest('tr')!.querySelectorAll('td')].map((c) => c.textContent);
-    expect(row('FCC-A')).toEqual(['CAN-B', '100 Hz', '60.13 ms', '80 ms', '+19.87 ms', 'Bounded']);
+    expect(row('FCC-A')).toEqual(['CAN-B', '100 Hz', '90.13 ms', '100 ms', '+9.87 ms', 'Bounded']);
     expect(row('FCC-B')).toEqual(row('FCC-A'));
     expect(screen.getByText('0.00% to 0.26%, limit 50%')).toBeTruthy();
     expect([now.edits, now.dirty, now.project === p]).toEqual([0, false, true]);
@@ -269,7 +270,7 @@ describe('the draft', () => {
     open(setDeviceSampling(hardware(), 'FCC-B', { rateHz: null }));
     toReview();
     expect(screen.getAllByText('Not set').length).toBeGreaterThan(0);
-    expect(screen.queryByText('+19.87 ms')).toBeTruthy();
+    expect(screen.queryByText('+9.87 ms')).toBeTruthy();
     expect(screen.getAllByText('Not known').length).toBeGreaterThan(0);
     act(() => navigate('devices', 'FCC-B'));
     press('Back to the draft');
@@ -308,14 +309,20 @@ describe('apply', () => {
     press('Apply to working copy');
     expect(now.edits).toBe(2);
   });
+  it('proposes a rate that is often enough for the specified delay', () => {
+    open(hardware());
+    defineSignal();
+    type('Specified delay, ms, optional', '40');
+    next(); defineMessage(); next(); onlyCanB(); next(); assign();
+    expect((screen.getByLabelText('Transmit rate, Hz') as HTMLInputElement).value).toBe('25');
+  });
   it('needs the open errors to be accepted', () => {
     open(hardware());
     defineSignal();
-    type('Maximum latency, ms, optional', '55');
+    type('End-to-end limit, ms, optional', '85');
     next(); defineMessage(); next(); onlyCanB(); next(); assign();
-    // The proposal sends faster to meet the limit. Held to the required rate, it is late.
-    expect((screen.getByLabelText('Transmit rate, Hz') as HTMLInputElement).value).toBe('25');
-    type('Transmit rate, Hz', '20');
+    // No rate would shorten the delay, so the required one is proposed.
+    expect((screen.getByLabelText('Transmit rate, Hz') as HTMLInputElement).value).toBe('20');
     press('Continue to review');
     expect(screen.getAllByText('−5.13 ms')).toHaveLength(2);
     expect((screen.getByRole('button', { name: 'Apply to working copy' }) as HTMLButtonElement).disabled).toBe(true);

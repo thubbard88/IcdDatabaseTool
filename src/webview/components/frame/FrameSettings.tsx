@@ -118,8 +118,8 @@ export function Effect({ effect: e, frameId, bus }: { effect: FrameEffect; frame
       {!others.length && mine?.before !== mine?.after && <p className="secondary">No other frame on {bus} is affected.</p>}
       {e.reason && <p className="warn">There is no proven figure for this frame. {e.reason}{e.estimated && ' An estimate does not count jitter or priority.'}</p>}
       {e.load && <p>Bus load goes from {e.load.before} to {e.load.after}.</p>}
-      {e.late.length > 0 && <p className="error">Goes over its latency limit: {list(e.late)}.</p>}
-      {e.cured.length > 0 && <p className="ok">No longer over its latency limit: {list(e.cured)}.</p>}
+      {e.late.length > 0 && <p className="error">Goes over its end-to-end limit: {list(e.late)}.</p>}
+      {e.cured.length > 0 && <p className="ok">No longer over its end-to-end limit: {list(e.cured)}.</p>}
     </div>
   );
 }
