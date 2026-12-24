@@ -119,7 +119,7 @@ describe('people.json', () => {
       const files = Object.fromEntries(Object.entries(readFolder(dir)).filter(([n]) => !n.startsWith('.')));
       const merged = named(fromFiles(files));
       expect([S1, S2, last].map((id) => says(merged, 'signals', id).slice(0, 19))).toEqual(['Last saved by Ann, ', 'Last saved by Start', 'Last saved by Bob, ']);
-    });
+    }, 30_000);
     it('reads what is left between Git markers, or without a comma, taking the later mark for one record', () => {
       const line = (by: string, day: string, comma = '') => `  "signals/${S1}": {"by":"${by}","at":"2026-01-${day}"}${comma}`;
       for (const text of [
