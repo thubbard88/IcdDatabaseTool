@@ -9,7 +9,8 @@ export function AcceptForm({ finding, onAccept, onCancel }: { finding: Finding; 
   const you = useYourName();
   // The list scrolls in its own box, and the form makes the row taller.
   const form = useRef<HTMLFormElement>(null);
-  useEffect(() => form.current?.scrollIntoView?.({ block: 'nearest' }), []);
+  // In braces: newer browsers return a Promise here, which React would call as the clean-up and stop the whole page.
+  useEffect(() => { form.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
   const ready = !!reason.trim() && !you.problem;
   return (
     <form
