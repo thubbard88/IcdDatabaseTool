@@ -13,9 +13,10 @@ export type ShowNotice = (title: string, work: (say: (message: string, percent: 
 export const MANY_FILES = 500;
 const count = (n: number) => n.toLocaleString('en-US');
 
-const TITLES = { converting: 'Converting the project', saving: 'Saving the project', finishing: 'Finishing a save that was interrupted' };
+/** Short: the editor cuts off what does not fit in one line, and the count comes after it. */
+const TITLES = { converting: 'Converting, do not close', saving: 'Saving, do not close', finishing: 'Finishing an interrupted save' };
 
-export function savingNotice(show: ShowNotice, editor: string, what: keyof typeof TITLES): SavingNotice {
+export function savingNotice(show: ShowNotice, what: keyof typeof TITLES): SavingNotice {
   let say: ((message: string, percent: number) => void) | undefined;
   let end: (() => void) | undefined;
   let shown = -1;
@@ -28,7 +29,7 @@ export function savingNotice(show: ShowNotice, editor: string, what: keyof typeo
       }
       const percent = Math.floor((done / of) * 100);
       if (!say || percent === shown) return;
-      say(`${count(done)} of ${count(of)} files. Do not close ${editor}.`, percent - Math.max(shown, 0));
+      say(`${count(done)} of ${count(of)} files`, percent - Math.max(shown, 0));
       shown = percent;
     },
     end: () => end?.(),

@@ -38,8 +38,8 @@ const NAME_SETTING = 'userName';
 const SIGNAL_DRAFT = 'signalDraft';
 
 /** No Cancel: a project half in one form and half in another is no use, and an interrupted save is finished at the next opening. */
-const noticeOf = (what: Parameters<typeof savingNotice>[2]) => savingNotice((title, work) => void vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `ICD Workbench: ${title}`, cancellable: false },
-  (progress) => work((message, increment) => progress.report({ message, increment }))), vscode.env.appName, what);
+const noticeOf = (what: Parameters<typeof savingNotice>[1]) => savingNotice((title, work) => void vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `ICD Workbench: ${title}`, cancellable: false },
+  (progress) => work((message, increment) => progress.report({ message, increment }))), what);
 
 /** The one place that chooses the storage backend. */
 function backend(at: Location, around: Surroundings): ProjectRepository<StoredProject> {

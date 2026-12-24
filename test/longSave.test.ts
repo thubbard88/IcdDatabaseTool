@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -16,21 +17,21 @@ beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-long-')); cpSync(join(_
 afterEach(() => { for (const x of [dir, `${dir}-half`]) rmSync(x, { recursive: true, force: true, maxRetries: 5 }); });
 
 describe('the notification', () => {
-  const start = (what: Parameters<typeof savingNotice>[2] = 'converting') => {
+  const start = (what: Parameters<typeof savingNotice>[1] = 'converting') => {
     const shown: { title: string; said: [string, number][]; over: boolean }[] = [];
     const notice = savingNotice((title, work) => {
       const x = { title, said: [] as [string, number][], over: false };
       shown.push(x);
       void work((message, percent) => x.said.push([message, percent])).then(() => { x.over = true; });
-    }, 'Positron', what);
+    }, what);
     return { shown, notice };
   };
   it('counts the files, adds up to all of them, and goes when the save ends', async () => {
     const { shown, notice } = start();
     for (let i = 1; i <= 12416; i++) notice.report(i, 12416);
     expect(shown).toHaveLength(1);
-    expect(shown[0].title).toBe('Converting the project');
-    expect(shown[0].said).toContainEqual(['3,229 of 12,416 files. Do not close Positron.', 1]);
+    expect(shown[0].title).toBe('Converting, do not close');
+    expect(shown[0].said).toContainEqual(['3,229 of 12,416 files', 1]);
     expect(shown[0].said.length).toBeLessThanOrEqual(101);
     expect(shown[0].said.reduce((n, [, x]) => n + x, 0)).toBe(100);
     expect(shown[0].over).toBe(false);
@@ -45,12 +46,12 @@ describe('the notification', () => {
     expect(few.shown).toEqual([]);
     const plain = start('saving');
     plain.notice.report(1, MANY_FILES + 1);
-    expect(plain.shown[0].title).toBe('Saving the project');
+    expect(plain.shown[0].title).toBe('Saving, do not close');
   });
   it('says so when it finishes an earlier save', () => {
     const { shown, notice } = start('finishing');
     notice.report(1, MANY_FILES + 1);
-    expect(shown[0].title).toBe('Finishing a save that was interrupted');
+    expect(shown[0].title).toBe('Finishing an interrupted save');
   });
 });
 
@@ -101,6 +102,35 @@ describe('a conversion', () => {
     expect(a!.project).toEqual(project);
     expect(existsSync(at)).toBe(false);
   });
+
+  it('of a program that has ended is no reason to wait, and one that runs, or runs elsewhere, is', async () => {
+    const child = spawnSync(process.execPath, ['-e', '']).pid;
+    let own = '';
+    const r = checked(jsonRepository(dir, { replace: async (file, text) => { own ||= readFileSync(join(dir, '.icd-lock'), 'utf8'); await replaceFile(file, text); } }));
+    const { project, revision } = (await r.load())!;
+    let last = await r.save(project, revision);
+    const [token, pid, here] = own.split(' ');
+    expect(Number(pid)).toBe(process.pid);
+    const save = async (lock: string, n: number) => { writeFileSync(join(dir, '.icd-lock'), lock); return checked(jsonRepository(dir, { lockWaitMs: 30 })).save({ ...project, baselineLabel: `edit ${n}` }, last); };
+    last = await save(`${token} ${child} ${here}`, 1);
+    expect(existsSync(join(dir, '.icd-lock'))).toBe(false);
+    for (const lock of [`${token} ${process.pid} ${here}`, `${token} ${child} ${'0'.repeat(16)}`, 'someone']) await expect(save(lock, 2)).rejects.toThrow('Another program is saving');
+  });
+
+  it('left by another computer is finished by itself once its lock is old, without another file changing', async () => {
+    writeFileSync(join(dir, '.icd-lock'), 'someone');
+    writeFileSync(join(dir, '.icd-journal.json'), JSON.stringify({ direction: 'forward', files: {} }));
+    const r = checked(jsonRepository(dir, { lockWaitMs: 1, watchFolder: () => ({ dispose() {} }) }));
+    await expect(r.load()).rejects.toThrow('Another program is saving');
+    const errors: Error[] = [];
+    const watching = await new Promise<{ dispose(): void } | undefined>((done) => {
+      const w = r.watch!(() => done(w), (e) => errors.push(e));
+      setTimeout(() => utimesSync(join(dir, '.icd-lock'), 1, 1), 5500);
+    });
+    watching!.dispose();
+    expect(errors).toEqual([]);
+    expect(existsSync(join(dir, '.icd-journal.json'))).toBe(false);
+  }, 30_000);
 
   it('is told to a second window as another save, which reads and saves only once it is over', async () => {
     let go = () => {};

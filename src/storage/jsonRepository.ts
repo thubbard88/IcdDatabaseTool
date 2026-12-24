@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Dirent } from 'node:fs';
 import * as fs from 'node:fs/promises';
+import { readlinkSync } from 'node:fs';
+import { hostname } from 'node:os';
 import * as path from 'node:path';
 import type { StoredProject } from './storedProject';
 import { checkFileFormat, checkFormat, conversionOf, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, readFiles, sameFiles, toFiles, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
@@ -31,6 +33,28 @@ const LOCK = '.icd-lock';
 const JOURNAL = '.icd-journal.json';
 /** Saves take milliseconds; a lock this old was left by a program that stopped. */
 const STALE_MS = 30_000;
+/** How soon a folder that another program held is tried again. */
+const AGAIN_MS = 5000;
+
+class BusyError extends Error {}
+
+/** Where the number of a process means something: this computer, and on Linux this container, as each counts its own. */
+const HERE = (() => {
+  let space = '';
+  try { space = readlinkSync('/proc/self/ns/pid'); } catch { /* Not on Linux. */ }
+  return createHash('sha256').update([hostname(), process.platform, space].join()).digest('hex').slice(0, 16);
+})();
+/** Whether a lock was left by a program of this computer that has ended, as when the editor was stopped during a save. */
+function leftBehind(lock: string): boolean {
+  const [, pid, where] = lock.split(' ');
+  if (where !== HERE || !/^[1-9]\d*$/.test(pid)) return false;
+  try {
+    process.kill(Number(pid), 0);
+    return false;
+  } catch (e) {
+    return code(e) === 'ESRCH';
+  }
+}
 
 interface Journal {
   /** Stored form of the texts in `after`. Absent before it was recorded. */
@@ -119,6 +143,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   private known = '';
   /** Values not known here, as last seen, for when the files are deleted while the project is open. */
   private extras: Extras = {};
+  /** Another program held the folder when it was last to be read here. If that one is gone for good, no file changes to tell of it. */
+  private busy = false;
   private queue: Promise<unknown> = Promise.resolve();
   private readonly replace: (file: string, text: string) => Promise<void>;
   private readonly layout: Layout;
@@ -211,7 +237,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   }
 
   private async withLock<T>(work: () => Promise<T>): Promise<T> {
-    const token = randomUUID();
+    const token = `${randomUUID()} ${process.pid} ${HERE}`;
     const until = Date.now() + (this.options.lockWaitMs ?? 2000);
     for (;;) {
       try {
@@ -222,16 +248,19 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       }
       const holder = await this.text(LOCK);
       const age = await fs.stat(this.at(LOCK)).then((s) => Date.now() - s.mtimeMs, () => 0);
-      if (holder !== undefined && age > STALE_MS) {
+      if (holder !== undefined && (age > STALE_MS || leftBehind(holder))) {
         // Move it away before removing it, and only remove what was judged stale: someone else may have just replaced it.
-        const aside = this.at(`${LOCK}-${token}`);
+        const aside = this.at(`${LOCK}-${randomUUID()}`);
         await fs.rename(this.at(LOCK), aside).catch(() => {});
         const moved = await fs.readFile(aside, 'utf8').catch(() => undefined);
         if (moved !== undefined && moved !== holder) await fs.link(aside, this.at(LOCK)).catch(() => {});
         await fs.rm(aside, { force: true });
         continue;
       }
-      if (Date.now() > until) throw new Error('Another program is saving to this folder. Try again in a moment.');
+      if (Date.now() > until) {
+        this.busy = true;
+        throw new BusyError('Another program is saving to this folder. Try again in a moment.');
+      };
       await sleep(25);
     }
     // Converting a long history on a slow disk may take longer than a lock is believed.
@@ -330,6 +359,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       }
       const { files, strays } = await this.read();
       const { files: again } = await this.read();
+      this.busy = false;
       if (sameFiles(files ?? {}, again ?? {}) && (await this.text(JOURNAL)) === undefined) return { files, strays, warning };
       await sleep(25);
     }
@@ -428,7 +458,9 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   watch(onChange: (stored: Stored) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void): { dispose(): void } {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
-    const check = async () => {
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const later = () => { clearTimeout(retry); if (this.busy && !stopped) retry = setTimeout(() => void check(true), AGAIN_MS); };
+    const check = async (again = false) => {
       try {
         await this.queue;
         const { files, strays, warning } = await this.settled();
@@ -441,13 +473,16 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         this.extras = extrasOf(files, this.layout, values);
         onChange({ ...got, revision });
       } catch (e) {
-        if (!stopped) onError(e as Error);
+        // Told the first time.
+        if (!stopped && !(again && e instanceof BusyError)) onError(e as Error);
       }
+      later();
     };
+    later();
     const watcher = this.options.watchFolder?.(this.folder, () => {
       clearTimeout(timer);
       timer = setTimeout(() => void check(), this.options.settleMs ?? 200);
     });
-    return { dispose: () => { stopped = true; clearTimeout(timer); watcher?.dispose(); } };
+    return { dispose: () => { stopped = true; clearTimeout(timer); clearTimeout(retry); watcher?.dispose(); } };
   }
 }

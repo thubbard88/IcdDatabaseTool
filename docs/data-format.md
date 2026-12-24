@@ -131,7 +131,7 @@ A record with a file of its own is easier: write a new file, and no other change
 
 An open workbench loads the result by itself. If it has unsaved edits, changes to other values are combined with them, and the user chooses where both changed the same value. The new signal then shows on the Changes screen as not committed, last saved by "Not recorded": a script leaves no name.
 
-A script that writes more than one file should hold the lock while it does: create `.icd-lock` in the folder, failing if it exists (`flag: 'wx'` in Node), and delete it afterwards. The workbench waits up to two seconds for it before it says that another program is saving. A lock older than 30 seconds counts as left behind and is removed.
+A script that writes more than one file should hold the lock while it does: create `.icd-lock` in the folder, failing if it exists (`flag: 'wx'` in Node), and delete it afterwards. The workbench waits up to two seconds for it before it says that another program is saving. A lock older than 30 seconds counts as left behind and is removed. The workbench writes in its own lock which program holds it, so that one left by an editor that was stopped does not hold anybody up on the same computer.
 
 Do not change anything in `history/`, `baselines/` or `committed/`, or a file in `definitions/` or `interfaces/` that starts with `sum`: that revision is released. The workbench works out what is not committed by comparing the other files with `committed/`. It reports a commit or a release whose file has changed, and refuses to export from a baseline that no longer matches its checksum.
 
