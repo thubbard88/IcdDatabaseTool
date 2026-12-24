@@ -1,6 +1,7 @@
 import type { Bus } from '../../model/types';
 import { addressWords } from '../protocols';
 import { edit } from './edit';
+import { isOnItsBus } from './inputPorts';
 import { moveFrames } from './settle';
 import { subscriptionProblems } from './subscriptions';
 import type { Edited, InstanceDesign, InstalledDevice, InterfaceInput, InterfaceOutput, NewId, PublishedMessage, Subscription, Transmission } from './types';
@@ -45,14 +46,22 @@ export function neededOf(d: InstanceDesign, device: string): Needed[] {
   ];
 }
 
-/** The messages that an input can take. `instead` is the subscription that would make room. */
+/** The messages that an input can take, those that arrive at one of its ports first. `instead` is the subscription that would make room. */
 export const sourcesFor = (d: InstanceDesign, device: string, input: string, instead?: string): PublishedMessage[] => {
   const now = d.subscriptions.find((s) => s.id === instead);
-  return d.messages.filter((m) => m.publisher !== undefined && m.id !== now?.messageId && !subscriptionProblems(d, { messageId: m.id, device, input }, instead).length);
+  const all = d.messages.filter((m) => m.publisher !== undefined && m.id !== now?.messageId && !subscriptionProblems(d, { messageId: m.id, device, input }, instead).length);
+  const near = new Set(all.filter((m) => isReached(d, device, input, m.id)));
+  return [...near, ...all.filter((m) => !near.has(m))];
+};
+/** Whether a message is on a bus where an input of an LRU can take it. */
+export const isReached = (d: InstanceDesign, device: string, input: string | undefined, messageId: string): boolean => {
+  const x = deviceOf(d, device);
+  return !!x && isOnItsBus(d, x, inputsOf(d, device).find((i) => i.id === input), messageId);
 };
 /** The inputs that could read what a subscription brings. */
 export const inputsFor = (d: InstanceDesign, s: Subscription): InterfaceInput[] =>
-  inputsOf(d, s.device).filter((i) => i.id !== s.input && !subscriptionProblems(d, { messageId: s.messageId, device: s.device, input: i.id }, s.id).length);
+  inputsOf(d, s.device).filter((i) => i.id !== s.input && !subscriptionProblems(d, { messageId: s.messageId, device: s.device, input: i.id }, s.id).length)
+    .sort((a, b) => Number(isReached(d, s.device, b.id, s.messageId)) - Number(isReached(d, s.device, a.id, s.messageId)));
 
 /** One value of a transmission, for all its frames that agree on it. */
 export interface Shown extends Effective<string> {
