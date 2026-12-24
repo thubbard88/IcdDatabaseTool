@@ -44,13 +44,15 @@ const CAN = { protocol: 'CAN', variant: 'CAN 2.0B', rates: [500_000] };
 
 /** Few enough to follow by eye, and all are needed at the rate that the frame is sent at. */
 const SIGNALS = [['[Calibrated Airspeed]', 'cas_kt', 'float32'], ['[Baro Altitude]', 'baro_alt_ft', 'float32'], ['[Air Data Valid]', 'valid', 'boolean']];
+/** Five frames in a row that did not arrive. */
+const STALE_AFTER = '100 ms';
 const COUNTER = 'RollingCounter (protocol)';
 
 function build(): InstanceDesign {
   const newId = numbers();
   const old = sampleProject();
   const status = old.messages.find((m) => m.name === 'AirData_Status')!;
-  const signals = SIGNALS.map(([name]) => old.signals.find((s) => s.name === name)!);
+  const signals = SIGNALS.map(([name]) => { const s = old.signals.find((x) => x.name === name)!; return { ...s, staleAfter: STALE_AFTER, valueOnLoss: s.type === 'bool' ? 'false' : 'the last valid value' }; });
   const frame = old.realizations.find((r) => r.messageId === status.id && r.bus === 'CAN-A')!.frames[0];
   const canA = old.buses.find((b) => b.name === 'CAN-A')!;
   const colors = ['CAN-A', 'A429-TX3', 'ETH-AV1'].map((name) => { const { color, fill } = old.buses.find((b) => b.name === name)!; return { color, fill }; });
@@ -68,7 +70,7 @@ function build(): InstanceDesign {
   const change = (next: Edited) => { d = done(next); };
   change(addDefinition(d, {
     name: 'AirData_Status', subsystemId: 'air', description: 'Air data of one air data computer. Three computers send it, each for itself.', signalIds: signals.map((s) => s.id), requirements: [],
-    encodings: [{ id: '', name: 'CAN, 8 bytes', frames: [{ ...frame, id: '', layout: { ...frame.layout!, byteOrder: 'little', fields: frame.layout!.fields.filter((f) => f.name === COUNTER || SIGNALS.some(([name]) => f.name === name)) } }] }],
+    encodings: [{ id: '', name: 'CAN, 8 bytes', frames: [{ ...frame, id: '', layout: { ...frame.layout!, byteOrder: 'little', bitNumbering: 'lsb0', fields: frame.layout!.fields.filter((f) => f.name === COUNTER || SIGNALS.some(([name]) => f.name === name)) } }] }],
   }, '1.2', newId));
   const air = d.definitions[0].revisions[0];
   change(addInterface(d, {

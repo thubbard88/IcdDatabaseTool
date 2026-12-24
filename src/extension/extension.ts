@@ -24,6 +24,7 @@ import { nameProblem } from '../webview/lib/people';
 import { exportFile } from './exportFile';
 import { workbenchPage } from './page';
 import { Places } from './places';
+import { KeptEdits } from './keptEdits';
 import { savingNotice } from './savingNotice';
 import { SessionHost } from './session';
 import { EMPTY, memoryKey, readMemory } from './explorerMemory';
@@ -127,6 +128,8 @@ function currentLocation(): Location | undefined {
   return path === undefined ? undefined : { kind: 'folder', path };
 }
 
+let ending: (() => Promise<void>) | undefined;
+
 /** Opens the ICD Workbench webview. The UI itself is the React app in src/webview. */
 export function activate(context: vscode.ExtensionContext): void {
   let panel: vscode.WebviewPanel | undefined;
@@ -178,6 +181,12 @@ export function activate(context: vscode.ExtensionContext): void {
   const tree = vscode.window.createTreeView('icdWorkbench.explorer', { treeDataProvider: sidebar });
   sidebar.view = tree;
 
+  // With the workspace where there is one. Never in the data folder: it is one person's unfinished work, and Git would see it.
+  const keptEdits = new KeptEdits(path.join((context.storageUri ?? context.globalStorageUri).fsPath, 'unsaved'), {
+    onError: (e) => void vscode.window.showWarningMessage(`ICD Workbench: unsaved edits cannot be kept in case the window closes, so save often. ${e.message}`),
+  });
+  ending = () => keptEdits.dispose();
+
   const host = new SessionHost(openRepository, {
     post: send,
     ask: async (message, detail, ...choices) => vscode.window.showWarningMessage(message, { modal: true, detail }, ...choices),
@@ -193,7 +202,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // Kept with the workspace, not in the data folder: it is one person's unfinished work, and no part of the project.
     get: () => context.workspaceState.get<string>(SIGNAL_DRAFT),
     set: (text) => void context.workspaceState.update(SIGNAL_DRAFT, text),
-  });
+  }, keptEdits);
 
   const open = (screen?: string, param?: string, target?: Record<string, string>, keepFocus = false) => {
     const route = typeof screen === 'string' ? { screen, param, target } : undefined;
@@ -441,4 +450,5 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 }
 
-export function deactivate(): void {}
+/** The editor may not wait for it. What was unsaved for longer than a few seconds is on disk already. */
+export const deactivate = (): Promise<void> | undefined => ending?.();

@@ -358,9 +358,9 @@ export function coupled(p: Project, selected: string[], how: 'commit' | 'discard
   }
   const taken: string[][] = [];
   while (left.texts.length) {
-    // The record whose changes mend most, taken whole. One that has to do with a reference that leads nowhere is tried first, as trying all takes long.
+    // The record whose changes mend most, taken whole. One that a problem names is tried first, as trying all takes long.
     const best = (from: ReturnType<typeof open>) => from.map(({ x }) => ({ x, left: broken(new Set([...ids, ...x])) })).sort((a, b) => a.left.texts.length - b.left.texts.length)[0];
-    const about = left.lost().flatMap((x) => [x.id, x.record[1]]).map((x) => JSON.stringify(x).slice(1, -1));
+    const about = [...left.lost().flatMap((x) => [x.id, x.record[1]]), ...left.texts.flatMap((x) => x.match(/ICD-[A-Z]+-\d+/g) ?? [])].map((x) => JSON.stringify(x).slice(1, -1));
     const near = best(open().filter((x) => about.some((id) => x.says.includes(id))));
     const next = near && near.left.texts.length < left.texts.length ? near : best(open());
     if (!next) break;
