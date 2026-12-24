@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
 import { FILES, fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { checked } from '../src/storage/checked';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import type { ToWebview } from '../src/storage/messages';
 import { addBus } from '../src/webview/lib/busEdit';
@@ -21,12 +22,12 @@ let shown: (Project | undefined)[];
 beforeEach(() => { folder = mkdtempSync(join(tmpdir(), 'icd-empty-')); posts = []; shown = []; });
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
-const host = () => new SessionHost((f) => new JsonRepository(f), { post: (m) => posts.push(m), ask: async () => undefined, error: () => {}, show: (p) => shown.push(p), reopen: () => {} });
+const host = () => new SessionHost((at) => checked(new JsonRepository(at.path)), { post: (m) => posts.push(m), ask: async () => undefined, error: () => {}, show: (p) => shown.push(p), reopen: () => {} });
 
 describe('a folder without data', () => {
   it('is announced as holding nothing, and one edit and Save write no sample data', async () => {
     const h = host();
-    await h.start(folder);
+    await h.start({ kind: 'folder', path: folder });
     const opened = posts.find((m) => m.type === 'project')!;
     if (opened.type !== 'project') throw new Error();
     expect(opened.project).toBeUndefined();
@@ -44,13 +45,13 @@ describe('a folder without data', () => {
   it('is not what a folder with some of the files, or damaged ones, is taken for', async () => {
     const files = toFiles(emptyProject());
     writeFileSync(join(folder, 'signals.json'), files['signals.json']);
-    await host().start(folder);
+    await host().start({ kind: 'folder', path: folder });
     expect(posts.map((m) => m.type)).toEqual(['error']);
     expect(posts[0]).toMatchObject({ message: expect.stringMatching(/was not loaded, and has not been changed\. .*is missing/) });
     for (const [n, t] of Object.entries(files)) writeFileSync(join(folder, n), t);
     writeFileSync(join(folder, 'devices.json'), '{ broken');
     posts = [];
-    await host().start(folder);
+    await host().start({ kind: 'folder', path: folder });
     expect(posts.map((m) => m.type)).toEqual(['error']);
     expect(posts[0]).toMatchObject({ message: expect.stringMatching(/devices\.json is not valid JSON/) });
     expect(shown).toEqual([]);

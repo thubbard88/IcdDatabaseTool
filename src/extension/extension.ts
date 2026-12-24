@@ -3,6 +3,8 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { JsonRepository } from '../storage/jsonRepository';
+import { checked } from '../storage/checked';
+import { labelOf, sameLocation, type Location } from '../storage/location';
 import type { ProjectRepository } from '../storage/repository';
 import { dataFolder } from './dataFolder';
 import { emptyProject } from '../webview/model/empty';
@@ -14,16 +16,21 @@ import { Sidebar } from './sidebar';
 const SETTING = 'dataFolder';
 
 /** The one place that chooses the storage backend. */
-function openRepository(folder: string): ProjectRepository {
-  return new JsonRepository(folder, {
-    watchFolder: (at, onEvent) => {
-      const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(at), '*.json'));
-      watcher.onDidChange(onEvent);
-      watcher.onDidCreate(onEvent);
-      watcher.onDidDelete(onEvent);
-      return watcher;
-    },
-  });
+function backend(at: Location): ProjectRepository {
+  switch (at.kind) {
+    case 'folder': return new JsonRepository(at.path, { watchFolder });
+  }
+}
+
+/** Everything the extension reads or writes goes through here, and so through the checks. */
+const openRepository = (at: Location) => checked(backend(at));
+
+function watchFolder(folder: string, onEvent: () => void): vscode.Disposable {
+  const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(folder), '*.json'));
+  watcher.onDidChange(onEvent);
+  watcher.onDidCreate(onEvent);
+  watcher.onDidDelete(onEvent);
+  return watcher;
 }
 
 function userName(): string | undefined {
@@ -40,6 +47,12 @@ function currentFolder(): string | undefined {
   return dataFolder(setting, workspace, os.homedir());
 }
 
+/** Where the settings say the project is kept. A backend of another kind reads its own setting here. */
+function currentLocation(): Location | undefined {
+  const path = currentFolder();
+  return path === undefined ? undefined : { kind: 'folder', path };
+}
+
 /** Opens the ICD Workbench webview. The UI itself is the React app in src/webview. */
 export function activate(context: vscode.ExtensionContext): void {
   let panel: vscode.WebviewPanel | undefined;
@@ -53,8 +66,8 @@ export function activate(context: vscode.ExtensionContext): void {
   const sidebar = new Sidebar(async () => {
     if (latest) return latest;
     try {
-      const folder = currentFolder();
-      latest = (folder ? (await openRepository(folder).load())?.project : undefined) ?? emptyProject();
+      const at = currentLocation();
+      latest = (at ? (await openRepository(at).load())?.project : undefined) ?? emptyProject();
       return latest;
     } catch {
       // Not an empty project: there is data that cannot be read. Not remembered, so the next refresh tries again.
@@ -91,7 +104,7 @@ export function activate(context: vscode.ExtensionContext): void {
     view.onDidReceiveMessage(async (message: ToHost) => {
       try {
         if (message.type === 'ready') {
-          await host.start(currentFolder());
+          await host.start(currentLocation());
           if (pending) send({ type: 'navigate', ...pending });
           pending = undefined;
         } else if (message.type === 'export' || message.type === 'exportBytes') {
@@ -143,7 +156,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const value = inside ? path.relative(workspace, chosen) || '.' : chosen;
       const target = workspace ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
       // Change over first. The setting follows only if that worked, so it never points somewhere the workbench is not.
-      if (panel && !(await host.switchTo(chosen))) return;
+      if (panel && !(await host.switchTo({ kind: 'folder', path: chosen }))) return;
       await vscode.workspace.getConfiguration('icdWorkbench').update(SETTING, value, target);
       // Show the result: open the workbench, or bring it forward if it is already open.
       open();
@@ -153,10 +166,10 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!e.affectsConfiguration('icdWorkbench.' + SETTING)) return;
       latest = undefined;
       sidebar.refresh();
-      const folder = currentFolder();
-      if (!panel || folder === host.folder) return;
-      void host.switchTo(folder).then((moved) => {
-        if (!moved) void vscode.window.showWarningMessage(`ICD Workbench: still using ${host.folder ?? 'no folder'}, although the setting now names ${folder ?? 'no folder'}.`);
+      const at = currentLocation();
+      if (!panel || sameLocation(at, host.location)) return;
+      void host.switchTo(at).then((moved) => {
+        if (!moved) void vscode.window.showWarningMessage(`ICD Workbench: still using ${host.location ? labelOf(host.location) : 'no folder'}, although the setting now names ${at ? labelOf(at) : 'no folder'}.`);
       });
     }),
   );

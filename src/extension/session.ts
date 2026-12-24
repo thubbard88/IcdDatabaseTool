@@ -1,12 +1,13 @@
 import type { ToHost, ToWebview } from '../storage/messages';
+import { labelOf, sameLocation, type Location } from '../storage/location';
 import { ConflictError, EMPTY, type ProjectRepository, type Stored } from '../storage/repository';
 import { historyProblems } from '../webview/lib/commits';
 import type { Project } from '../webview/model/types';
 
 /**
- * Pairs what the workbench shows with the folder it came from, and keeps them
+ * Pairs what the workbench shows with the place it came from, and keeps them
  * paired: every draft and save belongs to one session, and a session belongs
- * to one folder. Knows nothing of the editor, so it can be tested on its own.
+ * to one location. Knows nothing of the editor, so it can be tested on its own.
  */
 
 export interface Ui {
@@ -22,7 +23,9 @@ export interface Ui {
 
 interface Session {
   id: number;
-  folder?: string;
+  at?: Location;
+  /** The location as people are shown it. */
+  label?: string;
   repository?: ProjectRepository;
   revision: string;
   /** Projects by revision, so unsaved edits can be put back on the version they were made on. */
@@ -50,10 +53,10 @@ export class SessionHost {
   /** Grows with every switch, so a slow load that has been overtaken is dropped. */
   private switches = 0;
 
-  constructor(private readonly open: (folder: string) => ProjectRepository, private readonly ui: Ui, private readonly user?: string) {}
+  constructor(private readonly open: (at: Location) => ProjectRepository, private readonly ui: Ui, private readonly user?: string) {}
 
-  get folder(): string | undefined {
-    return this.active?.folder;
+  get location(): Location | undefined {
+    return this.active?.at;
   }
   get unsaved(): boolean {
     return !!this.draft;
@@ -66,13 +69,13 @@ export class SessionHost {
     if (s.versions.size > VERSIONS_KEPT) s.versions.delete([...s.versions.keys()].find((k) => k !== this.draft?.base)!);
   }
 
-  private session(folder: string | undefined, repository: ProjectRepository | undefined): Session {
-    return { id: this.nextId++, folder, repository, revision: EMPTY, versions: new Map() };
+  private session(at: Location | undefined, repository: ProjectRepository | undefined): Session {
+    return { id: this.nextId++, at, label: at && labelOf(at), repository, revision: EMPTY, versions: new Map() };
   }
 
   private announce(s: Session, stored: Stored | undefined, reason: 'load' | 'external') {
     this.ui.show(stored?.project);
-    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.folder, user: this.user });
+    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, user: this.user });
     if (stored?.warning) this.ui.error(stored.warning);
     const doubt = stored ? historyProblems(stored.project).map((x) => x.text).join(' ') : '';
     if (doubt && doubt !== s.warned) this.ui.error(`The commit history and the committed design do not agree. ${doubt} Nothing has been changed. Checks lists this too.`);
@@ -87,7 +90,7 @@ export class SessionHost {
         this.remember(s, stored.revision, stored.project);
         this.announce(s, stored, first ? 'load' : 'external');
       },
-      (e) => { if (this.active === s) this.ui.error(`The stored files changed but were not loaded; the last good version is still shown. ${e.message}`); },
+      (e) => { if (this.active === s) this.ui.error(`The stored data changed but was not loaded; the last good version is still shown. ${e.message}`); },
     );
   }
 
@@ -99,11 +102,11 @@ export class SessionHost {
     this.announce(s, stored, 'load');
   }
 
-  /** The webview has started. Opens the folder, or puts back edits from a workbench that was closed. */
-  async start(folder: string | undefined): Promise<void> {
+  /** The webview has started. Opens the project, or puts back edits from a workbench that was closed. */
+  async start(at: Location | undefined): Promise<void> {
     const back = this.restoring;
     this.restoring = undefined;
-    const target = back ? back.session.folder : folder;
+    const target = back ? back.session.at : at;
     const turn = ++this.switches;
     this.active?.watching?.dispose();
     this.active = undefined;
@@ -115,10 +118,10 @@ export class SessionHost {
       stored = await repository?.load();
     } catch (e) {
       if (turn !== this.switches) return;
-      // Nothing to show, and nothing may be written over it. Keep watching: the files may be mended.
+      // Nothing to show, and nothing may be written over it. Keep watching: the data may be mended.
       this.active = s;
       this.watch(s);
-      this.ui.post({ type: 'error', message: `The data in ${target} was not loaded, and has not been changed. ${(e as Error).message}` });
+      this.ui.post({ type: 'error', message: `The data in ${s.label} was not loaded, and has not been changed. ${(e as Error).message}` });
       if (back) this.restoring = back;
       return;
     }
@@ -136,12 +139,12 @@ export class SessionHost {
   }
 
   /**
-   * Moves to another folder. The new one is read and checked first; until that
+   * Moves to another location. The new one is read and checked first; until that
    * succeeds, and unsaved edits have been dealt with, the current one stays.
    * Gives false when it did.
    */
-  async switchTo(folder: string | undefined): Promise<boolean> {
-    if (this.active && this.active.folder === folder) {
+  async switchTo(to: Location | undefined): Promise<boolean> {
+    if (this.active && sameLocation(this.active.at, to)) {
       await this.refresh();
       return true;
     }
@@ -151,8 +154,8 @@ export class SessionHost {
     let s: Session;
     let stored: Stored | undefined;
     const read = async () => {
-      const repository = folder ? this.open(folder) : undefined;
-      s = this.session(folder, repository);
+      const repository = to ? this.open(to) : undefined;
+      s = this.session(to, repository);
       stored = await repository?.load();
     };
     try {
@@ -161,22 +164,22 @@ export class SessionHost {
       let asked = false;
       while (this.draft && this.draft.session === from) {
         asked = true;
-        const at = from.folder ? ` to ${from.folder}` : '';
-        const choice = await this.ui.ask('There are unsaved changes.', `They belong to ${from.folder ?? 'a project with no folder'}. Save them${at} before changing folder, discard them, or cancel and stay.`, ...(from.repository ? ['Save', 'Discard'] : ['Discard']));
+        const at = from.label ? ` to ${from.label}` : '';
+        const choice = await this.ui.ask('There are unsaved changes.', `They belong to ${from.label ?? 'a project with no folder'}. Save them${at} before opening the other project, discard them, or cancel and stay.`, ...(from.repository ? ['Save', 'Discard'] : ['Discard']));
         if (overtaken()) return false;
         if (choice === 'Discard') this.draft = undefined;
         else if (choice === 'Save') {
           const failed = await this.saveDraft(this.draft);
           if (overtaken()) return false;
           if (failed) {
-            this.ui.error(`Still using ${from.folder}: the changes were not saved. ${failed}`);
+            this.ui.error(`Still using ${from.label}: the changes were not saved. ${failed}`);
             return false;
           }
         } else return false;
       }
       if (asked) await read();
     } catch (e) {
-      if (!overtaken()) this.ui.error(`${folder} was not opened, and has not been changed. ${(e as Error).message}`);
+      if (!overtaken()) this.ui.error(`${to ? labelOf(to) : 'The sample'} was not opened, and has not been changed. ${(e as Error).message}`);
       return false;
     }
     if (overtaken()) return false;
@@ -184,7 +187,7 @@ export class SessionHost {
     return true;
   }
 
-  /** Reads the current folder again. */
+  /** Reads the current project again. */
   async refresh(): Promise<void> {
     const s = this.active;
     if (!s?.repository) return;
@@ -225,7 +228,7 @@ export class SessionHost {
     } else if (m.type === 'save') {
       const s = this.active;
       const answer = { session: m.session, version: m.version };
-      if (!s || s.id !== m.session) return this.ui.post({ type: 'saveFailed', ...answer, message: 'The data folder changed before this was saved, so nothing was written.' });
+      if (!s || s.id !== m.session) return this.ui.post({ type: 'saveFailed', ...answer, message: 'Another project was opened before this was saved, so nothing was written.' });
       // Until the write succeeds these are unsaved edits, whatever becomes of the panel.
       if (!this.draft || this.draft.version <= m.version) this.draft = { session: s, version: m.version, base: m.base, project: m.project };
       if (!s.repository) return this.ui.post({ type: 'saveFailed', ...answer, message: NO_FOLDER });
@@ -257,7 +260,7 @@ export class SessionHost {
     this.active = undefined;
     this.draft = undefined;
     if (!draft) return;
-    const where = draft.session.folder;
+    const where = draft.session.label;
     const choice = await this.ui.ask('The ICD Workbench was closed with unsaved changes.',
       `${where ? `Save writes them to ${where}. ` : ''}Reopen puts them back in the workbench, still unsaved. Cancel discards them.`, ...(where ? ['Save', 'Reopen'] : ['Reopen']));
     if (choice === 'Save') {
