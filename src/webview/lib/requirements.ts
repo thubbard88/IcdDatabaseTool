@@ -1,4 +1,5 @@
 import type { Project, Signal } from '../model/types';
+import { ANALOG_FORMULAS, analogRequirements, isAnalogReceiver } from './analogRequirements';
 import { deviceById, publishersOf, subscribersOf } from './routing';
 import { methodOf } from './sampling';
 import { scaling, signalTrace, type SignalTrace } from './signalCatalogue';
@@ -69,7 +70,11 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
   if (s.type === 'float' || s.type === 'uint') {
     add('HLR', hlr('030'), publisher, `${publisher} shall provide ${s.name} over the functional range ${s.range ?? TBD}${s.range ? unit : ''}.`, system, 'Test');
     add('HLR', hlr('040'), publisher, `${publisher} shall provide ${s.name} with a resolution of ${s.resolution ?? TBD}${s.resolution ? unit : ''} or finer.`, system, 'Test');
-  } else if (s.type === 'enum') {
+  }
+  if (s.accuracy !== undefined || trace.implementations.some((i) => i.channel && !i.realization.example)) {
+    add('HLR', hlr('045'), publisher, `${s.name} shall be provided to each receiving LRU with an error not greater than ${s.accuracy ?? TBD}${s.accuracy === undefined ? '' : unit}.`, system, 'Analysis, Test');
+  }
+  if (s.type === 'enum') {
     const values = s.enumValues?.length ? s.enumValues.map((e) => `${e.value} = ${e.name}`).join(', ') : TBD;
     add('HLR', hlr('030'), publisher, `${publisher} shall set ${s.name} to exactly one of the following values: ${values}.`, system, 'Test');
   }
@@ -89,6 +94,10 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     const llr = (seq: string) => `LLR-${n}-${bus}-${seq}`;
     const sender = i.publisher?.device ?? TBD;
     const provide = hlr(`01${Math.max(0, trace.messages.indexOf(i.message))}`);
+    if (i.channel) {
+      for (const r of analogRequirements(s, i)) add('LLR', r.device ? `LLR-${n}-${bus}-${tag(r.device)}-${r.tail}` : llr(r.tail), r.allocatedTo, r.text, [provide, ...r.parents.map(hlr)], r.verification);
+      continue;
+    }
     const frame = i.frame?.label ? `${i.bus.protocol} label ${i.frame.label}` : `the ${i.message.name} frame (${i.realization.id})`;
     add('LLR', llr('010'), sender, `${sender} shall transmit ${s.name} on ${i.bus.name} in ${frame} at a rate of ${i.sentHz ?? TBD} Hz.`, [provide, hlr('050'), hlr('060')], 'Test');
     add('LLR', llr('020'), sender, `${sender} shall place ${s.name} in ${i.where ?? TBD} of ${frame}, occupying ${i.bits ?? TBD} bits.`, [provide], 'Test');
@@ -171,6 +180,9 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
   { level: 'HLR', id: 'HLR-nnnn-040', kind: 'Resolution', per: 'numeric signal', verification: 'Test',
     template: '<publisher> shall provide <signal> with a resolution of <resolution> <unit> or finer.',
     source: 'Signal: resolution' },
+  { level: 'HLR', id: 'HLR-nnnn-045', kind: 'Accuracy', per: 'signal with an accuracy, or on an analog link', verification: 'Analysis, Test',
+    template: '<signal> shall be provided to each receiving LRU with an error not greater than <accuracy> <unit>.',
+    source: 'Signal: accuracy' },
   { level: 'HLR', id: 'HLR-nnnn-050', kind: 'Update rate', per: 'signal', verification: 'Test',
     template: '<publisher> shall update <signal> at a rate of not less than <rate> Hz. | <publisher> shall provide an updated value of <signal> upon each change of its value.',
     source: 'Signal: update rate, or on change' },
@@ -200,7 +212,7 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     template: '<publisher> shall encode <signal> as a raw value of type <raw type> such that the engineering value equals the raw value multiplied by the scale, plus the offset, where the scaling is <scale and offset>.',
     source: 'Layout: raw type, scale and offset of the field' },
   { level: 'LLR', id: 'LLR-nnnn-BUS-LRU-010', kind: 'Reception', per: 'bus and receiving LRU', verification: 'Test',
-    template: '<receiver> shall receive <signal> from <frame> on <bus> at port <port>, connector <connector>.',
+    template: '<receiver> shall receive <signal> from <frame> on <bus> at port <port>, connector <connector>. | <receiver> shall receive <signal> from <analog link> at port <port>, connector <connector>.',
     source: 'Devices and Connectors: the port attached to the bus and its connector' },
   { level: 'LLR', id: 'LLR-nnnn-LRU-010', kind: 'Source variable', per: 'publishing LRU', verification: 'Test',
     template: '<LRU> software shall source the transmitted value of <signal> from software variable <variable> of type <type>.',
@@ -217,6 +229,7 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
   { level: 'LLR', id: 'LLR-nnnn-LRU-050', kind: 'Simulation', per: 'LRU that handles the signal', verification: 'Inspection',
     template: 'The simulation shall exchange <signal> with the <LRU> model as simulation signal <simulation signal>.',
     source: 'Software mapping of that LRU: simulation signal' },
+  ...ANALOG_FORMULAS,
 ];
 
 /** The formula a generated requirement was written from. */
@@ -227,6 +240,7 @@ export function formulaFor(r: SignalRequirement): RequirementFormula | undefined
     if (f.level !== r.level) return false;
     if (f.level === 'HLR') return f.id.endsWith('01x') ? /^01\d$/.test(seq) : f.id.endsWith(seq);
     if (!f.id.endsWith(seq)) return false;
+    if (/^1[123]0$/.test(seq)) return f.id.includes('-BUS-LRU-') === isAnalogReceiver(r);
     if (f.kind === 'Reception') return r.text.includes(' shall receive ');
     const perLru = f.id.includes('-LRU-');
     const isLru = / software shall |^The simulation shall /.test(r.text);
