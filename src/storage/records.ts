@@ -3,7 +3,7 @@ import { toMessages } from '../model/instances';
 import type { InstanceDesign, Records, Subscription } from '../model/instances';
 import type { Baseline, Design, LastChange, Project } from '../model/types';
 import { designOf } from './migrate';
-import { again, alike, isStoredDevice, namedDesign, namesOf, settled, stored, type Names } from './names';
+import { again, alike, isStoredDevice, namedDesign, namesOf, settled, stored, type Names, named } from './names';
 import { toOldForm } from './oldNames';
 import type { StoredProject } from './storedProject';
 import { checksum } from '../model/keys';
