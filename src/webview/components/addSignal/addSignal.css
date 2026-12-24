@@ -1,6 +1,8 @@
 /* Guided Add signal. The inspector goes below the form when there is no room beside it. */
 .as { container-type: inline-size; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .as h1:focus { outline: none; }
+/* What takes the focus is never left behind the bar at the bottom, or the save bar at the top. */
+.as-body :is(input, select, textarea, button, summary, section, li), .as-side li { scroll-margin-block: 70px 110px; }
 .as h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .as p, .as li { line-height: 1.5; }
 .as-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -18,7 +20,7 @@
 .as-main, .as-side { min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 @container (min-width: 900px) { .as-body.two { grid-template-columns: minmax(0, 1fr) 320px; } }
 
-.as-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 14px 16px; align-items: start; }
+.as-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 14px 16px; align-items: start; }
 .as-form .wide { grid-column: 1 / -1; }
 .as .field { min-width: 0; }
 .as .field input, .as .field select, .as .field textarea { width: 100%; min-height: 36px; }
@@ -41,6 +43,7 @@
 .as-counts { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13px; }
 .as-draftbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 6px 20px; background: var(--sidebar); border-bottom: 1px solid var(--accent); font-size: 13px; }
 .as summary { cursor: pointer; color: var(--accent); width: fit-content; font-size: 13px; }
+@container (max-width: 700px) { .as-bar .as-hint { display: none; } }
 @container (max-width: 520px) {
   .as-steps li { flex-basis: 100%; }
   .as-steps button { padding: 5px 10px; }

@@ -125,7 +125,7 @@ function Findings({ title, none, items, onStep }: { title: string; none?: string
           <li key={f.id} style={{ marginBottom: 8 }}>
             <Level level={f.level} /> <strong>{f.item}</strong>: {f.text}{' '}
             {step && <button type="button" className="sig-link" aria-label={`Mend in step ${step}: ${f.item}`} onClick={() => onStep(step)}>Mend in step {step}</button>}
-            {target && <>{step && ' or '}<button type="button" className="sig-link" onClick={() => navigate(target.screen, target.param, target.target)}>open {target.label} in the project</button></>}
+            {target && <>{step ? ' or ' : ''}<button type="button" className="sig-link" onClick={() => navigate(target.screen, target.param, target.target)}>{step ? 'open' : 'Open'} {target.label} in the project</button></>}
           </li>
         ))}
       </ul>
