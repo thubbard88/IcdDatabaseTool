@@ -1,5 +1,6 @@
 import type { Project, Signal } from '../model/types';
 import { codeSpan } from './encoding';
+import { frameName } from './frames';
 import { position } from './layout';
 import { deviceById, publishersOf, subscribersOf } from './routing';
 import { methodOf } from './sampling';
@@ -148,7 +149,9 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     const sender = i.publisher?.device ?? TBD;
     const provide = provision(i.message.id);
     const bits = bitsOf(i);
-    const frame = i.frame?.label ? `${i.bus.protocol} label ${i.frame.label}` : `the ${i.message.name} frame (${i.realization.id})`;
+    // A label in doubt is not stated, so the frame is named by its realization.
+    const label = i.frame && i.bus.protocol === 'ARINC 429' ? frameName(i.bus, i.frame) : '';
+    const frame = label ? `${i.bus.protocol} ${label}` : i.frame?.label && i.bus.protocol !== 'ARINC 429' ? `${i.frame.label} of ${i.message.name} (${i.realization.id})` : `the ${i.message.name} frame (${i.realization.id})`;
     llr('010', sender, `${sender} shall transmit ${s.name} on ${i.bus.name} in ${frame} at a rate of ${i.sentHz ?? TBD} Hz.`, [provide, hlr('050'), hlr('060')], 'Test');
     llr('020', sender, `${sender} shall place ${s.name} in ${bits?.where ?? TBD} of ${frame}, occupying ${bits?.count ?? TBD} bits.`, [provide], 'Test');
     if (s.type === 'float' || s.type === 'uint') {
