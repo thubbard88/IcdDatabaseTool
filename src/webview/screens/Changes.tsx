@@ -108,7 +108,7 @@ export function Changes({ param }: ScreenProps) {
                   <div key={item.key} style={{ display: 'flex', gap: 8, padding: '10px 12px', borderRadius: 4, background: isCur ? 'var(--selected)' : undefined }}>
                     <input type="checkbox" checked={on === mine.length} ref={(el) => { if (el) el.indeterminate = on > 0 && on < mine.length; }}
                       onChange={() => include(mine, on < mine.length)} aria-label={`Include ${kindLabel(item.collection)} ${item.name}`} />
-                    <button type="button" onClick={() => setReview({ ...review, view: item.key })} aria-pressed={isCur} style={{ all: 'unset', cursor: 'pointer', flex: 1, minWidth: 0, outline: 'revert' }}>
+                    <button type="button" onClick={() => setReview({ ...review, view: item.key })} aria-pressed={isCur} className="change-pick">
                       <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                         <span style={{ fontWeight: 500 }}>{item.name}</span>
                         <span className={'mono ' + TONE[item.kind]}>{item.kind}</span>
