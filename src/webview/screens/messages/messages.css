@@ -31,5 +31,6 @@
 /* Asking before a realization or a frame is removed. */
 .msg-remove { display: flex; flex-direction: column; gap: 10px; }
 .msg-remove h3 { font-size: 14px; font-weight: 600; margin: 0; }
+.msg-remove p, .msg-remove ul { color: var(--text); }
 .msg-remove ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .msg-remove li { overflow-wrap: anywhere; }
