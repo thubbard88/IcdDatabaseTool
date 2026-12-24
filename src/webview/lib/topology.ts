@@ -48,11 +48,13 @@ export interface Line {
   points: Point[];
   arrow: boolean;
   dashed: boolean;
-  /** Names of the devices it joins to the bus. */
-  devices: string[];
   /** Accessible description, or undefined for segments that repeat another line's meaning. */
   label?: string;
 }
+
+/** What `label` says of a line, for whoever looks for the one of a device. */
+export const dropLabel = (device: string, bus: string) => `${device} connects to ${bus}`;
+export const linkLabel = (from: string, to: string, bus: string) => `From ${from} to ${to} over ${bus}`;
 
 /** Text label for a link bus (no box of its own). */
 export interface LinkLabel {
@@ -184,21 +186,21 @@ export function topology(p: Project, filter: TopologyFilter = {}): TopologyGeome
     if (g.kind === 'bar') {
       boxes.push({ ...base, kind: 'bar', x: g.x, y: g.y, w: g.w, fill: bus.fill, summary: busSummary(p, bus) });
       for (const d of attached)
-        lines.push({ ...base, devices: [d.id], points: dropPoints(d, g), arrow: false, dashed: false, label: `${d.id} connects to ${bus.name}` });
+        lines.push({ ...base, points: dropPoints(d, g), arrow: false, dashed: false, label: dropLabel(d.id, bus.name) });
     } else if (g.kind === 'stub') {
       boxes.push({ ...base, kind: 'stub', x: g.x, y: g.y, w: g.w, fill: bus.fill, summary: busSummary(p, bus) });
       for (const d of attached)
-        lines.push({ ...base, devices: [d.id], points: stubPoints(g, d), arrow: false, dashed: true, label: `${d.id} connects to ${bus.name}${bus.draft ? ', draft link' : ''}` });
+        lines.push({ ...base, points: stubPoints(g, d), arrow: false, dashed: true, label: `${dropLabel(d.id, bus.name)}${bus.draft ? ', draft link' : ''}` });
     } else {
       const { from, to } = linkEnds(p, bus);
       if (from && to) {
         const pts = g.route === 'over' ? overPoints(from, to) : straightPoints(from, to);
-        lines.push({ ...base, devices: [from.id, to.id], points: pts, arrow: true, dashed: false, label: `From ${from.id} to ${to.id} over ${bus.name}` });
+        lines.push({ ...base, points: pts, arrow: true, dashed: false, label: linkLabel(from.id, to.id, bus.name) });
         // One analog output can feed several inputs. Each gets its own arrow.
         if (carriesChannels(bus)) {
           for (const d of attached) {
             if (d === from || d === to) continue;
-            lines.push({ ...base, devices: [from.id, d.id], points: g.route === 'over' ? overPoints(from, d) : straightPoints(from, d), arrow: true, dashed: false, label: `From ${from.id} to ${d.id} over ${bus.name}` });
+            lines.push({ ...base, points: g.route === 'over' ? overPoints(from, d) : straightPoints(from, d), arrow: true, dashed: false, label: linkLabel(from.id, d.id, bus.name) });
           }
         }
         entry.from = from.id;

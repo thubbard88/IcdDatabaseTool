@@ -16,7 +16,7 @@ import { boundsAround, FRAME_PAD, sideBySide } from '../lib/redundancyFrames';
 import { Go, select } from '../lib/router';
 import { busByName, busScreen, deviceById, devicesOn, list, messageById, plural, publishersOf, roleOf, subscribersOf } from '../lib/routing';
 import { shade, tint } from '../lib/shade';
-import { BAR_H, CARD_H, CARD_W, LABEL_H, pathD, topology, type BusEntry } from '../lib/topology';
+import { BAR_H, CARD_H, CARD_W, dropLabel, LABEL_H, linkLabel, pathD, topology, type BusEntry } from '../lib/topology';
 
 const LEDE = 'How the LRUs are wired. Bars are shared buses; arrows are single-transmitter links. A role set on Routing wires nothing: until wiring delivers it, it shows here as a dashed line of its own.';
 const NOTE = 'Select a device or bus to see its properties. Its name opens its page. A dashed line lists its messages below.';
@@ -91,7 +91,7 @@ export function Topology({ param, target, instances }: ScreenProps & { instances
   const chosen = target?.device ?? target?.bus ?? (target?.message ? undefined : param);
   /** What the selected LRU reads of messages that several LRUs send. Each source is a delivery of its own. */
   const sources = useMemo(() => flows.filter((f) => f.receiver === chosen && members.has(f.message.id)), [flows, chosen, members]);
-  const lit = new Set(sources.flatMap((f) => f.buses.flatMap((bus) => [`${bus}/${f.publisher}`, `${bus}/${f.receiver}`])));
+  const lit = new Set(sources.flatMap((f) => f.buses.flatMap((bus) => [dropLabel(f.publisher, bus), dropLabel(f.receiver, bus), linkLabel(f.publisher, f.receiver, bus)])));
   const lines = useMemo(() => flowLines(g, about ?? (showFlows ? flows : sources)), [g, about, showFlows, flows, sources]);
   const recordOf = (name: string) => deviceById(project, name)?.uid ?? busByName(project, name)?.id ?? name;
   const selected = chosen === undefined || message?.id === chosen ? undefined : recordOf(chosen);
@@ -211,7 +211,7 @@ export function Topology({ param, target, instances }: ScreenProps & { instances
                 key={i}
                 data-bus={l.bus}
                 d={pathD(l.points)}
-                strokeWidth={l.devices.every((x) => lit.has(`${l.bus}/${x}`)) ? 5 : undefined}
+                strokeWidth={l.label && lit.has(l.label) ? 5 : undefined}
                 stroke={shade(l.color)}
                 strokeLinecap={l.dashed ? undefined : 'round'}
                 strokeLinejoin="round"
