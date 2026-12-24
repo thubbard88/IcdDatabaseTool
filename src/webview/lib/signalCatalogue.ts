@@ -58,7 +58,8 @@ export interface Implementation {
   continuous?: boolean;
   /** False when the frame is sent slower than the signal needs. */
   rateOk?: boolean;
-  publisher?: Endpoint;
+  /** Every device that publishes the message. There should be one. */
+  publishers: Endpoint[];
   receivers: Endpoint[];
   timing?: TimingPath | AnalogPath;
 }
@@ -137,7 +138,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
       const here = [frame ? frameName(bus, frame) : '', layout && field ? position(layout, field) : ''].filter(Boolean);
       const channel = carriesChannels(bus) ? channelsOf(p, realization).find((c) => c.signalId === signalId) : undefined;
       const timing = channel ? analogOf(p).find((x) => x.channel === channel && !!x.governing && x.limitMs !== undefined) : pathOf(realization.id, signalId);
-      const publisher = publishersOf(p, message)[0];
+      const publishers = publishersOf(p, message).map((d) => endpoint(p, d, bus.name, signalId));
       if (channel) {
         const ends = [channel.source, ...channel.receivers].filter((e) => e.kind === 'converter');
         const rates = [channel.source.kind === 'converter' ? channel.source.updateRateHz : undefined, ...channel.receivers.map((r) => (r.kind === 'converter' ? r.sampleRateHz : undefined))].filter((x) => x !== undefined);
@@ -145,7 +146,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
         implementations.push({
           message, realization, bus, channel, where: `channel ${channel.id}`, bits: ends.length ? Math.min(...ends.map((e) => e.converter?.bits ?? NaN)) || undefined : undefined, sentHz, ...(ends.length ? {} : { continuous: true }),
           rateOk: sentHz !== undefined && signal.rateHz !== undefined && !signal.onChange ? sentHz >= signal.rateHz : undefined,
-          publisher: publisher ? endpoint(p, publisher, bus.name, signalId) : undefined,
+          publishers,
           receivers: receiversOn(p, message, bus.name).filter((d) => channel.receivers.some((r) => r.device === d)).map((d) => endpoint(p, d, bus.name, signalId)),
           timing,
         });
@@ -157,7 +158,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
         bits: layout && field ? field.len * (layout.unit === 'byte' ? 8 : 1) : undefined,
         sentHz: frame?.rateHz,
         rateOk: frame && signal.rateHz !== undefined && !signal.onChange ? frame.rateHz >= signal.rateHz : undefined,
-        publisher: publisher ? endpoint(p, publisher, bus.name, signalId) : undefined,
+        publishers,
         receivers: realization.example ? [] : receiversOn(p, message, bus.name).map((d) => endpoint(p, d, bus.name, signalId)),
         timing,
       });

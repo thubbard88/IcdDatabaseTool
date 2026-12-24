@@ -13,7 +13,7 @@ import { endKind } from '../lib/analog';
 import { analogChains, analogChecks } from '../lib/analogChecks';
 import { analogDelay } from '../lib/analogDelay';
 import {
-  accuracyFixed, addAnalogLink, addChannel, addReceiver, channelFields, deleteAnalogLink, endFields, openReceivers, openSignals, receiverSide, removeChannel, removeReceiver, setAccuracy, setAnalogField, type AnalogField,
+  accuracyFixed, addAnalogLink, addChannel, addReceiver, channelFields, channelProblem, deleteAnalogLink, endFields, openReceivers, openSignals, receiverSide, removeChannel, removeReceiver, setAccuracy, setAnalogField, type AnalogField,
 } from '../lib/analogEdit';
 import { setBusDraft } from '../lib/busEdit';
 import { channelsOf } from '../lib/analogPolicy';
@@ -132,7 +132,7 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
                   <p className="muted">This link carries nothing.</p>
                 )}
                 {realizations.flatMap((r) => openSignals(p, r).map((s) => (
-                  <div key={r.id + s.id} className="row" style={{ marginTop: 10 }}><span className="warn">No channel carries {s.name}.</span><button type="button" className="btn" onClick={() => update((q) => addChannel(q, r.id, s.id))}>Add a channel for {s.name}</button></div>
+                  <div key={r.id + s.id} className="row" style={{ marginTop: 10 }}><span className="warn">No channel carries {s.name}.</span>{channelProblem(p, r) ? <span>{channelProblem(p, r)} <Go to="routing" param={r.messageId}>Open Routing</Go></span> : <button type="button" className="btn" onClick={() => update((q) => addChannel(q, r.id, s.id))}>Add a channel for {s.name}</button>}</div>
                 )))}
               </Panel>
             )}

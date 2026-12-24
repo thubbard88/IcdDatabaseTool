@@ -6,7 +6,7 @@ import { codeSpan } from './encoding';
 import { addressWords } from './protocols';
 import { frameName } from './frames';
 import { position } from './layout';
-import { deviceById, publishersOf, subscribersOf } from './routing';
+import { deviceById, publishersOf, sourcesOf, subscribersOf } from './routing';
 import { methodOf } from './sampling';
 import { scalingOf, signalTrace, type Implementation, type SignalTrace } from './signalCatalogue';
 
@@ -46,6 +46,8 @@ export interface SignalRequirement {
 
 const TBD = '[TBD]';
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
+/** Subject of a requirement on publishers. "Each of" several, so that every one has to meet it and not just one of them. */
+const subject = (pubs: string[]) => (pubs.length > 1 ? `Each of ${list(pubs)}` : pubs[0] ?? TBD);
 const tag = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -111,42 +113,44 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
   const provision = (messageId: string) => hlr(`01${Math.max(0, numbered.indexOf(messageId))}`);
 
   const unit = s.unit ? ' ' + s.unit : '';
-  const publisher = trace.messages.map((m) => publishersOf(p, m)[0]).find(Boolean) ?? TBD;
+  const sources = sourcesOf(p, trace.messages);
+  const [publisher, owners] = [subject(sources), list(sources) || TBD];
   const system = [...new Set(trace.messages.flatMap((m) => m.requirements.map((r) => r.id)))];
 
   // ---- High-level requirements: the logical layer ----
   trace.messages.forEach((m) => {
     const subs = subscribersOf(p, m);
-    add(provision(m.id), publishersOf(p, m)[0] ?? TBD,
-      `${publishersOf(p, m)[0] ?? TBD} shall provide ${s.name} to ${subs.length ? list(subs) : TBD} in logical message ${m.name}.`,
+    const pubs = publishersOf(p, m);
+    add(provision(m.id), list(pubs) || TBD,
+      `${subject(pubs)} shall provide ${s.name} to ${subs.length ? list(subs) : TBD} in logical message ${m.name}.`,
       m.requirements.map((r) => r.id), 'Test');
   });
   if (trace.messages.length === 0) add(hlr('010'), TBD, `${TBD} shall provide ${s.name} to ${TBD} in logical message ${TBD}.`, [], 'Test');
 
   // Equations stay as LaTeX: the page typesets them, and an export keeps the source.
   const what = s.description?.trim() ? s.description.trim().replace(/\.$/, '') : TBD;
-  add(hlr('020'), publisher, `${s.name} shall represent the following quantity, expressed as ${s.type === 'float' ? 'a real number' : s.type === 'uint' ? 'an unsigned integer' : s.type === 'bool' ? 'a boolean' : 'an enumeration'}${s.unit ? ` in ${s.unit}` : ''}: ${what}.`, system, 'Inspection');
+  add(hlr('020'), owners, `${s.name} shall represent the following quantity, expressed as ${s.type === 'float' ? 'a real number' : s.type === 'uint' ? 'an unsigned integer' : s.type === 'bool' ? 'a boolean' : 'an enumeration'}${s.unit ? ` in ${s.unit}` : ''}: ${what}.`, system, 'Inspection');
 
   if (s.type === 'float' || s.type === 'uint') {
-    add(hlr('030'), publisher, `${publisher} shall provide ${s.name} over the functional range ${s.range ?? TBD}${s.range ? unit : ''}.`, system, 'Test');
-    add(hlr('040'), publisher, `${publisher} shall provide ${s.name} with a resolution of ${s.resolution ?? TBD}${s.resolution ? unit : ''} or finer.`, system, 'Test');
+    add(hlr('030'), owners, `${publisher} shall provide ${s.name} over the functional range ${s.range ?? TBD}${s.range ? unit : ''}.`, system, 'Test');
+    add(hlr('040'), owners, `${publisher} shall provide ${s.name} with a resolution of ${s.resolution ?? TBD}${s.resolution ? unit : ''} or finer.`, system, 'Test');
   }
   if (s.accuracy !== undefined || trace.implementations.some((i) => i.channel && !i.realization.example)) {
-    add(hlr('045'), publisher, `${s.name} shall be provided to each receiving LRU with an error not greater than ${s.accuracy ?? TBD}${s.accuracy === undefined ? '' : unit}.`, system, 'Analysis, Test');
+    add(hlr('045'), owners, `${s.name} shall be provided to each receiving LRU with an error not greater than ${s.accuracy ?? TBD}${s.accuracy === undefined ? '' : unit}.`, system, 'Analysis, Test');
   }
   if (s.type === 'enum') {
     const values = s.enumValues?.filter((e) => !e.reserved).map((e) => `${e.value} = ${e.name}`).join(', ') || TBD;
-    add(hlr('030'), publisher, `${publisher} shall set ${s.name} to exactly one of the following values: ${values}.`, system, 'Test');
+    add(hlr('030'), owners, `${publisher} shall set ${s.name} to exactly one of the following values: ${values}.`, system, 'Test');
   }
-  add(hlr('050'), publisher,
+  add(hlr('050'), owners,
     s.onChange ? `${publisher} shall provide an updated value of ${s.name} upon each change of its value.`
       : `${publisher} shall update ${s.name} at a rate of not less than ${s.rateHz ?? TBD} Hz.`, system, 'Test');
-  add(hlr('060'), publisher,
-    `${s.name} shall be available to each receiving LRU not later than ${s.latencyMs ?? TBD} ms after ${publisher} determines its value.`, system, 'Analysis, Test');
-  add(hlr('070'), publisher, `${publisher} shall indicate ${s.name} as valid only when the following condition is true: ${s.validWhen ?? TBD}.`, system, 'Test');
+  add(hlr('060'), owners,
+    `${s.name} shall be available to each receiving LRU not later than ${s.latencyMs ?? TBD} ms after ${publisher.replace(/^Each of/, 'each of')} determines its value.`, system, 'Analysis, Test');
+  add(hlr('070'), owners, `${publisher} shall indicate ${s.name} as valid only when the following condition is true: ${s.validWhen ?? TBD}.`, system, 'Test');
   add(hlr('080'), 'Each receiving LRU', `Each receiving LRU shall declare ${s.name} stale when it has not been refreshed within ${s.staleAfter ?? TBD}.`, system, 'Test');
   add(hlr('090'), 'Each receiving LRU', `When ${s.name} is stale or indicated invalid, each receiving LRU shall use the following in its place: ${s.valueOnLoss ?? TBD}.`, system, 'Test');
-  if (s.type === 'float') add(hlr('100'), publisher, `A positive value of ${s.name} shall denote: ${s.positiveDirection ?? TBD}.`, system, 'Inspection');
+  if (s.type === 'float') add(hlr('100'), owners, `A positive value of ${s.name} shall denote: ${s.positiveDirection ?? TBD}.`, system, 'Inspection');
 
   // ---- Low-level requirements: one set per bus ----
   for (const i of trace.implementations.filter((x) => !x.realization.example)) {
@@ -156,7 +160,8 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     const llr = section([bus, inMessage, inRealization], [0, i.message.id, i.realization.id, '']);
     // The last two spell the name as written: FCC-A and FCC_A shorten to the same thing.
     const receiving = (device: string) => section([`${bus}-${tag(device)}`, `${inMessage}-${tag(device)}`, `${inMessage}-${device}`, `${inRealization}-${device}`], [1, i.message.id, i.realization.id, device]);
-    const sender = i.publisher?.device ?? TBD;
+    const pubs = i.publishers.map((e) => e.device);
+    const [sender, owners] = [subject(pubs), list(pubs) || TBD];
     const provide = provision(i.message.id);
     if (i.channel) {
       const ends = new Map<string, typeof llr>();
@@ -170,11 +175,11 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     // A label in doubt is not stated, so the frame is named by its realization.
     const label = i.frame && addressWords(i.bus).isName ? frameName(i.bus, i.frame) : '';
     const frame = label ? `${i.bus.protocol} ${label}` : i.frame?.label && !addressWords(i.bus).isName ? `${i.frame.label} of ${i.message.name} (${i.realization.id})` : `the ${i.message.name} frame (${i.realization.id})`;
-    llr('010', sender, `${sender} shall transmit ${s.name} on ${i.bus.name} in ${frame} at a rate of ${i.sentHz ?? TBD} Hz.`, [provide, hlr('050'), hlr('060')], 'Test');
-    llr('020', sender, `${sender} shall place ${s.name} in ${bits?.where ?? TBD} of ${frame}${orderClause(i)}, occupying ${bits?.count ?? TBD} bits.`, [provide], 'Test');
+    llr('010', owners, `${sender} shall transmit ${s.name} on ${i.bus.name} in ${frame} at a rate of ${i.sentHz ?? TBD} Hz.`, [provide, hlr('050'), hlr('060')], 'Test');
+    llr('020', owners, `${sender} shall place ${s.name} in ${bits?.where ?? TBD} of ${frame}${orderClause(i)}, occupying ${bits?.count ?? TBD} bits.`, [provide], 'Test');
     if (s.type === 'float' || s.type === 'uint') {
       const scale = scalingOf(s, i);
-      llr('030', sender,
+      llr('030', owners,
         `${sender} shall encode ${s.name} as ${i.code?.raw ? `a raw value of type ${i.code.raw}` : `a raw value of type ${TBD}`} such that the engineering value equals the raw value multiplied by the scale, plus the offset, where the scaling is ${scale ?? TBD}.`,
         [hlr('030'), hlr('040')], 'Test');
     }

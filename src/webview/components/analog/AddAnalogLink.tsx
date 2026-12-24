@@ -12,7 +12,7 @@ export function AddAnalogLink({ project: p, onCreate, onCancel }: { project: Pro
   const [x, setX] = useState<NewLink>({ name: 'ANA-', messageId: '', quantity: 'voltage', wiring: 'differential', source: 'converter', receivers: [] });
   const [tried, setTried] = useState(false);
   const m = messageById(p, x.messageId);
-  const [publisher] = m ? publishersOf(p, m) : [];
+  const pubs = m ? publishersOf(p, m) : [];
   const problem = linkProblem(p, x);
   const submit = (e: FormEvent) => { e.preventDefault(); setTried(true); if (!problem) onCreate(x); };
   const kind = (side: 'source' | 'receiver', label: string, value: AnalogEnd['kind'], onChange: (k: AnalogEnd['kind']) => void) => (
@@ -31,7 +31,7 @@ export function AddAnalogLink({ project: p, onCreate, onCancel }: { project: Pro
           <label className="field"><span>Name of the link</span><input value={x.name} onChange={(e) => setX({ ...x, name: e.target.value })} /></label>
           <label className="field"><span>Carried as</span><select value={x.quantity} onChange={(e) => setX({ ...x, quantity: e.target.value as NewLink['quantity'] })}><option value="voltage">Voltage</option><option value="current">Current</option></select></label>
           <label className="field"><span>Wiring</span><select value={x.wiring} onChange={(e) => setX({ ...x, wiring: e.target.value as NewLink['wiring'] })}><option value="differential">Differential</option><option value="single-ended">Single-ended</option></select></label>
-          {publisher && kind('source', `${publisher} sends with`, x.source, (source) => setX({ ...x, source }))}
+          {pubs.length === 1 && kind('source', `${pubs[0]} sends with`, x.source, (source) => setX({ ...x, source }))}
         </div>
         {m && (
           <fieldset style={{ border: 0, padding: 0, margin: 0 }}>

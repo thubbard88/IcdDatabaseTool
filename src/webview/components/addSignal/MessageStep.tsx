@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { allReceivers, audienceImpact, messageIdOf, NEW_SUBSYSTEM, provisional, provisionalProblem, publisherOf, signalOf, type MessageForm } from '../../lib/addSignal';
+import { allReceivers, audienceImpact, draftPublishers, messageIdOf, NEW_SUBSYSTEM, provisional, provisionalProblem, publisherOf, signalOf, type MessageForm } from '../../lib/addSignal';
 import { existingMessage } from '../../lib/addSignalReview';
 import { list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from '../../lib/routing';
 import { ChipGroup, KeyValue, Panel } from '../ui';
@@ -13,12 +13,12 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
   const subs = m ? subscribersOf(base, m) : [];
   const absent = provisional(base, draft);
   const lrus = [...base.devices.map((d) => d.id), ...absent];
-  const publisher = publisherOf(base, draft);
+  const publishers = draftPublishers(base, draft);
   const fixed = !!m && publishersOf(base, m).length > 0;
   const impact = audienceImpact(base, draft);
   const text = (field: 'name' | 'newSubsystem' | 'description' | 'requirements', label: string, more: { rows?: number; hint?: string; wide?: boolean } = {}) =>
     <Text field={field} label={label} value={f[field]} onChange={(v) => set({ [field]: v })} problems={problems} {...more} />;
-  const separate = () => set({ mode: 'new', publisher, accepted: undefined, subsystem: f.subsystem || m?.subsystemId || '' });
+  const separate = () => set({ mode: 'new', publisher: publisherOf(base, draft), accepted: undefined, subsystem: f.subsystem || m?.subsystemId || '' });
   const modeErrors = problemOf(problems, 'mode');
 
   return (
@@ -57,7 +57,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
         {f.mode && (f.mode === 'new' || m) && (
           <Panel title="Publisher and receivers" note="Roles belong to the message">
             <div className="as-form">
-              {fixed ? <div className="field"><span>Publisher</span><div className="readonly">{publisher}</div></div> : (
+              {fixed ? <div className="field"><span>{publishers.length > 1 ? 'Publishers' : 'Publisher'}</span><div className="readonly">{list(publishers)}</div></div> : (
                 <Pick field="publisher" label="Publisher" value={f.publisher} problems={problems} onChange={(id) => set({ publisher: id, receivers: f.receivers.filter((x) => x !== id) })}>
                   <option value="">Choose an LRU</option>
                   {lrus.map((id) => <option key={id} value={id}>{id}{absent.includes(id) ? ', not in the project yet' : ''}</option>)}
@@ -67,7 +67,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
             <fieldset className="as-gap" id={controlId('receivers')} tabIndex={-1}>
               <legend>LRUs this signal is meant for</legend>
               <div className="as-picks">
-                {lrus.filter((id) => id !== publisher).map((id) => (
+                {lrus.filter((id) => !publishers.includes(id)).map((id) => (
                   <label key={id} className="as-check">
                     <input type="checkbox" checked={f.receivers.includes(id)} onChange={(e) => set({ receivers: e.target.checked ? [...f.receivers, id] : f.receivers.filter((x) => x !== id) })} />
                     <span>{id}{subs.includes(id) ? <span className="muted"> receives it now</span> : absent.includes(id) ? <span className="warn"> not in the project yet</span> : null}</span>
@@ -104,8 +104,8 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
             <table className="t" aria-label="Publish and subscribe">
               <thead><tr><th scope="col">LRU</th><th scope="col">{f.mode === 'existing' ? m?.name ?? 'Message' : f.name.trim() || 'New message'}</th></tr></thead>
               <tbody>
-                {[publisher, ...allReceivers(base, draft)].filter(Boolean).map((id, i) => <tr key={id}><th scope="row">{id}</th><td>{i === 0 && publisher ? 'P, publishes' : 'S, subscribes'}</td></tr>)}
-                {!publisher && !allReceivers(base, draft).length && <tr><td colSpan={2} className="muted">Nobody yet.</td></tr>}
+                {[...publishers, ...allReceivers(base, draft)].map((id, i) => <tr key={id}><th scope="row">{id}</th><td>{i < publishers.length ? 'P, publishes' : 'S, subscribes'}</td></tr>)}
+                {!publishers.length && !allReceivers(base, draft).length && <tr><td colSpan={2} className="muted">Nobody yet.</td></tr>}
               </tbody>
             </table>
           </div>

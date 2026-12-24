@@ -1,12 +1,13 @@
 import type { Project, Signal, SoftwareMapping } from '../model/types';
-import { publishersOf } from './routing';
+import { list, publishersOf, sourcesOf } from './routing';
 import { softwareFor } from './signalCatalogue';
 
 /**
  * Proposes a software variable, software type and simulation signal for every
  * LRU that handles a signal and has none. Existing values are never changed.
  * Names follow the pattern already used in the project: adc_in.cas_kt for a
- * signal received from ADC-1, fcc_out.mode_cmd for one FCC-A publishes.
+ * signal received from ADC-1, fcc_out.mode_cmd for one FCC-A publishes. A name
+ * made from the publisher is left blank while a message has several of them.
  */
 
 const snake = (text: string) => text.replace(/°/g, 'deg').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
@@ -29,32 +30,42 @@ export interface Suggestion {
   simulation: string;
 }
 
-/** What each LRU of one signal would be given. Fields that already have a value are returned as they are. */
+/** What each LRU of one signal would be given. Fields that already have a value are returned as they are. '' where no name can be proposed. */
 export function suggestFor(p: Project, signalId: string): Suggestion[] {
   const signal = p.signals.find((s) => s.id === signalId);
   if (!signal || signal.retiredBy) return [];
   const uses = softwareFor(p, signalId);
   const slug = signalSlug(signal);
-  const publisher = uses.flatMap((u) => u.messages).map((m) => publishersOf(p, m)[0]).find(Boolean);
+  const sources = sourcesOf(p, uses.flatMap((u) => u.messages));
+  const publisher: string | undefined = sources[0];
+  const several = sources.length > 1;
   // One simulation signal stands in for the signal, so every LRU shares the name already in use.
-  const simulation = uses.map((u) => u.mapping?.simulation).find(Boolean) ?? `sim/${snake(publisher ?? 'bus').replace(/_/g, '')}/${slug}`;
+  const simulation = uses.map((u) => u.mapping?.simulation).find(Boolean) ?? (several ? '' : `sim/${snake(publisher ?? 'bus').replace(/_/g, '')}/${slug}`);
   const taken = new Set(p.mappings.map((m) => `${m.device}/${m.variable}`));
   return uses.map((u) => {
     const publishes = u.roles.includes('Publishes');
     let variable = u.mapping?.variable ?? '';
-    if (!variable) {
+    if (!variable && (publishes || !several)) {
       const base = publishes ? `${family(u.device)}_out.${slug}` : `${family(publisher ?? u.device)}_in.${slug}`;
       variable = base;
       for (let n = 2; taken.has(`${u.device}/${variable}`); n++) variable = `${base}_${n}`;
       taken.add(`${u.device}/${variable}`);
     }
-    return { device: u.device, signalId, variable, type: u.mapping?.type || TYPES[signal.type], simulation: u.mapping?.simulation || simulation };
+    return { device: u.device, signalId, variable, type: u.mapping?.type || (variable ? TYPES[signal.type] : ''), simulation: u.mapping?.simulation || simulation };
   });
 }
 
 /** Number of LRU mappings that lack a variable or a simulation signal, over signals in use. */
 export function missingMappings(p: Project): number {
   return p.signals.filter((s) => !s.retiredBy).flatMap((s) => softwareFor(p, s.id)).filter((u) => !u.mapping?.variable || !u.mapping?.simulation).length;
+}
+
+/** Why some names stay blank after filling: the messages with several publishers that the signals still without one are in. */
+export function heldBack(p: Project, signalIds: string[] = p.signals.map((s) => s.id)): string | undefined {
+  const names = p.messages.filter((m) => publishersOf(p, m).length > 1
+    && m.signalIds.some((id) => signalIds.includes(id) && suggestFor(p, id).some((s) => !s.variable || !s.simulation))).map((m) => m.name);
+  if (!names.length) return undefined;
+  return `Names made from the publisher are left blank for ${list(names)}, which ${names.length === 1 ? 'has' : 'have'} more than one. Keep exactly one in Routing first.`;
 }
 
 /** Fills every blank across the project. Returns the same project when there is nothing to fill. */
@@ -64,8 +75,9 @@ export function fillMappings(p: Project, signalIds: string[] = p.signals.map((s)
   for (const id of signalIds) {
     for (const s of suggestFor({ ...p, mappings }, id)) {
       const cur = mappings.find((m) => m.device === s.device && m.signalId === id);
-      if (cur?.variable === s.variable && cur.type === s.type && cur.simulation === s.simulation) continue;
-      const next: SoftwareMapping = { device: s.device, signalId: id, variable: s.variable, type: s.type, requirement: cur?.requirement ?? '', simulation: s.simulation };
+      if (!cur && !s.variable && !s.simulation) continue;
+      if (cur?.variable === s.variable && cur.type === s.type && (cur.simulation ?? '') === s.simulation) continue;
+      const next: SoftwareMapping = { device: s.device, signalId: id, variable: s.variable, type: s.type, requirement: cur?.requirement ?? '', ...(s.simulation ? { simulation: s.simulation } : {}) };
       mappings = cur ? mappings.map((m) => (m === cur ? next : m)) : [...mappings, next];
       changed = true;
     }

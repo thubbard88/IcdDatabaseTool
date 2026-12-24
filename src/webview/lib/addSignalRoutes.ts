@@ -4,7 +4,7 @@ import { evaluateRoute, type Connection, type Rejection } from './interfaces';
 import { pinFaults, withStaged, type StagedEdit } from './addSignalSetup';
 import { endpointsOf, gaps, joins, portLabel, typeOf, variantAsked, type Endpoint } from './ports';
 import { carriesFrames } from './protocols';
-import { deviceById, list, messageById, realizationsOf } from './routing';
+import { deviceById, list, messageById, realizationsOf, severalPublishers } from './routing';
 
 /**
  * Step 3: can the publisher reach each receiver over a bus? This is about the
@@ -67,6 +67,9 @@ function evaluate(p: Project, d: Routed, receiver: string): Omit<ReceiverRoute, 
   const publisher = publisherOf(p, d);
   const messageId = messageIdOf(d);
   const none = { receiver, options: [], connections: [], rejected: [] };
+  const message = messageById(p, messageId);
+  const several = message && severalPublishers(p, message);
+  if (several) return { ...none, result: 'Definition missing', reasons: [several] };
   for (const id of [publisher, receiver]) {
     const open = undefinedIn(p, id);
     if (open.length) return { ...none, result: 'Definition missing', reasons: open, setup: { screen: 'lru', device: id } };
