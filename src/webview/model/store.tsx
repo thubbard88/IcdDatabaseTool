@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { keptText, placeDraft, restoreDraft, useDraft, type Place } from '../lib/addSignalSession';
+import { Analyst } from '../lib/analyst';
 import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
 import { conflictId, diff, type Conflict } from '../lib/diff';
@@ -73,6 +74,8 @@ interface Store {
   setReview: (r: Review) => void;
   /** A new object each time a data folder is opened. What a screen remembers outside the project belongs to one of these. */
   opening: object;
+  /** Results of the checks, to show. Read with `useAnalysis`, which says whether they are of `project`. */
+  analyst: Analyst;
 }
 
 export interface Review {
@@ -127,6 +130,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const [source, setSource] = useState<Source>({ stored: false, preview: !link });
   const [review, setReview] = useState<Review>({ unchecked: [] });
   const [opening, setOpening] = useState<object>(() => ({}));
+  const [analyst] = useState(() => new Analyst());
   const lastTyped = useRef<Element | null>(null);
   /** The opening on screen, for work that cannot wait for React to draw it. */
   const place = useRef<Place>({ opening });
@@ -329,11 +333,11 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
 
   const store = useMemo<Store | null>(
     () => (state ? {
-      project: state.working, saved: state.saved, source, session: state.session, update, undo, save, setName, cancel, notice, resolve, review, setReview, opening,
+      project: state.working, saved: state.saved, source, session: state.session, update, undo, save, setName, cancel, notice, resolve, review, setReview, opening, analyst,
       dirty: state.working !== state.saved, edits: state.past.length, saving: !!state.saving, failed: state.failed,
       conflicts: state.conflict ? mergeProjects(state.saved, state.working, state.conflict.disk).conflicts : [], blocked: !!state.conflict,
     } : null),
-    [state, source, update, undo, save, setName, cancel, notice, resolve, review, opening],
+    [state, source, update, undo, save, setName, cancel, notice, resolve, review, opening, analyst],
   );
 
   if (!store) {
