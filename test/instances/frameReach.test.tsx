@@ -69,6 +69,7 @@ describe('changing the rate', () => {
     const own = candidateOf(p, draft(p, signal, frames[2], { only: [frames[2]] }));
     const next = candidateOf(own, { ...draft(own, signal, frames[0]), rate: '100' });
     expect(rates(next, frames)).toEqual([100, 100, 200]);
+    expect(reviewRate(own, { ...draft(own, signal, frames[0]), rate: '100' }).changes).toHaveLength(2);
   });
 
   it('does not take two rates for one definition', () => {

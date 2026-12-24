@@ -1,7 +1,7 @@
 import { keptDesign } from '../../storage/records';
 import { editRecords } from '../model/instances';
 import type { Project } from '../model/types';
-import { forReading, setFrame } from './designEdits';
+import { setFrame } from './designEdits';
 import { setValue } from './instances/installations';
 import { reachOf, type Reach as Reached } from './instances/preview';
 import type { InstanceDesign, Setting } from './instances/types';
@@ -79,7 +79,6 @@ export function tryRate(p: Project, frameId: string, rateHz: number): { project:
   const x = frameReach(p, frameId, 'rate');
   const only = !!x?.released && x.permitted;
   const fixed = reachProblem(x, only, 'rate');
-  if (!fixed) return { project: setFrameFor(p, frameId, 'rate', only, { rateHz }) };
-  // It can still be worked out what the rate would do.
-  return { fixed, project: forReading(p, { realizations: p.realizations.map((r) => (r.frames.some((f) => f.id === frameId) ? { ...r, frames: r.frames.map((f) => (f.id === frameId ? { ...f, rateHz } : f)) } : r)) }) };
+  // What cannot be applied can still be calculated with.
+  return fixed ? { fixed, project: setFrame(p, frameId, 'undecided', { rateHz }) } : { project: setFrameFor(p, frameId, 'rate', only, { rateHz }) };
 }

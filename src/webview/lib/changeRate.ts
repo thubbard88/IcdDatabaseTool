@@ -85,7 +85,7 @@ export const frameHz = (d: RateDraft, frameId: string) => (d.frames[frameId] ===
 export const isOnly = (d: RateDraft, frameId: string) => !!d.only?.includes(frameId);
 /** The frame through whose choice another one changes too, as both have the rate of the definition. */
 export const changedWith = (d: RateDraft, places: RatePlace[], x: RatePlace): RatePlace | undefined =>
-  (d.frames[x.frame.id] !== undefined || x.reach?.set ? undefined : places.find((y) => y !== x && d.frames[y.frame.id] !== undefined && y.reach?.frames.includes(x.frame.id) && meantFor(y.reach, isOnly(d, y.frame.id)) === 'definition'));
+  (d.frames[x.frame.id] !== undefined ? undefined : places.find((y) => y !== x && d.frames[y.frame.id] !== undefined && y.reach?.frames.includes(x.frame.id) && meantFor(y.reach, isOnly(d, y.frame.id)) === 'definition'));
 /** The rate a frame would be sent at, whether it was chosen or changes with another. */
 export const nextHz = (d: RateDraft, places: RatePlace[], x: RatePlace): number | undefined => frameHz(d, (changedWith(d, places, x) ?? x).frame.id);
 /** The rate the signal would need. Undefined when it is sent on change or states none. */
