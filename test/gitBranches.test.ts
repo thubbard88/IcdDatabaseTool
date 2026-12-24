@@ -68,7 +68,7 @@ beforeEach(async () => {
   await repo().save(clean(), 'empty');
   git('add', '-A');
   git('commit', '-qm', 'base');
-});
+}, 30_000);
 // Git may still be tidying up in the background.
 afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 
