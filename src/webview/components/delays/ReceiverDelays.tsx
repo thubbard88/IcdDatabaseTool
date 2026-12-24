@@ -4,15 +4,16 @@ import {
   type DelayGroup, type DelayRow, type GroupKey, type SortKey, type StatusFilter,
 } from '../../lib/delayView';
 import type { ReceiverDelay } from '../../lib/endToEndDelay';
-import { Go } from '../../lib/router';
+import { Go, type Target } from '../../lib/router';
 import { plural } from '../../lib/routing';
 import { marginText, outcomeTone } from '../../lib/timing';
 import { useProject } from '../../model/store';
 import { CatalogueToolbar, SortHeader } from '../CatalogueControls';
 import { Definitions } from '../DelayTable';
+import { useReviewTarget } from '../timing/useReviewTarget';
 import { Chip, ChipGroup, Panel } from '../ui';
 import { DelayDetail } from './DelayDetail';
-import { useDelayView, useReturnPlace, useViewOwner } from './useDelayView';
+import { useDelayView, useReturnPlace } from './useDelayView';
 import '../timing/timing.css';
 import './delays.css';
 
@@ -50,16 +51,12 @@ const COLUMNS: Column[] = [
 
 /** End-to-end delay of every signal to every receiving LRU, to search, group and open row by row. */
 export function ReceiverDelays({ delays }: { delays: ReceiverDelay[] }) {
-  const owner = useViewOwner();
-  return <DelayList key={owner} owner={owner} delays={delays} />;
-}
-
-function DelayList({ owner, delays }: { owner: string; delays: ReceiverDelay[] }) {
   const { project } = useProject();
+  const review = useReviewTarget();
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
-  const [view, change] = useDelayView(owner);
-  const notePlace = useReturnPlace(owner, root);
+  const [view, change] = useDelayView();
+  const notePlace = useReturnPlace(root);
   const rows = useMemo(() => delayRows(project, delays), [project, delays]);
   // Typing stays quick with a long list: the box follows the keys and the list catches up.
   const search = useDeferredValue(view.search);
@@ -74,11 +71,11 @@ function DelayList({ owner, delays }: { owner: string; delays: ReceiverDelay[] }
   const noneOpen = keys.every((k) => !isOpen(view, k));
   const allOpen = keys.every((k) => isOpen(view, k));
 
-  const note = <span role="status">{shown.paths === rows.length ? plural(rows.length, 'path') : `${shown.paths} of ${plural(rows.length, 'path')}`} · {plural(shown.signals, 'signal')}</span>;
+  const note = <span aria-live="polite" className="dl-count">{shown.paths === rows.length ? plural(rows.length, 'path') : `${shown.paths} of ${plural(rows.length, 'path')}`} · {plural(shown.signals, 'signal')}</span>;
   return (
     <Panel title="End-to-end delay by receiver" note={rows.length ? note : undefined}>
       {rows.length === 0 ? (
-        <p className="muted">No timing paths configured. A path needs a signal with a latency limit, in a frame with a rate, on a bus with a bit rate that an LRU receives. Set <Go to="signals">latency limits</Go> or check <Go to="routing">Routing</Go>.</p>
+        <p className="muted">No timing paths configured. A path needs a signal with a latency limit, in a frame with a rate, on a bus with a bit rate that an LRU receives. Set <Go to="signals" target={review}>latency limits</Go> or check <Go to="routing" target={review}>Routing</Go>.</p>
       ) : (
         <div ref={root} className="dl" onClickCapture={notePlace}>
           <CatalogueToolbar
@@ -95,29 +92,29 @@ function DelayList({ owner, delays }: { owner: string; delays: ReceiverDelay[] }
             <span className="secondary">Always the full path from publisher to receiver, at its slowest. Limit minus delay is the margin.</span>
           </div>
           <Definitions id={id} />
-          <div className="scroll-x">
+          <div className="scroll-x" tabIndex={0} role="region" aria-label="Delay by receiver">
             <table className="t dl-table">
               <thead>
                 <tr>
-                  {columns.map((c) => <SortHeader key={c.key} label={c.label} className={c.className} active={sort === c.key} descending={descending} onSort={() => change((v) => sortBy(v, c.key))} />)}
+                  {columns.map((c) => <SortHeader key={c.key} label={c.label} className={c.className} describedBy={c.key === 'margin' ? `${id}-margin` : undefined} active={sort === c.key} descending={descending} onSort={() => change((v) => sortBy(v, c.key))} />)}
                 </tr>
               </thead>
               {groups.length === 0 && <tbody><tr><td colSpan={columns.length} className="muted">No matching paths. Clear filters to see all {rows.length}.</td></tr></tbody>}
               {groups.map((g) => (
-                <Group key={g.key} group={g} by={group} open={isOpen(view, g.key)} expanded={view.expanded} span={columns.length} onToggle={() => change((v) => toggleGroup(v, g.key))} onRow={onRow} />
+                <Group key={g.key} group={g} by={group} open={isOpen(view, g.key)} expanded={view.expanded} span={columns.length} review={review} onToggle={() => change((v) => toggleGroup(v, g.key))} onRow={onRow} />
               ))}
             </table>
           </div>
         </div>
       )}
       <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
-        Each LRU has one sampling method and rate, set on its <Go to="devices">Devices</Go> page. Where an LRU has several tasks, that setting stands for the one that uses the signal.
+        Each LRU has one sampling method and rate, set on its <Go to="devices" target={review}>Devices</Go> page. Where an LRU has several tasks, that setting stands for the one that uses the signal.
       </p>
     </Panel>
   );
 }
 
-function Group({ group, by, open, expanded, span, onToggle, onRow }: { group: DelayGroup; by: GroupKey; open: boolean; expanded: ReadonlySet<string>; span: number; onToggle: () => void; onRow: (key: string) => void }) {
+function Group({ group, by, open, expanded, span, review, onToggle, onRow }: { group: DelayGroup; by: GroupKey; open: boolean; expanded: ReadonlySet<string>; span: number; review?: Target; onToggle: () => void; onRow: (key: string) => void }) {
   return (
     <tbody>
       {by !== 'none' && (
@@ -130,13 +127,13 @@ function Group({ group, by, open, expanded, span, onToggle, onRow }: { group: De
           </th>
         </tr>
       )}
-      {open && group.rows.map((r) => <Row key={r.key} row={r} showReceiver={by !== 'receiver'} open={expanded.has(r.key)} onToggle={onRow} />)}
+      {open && group.rows.map((r) => <Row key={r.key} row={r} showReceiver={by !== 'receiver'} open={expanded.has(r.key)} review={review} onToggle={onRow} />)}
     </tbody>
   );
 }
 
 /** Memoized, so that opening one row does not draw the other thousand again. */
-const Row = memo(function Row({ row, showReceiver, open, onToggle }: { row: DelayRow; showReceiver: boolean; open: boolean; onToggle: (key: string) => void }) {
+const Row = memo(function Row({ row, showReceiver, open, review, onToggle }: { row: DelayRow; showReceiver: boolean; open: boolean; review?: Target; onToggle: (key: string) => void }) {
   const id = useId();
   const tone = outcomeTone(row.detail);
   const none = row.status === 'overloaded';
@@ -148,18 +145,18 @@ const Row = memo(function Row({ row, showReceiver, open, onToggle }: { row: Dela
             <button type="button" className="dl-toggle" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={`Details of ${row.signal.name} to ${row.receiver} on ${row.bus}, ${row.frame}`} onClick={() => onToggle(row.key)}>
               <span aria-hidden="true">{open ? '▾' : '▸'}</span>
             </button>
-            <Go to="signals" param={row.signal.id} title={row.signal.id}>{row.signal.name}</Go>
+            <Go to="signals" param={row.signal.id} target={review} title={row.signal.id}>{row.signal.name}</Go>
           </div>
         </th>
         <td className="dl-more">{row.message.name} · <span className="mono">{row.frame}</span></td>
         <td className="dl-more">{row.bus}</td>
-        {showReceiver && <td><Go to="devices" param={row.receiver}>{row.receiver}</Go></td>}
+        {showReceiver && <td><Go to="devices" param={row.receiver} target={review}>{row.receiver}</Go></td>}
         <td className="num dl-more">{none ? <span className="error">No limit</span> : row.delayMs === undefined ? `at least ${row.knownDelayMs!.toFixed(2)}` : row.delayMs.toFixed(2)}</td>
         <td className="num dl-more">{row.limitMs.toFixed(2)}</td>
         <td className="num"><span className={tone}>{row.marginMs === undefined ? marginText(row.detail) : signedFigure(row.marginMs)}</span></td>
         <td><span className={tone}>{verdict(row)}</span><div className="muted dl-basis">{basis(row)}</div></td>
       </tr>
-      {open && <tr id={id} data-place={`${row.key}|detail`}><td colSpan={showReceiver ? COLUMNS.length : COLUMNS.length - 1} className="dl-open"><DelayDetail row={row} /></td></tr>}
+      {open && <tr id={id} data-place={`${row.key}|detail`}><td colSpan={showReceiver ? COLUMNS.length : COLUMNS.length - 1} className="dl-open"><DelayDetail row={row} review={review} /></td></tr>}
     </>
   );
 });

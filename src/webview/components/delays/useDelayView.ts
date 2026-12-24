@@ -23,45 +23,39 @@ interface Place {
 }
 
 interface Kept {
-  owner: string;
+  /** useProject().opening */
+  owner: object;
   view: DelayView;
   place?: Place;
 }
 
 let kept: Kept | undefined;
 
-/** For tests: a fresh start, as when the window is opened. */
-export const forgetDelayView = () => { kept = undefined; };
-
-function keptFor(owner: string): Kept {
+function keptFor(owner: object): Kept {
   if (kept?.owner !== owner) kept = { owner, view: DEFAULT_VIEW };
   return kept;
 }
 
-/** Names the data folder and its opening. Use it as the key of the component that calls useDelayView. */
-export function useViewOwner(): string {
-  const { session, source } = useProject();
-  return JSON.stringify([session, source.folder]);
-}
-
-export function useDelayView(owner: string): [DelayView, (change: (v: DelayView) => DelayView) => void] {
-  const [view, draw] = useState(() => keptFor(owner).view);
+export function useDelayView(): [DelayView, (change: (v: DelayView) => DelayView) => void] {
+  const { opening } = useProject();
+  const [, draw] = useState<DelayView>();
   const change = useCallback((next: (v: DelayView) => DelayView) => {
-    const k = keptFor(owner);
+    const k = keptFor(opening);
     k.view = next(k.view);
     draw(k.view);
-  }, [owner]);
-  return [view, change];
+  }, [opening]);
+  return [keptFor(opening).view, change];
 }
 
 const linksIn = (row: Element | null | undefined) => [...(row?.querySelectorAll<HTMLElement>('a') ?? [])];
 
 /** Puts scroll and focus back on the link that was followed. Returns the handler that notes it; attach it to onClickCapture. */
-export function useReturnPlace(owner: string, root: RefObject<HTMLElement | null>): (e: MouseEvent) => void {
+export function useReturnPlace(root: RefObject<HTMLElement | null>): (e: MouseEvent) => void {
+  const { opening } = useProject();
   const { param, target } = useRoute();
   const route = JSON.stringify([param, target]);
   useLayoutEffect(() => {
-    const k = keptFor(owner);
+    const k = keptFor(opening);
     const { place } = k;
     k.place = undefined;
     // A link to one particular path wins over where the list was left.
@@ -78,6 +72,6 @@ export function useReturnPlace(owner: string, root: RefObject<HTMLElement | null
     const link = (e.target as Element).closest<HTMLElement>('a');
     if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const row = link.closest<HTMLElement>('[data-place]');
-    keptFor(owner).place = { row: row?.dataset.place, index: linksIn(row).indexOf(link), top: link.getBoundingClientRect().top, scroll: window.scrollY, route };
+    keptFor(opening).place = { row: row?.dataset.place, index: linksIn(row).indexOf(link), top: link.getBoundingClientRect().top, scroll: window.scrollY, route };
   };
 }

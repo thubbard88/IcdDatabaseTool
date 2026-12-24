@@ -52,7 +52,7 @@ export function delayRows(p: Project, results: ReceiverDelay[]): DelayRow[] {
       const subsystem = p.subsystems.find((x) => x.id === message.subsystemId);
       s = {
         subsystem: { id: subsystem?.id ?? '', name: subsystem?.name ?? 'No subsystem' },
-        publishers: publishersOf(p, message).filter((d) => canTransmit(deviceById(p, d)!, bus.name)),
+        publishers: publishersOf(p, message).filter((d) => canTransmit(p, deviceById(p, d)!, bus.name)),
         frame: [...new Set([frameName(bus, frame), frameAddress(bus, frame)])].filter(Boolean).join(' · ') || frame.id,
       };
       shared.set(r.path, s);

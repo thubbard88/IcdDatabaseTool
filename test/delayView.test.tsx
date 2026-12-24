@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { forgetDelayView } from '../src/webview/components/delays/useDelayView';
 import {
   arrange, clearFilters, DEFAULT_VIEW, delayRows, filterCounts, filterRows, isOpen, isWithin, setGroups, setSearch, summarize, summaryParts, toggleGroup, toggleRow, verdict,
   type DelayRow, type DelayView, type GroupKey,
@@ -149,7 +148,6 @@ const chip = (name: RegExp) => inPanel().getByRole('button', { name });
 
 describe('receiver delays on Timing', () => {
   beforeEach(() => {
-    forgetDelayView();
     window.scrollTo = vi.fn() as typeof window.scrollTo;
   });
   afterEach(() => {
@@ -169,7 +167,7 @@ describe('receiver delays on Timing', () => {
     // Default order is by margin already; the heading says so.
     expect(inPanel().getByRole('columnheader', { name: /Margin/ }).getAttribute('aria-sort')).toBe('ascending');
     expect(chip(/^Late/).textContent).toBe(`Late ${late.length}`);
-    expect(inPanel().getByRole('status').textContent).toMatch(new RegExp(`^${late.length} of ${model.length} paths`));
+    expect(panel().querySelector('.dl-count')!.textContent).toMatch(new RegExp(`^${late.length} of ${model.length} paths`));
     const min = `minimum margin −${Math.abs(tightest).toFixed(2)} ms`;
     expect(header(/^FCC-A · /).textContent).toContain(min);
     expect(details()[0].closest('tr')!.textContent).toContain(`−${Math.abs(tightest).toFixed(2)}`);
@@ -261,6 +259,17 @@ describe('receiver delays on Timing', () => {
     fireEvent.click(within(details()[0].closest('tr')!).getAllByRole('link')[0]);
     act(() => navigate('timing', 'S1', { realization: 'R1', frame: 'R1-F1', signal: 'S1', receiver: 'PFD' }));
     expect(panel().contains(document.activeElement)).toBe(false);
+  });
+
+  it('passes the finding under review along on every link, so the way back stays', () => {
+    open(eight());
+    act(() => navigate('timing', undefined, { finding: 'late:x' }));
+    fireEvent.click(details()[0]);
+    const links = inPanel().getAllByRole('link', { hidden: true });
+    expect(links.length).toBeGreaterThan(16);
+    expect(links.filter((a) => !a.getAttribute('href')!.includes('finding=late%3Ax')).map((a) => a.textContent)).toEqual([]);
+    fireEvent.click(within(details()[0].closest('tr')!).getAllByRole('link')[0]);
+    expect(screen.getByText(/Back to review/i)).toBeTruthy();
   });
 
   it('flags unknown sampling, overload and estimates without passing them', () => {

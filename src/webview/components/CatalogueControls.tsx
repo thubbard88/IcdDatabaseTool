@@ -30,9 +30,9 @@ export function CatalogueToolbar<G extends string>({ search, placeholder, onSear
   );
 }
 
-export function SortHeader({ label, active, descending, onSort, width, className }: { label: string; active: boolean; descending: boolean; onSort: () => void; width?: string; className?: string }) {
+export function SortHeader({ label, active, descending, onSort, width, className, describedBy }: { label: string; active: boolean; descending: boolean; onSort: () => void; width?: string; className?: string; describedBy?: string }) {
   return (
-    <th scope="col" className={className} style={{ width }} aria-sort={active ? (descending ? 'descending' : 'ascending') : undefined}>
+    <th scope="col" className={className} style={{ width }} aria-describedby={describedBy} aria-sort={active ? (descending ? 'descending' : 'ascending') : undefined}>
       <button type="button" className="sig-sort" aria-pressed={active} title={`Sort by ${label.toLowerCase()}`} onClick={onSort}>
         {label}
         <span aria-hidden="true">{active ? (descending ? '▼' : '▲') : ''}</span>
