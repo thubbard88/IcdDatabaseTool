@@ -1,7 +1,7 @@
 import { asStored, named, namedDesign, namesAcross, shownKey, stored } from '../../storage/names';
 import type { Bus, Design, Project } from '../model/types';
 import { readChanges } from './readChanges';
-import { natureOf, type ChangedItem, type Nature } from './changes';
+import { kindLabel, natureOf, shownId, type ChangedItem, type Nature } from './changes';
 import type { Change } from './diff';
 import { busLoad } from './busLoad';
 import { pathsTo, sentBy } from './connections';
@@ -198,7 +198,7 @@ export function impactSummary(p: Project, items: ChangedItem[], impact: Impact, 
     `Change impact. Candidate ${candidate}`,
     '',
     'Changes:',
-    ...items.map((i) => `- ${i.name} (${i.label || i.collection}), ${i.kind}: ${[...new Set(i.rows.map((r) => r.nature))].join(', ')}`),
+    ...items.map((i) => `- ${i.name} (${shownId(i) || kindLabel(i.collection)}), ${i.kind}: ${[...new Set(i.rows.map((r) => r.nature))].join(', ')}`),
     '',
     `LRUs: ${impact.devices.map((d) => `${d.id} (${d.action.toLowerCase()})`).join(', ') || 'none found'}`,
     ...impact.rows.filter((r) => r.action !== 'None').map(row),

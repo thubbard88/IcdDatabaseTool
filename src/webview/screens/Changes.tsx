@@ -7,7 +7,7 @@ import { Paged } from '../components/Paged';
 import { NameField, useYourName } from '../components/YourName';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
 import {
-  commitChanges, compareDesigns, countRows, coupled, designAt, discardChanges, groupChanges, historyOf, markedItems, kindLabel, nextRevision, showValue,
+  commitChanges, compareDesigns, countRows, coupled, designAt, discardChanges, groupChanges, historyOf, markedItems, kindLabel, nextRevision, shownId, showValue,
   type ChangedItem, type ChangedRow, type Coupling,
 } from '../lib/changes';
 import { pendingOf } from '../lib/shared';
@@ -143,7 +143,7 @@ export function Changes({ param }: ScreenProps) {
                         <span style={{ fontWeight: 500 }}>{item.name}</span>
                         <span className={'mono ' + TONE[item.kind]}>{item.kind}</span>
                       </span>
-                      <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{kindLabel(item.collection)} <span className="mono">{item.label}</span></span>
+                      <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{kindLabel(item.collection)}{shownId(item) && <> <span className="mono">{shownId(item)}</span></>}</span>
                       <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{standingText(standings.get(item.key)!)}</span>
                     </button>
                   </div>
@@ -347,7 +347,7 @@ function ItemList({ items, before, after }: { items: ChangedItem[]; before: stri
     <div className="stack" style={{ gap: 16, marginTop: 12 }}>
       {pages[page].map(part).map((i) => (
         <section key={i.key} aria-label={i.name}>
-          <h3 style={heading}>{kindLabel(i.collection)} {i.name} <span className="mono">{i.label}</span> · {i.kind}{i.from > 0 && ', continued'}</h3>
+          <h3 style={heading}>{kindLabel(i.collection)} {i.name}{shownId(i) && <> <span className="mono">{shownId(i)}</span></>} · {i.kind}{i.from > 0 && ', continued'}</h3>
           <ChangeTable rows={i.rows} before={before} after={after} />
         </section>
       ))}

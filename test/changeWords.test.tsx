@@ -6,11 +6,13 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY } from '../src/storage/repository';
 import { named } from '../src/storage/names';
 import { designRead, keptDesign, withDesign } from '../src/storage/records';
+import { ComparedItems } from '../src/webview/components/ComparedItems';
 import { baselineDesign, candidateOf, release } from '../src/webview/lib/baselines';
 import { commitChanges, compareDesigns, countRows, coupled, designAt, discardChanges, pendingChanges, pendingItems, shownConflict, showValue, type ChangedItem } from '../src/webview/lib/changes';
 import { mergeProjects } from '../src/webview/lib/commits';
 import { changeId, diff } from '../src/webview/lib/diff';
 import * as door from '../src/webview/lib/designEdits';
+import { impactOf, impactSummary } from '../src/webview/lib/impact';
 import { changeSource } from '../src/webview/lib/instances/subscriptions';
 import { install, removeDevice, setValue, upgrade, wire } from '../src/webview/lib/instances/installations';
 import { editDefinition, editInterface, release as releaseRevision, reviseFrom } from '../src/webview/lib/instances/revisions';
@@ -69,6 +71,46 @@ describe('a message that one LRU sends', () => {
     expect([...new Set(items.flatMap((i) => i.changes.map(changeId)))].sort()).toEqual(all(q).sort());
     expect(items.every((i) => i.rows.every((x) => x.ids.length > 0))).toBe(true);
     expect(pendingChanges(discardChanges(q, all(q)))).toEqual([]);
+  });
+});
+
+describe('the key of a software mapping', () => {
+  const s = sampleProject();
+  const start = commitChanges(s, all(s), { message: 'Start', author: 'A', date: '2026-01-01T00:00:00Z' });
+  const m = start.mappings[0];
+  const signal = start.signals.find((x) => x.id === m.signalId)!;
+  const q: Project = { ...start, mappings: start.mappings.map((x) => (x === m ? { ...x, variable: 'other' } : x)), signals: start.signals.map((x) => (x === signal ? { ...x, description: 'Other' } : x)) };
+  const items = pendingItems(q);
+  const mapping = items.find((i) => i.collection === 'mappings')!;
+  const KEY = /\|ICD-/;
+  it('is on no screen under the name, while the ID of a signal is', () => {
+    expect(mapping.label).toMatch(KEY);
+    const made = commitChanges(q, all(q), { message: 'Other', author: 'A', date: '2026-01-02T00:00:00Z' });
+    for (const [p, open] of [[q, undefined], [made, 'r2']] as const) {
+      const { container, unmount } = render(<ProjectProvider initial={p}><Changes /></ProjectProvider>);
+      if (open) fireEvent.click(screen.getByRole('button', { name: made.history[0].rev }));
+      expect(container.textContent).toContain(mapping.name);
+      expect(container.textContent).toContain(signal.id);
+      expect(container.textContent).not.toMatch(KEY);
+      unmount();
+    }
+    const { container } = render(<ComparedItems items={items} />);
+    expect(container.textContent).toContain(`${mapping.name}Software mapping`);
+    expect(container.textContent).toContain(`Signal ${signal.id}`);
+    expect(container.textContent).not.toMatch(KEY);
+  });
+  it('is not in the review summary, nor in a clash', () => {
+    const summary = impactSummary(q, items, impactOf(q, items), 'abc');
+    expect(summary).toContain(`- ${mapping.name} (Software mapping), modified`);
+    expect(summary).toContain(`(${signal.id}), modified`);
+    expect(summary).not.toMatch(KEY);
+    const [c] = mapping.changes;
+    expect(shownConflict(q, { path: c.path, base: 'a', local: 'b', disk: 'c' })).toEqual({ path: ['mappings', mapping.name, 'variable'], base: 'a', local: 'b', disk: 'c' });
+  });
+  it('still finds the change, and is what is stored', () => {
+    expect(mapping.changes[0].path[1]).toBe(`${start.devices.find((d) => d.id === m.device)!.uid}|${m.signalId}`);
+    render(<ProjectProvider initial={q}><Changes param={mapping.label} /></ProjectProvider>);
+    expect(screen.getByRole('heading', { name: `${mapping.name} · what changed` })).toBeTruthy();
   });
 });
 
