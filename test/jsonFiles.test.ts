@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FILES, ProjectFileError, sameFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
+import { REMOVED } from '../src/storage/removedFiles';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { fromFiles, toFiles } from './present';
@@ -12,7 +13,7 @@ describe('JSON file storage', () => {
   });
 
   it('stores every project key in exactly one file', () => {
-    const stored = [...Object.values(FILES).flat(), 'history', 'baselines', 'committed'].sort();
+    const stored = [...Object.values(FILES).flat(), 'history', 'baselines', 'committed', ...REMOVED.keys].sort();
     // These are optional: the sample has none. Of the records that have files of their own, see format4.test.ts.
     expect(stored.filter((k) => !['samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'dispositions', 'lastChanged', 'missingApprovals'].includes(k))).toEqual(Object.keys(sampleProject()).filter((k) => !['devices', 'messages', 'roles', 'realizations'].includes(k)).sort());
     expect(new Set(stored).size).toBe(stored.length);

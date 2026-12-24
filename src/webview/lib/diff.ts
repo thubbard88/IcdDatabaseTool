@@ -138,6 +138,45 @@ export const invert = (c: Change): Change => ({
 export const revertChanges = <T,>(target: T, changes: Change[]): T =>
   applyChanges(target, [...changes.filter((c) => c.before === undefined), ...changes.filter((c) => c.before !== undefined)].map(invert));
 
+/** Elements that came back to a list while the one before them was not there: they stand at its end until that one comes back too. */
+export interface Waiting { list: string[]; prev: string; keys: string[] }
+
+/**
+ * `revertChanges` for several commits one after the other, of which some were made beside each other: each of two Git
+ * branches may have removed one of two neighbours. `waiting` holds what has no place yet, and is kept from one to the next.
+ */
+export function revertWaiting<T>(target: T, changes: Change[], waiting: Waiting[]): T {
+  const isIn = (t: unknown, list: string[], key: string) => { const held = valueAt(t, list); return !Array.isArray(held) || held.some((x) => keyOf(list.at(-1)!, x) === key); };
+  const back = changes.filter((c) => c.before !== undefined && c.after === undefined && c.prev);
+  let next = revertChanges(target, changes);
+  if (!back.length && !waiting.length) return next;
+  const [here, gone] = [new Set(back.map(changeId)), new Set(changes.filter((c) => c.before === undefined).map(changeId))];
+  for (const w of waiting) w.keys = w.keys.filter((k) => !gone.has([...w.list, k].join('/')));
+  for (const c of back) {
+    const [list, key] = [c.path.slice(0, -1), c.path.at(-1)!];
+    const own = waiting.find((w) => w.list.join('/') === list.join('/') && w.keys.includes(c.prev!));
+    if (waiting.some((w) => w.list.join('/') === list.join('/') && w.keys.includes(key))) continue;
+    if (own) own.keys.splice(own.keys.indexOf(c.prev!) + 1, 0, key);
+    // It was not there before, and does not come back with these.
+    else if (!here.has([...list, c.prev!].join('/')) && !isIn(target, list, c.prev!)) waiting.push({ list, prev: c.prev!, keys: [key] });
+  }
+  for (let i = 0; i < waiting.length;) {
+    const { list, prev, keys: moved } = waiting[i];
+    if (!isIn(next, list, prev)) { i += 1; continue; }
+    const name = list.at(-1)!;
+    const held = valueAt(next, list) as unknown[] | undefined;
+    if (Array.isArray(held)) {
+      const own = moved.flatMap((k): unknown[] => { const x = held.find((y) => keyOf(name, y) === k); return x === undefined ? [] : [x]; });
+      const rest = held.filter((x) => !own.includes(x));
+      const at = rest.findIndex((x) => keyOf(name, x) === prev) + 1;
+      next = setAt(next, list, [...rest.slice(0, at), ...own, ...rest.slice(at)], undefined, '') as T;
+    }
+    waiting.splice(i, 1);
+    i = 0;
+  }
+  return next;
+}
+
 export const changeId = (c: Change) => c.path.join('/');
 
 export interface Conflict {

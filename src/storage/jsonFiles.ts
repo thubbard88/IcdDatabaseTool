@@ -6,6 +6,7 @@ import { allPlaces, CHANGES_FILE, isFile, isFolder, isRecords, LAYOUT, layoutOf,
 import { designOf } from './migrate';
 import { markKeys, PEOPLE_FILE, readPeople, writePeople } from './peopleFile';
 import { plainText } from './recordFiles';
+import { backAgain, REMOVED } from './removedFiles';
 import type { StoredProject } from './storedProject';
 import { DESIGN_KEYS, describe, INSTANCE_KEYS } from './validate';
 
@@ -310,7 +311,7 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
         Object.assign(into, got.design);
         warnings.push(...got.warnings.map((w) => prefixOf(p) + w));
         if (!p.committed) marks.push(got.marks);
-        at.set(prefixOf(p), got.where);
+        at.set(prefixOf(p) + p.records, got.where);
       } catch (e) {
         throw new ProjectFileError(prefixOf(p) + (e as Error).message);
       }
@@ -356,6 +357,12 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
     if (later.length) raw.lastChanged = { ...all, ...Object.fromEntries(later) };
   }
 
+  // A save leaves out the note of a record that is there, so this comes from a merge: one removed it, and the other changed it.
+  const back = layout.places.includes(REMOVED) ? backAgain(raw) : [];
+  if (back.length) {
+    warnings.push(`${list(back)} ${back.length === 1 ? 'was removed, and is' : 'were removed, and are'} in the project all the same. This comes from a Git merge in which one side removed what the other changed. Remove ${back.length === 1 ? 'it' : 'them'} again if that is what you want. Otherwise the next save keeps ${back.length === 1 ? 'it' : 'them'}.`);
+  }
+
   /** "signals.json at [3].rateHz", or "messages.json at messages[3].name" in a file that holds several collections. */
   const where = (key: string, path: string, of: 'committed' | undefined = undefined): string => {
     if (key === 'committed' && 'committed' in raw && raw.committed === committed) {
@@ -364,7 +371,7 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
     }
     const p = layout.places.find((x) => !!x.committed === !!of && (isFolder(x) ? x.key === key : x.keys.includes(key)));
     if (!p) return key;
-    if (isRecords(p)) return prefixOf(p) + at.get(prefixOf(p))!(key, path);
+    if (isRecords(p)) return prefixOf(p) + at.get(prefixOf(p) + p.records)!(key, path);
     if (isFolder(p)) {
       const [, n, rest] = /^\[(\d+)\](.*)$/.exec(path) ?? [];
       return n === undefined ? `${p.folder} at ${path}` : `${places.get(`${of ? 'committed/' : ''}${key}`)![Number(n)]}${rest}`;

@@ -395,6 +395,8 @@ committed/...                        the same once more, as last committed
 | Each gives one receiver another source | Conflict | Merges |
 | One edits the definition, the other adds an installation | | Merges. The new installation has the edit |
 | Each upgrades another installation | Merges | Merges |
+| Each removes an LRU | Conflict | Merges |
+| One removes an LRU, the other changes it | Conflict | **Conflict** in the file of the device, on purpose |
 | Each makes a new R2 of one definition | | Conflict in `R2.json`, on purpose |
 
 The merged folder held exactly both edits each time. Two other layouts were tried and dropped. With subscriptions *in the file of the receiver*, two new ADCs for one FCC conflict. With subscriptions *in the file of the instance*, two receivers conflict.
