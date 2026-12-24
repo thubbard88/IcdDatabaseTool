@@ -6,7 +6,7 @@ import { countText, limitedOf, requiredDeliveries, unevenOf, unlimitedText } fro
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project, Realization } from '../src/webview/model/types';
 import { A, analogProject, editChannel, editSignal } from './analogFixture';
-import { largeProject, manyDevices } from './largeProject';
+import { largeProject } from './largeProject';
 import { fixture, overloaded, prioritised, REF, withSignal } from './timingFixture';
 
 /** Issue #112: a required delivery that has no path must not vanish from what Checks says about all of them. */
