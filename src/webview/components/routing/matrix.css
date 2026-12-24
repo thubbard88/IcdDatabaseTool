@@ -1,5 +1,6 @@
 /* The routing matrix: a box that scrolls both ways, with the names of rows and columns held at its edges. */
-.matrix-box { overflow: auto; max-height: max(360px, calc(100vh - 150px)); border: 1px solid var(--line); border-radius: 4px; }
+/* The room below is for a scroll bar that lies over the content, as on macOS. */
+.matrix-box { overflow: auto; padding-bottom: 16px; max-height: max(360px, calc(100vh - 150px)); border: 1px solid var(--line); border-radius: 4px; }
 .matrix.t { table-layout: fixed; overflow: visible; }
 .matrix.t th, .matrix.t td { padding: 6px 8px; vertical-align: middle; }
 .matrix.t thead th { position: sticky; top: 0; z-index: 2; background: var(--panel); font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--text); text-align: center; border-bottom-color: var(--line-strong); }

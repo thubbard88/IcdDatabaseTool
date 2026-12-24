@@ -58,7 +58,11 @@ export function RoleCell({ message: m, device: d, role, buses, route, tabIndex, 
 /** The three roles, in place of the cell. Nothing is set until one is chosen, and Escape or leaving it sets nothing. */
 export function RoleChoice({ message, name = message.name, device, role, onChoose, onCancel }: { message: Message; name?: string; device: Device; role: Role; onChoose: (role: Role) => void; onCancel: (back: boolean) => void }) {
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current!.querySelector<HTMLElement>('[aria-pressed="true"]')!.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    box.current!.querySelector<HTMLElement>('[aria-pressed="true"]')!.focus({ preventScroll: true });
+    // The cell can have been pressed where only its upper part is in view.
+    box.current!.closest('td')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, []);
   const onKeyDown = (e: KeyboardEvent) => {
     // These keys belong to the choice here, and not to the matrix around it.
     e.stopPropagation();
