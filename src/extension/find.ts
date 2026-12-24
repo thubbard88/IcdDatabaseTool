@@ -176,7 +176,7 @@ export class Find {
     const { baselines, baseline } = asked.project;
     if (!baselines.length) return this.offer('There is no baseline to compare with yet. Release one first.', 'Open Baselines', { screen: 'baselines' });
     const label = baselines.length === 1 ? baselines[0].label : await this.desk.pick('Compare with Baseline', 'Baseline to compare the working copy with', among(
-      baselines.map((b) => ({ label: b.label, description: [b.state, b.date?.slice(0, 10), b.label === baseline ? 'current' : ''].filter(Boolean).join(' · '), icon: 'tag', value: b.label })), 'Try part of its label.'));
+      baselines.map((b) => ({ label: b.label, description: [b.state, b.date?.slice(0, 10), b.label === baseline ? 'current' : '', b.snapshot || b.revision ? '' : 'content not kept'].filter(Boolean).join(' · '), icon: 'tag', value: b.label })), 'Try part of its label.'));
     if (label === undefined) return;
     const now = await this.stillAt(asked);
     if (!now) return this.refuse(SWITCHED);
