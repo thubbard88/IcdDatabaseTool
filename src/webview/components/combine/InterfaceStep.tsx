@@ -44,7 +44,7 @@ export function InterfaceStep({ d, draft, plan, edit, problems }: StepProps) {
             <tbody>
               {slots.map((s) => (
                 <tr key={s.key}>
-                  <th scope="row">{s.name}</th>
+                  <th scope="row" className="long">{s.name}</th>
                   {SETTINGS.map((x) => {
                     const by = users(s.key, x === 'rate' ? 'rateHz' : x);
                     return <td key={x}><label className="as-check"><input type="checkbox" aria-label={`Each LRU may set the ${SETTING[x]} of ${s.name}`} checked={(draft.settings[s.key] ?? []).includes(x)} onChange={(e) => edit((y) => withSetting(y, s.key, x, e.target.checked))} /><span className="as-hint">{by && `Used by ${by}`}</span></label></td>;

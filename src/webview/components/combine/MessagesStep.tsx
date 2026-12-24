@@ -27,7 +27,8 @@ export function MessagesStep({ d, draft, edit, problems }: StepProps) {
               {slots.map((s) => {
                 const chosen = messageOf(d, draft.messages[at(id, s.key)] ?? NONE);
                 return (
-                  <Pick key={s.key} field={messageField(id, s.key)} label={`Message of ${name} that is ${s.name}`} value={draft.messages[at(id, s.key)] ?? ''} onChange={(to) => edit((x) => ({ ...x, messages: { ...x.messages, [at(id, s.key)]: to } }))} problems={problems} hint={chosen && `It has ${likeness(d, s.into, chosen)}.`}>
+                  <Pick key={s.key} field={messageField(id, s.key)} label={`Message of ${name} that is ${s.name}`} value={draft.messages[at(id, s.key)] ?? ''} onChange={(to) => edit((x) => ({ ...x, messages: { ...x.messages, [at(id, s.key)]: to } }))} problems={problems} hint={// In full, since a closed list cuts off a long name.
+                    chosen && `${nameOf(chosen)} (${chosen.id}) has ${likeness(d, s.into, chosen)}.`}>
                     <option value="">Not decided</option>
                     {mine.map((m) => <option key={m.id} value={m.id}>{nameOf(m)} ({m.id}): {likeness(d, s.into, m)}</option>)}
                     <option value={NONE}>Nothing. {name} has no such message</option>
@@ -41,13 +42,16 @@ export function MessagesStep({ d, draft, edit, problems }: StepProps) {
               <>
                 <h3 className="as-gap">What it reads</h3>
                 <div className="as-form as-gap">
-                  {reads.map((s) => (
-                    <Pick key={s.id} field={readField(s.id)} label={`${name} reads ${messageLabel(d, messageOf(d, s.messageId)!)} as`} value={draft.reads[s.id] ?? ''} onChange={(to) => edit((x) => ({ ...x, reads: { ...x.reads, [s.id]: to } }))} problems={problems}>
+                  {reads.map((s) => {
+                    const input = inputs.find((i) => i.key === draft.reads[s.id]);
+                    return (
+                    <Pick key={s.id} field={readField(s.id)} label={`${name} reads ${messageLabel(d, messageOf(d, s.messageId)!)} as`} value={draft.reads[s.id] ?? ''} onChange={(to) => edit((x) => ({ ...x, reads: { ...x.reads, [s.id]: to } }))} problems={problems} hint={input && `The same input as ${input.name} of ${model}.`}>
                       <option value="">Not decided</option>
                       {inputs.map((i) => <option key={i.key} value={i.key}>The same input as {i.name} of {model}</option>)}
                       <option value={OWN}>An optional input that {model} does not use</option>
                     </Pick>
-                  ))}
+                    );
+                  })}
                 </div>
               </>
             )}

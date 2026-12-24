@@ -114,6 +114,19 @@ describe('combining three LRUs', () => {
     expect(with1('Transmit')).toEqual([]);
     expect(with1('Receive')).toEqual([[2, expect.stringMatching(/^With this hardware .* would be delivered another way: .*Choose other ports or another LRU type\.$/)]]);
   });
+  it('keeps the focus on what is left to do when a decision takes its button away', () => {
+    open(project(), ADC1);
+    toMessagesStep(); next(); press('Let each LRU set its frame ID');
+    expect(document.activeElement?.textContent).toBe('Nothing stands in the way.');
+    press(/^Take back: frame ID/);
+    expect(document.activeElement?.textContent).toMatch(/^1 difference in the way/);
+  });
+  it('says the chosen message in full, which a closed list may cut off', () => {
+    open(project(), ADC1);
+    toMessagesStep();
+    expect((screen.getByLabelText('Message of ADC-2 that is AirData_Status') as HTMLSelectElement)).toHaveProperty('value', STATUS[1]);
+    expect(document.getElementById(screen.getByLabelText('Message of ADC-2 that is AirData_Status').getAttribute('aria-describedby')!)?.textContent).toBe('AirData_Status_2 (ICD-MSG-1422) has the same 6 signals and layout.');
+  });
   it('exports the names as CSV', () => {
     const save = vi.spyOn(files, 'saveFile').mockImplementation(() => {});
     open(project(), ADC1);
@@ -160,6 +173,7 @@ describe('the way back for one LRU', () => {
     press('Take the interface off ADC-2');
     press('Separate AirData_Status');
     expect(screen.getByRole('status').textContent).toContain('has a definition of its own');
+    expect(document.activeElement).toBe(screen.getByRole('status'));
     expect(screen.queryByRole('button', { name: 'Separate AirData_Status' })).toBeNull();
     expect(checksum(toMessages(shown.design))).toBe(checksum(toMessages(d)));
   });

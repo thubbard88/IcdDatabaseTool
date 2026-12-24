@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { encodingField, KEEP_ENCODING, realizationOf, remedyFor, withEncoding, withSetting, type Slot, type StepId } from '../../lib/combine';
 import type { Comparison, Difference } from '../../lib/instances/consolidate';
 import type { Encoding, InstanceDesign } from '../../lib/instances/types';
@@ -22,15 +22,20 @@ function encodingText(d: InstanceDesign, slot: Slot, e: Encoding): string {
 }
 
 export function DifferencesStep({ go, ...props }: StepProps & { go: (to: StepId) => void }) {
-  const { d, draft, plan, edit } = props;
+  const { d, draft, plan } = props;
+  // The button that decides goes away with what it decided, so the focus goes to what is still open.
+  const status = useRef<HTMLParagraphElement>(null);
+  const decided = useRef(false);
+  const edit: StepProps['edit'] = (change) => { decided.current = true; props.edit(change); };
+  useEffect(() => { if (decided.current) { decided.current = false; status.current?.focus(); } }, [draft]);
   const open = plan.compared.reduce((n, x) => n + x.comparison.differences.filter((y) => y.outcome === 'in the way').length, 0);
   const alike = plan.shared.filter((name) => !plan.compared.some((x) => x.slot.name === name && x.comparison.differences.length));
   return (
     <div className="as-body">
-      <p className={open ? 'warn' : 'ok'} role="status">{open ? `${plural(open, 'difference')} in the way. Say for each what becomes of it.` : 'Nothing stands in the way.'}</p>
+      <p className={open ? 'warn' : 'ok'} role="status" ref={status} tabIndex={-1}>{open ? `${plural(open, 'difference')} in the way. Say for each what becomes of it.` : 'Nothing stands in the way.'}</p>
       {plan.compared.filter((x) => x.comparison.differences.length).map(({ slot, comparison }) => (
         <Panel key={slot.key} title={slot.name} note={plural(comparison.differences.length, 'difference')}>
-          <Table {...props} slot={slot} comparison={comparison} go={go} />
+          <Table {...props} edit={edit} slot={slot} comparison={comparison} go={go} />
           <Chosen d={d} draft={draft} edit={edit} slot={slot} />
         </Panel>
       ))}
@@ -63,12 +68,12 @@ function Table({ d, draft, edit, problems, slot, comparison, go }: StepProps & {
               <Fragment key={i}>
               <tr>
                 <th scope="row" style={{ whiteSpace: 'nowrap' }}>{lru}{r && <div className="muted">{busName(d, r.bus)}</div>}</th>
-                <td>{whatOf(y.what)}</td><td style={{ overflowWrap: 'anywhere' }}>{own}</td><td style={{ overflowWrap: 'anywhere' }}>{shared}</td>
+                <td>{whatOf(y.what)}</td><td className="long">{own}</td><td className="long">{shared}</td>
                 <td><span className={`badge ${TONE[y.outcome]}`}>{LABEL[y.outcome]}</span></td>
               </tr>
               {y.outcome === 'in the way' && (
                 <tr>
-                  <td colSpan={5}>
+                  <td colSpan={5} className="long">
                       <p>{y.text}</p>
                       <div className="row" style={{ marginTop: 8 }}>
                         {can.choose && (

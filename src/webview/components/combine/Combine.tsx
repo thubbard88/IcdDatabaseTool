@@ -18,6 +18,7 @@ import { LrusStep } from './LrusStep';
 import { MessagesStep } from './MessagesStep';
 import { NamesStep } from './NamesStep';
 import { ReviewStep } from './ReviewStep';
+import './combine.css';
 
 export interface StepProps {
   d: InstanceDesign;
@@ -64,7 +65,7 @@ function Workflow() {
     >
       {(shown, go) => {
         const props = { d, draft, plan, edit: combineGuide.edit, problems: shown };
-        switch (step) {
+        const body = () => { switch (step) {
           case 1: return <LrusStep {...props} />;
           case 2: return <HardwareStep {...props} />;
           case 3: return <MessagesStep {...props} />;
@@ -72,7 +73,8 @@ function Workflow() {
           case 5: return <InterfaceStep {...props} />;
           case 6: return <NamesStep plan={plan} />;
           case 7: return review && <ReviewStep d={d} draft={draft} review={review} accepted={accepted} onAccept={(x) => combineGuide.patch({ accepted: x })} onStep={go} />;
-        }
+        } };
+        return <div className="combine">{body()}</div>;
       }}
     </Frame>
   );

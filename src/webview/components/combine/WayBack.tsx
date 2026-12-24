@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { publishedBy } from '../../lib/combine';
 import { separate } from '../../lib/instances/consolidate';
 import { dropInterface } from '../../lib/instances/fromExisting';
@@ -7,10 +7,14 @@ import { definitionRevision, deviceName, deviceOf, interfaceRevision } from '../
 import type { InstanceView } from '../../lib/instances/view';
 import { list } from '../../lib/routing';
 import { Panel } from '../ui';
+import './combine.css';
 
 /** What an LRU shares with others, and the way out of it. Nothing for one that shares nothing. */
 export function WayBack({ view: { design: d, run }, device }: { view: InstanceView; device: string }) {
   const [said, setSaid] = useState<{ ok: boolean; text: string }>();
+  const status = useRef<HTMLParagraphElement>(null);
+  // The button goes away with what it took apart.
+  useEffect(() => { if (said) status.current?.focus(); }, [said]);
   const pin = interfaceRevision(d, deviceOf(d, device)?.interfaceRevision);
   const name = deviceName(d, device);
   const names = (ids: (string | undefined)[]) => list([...new Set(ids)].flatMap((id) => (id ? [deviceName(d, id)] : [])));
@@ -25,7 +29,7 @@ export function WayBack({ view: { design: d, run }, device }: { view: InstanceVi
     setSaid(problems.length ? { ok: false, text: problems.join(' ') } : { ok: true, text: done });
   };
   return (
-    <Panel title="Shared interface">
+    <Panel title="Shared interface" className="combine">
       {pin && (
         <>
           <p>{name} has the interface <strong>{pin.name} {pin.label}</strong>{same ? `, as ${same} ${same.includes(' and ') ? 'have' : 'has'}` : ''}.</p>
@@ -46,7 +50,7 @@ export function WayBack({ view: { design: d, run }, device }: { view: InstanceVi
         </ul>
       )}
       {pin && shared.length > 0 && <p className="muted" style={{ marginTop: 8, fontSize: 12 }}>To give a message a definition of its own again, take the interface off first.</p>}
-      {said && <p role="status" className={said.ok ? 'ok' : 'error'} style={{ marginTop: 8, fontSize: 13 }}>{said.text}</p>}
+      {said && <p role="status" ref={status} tabIndex={-1} className={said.ok ? 'ok' : 'error'} style={{ marginTop: 8, fontSize: 13 }}>{said.text}</p>}
     </Panel>
   );
 }

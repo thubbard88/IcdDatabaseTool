@@ -25,7 +25,7 @@ function Names({ names }: { names: NameChange[] }) {
     <div className="scroll-x">
       <table className="t" aria-label="Names that change">
         <thead><tr><th scope="col">LRU</th><th scope="col">Where</th><th scope="col">Now</th><th scope="col">Afterwards</th></tr></thead>
-        <tbody>{names.map((n) => <tr key={n.record + n.where}><th scope="row">{n.lru}</th><td>{n.where}{n.bus ? `, ${n.bus}` : ''}<div className="mono muted">{n.record}</div></td><td className="mono" style={{ overflowWrap: 'anywhere' }}>{n.before}</td><td className="mono" style={{ overflowWrap: 'anywhere' }}>{n.after}</td></tr>)}</tbody>
+        <tbody>{names.map((n) => <tr key={n.record + n.where}><th scope="row">{n.lru}</th><td>{n.where}{n.bus ? `, ${n.bus}` : ''}<div className="mono muted">{n.record}</div></td><td className="mono long">{n.before}</td><td className="mono long">{n.after}</td></tr>)}</tbody>
       </table>
     </div>
   );
