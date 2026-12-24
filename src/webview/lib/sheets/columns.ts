@@ -417,9 +417,8 @@ export const HELP = 'Columns';
 /** What an ICD has that is not in the workbook. For docs/spreadsheet.md and the screen. */
 export const NOT_IN_IT = [
   'Definitions of bus types, connector types and sampling methods that the project made itself. A file may use those the project it is read into has.',
-  'Places on the connectivity diagram, colours, and how a layout is drawn. Only the layouts of message definitions, and one that an LRU has for itself, come with how they are drawn.',
+  'Places on the connectivity diagram, colours, and how a layout is drawn. A message definition that several LRUs send does come with its drawing and colours.',
   'What generated requirement IDs call an LRU or a bus.',
   'A layout from an earlier version that belongs to no frame.',
   'Commits, releases, approvals, accepted warnings and who changed what.',
-  'Discrete links and analog data in an interface: an interface has no place for them. They are on the sheets of the links themselves.',
 ];

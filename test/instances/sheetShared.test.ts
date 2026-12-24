@@ -60,6 +60,8 @@ describe('the redundant example', () => {
     const fresh = plan(emptyProject(), await files(sheets));
     expect(fresh).toMatchObject({ conflicts: [], notes: [], faults: [] });
     expect(states(fresh)).toEqual(['new']);
+    // Every ID is kept, so none is said to be of the file only.
+    expect(texts(fresh).filter((x) => x.includes('inside the file only'))).toEqual([]);
     expect(said(fresh.project)).toEqual(said(example));
   });
 });
@@ -365,6 +367,19 @@ describe('the source of an input', () => {
     const { id } = keptDesign(taken.project).subscriptions.find((s) => s.messageId === right.id && s.device === example.devices.find((x) => x.id === 'FCC-1')!.uid)!;
     expect(taken.project.mappings.filter((m) => m.device === 'FCC-1').map((m) => m.subscriptionId)).toEqual([id, id, id]);
     expect(taken.faults).toEqual([]);
+  });
+  it('takes the variables along, also when the file has them for the source before', async () => {
+    const sheets = structuredClone(sheetsOf(example));
+    const s = sheets.find((x) => x.name === 'Routing')!;
+    const [lru, input, message] = ['LRU', 'Interface input', 'Message ID'].map((h) => s.columns.findIndex((c) => c.heading === h));
+    s.rows.find((x) => x[lru] === 'FCC-1' && x[input])![message] = right.id;
+    const files = await book(sheets);
+    const got = plan(example, files, { answers: { [plan(example, files).conflicts[0].key]: 'take' } });
+    expect(got.rows.filter((r) => r.state === 'out')).toEqual([]);
+    expect(texts(got).filter((x) => x === 'same: FCC-1 takes it from ADC-R now, and the variable goes along.')).toHaveLength(3);
+    const mine = (p: Project) => p.mappings.filter((m) => m.device === 'FCC-1').map((m) => m.variable);
+    expect(mine(got.project)).toEqual(mine(example));
+    expect(got.project.mappings).toHaveLength(example.mappings.length);
   });
   it('can change places with another without a question', async () => {
     const got = await back(example, (() => {

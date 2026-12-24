@@ -8,6 +8,7 @@ import { Inspector } from './components/inspector/Inspector';
 import { PlaceBar } from './components/inspector/PlaceBar';
 import { SaveBar } from './components/SaveBar';
 import { StartHere } from './components/StartHere';
+import { IMPORT_SHEETS } from './lib/sheets/session';
 import type { ScreenId } from './lib/checks';
 import { currentRoute, pinnedRoute } from './lib/currentName';
 import { keepFocusInView } from './lib/focusInView';
@@ -91,7 +92,8 @@ function Workbench() {
       <SaveBar />
       <PlaceBar route={route} />
       <DraftBar />
-      <StartHere screen={route.screen} />
+      {/* The import is one of the ways that it offers. */}
+      {route.param !== IMPORT_SHEETS && <StartHere screen={route.screen} />}
       {finding && <BackToReview route={route} finding={finding} />}
       <div className="work">
         <div className="work-main">{finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen screen={route.screen} param={route.param} target={route.target} search={search} onSearch={setSearch} />}</div>

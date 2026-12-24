@@ -91,7 +91,7 @@ export class Published {
     if (moved) quiet(r, 'messages', 'definition', revisionName(held.revision.get(was.definition)) ?? was.definition, revisionName(revision));
     if (!was || moved) this.to.set(id, { definition: hit.is });
     const own = this.own(r, id);
-    pl.tell(r, !was ? 'new' : moved || own ? 'changed' : 'same', revision?.name ?? name, id);
+    pl.tell(r, !was ? 'new' : moved || own ? 'changed' : 'same', `${revision?.name ?? name}${was ? pl.sender(id) : ''}`, id);
     if (!was) { this.made.add(id); pl.enter(t, id, revision?.name, { ...revision!, id }); }
     return true;
   }
@@ -163,7 +163,7 @@ export class Inputs {
   holder({ messageId, device, input }: Taken) {
     return input === undefined ? undefined : [...this.subscriptions.values()].find((s) => s.device === device && s.input === input && s.messageId !== messageId && !this.said.has(`${s.messageId}|${device}`));
   }
-  end(from: string, to: Taken) { this.ended.push({ from, to }); }
+  end(from: { id: string; messageId: string }, to: Taken) { this.ended.push({ from: from.id, to }); this.pl.instead.set(`${from.messageId}|${to.device}`, to.messageId); }
   take(xs: Taken[]) { for (const x of xs) this.pl.later.inputs.set(`${x.messageId}|${x.device}`, x); }
 
   /** Once the roles are in. The variables of a source that another one takes the place of go along, as on the screens. */

@@ -270,7 +270,7 @@ function fieldRows(pl: Planner) {
 
 export interface FieldRow { rec: Rec; start: number; len: number }
 /** What a frame is a frame of, and the sheet that says which signals that has. */
-export interface Carrier { name: string; signalIds: string[]; sheet: string }
+export interface Carrier { name: string; signalIds: string[]; sheet: string; within?: string }
 /** `exact` takes a layout as the file has it, order and blanks included: it has to give the checksum it was released with. `locked` is why nothing may change. */
 export interface LayoutRules { exact?: boolean; locked?: string }
 
@@ -336,7 +336,7 @@ export function layoutWith(pl: Planner, f: Frame, message: Carrier, rows: FieldR
       } else if (c && !Object.keys(c).length) c = undefined;
       if (mine && xs.length > 1 && id && c && c.signalId !== id) { c = { ...c, signalId: id }; changed = true; }
       if (changed) differs = true;
-      done.push({ rec, old: !!old && (xs.length === 1 || !!mine || !entries.length), changed: changed || (rec === first && (filled.changed || moved)), name: `${field.name} in ${f.id}` });
+      done.push({ rec, old: !!old && (xs.length === 1 || !!mine || !entries.length), changed: changed || (rec === first && (filled.changed || moved)), name: `${field.name} in ${message.within ?? f.id}` });
       return c ? [c] : [];
     });
     // Values packed beside those of the file stay.

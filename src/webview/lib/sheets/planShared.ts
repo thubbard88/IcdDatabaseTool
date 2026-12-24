@@ -31,7 +31,7 @@ interface Work<R> {
 }
 
 const labelled = (r: { name: string; label: string }) => plainName(`${r.name} ${r.label}`);
-const RELEASED = (r: { name: string; label: string }) => `${r.name} ${r.label} is released, so it is not changed. Give the change a row of its own as a new revision.`;
+const RELEASED = (r: { name: string; label: string }) => `${r.name} ${r.label} is released, so it is not changed. To change it, make a new revision: a row of its own on the sheet ${'outputs' in r ? 'Interfaces' : 'Message definitions'}.`;
 /** The parts of a revision that have rows of their own say nothing about a new one. */
 const speaksOf = (pl: Planner, sheets: SheetKey[], names: (string | undefined)[]) => { const wanted = new Set(names.flatMap((x) => (x ? [plainName(x)] : []))); return sheets.some((s) => pl.all(s).some((r) => wanted.has(plainName(pl.text(r, 'revision') ?? '')))); };
 
@@ -266,7 +266,7 @@ export function definitions(pl: Planner) {
   }
   for (const { w, frame, rows } of groups.values()) {
     const f = w.now.encodings.flatMap((e) => e.frames).find((x) => x.id === frame)!;
-    const got = layoutWith(pl, f, { name: revisionName(w.now)!, signalIds: w.now.signalIds, sheet: 'Definition signals' }, rows, { exact: w.exact, ...(w.now.state === 'released' ? { locked: RELEASED(w.now) } : {}) });
+    const got = layoutWith(pl, f, { name: revisionName(w.now)!, signalIds: w.now.signalIds, sheet: 'Definition signals', within: revisionName(w.now) }, rows, { exact: w.exact, ...(w.now.state === 'released' ? { locked: RELEASED(w.now) } : {}) });
     if (got) w.now = { ...w.now, encodings: w.now.encodings.map((e) => (e.frames.includes(f) ? { ...e, frames: e.frames.map((x) => (x === f ? got : x)) } : e)) };
   }
   all.finish(() => true);

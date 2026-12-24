@@ -50,3 +50,17 @@ html:has(.as-bar) { scroll-padding-bottom: 80px; }
   .as-steps button { padding: 5px 10px; }
   .as-steps .as-state { display: inline; margin-left: 8px; }
 }
+/* The rows of a file. In a narrow editor each row is a block, so that its state and the reason stay in view. The roles of the table are written out, as another display takes them away. */
+.as-rows { min-width: 760px; }
+.as-rows .mono { white-space: nowrap; }
+@container (max-width: 700px) {
+  .as-rows { min-width: 0; display: block; }
+  .as-rows thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .as-rows tbody { display: block; }
+  .as-rows tr { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 2px 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .as-rows tr > * { padding: 0; border: 0; grid-column: 2 / -1; }
+  .as-rows tr > :nth-child(1) { grid-area: 1 / 1; }
+  .as-rows tr > :nth-child(2) { grid-area: 1 / 2; }
+  .as-rows tr > :nth-child(5) { grid-area: 1 / 3; }
+  .as-rows tr > :empty { display: none; }
+}

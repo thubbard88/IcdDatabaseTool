@@ -61,6 +61,7 @@ export function subsystems(pl: Planner) {
     const [given, now] = [pl.text(r, 'id') ?? '', { ...pl.q, subsystems: [...t.all.values()] }];
     // It keeps the ID of the file where that has the usual form and nothing here has or had it.
     const id = it.was?.id ?? (given && subsystemId(now, given) === given ? given : name ? subsystemId(now, name) : '');
+    if (!it.was && given && given !== id) r.details.push({ text: `${given} is not an ID of this project. It is used inside the file only.` });
     const f = pl.fill(r, it.was, it.was ?? ({ id, name } as Subsystem));
     if (!pl.close(r, it.was, f, name, id)) continue;
     pl.call('subsystem', pl.text(r, 'id'), id);
@@ -508,6 +509,8 @@ export function routing(pl: Planner) {
     if (got && 'bad' in got) pl.unread(r, columnOf('routing', 'role'), got.text, got.bad, 'The row is left out.');
     if (!m || !role || !devices.length) { pl.out(r, shown, `${!m ? 'Message' : !role ? 'Role' : 'LRU'} is missing or cannot be read.`); continue; }
     const id = (m as { is: string }).is;
+    const called = messageById(pl.q, id)!.name;
+    const alike = pl.q.messages.some((x) => x.id !== id && x.name === called);
     if (!rows.has(id)) rows.set(id, { ...pl.q.roles[id] });
     const row = rows.get(id)!;
     const mine = devices.map((d) => (d as { is: string }).is);
@@ -524,13 +527,13 @@ export function routing(pl: Planner) {
       const { x, from } = held[0];
       const [lru, had, now] = [pl.q.devices.find((d) => (d.uid ?? d.id) === x.device)!.id, ...[from.messageId, id].map((y) => list(Object.keys(pl.q.roles[y] ?? {}).filter((d) => pl.q.roles[y][d] === 'P')) || y)];
       const choice = pl.ask(r, 'source', `${lru} takes ${pl.text(r, 'input')} from ${had}, and the file says ${now}`, [{ value: 'take', label: 'Take the source of the file in its place' }, { value: 'keep', label: 'Keep the source there is' }]);
-      if (choice !== 'take') { pl.waiting(r, choice, shown); continue; }
+      if (choice !== 'take') { pl.waiting(r, choice, `${called} to ${lru}${pl.sender(id)}`); continue; }
       for (const h of held) {
         const name = pl.q.devices.find((d) => (d.uid ?? d.id) === h.x.device)!.id;
         if (!rows.has(h.from.messageId)) rows.set(h.from.messageId, { ...pl.q.roles[h.from.messageId] });
         rows.get(h.from.messageId)![name] = '';
         cells[''].push({ messageId: h.from.messageId, device: name });
-        inputs.end(h.from.id, h.x);
+        inputs.end(h.from, h.x);
         r.details.push({ text: `${name} does not receive it from ${had} any more. Its variables go along.` });
       }
     }
@@ -538,7 +541,7 @@ export function routing(pl: Planner) {
     const changed = mine.filter((d) => row[d] !== role);
     const had = mine.filter((d) => row[d]);
     for (const d of changed) { if (row[d]) r.details.push({ text: `${d}: ${row[d] === 'P' ? 'publishes' : 'receives'} → ${role === 'P' ? 'publishes' : 'receives'}` }); row[d] = role; cells[role].push({ messageId: id, device: d }); }
-    pl.tell(r, !changed.length ? (taken.length ? 'changed' : 'same') : had.length ? 'changed' : 'new', `${messageById(pl.q, id)!.name} ${role === 'P' ? 'from' : 'to'} ${list(mine)}`);
+    pl.tell(r, !changed.length ? (taken.length ? 'changed' : 'same') : had.length ? 'changed' : 'new', `${called} ${role === 'P' ? 'from' : 'to'} ${list(mine)}${role === 'S' && alike ? pl.sender(id) : ''}`);
   }
   pl.q = subscribe(publish(unsubscribe(pl.q, cells['']), cells.P), cells.S);
   inputs.apply();
@@ -574,6 +577,14 @@ export function software(pl: Planner) {
       const m = gone ? { is: from } : pl.find('message', from);
       if ('problem' in m) { pl.out(r, shown, m.problem); continue; }
       source = gone ? from : subscription.get(`${m.is}|${uid.get(l.is)}`);
+      const instead = source === undefined && !gone ? pl.instead.get(`${m.is}|${uid.get(l.is)}`) : undefined;
+      // The row is of the time before the other source, and its variable went along. The file can have a row for the other source as well, which then says it.
+      if (instead !== undefined) {
+        source = subscription.get(`${instead}|${uid.get(l.is)}`);
+        const now = pl.sender(instead).replace(', from ', '') || instead;
+        if (pl.all('software').some((x) => x !== r && pl.text(x, 'sourceId') === instead && plainName(pl.text(x, 'lru') ?? '') === plainName(l.is) && (pl.text(x, 'signalId') === s.is || plainName(pl.text(x, 'signal') ?? '') === plainName(pl.text(r, 'signal') ?? '')))) { pl.out(r, shown, `${l.is} takes it from ${now} now, and the file has a row for that.`); continue; }
+        r.details.push({ text: `${l.is} takes it from ${now} now, and the variable goes along.` });
+      }
       if (source === undefined) { pl.out(r, shown, `${l.is} does not receive ${from}, so it cannot be the source of a variable.`); continue; }
       old = mine.find((x) => x.m.subscriptionId === source) ?? mine.find((x) => x.m.subscriptionId === undefined && x.m.variable === pl.text(r, 'variable'));
     }

@@ -58,6 +58,8 @@ export class Planner {
   /** Why an edit of the records was refused. There should be none, as with the faults of a plan. */
   readonly faults: string[] = [];
   /** What can only be put in once it is known who sends and receives. */
+  /** Which source took the place of another, by message and receiver. */
+  readonly instead = new Map<string, string>();
   readonly later = { outputs: new Map<string, string | undefined>(), inputs: new Map<string, { messageId: string; device: string; input: string | undefined }>() };
   /** Every ID the project ever had, and those the file gives. */
   readonly used: Set<string>;
@@ -127,7 +129,7 @@ export class Planner {
   /** Tells of a row that waits for an answer, or that the answer left out. */
   waiting(r: Rec, choice: string | undefined, name: string, id?: string) {
     if (choice) this.tell(r, 'out', name, id, 'Left out, as decided.');
-    else this.tell(r, 'conflict', name, id, 'Has to be decided first.');
+    else this.tell(r, 'conflict', name, id, 'Waits for your answer, under Conflicts to decide.');
   }
 
   /**
@@ -164,10 +166,15 @@ export class Planner {
       return [{ ...mine, key: rec.key, details: [{ text: `Taken from ${mine.place}, as decided.` }] }];
     });
   }
+  /** Who sends a message, to tell it from others with its name. */
+  sender(id: string): string { const from = Object.entries(this.q.roles[id] ?? {}).filter(([, x]) => x === 'P').map(([d]) => d); return from.length ? `, from ${list(from)}` : ''; }
   /** What to call a row before it is known what it is about. */
   nameIn(r: FileRow): string {
     const { own, columns } = sheetOf(r.sheet);
     const shown = (k: string) => { const got = r.cells.get(k); return got && !('none' in got) ? got.text.trim() : ''; };
+    // A revision by its name, where the file has it beside the ID.
+    const revision = own.includes('revision') && shown('revisionName');
+    if (revision) return [revision, ...own.filter((k) => k !== 'revision' && k !== 'id' && (!/Id$/.test(k) || !shown(k.slice(0, -2)))).map(shown)].filter(Boolean).join(' ');
     if (own.includes('name') && own.includes('id')) return shown('name') || shown('id');
     return own.filter((k) => !/Id$/.test(k) || !shown(k.slice(0, -2))).map(shown).filter(Boolean).join(' ') || columns.map((c) => shown(c.key)).find(Boolean) || '';
   }
@@ -267,7 +274,7 @@ export class Planner {
     if (given && t.all.has(given)) return { id: given, was: t.all.get(given) };
     const mine = given !== undefined && !!FORM[ref]?.test(given);
     const twins = name === undefined || r.cells.has('retiredBy') ? [] : t.named.get(plainName(name)) ?? [];
-    const use = twins.map((id) => ({ value: id, label: `It is ${id} of the project` }));
+    const use = twins.map((id) => ({ value: id, label: `It is ${id} of the project${ref === 'message' && twins.length > 1 ? this.sender(id) : ''}` }));
     const omit = { value: 'omit', label: 'Leave it out' };
     const made = (id: string) => { this.call(ref, given, id); return { id }; };
     const old = (id: string) => { this.call(ref, given, id); return { id, was: t.all.get(id) }; };
@@ -292,7 +299,8 @@ export class Planner {
       this.waiting(r, choice, shown, given);
       return undefined;
     }
-    if (given) r.details.push({ text: `${given} is not an ID of this project. It is used inside the file only.` });
+    // A subsystem can keep its ID, which is told where that is known.
+    if (given && ref !== 'subsystem') r.details.push({ text: `${given} is not an ID of this project. It is used inside the file only.` });
     return made(FORM[ref] ? this.fresh(ref) : '');
   }
 
