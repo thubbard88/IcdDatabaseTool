@@ -7,12 +7,13 @@ import {
 import { connectorLibrary, EMPTY_TYPE_FORM, FAMILIES, FAMILY_GROUP, findType, validateType, type TypeForm } from '../lib/connectorTypes';
 import { portsWithoutPins } from '../lib/pins';
 import { busByName } from '../lib/routing';
+import { shade } from '../lib/shade';
 import { useProject } from '../model/store';
 import type { Connector, ConnectorType, PinDef, Project } from '../model/types';
 
 /** Interfaces that are not buses, with their face colours. */
 const EXTRA_IFACES: Record<string, string> = { Power: '#f28b8b', Shield: 'var(--nav)' };
-const SPARE = '#7b818d';
+const SPARE = 'var(--pin-spare)';
 const DIRECTIONS = ['In', 'Out', 'In / out', 'Return', 'Shield'];
 
 type Msg = { text: string; bad: boolean } | null;
@@ -20,7 +21,7 @@ type Family = 'All' | (typeof FAMILIES)[number];
 
 function ifaceColor(p: Project, iface: string | undefined): string {
   if (!iface) return SPARE;
-  return busByName(p, iface)?.color ?? EXTRA_IFACES[iface] ?? SPARE;
+  return shade(busByName(p, iface)?.color ?? EXTRA_IFACES[iface] ?? SPARE);
 }
 
 const fieldStyle: CSSProperties = { width: '100%', minHeight: 36 };
@@ -355,7 +356,7 @@ function FacePanel({ project, conn, type, ids, pin, onPick, change }: {
           <div style={{ overflowX: 'auto', padding: '4px 0' }}>
             <div style={{ position: 'relative', width: g.w, height: g.h, margin: '0 auto' }}>
               <svg aria-hidden="true" viewBox={`0 0 ${g.w} ${g.h}`} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }}>
-                <path d={g.shell} fill="var(--ground)" stroke="#5a5f6b" strokeWidth={2} />
+                <path d={g.shell} fill="var(--ground)" stroke="var(--edge)" strokeWidth={2} />
               </svg>
               {ids.map((k, i) => {
                 const p = conn.pins[k];
@@ -372,8 +373,8 @@ function FacePanel({ project, conn, type, ids, pin, onPick, change }: {
                     style={{
                       position: 'absolute', left: +(g.pts[i][0] - g.size / 2).toFixed(1), top: +(g.pts[i][1] - g.size / 2).toFixed(1),
                       width: +g.size.toFixed(1), height: +g.size.toFixed(1), padding: 0, border: 0, borderRadius: '50%',
-                      background: ifaceColor(project, p?.[1]), color: '#10141a', fontSize: +font.toFixed(1), fontWeight: 600, lineHeight: 1,
-                      boxShadow: on ? '0 0 0 2px var(--ground), 0 0 0 4px #ffffff' : 'none',
+                      background: ifaceColor(project, p?.[1]), color: 'var(--on-color)', fontSize: +font.toFixed(1), fontWeight: 600, lineHeight: 1,
+                      boxShadow: on ? '0 0 0 2px var(--ground), 0 0 0 4px var(--ring)' : 'none',
                     }}
                   >
                     {k}

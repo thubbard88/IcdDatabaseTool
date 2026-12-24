@@ -31,8 +31,19 @@ export const SETTINGS = Object.keys(FIELDS) as Setting[];
 export type SettingValues = Partial<Pick<Frame, 'address' | 'priority' | 'rateHz' | 'jitterMs' | 'layout' | 'payloadBytes' | 'code'>>;
 export const fieldsOf = (setting: Setting) => FIELDS[setting];
 
-/** What an installation may set. Without an interface nothing is declared, so nothing. */
-export const configurable = (d: InstanceDesign, m: PublishedMessage | undefined): Setting[] => (m && outputOf(d, m)?.configurable) ?? [];
+/**
+ * What an installation may set. Its interface says so. An LRU that has none yet, as every migrated one, may set what an
+ * interface for its hardware permits for the same definition revision: that is the one it can be given, and its values
+ * then stay. With no such interface nothing is declared, so nothing.
+ */
+export function configurable(d: InstanceDesign, m: PublishedMessage | undefined): Setting[] {
+  const device = m && deviceOf(d, m.publisher);
+  if (!m || !device) return [];
+  if (device.interfaceRevision !== undefined) return outputOf(d, m)?.configurable ?? [];
+  if (device.typeId === undefined) return [];
+  const offers = d.interfaces.flatMap((x) => x.revisions).filter((r) => r.typeIds.includes(device.typeId!)).flatMap((r) => r.outputs).filter((o) => o.definition === m.definition);
+  return SETTINGS.filter((s) => offers.some((o) => o.configurable.includes(s)));
+}
 
 export function sharedFrame(d: InstanceDesign, r: Transmission, f: FrameAssignment): EncodingFrame | undefined {
   const m = messageOf(d, r.messageId);
