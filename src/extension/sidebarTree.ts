@@ -53,8 +53,7 @@ function items(parent: string, drafts: Draft[]): Node[] {
 /** What is under an item, made when it is opened. Nothing under it leaves the item without an arrow. */
 const group = (drafts: Draft[]): (() => Draft[]) | undefined => (drafts.length ? () => drafts : undefined);
 
-const signalDraft = (p: Project, id: string): Draft => {
-  const s = signalById(p, id);
+const signalDraft = (p: Project, id: string, s = signalById(p, id)): Draft => {
   return { key: `sig:${id}`, label: s?.name ?? id, description: s?.retiredBy ? `${id} · retired` : id, icon: 'symbol-variable', open: { screen: 'signals', param: id } };
 };
 
@@ -182,6 +181,6 @@ export function sidebarTree(stored: Project | undefined): Node[] {
     }, { expanded: true }),
     section('devices', 'Devices', p.devices.length, () => p.devices.map(deviceDraft)),
     section('buses', 'Buses', p.buses.length, () => p.buses.map(busDraft)),
-    section('signals', 'Signals', p.signals.length, () => p.signals.map((s) => signalDraft(p, s.id))),
+    section('signals', 'Signals', p.signals.length, () => p.signals.map((s) => signalDraft(p, s.id, s))),
   ];
 }

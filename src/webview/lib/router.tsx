@@ -16,14 +16,22 @@ export interface Target {
   /** Device.id of the publisher or the receiving LRU. */
   publisher?: string;
   receiver?: string;
+  /** Port.name on the device the link is about. */
+  port?: string;
+  /** ID of a generated requirement of the signal the link is about. */
+  requirement?: string;
   /** Result to list on Health, from lib/verdict.ts. */
   verdict?: string;
   /** DeviceType.id: the definition to open for editing. */
   type?: string;
+  /** Part of the screen to open or bring into view. */
+  show?: Show;
   /** Finding.id the link was followed from, so the screen can offer the way back. */
   finding?: string;
 }
-const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'verdict', 'type', 'finding'] as const;
+/** `new` and `unused` on Signals, `published` and `ports` on Devices, `report` on Timing, `compare` and `new` on Baselines. */
+export type Show = 'new' | 'unused' | 'published' | 'ports' | 'report' | 'compare';
+const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'port', 'requirement', 'verdict', 'type', 'show', 'finding'] as const;
 
 export interface Route {
   screen: ScreenId;
@@ -89,7 +97,7 @@ export function parseHash(hash: string): Route {
   for (const part of search.split('&')) {
     const [k, v = ''] = part.split('=');
     const key = TARGET_KEYS.find((x) => x === k);
-    if (key && v) target[key] = decode(v);
+    if (key && v) target[key] = decode(v) as Show;
   }
   const known = SCREENS.find((s) => s.id === screen);
   // No address yet: open on the page that says what everything means.

@@ -51,4 +51,13 @@ export class Sidebar implements vscode.TreeDataProvider<Node> {
     // The panel can take the focus when it has loaded, after the item was shown: ask for it back.
     await vscode.commands.executeCommand('icdWorkbench.explorer.focus');
   }
+
+  /** Selects an item that may never have been opened, and leaves the focus where it is. Does nothing when there is no such item. */
+  async select(id: string): Promise<void> {
+    let node: Node | undefined;
+    // The ID of an item starts with that of the one it is under.
+    do node = (await this.getChildren(node)).find((n) => id === n.id || id.startsWith(`${n.id}/`));
+    while (node && node.id !== id);
+    if (node) await this.view?.reveal(node, { select: true, focus: false, expand: false });
+  }
 }
