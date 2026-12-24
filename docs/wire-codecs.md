@@ -1,6 +1,6 @@
 # Wire codecs
 
-The headers on the Code screen hold **decoded values**. A wire codec is the code between those values and the bytes on the bus. It is generated as C99 that also compiles as C++, as an option that is off unless you choose it.
+The headers on the Code screen hold **decoded values**. A wire codec is the code between those values and the bytes on the bus. It is generated as C99 that also compiles as C++, and as [Python](#python). For CAN and CAN FD there is also a [Wireshark dissector](#wireshark). All of it is an option that is off unless you choose it.
 
 This page says what the generated code does. The same rules hold for everything else that is made from the description of a frame below.
 
@@ -115,6 +115,44 @@ The word is a `uint32_t` with bit 1 in its least significant bit. How your inter
 - Tested with Clang and GCC on 64-bit computers. Not with Visual C++, a compiler for a flight computer, or a 16-bit or big-endian target.
 - Input and output must not overlap. Every member of a struct has to be set before it is passed in.
 
+## Python
+
+One module for each bus, such as `icd_can_a_codec.py`. It needs Python 3.8 or later and no packages. Copy it to where you need it and import it.
+
+```python
+import icd_can_a_codec as can_a
+
+data = can_a.AirData_Status_encode(can_a.AirData_Status_eng(airspeed=250.0, airspeed_valid=True))
+print(can_a.AirData_Status_decode(data).airspeed)
+```
+
+- **Names.** The functions and the two classes `_raw` and `_eng` have the names of the C code without the prefix of the bus. An enumeration is an `IntEnum`. Yours has the members of your design.
+- **Rules.** Those above, with the same rounding, ranges and order of checks. A value whose engineering type is `float` is first rounded to a C `float`, as it is when a C program stores it.
+- **Refused values** raise `WireError`, a `ValueError`. `status` has the names and numbers of the C code, `field` the name of the field and `index` its number.
+- **A wrong type in Python**, such as text for a number or a list for bytes, raises `TypeError`. A whole number that C has no type for is out of range. An ARINC 429 word that does not fit 32 bits has the status `LENGTH`.
+- **What a frame is** stands in `FRAMES`: ID or label, length, rate, and for each field its title, unit, bits, scale, range, values, and invalid and reserved counts. `SOURCE`, `GENERATOR` and `OPTIONS` say where the module comes from.
+- **Names that Python cannot use** are a reason to refuse the frame: reserved words, names with two underscores at the start, an enumeration called like a built-in name or a name of the module, and a value called like something every enumeration has. They are never changed. A member called `range` or `id` is fine, because it stands behind a dot.
+- An incomplete module raises `ImportError`, unless the environment has `ICD_WIRE_ALLOW_INCOMPLETE`.
+- The payload of a NaN in a raw `float` is not kept from bytes to counts and back.
+
+## Wireshark
+
+One Lua script for each CAN or CAN FD bus, such as `icd_can_a_wireshark.lua`. It is written for Wireshark 4.4 or later. Try it with `tshark -X lua_script:icd_can_a_wireshark.lua -r capture.pcap`, or put it in the folder for personal Lua plugins.
+
+It is tested in tshark 4.4.19, the Wireshark of the command line: captures with the test vectors and random bytes show what the C code decodes. It has not been looked at in the window of Wireshark, nor tested with a later version.
+
+| Covered | Not covered |
+|---|---|
+| Captures of SocketCAN, for CAN and CAN FD | CAN in other containers, unless Wireshark hands them to the tables `can.id` and `can.extended_id` |
+| 11-bit IDs in the table `can.id`, 29-bit IDs in `can.extended_id` | ARINC 429. The design does not say how a capture holds a word |
+
+- **The bus is not checked.** A capture has IDs, not the name of a bus of the design. A frame with the same ID on another interface is decoded too. Filter by interface, and load the script of one bus and one version at a time.
+- **Each field** shows its engineering value as `icd_can_a_airdata_status.airspeed`, its count as `.airspeed.raw`, and `.airspeed.state`: `valid`, `invalid`, `reserved`, `RANGE`, `UNDEFINED` or `NAN`. Without a valid value there is no engineering value.
+- **Each frame** has `codec-status`, the status that `decode` gives in C, and `codec-field`, the field it refuses. Unlike `decode`, the dissector goes on and shows the other fields.
+- **A wrong length** is an error in the expert information, with the number of bytes sent and in the design. Nothing is decoded then. The same goes for a frame without any bytes, and for a capture that cut the frame short.
+- **Expert information** has the filter names `wrong-length`, `wrong-value` and `no-value`, such as `icd_can_a_airdata_status.wrong-length`.
+- An incomplete script stops with an error, unless the environment has `ICD_WIRE_ALLOW_INCOMPLETE`.
+
 ## The files
 
 | File | Holds |
@@ -122,14 +160,18 @@ The word is a `uint32_t` with bit 1 in its least significant bit. How your inter
 | `icd_can_a_codec.h` | Types, constants and functions |
 | `icd_can_a_codec.c` | The code |
 | `icd_can_a_codec_vectors.json` | Where each field is, and test vectors: nominal, limits and errors |
+| `icd_can_a_codec.py` | The Python module, if you choose it |
+| `icd_can_a_wireshark.lua` | The Wireshark dissector, if you choose it |
 
-All of them name the source with its checksum, the version of the generator, and the options. The same source, version and options give the same bytes. There is no date in them.
+All of them name the source with its checksum, the version of the generator, and the options. The Wireshark script has no options, because it only reads. The same source, version and options give the same bytes. There is no date in them. The manifest of a release has the SHA-256 of each file, and the options.
+
+Code, Prepare a release and the [command line tool](cli.md) make them with the same functions. For the command line tool they are options of `export`: `codecs`, `codec-python` and `codec-wireshark`.
 
 The expected results in the vectors come from a second implementation in the workbench, not from the C code. It reads the **same description of the frame**. The vectors therefore show that the code was generated, compiled and run correctly. They do not show that the design is what you meant, or what the other end of the bus does.
 
 ## Before you rely on it
 
-The workbench is not a qualified tool, and the generated code is not certified for anything. What was tested is listed in `test/codec*.test.ts`: the code is compiled as C99 and C++ with all warnings as errors, run with checks for memory errors and undefined behaviour, and compared with bytes worked out by hand, with bytes from the Python package cantools for CAN, and with a reference that shares no code with the generator.
+The workbench is not a qualified tool, and the generated code is not certified for anything. What was tested is listed in `test/codec*.test.ts`: the code is compiled as C99 and C++ with all warnings as errors, run with checks for memory errors and undefined behaviour, and compared with bytes worked out by hand, with bytes from the Python package cantools for CAN, and with a reference that shares no code with the generator. The Python module passes the same vectors, those by hand and from cantools too, and gives what the C code gives for values and bytes at random. It is run without any packages.
 
 It is still for you to:
 
