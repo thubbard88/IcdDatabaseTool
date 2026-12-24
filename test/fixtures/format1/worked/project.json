@@ -1,0 +1,146 @@
+{
+  "formatVersion": 1,
+  "baselineLabel": "Baseline 2.4 + working copy",
+  "baseline": "2.4",
+  "nextRelease": "2.5",
+  "approvals": [
+    "Systems approval",
+    "Flight control software approval",
+    "Air data supplier approval"
+  ],
+  "approvalRecords": [
+    {
+      "role": "Flight control software approval",
+      "name": "C. Lead",
+      "date": "2026-11-25T09:00:00.000Z",
+      "revision": "r123",
+      "checksum": "a559fc55d5f56bacb3e011ce3d6f1acec70a53b08b2d2bd65fa6f2f574227017"
+    },
+    {
+      "role": "Systems approval",
+      "name": "C. Lead",
+      "date": "2026-11-24T09:00:00.000Z",
+      "revision": "r123",
+      "checksum": "a559fc55d5f56bacb3e011ce3d6f1acec70a53b08b2d2bd65fa6f2f574227017"
+    },
+    {
+      "role": "Systems approval",
+      "name": "C. Lead",
+      "date": "2026-11-18T09:00:00.000Z",
+      "revision": "r121",
+      "checksum": "afe973b64916f8d0c5f75a3a6175f88d97dc7800bd548a9135718ec973858fc2"
+    }
+  ],
+  "commitDraft": "",
+  "dispositions": [
+    {
+      "finding": "routing-no-reach:ICD-MSG-0142/ICD-PHY-0302",
+      "item": "AirData_Status",
+      "text": "ICD-PHY-0302 puts it on A429-TX3, where no subscriber can receive it.",
+      "evidence": "ICD-PHY-0302 puts it on A429-TX3, where no subscriber can receive it.",
+      "reason": "Seen on the bench",
+      "reviewer": "B. Engineer",
+      "date": "2026-11-05T09:00:00.000Z"
+    },
+    {
+      "finding": "routing-no-subscriber:ICD-MSG-0170",
+      "item": "Crew_Alerts",
+      "text": "Published on ETH-AV1 but no device subscribes.",
+      "evidence": "Published on ETH-AV1 but no device subscribes.",
+      "reason": "Seen on the bench",
+      "reviewer": "B. Engineer",
+      "date": "2026-11-06T09:00:00.000Z"
+    },
+    {
+      "finding": "not-carried:ICD-PHY-0302",
+      "item": "ICD-PHY-0302 on A429-TX3",
+      "text": "No frame carries [Air Data Valid] and [Source Select].",
+      "evidence": "ICD-SIG-0615, ICD-SIG-0616",
+      "reason": "Seen on the bench",
+      "reviewer": "B. Engineer",
+      "date": "2026-11-07T09:00:00.000Z"
+    },
+    {
+      "finding": "analog-noise:ICD-PHY-0308-A1/receiver/DCU",
+      "item": "[Left Surface Sensor Position] on ANA-SPL",
+      "text": "The smallest change one sample shows above noise at DCU is 0.06042 deg, coarser than the resolution the signal needs.",
+      "evidence": "The smallest change one sample shows above noise at DCU is 0.06042 deg, coarser than the resolution the signal needs. | 0.06042 deg | 0.05 deg or finer",
+      "reason": "Seen on the bench",
+      "reviewer": "B. Engineer",
+      "date": "2026-11-08T09:00:00.000Z"
+    },
+    {
+      "finding": "analog-accuracy:ICD-PHY-0308-A1/DCU",
+      "item": "[Left Surface Sensor Position] on ANA-SPL",
+      "text": "The worst-case error at DCU is over the accuracy of the signal. The root sum of squares of the terms stated is within it.",
+      "evidence": "The worst-case error at DCU is over the accuracy of the signal. The root sum of squares of the terms stated is within it. | 0.7798 deg worst case, 0.264 deg RSS, known part | ±0.5 deg",
+      "reason": "Seen on the bench",
+      "reviewer": "B. Engineer",
+      "date": "2026-11-09T09:00:00.000Z"
+    },
+    {
+      "finding": "analog-pins:ICD-PHY-0308-A1/source/SPT-L",
+      "item": "[Left Surface Sensor Position] on ANA-SPL",
+      "text": "SPT-L has no connector pins stated.",
+      "evidence": "SPT-L has no connector pins stated.",
+      "reason": "Seen on the bench",
+      "reviewer": "B. Engineer",
+      "date": "2026-11-10T09:00:00.000Z"
+    },
+    {
+      "finding": "analog-pins:ICD-PHY-0308-A1/receiver/DCU",
+      "item": "[Left Surface Sensor Position] on ANA-SPL",
+      "text": "DCU has no connector pins stated.",
+      "evidence": "DCU has no connector pins stated.",
+      "reason": "Seen on the bench",
+      "reviewer": "B. Engineer",
+      "date": "2026-11-11T09:00:00.000Z"
+    },
+    {
+      "finding": "analog-fault:ICD-PHY-0309-A1/PTA",
+      "item": "[Pitch Trim Rate Command] on ANA-TRIM",
+      "text": "At PTA, FCC-A unpowered: reads as a valid value; wire shorted to return: reads as a valid value.",
+      "evidence": "unpowered 0  No, reads as a valid value | short 0  No, reads as a valid value",
+      "reason": "Seen on the bench",
+      "reviewer": "B. Engineer",
+      "date": "2026-11-12T09:00:00.000Z"
+    },
+    {
+      "finding": "analog-pins:ICD-PHY-0309-A1/receiver/PTA",
+      "item": "[Pitch Trim Rate Command] on ANA-TRIM",
+      "text": "PTA has no connector pins stated.",
+      "evidence": "PTA has no connector pins stated.",
+      "reason": "Seen on the bench",
+      "reviewer": "B. Engineer",
+      "date": "2026-11-13T09:00:00.000Z"
+    },
+    {
+      "finding": "lone-device:RS422-M1",
+      "item": "RS422-M1",
+      "text": "Only one device is attached. A link needs at least two.",
+      "evidence": "DCU",
+      "reason": "Seen on the bench",
+      "reviewer": "B. Engineer",
+      "date": "2026-11-14T09:00:00.000Z"
+    },
+    {
+      "finding": "ports-without-pins:all",
+      "item": "ADC-1, FCC-A, FCC-B, EICAS, DCU, SPT-L, PTA, RIU-1",
+      "text": "14 ports have no connector pins yet.",
+      "evidence": "ADC-1 A429-TX3, ADC-1 CAN-A, DCU ANA-SPL, DCU CAN-A, DCU ETH-AV1, DCU RS422-M1, EICAS A429-TX3, EICAS ETH-AV1, FCC-A CAN-T, FCC-B CAN-A, FCC-B DISC-J4, PTA ANA-TRIM, RIU-1 CAN-T, SPT-L ANA-SPL",
+      "reason": "Seen on the bench",
+      "reviewer": "B. Engineer",
+      "date": "2026-11-15T09:00:00.000Z"
+    },
+    {
+      "finding": "unmapped:FCC-A",
+      "item": "FCC-A",
+      "text": "11 of 16 signals are not mapped to software.",
+      "evidence": "ICD-SIG-0613, ICD-SIG-0616, ICD-SIG-0618, ICD-SIG-0621, ICD-SIG-0622, ICD-SIG-0623, ICD-SIG-0660, ICD-SIG-0661, ICD-SIG-0662, ICD-SIG-0663, ICD-SIG-0671",
+      "reason": "Seen on the bench",
+      "reviewer": "B. Engineer",
+      "date": "2026-11-16T09:00:00.000Z"
+    }
+  ],
+  "removedIds": {}
+}

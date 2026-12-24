@@ -1,0 +1,516 @@
+[
+  {
+    "name": "CAN-A",
+    "id": "ICD-BUS-0001",
+    "protocol": "CAN",
+    "kind": "CAN, 500 kbit/s",
+    "bitRate": 500000,
+    "loadLimitPct": 50,
+    "color": "#6cb0ff",
+    "fill": "#243a55",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 376,
+      "w": 912
+    },
+    "settings": [
+      [
+        "Bit rate",
+        "500 kbit/s"
+      ],
+      [
+        "Identifier length",
+        "11-bit"
+      ],
+      [
+        "Variant",
+        "Classic CAN 2.0"
+      ],
+      [
+        "Sample point",
+        "87.5%"
+      ],
+      [
+        "Termination",
+        "120 Ω, both ends"
+      ],
+      [
+        "Load limit",
+        "50%"
+      ],
+      [
+        "Named",
+        "GONE"
+      ],
+      [
+        "Also",
+        "{ICD-DEV-0001}"
+      ]
+    ]
+  },
+  {
+    "name": "A429-TX3",
+    "id": "ICD-BUS-0002",
+    "protocol": "ARINC 429",
+    "kind": "ARINC 429, high speed",
+    "bitRate": 100000,
+    "loadLimitPct": 80,
+    "color": "#f2a654",
+    "fill": "#3a2f20",
+    "diagram": {
+      "kind": "link",
+      "route": "over"
+    },
+    "settings": [
+      [
+        "Speed",
+        "High, 100 kbit/s"
+      ],
+      [
+        "Transmitter",
+        "ADC-1"
+      ],
+      [
+        "Receivers",
+        "1 of 20 allowed"
+      ],
+      [
+        "Parity",
+        "Odd"
+      ],
+      [
+        "Minimum word gap",
+        "4 bit times"
+      ],
+      [
+        "Load limit",
+        "80%"
+      ]
+    ]
+  },
+  {
+    "name": "ETH-AV1",
+    "id": "ICD-BUS-0003",
+    "protocol": "Ethernet",
+    "kind": "Ethernet, 100 Mbit/s",
+    "bitRate": 100000000,
+    "loadLimitPct": 30,
+    "color": "#7dd3a8",
+    "fill": "#23382d",
+    "diagram": {
+      "kind": "bar",
+      "x": 448,
+      "y": 648,
+      "w": 928
+    },
+    "settings": [
+      [
+        "Speed",
+        "100BASE-TX"
+      ],
+      [
+        "Duplex",
+        "Full"
+      ],
+      [
+        "Transport",
+        "UDP over IPv4"
+      ],
+      [
+        "VLAN",
+        "None"
+      ],
+      [
+        "MTU",
+        "1500 bytes"
+      ],
+      [
+        "Load limit",
+        "30%"
+      ]
+    ]
+  },
+  {
+    "name": "RS422-M1",
+    "id": "ICD-BUS-0004",
+    "protocol": "RS-422",
+    "kind": "RS-422, 115200 baud",
+    "bitRate": 115200,
+    "loadLimitPct": 70,
+    "draft": true,
+    "color": "#b8c0cc",
+    "fill": "#1f2126",
+    "diagram": {
+      "kind": "stub",
+      "x": 64,
+      "y": 512,
+      "w": 296
+    },
+    "settings": [
+      [
+        "Baud rate",
+        "115200"
+      ],
+      [
+        "Data bits",
+        "8"
+      ],
+      [
+        "Parity",
+        "None"
+      ],
+      [
+        "Stop bits",
+        "1"
+      ],
+      [
+        "Duplex",
+        "Full, point to point"
+      ],
+      [
+        "Load limit",
+        "70%"
+      ]
+    ]
+  },
+  {
+    "name": "DISC-J4",
+    "id": "ICD-BUS-0005",
+    "protocol": "Discrete",
+    "kind": "Discrete, open / ground",
+    "color": "#d7a6f5",
+    "fill": "#1f2126",
+    "diagram": {
+      "kind": "link",
+      "route": "straight"
+    },
+    "settings": []
+  },
+  {
+    "name": "ANA-SPL",
+    "id": "ICD-BUS-0006",
+    "protocol": "Analog",
+    "kind": "Analog, voltage",
+    "color": "#c9b79c",
+    "fill": "#1f2126",
+    "diagram": {
+      "kind": "link",
+      "route": "straight"
+    },
+    "settings": []
+  },
+  {
+    "name": "ANA-TRIM",
+    "id": "ICD-BUS-0007",
+    "protocol": "Analog",
+    "kind": "Analog, voltage",
+    "color": "#c9b79c",
+    "fill": "#1f2126",
+    "diagram": {
+      "kind": "link",
+      "route": "straight"
+    },
+    "settings": []
+  },
+  {
+    "name": "CAN B/2, \"spare\"",
+    "id": "ICD-BUS-0901",
+    "protocol": "CAN",
+    "kind": "CAN, 500 kbit/s",
+    "bitRate": 500000,
+    "loadLimitPct": 50,
+    "color": "#6cb0ff",
+    "fill": "#243a55",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 376,
+      "w": 912
+    },
+    "settings": [
+      [
+        "Bit rate",
+        "500 kbit/s"
+      ],
+      [
+        "Identifier length",
+        "11-bit"
+      ],
+      [
+        "Variant",
+        "Classic CAN 2.0"
+      ],
+      [
+        "Sample point",
+        "87.5%"
+      ],
+      [
+        "Termination",
+        "120 Ω, both ends"
+      ],
+      [
+        "Load limit",
+        "50%"
+      ],
+      [
+        "Named",
+        "GONE"
+      ],
+      [
+        "Also",
+        "{ICD-DEV-0001}"
+      ]
+    ]
+  },
+  {
+    "name": "Dup",
+    "id": "ICD-BUS-0902",
+    "protocol": "CAN",
+    "kind": "CAN, 500 kbit/s",
+    "bitRate": 500000,
+    "loadLimitPct": 50,
+    "color": "#6cb0ff",
+    "fill": "#243a55",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 376,
+      "w": 912
+    },
+    "settings": [
+      [
+        "Bit rate",
+        "500 kbit/s"
+      ],
+      [
+        "Identifier length",
+        "11-bit"
+      ],
+      [
+        "Variant",
+        "Classic CAN 2.0"
+      ],
+      [
+        "Sample point",
+        "87.5%"
+      ],
+      [
+        "Termination",
+        "120 Ω, both ends"
+      ],
+      [
+        "Load limit",
+        "50%"
+      ],
+      [
+        "Named",
+        "GONE"
+      ],
+      [
+        "Also",
+        "{ICD-DEV-0001}"
+      ]
+    ]
+  },
+  {
+    "name": "Dup",
+    "id": "ICD-BUS-0903",
+    "protocol": "CAN",
+    "kind": "CAN, 500 kbit/s",
+    "bitRate": 500000,
+    "loadLimitPct": 50,
+    "color": "#6cb0ff",
+    "fill": "#243a55",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 376,
+      "w": 912
+    },
+    "settings": [
+      [
+        "Bit rate",
+        "500 kbit/s"
+      ],
+      [
+        "Identifier length",
+        "11-bit"
+      ],
+      [
+        "Variant",
+        "Classic CAN 2.0"
+      ],
+      [
+        "Sample point",
+        "87.5%"
+      ],
+      [
+        "Termination",
+        "120 Ω, both ends"
+      ],
+      [
+        "Load limit",
+        "50%"
+      ],
+      [
+        "Named",
+        "GONE"
+      ],
+      [
+        "Also",
+        "{ICD-DEV-0001}"
+      ]
+    ]
+  },
+  {
+    "name": "Same ID 1",
+    "id": "ICD-BUS-0904",
+    "protocol": "CAN",
+    "kind": "CAN, 500 kbit/s",
+    "bitRate": 500000,
+    "loadLimitPct": 50,
+    "color": "#6cb0ff",
+    "fill": "#243a55",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 376,
+      "w": 912
+    },
+    "settings": [
+      [
+        "Bit rate",
+        "500 kbit/s"
+      ],
+      [
+        "Identifier length",
+        "11-bit"
+      ],
+      [
+        "Variant",
+        "Classic CAN 2.0"
+      ],
+      [
+        "Sample point",
+        "87.5%"
+      ],
+      [
+        "Termination",
+        "120 Ω, both ends"
+      ],
+      [
+        "Load limit",
+        "50%"
+      ],
+      [
+        "Named",
+        "GONE"
+      ],
+      [
+        "Also",
+        "{ICD-DEV-0001}"
+      ]
+    ]
+  },
+  {
+    "name": "Same ID 2",
+    "id": "ICD-BUS-0904",
+    "protocol": "CAN",
+    "kind": "CAN, 500 kbit/s",
+    "bitRate": 500000,
+    "loadLimitPct": 50,
+    "color": "#6cb0ff",
+    "fill": "#243a55",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 376,
+      "w": 912
+    },
+    "settings": [
+      [
+        "Bit rate",
+        "500 kbit/s"
+      ],
+      [
+        "Identifier length",
+        "11-bit"
+      ],
+      [
+        "Variant",
+        "Classic CAN 2.0"
+      ],
+      [
+        "Sample point",
+        "87.5%"
+      ],
+      [
+        "Termination",
+        "120 Ω, both ends"
+      ],
+      [
+        "Load limit",
+        "50%"
+      ],
+      [
+        "Named",
+        "GONE"
+      ],
+      [
+        "Also",
+        "{ICD-DEV-0001}"
+      ]
+    ]
+  },
+  {
+    "name": "Odd ID",
+    "id": "my bus",
+    "protocol": "CAN",
+    "kind": "CAN, 500 kbit/s",
+    "bitRate": 500000,
+    "loadLimitPct": 50,
+    "color": "#6cb0ff",
+    "fill": "#243a55",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 376,
+      "w": 912
+    },
+    "settings": [
+      [
+        "Bit rate",
+        "500 kbit/s"
+      ],
+      [
+        "Identifier length",
+        "11-bit"
+      ],
+      [
+        "Variant",
+        "Classic CAN 2.0"
+      ],
+      [
+        "Sample point",
+        "87.5%"
+      ],
+      [
+        "Termination",
+        "120 Ω, both ends"
+      ],
+      [
+        "Load limit",
+        "50%"
+      ],
+      [
+        "Named",
+        "GONE"
+      ],
+      [
+        "Also",
+        "{ICD-DEV-0001}"
+      ]
+    ]
+  }
+]

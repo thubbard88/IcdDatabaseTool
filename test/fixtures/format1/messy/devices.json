@@ -1,0 +1,316 @@
+[
+  {
+    "id": "ADC-1",
+    "title": "Air data computer",
+    "diagram": {
+      "x": 160,
+      "y": 216
+    },
+    "ports": [
+      {
+        "name": "CAN1",
+        "bus": "CAN-A"
+      },
+      {
+        "name": "A429 TX3",
+        "bus": "A429-TX3",
+        "role": "Transmitter"
+      },
+      {
+        "name": "X1",
+        "bus": "CAN B/2, \"spare\""
+      },
+      {
+        "name": "X2",
+        "bus": "Dup"
+      },
+      {
+        "name": "X3",
+        "bus": "Same ID 2"
+      },
+      {
+        "name": "X4",
+        "bus": "Odd ID"
+      },
+      {
+        "name": "X5",
+        "bus": "ICD-BUS-0001"
+      }
+    ]
+  },
+  {
+    "id": "FCC-A",
+    "title": "Flight control, ch. A",
+    "diagram": {
+      "x": 480,
+      "y": 216
+    },
+    "ports": [
+      {
+        "name": "CAN1",
+        "bus": "CAN-A"
+      },
+      {
+        "name": "DISC OUT",
+        "bus": "DISC-J4"
+      },
+      {
+        "name": "AOUT1",
+        "bus": "ANA-TRIM",
+        "role": "Transmitter"
+      }
+    ]
+  },
+  {
+    "id": "FCC-B",
+    "title": "Flight control, ch. B",
+    "diagram": {
+      "x": 800,
+      "y": 216
+    },
+    "ports": [
+      {
+        "name": "CAN1",
+        "bus": "CAN-A"
+      },
+      {
+        "name": "DISC IN",
+        "bus": "DISC-J4"
+      }
+    ]
+  },
+  {
+    "id": "EICAS",
+    "title": "Crew alerting",
+    "diagram": {
+      "x": 1176,
+      "y": 216
+    },
+    "ports": [
+      {
+        "name": "A429 RX1",
+        "bus": "A429-TX3",
+        "role": "Receiver"
+      },
+      {
+        "name": "ETH2",
+        "bus": "ETH-AV1"
+      }
+    ]
+  },
+  {
+    "id": "DCU",
+    "title": "Data concentrator",
+    "diagram": {
+      "x": 480,
+      "y": 488
+    },
+    "ports": [
+      {
+        "name": "CAN2",
+        "bus": "CAN-A"
+      },
+      {
+        "name": "ETH1",
+        "bus": "ETH-AV1"
+      },
+      {
+        "name": "SER1",
+        "bus": "RS422-M1"
+      },
+      {
+        "name": "AIN3",
+        "bus": "ANA-SPL",
+        "role": "Receiver"
+      }
+    ],
+    "sampling": {
+      "method": "zoh",
+      "rateHz": 200
+    }
+  },
+  {
+    "id": "SPT-L",
+    "title": "Left surface transducer",
+    "diagram": {
+      "x": 800,
+      "y": 488
+    },
+    "ports": [
+      {
+        "name": "OUT",
+        "bus": "ANA-SPL",
+        "role": "Transmitter"
+      }
+    ]
+  },
+  {
+    "id": "PTA",
+    "title": "Pitch trim actuator",
+    "diagram": {
+      "x": 480,
+      "y": -40
+    },
+    "ports": [
+      {
+        "name": "CMD",
+        "bus": "ANA-TRIM",
+        "role": "Receiver"
+      }
+    ]
+  },
+  {
+    "id": "Unité <1> | \"é\" {ICD-DEV-0004}",
+    "title": "Odd Unité <1> | \"é\" {ICD-DEV-0004}",
+    "ports": [
+      {
+        "name": "P1",
+        "bus": "CAN-A"
+      },
+      {
+        "name": "P2",
+        "bus": "can-a"
+      },
+      {
+        "name": "P3",
+        "bus": "CAN-Z"
+      }
+    ],
+    "diagram": {
+      "x": 100,
+      "y": 900
+    }
+  },
+  {
+    "id": "constructor",
+    "title": "Odd constructor",
+    "ports": [
+      {
+        "name": "P1",
+        "bus": "CAN-A"
+      },
+      {
+        "name": "P2",
+        "bus": "can-a"
+      },
+      {
+        "name": "P3",
+        "bus": "CAN-Z"
+      }
+    ],
+    "diagram": {
+      "x": 400,
+      "y": 900
+    }
+  },
+  {
+    "id": "__proto__",
+    "title": "Odd __proto__",
+    "ports": [
+      {
+        "name": "P1",
+        "bus": "CAN-A"
+      },
+      {
+        "name": "P2",
+        "bus": "can-a"
+      },
+      {
+        "name": "P3",
+        "bus": "CAN-Z"
+      }
+    ],
+    "diagram": {
+      "x": 700,
+      "y": 900
+    }
+  },
+  {
+    "id": "adc-1",
+    "title": "Odd adc-1",
+    "ports": [
+      {
+        "name": "P1",
+        "bus": "CAN-A"
+      },
+      {
+        "name": "P2",
+        "bus": "can-a"
+      },
+      {
+        "name": "P3",
+        "bus": "CAN-Z"
+      }
+    ],
+    "diagram": {
+      "x": 1000,
+      "y": 900
+    }
+  },
+  {
+    "id": "TWICE",
+    "title": "Odd TWICE",
+    "ports": [
+      {
+        "name": "P1",
+        "bus": "CAN-A"
+      },
+      {
+        "name": "P2",
+        "bus": "can-a"
+      },
+      {
+        "name": "P3",
+        "bus": "CAN-Z"
+      }
+    ],
+    "diagram": {
+      "x": 1300,
+      "y": 900
+    }
+  },
+  {
+    "id": "TWICE",
+    "title": "Odd TWICE",
+    "ports": [
+      {
+        "name": "P1",
+        "bus": "CAN-A"
+      },
+      {
+        "name": "P2",
+        "bus": "can-a"
+      },
+      {
+        "name": "P3",
+        "bus": "CAN-Z"
+      }
+    ],
+    "diagram": {
+      "x": 1600,
+      "y": 900
+    }
+  },
+  {
+    "id": "ICD-DEV-0002",
+    "title": "Odd ICD-DEV-0002",
+    "ports": [
+      {
+        "name": "P1",
+        "bus": "CAN-A"
+      },
+      {
+        "name": "P2",
+        "bus": "can-a"
+      },
+      {
+        "name": "P3",
+        "bus": "CAN-Z"
+      }
+    ],
+    "diagram": {
+      "x": 1900,
+      "y": 900
+    }
+  }
+]

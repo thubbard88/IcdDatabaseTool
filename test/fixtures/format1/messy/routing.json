@@ -1,0 +1,46 @@
+{
+  "ICD-MSG-0142": {
+    "ADC-1": "P",
+    "FCC-A": "S",
+    "FCC-B": "S",
+    "EICAS": "S",
+    "constructor": "S",
+    "adc-1": "S",
+    "TWICE": "S",
+    "GONE": "S",
+    "ICD-DEV-0002": "S",
+    "Unité <1> | \"é\" {ICD-DEV-0004}": "S",
+    "__proto__": "S"
+  },
+  "ICD-MSG-0143": {
+    "ADC-1": "P",
+    "FCC-A": "S",
+    "FCC-B": "S"
+  },
+  "ICD-MSG-0150": {
+    "FCC-A": "P",
+    "FCC-B": "S",
+    "EICAS": "S"
+  },
+  "ICD-MSG-0161": {
+    "FCC-A": "S",
+    "FCC-B": "S",
+    "DCU": "P"
+  },
+  "ICD-MSG-0162": {
+    "FCC-A": "S",
+    "FCC-B": "S",
+    "DCU": "P"
+  },
+  "ICD-MSG-0163": {
+    "SPT-L": "P",
+    "DCU": "S"
+  },
+  "ICD-MSG-0164": {
+    "FCC-A": "P",
+    "PTA": "S"
+  },
+  "ICD-MSG-0170": {
+    "EICAS": "P"
+  }
+}
