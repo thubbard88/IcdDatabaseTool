@@ -14,7 +14,7 @@ const figure = (n: number) => (n === 0 ? '0' : n >= 100 ? n.toFixed(0) : Number(
 
 /** A link to the setting that is missing, in place of a figure that would have to be made up. */
 export function NotConfigured({ receiver, text = 'Not configured' }: { receiver: string; text?: string }) {
-  return <Go to="devices" param={receiver} target={useReviewTarget()} className="warn" aria-label={`${text}: set the sampling of ${receiver}`}>{text}</Go>;
+  return <Go to="devices" param={receiver} target={{ ...useReviewTarget(), receiver }} className="warn" aria-label={`${text}: set the sampling of ${receiver}`}>{text}</Go>;
 }
 
 /** Nominal / slowest. A known zero reads 0.0 ms, and an unknown says so. */

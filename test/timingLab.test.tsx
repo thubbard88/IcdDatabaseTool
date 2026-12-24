@@ -179,7 +179,7 @@ describe('timing lab', () => {
     // Since #22 the parts of a delay are in the detail of its row.
     press('Details of [Calibrated Airspeed] to RX-1 on CAN-A, R-CAS-F1');
     const link = within(screen.getByRole('region', { name: 'Delay by receiver' })).getAllByRole('link', { name: 'Not configured: set the sampling of RX-1' })[0];
-    expect(link.getAttribute('href')).toBe('#/devices/RX-1');
+    expect(link.getAttribute('href')).toBe('#/devices/RX-1?receiver=RX-1');
   });
 
   it('bus only is marked as partial, and definitions need no hover', () => {

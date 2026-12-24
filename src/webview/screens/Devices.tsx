@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { TypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
@@ -22,7 +22,14 @@ function rateOn(p: Project, messageId: string, bus: string): string {
   return unique.length ? unique.map((r) => `${r} Hz`).join(', ') : 'Not set';
 }
 
-export function Devices({ param }: ScreenProps) {
+export function Devices({ param, target }: ScreenProps) {
+  // A link that names this LRU as a receiver is about how it samples what it receives.
+  const rate = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!target?.receiver || target.receiver !== param) return;
+    rate.current?.focus();
+    rate.current?.scrollIntoView?.({ block: 'center' });
+  }, [param, target]);
   const { project, update } = useProject();
   const [picked, setPicked] = useState<string | undefined>(param);
   const [lastParam, setLastParam] = useState(param);
@@ -151,7 +158,7 @@ export function Devices({ param }: ScreenProps) {
                 <label className="field">
                   <span>Sample rate, Hz</span>
                   <input
-                    type="number" min="0" step="any" placeholder="Not set" value={device.sampling?.rateHz ?? ''}
+                    ref={rate} type="number" min="0" step="any" placeholder="Not set" value={device.sampling?.rateHz ?? ''}
                     onChange={(e) => update((p) => setDeviceSampling(p, id, { rateHz: Number(e.target.value) > 0 ? Number(e.target.value) : null }))}
                   />
                 </label>
