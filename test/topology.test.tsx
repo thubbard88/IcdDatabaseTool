@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
@@ -68,7 +68,7 @@ describe('topology geometry', () => {
 describe('Topology screen', () => {
   it('links cards and buses, and lists buses in a text alternative', () => {
     render(<ProjectProvider><Topology param="CAN-A" /></ProjectProvider>);
-    expect(screen.getByRole('link', { name: /ADC-1\s*Air data computer/ }).getAttribute('href')).toBe('#/devices/ADC-1');
+    expect(within(screen.getByTestId('topology-canvas')).getByRole('link', { name: 'ADC-1' }).getAttribute('href')).toBe('#/devices/ADC-1');
     const can = screen.getAllByRole('link', { name: 'CAN-A' });
     expect(can[0].getAttribute('href')).toBe('#/buses/CAN-A');
     expect(can[0].getAttribute('aria-current')).toBe('true');

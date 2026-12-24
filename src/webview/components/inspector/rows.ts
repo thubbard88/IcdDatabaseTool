@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { enterPanel, NARROW, setPanel } from '../../lib/panel';
-import { keepView } from '../../lib/router';
+import { cameBack, keepView } from '../../lib/router';
 import type { ScreenId } from '../../lib/checks';
 import { useView } from '../../lib/useView';
 
@@ -18,8 +18,18 @@ export function openPanel(screen: ScreenId): void {
 
 const rowOf = (el: EventTarget) => (el as Element).closest<HTMLElement>('[data-record]');
 
+/** For a screen whose rows are not all drawn: brings the selected one into view with the keyboard on it. False when it is not listed. */
+let ownRow: (() => boolean) | undefined;
+export function useOwnRow(focus: () => boolean): void {
+  useLayoutEffect(() => {
+    ownRow = focus;
+    return () => { if (ownRow === focus) ownRow = undefined; };
+  });
+}
+
 /** Gives the keyboard to the row of the selected record: the one it was chosen in, or else the first. */
 export function focusRow(screen: ScreenId, record: string, place: string | undefined): boolean {
+  if (ownRow) return ownRow();
   const rows = [...document.querySelectorAll<HTMLElement>('main [data-record]')].filter((x) => x.dataset.record === record);
   const row = rows.find((x) => x.dataset.place === place) ?? rows[0];
   row?.focus();
@@ -39,16 +49,32 @@ export function useRows({ screen, selected, places, onSelect }: {
   selected?: string;
   /** Of each row in the order shown, `data-place` and the ID of its record. */
   places: readonly (readonly [place: string, record: string])[];
-  onSelect: (record: string | undefined) => void;
+  /** With its place, where a record has several that differ. */
+  onSelect: (record: string | undefined, place?: string) => void;
 }) {
   const [last, setLast] = useView<string | undefined>(placeKey(screen), undefined);
   const tab = (places.find(([place, record]) => place === last && (selected === undefined || record === selected)) ?? places.find(([, record]) => record === selected) ?? places[0])?.[0];
   const act = useRef({ onSelect, setLast });
   useEffect(() => { act.current = { onSelect, setLast }; });
 
+  // A record chosen elsewhere, by a link or in the panel, is brought into view. One chosen here is, and one come back to is where it was.
+  const chose = useRef<string>(undefined);
+  const due = useRef<string>(undefined);
+  const listed = selected !== undefined && places.some(([, record]) => record === selected);
+  useEffect(() => {
+    due.current = selected === chose.current || cameBack() ? undefined : selected;
+    chose.current = undefined;
+  }, [selected]);
+  useEffect(() => {
+    if (!listed || due.current !== selected) return;
+    due.current = undefined;
+    [...document.querySelectorAll<HTMLElement>('main [data-record]')].find((x) => x.dataset.record === selected)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [selected, listed]);
+
   const choose = useCallback((row: HTMLElement) => {
+    chose.current = row.dataset.record;
     act.current.setLast(row.dataset.place);
-    act.current.onSelect(row.dataset.record);
+    act.current.onSelect(row.dataset.record, row.dataset.place);
   }, []);
   const onClick = useCallback((e: MouseEvent<HTMLElement>) => {
     const row = rowOf(e.target);

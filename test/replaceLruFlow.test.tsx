@@ -5,6 +5,7 @@ import { lruGuide } from '../src/webview/lib/addLruSession';
 import { endDraft } from '../src/webview/lib/addSignalSession';
 import { keptText, restoreDrafts } from '../src/webview/lib/guided';
 import { saveType } from '../src/webview/lib/interfaces';
+import { rename } from '../src/webview/lib/rename';
 import { REPLACE_LRU, replaceGuide } from '../src/webview/lib/replaceLruSession';
 import { navigate, parseHash } from '../src/webview/lib/router';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
@@ -160,6 +161,17 @@ describe('replacing the hardware of a device', () => {
     press('Discard it and start new');
     expect(screen.getByRole('heading', { name: 'What FCC-A has now' })).toBeTruthy();
     expect([now.project === p, now.edits]).toEqual([true, 0]);
+  });
+  it('finds the device of a link after it was renamed, by its permanent ID and by its old name', () => {
+    const uid = project().devices.find((d) => d.id === 'ADC-1')!.uid!;
+    for (const device of [uid, 'ADC-1']) {
+      open(project(), ['signals']);
+      act(() => now.update((p) => rename(p, 'devices', 'ADC-1', 'ADC-X')));
+      act(() => navigate('devices', REPLACE_LRU, { show: 'new', device }));
+      expect(screen.getByRole('heading', { name: 'What ADC-X has now' })).toBeTruthy();
+      act(() => replaceGuide.end());
+      cleanup();
+    }
   });
   it('opens by its address and asks for the device', () => {
     open(project(), ['devices', REPLACE_LRU]);

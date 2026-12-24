@@ -1,6 +1,6 @@
 # Page, selection and properties panel
 
-How a screen lets the reader look at a record without losing their place, and how they get back. Signals is the first screen built this way.
+How a screen lets the reader look at a record without losing their place, and how they get back. Signals, Messages, Devices, Routing and Topology are built this way.
 
 ## Three things to tell apart
 
@@ -14,9 +14,10 @@ None of them is part of the project, so none is saved, undone or marked as a cha
 
 ## Selection
 
-- The address is the only place that holds it. `selectedOn(route)` in `lib/selection.ts` reads it. A link, a click, Back and a reload select in the same way.
+- The address is the only place that holds it. `selectedOn(route, project)` in `lib/selection.ts` reads it. A link, a click, Back and a reload select in the same way.
 - It goes by permanent IDs, with the path to what is meant: `message`, `realization`, `frame` or `channel`, and `receiver`. To open the exact record from elsewhere, link to that address: `<Go to="signals" target={{ signal, message, realization, frame, receiver }}>`.
 - `select(target)` changes the selection. It adds no step to go back over. `navigate()` and `Go` open a page and do add one.
+- A link brings the selected row into view, and may clear a filter that hides it or say that it is hidden. A choice made on the page or in the panel, and Back, leave the scroll position, the filters and the focus alone. `useRows` does this. A screen with rows of its own asks `byLink()` and `cameBack()` in `lib/router.tsx`.
 - Where a record can be reached in several ways and the address does not say which, nothing is chosen. The panel lists them and asks. `chosenPlace` in `lib/signalPlaces.ts` does this for signals. Never take the first publisher, frame or receiver.
 - What is gone is said to be gone, by its ID. No other record is shown in its place. `missingParts` in `lib/targets.ts` finds what is missing.
 
@@ -37,8 +38,23 @@ None of them is part of the project, so none is saved, undone or marked as a cha
 - Say what is missing: `Facts` in `components/inspector/parts.tsx` writes "Not set" for a value that is undefined. An `optional` one is grey.
 - Mark what is not entered for this record: `<Mark kind="inherited" from="…">` and `<Mark kind="computed">`.
 - Use the editors the page of the record uses. Do not write a second one. An editor calls `useUnfinished(open)`. While it is open the panel keeps it, with what is typed, whatever is selected, and offers the way back to it.
-- Work out nothing for each row or each selection that is about the whole project. Take it from `lib/shared.ts`, or wrap it in `once`. The checks are read through `useDeferredValue`, so that the panel opens at once.
+- Work out nothing for each row or each selection that is about the whole project. Take it from `lib/shared.ts`, or wrap it in `once`. Findings are shown by `Findings`. It asks `useAnalysis(true)`, which never holds the panel up: in a large project the checks run in a pause, and until then it says "Checking…".
 - The width, and whether it is collapsed, are the reader's and hold for every screen. Below 900 pixels the panel is a drawer over the page.
+
+## What each screen selects
+
+| Screen | Selects | Address |
+|---|---|---|
+| Signals | A signal | `#/signals?signal=…` |
+| Messages | A signal of the open message, from its table or its frame | `#/messages/<message>?realization=…&frame=…&signal=…` |
+| Devices | A device of the catalogue | `#/devices?device=…` |
+| Routing | A message at a device | `#/routing?message=…&device=…` |
+| Topology | A device, a bus, or a route of the list below the drawing | `#/topology?device=…`, `?bus=…`, `?message=…&receiver=…` |
+
+- A link may also name the message as the page, `#/routing/<message>?receiver=…`. It then says so when the device has no such role any more. A cell that was chosen, `device`, claims no role.
+- On Messages the field inspector stays beside the frame: it is about bits and the panel about the signal. Spare and protocol bits have no signal, so the panel is empty for them.
+- Roles are set in the matrix, under Edit. The panel applies a proposed connection only there. On Topology it shows it and leads to Routing.
+- Guided workflows, such as `#/devices/add%3Alru`, are pages. The path says what they do, such as "Adding an LRU". Nothing is selected in them.
 
 ## Keyboard
 
@@ -57,5 +73,6 @@ A list is one stop for Tab. Links in a row work as everywhere: a name opens the 
 
 1. In `lib/selection.ts`, say what the address of the screen selects (`SELECTS`), and add a kind if it is a new one. If the screen has a list and pages, add it to `LISTS`.
 2. Add the component for the kind to `CONTENT` in `components/inspector/Inspector.tsx`.
-3. Use `useRows` and `rowProps` from `components/inspector/rows.ts` for the list, and `useView` for its view. Memoize the rows, as choosing one draws the list again.
-4. Test what `test/inspector.test.tsx` tests: a record that is deleted, several ways to it, an unfinished edit, and Back.
+3. Where not every row is drawn, give the panel its way back with `useOwnRow`, as Routing does.
+4. Use `useRows` and `rowProps` from `components/inspector/rows.ts` for the list, and `useView` for its view. Memoize the rows, as choosing one draws the list again.
+5. Test what `test/inspector.test.tsx` and `test/inspectorScreens.test.tsx` test: a record that is deleted, several ways to it, an unfinished edit, and Back.

@@ -19,8 +19,10 @@ export interface Target {
   /** Device.id of the publisher or the receiving LRU. */
   publisher?: string;
   receiver?: string;
-  /** Device.uid of the device a workflow is about. */
+  /** The device selected on a screen that shows many, or the one that Replace LRU starts from: its permanent ID, or its name. */
   device?: string;
+  /** The bus selected on such a screen, likewise. */
+  bus?: string;
   /** Port.name on the device the link is about. */
   port?: string;
   /** ID of a generated requirement of the signal the link is about. */
@@ -38,7 +40,7 @@ export interface Target {
 }
 /** `new` on a guided workflow, `unused` on Signals, `published` and `ports` on Devices, `report` on Timing, `compare` on Baselines. */
 export type Show = 'new' | 'unused' | 'published' | 'ports' | 'report' | 'compare';
-const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'device', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
+const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'device', 'bus', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
 
 export interface Route {
   screen: ScreenId;
@@ -137,6 +139,10 @@ let entries: Entry[] = [{ route: current }];
 let at = 0;
 /** Set by travel() until the page is drawn and the reader is put back where they were. */
 let arriving: Spot | undefined;
+/** The route that Back or Forward led to, until another is opened. */
+let returned: Route | undefined;
+/** The route that select() made, likewise. */
+let selected: Route | undefined;
 /** Search, grouping and the like of each screen, as last left. */
 const views = new Map<string, unknown>();
 /** useProject().opening that the entries and views belong to. */
@@ -162,7 +168,7 @@ function leave() {
 
 function arrive(i: number) {
   at = i;
-  current = entries[i].route;
+  current = returned = entries[i].route;
   arriving = entries[i].spot;
   const mine = ofScreen(current.screen);
   for (const k of [...views.keys()]) if (mine(k)) views.delete(k);
@@ -225,10 +231,10 @@ export function navigate(screen: ScreenId, param?: string, target?: Target): voi
   window.scrollTo?.(0, 0);
 }
 
-/** Changes which record of the open screen is meant, without adding a step or moving the page. A finding that led here stays. */
-export function select(target: Target | undefined): void {
+/** Changes which record of the open screen is meant, without adding a step or moving the page. A finding that led here stays. Without `keepParam`, the address then names no other record. */
+export function select(target: Target | undefined, keepParam = true): void {
   const { finding } = snapshot().target ?? {};
-  current = routeOf(current.screen, current.param, { ...target, ...(finding ? { finding } : {}) });
+  current = selected = routeOf(current.screen, keepParam ? current.param : undefined, { ...target, ...(finding ? { finding } : {}) });
   entries[at] = { ...entries[at], route: current };
   writeHash('replaceState');
   tell();
@@ -257,6 +263,11 @@ export function useHistory(): { back?: number; forward?: number; routeAt: (i: nu
   useSyncExternalStore(subscribe, positions);
   return { back: at > 0 ? at - 1 : undefined, forward: at < entries.length - 1 ? at + 1 : undefined, routeAt: (i) => entries[i].route };
 }
+
+/** Whether the open page was come back to. It is then shown as it was left, and not as if a link had just been followed. */
+export const cameBack = () => returned === current;
+/** Whether a link led to what is open now. A choice on the page or beside it leaves the focus and the filters alone. */
+export const byLink = () => returned !== current && selected !== current;
 
 /** Where to put the reader back, once. Undefined unless they came by travel(). */
 export function takeArrival(): Spot | undefined {

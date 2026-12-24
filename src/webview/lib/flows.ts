@@ -1,5 +1,6 @@
 import type { Message, Project } from '../model/types';
 import { evaluateRoute, type RouteStatus } from './interfaces';
+import { once } from './once';
 import { joins } from './ports';
 import { deviceById, list, publishersOf, realizationsOf, subscribersOf } from './routing';
 import { ARROW_GAP, CANVAS_PAD, CARD_H, CARD_W, BAR_H, LABEL_H, type Bounds, type Card, type Point, type TopologyGeometry } from './topology';
@@ -24,6 +25,13 @@ export const flowsOf = (p: Project): Flow[] =>
       message, publisher, receiver, buses: on.filter((bus) => joins(p, deviceById(p, publisher)!, deviceById(p, receiver)!, bus).length > 0),
     })));
   });
+
+/** By message ID. */
+export const flowsWith = once((flows: Flow[]) => {
+  const out = new Map<string, Flow[]>();
+  for (const f of flows) { const here = out.get(f.message.id); if (here) here.push(f); else out.set(f.message.id, [f]); }
+  return out;
+});
 
 export const isOpen = (f: Flow) => f.buses.length === 0;
 

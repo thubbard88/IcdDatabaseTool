@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { deviceById, devicesWith, messageById, realizationsOf } from '../src/webview/lib/lookup';
+import { setPanel } from '../src/webview/lib/panel';
 import { navigate, type Target } from '../src/webview/lib/router';
 import { roleOf } from '../src/webview/lib/routing';
 import { arrangeMessages, isLarge, matrixRows, pieces, recordAt } from '../src/webview/lib/routingMatrix';
@@ -23,7 +24,7 @@ const key = (k: string, more = {}) => fireEvent.keyDown(document.activeElement!,
 const focused = () => document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.textContent;
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
-beforeEach(() => { window.scrollTo = () => {}; });
+beforeEach(() => { window.scrollTo = () => {}; setPanel({ collapsed: false }); });
 afterEach(cleanup);
 
 describe('lookups', () => {
@@ -126,7 +127,7 @@ describe('the matrix of a large project', () => {
     act(() => navigate('routing', 'ICD-MSG-0903', { receiver }));
     expect(screen.getByRole('region', { name: `Message_903 at ${receiver}` })).toBeTruthy();
     expect(focused()).toMatch(new RegExp(`^${receiver} subscribes Message_903 on `));
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse properties' }));
     expect(focused()).toMatch(new RegExp(`^${receiver} subscribes Message_903 on `));
   });
 

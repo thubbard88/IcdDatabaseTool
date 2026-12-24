@@ -1,12 +1,14 @@
-import { memo, useDeferredValue, useMemo, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import type { Finding } from '../../lib/checks';
 import { arrangeDevices, DEFAULT_DEVICE_VIEW, deviceRows, passes, type DeviceFilter, type DeviceGroup, type DeviceRow, type DeviceSort, type DeviceView } from '../../lib/deviceCatalogue';
-import { Go } from '../../lib/router';
-import { plural } from '../../lib/routing';
+import { Go, select } from '../../lib/router';
+import { deviceById, plural } from '../../lib/routing';
 import { AnalysisNote, useAnalysis } from '../../model/analysis';
 import { useProject } from '../../model/store';
 import type { Message } from '../../model/types';
 import { CatalogueToolbar, GroupRows, SortHeader } from '../CatalogueControls';
+import { Unlisted } from '../inspector/parts';
+import { rowProps, useRows } from '../inspector/rows';
 import { TypePanel, type TypeDraft } from '../interfaces/TypePanel';
 import { ChipGroup, Panel } from '../ui';
 
@@ -28,7 +30,13 @@ const COLUMNS: { key: DeviceSort; label: string; width: string }[] = [
 const NAMED = 4;
 
 /** Every device in one table, with the LRU types behind a button of the page. */
-export function DeviceCatalogue({ view, onView, showTypes, typeId }: { view: DeviceView; onView: (v: DeviceView) => void; showTypes: boolean; /** Type that opens for editing. */ typeId?: string }) {
+export function DeviceCatalogue({ view, onView, showTypes, typeId, selected: name }: {
+  view: DeviceView; onView: (v: DeviceView) => void; showTypes: boolean;
+  /** Type that opens for editing. */
+  typeId?: string;
+  /** Name or permanent ID of the one whose properties are shown. */
+  selected?: string;
+}) {
   const { project } = useProject();
   const { results } = useAnalysis();
   const [draft, setDraft] = useState<TypeDraft | undefined>(() => { const type = project.deviceTypes?.find((t) => t.id === typeId); return type && { type }; });
@@ -39,6 +47,10 @@ export function DeviceCatalogue({ view, onView, showTypes, typeId }: { view: Dev
   const groups = useMemo(() => arrangeDevices(rows, { search, filter, group, sort, descending }, project.buses.map((b) => b.name)), [rows, search, filter, group, sort, descending, project]);
   const shown = useMemo(() => new Set(groups.flatMap((g) => g.rows)).size, [groups]);
   const filters = useMemo(() => FILTERS.map((f) => ({ value: f.value, label: `${f.label} ${rows.filter((r) => passes(r, f.value)).length}` })), [rows]);
+  const selected = name && idOf(deviceById(project, name)?.uid, name);
+  const places = useMemo(() => groups.flatMap((g) => g.rows.map(({ device: d }) => [`${g.title}|${idOf(d.uid, d.id)}`, idOf(d.uid, d.id)] as const)), [groups]);
+  const { list, tab } = useRows({ screen: 'devices', selected, places, onSelect: useCallback((id: string | undefined) => select(id === undefined ? undefined : { device: id }), []) });
+  const clear = () => onView({ ...view, search: DEFAULT_DEVICE_VIEW.search, filter: DEFAULT_DEVICE_VIEW.filter });
   const sortBy = (key: DeviceSort) => onView({ ...view, sort: key, descending: sort === key ? !descending : false });
 
   return (
@@ -52,17 +64,18 @@ export function DeviceCatalogue({ view, onView, showTypes, typeId }: { view: Dev
         >
           <ChipGroup label="Show" options={filters} value={filter} onChange={(x) => onView({ ...view, filter: x })} />
         </CatalogueToolbar>
-        <div className="scroll-x">
-          <table className="t" aria-label="Devices" style={{ minWidth: 960 }}>
+        {selected !== undefined && <Unlisted what="device" selected={selected} places={places} known={rows.some((r) => idOf(r.device.uid, r.device.id) === selected)} onShow={clear} />}
+        <div className="scroll-x" data-scroll="devices">
+          <table className="t" aria-label="Devices" style={{ minWidth: 960 }} {...list}>
             <thead>
               <tr>{COLUMNS.map((c) => <SortHeader key={c.key} label={c.label} width={c.width} active={sort === c.key} descending={descending} onSort={() => sortBy(c.key)} />)}</tr>
             </thead>
             <tbody>
               {groups.length === 0 && (
-                <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No devices in this project.' : <>No devices match. <button type="button" className="sig-link" onClick={() => onView({ ...view, search: DEFAULT_DEVICE_VIEW.search, filter: DEFAULT_DEVICE_VIEW.filter })}>Clear the search and filter</button></>}</td></tr>
+                <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No devices in this project.' : <>No devices match. <button type="button" className="sig-link" onClick={clear}>Clear the search and filter</button></>}</td></tr>
               )}
               {groups.map((g) => (
-                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => <Row key={r.device.id} row={r} />)}</GroupRows>
+                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const id = idOf(r.device.uid, r.device.id); const place = `${g.title}|${id}`; return <Row key={r.device.id} row={r} id={id} place={place} selected={id === selected} tab={place === tab} />; })}</GroupRows>
               ))}
             </tbody>
           </table>
@@ -72,12 +85,14 @@ export function DeviceCatalogue({ view, onView, showTypes, typeId }: { view: Dev
   );
 }
 
-/** Memoized, so that a search draws only the rows it adds. */
-const Row = memo(function Row({ row: r }: { row: DeviceRow }) {
+const idOf = (uid: string | undefined, name: string) => uid ?? name;
+
+/** Memoized, so that a search draws only the rows it adds, and a choice only the two it changes. */
+const Row = memo(function Row({ row: r, id, place, selected, tab }: { row: DeviceRow; id: string; place: string; selected: boolean; tab: boolean }) {
   const { device: d } = r;
   const rest = r.buses.length - NAMED;
   return (
-    <tr>
+    <tr {...rowProps(id, place, selected, tab)}>
       <th scope="row"><Go to="devices" param={d.id}>{d.id}</Go><div className="muted" style={{ fontWeight: 400 }}>{d.title}</div></th>
       <td>{r.type ?? <span className="muted">—</span>}{r.partNumber && <div className="mono muted">{r.partNumber}</div>}</td>
       <td>{r.buses.length ? <span title={rest > 0 ? r.buses.join(', ') : undefined}>{r.buses.slice(0, NAMED).join(', ')}{rest > 0 && <span className="muted"> and {rest} more</span>}</span> : <span className="warn">Not connected</span>}</td>

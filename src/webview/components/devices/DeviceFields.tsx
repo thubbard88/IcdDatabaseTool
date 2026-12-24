@@ -28,7 +28,7 @@ export function IdentityPanel({ device }: { device: Device }) {
       <div className="stack">
         <div>
           <Fixed label="Name"><span className="mono">{device.id}</span></Fixed>
-          <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>{device.uid && <span className="mono">{device.uid}</span>}{device.uid ? '. ' : ''}{device.code && device.code !== device.id ? `IDs of requirements call it ${device.code}, its first name.` : 'Rename it at the top of this page.'}</p>
+          <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>{device.uid && <span className="mono">{device.uid}</span>}{device.uid ? '. ' : ''}{device.code && device.code !== device.id ? `IDs of requirements call it ${device.code}, its first name.` : 'Rename it at the top of its page.'}</p>
         </div>
         <Text label="Title" value={device.title} onChange={(text) => update((p) => setDeviceTitle(p, device.id, text))} />
         <label className="field">

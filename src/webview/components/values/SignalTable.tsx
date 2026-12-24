@@ -3,6 +3,7 @@ import { beginDraft } from '../../lib/addSignalSession';
 import { deliveriesOf, summaryOf } from '../../lib/delivered';
 import { perSecond } from '../../lib/sampling';
 import { useProject } from '../../model/store';
+import { rowProps, useRows } from '../inspector/rows';
 import type { Message, Signal } from '../../model/types';
 import { ChangeMany } from './ChangeMany';
 import './values.css';
@@ -10,10 +11,11 @@ import './values.css';
 const TONE = { meets: 'ok', fails: 'error', unknown: 'muted' } as const;
 
 /** The signals of a message, each with a way to change what it needs and how it is sent. `open` is held by the caller, so the frame inspector can open one too. */
-export function SignalTable({ message, signals, open, onOpen }: { message: Message; signals: Signal[]; open?: string; onOpen: (id?: string) => void }) {
+export function SignalTable({ message, signals, open, onOpen, selected, onSelect }: { message: Message; signals: Signal[]; open?: string; onOpen: (id?: string) => void; /** The one whose properties are shown. */ selected?: string; onSelect: (id?: string) => void }) {
   const { project, opening, source } = useProject();
   const [many, setMany] = useState(false);
   const [said, setSaid] = useState('');
+  const { list, tab } = useRows({ screen: 'messages', selected, places: signals.map((s) => [s.id, s.id] as const), onSelect });
   const line = useRef<HTMLParagraphElement>(null);
   const pick = (id?: string) => {
     setSaid('');
@@ -34,11 +36,11 @@ export function SignalTable({ message, signals, open, onOpen }: { message: Messa
         </div>
       </div>
       <p style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5, marginBottom: 10, maxWidth: 760 }}>
-        The table shows what each signal needs, and under As sent whether every bus meets it. The end-to-end delay is judged on Timing. <strong>Edit</strong> opens a signal with what it needs beside what each bus sends, and either can be changed there. A signal is shared by every message that holds it. Once it is committed its specification is fixed, and a change makes a new signal with a new ID.
+        The table shows what each signal needs, and under As sent whether every bus meets it. The end-to-end delay is judged on Timing. Select a row to see everything about a signal beside the page. <strong>Edit</strong> opens it with what it needs beside what each bus sends, and either can be changed there. A signal is shared by every message that holds it. Once it is committed its specification is fixed, and a change makes a new signal with a new ID.
       </p>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>{said}</p>
-      <div className="scroll-x">
-        <table className="t" style={{ minWidth: 1100 }}>
+      <div className="scroll-x" data-scroll="signals">
+        <table className="t" style={{ minWidth: 1100 }} {...list}>
           <thead>
             <tr>
               <th scope="col" style={{ width: '16%' }}>Signal</th>
@@ -60,7 +62,7 @@ export function SignalTable({ message, signals, open, onOpen }: { message: Messa
             {signals.map((s) => {
               const sum = summaryOf(deliveriesOf(project, message.id, s));
               return (
-                <tr key={s.id} className={s.id === open ? 'selected' : undefined}>
+                <tr key={s.id} {...rowProps(s.id, s.id, s.id === selected, s.id === tab)} data-open={s.id === open || undefined}>
                   <th scope="row">
                     <div>{s.name}</div>
                     <div className="mono muted" style={{ fontWeight: 400 }}>{s.id}</div>

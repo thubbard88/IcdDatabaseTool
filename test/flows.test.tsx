@@ -105,7 +105,7 @@ describe('a role set on Routing', () => {
     expect(container.querySelectorAll('path[data-bus]').length).toBe(wiring);
     const routes = within(screen.getByRole('region', { name: 'Routes of AirData_Status' }));
     const row = routes.getAllByRole('row').find((r) => /DCU\s*EICAS/.test(r.textContent!))!;
-    expect(row.className).toBe('selected');
+    expect(row.className).toContain('selected');
     expect(row.textContent).toContain('EICAS already gets it from ADC-1.');
     expect(within(row).getByRole('link', { name: 'Ports of DCU' }).getAttribute('href')).toBe('#/devices/DCU');
     // And back to the very cell.

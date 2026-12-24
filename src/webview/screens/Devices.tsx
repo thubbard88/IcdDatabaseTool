@@ -24,6 +24,7 @@ import { Go, navigate, type Target } from '../lib/router';
 import { busScreen, deviceById, list, plural, publishersOf, realizationsOf, receiversOn } from '../lib/routing';
 import { delayFaults, faultSentence, samplingFaults } from '../lib/inputFaults';
 import { DEFAULT_METHOD, methodChoice, samplingMethods, setDeviceSampling } from '../lib/sampling';
+import { useView } from '../lib/useView';
 import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useProject } from '../model/store';
 import type { Device, Project } from '../model/types';
@@ -45,8 +46,7 @@ interface Done { id: string; made: boolean; was?: string }
 /** The catalogue, or one device in detail when the address names it. */
 export function Devices({ param, target }: ScreenProps) {
   const { project, opening, source } = useProject();
-  // Kept here so the search, sort and grouping survive a visit to a device and back.
-  const [view, setView] = useState(DEFAULT_DEVICE_VIEW);
+  const [view, setView] = useView('devices', DEFAULT_DEVICE_VIEW);
   const [adding, setAdding] = useState(false);
   const [showTypes, setShowTypes] = useState(false);
   const typesOpen = showTypes || !!target?.type;
@@ -77,14 +77,14 @@ export function Devices({ param, target }: ScreenProps) {
   }
   return (
     <Page>
-      <PageHead title="Device catalogue" lede="Every LRU, with the buses it is on, what it sends and receives, and what is still open. Select a device to see and edit its ports, identity, sampling and power.">
+      <PageHead title="Device catalogue" lede="Every LRU, with the buses it is on, what it sends and receives, and what is still open. Select a row to see its properties beside the list, or open a device by its name to edit its ports, identity, sampling and power.">
         <button type="button" className="btn" aria-expanded={typesOpen} title="Hardware, defined once and installed as often as needed" onClick={() => { setShowTypes(!typesOpen); if (target?.type) navigate('devices'); }}>LRU types</button>
         <button type="button" className="btn" aria-expanded={adding} title="Only its name, title and LRU type" onClick={() => { setLast(undefined); setAdding(!adding); }}>New device</button>
         <button type="button" className="btn primary" title="Its hardware, ports, wiring and sampling, step by step" onClick={() => { setAdding(false); beginLru(project, { opening, folder: source.folder }, { screen: 'devices' }); }}>Add LRU</button>
       </PageHead>
       {said}
       {adding && <NewDevice onCancel={() => setAdding(false)} onCreated={(id) => { setLast({ id, made: true }); navigate('devices', id); }} />}
-      <DeviceCatalogue key={target?.type} view={view} onView={setView} showTypes={typesOpen} typeId={target?.type} />
+      <DeviceCatalogue key={target?.type} view={view} onView={setView} showTypes={typesOpen} typeId={target?.type} selected={target?.device} />
     </Page>
   );
 }
