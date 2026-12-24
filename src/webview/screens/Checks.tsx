@@ -1,113 +1,264 @@
-import { saveFile } from '../lib/saveFile';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
-import { Chip, Level, Page, PageHead, Panel } from '../components/ui';
 import { AcceptForm } from '../components/review/AcceptForm';
 import { Decisions } from '../components/review/Decisions';
+import { FindingList } from '../components/review/FindingList';
+import { Inspector } from '../components/review/Inspector';
 import '../components/review/review.css';
-import { assumptions, runChecks, type Finding } from '../lib/checks';
-import { acceptWarning, reportCsv, screenLabel, signedBy, sortFindings, withdrawDecision } from '../lib/dispositions';
+import { Chip, Columns, Page, PageHead, Panel } from '../components/ui';
+import { assumptions, runChecks, type Finding, type FindingTarget } from '../lib/checks';
+import { acceptWarning, reportCsv, screenLabel, sortFindings, tally, withdrawDecision } from '../lib/dispositions';
+import { messagesOf, nextAfter, outcomeOf, useReview, type Filter, type Outcome } from '../lib/review';
 import { Go } from '../lib/router';
+import { messageById, plural } from '../lib/routing';
+import { saveFile } from '../lib/saveFile';
 import { useProject } from '../model/store';
 
-type Filter = 'all' | Finding['level'];
+const FILTERS: { value: Filter; label: string; noun: string }[] = [
+  { value: 'all', label: 'All', noun: 'findings' }, { value: 'Error', label: 'Errors', noun: 'errors' },
+  { value: 'Warning', label: 'Warnings', noun: 'warnings' }, { value: 'Info', label: 'Info', noun: 'notes' },
+];
 
-export function Checks(_: ScreenProps) {
-  const { project, update, source } = useProject();
-  const report = useMemo(() => runChecks(project), [project]);
-  const [filter, setFilter] = useState<Filter>('all');
-  const [accepting, setAccepting] = useState<string | null>(null);
+const element = (name: string) => [...document.querySelectorAll<HTMLElement>('[data-review]')].find((x) => x.dataset.review === name);
 
+/** One sentence on what became of the finding that was followed. */
+function outcomeText({ kind, finding, missing, caseFixed }: Outcome, item: string, label: string | undefined, listed: boolean): string {
+  const gone = missing.map((m) => m.text).join(' ');
+  if (kind === 'resolved') return `Resolved: the checks no longer find a problem with ${item}. ${gone}`.trim();
+  if (kind === 'removed') return `${item} is no longer reported, because its record was removed. ${gone}`;
+  if (kind === 'accepted') return `${item} is accepted with a reason, so it is not in the open list.`;
+  const fixed = caseFixed ? ` ${label ?? 'The place you opened'} is no longer part of it.` : '';
+  return `Reviewed, still open: ${item}.${fixed}${gone ? ` ${gone}` : ''}${listed ? '' : ` The list is filtered and does not show it. It is ${finding!.level === 'Error' ? 'an error' : finding!.level === 'Warning' ? 'a warning' : 'a note'}.`}`;
+}
+
+export function Checks({ param, target }: ScreenProps) {
+  const { project, update, source, opening } = useProject();
+  const [review, change] = useReview();
+  const [run, setRun] = useState(0);
+  // `run` is there so that Recheck really runs the rules again.
+  const report = useMemo(() => runChecks(project), [project, run]);
   const sorted = useMemo(() => sortFindings(report, project.dispositions), [report, project.dispositions]);
-  const { open } = sorted;
-  const earlier = new Map(sorted.stale.map((x) => [x.finding.id, x.decision]));
-  const count = (l: Finding['level']) => open.filter((f) => f.level === l).length;
-  const shown = open.filter((f) => filter === 'all' || f.level === filter);
+  const total = tally(sorted);
+  const earlier = useMemo(() => new Map(sorted.stale.map((x) => [x.finding.id, x.decision])), [sorted]);
+  const [accepting, setAccepting] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  /** Set when a followed link leads to a record that has gone. */
+  const [outdated, setOutdated] = useState(false);
 
+  // Another folder: what was said and asked about the last one no longer applies.
+  const [seen, setSeen] = useState(opening);
+  if (seen !== opening) {
+    setSeen(opening);
+    setAccepting(null);
+    setNote('');
+    setOutdated(false);
+  }
+
+  // The message in context: the one the list is narrowed to, else that of the selected finding, else the one last named.
+  const { filter } = review;
+  const picked = sorted.open.find((f) => f.id === review.selected);
+  const pickedMessages = picked ? messagesOf(project, picked) : [];
+  const messageId = review.narrowed || pickedMessages.length !== 1 ? review.message : pickedMessages[0];
+  const message = messageId === undefined ? undefined : messageById(project, messageId);
+  const narrowed = review.narrowed && !!message;
+  const inScope = narrowed ? sorted.open.filter((f) => messagesOf(project, f).includes(message.id)) : sorted.open;
+  const ofLevel = (fs: Finding[], l: Filter) => (l === 'all' ? fs : fs.filter((f) => f.level === l));
+  const shown = ofLevel(inScope, filter);
+  const selected = shown.find((f) => f.id === review.selected);
+  const isReviewed = (f: Finding) => review.reviewed[f.id] === f.evidence;
+
+  // Focus moves once the element is on the page.
+  const focusOn = useRef<{ name: string; reveal: boolean } | undefined>(undefined);
+  useEffect(() => {
+    const want = focusOn.current;
+    if (!want) return;
+    focusOn.current = undefined;
+    const el = element(want.name) ?? element('empty') ?? element('heading');
+    el?.focus({ preventScroll: true });
+    if (want.reveal) el?.scrollIntoView?.({ block: 'nearest' });
+  });
+  const focusRow = (id: string | undefined) => { focusOn.current = { name: id === undefined ? 'empty' : `row:${id}`, reveal: true }; };
+
+  // Arriving: back from a finding, by whatever way, or by a link that names a message or a finding.
+  const arrived = useRef<{ param?: string; target?: ScreenProps['target'] } | undefined>(undefined);
+  useEffect(() => {
+    if (arrived.current && arrived.current.param === param && arrived.current.target === target) return;
+    arrived.current = { param, target };
+    const { opened } = review;
+    if (opened) {
+      const outcome = outcomeOf(project, sorted, opened.finding, opened.place);
+      const listed = shown.some((f) => f.id === opened.finding);
+      const next = nextAfter(opened.order, opened.finding, shown.map((f) => f.id));
+      const text = outcomeText(outcome, outcome.finding?.item ?? opened.item, opened.label, listed);
+      const list = element('list');
+      if (list) list.scrollTop = review.listY;
+      window.scrollTo?.(0, review.pageY);
+      setOutdated(outcome.missing.some((m) => m.deleted));
+      if (outcome.kind === 'open') {
+        setNote(text);
+        change({ opened: undefined, selected: opened.finding, reviewed: { ...review.reviewed, [opened.finding]: outcome.finding!.evidence } });
+        // The link itself, unless the list of places has changed under it.
+        const same = review.focus !== undefined && !outcome.caseFixed && !outcome.missing.length && element(review.focus);
+        focusOn.current = same ? { name: review.focus!, reveal: false } : { name: listed ? `row:${opened.finding}` : 'heading', reveal: true };
+      } else {
+        const after = shown.find((f) => f.id === next);
+        setNote(`${text} ${after ? `Next open finding: ${after.item}.` : 'Nothing else is open in this list.'}`);
+        change({ opened: undefined, selected: next });
+        focusRow(next);
+      }
+      return;
+    }
+    if (param) {
+      const known = !!messageById(project, param);
+      change({ message: known ? param : undefined, narrowed: known });
+      if (!known) setNote(`Message ${param} is not in the project. The whole project is shown.`);
+    }
+    if (target?.finding) {
+      const found = sorted.open.find((f) => f.id === target.finding);
+      if (found) {
+        change({ selected: found.id });
+        focusRow(found.id);
+      } else setNote('The finding this link names is not open now.');
+    }
+  });
+
+  const select = (id: string, focus: boolean) => {
+    change({ selected: id });
+    if (focus) focusRow(id);
+  };
+  const leave = (f: Finding, t: FindingTarget, key: string) => change({
+    selected: f.id, focus: key, pageY: window.scrollY, listY: element('list')?.scrollTop ?? 0,
+    opened: { finding: f.id, item: f.item, label: t.label, place: { screen: t.screen, param: t.param, target: t.target }, order: shown.map((x) => x.id) },
+  });
   const accept = (f: Finding, reason: string, reviewer: string) => {
     update((p) => acceptWarning(p, f, reason, reviewer, new Date().toISOString()));
     setAccepting(null);
+    const ids = shown.map((x) => x.id);
+    const next = nextAfter(ids, f.id, ids.filter((x) => x !== f.id));
+    change({ selected: next });
+    focusRow(next);
+    setNote(`Accepted with a reason: ${f.item}. It no longer counts as an open warning. Save to keep the decision.`);
+  };
+  const withdraw = (id: string) => {
+    update((p) => withdrawDecision(p, id));
+    const back = report.findings.find((f) => f.id === id);
+    if (back) change({ selected: id });
+    const hidden = back && ((filter !== 'all' && filter !== back.level) || (narrowed && !messagesOf(project, back).includes(message.id)));
+    focusOn.current = { name: back ? `row:${id}` : 'heading', reveal: true };
+    setNote(back ? `Decision withdrawn: ${back.item} is open${hidden ? ', but the filter hides it' : ''}.` : 'Decision removed.');
+  };
+  const recheck = () => {
+    setRun((n) => n + 1);
+    setOutdated(false);
+    setNote(`Checked again: ${plural(total.errors, 'open error')} and ${plural(total.warnings, 'open warning')} in the whole project.`);
+    focusOn.current = { name: selected ? `row:${selected.id}` : 'heading', reveal: true };
+  };
+  const show = (next: { filter?: Filter; narrowed?: boolean }) => {
+    change({ ...next, ...(next.narrowed ? { message: messageId } : {}) });
+    setNote('');
+    setOutdated(false);
+  };
+  /** From the empty state: the button goes away, so the first finding it brought up takes the focus. */
+  const widen = (next: { filter?: Filter; narrowed?: boolean }, fs: Finding[]) => {
+    show(next);
+    focusRow(fs[0]?.id);
   };
 
+  const noun = FILTERS.find((x) => x.value === filter)!.noun;
+  const wider = ofLevel(sorted.open, filter);
   return (
     <Page>
       <PageHead title="Checks" lede="Every rule, run across the whole project after each edit. Errors block a release; warnings need a fix or a written reason.">
         <button type="button" className="btn" onClick={() => saveFile('icd-checks-report.csv', reportCsv(report, sorted))}>Export report</button>
       </PageHead>
-      <div className="cols">
-        <div className="main">
-          <Panel title="Open">
-            <div className="chips" role="group" aria-label="Filter findings" style={{ marginBottom: 10 }}>
-              <Chip pressed={filter === 'all'} onClick={() => setFilter('all')}>All {open.length}</Chip>
-              <Chip pressed={filter === 'Error'} onClick={() => setFilter('Error')}>Errors {count('Error')}</Chip>
-              <Chip pressed={filter === 'Warning'} onClick={() => setFilter('Warning')}>Warnings {count('Warning')}</Chip>
-              <Chip pressed={filter === 'Info'} onClick={() => setFilter('Info')}>Info {count('Info')}</Chip>
+      <dl className="review-counts" aria-label="Whole project">
+        <div><dt>Open errors</dt><dd className={total.errors ? 'error' : 'ok'}>{total.errors}</dd></div>
+        <div><dt>Open warnings{total.reopened > 0 ? `, ${total.reopened} reopened` : ''}</dt><dd className={total.warnings ? 'warn' : 'ok'}>{total.warnings}</dd></div>
+        <div><dt>Accepted warnings</dt><dd>{total.accepted}</dd></div>
+      </dl>
+      <div className={`row${note || outdated ? ' callout' : ''}`}>
+        <p role="status">{note}</p>
+        {outdated && <button type="button" className="btn" onClick={recheck}>Recheck</button>}
+      </div>
+      <Columns
+        main={
+          <Panel title={<span data-review="heading" tabIndex={-1}>Open</span>} note={narrowed ? `Only ${message.name}. ${sorted.open.length - inScope.length} more elsewhere in the project.` : 'Whole project'}>
+            <div className="row" style={{ marginBottom: 10, gap: '8px 20px' }}>
+              <div className="chips" role="group" aria-label="Filter findings">
+                {FILTERS.map((x) => <Chip key={x.value} pressed={filter === x.value} onClick={() => show({ filter: x.value })}>{x.label} {ofLevel(inScope, x.value).length}</Chip>)}
+              </div>
+              <div className="chips" role="group" aria-label="Scope">
+                <Chip pressed={!narrowed} onClick={() => show({ narrowed: false })}>Whole project</Chip>
+                <Chip pressed={narrowed} disabled={!message} title={message ? undefined : 'Select a finding about one message to narrow the list to it'} onClick={() => show({ narrowed: true })}>{message ? `Only ${message.name}` : 'Only one message'}</Chip>
+              </div>
             </div>
-            <div style={{ overflowX: 'auto' }}>
-              <table className="t" style={{ minWidth: 680 }}>
-                <thead>
-                  <tr>
-                    <th scope="col" style={{ width: '24%' }}>Item</th>
-                    <th scope="col" style={{ width: '12%' }}>Level</th>
-                    <th scope="col" style={{ width: '44%' }}>Problem</th>
-                    <th scope="col" style={{ width: '20%' }}>Fix in</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((f) => (
-                    <tr key={f.id}>
-                      <th scope="row">{f.item}</th>
-                      <td><Level level={f.level} /></td>
-                      <td>
-                        {f.text}
-                        {earlier.has(f.id) && <div className="warn">Reopened: this has changed since it was accepted. Earlier reason: {earlier.get(f.id)!.reason} ({signedBy(earlier.get(f.id)!)})</div>}
-                        {accepting === f.id && <AcceptForm finding={f} user={source.user ?? ''} onAccept={(reason, reviewer) => accept(f, reason, reviewer)} onCancel={() => setAccepting(null)} />}
-                      </td>
-                      <td>
-                        <Go to={f.where}>{screenLabel(f.where)}</Go>
-                        {f.level === 'Warning' && accepting !== f.id && (
-                          <div>
-                            <button type="button" className="btn" style={{ marginTop: 6 }} aria-label={`Accept warning for ${f.item}`} onClick={() => { setAccepting(f.id); }}>Accept with a reason</button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {review.narrowed && !message && <p className="warn" style={{ marginBottom: 10 }}>The message this list was narrowed to is not in the project any more, so the whole project is shown.</p>}
+            {shown.length > 0 ? (
+              <FindingList
+                project={project} shown={shown} selected={selected?.id} earlier={earlier} isReviewed={isReviewed} onSelect={select} onLeave={leave}
+                onChoose={(f) => { change({ selected: f.id }); focusOn.current = { name: `target:${f.id}:0`, reveal: true }; }}
+                accepting={accepting} onAccept={setAccepting}
+                acceptForm={(f) => (
+                  <AcceptForm
+                    finding={f} user={source.user ?? ''} onAccept={(reason, reviewer) => accept(f, reason, reviewer)}
+                    onCancel={() => { setAccepting(null); focusOn.current = { name: `accept:${f.id}`, reveal: false }; }}
+                  />
+                )}
+              />
+            ) : (
+              <div className="stack">
+                <p data-review="empty" tabIndex={-1}>
+                  {sorted.open.length === 0 ? 'No open findings in the whole project.' : `No open ${noun}${narrowed ? ` for ${message.name}` : ' in the project'}.`}
+                  {sorted.open.length === 0 && report.unassessed.length > 0 && ` ${report.unassessed.length} could not be assessed and are listed below.`}
+                </p>
+                <div className="row">
+                  {inScope.length > 0 && <button type="button" className="btn" onClick={() => widen({ filter: 'all' }, inScope)}>Show all levels ({inScope.length})</button>}
+                  {narrowed && wider.length > 0 && <button type="button" className="btn" onClick={() => widen({ narrowed: false }, wider)}>Show {noun} in the whole project ({wider.length})</button>}
+                  {narrowed && !wider.length && !inScope.length && sorted.open.length > 0 && <button type="button" className="btn" onClick={() => widen({ narrowed: false, filter: 'all' }, sorted.open)}>Show everything in the whole project ({sorted.open.length})</button>}
+                </div>
+              </div>
+            )}
           </Panel>
-          <Decisions sorted={sorted} onWithdraw={(id) => update((p) => withdrawDecision(p, id))} />
-          {report.unassessed.length > 0 && (
-            <Panel title="Not assessed" note={`${report.unassessed.length} not checked`}>
-              <p className="secondary" style={{ fontSize: 13, marginBottom: 8 }}>Neither passed nor failed: data is missing, or the figure is only an estimate.</p>
-              <div style={{ overflowX: 'auto' }}>
-                <table className="t" aria-label="Not assessed" style={{ minWidth: 680 }}>
-                  <thead><tr><th scope="col" style={{ width: '24%' }}>Item</th><th scope="col" style={{ width: '56%' }}>Why</th><th scope="col" style={{ width: '20%' }}>Complete in</th></tr></thead>
-                  <tbody>
-                    {report.unassessed.map((u) => (
-                      <tr key={u.item + u.text}><th scope="row">{u.item}</th><td>{u.text}</td><td><Go to={u.where}>{screenLabel(u.where)}</Go></td></tr>
-                    ))}
-                  </tbody>
-                </table>
+        }
+        aside={<Inspector project={project} finding={selected} earlier={selected && earlier.get(selected.id)} reviewed={!!selected && isReviewed(selected)} onLeave={leave} onDrop={withdraw} />}
+      />
+      <Columns
+        main={
+          <>
+            <Decisions sorted={sorted} onWithdraw={withdraw} />
+            {report.unassessed.length > 0 && (
+              <Panel title="Not assessed" note={`${report.unassessed.length} not checked`}>
+                <p className="secondary" style={{ fontSize: 13, marginBottom: 8 }}>Neither passed nor failed: data is missing, or the figure is only an estimate.</p>
+                <div style={{ overflowX: 'auto' }}>
+                  <table className="t" aria-label="Not assessed" style={{ minWidth: 680 }}>
+                    <thead><tr><th scope="col" style={{ width: '24%' }}>Item</th><th scope="col" style={{ width: '56%' }}>Why</th><th scope="col" style={{ width: '20%' }}>Complete in</th></tr></thead>
+                    <tbody>
+                      {report.unassessed.map((u) => (
+                        <tr key={u.item + u.text}><th scope="row">{u.item}</th><td>{u.text}</td><td><Go to={u.where}>{screenLabel(u.where)}</Go></td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Panel>
+            )}
+          </>
+        }
+        aside={
+          <>
+            <Panel title="Passing" actions={<span className="ok">{report.passing.length} rules</span>}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, lineHeight: 1.5 }}>
+                {report.passing.map((p) => <div key={p}>{p}</div>)}
               </div>
             </Panel>
-          )}
-        </div>
-        <aside className="aside">
-          <Panel title="Passing" actions={<span className="ok">{report.passing.length} rules</span>}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, lineHeight: 1.5 }}>
-              {report.passing.map((p) => <div key={p}>{p}</div>)}
-            </div>
-          </Panel>
-          <Panel title="Assumptions">
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.5 }}>
-              {assumptions(project).map((a) => <li key={a}>{a}</li>)}
-              <li>Delay on a bus is a bound only where the priority of every frame is known. Elsewhere it is an estimate.</li>
-            </ul>
-          </Panel>
-        </aside>
-      </div>
+            <Panel title="Assumptions">
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.5 }}>
+                {assumptions(project).map((a) => <li key={a}>{a}</li>)}
+                <li>Delay on a bus is a bound only where the priority of every frame is known. Elsewhere it is an estimate.</li>
+              </ul>
+            </Panel>
+          </>
+        }
+      />
     </Page>
   );
 }

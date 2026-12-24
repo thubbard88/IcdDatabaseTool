@@ -8,6 +8,7 @@ import { overlaps } from './layout';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById } from './routing';
+import { addressOf } from './targets';
 import { marginMs, timingPaths, verdict, type TimingPath } from './timing';
 
 /** Every rule, run across the whole project. */
@@ -81,12 +82,12 @@ export function runChecks(p: Project): CheckReport {
   // Everything below assumes records refer to records that exist, so say first where they do not.
   rule('Every reference points to a record that exists', referenceProblems(p).filter((x) => !(x.where === 'signals' && x.text.startsWith('More than one'))).map((x) => finding('reference', `${x.item}/${x.text}`, {
     item: x.item, level: 'Error', text: x.text, where: x.where, devices: [],
-    targets: [{ label: x.item, action: 'Open', screen: x.where, param: x.where === 'signals' || x.where === 'messages' || x.where === 'devices' || x.where === 'buses' ? x.item : undefined }],
+    targets: [{ label: x.item, action: 'Open', screen: x.where, ...addressOf(p, x.where, x.item) }],
   })));
 
   // Names and IDs
   const active = p.signals.filter((s) => !s.retiredBy);
-  const dupe = (xs: string[]) => xs.filter((x, i) => xs.indexOf(x) !== i);
+  const dupe = (xs: string[]) => [...new Set(xs.filter((x, i) => xs.indexOf(x) !== i))];
   rule('Signal names and IDs are unique', [...dupe(active.map((s) => s.name)), ...dupe(p.signals.map((s) => s.id))].map((x) => finding('unique-signal', x, { item: x, level: 'Error', text: 'Used by more than one signal.', where: 'signals', devices: [] })));
 
   // Routing
@@ -251,7 +252,7 @@ export function runChecks(p: Project): CheckReport {
   }
 
   // Connectors
-  rule('No pin is used twice', duplicatePinNames(p).map((x) => finding('pin-reused', x, { item: x, level: 'Error', text: 'Signal name is on more than one pin.', where: 'connectors', devices: [] })));
+  rule('No pin is used twice', [...new Set(duplicatePinNames(p))].map((x) => finding('pin-reused', x, { item: x, level: 'Error', text: 'Signal name is on more than one pin.', where: 'connectors', devices: [], targets: [{ label: x, action: 'Open', screen: 'connectors', ...addressOf(p, 'connectors', x) }] })));
   const open = p.devices.map((d) => ({ d: d.id, n: portsWithoutPins(p, d.id).length })).filter((x) => x.n > 0);
   if (open.length) {
     findings.push(finding('ports-without-pins', 'all', {

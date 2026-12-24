@@ -12,11 +12,10 @@
 .review-list .t { min-width: 640px; }
 .review-list thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
 .review-list tr.selected > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
-.review-pick { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
+/* Clear of the sticky heading when scrolled into view. */
+.review-pick { scroll-margin: 60px; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
 .review-pick:hover { text-decoration: underline; }
-.review-inspector { position: sticky; top: 56px; }
 .review-targets { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.review-targets .btn { justify-content: flex-start; width: 100%; text-align: left; }
 .review-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 20px; background: var(--panel); border-bottom: 1px solid var(--accent); font-size: 13px; }
 .review-bar > p { flex: 1 1 320px; min-width: 0; overflow-wrap: anywhere; }
 .review-note:empty { display: none; }
