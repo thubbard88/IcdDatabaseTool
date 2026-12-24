@@ -63,8 +63,9 @@ export interface Setting {
 export interface Defaults {
   /** Short prefix suggested for a new bus name. */
   prefix: string;
-  bitRate: number;
-  loadLimitPct: number;
+  /** Missing when a bus type of the project gives none. */
+  bitRate?: number;
+  loadLimitPct?: number;
   color: string;
   fill: string;
   /** The setting that holds the speed stored as the bus's bit rate. Its reader gives bits per second. */
@@ -162,6 +163,8 @@ export interface LoadText {
 }
 
 export interface Drawing {
+  /** The byte order of `layout` is only a proposal, because nobody has said what the bus uses. */
+  orderOpen?: boolean;
   /** An empty layout for a payload, holding only the fields the protocol itself puts there. */
   layout: (payloadBytes: number, more?: { address?: string; numeric?: boolean }) => Layout;
   /** The bus sends whole words, so a value has no byte order to state. */
@@ -210,5 +213,9 @@ export interface Rules {
 }
 
 /** Leaving a key out means nobody has said. Setting it to undefined means there is nothing to say. */
-export type ProtocolEntry = { name: string } & Partial<Rules>;
+export type ProtocolEntry = {
+  name: string;
+  /** Why a rule is left out, where there is more to say than that this version does not know it. */
+  because?: (key: keyof Rules) => string | undefined;
+} & Partial<Rules>;
 export type CompleteEntry = { name: string } & Rules;

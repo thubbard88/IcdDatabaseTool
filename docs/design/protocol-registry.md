@@ -13,6 +13,21 @@ The rest of the program asks the registry and never compares a protocol with a n
 
 Nothing else is needed. `test/protocolsEverywhere.test.tsx` does this with a made-up protocol, and takes it through every screen, a save, Checks and the generated header.
 
+## Bus types a project defines
+
+A project can hold `busTypes` (issue #80, [data format](../data-format.md#bus-type)). `custom.ts` turns each into an entry, from one of four stereotypes or from the entry of a protocol, so every question works for them too. What a type leaves out is left out of the entry, or answered as `unassessed` with the reason. `because` in an entry gives a reason of its own for a missing key.
+
+Entries are looked up by name, and two versions of a design can say different things under one name. So the registry works with the bus types of one design at a time:
+
+- `ProjectProvider` calls `setBusTypes` for the project on screen before anything below it is drawn, and runs every `update` with those types.
+- `withBusTypes(types, work)` does something with the types of another design. `busLoad`, `busBounds`, `timingPaths`, `untimed`, `runChecks`, `evaluateRoute`, `generateHeader`, `proposeAssignment`, `buildReport` and the impact of a change do this themselves with the project they are given.
+
+Code that takes a design other than the one on screen and asks the registry directly has to use `withBusTypes`.
+
+The "?" beside a setting shows the description the type gives it, or says that there is none. A stereotype gives no byte order: `orderOpen` in its drawing makes the editors ask for one, and a proposal of auto-assign says that it chose.
+
+Not worked out for these types: delays on a time-triggered bus, because its schedule is not described, and a header where IDs are text. A general shared bus has no priority; start from CAN for that.
+
 ## How it works
 
 `types.ts` holds the interface, `index.ts` the questions, and there is one file per protocol. Code outside the folder imports `index.ts` only and never compares a protocol name.

@@ -9,11 +9,12 @@ import { generateHeader } from '../src/webview/lib/codegen';
 import { boundsProblems } from '../src/webview/lib/encoding';
 import { frameProblem } from '../src/webview/lib/frames';
 import { HINTS, settingHint } from '../src/webview/lib/hints';
-import { defaultsOf, protocolNames, settingHelp, valueOf, type Affects } from '../src/webview/lib/protocols';
+import { defaultsOf, protocolNames, settingHelp, valueOf, withBusTypes, type Affects } from '../src/webview/lib/protocols';
+import { saveBusType } from '../src/webview/lib/busTypes';
 import { busByName } from '../src/webview/lib/routing';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Frame, Project } from '../src/webview/model/types';
+import type { BusType, Frame, Project } from '../src/webview/model/types';
 import { Buses } from '../src/webview/screens/Buses';
 
 /** Every setting that any protocol declares, and those the example adds. */
@@ -39,8 +40,7 @@ const ADDRESSES: Record<string, string[]> = { 'ARINC 429': ['0206'], FlexRay: ['
 const addressesOn = (protocol: string) => ADDRESSES[protocol] ?? ['0x18F', '0x900'];
 
 /** The example with one bus of the protocol that carries one frame, whose settings are the usual ones. */
-function withTraffic(protocol: string): { p: Project; bus: string } {
-  const sample = sampleProject();
+function withTraffic(protocol: string, sample = sampleProject()): { p: Project; bus: string } {
   const base = sample.buses.some((b) => b.protocol === protocol) ? sample : addBus(sample, 'NEW-1', protocol);
   const bus = base.buses.find((b) => b.protocol === protocol)!;
   const r = base.realizations.find((x) => x.bus === bus.name && !x.example && x.frames.length) ?? base.realizations.find((x) => !x.example && x.frames.length)!;
@@ -117,6 +117,33 @@ describe('bus settings', () => {
     const { p, bus } = withTraffic(protocol);
     render(<ProjectProvider initial={p}><Buses param={bus} /></ProjectProvider>);
     for (const label of ['Draft', 'Bus loading', ...busByName(p, bus)!.settings.map(([l]) => l)]) expect(screen.getByRole('button', { name: `About ${label}` })).toBeTruthy();
+  });
+});
+
+describe('settings of a bus type the project defines', () => {
+  const full: BusType = {
+    name: 'House bus', base: 'shared', settings: [{ name: 'Bit rate', value: '1 Mbit/s' }, { name: 'Load limit', value: '40%' }, { name: 'Round', unit: 'ms', value: '5' }],
+    overheadBits: 72, bitsPerByte: 8, maxPayloadBytes: 64, address: { kind: 'number' }, color: '#c792ea', fill: '#3a3044',
+  };
+  const { overheadBits: _o, ...gap } = full;
+  const types: [string, BusType][] = [['shared', full], ['with something left open', gap], ['time-triggered', { ...full, base: 'time-triggered' }], ['that follows CAN', { ...full, base: 'CAN' }]];
+  const other: Record<string, string> = { ...OTHER.CAN, 'Bit rate': '500 kbit/s', Round: '9 ms' };
+  it.each(types)('change what their hints say, for a type %s', (_what, t) => {
+    const sample = saveBusType(sampleProject(), t);
+    withBusTypes(sample.busTypes, () => {
+      const { p, bus } = withTraffic(t.name, sample);
+      const before = answers(p, bus);
+      for (const [label] of busByName(p, bus)!.settings) {
+        const help = settingHelp(t.name, label)!;
+        const after = answers(setBusSetting(p, bus, label, other[label]), bus);
+        expect({ label, load: after.load !== before.load, timing: after.timing !== before.timing, code: after.code !== before.code })
+          .toEqual({ label, load: help.affects.includes('load'), timing: help.affects.includes('timing'), code: help.affects.includes('code') });
+        if (!help.affects.length) expect(help.changes).toMatch(/^Nothing\./);
+      }
+    });
+  });
+  it('are said to have no description when the type gives none', () => {
+    withBusTypes([full], () => expect(settingHint('House bus', 'Round').text).toBe('The bus type House bus does not describe this setting.'));
   });
 });
 

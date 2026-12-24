@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
+import { BusTypes, newType, type TypeForm } from '../components/buses/BusTypes';
 import { Hint } from '../components/Hint';
 import { Page, PageHead, Panel } from '../components/ui';
 import {
@@ -7,8 +8,9 @@ import {
   settingProblem, suggestBusName,
 } from '../lib/busEdit';
 import { busLoad, loadAssumption, type BusLoad } from '../lib/busLoad';
+import { busTypeOf, draftForUnknown, draftOfType } from '../lib/busTypes';
 import { HINTS, settingHint } from '../lib/hints';
-import { busProtocols, carriesChannels, carriesFrames, singleTransmitter } from '../lib/protocols';
+import { busProtocols, carriesChannels, carriesFrames, isKnownProtocol, singleTransmitter } from '../lib/protocols';
 import { Go } from '../lib/router';
 import { devicesOn, plural, trafficOn } from '../lib/routing';
 import { useProject } from '../model/store';
@@ -41,6 +43,10 @@ export function Buses({ param }: ScreenProps) {
   const { project, update } = useProject();
   const buses = loadableBuses(project);
   const [adding, setAdding] = useState(false);
+  /** Bus types are on show, and perhaps the form for one. */
+  const [types, setTypes] = useState<{ form?: TypeForm }>();
+  /** The type just made, which a new bus then starts with. */
+  const [made, setMade] = useState<string>();
 
   const [picked, setPicked] = useState<string | undefined>(param);
   const [lastParam, setLastParam] = useState(param);
@@ -58,10 +64,22 @@ export function Buses({ param }: ScreenProps) {
         <button type="button" className="btn" aria-expanded={adding} onClick={() => setAdding(!adding)}>
           Add bus or link
         </button>
+        <button type="button" className="btn" aria-expanded={!!types} onClick={() => setTypes(types ? undefined : {})}>Bus types</button>
       </PageHead>
+
+      {types && (
+        <BusTypes
+          form={types.form} onForm={(form) => setTypes({ form })}
+          onSaved={(name, isNew) => {
+            setTypes({});
+            if (isNew) { setMade(name); setAdding(true); }
+          }}
+        />
+      )}
 
       {adding && (
         <AddBus
+          key={made} first={made} onNewType={() => setTypes({ form: newType() })}
           project={project}
           onCancel={() => setAdding(false)}
           onCreate={(name, protocol) => {
@@ -102,6 +120,7 @@ export function Buses({ param }: ScreenProps) {
                 <span className="secondary" style={{ fontSize: 13 }}>
                   {b.kind}
                   {b.draft ? ' · draft' : ''}
+                  {isKnownProtocol(b.protocol) ? '' : ' · unknown type'}
                 </span>
               </button>
             );
@@ -109,15 +128,15 @@ export function Buses({ param }: ScreenProps) {
         </div>
 
         <div style={{ flex: '999 1 600px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {bus ? <BusDetail key={bus.name} project={project} bus={bus} /> : analog ? <Panel><p>{analog.name} is an analog link. It has no bit rate and no load. <Go to="analog" param={analog.name}>Open it on Analog I/O</Go></p></Panel> : <Panel><p className="secondary">No buses are defined.</p></Panel>}
+          {bus ? <BusDetail key={bus.name} project={project} bus={bus} onType={(form) => setTypes({ form })} /> : analog ? <Panel><p>{analog.name} is an analog link. It has no bit rate and no load. <Go to="analog" param={analog.name}>Open it on Analog I/O</Go></p></Panel> : <Panel><p className="secondary">No buses are defined.</p></Panel>}
         </div>
       </div>
     </Page>
   );
 }
 
-function AddBus({ project, onCreate, onCancel }: { project: Project; onCreate: (name: string, protocol: string) => void; onCancel: () => void }) {
-  const [protocol, setProtocol] = useState(busProtocols()[0]);
+function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Project; first?: string; onNewType: () => void; onCreate: (name: string, protocol: string) => void; onCancel: () => void }) {
+  const [protocol, setProtocol] = useState(first !== undefined && busProtocols().includes(first) ? first : busProtocols()[0]);
   const [name, setName] = useState(() => suggestBusName(project, protocol));
   const [touched, setTouched] = useState(false);
   const problem = busNameProblem(project, name);
@@ -147,6 +166,7 @@ function AddBus({ project, onCreate, onCancel }: { project: Project; onCreate: (
           <span>Name</span>
           <input value={name} onChange={(e) => { setName(e.target.value); setTouched(true); }} aria-invalid={touched && !!problem} aria-describedby="add-bus-help" autoFocus />
         </label>
+        <button type="button" className="btn" onClick={onNewType}>New bus type</button>
         <button type="submit" className="btn primary">Create bus</button>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </form>
@@ -174,7 +194,9 @@ function LoadScale({ limit }: { limit: number | undefined }) {
   );
 }
 
-function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
+function BusDetail({ project, bus, onType }: { project: Project; bus: Bus; onType: (form: TypeForm) => void }) {
+  const known = isKnownProtocol(bus.protocol);
+  const own = busTypeOf(project, bus.protocol);
   const { update } = useProject();
   const uid = useId();
   const inUse = busInUse(project, bus.name);
@@ -227,6 +249,12 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
           </span>
         }
       >
+        {!known && (
+          <div className="callout warn row" style={{ marginBottom: 12 }}>
+            <span style={{ flex: '1 1 260px' }}>{bus.protocol} is an unknown bus type. It may come from a newer version. Everything about this bus is kept, and its settings can be changed once the type is defined.</span>
+            <button type="button" className="btn" onClick={() => onType({ draft: draftForUnknown(project, bus.protocol) })}>Define {bus.protocol}</button>
+          </div>
+        )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px 16px', marginTop: 2 }}>
           {bus.settings.map(([label, value], i) => {
             const problem = settingProblem(bus, label, value);
@@ -234,7 +262,7 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
               <div key={label} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, minWidth: 0 }}>
                 <span className="with-hint"><label htmlFor={`${uid}${i}`} className="muted">{label}</label><Hint of={settingHint(bus.protocol, label)} /></span>
                 <input
-                  id={`${uid}${i}`} value={value} aria-invalid={!!problem} style={{ width: '100%', padding: '8px 10px', fontSize: 14, borderColor: problem ? 'var(--error)' : undefined }}
+                  id={`${uid}${i}`} value={value} disabled={!known} aria-invalid={!!problem} style={{ width: '100%', padding: '8px 10px', fontSize: 14, borderColor: problem ? 'var(--error)' : undefined }}
                   onChange={(e) => update((p) => setBusSetting(p, bus.name, label, e.target.value))}
                 />
                 {problem && <span className="error" role="alert">{problem}</span>}
@@ -242,9 +270,10 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
             );
           })}
         </div>
-        <p className="muted" style={{ marginTop: 12, fontSize: 12 }}>
+        {own && <p style={{ marginTop: 12, fontSize: 13 }}>{own.description ? `${own.description.replace(/\.$/, '')}. ` : ''}These fields come from the bus type {own.name}. <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} onClick={() => onType({ draft: draftOfType(own), was: own.name })}>Edit bus type</button></p>}
+        {known && !own && <p className="muted" style={{ marginTop: 12, fontSize: 12 }}>
           These fields come from the {bus.protocol} protocol plugin. Other interface types show their own.
-        </p>
+        </p>}
       </Panel>
 
       <Panel title="Bus loading" hint={HINTS.load} actions={<span className="secondary" style={{ fontSize: 13 }}>{load.basis}</span>}>

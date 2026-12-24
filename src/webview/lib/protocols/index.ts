@@ -1,8 +1,9 @@
-import type { Bus, Frame, Layout } from '../../model/types';
+import type { Bus, BusType, Frame, Layout } from '../../model/types';
 import { analog } from './analog';
 import { arinc429 } from './arinc429';
 import { can } from './can';
 import { canFd } from './canFd';
+import { entryOf, isNotSet } from './custom';
 import { discrete } from './discrete';
 import { ethernet } from './ethernet';
 import { flexray } from './flexray';
@@ -19,6 +20,10 @@ export * from './types';
  * The protocols there are, and the questions the rest of the program may ask about one. Every question can be asked
  * of any protocol, including one with no entry or an entry with gaps: the answer is then `unassessed`, with a reason
  * to show. Nothing outside this folder should compare the name of a protocol.
+ *
+ * A project can define bus types of its own, which are protocols like the others for as long as that project is the
+ * one being worked on. `setBusTypes` says which project that is; `withBusTypes` changes it while another version of the
+ * design is looked at, such as the committed one, in which a type of the same name can say something else.
  */
 
 /** In the order they are offered. */
@@ -32,9 +37,37 @@ export function registerProtocol(e: ProtocolEntry): () => void {
   return () => { if (was) entries.set(e.name, was); else entries.delete(e.name); };
 }
 
-export const protocolNames = (): string[] => [...entries.keys()];
+type Own = ReadonlyMap<string, ProtocolEntry>;
+const NONE: Own = new Map();
+const made = new WeakMap<BusType[], Own>();
+function entriesOf(types: BusType[] | undefined): Own {
+  if (!types?.length) return NONE;
+  let own = made.get(types);
+  if (!own) made.set(types, (own = new Map(types.map((t) => [t.name, entryOf(t, (name) => entries.get(name))]))));
+  return own;
+}
+
+/** The types of the project being worked on. */
+let own: Own = NONE;
+export function setBusTypes(types: BusType[] | undefined): void { own = entriesOf(types); }
+/** Does some work with the bus types of one version of a design. */
+export function withBusTypes<T>(types: BusType[] | undefined, work: () => T): T {
+  const was = own;
+  own = entriesOf(types);
+  try { return work(); } finally { own = was; }
+}
+
+/** What a project says about a name goes before what a later version may know under it. */
+const entryFor = (protocol: string) => own.get(protocol) ?? entries.get(protocol);
+const all = () => [...[...entries.values()].filter((e) => !own.has(e.name)), ...own.values()];
+
+export const protocolNames = (): string[] => all().map((e) => e.name);
+/** Those this version has itself, whatever the project defines. */
+export const builtInProtocols = (): string[] => [...entries.keys()];
+/** Whether there is anything to say about buses with this protocol. */
+export const isKnownProtocol = (protocol: string): boolean => !!entryFor(protocol);
 /** Protocols a bus can be created with on Buses. */
-export const busProtocols = (): string[] => [...entries.values()].filter((e) => e.defaults).map((e) => e.name);
+export const busProtocols = (): string[] => all().filter((e) => e.defaults).map((e) => e.name);
 
 /** What each rule tells, for the reason shown when an entry does not have it. */
 const TELLS: Record<keyof Rules, string> = {
@@ -45,9 +78,9 @@ const TELLS: Record<keyof Rules, string> = {
 
 /** One rule of a protocol. A key that is missing is unassessed; one set to undefined has nothing to say. */
 function rule<K extends keyof Rules>(protocol: string, key: K): Answer<NonNullable<Rules[K]>> {
-  const e = entries.get(protocol);
-  if (!e) return unassessed(`${protocol} is not a protocol this version knows.`);
-  if (!(key in e)) return unassessed(`This version does not know ${TELLS[key]} on ${protocol}.`);
+  const e = entryFor(protocol);
+  if (!e) return unassessed(`${protocol} is an unknown bus type.`);
+  if (!(key in e)) return unassessed(e.because?.(key) ?? `This version does not know ${TELLS[key]} on ${protocol}.`);
   const value = (e as Partial<Rules>)[key];
   return value === undefined ? none(`This does not apply to ${protocol}.`) : known(value as NonNullable<Rules[K]>);
 }
@@ -79,7 +112,7 @@ export const settingHelp = (protocol: string, label: string): SettingHelp | unde
 
 /** Why a setting's text is not usable, or undefined when it is, or is only kept as text. */
 export function settingProblem(bus: BusView, label: string, text: string): string | undefined {
-  if (label === 'Load limit') return parsePercent(text) === undefined ? 'Enter a percentage from 1 to 100.' : undefined;
+  if (label === 'Load limit') return !(text.trim() && isNotSet(text)) && parsePercent(text) === undefined ? 'Enter a percentage from 1 to 100.' : undefined;
   const s = settingsOf(bus.protocol).find((x) => x.label === label);
   if (s?.reader && s.reader.read(text) === undefined) return s.reader.hint;
   return text === bus.settings.find(([l]) => l === label)?.[1] ? s?.stored?.(bus) : undefined;
@@ -95,7 +128,8 @@ export function withSetting<B extends BusView & { kind: string }>(bus: B, label:
     next.bitRate = settingsOf(bus.protocol).find((s) => s.label === label)?.reader?.read(text) as number | undefined;
   }
   if (label === 'Load limit') next.loadLimitPct = parsePercent(text);
-  return { ...next, kind: kindText(next) };
+  // The line somebody wrote for a type nobody knows says more than its name.
+  return isKnownProtocol(bus.protocol) ? { ...next, kind: kindText(next) } : next;
 }
 
 /** "A", "A and B", "A, B and C". */
@@ -250,6 +284,8 @@ export const packingStyle = (bus: Pick<Bus, 'protocol'> | undefined) => bus && v
 
 const drawing = (bus: Pick<Bus, 'protocol'>): Answer<Drawing> => rule(bus.protocol, 'drawing');
 export const emptyLayout = (bus: BusView, payloadBytes: number, more?: { address?: string; numeric?: boolean }): Answer<Layout> => then(drawing(bus), (d) => known(d.layout(payloadBytes, more)));
+/** Whether it is still to be said which byte order the bus uses. */
+export const orderOpen = (bus: Pick<Bus, 'protocol'>): boolean => { const d = valueOf(drawing(bus)); return !d || !!d.orderOpen; };
 /** Whether the bus sends whole words, so that no value has a byte order of its own. */
 export const wholeWords = (bus: Pick<Bus, 'protocol'> | undefined): boolean => !!bus && !!valueOf(drawing(bus))?.wholeWords;
 /** The protocol's own way of counting positions, where it has one. */

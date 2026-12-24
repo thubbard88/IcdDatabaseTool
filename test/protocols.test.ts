@@ -65,7 +65,7 @@ describe('a protocol the registry does not know, or knows only by name', () => {
   };
   /** Those with a plain answer, which is one that claims nothing. */
   const PLAIN: [name: string, ask: () => unknown, answer: unknown][] = [
-    ['screenOf', () => registry.screenOf('Made up'), 'buses'], ['singleTransmitter', () => registry.singleTransmitter('Made up'), false],
+    ['orderOpen', () => registry.orderOpen(bus), true], ['screenOf', () => registry.screenOf('Made up'), 'buses'], ['singleTransmitter', () => registry.singleTransmitter('Made up'), false],
     ['carriesFrames', () => registry.carriesFrames(bus), true], ['carriesChannels', () => registry.carriesChannels(bus), false], ['carriesLevels', () => registry.carriesLevels(bus), false],
     ['kindText', () => registry.kindText(bus), 'Made up'], ['settingHelp', () => registry.settingHelp('Made up', 'Speed'), undefined], ['settingProblem', () => registry.settingProblem(bus, 'Speed', 'x'), undefined], ['withSetting', () => registry.withSetting(bus, 'Load limit', '40%').loadLimitPct, 40],
     ['notAssessed', () => registry.notAssessed(bus), expect.stringMatching(/Made up/)], ['limitUnread', () => registry.limitUnread(bus), []],
@@ -78,7 +78,7 @@ describe('a protocol the registry does not know, or knows only by name', () => {
   ];
 
   it('covers every function the registry offers', () => {
-    const others = ['protocolNames', 'registerProtocol', 'valueOf', 'known', 'none', 'unassessed'];
+    const others = ['protocolNames', 'registerProtocol', 'builtInProtocols', 'isKnownProtocol', 'setBusTypes', 'withBusTypes', 'valueOf', 'known', 'none', 'unassessed'];
     expect(Object.keys(registry).sort()).toEqual([...Object.keys(ASK), ...PLAIN.map(([n]) => n), ...others].sort());
   });
   it.each([['no entry', undefined], ['a name and nothing else', { name: 'Made up' }]])('%s: every question is answered with unassessed and a reason, or claims nothing', (_what, entry) => {
@@ -86,6 +86,7 @@ describe('a protocol the registry does not know, or knows only by name', () => {
     for (const [name, ask] of Object.entries(ASK)) expect({ name, ...ask() }).toEqual({ name, status: 'unassessed', reason: expect.stringMatching(/Made up.*\.$/) });
     for (const [name, ask, answer] of PLAIN) expect({ name, is: ask() }).toEqual({ name, is: answer });
     expect(registry.protocolNames().includes('Made up')).toBe(!!entry);
+    expect(registry.isKnownProtocol('Made up')).toBe(!!entry);
   });
   it('one frame that cannot be sized leaves the load open', () => {
     const p = sampleProject();

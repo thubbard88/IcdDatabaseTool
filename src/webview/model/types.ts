@@ -6,7 +6,7 @@
  */
 
 export type Role = 'P' | 'S' | '';
-/** The name of a protocol in lib/protocols, which has its rules. Checked when a project is read, not by the compiler, so that adding one needs no change here. */
+/** The name of a protocol in lib/protocols, or of a bus type of the project. One that is neither is shown as unknown, and kept. */
 export type Protocol = string;
 
 export interface EnumValue {
@@ -75,6 +75,40 @@ export interface Message {
   description?: string;
   signalIds: string[];
   requirements: Requirement[];
+}
+
+/** A setting that buses of a type have. */
+export interface BusTypeSetting {
+  /** Shown next to its box, and what a bus stores the text under. */
+  name: string;
+  unit?: string;
+  /** What a new bus starts with, without the unit. Left out while nobody has said. */
+  value?: string;
+  /** What it is, in a sentence. Shown behind the "?" beside it on every bus. */
+  description?: string;
+}
+
+/**
+ * A kind of bus this project defines itself, for one the workbench has no rules for. Buses and ports refer to it by
+ * its name, as they do to a protocol. Whatever is left out is not known, and no figure is worked out from it.
+ */
+export interface BusType {
+  /** Unique, also among the protocols: "TTP". */
+  name: string;
+  description?: string;
+  /** Where its rules come from: shared, single-sender, time-triggered or point-to-point, or the name of a protocol it follows. */
+  base: string;
+  settings: BusTypeSetting[];
+  /** Largest payload of one frame. */
+  maxPayloadBytes?: number;
+  /** Bits sent with every frame besides its payload, the gap before the next one included. */
+  overheadBits?: number;
+  /** Bits sent for each payload byte: 8, or 10 with a start and a stop bit. */
+  bitsPerByte?: number;
+  /** What a frame is told apart by. `max` is the largest number, `noun` what it is called. */
+  address?: { kind: 'number' | 'text' | 'none'; noun?: string; max?: number };
+  color: string;
+  fill: string;
 }
 
 /** What one port of an LRU type can do. Anything left out has not been defined, which is different from not possible. */
@@ -508,6 +542,8 @@ export interface Design {
   samplingMethods?: SamplingMethod[];
   /** Hardware definitions. A device without one has ports whose capabilities are unknown. */
   deviceTypes?: DeviceType[];
+  /** Kinds of bus this project defines itself. */
+  busTypes?: BusType[];
 }
 
 /** A released, frozen copy of the committed design. */

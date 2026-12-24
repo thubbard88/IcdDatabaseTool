@@ -1,5 +1,5 @@
 import { parseRates, ratesText, typeProblems } from '../../lib/interfaces';
-import { protocolNames } from '../../lib/protocols';
+import { isKnownProtocol, protocolNames } from '../../lib/protocols';
 import type { DeviceType, PortType } from '../../model/types';
 
 /** The port inventory of an LRU type, as an editable table. */
@@ -60,7 +60,7 @@ export function PortTable({ rows, onRows }: { rows: Row[]; onRows: (rows: Row[])
               return (
                 <tr key={r.key}>
                   <td>{r.stored ? <span className="mono">{r.port.id}</span> : <input style={{ width: 110 }} aria-label={`ID of port ${i + 1}`} value={r.port.id} onChange={(e) => setPort(r.key, { id: e.target.value })} />}</td>
-                  <td><select aria-label={`Protocol of ${name}`} value={r.port.protocol} onChange={(e) => setPort(r.key, { protocol: e.target.value })}>{protocolNames().map((x) => <option key={x}>{x}</option>)}</select></td>
+                  <td><select aria-label={`Protocol of ${name}`} value={r.port.protocol} onChange={(e) => setPort(r.key, { protocol: e.target.value })}>{protocolNames().map((x) => <option key={x}>{x}</option>)}{!isKnownProtocol(r.port.protocol) && <option value={r.port.protocol}>{r.port.protocol} (unknown type)</option>}</select></td>
                   {text('Variant', 'variant')}
                   <td>
                     <select aria-label={`Direction of ${name}`} value={r.port.direction ?? ''} onChange={(e) => setPort(r.key, { direction: (e.target.value || undefined) as PortType['direction'] })}>
