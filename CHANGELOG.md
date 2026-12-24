@@ -2,6 +2,7 @@
 
 ## 0.0.21
 
+- **Find Object** selects what you chose in the side bar also on a slow or busy computer. When the side bar was drawn again at that moment, the page opened and nothing was selected.
 - **Messages, Devices, Routing and Topology show properties beside the page, as Signals does.** Back brings the selection, filters and scroll position back on each.
   - Devices: select a row to see the identity, ports, messages, sampling, software and findings of a device. Identity and power can be edited there. The name still opens its page.
   - Routing: the route of the selected cell is in this panel, with the findings of its message. Its address can be shared, and it is found again after a visit to another screen. Escape in the matrix lets go of the cell.
