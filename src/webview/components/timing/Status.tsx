@@ -8,5 +8,5 @@ export function Status({ outcome }: { outcome: Outcome }) {
 
 /** The slowest delay, with its limit and margin when there is an end-to-end limit. */
 export function DelayOutcome({ outcome: o }: { outcome: Outcome }) {
-  return <span className={outcomeTone(o)}>{delayText(o)}{o.limitMs !== undefined && ` of ${o.limitMs} ms · ${marginText(o)}`}</span>;
+  return <span className={outcomeTone(o)}>{delayText(o)}{o.limitMs !== undefined && ` · limit ${o.limitMs} ms · ${marginText(o)}`}</span>;
 }

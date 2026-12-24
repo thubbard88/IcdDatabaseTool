@@ -18,7 +18,7 @@ export function ChannelTable({ project: p, realizations, selected, onPick }: { p
   return (
     <div className="scroll-x" tabIndex={0} role="region" aria-label="Analog channels">
       <table className="t" style={{ minWidth: 880 }}>
-        <thead><tr><th scope="col">Signal</th><th scope="col">Source</th><th scope="col">Receivers</th><th scope="col">On the wire</th><th scope="col">Bits</th><th scope="col">One code</th><th scope="col">Worst error</th><th scope="col">Margin</th><th scope="col">Delay</th></tr></thead>
+        <thead><tr><th scope="col">Signal</th><th scope="col">Source</th><th scope="col">Receivers</th><th scope="col">On the wire</th><th scope="col">Bits</th><th scope="col">One code</th><th scope="col">Worst error</th><th scope="col">Slowest delay</th><th scope="col">Status</th></tr></thead>
         <tbody>
           {realizations.flatMap((r) => channelsOf(p, r).map((c) => {
             const s = signalById(p, c.signalId);
