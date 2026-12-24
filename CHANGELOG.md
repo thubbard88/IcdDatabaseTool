@@ -2,6 +2,8 @@
 
 ## Not released yet
 
+- **Two transmitters on a bus that takes one are found, also when the ports have a role and no hardware type.** Checks shows one error for the bus, naming every port that transmits on it, instead of one for each port. Wiring a second transmitter is refused in the interfaces on Devices and when attaching a device on Buses. A project that already has the conflict opens as before, and you repair it by wiring a port elsewhere or making it a receiver.
+
 - **Discretes and Analog I/O are one page with two tabs.** The heading and the text under it are the same on both and stay in place when you change tab. The tabs are the only place that names Discretes and Analog I/O, and the add button is at the same spot on both. The navigation and the side bar have one entry, which is marked on either tab and opens the tab you used last. Every link and address that opened either screen works as before.
 
 ## 0.0.19
