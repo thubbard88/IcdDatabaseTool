@@ -8,6 +8,7 @@
 - **The folder changes to format 4 with the next save, after asking. Everybody on a project has to update together.** Earlier versions refuse such a folder and leave it alone. Merge open branches first. Opening alone changes nothing, and commits, releases, checksums and exports stay as they are. A very large project takes a minute or more to convert, once. The editor shows how far it is and should stay open. If it is closed all the same, the next opening finishes the job and shows how far that is.
 - **New records get a random number of six digits**, such as `ICD-DEV-482137`, so that two people do not give out the same one. Existing IDs stay. The number shown in a form or a guided workflow is the one the record gets.
 - A file of a commit or a release that was changed or removed outside the workbench is reported, and never written over. So are two versions of a value that a Git merge left side by side in one file, which were read as one before.
+- Converting and saving a large project is several times faster on a Mac, and a save is no longer taken for a change by somebody else.
 - After closing the workbench with unsaved changes, Cancel and Escape go back to them. Only the new button Discard gives them up.
 
 **LRUs that are there more than once**
