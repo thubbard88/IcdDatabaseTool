@@ -52,6 +52,7 @@ export interface Desk {
 const ICONS: Record<Kind, string> = {
   Device: 'server', Bus: 'git-commit', Message: 'mail', Signal: 'symbol-variable', Port: 'plug', Frame: 'symbol-array', Discrete: 'symbol-boolean', Requirement: 'list-ordered',
   Definition: 'symbol-structure', Interface: 'symbol-interface',
+  Variable: 'symbol-field', 'Simulation signal': 'pulse',
 };
 const rowOf = (e: Entry): Row<Entry> => ({
   label: e.name, description: e.id === e.name ? e.kind : `${e.kind} · ${e.id}`, detail: e.parent, icon: ICONS[e.kind], value: e,
@@ -92,7 +93,7 @@ export class Find {
         if (choice) this.desk.open(choice === 'Add Signal' ? ADD_SIGNAL : { screen: 'signals' });
         return;
       }
-      const picked = await this.desk.pick(FIND, 'Name, ID, or where it is: "mach", "ICD-MSG-0142", "CAN-A frame", "HLR-0611"', (text) => {
+      const picked = await this.desk.pick(FIND, 'Name, ID, or where it is: "mach", "ICD-MSG-0142", "CAN-A frame", "HLR-0611", or a software variable', (text) => {
         const { shown, total, partial } = index.search(text);
         const more = partial ? 'Add the number or name of a signal to find its generated requirements' : total > shown.length ? `${shown.length} of ${total} shown, type to narrow` : undefined;
         return { rows: shown.map(rowOf), ...(more ? { note: more } : {}), none: 'Try part of a name, an ID, or the device, bus or message it belongs to.' };

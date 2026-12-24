@@ -74,7 +74,7 @@ The side bar shows what is stored: the project as last loaded or saved. Edits yo
 | Command | What it does |
 |---|---|
 | **ICD Workbench: Open** | Opens the workbench, or brings it forward |
-| **ICD Workbench: Find Object** | Finds a signal, message, definition, interface, device, bus, port, frame, discrete or requirement and opens it. See [Find anything](#find-anything) |
+| **ICD Workbench: Find Object** | Finds a signal, message, definition, interface, device, bus, port, frame, discrete, requirement, software variable or simulation signal and opens it. See [Find anything](#find-anything) |
 | **ICD Workbench: Choose Data Folder** | Picks the folder that holds the data, and opens it |
 | **ICD Workbench: Connect to Database** | Asks for a PostgreSQL database, the password and a project, and opens it |
 | **ICD Workbench: Copy Project** | Copies the project to an empty folder or to a database, with its history |
@@ -105,6 +105,7 @@ Open, Choose Data Folder, Connect to Database and Refresh are also buttons at th
 
 - It searches the **working copy**: what the open workbench shows, unsaved edits included. While the workbench is closed it reads what is stored. The side bar shows what is stored, so a record that was never saved is opened but has no item there.
 - Generated requirements are found by ID (`HLR-0611-020`), or with `hlr` or `llr` and the name of the signal. A requirement kept elsewhere opens the message or signal it is linked from, and one entered in Software opens that row.
+- **A software variable or a simulation signal** is found by its name, or a part of it: `air_1.cas_kt` or `cas_kt`. The answer says which LRU has it and for which signal, and opens that row in Software. The search on **Signals** finds the signal by the same names, and says so below the signal. **Software** has a search over all LRUs, which also finds software requirements.
 - When a record was deleted, or another project was opened, while the list was open, nothing is opened and you are told why.
 
 | Setting | What it is |
