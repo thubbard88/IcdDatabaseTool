@@ -13,7 +13,7 @@ import { inputFor } from './reportFixture';
 const [CAS, MACH, MODE, SURFACE] = ['ICD-SIG-0611', 'ICD-SIG-0613', 'ICD-MSG-0150', 'ICD-MSG-0161'];
 const carriedBy = (p: Project, messageId: string, signalId: string): Project =>
   ({ ...p, messages: p.messages.map((m) => (m.id === messageId ? { ...m, signalIds: [...m.signalIds, signalId] } : m)) });
-const HLRS = ['020', '030', '040', '050', '060', '070', '100'];
+const HLRS = ['020', '030', '040', '050', '060', '065', '070', '100'];
 
 describe('requirements of a signal that messages with different publishers carry', () => {
   const [before, after] = [sampleProject(), carriedBy(sampleProject(), SURFACE, CAS)].map((p) => new Map(signalRequirements(p, CAS).map((r) => [r.id, r])));
@@ -26,8 +26,9 @@ describe('requirements of a signal that messages with different publishers carry
     expect(text('070')).toMatch(/^Each of ADC-1 and DCU shall indicate /);
   });
 
-  it('count the latency from the publisher of the message received', () => {
-    expect(text('060')).toBe('[Calibrated Airspeed] shall be available to each receiving LRU not later than 20 ms after the publisher of the logical message received determines its value: ADC-1 for AirData_Status and DCU for SurfacePos_Left.');
+  it('ask each publisher for the specified delay, and count the end-to-end limit from the publisher of the message received', () => {
+    expect(text('060')).toBe('Each of ADC-1 and DCU shall have each new value of [Calibrated Airspeed] ready to transmit not later than 20 ms after it determines that value.');
+    expect(text('065')).toBe('[Calibrated Airspeed] shall be available to each receiving LRU not later than 40 ms after the publisher of the logical message received determines its value: ADC-1 for AirData_Status and DCU for SurfacePos_Left.');
   });
 
   it('keep every ID, each for the same statement, and add only those of the new message', () => {

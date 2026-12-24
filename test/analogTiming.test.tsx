@@ -17,7 +17,7 @@ describe('analog paths among the receiver delays', () => {
     expect(rowsOf(p).map((r) => [r.key, r.receiver, r.publishers[0]])).toEqual([[`ICD-PHY-0308/${A}/DCU`, 'DCU', 'SPT-L'], [`ICD-PHY-0309/${B}/PTA`, 'PTA', 'FCC-A']]);
     const [d] = analogDelays(analogPaths(p));
     expect(rowA(p)).toMatchObject({ delayMs: d.worstMs, marginMs: d.marginMs, status: 'bounded', estimated: false });
-    expect([verdict(rowA(p)), basis(rowA(p))]).toEqual(['Within limit', 'Proven bound']);
+    expect([verdict(rowA(p)), basis(rowA(p))]).toEqual(['Within limit', 'Bounded']);
   });
   it('adds up by column to the whole delay', () => {
     for (const d of analogDelays(analogPaths(p))) expect(Object.values(columnTotals(d)).reduce((n: number, x) => n + x!, 0)).toBeCloseTo(d.worstMs!, 9);

@@ -75,7 +75,7 @@ describe('frame layout: one selection', () => {
     expect(fact('Required resolution')).toBe('0.25 °C');
     expect(fact('Required rate')).toBe('5 Hz');
     expect(fact('Actual rate')).toBe('50 Hz');
-    expect(fact('Latency limit')).toBe('200 ms');
+    expect([fact('Specified delay'), fact('End-to-end limit')]).toEqual(['200 ms', '400 ms']);
     expect(fact('Used when invalid or lost')).toBe('Unknown');
   });
 

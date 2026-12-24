@@ -15,6 +15,7 @@ import { acceptWarning } from '../src/webview/lib/dispositions';
 import {
   changeProblems, deleteSignal, editSignal, fixedIn, formOf, replaceProblem, replaceSignal, replacementOf, setValidity, signalReferences,
 } from '../src/webview/lib/editSignal';
+import { changeMany } from '../src/webview/lib/editSignals';
 import { nextSignalId } from '../src/webview/lib/newSignal';
 import { signalRequirements } from '../src/webview/lib/requirements';
 import { sampleProject } from '../src/webview/model/sample';
@@ -62,6 +63,45 @@ describe('when a specification is fixed', () => {
   });
 });
 
+describe('the end-to-end limit of a fixed signal', () => {
+  /** A project from before there was such a limit: neither the design nor any fixed copy has one. */
+  const older = (): Project => {
+    const p = sampleProject();
+    const bare = <T extends { signals: Signal[] }>(x: T): T => ({ ...x, signals: x.signals.map(({ endToEndMs: _, ...s }) => s) });
+    const q = bare(p);
+    return { ...q, committed: bare(p.committed), baselines: [{ label: '9', state: 'Released', snapshot: designOf(stored(q)) }] };
+  };
+  it('can be given in place, without a new signal, and corrected until it is committed', () => {
+    const p = older();
+    expect(fixedIn(p, CAS)).toBe('the committed design');
+    const q = editSignal(p, CAS, form(p, CAS, { endToEndMs: '40' }));
+    expect(sig(q, CAS)).toEqual({ ...sig(p, CAS), endToEndMs: 40 });
+    expect(q.signals).toHaveLength(p.signals.length);
+    expect(sig(editSignal(q, CAS, form(q, CAS, { endToEndMs: '50' })), CAS).endToEndMs).toBe(50);
+    expect(replaceProblem(p, CAS, form(p, CAS, { endToEndMs: '40' }))).toMatch(/needs no new signal/);
+  });
+  it('does not open the other values', () => {
+    const p = older();
+    expect(editSignal(p, CAS, form(p, CAS, { endToEndMs: '40', latencyMs: '10' }))).toBe(p);
+    expect(sig(replaceSignal(p, CAS, form(p, CAS, { endToEndMs: '40', latencyMs: '10' })), NEW)).toMatchObject({ endToEndMs: 40, latencyMs: 10, replaces: CAS });
+  });
+  it('is fixed like the rest once a commit or a baseline holds one', () => {
+    const p = sampleProject();
+    expect(sig(p, CAS).endToEndMs).toBe(40);
+    expect(editSignal(p, CAS, form(p, CAS, { endToEndMs: '60' }))).toBe(p);
+    expect(editSignal(p, CAS, form(p, CAS, { endToEndMs: '' }))).toBe(p);
+    const base = older();
+    const held = { ...base, baselines: [{ ...base.baselines[0], snapshot: designOf(stored(p)) }] };
+    expect(editSignal(held, CAS, form(held, CAS, { endToEndMs: '60' }))).toBe(held);
+    expect(sig(replaceSignal(p, CAS, form(p, CAS, { endToEndMs: '60' })), NEW)).toMatchObject({ endToEndMs: 60, replaces: CAS });
+  });
+  it('can be given to several fixed signals at once, but no other value can', () => {
+    const p = older();
+    const made = changeMany(p, [CAS, 'ICD-SIG-0612'], 'endToEndMs', '45');
+    expect([sig(made.project, CAS).endToEndMs, sig(made.project, 'ICD-SIG-0612').endToEndMs, made.project.signals.length]).toEqual([45, 45, p.signals.length]);
+  });
+});
+
 describe('editing in place', () => {
   it('changes nothing when the form is applied as it opened, for every signal', () => {
     const p = { ...sampleProject(), committed: { ...sampleProject().committed, signals: [] } };
@@ -101,10 +141,10 @@ describe('editing in place', () => {
     const p = { ...base, signals: [...base.signals, { id: NEW, name: '[Probe Heat]', type: 'float' as const }] };
     open(p, NEW);
     press('Edit definition');
-    const values: [string, string][] = [['Name', 'Probe Temp'], ['Unit', '°C'], ['Minimum', '-55'], ['Maximum', '300'], ['Resolution', '0.5'], ['Update rate (Hz)', '10'], ['Latency limit (ms)', '80'], ['Bandwidth (Hz)', '2'], ['Description', 'Heater temperature.']];
+    const values: [string, string][] = [['Name', 'Probe Temp'], ['Unit', '°C'], ['Minimum', '-55'], ['Maximum', '300'], ['Resolution', '0.5'], ['Update rate (Hz)', '10'], ['Specified delay (ms)', '80'], ['End-to-end limit (ms)', '120'], ['Bandwidth (Hz)', '2'], ['Description', 'Heater temperature.']];
     values.forEach(([l, v]) => type(l, v));
     press('Apply');
-    const want = { id: NEW, name: '[Probe Temp]', type: 'float', unit: '°C', range: '−55 to 300', min: -55, max: 300, resolution: '0.5', rateHz: 10, latencyMs: 80, bandwidthHz: 2, description: 'Heater temperature.' };
+    const want = { id: NEW, name: '[Probe Temp]', type: 'float', unit: '°C', range: '−55 to 300', min: -55, max: 300, resolution: '0.5', rateHz: 10, latencyMs: 80, endToEndMs: 120, bandwidthHz: 2, description: 'Heater temperature.' };
     expect(sig(store.project, NEW)).toEqual(want);
     expect(store.edits).toBe(1);
     const back = await reload(store.project);

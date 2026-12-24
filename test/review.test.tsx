@@ -64,7 +64,7 @@ describe('review helpers', () => {
     const f = runChecks(p).findings.find((x) => x.id === LATE)!;
     const of = (q: Project, id = LATE, place: Parameters<typeof outcomeOf>[3] = f.targets[0]) => outcomeOf(q, sortFindings(runChecks(q), q.dispositions), id, place).kind;
     expect(of(p)).toBe('open');
-    expect(of({ ...p, signals: p.signals.map((s) => ({ ...s, latencyMs: undefined })) })).toBe('resolved');
+    expect(of({ ...p, signals: p.signals.map((s) => ({ ...s, endToEndMs: undefined })) })).toBe('resolved');
     expect(of({ ...p, realizations: p.realizations.filter((r) => r.id !== 'ICD-PHY-0301') })).toBe('removed');
     const lone = runChecks(p).findings.find((x) => x.rule === 'lone-device')!;
     expect(of(acceptWarning(p, lone, 'ok', 'me', '2026-01-01'), lone.id, lone.targets[0])).toBe('accepted');
@@ -113,7 +113,7 @@ const pressed = (name: string) => screen.getByRole('button', { name }).getAttrib
 const details = () => within(screen.getByRole('region', { name: 'Finding details' }));
 const list = () => document.querySelector<HTMLElement>('.review-list')!;
 const bar = () => screen.getByRole('region', { name: 'Review' });
-const noLatency = (p: Project): Project => ({ ...p, signals: p.signals.map(({ latencyMs: _, ...s }) => s) });
+const noLimits = (p: Project): Project => ({ ...p, signals: p.signals.map(({ endToEndMs: _, ...s }) => s) });
 
 describe('review queue', () => {
   beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); });
@@ -128,11 +128,11 @@ describe('review queue', () => {
     tabTo('AirData_Status on CAN-A');
     press('Enter');
     expect(focused().getAttribute('aria-pressed')).toBe('true');
-    expect(details().getByText('1.3 ms over or more')).toBeTruthy();
-    expect(details().getByText('20 ms')).toBeTruthy();
-    expect(details().getByText('FCC-A, FCC-B')).toBeTruthy();
+    expect(details().getByText('1.3 ms over')).toBeTruthy();
+    expect(details().getByText('40 ms')).toBeTruthy();
+    expect(details().getByText('FCC-A')).toBeTruthy();
     // Several cases fail: each is listed, and nothing opens until one is chosen.
-    expect(within(details().getByRole('list', { name: 'Places to look' })).getAllByRole('link')).toHaveLength(6);
+    expect(within(details().getByRole('list', { name: 'Places to look' })).getAllByRole('link')).toHaveLength(3);
     expect(screen.queryByRole('link', { name: /^Compare rates/, current: 'page' })).toBeNull();
     press('ArrowUp');
     expect(focused().textContent).toBe('FCC_ModeCmd');
@@ -143,7 +143,7 @@ describe('review queue', () => {
     open();
     tabTo('Errors 3');
     press('Enter');
-    tabTo('Choose from 6 places for AirData_Status on CAN-A');
+    tabTo('Choose from 3 places for AirData_Status on CAN-A');
     press('Enter');
     // Choosing puts the focus on the list of places, without leaving.
     expect(focused().textContent).toBe('Compare rates: [Calibrated Airspeed] to FCC-A');
@@ -190,10 +190,10 @@ describe('review queue', () => {
   it('says when only the case that was opened is fixed', () => {
     open();
     fireEvent.click(screen.getByRole('button', { name: 'AirData_Status on A429-TX3' }));
-    fireEvent.click(screen.getByRole('link', { name: 'Compare rates: [Mach] to EICAS in label 205' }));
-    change((p) => ({ ...p, signals: p.signals.map((s) => (s.id === 'ICD-SIG-0613' ? { ...s, latencyMs: 500 } : s)) }));
+    fireEvent.click(screen.getByRole('link', { name: 'Compare rates: [Baro Altitude] to EICAS in label 203' }));
+    change((p) => ({ ...p, signals: p.signals.map((s) => (s.id === 'ICD-SIG-0612' ? { ...s, endToEndMs: 500 } : s)) }));
     fireEvent.click(within(bar()).getByRole('button', { name: 'Back to review' }));
-    expect(said()).toMatch(/still open: AirData_Status on A429-TX3\. \[Mach\] to EICAS in label 205 is no longer part of it/);
+    expect(said()).toMatch(/still open: AirData_Status on A429-TX3\. \[Baro Altitude\] to EICAS in label 203 is no longer part of it/);
     expect(focused().textContent).toBe('AirData_Status on A429-TX3');
   });
 
@@ -204,10 +204,10 @@ describe('review queue', () => {
     expect(pressed('Only AirData_Status')).toBe('true');
     tabTo('Errors 2');
     press('Enter');
-    tabTo('Choose from 6 places for AirData_Status on CAN-A');
+    tabTo('Choose from 3 places for AirData_Status on CAN-A');
     press('Enter');
     press('Enter');
-    change(noLatency);
+    change(noLimits);
     tabTo('Back to review');
     press('Enter');
     expect(focused().textContent).toBe('No open errors for AirData_Status.');

@@ -1,5 +1,16 @@
 # Changes
 
+## Not released yet
+
+- **The latency of a signal is now the specified delay of the LRU that publishes it**: the longest time from a new value existing there until its message is in the output buffer. Before, it was read as a limit for the whole way to the receiver. The stored value and its key, `latencyMs`, are unchanged, so **look at the values in your project: they now mean something else.**
+- The end-to-end delay is worked out from it: specified delay + wait for the bus + transmission + one period of the receiver, and what the sampling method adds. The wait for the next transmission is inside the specified delay and is no longer added. Timing shows every term with its numbers, such as 500 bytes × 10 bits / 500000 bit/s = 10 ms.
+- **End-to-end limit** is a new, optional value of a signal, `endToEndMs`. Only a signal that has one is reported as late or within its limit, with a margin. Without it the delay is shown with no verdict. No project has such limits yet, so findings about late signals go away until you give them. A signal in a baseline can be given one without making a new signal.
+- New check: a frame that is sent too rarely for the specified delay. A value can wait one whole frame period before it is sent. Auto-assign, the Timing lab and the frame settings choose and judge rates by it.
+- Analog links work the same way: the update wait of an output, or the response of a sensor, is inside the specified delay.
+- Requirement HLR 060 keeps its ID and now asks the publisher to have the message ready to transmit within the specified delay. A signal with an end-to-end limit has a new requirement, HLR 065. Software sampling requirements trace to it, or where there is no limit to the requirement that provides the signal, HLR 010. Compare a stored or exported copy with the new text.
+- The CSV of the latency report has `specified_delay_ms`, `sent_often_enough` and `end_to_end_limit_ms` in place of `transmit_wait_nominal_ms`, `transmit_wait_slowest_ms` and `limit_ms`.
+- **Bus transfer only** on Timing is gone. The time on the bus is a column of its own.
+
 ## 0.0.19
 
 - **Devices and buses can be renamed**, at the top of the device or bus, and for discrete and analog links on their screens. The new name shows on every screen, in reports, generated headers and CSV files. It is one change in Changes. Requirement IDs that hold the earlier name stay as they are, so what refers to them from outside does not break. File names, types and functions in generated code follow the new name, and Changes says so. Links that hold an earlier name still open the device or bus.

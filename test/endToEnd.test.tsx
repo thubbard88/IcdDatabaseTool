@@ -58,7 +58,7 @@ describe('end-to-end completeness', () => {
     window.location.hash = '#/signals/ICD-SIG-0613';
     render(<App />);
     const panel = screen.getByRole('heading', { name: 'End to end' }).closest('section')!;
-    expect(within(panel).getByText('2 of 5 stages complete')).toBeTruthy();
+    expect(within(panel).getByText('3 of 5 stages complete')).toBeTruthy();
     expect(within(panel).getByText('No software variable in FCC-B.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Map variables' }));
     for (const d of ['ADC-1', 'FCC-A', 'FCC-B', 'EICAS']) {
@@ -66,7 +66,7 @@ describe('end-to-end completeness', () => {
       fireEvent.change(screen.getByLabelText(`Simulation signal for [Mach] in ${d}`), { target: { value: 'sim/adc1/mach' } });
     }
     fireEvent.click(within(screen.getByRole('heading', { name: 'Software variables' }).closest('section')!).getByRole('button', { name: 'Apply' }));
-    expect(within(panel).getByText('4 of 5 stages complete')).toBeTruthy();
+    expect(within(panel).getAllByText('Complete')).toHaveLength(6);
     expect(within(panel).queryByText('No software variable in FCC-B.')).toBeNull();
   });
 });
