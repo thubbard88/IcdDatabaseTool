@@ -82,7 +82,7 @@ export function AffectedTable({ rows, caption }: { rows: Affected[]; caption: st
         <tbody>
           {rows.map((a) => (
             <tr key={Object.values(a.ref).join('|')}>
-              <th scope="row"><Go to="signals" param={a.ref.signal}>{a.after.path.signal.name}</Go> to {a.ref.receiver} <span className="muted">in {a.after.path.message.name} on {a.after.path.bus.name}</span></th>
+              <th scope="row"><Go to="signals" param={a.ref.signal}>{a.after.path.signal.name}</Go>{a.after.path.source !== undefined && ` from ${a.after.path.source}`} to {a.ref.receiver} <span className="muted">in {a.after.path.message.name} on {a.after.path.bus.name}</span></th>
               <td className="mono">{outcome(a.before)}</td>
               <td className="mono">{outcome(a.after)}</td>
               <td>{governs(a.after)}</td>

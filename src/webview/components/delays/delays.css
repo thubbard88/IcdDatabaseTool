@@ -21,5 +21,5 @@
   .dl-table .dl-more { display: none; }
   .dl-table .num { white-space: normal; }
 }
-.dl-name > a { flex: 1 1 auto; min-width: 0; }
+.dl-name > a, .dl-from { flex: 1 1 auto; min-width: 0; }
 .dl-show { flex: none; min-height: 24px; padding: 0 8px; font-size: 12px; font-weight: 400; }

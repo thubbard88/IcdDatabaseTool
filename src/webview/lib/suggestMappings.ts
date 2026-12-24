@@ -41,10 +41,9 @@ export interface Suggestion {
 const takenIn = (p: Project) => new Set(p.mappings.map((m) => `${m.device}/${m.variable}`));
 
 /** What each LRU of one signal would be given. Fields that already have a value are returned as they are. '' where no name can be proposed. What is proposed is added to `taken`. */
-export function suggestFor(p: Project, signalId: string, taken = takenIn(p)): Suggestion[] {
+export function suggestFor(p: Project, signalId: string, taken = takenIn(p), uses = softwareFor(p, signalId)): Suggestion[] {
   const signal = signalById(p, signalId);
   if (!signal || signal.retiredBy) return [];
-  const uses = softwareFor(p, signalId);
   const slug = signalSlug(signal);
   const messages = uses.flatMap((u) => u.messages);
   const sources = sourcesOf(p, messages);
@@ -57,11 +56,16 @@ export function suggestFor(p: Project, signalId: string, taken = takenIn(p)): Su
   };
   // One simulation signal stands in for the signal, so every LRU shares the name already in use. Each of several LRUs that send one message has a value of its own.
   const oneOfSeveral = (u: SoftwareUse) => (u.messages.length === 1 && isShared(p, u.messages[0].id) ? u.messages[0].id : undefined);
+  const simulations = new Map<string | undefined, string>();
   const simulationOf = (u: SoftwareUse) => {
     const own = oneOfSeveral(u);
+    const known = simulations.get(own);
+    if (known !== undefined) return known;
     const from = own === undefined ? sources : sourcesOf(p, u.messages);
-    return uses.filter((x) => oneOfSeveral(x) === own).map((x) => x.mapping?.simulation).find(Boolean)
+    const name = uses.filter((x) => oneOfSeveral(x) === own).map((x) => x.mapping?.simulation).find(Boolean)
       ?? (several ? '' : `sim/${(from.length ? from : ['bus']).map((d) => snake(d).replace(/_/g, '')).join('_')}/${slug}`);
+    simulations.set(own, name);
+    return name;
   };
   return uses.map((u) => {
     const publishes = u.roles.includes('Publishes');
@@ -97,7 +101,7 @@ export function fillMappings(p: Project, signalIds: string[] = p.signals.map((s)
   const added: SoftwareMapping[] = [];
   for (const id of new Set(signalIds)) {
     const uses = softwareFor(p, id);
-    for (const [i, s] of suggestFor(p, id, taken).entries()) {
+    for (const [i, s] of suggestFor(p, id, taken, uses).entries()) {
       const cur = uses[i].mapping;
       if (!cur && !s.variable && !s.simulation) continue;
       if (cur?.variable === s.variable && cur.type === s.type && (cur.simulation ?? '') === s.simulation) continue;

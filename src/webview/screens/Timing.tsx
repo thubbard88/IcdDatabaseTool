@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { Page, PageHead, Panel } from '../components/ui';
 import { AnalogPathRows } from '../components/analog/AnalogPathRows';
@@ -22,7 +22,10 @@ import { hasDelay, receiverDelays, slowText, type Outcome } from '../lib/endToEn
 import { frameSignals } from '../lib/frames';
 import { pagesOf } from '../lib/pages';
 import { useForgetOther } from '../lib/review';
+import { Go } from '../lib/router';
+import { connectionsOf } from '../lib/connections';
 import { list, messageById, signalById } from '../lib/routing';
+import { isShared, messageText } from '../lib/sources';
 import { analogOf, pathsOf, untimedOf } from '../lib/shared';
 import { delayText, marginText, outcomeTone, type TimingPath } from '../lib/timing';
 import { findResult, refKey, refOf, selectPath, type PathRef } from '../lib/timingSelection';
@@ -41,6 +44,12 @@ const plainButton = { background: 'none', border: 0, padding: 0, color: 'inherit
 /** Signals on a bus or an analog link whose delay is not worked out. */
 const withoutDelay = (p: Project) => [...new Set(p.realizations.filter((r) => !r.example).flatMap((r) => [...r.frames.flatMap((f) => frameSignals(p, r, f).signalIds), ...(r.channels ?? []).map((c) => c.signalId)]))]
   .map((id) => signalById(p, id)).filter((s) => !!s && !hasDelay(s)).map((s) => s!.name);
+
+/** Receivers that one of several sources does not reach. A path from another source does not stand in for it. */
+const undelivered = (p: Project) => p.messages.filter((m) => isShared(p, m.id)).flatMap((m) => {
+  const lost = connectionsOf(p, m.id).routes.filter((r) => !r.paths.length).map((r) => r.receiver);
+  return lost.length ? [{ message: m, lost }] : [];
+});
 
 /** Starts afresh for each link followed and each data folder opened, so no selection or trial value outlives what it was for. */
 export function Timing({ param, target }: ScreenProps) {
@@ -101,6 +110,7 @@ function TimingScreen({ param, target }: ScreenProps) {
   ].filter((x) => !!x);
   const skipped = untimedOf(project);
   const unlimited = useMemo(() => withoutDelay(project), [project]);
+  const missing = useMemo(() => undelivered(project), [project]);
   const [turned, setTurned] = useState(0);
   const pages = pagesOf([paths.length, analog.length].filter((n) => n > 0));
   const page = Math.min(turned, pages.length - 1);
@@ -167,7 +177,7 @@ function TimingScreen({ param, target }: ScreenProps) {
                             {t.signal.name}
                           </button>
                         </th>
-                        <td>{t.bus.name} to {t.receivers.length ? t.receivers.join(', ') : 'no receiver'}</td>
+                        <td>{t.bus.name}{t.source !== undefined && ` from ${t.source}`} to {t.receivers.length ? t.receivers.join(', ') : 'no receiver'}</td>
                         <td className="mono">{t.specifiedMs === undefined ? <NoSpecifiedDelay signal={t.signal} /> : ms(t.specifiedMs)}{t.slow && <div className="error" title={slowText(t.specifiedMs!, t.frame.rateHz)}>{t.frame.rateHz} Hz is too slow</div>}</td>
                         <td className="mono">{t.busMs === undefined ? <span className="error">No limit</span> : ms1(t.busMs)}</td>
                         <td className="mono">{!s ? 'No receiver' : unset ? <NotConfigured receiver={unset.receiver} text={unset.sampling.rateInvalid || (unset.sampling.choice.method && !unset.sampling.methodMs) ? 'Invalid input' : unset.sampling.rateHz ? 'Unknown method' : 'Not configured'} /> : ms1(s.sampleMs!.worst + s.methodMs!.worst)}</td>
@@ -188,6 +198,7 @@ function TimingScreen({ param, target }: ScreenProps) {
             </div>
             </Paged>
           </details>
+          {missing.length > 0 && <p className="error" style={{ marginTop: 10, fontSize: 13 }}>Not delivered, so there is no delay: {missing.map(({ message: m, lost }, i) => <Fragment key={m.id}>{i > 0 && '; '}<Go to="routing" param={m.id}>{messageText(project, m)}</Go> to {list(lost)}</Fragment>)}.</p>}
           {skipped.length > 0 && <p className="warn" style={{ marginTop: 10, fontSize: 13 }}>Not timed: {[...new Set(skipped.map((x) => `${x.signal.name}, because ${x.reason}`))].join('; ')}.</p>}
           {unlimited.length > 0 && <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>Not listed, because they have no specified delay: {list(unlimited)}.</p>}
         </Panel>
