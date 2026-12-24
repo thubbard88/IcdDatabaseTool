@@ -44,7 +44,9 @@ describe('exports of a project with several sources', () => {
 });
 
 describe('a release', () => {
-  const working = open(threeAdcs({ released: false }).d);
+  /** Without the limit that the scenario misses, which would block a release. */
+  const unlimited = (d: InstanceDesign): Project => open({ ...d, signals: d.signals.map(({ endToEndMs: _limit, ...x }) => x) });
+  const working = unlimited(threeAdcs({ released: false }).d);
   it('names the working revisions in use as a warning', () => {
     expect(workingRevisions(working).map((r) => `${r.name} ${r.label}`)).toEqual(['ADC-500 air data 1.2', 'AirData_Status 1.2']);
     expect(workingWarning(working)).toMatch(/^This release uses 2 working revisions: ADC-500 air data 1\.2 and AirData_Status 1\.2\./);
@@ -63,6 +65,6 @@ describe('a release', () => {
       return parseCsv(list).filter((r) => r[0] === '# Warning').map((r) => r[1]);
     };
     expect(await listOf(working)).toEqual(['Uses the working revision ADC-500 air data 1.2', 'Uses the working revision AirData_Status 1.2']);
-    expect(await listOf(base)).toEqual([]);
+    expect(await listOf(unlimited(s.d))).toEqual([]);
   });
 });
