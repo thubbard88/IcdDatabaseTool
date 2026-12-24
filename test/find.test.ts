@@ -1,5 +1,6 @@
 import { ADD_MESSAGE } from '../src/webview/lib/addMessageSession';
 import { ADD_BUS } from '../src/webview/lib/addBusSession';
+import { IMPORT_DBC } from '../src/webview/lib/dbc/session';
 import { ADD_LRU } from '../src/webview/lib/addLruSession';
 import { REPLACE_LRU } from '../src/webview/lib/replaceLruSession';
 import { describe, expect, it } from 'vitest';
@@ -86,10 +87,10 @@ describe('Find Object', () => {
     }
   });
 
-  it('leads to the guided steps for a message, an LRU and a bus', () => {
+  it('leads to the guided steps for a message, an LRU, a bus and a DBC file', () => {
     const t = desk(emptyProject());
-    t.find.addMessage(); t.find.addLru(); t.find.addBus();
-    expect(t.opened).toEqual([{ screen: 'messages', param: ADD_MESSAGE, target: { show: 'new' } }, { screen: 'devices', param: ADD_LRU, target: { show: 'new' } }, { screen: 'buses', param: ADD_BUS, target: { show: 'new' } }]);
+    t.find.addMessage(); t.find.addLru(); t.find.addBus(); t.find.importDbc();
+    expect(t.opened).toEqual([{ screen: 'messages', param: ADD_MESSAGE, target: { show: 'new' } }, { screen: 'devices', param: ADD_LRU, target: { show: 'new' } }, { screen: 'buses', param: ADD_BUS, target: { show: 'new' } }, { screen: 'buses', param: IMPORT_DBC, target: { show: 'new' } }]);
   });
   it('gives an empty project and a search without a result a next step', async () => {
     const t = desk(emptyProject(), { press: 'Add Signal' });
