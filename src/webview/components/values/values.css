@@ -1,0 +1,27 @@
+/* What a signal needs beside what each bus delivers, on the message page. */
+.values { display: flex; flex-direction: column; gap: 14px; border: 1px solid var(--accent); border-radius: 6px; padding: 14px 16px; font-size: 13px; background: var(--ground); min-width: 0; }
+.values-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.values h3 { font-size: 15px; font-weight: 600; }
+.values h4 { margin: 0; font-size: 14px; font-weight: 600; }
+.values p { max-width: 760px; line-height: 1.5; }
+.values-sides { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.values-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.values-side.need { flex: 1 1 250px; }
+.values-sent { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.values-side.open { border-color: var(--accent); }
+.values-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0; }
+.values-kv dt { color: var(--muted); }
+.values-kv dd { margin: 0; overflow-wrap: anywhere; }
+.values-side .t th, .values-side .t td { padding: 6px 10px 6px 0; }
+.values-form { display: flex; flex-direction: column; gap: 14px; border-top: 1px solid var(--line); padding-top: 12px; min-width: 0; }
+.values-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 16px; align-items: start; }
+.values-fields .field { min-width: 0; }
+.values-fields .field input, .values-fields .field select { width: 100%; min-height: 36px; }
+.values-fields .field > .field-help { line-height: 1.45; }
+.values-form [aria-invalid='true'] { border-color: var(--error); }
+.values-check { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
+.values-check input { width: 16px; height: 16px; accent-color: var(--accent); }
+.values caption { padding-bottom: 6px; text-align: left; color: var(--text-2); }
+.values-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.values-list li { overflow-wrap: anywhere; }
+.values.many { margin-top: 14px; }

@@ -16,13 +16,15 @@ const known = (rows: [string, ReactNode | undefined][]): [string, ReactNode][] =
  * Everything about the one thing selected. A proposal is not in the project
  * yet, so it has no receivers and no timing to compare.
  */
-export function FieldInspector({ realization, frame, item, signalId, onSignal, receiver, onReceiver, finding, proposed }: {
+export function FieldInspector({ realization, frame, item, signalId, onSignal, receiver, onReceiver, finding, proposed, onChange }: {
   realization: Realization; frame: Frame; item?: FrameItem;
   signalId?: string; onSignal: (id: string) => void;
   receiver?: string; onReceiver?: (id: string) => void;
   /** Finding the user came from, passed on so that the way back is kept. */
   finding?: string;
   proposed?: boolean;
+  /** Opens what the signal needs beside what is sent, where both can be changed. */
+  onChange?: (signalId: string) => void;
 }) {
   const { project: p } = useProject();
   const layout = frame.layout;
@@ -47,6 +49,7 @@ export function FieldInspector({ realization, frame, item, signalId, onSignal, r
             </div>
           )}
           <Facts realization={realization} layout={layout} frame={frame} item={item} signal={s} missing={!!signalId && !s} />
+          {s && onChange && <button type="button" className="btn" onClick={() => onChange(s.id)}>Change rate, resolution or range</button>}
           {s?.type === 'enum' && <Values signal={s} layout={layout} item={item} />}
           {!proposed && s && <Reach realization={realization} />}
           {!proposed && <CompareTiming {...{ realization, frame, item, signalId, receiver, finding }} onReceiver={onReceiver} />}
