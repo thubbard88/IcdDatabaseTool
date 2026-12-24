@@ -178,7 +178,7 @@ export interface View {
 export const DEFAULT_VIEW: View = { search: '', status: 'all', group: 'subsystem', sort: 'name', descending: false };
 
 /** Names compare without their brackets, and "Label 2" sorts before "Label 10". */
-const text = (a: string, b: string) => a.replace(/^\[/, '').localeCompare(b.replace(/^\[/, ''), 'en', { numeric: true, sensitivity: 'base' });
+export const text = (a: string, b: string) => a.replace(/^\[/, '').localeCompare(b.replace(/^\[/, ''), 'en', { numeric: true, sensitivity: 'base' });
 /** Missing numbers sort last whichever way the column is sorted. */
 const number = (a: number | undefined, b: number | undefined, descending: boolean) =>
   a === undefined ? (b === undefined ? 0 : 1) : b === undefined ? -1 : descending ? b - a : a - b;

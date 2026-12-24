@@ -161,7 +161,7 @@ describe('timing lab', () => {
     const { container } = open(overloaded(fixture()), REF);
     expect(cells('Slowest modelled delay')).toEqual(['No finite delay', 'No finite delay']);
     expect(container.textContent).not.toMatch(/[+−]\d+\.\d+ ms/);
-    const delays = within(screen.getByRole('region', { name: 'Delay by receiver' })).getAllByRole('row')[1];
+    const delays = within(screen.getByRole('region', { name: 'Delay by receiver' })).getAllByRole('row').find((r) => /Calibrated Airspeed/.test(r.textContent!))!;
     expect(delays.textContent).toMatch(/No limit.*No finite margin.*Overloaded/);
     expect(delays.querySelector('.ok')).toBeNull();
     press('Bus transfer only');
@@ -176,8 +176,10 @@ describe('timing lab', () => {
     open(fixture({ 'RX-1': undefined }), REF);
     expect(cells('Receiver sampling wait')).toEqual(['Not configured', 'Not configured']);
     expect(cells('Reconstruction delay')).toEqual(['0.00 ms', '0.00 ms']);
+    // Since #22 the parts of a delay are in the detail of its row.
+    press('Details of [Calibrated Airspeed] to RX-1 on CAN-A, R-CAS-F1');
     const link = within(screen.getByRole('region', { name: 'Delay by receiver' })).getAllByRole('link', { name: 'Not configured: set the sampling of RX-1' })[0];
-    expect(link.getAttribute('href')).toBe('#/devices/RX-1');
+    expect(link.getAttribute('href')).toBe('#/devices/RX-1?receiver=RX-1');
   });
 
   it('bus only is marked as partial, and definitions need no hover', () => {
@@ -186,8 +188,10 @@ describe('timing lab', () => {
     expect(screen.getByText(/^Partial comparison:.*says nothing about end-to-end compliance/)).toBeTruthy();
     expect(screen.getByText('Estimated, bus only')).toBeTruthy();
     expect(screen.getByText('What these columns mean').tagName).toBe('SUMMARY');
-    const header = screen.getByRole('columnheader', { name: /^Reconstruction delay/ });
-    expect(document.getElementById(header.getAttribute('aria-describedby')!)!.textContent).toMatch(/delay coefficient in samples/);
+    expect(screen.getByText(/delay coefficient in samples/).closest('details')).toBeTruthy();
+    // Since #22 the parts have no column of their own; the margin still does.
+    const header = screen.getByRole('columnheader', { name: /^Margin/ });
+    expect(document.getElementById(header.getAttribute('aria-describedby')!)!.textContent).toMatch(/latency limit of the signal minus/);
   });
 
   it('marks bar segments with letters, not colour alone', () => {

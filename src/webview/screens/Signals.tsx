@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
+import { CatalogueToolbar, SortHeader } from '../components/CatalogueControls';
 import { RichText } from '../components/RichText';
-import { Columns, Id, KeyValue, Page, Panel, Stat } from '../components/ui';
+import { ChipGroup, Columns, Id, KeyValue, Page, Panel, Stat } from '../components/ui';
 import { layoutRows } from '../lib/layout';
 import { Go, navigate } from '../lib/router';
 import { plural } from '../lib/routing';
@@ -98,40 +99,17 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
         </div>
       </div>
       <Panel title="Signals" note={shown === rows.length ? plural(rows.length, 'signal') : `${shown} of ${plural(rows.length, 'signal')}`}>
-        <div className="sig-toolbar">
-          <label className="field" style={{ flex: '1 1 260px' }}>
-            <span>Search</span>
-            <input type="search" value={view.search} placeholder="Name, ID, unit, message, device or bus" onChange={(e) => setView({ ...view, search: e.target.value })} />
-          </label>
-          <label className="field">
-            <span>Group by</span>
-            <select value={view.group} onChange={(e) => setView({ ...view, group: e.target.value as GroupKey })}>
-              {GROUPS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
-            </select>
-          </label>
-          <div className="chips" role="group" aria-label="Show">
-            {statuses.map((s) => (
-              <button key={s.value} type="button" className="chip" aria-pressed={view.status === s.value} onClick={() => setView({ ...view, status: s.value })}>
-                {s.label} {count(s.value)}
-              </button>
-            ))}
-          </div>
-        </div>
+        <CatalogueToolbar
+          search={view.search} placeholder="Name, ID, unit, message, device or bus" onSearch={(search) => setView({ ...view, search })}
+          groups={GROUPS} group={view.group} onGroup={(group) => setView({ ...view, group })}
+        >
+          <ChipGroup label="Show" options={statuses.map((x) => ({ value: x.value, label: `${x.label} ${count(x.value)}` }))} value={view.status} onChange={(status) => setView({ ...view, status })} />
+        </CatalogueToolbar>
         <div className="scroll-x">
           <table className="t" style={{ minWidth: 1040 }}>
             <thead>
               <tr>
-                {COLUMNS.map((c) => {
-                  const active = view.sort === c.key;
-                  return (
-                    <th key={c.key} scope="col" style={{ width: c.width }} aria-sort={active ? (view.descending ? 'descending' : 'ascending') : undefined}>
-                      <button type="button" className="sig-sort" aria-pressed={active} title={`Sort by ${c.label.toLowerCase()}`} onClick={() => sortBy(c.key)}>
-                        {c.label}
-                        <span aria-hidden="true">{active ? (view.descending ? '▼' : '▲') : ''}</span>
-                      </button>
-                    </th>
-                  );
-                })}
+                {COLUMNS.map((c) => <SortHeader key={c.key} label={c.label} width={c.width} active={view.sort === c.key} descending={view.descending} onSort={() => sortBy(c.key)} />)}
               </tr>
             </thead>
             <tbody>

@@ -1,16 +1,19 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
-import { DELAY_EQUATIONS, DelayTable, NotConfigured } from '../components/DelayTable';
+import { DELAY_EQUATIONS, NotConfigured } from '../components/DelayTable';
+import { ReceiverDelays } from '../components/delays/ReceiverDelays';
+import { StudioTabs } from '../components/StudioTabs';
 import { RichText } from '../components/RichText';
 import { PathChoices } from '../components/timing/PathChoices';
 import { Status } from '../components/timing/Status';
 import { TimingLab } from '../components/timing/TimingLab';
 import { TERMS } from '../lib/delayModel';
 import { receiverDelays } from '../lib/endToEndDelay';
-import { Go, type Target } from '../lib/router';
+import type { Target } from '../lib/router';
 import { frameSignals } from '../lib/frames';
-import { list, signalById } from '../lib/routing';
+import { useForgetOther } from '../lib/review';
+import { list, messageById, signalById } from '../lib/routing';
 import { addSamplingMethod, DEFAULT_METHOD, methodProblem, removeSamplingMethod, samplingMethods } from '../lib/sampling';
 import { busOnly, marginText, outcomeTone, timingPaths, untimed, type TimingPath } from '../lib/timing';
 import { refKey, refOf, selectPath } from '../lib/timingSelection';
@@ -54,6 +57,14 @@ function TimingScreen({ param, target }: ScreenProps) {
   const result = selection && 'result' in selection ? selection.result : undefined;
   const pick = (t: TimingPath) => setPicked(t.governing ? refOf(t.governing) : { realization: t.realization.id, frame: t.frame.id, signal: t.signal.id });
 
+  const forgetOther = useForgetOther();
+  const finding = target?.finding;
+  // A link that leads to no path still says which message it was about.
+  const linked = result ? undefined : project.realizations.find((r) => r.id === target?.realization);
+  const message = result?.path.message ?? (linked && messageById(project, linked.messageId));
+  // The field the link came from, for the way back, while its signal is still the one shown.
+  const field = !picked && target?.signal === result?.path.signal.id ? target?.field : undefined;
+
   const outcome = (t: TimingPath) => (full ? t : busOnly(t));
   const count = (test: (t: TimingPath) => boolean) => paths.filter(test).length;
   const over = count((t) => outcome(t).late);
@@ -70,6 +81,12 @@ function TimingScreen({ param, target }: ScreenProps) {
 
   return (
     <Page>
+      {message && (
+        <StudioTabs
+          active="timing" message={message} at={result ? { ...refOf(result), ...(field ? { field } : {}), finding } : { realization: linked!.id, finding }}
+          onLeave={(to) => { if (to === 'checks') forgetOther(finding); }}
+        />
+      )}
       <PageHead title="Timing and latency" lede={LEDE} />
       {selection && 'problem' in selection && <PathChoices problem={selection.problem} choices={selection.choices} onPick={setPicked} />}
       {result && <TimingLab key={refKey(refOf(result))} result={result} note={selection && 'result' in selection ? selection.note : undefined} finding={target?.finding} paths={paths} onPick={setPicked} />}
@@ -130,12 +147,7 @@ function TimingScreen({ param, target }: ScreenProps) {
         {unlimited.length > 0 && <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>Not listed, because they have no latency limit: {list(unlimited)}.</p>}
       </Panel>
 
-      <Panel title="End-to-end delay by receiver" note="Full path, nominal / slowest">
-        <DelayTable rows={delays} />
-        <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
-          Each LRU has one sampling method and rate, set on its <Go to="devices">Devices</Go> page. Where an LRU has several tasks, that setting stands for the one that uses the signal.
-        </p>
-      </Panel>
+      <ReceiverDelays delays={delays} />
       <Methods />
       <Panel title="How it is computed">
         <RichText source={DELAY_EQUATIONS} />

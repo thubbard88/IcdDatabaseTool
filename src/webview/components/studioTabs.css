@@ -1,0 +1,8 @@
+/* Three views of one message */
+.studio-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.studio-tabs nav { display: flex; flex-wrap: wrap; gap: 4px; }
+.studio-tabs nav > * { padding: 8px 10px; border-bottom: 2px solid transparent; margin-bottom: -1px; text-decoration: none; }
+.studio-tabs nav > a { color: var(--text-2); }
+.studio-tabs nav > a:hover { color: var(--text); }
+.studio-tabs nav > a[aria-current] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.studio-tabs nav > [aria-disabled] { color: var(--muted); cursor: not-allowed; }

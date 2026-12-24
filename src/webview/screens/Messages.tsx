@@ -3,12 +3,14 @@ import type { ScreenProps } from '../App';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
 import { deviceMessages } from '../lib/coverage';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
+import { useForgetOther } from '../lib/review';
 import { Go, navigate, type Target } from '../lib/router';
 import { busByName, carrierBuses, list, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
 import { marginText, outcomeTone } from '../lib/timing';
 import { FieldInspector } from '../components/frame/FieldInspector';
 import { FrameHeader, FrameView } from '../components/frame/FrameView';
 import { FrameAddress } from '../components/FrameAddress';
+import { StudioTabs } from '../components/StudioTabs';
 import { pendingItems } from '../lib/changes';
 import { frameSignals, rateNote, realizationTitle } from '../lib/frames';
 import { useProject } from '../model/store';
@@ -384,12 +386,17 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
     el?.scrollIntoView?.({ block: 'center' });
   });
 
+  const forgetOther = useForgetOther();
   const open = (which: 'auto' | 'add') => {
     setStatus('');
     setPanel(panel === which ? undefined : which);
   };
   return (
     <section className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <StudioTabs
+        active="messages" message={message} onLeave={(to) => { if (to === 'checks') forgetOther(finding); }}
+        at={{ ...here, ...(item && 'field' in item ? { field: item.key } : {}), signal, receiver, finding }}
+      />
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
         <h2>Physical layer · realizations</h2>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="group" aria-label="Realizations">
