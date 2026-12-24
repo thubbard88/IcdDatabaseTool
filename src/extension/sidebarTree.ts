@@ -1,11 +1,13 @@
 import { named } from '../storage/names';
 import { frameName, signalsOf } from '../webview/lib/frames';
 import { carriesLevels, screenOf } from '../webview/lib/protocols';
+import { directionOf, endpointsOf, gaps, wiringFaults, type Endpoint } from '../webview/lib/ports';
 import { carrierBuses, roleOf, signalById } from '../webview/lib/routing';
 import type { Target } from '../webview/lib/router';
+import { countText, keyOf, type Counts, type FindingIndex, type Kind, type Ref } from './explorerFindings';
 import type { Bus, Discrete, DiscreteLink, Device, Message, Project, Realization } from '../webview/model/types';
 
-/** What the side bar shows: the screens, then the project's messages, devices and buses. */
+/** What the side bar shows: the screens, what is pinned and recent, then the logical and the physical architecture and the places to review it. */
 export interface Node {
   /** Unique in the whole tree, and the same after a refresh: made from the IDs of the records on the way down to it. */
   id: string;
@@ -19,7 +21,19 @@ export interface Node {
   /** Only on an item that has something under it. Called when it is opened, not before. */
   children?: () => Node[];
   expanded?: boolean;
+  /** The record it stands for, by permanent ID. Set on every item that is a device, bus, message or signal. */
+  ref?: Ref;
+  /** On a heading that holds records of one kind: what Add makes. */
+  adds?: Kind;
+  /** Open errors and warnings about it, from the checks, when they have been run. */
+  counts?: Counts;
+  /** The finding to open first, for an item that has some. */
+  finding?: string;
+  pinned?: boolean;
 }
+
+/** What the tree is made from besides the project: what is pinned and recent here, and what the checks found. */
+export interface Extras { pinned?: Ref[]; recent?: Ref[]; findings?: FindingIndex }
 
 const SCREENS: [id: string, label: string, icon: string][] = [
   ['philosophy', 'Philosophy', 'book'],
@@ -40,22 +54,12 @@ const things = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? o
 
 type Draft = Omit<Node, 'id' | 'tooltip' | 'children'> & { key: string; tooltip?: string; kids?: () => Draft[] };
 
-/** Gives each item an ID from its parent's and its own key. Two siblings that share a key are told apart. */
-function items(parent: string, drafts: Draft[]): Node[] {
-  const seen = new Map<string, number>();
-  return drafts.map(({ key, tooltip, kids, ...node }) => {
-    const n = seen.get(key) ?? 0;
-    seen.set(key, n + 1);
-    const id = `${parent}/${key}${n ? `~${n}` : ''}`;
-    return { ...node, id, tooltip: tooltip ?? (node.description ? `${node.label} · ${node.description}` : node.label), ...(kids ? { children: () => items(id, kids()) } : {}) };
-  });
-}
 /** What is under an item, made when it is opened. Nothing under it leaves the item without an arrow. */
 const group = (drafts: Draft[]): (() => Draft[]) | undefined => (drafts.length ? () => drafts : undefined);
 
 const signalDraft = (p: Project, id: string): Draft => {
   const s = signalById(p, id);
-  return { key: `sig:${id}`, label: s?.name ?? id, description: s?.retiredBy ? `${id} · retired` : id, icon: 'symbol-variable', open: { screen: 'signals', param: id } };
+  return { key: `sig:${id}`, label: s?.name ?? id, description: s?.retiredBy ? `${id} · retired` : id, icon: 'symbol-variable', open: { screen: 'signals', param: id }, ref: { kind: 'signal', id } };
 };
 
 /** Messages each device has a role in. */
@@ -67,18 +71,51 @@ function rolesByDevice(p: Project): Map<string, string[]> {
   return out;
 }
 
+const SPOT = ['checks', 'routing', 'timing', 'topology', 'software', 'code', 'requirements', 'changes', 'baselines'];
+
+const DIRECTION = { Transmit: ['sends', 'arrow-up'], Receive: ['receives', 'arrow-down'], Bidirectional: ['sends and receives', 'arrow-swap'] } as const;
+
 /** Pure: builds the tree from a project, or from none when the stored data cannot be read. Items below the top are made when they are opened. */
-export function sidebarTree(stored: Project | undefined): Node[] {
+export function sidebarTree(stored: Project | undefined, extras: Extras = {}): Node[] {
   const p = stored && named(stored);
+  const found = extras.findings;
+  const pins = new Set((extras.pinned ?? []).map(keyOf));
+
+  /** Gives each item an ID from its parent's and its own key. Two siblings that share a key are told apart. */
+  function items(parent: string, drafts: Draft[]): Node[] {
+    const seen = new Map<string, number>();
+    return drafts.map(({ key, tooltip, kids, ...node }) => {
+      const n = seen.get(key) ?? 0;
+      seen.set(key, n + 1);
+      const id = `${parent}/${key}${n ? `~${n}` : ''}`;
+      const here = node.ref && found?.byRecord.get(keyOf(node.ref));
+      const counts = node.counts ?? (here ? { errors: here.errors, warnings: here.warnings } : undefined);
+      const say = counts && countText(counts);
+      const description = say ? [node.description, say].filter(Boolean).join(' · ') : node.description;
+      return {
+        ...node, id, description,
+        tooltip: (tooltip ?? (node.description ? `${node.label} · ${node.description}` : node.label)) + (say ? ` · ${say}` : ''),
+        ...(counts && say ? { counts, ...(here ? { finding: here.first } : {}) } : {}),
+        ...(node.ref && pins.has(keyOf(node.ref)) ? { pinned: true } : {}),
+        ...(kids ? { children: () => items(id, kids()) } : {}),
+      };
+    });
+  }
+
   const screens: Node = {
     id: 'screens', label: 'Screens', tooltip: 'Screens', expanded: true,
     children: () => items('screens', SCREENS.map(([screen, label, icon]) => ({ key: screen, label, icon, open: { screen } }))),
   };
   if (!p) return [screens, { id: 'unreadable', label: 'The data could not be read', tooltip: 'The data could not be read. Open the workbench to see why.', description: 'Open the workbench to see why', icon: 'warning', open: { screen: 'checks' } }];
 
-  const section = (key: string, label: string, n: number, drafts: () => Draft[], more: Partial<Node> = {}): Node => ({
-    id: key, label, description: count(n), tooltip: `${label} · ${n}`, ...(n ? { children: () => items(key, drafts()) } : {}), ...more,
-  });
+  const section = (key: string, label: string, n: number, drafts: () => Draft[], adds: Kind, more: Partial<Node> = {}): Node => {
+    const counts = found?.byKind.get(adds);
+    const say = counts && (counts.errors || counts.warnings) ? countText(counts) : undefined;
+    return {
+      id: key, label, adds, description: [count(n), say].filter(Boolean).join(' · '), tooltip: `${label} · ${n}${say ? ` · ${say}` : ''}`,
+      ...(n ? { children: () => items(key, drafts()) } : {}), ...(say ? { counts } : {}), ...more,
+    };
+  };
 
   // What is looked up more than once is worked out when first needed.
   let index: { onBus: Map<string, Realization[]>; links: Map<string, DiscreteLink[]>; roles: Map<string, string[]> } | undefined;
@@ -99,6 +136,11 @@ export function sidebarTree(stored: Project | undefined): Node[] {
     key: `dis:${d.id}`, label: d.name, description: `${link.from} → ${link.to}`, icon: 'symbol-boolean', open: { screen: 'discretes', param: d.id }, ...more,
   });
 
+  const messageDraft = (m: Message): Draft => ({
+    key: `msg:${m.id}`, label: m.name, description: m.id, icon: 'mail', open: { screen: 'messages', param: m.id }, ref: { kind: 'message', id: m.id },
+    kids: signalsOnly([...new Set(m.signalIds)]),
+  });
+
   /** Messages on a bus, each with the signals its realizations there carry. */
   const messagesOn = (name: string): Draft[] => {
     const rs = lookup().onBus.get(name) ?? [];
@@ -106,9 +148,8 @@ export function sidebarTree(stored: Project | undefined): Node[] {
       const m = messageOf(id);
       if (!m) return [];
       const only = mine.length === 1 && mine[0].frames.length === 1 ? frameName(bus(name), mine[0].frames[0]) : '';
-      const key = `msg:${id}`;
       return [{
-        key, label: m.name, description: only || m.id, icon: 'mail', open: { screen: 'messages', param: id, target: placeOn(mine) },
+        key: `msg:${id}`, label: m.name, description: only || m.id, icon: 'mail', open: { screen: 'messages', param: id, target: placeOn(mine) }, ref: { kind: 'message', id },
         kids: signalsOnly(signalIdsOn(mine)),
       } satisfies Draft];
     });
@@ -117,71 +158,121 @@ export function sidebarTree(stored: Project | undefined): Node[] {
   const busOpen = (b: Bus) => ({ screen: screenOf(b.protocol), param: b.name });
 
   const busDraft = (b: Bus): Draft => {
-    const key = `bus:${b.id}`;
     const levels = carriesLevels(b);
     const discretes = (lookup().links.get(b.name) ?? []).flatMap((l) => l.discretes.map((d) => [d, l] as const));
     const messages = levels ? [] : messagesOn(b.name);
     const empty = levels ? !discretes.length : !messages.length;
     return {
-      key, label: b.name, description: empty ? `${b.kind}${b.draft ? ' · draft' : ''} · empty` : b.kind + (b.draft ? ' · draft' : ''), icon: 'git-commit', open: busOpen(b),
+      key: `bus:${b.id}`, label: b.name, description: empty ? `${b.kind}${b.draft ? ' · draft' : ''} · empty` : b.kind + (b.draft ? ' · draft' : ''), icon: 'git-commit', open: busOpen(b), ref: { kind: 'bus', id: b.id },
       kids: levels ? group(discretes.map(([d, l]) => discreteDraft(d, l))) : group(messages),
     };
   };
 
+  const talk = (role: string) => (role === 'P' ? { description: 'sends', icon: 'arrow-up' } : { description: 'receives', icon: 'arrow-down' });
+  type Handled = { m: Message; role: string; on: string[] };
+
+  /** What one device sends and receives on one bus: its messages, then its discretes. */
+  const deviceOnBus = (d: Device, b: Bus, handled: Handled[], extra: Partial<Draft> = {}): Draft => {
+    const rs = (name: string, id: string) => (lookup().onBus.get(name) ?? []).filter((r) => r.messageId === id);
+    const made = handled.filter((x) => x.on.includes(b.name)).map(({ m, role }): Draft => ({
+      key: `msg:${m.id}`, label: m.name, tooltip: `${m.name} · ${m.id} · ${role === 'P' ? 'sends' : 'receives'} on ${b.name}`, ...talk(role),
+      open: { screen: 'messages', param: m.id, target: placeOn(rs(b.name, m.id)) }, ref: { kind: 'message', id: m.id }, kids: signalsOnly(signalIdsOn(rs(b.name, m.id))),
+    }));
+    const dis = (lookup().links.get(b.name) ?? []).filter((l) => l.from === d.id || l.to === d.id).flatMap((l) => l.discretes.map((x) => discreteDraft(x, l, talk(l.from === d.id ? 'P' : 'S'))));
+    return {
+      key: `bus:${b.id}`, label: b.name, icon: 'git-commit', open: busOpen(b), ref: { kind: 'bus', id: b.id },
+      description: made.length + dis.length ? b.kind : 'no traffic', kids: group([...made, ...dis]), ...extra,
+    };
+  };
+
+  /** A port: where it is wired, which way it works, and what is not defined about it. */
+  const portDraft = (d: Device, e: Endpoint, wiredTo: Bus | undefined, handled: Handled[]): Draft => {
+    const direction = directionOf(e);
+    const way = DIRECTION[direction ?? 'Bidirectional'];
+    const faults = e.bus ? wiringFaults(p, e, e.bus) : [];
+    const problems = [
+      ...(e.missing ? ['not in its LRU type'] : e.type ? (gaps(e).length ? ['capabilities not defined'] : []) : ['no hardware type']),
+      ...(e.bus && !wiredTo ? [`bus ${e.bus} not found`] : []),
+      ...(faults.length ? [faults.length === 1 ? '1 wiring problem' : `${faults.length} wiring problems`] : []),
+    ];
+    const parts = [direction ? way[0] : 'direction not set', e.bus ? `to ${e.bus}` : 'not wired', ...problems];
+    return {
+      key: `port:${e.portId ?? e.name}`, label: e.name, description: parts.join(' · '),
+      tooltip: [`${d.id} ${e.name}`, ...parts, ...faults].join(' · '),
+      icon: problems.length ? 'warning' : direction ? way[1] : 'plug',
+      open: { screen: 'devices', param: e.index !== undefined ? `${d.id} ${e.name}` : d.id },
+      ...(wiredTo ? { kids: () => [deviceOnBus(d, wiredTo, handled)] } : {}),
+    };
+  };
+
   const deviceChildren = (d: Device): Draft[] => {
-    const { onBus, links } = lookup();
     const mine = lookup().roles.get(d.id) ?? [];
-    const messages = mine.flatMap((id) => { const m = messageOf(id); return m ? [{ m, role: roleOf(p, id, d.id), on: carrierBuses(p, id, d.id) }] : []; });
-    const talk = (role: string) => (role === 'P' ? { description: 'sends', icon: 'arrow-up' } : { description: 'receives', icon: 'arrow-down' });
+    const handled = mine.flatMap((id) => { const m = messageOf(id); return m ? [{ m, role: roleOf(p, id, d.id), on: carrierBuses(p, id, d.id) }] : []; });
     const linked = p.discreteLinks.filter((l) => l.from === d.id || l.to === d.id);
-    const names = p.buses.filter((b) => d.ports.some((x) => x.bus === b.name) || messages.some((x) => x.on.includes(b.name)) || linked.some((l) => l.bus === b.name));
-    const drafts = names.map((b): Draft => {
-      const key = `bus:${b.id}`;
-      const ports = d.ports.filter((x) => x.bus === b.name).map((x) => x.name);
-      const made = messages.filter((x) => x.on.includes(b.name)).map(({ m, role }): Draft => {
-        const rs = (onBus.get(b.name) ?? []).filter((r) => r.messageId === m.id);
-        return { key: `msg:${m.id}`, label: m.name, tooltip: `${m.name} · ${m.id} · ${role === 'P' ? 'sends' : 'receives'} on ${b.name}`, ...talk(role), open: { screen: 'messages', param: m.id, target: placeOn(rs) }, kids: signalsOnly(signalIdsOn(rs)) };
-      });
-      const dis = (links.get(b.name) ?? []).filter((l) => l.from === d.id || l.to === d.id).flatMap((l) => l.discretes.map((x) => discreteDraft(x, l, talk(l.from === d.id ? 'P' : 'S'))));
-      return {
-        key, label: b.name, icon: 'git-commit', open: busOpen(b),
-        description: [ports.length ? `port ${ports.join(', ')}` : '', made.length + dis.length ? '' : 'no traffic'].filter(Boolean).join(' · ') || b.kind,
-        kids: group([...made, ...dis]),
-      };
-    });
-    const none = messages.filter((x) => !x.on.length).map(({ m, role }): Draft => ({
+    const ends = endpointsOf(p, d);
+    const wired = ends.filter((e) => e.bus);
+    const drafts = wired.map((e) => portDraft(d, e, bus(e.bus), handled));
+    // Buses that something travels on although no port of this device is wired to them.
+    for (const b of p.buses) {
+      if (!wired.some((e) => e.bus === b.name) && (handled.some((x) => x.on.includes(b.name)) || linked.some((l) => l.bus === b.name))) drafts.push(deviceOnBus(d, b, handled, { description: 'no port' }));
+    }
+    const none = handled.filter((x) => !x.on.length).map(({ m, role }): Draft => ({
       key: `msg:${m.id}`, label: m.name, tooltip: `${m.name} · ${m.id} · ${role === 'P' ? 'sends' : 'receives'}, on no bus`, ...talk(role),
-      open: { screen: 'messages', param: m.id }, kids: signalsOnly([...new Set(m.signalIds)]),
+      open: { screen: 'messages', param: m.id }, ref: { kind: 'message', id: m.id }, kids: signalsOnly([...new Set(m.signalIds)]),
     }));
     if (none.length) drafts.push({ key: 'nobus', label: 'No bus', description: things(none.length, 'message'), tooltip: 'No bus · the messages this device handles that are on no bus', icon: 'circle-slash', kids: group(none) });
+    const unused = ends.filter((e) => !e.bus).map((e) => portDraft(d, e, undefined, handled));
+    if (unused.length) drafts.push({ key: 'unconnected', label: 'Unconnected ports', description: things(unused.length, 'port'), tooltip: `Unconnected ports · ${things(unused.length, 'port')} of ${d.id} wired to no bus`, icon: 'debug-disconnect', kids: group(unused) });
     return drafts;
   };
 
   const deviceDraft = (d: Device): Draft => {
-    const idle = !d.ports.length && !(lookup().roles.get(d.id)?.length) && !p.discreteLinks.some((l) => l.from === d.id || l.to === d.id);
+    const idle = !d.ports.length && !d.typeId && !(lookup().roles.get(d.id)?.length) && !p.discreteLinks.some((l) => l.from === d.id || l.to === d.id);
     return {
-      key: `dev:${d.uid ?? d.id}`, label: d.id, description: d.title, tooltip: `${d.id} · ${d.title}`, icon: 'server', open: { screen: 'devices', param: d.id },
+      key: `dev:${d.uid ?? d.id}`, label: d.id, description: d.title, tooltip: `${d.id} · ${d.title}`, icon: 'server', open: { screen: 'devices', param: d.id }, ref: { kind: 'device', id: d.uid ?? d.id },
       ...(idle ? {} : { kids: () => deviceChildren(d) }),
     };
   };
 
+  /** What a pinned or recent record is, if it is still there. */
+  const draftOf = (r: Ref): Draft | undefined => {
+    switch (r.kind) {
+      case 'device': { const d = p.devices.find((x) => (x.uid ?? x.id) === r.id); return d && deviceDraft(d); }
+      case 'bus': { const b = p.buses.find((x) => x.id === r.id); return b && busDraft(b); }
+      case 'message': { const m = messageOf(r.id); return m && messageDraft(m); }
+      case 'signal': return signalById(p, r.id) ? signalDraft(p, r.id) : undefined;
+    }
+  };
+  const listed = (id: string, label: string, icon: string, refs: Ref[] | undefined): Node[] => {
+    const drafts = (refs ?? []).flatMap((r) => draftOf(r) ?? []);
+    return drafts.length ? [{ id, label, description: count(drafts.length), tooltip: `${label} · ${drafts.length}`, icon, expanded: true, children: () => items(id, drafts) }] : [];
+  };
+
+  const messages = section('messages', 'Messages', p.messages.length, () => {
+    const by = groupBy(p.messages, (m) => m.subsystemId);
+    return p.subsystems.map((s): Draft => {
+      const inside = by.get(s.id) ?? [];
+      return { key: `sub:${s.id}`, label: s.name, description: count(inside.length), icon: 'folder', expanded: !s.collapsed && inside.length > 0, kids: group(inside.map(messageDraft)) };
+    });
+  }, 'message', { expanded: true });
+  const signals = section('signals', 'Signals', p.signals.length, () => p.signals.map((s) => signalDraft(p, s.id)), 'signal');
+  const devices = section('devices', 'Devices', p.devices.length, () => p.devices.map(deviceDraft), 'device');
+  const buses = section('buses', 'Buses', p.buses.length, () => p.buses.map(busDraft), 'bus');
+  const total = found && (found.total.errors || found.total.warnings) ? found.total : undefined;
+
   return [
     screens,
-    section('messages', 'Messages', p.messages.length, () => {
-      const by = groupBy(p.messages, (m) => m.subsystemId);
-      return p.subsystems.map((s): Draft => {
-        const messages = by.get(s.id) ?? [];
-        return {
-          key: `sub:${s.id}`, label: s.name, description: count(messages.length), icon: 'folder', expanded: !s.collapsed && messages.length > 0,
-          kids: group(messages.map((m): Draft => ({
-            key: `msg:${m.id}`, label: m.name, description: m.id, icon: 'mail', open: { screen: 'messages', param: m.id },
-            kids: signalsOnly([...new Set(m.signalIds)]),
-          }))),
-        };
-      });
-    }, { expanded: true }),
-    section('devices', 'Devices', p.devices.length, () => p.devices.map(deviceDraft)),
-    section('buses', 'Buses', p.buses.length, () => p.buses.map(busDraft)),
-    section('signals', 'Signals', p.signals.length, () => p.signals.map((s) => signalDraft(p, s.id))),
+    ...listed('pinned', 'Pinned', 'pinned', extras.pinned),
+    ...listed('recent', 'Recent', 'history', extras.recent),
+    { id: 'logical', label: 'Logical architecture', tooltip: 'Logical architecture · messages and signals', icon: 'symbol-namespace', expanded: true, children: () => [messages, signals] },
+    { id: 'physical', label: 'Physical architecture', tooltip: 'Physical architecture · devices, their ports and the buses', icon: 'circuit-board', expanded: true, children: () => [devices, buses] },
+    {
+      id: 'analysis', label: 'Analysis and review', icon: 'checklist',
+      tooltip: `Analysis and review${total ? ` · ${countText(total)}` : ''}`, ...(total ? { description: countText(total), counts: total } : {}),
+      children: () => items('analysis', SPOT.map((screen): Draft => {
+        const [, label, icon] = SCREENS.find(([id]) => id === screen)!;
+        return { key: screen, label, icon, open: { screen }, ...(screen === 'checks' && total ? { counts: total } : {}) };
+      })),
+    },
   ];
 }

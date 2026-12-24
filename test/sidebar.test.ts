@@ -11,11 +11,14 @@ function walk(nodes: Node[], path: Node[] = []): { node: Node; path: Node[] }[] 
   return nodes.flatMap((node) => [{ node, path }, ...walk(node.children?.() ?? [], [...path, node])]);
 }
 const kids = (n: Node) => n.children?.() ?? [];
+/** The top level and the two architecture groups, not what is under their items. */
+const walkTop = (nodes: Node[]): Node[] => nodes.flatMap((n) => (n.id === 'logical' || n.id === 'physical' ? [n, ...kids(n)] : [n]));
 const named = (nodes: Node[], label: string) => nodes.find((n) => n.label === label)!;
 
 describe('side bar tree', () => {
   const tree = sidebarTree(sampleProject());
-  const section = (label: string) => tree.find((n) => n.label === label)!;
+  /** A heading, wherever it is: at the top or in the logical or physical architecture. */
+  const section = (label: string) => walkTop(tree).find((n) => n.label === label)!;
 
   it('lists every screen, in the same order as the nav', () => {
     expect(kids(section('Screens')).map((n) => n.open!.screen)).toEqual(NAV.map((s) => s.id));
@@ -66,20 +69,33 @@ describe('side bar tree', () => {
     const p = sampleProject();
     const example = { ...p.realizations.find((r) => r.bus === 'RS422-M1' || r.messageId === 'ICD-MSG-0170')!, id: 'EX-1', bus: 'RS422-M1', example: true };
     const tree = sidebarTree({ ...p, realizations: [...p.realizations, example] });
-    expect(named(kids(named(tree, 'Buses')), 'RS422-M1').children).toBeUndefined();
+    expect(named(kids(walkTop(tree).find((n) => n.label === 'Buses')!), 'RS422-M1').children).toBeUndefined();
   });
 
-  it('gives a device its buses, then the messages it sends and receives there, then their signals', () => {
+  it('gives a device its ports, then the bus each is wired to, the messages it sends and receives there, and their signals', () => {
     const devices = kids(section('Devices'));
     const fcc = named(devices, 'FCC-A');
-    expect(kids(fcc).map((n) => n.label)).toEqual(['CAN-A', 'DISC-J4', 'ANA-TRIM']);
-    const can = kids(named(kids(fcc), 'CAN-A'));
+    expect(kids(fcc).map((n) => n.label)).toEqual(['CAN1', 'DISC OUT', 'AOUT1']);
+    const port = named(kids(fcc), 'CAN1');
+    expect(port.description).toContain('to CAN-A');
+    expect(kids(port).map((n) => n.label)).toEqual(['CAN-A']);
+    const can = kids(kids(port)[0]);
     expect(can.find((n) => n.label === 'FCC_ModeCmd')).toMatchObject({ description: 'sends', icon: 'arrow-up' });
     expect(can.find((n) => n.label === 'AirData_Status')).toMatchObject({ description: 'receives', icon: 'arrow-down' });
     expect(kids(can[0]).length).toBeGreaterThan(0);
-    expect(kids(named(kids(fcc), 'DISC-J4')).map((n) => n.description)).toEqual(['sends', 'sends']);
-    // A bus a device is wired to and nothing travels on has no arrow.
-    expect(named(kids(named(devices, 'DCU')), 'ETH-AV1').children).toBeUndefined();
+    expect(kids(kids(named(kids(fcc), 'DISC OUT'))[0]).map((n) => n.description)).toEqual(['sends', 'sends']);
+    // A port wired to a bus nothing travels on says so, and the bus under it has no arrow.
+    const idle = named(kids(named(devices, 'DCU')), 'ETH1');
+    expect(kids(idle)[0].description).toBe('no traffic');
+    expect(kids(idle)[0].children).toBeUndefined();
+  });
+
+  it('says which way a port works and that a port has no hardware type, and keeps it findable', () => {
+    const port = named(kids(named(kids(section('Devices')), 'ADC-1')), 'A429 TX3');
+    expect(port.description).toBe('sends · to A429-TX3 · no hardware type');
+    expect(port.icon).toBe('warning');
+    expect(port.open).toEqual({ screen: 'devices', param: 'ADC-1 A429 TX3' });
+    expect(named(kids(named(kids(section('Devices')), 'ADC-1')), 'CAN1').description).toBe('direction not set · to CAN-A · no hardware type');
   });
 
   it('puts what a device handles on no bus under one "No bus" item', () => {
@@ -125,7 +141,7 @@ describe('side bar tree', () => {
     expect(big.signals.length).toBeGreaterThan(2000);
     const start = performance.now();
     const top = sidebarTree(big);
-    const first = kids(named(top, 'Devices'));
+    const first = kids(walkTop(top).find((n) => n.label === 'Devices')!);
     expect(first).toHaveLength(300);
     expect(performance.now() - start).toBeLessThan(1000);
     const again = performance.now();
@@ -139,7 +155,7 @@ describe('side bar tree', () => {
   it('says so when the data cannot be read, rather than showing an empty project', () => {
     const broken = sidebarTree(undefined);
     expect(broken.map((n) => n.label)).toEqual(['Screens', 'The data could not be read']);
-    expect(sidebarTree(emptyProject()).find((n) => n.label === 'Devices')!.description).toBe('0');
-    expect(sidebarTree(emptyProject()).find((n) => n.label === 'Devices')!.children).toBeUndefined();
+    expect(walkTop(sidebarTree(emptyProject())).find((n) => n.label === 'Devices')!.description).toBe('0');
+    expect(walkTop(sidebarTree(emptyProject())).find((n) => n.label === 'Devices')!.children).toBeUndefined();
   });
 });

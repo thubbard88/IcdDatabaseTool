@@ -47,6 +47,41 @@
         "command": "icdWorkbench.refresh",
         "title": "ICD Workbench: Refresh",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "icdWorkbench.pin",
+        "title": "Pin",
+        "category": "ICD Workbench"
+      },
+      {
+        "command": "icdWorkbench.unpin",
+        "title": "Unpin",
+        "category": "ICD Workbench"
+      },
+      {
+        "command": "icdWorkbench.clearRecent",
+        "title": "Clear Recent",
+        "category": "ICD Workbench"
+      },
+      {
+        "command": "icdWorkbench.showFindings",
+        "title": "Show Findings",
+        "category": "ICD Workbench"
+      },
+      {
+        "command": "icdWorkbench.addRecord",
+        "title": "Add",
+        "category": "ICD Workbench"
+      },
+      {
+        "command": "icdWorkbench.editRecord",
+        "title": "Edit",
+        "category": "ICD Workbench"
+      },
+      {
+        "command": "icdWorkbench.deleteRecord",
+        "title": "Delete",
+        "category": "ICD Workbench"
       }
     ],
     "configuration": {
@@ -177,6 +212,73 @@
           "command": "icdWorkbench.copyProject",
           "when": "view == icdWorkbench.explorer",
           "group": "1_project@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "icdWorkbench.pin",
+          "when": "false"
+        },
+        {
+          "command": "icdWorkbench.unpin",
+          "when": "false"
+        },
+        {
+          "command": "icdWorkbench.clearRecent",
+          "when": "false"
+        },
+        {
+          "command": "icdWorkbench.showFindings",
+          "when": "false"
+        },
+        {
+          "command": "icdWorkbench.addRecord",
+          "when": "false"
+        },
+        {
+          "command": "icdWorkbench.editRecord",
+          "when": "false"
+        },
+        {
+          "command": "icdWorkbench.deleteRecord",
+          "when": "false"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "icdWorkbench.pin",
+          "when": "view == icdWorkbench.explorer && viewItem =~ /\\bunpinned\\b/",
+          "group": "1_pin@1"
+        },
+        {
+          "command": "icdWorkbench.unpin",
+          "when": "view == icdWorkbench.explorer && viewItem =~ /\\bpinned\\b/",
+          "group": "1_pin@1"
+        },
+        {
+          "command": "icdWorkbench.showFindings",
+          "when": "view == icdWorkbench.explorer && viewItem =~ /\\bfindings\\b/",
+          "group": "2_review@1"
+        },
+        {
+          "command": "icdWorkbench.addRecord",
+          "when": "view == icdWorkbench.explorer && viewItem =~ /\\b(heading|record)\\b/",
+          "group": "3_change@1"
+        },
+        {
+          "command": "icdWorkbench.editRecord",
+          "when": "view == icdWorkbench.explorer && viewItem =~ /\\brecord kind-(message|signal)\\b/",
+          "group": "3_change@2"
+        },
+        {
+          "command": "icdWorkbench.deleteRecord",
+          "when": "view == icdWorkbench.explorer && viewItem =~ /\\brecord kind-(device|message|signal)\\b/",
+          "group": "3_change@3"
+        },
+        {
+          "command": "icdWorkbench.clearRecent",
+          "when": "view == icdWorkbench.explorer && viewItem =~ /\\brecent\\b/",
+          "group": "1_pin@2"
         }
       ]
     }

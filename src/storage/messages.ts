@@ -55,6 +55,8 @@ export type ToWebview =
   | { type: 'conflict'; session: number; version: number; revision: string; project?: Project }
   /** Show this screen, from the side bar. */
   | { type: 'navigate'; screen: string; param?: string; target?: Record<string, string> }
+  /** Open the form or the question the workbench has for this: Add, Edit or Delete of a device, bus, message or signal. */
+  | { type: 'action'; action: 'add' | 'edit' | 'delete'; kind: 'device' | 'bus' | 'message' | 'signal'; param?: string }
   /** How an `exportBytes` went. */
   | { type: 'exported'; id: number; outcome: 'saved' | 'cancelled' | 'failed'; message?: string }
   | { type: 'error'; message: string };

@@ -18,7 +18,10 @@ import { exportFile } from './exportFile';
 import { workbenchPage } from './page';
 import { Places } from './places';
 import { SessionHost } from './session';
-import { Sidebar } from './sidebar';
+import { EMPTY, memoryKey, readMemory } from './explorerMemory';
+import type { Node } from './sidebarTree';
+import { Sidebar, type Remember } from './sidebar';
+import { actionFor, actionMessage, type Action, type Asked } from './explorerActions';
 import { gitUserName, UserName } from './userName';
 
 const SETTING = 'dataFolder';
@@ -117,6 +120,8 @@ export function activate(context: vscode.ExtensionContext): void {
   /** The project as last loaded or saved, for the side bar. */
   let latest: Project | undefined;
   /** Screen to show once the panel has loaded. */
+  /** What to ask of the workbench once it has loaded: a form to open. */
+  let pendingAction: Asked | undefined;
   let pending: { screen: string; param?: string; target?: Record<string, string> } | undefined;
 
   const around = surroundings(context.secrets);
@@ -129,6 +134,10 @@ export function activate(context: vscode.ExtensionContext): void {
   const person = names();
   const sayName = () => send({ type: 'user', user: person.known });
 
+  const remember: Remember = {
+    read: () => { const at = currentLocation(); return at ? readMemory(context.workspaceState.get(memoryKey(at))) : EMPTY; },
+    write: (memory) => { const at = currentLocation(); if (at) void context.workspaceState.update(memoryKey(at), memory); },
+  };
   const sidebar = new Sidebar(async () => {
     if (latest) return latest;
     try {
@@ -139,7 +148,7 @@ export function activate(context: vscode.ExtensionContext): void {
       // Not an empty project: there is data that cannot be read. Not remembered, so the next refresh tries again.
       return undefined;
     }
-  });
+  }, remember);
 
   const tree = vscode.window.createTreeView('icdWorkbench.explorer', { treeDataProvider: sidebar });
   sidebar.view = tree;
@@ -181,6 +190,8 @@ export function activate(context: vscode.ExtensionContext): void {
           await host.start(currentLocation());
           if (pending) send({ type: 'navigate', ...pending });
           pending = undefined;
+          if (pendingAction) send(actionMessage(pendingAction));
+          pendingAction = undefined;
         } else if (message.type === 'name') {
           await (message.name === undefined ? person.change() : person.set(message.name));
           sayName();
@@ -257,8 +268,28 @@ export function activate(context: vscode.ExtensionContext): void {
     // What an item in the side bar runs: show its record, then select the item, open it and keep the focus in the tree.
     vscode.commands.registerCommand('icdWorkbench.openItem', async (id: string, screen: string, param?: string, target?: Record<string, string>) => {
       open(screen, param, target, true);
+      const ref = sidebar.refOf(id);
+      if (ref) sidebar.opened(ref);
       await sidebar.show(id);
+      if (ref) sidebar.refresh();
     }),
+    vscode.window.registerFileDecorationProvider(sidebar),
+    vscode.commands.registerCommand('icdWorkbench.pin', (node?: Node) => { const ref = node?.ref; if (ref) sidebar.pin(ref); }),
+    vscode.commands.registerCommand('icdWorkbench.unpin', (node?: Node) => { const ref = node?.ref; if (ref) sidebar.unpin(ref); }),
+    vscode.commands.registerCommand('icdWorkbench.clearRecent', () => sidebar.clearRecent()),
+    vscode.commands.registerCommand('icdWorkbench.showFindings', (node?: Node) => {
+      if (!node) return;
+      // A message has a list of its own on Checks; for the rest the first finding is opened, with the others beside it.
+      if (node.ref?.kind === 'message') open('checks', node.ref.id, undefined, true);
+      else if (node.finding) open('checks', undefined, { finding: node.finding }, true);
+      else open('checks', undefined, undefined, true);
+    }),
+    ...(['add', 'edit', 'delete'] as Action[]).map((action) => vscode.commands.registerCommand(`icdWorkbench.${action}Record`, (node?: Node) => {
+      const to = node && actionFor(action, node);
+      if (!to) return;
+      // The forms and the previews are the workbench's: it holds the unsaved edits. This only opens the one asked for.
+      if (panel) { panel.reveal(undefined, false); send(actionMessage(to)); } else { pendingAction = to; open(); }
+    })),
 
     vscode.commands.registerCommand('icdWorkbench.chooseDataFolder', async () => {
       try {
