@@ -1,26 +1,15 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Signal } from '../model/types';
 import { codeEntries } from './frames';
+import { A429_WORD_BYTES, isCanFd, payloadLimit } from './framing';
+
+export { A429_WORD_BYTES, isCanFd, payloadLimit };
 
 /** Whether frames, layouts and encodings can hold what they are said to. */
 
 const UNIT: Record<Layout['unit'], number> = { bit: 1, byte: 8 };
 export const layoutBits = (l: Layout) => l.total * UNIT[l.unit];
-const setting = (bus: Bus, label: string) => bus.settings.find(([k]) => k === label)?.[1] ?? '';
-export const isCanFd = (bus: Bus) => bus.protocol === 'CAN' && /\bFD\b/i.test(setting(bus, 'Variant'));
 
 const CAN_FD_SIZES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64];
-export const A429_WORD_BYTES = 4;
-
-/** Largest payload of one frame, or undefined when the protocol sets none. */
-export function payloadLimit(bus: Bus): { bytes: number; why: string } | undefined {
-  if (bus.protocol === 'CAN') return isCanFd(bus) ? { bytes: 64, why: 'CAN FD' } : { bytes: 8, why: 'Classic CAN' };
-  if (bus.protocol === 'ARINC 429') return { bytes: A429_WORD_BYTES, why: 'one ARINC 429 word' };
-  if (bus.protocol === 'Ethernet') {
-    const mtu = Number(/\d+/.exec(setting(bus, 'MTU').replace(/[ ,]/g, ''))?.[0] ?? 1500);
-    return { bytes: mtu - 28, why: `one UDP datagram at an MTU of ${mtu}` };
-  }
-  return undefined;
-}
 
 /** What is wrong with a frame's size and the bounds of its fields. */
 export function boundsProblems(bus: Bus, f: Frame): string[] {

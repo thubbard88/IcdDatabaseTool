@@ -4,6 +4,7 @@ import { busLoad, loadAssumption } from './busLoad';
 import { coverage, deviceMessages } from './coverage';
 import { assess, boundsProblems, isCanFd } from './encoding';
 import { addressProblem, codeEntries, frameAddress, frameName, frameSignals, parseAddress } from './frames';
+import { limitUnread } from './framing';
 import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
 import { portLabel } from './ports';
@@ -129,8 +130,10 @@ export function runChecks(p: Project): CheckReport {
   });
   rule('No fields overlap in any frame or word', frames.flatMap(({ r, f, item, at }) =>
     (f.layout ? overlaps(f.layout) : []).map(([a, b]) => finding('overlap', `${f.id}/${a.tag}/${b.tag}`, { item, level: 'Error', text: `${at}${a.name} and ${b.name} overlap.`, where: 'messages', devices: [], targets: [a, b].map((x) => ({ ...toFrame(r, f, x.tag, x.signalId), label: x.name })) }))));
-  rule('Every frame and field fits its payload', frames.flatMap(({ r, f, bus, item, at }) =>
-    (bus ? boundsProblems(bus, f) : []).map((text) => finding('payload', `${f.id}/${text}`, { item, level: 'Error', text: at + text, where: 'messages', devices: [], targets: [toFrame(r, f)] }))));
+  const misfits = frames.flatMap(({ r, f, bus, item, at }) =>
+    (bus ? boundsProblems(bus, f) : []).map((text) => finding('payload', `${f.id}/${text}`, { item, level: 'Error', text: at + text, where: 'messages', devices: [], targets: [toFrame(r, f)] })));
+  // With no limit to hold the frames of a bus to, nothing shows that they fit.
+  rule('Every frame and field fits its payload', misfits.length || !frames.some((x) => x.bus && limitUnread(x.bus).length) ? misfits : false);
 
   let judged = 0;
   const tooSmall: Finding[] = [];
@@ -173,7 +176,7 @@ export function runChecks(p: Project): CheckReport {
       return first < i ? [finding('address-reused', x.f.id, { item: x.item, level: 'Error', text: `${x.at}${frameAddress(b, x.f)} is already used by ${here[first].r.id} on this bus.`, where: 'messages', devices: [], targets: [x, here[first]].map((y) => toFrame(y.r, y.f)) })] : [];
     });
   }));
-  for (const b of p.buses.filter((x) => x.bitRate)) {
+  for (const b of p.buses.filter((x) => x.protocol !== 'Discrete')) {
     const none = addressed.filter((x) => x.r.bus === b.name && !frameAddress(b, x.f));
     if (none.length) unassessed.push({ item: b.name, text: `${plural(none.length, 'frame')} of ${list([...new Set(none.map((x) => messageById(p, x.r.messageId)?.name ?? x.r.id))])} ${none.length === 1 ? 'has' : 'have'} no frame ID, so its use and priority are not checked.`, where: 'messages' });
   }
@@ -263,22 +266,19 @@ export function runChecks(p: Project): CheckReport {
   if (timed && proven && !skipped.length) passing.push('Every signal with a latency limit is proven to arrive in time');
 
   // Buses
-  const loaded = p.buses.filter((b) => b.bitRate);
-  for (const b of loaded) {
-    const unsized = realizationsOn(p, b.name).filter((r) => b.protocol !== 'ARINC 429' && r.frames.some((f) => !f.payloadBytes));
-    if (unsized.length) unassessed.push({ item: b.name, text: `${list(unsized.map((r) => r.id))} ${unsized.length === 1 ? 'has' : 'have'} a frame with no payload size, so the load is understated.`, where: 'messages' });
-  }
+  const loaded = p.buses.filter((b) => b.protocol !== 'Discrete');
   // A bus that carries frames but cannot be judged is said to be so, and keeps the rule from passing.
   let unjudged = false;
-  for (const b of p.buses.filter((x) => x.protocol !== 'Discrete' && realizationsOn(p, x.name).some((r) => r.frames.length))) {
+  for (const b of loaded.filter((x) => realizationsOn(p, x.name).some((r) => r.frames.length))) {
     const load = busLoad(p, b);
-    const why = !b.bitRate ? `${b.name} has no bit rate, so its load is not judged.`
-      : load.over ? undefined
+    // Even when the part that is known is already over the limit.
+    if (load.understated) unassessed.push({ item: b.name, text: `${load.understated}, so the load is understated.`, where: 'messages' });
+    if (load.over) continue;
+    const why = load.unassessed ? `${load.unassessed}, so its load is not judged.`
       : b.loadLimitPct === undefined ? `${b.name} has no load limit, so its load of ${load.text} is not judged.`
       : isCanFd(b) ? `${b.name} is CAN FD, whose frames are not modelled, so its load of ${load.text} is only an estimate.` : undefined;
-    if (!why) continue;
-    unjudged = true;
-    unassessed.push({ item: b.name, text: why, where: 'buses', param: b.name });
+    if (why) unassessed.push({ item: b.name, text: why, where: 'buses', param: b.name });
+    if (why || load.understated) unjudged = true;
   }
   const over = loaded.flatMap((b): Finding[] => {
     const load = busLoad(p, b);
@@ -328,8 +328,9 @@ export function assumptions(p: Project): string[] {
     const key = `${b.protocol}: ${text}`;
     groups.set(key, { protocol: b.protocol, text, buses: [...(groups.get(key)?.buses ?? []), b.name] });
   }
-  // CAN buses can differ, so each line names the ones it is about.
-  return [...groups.values()].map((g) => `${g.protocol}${g.protocol === 'CAN' ? ` on ${list(g.buses)}` : ''}: ${g.text}`);
+  // Buses of one protocol can differ, so each line then names the ones it is about.
+  const all = [...groups.values()];
+  return all.map((g) => `${g.protocol}${g.protocol === 'CAN' || all.filter((x) => x.protocol === g.protocol).length > 1 ? ` on ${list(g.buses)}` : ''}: ${g.text}`);
 }
 
 type Findings = Pick<CheckReport, 'findings'>;
