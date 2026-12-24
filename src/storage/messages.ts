@@ -70,7 +70,7 @@ export type ToWebview =
   /** Show this screen, from the side bar. */
   | { type: 'navigate'; screen: string; param?: string; target?: Record<string, string> }
   /** Open the form or the question the workbench has for this: Add, Edit or Delete of a device, bus, message or signal. */
-  | { type: 'action'; action: 'add' | 'edit' | 'delete'; kind: 'device' | 'bus' | 'message' | 'signal'; param?: string }
+  | { type: 'action'; action: 'add' | 'quick' | 'edit' | 'delete'; kind: 'device' | 'bus' | 'message' | 'signal'; param?: string }
   /** How an `exportBytes` went. */
   | { type: 'exported'; id: number; outcome: 'saved' | 'cancelled' | 'failed'; message?: string }
   /** The folder that was chosen, as text to show. Without one it was dismissed. */

@@ -4,6 +4,7 @@ import { endKind } from '../../lib/analog';
 import { linkable, linkProblem, type NewLink } from '../../lib/analogEdit';
 import { messageById, publishersOf, subscribersOf } from '../../lib/routing';
 import { Panel } from '../ui';
+import { useChanged, useUnapplied } from '../Unapplied';
 
 const KINDS = ['converter', 'direct'] as const;
 
@@ -11,6 +12,7 @@ const KINDS = ['converter', 'direct'] as const;
 export function AddAnalogLink({ project: p, onCreate, onCancel }: { project: Project; onCreate: (x: NewLink) => void; onCancel: () => void }) {
   const [x, setX] = useState<NewLink>({ name: 'ANA-', messageId: '', quantity: 'voltage', wiring: 'differential', source: 'converter', receivers: [] });
   const [tried, setTried] = useState(false);
+  useUnapplied('analog', 'Add an analog link', useChanged(x));
   const m = messageById(p, x.messageId);
   const pubs = m ? publishersOf(p, m) : [];
   const problem = linkProblem(p, x);

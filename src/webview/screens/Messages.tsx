@@ -44,6 +44,8 @@ import type { InstanceView } from '../lib/instances/view';
 import { calledWithSource } from '../lib/sharedRecords';
 import type { Message, Project, Realization, Signal } from '../model/types';
 import './messages/messages.css';
+import { useChanged, useUnapplied } from '../components/Unapplied';
+import { leaving } from '../lib/openEdits';
 
 const addressOf = (t?: Target) => href('messages', undefined, t);
 const hz = (n: number) => `${n} Hz`;
@@ -297,6 +299,7 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
   const { encodings, ports, problem } = useMemo(() => waysToSend(view.design, message.id, buses.find((b) => b.name === bus)?.id ?? ''), [view.design, message.id, buses, bus]);
   const [way, setWay] = useState<string>();
   const [port, setPort] = useState('');
+  useUnapplied('realization', 'Add realization', useChanged([bus, rate, way, port]));
   const [failed, setFailed] = useState<string[]>([]);
   const encodingId = way === NEW_WAY ? undefined : (encodings.find((e) => e.id === way) ?? encodings[0])?.id;
   const through = (ports.find((x) => x.id === port) ?? ports[0])?.id;
@@ -730,8 +733,10 @@ function MessageScreen({ param, target, search = '', onSearch }: ScreenProps) {
   const message = wanted !== undefined && !only ? undefined : named || asked ? project.messages.find((m) => m.id === named) : project.messages[0];
   const definition = page ?? sharedDefinition(view.design, message?.id);
   const open = (id: string) => {
-    setPicked({ from: param, id });
-    navigate('messages', id);
+    leaving(() => {
+      setPicked({ from: param, id });
+      navigate('messages', id);
+    });
   };
   // Opened from the page of its definition, an LRU is further down than the screen reaches.
   const main = useRef<HTMLElement>(null);

@@ -310,7 +310,7 @@ describe('store inside the extension', () => {
     const { Shell } = await import('../src/webview/App');
     render(<ProjectProvider><Shell /></ProjectProvider>);
     fromHost({ type: 'project', project: sampleProject(), folder: '/data/icd' });
-    fromHost({ type: 'action', action: 'add', kind: 'device' });
+    fromHost({ type: 'action', action: 'quick', kind: 'device' });
     await settle();
     expect(screen.getByRole('button', { name: 'Create device' })).toBeTruthy();
     fromHost({ type: 'action', action: 'delete', kind: 'device', param: 'ADC-1' });

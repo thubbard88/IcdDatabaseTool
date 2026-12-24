@@ -31,7 +31,7 @@ import { typeFromDevice } from '../lib/interfaces';
 import type { InstanceView } from '../lib/instances/view';
 import { rateOn } from '../lib/rateOn';
 import { rename } from '../lib/rename';
-import { Go, navigate, select, type Target } from '../lib/router';
+import { INTERFACE_EDIT, Go, navigate, select, type Target } from '../lib/router';
 import { busScreen, deviceById, list, plural, publishersOf, receiversOn } from '../lib/routing';
 import { delayFaults, faultSentence, samplingFaults } from '../lib/inputFaults';
 import { DEFAULT_METHOD, methodChoice, samplingMethods, setDeviceSampling } from '../lib/sampling';
@@ -40,6 +40,8 @@ import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Device } from '../model/types';
+import { leaving } from '../lib/openEdits';
+import { NEW_INTERFACE } from '../components/instances/InterfaceEditor';
 
 /** What was just done to a device, said until it is undone or another page is opened. */
 interface Done { id: string; made: boolean; was?: string }
@@ -89,17 +91,17 @@ export function Devices({ param, target }: ScreenProps) {
         <AddButtons
           what="LRU" full="Its hardware, ports, wiring and sampling, step by step" quick="Only its name, title and LRU type, without wiring"
           open={adding} onQuick={() => { setLast(undefined); setAdding(!adding); }}
-          onFull={() => { setAdding(false); beginLru(project, { opening, folder: source.folder }, { screen: 'devices' }); }}
+          onFull={() => leaving(() => { setAdding(false); beginLru(project, { opening, folder: source.folder }, { screen: 'devices' }); })}
         />
       </PageHead>
       <div className="row" role="group" aria-labelledby="one-kind">
         <span id="one-kind" className="secondary">LRUs of one kind</span>
-        <button type="button" className="btn fold" aria-expanded={interfacesOpen} title="What LRUs of one kind send and need, defined once" onClick={() => { setShowInterfaces(!interfacesOpen); if (target?.interface) navigate('devices'); }}>Interfaces</button>
-        <button type="button" className="btn fold" aria-expanded={typesOpen} title="Hardware, defined once and installed as often as needed" onClick={() => { setShowTypes(!typesOpen); if (target?.type || target?.show === 'types') navigate('devices'); }}>LRU types</button>
+        <button type="button" className="btn fold" aria-expanded={interfacesOpen} title="What LRUs of one kind send and need, defined once" onClick={() => leaving(() => { setShowInterfaces(!interfacesOpen); if (target?.interface) select(undefined); }, NEW_INTERFACE, INTERFACE_EDIT)}>Interfaces</button>
+        <button type="button" className="btn fold" aria-expanded={typesOpen} title="Hardware, defined once and installed as often as needed" onClick={() => leaving(() => { setShowTypes(!typesOpen); if (target?.type || target?.show === 'types') navigate('devices'); }, 'type')}>LRU types</button>
         <button type="button" className="btn" title="Make LRUs that were entered one by one installations of one interface" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices' })}>Combine LRUs</button>
       </div>
       {said}
-      {adding && <NewDevice onCancel={() => setAdding(false)} onCreated={(id) => { setLast({ id, made: true }); navigate('devices', id); }} />}
+      {adding && <NewDevice onCancel={() => setAdding(false)} onCreated={(id) => { setAdding(false); setLast({ id, made: true }); navigate('devices', id); }} />}
       {interfacesOpen && <Interfaces view={instances} selected={target?.interface} revision={target?.revision} onSelect={(id, revision) => { setShowInterfaces(true); select(id === undefined ? undefined : { interface: id, revision }); }} />}
       <DeviceCatalogue key={target?.type} view={view} onView={setView} showTypes={typesOpen} typeId={target?.type} arrived={target?.show === 'types' ? target : undefined} selected={target?.device} />
     </Page>

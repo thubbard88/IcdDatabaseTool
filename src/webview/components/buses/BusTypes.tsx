@@ -7,6 +7,7 @@ import { builtInProtocols, busProtocols } from '../../lib/protocols';
 import { list } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';
+import { useChanged, useUnapplied } from '../Unapplied';
 
 /** A type being made or changed. Kept on screen only, until it is saved. */
 export interface TypeForm {
@@ -70,6 +71,7 @@ export function BusTypes({ form, onForm, onSaved }: { form: TypeForm | undefined
 function Editor({ form, onClose, onSaved }: { form: TypeForm; onClose: () => void; onSaved: (name: string, isNew: boolean) => void }) {
   const { project, update } = useProject();
   const [d, setD] = useState(form.draft);
+  useUnapplied('busType', form.was ? `Edit ${form.was}` : 'New bus type', useChanged(d));
   const [tried, setTried] = useState(false);
   // The form opens below what was pressed, so take the focus, and with it the view, there.
   const at = useRef<HTMLFormElement>(null);

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { buttonsFor } from '../src/webview/lib/askedActions';
+import { ask } from '../src/webview/lib/askedActions';
 import type { ScreenId } from '../src/webview/lib/checks';
 import { currentRoute, navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
@@ -34,9 +34,14 @@ describe.each<[ScreenId, string, string]>([['signals', 'Add signal', 'Add a sign
   });
 });
 
-it.each([['signal', 'signals'], ['message', 'messages'], ['device', 'devices'], ['bus', 'buses']] as const)('Add %s in the side bar finds its button', (kind, at) => {
-  open(at);
-  for (const name of buttonsFor({ action: 'add', kind })) expect(main().getByRole('button', { name })).toBeTruthy();
+it.each([['signal', 'signals'], ['message', 'messages'], ['device', 'devices'], ['bus', 'buses']] as const)('Add %s in the side bar opens the guided steps, and Quick add the short form', async (kind, at) => {
+  open('philosophy');
+  const asked = async (action: 'add' | 'quick') => { act(() => ask({ action, kind }, sampleProject(), () => undefined)); await act(async () => { await new Promise((r) => setTimeout(r, 120)); }); };
+  await asked('quick');
+  expect(currentRoute()).toMatchObject({ screen: at, param: undefined });
+  expect(main().getByRole('button', { name: QUICK }).getAttribute('aria-expanded')).toBe('true');
+  await asked('add');
+  expect(currentRoute().param).toMatch(/^add\b/);
 });
 
 it('keeps the lists of interfaces and LRU types apart from the add buttons, and shows whether they are open', () => {

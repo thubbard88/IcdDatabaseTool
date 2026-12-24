@@ -1,6 +1,6 @@
 import { calledInIds, tag } from '../../storage/requirementCodes';
 import { AddButtons } from '../components/AddButtons';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { AddBus as AddBusGuided } from '../components/addBus/AddBus';
 import { BusTypes, newType, type TypeForm } from '../components/buses/BusTypes';
@@ -10,6 +10,7 @@ import { ImportDbc } from '../components/dbc/ImportDbc';
 import { Hint } from '../components/Hint';
 import { Rename } from '../components/Rename';
 import { Page, PageHead, Panel } from '../components/ui';
+import { focusHere } from '../components/useArrival';
 import { quickTitle } from '../lib/addWords';
 import { FILES } from '../lib/files';
 import { ADD_BUS, beginBus } from '../lib/addBusSession';
@@ -28,11 +29,13 @@ import { HINTS, settingHint } from '../lib/hints';
 import { membersOf } from '../lib/instances/families';
 import { busProtocols, carriesChannels, carriesFrames, isKnownProtocol, singleTransmitter } from '../lib/protocols';
 import { rename } from '../lib/rename';
-import { Go } from '../lib/router';
+import { cameBack, Go, type Target } from '../lib/router';
 import { busScreen, devicesOn, plural, trafficOn } from '../lib/routing';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Bus, Device, Project } from '../model/types';
+import { useChanged, useUnapplied } from '../components/Unapplied';
+import { leaving } from '../lib/openEdits';
 
 const LEDE =
   'Define each bus, its electrical and protocol settings, and which device ports attach to it. Loading is computed from the messages assigned in Routing.';
@@ -61,7 +64,7 @@ export function Buses(props: ScreenProps) {
   return props.param === ADD_BUS ? <AddBusGuided target={props.target} /> : <BusCatalogue {...props} />;
 }
 
-function BusCatalogue({ param }: ScreenProps) {
+function BusCatalogue({ param, target }: ScreenProps) {
   const { project, update, opening, source } = useProject();
   const buses = loadableBuses(project);
   const [adding, setAdding] = useState(false);
@@ -129,7 +132,7 @@ function BusCatalogue({ param }: ScreenProps) {
                 key={b.name}
                 type="button"
                 aria-pressed={on}
-                onClick={() => setPicked(b.name)}
+                onClick={() => { if (!on) leaving(() => setPicked(b.name), 'attach', 'rename'); }}
                 style={{
                   textAlign: 'left',
                   background: on ? 'var(--selected)' : 'var(--panel)',
@@ -157,7 +160,7 @@ function BusCatalogue({ param }: ScreenProps) {
         </div>
 
         <div style={{ flex: '999 1 600px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {bus ? <BusDetail key={buses.filter((b) => b.id === bus.id).length > 1 ? bus.name : bus.id} project={project} bus={bus} onType={(form) => setTypes({ form })} onDeleted={() => setPicked(undefined)} onRenamed={() => setPicked(bus.id)} /> : analog ? <Panel><p>{analog.name} is an analog link. It has no bit rate and no load. <Go to="analog" param={analog.name}>Open it on Analog I/O</Go></p></Panel> : other ? <Panel><p>{other.name} is a link with a screen of its own. <Go to={busScreen(project, other.name)} param={other.name}>Open {other.name}</Go></p></Panel>
+          {bus ? <BusDetail key={buses.filter((b) => b.id === bus.id).length > 1 ? bus.name : bus.id} project={project} bus={bus} target={target} onType={(form) => setTypes({ form })} onDeleted={() => setPicked(undefined)} onRenamed={() => setPicked(bus.id)} /> : analog ? <Panel><p>{analog.name} is an analog link. It has no bit rate and no load. <Go to="analog" param={analog.name}>Open it on Analog I/O</Go></p></Panel> : other ? <Panel><p>{other.name} is a link with a screen of its own. <Go to={busScreen(project, other.name)} param={other.name}>Open {other.name}</Go></p></Panel>
             : name !== undefined ? <p className="callout warn" role="status">{name} is not a bus in this project.{buses.length > 0 && ' Choose one in the list.'}</p> : <Panel><p className="secondary">No buses are defined.</p></Panel>}
         </div>
       </div>
@@ -169,6 +172,7 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
   const [protocol, setProtocol] = useState(first !== undefined && busProtocols().includes(first) ? first : busProtocols()[0]);
   const [name, setName] = useState(() => suggestBusName(project, protocol));
   const [touched, setTouched] = useState(false);
+  useUnapplied('bus', quickTitle('a bus or link'), useChanged([protocol, name]));
   const problem = busNameProblem(project, name);
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -211,7 +215,7 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
  * The scale under the load bar. The limit is centred under its mark, but kept half its own width (about 2.7em) from
  * either end so that it never sticks out. Near an end it takes the place of the number there.
  */
-function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Project; bus: Bus; onType: (form: TypeForm) => void; onDeleted: () => void; onRenamed: () => void }) {
+function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { project: Project; bus: Bus; target?: Target; onType: (form: TypeForm) => void; onDeleted: () => void; onRenamed: () => void }) {
   const [renaming, setRenaming] = useState(false);
   const [exporting, setExporting] = useState(false);
   const renameButton = useRef<HTMLButtonElement>(null);
@@ -227,6 +231,20 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
   const [port, setPort] = useState('');
   const [role, setRole] = useState<'Transmitter' | 'Receiver'>('Receiver');
   const [tried, setTried] = useState(false);
+  const attachTo = useRef<HTMLInputElement>(null);
+  // A link that asks for a device to be attached fills the form in. The user presses Attach.
+  useEffect(() => {
+    if (!target?.device || !target.port || cameBack() || !free.some((d) => d.id === target.device)) return;
+    setDevice(target.device);
+    setPort(target.port);
+    setAttaching(true);
+  }, [target]);
+  useEffect(() => {
+    if (!attaching || !target?.port) return;
+    attachTo.current?.scrollIntoView?.({ block: 'center' });
+    return focusHere(attachTo.current);
+  }, [attaching, target]);
+  useUnapplied('attach', `Attach device to ${bus.name}`, useChanged(attaching ? [device, port, role] : undefined));
   const chosen = free.some((d) => d.id === device) ? device : free[0]?.id ?? '';
   const single = singleTransmitter(bus.protocol);
   const portIssue = portProblem(project, chosen, port, bus.name, single ? role : undefined);
@@ -359,7 +377,7 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
               </label>
               <label className="field" style={{ flex: '0 1 180px' }}>
                 <span>Port on the device</span>
-                <input value={port} placeholder="e.g. CAN2" onChange={(e) => setPort(e.target.value)} aria-invalid={tried && !!portIssue} autoFocus />
+                <input ref={attachTo} value={port} placeholder="e.g. CAN2" onChange={(e) => setPort(e.target.value)} aria-invalid={tried && !!portIssue} autoFocus />
               </label>
               {single && (
                 <label className="field">

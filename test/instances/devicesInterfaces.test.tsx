@@ -12,6 +12,7 @@ import { changesOf, changesTogether, upgradeWith } from '../../src/webview/lib/i
 import type { InstanceView } from '../../src/webview/lib/instances/view';
 import { checksOf } from '../../src/webview/lib/shared';
 import { outcomeOf } from '../../src/webview/lib/guided/review';
+import { AskLeave } from '../../src/webview/components/Unapplied';
 import { ProjectProvider } from '../../src/webview/model/store';
 import { done, threeAdcs, view as present, withConfiguration, type Scenario } from './fixtures';
 import { useLocalView } from './localView';
@@ -36,7 +37,7 @@ function List({ d }: { d: InstanceDesign }) {
   return <Interfaces view={v} selected={selected} revision={revision} onSelect={(...x) => onSelect(x)} />;
 }
 const openLru = (d: InstanceDesign, device: string) => { runs = 0; return render(<ProjectProvider initial={present(d)}><OneLru d={d} device={device} /></ProjectProvider>); };
-const openList = (d: InstanceDesign) => { runs = 0; return render(<ProjectProvider initial={present(d)}><List d={d} /></ProjectProvider>); };
+const openList = (d: InstanceDesign) => { runs = 0; return render(<ProjectProvider initial={present(d)}><List d={d} /><AskLeave /></ProjectProvider>); };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const set = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const tick = (label: string | RegExp, within_: HTMLElement = document.body) => fireEvent.click(within(within_).getByRole('checkbox', { name: label }));
@@ -243,7 +244,7 @@ describe('an upgrade', () => {
     fireEvent.change(name()!, { target: { value: 'Another name' } });
     for (const leave of [/^FCC-700/, 'ADC-500 air data', '1.2', 'Move LRUs to it: 1.3']) {
       press(leave);
-      expect(screen.getByRole('alertdialog', { name: 'Discard the edits of the interface' })).toBeTruthy();
+      expect(screen.getByRole('alertdialog', { name: 'Discard the edits?' })).toBeTruthy();
       press('Keep editing');
       expect(name()!.value).toBe('Another name');
     }

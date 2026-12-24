@@ -61,7 +61,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
             <div className="as-form">
               {fixed ? <div className="field"><span>{publishers.length > 1 ? 'Publishers' : 'Publisher'}</span><div className="readonly">{list(publishers)}</div></div> : (
                 <Pick field="publisher" label="Publisher" value={f.publisher} problems={problems} onChange={(id) => set({ publisher: id, receivers: f.receivers.filter((x) => x !== id) })}>
-                  <option value="">Choose an LRU</option>
+                  <option value="">{lrus.length ? 'Choose an LRU' : 'None yet, name one below'}</option>
                   {lrus.map((id) => <option key={id} value={id}>{id}{missing.includes(id) ? ', not in the project yet' : absent.includes(id) ? ', defined in this draft' : ''}</option>)}
                 </Pick>
               )}
@@ -76,6 +76,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
                   </label>
                 ))}
               </div>
+              {!lrus.some((id) => !publishers.includes(id)) && <p className="muted">None to choose yet. Name one below.</p>}
               {problemOf(problems, 'receivers').map((x) => <p key={x} className="as-error">{x}</p>)}
             </fieldset>
             {missing.length > 0 && (
@@ -84,7 +85,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
                 <div className="row" style={{ marginTop: 6 }}>{missing.map((id) => <StepByStep key={id} name={id} />)}</div>
               </div>
             )}
-            <Provisional onAdd={(id, role) => set(role === 'P' ? { publisher: id } : { receivers: [...f.receivers, id] })} problem={(id) => provisionalProblem(base, draft, id)} canPublish={!fixed} />
+            <Provisional none={!lrus.length} onAdd={(id, role) => set(role === 'P' ? { publisher: id } : { receivers: [...f.receivers, id] })} problem={(id) => provisionalProblem(base, draft, id)} canPublish={!fixed} />
           </Panel>
         )}
 
@@ -126,9 +127,11 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
 }
 
 /** Names an LRU the project does not have. It has to be installed before the draft can be applied. */
-export function Provisional({ onAdd, problem, canPublish, later = 'in step 3' }: { later?: string; onAdd: (id: string, role: 'P' | 'S') => void; problem: (id: string) => string | undefined; canPublish: boolean }) {
+export function Provisional({ onAdd, problem, canPublish, later = 'in step 3', none = false }: { later?: string; /** There is no LRU to choose. */ none?: boolean; onAdd: (id: string, role: 'P' | 'S') => void; problem: (id: string) => string | undefined; canPublish: boolean }) {
   const [name, setName] = useState('');
   const [tried, setTried] = useState(false);
+  // Stays open after the first one: a message needs a publisher and a receiver.
+  const [open] = useState(none);
   const why = tried ? problem(name) : undefined;
   const add = (role: 'P' | 'S') => {
     if (problem(name)) return setTried(true);
@@ -137,8 +140,8 @@ export function Provisional({ onAdd, problem, canPublish, later = 'in step 3' }:
     setTried(false);
   };
   return (
-    <details className="as-gap">
-      <summary>An LRU is missing from the list</summary>
+    <details className="as-gap" open={open}>
+      <summary>{open ? 'Name an LRU' : 'An LRU is missing from the list'}</summary>
       <div className="row as-gap" style={{ alignItems: 'flex-end' }}>
         <label className="field"><span>Short name of the LRU</span><input value={name} aria-invalid={!!why || undefined} onChange={(e) => setName(e.target.value)} /></label>
         <button type="button" className="btn" onClick={() => add('S')}>Add as receiver</button>

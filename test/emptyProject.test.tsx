@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { SCREENS } from '../src/webview/lib/router';
+import { navigate, SCREENS } from '../src/webview/lib/router';
 import { addBus } from '../src/webview/lib/busEdit';
+import { currentDraft, editDraft, endDraft, signalGuide } from '../src/webview/lib/addSignalSession';
+import { ADD_BUS } from '../src/webview/lib/addBusSession';
 import { coverage } from '../src/webview/lib/coverage';
 import { emptyProject } from '../src/webview/model/empty';
 import { exampleProject, sampleProject } from '../src/webview/model/sample';
@@ -80,6 +82,53 @@ describe('an empty project', () => {
     // With a device there, only the messages are missing.
     act(() => store.update((p) => ({ ...p, devices: sampleProject().devices })));
     expect(start()!.textContent).toMatch(/Create messages on Messages\.$/);
+  });
+
+  it('begins with a signal from the first page, and keeps out of the way of the steps and of the draft', () => {
+    open('#/philosophy', emptyProject());
+    const [first] = within(start()!).getAllByRole('button');
+    expect(first.textContent).toBe('Start with a signal');
+    fireEvent.click(first);
+    expect(window.location.hash).toBe('#/signals/add-signal');
+    expect(screen.getByRole('heading', { level: 1, name: 'Define the signal' })).toBeTruthy();
+    expect(start()).toBeNull();
+    // Another screen, while the draft is kept: the bar leads back to it.
+    act(() => editDraft((d) => ({ ...d, signal: { ...d.signal, name: 'Airspeed' } })));
+    act(() => navigate('buses'));
+    expect(start()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to the draft' })).toBeTruthy();
+    act(endDraft);
+    expect(start()).not.toBeNull();
+    expect(currentDraft()).toBeUndefined();
+  });
+
+  it('is not above any other guided steps either, also when only one kind of record is missing', () => {
+    open(`#/buses/${ADD_BUS}`, { ...emptyProject(), devices: sampleProject().devices });
+    expect(start()).toBeNull();
+  });
+
+  it('can be folded away, and stays so on every screen', () => {
+    open('#/devices', emptyProject());
+    fireEvent.click(screen.getByRole('button', { name: 'Hide the ways to start' }));
+    act(() => navigate('buses'));
+    expect(screen.queryByRole('button', LOAD)).toBeNull();
+    expect(start()!.textContent).toContain('No buses yet');
+    fireEvent.click(screen.getByRole('button', { name: 'Ways to start' }));
+    expect(screen.getByRole('button', LOAD)).toBeTruthy();
+  });
+
+  it('has the name of an LRU open where there is none to choose, and leaves it open for the next', () => {
+    open('#/signals/add-signal', emptyProject());
+    act(() => signalGuide.go(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Create a message' }));
+    const name = screen.getByLabelText('Short name of the LRU');
+    const box = name.closest('details')!;
+    expect(box.open).toBe(true);
+    fireEvent.change(name, { target: { value: 'ADC-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add as publisher' }));
+    expect((screen.getByLabelText('Publisher') as HTMLSelectElement).value).toBe('ADC-1');
+    expect(box.open).toBe(true);
+    act(endDraft);
   });
 
   it('withdraws the example with the first record, and keeps saying what is missing', () => {

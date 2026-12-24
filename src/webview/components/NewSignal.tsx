@@ -6,6 +6,8 @@ import { perSecond } from '../lib/sampling';
 import type { Project, Signal } from '../model/types';
 import { Panel } from './ui';
 import './newSignal.css';
+import { useChanged, useUnapplied } from './Unapplied';
+import { applied } from '../lib/openEdits';
 
 const TYPES: { value: Signal['type']; label: string }[] = [
   { value: 'float', label: 'Float' }, { value: 'uint', label: 'Unsigned integer' }, { value: 'bool', label: 'Boolean' }, { value: 'enum', label: 'Enumeration' },
@@ -33,7 +35,7 @@ export function NewSignal({ project, onCreate, onCancel }: { project: Project; o
     <SignalDefinition
       title={quickTitle('a signal')} note={<>Its ID will be <span className="mono">{nextSignalId(project)}</span></>}
       intro="Only the name is needed now. Anything left blank is shown as missing on the signal’s page. Once committed, a specification is fixed, and changing it means a new signal."
-      initial={emptyForm()} problemsOf={(form) => formProblems(project, form)} submit="Create" notYet="Not created yet. Fix the marked fields first." onSubmit={onCreate} onCancel={onCancel}
+      initial={emptyForm()} problemsOf={(form) => formProblems(project, form)} submit="Create" notYet="Not created yet. Fix the marked fields first." onSubmit={(form) => { applied('signal'); onCreate(form); }} onCancel={onCancel}
     />
   );
 }
@@ -41,6 +43,7 @@ export function NewSignal({ project, onCreate, onCancel }: { project: Project; o
 /** The form for a signal's definition, new or not. What is typed stays here until it is submitted without a problem. */
 export function SignalDefinition({ title, note: aside, intro, initial, fixedName, problemsOf, submit: action, notYet, onSubmit, onCancel }: DefinitionProps) {
   const [form, setForm] = useState(initial);
+  useUnapplied('signal', title, useChanged(form));
   // Problems are shown from the first attempt on, so that an empty form does not open full of errors.
   const [tried, setTried] = useState(false);
   const [refused, setRefused] = useState('');

@@ -1,14 +1,16 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { timedPaths, type AnalogDelay } from '../../lib/analogDelay';
 import { isAnalogDelay } from '../../lib/delayView';
 import { worstFirst, type ReceiverDelay } from '../../lib/endToEndDelay';
 import { calledIn, membersOf } from '../../lib/instances/families';
+import { setRolesAt } from '../../lib/instances/roles';
 import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Connection, type RoutePath } from '../../lib/interfaces';
+import { causeOf, type RouteCause } from '../../lib/routeCause';
 import { portLabel, rateText, type Endpoint } from '../../lib/ports';
 import type { Inspected } from '../../lib/routeTarget';
 import { Go, currentRoute } from '../../lib/router';
 import { receiversOf } from '../../lib/connections';
-import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, roleOf, subscribersOf } from '../../lib/routing';
+import { carrierBuses, deviceById, list, messageById, plural, publishersOf, realizationsOf, roleOf, subscribersOf } from '../../lib/routing';
 import { analogOf, pathsOf, untimedOf } from '../../lib/shared';
 import { delayText, marginText } from '../../lib/timing';
 import { useInstances } from '../../model/instances';
@@ -16,6 +18,7 @@ import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { channelTarget } from '../analog/AnalogDelayDetail';
 import { useEdit } from '../instances/SharedGate';
+import { ConfirmRole } from '../routing/EditBar';
 import { KeyValue } from '../ui';
 import { RouteChanges, StatusBadge } from './RouteChanges';
 
@@ -141,15 +144,26 @@ function Subscription({ messageId, receiver, editable, locked }: { messageId: st
   const edit = useEdit();
   const e = useMemo(() => evaluateRoute(project, messageId, receiver), [project, messageId, receiver]);
   const need = requiredOf(project, messageId);
+  const cause = useMemo(() => causeOf(project, messageId, receiver), [project, messageId, receiver]);
+  // What the hardware can do is not what is missing: a port is, or room for one.
+  const plain = !!cause && (cause.attach.length > 0 || !!cause.full);
   const [picked, setPicked] = useState<string>();
   const [all, setAll] = useState(false);
   const keyOf = (c: Connection) => `${portLabel(c.from)} to ${portLabel(c.to)} over ${c.bus}`;
   const chosen = e.connections.find((c) => keyOf(c) === picked);
   const shown = all ? e.connections : e.connections.slice(0, FIRST);
+  const undefinedParts = e.unknown.length > 0 && (
+    <Part title="Not defined">
+      {plain && <p className="muted">This does not stand in the way, and defining it does not deliver the message.</p>}
+      <Lines items={e.unknown} />
+      <div className="row" style={{ marginTop: 4 }}>{[...new Set([...e.publishers, receiver])].map((d) => <Go key={d} to="devices" param={d}>Define {d}</Go>)}</div>
+    </Part>
+  );
   return (
     <>
+      {cause && <Cause cause={cause} messageId={messageId} receiver={receiver} editable={editable} locked={locked} />}
       <div className="row"><StatusBadge status={e.status} />{e.status === 'Realized' && !e.confirmed && <span className="warn" style={small}>Capabilities not confirmed</span>}</div>
-      <p className="secondary" style={{ ...small, margin: '8px 0' }}>{STATUS_MEANING[e.status]}</p>
+      <p className="secondary" style={{ ...small, margin: '8px 0' }}>{plain ? 'Nothing delivers it yet.' : STATUS_MEANING[e.status]}</p>
       <KeyValue rows={[
         ['Publisher', e.publishers.length ? list(e.publishers) : 'None chosen'],
         ['Subscriber', receiver],
@@ -174,13 +188,8 @@ function Subscription({ messageId, receiver, editable, locked }: { messageId: st
           )}
         </Part>
       )}
-      {e.missing.length > 0 && <Part title="Missing steps"><Lines items={e.missing} /></Part>}
-      {e.unknown.length > 0 && (
-        <Part title="Not defined">
-          <Lines items={e.unknown} />
-          <div className="row" style={{ marginTop: 4 }}>{[...new Set([...e.publishers, receiver])].map((d) => <Go key={d} to="devices" param={d}>Define {d}</Go>)}</div>
-        </Part>
-      )}
+      {e.missing.length > 0 && !(plain && e.status === 'Unknown') && <Part title="Missing steps"><Lines items={e.missing} /></Part>}
+      {!plain && undefinedParts}
       {e.spare.length > 0 && <Part title="Compatible unused ports"><Lines items={e.spare.map((x) => `${portLabel(x)}, ${x.type!.protocol}`)} /></Part>}
 
       {e.connections.length > 0 && (
@@ -198,11 +207,39 @@ function Subscription({ messageId, receiver, editable, locked }: { messageId: st
         </Part>
       )}
       {e.rejected.length > 0 && (
-        <Part title="Rejected options">
+        <Part title={e.paths.length || e.connections.length ? 'Rejected options' : 'Why no bus fits'}>
           <Lines items={e.rejected.map((x) => <><strong style={{ fontWeight: 500 }}>{x.option}</strong>: {x.reason} {x.ports.map((port, i) => <Fragment key={portLabel(port)}>{i > 0 && ' · '}<PortLink port={port} /></Fragment>)}</>)} />
         </Part>
       )}
+      {plain && undefinedParts}
     </>
+  );
+}
+
+/** Why it is not delivered, as Checks says it, and what mends that. */
+function Cause({ cause, messageId, receiver, editable, locked }: { cause: RouteCause; messageId: string; receiver: string; editable: boolean; locked: string }) {
+  const { project } = useProject();
+  const { run } = useInstances();
+  const [asking, setAsking] = useState(false);
+  const [why, setWhy] = useState<string>();
+  const button = useRef<HTMLButtonElement>(null);
+  const remove = () => {
+    const [problem] = run((d) => setRolesAt(d, [{ messageId, device: deviceById(project, receiver)?.uid ?? receiver }], '')).problems;
+    if (problem) { setAsking(false); setWhy(problem); } else document.getElementById('route-inspector')?.focus();
+  };
+  const cancel = () => { setAsking(false); setTimeout(() => button.current?.focus()); };
+  return (
+    <div className="callout" style={{ ...small, marginBottom: 12, borderColor: 'var(--error)' }}>
+      <p className="error">{cause.text}</p>
+      {cause.full && <p style={{ marginTop: 6 }}>{cause.full.type.name}, its LRU type, has no free port for {list(cause.full.buses)}. <Go to="devices" param={receiver} target={{ type: cause.full.type.id }}>Edit the ports in type {cause.full.type.name}</Go></p>}
+      <div className="row" style={{ marginTop: 8 }}>
+        {cause.attach.map(({ bus, port }) => <Go key={bus} className="btn" to="buses" param={bus} target={{ device: receiver, port }}>Attach {receiver} to {bus}</Go>)}
+        <button ref={button} type="button" className="btn" disabled={!editable} aria-expanded={asking} onClick={() => { setWhy(undefined); setAsking(!asking); }}>Remove this subscription</button>
+        {!editable && <span className="muted">{locked}</span>}
+      </div>
+      {why && <p className="error" role="alert" style={{ marginTop: 6 }}>{why}</p>}
+      {asking && editable && <ConfirmRole project={project} cell={{ messageId, device: receiver }} role="" onApply={remove} onCancel={cancel} />}
+    </div>
   );
 }
 

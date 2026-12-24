@@ -10,6 +10,7 @@ import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
 import type { Frame, Realization } from '../../model/types';
 import './frameSettings.css';
+import { differs, useUnapplied } from '../Unapplied';
 
 const OTHERS_SHOWN = 8;
 
@@ -27,6 +28,7 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
   const bus = busByName(project, r.bus);
   const edit = useMemo(() => editFrame(project, f.id, { ...draftOf(f), ...typed }), [project, f, typed]);
   const changed = edit.project !== project;
+  useUnapplied('frame', 'Frame settings', differs(typed, draftOf(f)));
   const effect = useMemo(() => (changed ? effectOf(project, edit.project, r, f.id) : undefined), [changed, project, edit, r, f.id]);
   if (!bus) return null;
   const draft = { ...draftOf(f), ...typed };

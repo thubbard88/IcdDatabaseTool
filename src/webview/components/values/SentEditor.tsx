@@ -9,6 +9,7 @@ import type { Frame, Realization, Signal } from '../../model/types';
 import { Effect } from '../frame/FrameSettings';
 import { useUnfinished } from '../inspector/unfinished';
 import { VerdictText } from './ValueRows';
+import { differs, useUnapplied } from '../Unapplied';
 
 /**
  * Changes how one signal is sent in one frame. What is typed stays here, with
@@ -28,6 +29,7 @@ export function SentEditor({ signal: s, realization: r, frame: f, at, onClose, o
   const uid = useId();
   const was = useMemo(() => sentOf(p, f.id, s.id), [p, f.id, s.id]);
   const shape = shapeOf(p, f.id, s.id);
+  useUnapplied('sent', `Change what is sent on ${at}`, !!was && differs(typed, was));
   const draft = was && { ...was, ...typed };
   const edit = useMemo(() => (was ? editSent(p, f.id, s.id, { ...was, ...typed }) : undefined), [p, f.id, s.id, was, typed]);
   const changed = !!edit && edit.project !== p;

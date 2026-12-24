@@ -8,7 +8,6 @@ import { Inspector } from './components/inspector/Inspector';
 import { PlaceBar } from './components/inspector/PlaceBar';
 import { SaveBar } from './components/SaveBar';
 import { StartHere } from './components/StartHere';
-import { IMPORT_SHEETS } from './lib/sheets/session';
 import { Stopped } from './components/Stopped';
 import type { ScreenId } from './lib/checks';
 import { currentRoute, pinnedRoute } from './lib/currentName';
@@ -34,6 +33,7 @@ import { Signals } from './screens/Signals';
 import { Software } from './screens/Software';
 import { Timing } from './screens/Timing';
 import { Topology } from './screens/Topology';
+import { AskLeave } from './components/Unapplied';
 
 export interface ScreenProps {
   /** Item to select, from the URL: a message ID, device, bus or signal ID. */
@@ -68,7 +68,7 @@ function useNamedRoute(project: Project): Route {
 
 /** Header plus the current screen. Needs a ProjectProvider above it. */
 export function Shell() {
-  return <SharedGate><Workbench /></SharedGate>;
+  return <SharedGate><Workbench /><AskLeave /></SharedGate>;
 }
 
 function Workbench() {
@@ -93,8 +93,7 @@ function Workbench() {
       <SaveBar />
       <PlaceBar route={route} />
       <DraftBar />
-      {/* The import is one of the ways that it offers. */}
-      {route.param !== IMPORT_SHEETS && <StartHere screen={route.screen} />}
+      <StartHere route={route} />
       {finding && <BackToReview route={route} finding={finding} />}
       <div className="work">
         <div className="work-main"><Stopped what="This screen" of={[route, project]}>{finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen screen={route.screen} param={route.param} target={route.target} search={search} onSearch={setSearch} />}</Stopped></div>

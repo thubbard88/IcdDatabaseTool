@@ -160,6 +160,8 @@ describe('context actions', () => {
   it('asks for the forms the workbench has, and for no other', () => {
     expect(actionFor('add', top(tree, 'Devices'))).toEqual({ action: 'add', kind: 'device' });
     expect(actionFor('add', node('ADC-1'))).toEqual({ action: 'add', kind: 'device' });
+    expect(actionFor('quick', node('ADC-1'))).toEqual({ action: 'quick', kind: 'device' });
+    expect(actionFor('quick', node('Screens'))).toBeUndefined();
     expect(actionFor('delete', node('ADC-1'))).toEqual({ action: 'delete', kind: 'device', param: 'ADC-1' });
     expect(actionFor('edit', node('AirData_Status'))).toEqual({ action: 'edit', kind: 'message', param: 'ICD-MSG-0142' });
     expect(actionFor('delete', node('[Mach]'))).toEqual({ action: 'delete', kind: 'signal', param: 'ICD-SIG-0613' });

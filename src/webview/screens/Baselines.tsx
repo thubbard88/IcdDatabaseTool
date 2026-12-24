@@ -23,6 +23,7 @@ import { Go } from '../lib/router';
 import { list, plural } from '../lib/routing';
 import { IMPORT_SHEETS } from '../lib/sheets/session';
 import { useProject } from '../model/store';
+import { useUnapplied } from '../components/Unapplied';
 
 export function Baselines(props: ScreenProps) {
   if (props.param === FILES) return <Files />;
@@ -42,6 +43,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   const [candidate, setCandidate] = useState<Candidate>();
   const [label, setLabel] = useState(project.nextRelease);
   const you = useYourName();
+  useUnapplied('baseline', 'Release', !!candidate && (label !== project.nextRelease || (!you.known && you.typed !== '')));
   const [problem, setProblem] = useState('');
   const [notice, setNotice] = useState('');
 
