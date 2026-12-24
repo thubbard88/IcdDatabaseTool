@@ -34,6 +34,7 @@ async function mount() {
         <button onClick={() => update((p) => ({ ...p, nextRelease: p.nextRelease + '+' }))}>other edit</button>
         <button onClick={() => resolve({ baselineLabel: 'local' })}>keep mine</button>
         <button onClick={() => update((p) => ({ ...p, baselineLabel: p.baselineLabel + '!' }))}>edit</button>
+        <button onClick={() => update((p) => ({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, latencyMs: NaN })) }))}>bad number</button>
         <button onClick={save}>save</button>
         <button onClick={cancel}>cancel</button>
         <button onClick={undo}>undo</button>
@@ -66,6 +67,20 @@ describe('store inside the extension', () => {
   const click = (name: string) => act(() => { screen.getByText(name).click(); });
   const saves = () => posted.filter((m) => m.type === 'save');
   const label = () => screen.getByTestId('label').textContent;
+
+  it('does not send off a number that would arrive as null, and names the record', async () => {
+    await mount();
+    fromHost({ type: 'project', project: sampleProject() });
+    click('bad number');
+    click('save');
+    expect(saves()).toEqual([]);
+    expect(screen.getByTestId('failed').textContent).toMatch(/Nothing was written.*signals ICD-SIG-0611, latencyMs is NaN/);
+    expect(screen.getByTestId('dirty').textContent).toBe('true');
+    click('undo');
+    click('edit');
+    click('save');
+    expect(saves()).toHaveLength(1);
+  });
 
   it('writes nothing until Save, then writes the working copy once', async () => {
     await mount();

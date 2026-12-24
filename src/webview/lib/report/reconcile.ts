@@ -1,6 +1,7 @@
 import type { Message, Project } from '../../model/types';
 import type { ReceiverDelay } from '../endToEndDelay';
 import { frameName, frameSignals } from '../frames';
+import { notAssessed } from '../framing';
 import { evaluateRoute } from '../interfaces';
 import { busByName, carrierBuses, list, publishersOf, realizationsOf, routingIssues, signalById, subscribersOf, type RoutingIssue } from '../routing';
 
@@ -54,7 +55,8 @@ function carriers(p: Project, m: Message, signalId: string, usable: string[]): {
       if (member.ambiguous) { faults.push(`${name} on ${r.bus} does not say which signals it carries`); continue; }
       if (!member.signalIds.includes(signalId)) continue;
       carried = true;
-      if (!bus.bitRate) faults.push(`${bus.name} has no bit rate`);
+      const why = notAssessed(bus);
+      if (why) faults.push(why);
       if (!(f.rateHz > 0)) faults.push(`${name} on ${bus.name} has no valid rate`);
     }
   }

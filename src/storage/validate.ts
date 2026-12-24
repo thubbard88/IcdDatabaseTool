@@ -52,11 +52,11 @@ const record = (item: Check): Check => (v, path, out) => {
 };
 const either = (test: (v: unknown) => boolean, a: Check, b: Check): Check => (v, path, out) => (test(v) ? a : b)(v, path, out);
 
-const codeField = obj({ name: str, value: str, raw: str }, { unit: str, scale: num, offset: num, startBit: num, bitLength: num, signalId: str });
+const codeField = obj({ name: str, value: str, raw: str }, { unit: str, scale: num, offset: num, startBit: num, bitLength: num, signalId: str, invalid: list(num), reserved: list(obj({ from: num, to: num })) });
 const layout = obj(
   { unit: oneOf('bit', 'byte'), total: num, perRow: num, major: num, reversed: bool, origin: num, colLeft: str, colRight: str, tickNote: str,
     fields: list(obj({ tag: str, name: str, start: num, len: num, color: str, detail: str }, { signalId: str, code: either(Array.isArray, list(codeField), codeField) })) },
-  { frame: str },
+  { frame: str, byteOrder: oneOf('little', 'big'), bitNumbering: oneOf('lsb0', 'msb0') },
 );
 const frame = obj({ rateHz: num }, { id: key, label: str, address: str, payloadBytes: num, signalIds: list(str), layout, code: obj({}, { name: str, bytes: num, icdId: str }), priority: num, jitterMs: num });
 const span = obj({ nominal: num, worst: num });
@@ -76,7 +76,7 @@ const COLLECTIONS: Record<string, Check> = {
   signals: list(obj({ id: key, name: str, type: oneOf('float', 'bool', 'enum', 'uint') }, {
     description: str, unit: str, range: str, resolution: str, min: num, max: num, rateHz: num, onChange: bool, latencyMs: num, bandwidthHz: num,
     enumValues: list(obj({ value: num, name: str, meaning: str }, { reserved: bool })), owner: str, validWhen: str, staleAfter: str, valueOnLoss: str,
-    positiveDirection: str, retiredBy: str, replaces: str,
+    positiveDirection: str, requirements: list(obj({ id: str, title: str })), retiredBy: str, replaces: str,
   })),
   subsystems: list(obj({ id: key, name: str }, { collapsed: bool })),
   messages: list(obj({ id: key, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str }, { url: str })) }, { description: str, status: str })),

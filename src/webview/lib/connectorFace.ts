@@ -1,4 +1,5 @@
 import type { Connector, ConnectorType, PinDef } from '../model/types';
+import { unguard } from './csv';
 
 /**
  * Connector face geometry and pin labelling. Pure functions: the Connectors
@@ -152,7 +153,7 @@ export function importPinsCsv(text: string, ids: string[], pins: Record<string, 
       skipped += 1;
       return;
     }
-    out[cells[0]] = [1, 2, 3, 4, 5].map((k) => cells[k] || '') as PinDef;
+    out[cells[0]] = [1, 2, 3, 4, 5].map((k) => unguard(cells[k] || '')) as PinDef;
     done += 1;
   });
   return { pins: out, done, skipped };
