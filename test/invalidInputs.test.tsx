@@ -230,6 +230,7 @@ describe('forms', () => {
   });
   it('a stored method is corrected on Timing, and the LRUs that use it keep it', () => {
     show(sampled(method({ nominal: 0, worst: -1 })), <Timing />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Sampling error' }));
     const panel = within(screen.getByRole('heading', { name: 'Sampling methods' }).closest('section')!);
     expect(panel.getByText(/worst delay factor of the sampling method test is −1/)).toBeTruthy();
     fireEvent.click(panel.getByRole('button', { name: 'Change test' }));

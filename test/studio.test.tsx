@@ -70,6 +70,7 @@ describe('from a late signal to one edit and back', () => {
     press('Errors 1');
     expect(screen.getByText(/A value can wait 20 ms, one period at 50 Hz, before it is sent\. That is longer than the specified delay of 10 ms, which needs 100 Hz or faster\./)).toBeTruthy();
     act(() => navigate('timing', REF.signal, { ...REF, receiver: 'RX-2' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Rate optimization' }));
     press('Try 100 Hz');
     expect(compare('Rate for the specified delay')[1]).toMatch(/^OK/);
     press('Preview changes');
@@ -90,6 +91,7 @@ describe('from a late signal to one edit and back', () => {
     const load: ToWebview = { type: 'project', reason: 'load', session: 1, revision: 'r1', project: fixture(), folder: '/data/1', user: 'me' };
     act(() => { window.dispatchEvent(new MessageEvent('message', { data: load })); });
     act(() => router.navigate('timing', REF.signal, REF));
+    fireEvent.click(screen.getByRole('tab', { name: 'Rate optimization' }));
     type('Frame rate, Hz', '100');
     press('Preview changes');
     press('Apply');
