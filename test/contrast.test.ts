@@ -12,6 +12,12 @@ const ratio = (a: string, b: string) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
+it('every text colour reads at 4.5 to 1, the hint inside an empty box included', () => {
+  const t = tokens(':root');
+  for (const name of ['text', 'text-2', 'muted', 'nav', 'accent', 'warn', 'ok', 'error', 'violet']) for (const on of ['ground', 'panel', 'sidebar', 'selected']) expect(ratio(t[name], t[on]), `${name} on ${on}`).toBeGreaterThanOrEqual(4.5);
+  expect(css).toMatch(/::placeholder { color: var\(--muted\); opacity: 1; }/);
+});
+
 it('the page is dark in a light theme of the editor too, and so is what the browser draws in it', () => {
   const root = css.slice(css.indexOf(':root')).split('}')[0];
   expect(root).toMatch(/color-scheme: dark;/);
