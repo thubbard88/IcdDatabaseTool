@@ -2,6 +2,7 @@ import type { Frame, Project, Realization } from '../model/types';
 import { referenceProblems } from '../../storage/validate';
 import { busLoad, loadAssumption } from './busLoad';
 import { orderGaps } from './byteOrder';
+import { historyProblems, type HistoryProblem } from './commits';
 import { coverage, deviceMessages } from './coverage';
 import { assess, boundsProblems, isCanFd } from './encoding';
 import { codeEntries, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress } from './frames';
@@ -75,6 +76,16 @@ type Loose = Omit<Finding, 'id' | 'rule' | 'evidence' | 'targets'> & { evidence?
 /** Completes a finding. `about` is the ID of the record, or several joined, and must be unique within the rule. */
 function finding(rule: string, about: string, f: Loose): Finding {
   return { ...f, id: `${rule}:${about}`, rule, evidence: f.evidence ?? [f.text, f.actual, f.expected].filter(Boolean).join(' | '), targets: f.targets ?? [{ label: f.item, action: 'Open', screen: f.where }] };
+}
+
+/** The checks run on every edit, but the history only changes with a commit. */
+const histories = new WeakMap<Project['committed'], { history: Project['history']; problems: HistoryProblem[] }>();
+function checkedHistory(p: Project): HistoryProblem[] {
+  const last = histories.get(p.committed);
+  if (last?.history === p.history) return last.problems;
+  const problems = historyProblems(p);
+  histories.set(p.committed, { history: p.history, problems });
+  return problems;
 }
 
 export function runChecks(p: Project): CheckReport {
@@ -314,6 +325,11 @@ export function runChecks(p: Project): CheckReport {
         targets: [{ label: d.id, action: 'Open', screen: 'software', param: d.id }],
       }));
     }
+  }
+
+  // Commits made before their changes were recorded have nothing to compare.
+  if (p.history.some((h) => h.changes)) {
+    rule('The commit history explains the committed design', checkedHistory(p).map(({ about, text }) => finding('history', about, { item: 'Commit history', level: 'Warning', text, where: 'changes', devices: [] })));
   }
 
   const order = { Error: 0, Warning: 1, Info: 2 };

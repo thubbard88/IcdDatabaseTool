@@ -1,6 +1,7 @@
 import { designOf } from '../../storage/migrate';
 import { referenceProblems } from '../../storage/validate';
 import type { Design, Project, Revision } from '../model/types';
+import { designSum, findRevision, heads, newIdentity, nextRevision } from './commits';
 import { applyChanges, changeId, diff, revertChanges, valueAt, type Change } from './diff';
 import { boundsProblems } from './encoding';
 import { overlaps } from './layout';
@@ -132,12 +133,6 @@ export function coupled(p: Project, selected: string[], how: 'commit' | 'discard
   return { extra: [...ids].filter((id) => !selected.includes(id)), reasons };
 }
 
-/** Next revision label after the highest rNNN in history. */
-export function nextRevision(history: Revision[]): string {
-  const nums = history.map((h) => /^r(\d+)$/.exec(h.rev)).filter((m): m is RegExpExecArray => !!m).map((m) => Number(m[1]));
-  return 'r' + (nums.length ? Math.max(...nums) + 1 : 1);
-}
-
 export interface CommitInfo {
   message: string;
   author: string;
@@ -151,9 +146,11 @@ export function commitChanges(p: Project, ids: string[], info: CommitInfo): Proj
   const chosen = new Set(ids);
   const changes = pendingChanges(p).filter((c) => chosen.has(changeId(c)));
   if (!changes.length || !info.message.trim() || !info.author.trim()) return p;
-  const revision: Revision = { rev: nextRevision(p.history), message: info.message.trim(), author: info.author.trim(), date: info.date, changes };
-  if (info.request?.trim()) revision.request = info.request.trim();
-  return { ...p, committed: outcome(p, chosen, 'commit'), history: [revision, ...p.history], commitDraft: '' };
+  const request = info.request?.trim();
+  const made = { parents: heads(p.history), message: info.message.trim(), author: info.author.trim(), date: info.date, ...(request ? { request } : {}), changes };
+  const committed = outcome(p, chosen, 'commit');
+  const revision: Revision = { rev: nextRevision(p.history), id: newIdentity(made), ...made, design: designSum(committed) };
+  return { ...p, committed, history: [revision, ...p.history], commitDraft: '' };
 }
 
 /** Puts the selected values back to what was last committed. */
@@ -165,11 +162,15 @@ export function discardChanges(p: Project, ids: string[]): Project {
   return keepRemoved(p, next);
 }
 
-/** The committed design as it was at a revision, or undefined when a later revision did not record its changes. */
-export function designAt(p: Project, rev: string): Design | undefined {
+/**
+ * The committed design as it was at a revision, by ID or by a label only one
+ * has. Undefined when a later revision did not record its changes.
+ */
+export function designAt(p: Project, ref: string): Design | undefined {
+  const at = findRevision(p.history, ref);
   let d = p.committed;
-  for (const h of p.history) {
-    if (h.rev === rev) return d;
+  for (const [i, h] of p.history.entries()) {
+    if (i === at) return d;
     if (!h.changes) return undefined;
     d = revertChanges(d, h.changes);
   }
@@ -219,4 +220,4 @@ export function natureOf(c: Change): Nature {
   }
 }
 
-export { valueAt };
+export { nextRevision, valueAt };

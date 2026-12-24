@@ -43,6 +43,13 @@ The ICD data is separate from this extension and does not belong in this reposit
 
 The data is stored as JSON files, one per collection (`signals.json`, `messages.json`, `buses.json`, ...), so Git tracks history and diffs. Edits on every screen go into a working copy and are written only when you press **Save** in the bar under the header; **Undo** steps back one edit and **Cancel** returns to what was last saved. A folder without data files opens as an empty project; **Load the example project**, offered while the project is empty, fills it with a sample to look around in. A folder that holds only some of the files, or damaged ones, is reported and left alone. Files changed on disk, by a script or a checkout, are reloaded; with unsaved edits open, changes that do not overlap are combined and the rest are shown side by side to choose from.
 
+### More than one person
+
+- **Same folder.** If someone else saved first, their work and yours are combined, and you are asked only about values you both changed. All commits are kept: theirs keep their labels, yours go on top and take the next free one (your r120 becomes r121).
+- **Git branches.** Edits to different records normally merge. When both branches hold a commit, Git stops at `changes.json`. Keep both commit records in `history`, each one whole, and keep both sides' changes in `committed`. Two commits may then have the same label; the workbench shows part of their ID to tell them apart. Do not take only one side: the other side's commit record would be lost. The workbench will not open unmerged files, and reports a history that no longer explains the committed design on loading and in Checks. [docs/design/commit-storage.md](docs/design/commit-storage.md) describes a stored form that Git could merge by itself.
+
+There is no shared database yet.
+
 A save is all or nothing. It goes through a journal (`.icd-journal.json`) and a lock (`.icd-lock`) in the data folder, both removed when it finishes; one that was interrupted is completed the next time the folder is opened. Files that cannot be read are reported with the file and field, and are never overwritten.
 
 Version 0.0.15 moved bit layouts and frame IDs onto each frame and works out pending changes from the data. It opens older folders and writes the new form on the first save, after which older versions of the extension cannot read them.

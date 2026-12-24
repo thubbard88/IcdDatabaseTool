@@ -331,7 +331,14 @@ export interface FieldChange {
 
 /** A commit. Newest first in the project's history. */
 export interface Revision {
+  /** Label for people, given in order. Two people can both make an r120, so it does not identify the commit. */
   rev: string;
+  /** Tells commits apart wherever they were made. Absent on revisions recorded before this was kept. See lib/commits.ts. */
+  id?: string;
+  /** IDs of the commits it was made on: one, or several when it is the first after two lines were combined. */
+  parents?: string[];
+  /** Checksum of the whole committed design it left behind. */
+  design?: string;
   message: string;
   author?: string;
   date?: string;
