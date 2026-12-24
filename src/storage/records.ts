@@ -258,8 +258,12 @@ export function withDesign(p: Project, given: InstanceDesign): Project {
   const was = designOfStored(keptToShow(p));
   const design = Object.fromEntries(Object.entries(given).map(([k, v]) => [k, Array.isArray(v) ? sameWhereAlike(was[k as keyof InstanceDesign] as object[] | undefined, v as object[]) : v])) as unknown as InstanceDesign;
   const rest = Object.fromEntries(Object.entries(keptToShow(p)).filter(([k]) => !(INSTANCE_KEYS as readonly string[]).includes(k)));
-  const next = named(opened({ ...rest, ...design } as StoredProject));
+  const next = { ...named(opened({ ...rest, ...design } as StoredProject)) };
   // The rest is as it was, so what is remembered for it still counts.
+  for (const k of Object.keys(next) as (keyof Project)[]) {
+    const [a, b]: unknown[] = [p[k], next[k]];
+    if (a !== b && Array.isArray(a) && Array.isArray(b) && a.length === b.length && b.every((x, i) => x === a[i])) (next as unknown as Record<string, unknown>)[k] = a;
+  }
   return { ...next, committed: p.committed, history: p.history, baselines: p.baselines };
 }
 
