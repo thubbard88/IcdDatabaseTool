@@ -2,7 +2,8 @@ import type { Project, Signal } from '../model/types';
 import type { ScreenId } from './checks';
 import { carriesChannels } from './protocols';
 import { publishersOf, subscribersOf } from './routing';
-import { userOf, type SignalTrace } from './signalCatalogue';
+import { messageText } from './sources';
+import { userOf, type Implementation, type SignalTrace } from './signalCatalogue';
 
 /**
  * Whether a signal is defined all the way through: specified, carried by a
@@ -64,27 +65,28 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
     : messages.flatMap((m): [boolean, string][] => {
       const pubs = publishersOf(p, m).length;
       return [
-        [pubs === 1, pubs === 0 ? `${m.name} has no publishing LRU.` : `${m.name} has ${pubs} publishing LRUs; it needs exactly one.`],
-        [subscribersOf(p, m).length > 0, `${m.name} has no subscribing LRU.`],
+        [pubs === 1, pubs === 0 ? `${messageText(p, m)} has no publishing LRU.` : `${messageText(p, m)} has ${pubs} publishing LRUs; it needs exactly one.`],
+        [subscribersOf(p, m).length > 0, `${messageText(p, m)} has no subscribing LRU.`],
       ];
     }), { screen: 'routing', label: 'Open Routing' });
 
+  const at = (i: Implementation) => `${i.bus.name}${i.source === undefined ? '' : ` from ${i.source}`}`;
   const real = trace.implementations.filter((i) => !i.realization.example);
   const physical = make('physical', messages.length === 0
     ? [[false, 'Nothing to place on a bus until a message carries it.']]
     : messages.flatMap((m): [boolean, string][] => {
       const impls = real.filter((i) => i.message.id === m.id);
-      if (impls.length === 0) return [[false, `${m.name} is not on any bus.`]];
+      if (impls.length === 0) return [[false, `${messageText(p, m)} is not on any bus.`]];
       const reached = new Set(impls.flatMap((i) => i.receivers.map((r) => r.device)));
       return [
         ...impls.map((i): [boolean, string] => [
           !!i.field || !!i.channel || i.realization.frames.some((f) => f.signalIds?.includes(s.id)),
-          carriesChannels(i.bus) ? `No analog channel for it on ${i.bus.name}.` : `No bit position for it in ${m.name} on ${i.bus.name}.`,
+          carriesChannels(i.bus) ? `No analog channel for it on ${at(i)}.` : `No bit position for it in ${messageText(p, m)} on ${i.bus.name}.`,
         ]),
-        ...impls.filter((i) => i.rateOk === false).map((i): [boolean, string] => [false, `Sent at ${i.sentHz} Hz on ${i.bus.name}; it needs ${s.rateHz} Hz.`]),
-        ...impls.filter((i) => i.timing?.late).map((i): [boolean, string] => [false, i.timing!.status === 'overloaded' ? `No limit can be put on its delay on ${i.bus.name}.` : `Misses its end-to-end limit on ${i.bus.name}.`]),
-        ...impls.filter((i) => i.timing?.slow).map((i): [boolean, string] => [false, `Updated too slowly on ${i.bus.name} for its specified delay of ${s.latencyMs} ms.`]),
-        ...subscribersOf(p, m).map((d): [boolean, string] => [reached.has(d), `${d} receives ${m.name} but no bus carries it there.`]),
+        ...impls.filter((i) => i.rateOk === false).map((i): [boolean, string] => [false, `Sent at ${i.sentHz} Hz on ${at(i)}; it needs ${s.rateHz} Hz.`]),
+        ...impls.filter((i) => i.timing?.late).map((i): [boolean, string] => [false, i.timing!.status === 'overloaded' ? `No limit can be put on its delay on ${at(i)}.` : `Misses its end-to-end limit on ${at(i)}.`]),
+        ...impls.filter((i) => i.timing?.slow).map((i): [boolean, string] => [false, `Updated too slowly on ${at(i)} for its specified delay of ${s.latencyMs} ms.`]),
+        ...subscribersOf(p, m).map((d): [boolean, string] => [reached.has(d), `${d} receives ${messageText(p, m)} but no bus carries it there.`]),
       ];
     }), { screen: 'messages', param: messages[0]?.id, label: messages.length ? `Open ${messages[0].name}` : 'Open Messages' });
 

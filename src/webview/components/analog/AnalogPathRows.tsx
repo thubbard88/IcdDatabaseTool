@@ -1,6 +1,8 @@
 import { columnTotals, type AnalogPath } from '../../lib/analogDelay';
 import { Go } from '../../lib/router';
+import { fromSource } from '../../lib/sources';
 import { delayText, marginText, outcomeTone } from '../../lib/timing';
+import { useProject } from '../../model/store';
 import { NoSpecifiedDelay } from '../DelayTable';
 import { Status } from '../timing/Status';
 
@@ -8,6 +10,7 @@ const ms1 = (n: number | undefined) => (n === undefined ? <span className="warn"
 
 /** Analog links in the table of signal paths. The converters and filters stand where a bus has its access and transmission. */
 export function AnalogPathRows({ paths }: { paths: AnalogPath[] }) {
+  const { project } = useProject();
   return (
     <>
       {paths.map((t) => {
@@ -16,7 +19,7 @@ export function AnalogPathRows({ paths }: { paths: AnalogPath[] }) {
         return (
           <tr key={t.channel.id}>
             <th scope="row"><Go to="analog" param={t.bus.name} target={{ realization: t.realization.id, channel: t.channel.id, ...(g ? { receiver: g.receiver } : {}) }}>{t.signal.name}</Go></th>
-            <td>{t.bus.name} to {t.results.length ? t.results.map((r) => r.receiver).join(', ') : 'no receiver'}</td>
+            <td>{t.bus.name}{fromSource(project, t.realization.messageId)} to {t.results.length ? t.results.map((r) => r.receiver).join(', ') : 'no receiver'}</td>
             <td className="mono">{t.signal.latencyMs === undefined ? <NoSpecifiedDelay signal={t.signal} /> : `${t.signal.latencyMs} ms`}{t.slow && <div className="error" title={t.slow}>The source is too slow</div>}</td>
             <td className="mono">{c ? ms1(c.conversion) : 'No receiver'}<div className="muted">Conversion and conditioning</div></td>
             <td className="mono">{c ? ms1(c.receive === undefined || c.method === undefined ? undefined : c.receive + c.method) : 'No receiver'}</td>

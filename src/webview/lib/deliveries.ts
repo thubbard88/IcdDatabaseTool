@@ -7,6 +7,7 @@ import { invalidInput, limitFaults } from './inputFaults';
 import { joins } from './ports';
 import { carriesChannels, withBusTypes } from './protocols';
 import { busByName, deviceById, plural } from './routing';
+import { sourceOf } from './sources';
 import { timingPaths, untimed, type TimingPath } from './timing';
 
 /**
@@ -53,7 +54,7 @@ interface Common {
   receiver: string;
   state: DeliveryState;
 }
-export interface SignalDelivery extends Common { kind: 'signal'; message: Message; signal: Signal; routes: DeliveryRoute[]; reasons: string[] }
+export interface SignalDelivery extends Common { kind: 'signal'; message: Message; /** Who sends it, where several LRUs send the same message definition. */ source?: string; signal: Signal; routes: DeliveryRoute[]; reasons: string[] }
 /** A wire has no message, no rate and no limit. */
 export interface DiscreteDelivery extends Common { kind: 'discrete'; link: string; discrete: Discrete }
 export type Delivery = SignalDelivery | DiscreteDelivery;
@@ -117,6 +118,7 @@ function signalDeliveries(p: Project, { paths, untimed: skipped, analog }: Delay
         return { realization, bus, frame, holds: signalIds, unclear: ambiguous };
       });
     });
+    const source = sourceOf(p, message.id);
     const reached = connectionsOf(p, message.id).routes.map(({ sources, receiver, paths }) => ({ sources, receiver, by: new Set(paths.map((x) => x.realization)) }));
     for (const id of new Set(message.signalIds)) {
       const signal = signalOf.get(id);
@@ -126,7 +128,7 @@ function signalDeliveries(p: Project, { paths, untimed: skipped, analog }: Delay
       if (!holding.length) unsent.push({ message, signal });
       const [bad] = signal.endToEndMs === undefined ? [] : limitFaults(signal);
       for (const { sources, receiver, by } of reached) {
-        const common = { kind: 'signal' as const, message, signal, publishers: sources, receiver };
+        const common = { kind: 'signal' as const, message, ...(source === undefined ? {} : { source }), signal, publishers: sources, receiver };
         const here = holding.filter((c) => by.has(c.realization));
         const ends = here.filter((c) => !c.channel || c.channel.receivers.some((r) => r.device === receiver));
         if (!ends.length) {
