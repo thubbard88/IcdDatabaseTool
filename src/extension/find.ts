@@ -120,6 +120,14 @@ export class Find {
     this.desk.open(ADD_SIGNAL);
   }
 
+  addLru(): void {
+    this.desk.open(ADD_LRU);
+  }
+
+  addBus(): void {
+    this.desk.open(ADD_BUS);
+  }
+
   async unassignedSignals(): Promise<void> {
     const { project } = await this.desk.shown();
     const used = new Set(project.messages.flatMap((m) => m.signalIds));
@@ -127,6 +135,15 @@ export class Find {
     if (project.signals.some((s) => !s.retiredBy && !used.has(s.id))) return this.desk.open(open);
     if (!project.signals.length) return this.offer('There are no signals in this project yet.', 'Add Signal', ADD_SIGNAL);
     return this.offer('Every signal in use is in a message.', 'Open Signals', { screen: 'signals' });
+  }
+
+  async changeRate(): Promise<void> {
+    const asked = await this.desk.shown();
+    const live = asked.project.signals.filter((s) => !s.retiredBy);
+    if (!live.length) return this.offer('There are no signals in this project yet.', 'Add Signal', ADD_SIGNAL);
+    await this.choose('Change Signal Rate', 'Signal', asked,
+      live.map((s) => ({ label: s.name, description: `${s.id} · ${s.onChange ? 'sent on change' : s.rateHz === undefined ? 'states no rate' : `needs ${s.rateHz} Hz`}`, icon: 'symbol-variable', value: `signal:${s.id}` })),
+      (e) => ({ screen: 'signals', param: 'change:rate', target: { show: 'new', signal: e.id } }));
   }
 
   latencyReport(): void {
@@ -207,5 +224,7 @@ export class Find {
 }
 
 const SWITCHED = 'Another project was opened in the meantime, so nothing was opened.';
-/** The guided steps, where the button on Signals leads. One that is not finished is gone on with. */
+/** The guided steps, where the buttons on Signals, Devices and Buses lead. One that is not finished is gone on with. */
 const ADD_SIGNAL: Place = { screen: 'signals', param: 'add-signal', target: { show: 'new' } };
+const ADD_LRU: Place = { screen: 'devices', param: 'add:lru', target: { show: 'new' } };
+const ADD_BUS: Place = { screen: 'buses', param: 'add:bus', target: { show: 'new' } };

@@ -46,7 +46,7 @@ export function ReviewStep({ base, draft, review: r, accepted, onAccept, onStep 
         </Panel>
         <Panel title="Connections affected">
           {r.buses.length ? (
-            <ul className="as-list">{r.buses.map((b) => <li key={b.bus}><strong>{b.bus}</strong>: {device?.id} joins with {list(b.ports)}. {b.with.length ? `${someOf(b.with)} ${b.with.length === 1 ? 'stays' : 'stay'} wired as before.` : 'Nothing else is on it yet.'}</li>)}</ul>
+            <ul className="as-list">{r.buses.map((b) => <li key={b.bus}><strong>{b.bus}</strong>: {device?.id} joins with {list(b.ports)}. {b.with.length ? `${someOf(b.with)} ${b.with.length === 1 ? 'stays' : 'stay'} wired as before.` : b.also.length ? '' : 'Nothing else is on it yet.'}{b.also.length > 0 && ` ${someOf(b.also)} ${b.also.length === 1 ? 'is' : 'are'} wired to it by this draft too.`}</li>)}</ul>
           ) : <p style={{ fontSize: 13 }}>None. Every port is free.</p>}
           <div className="as-gap"><RouteChanges changes={r.routes} /></div>
         </Panel>

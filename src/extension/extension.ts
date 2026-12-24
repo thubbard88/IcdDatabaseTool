@@ -344,6 +344,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
     task('findObject', () => find.object()),
     task('addSignal', () => find.addSignal()),
+    task('addLru', () => find.addLru()),
+    task('addBus', () => find.addBus()),
+    task('changeSignalRate', () => find.changeRate()),
     task('showPublishedMessages', () => find.publishedBy()),
     task('showOverloadedBuses', () => find.overloadedBuses()),
     task('showUnassignedSignals', () => find.unassignedSignals()),

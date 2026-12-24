@@ -29,7 +29,7 @@ export const signalGuide = createGuide<Draft, StepId, string, More>({
   // Step 4 opens with a proposal for each bus that has none.
   enter: (base, d, step) => (step === 4 ? withProposals(base, d) : d),
   staged: (base, d) => withStaged(base, d.staged).project,
-  take: (d, ask, { id, edits }) => ({
+  take: (d, ask, { id, edits }) => (!edits.some((e) => e.kind === 'device' && e.id === id) ? { ...d, staged: [...d.staged, ...edits] } : {
     ...d, staged: [...d.staged, ...edits],
     // The LRU may have been given another name than the one it was asked for by.
     message: { ...d.message, publisher: d.message.publisher === ask ? id : d.message.publisher, receivers: d.message.receivers.map((x) => (x === ask ? id : x)) },

@@ -1,5 +1,6 @@
 import { useId, type KeyboardEvent } from 'react';
 import type { DelayPart } from '../../lib/delayModel';
+import { beginRate } from '../../lib/changeRateSession';
 import { slowText, type ReceiverDelay } from '../../lib/endToEndDelay';
 import { frameAddress, frameName, placeOf } from '../../lib/frames';
 import { Go } from '../../lib/router';
@@ -33,7 +34,7 @@ export interface PathDetailProps {
 
 /** One signal at one receiver: what it is, how it stands, and a tab for each question about it. */
 export function PathDetail({ result: r, note, finding, paths, trial, tab, onTab, terms, onTerms, onPick, onTrial }: PathDetailProps) {
-  const { project } = useProject();
+  const { project, opening, source } = useProject();
   const id = useId();
   const { path, receiver } = r;
   const { signal, message, realization, bus, frame } = path;
@@ -53,6 +54,8 @@ export function PathDetail({ result: r, note, finding, paths, trial, tab, onTab,
     onTab(TIMING_TABS[to].id);
     e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus();
   };
+  // A frame rate being tried goes along as the proposal.
+  const changeRate = () => beginRate(project, { opening, folder: source.folder }, { screen: 'timing', param: signal.id, target: { ...ref, ...review, tab } }, { signal: signal.id, ref, rateHz: trial?.values.frameHz });
   const toCatalogue = () => {
     const list = document.getElementById('tl-catalogue');
     list?.scrollIntoView?.({ block: 'start' });
@@ -61,7 +64,7 @@ export function PathDetail({ result: r, note, finding, paths, trial, tab, onTab,
 
   return (
     <>
-      <Panel title={`${signal.name} to ${receiver}`} actions={<button type="button" className="btn tl-jump" onClick={toCatalogue}>Choose another path</button>}>
+      <Panel title={`${signal.name} to ${receiver}`} actions={<span className="row"><button type="button" className="btn" onClick={changeRate}>Change rate step by step</button><button type="button" className="btn tl-jump" onClick={toCatalogue}>Choose another path</button></span>}>
         <div className="tl-lab">
           <div className="tl-verdict"><Status outcome={r} /> <DelayOutcome outcome={r} />{r.limitMs === undefined && <span className="muted">No end-to-end limit, so there is no verdict</span>}</div>
           <dl className="tl-facts">
