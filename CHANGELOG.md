@@ -1,5 +1,12 @@
 # Changes
 
+## Not released yet
+
+- **Changes shows a replaced signal as one change**, with the old and the new value of each field that differs, what needs attention, and each LRU once for each path.
+- **Changes shows fields under the names that they have where you edit them**, and a new record field by field. **Show as stored** gives the names and values of the files. Guided workflows, comparisons, and the question when somebody else changed the same value use the same names.
+- Reports count the changed items as Changes does.
+- **An interface can go to another project as a library package**, with its messages, signals and LRU types. **Export** on a released revision on Devices writes the file, and **Import package** reads it, after showing what it would do. A new version is added beside the old one, and no LRU moves to it by itself. See [docs/design/supplier-libraries.md](docs/design/supplier-libraries.md).
+
 ## 0.0.24
 
 - **Two people can both commit when each works in a Git clone.** Each commit and each release now has a file of its own, and the committed design is split like the other files. Two branches that each hold commits merge with nothing to settle, also with GitHub's merge button. The workbench then shows the commits of both in one order, the same on every computer, and every version is what its author left. See [the README](README.md#working-on-git-branches) for how a team works, and for what still makes Git stop: above all, two branches that each add a signal or a bus at the end of the list.
