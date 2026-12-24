@@ -3,6 +3,9 @@
 ## Not released yet
 
 - Analog I/O: signals carried as a voltage or a current. Scaling, converters, an error budget, end-to-end delay, filters and wiring faults are worked out from what each end states, and what is not stated is said to be missing. Analog paths are in Timing, Checks, Requirements, Code and the latency report. **Earlier versions do not open a folder that holds an analog link.**
+- A "?" button explains Draft, every bus setting and other terms where they are used: what each one means, and what it changes or that it is only recorded.
+- The drawing of a frame on the signal page has byte numbers, bit numbers and field names, the same as on Messages. Long frames show the rows around the signal first.
+- Suggest names says what it filled, follows names that were just typed, and names the variables of a DCU `dcu_`, not `dc_`.
 
 ## 0.0.17
 
