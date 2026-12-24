@@ -1,110 +1,104 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { ImpactPanel } from '../components/ImpactPanel';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
+import {
+  commitChanges, compareDesigns, coupled, designAt, discardChanges, fieldOf, groupChanges, historyOf, kindLabel, natureOf, nextRevision, pendingItems, showValue,
+  type ChangedItem, type Coupling,
+} from '../lib/changes';
+import { changeId, type Change } from '../lib/diff';
+import { plural } from '../lib/routing';
 import { useProject } from '../model/store';
 import type { Revision } from '../model/types';
 
-/** Next revision label after the highest rNNN in history. */
-export function nextRevision(history: Revision[]): string {
-  const nums = history.map((h) => /^r(\d+)$/.exec(h.rev)).filter((m): m is RegExpExecArray => !!m).map((m) => Number(m[1]));
-  return 'r' + (nums.length ? Math.max(...nums) + 1 : 1);
-}
+export { nextRevision };
 
 const heading = { fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 } as const;
+const TONE = { added: 'ok', modified: 'warn', removed: 'error' } as const;
+const when = (iso: string | undefined) => (iso ? iso.slice(0, 16).replace('T', ' ') : 'date not recorded');
 
 export function Changes({ param }: ScreenProps) {
-  const { project, update } = useProject();
-  const changes = project.changes;
-  const [viewId, setViewId] = useState<string | undefined>(param);
-  const [checked, setChecked] = useState<Set<string> | null>(null); // null = all selected
+  const { project, update, review, setReview, source } = useProject();
+  const items = useMemo(() => pendingItems(project), [project]);
   const [message, setMessage] = useState(project.commitDraft);
-  const [request, setRequest] = useState('[CHANGE REQUEST ID]');
+  const [author, setAuthor] = useState(source.user ?? '');
+  const [request, setRequest] = useState('');
   const [error, setError] = useState('');
-  const [confirming, setConfirming] = useState(false);
+  const [asking, setAsking] = useState<{ how: 'commit' | 'discard'; coupling: Coupling }>();
   const [notice, setNotice] = useState('');
 
-  const ids = changes.map((c) => c.id);
-  const selected = checked ? ids.filter((i) => checked.has(i)) : ids;
-  const current = changes.find((c) => c.id === viewId) ?? changes[0];
+  const ids = items.flatMap((i) => i.changes.map(changeId));
+  const selected = ids.filter((id) => !review.unchecked.includes(id));
+  const chosen = items.filter((i) => i.changes.some((c) => selected.includes(changeId(c))));
+  const find = (key: string | undefined) => items.find((i) => i.key === key || (key && i.id === key));
+  const current = find(review.view) ?? find(param) ?? items[0];
   const baseRev = project.history[0]?.rev;
 
-  const toggle = (id: string) => {
-    const next = new Set(selected);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setChecked(next);
-    setConfirming(false);
+  const include = (some: string[], on: boolean) => {
+    setReview({ ...review, unchecked: on ? review.unchecked.filter((id) => !some.includes(id)) : [...new Set([...review.unchecked, ...some])] });
+    setAsking(undefined);
   };
 
-  const commit = () => {
-    if (!message.trim()) {
-      setError('Enter a change message before committing.');
-      return;
-    }
-    if (selected.length === 0) {
-      setError('Select at least one change to commit.');
-      return;
-    }
-    const first = message.trim().split('\n')[0];
-    const done = new Set(selected);
-    update((p) => ({
-      ...p,
-      changes: p.changes.filter((c) => !done.has(c.id)),
-      history: [{ rev: nextRevision(p.history), message: first }, ...p.history],
-      commitDraft: '',
-    }));
-    setNotice(`Committed ${selected.length} change${selected.length === 1 ? '' : 's'} as ${nextRevision(project.history)}.`);
+  const done = (text: string) => {
+    setNotice(text);
     setError('');
+    setAsking(undefined);
+    setReview({ unchecked: review.unchecked.filter((id) => !selected.includes(id)) });
+  };
+  const commit = (all: string[]) => {
+    const info = { message, author, request, date: new Date().toISOString() };
+    update((p) => commitChanges(p, all, info));
     setMessage('');
-    setChecked(null);
-    setConfirming(false);
+    setRequest('');
+    done(`Committed ${plural(all.length, 'change')} as ${nextRevision(project.history)}. Save to store it.`);
   };
-
-  const discard = () => {
-    const gone = new Set(selected);
-    update((p) => ({ ...p, changes: p.changes.filter((c) => !gone.has(c.id)) }));
-    setNotice(`Discarded ${gone.size} change${gone.size === 1 ? '' : 's'}.`);
-    setChecked(null);
-    setConfirming(false);
+  const discard = (all: string[]) => {
+    update((p) => discardChanges(p, all));
+    done(`Discarded ${plural(all.length, 'change')}.`);
   };
+  const ask = (how: 'commit' | 'discard') => {
+    if (how === 'commit') {
+      if (!message.trim()) return setError('Enter a change message before committing.');
+      if (!author.trim()) return setError('Enter who is committing.');
+    }
+    setError('');
+    const coupling = coupled(project, selected, how);
+    if (how === 'commit' && !coupling.extra.length) commit(selected);
+    else setAsking({ how, coupling });
+  };
+  const also = asking ? items.filter((i) => i.changes.some((c) => asking.coupling.extra.includes(changeId(c)))) : [];
 
-  const n = changes.length;
+  const n = items.length;
   return (
     <Page>
       <PageHead
-        title={n ? `Review ${n} change${n === 1 ? '' : 's'}` : 'No pending changes'}
-        lede="Changes stay in your working copy until committed. Every commit needs a change message and is recorded against the items it touched."
+        title={n ? `Review ${n} changed ${n === 1 ? 'item' : 'items'}` : 'No pending changes'}
+        lede="Everything that differs from the last commit, worked out from the data. Every commit needs a message and records exactly what it changed."
       />
       <div role="status" aria-live="polite" className="muted" style={{ minHeight: notice ? undefined : 0 }}>{notice}</div>
       <Columns
         aside={
           <section className="panel" style={{ padding: 8 }}>
-            {n === 0 && <div className="muted" style={{ padding: '10px 12px' }}>Nothing pending. Your working copy matches {project.baselineLabel}.</div>}
-            {changes.map((c) => {
-              const isCur = c === current;
-              return (
-                <div key={c.id} style={{ display: 'flex', gap: 8, padding: '10px 12px', borderRadius: 4, background: isCur ? 'var(--selected)' : undefined }}>
-                  <input type="checkbox" checked={selected.includes(c.id)} onChange={() => toggle(c.id)} aria-label={`Include ${c.item} in commit`} />
-                  <button type="button" onClick={() => setViewId(c.id)} aria-pressed={isCur} style={{ all: 'unset', cursor: 'pointer', flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                      <span style={{ fontWeight: 500 }}>{c.item}</span>
-                      <span className="mono" style={{ color: c.kind === 'added' ? 'var(--ok)' : 'var(--warn)' }}>{c.kind}</span>
-                    </span>
-                    <span className="mono muted" style={{ display: 'block', marginTop: 2 }}>{c.id} · {c.summary}</span>
-                  </button>
-                </div>
-              );
-            })}
-            <div style={{ borderTop: n ? '1px solid var(--line)' : undefined, margin: '8px 4px 0', padding: '14px 8px 8px' }}>
-              <div style={{ ...heading, marginBottom: 10 }}>History</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13 }}>
-                {project.history.map((h) => (
-                  <div key={h.rev}>
-                    <div><span className="mono" style={{ color: 'var(--accent)' }}>{h.rev}</span> {h.message}</div>
-                    <div className="muted">{h.author ?? '[AUTHOR]'} · {h.date ?? '[DATE]'}</div>
+            {n === 0 && <div className="muted" style={{ padding: '10px 12px' }}>Nothing pending. Your working copy matches {baseRev ?? 'the last commit'}.</div>}
+            <div role="group" aria-label="Changed items">
+              {items.map((item) => {
+                const mine = item.changes.map(changeId);
+                const on = mine.filter((id) => selected.includes(id)).length;
+                const isCur = item === current;
+                return (
+                  <div key={item.key} style={{ display: 'flex', gap: 8, padding: '10px 12px', borderRadius: 4, background: isCur ? 'var(--selected)' : undefined }}>
+                    <input type="checkbox" checked={on === mine.length} ref={(el) => { if (el) el.indeterminate = on > 0 && on < mine.length; }}
+                      onChange={() => include(mine, on < mine.length)} aria-label={`Include ${kindLabel(item.collection)} ${item.name}`} />
+                    <button type="button" onClick={() => setReview({ ...review, view: item.key })} aria-pressed={isCur} style={{ all: 'unset', cursor: 'pointer', flex: 1, minWidth: 0, outline: 'revert' }}>
+                      <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                        <span style={{ fontWeight: 500 }}>{item.name}</span>
+                        <span className={'mono ' + TONE[item.kind]}>{item.kind}</span>
+                      </span>
+                      <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{kindLabel(item.collection)} <span className="mono">{item.id}</span></span>
+                    </button>
                   </div>
-                ))}
-              </div>
+                );
+              })}
             </div>
           </section>
         }
@@ -112,52 +106,10 @@ export function Changes({ param }: ScreenProps) {
           <div className="stack" style={{ gap: 24 }}>
             {current ? (
               <>
-                <Panel title={`${current.item} · what changed`} note={`${project.baselineLabel}${baseRev ? ` (${baseRev})` : ''} → working copy`}>
-                  <div style={{ overflowX: 'auto' }}>
-                    <table className="t" style={{ minWidth: 620 }}>
-                      <thead>
-                        <tr>
-                          <th scope="col" style={{ width: '26%' }}>Item</th>
-                          <th scope="col" style={{ width: '22%' }}>Field</th>
-                          <th scope="col" style={{ width: '26%' }}>{project.baselineLabel}</th>
-                          <th scope="col" style={{ width: '26%' }}>Working copy</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {current.rows.map((r, i) => (
-                          <tr key={i}>
-                            <th scope="row">{r.item}<div className="mono muted" style={{ fontWeight: 400 }}>{r.ref}</div></th>
-                            <td>{r.field}</td>
-                            <td className="mono" style={{ color: '#f0a0a0', textDecoration: r.before ? 'line-through' : undefined }}>
-                              {r.before || <span className="muted">(none)</span>}
-                            </td>
-                            <td className="mono" style={{ color: 'var(--ok)' }}>{r.after}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                <Panel title={`${current.name} · what changed`} note={`${baseRev ?? 'Last commit'} → working copy`}>
+                  <ChangeTable changes={current.changes} before={baseRev ?? 'Last commit'} after="Working copy" selected={selected} onInclude={include} />
                 </Panel>
-                {current.impact && (
-                  <Panel title="Impact">
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, fontSize: 13 }}>
-                      <div>
-                        <div style={heading}>Devices to update</div>
-                        <div style={{ lineHeight: 1.6 }}>{current.impact.update.map((u) => <div key={u}>{u}</div>)}</div>
-                      </div>
-                      <div>
-                        <div style={heading}>Not affected</div>
-                        <div style={{ lineHeight: 1.6 }}>{current.impact.notAffected.map((u) => <div key={u}>{u}</div>)}</div>
-                      </div>
-                      <div>
-                        <div style={heading}>Linked requirements</div>
-                        {current.impact.requirements.length === 0 && <div className="muted">None</div>}
-                        {current.impact.requirements.map((r) => <div key={r} className="mono" style={{ lineHeight: 1.7, color: 'var(--accent)' }}>{r}</div>)}
-                        {current.impact.warning && <div className="warn" style={{ lineHeight: 1.5 }}>Warning: {current.impact.warning}</div>}
-                      </div>
-                    </div>
-                  </Panel>
-                )}
+                <ImpactPanel key={current.key} project={project} items={[current]} title={`Impact of ${current.name}`} />
               </>
             ) : (
               <Panel title="Nothing to review">
@@ -172,31 +124,155 @@ export function Changes({ param }: ScreenProps) {
                     <textarea rows={3} value={message} aria-invalid={!!error} aria-describedby={error ? 'commit-error' : undefined}
                       onChange={(e) => { setMessage(e.target.value); if (error) setError(''); }} />
                   </label>
-                  {error && <div id="commit-error" role="alert" style={{ color: 'var(--error)' }}>{error}</div>}
+                  {error && <div id="commit-error" role="alert" className="error">{error}</div>}
                   <div className="row" style={{ gap: 14, alignItems: 'flex-end' }}>
-                    <label className="field" style={{ flex: '1 1 220px' }}>
-                      <span>Change request</span>
+                    <label className="field" style={{ flex: '1 1 160px' }}>
+                      <span>Author, required</span>
+                      <input value={author} onChange={(e) => setAuthor(e.target.value)} />
+                    </label>
+                    <label className="field" style={{ flex: '1 1 160px' }}>
+                      <span>Change request, if there is one</span>
                       <input className="mono" value={request} onChange={(e) => setRequest(e.target.value)} />
                     </label>
-                    {confirming ? (
-                      <>
-                        <span role="alert">Discard {selected.length} selected change{selected.length === 1 ? '' : 's'}? This cannot be undone.</span>
-                        <button type="button" className="btn danger" onClick={discard}>Confirm discard</button>
-                        <button type="button" className="btn" onClick={() => setConfirming(false)}>Cancel</button>
-                      </>
-                    ) : (
-                      <button type="button" className="btn" disabled={selected.length === 0} onClick={() => setConfirming(true)}>Discard selected</button>
-                    )}
-                    <button type="button" className="btn primary" disabled={selected.length === 0} onClick={commit}>
-                      Commit {selected.length} change{selected.length === 1 ? '' : 's'}
-                    </button>
+                    <button type="button" className="btn" disabled={!selected.length || !!asking} onClick={() => ask('discard')}>Discard selected</button>
+                    <button type="button" className="btn primary" disabled={!selected.length || !!asking} onClick={() => ask('commit')}>Commit {plural(selected.length, 'change')}</button>
                   </div>
+                  <div className="muted" style={{ fontSize: 13 }}>{plural(selected.length, 'value')} selected in {plural(chosen.length, 'item')}, of {ids.length} in {n}.</div>
+                  {asking && (
+                    <div className="callout warn" role="alertdialog" aria-label={`Confirm ${asking.how}`}>
+                      {also.length > 0 && (
+                        <>
+                          <p>{asking.how === 'commit' ? 'These have to be committed as well' : 'These have to be discarded as well'}, or the {asking.how === 'commit' ? 'committed' : 'remaining'} design would be broken:</p>
+                          <ul style={{ margin: '6px 0' }}>{also.map((i) => <li key={i.key}>{kindLabel(i.collection)} {i.name}</li>)}</ul>
+                          <p className="secondary" style={{ fontSize: 13 }}>{asking.coupling.reasons.slice(0, 4).join(' ')}</p>
+                        </>
+                      )}
+                      <p>{asking.how === 'commit' ? `Commit ${plural(selected.length + asking.coupling.extra.length, 'change')}?` : `Put ${plural(selected.length + asking.coupling.extra.length, 'value')} back to what was last committed? Undo brings them back until you save.`}</p>
+                      <div className="row" style={{ marginTop: 8 }}>
+                        <button type="button" className={asking.how === 'commit' ? 'btn primary' : 'btn danger'} onClick={() => (asking.how === 'commit' ? commit : discard)([...selected, ...asking.coupling.extra])}>
+                          {asking.how === 'commit' ? 'Commit together' : 'Confirm discard'}
+                        </button>
+                        <button type="button" className="btn" onClick={() => setAsking(undefined)}>Keep as they are</button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </Panel>
             )}
+            <History />
           </div>
         }
       />
     </Page>
+  );
+}
+
+function ChangeTable({ changes, before, after, selected, onInclude }: { changes: Change[]; before: string; after: string; selected?: string[]; onInclude?: (ids: string[], on: boolean) => void }) {
+  const value = (v: unknown) => (v === undefined ? <span className="muted">(none)</span> : <pre className="mono" style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 180, overflow: 'auto' }}>{showValue(v)}</pre>);
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table className="t" style={{ minWidth: 620 }}>
+        <thead>
+          <tr>
+            {onInclude && <th scope="col" style={{ width: 40 }}><span className="sr-only">Include</span></th>}
+            <th scope="col" style={{ width: '26%' }}>Field</th><th scope="col" style={{ width: '16%' }}>Kind</th><th scope="col">{before}</th><th scope="col">{after}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {changes.map((c) => {
+            const id = changeId(c);
+            return (
+              <tr key={id}>
+                {onInclude && <td><input type="checkbox" checked={selected!.includes(id)} onChange={(e) => onInclude([id], e.target.checked)} aria-label={`Include ${fieldOf(c)}`} /></td>}
+                <th scope="row" className="mono">{fieldOf(c)}</th>
+                <td>{natureOf(c)}</td>
+                <td>{value(c.before)}</td>
+                <td>{value(c.after)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const WORKING = 'working';
+
+/** Past commits, found by item, and any two versions side by side. */
+function History() {
+  const { project } = useProject();
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState<string>();
+  const [from, setFrom] = useState(project.history[1]?.rev ?? project.history[0]?.rev ?? '');
+  const [to, setTo] = useState(project.history[0]?.rev ?? '');
+  const [comparing, setComparing] = useState(false);
+  const shown = historyOf(project, query);
+  const at = (rev: string) => (rev === WORKING ? project : designAt(project, rev));
+  const [a, b] = comparing ? [at(from), at(to)] : [undefined, undefined];
+  const options = (label: string, value: string, set: (v: string) => void) => (
+    <label className="field">
+      <span>{label}</span>
+      <select value={value} onChange={(e) => set(e.target.value)}>
+        <option value={WORKING}>Working copy</option>
+        {project.history.map((h) => <option key={h.rev} value={h.rev}>{h.rev}</option>)}
+      </select>
+    </label>
+  );
+  return (
+    <>
+      <Panel title="History">
+        <label className="field" style={{ maxWidth: 320, marginBottom: 12 }}>
+          <span>Find commits that touched an item, by name or ID</span>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          {shown.map((h) => (
+            <li key={h.rev} style={{ padding: '8px 0', borderTop: '1px solid var(--line)' }}>
+              <button type="button" className="btn" aria-expanded={open === h.rev} onClick={() => setOpen(open === h.rev ? undefined : h.rev)} style={{ marginRight: 10 }}><span className="mono">{h.rev}</span></button>
+              <span>{h.message.split('\n')[0]}</span>
+              <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{h.author ?? 'author not recorded'} · {when(h.date)}{h.request ? ` · ${h.request}` : ''}</div>
+              {open === h.rev && <RevisionDetail revision={h} />}
+            </li>
+          ))}
+        </ul>
+        {!shown.length && <p className="muted">No recorded commit touched {query.trim()}.</p>}
+        {query.trim() && project.history.some((h) => !h.changes) && <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>Some older commits did not record what they changed, so they cannot be searched.</p>}
+      </Panel>
+      <Panel title="Compare versions">
+        <div className="row" style={{ alignItems: 'flex-end' }}>
+          {options('From', from, setFrom)}
+          {options('To', to, setTo)}
+          <button type="button" className="btn" aria-pressed={comparing} onClick={() => setComparing(!comparing)}>{comparing ? 'Hide comparison' : 'Compare'}</button>
+        </div>
+        {comparing && (!a || !b
+          ? <p className="warn" style={{ marginTop: 12 }}>{!a ? from : to} cannot be rebuilt: a later commit did not record what it changed.</p>
+          : <ItemList items={compareDesigns(a, b)} before={from === WORKING ? 'Working copy' : from} after={to === WORKING ? 'Working copy' : to} />)}
+      </Panel>
+    </>
+  );
+}
+
+function RevisionDetail({ revision: h }: { revision: Revision }) {
+  const { project } = useProject();
+  return (
+    <div style={{ marginTop: 10 }}>
+      <p style={{ whiteSpace: 'pre-wrap', marginBottom: 10 }}>{h.message}</p>
+      {h.changes ? <ItemList items={groupChanges(project.committed, project, h.changes)} before="Before" after={h.rev} /> : <p className="muted">What this commit changed was not recorded.</p>}
+    </div>
+  );
+}
+
+function ItemList({ items, before, after }: { items: ChangedItem[]; before: string; after: string }) {
+  if (!items.length) return <p className="muted" style={{ marginTop: 12 }}>No differences.</p>;
+  return (
+    <div className="stack" style={{ gap: 16, marginTop: 12 }}>
+      {items.map((i) => (
+        <section key={i.key} aria-label={i.name}>
+          <h3 style={heading}>{kindLabel(i.collection)} {i.name} <span className="mono">{i.id}</span> · {i.kind}</h3>
+          <ChangeTable changes={i.changes} before={before} after={after} />
+        </section>
+      ))}
+    </div>
   );
 }

@@ -1,132 +1,137 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { Columns, Id, Page, PageHead, Panel } from '../components/ui';
-import { errorCount, runChecks } from '../lib/checks';
-import { plural } from '../lib/routing';
+import { baselineDesign, candidateOf, exportProblem, labelProblem, pinCsv, release, releaseBlockers, type Candidate } from '../lib/baselines';
+import { compareDesigns, fieldOf, kindLabel, pendingChanges } from '../lib/changes';
+import { errorCount, runChecks, warningCount } from '../lib/checks';
 import { Go } from '../lib/router';
+import { plural } from '../lib/routing';
+import { saveFile } from '../lib/saveFile';
 import { useProject } from '../model/store';
 
-const CHANGE_TONE = { Added: 'ok', Retired: 'error', Modified: 'warn' } as const;
+const CHANGE_TONE = { added: 'ok', removed: 'error', modified: 'warn' } as const;
 
-interface ExportItem {
-  key: string;
-  title: string;
-  detail: ReactNode;
-}
+/** Exports the design calls for that do not exist yet. */
+const NOT_YET = [
+  { title: 'ICD document', detail: 'PDF or Word' },
+  { title: 'CAN database', detail: 'DBC' },
+  { title: 'C or C++ headers', detail: 'From a baseline. The Code page previews the working copy.' },
+  { title: 'ARINC 429 labels', detail: 'CSV' },
+];
 
 export function Baselines(_: ScreenProps) {
-  const { project } = useProject();
-  const [requested, setRequested] = useState(false);
+  const { project, update, source, dirty } = useProject();
+  const report = useMemo(() => runChecks(project), [project]);
+  const errors = errorCount(report);
+  const pending = useMemo(() => pendingChanges(project).length, [project]);
+  const blockers = useMemo(() => releaseBlockers(project), [project]);
+  const [candidate, setCandidate] = useState<Candidate>();
+  const [label, setLabel] = useState(project.nextRelease);
+  const [actor, setActor] = useState(source.user ?? '');
+  const [problem, setProblem] = useState('');
+  const [notice, setNotice] = useState('');
+  const [exportLabel, setExportLabel] = useState(project.baselines[0]?.label ?? '');
 
-  const errors = errorCount(runChecks(project));
-  const pending = project.changes.length;
-  const blocked = errors > 0 || pending > 0;
-  const reasons = [
-    errors > 0 ? plural(errors, 'error') : '',
-    pending > 0 ? `${plural(pending, 'uncommitted change')}` : '',
-  ].filter(Boolean);
+  const open = () => {
+    setCandidate(candidateOf(project));
+    setLabel(project.nextRelease);
+    setProblem('');
+    setNotice('');
+  };
+  const confirm = () => {
+    // Checked again here, against the project as it is now rather than as it was when the form was opened.
+    const result = release(project, candidate!, label, actor, new Date().toISOString());
+    if (result.error) return setProblem(result.error);
+    update(() => result.project);
+    setCandidate(undefined);
+    setExportLabel(label.trim());
+    setNotice(`Released ${label.trim()} from ${candidate!.revision}. Save to store it.`);
+  };
 
-  const canBus = project.buses.find((b) => b.protocol === 'CAN');
-  const a429Bus = project.buses.find((b) => b.protocol === 'ARINC 429');
-  const exports: ExportItem[] = [
-    { key: 'icd', title: 'ICD document', detail: 'PDF or Word, all interfaces' },
-    ...(canBus ? [{ key: 'dbc', title: `${canBus.name} database`, detail: 'DBC' }] : []),
-    { key: 'code', title: 'C or C++ headers', detail: <>Structs for each bus, from the <Go to="code">Code page</Go></> },
-    ...(a429Bus ? [{ key: 'a429', title: `${a429Bus.name} labels`, detail: 'CSV' }] : []),
-    { key: 'pins', title: 'Pin lists', detail: <>CSV, for the harness team, from <Go to="connectors">Connectors</Go></> },
-  ];
+  const before = baselineDesign(project, project.baseline);
+  const compared = useMemo(() => before && compareDesigns(before, project), [before, project]);
+  const chosen = project.baselines.find((b) => b.label === exportLabel) ?? project.baselines[0];
+  const cannotExport = useMemo(() => exportProblem(chosen), [chosen]);
 
   return (
     <Page>
-      <PageHead
-        title="Baselines and export"
-        lede="A baseline is a frozen, approved copy of the whole ICD. Exports always come from one, so every team builds from the same revision."
-      >
-        <button type="button" className="btn" onClick={() => setRequested(true)} disabled={requested}>
-          {requested ? 'Approval requested' : 'Request approval'}
-        </button>
-        <button type="button" className="btn primary" disabled={blocked} aria-describedby="release-reason">
-          Release {project.nextRelease}
-        </button>
+      <PageHead title="Baselines and export" lede="A baseline is a frozen copy of the whole committed ICD. Exports always come from one, so every team builds from the same revision.">
+        <button type="button" className="btn primary" disabled={blockers.length > 0 || !!candidate} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>
       </PageHead>
+      <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>
 
       <Columns
         main={
           <>
             <Panel
               title={`Release ${project.nextRelease}`}
-              note={
-                blocked ? (
-                  <span id="release-reason" className="error">
-                    {errors > 0 ? `Blocked by ${plural(errors, 'error')}` : `Blocked by ${reasons.join(' and ')}`}
-                    {errors > 0 && pending > 0 ? `, and ${plural(pending, 'uncommitted change')}` : ''}
-                  </span>
-                ) : (
-                  <span id="release-reason" className="ok">Ready to release</span>
-                )
-              }
+              note={<span id="release-reason" className={blockers.length ? 'error' : 'ok'}>{blockers.length ? `Blocked by ${blockers.join(' and ')}` : 'Ready to release'}</span>}
             >
+              {candidate && (
+                <form
+                  className="callout" aria-label="Release" style={{ marginBottom: 14 }}
+                  onSubmit={(e) => { e.preventDefault(); confirm(); }}
+                >
+                  <p>This freezes revision <span className="mono">{candidate.revision}</span>, checksum <span className="mono">{candidate.checksum.slice(0, 12)}</span>. A released label cannot be changed or reused.</p>
+                  {project.approvals.length > 0 && <p className="warn" style={{ marginTop: 6 }}>This tool does not record approvals. Get them for this revision and checksum before you release.</p>}
+                  <div className="row" style={{ alignItems: 'flex-end', marginTop: 10 }}>
+                    <label className="field"><span>Label</span><input value={label} onChange={(e) => { setLabel(e.target.value); setProblem(''); }} /></label>
+                    <label className="field"><span>Released by</span><input value={actor} onChange={(e) => { setActor(e.target.value); setProblem(''); }} /></label>
+                    <button type="submit" className="btn primary">Confirm release</button>
+                    <button type="button" className="btn" onClick={() => setCandidate(undefined)}>Cancel</button>
+                  </div>
+                  {(problem || labelProblem(project, label)) && <p className="error" role="alert" style={{ marginTop: 8 }}>{problem || labelProblem(project, label)}</p>}
+                </form>
+              )}
               <div style={{ overflowX: 'auto' }}>
                 <table className="t" style={{ minWidth: 560 }}>
                   <thead>
-                    <tr>
-                      <th scope="col" style={{ width: '28%' }}>Step</th>
-                      <th scope="col" style={{ width: '22%' }}>State</th>
-                      <th scope="col" style={{ width: '50%' }}>Detail</th>
-                    </tr>
+                    <tr><th scope="col" style={{ width: '28%' }}>Step</th><th scope="col" style={{ width: '22%' }}>State</th><th scope="col">Detail</th></tr>
                   </thead>
                   <tbody>
                     <tr>
                       <th scope="row">Commit changes</th>
                       <td>{pending > 0 ? <span className="warn">{pending} waiting</span> : <span className="ok">None waiting</span>}</td>
-                      <td>{pending > 0 ? <Go to="changes">Review {plural(pending, 'change')}</Go> : <Go to="changes">Open changes</Go>}</td>
+                      <td><Go to="changes">{pending > 0 ? `Review ${plural(pending, 'change')}` : 'Open changes'}</Go></td>
                     </tr>
                     <tr>
                       <th scope="row">Clear errors</th>
-                      <td>{errors > 0 ? <span className="error">{errors} open</span> : <span className="ok">Checks pass</span>}</td>
-                      <td><Go to="checks">Open checks</Go></td>
+                      <td>{errors > 0 ? <span className="error">{errors} open</span> : <span className="ok">None open</span>}</td>
+                      <td>
+                        <Go to="checks">Open checks</Go>
+                        {(warningCount(report) > 0 || report.unassessed.length > 0) && <div className="muted" style={{ fontSize: 13 }}>{plural(warningCount(report), 'warning')} and {report.unassessed.length} not assessed. They do not block, and their number is recorded in the release.</div>}
+                      </td>
                     </tr>
                     {project.approvals.map((a) => (
                       <tr key={a}>
                         <th scope="row">{a}</th>
-                        <td><span className={requested ? 'warn' : 'muted'}>{requested ? 'Requested' : 'Not requested'}</span></td>
-                        <td>[APPROVER]</td>
+                        <td><span className="muted">Not tracked</span></td>
+                        <td>Approval is not recorded by this tool yet. Get it outside, for the revision and checksum shown when you release.</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              {blocked && (
-                <p className="muted" style={{ margin: '10px 0 0', fontSize: 13 }}>
-                  Release {project.nextRelease} is unavailable until {reasons.join(' and ')} {reasons.length > 1 || errors === 0 ? 'are' : 'is'} cleared.
-                </p>
-              )}
             </Panel>
 
             <Panel title={`Compare · ${project.baseline} to working copy`}>
-              <div style={{ overflowX: 'auto' }}>
-                <table className="t" style={{ minWidth: 560 }}>
-                  <thead>
-                    <tr>
-                      <th scope="col" style={{ width: '34%' }}>Item</th>
-                      <th scope="col" style={{ width: '18%' }}>Change</th>
-                      <th scope="col" style={{ width: '48%' }}>What it means</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {project.compare.map((r) => (
-                      <tr key={r.id}>
-                        <th scope="row">
-                          <div>{r.name}</div>
-                          <div><Id>{r.id}</Id></div>
-                        </th>
-                        <td><span className={CHANGE_TONE[r.change]}>{r.change}</span></td>
-                        <td>{r.meaning}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              {!compared ? <p className="muted">The content of {project.baseline} was not recorded, so it cannot be compared.</p> : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table className="t" style={{ minWidth: 560 }}>
+                    <thead><tr><th scope="col" style={{ width: '40%' }}>Item</th><th scope="col" style={{ width: '18%' }}>Change</th><th scope="col">Fields</th></tr></thead>
+                    <tbody>
+                      {compared.map((r) => (
+                        <tr key={r.key}>
+                          <th scope="row"><div>{r.name}</div><div className="muted" style={{ fontWeight: 400 }}>{kindLabel(r.collection)} <Id>{r.id}</Id></div></th>
+                          <td><span className={CHANGE_TONE[r.kind]}>{r.kind}</span></td>
+                          <td>{r.changes.slice(0, 4).map(fieldOf).join(', ')}{r.changes.length > 4 ? ` and ${r.changes.length - 4} more` : ''}</td>
+                        </tr>
+                      ))}
+                      {!compared.length && <tr><td colSpan={3} className="muted">No differences.</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </Panel>
           </>
         }
@@ -136,28 +141,46 @@ export function Baselines(_: ScreenProps) {
               <dl className="kv">
                 <div>
                   <dt>Working copy</dt>
-                  <dd>{pending > 0 ? <span className="warn">{plural(pending, 'uncommitted change')}</span> : 'No uncommitted changes'}</dd>
+                  <dd>{pending > 0 ? <span className="warn">{plural(pending, 'uncommitted change')}</span> : 'No uncommitted changes'}{dirty ? <div className="warn">Not saved</div> : null}</dd>
                 </div>
                 {project.baselines.map((b) => (
                   <div key={b.label}>
                     <dt>{b.label}</dt>
                     <dd>
-                      <span className={b.state === 'Released' ? 'ok' : undefined}>{b.state}, {b.date ?? '[DATE]'}</span>
+                      <span className={b.state === 'Released' ? 'ok' : undefined}>{b.state}, {b.date?.slice(0, 10) ?? 'date not recorded'}</span>
+                      {b.id && <div className="mono muted" style={{ overflowWrap: 'anywhere' }}>{b.id}</div>}
+                      {b.actor && <div className="muted">by {b.actor}</div>}
+                      {b.validation && <div className="muted">{b.validation.errors} errors, {b.validation.warnings} warnings, {b.validation.unassessed ?? 0} not assessed</div>}
+                      {!b.snapshot && <div className="muted">Content not kept</div>}
                     </dd>
                   </div>
                 ))}
               </dl>
             </Panel>
 
-            <Panel title={`Export from ${project.baseline}`}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
-                {exports.map((e) => (
-                  <div key={e.key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-                    <div>
-                      <div style={{ fontWeight: 500 }}>{e.title}</div>
-                      <div className="muted">{e.detail}</div>
-                    </div>
-                    <button type="button" className="btn" style={{ flex: 'none' }} aria-label={`Export ${e.title}`}>Export</button>
+            <Panel title="Export from a baseline">
+              {project.baselines.length > 0 && (
+                <label className="field" style={{ marginBottom: 12 }}>
+                  <span>Baseline</span>
+                  <select value={chosen?.label} onChange={(e) => setExportLabel(e.target.value)}>
+                    {project.baselines.map((b) => <option key={b.label} value={b.label}>{b.label}</option>)}
+                  </select>
+                </label>
+              )}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                  <div>
+                    <div style={{ fontWeight: 500 }}>Pin lists</div>
+                    <div className="muted">CSV, every connector, for the harness team</div>
+                    {cannotExport && <div className="warn" id="export-reason">{cannotExport}</div>}
+                  </div>
+                  <button type="button" className="btn" style={{ flex: 'none' }} disabled={!!cannotExport} aria-describedby={cannotExport ? 'export-reason' : undefined} aria-label="Export Pin lists"
+                    onClick={() => saveFile(`icd-pins-${chosen!.label.replace(/[^A-Za-z0-9._-]+/g, '-')}.csv`, pinCsv(chosen!))}>Export</button>
+                </div>
+                {NOT_YET.map((e) => (
+                  <div key={e.title} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                    <div><div style={{ fontWeight: 500 }}>{e.title}</div><div className="muted">{e.detail}</div></div>
+                    <span className="muted" style={{ flex: 'none' }}>Not available yet</span>
                   </div>
                 ))}
               </div>

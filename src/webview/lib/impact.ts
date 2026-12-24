@@ -1,0 +1,185 @@
+import type { Design, Project } from '../model/types';
+import { natureOf, type ChangedItem, type Nature } from './changes';
+import type { Change } from './diff';
+import { busLoad } from './busLoad';
+import { frameName } from './frames';
+import { busByName, carrierBuses, deviceById, publishersOf, subscribersOf } from './routing';
+import { signalTrace } from './signalCatalogue';
+
+/**
+ * Which LRUs a change reaches, worked out from both the committed and the
+ * working design, so a route that was removed still shows who used it.
+ */
+
+export interface ImpactPath {
+  key: string;
+  device: string;
+  role: 'Publisher' | 'Subscriber';
+  signalId: string;
+  signalName: string;
+  messageId: string;
+  messageName: string;
+  /** Absent when no bus joins the device to the message. */
+  bus?: string;
+  realizationId?: string;
+  frame?: string;
+  variable?: string;
+  requirement?: string;
+  marginMs?: number;
+  loadText?: string;
+}
+
+export interface ImpactRow extends ImpactPath {
+  route: 'Added' | 'Removed' | 'Retained';
+  before?: ImpactPath;
+  after?: ImpactPath;
+  /** Kinds of change that reach this path. Empty when it is shown only for completeness. */
+  natures: Nature[];
+  /** Why the path is listed. */
+  why: string;
+  /** Set when the data does not say what the effect is. */
+  unknown?: string;
+  action: 'Update' | 'Read only' | 'Unknown' | 'None';
+}
+
+export interface Impact {
+  rows: ImpactRow[];
+  /** Each LRU once, by the most it has to do. */
+  devices: { id: string; action: ImpactRow['action'] }[];
+  requirements: string[];
+  /** Changes that lead to no signal path, with the reason. */
+  untraced: string[];
+}
+
+/** A version of the design in the form the other modules read. */
+export const versionOf = (p: Project, d: Design): Project => ({ ...p, ...d, samplingMethods: d.samplingMethods });
+
+function pathsOf(p: Project, signalId: string): ImpactPath[] {
+  const trace = signalTrace(p, signalId);
+  if (!trace) return [];
+  return trace.messages.flatMap((m) => {
+    const row = (device: string, role: ImpactPath['role']): ImpactPath[] => {
+      const mapping = p.mappings.find((x) => x.device === device && x.signalId === signalId);
+      const base = { device, role, signalId, signalName: trace.signal.name, messageId: m.id, messageName: m.name, variable: mapping?.variable || undefined, requirement: mapping?.requirement || undefined };
+      const buses = carrierBuses(p, m.id, device);
+      const on = trace.implementations.filter((i) => i.message.id === m.id && !i.realization.example && buses.includes(i.bus.name));
+      if (!on.length) return [{ ...base, key: [role, device, signalId, m.id].join('|') }];
+      return on.map((i) => ({
+        ...base, key: [role, device, signalId, m.id, i.realization.id].join('|'),
+        bus: i.bus.name, realizationId: i.realization.id, frame: i.frame ? frameName(i.bus, i.frame) || undefined : undefined,
+        marginMs: role === 'Subscriber' ? i.marginMs : undefined, loadText: busLoad(p, busByName(p, i.bus.name)!).text,
+      }));
+    };
+    return [...publishersOf(p, m).flatMap((d) => row(d, 'Publisher')), ...subscribersOf(p, m).flatMap((d) => row(d, 'Subscriber'))];
+  });
+}
+
+/** Signals a changed record concerns, in either version. */
+function signalsOf(item: ChangedItem, versions: Project[]): string[] {
+  const ids = new Set<string>();
+  const message = (p: Project, id: string | undefined) => p.messages.find((m) => m.id === id)?.signalIds.forEach((x) => ids.add(x));
+  for (const p of versions) {
+    switch (item.collection) {
+      case 'signals': {
+        const s = p.signals.find((x) => x.id === item.id);
+        // A signal and the one that replaces it are one change to whoever used the old one.
+        for (const id of [s && item.id, s?.retiredBy, s?.replaces]) if (id) ids.add(id);
+        p.signals.filter((x) => x.retiredBy === item.id || x.replaces === item.id).forEach((x) => ids.add(x.id));
+        break;
+      }
+      case 'messages': case 'roles': message(p, item.id); break;
+      case 'realizations': message(p, p.realizations.find((r) => r.id === item.id)?.messageId); break;
+      case 'mappings': ids.add(item.id.split('|')[1]); break;
+      case 'devices': p.messages.filter((m) => p.roles[m.id]?.[item.id]).forEach((m) => message(p, m.id)); break;
+      case 'buses': {
+        const bus = p.buses.find((b) => b.id === item.id);
+        p.realizations.filter((r) => r.bus === bus?.name && !r.example).forEach((r) => message(p, r.messageId));
+        break;
+      }
+    }
+  }
+  return [...ids];
+}
+
+/** True when a change bears on this path. */
+function touches(c: Change, item: ChangedItem, r: ImpactPath, versions: Project[]): boolean {
+  switch (item.collection) {
+    case 'signals': return true;
+    case 'messages': return r.messageId === item.id;
+    case 'roles': return r.messageId === item.id && (c.path.length < 3 || c.path[2] === r.device);
+    case 'realizations': return r.realizationId === item.id;
+    case 'mappings': return item.id === `${r.device}|${r.signalId}`;
+    case 'devices': return r.device === item.id;
+    case 'buses': return versions.some((p) => p.buses.find((b) => b.id === item.id)?.name === r.bus);
+    default: return false;
+  }
+}
+
+const RANK = { Update: 0, Unknown: 1, 'Read only': 2, None: 3 } as const;
+
+export function impactOf(p: Project, items: ChangedItem[], before: Design = p.committed, after: Design = p): Impact {
+  const old = versionOf(p, before);
+  const now = versionOf(p, after);
+  const versions = [old, now];
+  const rows = new Map<string, ImpactRow>();
+  const untraced: string[] = [];
+  for (const item of items) {
+    const signals = signalsOf(item, versions);
+    const found = signals.flatMap((id) => {
+      const a = new Map(pathsOf(old, id).map((x) => [x.key, x]));
+      const b = new Map(pathsOf(now, id).map((x) => [x.key, x]));
+      return [...new Set([...a.keys(), ...b.keys()])].map((key) => ({ key, before: a.get(key), after: b.get(key) }));
+    });
+    if (!found.length) {
+      untraced.push(`${item.name}: ${signals.length ? 'no device publishes or subscribes to it' : 'this kind of record is not traced to signals'}, so its effect on LRUs is not known.`);
+      continue;
+    }
+    for (const { key, before: a, after: b } of found) {
+      const route = a && b ? 'Retained' : a ? 'Removed' : 'Added';
+      const base = (b ?? a)!;
+      const mine = item.changes.filter((c) => touches(c, item, base, versions));
+      const prior = rows.get(key);
+      const natures = [...new Set([...(prior?.natures ?? []), ...mine.map(natureOf)])];
+      const unknown = !base.bus ? 'No bus joins this device to the message, so its route is not known.' : !base.variable ? 'Not mapped to software, so what uses it is not known.' : undefined;
+      const documentation = natures.length > 0 && natures.every((n) => n === 'Documentation');
+      const work = route !== 'Retained' || (natures.length > 0 && !documentation);
+      const why = [
+        route === 'Added' ? 'This path is new.' : route === 'Removed' ? 'This path existed and is gone.' : '',
+        natures.length ? `${natures.join(', ')} changed.` : '',
+        a && b && a.variable !== b.variable ? `Variable was ${a.variable ?? 'not mapped'}.` : '',
+        route === 'Retained' && !natures.length ? 'Same signal, but nothing on this path changed.' : '',
+        documentation && route === 'Retained' ? 'Documentation only.' : '',
+      ].filter(Boolean).join(' ');
+      rows.set(key, {
+        ...base, route, before: a, after: b, natures, why, unknown,
+        action: work ? (unknown ? 'Unknown' : 'Update') : unknown ? 'Unknown' : documentation ? 'Read only' : 'None',
+      });
+    }
+  }
+  const list = [...rows.values()].sort((a, b) => RANK[a.action] - RANK[b.action] || a.role.localeCompare(b.role) || a.device.localeCompare(b.device));
+  const devices = [...new Set(list.map((r) => r.device))].map((id) => ({ id, action: list.find((r) => r.device === id)!.action }));
+  const requirements = [...new Set(list.filter((r) => r.action !== 'None').flatMap((r) => [r.before?.requirement, r.after?.requirement].filter((x): x is string => !!x)))];
+  return { rows: list, devices, requirements, untraced };
+}
+
+const ms = (n: number | undefined) => (n === undefined ? 'not known' : `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(1)} ms`);
+export const marginChange = (r: ImpactRow) => (r.role === 'Publisher' ? '' : r.before?.marginMs === r.after?.marginMs ? ms(r.after?.marginMs) : `${r.before ? ms(r.before.marginMs) : 'none'} to ${r.after ? ms(r.after.marginMs) : 'none'}`);
+export const loadChange = (r: ImpactRow) => (r.before?.loadText === r.after?.loadText ? r.after?.loadText ?? '' : `${r.before?.loadText ?? 'none'} to ${r.after?.loadText ?? 'none'}`);
+
+/** Plain text for a review record. `candidate` names the exact content reviewed. */
+export function impactSummary(p: Project, items: ChangedItem[], impact: Impact, candidate: string): string {
+  const row = (r: ImpactRow) =>
+    `- ${r.device}${deviceById(p, r.device)?.title ? ` (${deviceById(p, r.device)!.title})` : ''}, ${r.role.toLowerCase()} of ${r.signalName} in ${r.messageName}${r.bus ? ` on ${r.bus}${r.frame ? `, ${r.frame}` : ''}` : ''}: ${r.route.toLowerCase()} path. ${r.why}${r.variable ? ` Variable ${r.variable}.` : ''}${r.requirement ? ` Requirement ${r.requirement}.` : ''}${r.unknown ? ` UNKNOWN: ${r.unknown}` : ''}`;
+  return [
+    `Change impact. Candidate ${candidate}`,
+    '',
+    'Changes:',
+    ...items.map((i) => `- ${i.name} (${i.id || i.collection}), ${i.kind}: ${[...new Set(i.changes.map(natureOf))].join(', ')}`),
+    '',
+    `LRUs: ${impact.devices.map((d) => `${d.id} (${d.action.toLowerCase()})`).join(', ') || 'none found'}`,
+    ...impact.rows.filter((r) => r.action !== 'None').map(row),
+    ...impact.untraced.map((u) => `- UNKNOWN: ${u}`),
+    '',
+    `Linked requirements: ${impact.requirements.join(', ') || 'none recorded'}`,
+  ].join('\n') + '\n';
+}

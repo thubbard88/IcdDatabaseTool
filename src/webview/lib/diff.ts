@@ -1,0 +1,173 @@
+/**
+ * Structural differences between two versions of a project, by stable item key
+ * and field path. Used to review pending changes, to discard or commit some of
+ * them, and to merge edits made at the same time by someone else.
+ *
+ * A path names the way down from the project: ['signals', 'ICD-SIG-0611',
+ * 'rateHz']. Elements of a list are named by their key (ID, name, tag), never
+ * by position. A list whose elements have no unique key, or which has been
+ * reordered, is compared as one value.
+ */
+
+export interface Change {
+  path: string[];
+  /** Absent when the value was added. */
+  before?: unknown;
+  /** Absent when the value was removed. */
+  after?: unknown;
+  /** For a list element added or removed: the key of the element before it, or '' for the first. */
+  prev?: string;
+}
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Key of a list element, from the name of the list it is in. */
+export function keyOf(list: string, el: unknown): string | undefined {
+  if (!isObj(el)) return undefined;
+  const text = (...names: string[]) => {
+    const parts = names.map((n) => el[n]);
+    return parts.every((x) => typeof x === 'string' && x !== '') ? parts.join('|') : undefined;
+  };
+  switch (list) {
+    case 'mappings': return text('device', 'signalId');
+    case 'connectors': return text('dev', 'ref');
+    case 'discreteLinks': return text('bus');
+    case 'history': return text('rev');
+    case 'baselines': return text('label');
+    case 'fields': return text('tag');
+    default: return text('id') ?? text('name');
+  }
+}
+
+function keys(list: string, xs: unknown[]): string[] | undefined {
+  const ks = xs.map((x) => keyOf(list, x));
+  return ks.every((k): k is string => k !== undefined) && new Set(ks).size === ks.length ? ks : undefined;
+}
+
+export function same(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => same(x, b[i]));
+  if (!isObj(a) || !isObj(b)) return false;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => same(a[k], b[k]));
+}
+
+export function diff(before: unknown, after: unknown, path: string[] = []): Change[] {
+  if (Object.is(before, after)) return [];
+  if (isObj(before) && isObj(after)) {
+    return [...new Set([...Object.keys(before), ...Object.keys(after)])].flatMap((k) => diff(before[k], after[k], [...path, k]));
+  }
+  if (Array.isArray(before) && Array.isArray(after)) {
+    const list = path[path.length - 1] ?? '';
+    const a = keys(list, before);
+    const b = keys(list, after);
+    if (a && b && (a.length || b.length)) {
+      const shared = a.filter((k) => b.includes(k));
+      if (same(shared, b.filter((k) => a.includes(k)))) {
+        return [
+          ...a.flatMap((k, i): Change[] => {
+            const j = b.indexOf(k);
+            return j < 0 ? [{ path: [...path, k], before: before[i], prev: a[i - 1] ?? '' }] : diff(before[i], after[j], [...path, k]);
+          }),
+          ...b.flatMap((k, j): Change[] => (a.includes(k) ? [] : [{ path: [...path, k], after: after[j], prev: b[j - 1] ?? '' }])),
+        ];
+      }
+    }
+  }
+  if (same(before, after)) return [];
+  return [{ path, ...(before === undefined ? {} : { before }), ...(after === undefined ? {} : { after }) }];
+}
+
+function setAt(node: unknown, path: string[], value: unknown, prev: string | undefined, list: string): unknown {
+  const [head, ...rest] = path;
+  if (Array.isArray(node)) {
+    const at = node.findIndex((x) => keyOf(list, x) === head);
+    if (rest.length === 0) {
+      if (value === undefined) return at < 0 ? node : node.filter((_, i) => i !== at);
+      if (at >= 0) return node.map((x, i) => (i === at ? value : x));
+      const after = prev === '' ? 0 : node.findIndex((x) => keyOf(list, x) === prev) + 1 || node.length;
+      return [...node.slice(0, after), value, ...node.slice(after)];
+    }
+    return at < 0 ? node : node.map((x, i) => (i === at ? setAt(x, rest, value, prev, head) : x));
+  }
+  // The parent has gone: there is nowhere to put a value, and a removal is already done.
+  if (!isObj(node)) return node;
+  if (rest.length === 0) {
+    if (value !== undefined) return { ...node, [head]: value };
+    const { [head]: _gone, ...left } = node;
+    return left;
+  }
+  return head in node ? { ...node, [head]: setAt(node[head], rest, value, prev, head) } : value === undefined ? node : { ...node, [head]: setAt({}, rest, value, prev, head) };
+}
+
+/**
+ * Applies changes to a version of the project, leaving everything else as it
+ * is. Elements put into a list go after the nearest one before them in
+ * `order`, the version the changes came from; otherwise after `prev`.
+ */
+export const applyChanges = <T,>(target: T, changes: Change[], order?: unknown): T =>
+  changes.reduce<unknown>((t, c) => setAt(t, c.path, c.after, c.prev === undefined || order === undefined ? c.prev : placeAfter(t, order, c), ''), target) as T;
+
+/** The key, among those in the target list, that comes closest before this element in the reference version. */
+function placeAfter(target: unknown, order: unknown, c: Change): string | undefined {
+  const parent = c.path.slice(0, -1);
+  const list = parent[parent.length - 1] ?? '';
+  const [want, have] = [valueAt(order, parent), valueAt(target, parent)];
+  if (!Array.isArray(want) || !Array.isArray(have)) return c.prev;
+  const present = new Set(have.map((x) => keyOf(list, x)));
+  const ks = want.map((x) => keyOf(list, x));
+  for (let i = ks.indexOf(c.path[c.path.length - 1]) - 1; i >= 0; i--) if (present.has(ks[i])) return ks[i];
+  return '';
+}
+
+export const invert = (c: Change): Change => ({
+  path: c.path, ...(c.after === undefined ? {} : { before: c.after }), ...(c.before === undefined ? {} : { after: c.before }), ...(c.prev === undefined ? {} : { prev: c.prev }),
+});
+
+/** Undoes changes, last first. */
+export const revertChanges = <T,>(target: T, changes: Change[]): T => applyChanges(target, [...changes].reverse().map(invert));
+
+export const changeId = (c: Change) => c.path.join('/');
+
+export interface Conflict {
+  /** Path of the wider of the two edits. */
+  path: string[];
+  base: unknown;
+  local: unknown;
+  disk: unknown;
+}
+export const conflictId = (c: Conflict) => c.path.join('/');
+
+export function valueAt(node: unknown, path: string[], list = ''): unknown {
+  if (path.length === 0) return node;
+  const [head, ...rest] = path;
+  if (Array.isArray(node)) return valueAt(node.find((x) => keyOf(list, x) === head), rest, head);
+  return isObj(node) ? valueAt(node[head], rest, head) : undefined;
+}
+
+const within = (a: string[], b: string[]) => a.length <= b.length && a.every((x, i) => x === b[i]);
+
+/**
+ * Combines two sets of edits to the same base. Edits to different values are
+ * both kept. Where both sides changed the same value differently, `choose`
+ * decides; until every conflict has an answer the merge is not complete.
+ */
+export function merge<T>(base: T, local: T, disk: T, choose: Record<string, 'local' | 'disk'> = {}): { merged: T; conflicts: Conflict[] } {
+  const mine = diff(base, local);
+  const theirs = diff(base, disk);
+  const conflicts: Conflict[] = [];
+  const keep: Change[] = [];
+  for (const m of mine) {
+    const hit = theirs.filter((t) => within(m.path, t.path) || within(t.path, m.path));
+    if (hit.length === 0) {
+      keep.push(m);
+      continue;
+    }
+    const path = hit.reduce((shortest, t) => (t.path.length < shortest.length ? t.path : shortest), m.path);
+    const c: Conflict = { path, base: valueAt(base, path), local: valueAt(local, path), disk: valueAt(disk, path) };
+    if (!same(c.local, c.disk) && !conflicts.some((x) => conflictId(x) === conflictId(c))) conflicts.push(c);
+  }
+  // Take the wider value whole where the local side was chosen.
+  const chosen = conflicts.filter((c) => choose[conflictId(c)] === 'local').map((c): Change => ({ path: c.path, ...(c.local === undefined ? {} : { after: c.local }) }));
+  return { merged: applyChanges(disk, [...keep, ...chosen], local), conflicts };
+}
