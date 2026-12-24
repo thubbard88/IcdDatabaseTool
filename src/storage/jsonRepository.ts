@@ -156,6 +156,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   /** Another program held the folder when it was last to be read here. If that one is gone for good, no file changes to tell of it. */
   private busy = false;
   private queue: Promise<unknown> = Promise.resolve();
+  /** Counts the saves asked for here, to know whether one began while the folder was being read. */
+  private saves = 0;
   private readonly replace: (file: string, text: string) => Promise<void>;
   private readonly layout: Layout;
 
@@ -204,10 +206,11 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     return { own: [...own], strays: strays.sort() };
   }
 
-  private async read(): Promise<{ files: FileSet | undefined; strays: string[] }> {
+  private async read(goOn = () => {}): Promise<{ files: FileSet | undefined; strays: string[] }> {
     const { own, strays } = await this.names();
     const texts = new Map<string, string>();
     await each(own, async (name) => {
+      goOn();
       const text = await this.text(name);
       if (text !== undefined) texts.set(name, text);
     });
@@ -360,16 +363,35 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     for (const folder of folders(gone)) for (let at = folder; at; at = at.slice(0, Math.max(0, at.lastIndexOf('/')))) await patiently(() => fs.rmdir(this.at(at))).catch(() => {});
   }
 
+  /**
+   * The same as `settled`, and not from before a save of our own. What was read then would look like a change by somebody
+   * else once that save is done, which sets what is known here. So when a save begins, the reading stops and leaves the
+   * disk to it, and starts again after it.
+   */
+  private async afterSaves(): ReturnType<JsonRepository['settled']> {
+    for (;;) {
+      await this.queue;
+      const at = this.saves;
+      try {
+        const got = await this.settled(() => { if (this.saves !== at) throw new Error('A save has begun.'); });
+        if (this.saves === at) return got;
+      } catch (e) {
+        if (this.saves === at) throw e;
+      }
+    }
+  }
+
   /** The files as one consistent set, not a mixture seen during someone else's save. */
-  private async settled(): Promise<{ files: FileSet | undefined; strays: string[]; warning?: string }> {
+  private async settled(goOn: () => void): Promise<{ files: FileSet | undefined; strays: string[]; warning?: string }> {
     let warning: string | undefined;
     for (let i = 0; i < 20; i++) {
       if ((await this.text(JOURNAL)) !== undefined) {
+        goOn();
         await this.checkWritable();
         warning = await this.finish();
       }
-      const { files, strays } = await this.read();
-      const { files: again } = await this.read();
+      const { files, strays } = await this.read(goOn);
+      const { files: again } = await this.read(goOn);
       this.busy = false;
       if (sameFiles(files ?? {}, again ?? {}) && (await this.text(JOURNAL)) === undefined) return { files, strays, warning };
       await sleep(25);
@@ -378,7 +400,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   }
 
   async load(): Promise<Stored | undefined> {
-    const { files, strays, warning } = await this.settled();
+    const { files, strays, warning } = await this.afterSaves();
     const revision = revisionOf(files);
     // First, as it says best what is wrong with files that cannot be read.
     const got = files && this.open(files, strays, warning);
@@ -408,6 +430,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
 
   /** Saves run one after another, in the order they were asked for. */
   save(project: StoredProject, base: string, unknown?: Record<string, unknown>, progress?: Progress): Promise<string> {
+    this.saves += 1;
     const next = this.queue.then(() => this.publish(project, base, unknown, progress));
     this.queue = next.catch(() => {});
     return next;
@@ -471,22 +494,31 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     let stopped = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const later = () => { clearTimeout(retry); if (this.busy && !stopped) retry = setTimeout(() => void check(true), AGAIN_MS); };
-    const check = async (again = false) => {
+    let looking = false;
+    let next = false;
+    const check = async (again = false): Promise<void> => {
+      // One at a time. What happens during a look is seen by one more after it, however many events there were.
+      if (looking) { next = true; return; }
+      looking = true;
       try {
-        await this.queue;
-        const { files, strays, warning } = await this.settled();
+        const { files, strays, warning } = await this.afterSaves();
+        // Nothing is waited for from here on, so no save comes between.
         const revision = revisionOf(files);
-        if (stopped) return;
-        if (revision === this.known) return onFine?.(true);
-        if (!files) throw new Error('The data files are gone from the folder. What is on screen has been kept.');
-        const { values, ...got } = this.open(files, strays, warning);
-        this.known = revision;
-        this.extras = extrasOf(files, this.layout, values);
-        onChange({ ...got, revision });
+        if (!stopped && revision === this.known) onFine?.(true);
+        else if (!stopped) {
+          if (!files) throw new Error('The data files are gone from the folder. What is on screen has been kept.');
+          const { values, ...got } = this.open(files, strays, warning);
+          this.known = revision;
+          this.extras = extrasOf(files, this.layout, values);
+          onChange({ ...got, revision });
+        }
       } catch (e) {
         // Told the first time.
         if (!stopped && !(again && e instanceof BusyError)) onError(e as Error);
       }
+      looking = false;
+      if (stopped) return;
+      if (next) { next = false; return check(); }
       later();
     };
     later();
