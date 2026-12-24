@@ -11,3 +11,4 @@
 .inst-accepts .inst-small { margin-top: 0; }
 .inst-each h4, .inst-open h4, .callout.stack > h4 { margin: 0; }
 .inst-each .edit-list, .inst-open .edit-list { margin: 4px 0 0; }
+.callout > .as-bar { background: var(--panel); }

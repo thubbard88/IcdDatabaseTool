@@ -64,6 +64,8 @@ const KIND: Record<Collection, string> = {
 };
 /** A newer version may have recorded changes to a collection that has no name here. */
 export const kindLabel = (c: Collection) => KIND[c] ?? c;
+/** The ID to show beside the name of an item. A software mapping has none, only a key made of three others. */
+export const shownId = (i: Pick<ChangedItem, 'collection' | 'label'>): string => (i.collection === 'mappings' ? '' : i.label);
 
 /** A list by ID, of which the first record with an ID is the one it names. */
 const byId = <T extends { id: string }>(xs: readonly T[], also: (x: T) => string | undefined = () => undefined): Map<string, T> => {
@@ -134,11 +136,11 @@ function showWith(c: Change, was: Names, now: Names): void {
 }
 
 /** `recorded` in a form from before format 4, the changes are shown as they were made then. */
-export function groupChanges(before: AnyDesign, after: AnyDesign, changes: Change[], p?: Project, recorded = 4): ChangedItem[] {
+export function groupChanges(before: AnyDesign, after: AnyDesign, changes: Change[], p?: Project, recorded = 4, also: InstanceDesign[] = []): ChangedItem[] {
   const [was, now] = [namesAcross(readDesign(before), readDesign(after), p), namesAcross(readDesign(after), readDesign(before), p)];
   const [nameAfter, nameBefore] = [callerOf(after), callerOf(before)];
   const out = new Map<string, ChangedItem>();
-  const rows = recorded < 4 ? changes.map(asIs) : told(keptDesign(before), keptDesign(after), changes);
+  const rows = recorded < 4 ? changes.map(asIs) : told(keptDesign(before), keptDesign(after), changes, also);
   for (const x of rows) {
     const { change: c, id } = x;
     const collection = x.collection as Collection;
@@ -221,7 +223,50 @@ export function shownConflict(p: Project, c: Conflict): Conflict {
   const names = namesOf(p, stored(p));
   const [collection, id, ...rest] = c.path;
   const say = (v: unknown) => shownValue(names, v);
-  return { path: [collection, ...(id === undefined ? [] : [shownKey(names, collection, id)]), ...rest.map((x) => shownKey(names, 'devices', x))], base: say(c.base), local: say(c.local), disk: say(c.disk) };
+  const called = id === undefined ? [] : [(collection === 'mappings' ? callerOf(keptDesign(p))(collection, id) : undefined) ?? shownKey(names, collection, id)];
+  return { path: [collection, ...called, ...rest.map((x) => shownKey(names, 'devices', x))], base: say(c.base), local: say(c.local), disk: say(c.disk) };
+}
+
+/** A clash with what is shown of it. One choice can be about several values, as of a revision that one side released. */
+export type ShownConflict = Conflict & { said: Conflict[] };
+export function withWords(base: Project, c: Conflict, others: Project[]): ShownConflict {
+  const { path } = c;
+  const early = path[0] === 'committed' && path.length > 2;
+  const [kind, record] = early ? path.slice(1) : path;
+  // A choice about several records is only told as a whole.
+  const whole = c.also ? { path, base: c.base, local: c.local, disk: c.disk } : shownConflict(base, c);
+  const plain = { ...c, said: [{ ...whole, path: [['definitions', 'interfaces', 'subscriptions'].includes(whole.path[0]) ? kindLabel(whole.path[0] as Collection) : whole.path[0], ...whole.path.slice(1)] }] };
+  if (record === undefined || !(INSTANCE_KEYS as readonly string[]).includes(kind)) return plain;
+  const s = keptToShow(base);
+  const d = early ? knownHere(s.committed) : designOfStored(s);
+  const also = others.map((p) => designOfStored(keptToShow(p)));
+  const parts = [c, ...(c.also ?? [])].map((x) => ({ ...x, path: early ? x.path.slice(1) : x.path }));
+  type Row = { path: string[]; before: unknown; after: unknown };
+  const rows = (side: 'local' | 'disk') => {
+    const made = parts.flatMap((x) => diff(x.base, x[side], x.path));
+    const out = new Map<string, Row>();
+    for (const i of groupChanges(d, applyChanges(d, made), made, base, 4, also)) for (const r of i.rows) {
+      // The variable for a signal is one row, whichever source each of the two has it from.
+      const plainName = c.also && i.collection === 'mappings' ? i.name.replace(/, from [^,]*$/, '') : i.name;
+      const key = (name: string) => `${kind === 'subscriptions' ? `${i.collection}/${name}` : i.key}/${r.field === 'Whole record' && i.collection === 'mappings' ? 'variable' : r.field}`;
+      const name = out.has(key(plainName)) ? i.name : plainName;
+      out.set(key(name), { path: [kindLabel(i.collection), name, r.field === 'Whole record' && c.also && i.collection === 'mappings' ? 'variable' : r.field], before: r.before, after: r.after });
+    }
+    return out;
+  };
+  const [local, disk] = [rows('local'), rows('disk')];
+  // Where one side took it out, what the other changed in it says more than the record as a whole.
+  const [gone, kept] = !c.also && c.local === undefined ? [local, disk] : !c.also && c.disk === undefined ? [disk, local] : [undefined, undefined];
+  const keys = [...new Set(kept?.size ? kept.keys() : [...local.keys(), ...disk.keys()])];
+  if (keys.length < 2 && !gone && whole.path[0] !== kind) return plain;
+  // A variable that comes or goes with its source is told by its name.
+  const short = (x: unknown) => (c.also && typeof x === 'object' && x !== null && 'variable' in x ? String(x.variable) : x);
+  const said = keys.map((k): Conflict => {
+    const [l, o] = [local.get(k), disk.get(k)];
+    const { path: name, before } = (l ?? o)!;
+    return { path: early ? ['Committed', ...name] : name, base: short(before), local: short(l ? l.after : local === gone ? undefined : before), disk: short(o ? o.after : disk === gone ? undefined : before) };
+  });
+  return said.length ? { ...c, said } : plain;
 }
 
 export function showValue(v: unknown): string {

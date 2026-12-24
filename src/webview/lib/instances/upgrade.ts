@@ -1,6 +1,6 @@
 import { canonical } from '../sha256';
 import { instanceFindings, type InstanceFinding } from './findings';
-import { encodingLabel, inputsFor, neededOf, setEncoding, setInput, sourceLabel, sourcesFor } from './installed';
+import { encodingLabel, inputsFor, isReached, neededOf, setEncoding, setInput, sourceLabel, sourcesFor } from './installed';
 import { setValue, upgrade } from './installations';
 import { inTurn } from './sharedEdit';
 import { changeSource, subscribe, unsubscribe } from './subscriptions';
@@ -31,7 +31,7 @@ interface OpenChoice extends Choice {
 function openChoices(before: InstanceDesign, d: InstanceDesign, devices: string[]): OpenChoice[] {
   const out: OpenChoice[] = [];
   const old = new Set(before.messages.map((m) => m.id));
-  const sources = (device: string, input: string, instead?: string) => sourcesFor(d, device, input, instead).filter((m) => old.has(m.id)).map((m) => ({ value: m.id, label: sourceLabel(d, m) }));
+  const sources = (device: string, input: string, instead?: string) => sourcesFor(d, device, input, instead).filter((m) => old.has(m.id)).map((m) => ({ value: m.id, label: `${sourceLabel(d, m)}${isReached(d, device, input, m.id) ? '' : ' (not on its bus)'}` }));
   const off = { value: OFF, label: 'Take it off' };
   const keep = 'Keep it, as an error';
   for (const device of devices) {
@@ -58,7 +58,7 @@ function openChoices(before: InstanceDesign, d: InstanceDesign, devices: string[
         } else {
           out.push({
             key: `input:${s.id}`, device, text: `${name} reads ${messageLabel(d, m)}, and ${now} has no input for it.`, otherwise: keep,
-            options: [...inputsFor(d, s).map((i) => ({ value: i.id, label: `Read it at ${i.name}` })), off], step: (x, to) => (to === OFF ? unsubscribe(x, s.id) : setInput(x, s.id, to)),
+            options: [...inputsFor(d, s).map((i) => ({ value: i.id, label: `Read it at ${i.name}${isReached(d, device, i.id, s.messageId) ? '' : ' (not on its bus)'}` })), off], step: (x, to) => (to === OFF ? unsubscribe(x, s.id) : setInput(x, s.id, to)),
           });
         }
       }
@@ -102,56 +102,83 @@ export function upgradeWith(d: InstanceDesign, devices: string[], revisionId: st
   return settled.problems.length ? { design: d, problems: settled.problems, notes: [], choices } : { ...settled, notes: [...moved.notes, ...settled.notes], choices };
 }
 
+interface Change {
+  text: string;
+  /** Said without the realization and the bus, which every LRU has of its own. */
+  shared: string;
+}
+
 /** What an edit changes for one installation, in words. */
-export function changesOf(before: InstanceDesign, after: InstanceDesign, device: string): string[] {
-  const out: string[] = [];
+export const changesOf = (before: InstanceDesign, after: InstanceDesign, device: string): string[] => changesIn(before, after, device).map((x) => x.text);
+
+/**
+ * The same for several installations. Those whose changes are the same are told once. One in `apart` has something of
+ * its own to show or to decide, and stays on its own.
+ */
+export function changesTogether(before: InstanceDesign, after: InstanceDesign, devices: string[], apart: ReadonlySet<string>): { devices: string[]; changes: string[] }[] {
+  const groups = new Map<string, { devices: string[]; changes: Change[] }>();
+  for (const id of devices) {
+    const changes = changesIn(before, after, id);
+    const key = canonical([apart.has(id) ? id : null, changes.map((x) => x.shared)]);
+    const group = groups.get(key);
+    if (group) group.devices.push(id);
+    else groups.set(key, { devices: [id], changes });
+  }
+  return [...groups.values()].map((g) => ({ devices: g.devices, changes: g.devices.length === 1 ? g.changes.map((x) => x.text) : [...new Set(g.changes.map((x) => x.shared))] }));
+}
+
+function changesIn(before: InstanceDesign, after: InstanceDesign, device: string): Change[] {
+  const out: Change[] = [];
+  const add = (text: string, shared = text) => { out.push({ text, shared }); };
   const revisionOf = (d: InstanceDesign) => { const id = deviceOf(d, device)?.interfaceRevision; return id === undefined ? 'none' : interfaceRevision(d, id)?.label ?? id; };
-  if (revisionOf(before) !== revisionOf(after)) out.push(`Interface ${revisionOf(before)} becomes ${revisionOf(after)}.`);
+  if (revisionOf(before) !== revisionOf(after)) add(`Interface ${revisionOf(before)} becomes ${revisionOf(after)}.`);
   for (const m of after.messages.filter((x) => x.publisher === device)) {
     const was = messageOf(before, m.id);
     const now = definitionRevision(after, m.definition);
     const then = was && definitionRevision(before, was.definition);
     const name = now?.name ?? m.definition;
-    if (!was) { out.push(`Publishes ${name} from now on. It is on no bus yet.`); continue; }
-    if (was.definition !== m.definition) out.push(`${then?.name ?? was.definition} ${then?.label ?? ''} becomes ${name} ${now?.label ?? ''}.`);
+    if (!was) { add(`Publishes ${name} from now on. It is on no bus yet.`); continue; }
+    if (was.definition !== m.definition) add(`${then?.name ?? was.definition} ${then?.label ?? ''} becomes ${name} ${now?.label ?? ''}.`);
     if (then && now) {
       const only = (ids: string[], others: string[]) => ids.filter((x) => !others.includes(x)).map((x) => `[${after.signals.find((s) => s.id === x)?.name ?? x}]`).join(', ');
       const [more, less] = [only(now.signalIds, then.signalIds), only(then.signalIds, now.signalIds)];
-      if (more) out.push(`${name} also carries ${more}.`);
-      if (less) out.push(`${name} no longer carries ${less}.`);
+      if (more) add(`${name} also carries ${more}.`);
+      if (less) add(`${name} no longer carries ${less}.`);
     }
-    for (const r of after.realizations.filter((x) => x.messageId === m.id)) {
+    const sent = after.realizations.filter((x) => x.messageId === m.id);
+    for (const r of sent) {
       const old = before.realizations.find((x) => x.id === r.id);
       if (!old) continue;
       const where = `${r.id} on ${after.buses.find((x) => x.id === r.bus)?.name ?? r.bus}`;
-      const gone = old.frames.filter((f) => !r.frames.some((x) => x.id === f.id)).map((f) => f.id);
-      if (gone.length) out.push(`${where}: ${gone.join(', ')} ${gone.length === 1 ? 'goes' : 'go'}.`);
+      const gone = old.frames.filter((f) => !r.frames.some((x) => x.id === f.id));
+      const go = (ids: string[]) => `${ids.join(', ')} ${ids.length === 1 ? 'goes' : 'go'}.`;
+      if (gone.length) add(`${where}: ${go(gone.map((f) => f.id))}`, `${name}: ${go(gone.map((f) => f.of ?? f.id))}`);
       for (const f of r.frames) {
         const next = effectiveFrame(after, r, f);
         const had = old.frames.find((x) => x.id === f.id);
         const prev = had && effectiveFrame(before, old, had);
-        if (!had) out.push(`${where}: a new frame${next ? `, ${[next.label, next.address, `${next.rateHz} Hz`].filter(Boolean).join(', ')}` : ''}.`);
+        const say = (text: string) => add(`${r.frames.length > 1 && had ? `${where}, ${f.id}` : where}: ${text}`, `${sent.length > 1 || r.frames.length > 1 ? `${name}, ${f.of ?? f.id}` : name}: ${text}`);
+        if (!had) say(`a new frame${next ? `, ${[next.label, next.address, `${next.rateHz} Hz`].filter(Boolean).join(', ')}` : ''}.`);
         if (!next || !prev) continue;
-        const frame = r.frames.length > 1 ? `${where}, ${f.id}` : where;
-        const say = (what: string, x: unknown, y: unknown, unit = '') => { if (x !== y) out.push(`${frame}: ${what} ${x === undefined ? 'not set' : `${x}${unit}`} becomes ${y === undefined ? 'not set' : `${y}${unit}`}.`); };
-        say('ID', prev.address, next.address);
-        say('rate', prev.rateHz, next.rateHz, ' Hz');
-        say('payload', prev.payloadBytes, next.payloadBytes, ' bytes');
-        say('priority', prev.priority, next.priority);
-        say('jitter', prev.jitterMs, next.jitterMs, ' ms');
-        if (canonical(prev.layout ?? null) !== canonical(next.layout ?? null)) out.push(`${frame}: another layout.`);
+        const compare = (what: string, x: unknown, y: unknown, unit = '') => { if (x !== y) say(`${what} ${x === undefined ? 'not set' : `${x}${unit}`} becomes ${y === undefined ? 'not set' : `${y}${unit}`}.`); };
+        compare('ID', prev.address, next.address);
+        compare('rate', prev.rateHz, next.rateHz, ' Hz');
+        compare('payload', prev.payloadBytes, next.payloadBytes, ' bytes');
+        compare('priority', prev.priority, next.priority);
+        compare('jitter', prev.jitterMs, next.jitterMs, ' ms');
+        if (canonical(prev.layout ?? null) !== canonical(next.layout ?? null)) say('another layout.');
       }
     }
   }
   const reads = (d: InstanceDesign) => new Map(d.subscriptions.filter((s) => s.device === device).map((s) => { const m = messageOf(d, s.messageId); return [s.id, m ? messageLabel(d, m) : s.messageId]; }));
   const [read, readsNow] = [reads(before), reads(after)];
-  for (const [id, name] of read) if (!readsNow.has(id)) out.push(`No longer reads ${name}.`);
-  for (const [id, name] of readsNow) if (!read.has(id)) out.push(`Reads ${name} from now on.`);
+  for (const [id, name] of read) if (!readsNow.has(id)) add(`No longer reads ${name}.`);
+  for (const [id, name] of readsNow) if (!read.has(id)) add(`Reads ${name} from now on.`);
   return out;
 }
 
-/** Errors and warnings that an edit brings or settles. */
+/** Errors and warnings that an edit brings or settles. One that reads as it did is neither, also when what it rests on has changed. */
 export function findingsBetween(before: InstanceDesign, after: InstanceDesign): { comes: InstanceFinding[]; goes: InstanceFinding[] } {
-  const [was, is] = [before, after].map((d) => new Map(instanceFindings(d).filter((f) => f.level !== 'Information').map((f) => [canonical(f), f])));
+  const [was, is] = [before, after].map((d) => new Map(instanceFindings(d).filter((f) => f.level !== 'Information').map((f) => [canonical([f.rule, f.level, f.item, f.about, f.text]), f])));
   return { comes: [...is].filter(([k]) => !was.has(k)).map(([, f]) => f), goes: [...was].filter(([k]) => !is.has(k)).map(([, f]) => f) };
 }

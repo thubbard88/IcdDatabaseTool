@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
@@ -42,6 +42,20 @@ function next(d: InstanceDesign, newId: ReturnType<typeof giver>) {
 }
 
 describe('the guide to redundant LRUs', () => {
+  it('names buttons, panels and steps as the screens do', () => {
+    const code = ['src/webview', 'src/extension'].flatMap((dir) => readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((x) => /\.tsx?$/.test(x)).map((x) => readFileSync(`${dir}/${x}`, 'utf8'))).join('\n');
+    // A name with an LRU, a value or a revision in it is put together on the screen.
+    const made: Record<string, string> = {
+      'Combine ADC-L with others': 'Combine {id} with others', 'Let each LRU set its frame ID': 'Let each LRU set its {SETTING', 'Take the interface off ADC-C': 'Take the interface off {name}',
+      'Set for ADC-C': 'Set for {who}', 'Use 0x18F': 'Use {v.inherited}', 'Make revision 1.3 with this change': 'Make revision ${labelFor(changes[0])} with this change',
+    };
+    const data = ['Air data 1', 'Air data 2', 'ADC-500 air data', 'FCC-700 air data'];
+    // What a paragraph or a bullet begins with is a heading, and no name.
+    const heads = ['One value of one LRU', 'Another revision for one LRU'];
+    const said = [...guide.matchAll(/(- )?\*\*(.+?)\*\*/g)].filter((m) => !(m[1] && m[2].endsWith('.'))).map((m) => m[2]);
+    const names = said.filter((x) => !x.endsWith('?') && !data.includes(x) && !heads.includes(x)).map((x) => x.replace(/\.$/, ''));
+    expect(names.filter((x) => !code.includes(made[x] ?? x))).toEqual([]);
+  });
   it('a cut wire', () => {
     const d = start();
     const found = errors(done(wire(d, idOf(d, 'ADC-C'), 'P1', '')));

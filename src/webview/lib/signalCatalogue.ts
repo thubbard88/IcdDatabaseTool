@@ -2,7 +2,7 @@ import type { AnalogChannel, Bus, CodeField, Frame, Layout, LayoutField, Message
 import { channelsOf } from './analogPolicy';
 import type { AnalogPath } from './analogDelay';
 import { grouped, hasWords, number, text, wordsOf, type Group as Rows } from './catalogue';
-import { connectionsOf, receiversOf } from './connections';
+import { connectionsOf, pathsTo, receiversOf } from './connections';
 import { coverage } from './coverage';
 import { assess } from './encoding';
 import { completeCount, endToEnd, isComplete, type Stage } from './endToEnd';
@@ -128,9 +128,9 @@ export interface SignalTrace {
   problems: string[];
 }
 
-const endpoint = (p: Project, device: string, bus: string, signalId: string, messageId: string): Endpoint => ({
+const endpoint = (p: Project, device: string, bus: string, signalId: string, messageId: string, port?: string): Endpoint => ({
   device,
-  port: deviceById(p, device)?.ports.find((port) => port.bus === bus)?.name,
+  port: port ?? deviceById(p, device)?.ports.find((port) => port.bus === bus)?.name,
   connector: connectorFor(p, device, bus),
   variable: mappingFor(p, device, signalId, messageId)?.variable,
 });
@@ -191,7 +191,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
         sentHz: frame?.rateHz,
         rateOk: frame && signal.rateHz !== undefined && !signal.onChange ? frame.rateHz >= signal.rateHz : undefined,
         publishers,
-        receivers: realization.example ? [] : receiversOf(p, realization).map((d) => endpoint(p, d, bus.name, signalId, message.id)),
+        receivers: realization.example ? [] : receiversOf(p, realization).map((d) => endpoint(p, d, bus.name, signalId, message.id, pathsTo(p, message.id, d).find((x) => x.realization === realization)?.to[0]?.name)),
         timing,
       });
     }

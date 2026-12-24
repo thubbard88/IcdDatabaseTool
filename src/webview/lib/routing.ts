@@ -1,5 +1,6 @@
 import type { Bus, Design, Device, Message, Project, Realization, Signal } from '../model/types';
-import { connectionsOf, isSent, pathsNamed, pathsTo, portNamed, receiversOf, sentBy } from './connections';
+import { connectionsOf, isSent, pathsNamed, pathsTo, portNamed, receiversOf, sentBy, wrongPort } from './connections';
+import { wrongPortText } from './instances/inputPorts';
 import { busByName, deviceById, devicesWith, messageById, realizationsOf, roleOf, signalById } from './lookup';
 import { screenOf } from './protocols';
 import { endpointsOf, listenersOn, sendersOn, wiringFaults } from './ports';
@@ -82,6 +83,8 @@ export interface RoutingIssue {
   detail: string;
   level: 'Error' | 'Warning';
   devices: string[];
+  /** It says what to wire already, so nothing is worked out for it from the hardware. */
+  settled?: true;
 }
 
 export function routingIssues(p: Project): RoutingIssue[] {
@@ -117,6 +120,12 @@ export function routingIssues(p: Project): RoutingIssue[] {
       if (paths.length) continue;
       const others = pubs.filter((x) => x !== d);
       const receiving = near(d).filter((bus) => canReceive(p, deviceById(p, d)!, bus));
+      const wrong = wrongPort(p, m.id, d);
+      if (wrong) {
+        const text = wrongPortText({ ...wrong, reader: d, source: 'it' });
+        out.push({ kind: 'undelivered', about: d, messageId: m.id, name: m.name, level: 'Error', text: `${d} does not take it at ${wrong.at.map((x) => x.name).join(' or ')}.`, detail: text, devices: [d, ...others], settled: true });
+        continue;
+      }
       if (!near(d).length) add('undelivered', d, 'Error', `${d} is on no bus that carries this message.`, `${d} subscribes but is on no bus that carries this message.`, [d, ...others]);
       else if (!receiving.length) add('undelivered', d, 'Error', `${d} can only transmit on ${list(near(d))}.`, `${d} subscribes but its port on ${list(near(d))} can only transmit.`, [d, ...others]);
       else if (pubs.length && pathsNamed(p, m.id, deviceById(p, d)!)) add('undelivered', d, 'Error', `No path chosen for ${d} works.`, `${d} subscribes, but none of the paths chosen for it delivers this message.`, [d, ...others]);

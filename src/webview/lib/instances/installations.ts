@@ -213,6 +213,9 @@ export const removeDevice = (d: InstanceDesign, id: string): Edited => edit(d, (
   next.messages = next.messages.filter((m) => !gone.has(m.id));
   next.realizations = next.realizations.filter((r) => !gone.has(r.messageId));
   next.subscriptions = next.subscriptions.filter((s) => s.device !== id && !gone.has(s.messageId));
+  // A role that was cleared, or that nobody could place, is kept beside the subscriptions. Left behind it names no LRU, and the project cannot be saved.
+  const unplaced = next.unplaced?.filter((u) => u.device !== id && !gone.has(u.messageId));
+  if (unplaced?.length) next.unplaced = unplaced; else delete next.unplaced;
   next.mappings = next.mappings.filter((m) => m.device !== id);
   next.connectors = next.connectors.filter((c) => c.dev !== id);
 });

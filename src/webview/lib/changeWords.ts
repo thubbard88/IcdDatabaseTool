@@ -69,7 +69,7 @@ class Side {
 }
 
 /** Every ID that a definition, an interface or an installation refers to, with the name that people know it by. */
-function namesIn(sides: readonly [Side, Side]): Map<string, string> {
+function namesIn(sides: readonly Side[]): Map<string, string> {
   const out = new Map<string, string>();
   for (const s of sides) {
     const { d } = s;
@@ -91,7 +91,28 @@ function namesIn(sides: readonly [Side, Side]): Map<string, string> {
   return out;
 }
 
-export function told(before: InstanceDesign, after: InstanceDesign, changes: Change[]): Told[] {
+/** A text that names records by ID, with what people know them by: "FCC-1 reads ADC-L.AirData". The first design that has a record names it. */
+export function inWords(designs: InstanceDesign[]): (text: string) => string {
+  let known: Map<string, string> | undefined;
+  const names = () => {
+    if (known) return known;
+    const sides = [...designs].reverse().map((d) => new Side(d));
+    known = namesIn(sides);
+    // What a receiver or a transmission is of can be gone from the design that has it.
+    for (const s of [...sides, ...sides]) {
+      const message = (id: string) => { const m = s.messages.get(id); const name = m && s.definition(m.definition)?.name; return !m || !name ? undefined : m.publisher && s.d.messages.filter((x) => s.owner(x) === s.owner(m)).length > 1 ? `${s.device(m.publisher)}.${name}` : name; };
+      for (const m of s.d.messages) { const name = message(m.id); if (name) known.set(m.id, name); }
+      for (const x of s.d.subscriptions) known.set(x.id, `${message(x.messageId) ?? known.get(x.messageId) ?? x.messageId} to ${known.get(x.device) ?? x.device}`);
+      for (const r of s.d.realizations) { const name = `${message(r.messageId) ?? known.get(r.messageId) ?? r.messageId} on ${s.bus(r.bus)}`; known.set(r.id, name); r.frames.forEach((f, i) => known!.set(f.id, r.frames.length > 1 ? `${name}, frame ${i + 1}` : name)); }
+      for (const x of [...s.d.definitions, ...s.d.interfaces]) if (x.revisions.length) known.set(x.id, x.revisions.at(-1)!.name);
+    }
+    return known;
+  };
+  return (text) => text.replace(/ICD-[A-Z]+-[\w.-]*\w/g, (id) => names().get(id) || id);
+}
+
+/** `also` holds what the changes name and neither side has, such as a signal that somebody else added. */
+export function told(before: InstanceDesign, after: InstanceDesign, changes: Change[], also: InstanceDesign[] = []): Told[] {
   const sides: Sides = [before, after];
   const kinds = new Set(changes.map((c) => c.path[0]));
   if (!['definitions', 'interfaces', 'messages', 'subscriptions', 'realizations', 'devices', 'unplaced', 'roles'].some((k) => kinds.has(k))) return changes.map((c) => asIs(c));
@@ -100,12 +121,12 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
   let known: Map<string, string> | undefined;
   /** IDs in a value or a path, as names. */
   const say = (v: unknown): unknown => {
-    known ??= namesIn(pair);
+    known ??= namesIn([...also.map((d) => new Side(d)), ...pair]);
     if (typeof v === 'string') return known.get(v) || v;
     if (Array.isArray(v)) return v.map(say);
     return v !== null && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'id' ? x : say(x)])) : v;
   };
-  const words = (path: string[]) => called(path.map((x) => { known ??= namesIn(pair); return known.get(x) ?? x; }));
+  const words = (path: string[]) => called(path.map((x) => { known ??= namesIn([...also.map((d) => new Side(d)), ...pair]); return known.get(x) ?? x; }));
 
   const messageOf = (id: string) => is.messages.get(id) ?? was.messages.get(id);
   /** The one message that a definition is for, on both sides, where there is nothing that a version before format 4 could not say. */
