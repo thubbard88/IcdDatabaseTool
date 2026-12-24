@@ -54,6 +54,14 @@ describe.each([['the sample', sampleProject], ['a damaged project', damaged], ['
   });
 });
 
+it('gives a device only the messages the routing gives it, whatever its name is', () => {
+  const p = sampleProject();
+  const [first] = p.devices;
+  const q: Project = { ...p, devices: [...p.devices, { ...first, id: 'constructor', uid: 'ICD-DEV-9999' }] };
+  expect(roleOf(q, q.messages[0].id, 'constructor')).toBe('');
+  expect(deviceMessages(q, 'constructor')).toEqual([]);
+});
+
 it('names repeated values once each, in the order they come up again', () => {
   const xs = ['c', 'a', 'b', 'a', 'c', 'a', 'd'];
   expect(repeated(xs)).toEqual([...new Set(xs.filter((x, i) => xs.indexOf(x) !== i))]);

@@ -16,7 +16,13 @@ export const folder = (dir: string) => Object.fromEntries(readdirSync(dir).filte
 const mended = (text: string) => text.replaceAll('["function Object() { [native code] }","S"]', '["","S"]').replaceAll('["{}","S"]', '["","S"]');
 /** A report names the version that made it, which is another one with every release. */
 const anyVersion = (text: string) => text.replace(/(ICD Workbench) \d+\.\d+\.\d+/g, '$1 x.y.z');
-const answers = (file: string) => JSON.parse(anyVersion(mended(readFileSync(file, 'utf8')))) as Record<string, unknown>;
+/** For the same reason those two devices were listed with the signals of every message. The one message that they do receive has these. */
+const RECEIVED = /^ICD-SIG-061[1-7],/;
+const mendedSoftware = (devices: [string, string[]][]) => devices.map(([id, lines]) => [id, ['constructor', '__proto__'].includes(id) ? lines.filter((x) => !x.startsWith('ICD-SIG-') || RECEIVED.test(x)) : lines]);
+const answers = (file: string) => {
+  const was = JSON.parse(anyVersion(mended(readFileSync(file, 'utf8')))) as Record<string, unknown>;
+  return { ...was, software: mendedSoftware(was.software as [string, string[]][]) };
+};
 const answersNow = (p: ReturnType<typeof openFormat1>) => JSON.parse(anyVersion(JSON.stringify(formatAnswers(p)))) as Record<string, unknown>;
 
 /** The error in the value came from an assumption that no real signal meets (#105). No folder in format 1 says how fast a signal can change, so none has an error now. */
