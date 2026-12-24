@@ -5,8 +5,8 @@ import { named, stored } from '../src/storage/names';
 import { kept, opened } from '../src/storage/records';
 import { Shell } from '../src/webview/App';
 import { WayBack } from '../src/webview/components/combine/WayBack';
-import { combine } from '../src/webview/lib/combine';
-import { designIn, planFor } from '../src/webview/lib/combineReview';
+import { combine, newCombination, withPairs, withPorts, withSetting } from '../src/webview/lib/combine';
+import { designIn, planFor, reviewCombination } from '../src/webview/lib/combineReview';
 import { COMBINE_LRUS, combineGuide } from '../src/webview/lib/combineSession';
 import { parseCsv } from '../src/webview/lib/csv';
 import { keptText, restoreDrafts } from '../src/webview/lib/guided';
@@ -99,6 +99,20 @@ describe('combining three LRUs', () => {
     type('Message of ADC-3 that is AirData_Status', '+none');
     next(); press('Let each LRU set its frame ID'); next();
     expect((screen.getByRole('checkbox', { name: 'Every LRU needs AirData_Status' }) as HTMLInputElement).disabled).toBe(true);
+  });
+  it('refuses hardware that cannot send what they send', () => {
+    const with1 = (direction: 'Transmit' | 'Receive') => {
+      const p = project((d) => {
+        d.deviceTypes = [...(d.deviceTypes ?? []), { id: 'ICD-LRU-0900', name: 'ADC-500', ports: [{ id: 'CAN1', protocol: 'CAN', direction, dataRates: [500000] }, { id: 'A429 TX3', protocol: 'ARINC 429', direction: 'Transmit' }] } as never];
+        const adc = d.devices.find((x) => x.id === ADC2)!;
+        adc.typeId = 'ICD-LRU-0900';
+      });
+      const d = designIn(p);
+      const x = withSetting(withPairs(d, withPorts(d, { ...newCombination({ model: ADC1 }), others: [ADC2, ADC3], name: 'Air data' })), STATUS[0], 'address', true);
+      return reviewCombination(p, x).blocking.map((b) => [b.step, b.problem.text]);
+    };
+    expect(with1('Transmit')).toEqual([]);
+    expect(with1('Receive')).toEqual([[2, expect.stringMatching(/^With this hardware .* would be delivered another way: .*Choose other ports or another LRU type\.$/)]]);
   });
   it('exports the names as CSV', () => {
     const save = vi.spyOn(files, 'saveFile').mockImplementation(() => {});
