@@ -15,7 +15,7 @@ import { describe, shapeProblems } from './validate';
 export class ProjectFileError extends Error {}
 
 /** The parts of a stored project. An optional one was added after the first release, so older data does not have it. */
-const PARTS: Record<keyof Project, 'required' | 'optional'> = {
+const PARTS: Record<Exclude<keyof Project, 'records'>, 'required' | 'optional'> = {
   baselineLabel: 'required', baseline: 'required', nextRelease: 'required', approvals: 'required', commitDraft: 'required',
   signals: 'required', subsystems: 'required', messages: 'required', devices: 'required', buses: 'required', realizations: 'required',
   roles: 'required', mappings: 'required', discreteLinks: 'required', connectors: 'required', connectorTypes: 'required',
@@ -23,8 +23,8 @@ const PARTS: Record<keyof Project, 'required' | 'optional'> = {
   committed: 'optional', samplingMethods: 'optional', deviceTypes: 'optional', busTypes: 'optional', requirementIds: 'optional', dispositions: 'optional', removedIds: 'optional', approvalRecords: 'optional',
   lastChanged: 'optional', missingApprovals: 'optional', oldNames: 'optional',
 };
-export const PROJECT_KEYS = Object.keys(PARTS) as (keyof Project)[];
-export const isOptional = (key: keyof Project) => PARTS[key] === 'optional';
+export const PROJECT_KEYS = Object.keys(PARTS) as (keyof typeof PARTS)[];
+export const isOptional = (key: keyof typeof PARTS) => PARTS[key] === 'optional';
 
 const MAX_SHOWN = 5;
 

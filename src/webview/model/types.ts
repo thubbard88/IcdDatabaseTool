@@ -1,3 +1,4 @@
+import type { Records } from '../lib/instances/types';
 /**
  * The ICD data model. Three layers, as in the requirements:
  * devices (LRUs and their ports), the logical layer (signals grouped into
@@ -152,6 +153,8 @@ export interface Port {
   portId?: string;
   /** For single-transmitter links. */
   role?: 'Transmitter' | 'Receiver';
+  /** "P1": the port itself, whatever it is called. Given when the project is saved, and never used again in the device. */
+  id?: string;
 }
 
 /**
@@ -175,6 +178,10 @@ export interface Device {
   /** DeviceType.id: the hardware this is an installation of. */
   typeId?: string;
   ports: Port[];
+  /** InterfaceRevision.id it is installed from. */
+  interfaceRevision?: string;
+  /** Which of several alike it is. For people only. */
+  redundancy?: { group: string; channel: string };
   supplier?: string;
   hardwarePart?: string;
   softwarePart?: string;
@@ -476,6 +483,8 @@ export interface SoftwareMapping {
   requirement: string;
   /** Name of the signal in the simulation that stands in for this variable. */
   simulation?: string;
+  /** Subscription.id: which source the variable is for. Without one it is for the only one. */
+  subscriptionId?: string;
 }
 
 export interface Discrete {
@@ -585,6 +594,11 @@ export interface Design {
   busTypes?: BusType[];
   /** Absent on a design whose requirement IDs are numbered by order. */
   requirementIds?: RequirementIds;
+  /**
+   * What is stored of messages, roles and realizations, which are worked out from it: see lib/instances. By ID, whatever
+   * the form of the rest. Absent on a design that was put together by hand, and on one from before format 4.
+   */
+  records?: Records;
 }
 
 /** A released, frozen copy of the committed design. */

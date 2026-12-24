@@ -16,7 +16,7 @@ import { definitionRevision, effectiveFrame, messageOf } from './values';
  */
 
 /** The keys that are new on a record. An old one that has a value under such a name keeps it in `aside`. */
-const NEW = {
+export const NEW = {
   message: ['id', 'label', 'state', 'released', 'basedOn', 'encodings', 'aside'],
   port: ['id', 'aside'],
   device: ['interfaceRevision', 'redundancy', 'aside'],
@@ -30,14 +30,14 @@ const split = (x: object, keys: string[]): { rest: object; aside?: Record<string
   return mine.length ? { rest: Object.fromEntries(others), aside: Object.fromEntries(mine) } : { rest: x };
 };
 /** The record without the new keys, which are in `aside` if it had any. */
-const setAside = <T extends object>(x: T, keys: string[]): T & { aside?: Record<string, unknown> } => {
+export const setAside = <T extends object>(x: T, keys: string[]): T & { aside?: Record<string, unknown> } => {
   const { rest, aside } = split(x, keys);
   return { ...rest, ...(aside ? { aside } : {}) } as T & { aside?: Record<string, unknown> };
 };
 /** The other way: without what is new, and with what was set aside. */
-const bringBack = <T extends { aside?: Record<string, unknown> }>(x: T, keys: string[]): object => ({ ...split(x, keys).rest, ...x.aside });
+export const bringBack = <T extends { aside?: Record<string, unknown> }>(x: T, keys: string[]): object => ({ ...split(x, keys).rest, ...x.aside });
 
-const numberOf = (id: string, prefix: string) => (id.startsWith(prefix) ? id.slice(prefix.length) : id);
+export const numberOf = (id: string, prefix: string) => (id.startsWith(prefix) ? id.slice(prefix.length) : id);
 /** Only damaged data can ask for the same ID twice. The later one is told apart, so that nothing refers to two records. */
 function unique(): (id: string) => string {
   const given = new Set<string>();

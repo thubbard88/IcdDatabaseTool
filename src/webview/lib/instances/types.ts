@@ -4,8 +4,8 @@ import type { Design, Device, Frame, Message, Port, Realization, Requirement, So
  * The records of docs/design/redundancy.md: what a message is stands once, in
  * a definition, and each LRU that sends it has a published instance of its own.
  *
- * Nothing in the workbench uses this yet. It is step 2 of that design. The
- * records are in stored form: devices and buses are referred to by ID.
+ * This is what is stored. The workbench reads what present.ts works out from
+ * it. The records are in stored form: devices and buses are referred to by ID.
  */
 
 export type RevisionState = 'working' | 'released';
@@ -163,7 +163,7 @@ export interface UnplacedRole {
 }
 
 /** The design with shared definitions. Everything not named here is as in `Design`. */
-export interface InstanceDesign extends Omit<Design, 'messages' | 'roles' | 'realizations' | 'devices' | 'mappings'> {
+export interface InstanceDesign extends Omit<Design, 'messages' | 'roles' | 'realizations' | 'devices' | 'mappings' | 'records'> {
   definitions: MessageDefinition[];
   interfaces: InterfaceDefinition[];
   messages: PublishedMessage[];
@@ -173,6 +173,9 @@ export interface InstanceDesign extends Omit<Design, 'messages' | 'roles' | 'rea
   mappings: SourceMapping[];
   unplaced?: UnplacedRole[];
 }
+
+/** What a project in memory holds beside its present form, which is worked out from it. */
+export type Records = Pick<InstanceDesign, 'definitions' | 'interfaces' | 'messages' | 'subscriptions' | 'realizations' | 'unplaced'>;
 
 /** What a message of today says of itself, without its ID. */
 export type MessageContent = Omit<Message, 'id'>;
