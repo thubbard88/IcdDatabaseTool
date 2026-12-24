@@ -36,6 +36,23 @@ describe('a link from the Command Palette', () => {
     expect(screen.getByText('FCC-A has no port NONE.')).toBeTruthy();
   });
 
+  it('waits for the panel to come to the front, and leaves the focus alone when it does not', () => {
+    vi.useFakeTimers();
+    try {
+      show();
+      vi.mocked(document.hasFocus).mockReturnValue(false);
+      go('devices', 'ADC-1', { show: 'ports' });
+      expect(document.activeElement).toBe(document.body);
+      fireEvent.focus(window);
+      expect(document.activeElement!.textContent).toMatch(/type/);
+      (document.activeElement as HTMLElement).blur();
+      go('devices', 'FCC-A', { show: 'ports' });
+      vi.advanceTimersByTime(2000);
+      fireEvent.focus(window);
+      expect(document.activeElement).toBe(document.body);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('goes to where an interface is defined', () => {
     show();
     go('devices', 'ADC-1', { show: 'ports' });
