@@ -4,6 +4,7 @@ import { calledWithSource } from '../lib/sources';
 import { useProject } from '../model/store';
 import { useEdit } from './instances/SharedGate';
 import type { Message } from '../model/types';
+import { useChanged, useUnapplied } from './Unapplied';
 
 const BLANK: LinkForm = { id: '', title: '', url: '' };
 const FIELDS: [key: keyof LinkForm, label: string, example: string][] = [
@@ -15,6 +16,7 @@ export function RequirementLinks({ message }: { message: Message }) {
   const { project: p } = useProject();
   const edit = useEdit();
   const [form, setForm] = useState<LinkForm>();
+  useUnapplied('requirement', 'Link a requirement', useChanged(form));
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState<{ id: string; linked: boolean }>();
   const uid = useId();

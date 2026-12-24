@@ -10,6 +10,7 @@ import { useProject } from '../../model/store';
 import type { Device, Port } from '../../model/types';
 import { Findings } from '../instances/Findings';
 import { RouteChanges } from './RouteChanges';
+import { useChanged, useUnapplied } from '../Unapplied';
 
 /** Says what was done, and closes the form. */
 type Done = (said?: string) => void;
@@ -36,6 +37,7 @@ export function AddPort({ device, onDone }: { device: Device; onDone: Done }) {
   const [bus, setBus] = useState(() => (buses.find((b) => !device.ports.some((x) => x.bus === b.name)) ?? buses[0])?.name ?? '');
   const [typed, setTyped] = useState<string>();
   const [role, setRole] = useState<NonNullable<Port['role']>>('Receiver');
+  useUnapplied('port', `Add a port to ${device.id}`, useChanged([bus, typed, role]));
   if (!buses.length) return <p className="callout" style={{ marginTop: 12 }}>A port is wired to a bus, and there is none yet. Add one on <Go to="buses">Buses</Go> first.</p>;
   const name = typed ?? portNames(project, device.id, bus)[0] ?? '';
   const as = singleTransmitter(buses.find((b) => b.name === bus)?.protocol ?? '') ? role : undefined;
@@ -59,6 +61,7 @@ export function RenamePort({ end, onDone }: { end: Endpoint; onDone: Done }) {
   const { project, update } = useProject();
   const [name, setName] = useState(end.name);
   const same = name.trim() === end.name;
+  useUnapplied('port', `Rename ${end.name}`, !same);
   return (
     <Form label={`Rename ${end.name}`} wrong={portNameProblem(project, end, name)} submit="Rename" onDone={onDone} onSubmit={() => { if (!same) update((p) => renamePort(p, end, name)); onDone(same ? undefined : `${end.name} is now ${name.trim()}.`); }}>
       <label className="field"><span>New name of {end.name}</span><input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>

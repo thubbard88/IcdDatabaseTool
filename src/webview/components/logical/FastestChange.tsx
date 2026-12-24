@@ -8,6 +8,7 @@ import { useProject } from '../../model/store';
 import type { Signal } from '../../model/types';
 import { useUnfinished } from '../inspector/unfinished';
 import './logical.css';
+import { useUnapplied } from '../Unapplied';
 
 /**
  * The fastest change of a signal, with a way to fill it in where the signal
@@ -24,6 +25,7 @@ export function FastestChange({ signal: s }: { signal: Signal }) {
   const can = canSetMaxRate(p, s);
   const now = s.maxRate === undefined ? '' : String(s.maxRate);
   const open = text !== undefined;
+  useUnapplied('fastest', 'Fastest change', open && text !== now);
   useUnfinished(open && can);
 
   // Each visit by such a link opens it, also one from this same page.

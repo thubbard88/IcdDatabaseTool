@@ -9,6 +9,7 @@ import { useUnfinished } from '../inspector/unfinished';
 import { SignalDefinition } from '../NewSignal';
 import { Panel } from '../ui';
 import './logical.css';
+import { useUnapplied } from '../Unapplied';
 
 /** What will happen to a signal when its definition is changed, in words. */
 export function wayText(p: Project, s: Signal): string {
@@ -36,6 +37,8 @@ export function SignalChange({ signal: s, carried, onClose, onDone }: {
   const [form, setForm] = useState<SignalForm>();
   const [reviewing, setReviewing] = useState(false);
   useUnfinished(true);
+  // What was typed before the review, or brought along, is not what the form opens with again.
+  useUnapplied('signal', s.name, !!form || Object.keys(carried ?? {}).length > 0);
   // The form can stay open while the signal is changed elsewhere, or an edit of it is undone.
   const [began] = useState(s);
   const moved = !same(began, s) && <span className="callout warn" style={{ display: 'block', marginBottom: 8 }}>{s.name} has changed since you began this edit. What you apply is what the form says, so compare it first, or cancel and begin again.</span>;

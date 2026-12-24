@@ -14,6 +14,8 @@ import { useEdit } from '../instances/SharedGate';
 import type { Message } from '../../model/types';
 import { Panel } from '../ui';
 import { Ask } from './Ask';
+import { useChanged, useUnapplied } from '../Unapplied';
+import { applied } from '../../lib/openEdits';
 
 type Open = 'new' | 'edit' | 'signals' | 'delete' | 'subsystems';
 
@@ -65,6 +67,7 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
           onSubmit={(f) => {
             const id = nextId(p, 'messages');
             edit((q) => addMessage(q, f), () => {
+              applied('message');
               navigate('messages', id);
               done(`Created ${f.name.trim()}. Next, use Change signals to fill it.`);
             });
@@ -111,6 +114,7 @@ const forAll = ({ lrus }: SharedAs) => (lrus.length > 1 ? ` for all ${lrus.lengt
 function MessageFields({ title, note, message, submit, onSubmit, onCancel }: { title: string; note: ReactNode; message?: Message; submit: string; onSubmit: (f: MessageForm) => void; onCancel: () => void }) {
   const { project: p } = useProject();
   const [form, setForm] = useState(() => messageForm(p, message));
+  useUnapplied('message', title, useChanged(form));
   const [tried, setTried] = useState(false);
   const box = useRef<HTMLFormElement>(null);
   const uid = useId();
@@ -246,6 +250,7 @@ function Subsystems({ onClose }: { onClose: () => void }) {
   const { project: p, update } = useProject();
   const [editing, setEditing] = useState<{ id: string; name: string }>();
   const [name, setName] = useState('');
+  useUnapplied('subsystem', 'Subsystems', name.trim() !== '' || (!!editing && editing.name !== p.subsystems.find((s) => s.id === editing.id)?.name));
   const [problem, setProblem] = useState<{ at: string; text: string }>();
   const uid = useId();
   const box = useRef<HTMLDivElement>(null);

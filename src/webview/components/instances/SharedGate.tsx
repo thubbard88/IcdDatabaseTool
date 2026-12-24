@@ -11,6 +11,7 @@ import type { Project } from '../../model/types';
 import { Problems } from './Revisions';
 import { changeAll, SharedReach } from './SharedEdit';
 import './instances.css';
+import { appliedAlone } from '../../lib/openEdits';
 
 /** Between the project that the screens read and the records behind it. */
 export interface RecordsOf {
@@ -90,6 +91,7 @@ function Asking({ held, records, update, onRevised, onClose }: { held: Held; rec
   const box = useRef<HTMLDialogElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
   const after = useRef<() => void>(undefined);
+  const asker = useRef<HTMLElement>(null);
   const [failed, setFailed] = useState<string[]>([]);
   const refused = held.released.length > 0;
   const changes = refused ? held.released : held.shared;
@@ -97,7 +99,7 @@ function Asking({ held, records, update, onRevised, onClose }: { held: Held; rec
   const outcome = useOutcome(held.from, refused ? undefined : held.to);
   const ids = useMemo(() => held.shared.map((x) => x.before.id), [held]);
   useEffect(() => {
-    const back = document.activeElement as HTMLElement | null;
+    const back = asker.current = document.activeElement as HTMLElement | null;
     box.current?.showModal?.();
     head.current?.focus();
     // What follows can move the focus, which nothing outside takes while the dialog is open.
@@ -117,7 +119,8 @@ function Asking({ held, records, update, onRevised, onClose }: { held: Held; rec
     update((p) => { const done = records.edit(p, intoNewRevisions(held.released, held.after)); result = done.result; return done.project; });
     if (result!.problems.length) return setFailed(result!.problems);
     const made = result!.design.definitions.find((x) => x.id === held.released[0].definition.id)!;
-    after.current = () => onRevised?.(made.id, made.revisions[made.revisions.length - 1].id);
+    const inForm = !!asker.current?.closest('form');
+    after.current = () => { if (inForm) appliedAlone(); onRevised?.(made.id, made.revisions[made.revisions.length - 1].id); };
     onClose();
   };
   return (

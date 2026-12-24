@@ -42,6 +42,7 @@ import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
 import type { Project, Signal, SoftwareMapping } from '../model/types';
 import './signals/signals.css';
+import { useChanged, useUnapplied } from '../components/Unapplied';
 
 const num = (v: number | undefined, unit: string) => (v === undefined ? undefined : `${v} ${unit}`);
 const rate = (s: Signal) => (s.onChange ? 'On change' : num(s.rateHz, 'Hz'));
@@ -142,6 +143,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
           onCreate={(form) => {
             const id = nextSignalId(project);
             update((p) => addSignal(p, form));
+            setAdding(false);
             navigate('signals', id);
           }}
         />
@@ -412,6 +414,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
   /** The row a stored mapping is shown in. One that names no source is in the row that has it. */
   const shownIn = new Map(trace.software.flatMap((u) => (u.mapping ? [[u.mapping, rowOf(u)] as const] : [])));
   const [draft, setDraft] = useState<Draft>();
+  useUnapplied('software', 'Software names', useChanged(draft));
   /** What Suggest names did, until the boxes change again. */
   const [said, setSaid] = useState('');
   const edit = (next: Draft | undefined) => { setDraft(next); setSaid(''); };
@@ -522,6 +525,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
 function Description({ signal }: { signal: Signal }) {
   const { update } = useProject();
   const [draft, setDraft] = useState<string>();
+  useUnapplied('description', 'Description', useChanged(draft));
   const editing = draft !== undefined;
   const save = () => {
     const text = (draft ?? '').trim();

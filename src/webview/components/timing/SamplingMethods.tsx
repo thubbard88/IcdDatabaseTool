@@ -4,6 +4,7 @@ import { addSamplingMethod, DEFAULT_METHOD, methodProblem, removeSamplingMethod,
 import { useProject } from '../../model/store';
 import type { SamplingMethod } from '../../model/types';
 import { Panel } from '../ui';
+import { useChanged, useUnapplied } from '../Unapplied';
 
 const num = (text: string) => (text.trim() === '' ? NaN : Number(text));
 const factor = (n: number) => Number(n.toPrecision(3)).toString();
@@ -18,6 +19,7 @@ export function SamplingMethods() {
   const [editing, setEditing] = useState<string>();
   const [f, setF] = useState(NEW_METHOD);
   const [tried, setTried] = useState(false);
+  useUnapplied('sampling', 'Sampling methods', useChanged(adding ? f : undefined, editing));
   const draft = { label: f.label, summary: f.summary.trim(), delay: { nominal: num(f.dn), worst: num(f.dw) }, error: { order: (f.order === '2' ? 2 : 1) as 1 | 2, nominal: num(f.en), worst: num(f.ew) } };
   const problem = methodProblem(project, draft, editing);
   const close = () => { setAdding(false); setEditing(undefined); setTried(false); setF(NEW_METHOD); };
