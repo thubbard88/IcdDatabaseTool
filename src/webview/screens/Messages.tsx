@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { beginDraft } from '../lib/addSignalSession';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
 import { fillNote } from '../lib/fillNote';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
@@ -84,12 +85,13 @@ function Sidebar({ selectedId, onPick }: { selectedId?: string; onPick: (id: str
   );
 }
 
-function SignalTable({ signals }: { signals: Signal[] }) {
+function SignalTable({ messageId, signals }: { messageId: string; signals: Signal[] }) {
+  const { project, opening, source } = useProject();
   return (
     <section className="panel">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <h2>Logical layer · signal requirements</h2>
-        <Go to="signals" className="msg-btn plain">Add signal from catalogue</Go>
+        <button type="button" className="msg-btn plain" onClick={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'messages', param: messageId }, { messageId })}>Add signal from catalogue</button>
       </div>
       <p style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5, marginBottom: 10, maxWidth: 760 }}>{SIGNALS_NOTE}</p>
       <div className="scroll-x">
@@ -622,7 +624,7 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
         <div style={{ flex: '999 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
-          <SignalTable signals={signals} />
+          <SignalTable messageId={message.id} signals={signals} />
         </div>
         <aside style={{ flex: '1 1 280px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
           <PubSub message={message} />

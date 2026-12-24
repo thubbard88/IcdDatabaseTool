@@ -51,7 +51,7 @@ const inner = (name: string) => name.trim().replace(/^\[/, '').replace(/\]$/, ''
 export const bracketed = (name: string): string => (inner(name) ? `[${inner(name)}]` : '');
 
 /** Names that differ only in case, spacing, underscores or brackets are the same name. */
-const plain = (name: string) => inner(name).replace(/[\s_]+/g, ' ').toLowerCase();
+export const plainName = (name: string) => inner(name).replace(/[\s_]+/g, ' ').toLowerCase();
 
 /** The next signal ID, above every one ever used: also those retired, committed, baselined or since removed. */
 export const nextSignalId = (p: Project): string => nextId(p, 'signals');
@@ -60,7 +60,7 @@ export function nameProblem(p: Project, name: string): string | undefined {
   const n = inner(name);
   if (!n) return 'Give the signal a name.';
   if (/[[\]]/.test(n)) return 'Use brackets only around the whole name.';
-  const twins = p.signals.filter((s) => plain(s.name) === plain(name));
+  const twins = p.signals.filter((s) => plainName(s.name) === plainName(name));
   // A replacement keeps the name of the signal it retires, so prefer to name the one in use.
   const twin = twins.find((s) => !s.retiredBy) ?? twins[0];
   if (!twin) return undefined;

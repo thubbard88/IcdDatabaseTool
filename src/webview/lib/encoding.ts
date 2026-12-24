@@ -118,17 +118,18 @@ export function assess(s: Signal, l: Layout, f: LayoutField, c: CodeField | unde
   const scale = c.scale ?? 1;
   if (scale === 0) return { status: 'fails', reasons: ['its scale is zero'] };
   const clashes = codeClashes(s, c);
-  if (clashes.length) return { status: 'fails', reasons: clashes };
-  if (s.type === 'bool') return { status: 'fits', reasons: [] };
+  const clashed: Assessment = { status: 'fails', reasons: clashes };
+  if (s.type === 'bool') return clashes.length ? clashed : { status: 'fits', reasons: [] };
   const range = representable(c, width);
   if (s.type === 'enum') {
+    if (clashes.length) return clashed;
     if (!s.enumValues?.length) return unassessed('its enumeration has no values');
     if (!range) return unassessed(`raw type ${c.raw} on ${width} bits is not supported`);
     const values = s.enumValues.map((v) => v.value);
     const bad = values.filter((v) => v < range.min || v > range.max);
     return bad.length ? { status: 'fails', reasons: [`value ${bad.join(', ')} is outside ${show(range.min)} to ${show(range.max)}`] } : { status: 'fits', reasons: [] };
   }
-  if (!range) return unassessed(`raw type ${c.raw} on ${width} bits is not supported`);
+  if (!range) return clashes.length ? clashed : unassessed(`raw type ${c.raw} on ${width} bits is not supported`);
   const reasons: string[] = [];
   const missing: string[] = [];
   if (s.min === undefined || s.max === undefined) missing.push('it has no numeric range');
@@ -144,6 +145,8 @@ export function assess(s: Signal, l: Layout, f: LayoutField, c: CodeField | unde
     const step = Math.max(range.step(s.min ?? 1), range.step(s.max ?? 1));
     if (step > required * (1 + 1e-9)) reasons.push(`it needs steps of ${show(required)}${unit} but each count is ${show(step)}${unit}`);
   }
+  // The range comes first: codes often clash only because the range no longer fits.
+  reasons.push(...clashes);
   if (reasons.length) return { status: 'fails', reasons };
   return missing.length ? { status: 'unassessed', reasons: missing } : { status: 'fits', reasons: [] };
 }
