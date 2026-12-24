@@ -550,6 +550,19 @@ export interface Revision {
   changes?: FieldChange[];
 }
 
+/**
+ * How a design writes the IDs of its generated requirements. Part of the design, so that a release and an earlier commit
+ * keep giving the IDs they gave: one without it numbers them by order, as every version up to 0.0.21 did.
+ */
+export interface RequirementIds {
+  /** 2: made of permanent IDs. There is no other. */
+  scheme: number;
+  /** The latest commit when an existing project changed to this. Its design tells what every requirement was called before. */
+  from?: string;
+  /** What IDs call a device or bus, by its ID, where its code could not be told from that of another one. */
+  codes?: Record<string, string>;
+}
+
 /** The parts of a project that make up the design, as opposed to its bookkeeping. */
 export interface Design {
   signals: Signal[];
@@ -570,6 +583,8 @@ export interface Design {
   deviceTypes?: DeviceType[];
   /** Kinds of bus this project defines itself. */
   busTypes?: BusType[];
+  /** Absent on a design whose requirement IDs are numbered by order. */
+  requirementIds?: RequirementIds;
 }
 
 /** A released, frozen copy of the committed design. */
@@ -667,6 +682,7 @@ export interface Project extends Design {
   /**
    * IDs of records and frames taken out of the project, each with what it was: ICD-PHY-0308, "AirData_Rates on A429-TX3".
    * Kept so that they are never given out again, also when they were removed before being committed.
+   * What requirement IDs called a device or a bus is kept beside it, as "code/ICD-DEV-0009".
    */
   removedIds?: Record<string, string>;
   baselineLabel: string;

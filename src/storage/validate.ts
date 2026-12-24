@@ -101,6 +101,8 @@ const COLLECTIONS: Record<string, Check> = {
     { manufacturer: str, partNumber: str, revision: str })),
   busTypes: list(obj({ name: key, base: key, settings: list(obj({ name: key }, { unit: str, value: str, description: str })), color: str, fill: str },
     { description: str, maxPayloadBytes: num, overheadBits: num, bitsPerByte: num, address: obj({ kind: oneOf('number', 'text', 'none') }, { noun: str, max: num }) })),
+  // Another scheme would give other IDs. Better not to open than to give out wrong ones.
+  requirementIds: obj({ scheme: (v, path, out) => { if (v !== 2) fail(out, path, '2, the only way of making requirement IDs that this version knows', v); } }, { from: key, codes: record(key) }),
   dispositions: list(disposition),
   approvalRecords: list(approval),
   removedIds: record(str),
@@ -135,9 +137,9 @@ const COLLECTIONS: Record<string, Check> = {
   changes: list(any), compare: list(any),
 };
 /** The parts of a project that make up the design itself. */
-export const DESIGN_KEYS = ['signals', 'subsystems', 'messages', 'devices', 'buses', 'realizations', 'roles', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes'] as const;
+export const DESIGN_KEYS = ['signals', 'subsystems', 'messages', 'devices', 'buses', 'realizations', 'roles', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds'] as const;
 /** Those a design has only when the project uses them. */
-const OPTIONAL_KEYS = ['samplingMethods', 'deviceTypes', 'busTypes'] as const;
+const OPTIONAL_KEYS = ['samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds'] as const;
 const isOptional = (k: string) => (OPTIONAL_KEYS as readonly string[]).includes(k);
 const design: Check = (v, path, out) =>
   obj(Object.fromEntries(DESIGN_KEYS.filter((k) => !isOptional(k)).map((k) => [k, COLLECTIONS[k]])), Object.fromEntries(OPTIONAL_KEYS.map((k) => [k, COLLECTIONS[k]])))(v, path, out);

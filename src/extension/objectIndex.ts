@@ -1,9 +1,9 @@
 import { named } from '../storage/names';
-import { forReading } from '../webview/lib/designEdits';
 import { frameAddress, frameName } from '../webview/lib/frames';
 import { endpointsOf } from '../webview/lib/ports';
 import { screenOf, withBusTypes } from '../webview/lib/protocols';
-import { signalRequirements } from '../webview/lib/requirements';
+import { formerIds } from '../webview/lib/requirementIds';
+import { aboutSignal, signalNumber, signalRequirements } from '../webview/lib/requirements';
 import type { Target } from '../webview/lib/router';
 import type { Bus, Message, Project, Requirement, Signal } from '../webview/model/types';
 
@@ -53,7 +53,6 @@ const WRITTEN = 25;
 
 const some = (xs: string[], none: string) => (xs.length ? xs.slice(0, 2).join(', ') + (xs.length > 2 ? ` and ${xs.length - 2} more` : '') : none);
 const wordsIn = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean);
-const numberOf = (signalId: string) => signalId.replace(/^ICD-SIG-/, '').toLowerCase();
 
 interface Row {
   entry: Entry;
@@ -167,14 +166,28 @@ function build(p: Project): ObjectIndex {
   const writtenFor = (s: Signal): Row[] => {
     let made = written.get(s.id);
     if (!made) {
-      // The IDs rest on the messages that carry the signal only. With all of them, the delays of the whole project would be worked out first.
-      const mine = new Set((carriedBy.get(s.id) ?? []).map((m) => m.id));
-      const about = forReading(p, { messages: p.messages.filter((m) => mine.has(m.id)), realizations: p.realizations.filter((r) => mine.has(r.messageId)) });
-      made = withBusTypes(p.busTypes, () => signalRequirements(about, s.id)).map((r) => rowOf({
+      made = withBusTypes(p.busTypes, () => signalRequirements(aboutSignal(p, s.id), s.id)).map((r) => rowOf({
         key: `written:${s.id}:${r.id}`, kind: 'Requirement', name: r.id, id: r.id, parent: `Generated for ${s.name} · ${r.allocatedTo}`,
         place: { screen: 'requirements', param: s.id, target: { requirement: r.id } }, node: signalNode(s.id),
       }));
       written.set(s.id, made);
+    }
+    return made;
+  };
+  // By the IDs that requirements had before the project changed to ones that keep their meaning.
+  const before = new Map<string, Row[]>();
+  const beforeFor = (s: Signal): Row[] => {
+    let made = before.get(s.id);
+    if (!made) {
+      made = withBusTypes(p.busTypes, () => formerIds(p, s.id)).flatMap(({ was, when, now }) => {
+        const place = (id: string): Place => ({ screen: 'requirements', param: s.id, target: { requirement: id } });
+        const entries: Entry[] = now.length
+          ? now.map((r) => ({ key: `written:${s.id}:${r.id}`, kind: 'Requirement', name: r.id, id: r.id, parent: `Was ${was} ${when} · Generated for ${s.name} · ${r.allocatedTo}`, place: place(r.id), node: signalNode(s.id) }))
+          : [{ key: `former:${s.id}:${was}`, kind: 'Requirement', name: was, id: was, parent: `Used ${when} for a requirement of ${s.name} that is not generated any more`, place: place(was), node: signalNode(s.id) }];
+        const name = was.toLowerCase();
+        return entries.map((entry) => ({ entry, name, own: name, all: `${name}\nrequirement` }));
+      });
+      before.set(s.id, made);
     }
     return made;
   };
@@ -191,17 +204,21 @@ function build(p: Project): ObjectIndex {
       const number = asked.slice(4);
       const others = words.filter((w) => w !== asked);
       const about = signalRows.filter(({ entry, all }) => {
-        const n = numberOf(entry.id);
+        const numbers = [signalNumber({}, entry.id), signalNumber(p, entry.id)].map((x) => x.toLowerCase());
         // The rest may belong to the requirement and not to the signal, but only once the number is there to go by.
-        return (number ? n.startsWith(number) || number.startsWith(`${n}-`) || number === n : others.length > 0) && (!!number || others.every((w) => all.includes(w)));
+        return (number ? numbers.some((n) => n.startsWith(number) || number.startsWith(`${n}-`)) : others.length > 0) && (!!number || others.every((w) => all.includes(w)));
       });
       const pool = about.slice(0, WRITTEN).flatMap((r) => writtenFor(signals.get(r.entry.id)!).map((made) => ({ ...made, all: `${made.all}\n${r.all}` })));
-      const more = best(pool, text, words, limit);
+      // An old ID leads to what it is called now. Only once more than the signal is typed: before that it would list everything twice.
+      const former = number.includes('-') ? about.slice(0, WRITTEN).flatMap((r) => beforeFor(signals.get(r.entry.id)!).filter((x) => x.name.startsWith(asked)).map((x) => ({ ...x, all: `${x.all}\n${r.all}` }))) : [];
+      const more = best([...pool, ...former], text, words, limit);
       return { shown: [...more.shown, ...stored.shown].slice(0, limit), total: more.total + stored.total, ...(about.length > WRITTEN || (!number && !others.length) ? { partial: true } : {}) };
     },
     get(key) {
       const [kind, id] = key.split(':');
       const s = kind === 'written' ? signals.get(id) : undefined;
+      const old = kind === 'former' ? signals.get(id) : undefined;
+      if (old) return beforeFor(old).find((r) => r.entry.key === key)?.entry;
       return s ? writtenFor(s).find((r) => r.entry.key === key)?.entry : byKey.get(key);
     },
   };

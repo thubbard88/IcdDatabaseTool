@@ -6,9 +6,12 @@ const noDesign = (): Design => ({
   signals: [], subsystems: [], messages: [], devices: [], buses: [], realizations: [], roles: {}, mappings: [], discreteLinks: [], connectors: [], connectorTypes: [],
 });
 
+/** Requirement IDs made of permanent IDs, from the start. */
+const newIds = () => ({ requirementIds: { scheme: 2 } });
+
 export function emptyProject(): Project {
   const empty: WholeProject = {
-    ...noDesign(), committed: noDesign(),
+    ...noDesign(), ...newIds(), committed: { ...noDesign(), ...newIds() },
     baselineLabel: 'No baseline yet', baseline: '', nextRelease: '1.0', approvals: [], approvalRecords: [], commitDraft: '', history: [], baselines: [], oldNames: { devices: {}, buses: {} },
   };
   return empty as Project;
@@ -20,7 +23,7 @@ const blank = (v: unknown): boolean => v === undefined || v === '' || (typeof v 
 export function isEmptyProject(p: Project): boolean {
   const start = emptyProject();
   // Who last changed records that are gone is nothing to lose: the storage keeps it whatever is loaded.
-  return (Object.keys(p) as (keyof Project)[]).every((k) => k === 'lastChanged' || blank(p[k]) || (typeof p[k] === 'string' && p[k] === start[k]));
+  return (Object.keys(p) as (keyof Project)[]).every((k) => k === 'lastChanged' || k === 'requirementIds' || k === 'committed' || blank(p[k]) || (typeof p[k] === 'string' && p[k] === start[k])) && isEmptyDesign(p.committed);
 }
 
 /** True for a design without a single record. */

@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checked } from '../src/storage/checked';
-import { stored } from '../src/storage/names';
+import { designOf } from '../src/storage/migrate';
+import { named, stored } from '../src/storage/names';
 import { ConflictError, EMPTY } from '../src/storage/repository';
+import { identityOf } from '../src/webview/lib/commits';
+import { fixRequirementIds, formerIds } from '../src/webview/lib/requirementIds';
+import { projectRequirements } from '../src/webview/lib/requirements';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/model/types';
 import type { AsyncStorage } from './storages';
@@ -24,6 +28,8 @@ export function repositoryContract(name: string, make: () => AsyncStorage | Prom
       ...old, baselineLabel: 'next', signals: old.signals.slice(1).concat({ ...old.signals[0], description: 'new' }),
       buses: old.buses.map((b, i) => (i ? b : { ...b, loadLimitPct: 44 })),
     };
+    /** Everything committed, as the change of requirement IDs asks for. */
+    const settledDesign: Project = { ...old, committed: designOf(old) };
     const failure = (work: Promise<unknown>): Promise<any> => work.then(() => expect.fail('It was not refused.'), (e) => e);
 
     it('gives nothing only when nothing is stored', async () => {
@@ -51,6 +57,20 @@ export function repositoryContract(name: string, make: () => AsyncStorage | Prom
       const later: Project = { ...marked, lastChanged: { ...marked.lastChanged, missingApprovals: { by: 'C', at: '2026-01-17T09:30:00.000Z' } } };
       expect(await r.save(later, second)).not.toBe(second);
       expect((await open().load())!.project).toEqual(later);
+    });
+
+    it('keeps how requirement IDs are made, through the change, a save and taking it back', async () => {
+      const r = open();
+      const before = await r.save(settledDesign, EMPTY);
+      const changed = stored(fixRequirementIds(named(settledDesign)));
+      expect(changed.requirementIds).toEqual({ scheme: 2, from: identityOf(settledDesign.history[0]) });
+      const after = await r.save(changed, before);
+      const back = (await open().load())!.project;
+      expect(back).toEqual(changed);
+      expect(projectRequirements(named(back)).map((x) => x.id)).toContain('HLR-0611-M0142-010');
+      expect(formerIds(named(back), 'ICD-SIG-0611').find((f) => f.was === 'HLR-0611-010')!.now.map((x) => x.id)).toEqual(['HLR-0611-M0142-010']);
+      expect(await r.save(settledDesign, after)).toBe(before);
+      expect((await open().load())!.project).toEqual(settledDesign);
     });
 
     it('gives equal content an equal revision, and other content another', async () => {
