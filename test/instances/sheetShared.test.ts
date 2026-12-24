@@ -159,7 +159,7 @@ describe('an edited project', () => {
         // Nor does a file release what the project has as working.
         const working = revisionsOf(before).filter((r) => r.state === 'working').every((r) => revisionsOf(next).find((x) => x.id === r.id)?.state === 'working');
         // Two LRUs never have one name in a form.
-        const apart = new Set(next.devices.map((x) => x.name.toLowerCase())).size === next.devices.length;
+        const apart = new Set(next.devices.map((x) => x.name?.toLowerCase())).size === next.devices.length;
         if (held && working && apart && whole(next) && grows(before, next) && names({ ...next, devices: next.devices.slice(0, before.devices.length) }) === names(before)) { if (next !== d) edits++; d = next; }
       }
       const [p, q] = [project(before), project(d)];
