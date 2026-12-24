@@ -23,6 +23,7 @@ import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
 import { NO_SPECIFIED_DELAY, rateForDelay, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
+import { messageText } from './sources';
 import { addressOf } from './targets';
 import type { TimingPath } from './timing';
 
@@ -148,10 +149,11 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   const routing = routingIssues(p).map((i) => explainIssue(p, i));
   findings.push(...routing.map((i) => {
     const byDevice = i.kind === 'undelivered' || i.kind === 'publisher-off-bus';
+    const name = messageText(p, { id: i.messageId, name: i.name });
     return finding(`routing-${i.kind}`, [i.messageId, i.about].filter(Boolean).join('/'), {
-      item: i.name, level: i.level, text: i.detail, where: 'routing', devices: i.devices,
+      item: name, level: i.level, text: i.detail, where: 'routing', devices: i.devices,
       targets: [{
-        label: byDevice ? `${i.name} at ${i.about}` : i.name, action: 'Inspect route', screen: 'routing', param: i.messageId,
+        label: byDevice ? `${name} at ${i.about}` : name, action: 'Inspect route', screen: 'routing', param: i.messageId,
         target: i.kind === 'undelivered' ? { receiver: i.about } : i.kind === 'publisher-off-bus' ? { publisher: i.about } : i.kind === 'no-sender' || i.kind === 'no-reach' ? { realization: i.about } : undefined,
       }],
     });
@@ -307,7 +309,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   const waiting = new Map<string, ReceiverDelay[]>();
   for (const paths of groups.values()) {
     const { message, bus } = paths[0];
-    const item = `${message.name} on ${bus.name}`;
+    const item = `${messageText(p, message)} on ${bus.name}`;
     const lateAt = (x: TimingPath) => x.results.filter((r) => r.late);
     const devicesOf = (xs: TimingPath[]) => [...new Set(xs.flatMap(lateAt).map((r) => r.receiver))];
     // One target for each signal and receiver that is late, so a reviewer goes straight to the case that fails.
@@ -407,12 +409,9 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
 
   const kept = designOfStored(keptToShow(p));
   if (usesInstances(kept)) {
-    const nameOf = new Map([...p.devices.map((d) => [d.uid ?? d.id, d.id] as const), ...p.messages.map((m) => [m.id, m.name] as const)]);
-    rule('Definitions, interfaces and installed LRUs agree', shownFindings(kept).map((x) => {
-      const item = nameOf.get(x.item) ?? x.item;
-      const param = !nameOf.has(x.item) ? undefined : x.where === 'devices' ? item : x.item;
-      return finding(`instance-${x.rule.replace(/ /g, '-')}`, `${x.item}/${x.text}`, { item, level: x.level, text: x.text, where: x.where, devices: x.where === 'devices' && param ? [param] : [], targets: [{ label: item, action: 'Open', screen: x.where, param }] });
-    }));
+    const found = shownFindings(p, kept).map(({ rule: name, about, ...x }) => finding(name, about, x));
+    findings.push(...found);
+    if (found.every((f) => f.level === 'Info')) passing.push('Definitions, interfaces and installed LRUs agree');
   }
 
   // Commits made before their changes were recorded have nothing to compare.

@@ -1,6 +1,7 @@
 import type { Device, DeviceType, Port, PortType, Project, Protocol } from '../model/types';
 import { applyAssignment, proposeAssignment, type Proposal } from './autoAssign';
 import { addBus, isBusProtocol, parseBitRate, setBusSetting, suggestBusName } from './busEdit';
+import { pathsNamed } from './connections';
 import { same } from './diff';
 import { devicesWith } from './lookup';
 import { connectorFor } from './pins';
@@ -253,7 +254,8 @@ export function routeSentence(e: RouteEvaluation): string {
 
 /** A routing issue in terms of the interfaces, once a device in the route has an LRU type. Without types it stays as it is. */
 export function explainIssue(p: Project, issue: RoutingIssue): RoutingIssue {
-  if (issue.kind !== 'undelivered') return issue;
+  const receiver = deviceById(p, issue.about);
+  if (issue.kind !== 'undelivered' || (receiver && pathsNamed(p, issue.messageId, receiver))) return issue;
   if (!issue.devices.some((d) => deviceById(p, d)?.typeId !== undefined)) return issue;
   const e = evaluateRoute(p, issue.messageId, issue.about);
   const text = e.status === 'Unknown' ? `Not known whether ${issue.about} can receive it.` : e.status === 'Unrealized' ? `${issue.about} is not connected yet.` : `No interface can deliver it to ${issue.about}.`;
