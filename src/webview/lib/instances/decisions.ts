@@ -6,8 +6,8 @@ import type { InstanceDesign, RevisionHead, Subscription } from './types';
  * new IDs are numbered, is not here: whoever calls an edit passes in what gives them.
  */
 
-/** 1. One input takes one source, so an input that has one is taken. */
-export const inputIsTaken = (sources: Subscription[]): boolean => sources.length >= 1;
+/** 1. One input takes one source, so an input that has one is taken. It is in values.ts, as a merge needs it without the edits that are loaded here. */
+export { inputIsTaken } from './values';
 
 /** 2. A baseline can be released with working revisions in it. It holds an exact copy, so this only warns. */
 export const WORKING_IN_BASELINE = 'Warning' as const;
