@@ -405,3 +405,49 @@ describe('a project in which every LRU still has a definition of its own', () =>
     expect(storeProblems(got.project)).toEqual([]);
   });
 });
+
+describe('what a file cannot mix up', () => {
+  const real = (id: string) => keptDesign(example).realizations.find((x) => x.messageId === id)!;
+  it('gives a part another ID when a part that is gone had it', async () => {
+    const { project: p } = await planCsv(example, { Message_definitions: 'Name,Revision,Subsystem,Based on\nAirData_Status,1.3,Air data,1.2' });
+    const gone = `${definition.id}-E77`;
+    const file = { Definition_frames: `Revision ID,Encoding ID,Encoding,Rate (Hz)\nAirData_Status 1.3,${gone},Slow,5` };
+    const ids = (x: Project) => keptDesign(x).definitions[0].revisions[1].encodings.map((e) => e.id);
+    expect(ids((await planCsv(p, file)).project)).toContain(gone);
+    const got = await planCsv({ ...p, removedIds: { ...p.removedIds, [gone]: 'an encoding' } }, file);
+    expect(ids(got.project)).toHaveLength(air.encodings.length + 1);
+    expect(ids(got.project)).not.toContain(gone);
+  });
+  it('takes no path over the transmission of another message', async () => {
+    const got = await planCsv(example, { Receiver_paths: `Message ID,LRU,Transmission ID,Port\n${left.id},FCC-1,${real(right.id).id},CAN1` });
+    expect(texts(got)).toEqual([`out: ${real(right.id).id} does not carry this message.`]);
+    expect(got.project).toBe(example);
+  });
+  it('takes no frame that the encoding does not have', async () => {
+    const { project: p } = await planCsv(example, { Message_definitions: 'Name,Revision,Subsystem\nOther,1,Air data', Definition_frames: 'Revision ID,Encoding,Rate (Hz)\nOther 1,CAN,5' });
+    const other = keptDesign(p).definitions[1].revisions[0].encodings[0].frames[0].id;
+    const got = await planCsv(p, { Frames: `ID,Definition frame ID\n${real(left.id).frames[0].id},${other}` });
+    expect(texts(got)).toEqual([expect.stringMatching(new RegExp(`^out: The encoding that .* is sent in has no frame ${other}`))]);
+    expect(got.project).toBe(p);
+  });
+  it('adds a message beside others of its name only when that is chosen', async () => {
+    const file = { Messages: 'ID,Name,Subsystem\nICD-MSG-7777,AirData_Status,Air data' };
+    const asked = await planCsv(example, file);
+    expect(asked.conflicts.map((c) => c.kind)).toEqual(['other']);
+    expect(asked.conflicts[0].options.map((o) => o.value)).toContain('beside');
+    const got = await planCsv(example, file, { answers: { [asked.conflicts[0].key]: 'beside' } });
+    expect(got.faults).toEqual([]);
+    expect(got.project.messages.map((m) => m.id)).toEqual([...example.messages.map((m) => m.id), 'ICD-MSG-7777']);
+  });
+  it('keeps a value set at the only transmission of a message apart from its definition', async () => {
+    const d = copy(keptDesign(sample));
+    const r = d.realizations.find((x) => x.frames.some((f) => f.of) && !x.example)!;
+    r.frames[0].address = '0x155';
+    const p = project(d);
+    const sheets = sheetsOf(p);
+    expect(version(sheets)).toBe(2);
+    expect(plan(p, await book(sheets)).project).toBe(p);
+    const fresh = keptDesign(plan(emptyProject(), await book(sheets)).project);
+    expect(fresh.realizations.find((x) => x.id === r.id)!.frames[0]).toEqual(r.frames[0]);
+  });
+});
