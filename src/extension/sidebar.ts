@@ -6,6 +6,12 @@ export class Sidebar implements vscode.TreeDataProvider<Node> {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
 
+  /** Set once the view exists. */
+  view?: vscode.TreeView<Node>;
+  /** The way up from every item handed out, by ID: a refresh makes new items, and the IDs stay. */
+  private readonly parents = new Map<string, Node | undefined>();
+  private readonly known = new Map<string, Node>();
+
   constructor(private readonly project: () => Promise<Project | undefined>) {}
 
   refresh(): void {
@@ -16,13 +22,33 @@ export class Sidebar implements vscode.TreeDataProvider<Node> {
     const state = !node.children ? vscode.TreeItemCollapsibleState.None
       : node.expanded ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
     const item = new vscode.TreeItem(node.label, state);
+    item.id = node.id;
     item.description = node.description;
+    item.tooltip = node.tooltip;
     if (node.icon) item.iconPath = new vscode.ThemeIcon(node.icon);
-    if (node.open) item.command = { command: 'icdWorkbench.open', title: 'Open', arguments: [node.open.screen, node.open.param] };
+    if (node.open) item.command = { command: 'icdWorkbench.openItem', title: 'Open', arguments: [node.id, node.open.screen, node.open.param, node.open.target] };
     return item;
   }
 
   async getChildren(node?: Node): Promise<Node[]> {
-    return node ? node.children ?? [] : sidebarTree(await this.project());
+    const children = node ? node.children?.() ?? [] : sidebarTree(await this.project());
+    for (const child of children) {
+      this.parents.set(child.id, node && this.known.get(node.id));
+      this.known.set(child.id, child);
+    }
+    return children;
+  }
+
+  getParent(node: Node): Node | undefined {
+    return this.parents.get(node.id);
+  }
+
+  /** Selects an item, gives the tree the focus and opens it, as a click on it does. Already open stays open. */
+  async show(id: string): Promise<void> {
+    const node = this.known.get(id);
+    if (!node || !this.view) return;
+    await this.view.reveal(node, { select: true, focus: true, expand: !!node.children });
+    // The panel can take the focus when it has loaded, after the item was shown: ask for it back.
+    await vscode.commands.executeCommand('icdWorkbench.explorer.focus');
   }
 }

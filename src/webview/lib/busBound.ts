@@ -1,6 +1,7 @@
 import type { Bus, Frame, Project } from '../model/types';
-import { frameGap } from './busLoad';
+import { frameGap, invalidInputs } from './busLoad';
 import { addressProblem, frameAddress, parseAddress } from './frames';
+import { invalidInput, isPositive } from './inputFaults';
 import { delayRule, notAssessed, sendMs, wireParts, withBusTypes } from './protocols';
 import { realizationsOn } from './routing';
 
@@ -14,11 +15,14 @@ import { realizationsOn } from './routing';
  * gives it: see protocols/flexray.ts. Elsewhere the order of frames is not in
  * the data, so there is no bound unless the frame is alone. A bound also needs
  * the true frame length, so there is none where a frame ID contradicts the bus
- * settings, or where a setting or a payload size is not known.
+ * settings, or where a setting or a payload size is not known. A number that
+ * cannot be right, such as a negative jitter, leaves no figure at all, for its
+ * own frame and for every frame that shares the bus with it.
  */
 export type BusBound =
   | { status: 'bounded'; ms: number }
-  | { status: 'unknown'; reason: string }
+  /** `invalid`: because of a number that cannot be used, so no estimate may stand in either. */
+  | { status: 'unknown'; reason: string; invalid?: true }
   | { status: 'overload'; reason: string };
 
 export interface PeriodicFrame {
@@ -37,6 +41,8 @@ const MAX_STEPS = 10_000;
 export function responseTime(frames: PeriodicFrame[], id: string, bitMs: number): BusBound {
   const m = frames.find((f) => f.id === id);
   if (!m) return { status: 'unknown', reason: 'The frame is not on this bus.' };
+  const bad = frames.find((f) => !isPositive(f.sendMs) || !isPositive(f.periodMs) || !((f.jitterMs ?? 0) >= 0) || !Number.isFinite(f.jitterMs ?? 0) || Number.isNaN(f.priority));
+  if (bad) return { status: 'unknown', invalid: true, reason: `Invalid input: the priority, length, period or jitter of ${bad.id} is not a usable number.` };
   const higher = frames.filter((f) => f !== m && f.priority <= m.priority);
   const blocking = Math.max(0, ...frames.filter((f) => f.priority > m.priority).map((f) => f.sendMs));
   const jitter = (f: PeriodicFrame) => f.jitterMs ?? 0;
@@ -72,6 +78,12 @@ export function busBounds(p: Project, bus: Bus): Map<string, BusBound> {
   return withBusTypes(p.busTypes, () => boundsOn(p, bus));
 }
 
+/** The frames with a number that cannot be used, and which. */
+const invalidBounds = (bus: Bus, frames: Frame[]) => new Map(frames.flatMap((f): [string, BusBound][] => {
+  const [bad] = invalidInputs(bus, f);
+  return bad ? [[f.id, { status: 'unknown', invalid: true, reason: `${invalidInput(bad)}.` }]] : [];
+}));
+
 function boundsOn(p: Project, bus: Bus): Map<string, BusBound> {
   const on = realizationsOn(p, bus.name);
   const frames: Frame[] = on.flatMap((r) => r.frames);
@@ -81,8 +93,11 @@ function boundsOn(p: Project, bus: Bus): Map<string, BusBound> {
   if (why) return unknown(`${why}.`);
   const delay = delayRule(bus.protocol);
   if (delay.status !== 'known') return unknown(delay.reason);
-  if (frames.some((f) => !(f.rateHz > 0))) return unknown('A frame on this bus has no valid rate.');
-  if (delay.value.kind === 'schedule') return delay.value.bounds(bus, frames);
+  const faults = invalidBounds(bus, frames);
+  // In a schedule each frame has its own place, so it is held up by no other.
+  if (delay.value.kind === 'schedule') return new Map([...delay.value.bounds(bus, frames), ...faults]);
+  const [first] = faults.values();
+  if (first) return new Map(frames.map((f) => [f.id, faults.get(f.id) ?? first]));
 
   const ms = new Map(frames.map((f) => [f.id, sendMs(bus, [f])]));
   const unsized = frames.find((f) => Number.isNaN(ms.get(f.id)));
