@@ -2,12 +2,47 @@
 
 ## Not released yet
 
+- **Import and export has a page of its own**, one button away from Baselines, Signals, Messages, Devices and Buses. It lists every file that can go in or out, and starts it or leads to where it is made. The exports that were on Baselines and export are there now, and that screen is called Baselines.
+- **Spreadsheets hold message definitions, interfaces and their revisions**, so a project with shared records can be exported and imported as well. A file changes only working revisions. A released one stays as it is, and a file never marks a working revision that the project has as released. See [docs/spreadsheet.md](docs/spreadsheet.md#shared-definitions-and-interfaces).
+- **An import shows a cell that it does not take on the row of that cell**, and counts it in the summary. The row said No change before, and the reason was only at the end of the page. Rows without a change are no longer shown first. This holds for spreadsheets, and the order of the page for DBC files too.
+- Import DBC no longer asks for a decision about a message that is left out whatever the answer is.
+
+## 0.0.24
+
 - **Two people can both commit when each works in a Git clone.** Each commit and each release now has a file of its own, and the committed design is split like the other files. Two branches that each hold commits merge with nothing to settle, also with GitHub's merge button. The workbench then shows the commits of both in one order, the same on every computer, and every version is what its author left. See [the README](README.md#working-on-git-branches) for how a team works, and for what still makes Git stop: above all, two branches that each add a signal or a bus at the end of the list.
 - **Two people can each add an LRU, a message or a receiver on their own branch, and Git merges it.** Each device, message, message definition and receiver has a file of its own now. Two branches that each remove something merge as well. Where one removed what the other changed, Git stops at that record, and the workbench names it if it was kept.
 - **A database needs newer tables**, which Connect to Database offers to make. Everybody who uses the database has to update then. The rights that were given on `messages` hold for the new tables, and the views `routing`, `message_signals` and `frames` keep their columns.
-- **The folder changes to format 4 with the next save, after asking. Everybody on a project has to update together.** Earlier versions refuse such a folder and leave it alone. Merge open branches first. Opening alone changes nothing, and commits, releases, checksums and exports stay as they are. A very large project takes a minute or more to convert, once. The editor shows how far it is and should stay open. If it is closed all the same, the next opening finishes the job and shows how far that is.
+- **The folder changes to format 4 with the next save, after asking. Everybody on a project has to update together.** Earlier versions refuse such a folder and leave it alone. Merge open branches first. Opening alone changes nothing, and commits, releases, checksums and exports stay as they are. A very large project can take a minute or more to convert, once. The editor shows how far it is and should stay open. If it is closed all the same, the next opening finishes the job and shows how far that is.
 - **New records get a random number of six digits**, such as `ICD-DEV-482137`, so that two people do not give out the same one. Existing IDs stay. The number shown in a form or a guided workflow is the one the record gets.
 - A file of a commit or a release that was changed or removed outside the workbench is reported, and never written over. So are two versions of a value that a Git merge left side by side in one file, which were read as one before.
+- Converting and saving a large project is several times faster on a Mac, and a save is no longer taken for a change by somebody else.
+- **A very large project in a folder opens and saves more slowly than before.** With 10,000 signals in 10,000 messages, each took 4 to 6 seconds, and less than one in 0.0.23. In PostgreSQL it took about one second. See [size and speed](docs/operations.md#size-and-speed).
+- **Unsaved edits are kept on your computer.** After a reload, a restart or a crash, the workbench names them when you open the project again, and asks: Restore or Discard. A copy of the project is kept beside them until you save or discard, not encrypted, also when the project is in a database. See [what is kept, and where](docs/operations.md#edits-that-are-not-saved).
+- After closing the workbench with unsaved changes, Cancel and Escape go back to them. Only the new button Discard gives them up.
+- **Accepting a warning no longer leaves the whole workbench blank** in a recent VS Code. An error in one screen now stops only that screen: it says so, and Save and the other screens stay within reach.
+- Topology: buses no longer cover each other, and each LRU has a line of its own to each of its buses. Where a line only crosses a bus, there is a gap in it.
+
+**LRUs that are there more than once**
+
+- **LRUs of one kind can share one interface and one message definition.** The message is written once, however many LRUs send it, and each LRU has its own wiring, IDs and copy of the message. **Combine LRUs** makes this from LRUs you have, and **Add LRU** installs more from an interface. An empty project offers an example, and [docs/redundant-lrus.md](docs/redundant-lrus.md) goes through it. A project without such LRUs looks and calculates as before.
+- **Definitions and interfaces have revisions.** A working one can be edited, and the edit reaches every LRU that uses it, after a preview. A released one never changes: make a new revision, and move LRUs to it when you decide to.
+- **Each input reads one source.** Routing, Timing, Topology and Checks show each source by name, so that one that is missing is not hidden by another. An LRU has a software variable for each source.
+- The page of an LRU draws what it is connected to. LRU types are only in the catalogue on Devices.
+
+**Exchange with other tools**
+
+- **Spreadsheets.** Baselines and export writes the whole ICD as an Excel workbook or as CSV files, and **Import spreadsheet** reads them back. It also reads a workbook of your own with other sheets and headings. Every row is shown before anything is applied: new, changed, in conflict or left out. There is an empty template, and [docs/spreadsheet.md](docs/spreadsheet.md) describes every column. A project with shared definitions or redundant LRUs cannot be exported to a spreadsheet yet. The screen says so and names what stands in the way. An import into such a project leaves those messages and LRUs as they are, and lists their rows.
+- **DBC files.** On Buses, **Import DBC** compares a file with a CAN or CAN FD bus and takes over what you choose, and **Export DBC** writes one. See [docs/dbc.md](docs/dbc.md) for what such a file can hold.
+- **Code between values and the bytes on the bus**, for CAN, CAN FD and ARINC 429, in C, C++ and Python, with test vectors. You choose it on Code or in a release. For CAN and CAN FD there are Wireshark dissectors as well. See [docs/wire-codecs.md](docs/wire-codecs.md).
+- **MATLAB files with Simulink bus objects**, for each bus and each LRU. They have not been run in MATLAB yet, so try them on a copy first. See [docs/simulink.md](docs/simulink.md).
+
+**For build servers and releases**
+
+- **A command line tool**, `icd-workbench`, checks, compares and exports a data folder without an editor, and never writes to it. See [docs/cli.md](docs/cli.md).
+- **The list of files in a release says what made them**: version, commit, templates and options. `icd-workbench release verify` makes the files again and compares. Packages of earlier versions can still be verified.
+- **`icd-workbench records` finds a commit, a release or a released revision that was removed or changed** since an earlier state of the folder, such as the branch a pull request goes to. [docs/git.md](docs/git.md) tells how to protect the data of a team with it.
+- [docs/operations.md](docs/operations.md) tells how to back up, restore and upgrade a folder or a database.
+
 ## 0.0.23
 
 **Some results get worse with this version, because they were too good before.** An independent check of the calculations found the faults below. After the update, look at Checks, Timing and Analog I/O again: a delivery that was within its limit can now be over it, or have no proven delay. Released baselines are not changed, but a report that is made again from one is worked out in the new way.

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exportDbc } from '../src/webview/lib/dbc/export';
 import { planImport, type Choices } from '../src/webview/lib/dbc/import';
 import { parseDbc } from '../src/webview/lib/dbc/parse';
+import { cryptoRandom, NUMBERS, numbers } from '../src/webview/lib/newNumbers';
 import { publishersOf, subscribersOf } from '../src/webview/lib/routing';
 import { runChecks } from '../src/webview/lib/checks';
 import { sampleProject } from '../src/webview/model/sample';
@@ -119,6 +120,8 @@ it('gives new records IDs nothing has', () => {
 });
 
 it('compares a file of a thousand messages in reasonable time', () => {
+  // As in the product. Counting up from one number, as tests do, goes past all given before for each new one.
+  Object.assign(NUMBERS, numbers(cryptoRandom));
   const p = sampleProject();
   const text = `BU_: ADC_1 FCC_A\n${Array.from({ length: 1000 }, (_, i) => `BO_ ${1000 + i} Msg_${i}: 8 ADC_1\n${Array.from({ length: 8 }, (_x, k) => ` SG_ S_${i}_${k} : ${k * 8}|8@1+ (1,0) [0|0] "" FCC_A\n`).join('')}`).join('')}`;
   const from = performance.now();

@@ -9,6 +9,7 @@ import { PlaceBar } from './components/inspector/PlaceBar';
 import { SaveBar } from './components/SaveBar';
 import { StartHere } from './components/StartHere';
 import { IMPORT_SHEETS } from './lib/sheets/session';
+import { Stopped } from './components/Stopped';
 import type { ScreenId } from './lib/checks';
 import { currentRoute, pinnedRoute } from './lib/currentName';
 import { keepFocusInView } from './lib/focusInView';
@@ -96,8 +97,8 @@ function Workbench() {
       {route.param !== IMPORT_SHEETS && <StartHere screen={route.screen} />}
       {finding && <BackToReview route={route} finding={finding} />}
       <div className="work">
-        <div className="work-main">{finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen screen={route.screen} param={route.param} target={route.target} search={search} onSearch={setSearch} />}</div>
-        <Inspector route={route} />
+        <div className="work-main"><Stopped what="This screen" of={[route, project]}>{finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen screen={route.screen} param={route.param} target={route.target} search={search} onSearch={setSearch} />}</Stopped></div>
+        <Stopped what="The properties panel" of={[route, project]}><Inspector route={route} /></Stopped>
       </div>
     </div>
   );

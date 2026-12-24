@@ -19,7 +19,7 @@ export interface RedundancyFrame {
   h: number;
 }
 
-const GAP = 24;
+export const GAP = 24;
 /** Between the cards and the frame, with the name of the group above them. */
 export const FRAME_PAD = 12;
 export const FRAME_HEAD = 22;
@@ -66,16 +66,7 @@ export function sideBySide(p: Project, d: InstanceDesign | undefined): { project
     return { group, members: members.map((m) => m.id), ...at };
   });
 
-  // A shared bus reaches as far as the LRUs that hang on it.
-  const buses = p.buses.map((b) => {
-    if (b.diagram.kind !== 'bar') return b;
-    const middles = [...place].filter(([m]) => m.ports.some((port) => port.bus === b.name)).map(([, at]) => at.x + CARD_W / 2);
-    if (!middles.length) return b;
-    const left = Math.min(b.diagram.x, ...middles.map((x) => x - GAP));
-    const right = Math.max(b.diagram.x + b.diagram.w, ...middles.map((x) => x + GAP));
-    return left === b.diagram.x && right === b.diagram.x + b.diagram.w ? b : { ...b, diagram: { ...b.diagram, x: left, w: right - left } };
-  });
-  return { project: { ...p, buses, devices: p.devices.map((x) => (place.has(x) ? { ...x, diagram: place.get(x)! } : x)) }, frames };
+  return { project: { ...p, devices: p.devices.map((x) => (place.has(x) ? { ...x, diagram: place.get(x)! } : x)) }, frames };
 }
 
 /** The canvas with room for the frames as well. */
