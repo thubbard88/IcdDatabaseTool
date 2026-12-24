@@ -1,4 +1,5 @@
 import type { Project, Signal } from '../model/types';
+import { toCsv } from './csv';
 import { deviceById, publishersOf, subscribersOf } from './routing';
 import { methodOf } from './sampling';
 import { scaling, signalTrace, type SignalTrace } from './signalCatalogue';
@@ -131,13 +132,11 @@ export function projectRequirements(p: Project): SignalRequirement[] {
   return p.signals.flatMap((s) => signalRequirements(p, s.id));
 }
 
-const quote = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-
 export function requirementsCsv(p: Project, reqs: SignalRequirement[]): string {
   const name = (id: string) => p.signals.find((s) => s.id === id)?.name ?? id;
   const rows = [['id', 'level', 'signal_id', 'signal', 'allocated_to', 'requirement', 'traces_to', 'verification', 'status']];
   for (const r of reqs) rows.push([r.id, r.level, r.signalId, name(r.signalId), r.allocatedTo, r.text, r.traces.join('; '), r.verification, r.tbd ? 'Incomplete (TBD)' : 'Complete']);
-  return rows.map((r) => r.map(quote).join(',')).join('\n') + '\n';
+  return toCsv(rows, { end: '\n' });
 }
 
 /**
