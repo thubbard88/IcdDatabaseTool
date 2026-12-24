@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { cleanup } from '@testing-library/react';
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 
 // Vitest runs without globals here, so Testing Library does not unmount on its own.
 afterEach(() => {
@@ -8,11 +8,16 @@ afterEach(() => {
   if (typeof window !== 'undefined') window.location.hash = '';
 });
 
-// Numbers that are drawn at random count up from 100000 here, so that a test can name the one it gets.
+// Numbers that are drawn at random count up from 100000 here, so that a test can name the one it gets. What was given out is
+// remembered for as long as a window is open, which here is one test.
+const numbering = vi.hoisted(() => ({ open: () => {} }));
 vi.mock('../src/webview/lib/newNumbers', async (original) => {
   const m = await original<typeof import('../src/webview/lib/newNumbers')>();
-  return { ...m, NUMBERS: m.numbers(() => 0) };
+  const NUMBERS = m.numbers(() => 0);
+  numbering.open = () => { Object.assign(NUMBERS, m.numbers(() => 0)); };
+  return { ...m, NUMBERS };
 });
+beforeEach(() => numbering.open());
 
 /**
  * Records, and the keys they give to ports and mappings, are worked out for a project that has none yet, such as one put
