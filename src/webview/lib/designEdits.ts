@@ -42,7 +42,7 @@ export interface RoleCellId {
 
 function setCells(p: Project, cells: RoleCellId[], role: Role): Project {
   if (!cells.length) return p;
-  const roles = { ...p.roles };
+  const roles: Plain['roles'] = { ...p.roles };
   for (const id of new Set(cells.map((c) => c.messageId))) roles[id] = { ...roles[id] };
   for (const { messageId, device } of cells) {
     if (role) roles[messageId][device] = role;

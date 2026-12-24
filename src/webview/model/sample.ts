@@ -1,7 +1,7 @@
 import { designOf } from '../../storage/migrate';
 import { named } from '../../storage/names';
 import { sampleAnalog } from './sampleAnalog';
-import type { Design, Layout, Project } from './types';
+import type { Design, Layout, Project, WholeProject } from './types';
 
 /**
  * Example project, taken from the design mockup. Everything here is invented
@@ -152,11 +152,11 @@ function committedDesign(d: Design): Design {
 /** As a folder from before devices had permanent IDs held it. */
 export function oldSample(): Project {
   const project = workingCopy();
-  const committed = committedDesign(designOf({ ...project, committed: project }));
-  return { ...project, committed };
+  const whole: WholeProject = { ...project, committed: project };
+  return { ...whole, committed: committedDesign(designOf(whole as Project)) } as Project;
 }
 
-function workingCopy(): Omit<Project, 'committed'> {
+function workingCopy(): Omit<WholeProject, 'committed'> {
   return {
     baselineLabel: 'Baseline 2.3 + working copy',
     baseline: '2.3',
