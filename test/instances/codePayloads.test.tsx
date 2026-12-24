@@ -151,12 +151,12 @@ it('two revisions in one receiver have two names, and both compile together', ()
   if (cc) for (const lang of LANGS) compile(files(p, lang, 'values'), lang);
 });
 
-/** One of the three has a revision in which another signal, with one value more, has the place of [Source Select]. */
-function replacedIn(s: Scenario) {
+/** One of the three has a revision in which another signal, by default with one value more, has the place of [Source Select]. */
+function replacedIn(s: Scenario, more = [{ value: 7, name: 'STANDBY', meaning: 'Standby' }]) {
   let d = done(reviseFrom(s.d, s.definition, '1.3', s.newId));
   const next = d.definitions[0].revisions[1];
   const old = d.signals.find((x) => x.enumValues?.length)!;
-  const signal = { ...structuredClone(old), id: 'ICD-SIG-9001', enumValues: [...old.enumValues!, { value: 7, name: 'STANDBY', meaning: 'Standby' }] };
+  const signal = { ...structuredClone(old), id: 'ICD-SIG-9001', enumValues: [...old.enumValues!, ...more] };
   d.signals.push(signal);
   Object.assign(next, JSON.parse(JSON.stringify(next).replaceAll(old.id, signal.id)));
   d.messages[1].definition = next.id;
@@ -176,6 +176,23 @@ it('two revisions with other values in one enumeration are not both in the heade
     const h = generateHeader(p, 'CAN-A', lang, 'values', { shared: on });
     expect(h.definitions.map((x) => x.state)).toEqual(['included', 'blocked', 'included']);
     expect(h.definitions[1].notes.join()).toContain('two enumerations with different values');
+  }
+});
+
+it.skipIf(!cc)('two signals with one enumeration, name and values, have one type, so the name on the bus fits every struct', () => {
+  const { p, old } = replacedIn(shared(), []);
+  for (const lang of LANGS) {
+    const { context, ready } = generateHeader(p, 'CAN-A', lang, 'values', { shared: true });
+    expect([ready, new Set(context.messages.map((m) => m.payload)).size]).toEqual([true, 2]);
+    const [bus, type, value] = lang === 'c' ? ['CAN_A_', '_t', 'CAN_A_SOURCE_SELECT_'] : ['icd::can_a::', '', 'icd::can_a::SourceSelect::'];
+    const own = (id: string) => (lang === 'c' ? `SOURCE_SELECT_${id}_ADC2` : `icd::payload::SourceSelect_${id}::ADC2`);
+    const body = [
+      `${bus}SourceSelect${type} chosen = ${value}ADC2;`,
+      ...context.messages.map((m, i) => `${bus}${m.name}${type} m${i}; m${i}.source_select = chosen; printf("%d ", (int)m${i}.source_select); m${i}.source_select = ${value}STBY; chosen = m${i}.source_select; printf("%d ", (int)chosen); chosen = ${value}ADC2;`),
+      // Both names of the shared type are there.
+      ...[old.id.slice(8), '9001'].map((id) => `chosen = ${own(id)}; printf("%d ", (int)chosen);`),
+    ].join('\n');
+    expect(compile(files(p, lang, 'values'), lang, body)).toBe('1 2 1 2 1 2 1 1');
   }
 });
 
