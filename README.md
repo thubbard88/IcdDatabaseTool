@@ -1,0 +1,39 @@
+# ICD Workbench
+
+A VS Code / Positron extension for defining and checking interface control data: signals, logical messages, buses, routing, timing, connectors and per-device software mapping.
+
+Requirements are in [ICD_REQUIREMENTS_DRAFT.md](ICD_REQUIREMENTS_DRAFT.md) (original notes: [ICD_GENERATION_TOOL.md](ICD_GENERATION_TOOL.md)).
+
+## Run it
+
+```sh
+npm install
+npm run build
+```
+
+Then press F5 in VS Code ("Run ICD Workbench extension") and run the command **ICD Workbench: Open**.
+
+To work on the UI alone in a browser, with the sample project held in memory: `npm run dev`.
+
+```sh
+npm run typecheck
+npm test
+```
+
+## Layout
+
+| Path | What it holds |
+|---|---|
+| `src/extension/` | Extension host: opens the webview, loads and saves the project |
+| `src/storage/` | Storage interface, JSON file format, host/webview messages |
+| `src/webview/model/` | Data model types, sample project, the store screens read and write |
+| `src/webview/lib/` | Pure logic: routing, bus load, timing, checks, layouts, connectors, code generation |
+| `src/webview/screens/` | One component per screen |
+| `src/webview/components/`, `theme.css` | Shared components and design tokens |
+| `test/` | Vitest tests |
+
+## Where the data lives
+
+The project is stored as JSON files in the `icd/` folder of the open workspace, one file per collection (`signals.json`, `messages.json`, `buses.json`, ...), so Git tracks history and diffs. Nothing is written until the first edit; until then the built-in sample project is shown. Files changed on disk, by a script or a checkout, are reloaded.
+
+Storage sits behind `ProjectRepository` in `src/storage/repository.ts` (`load`, `save`, optional `watch`). To use a SQL database instead, implement that interface and return it from `openRepository` in `src/extension/extension.ts`.

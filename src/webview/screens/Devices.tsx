@@ -1,10 +1,179 @@
+import { useState } from 'react';
 import type { ScreenProps } from '../App';
-import { Page, PageHead } from '../components/ui';
+import { Columns, ChipGroup, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
+import { errorCount, runChecks, warningCount } from '../lib/checks';
+import { coverage, deviceMessages } from '../lib/coverage';
+import { connectorFor } from '../lib/pins';
+import { Go } from '../lib/router';
+import { busByName, deviceById, plural, publishersOf, realizationsOf, receiversOn, trafficOn } from '../lib/routing';
+import { useProject } from '../model/store';
+import type { Project } from '../model/types';
 
-export function Devices(_: ScreenProps) {
+/** Rate of a message on one bus, from its realization frames. */
+function rateOn(p: Project, messageId: string, bus: string): string {
+  const rates = realizationsOf(p, messageId)
+    .filter((r) => r.bus === bus)
+    .flatMap((r) => r.frames.map((f) => f.rateHz));
+  const unique = [...new Set(rates)];
+  return unique.length ? unique.map((r) => `${r} Hz`).join(', ') : 'Not set';
+}
+
+export function Devices({ param }: ScreenProps) {
+  const { project } = useProject();
+  const [picked, setPicked] = useState<string | undefined>(param);
+  const device = deviceById(project, picked ?? '') ?? deviceById(project, param ?? '') ?? deviceById(project, 'FCC-A') ?? project.devices[0];
+  if (!device) {
+    return (
+      <Page>
+        <PageHead title="Devices" />
+        <p className="muted">No devices in this project.</p>
+      </Page>
+    );
+  }
+  const id = device.id;
+
+  const cov = coverage(project, id);
+  const findings = runChecks(project).findings.filter((f) => f.devices.includes(id));
+  const errors = errorCount({ findings, passing: [] });
+  const warnings = warningCount({ findings, passing: [] });
+  const checkTone = errors > 0 ? 'var(--error)' : warnings > 0 ? 'var(--warn)' : undefined;
+
+  const carries = (bus: string): string => {
+    const link = project.discreteLinks.find((l) => l.bus === bus && (l.from === id || l.to === id));
+    if (link) {
+      const other = link.from === id ? link.to : link.from;
+      return `${plural(link.discretes.length, 'discrete')} ${link.from === id ? 'to' : 'from'} ${other}`;
+    }
+    const t = trafficOn(project, id, bus);
+    return plural(t.published.length + t.subscribed.length, 'message');
+  };
+
+  const rows = deviceMessages(project, id).flatMap((dm) => {
+    const buses = dm.buses.length ? dm.buses : [''];
+    return buses.map((bus) => ({ dm, bus }));
+  });
+
+  const placeholder = (v: string | undefined, text: string) => v ?? text;
+
   return (
     <Page>
-      <PageHead title="Devices" />
+      <PageHead title="Devices" lede="Everything one LRU exposes: its ports, what it sends and receives, its power, and the hardware and software it is defined against." />
+      <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={id} onChange={setPicked} />
+      <Columns
+        main={
+          <>
+            <Panel title={`${id} · ports`}>
+              <div style={{ overflowX: 'auto' }}>
+                <table className="t" style={{ minWidth: 640 }}>
+                  <thead>
+                    <tr>
+                      <th scope="col" style={{ width: '16%' }}>Port</th>
+                      <th scope="col" style={{ width: '20%' }}>Attached to</th>
+                      <th scope="col" style={{ width: '24%' }}>Type</th>
+                      <th scope="col" style={{ width: '18%' }}>Connector</th>
+                      <th scope="col" style={{ width: '22%' }}>Carries</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {device.ports.map((port) => {
+                      const bus = busByName(project, port.bus);
+                      const conn = connectorFor(project, id, port.bus);
+                      return (
+                        <tr key={port.name}>
+                          <th scope="row">{port.name}</th>
+                          <td><Go to="buses" param={port.bus}>{port.bus}</Go></td>
+                          <td>{bus?.kind ?? 'Not set'}</td>
+                          <td>{conn ? <Go to="connectors" param={id}>{conn}</Go> : <span className="unset" style={{ color: 'var(--warn)' }}>Not set</span>}</td>
+                          <td>{carries(port.bus)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+            <Panel title="Messages" actions={<Go to="routing" style={{ fontSize: 13 }}>Edit in routing matrix</Go>}>
+              <div style={{ overflowX: 'auto' }}>
+                <table className="t" style={{ minWidth: 640 }}>
+                  <thead>
+                    <tr>
+                      <th scope="col" style={{ width: '32%' }}>Message</th>
+                      <th scope="col" style={{ width: '14%' }}>Role</th>
+                      <th scope="col" style={{ width: '16%' }}>Bus</th>
+                      <th scope="col" style={{ width: '14%' }}>Rate</th>
+                      <th scope="col" style={{ width: '24%' }}>Other devices</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map(({ dm, bus }) => {
+                      const m = dm.message;
+                      const pub = dm.role === 'P';
+                      const others = pub ? (bus ? receiversOn(project, m, bus) : []) : publishersOf(project, m);
+                      return (
+                        <tr key={m.id + bus}>
+                          <th scope="row">
+                            <div><Go to="messages" param={m.id}>{m.name}</Go></div>
+                            <div><Id>{m.id}</Id></div>
+                          </th>
+                          <td><span className="mono" style={{ color: pub ? 'var(--accent)' : 'var(--warn)' }}>{pub ? 'PUB' : 'SUB'}</span></td>
+                          <td>{bus ? <Go to="buses" param={bus}>{bus}</Go> : 'None'}</td>
+                          <td>{bus ? rateOn(project, m.id, bus) : 'None'}</td>
+                          <td>{others.length ? others.join(', ') : 'None'}</td>
+                        </tr>
+                      );
+                    })}
+                    {rows.length === 0 && (
+                      <tr><td colSpan={5} className="muted">This device neither publishes nor subscribes to any message.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          </>
+        }
+        aside={
+          <>
+            <Panel title="Identity">
+              <KeyValue
+                rows={[
+                  ['Name', device.title],
+                  ['Supplier', placeholder(device.supplier, '[SUPPLIER]')],
+                  ['Hardware part', placeholder(device.hardwarePart, '[PART NUMBER]')],
+                  ['Software part', placeholder(device.softwarePart, '[PART NUMBER]')],
+                  ['Assurance level', placeholder(device.assuranceLevel, '[DAL]')],
+                ]}
+              />
+            </Panel>
+            <Panel title="Power">
+              <KeyValue
+                rows={[
+                  ['Supply', placeholder(device.power?.supply, '[VOLTAGE]')],
+                  ['Power, typical', placeholder(device.power?.typical, '[WATTS]')],
+                  ['Power, maximum', placeholder(device.power?.maximum, '[WATTS]')],
+                  ['Hold-up time', placeholder(device.power?.holdUp, '[MS]')],
+                  ['Power-up to first message', placeholder(device.power?.powerUp, '[MS]')],
+                ]}
+              />
+            </Panel>
+            <Panel title="Status">
+              <KeyValue
+                rows={[
+                  ['Signals mapped to software', <span style={cov.mapped < cov.total ? { color: 'var(--warn)' } : undefined}>{cov.mapped} of {cov.total}</span>],
+                  [
+                    'Open checks',
+                    <span style={checkTone ? { color: checkTone } : undefined}>
+                      {errors + warnings === 0 ? 'None' : `${plural(errors, 'error')}, ${plural(warnings, 'warning')}`}
+                    </span>,
+                  ],
+                ]}
+              />
+              <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>
+                <Go to="software" param={id}>Software mapping</Go> · <Go to="checks">Checks</Go>
+              </div>
+            </Panel>
+          </>
+        }
+      />
     </Page>
   );
 }
