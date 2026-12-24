@@ -30,7 +30,7 @@ export function ContentStep({ base, draft, edit, problems, staged }: StepProps &
   const made = new Set(draft.staged.flatMap((e) => (e.kind === SIGNAL ? [e.signal.id] : [])));
   const found = base.signals.filter((s) => (!s.retiredBy || draft.signals.includes(s.id)) && words.every((w) => `${s.name} ${s.id} ${s.unit ?? ''} ${s.description ?? ''}`.toLowerCase().includes(w)));
   const errors = problemOf(problems, 'signals');
-  const uses = (id: string) => base.messages.filter((m) => m.signalIds.includes(id)).map((m) => m.name);
+  const uses = (id: string) => [...new Set(base.messages.filter((m) => m.signalIds.includes(id)).map((m) => m.name))];
   const toggle = (id: string, on: boolean) => edit((d) => ({ ...d, signals: on ? [...d.signals, id] : d.signals.filter((x) => x !== id) }));
   const takeOut = (id: string) => (made.has(id) ? edit((d) => takeBack(base, d, d.staged.findIndex((e) => e.kind === SIGNAL && e.signal.id === id))) : toggle(id, false));
   return (

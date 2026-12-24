@@ -93,8 +93,7 @@ interface FrameProps<D, S extends number, H, X extends object> {
 }
 
 export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', promise, besides, children }: FrameProps<D, S, H, X>) {
-  const store = useProject();
-  const { project, opening, source } = store;
+  const { project, take, opening, source } = useProject();
   const any = guide as unknown as AnyGuide;
   const { rules } = guide;
   const s = guide.use() as Session<D, S, H>;
@@ -147,7 +146,6 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
     (document.activeElement as HTMLElement | null)?.blur?.();
     let done = false;
     // The review showed what a shared definition does to others, so nobody is asked again.
-    const take = (store as { take?: typeof store.update }).take ?? store.update;
     const taken = take((live) => { done = live === s.seen; return done ? got.project : live; });
     if (done && taken) guide.markApplied(got.project);
     else if (done) { applying.current = false; setRefused('Nothing was applied. It would change a definition that is released. Make a new revision first.'); }

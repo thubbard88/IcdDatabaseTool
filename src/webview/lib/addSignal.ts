@@ -235,6 +235,12 @@ export interface Impact {
   shared?: SharedMessage;
 }
 
+/** Why no signal can be added to a message whose definition is released. */
+export function releasedProblem(p: Project, messageId: string): string | undefined {
+  const x = sharedIn(p, messageId);
+  return x?.released ? `${x.name} is released, so no signal can be added to it. Make a new revision of the definition first, or create a separate message.` : undefined;
+}
+
 /** What adding the signal to an existing message does to others. Undefined when it does nothing. */
 export function audienceImpact(p: Project, d: Logical): Impact | undefined {
   const m = d.message.mode === 'existing' ? messageById(p, d.message.existing) : undefined;
@@ -243,7 +249,7 @@ export function audienceImpact(p: Project, d: Logical): Impact | undefined {
   const extra = subs.filter((x) => !d.message.receivers.includes(x));
   const added = m.signalIds.length ? d.message.receivers.filter((x) => !subs.includes(x)) : [];
   const shared = sharedIn(p, m.id);
-  const others = shared && shared.senders.length > 1 ? shared : undefined;
+  const others = shared && !shared.released && shared.senders.length > 1 ? shared : undefined;
   if (!extra.length && !added.length && !others) return undefined;
   return { ...(others ? { shared: others } : {}), extra, added, carried: m.signalIds.map((id) => signalById(p, id)?.name ?? id), evidence: JSON.stringify([m.id, extra, added, m.signalIds, ...(others ? [others.uses] : [])]) };
 }
@@ -276,8 +282,8 @@ export function messageProblems(p: Project, d: Logical): Problem[] {
   if (f.mode === 'existing') {
     if (!m) return [{ field: 'existing', text: f.existing ? `${f.existing} is no longer in this project. Choose another message.` : 'Choose a message.' }];
     if (m.signalIds.includes(signalIdOf(d))) add('existing', `${m.name} already contains this signal. Assign its frames from Messages, or choose another message.`);
-    const fixed = sharedIn(p, m.id);
-    if (fixed?.released) add('existing', `${fixed.name} is released, so no signal can be added to it. Make a new revision of the definition first, or create a separate message.`);
+    const fixed = releasedProblem(p, m.id);
+    if (fixed) add('existing', fixed);
     const several = severalPublishers(p, m);
     if (several) add('existing', several);
   } else {

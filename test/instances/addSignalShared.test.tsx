@@ -81,6 +81,8 @@ describe('Add signal to a message whose definition others send', () => {
     open(projectOf(s.d));
     toMessage();
     pick(s.messages[0]);
+    expect(screen.getByText(/^AirData_Status 1.2 is released, so no signal can be added to it/)).toBeTruthy();
+    expect(screen.queryByText(/The signal is added to the definition/)).toBeNull();
     press('Continue');
     expect(screen.getAllByText(/^AirData_Status 1.2 is released, so no signal can be added to it. Make a new revision/).length).toBeGreaterThan(0);
   });

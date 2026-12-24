@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { allReceivers, audienceImpact, draftPublishers, messageIdOf, provisional, provisionalProblem, publisherOf, signalOf, type MessageForm } from '../../lib/addSignal';
+import { allReceivers, audienceImpact, draftPublishers, messageIdOf, provisional, provisionalProblem, publisherOf, releasedProblem, signalOf, type MessageForm } from '../../lib/addSignal';
 import { existingMessage, withSubsystems } from '../../lib/addSignalReview';
 import { unmade } from '../../lib/addSignalSession';
 import { list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from '../../lib/routing';
@@ -26,6 +26,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
   const impact = audienceImpact(base, draft);
   const instances = usesInstances(keptDesign(base));
   const senders = (x: (typeof base.messages)[number]) => (instances && publishersOf(base, x).length ? `${list(publishersOf(base, x))}, ` : '');
+  const released = m && releasedProblem(base, m.id);
   const separate = () => set({ mode: 'new', publisher: publisherOf(base, draft), accepted: undefined, subsystem: f.subsystem || m?.subsystemId || '' });
   const modeErrors = problemOf(problems, 'mode');
 
@@ -47,6 +48,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
               </Pick>
             </div>
           )}
+          {released && !problemOf(problems, 'existing').length && <p className="warn as-gap">{released}</p>}
           {f.mode === 'new' && (
             <div className="as-form as-gap">
               <MessageFields value={f} subsystems={subsystems} problems={problems} onChange={set} />
