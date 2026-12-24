@@ -103,6 +103,23 @@ describe('an interface has an address', () => {
     expect(table('Outputs of 1.3')).toBeTruthy();
     expect(currentRoute()).toMatchObject({ screen: 'devices', target: { interface: id, revision: to } });
   });
+  it('that the page of an LRU links to', () => {
+    const s = threeAdcs();
+    const { d } = withNext(s);
+    open(project(d), 'ADC-C');
+    fireEvent.click(screen.getByRole('link', { name: 'Interface ADC-500 air data 1.2' }));
+    expect(currentRoute()).toMatchObject({ screen: 'devices', target: { interface: d.interfaces[0].id, revision: s.interface } });
+    expect(currentRoute().param).toBeUndefined();
+    expect(table('Outputs of 1.2')).toBeTruthy();
+    // Below a long list it would be out of sight.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'ADC-500 air data' }));
+    // Another revision of it does not move the page.
+    const next = screen.getByRole('button', { name: '1.3' });
+    next.focus();
+    fireEvent.click(next);
+    expect(table('Outputs of 1.3')).toBeTruthy();
+    expect(document.activeElement).toBe(next);
+  });
   it('that opens it also after the list was closed', () => {
     const s = threeAdcs();
     open(project(s.d));

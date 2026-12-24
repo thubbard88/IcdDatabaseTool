@@ -69,7 +69,11 @@ No single commit left the design that two branches make together. The workbench 
 
 ## Removed records
 
-`removedIds` in `project.json` conflicts when both branches removed records. An entry for each ID on lines of their own does not help, as new entries are neighbours. It could go the way of the commits, a file for each removal, when it proves to be a nuisance.
+Up to format 3 `removedIds` in `project.json` conflicted when both branches removed records. Format 4 has `removed/` for it. A file holds what one save removed, is named by its content, and is never changed, so two branches add two files.
+
+- **A file for each removed record** would have grown without limit: an LRU that goes takes hundreds of IDs with it.
+- **One list, sorted by ID** still stops where two new entries are neighbours, which is always so while the list is short.
+- **Files that are put together** when there are more than 40 keep the number small. Two branches may do so with the same files. Git then sees them removed twice, which merges. No old file makes up half of the new one, because Git would take that for a rename, and stop at two different new names.
 
 ## Not taken
 

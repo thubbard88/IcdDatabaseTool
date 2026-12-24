@@ -113,6 +113,12 @@ export function softwareFor(p: Project, signalId: string): SoftwareUse[] {
   return out;
 }
 
+/** Who handles the signal as this message brings it, or as another instance of its definition does, and has no software variable for it. */
+export function withoutVariable(p: Project, messageId: string, signalId: string): SoftwareUse[] {
+  const key = definitionKey(p, messageId);
+  return softwareFor(p, signalId).filter((u) => !u.mapping?.variable && u.messages.some((m) => definitionKey(p, m.id) === key) && deviceById(p, u.device));
+}
+
 export interface SignalTrace {
   signal: Signal;
   status: SignalStatus;

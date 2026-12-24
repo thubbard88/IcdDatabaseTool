@@ -5,7 +5,8 @@ import { carriesLevels, screenOf } from '../webview/lib/protocols';
 import { directionOf, endpointsOf, gaps, wiringFaults, type Endpoint } from '../webview/lib/ports';
 import { carrierBuses, roleOf, signalById } from '../webview/lib/routing';
 import type { Target } from '../webview/lib/router';
-import { pinOf, revisionIn, sharedOf, sourceOf } from '../webview/lib/sharedRecords';
+import { pinOf, publishedBy, revisionIn, sharedOf } from '../webview/lib/sharedRecords';
+import { sourceOf } from '../webview/lib/sources';
 import { countText, keyOf, type Counts, type FindingIndex, type Kind, type Ref } from './explorerFindings';
 import type { DefinitionRevision, InterfaceRevision } from '../webview/lib/instances/types';
 import type { Bus, Discrete, DiscreteLink, Device, Message, Project, Realization } from '../webview/model/types';
@@ -132,7 +133,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
   });
 
   /** Who publishes it goes first where its name does not say which one it is. */
-  const from = (m: Message, text: string) => [sourceOf(p, m), text].filter(Boolean).join(' · ');
+  const from = (m: Message, text: string) => [publishedBy(p, m), text].filter(Boolean).join(' · ');
   const messageDraft = (m: Message): Draft => ({
     key: `msg:${m.id}`, label: m.name, description: from(m, m.id), icon: 'mail', open: { screen: 'messages', param: m.id }, ref: { kind: 'message', id: m.id },
     kids: signalsOnly([...new Set(m.signalIds)]),
@@ -167,7 +168,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
 
   const talk = (role: string, m?: Message) => {
     if (role === 'P') return { description: 'sends', icon: 'arrow-up' };
-    const source = m && sourceOf(p, m);
+    const source = m && sourceOf(p, m.id);
     return { description: source ? `receives from ${source}` : 'receives', icon: 'arrow-down' };
   };
   type Handled = { m: Message; role: string; on: string[] };

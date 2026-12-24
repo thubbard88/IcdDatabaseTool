@@ -12,9 +12,8 @@ import { beginMessage } from '../lib/addMessageSession';
 import { connectionsOf } from '../lib/connections';
 import { calledIn, membersOf, type Family } from '../lib/instances/families';
 import { publishOwn, roleProblems, setRolesAt, stepFor, type Step } from '../lib/instances/roles';
-import type { InstanceView } from '../lib/instances/view';
 import { evaluateRoute, explainIssue, type RouteEvaluation } from '../lib/interfaces';
-import { cellKey, consequences, roleLabel, setRole, type RoleCellId } from '../lib/roleEdit';
+import { cellKey, consequences, roleLabel, type RoleCellId } from '../lib/roleEdit';
 import { enterPanel, NARROW } from '../lib/panel';
 import { openTarget, type Inspected } from '../lib/routeTarget';
 import { byLink, cameBack, Go, select as selectRoute } from '../lib/router';
@@ -22,6 +21,7 @@ import { rolesOf } from '../lib/lookup';
 import { busesOf, carrierBuses, deviceById, list, messageById, plural, realizationsOf, roleOf, routingIssues } from '../lib/routing';
 import { arrangeMessages, DEFAULT_MATRIX_VIEW, deviceTexts, findDevices, isLarge, matrixRows, passesFilter, unfiltered, withFamilies, type MatrixEntry, type MatrixView, type MessageGroup } from '../lib/routingMatrix';
 import { useView } from '../lib/useView';
+import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Device, Message, Project, Role } from '../model/types';
 
@@ -57,9 +57,10 @@ function AfterRole({ project: p, messageId, device, name }: { project: Project; 
 
 const counted = (shown: number, all: number, what: string) => (shown === all ? plural(all, what) : `${shown} of ${plural(all, what)}`);
 
-/** `instances` holds the shared definitions. Without it, or without a definition that several LRUs publish, there is a row for each message. */
-export function Routing({ param, target, instances }: ScreenProps & { instances?: InstanceView }) {
-  const { project, update, opening, source } = useProject();
+/** There is a row for each message. Those of a definition that several LRUs publish stand under one heading. */
+export function Routing({ param, target }: ScreenProps) {
+  const { project, opening, source } = useProject();
+  const { design, run } = useInstances();
   const [kept, setView] = useView<MatrixView>('routing', DEFAULT_MATRIX_VIEW);
   /** A link starts with a view of its own, as a filter must not hide what it is about. Until it is kept, it is held here. */
   const [fresh, setFresh] = useState<MatrixView | undefined>(() => ((param || target) && !cameBack() ? {
@@ -77,7 +78,6 @@ export function Routing({ param, target, instances }: ScreenProps & { instances?
   // Always opens in Review: only the switch leads to Edit.
   const [mode, setMode] = useState<Mode>('review');
   const editing = mode === 'edit';
-  const design = instances?.design;
   const members = useMemo(() => membersOf(design), [design]);
   const recordAt = (c: RoleCellId) => ({ messageId: c.messageId, device: deviceById(project, c.device)?.uid ?? c.device });
   /** The view with nothing in the way of a message, the heading of its definition included. */
@@ -182,20 +182,17 @@ export function Routing({ param, target, instances }: ScreenProps & { instances?
   const [done, setDone] = useState<{ text: string; holds: (p: Project) => boolean }>();
   const apply = (cell: RoleCellId, role: Role, input?: string) => {
     dropEdit();
-    if (instances) {
-      const [why] = instances.run((d) => setRolesAt(d, [recordAt(cell)], role, input)).problems;
-      if (why) return setAsking({ cell, role, step: { kind: 'refused', why } });
-    }
+    const [why] = run((d) => setRolesAt(d, [recordAt(cell)], role, input)).problems;
+    if (why) return setAsking({ cell, role, step: { kind: 'refused', why } });
     setDone(undefined);
     setChanged(cell);
     // What a link said about a role may no longer be so.
     if (notes.length && at) chosen(at);
-    if (!instances) update((p) => setRole(p, cell, role));
     grid.current!.show(cell.messageId, cell.device, true);
   };
   const addOwn = (cell: RoleCellId) => {
     dropEdit();
-    const { design: next, problems: [why] } = instances!.run((d, newId) => publishOwn(d, recordAt(cell), newId));
+    const { design: next, problems: [why] } = run((d, newId) => publishOwn(d, recordAt(cell), newId));
     if (why) return setAsking({ cell, role: 'P', step: { kind: 'refused', why } });
     const own = { messageId: next.messages.at(-1)!.id, device: cell.device };
     const family = membersOf(next).get(own.messageId)?.family.id;
@@ -212,8 +209,8 @@ export function Routing({ param, target, instances }: ScreenProps & { instances?
   };
   const choose = (cell: RoleCellId, role: Role) => {
     if (roleOf(project, cell.messageId, cell.device) === role) return back(cell);
-    const step = design && stepFor(design, recordAt(cell), role);
-    if (step && step.kind !== 'set') {
+    const step = stepFor(design, recordAt(cell), role);
+    if (step.kind !== 'set') {
       setChoosing(undefined);
       return setAsking({ cell, role, step });
     }
@@ -388,7 +385,7 @@ export function Routing({ param, target, instances }: ScreenProps & { instances?
               empty={project.messages.length ? 'No messages match the filter.' : 'No messages yet.'} cell={cellOf} busesOf={(m) => list(busesOf(realizationsOf(project, m.id))) || 'no bus'} summary={familyCell} headline={headline} onFold={fold} onSelect={select} onPick={pick} onToggle={toggle} onEscape={escape}
             />
             {tooMany > 0 && <p className="callout warn" role="status" style={{ marginTop: 10 }}>That would select {tooMany} cells. At most {MOST_PICKED} can be changed at once, so nothing is selected. Narrow the matrix with the filters.</p>}
-            {asking?.step && <SourceBar key={cellKey(asking.cell)} step={asking.step} device={asking.cell.device} message={messageById(project, asking.cell.messageId)?.name ?? asking.cell.messageId} label={nameOf(asking.cell.messageId)} onInput={(input) => apply(asking.cell, asking.role, input)} onOwn={() => addOwn(asking.cell)} onCancel={() => back(asking.cell)} />}
+            {asking?.step && <SourceBar key={cellKey(asking.cell)} step={asking.step} device={asking.cell.device} messageId={asking.cell.messageId} message={messageById(project, asking.cell.messageId)?.name ?? asking.cell.messageId} label={nameOf(asking.cell.messageId)} onInput={(input) => apply(asking.cell, asking.role, input)} onOwn={() => addOwn(asking.cell)} onCancel={() => back(asking.cell)} />}
             {asking && !asking.step && <ConfirmRole project={project} name={nameOf(asking.cell.messageId)} cell={asking.cell} role={asking.role} onApply={() => apply(asking.cell, asking.role)} onCancel={() => back(asking.cell)} />}
             {picks.size > 0 && (
               <BulkRoles
@@ -399,9 +396,9 @@ export function Routing({ param, target, instances }: ScreenProps & { instances?
                   dropEdit();
                   setChanged(undefined);
                   const cells = change.rows.filter((x) => !x.why);
-                  if (instances) instances.run((d) => setRolesAt(d, cells.map(recordAt), role));
-                  else update(() => change.project);
-                  setDone({ holds: (p) => (instances ? cells.every((c) => roleOf(p, c.messageId, c.device) === role) : p.roles === change.project.roles), text: `${role ? `Set ${plural(change.changed, 'cell')} to ${roleLabel(role)}` : `Removed ${plural(change.changed, 'role')}`}.${change.pending ? ` ${change.pending} pending until wiring carries the message.` : ''}${change.refused ? ` ${change.refused} refused and left as they were.` : ''} Undo takes it back as one step.` });
+                  const [why] = run((d) => setRolesAt(d, cells.map(recordAt), role)).problems;
+                  if (why) return setAsking({ cell: cells[0], role, step: { kind: 'refused', why } });
+                  setDone({ holds: (p) => cells.every((c) => roleOf(p, c.messageId, c.device) === role), text: `${role ? `Set ${plural(change.changed, 'cell')} to ${roleLabel(role)}` : `Removed ${plural(change.changed, 'role')}`}.${change.pending ? ` ${change.pending} pending until wiring carries the message.` : ''}${change.refused ? ` ${change.refused} refused and left as they were.` : ''} Undo takes it back as one step.` });
                   if (at) reach(at);
                 }}
               />

@@ -61,7 +61,7 @@ describe('a new message', () => {
     const back = await reload(store.project);
     expect(msg(back, NEW)).toEqual(want);
     expect(back.subsystems.at(-1)).toEqual({ id: 'fuel', name: 'Fuel' });
-    expect(pendingItems(back).map((i) => [i.id, i.kind])).toEqual([['fuel', 'added'], ['ICD-DEF-100000', 'added'], [NEW, 'added']]);
+    expect(pendingItems(back).map((i) => [i.id, i.kind])).toEqual([['fuel', 'added'], [NEW, 'added']]);
     expect(referenceProblems(back)).toEqual([]);
   });
 
@@ -97,7 +97,7 @@ it('edits name, description and subsystem as one step', async () => {
   const back = await reload(store.project);
   expect(msg(back, AIR)).toMatchObject({ name: 'AirData_Main', subsystemId: 'flight' });
   expect(msg(back, AIR)).not.toHaveProperty('description');
-  expect(pendingItems(back).map((i) => [i.id, i.kind])).toEqual([['ICD-DEF-0142', 'modified']]);
+  expect(pendingItems(back).map((i) => [i.id, i.kind])).toEqual([[AIR, 'modified']]);
 });
 
 describe('the signals in a message', () => {

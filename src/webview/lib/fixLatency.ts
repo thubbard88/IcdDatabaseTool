@@ -3,6 +3,7 @@ import { frameGap, invalidInputs } from './busLoad';
 import type { Finding } from './checks';
 import { signalNow } from './changeRate';
 import { partOf, plain, TERMS, type DelayPart } from './delayModel';
+import { withRecordsOf } from './connections';
 import { forReading } from './designEdits';
 import { frameReach, meantFor, reachProblem, setFrameFor, type FrameReach } from './frameReach';
 import { designImpact, movedTerms, type DesignImpact } from './designImpact';
@@ -126,7 +127,7 @@ export function candidateOf(p: Project, d: FixDraft | (Correction & { ref: PathR
 /** One path worked out again. Only its own bus has a say in it, which keeps a large project quick. */
 const again = (p: Project, ref: PathRef): ReceiverDelay | undefined => {
   const bus = p.realizations.find((r) => r.id === ref.realization)?.bus;
-  return findResult(receiverDelays(timingPaths(forReading(p, { realizations: p.realizations.filter((r) => r.bus === bus) }))), ref);
+  return findResult(receiverDelays(timingPaths(withRecordsOf(p, forReading(p, { realizations: p.realizations.filter((r) => r.bus === bus) })))), ref);
 };
 
 const cures = (r: ReceiverDelay | undefined): r is ReceiverDelay => !!r && r.status !== 'overloaded' && !r.late && !r.missing.length;

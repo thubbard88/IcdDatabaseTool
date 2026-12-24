@@ -6,10 +6,11 @@ import { checkRoutes, routeProblems, type RouteCheck } from './addSignalRoutes';
 import { busLoad } from './busLoad';
 import type { Finding } from './checks';
 import { hasDelay, type ReceiverDelay } from './endToEndDelay';
+import { userOf, withoutVariable } from './signalCatalogue';
 import { withStaged } from './guided/hardware';
 import { effectOf, newlyOpen, routeSubject, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Step, type StepState } from './guided/steps';
-import { busByName, deviceById, messageById, publishersOf, receiversOn, signalById, subscribersOf } from './routing';
+import { busByName, messageById, publishersOf, receiversOn, signalById, subscribersOf } from './routing';
 import { timingPaths, untimed } from './timing';
 
 /** Step 5, and what holds the five steps together: which are done, what is stale, and the one edit at the end. */
@@ -100,7 +101,7 @@ export interface Review extends Effect<StepId> {
   /** The new signal at each receiver and bus. No result where the delay cannot be worked out. */
   delays: { receiver: string; bus: string; result?: ReceiverDelay; why?: string }[];
   affected: Affected[];
-  /** LRUs that handle the signal and have no software variable for it. */
+  /** LRUs that handle the signal and have no software variable for it. One that reads it from several sources is named with each that lacks one. */
   unmapped: string[];
 }
 
@@ -141,7 +142,6 @@ export function reviewOf(base: Project, d: Draft): Review {
       return { receiver: r.receiver, bus, result, why };
     });
   });
-  const users = [...draftPublishers(base, d), ...allReceivers(base, d)];
   return {
     ...effect, candidate, check, signal, affected, delays,
     blocking: ([1, 2, 3, 4] as const).flatMap((step) => problems[step].map((problem) => ({ step, problem }))),
@@ -149,7 +149,7 @@ export function reviewOf(base: Project, d: Draft): Review {
       const prior = busByName(base, b.name);
       return { bus: b.name, before: prior ? busLoad(base, prior).pct : 0, after: busLoad(candidate, b).pct, ...(b.loadLimitPct !== undefined ? { limit: b.loadLimitPct } : {}) };
     }),
-    unmapped: users.filter((x) => deviceById(candidate, x) && !candidate.mappings.some((m) => m.device === x && m.signalId === id && m.variable)),
+    unmapped: message ? withoutVariable(candidate, message.id, id).map(userOf) : [],
   };
 }
 

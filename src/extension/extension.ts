@@ -37,10 +37,14 @@ const settings = () => vscode.workspace.getConfiguration('icdWorkbench');
 const NAME_SETTING = 'userName';
 const SIGNAL_DRAFT = 'signalDraft';
 
+/** No Cancel: a project half in one form and half in another is no use, and an interrupted save is finished at the next opening. */
+const noticeOf = (what: Parameters<typeof savingNotice>[1]) => savingNotice((title, work) => void vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `ICD Workbench: ${title}`, cancellable: false },
+  (progress) => work((message, increment) => progress.report({ message, increment }))), what);
+
 /** The one place that chooses the storage backend. */
 function backend(at: Location, around: Surroundings): ProjectRepository<StoredProject> {
   switch (at.kind) {
-    case 'folder': return new JsonRepository(at.path, { watchFolder });
+    case 'folder': return new JsonRepository(at.path, { watchFolder, finishing: () => noticeOf('finishing') });
     case 'postgres': return new PostgresRepository(at.project, { connect: () => connectTo(at, around), user: at.user });
   }
 }
@@ -178,9 +182,7 @@ export function activate(context: vscode.ExtensionContext): void {
     post: send,
     ask: async (message, detail, ...choices) => vscode.window.showWarningMessage(message, { modal: true, detail }, ...choices),
     error: (message) => void vscode.window.showErrorMessage(`ICD Workbench: ${message}`),
-    // No Cancel: a project half in one form and half in another is no use, and an interrupted save is finished at the next opening.
-    saving: (converting) => savingNotice((title, work) => void vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `ICD Workbench: ${title}`, cancellable: false },
-      (progress) => work((message, increment) => progress.report({ message, increment }))), vscode.env.appName, converting),
+    saving: (converting) => noticeOf(converting ? 'converting' : 'saving'),
     show: (project) => {
       find.drop();
       latest = project ?? emptyProject();

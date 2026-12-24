@@ -4,6 +4,7 @@ import { ANALOG_FORMULAS, analogRequirements, isAnalogReceiver } from './analogR
 import { toCsv, type Cell } from './csv';
 import { orderClause } from './byteOrder';
 import { forReading } from './designEdits';
+import { withRecordsOf } from './connections';
 import { codeSpan } from './encoding';
 import { addressWords } from './protocols';
 import { frameName, frameSignals, placeOf } from './frames';
@@ -11,7 +12,7 @@ import { channelsOf } from './analogPolicy';
 import { position } from './layout';
 import { deviceById, publishersOf, sourcesOf, subscribersOf } from './routing';
 import { methodOf } from './sampling';
-import { hasSeveralSources, interfaceOf, namesSource, withRecordsOf } from './interfaceNames';
+import { hasSeveralSources, interfaceOf, namesSource } from './interfaceNames';
 import { definitionKey, mappingFor } from './sources';
 import { scalingOf, signalTrace, type Implementation, type SignalTrace, type SoftwareUse } from './signalCatalogue';
 

@@ -10,10 +10,9 @@ import { sideBySide } from '../../src/webview/lib/redundancyFrames';
 import { arrangeMessages, matrixRows, withFamilies } from '../../src/webview/lib/routingMatrix';
 import { CARD_H, CARD_W, topology } from '../../src/webview/lib/topology';
 import { Buses } from '../../src/webview/screens/Buses';
-import { Routing } from '../../src/webview/screens/Routing';
 import { Topology } from '../../src/webview/screens/Topology';
 import { copy, done, sampleDesign, threeAdcs, view } from './fixtures';
-import { WithView } from './withView';
+import { Holding } from './withView';
 
 beforeEach(() => { window.scrollTo = () => {}; });
 afterEach(cleanup);
@@ -45,7 +44,7 @@ describe('a redundancy group on Topology', () => {
   });
   it('shows each source of a selected LRU, also the one that is cut off', () => {
     const { d } = cut();
-    render(<WithView design={d}>{(v) => <Topology instances={v} param="FCC-2" />}</WithView>);
+    render(<Holding design={d}><Topology param="FCC-2" /></Holding>);
     expect(screen.getByText(/^FCC-2 reads/).textContent).toBe('FCC-2 reads AirData_Status from ADC-L (on CAN-A) and ADC-C (not delivered).');
     const wide = [...document.querySelectorAll('path[data-bus]')].filter((x) => x.getAttribute('stroke-width') === '5').map((x) => x.getAttribute('data-bus'));
     expect(wide).toEqual(['CAN-A', 'CAN-A']);
@@ -60,7 +59,7 @@ describe('a redundancy group on Topology', () => {
 describe('Buses with several instances of a definition', () => {
   const s = threeAdcs({ shared: true });
   let now: InstanceDesign;
-  const open = (d: InstanceDesign) => render(<WithView design={d} seen={(x) => { now = x; }}>{(v) => <Buses instances={v} param="CAN-A" />}</WithView>);
+  const open = (d: InstanceDesign) => render(<Holding design={d} seen={(x) => { now = x; }}><Buses param="CAN-A" /></Holding>);
   it('has a row for each, with its publisher and ID', () => {
     open(s.d);
     const rows = s.messages.map((id) => screen.getByText(id).closest('tr')!.textContent);
@@ -82,17 +81,11 @@ describe('Buses with several instances of a definition', () => {
 });
 
 describe('a project without a second instance', () => {
-  it('looks the same with its records as without', () => {
+  it('names no source and folds nothing', () => {
     const d = toInstances(sampleDesign());
-    const html = (Screen: typeof Topology | typeof Buses | typeof Routing, given: boolean) => {
-      const { container } = render(<WithView design={d}>{(v) => <Screen {...(given ? { instances: v } : {})} />}</WithView>);
-      const text = container.innerHTML.replace(/_r_\w+_|r\w+-(arrow|flow|show|alt)/g, '');
-      cleanup();
-      return text;
-    };
-    for (const Screen of [Topology, Buses, Routing]) expect(html(Screen, true)).toBe(html(Screen, false));
     const p = view(d);
     const groups = arrangeMessages(matrixRows(p), '', 'none');
     expect(withFamilies(groups, membersOf(d), []).flatMap((g) => g.entries)).toEqual(p.messages.map((message) => ({ message })));
+    expect(membersOf(d).size).toBe(0);
   });
 });

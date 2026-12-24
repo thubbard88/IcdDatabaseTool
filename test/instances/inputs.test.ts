@@ -61,7 +61,7 @@ describe('the inputs of installed LRUs', () => {
     expect(inputs(good)['ADC-L Configuration'].verdict).toBe('Verified');
     const bad = change((d) => { bound(d, 0).bindings = [{ realizationId: r.id, port: 'P9' }]; });
     expect(inputs(bad)['ADC-L Configuration'].verdict).toBe('Failed');
-    expect(runChecks(bad).findings.find((f) => f.rule === 'routing-undelivered')!.text).toBe('ADC-L subscribes, but none of the paths chosen for it delivers this message.');
+    expect(runChecks(bad).findings.find((f) => f.rule === 'routing-undelivered')!.text).toContain('ADC-L takes it only by the paths chosen for it. Choose one that works.');
   });
   it('leave no word in a project without interfaces', () => {
     const plain = sampleProject();
