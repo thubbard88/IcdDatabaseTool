@@ -1435,7 +1435,7 @@ Up to version 3 the messages, devices, realizations and roles were four lists, i
 - Nothing is a change to the design: the Changes screen lists nothing new. Two messages with one name stay two definitions. Requirement IDs stay.
 - Commits and releases stay as they were, to the letter, with their checksums.
 - Values that the extension does not know at the top of the four old files move to `project.json`.
-- The first save writes many files, one after the other onto the disk. For a project with 1000 messages that can take a minute, once.
+- The first save writes many files, each forced onto the disk. A project with 200 LRUs, 1000 messages and 4000 receivers has about 12,400 files, and this save takes a minute or more, once. One with 40 LRUs, 200 messages and 800 receivers has about 2500 files and takes 10 to 20 seconds, and the sample takes less than one. The editor shows how far it is. If it is closed all the same, the next opening finishes the job. Later saves write only what changed. These figures are from a Mac. Windows with a virus scanner that looks at every file has not been measured, and may take longer.
 
 ### Version 3
 

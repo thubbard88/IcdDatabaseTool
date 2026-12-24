@@ -6,6 +6,7 @@ import { designOf } from './migrate';
 import { again, alike, isStoredDevice, namedDesign, namesOf, settled, stored, type Names, named } from './names';
 import { toOldForm } from './oldNames';
 import type { StoredProject } from './storedProject';
+import { DESIGN_KEYS } from './validate';
 import { checksum } from '../model/keys';
 
 /**
@@ -120,7 +121,9 @@ export function designRead(d: InstanceDesign): Design {
   if (had) return had;
   const { definitions: _d, interfaces: _i, subscriptions: _s, unplaced: _u, ...rest } = d;
   const records = recordsFrom(d);
-  const next: Design = { ...rest, messages: messagesRead(records), roles: rowsOf(records), realizations: realizationsRead(records), records };
+  const read: Design = { ...rest, messages: messagesRead(records), roles: rowsOf(records), realizations: realizationsRead(records), records };
+  // In one order, so that a design reads the same however it was put together.
+  const next = { ...Object.fromEntries(DESIGN_KEYS.flatMap((k) => (read[k] === undefined ? [] : [[k, read[k]]]))), ...read };
   presents.set(d, next);
   designs.set(next, d);
   return next;
@@ -176,13 +179,22 @@ export function keptToShow(p: Project): StoredProject {
     const s = stored(p);
     const had = shownInstead.get(s);
     if (had) return had;
-    const { records: _wrong, ...rest } = s;
-    const next = kept(rest);
+    const next = kept(asRead(s));
     shownInstead.set(s, next);
     return next;
   }
 }
 const shownInstead = new WeakMap<Project, StoredProject>();
+
+/** A design by what is read of it alone, as one from before there were records. What only records can say is not in it. */
+export function asRead<D extends Design>(d: D): D {
+  const { records: _own, ...rest } = d;
+  return {
+    ...rest,
+    devices: d.devices.map(({ interfaceRevision: _i, redundancy: _r, ...x }) => ({ ...x, ports: x.ports.map(({ id: _id, ...port }) => port) })),
+    mappings: d.mappings.map(({ subscriptionId: _s, ...m }) => m),
+  } as unknown as D;
+}
 
 /** The project in memory, by ID. `named` goes on top of it for the screens. */
 export function opened(s: StoredProject): Project {
@@ -192,7 +204,7 @@ export function opened(s: StoredProject): Project {
   return p;
 }
 
-const DESIGN_ONLY = ['signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'subscriptions', 'unplaced', 'devices', 'buses', 'realizations', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds'] as const satisfies readonly (keyof InstanceDesign)[];
+const DESIGN_ONLY = ['signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'devices', 'buses', 'realizations', 'subscriptions', 'unplaced', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds'] as const satisfies readonly (keyof InstanceDesign)[];
 export const INSTANCE_KEYS: readonly (keyof InstanceDesign)[] = DESIGN_ONLY;
 const storedDesigns = new WeakMap<StoredProject, InstanceDesign>();
 /** The design of a kept project, without its bookkeeping. */
@@ -233,11 +245,28 @@ export function carriedOver<T extends object>(held: T[], from: readonly T[], to:
   return next.length === held.length && next.every((x, i) => x === held[i]) ? held : next;
 }
 
+/** A list as an edit gives it, which can be of copies, with the records of before where they say the same. */
+function sameWhereAlike<T extends object>(old: readonly T[] | undefined, next: T[]): T[] {
+  if (!old || old === next) return next;
+  const idOf = (x: T) => (x as { id?: string }).id;
+  const had = new Map(old.map((x) => [idOf(x), x]));
+  const out = next.map((x, i) => { const own = idOf(x) === undefined ? old[i] : had.get(idOf(x)); return !own ? x : own === x || alike(own, x) ? own : withRevisions(own, x); });
+  return out.length === old.length && out.every((x, i) => x === old[i]) ? (old as T[]) : out;
+}
+
+const withRevisions = <T extends object>(own: T, x: T): T => { const [a, b] = [own, x] as { revisions?: object[] }[]; return a.revisions && b.revisions ? { ...x, revisions: sameWhereAlike(a.revisions, b.revisions) } : x; };
+
 /** The project on screen with another design, as an edit of the records gives it. What did not change stays the same object. */
-export function withDesign(p: Project, design: InstanceDesign): Project {
+export function withDesign(p: Project, given: InstanceDesign): Project {
+  const was = designOfStored(keptToShow(p));
+  const design = Object.fromEntries(Object.entries(given).map(([k, v]) => [k, Array.isArray(v) ? sameWhereAlike(was[k as keyof InstanceDesign] as object[] | undefined, v as object[]) : v])) as unknown as InstanceDesign;
   const rest = Object.fromEntries(Object.entries(keptToShow(p)).filter(([k]) => !(INSTANCE_KEYS as readonly string[]).includes(k)));
-  const next = named(opened({ ...rest, ...design } as StoredProject));
+  const next = { ...named(opened({ ...rest, ...design } as StoredProject)) };
   // The rest is as it was, so what is remembered for it still counts.
+  for (const k of Object.keys(next) as (keyof Project)[]) {
+    const [a, b]: unknown[] = [p[k], next[k]];
+    if (a !== b && Array.isArray(a) && Array.isArray(b) && a.length === b.length && b.every((x, i) => x === a[i])) (next as unknown as Record<string, unknown>)[k] = a;
+  }
   return { ...next, committed: p.committed, history: p.history, baselines: p.baselines };
 }
 

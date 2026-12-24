@@ -3,6 +3,7 @@ import { guideAt, keptText, placeDrafts, restoreDrafts, useDrafts, type Place } 
 import { Analyst } from '../lib/analyst';
 import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
+import { releasedChange } from '../lib/instances/edit';
 import { conflictId, diff, type Conflict } from '../lib/diff';
 import { cleanName, markChanges, withMarks } from '../lib/people';
 import { setBusTypes, withBusTypes } from '../lib/protocols';
@@ -52,7 +53,10 @@ interface Store {
   source: Source;
   /** Changes each time a data folder is opened. Anything held outside the project belongs to one session. */
   session: number;
-  update: (change: (p: Project) => Project) => void;
+  /** Carries out an edit, as one step that Undo takes back. False when it was refused, with the reason as a notice: it would change a released revision. */
+  update: (change: (p: Project) => Project) => boolean;
+  /** The same without anything a component puts before `update`, for an edit that was confirmed already. */
+  take: (change: (p: Project) => Project) => boolean;
   /** The working copy at this moment, also between an edit and the next drawing. */
   current: () => Project;
   /** True when the working copy differs from what is saved. */
@@ -94,7 +98,8 @@ export interface Review {
   unchecked: string[];
 }
 
-const Ctx = createContext<Store | null>(null);
+/** For a component that gives the screens below it another `update`. */
+export const Ctx = createContext<Store | null>(null);
 const UNDO_LIMIT = 200;
 
 interface State {
@@ -296,12 +301,15 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const sameBox = typed !== null && typed === lastTyped.current;
     lastTyped.current = typed;
     const s = now.current;
-    if (!s) return;
+    if (!s) return false;
     const working = withBusTypes(s.working.busTypes, () => settled(change(s.working)));
-    if (working === s.working) return;
+    if (working === s.working) return true;
+    const refused = releasedChange(s.saved.records, s.working.records, working.records);
+    if (refused) { setNotice(refused); return false; }
     // Typing on in the same box extends the current undo step rather than adding one per keystroke.
     const past = sameBox && s.past.length > 0 ? s.past : [...s.past, s.working].slice(-UNDO_LIMIT);
     put({ ...s, working, past, version: s.version + 1 });
+    return true;
   }, [put]);
 
   const current = useCallback(() => now.current!.working, []);
@@ -364,7 +372,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
 
   const store = useMemo<Store | null>(
     () => (state ? {
-      project: state.working, saved: state.saved, source, session: state.session, update, current, undo, save, setName, discard, chooseFolder, notice, resolve, review, setReview, opening, analyst,
+      project: state.working, saved: state.saved, source, session: state.session, update, take: update, current, undo, save, setName, discard, chooseFolder, notice, resolve, review, setReview, opening, analyst,
       dirty: state.working !== state.saved, edits: state.past.length, saving: !!state.saving, failed: state.failed,
       conflicts: state.conflict ? mergeProjects(state.saved, state.working, state.conflict.disk).conflicts : [], blocked: !!state.conflict,
     } : null),

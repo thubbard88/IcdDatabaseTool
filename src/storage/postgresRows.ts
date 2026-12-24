@@ -27,15 +27,10 @@ export type Rows = Record<string, Row[]>;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const sameKey = (r: { record: string; copy: number }) => JSON.stringify([r.record, r.copy]);
 
-interface Revised { id: string; revisions: Record<string, unknown>[] }
-/** Only what can be put together again: no element without a revision, and no two in a row with one ID. */
-const isRevised = (v: unknown): v is Revised[] => Array.isArray(v) && v.every((x: unknown, i) => isObj(x) && typeof x.id === 'string' && Object.keys(x).length === 2
-  && Array.isArray(x.revisions) && x.revisions.length > 0 && x.revisions.every((r) => isObj(r) && typeof r.id === 'string') && (v[i - 1] as Revised | undefined)?.id !== x.id);
-
 /** How a part is stored. One without a table, or not of the shape its table is for, is one value: nothing is refused or bent here. */
 function kindOf(name: string, value: unknown): 'value' | Form {
   const form = Object.hasOwn(TABLES, name) ? TABLES[name].form : undefined;
-  return form === 'list' && Array.isArray(value) ? 'list' : form === 'map' && isObj(value) ? 'map' : form === 'revised' && isRevised(value) ? 'revised' : 'value';
+  return form === 'list' && Array.isArray(value) ? 'list' : form === 'map' && isObj(value) ? 'map' : 'value';
 }
 
 /** The content as JSON keeps it: no undefined, nothing shared with what was given. */
@@ -97,8 +92,7 @@ export function toRows(content: Content, stored: Rows): Rows {
     const value = content[name];
     const kind = kindOf(name, value);
     const seen = new Map<string, number>();
-    const records = kind === 'list' ? (value as unknown[]).map((x) => [keyOf(name, x) ?? '', x] as const) : kind === 'map' ? Object.entries(value as object)
-      : kind === 'revised' ? (value as Revised[]).flatMap((x) => x.revisions.map((revision) => [revision.id as string, { of: x.id, revision }] as const)) : [];
+    const records = kind === 'list' ? (value as unknown[]).map((x) => [keyOf(name, x) ?? '', x] as const) : kind === 'map' ? Object.entries(value as object) : [];
     const rows = records.map(([record, x]) => {
       const copy = seen.get(record) ?? 0;
       seen.set(record, copy + 1);
@@ -116,14 +110,6 @@ export function fromRows(parts: Part[], rows: Rows): Content {
     if (kind === 'value') return [name, JSON.parse(value!)];
     if (!Object.hasOwn(TABLES, name)) throw new Error(`The database keeps "${name}" in a table that this version does not know.`);
     const held = [...(rows[TABLES[name].table] ?? [])].sort((a, b) => a.position - b.position || (a.record < b.record ? -1 : a.record > b.record ? 1 : a.copy - b.copy));
-    if (kind === 'revised') {
-      const all: Revised[] = [];
-      for (const { of, revision } of held.map((r) => JSON.parse(r.data) as { of: string; revision: Record<string, unknown> })) {
-        if (all.at(-1)?.id === of) all.at(-1)!.revisions.push(revision);
-        else all.push({ id: of, revisions: [revision] });
-      }
-      return [name, all];
-    }
     return [name, kind === 'map' ? Object.fromEntries(held.map((r) => [r.record, JSON.parse(r.data)])) : held.map((r) => JSON.parse(r.data))];
   }));
 }

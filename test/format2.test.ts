@@ -20,7 +20,7 @@ import { changeId } from '../src/webview/lib/diff';
 import { rename } from '../src/webview/lib/rename';
 import { projectRequirements } from '../src/webview/lib/requirements';
 import type { Project } from '../src/webview/model/types';
-import { checked, fromFiles, jsonRepository, toFiles } from './present';
+import { checked, fromFiles, jsonRepository, toFiles, byHand } from './present';
 
 /** What happens to a folder of format 1 on its way to the present one: references by ID come from format 2, files for commits and releases from format 3. That it says the same as before is in format1.test.ts. */
 
@@ -145,7 +145,7 @@ describe('names that are hard to refer to', () => {
   it('are read the same however often they are saved, also the text of a record that refers to nothing', () => {
     const p = messy();
     const gone = p.connectors.findIndex((c) => c.dev === 'GONE');
-    const typed = { ...p, connectors: p.connectors.map((c, i) => (i === gone ? { ...c, pins: { 1: ['a', 'can-a', 'In', '22', 'FCC-A, {ICD-DEV-0008} and {{ICD-DEV-0008}'] as typeof c.pins[string] } } : c)), realizations: p.realizations.map((r, i) => (i ? r : { ...r, bus: 'NOWHERE', title: 'To {ICD-DEV-0008}' })) };
+    const typed = { ...byHand(p), connectors: p.connectors.map((c, i) => (i === gone ? { ...c, pins: { 1: ['a', 'can-a', 'In', '22', 'FCC-A, {ICD-DEV-0008} and {{ICD-DEV-0008}'] as typeof c.pins[string] } } : c)), realizations: p.realizations.map((r, i) => (i ? r : { ...r, bus: 'NOWHERE', title: 'To {ICD-DEV-0008}' })) };
     let q: Project = typed;
     for (let i = 0; i < 3; i++) {
       const files = toFiles(q);

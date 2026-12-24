@@ -1,7 +1,8 @@
 import { designRead, keptDesign, type AnyDesign } from '../../storage/records';
 import type { Design, Project } from '../model/types';
 import { groupChanges, type ChangedItem } from './changes';
-import type { Change } from './diff';
+import { DESIGN_KEYS } from '../../storage/validate';
+import { keyOf, type Change } from './diff';
 import type { InstanceDesign, PublishedMessage, Subscription, UnplacedRole } from './instances/types';
 
 /**
@@ -15,7 +16,23 @@ export function readChanges(p: Project, items: ChangedItem[], before: AnyDesign 
   const changes = items.flatMap((i) => i.changes).flatMap((c) => translated(c, sides)).filter((c) => { const key = c.path.join('/'); return !seen.has(key) && !!seen.add(key); });
   // A record that came or went says everything about itself.
   const whole = new Set(changes.filter((c) => c.path.length === 2).map((c) => c.path.join('/')));
-  return groupChanges(sides[0], sides[1], changes.filter((c) => c.path.length === 2 || !whole.has(c.path.slice(0, 2).join('/'))), p);
+  const left = changes.filter((c) => c.path.length === 2 || !whole.has(c.path.slice(0, 2).join('/')));
+  return groupChanges(sides[0], sides[1], inOrder(left, sides.map(designRead) as [Design, Design]), p);
+}
+
+/** As a comparison of the two designs gives them: by collection, what was there before in its order, then what came. */
+function inOrder(changes: Change[], [was, is]: [Design, Design]): Change[] {
+  const lists = new Map<string, Map<string, number>>();
+  const place = ([collection, id]: string[]) => {
+    let known = lists.get(collection);
+    if (!known) {
+      const ids = [was, is].flatMap((d) => { const held = d[collection as keyof Design] ?? []; return Array.isArray(held) ? held.map((x) => keyOf(collection, x) ?? '') : Object.keys(held); });
+      lists.set(collection, known = new Map(ids.map((x, i) => [x, i] as const).reverse()));
+    }
+    return known.get(id) ?? -1;
+  };
+  const collections = (c: Change) => (DESIGN_KEYS as readonly string[]).indexOf(c.path[0]);
+  return changes.map((c) => ({ c, at: [collections(c), place(c.path)] })).sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]).map((x) => x.c);
 }
 
 type Sides = readonly [InstanceDesign, InstanceDesign];
@@ -30,7 +47,10 @@ function translated(c: Change, sides: Sides): Change[] {
   const messagesRead = (key: string) => reads.map((d) => d.messages.find((x) => x.id === key));
   const sent = (key: string): [Sent, Sent] => [reads[0].realizations.find((x) => x.id === key), reads[1].realizations.find((x) => x.id === key)];
   const message = (m: string): Change => { const [was, is] = messagesRead(m); return change(['messages', m], { before: was, after: is }); };
+  const rowOf = (d: Design, m: string) => (Object.hasOwn(d.roles, m) ? d.roles[m] : undefined);
   const roles = (messageId: string, was: Record<string, unknown>, is: Record<string, unknown>): Change[] =>
+    // A message that came or went did so with its whole row.
+    (!rowOf(reads[0], messageId) || !rowOf(reads[1], messageId)) && (rowOf(reads[0], messageId) || rowOf(reads[1], messageId)) ? [change(['roles', messageId], { before: rowOf(reads[0], messageId), after: rowOf(reads[1], messageId) })] :
     [...new Set([...Object.keys(was), ...Object.keys(is)])].filter((x) => was[x] !== is[x]).map((x) => change(['roles', messageId, x], { before: was[x], after: is[x] }));
   switch (collection) {
     case 'definitions': {
