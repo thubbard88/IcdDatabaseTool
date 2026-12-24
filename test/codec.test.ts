@@ -177,12 +177,12 @@ describe('every vector, in C and C++', () => {
     const main = `#include <stdio.h>
 #include <string.h>
 int main(void) {
-  icd_can_t_Motorola_raw_t r; icd_can_t_Motorola_eng_t e; uint8_t d[9]; uint16_t at = 5; int i;
+  icd_can_t_Motorola_raw_t r; icd_can_t_Motorola_eng_t e; uint8_t d[9]; uint16_t at = 5; int i, s;
   memset(d, 0x11, sizeof d);
   r.m_speed = 8192; r.m_temp = 0; r.m_level = 0; r.m_nibble = 0;
-  printf("%d %u,", (int)icd_can_t_Motorola_pack(&r, d, 8, &at), (unsigned)at);
+  s = (int)icd_can_t_Motorola_pack(&r, d, 8, &at); printf("%d %u,", s, (unsigned)at);
   r.m_speed = 0; r.m_temp = -1025;
-  printf("%d %u,", (int)icd_can_t_Motorola_pack(&r, d, 8, &at), (unsigned)at);
+  s = (int)icd_can_t_Motorola_pack(&r, d, 8, &at); printf("%d %u,", s, (unsigned)at);
   r.m_temp = 1023;
   printf("%d,", (int)icd_can_t_Motorola_pack(&r, d, 7, NULL));
   printf("%d,", (int)icd_can_t_Motorola_pack(NULL, d, 8, NULL));
@@ -195,7 +195,7 @@ int main(void) {
   printf("%d", (int)d[8]);
   /* A raw struct filled by hand with a count that no field of that size has. */
   r.m_speed = 8192;
-  printf(",%d %u", (int)icd_can_t_Motorola_from_raw(&r, &e, &at), (unsigned)at);
+  s = (int)icd_can_t_Motorola_from_raw(&r, &e, &at); printf(",%d %u", s, (unsigned)at);
   return 0;
 }
 `;
