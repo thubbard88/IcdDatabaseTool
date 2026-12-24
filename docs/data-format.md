@@ -170,7 +170,7 @@ A field that is left out has not been defined. That is not the same as "not poss
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `id` | text, not empty | yes | Unique within the device type: `A429-TX2` |
-| `protocol` | `CAN`, `ARINC 429`, `Ethernet`, `RS-422` or `Discrete` | yes | What it can be wired to |
+| `protocol` | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay` or `Discrete` | yes | What it can be wired to |
 | `variant` | text | no | "CAN 2.0B" |
 | `direction` | `Transmit`, `Receive` or `Bidirectional` | no | Which way data can go |
 | `rates` | list of numbers | no | Bit rates it supports, in bit/s |
@@ -389,7 +389,7 @@ A list of buses and point-to-point links.
 |---|---|---|---|
 | `name` | text, not empty | yes | Short name, unique. Ports, realizations and discrete links refer to the bus by it |
 | `id` | text, not empty | yes | `ICD-BUS-0001` |
-| `protocol` | `CAN`, `ARINC 429`, `Ethernet`, `RS-422` or `Discrete` | yes | CAN FD is `CAN` with the setting Variant |
+| `protocol` | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay` or `Discrete` | yes | Any other name is refused |
 | `kind` | text | yes | One line about it: "CAN, 500 kbit/s" |
 | `bitRate` | number | no | In bit/s. Load and timing use this one, not the text in `settings`. Keep the two in step |
 | `loadLimitPct` | number | no | Highest acceptable load, in percent |
@@ -404,12 +404,15 @@ A list of buses and point-to-point links.
 | `diagram.w` | number | no | Width, for `bar` and `stub` |
 | `diagram.route` | `over` or `straight` | no | Path of the line, for `link` |
 
-A bus may have any settings. These are read, because the length of a frame on the wire depends on them. One that is absent has its usual value. One that cannot be read stops load and timing from being worked out for that bus.
+A bus may have any settings. These are read, because the length of a frame on the wire depends on them. One that is absent has its usual value, or, where the table says not known, has the same effect as one that cannot be read. One that cannot be read stops load and timing from being worked out for that bus.
 
 | Protocol | Setting | Read as | When absent |
 |---|---|---|---|
 | CAN | `Identifier length` | `11-bit` or `29-bit` | 11-bit |
-| CAN | `Variant` | `Classic CAN 2.0` or `CAN FD` | Classic |
+| CAN | `Variant` | `Classic CAN 2.0` | Classic |
+| CAN FD | `Data bit rate` | a speed no lower than the bit rate. `Not set` is the text for one nobody has given | not known |
+| CAN FD | `Identifier length` | `11-bit` or `29-bit` | 11-bit |
+| CAN FD | `Frame format` | `ISO 11898-1`. `Non-ISO` is kept, and not modelled | ISO |
 | ARINC 429 | `Minimum word gap` | bit times, 4 or more | 4 |
 | Ethernet | `Transport` | `UDP over IPv4` or `UDP over IPv6` | IPv4 |
 | Ethernet | `VLAN` | `None`, `802.1Q` or `802.1ad` | None |
@@ -417,8 +420,13 @@ A bus may have any settings. These are read, because the length of a frame on th
 | RS-422 | `Data bits` | 5 to 9 | 8 |
 | RS-422 | `Parity` | `None`, `Even`, `Odd`, `Mark` or `Space` | None |
 | RS-422 | `Stop bits` | 1, 1.5 or 2 | 1 |
+| FlexRay | `Cycle time` | with a unit, up to 16 ms: `5 ms` | not known |
+| FlexRay | `Static slots` | 2 to 1023 | not known |
+| FlexRay | `Static slot length` | with a unit: `50 µs` | not known |
+| FlexRay | `Payload length` | of every static frame, 0 to 127 words, or in bytes: `16 words` | not known |
+| FlexRay | `Channels` | `A`, `B` or `A and B` | not known |
 
-The speed is `Bit rate` on CAN, `Speed` on ARINC 429 and Ethernet, and `Baud rate` on RS-422.
+The speed is `Bit rate` on CAN, CAN FD and FlexRay, `Speed` on ARINC 429 and Ethernet, and `Baud rate` on RS-422.
 
 ## `realizations.json`
 
@@ -478,7 +486,7 @@ One frame, word or datagram as sent on the wire.
 |---|---|---|---|
 | `id` | text, not empty | yes | `ICD-PHY-0301-F1`. A frame in an older folder without one is given one on opening |
 | `label` | text | no | ARINC 429 label, or a short name when there are several frames |
-| `address` | text | no | Identifier on the wire, as a C integer: `0x18F`, or `0206` in octal. Absent until one is chosen |
+| `address` | text | no | Identifier on the wire, as a C integer: `0x18F`, or `0206` in octal. On FlexRay the slot, the cycles and the channel: `12, 3/8, A` is slot 12, in cycle 3 and every 8th after it, on channel A. Absent until one is chosen |
 | `rateHz` | number | yes | How often it is sent. Above zero |
 | `payloadBytes` | number | no | Length of the payload |
 | `signalIds` | list of text | no | IDs of the signals it carries. May be left out when it is the only frame, which then carries the whole message |
@@ -783,6 +791,7 @@ Version 0.0.15 and earlier do not look at the number. They open the folder if it
 
 These are still read, and written in the present form when that file is next saved. Do not write them.
 
+- A bus with protocol `CAN` and FD in the setting `Variant`. It becomes a `CAN FD` bus, with `Data bit rate` and `Frame format` in place of `Variant`. The data bit rate is taken from the text when it is there, and is `Not set` otherwise. Version 0.0.17 and earlier refuse a folder with a `CAN FD` or `FlexRay` bus, and leave it as it is.
 - `layout` and `code` on a realization, from before each frame had its own. They move to the frame that `layout.frame` names, or to the only frame.
 - Frames without an `id`.
 - `status` on a message and `items` on a revision. They are kept and not used.

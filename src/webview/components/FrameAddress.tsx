@@ -28,7 +28,7 @@ export function FrameAddress({ frameId }: { frameId: string }) {
     <>
       <input
         className="mono" value={text} placeholder={addressWords(bus).placeholder} aria-label={`ID on the bus of ${label ? `${label}, ` : ''}${frameId}`}
-        aria-invalid={!!shown} style={{ width: 110 }}
+        aria-invalid={!!shown} style={{ width: addressWords(bus).placeholder.length > 6 ? 140 : 110 }}
         onChange={(e) => setText(e.target.value)} onBlur={apply} onKeyDown={(e) => e.key === 'Enter' && apply()}
       />
       {shown && <div className="error" role="alert" style={{ fontSize: 12, marginTop: 4 }}>{shown}</div>}

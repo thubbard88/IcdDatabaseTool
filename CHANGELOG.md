@@ -1,5 +1,11 @@
 # Changes
 
+## Not released yet
+
+- CAN FD and FlexRay are protocols of their own, with load, delay, frame sizes, Checks and generated headers. A CAN bus with the variant CAN FD becomes a CAN FD bus when the folder is opened. Fill in its data bit rate on Buses: load and delay are not worked out without it. **Versions up to 0.0.17 refuse a folder with a CAN FD or FlexRay bus.**
+- Auto-assign fills CAN FD frames up to 64 bytes.
+- The rules of each protocol are in one place, so adding one no longer means changes all over the program.
+
 ## 0.0.17
 
 - Signals can be edited until they are committed, and replaced after that. Validity, loss behaviour and owner can be edited at any time.

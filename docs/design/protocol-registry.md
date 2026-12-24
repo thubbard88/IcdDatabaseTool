@@ -2,8 +2,15 @@
 
 One record per protocol, and one place to ask it questions (issue #46). The code is in `src/webview/lib/protocols/`.
 
-Stage 1 (done): the registry, with entries for CAN, CAN FD, ARINC 429, Ethernet, RS-422, FlexRay and Discrete. Nothing uses it yet.
-Stage 2 (not started): the rest of the program asks the registry, and the comparisons with protocol names go away.
+The rest of the program asks the registry and never compares a protocol with a name. There are entries for CAN, CAN FD, ARINC 429, Ethernet, RS-422, FlexRay and Discrete. An entry for analog links is prepared in `analog.ts` and not registered, because the screen for them is not there yet.
+
+## Adding a protocol
+
+1. Write one file with a `CompleteEntry`. The compiler lists what is missing.
+2. Add it to the list in `index.ts`.
+3. Describe its settings in `docs/data-format.md`.
+
+Nothing else is needed. `test/protocolsEverywhere.test.tsx` does this with a made-up protocol, and takes it through every screen, a save, Checks and the generated header.
 
 ## How it works
 
@@ -17,7 +24,7 @@ Every question gives an `Answer`:
 | `none` | Settled: this does not apply. RS-422 sets no largest payload; a discrete link has no frames. | Leaves it out. |
 | `unassessed` | Nobody knows: no entry, no such rule in the entry, or a setting that cannot be read. | Shows the reason, and does not let a rule pass. |
 
-`delayBounds` keeps the existing `BusBound`, whose word for unassessed is `unknown`.
+`busBounds` in `lib/busBound.ts` keeps `BusBound`, whose word for unassessed is `unknown`. Questions where not knowing changes nothing for the caller give a plain value: `singleTransmitter`, `portFits`, `payloadProblem`, `addressesClash`.
 
 In an entry, a key that is left out is `unassessed`; a key set to `undefined` is `none`. Our own entries have the type `CompleteEntry`, so the compiler refuses one with a key left out. `registerProtocol(entry)` adds a protocol at run time and returns the way to remove it; the test for a made-up protocol uses it.
 
@@ -26,22 +33,23 @@ In an entry, a key that is left out is `unassessed`; a key set to `undefined` is
 | Key | Holds | Asked through |
 |---|---|---|
 | `screen` | Where its links are edited | `screenOf` |
-| `defaults` | Name prefix, bit rate, load limit, colours, settings with their first text and what makes a text unusable, and which setting is the speed | `defaultsOf`, `busProtocols`, `settingProblem`, `withSetting` |
+| `carries` | Frames, channels or levels | `carriesFrames`, `carriesChannels`, `carriesLevels` |
+| `defaults` | Name prefix, bit rate, load limit, colours, which setting is the speed, and the settings: first text, how each is read, and what to enter when it cannot be | `defaultsOf`, `settingProblem`, `withSetting` |
 | `kind` | The line next to the bus name | `kindText` |
-| `unreadable` | Why the settings cannot be calculated with | `unreadableSettings`, and in front of payload, wire time, load, delay, packing and assumption |
-| `address` | Noun, heading, example, what is allowed, how it is stored, when two collide, the integer in the header | `addressRule`, `frameId`, `addressProblem`, `addressesClash` |
-| `payload` | Largest size and why, a fixed size, legal sizes, how a size is written | `payloadRule`, `payloadLimit`, `payloadProblem` |
-| `wire` | Bits and time of one frame, in parts with a bit rate each | `wireTime` |
+| `conflict` | Why settings that can each be read still cannot be calculated with | `notAssessed`, which also covers unread and missing settings |
+| `address` | Noun, heading, example, what is allowed, how it is stored, when two collide, the integer in the header | `addressWords`, `frameId`, `addressProblem`, `addressChange`, `addressesClash`, `addressCode` |
+| `payload` | Largest size and why, the settings it rests on, a fixed size, legal sizes | `payloadRule`, `payloadLimit`, `payloadProblem`, `limitUnread` |
+| `wire` | Bits of one frame, in parts with a bit rate each | `wireParts`, `wireBits`, `sendMs` |
 | `load` | Share of the bus in use, when that is not frame time times rate | `loadOf` |
 | `loadText` | Words behind the load figure | `loadText` |
-| `delay` | By priority, by schedule, or unknown and why | `delayBounds` |
+| `delay` | By priority, by schedule, or unknown and why | `delayRule`; the analysis is in `busBounds` |
 | `assumption` | What load and delay take for granted | `assumption` |
 | `singleTransmitter` | One sender or many | `singleTransmitter` |
-| `packing` | Bits, bytes or words; room for signals; the payload to send for so many bytes | `packing` |
-| `drawing` | Empty layout with the protocol's own fields, and how positions are counted | `emptyLayout`, `conventionText` |
+| `packing` | Bits, bytes or words, and the note for the engineer | `packing`, `packingStyle`. The room in a frame is the payload limit, so there is one number |
+| `drawing` | Empty layout with the protocol's own fields and its byte order | `emptyLayout`, `wholeWords`, `ownConvention` |
 | `ports` | Named rates, text for a rate, ports of other protocols that fit | `portRule`, `portFits` |
 
-`wireTime` gives `ms` as well as `bits`. With two bit rates, bits divided by `bus.bitRate` is wrong, so callers must use `ms`.
+With two bit rates, bits divided by `bus.bitRate` is wrong. Callers use `sendMs`.
 
 ## CAN FD
 
@@ -79,102 +87,33 @@ Assumed, not verified: a frame queued before its slot starts makes that slot (co
 
 ## Moving CAN buses whose Variant says FD
 
-`migrateCanFd(bus)` in `migrateCanFd.ts` turns such a bus into a CAN FD bus. It is not called yet.
+`migrateCanFd(bus)` in `migrateCanFd.ts` turns such a bus into a CAN FD bus. `migrate()` in `src/storage/migrate.ts` calls it for the working and the committed design, so that opening an old folder does not show a change nobody made.
 
 - Name, ID, bit rate, load limit, colours, diagram and all other settings stay. `Variant` is replaced by `Data bit rate` and `Frame format`.
 - The data bit rate was never asked for. It is taken from a setting that already names it, or from the Variant when that holds exactly one rate above the bit rate. Otherwise it reads `Not set`, and load and delay are unassessed until someone fills it in.
 - A Variant that says non-ISO or Bosch keeps that in `Frame format`, and is unassessed.
 
-In stage 2, `migrate()` in `src/storage/migrate.ts` calls it for `buses` and for `committed.buses`, so opening an old project does not show a change nobody made. Baseline snapshots have a checksum and must stay as they are: they are moved only in the copy used for comparison. Recorded history keeps the old text.
+Baselines have a checksum and stay as they are. `compareDesigns` reads their buses the same way, in a copy. Recorded history keeps the old text.
+
+The format version stays at 1. An older version does not misread such a folder: it refuses the protocol name when it opens it, and writes nothing. That was tried with version 0.0.17. A folder without CAN FD and FlexRay still opens in it.
 
 Port types stay `CAN` with a variant, because one such port can support both. `portFits` lets a CAN port whose variant names FD onto a CAN FD bus, and a CAN FD port onto a CAN bus.
 
-After the move, a CAN bus with FD typed into Variant is unassessed and says to use CAN FD.
+After the move, a CAN bus with FD typed into Variant is unassessed and says to use CAN FD. If it is saved like that, it becomes a CAN FD bus when the folder is next opened.
 
-## Differences from today, on purpose
+## Choices that can be changed
 
-- A bus with no bit rate has load `unassessed`; `busLoad` gives 0%.
-- A CAN bus with FD in Variant is not sized as classic CAN.
-- Discrete gives `none` where `frameBits` gives 0.
-- Auto-assign takes the Ethernet limit from the MTU; today it is always 1472 bytes. Both are 1472 at 1500.
+Each is in one place.
 
-Everything else gives the same answers as the functions in use on main at 430f37e, proven in `test/protocols.test.ts`. The entries therefore still ignore settings #41 makes count: parity, data and stop bits, word gap, VLAN and IPv6.
+| Choice | Where |
+|---|---|
+| A data bit rate nobody has given is `Not set`, and load and delay are then not assessed | `migrateCanFd.ts`, and `dataRate` in `canFd.ts` |
+| A FlexRay address has all three parts: `12, 3/8, A` | `parseSlotAddress` in `flexray.ts` |
+| FlexRay load is the static slots in use on the busier channel, with a limit of 80% | `load` and `defaults` in `flexray.ts` |
+| FlexRay 2.1: a repetition is a power of two up to 64 | `addressProblem` in `flexray.ts` |
+| What a new CAN FD or FlexRay bus starts with | `defaults` in `canFd.ts` and `flexray.ts` |
+| Which CAN ports fit a CAN FD bus, and the other way round | `ports` in `canFd.ts` and `can.ts` |
 
-## Stage 2: call sites to move
+## How the older protocols were kept as they were
 
-Lines are not given because other branches are changing these files. Before starting, bring each entry up to the rules #41, the byte order work and #31 have put on main, and extend `test/protocols.test.ts` to match.
-
-### Model and storage
-
-| File | Function | Change |
-|---|---|---|
-| `src/webview/model/types.ts` | `Protocol` | Add `CAN FD` and `FlexRay`, or make it text checked by the registry (see decisions) |
-| `src/storage/validate.ts` | `PROTOCOL` | Ask `protocolNames()` when checking, not when the file loads |
-| `src/storage/migrate.ts` | `migrate` | Call `migrateCanFd` |
-| `src/extension/sidebarTree.ts` | bus items | `screenOf` |
-
-### Rules
-
-| File | Function | Change |
-|---|---|---|
-| `lib/busEdit.ts` | `BUS_PROTOCOLS`, `BusProtocol`, `isBusProtocol`, `suggestBusName`, `addBus` | `defaultsOf`, `busProtocols` |
-| | `kindOf`, `settingProblem`, `setBusSetting` | `kindText`, `settingProblem`, `withSetting` |
-| `lib/busLoad.ts` | `LOAD_ASSUMPTIONS`, `loadAssumption` | `assumption` |
-| | `canFrameBits`, `frameBits` | `wireTime`; delete |
-| | `busLoad` | `loadOf` and `loadText`; needs a way to say unassessed (#41 adds one) |
-| `lib/busBound.ts` | `busBounds` | `delayBounds`; `responseTime` stays |
-| `lib/timing.ts` | `busCycleMs`, `timingPaths` | `wireTime().ms` in place of bits over bit rate |
-| | `untimed` | Skip on `none`, report on `unassessed` |
-| `lib/encoding.ts` | `isCanFd`, `CAN_FD_SIZES`, `payloadLimit`, first half of `boundsProblems` | `payloadLimit`, `payloadProblem`; delete the rest |
-| `lib/frames.ts` | `labelOf`, `frameLabel`, `frameAddress`, `labelDoubt`, `isExtended` | `frameId`; delete |
-| | `frameName`, `frameProblem`, `addressProblem`, `setFrameAddress`, `realizationTitle` | `addressRule`, `payloadRule().text` |
-| `lib/checks.ts` | `runChecks`, address rule | `addressesClash` in place of comparing numbers |
-| | `runChecks`, unsized frames, unjudged buses, load rule | `payloadRule().fixed`, `loadOf`, `unassessed` |
-| | `assumptions` | Name the buses whenever two of a protocol differ, not only for CAN |
-| `lib/fieldDetails.ts` | `conventionText`, `payloadText` | `conventionText`, `payloadRule().text` |
-| `lib/requirements.ts` | `signalRequirements` | Name from `addressRule` |
-| `lib/codegen.ts` | `generateHeader`, message `id` | `addressRule().code` where the stored text is not a C integer: FlexRay |
-| `lib/delayModel.ts` | the `Transmission` step | Parts at two rates |
-| `lib/report/reportModel.ts` | `allRows` (frame name), `explain` (`frameBits`, `bitRate`), `buildReport` (loads) | `frameId`, `wireTime().parts` |
-| `lib/report/reportPdf.ts` | the `frame` term | Parts at two rates |
-| `lib/report/reconcile.ts` | faults of a bus | `unreadableSettings` |
-
-### Auto-assign and interfaces
-
-| File | Function | Change |
-|---|---|---|
-| `lib/autoAssign.ts` | `CAN_PAYLOAD_BYTES`, `RS422_PAYLOAD_BYTES`, `ETH_PAYLOAD_BYTES`, `A429_DATA_BITS` | `packing().capacityBits` |
-| | `bitLayout`, `a429Layout`, `a429Protocol` | `emptyLayout`, `wordFields` |
-| | `buildBitPacked` | `packing().payloadFor`, so FD frames get legal lengths; texts from `payloadRule` |
-| | `buildEthernet`, `proposeAssignment` | Choose the builder by `packing().style`; say so when unassessed |
-| | `canCarry`, `openBuses`, `emptyRealization` | `packing`, `payloadRule().fixed` |
-| `lib/interfaces.ts` | `busesFor`, `previewConnection` | `defaultsOf`, `portRule().rateSetting`, `portFits` |
-| | `evaluateRoute`, `fillFromWiring` | `portFits`; "does not carry messages" from the registry |
-| | `A429_RATES`, `parseRates` | `portRule().namedRates` |
-| `lib/ports.ts` | `wiringFaults` | `portFits`, `singleTransmitter` |
-| | `variants`, `variantsDiffer`, `busVariant` | CAN FD is no longer a variant of the bus |
-| | `gaps` | `defaultsOf` is `none`: no rates to ask for |
-
-### Screens
-
-| File | Function | Change |
-|---|---|---|
-| `screens/Buses.tsx` | `loadableBuses`, `AddBus`, `BusDetail` | `busProtocols`, `singleTransmitter`; `BusDetail` and the bus list show the load, and need a text for unassessed |
-| `screens/Messages.tsx` | tree links, frame table heading, payload column | `screenOf`, `addressRule`, `payloadRule().text` |
-| `components/FrameAddress.tsx` | `FrameAddress` | `placeholder` and `problem`; a wider box for FlexRay |
-| `components/frame/FrameView.tsx` | `FrameHeader` | `addressRule().title` |
-| `components/interfaces/TypePanel.tsx` | `PROTOCOLS`, first protocol of a new port | `protocolNames` |
-| `components/interfaces/InterfacePanel.tsx` | bus list, rates cell | `portFits`, `defaultsOf` |
-
-### On other branches
-
-| Branch | Where | Change |
-|---|---|---|
-| `work/analog` | `Protocol`, `PROTOCOL`, `PROTOCOLS`; `sidebarTree.ts`, `Messages.tsx`, `Code.tsx`; `analog.ts` `channelsOf`, `analogChecks.ts`, `analogEdit.ts`, `codegen.ts`, `endToEnd.ts`, `signalCatalogue.ts`, `timing.ts`, `timingSelection.ts`, `ports.ts`, `interfaces.ts`, `InterfacePanel.tsx` | An `Analog` entry like Discrete with `screen: 'analog'`, and one more key for "carries channels" in place of the comparisons |
-| `work/add-signal` | `addSignalFrames.ts` (`isBnr`, layout choice, draft, gap search, `asksOrder`, apply, limits), `addSignalRoutes.ts`, `addSignalSetup.ts`, `components/addSignal/FrameStep.tsx`, `Setup.tsx`, `components/interfaces/PortTable.tsx` (`PROTOCOLS`) | `packing().style`, `emptyLayout`, `payloadRule`, `defaultsOf`, `protocolNames` |
-| `work/bus-settings` | `busLoad.ts`, `busBound.ts`, `busEdit.ts`, `encoding.ts`, `autoAssign.ts` | Its settings go into `unreadable`, `wire`, `payload` and `assumption` of each entry |
-| `work/byte-order` | `encoding.ts`, `autoAssign.ts`, `codegen.ts`, `fieldDetails.ts` | Byte order of a new layout goes into `drawing` |
-
-The registry imports `parseBitRate`, `parsePercent`, `parseAddress`, `parseLabel`, `rateText` and `responseTime` from the files that will import it. They are only called, never read while loading, so the circle is harmless. Still, move them into `read.ts` in stage 2.
-
-At the end, `grep -rE "protocol (===|!==) '" src` must find nothing outside `lib/protocols/`. It misses `switch` cases, fixed lists and `isCanFd`, which the tables above include.
+`test/protocolAnswers.json` holds what the program said about CAN, ARINC 429, Ethernet, RS-422 and Discrete before the registry: settings, load, bounds, sizes, addresses, texts, routes and proposals. `test/protocols.test.ts` asks the same again and compares. One answer differs on purpose, the hint for `Variant`, which no longer offers CAN FD.
