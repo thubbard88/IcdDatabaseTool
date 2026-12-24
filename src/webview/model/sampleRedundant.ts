@@ -117,7 +117,7 @@ export function redundantExample(): Project {
     const d = build();
     const { definitions, interfaces, messages, subscriptions, realizations } = d;
     // The devices are the records themselves, with the revision they are pinned to. The rest that is read is worked out.
-    const design = { ...toMessages(d), devices: d.devices, records: { definitions, interfaces, messages, subscriptions, realizations } };
+    const design = { ...toMessages(d), devices: d.devices, mappings: d.mappings, records: { definitions, interfaces, messages, subscriptions, realizations } };
     made = named({ ...emptyProject(), ...design, committed: design } as unknown as Project);
   }
   return structuredClone(made);
