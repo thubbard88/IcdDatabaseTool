@@ -47,7 +47,7 @@ export interface CodegenEnum {
 
 export interface CodegenContext {
   icd: { source: string };
-  bus: { name: string; ident: string };
+  bus: { name: string; ident: string; namespace: string };
   language: CodeLanguage;
   enums: CodegenEnum[];
   messages: CodegenMessage[];
@@ -64,12 +64,25 @@ export const isBasicType = (type: string) => PRIMITIVE.has(type);
 
 /** Identifier for code: CAN-A becomes CAN_A. */
 export const busIdent = (name: string) => name.replace(/[^A-Za-z0-9_]/g, '_');
+/** What the bus is called in lower case, as the namespace in C++ and in the name of the file: can_a. */
+export const busNamespace = (name: string) => busIdent(name).toLowerCase();
+
+/** Why the header of one language cannot use what it makes of a bus name, with another name to use, or undefined when it can. */
+export function busNameProblem(buses: Bus[], name: string, cpp: boolean): string | undefined {
+  const made = cpp ? busNamespace(name) : busIdent(name);
+  const why = refusedName(made, cpp, cpp ? 'namespace' : 'prefix');
+  if (!why) return undefined;
+  const base = /^[0-9]/.test(made) ? `BUS-${name}` : `${name}-BUS`;
+  let other = base;
+  for (let n = 2; buses.some((b) => busNamespace(b.name) === busNamespace(other)); n++) other = `${base}-${n}`;
+  return `${name} gives the ${cpp ? `C++ header the namespace ${made}` : `names in the C header the start ${made}_`}, which cannot be used: ${why}. Rename the bus, for example to ${other}.`;
+}
 
 /** What a frame is called in code: by its own name, or by that of its message, told apart when there are several. */
 export const frameCodeName = (r: Realization, f: Frame, message: string) => f.code?.name ?? (r.frames.length > 1 ? `${message}_${busIdent(f.label ?? f.id)}` : message);
 
 export const headerFileName = (busName: string, lang: CodeLanguage) =>
-  'icd_' + busIdent(busName).toLowerCase() + (lang === 'c' ? '.h' : '.hpp');
+  'icd_' + busNamespace(busName) + (lang === 'c' ? '.h' : '.hpp');
 
 /** Buses that carry at least one realization, in project order. */
 export function codegenBuses(project: Project): Bus[] {
@@ -140,9 +153,11 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
   const messages: CodegenMessage[] = [];
   const definitions: Definition[] = [];
   /** Symbol → what declared it, in the scope of the whole header. */
-  const symbols = new Map<string, string>();
-  const problems = project.buses.filter((b) => b.name !== busName && busIdent(b.name).toLowerCase() === ident.toLowerCase())
+  const symbols = new Map<string, string>(cpp ? [['std', 'the C++ library']] : []);
+  const problems = project.buses.filter((b) => b.name !== busName && busNamespace(b.name) === busNamespace(busName))
     .map((b) => `${busName} and ${b.name} both become ${ident} in code. Rename one of them.`);
+  const unusable = busNameProblem(project.buses, busName, cpp);
+  if (unusable) problems.push(unusable);
 
   const designed = project.realizations.filter((r) => r.bus === busName && !r.example).flatMap((r) => r.frames.map((f) => ({ r, f })));
   const messageName = (r: Realization) => project.messages.find((m) => m.id === r.messageId)?.name ?? r.messageId;
@@ -270,7 +285,7 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
   return {
     context: {
       icd: { source: 'working copy on baseline ' + project.baseline },
-      bus: { name: busName, ident },
+      bus: { name: busName, ident, namespace: busNamespace(busName) },
       language: lang,
       enums: [...enums.values()],
       messages,

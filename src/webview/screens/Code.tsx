@@ -24,7 +24,7 @@ const controlLabel: CSSProperties = { fontSize: 13, color: 'var(--muted)' };
 
 const USES: [name: string, holds: ReactNode][] = [
   ['icd', <><span className="mono">source</span>, the revision the header comes from</>],
-  ['bus', <><span className="mono">name</span>, and <span className="mono">ident</span> for use in code</>],
+  ['bus', <><span className="mono">name</span>, <span className="mono">ident</span> for use in code, and <span className="mono">namespace</span>, which is <span className="mono">ident</span> in lower case. A header is not ready when C++ cannot use the namespace, or when either starts with a digit, whatever its template makes of them. Letters a template adds or changes itself are not checked</>],
   ['language', <><span className="mono">c</span> or <span className="mono">cpp</span></>],
   ['enums', <>A list. Each has <span className="mono">name</span> and <span className="mono">values</span>, each value with <span className="mono">name</span> and <span className="mono">value</span></>],
   ['messages', <>A list. Each has <span className="mono">name, icd_id, id, rate_hz, bytes, fields</span></>],

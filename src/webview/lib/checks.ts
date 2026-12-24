@@ -12,7 +12,7 @@ import { carriesFrames, limitUnread } from './framing';
 import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
 import { portLabel } from './ports';
-import { addressProblem, addressWords, delayRule, payloadLimit, valueOf, withBusTypes } from './protocols';
+import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes } from './protocols';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
@@ -196,7 +196,9 @@ function checksIn(p: Project): CheckReport {
   })));
 
   // An error, as no header can be built from it. A name that only C++ refuses is a warning, which a project that builds in C can accept.
-  rule('Every name can be used in code', codeNameFaults(p).map((x) => finding('code-name', x.about, {
+  rule('Every name can be used in code', codeNameFaults(p).map((x) => finding('code-name', x.about, x.bus ? {
+    item: x.name, level: x.cppOnly ? 'Warning' : 'Error', text: x.text, evidence: x.name, where: screenOf(x.bus.protocol), devices: [], targets: [{ label: x.name, action: 'Open', screen: screenOf(x.bus.protocol), param: x.name }],
+  } : {
     item: x.message?.name ?? x.signal?.name ?? `${x.places[0].realization.id} on ${x.places[0].realization.bus}`, level: x.cppOnly ? 'Warning' : 'Error',
     text: `${x.text} The ${x.cppOnly ? 'C++ header leaves' : 'headers leave'} out ${x.places.every((at) => at.channel) ? 'every analog channel' : x.places.some((at) => at.channel) ? 'every frame and analog channel' : 'every frame'} that uses it.`, evidence: x.name, where: x.inRecord ? (x.signal ? 'signals' : 'messages') : x.places[0].channel ? 'analog' : 'messages', devices: [],
     targets: [

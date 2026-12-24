@@ -1,7 +1,7 @@
-import type { AnalogChannel, Frame, LayoutField, Message, Project, Realization, Signal } from '../model/types';
+import type { AnalogChannel, Bus, Frame, LayoutField, Message, Project, Realization, Signal } from '../model/types';
 import { codeName } from './analogCode';
 import { channelsOf } from './analogPolicy';
-import { enumSignal, frameCodeName, isBasicType } from './codegen';
+import { busNameProblem, enumSignal, frameCodeName, isBasicType } from './codegen';
 import { faultText, nameFault, type NameUse } from './codeNames';
 import { codeEntries } from './frames';
 import { carriesChannels } from './protocols';
@@ -21,6 +21,8 @@ export interface CodeNameFault {
   /** The record that holds the name, or that it was made for. */
   message?: Message;
   signal?: Signal;
+  /** Set when it is the name of a bus, which the whole header rests on. */
+  bus?: Bus;
   /** Where the name goes into a header. */
   places: { realization: Realization; frame?: Frame; field?: LayoutField; channel?: AnalogChannel }[];
 }
@@ -43,6 +45,13 @@ export function codeNameFaults(p: Project): CodeNameFault[] {
     }
     out.set(about, { about, inRecord: !!more.message || more.use === 'value', name, text: `${what}: ${faultText(name, fault)}`, cppOnly: fault.cppOnly, message: more.message, signal: more.signal, places: [place] });
   };
+  const converted = (c: AnalogChannel) => [c.source, ...c.receivers].some((e) => e.kind === 'converter');
+  for (const bus of p.buses) {
+    if (!p.realizations.some((r) => r.bus === bus.name && !r.example && (r.frames.some((f) => f.layout && f.code) || (carriesChannels(bus) && channelsOf(p, r).some(converted))))) continue;
+    const inC = busNameProblem(p.buses, bus.name, false);
+    const text = inC ?? busNameProblem(p.buses, bus.name, true);
+    if (text) out.set(`bus/${bus.id}`, { about: `bus/${bus.id}`, inRecord: true, name: bus.name, text, cppOnly: !inC, bus, places: [] });
+  }
   for (const realization of p.realizations.filter((r) => !r.example)) {
     const message = messageById(p, realization.messageId);
     for (const frame of realization.frames) {
@@ -73,7 +82,7 @@ export function codeNameFaults(p: Project): CodeNameFault[] {
     if (!bus || !carriesChannels(bus)) continue;
     for (const channel of channelsOf(p, realization)) {
       const signal = signalById(p, channel.signalId);
-      if (!signal || ![channel.source, ...channel.receivers].some((e) => e.kind === 'converter')) continue;
+      if (!signal || !converted(channel)) continue;
       const here = { realization, channel };
       if (message) look(`message/${message.id}`, message.name, 'Message name', here, { message });
       const name = codeName(channel, signal);
