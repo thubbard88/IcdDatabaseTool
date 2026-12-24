@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sidebarTree, type Node } from '../src/extension/sidebarTree';
+import { ADD_SIGNAL } from '../src/webview/lib/addSignalSession';
 import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { NAV } from '../src/webview/lib/router';
@@ -150,6 +151,11 @@ describe('side bar tree', () => {
     expect(performance.now() - again).toBeLessThan(1000);
     const every = walk(top).map((x) => x.node.id);
     expect(new Set(every).size).toBe(every.length);
+  });
+
+  it('says what to do first in an empty project, and only there', () => {
+    expect(sidebarTree(emptyProject())[0]).toMatchObject({ label: 'Start with a signal', open: { screen: 'signals', param: ADD_SIGNAL } });
+    expect(tree[0].label).toBe('Screens');
   });
 
   it('says so when the data cannot be read, rather than showing an empty project', () => {

@@ -91,7 +91,7 @@ function Workbench() {
       <SaveBar />
       <PlaceBar route={route} />
       <DraftBar />
-      <StartHere screen={route.screen} />
+      <StartHere route={route} />
       {finding && <BackToReview route={route} finding={finding} />}
       <div className="work">
         <div className="work-main">{finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen screen={route.screen} param={route.param} target={route.target} search={search} onSearch={setSearch} />}</div>
