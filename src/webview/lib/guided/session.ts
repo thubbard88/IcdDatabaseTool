@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { emptyProject } from '../../model/empty';
 import type { Project } from '../../model/types';
 import type { ScreenId } from '../checks';
-import { navigate, type Route } from '../router';
+import { navigate, type Route, type Target } from '../router';
 import type { StagedEdit } from './hardware';
 import type { Confirmed, Step } from './steps';
 
@@ -26,6 +26,8 @@ export interface Place {
 export interface Origin {
   screen: ScreenId;
   param?: string;
+  /** The exact record that was open there. */
+  target?: Target;
 }
 
 /** The draft that asked for something, by the key of its workflow, and what it called it there. */

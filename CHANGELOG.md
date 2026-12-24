@@ -1,5 +1,10 @@
 # Changes
 
+## Not released yet
+
+- **Change rate step by step**, on a signal, on a path in Timing and as **Change Signal Rate** in the Command Palette, keeps two choices apart: the rate that the signal needs, and the rate that each frame is sent at. Changing the one never changes the other. Frames that are then too slow are named.
+- Before anything changes it compares the load of each bus, and the delay, margin, value error and status of every receiver that is touched, also for the other signals in the frame. It says when a faster frame does not shorten the delay. A schedule that a bus cannot carry is refused, and an estimate is called one. The review lists the exact records, applies them as one step for Undo, and leads back to the same path.
+
 ## 0.0.20
 
 - **Find Object, in the Command Palette, finds anything in the project from any editor.** Type part of a name, an ID, or the device, bus or message something belongs to. It finds signals, messages, devices, buses, ports, frames, discretes and requirements, and shows the kind, ID and place of each, so that equal names can be told apart. Choosing one opens it, also when the workbench was closed, and selects it in the side bar. It searches what the workbench shows, unsaved edits included.

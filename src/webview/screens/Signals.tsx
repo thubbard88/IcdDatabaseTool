@@ -1,6 +1,7 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
 import { AddSignal } from '../components/addSignal/AddSignal';
+import { ChangeRate } from '../components/changeRate/ChangeRate';
 import { CatalogueToolbar, GroupRows, SortHeader } from '../components/CatalogueControls';
 import { rowProps, useRows } from '../components/inspector/rows';
 import { NewSignal } from '../components/NewSignal';
@@ -13,6 +14,7 @@ import { RichText } from '../components/RichText';
 import { ChipGroup, Columns, Id, KeyValue, Page, Panel, Stat } from '../components/ui';
 import { HINTS } from '../lib/hints';
 import { ADD_SIGNAL, beginDraft, currentDraft } from '../lib/addSignalSession';
+import { beginRate, CHANGE_RATE } from '../lib/changeRateSession';
 import { addSignal, isNumeric, nextSignalId } from '../lib/newSignal';
 import { Go, navigate, select } from '../lib/router';
 import { plural } from '../lib/routing';
@@ -78,6 +80,7 @@ export function Signals({ param, target }: ScreenProps) {
   const trace = param ? signalTrace(project, param) : undefined;
 
   if (param === ADD_SIGNAL) return <AddSignal target={target} />;
+  if (param === CHANGE_RATE) return <ChangeRate target={target} />;
   if (param) {
     return trace ? (
       <SignalDetail key={trace.signal.id} trace={trace} />
@@ -236,7 +239,7 @@ function EndToEnd({ stages }: { stages: Stage[] }) {
 }
 
 function SignalDetail({ trace }: { trace: SignalTrace }) {
-  const { project } = useProject();
+  const { project, opening, source } = useProject();
   const s = trace.signal;
   const real = trace.implementations.filter((i) => !i.realization.example);
   const examples = trace.implementations.filter((i) => i.realization.example);
@@ -272,7 +275,8 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
             <Stat label="Status" value={trace.status} tone={tone} />
           </div>
         </div>
-        <div style={{ marginTop: 10, fontSize: 13 }}>
+        <div className="row" style={{ marginTop: 10, fontSize: 13 }}>
+          {!s.retiredBy && <button type="button" className="btn" onClick={() => beginRate(project, { opening, folder: source.folder }, { screen: 'signals', param: s.id }, { signal: s.id })}>Change rate step by step</button>}
           {reqs.length > 0 && <Go to="requirements" param={s.id}>{reqs.length} generated requirements{reqs.some((r) => r.tbd) ? `, ${reqs.filter((r) => r.tbd).length} incomplete` : ''}</Go>}
         </div>
       </div>
