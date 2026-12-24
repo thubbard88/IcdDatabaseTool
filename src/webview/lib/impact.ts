@@ -1,5 +1,6 @@
 import { asStored, named, namedDesign, namesAcross, shownKey, stored } from '../../storage/names';
 import type { Bus, Design, Project } from '../model/types';
+import { readChanges } from './readChanges';
 import { natureOf, type ChangedItem, type Nature } from './changes';
 import type { Change } from './diff';
 import { busLoad } from './busLoad';
@@ -58,7 +59,7 @@ export interface Impact {
 }
 
 /** A version of the design in the form the other modules read. */
-export const versionOf = (p: Project, d: Design): Project => ({ ...p, ...d, samplingMethods: d.samplingMethods, deviceTypes: d.deviceTypes, busTypes: d.busTypes, requirementIds: d.requirementIds } as Project);
+export const versionOf = (p: Project, d: Design): Project => ({ ...p, ...d, samplingMethods: d.samplingMethods, deviceTypes: d.deviceTypes, busTypes: d.busTypes, requirementIds: d.requirementIds, records: d.records } as Project);
 
 /** Load of each bus, by name. One bus carries many paths. Where two share a name the first counts, as in busByName. */
 const loadTexts = once((p: Project) => new Map([...p.buses].reverse().map((b) => [b.name, carriesChannels(b) ? 'no bus load' : busLoad(p, b).text])));
@@ -141,7 +142,7 @@ export function impactOf(p: Project, changed: ChangedItem[], before: Design = p.
   const names = namesAcross(last, first, stored(p));
   const old = versionOf(p, namedDesign(first, names));
   const now = versionOf(p, 'committed' in after ? named(after as Project) : namedDesign(last, names));
-  const items = changed.map((i) => ({ ...i, id: shownKey(names, i.collection, i.id), changes: i.changes.map((c) => ({ ...c, path: c.path.map((x, n) => (n > 1 ? shownKey(names, 'devices', x) : x)) })) }));
+  const items = readChanges(p, changed, before, after).map((i) => ({ ...i, id: shownKey(names, i.collection, i.id), changes: i.changes.map((c) => ({ ...c, path: c.path.map((x, n) => (n > 1 ? shownKey(names, 'devices', x) : x)) })) }));
   const versions = [old, now];
   const rows = new Map<string, ImpactRow>();
   const untraced: string[] = [];

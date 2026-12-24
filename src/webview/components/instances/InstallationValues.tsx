@@ -1,6 +1,6 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 import { frameName } from '../../lib/frames';
-import { addressIsLabel, ownEdit, ownValue, type OwnSetting, type OwnText } from '../../lib/instances/sharedEdit';
+import { addressIsLabel, ownEdit, ownEffect, ownValue, trialIds, type OwnSetting, type OwnText } from '../../lib/instances/sharedEdit';
 import { setValue } from '../../lib/instances/installations';
 import type { Setting } from '../../lib/instances/types';
 import { configurable, definitionRevision, deviceName, effectiveFrame, messageOf, setHere } from '../../lib/instances/values';
@@ -21,12 +21,17 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
   const [typed, setTyped] = useState<OwnText>({});
   const [failed, setFailed] = useState<string[]>([]);
   const [said, setSaid] = useState('');
+  const plan = useMemo(() => ownEdit(d, typed), [d, typed]);
+  const ready = plan.differs && !Object.keys(plan.problems).length;
+  const effect = useMemo(() => {
+    const tried = ready ? plan.edit(d, trialIds()) : undefined;
+    return tried && !tried.problems.length ? ownEffect(d, tried.design, messageId) : undefined;
+  }, [d, plan, ready, messageId]);
   const m = messageOf(d, messageId);
   const revision = m && definitionRevision(d, m.definition);
   if (!m || !revision) return null;
   const who = m.publisher ? deviceName(d, m.publisher) : m.id;
   const may = configurable(d, m);
-  const plan = ownEdit(d, typed);
   const sent = d.realizations.filter((r) => r.messageId === m.id);
   const run = (edit: Parameters<InstanceView['run']>[0], text: string) => {
     const done = view.run(edit);
@@ -40,7 +45,7 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
   };
   const go = (e: FormEvent) => {
     e.preventDefault();
-    if (!plan.differs || Object.keys(plan.problems).length) return;
+    if (!ready) return;
     if (run(plan.edit, `Set for ${who}. The other LRUs are as they were.`)) setTyped({});
   };
   const refused = (['address', 'rate'] as const).filter((s) => !may.includes(s));
@@ -105,10 +110,16 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
           </div>
         );
       })}
+      {effect && (
+        <div role="status">
+          {effect.clashes.map((x) => <p key={x} className="error">{x}</p>)}
+          {effect.loads.map((x) => <p key={x.bus}>The load of {x.bus} goes from {x.before} to {x.after}.</p>)}
+        </div>
+      )}
       <Problems title="Nothing was changed" problems={failed} />
       <p aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       <div className="row">
-        {may.some((s) => s !== 'layout') && sent.length > 0 && <button type="submit" className="btn primary" disabled={!plan.differs || Object.keys(plan.problems).length > 0}>Set for {who}</button>}
+        {may.some((s) => s !== 'layout') && sent.length > 0 && <button type="submit" className="btn primary" disabled={!ready}>Set for {who}</button>}
         <button type="button" className="btn" onClick={onClose}>Close</button>
       </div>
     </form>

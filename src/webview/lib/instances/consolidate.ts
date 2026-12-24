@@ -88,11 +88,11 @@ function encodingsFor(d: InstanceDesign, bus: string, own: Frame[], to: Definiti
 }
 
 /** The name of every message, and of every frame and analog link that has one in code, by ID. With the bus, on which names in code have to differ. */
-function namesOf(design: Design): Map<string, { name: string; bus?: string }> {
+function namesOf(design: Design, d: InstanceDesign): Map<string, { name: string; bus?: string }> {
   const out = new Map<string, { name: string; bus?: string }>();
   for (const m of design.messages) if (!out.has(m.id)) out.set(m.id, { name: m.name });
-  // An analog link names its struct after the message, and has nothing of the instance in it.
-  for (const r of design.realizations) if (r.channels?.length) out.set(r.id, { name: out.get(r.messageId)?.name ?? r.messageId, bus: r.bus });
+  // An analog link names its struct after the message, and ends it in the code of the instance.
+  for (const r of design.realizations) if (r.channels?.length) { const code = messageOf(d, r.messageId)?.code; out.set(r.id, { name: (out.get(r.messageId)?.name ?? r.messageId) + (code ? `_${code}` : ''), bus: r.bus }); }
   for (const r of design.realizations) for (const f of r.frames) if (f.code) out.set(f.id, { name: frameCodeName(r, f, out.get(r.messageId)?.name ?? r.messageId), bus: r.bus });
   return out;
 }
@@ -120,6 +120,7 @@ function work(d: InstanceDesign, x: Consolidation, newId: NewId, notes: Note[]):
   const ids = [...new Set(x.messages)].filter((id) => id !== x.into);
   if (!ids.length) return { differences, names: [], problems: ['Choose at least two messages.'] };
   const before = toMessages(d);
+  const was = namesOf(before, d);
   const left: string[] = [];
 
   const share = (m: PublishedMessage, from: DefinitionRevision) => {
@@ -220,7 +221,7 @@ function work(d: InstanceDesign, x: Consolidation, newId: NewId, notes: Note[]):
     removeUnused(d, left);
     noteReaders(d, d.subscriptions.filter((s) => ids.includes(s.messageId)), notes);
     const after = toMessages(d);
-    const [was, is] = [namesOf(before), namesOf(after)];
+    const is = namesOf(after, d);
     for (const [record, { name }] of is) if (was.has(record) && was.get(record)!.name !== name) names.push({ record, before: was.get(record)!.name, after: name });
     const twins = (all: typeof was) => { const seen = new Map<string, string[]>(); for (const [id, n] of all) if (n.bus !== undefined) { const k = JSON.stringify([n.bus, n.name]); seen.set(k, [...(seen.get(k) ?? []), id]); } return [...seen.values()].filter((v) => v.length > 1).flat(); };
     const had = new Set(twins(was));

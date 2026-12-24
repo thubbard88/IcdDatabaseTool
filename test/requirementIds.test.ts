@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { asRead } from '../src/storage/records';
 import { describe, expect, it } from 'vitest';
 import { objectIndex } from '../src/extension/objectIndex';
 import { named, settled, stored } from '../src/storage/names';
@@ -331,8 +332,8 @@ describe('a commit made with version 0.0.21 after the change', () => {
     const p = commit(fixRequirementIds(clean()));
     const next = commit({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, description: 'new' })) });
     // It leaves out what it does not know.
-    const { requirementIds: _unknown, ...known } = stored(next).committed;
-    const theirs = { ...next, history: next.history.map((h, i) => (i ? h : { ...h, design: checksum(known) })) };
+    const { requirementIds: _unknown, ...known } = asRead(stored(next).committed);
+    const theirs = { ...next, history: next.history.map((h, i) => (i ? h : { ...h, format: 2, design: checksum(known) })) };
     expect(theirs.history[0].design).not.toBe(next.history[0].design);
     expect([historyProblems(next), historyProblems(theirs)]).toEqual([[], []]);
     const other = { ...theirs, history: theirs.history.map((h, i) => (i ? h : { ...h, design: 'x' })) };

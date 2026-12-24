@@ -1,5 +1,4 @@
-import { designOf } from '../../../storage/migrate';
-import { stored } from '../../../storage/names';
+import { designOfStored, keptToShow } from '../../../storage/records';
 import type { Basis, Project } from '../../model/types';
 import { analogDelays, analogPaths, columnOf, timedPaths, type AnalogDelay, type DelayColumn } from '../analogDelay';
 import { baselineProject, exportProblem, GENERATOR } from '../baselines';
@@ -466,7 +465,7 @@ function snapshotOf({ project, source }: ReportInput): { p: Project; snapshot: R
     snapshot: {
       kind: 'working', title: `Working copy based on baseline ${project.baseline}${rev ? `, revision ${rev}` : ''}`,
       state: `Draft, not a release. ${pending ? `${plural(pending, 'record')} changed since the last commit` : 'No uncommitted changes'}${source.unsaved ? ', and it holds edits that are not saved' : ''}.`,
-      checksum: checksum(designOf(stored(project))),
+      checksum: checksum(designOfStored(keptToShow(project))),
     },
   };
 }

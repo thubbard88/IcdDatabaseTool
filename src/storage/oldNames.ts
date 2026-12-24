@@ -36,7 +36,7 @@ const textOf = (x: unknown, k: string): string[] => { const v = (x as Record<str
  */
 function cover(p: Project): Table {
   const out: Table = { devices: new Map(Object.entries(p.oldNames?.devices ?? {})), buses: new Map(Object.entries(p.oldNames?.buses ?? {})) };
-  const snapshots = p.baselines.flatMap((b) => (b.snapshot && !b.format ? [b.snapshot] : []));
+  const snapshots = p.baselines.flatMap((b) => (b.snapshot && !b.format ? [b.snapshot as Design] : []));
   const designs: Design[] = [p, p.committed, ...snapshots];
 
   const names = (d: Design) => d.devices.filter(isOldDevice).map((x) => x.id);

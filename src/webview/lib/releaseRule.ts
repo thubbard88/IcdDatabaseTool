@@ -1,5 +1,4 @@
-import { toOldForm } from '../../storage/oldNames';
-import { checksum } from './sha256';
+import { keptDesign, sumsBefore } from '../../storage/records';
 import type { ApprovalRecord, Baseline, Project } from '../model/types';
 
 /**
@@ -20,11 +19,13 @@ export const rolesWithout = (roles: string[], given: ApprovalRecord[], ...checks
 export const sameRelease = (a: Baseline, b: Baseline) => a.label === b.label && a.id === b.id;
 
 /** Why the releases that a save adds cannot be stored, whatever made them. */
-export function releaseRefusal(stored: Project, next: Project): string | undefined {
+type Rules = Rule & Pick<Project, 'baselines'>;
+/** Takes the projects as they are kept or as they are read. */
+export function releaseRefusal(stored: Rules, next: Rules): string | undefined {
   if (!blocksRelease(stored, next)) return undefined;
   for (const b of next.baselines) {
     if (stored.baselines.some((x) => sameRelease(x, b))) continue;
-    const missing = rolesWithout(rolesAsked(stored, next), b.approvals?.given ?? [], b.checksum, b.format && b.snapshot ? checksum(toOldForm(b.snapshot, undefined, true).design) : undefined);
+    const missing = rolesWithout(rolesAsked(stored, next), b.approvals?.given ?? [], b.checksum, ...(b.format && b.snapshot ? sumsBefore(keptDesign(b.snapshot)) : []));
     if (missing.length) return `Release ${b.label} cannot be stored: this project blocks a release while an approval is missing, and it lacks ${missing.join(', ')}. Withdraw the release on Baselines, then release again once they are given.`;
   }
   return undefined;

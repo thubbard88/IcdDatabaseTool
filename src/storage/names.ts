@@ -1,4 +1,4 @@
-import type { Baseline, Bus, Connector, Design, Device, Project, Realization } from '../model/types';
+import type { Bus, Connector, Design, Device, Project, Realization } from '../model/types';
 import { convertOld } from './oldNames';
 import { freeCode } from './requirementCodes';
 
@@ -18,8 +18,11 @@ import { freeCode } from './requirementCodes';
  * the start of a realization's title, a bus setting that is a device, and an accepted warning. Not in descriptions.
  */
 
-/** What a commit or a release says of itself when it refers to devices and buses by ID. */
-export const FORM = 2;
+/**
+ * What a commit or a release says of itself: that it refers to devices and buses by ID, and holds the records of format 4.
+ * One with 2 refers by ID to messages with their content, roles and whole frames. One without any is from before that.
+ */
+export const FORM = 4;
 export const DEVICE_ID = /^ICD-DEV-\d+$/;
 export const USUAL_ID = /^ICD-(?:DEV|BUS)-\d+$/;
 const ESCAPED = /^name:(?:name:)*ICD-(?:DEV|BUS)-\d+$/;
@@ -472,6 +475,3 @@ export function highest(value: unknown): number {
   for (const m of JSON.stringify(value).matchAll(/ICD-DEV-(\d+)/g)) if (m[1].length < 16) top = Math.max(top, Number(m[1]));
   return top;
 }
-
-/** The design a release froze, with the names it had then. */
-export const namedSnapshot = (b: Baseline): Design | undefined => b.snapshot && (b.format ? namedDesign(b.snapshot) : b.snapshot);

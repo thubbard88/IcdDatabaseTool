@@ -1,4 +1,8 @@
 import type { Bus, Design, Device, Project } from '../model/types';
+import type { InstanceDesign } from '../model/instances';
+
+/** What is read of a project here is the same in memory and as it is kept. */
+type Coded = Pick<Project, 'devices' | 'buses' | 'requirementIds' | 'baselines' | 'history' | 'removedIds'> & { committed?: Pick<Design | InstanceDesign, 'devices' | 'buses' | 'requirementIds'> };
 
 /**
  * What requirement IDs call a device or a bus. It takes the place of a permanent number, because people can read it, so it
@@ -21,8 +25,8 @@ const textOf = (v: unknown, k: string): string | undefined => { const x = (v as 
 const codeOf = (kind: Kind, x: unknown) => textOf(x, 'code') ?? textOf(x, 'name') ?? (kind === 'devices' ? textOf(x, 'id') : undefined);
 
 /** Every code there ever was, as it is in IDs. */
-function usedCodes(p: Project, kind: Kind): Set<string> {
-  const designs: Partial<Design>[] = [p, p.committed ?? {}, ...p.baselines.flatMap((b) => (b.snapshot ? [b.snapshot] : []))];
+function usedCodes(p: Coded, kind: Kind): Set<string> {
+  const designs: Partial<Pick<Design, 'devices' | 'buses' | 'requirementIds'>>[] = [p, p.committed ?? {}, ...p.baselines.flatMap((b) => (b.snapshot ? [b.snapshot] : []))];
   const codes: (string | undefined)[] = designs.flatMap((d) => [
     // One of the project itself that has no code yet is still to be given one.
     ...(d[kind] ?? []).map((x: Device | Bus) => (d === p ? x.code : codeOf(kind, x))),
@@ -42,7 +46,7 @@ function usedCodes(p: Project, kind: Kind): Set<string> {
 }
 
 /** Gives out codes that no device, or no bus, of this project ever had: the name itself where that can be. */
-export function freeCode(p: Project, kind: Kind): (name: string) => string {
+export function freeCode(p: Coded, kind: Kind): (name: string) => string {
   const used = usedCodes(p, kind);
   return (name) => {
     const own = tag(name) ? name : NAMELESS[kind];
@@ -57,7 +61,7 @@ export function freeCode(p: Project, kind: Kind): (name: string) => string {
  * Two people can each add a device whose name gives the same code. When their work is combined, the one that is stored
  * keeps it, as its IDs may be in use, and the other gets another code. Projects are in stored form here.
  */
-export function withFreeCodes(base: Project, disk: Project, merged: Project): { project: Project; notes: string[] } {
+export function withFreeCodes<P extends Coded>(base: Coded, disk: Coded, merged: P): { project: P; notes: string[] } {
   if (!merged.requirementIds) return { project: merged, notes: [] };
   const notes: string[] = [];
   const free = <T extends Device | Bus>(kind: Kind, xs: T[]): T[] => {
