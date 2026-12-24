@@ -1,19 +1,18 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { checked } from '../src/storage/checked';
 import { copyProject } from '../src/storage/copyProject';
-import { JsonRepository, replaceFile } from '../src/storage/jsonRepository';
 import { stored } from '../src/storage/names';
 import { connect } from '../src/storage/postgresDriver';
-import { PostgresRepository, setUpTables } from '../src/storage/postgresRepository';
+import { setUpTables } from '../src/storage/postgresRepository';
 import { EMPTY } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { hasReal, real, type Server } from './postgresServer';
+import { checked, jsonRepository, postgresRepository } from './present';
 
 /** The steps of docs/operations.md, with the commands taken from the page. */
 
@@ -24,14 +23,14 @@ const labelled = (baselineLabel: string): Project => ({ ...sample, baselineLabel
 
 it('every command on the page is run here', () => {
   expect(more).toEqual([]);
-  expect([backUpFolder, backUpDatabase, restoreFolder, restoreBeside, restoreDatabase].map((x) => x.length)).toEqual([2, 1, 1, 2, 1]);
+  expect([backUpFolder, backUpDatabase, restoreFolder, restoreBeside, restoreDatabase].map((x) => x.length)).toEqual([2, 1, 2, 2, 1]);
 });
 
 describe('a folder', () => {
   let dir: string;
   let at: string;
   const git = (line: string) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...[...line.replace(/^git /, '').matchAll(/(?:[^\s"]|"[^"]*")+/g)].map(([x]) => x.replaceAll('"', ''))], { cwd: at, stdio: 'pipe' });
-  const repo = () => checked(new JsonRepository(at));
+  const repo = () => checked(jsonRepository(at));
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'icd-operations-'));
     at = join(dir, 'icd');
@@ -43,13 +42,13 @@ describe('a folder', () => {
   afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10 }));
   /** Git for Windows is mostly set to give out files with Windows line ends. */
   const backUp = (lineEnds: boolean) => { git(`git config core.autocrlf ${lineEnds}`); backUpFolder.forEach(git); };
-  /** A first save, which is also the upgrade, that stops for good after some files. */
-  const interrupted = async () => {
-    let n = 0;
-    const r = checked(new JsonRepository(at, { replace: async (file, text) => { if (++n > 3) throw new Error('gone'); await replaceFile(file, text); } }));
+  /** The record of a first save, which is also the upgrade, as it is before any file is changed. */
+  const recordOf = async () => {
+    let record = '';
+    const r = checked(jsonRepository(at, { replace: async () => { record ||= readFileSync(join(at, '.icd-journal.json'), 'utf8'); throw new Error('stopped'); } }));
     const { project, revision } = (await r.load())!;
-    await expect(r.save({ ...project, baselineLabel: 'upgraded' }, revision)).rejects.toThrow('gone');
-    expect(existsSync(join(at, '.icd-journal.json'))).toBe(true);
+    await expect(r.save({ ...project, baselineLabel: 'upgraded' }, revision)).rejects.toThrow('stopped');
+    return record;
   };
 
   it.each([['as they were', false], ['as on Windows', true]])('is as before the upgrade once it is restored, with line ends %s, and can be upgraded again', async (_how, lineEnds) => {
@@ -69,16 +68,12 @@ describe('a folder', () => {
   it('is restored after an interrupted save, whose record has to be moved away', async () => {
     backUp(false);
     const before = (await repo().load())!;
-    // As the record of a save that got no further than being written.
-    await interrupted();
-    copyFileSync(join(at, '.icd-journal.json'), join(dir, 'record'));
-    const { direction: _direction, ...record } = JSON.parse(readFileSync(join(dir, 'record'), 'utf8')) as Record<string, unknown>;
-    restoreFolder.forEach(git);
-    writeFileSync(join(at, '.icd-journal.json'), JSON.stringify({ ...record, direction: 'forward' }));
+    const record = await recordOf();
+    writeFileSync(join(at, '.icd-journal.json'), record);
     expect((await repo().load())!.project.baselineLabel).toBe('upgraded');
 
     restoreFolder.forEach(git);
-    writeFileSync(join(at, '.icd-journal.json'), JSON.stringify({ ...record, direction: 'forward' }));
+    writeFileSync(join(at, '.icd-journal.json'), record);
     renameSync(join(at, '.icd-journal.json'), join(dir, 'moved'));
     expect(await repo().load()).toEqual(before);
   });
@@ -89,7 +84,7 @@ const container = process.env.ICD_TEST_PG_CONTAINER;
 describe.skipIf(!hasReal || (!container && !process.env.CI))('a database', () => {
   let server: Server;
   let name: string;
-  const repo = (project: string, database = name) => checked(new PostgresRepository(project, { user: 'me', connect: () => connect({ ...server.at(project), database }, server.password, { encryption: 'auto' }) }));
+  const repo = (project: string, database = name) => checked(postgresRepository(project, { user: 'me', connect: () => connect({ ...server.at(project), database }, server.password, { encryption: 'auto' }) }));
   /** A command of the page, for the database of this test. */
   const tool = (line: string, user?: [string, string]) => execFileSync('docker', ['exec', '-e', `PGPASSWORD=${user?.[1] ?? server.password}`, container!, 'sh', '-c',
     line.replaceAll('icd_restored', `${name}_restored`).replaceAll('icd.dump', `/tmp/${name}.dump`).replace(/ icd$/, ` ${name}`).replaceAll('db.example.com', 'localhost').replaceAll('--username=postgres', `--username=${user?.[0] ?? server.at('').user}`)], { stdio: 'pipe', encoding: 'utf8' });
@@ -133,7 +128,7 @@ describe.skipIf(!hasReal || (!container && !process.env.CI))('a whole database',
     const name = `${server.at('').database}_whole`;
     const run = (line: string) => execFileSync('docker', ['exec', '-e', `PGPASSWORD=${server.password}`, container!, 'sh', '-c', line.replaceAll('icd.dump', `/tmp/${name}.dump`).replace(/ icd$/, ` ${name}`).replaceAll('db.example.com', 'localhost')], { stdio: 'pipe', encoding: 'utf8' });
     const open = () => connect({ ...server.at(''), database: name }, server.password, { encryption: 'auto' });
-    const repo = () => checked(new PostgresRepository('A', { user: 'me', connect: open }));
+    const repo = () => checked(postgresRepository('A', { user: 'me', connect: open }));
     try {
       await admin.query(`create database ${name} encoding 'UTF8' template template0`);
       const c = await open();

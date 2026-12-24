@@ -12,9 +12,9 @@ const root = path.resolve(import.meta.dirname, '..');
 /** The commit that gave each version its number. There was no 0.0.17 or 0.0.19. */
 const VERSIONS = {
   '0.0.10': 'a133118', '0.0.11': '7e6eee8', '0.0.12': '365f1d3', '0.0.13': 'ac7687b', '0.0.14': '372679b', '0.0.15': '1b5b887',
-  '0.0.16': '5eea1e8', '0.0.18': '1f18924', '0.0.20': '168388a', '0.0.21': '962d9fd', '0.0.22': 'd780b05',
+  '0.0.16': '5eea1e8', '0.0.18': '1f18924', '0.0.20': '168388a', '0.0.21': '962d9fd', '0.0.22': 'd780b05', '0.0.23': 'f288a19',
 };
-/** The others write the files with the code of the one before: 0.0.11 that of 0.0.10, 0.0.13 and 0.0.14 that of 0.0.12, 0.0.21 that of 0.0.20. */
+/** The others write the files with the code of the one before: 0.0.11 that of 0.0.10, 0.0.13 and 0.0.14 that of 0.0.12, 0.0.21 that of 0.0.20, 0.0.23 that of 0.0.22. */
 const WRITES = ['0.0.10', '0.0.12', '0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.22'];
 
 /** Up to 0.0.14 storage was part of the editor's side and commits could not be made, so there only the code for the files is used. */

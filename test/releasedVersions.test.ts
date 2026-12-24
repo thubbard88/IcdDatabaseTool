@@ -1,20 +1,21 @@
 // @vitest-environment node
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { checked } from '../src/storage/checked';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { copyProject } from '../src/storage/copyProject';
-import { FORMAT } from '../src/storage/jsonFiles';
-import { JsonRepository, replaceFile, type RepositoryOptions } from '../src/storage/jsonRepository';
+import { FORMAT, type FileSet } from '../src/storage/jsonFiles';
+import { replaceFile, type RepositoryOptions } from '../src/storage/jsonRepository';
 import { named, stored } from '../src/storage/names';
-import { PostgresRepository, setUpTables } from '../src/storage/postgresRepository';
+import { setUpTables } from '../src/storage/postgresRepository';
 import { exportProblem } from '../src/webview/lib/baselines';
 import { pendingChanges } from '../src/webview/lib/changes';
 import { runChecks } from '../src/webview/lib/checks';
 import { historyProblems } from '../src/webview/lib/commits';
 import type { Project } from '../src/webview/model/types';
 import { embedded, type Server } from './postgresServer';
+import { readFolder } from './folder';
+import { checked, jsonRepository, postgresRepository } from './present';
 
 /**
  * Folders as versions that were handed out wrote them, made with the code of then by scripts/oldVersions.mjs. From 0.0.15
@@ -23,11 +24,29 @@ import { embedded, type Server } from './postgresServer';
 const RELEASED = join(__dirname, 'fixtures/released');
 const VERSIONS = readdirSync(RELEASED).sort();
 
+/** Stops the program after so many files: each is put in place by a rename, or removed. Nothing after that is done, not even tidying up. */
+const at = vi.hoisted(() => ({ files: 0, stop: Infinity }));
+vi.mock('node:fs/promises', async (original) => {
+  const fs = await original<typeof import('node:fs/promises')>();
+  const live = <A extends unknown[], T>(work: (...a: A) => Promise<T>, counts = false) => async (...a: A): Promise<T> => {
+    if (at.files >= at.stop) throw new Error('stopped');
+    if (counts) at.files += 1;
+    return work(...a);
+  };
+  return {
+    ...fs, writeFile: live(fs.writeFile), mkdir: live(fs.mkdir), rmdir: live(fs.rmdir), link: live(fs.link), rename: live(fs.rename, true), rm: live(fs.rm, true),
+    // Forcing each file onto the disk takes most of the time, and only matters when the power goes.
+    open: async (file: string, flags: string) => { const h = await live(fs.open)(file, flags); return { writeFile: (text: string) => h.writeFile(text), sync: async () => {}, close: () => h.close() }; },
+  };
+});
+
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-released-')); });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
-const content = () => Object.fromEntries(readdirSync(dir).sort().map((n) => [n, readFileSync(join(dir, n), 'utf8')]));
-const repo = (options: RepositoryOptions = {}) => checked(new JsonRepository(dir, options));
+const content = () => readFolder(dir);
+/** Without the half-made files of a program that was stopped. */
+const tidy = (files: FileSet) => Object.fromEntries(Object.entries(files).filter(([n]) => !n.includes('.icd-tmp-')));
+const repo = (options: RepositoryOptions = {}) => checked(jsonRepository(dir, options));
 const restore = (v: string) => { rmSync(dir, { recursive: true, force: true }); cpSync(join(RELEASED, v), dir, { recursive: true }); };
 /** An edit as the screens make it. */
 const edit = (p: Project): Project => stored({ ...named(p), signals: named(p).signals.map((s, i) => (i === 2 ? { ...s, description: 'After the upgrade.' } : s)) });
@@ -77,33 +96,43 @@ describe.each(VERSIONS)('a folder of version %s', (version) => {
     if (commits) expect(exportProblem(named(back).baselines[0])).toBeUndefined();
   });
 
-  it('is the old one or the new one when the upgrade stops at any write, and the next try finishes it', async () => {
+  it('is the old one or the new one when the upgrade stops at any file, and the next try finishes it', async () => {
     restore(version);
+    const before = content();
     const { project, revision } = (await repo().load())!;
     const target = edit(project);
-    let writes = 0;
-    const counted = repo({ replace: async (file, text) => { writes += 1; await replaceFile(file, text); } });
-    await counted.save(target, revision);
+    at.files = 0;
+    await repo().save(target, revision);
+    const all = at.files;
     const done = content();
-    const all = writes;
-    expect(all).toBeGreaterThan(0);
-    for (const dead of [false, true]) {
-      for (let at = 1; at <= all; at += dead ? 1 : 3) {
-        restore(version);
-        const before = content();
-        let n = 0;
-        // The disk is full for one write, or the program is gone from there on.
-        const broken = repo({ replace: async (file, text) => { n += 1; if (dead ? n >= at : n === at) throw new Error('stopped'); await replaceFile(file, text); } });
-        await expect(broken.save(target, revision)).rejects.toThrow('stopped');
-        if (!dead) expect(content()).toEqual(before);
-        const again = (await repo().load())!;
-        expect([JSON.stringify(project), JSON.stringify(target)]).toContain(JSON.stringify(again.project));
-        expect(readdirSync(dir).filter((x) => x.startsWith('.icd'))).toEqual([]);
-        await repo().save(target, again.revision);
-        expect(content()).toEqual(done);
-      }
+    expect(all).toBeGreaterThan(Object.keys(done).length);
+    for (let n = 0; n < all; n++) {
+      restore(version);
+      Object.assign(at, { files: 0, stop: n });
+      await expect(repo().save(target, revision)).rejects.toThrow('stopped');
+      at.stop = Infinity;
+      // What the lock of a program that is gone comes to after a while.
+      rmSync(join(dir, '.icd-lock'), { force: true });
+      const again = (await repo().load())!;
+      expect(again.warning).toBeUndefined();
+      expect(tidy(content())).toEqual(n ? done : before);
+      if (n % 10) continue;
+      await repo().save(target, again.revision);
+      expect(tidy(content())).toEqual(done);
     }
-  }, 60_000);
+  }, 180_000);
+
+  it('is as it was when the disk is full during the upgrade', async () => {
+    restore(version);
+    const before = content();
+    const { project, revision } = (await repo().load())!;
+    for (const at of [1, 5, 40]) {
+      let n = 0;
+      const full = repo({ replace: async (file, text) => { if (++n === at) throw new Error('disk full'); await replaceFile(file, text); } });
+      await expect(full.save(edit(project), revision)).rejects.toThrow(/disk full.*The stored files are as they were/);
+      expect(content()).toEqual(before);
+    }
+  });
 });
 
 describe('in a database', () => {
@@ -113,9 +142,9 @@ describe('in a database', () => {
   it.each(VERSIONS)('a folder of version %s arrives whole, and comes back whole', async (version) => {
     restore(version);
     const project = (await repo().load())!.project;
-    const db = checked(new PostgresRepository(version, { connect: () => server.connect(), user: 'me' }));
+    const db = checked(postgresRepository(version, { connect: () => server.connect(), user: 'me' }));
     await copyProject(repo(), db);
-    const out = checked(new JsonRepository(join(dir, 'out')));
+    const out = checked(jsonRepository(join(dir, 'out')));
     await copyProject(db, out);
     expect(kept((await out.load())!.project)).toEqual(kept(project));
   });

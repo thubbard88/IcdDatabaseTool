@@ -89,9 +89,10 @@ A backup counts once it has been restored. Try the steps below on a copy, before
 
 1. Close the workbench everywhere it has this folder open. Unsaved edits are not in any backup.
 2. Look for `.icd-journal.json` in the folder. If it is there, a save was interrupted. Move it out of the folder. Otherwise that save may be finished over what you restore.
-3. Find the commit to go back to with `git log`, and bring its files back. Here it is the last one:
+3. Find the commit to go back to with `git log`, and bring its files back. Here it is the last one. The first command is needed too: with it, the second also takes away the files that were added since. A folder with files of two formats does not open.
 
 ```sh
+git add --all .
 git restore --source=HEAD --staged --worktree .
 ```
 
