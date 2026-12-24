@@ -149,6 +149,7 @@ export function evaluateRoute(p: Project, messageId: string, receiver: string): 
       if (!ka || !kb) { unknown.push(...missing); continue; }
       const faults: string[] = [];
       if (ka === 'Discrete') faults.push('A discrete line does not carry messages.');
+      if (ka === 'Analog' && !on.includes(a.bus || b.bus)) faults.push('An analog link has a wire pair for each signal. Add the message to it on Analog I/O.');
       if (variantsDiffer(a.type?.variant, b.type?.variant)) faults.push(`${portLabel(a)} is ${a.type!.variant}, but ${portLabel(b)} is ${b.type!.variant}.`);
       const rates = commonRates(a, b);
       if (rates && !rates.length) faults.push(`They support no common bit rate: ${a.type!.rates!.map(rateText).join(', ')} against ${b.type!.rates!.map(rateText).join(', ')}.`);

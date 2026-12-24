@@ -8,13 +8,13 @@ const report = runChecks(sampleProject());
 const find = (r: ReturnType<typeof runChecks>, item: string) => r.findings.filter((f) => f.item === item);
 
 describe('sample project', () => {
-  it('has 3 errors, 5 warnings and 1 note', () => {
+  it('has 3 errors, 11 warnings and 1 note', () => {
     expect(errorCount(report)).toBe(3);
-    expect(warningCount(report)).toBe(5);
-    expect(report.findings).toHaveLength(9);
+    expect(warningCount(report)).toBe(11);
+    expect(report.findings).toHaveLength(15);
   });
   it('errors come before warnings', () => {
-    expect(report.findings.map((f) => f.level)).toEqual(['Error', 'Error', 'Error', 'Warning', 'Warning', 'Warning', 'Warning', 'Warning', 'Info']);
+    expect(report.findings.map((f) => f.level)).toEqual(['Error', 'Error', 'Error', ...Array(11).fill('Warning'), 'Info']);
   });
   it('FCC_ModeCmd: EICAS on no bus that carries it', () => {
     const f = find(report, 'FCC_ModeCmd');
@@ -40,16 +40,16 @@ describe('sample project', () => {
   it('RS422-M1 has only one device', () => {
     expect(find(report, 'RS422-M1')[0]).toMatchObject({ level: 'Warning', where: 'buses', devices: ['DCU'], text: 'Only one device is attached. A link needs at least two.' });
   });
-  it('9 ports have no connector pins', () => {
+  it('12 ports have no connector pins', () => {
     const f = report.findings.find((x) => x.where === 'connectors')!;
     expect(f.level).toBe('Warning');
-    expect(f.text).toBe('9 ports have no connector pins yet.');
-    expect(f.devices).toEqual(['ADC-1', 'FCC-B', 'EICAS', 'DCU']);
+    expect(f.text).toBe('12 ports have no connector pins yet.');
+    expect(f.devices).toEqual(['ADC-1', 'FCC-B', 'EICAS', 'DCU', 'SPT-L', 'PTA']);
   });
-  it('FCC-A: 10 of 15 signals not mapped', () => {
-    expect(find(report, 'FCC-A')[0]).toMatchObject({ level: 'Warning', where: 'software', text: '10 of 15 signals are not mapped to software.' });
+  it('FCC-A: 11 of 16 signals not mapped', () => {
+    expect(find(report, 'FCC-A')[0]).toMatchObject({ level: 'Warning', where: 'software', text: '11 of 16 signals are not mapped to software.' });
   });
-  it('thirteen rules pass', () => {
+  it('rules pass, for buses and for analog links', () => {
     expect(report.passing).toEqual([
       'Every reference points to a record that exists',
       'Signal names and IDs are unique',
@@ -62,6 +62,19 @@ describe('sample project', () => {
       'Every name can be used in code',
       'Every frame ID set is valid and used once',
       'Every periodic signal is sent at least as fast as it needs',
+      'Every analog link has one channel for each signal and no frames',
+      'Every signal on an analog link is a number',
+      'Every analog channel joins the publisher to subscribers on its link',
+      'The ends of every analog channel are wired the same way',
+      'Every analog scaling covers its signal’s range',
+      'Every analog signal fits the range of each end',
+      'Every analog converter resolves its signal finely enough',
+      'No analog converter can miss codes',
+      'Every analog signal is converted at least as fast as it needs',
+      'Every A/D input samples faster than twice its signal’s bandwidth',
+      'Every analog converter can keep its schedule',
+      'Every anti-alias filter suits its sample rate and signal',
+      'Every D/A output settles within its update period',
       'Every bus is under its load limit',
       'No pin is used twice',
     ]);

@@ -126,7 +126,7 @@ describe('a project without a device named FCC-A', () => {
     expect(screen.getByText('FCC-A is not a device in this project. Choose one below.')).toBeTruthy();
     expect(screen.queryByTestId('coverage-total')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'NAV-1' }));
-    expect(screen.getByTestId('coverage-total').textContent).toBe('5 of 15');
+    expect(screen.getByTestId('coverage-total').textContent).toBe('5 of 16');
   });
 });
 

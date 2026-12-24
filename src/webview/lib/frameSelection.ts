@@ -1,5 +1,5 @@
 import type { Frame, Layout, LayoutField, Message, Project, Realization } from '../model/types';
-import { codeEntries, frameName, frameSignals, layoutSignals, placeOf } from './frames';
+import { codeEntries, frameName, frameSignals, layoutSignals, placeOf, signalsOf } from './frames';
 import { position, usage } from './layout';
 import type { Target } from './router';
 import { busByName, messageById, publishersOf, realizationsOf, receiversOn, signalById } from './routing';
@@ -78,7 +78,7 @@ export function resolveSelection(p: Project, m: Message, w: Wanted): Selection {
     realization = all.find((r) => r.frames.some((f) => f.id === w.frame));
     if (!realization) return gone(`Frame ${w.frame} is no longer in ${m.name}.`, all.map(toRealization));
   } else if (w.signal) {
-    const having = all.filter((r) => !r.example && r.frames.some((f) => frameSignals(p, r, f).signalIds.includes(w.signal!)));
+    const having = all.filter((r) => !r.example && signalsOf(p, r).includes(w.signal!));
     if (having.length !== 1) {
       return gone(having.length ? `${nameOf(p, w.signal)} is on several buses. Choose one.` : `No realization of ${m.name} carries ${nameOf(p, w.signal)}.`,
         having.length ? having.map((r) => ({ ...toRealization(r), wanted: { ...w, realization: r.id } })) : all.map(toRealization));

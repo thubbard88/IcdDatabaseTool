@@ -399,10 +399,12 @@ describe('closing the workbench', () => {
     defineSignal();
     const text = lastText()!;
     const p = hardware();
-    await start({ ...p, signals: [...p.signals, { id: 'ICD-SIG-0664', name: '[Other]', type: 'bool' }] });
+    const id = JSON.parse(text).draft.ids.signal as string;
+    const after = id.replace(/\d+$/, (n) => String(Number(n) + 1).padStart(4, '0'));
+    await start({ ...p, signals: [...p.signals, { id, name: '[Other]', type: 'bool' }] });
     back(text);
     press('Back to the draft');
-    expect(screen.getByText(/ICD-SIG-0664 was taken in the meantime\. The signal is now ICD-SIG-0665/)).toBeTruthy();
+    expect(screen.getByText(new RegExp(`${id} was taken in the meantime\\. The signal is now ${after}`))).toBeTruthy();
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Probe Heater Current');
   });
   it('holds a draft of another folder back, and forgets one that is discarded', async () => {

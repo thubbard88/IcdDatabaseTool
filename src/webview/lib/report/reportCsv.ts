@@ -6,6 +6,11 @@ import { resultText, type Figures, type PartFigure, type Report, type Row } from
 const num = (n: number | undefined): Cell => n ?? '';
 /** A word where there is no figure, so that unknown is never mistaken for zero or for left out. */
 const part = (p: PartFigure, which: 'nominal' | 'worst'): Cell => ('none' in p ? p.none.toLowerCase() : p[which]);
+/** The rate of the frame, or that at which an analog source is updated. */
+const sent = (f: Figures): Cell => f.frameHz ?? (f.analog?.continuous ? 'continuous' : 'not stated');
+const reads = (f: Figures): Cell => f.receiverHz ?? (f.analog?.sampled === false ? 'not sampled' : 'not configured');
+/** Every term of an analog path: the parts above only have their sums. */
+const terms = (f: Figures): Cell => (f.analog ? f.analog.terms.map((t) => `${t.label} at ${t.device}: ${t.ms ? `${t.ms.nominal} nominal, ${t.ms.worst} slowest, ${[t.basis === 'derived' ? 'worked out' : t.basis, t.ref].filter(Boolean).join(', ')}` : t.missing}`).join('; ') : 'not applicable');
 
 const COLUMNS: [name: string, value: (r: Row) => Cell][] = [
   ['path_key', (r) => r.key],
@@ -22,8 +27,8 @@ const COLUMNS: [name: string, value: (r: Row) => Cell][] = [
   ['signal_id', (r) => r.signalId],
   ['signal', (r) => r.signal],
   ['required_rate_hz', (r) => num(r.requiredHz)],
-  ['frame_rate_hz', (r) => num(r.frameHz)],
-  ['receiver_rate_hz', (r) => (r.receiverHz === undefined ? 'not configured' : num(r.receiverHz))],
+  ['frame_rate_hz', sent],
+  ['receiver_rate_hz', reads],
   ['sampling_method', (r) => r.method],
   ...(['nominal', 'worst'] as const).flatMap((which): [string, (r: Row) => Cell][] => {
     const name = which === 'worst' ? 'slowest' : 'nominal';
@@ -31,6 +36,7 @@ const COLUMNS: [name: string, value: (r: Row) => Cell][] = [
       [`transmit_wait_${name}_ms`, (r) => part(r.parts.send, which)],
       [`bus_access_${name}_ms`, (r) => part(r.parts.access, which)],
       [`transmission_${name}_ms`, (r) => part(r.parts.frame, which)],
+      [`conversion_${name}_ms`, (r) => part(r.parts.conversion ?? { none: 'Not applicable' }, which)],
       [`receiver_wait_${name}_ms`, (r) => part(r.parts.receive, which)],
       [`reconstruction_${name}_ms`, (r) => part(r.parts.method, which)],
     ];
@@ -46,9 +52,10 @@ const COLUMNS: [name: string, value: (r: Row) => Cell][] = [
   ['result', (r) => resultText(r)],
   ['limits_receiver', (r) => (r.limiting ? 'yes' : 'no')],
   ['bus_time_basis', (r) => r.busBasis],
+  ['analog_terms', terms],
   ['reasons', (r) => r.reasons.join('; ')],
   ...([
-    ['frame_rate_hz', (f) => num(f.frameHz)], ['receiver_rate_hz', (f) => (f.receiverHz === undefined ? 'not configured' : num(f.receiverHz))], ['nominal_ms', (f) => num(f.nominalMs)],
+    ['frame_rate_hz', sent], ['receiver_rate_hz', reads], ['nominal_ms', (f) => num(f.nominalMs)],
     ['slowest_ms', (f) => num(f.worstMs)], ['margin_ms', (f) => num(f.marginMs)], ['status', (f) => f.status], ['over_limit', (f) => (f.late && f.status !== 'overloaded' ? 'yes' : 'no')],
   ] as [string, (f: Figures) => Cell][]).map(([name, value]): [string, (r: Row) => Cell] => [`candidate_${name}`, (r) => (r.candidate ? value(r.candidate) : '')]),
 ];

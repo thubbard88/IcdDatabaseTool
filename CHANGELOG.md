@@ -6,6 +6,7 @@
 - Checks reports a signal whose minimum is above its maximum.
 - The last step of New signal no longer lists something as newly not judged when it was not judged before either.
 - A signal being added is kept when the workbench is closed or the window reloaded, and checked again when it is opened.
+- Analog I/O: signals carried as a voltage or a current. Scaling, converters, an error budget, end-to-end delay, filters and wiring faults are worked out from what each end states, and what is not stated is said to be missing. Analog paths are in Timing, Checks, Requirements, Code and the latency report. **Earlier versions do not open a folder that holds an analog link.**
 
 ## 0.0.17
 

@@ -27,13 +27,13 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 describe('report panel', () => {
   it('counts what is included and left out before anything is saved', async () => {
     const store = await mount(issueProject());
-    await says(/Included: 16 paths for 6 signals\. Left out: 0 of 16 paths/);
+    await says(/Included: 18 paths for 8 signals\. Left out: 0 of 18 paths/);
     fireEvent.click(panel().getByRole('button', { name: 'One receiver' }));
     // Nothing is chosen for the reader.
     await says(/^Choose a receiver for the report\.$/);
     expect((panel().getByRole('button', { name: 'Save PDF' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(panel().getByLabelText('Receiver'), { target: { value: 'EICAS' } });
-    await says(/Included: 4 paths for 4 signals\. Left out: 12 of 16 paths/);
+    await says(/Included: 4 paths for 4 signals\. Left out: 14 of 18 paths/);
     await says(/^latency-report-EICAS-working-[0-9a-f]{8}\.pdf$/);
     expect([store().dirty, store().edits]).toEqual([false, 0]);
   });
@@ -44,7 +44,7 @@ describe('report panel', () => {
     await says(/has no search or filter/);
     fireEvent.change(screen.getByPlaceholderText(/^Signal, message, LRU, bus, frame/), { target: { value: 'fcc-b' } });
     await says(/Follows the receiver delay list below: search "fcc-b"/);
-    await says(/Included: 6 paths for 6 signals\. Left out: 10 of 16 paths/);
+    await says(/Included: 6 paths for 6 signals\. Left out: 12 of 18 paths/);
     fireEvent.click(screen.getByRole('button', { name: 'Collapse all groups' }));
     await says(/Included: 6 paths/);
     fireEvent.change(screen.getByPlaceholderText(/^Signal, message, LRU, bus, frame/), { target: { value: 'nothing like it' } });
@@ -98,7 +98,7 @@ describe('report panel inside the extension', () => {
     const bytes = new Uint8Array(Buffer.from(first.base64, 'base64'));
     expect(bytes.length).toBe(first.size);
     const pdf = readPdf(bytes);
-    expect(pdf.text).toContain('10 of 16 modelled paths are over the latency limit');
+    expect(pdf.text).toContain('10 of 18 modelled paths are over the latency limit');
     expect(pdf.text).not.toContain('someone.private');
     post({ type: 'exported', id: first.id, outcome: 'cancelled' });
     await says(/was not saved, because you cancelled/);

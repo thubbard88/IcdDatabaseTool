@@ -14,8 +14,8 @@ describe('finding messages', () => {
     ['name', 'surfacepos', ['SurfacePos_Left', 'SurfacePos_Right']],
     ['ID', 'icd-msg-0150', ['FCC_ModeCmd']],
     ['bus', 'A429-TX3', ['AirData_Status']],
-    ['publisher', 'DCU', ['SurfacePos_Left', 'SurfacePos_Right']],
-    ['subscriber', 'FCC-A', ['AirData_Status', 'AirData_Rates', 'FCC_ModeCmd', 'SurfacePos_Left', 'SurfacePos_Right']],
+    ['publisher', 'DCU', ['SurfacePos_Left', 'SurfacePos_Right', 'SurfaceSense_Left']],
+    ['subscriber', 'FCC-A', ['AirData_Status', 'AirData_Rates', 'FCC_ModeCmd', 'SurfacePos_Left', 'SurfacePos_Right', 'PitchTrim_Cmd']],
     ['signal name', '[Mach]', ['AirData_Status']],
     ['several words', 'eicas mode', ['FCC_ModeCmd']],
     ['nothing', 'flap', []],
@@ -42,8 +42,8 @@ describe('the search box on Messages', () => {
     open();
     const all = listed();
     type('dcu');
-    expect(listed()).toEqual(['SurfacePos_Left', 'SurfacePos_Right']);
-    expect(screen.getByText('2 of 6 messages found')).toBeTruthy();
+    expect(listed()).toEqual(['SurfacePos_Left', 'SurfacePos_Right', 'SurfaceSense_Left']);
+    expect(screen.getByText('3 of 8 messages found')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('AirData_Status');
     fireEvent.click(screen.getByRole('button', { name: 'SurfacePos_Right' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('SurfacePos_Right');

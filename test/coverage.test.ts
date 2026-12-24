@@ -5,15 +5,15 @@ import { coverage, deviceMessages } from '../src/webview/lib/coverage';
 const p = sampleProject();
 
 describe('coverage', () => {
-  it('FCC-A is 5 of 15', () => {
-    expect(coverage(p, 'FCC-A')).toEqual({ mapped: 5, total: 15 });
+  it('FCC-A is 5 of 16', () => {
+    expect(coverage(p, 'FCC-A')).toEqual({ mapped: 5, total: 16 });
   });
-  it('per message: 3/6, 0/3, 2/2, 0/2, 0/2', () => {
+  it('per message: 3/6, 0/3, 2/2, 0/2, 0/2, 0/1', () => {
     const dm = deviceMessages(p, 'FCC-A');
     expect(dm.map((m) => [m.message.name, m.mapped, m.signals.length])).toEqual([
-      ['AirData_Status', 3, 6], ['AirData_Rates', 0, 3], ['FCC_ModeCmd', 2, 2], ['SurfacePos_Left', 0, 2], ['SurfacePos_Right', 0, 2],
+      ['AirData_Status', 3, 6], ['AirData_Rates', 0, 3], ['FCC_ModeCmd', 2, 2], ['SurfacePos_Left', 0, 2], ['SurfacePos_Right', 0, 2], ['PitchTrim_Cmd', 0, 1],
     ]);
-    expect(dm.map((m) => m.role)).toEqual(['S', 'S', 'P', 'S', 'S']);
+    expect(dm.map((m) => m.role)).toEqual(['S', 'S', 'P', 'S', 'S', 'P']);
   });
   it('buses per message', () => {
     const dm = deviceMessages(p, 'FCC-A');
@@ -38,7 +38,7 @@ describe('coverage', () => {
   it('dangling signal ids are skipped', () => {
     const q = sampleProject();
     q.messages[0].signalIds.push('missing');
-    expect(coverage(q, 'FCC-A').total).toBe(15);
+    expect(coverage(q, 'FCC-A').total).toBe(16);
   });
   it('empty project', () => {
     expect(coverage({ ...p, messages: [], roles: {}, mappings: [] }, 'FCC-A')).toEqual({ mapped: 0, total: 0 });

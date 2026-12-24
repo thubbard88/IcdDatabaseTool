@@ -137,10 +137,10 @@ describe('codegen context and default templates', () => {
   const buses = codegenBuses(p).map((b) => b.name);
 
   it('offers buses that carry realizations', () => {
-    expect(buses).toEqual(['CAN-A', 'A429-TX3', 'ETH-AV1', 'RS422-M1']);
+    expect(buses).toEqual(['CAN-A', 'A429-TX3', 'ETH-AV1', 'RS422-M1', 'ANA-SPL', 'ANA-TRIM']);
   });
 
-  for (const bus of ['CAN-A', 'A429-TX3', 'ETH-AV1', 'RS422-M1']) {
+  for (const bus of ['CAN-A', 'A429-TX3', 'ETH-AV1', 'RS422-M1', 'ANA-SPL', 'ANA-TRIM']) {
     for (const t of BUILTIN_TEMPLATES) {
       for (const mode of ['values', 'raw'] as const) {
         it(`${t.name} renders for ${bus} (${mode})`, () => {

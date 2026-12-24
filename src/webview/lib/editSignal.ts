@@ -16,10 +16,10 @@ import { keepRemoved } from './usedIds';
  * change makes a new signal that takes over every reference from the old one.
  */
 
-const SPEC = ['type', 'unit', 'range', 'resolution', 'min', 'max', 'rateHz', 'onChange', 'latencyMs', 'bandwidthHz', 'enumValues'] as const;
+const SPEC = ['type', 'unit', 'range', 'resolution', 'min', 'max', 'accuracy', 'rateHz', 'onChange', 'latencyMs', 'bandwidthHz', 'enumValues'] as const;
 type SpecKey = (typeof SPEC)[number];
 const SPEC_LABEL: Record<SpecKey, string> = {
-  type: 'Type', unit: 'Unit', range: 'Functional range', resolution: 'Resolution', min: 'Minimum', max: 'Maximum', rateHz: 'Update rate (Hz)', onChange: 'Sent on change',
+  type: 'Type', unit: 'Unit', range: 'Functional range', resolution: 'Resolution', min: 'Minimum', max: 'Maximum', accuracy: 'Accuracy, plus or minus', rateHz: 'Update rate (Hz)', onChange: 'Sent on change',
   latencyMs: 'Latency limit (ms)', bandwidthHz: 'Bandwidth (Hz)', enumValues: 'Enumeration values',
 };
 
@@ -38,7 +38,7 @@ export const nameIsFixed = (p: Project, s: Signal) => !!s.replaces || !!s.retire
 export function formOf(s: Signal): SignalForm {
   const n = (x: number | undefined) => (x === undefined ? '' : String(x));
   return {
-    name: s.name, description: s.description ?? '', type: s.type, unit: s.unit ?? '', min: n(s.min), max: n(s.max), resolution: s.resolution ?? '',
+    name: s.name, description: s.description ?? '', type: s.type, unit: s.unit ?? '', min: n(s.min), max: n(s.max), resolution: s.resolution ?? '', accuracy: n(s.accuracy),
     update: s.onChange ? 'change' : 'periodic', rateHz: n(s.rateHz), latencyMs: n(s.latencyMs), bandwidthHz: n(s.bandwidthHz),
     enumValues: (s.enumValues ?? []).map((v) => ({ value: String(v.value), name: v.name, meaning: v.meaning, reserved: !!v.reserved })),
   };
@@ -85,7 +85,7 @@ function renamed(p: Project, from: string, to: string): Project {
   return {
     ...p,
     signals: p.signals.map((s) => text(s, TEXTS)),
-    realizations: mapLayouts(p, (l) => ({ ...l, fields: l.fields.map((f) => text(f, ['name', 'detail'])) })).map((r) => text(r, ['note', 'rateNote'])),
+    realizations: mapLayouts(p, (l) => ({ ...l, fields: l.fields.map((f) => text(f, ['name', 'detail'])) })).map((r) => text(r.channels ? { ...r, channels: r.channels.map((c) => text(c, ['description'])) } : r, ['note', 'rateNote'])),
   };
 }
 
@@ -132,7 +132,10 @@ function redirected(p: Project, from: string, to: string): Project {
   return {
     ...p,
     messages: p.messages.map((m) => (m.signalIds.includes(from) ? { ...m, signalIds: ids(m.signalIds) } : m)),
-    realizations: realizations.map((r) => ({ ...r, frames: r.frames.map((f) => (f.signalIds?.includes(from) ? { ...f, signalIds: ids(f.signalIds) } : f)) })),
+    realizations: realizations.map((r) => ({
+      ...r, ...(r.channels ? { channels: r.channels.map((c) => (c.signalId === from ? { ...c, signalId: to } : c)) } : {}),
+      frames: r.frames.map((f) => (f.signalIds?.includes(from) ? { ...f, signalIds: ids(f.signalIds) } : f)),
+    })),
     mappings: p.mappings.map((m) => (m.signalId === from ? { ...m, signalId: to } : m)),
   };
 }
@@ -182,6 +185,9 @@ function places(p: Project, id: string) {
   }));
 }
 
+const channelsWith = (p: Project, id: string) => p.realizations.flatMap((r) => (r.channels ?? []).filter((c) => c.signalId === id)
+  .map((c) => ({ r, c, at: `${nameOfMessage(p, r.messageId)} on ${r.bus} (${c.id}${r.example ? ', example' : ''})` })));
+
 /** What replacing the signal would do, worked out by doing it and comparing. */
 export function replacementOf(p: Project, id: string, form: SignalForm): Replacement | undefined {
   const old = signalById(p, id);
@@ -191,11 +197,13 @@ export function replacementOf(p: Project, id: string, form: SignalForm): Replace
   // Minimum and maximum are shown as the range they make up, unless the range does not show the change.
   const differ = SPEC.filter((k) => !same(old[k], now[k]) && !((k === 'min' || k === 'max') && old.range !== now.range));
   const at = places(p, id);
+  const analog = channelsWith(p, id);
   const mappings = p.mappings.filter((m) => m.signalId === id);
   const numbered = signalRequirements(p, id).length;
   const follows = [
     ...p.messages.filter((m) => m.signalIds.includes(id)).map((m) => `Message ${m.name} (${m.id})`),
     ...at.map((x) => (x.field ? `Field ${x.field.name} in ${x.at}` : `Frame of ${x.at}`)),
+    ...analog.map((x) => `Analog channel of ${x.at}`),
     ...p.realizations.filter((r) => placeOf(r.unassignedLayout, id)).map((r) => `The layout set aside in ${r.id}`),
     ...mappings.map((m) => `Software mapping in ${m.device}${m.variable ? `: ${m.variable}` : ''}`),
     ...VALIDITY.some((k) => old[k]) ? ['Validity, loss and owner, as they are now'] : [],
@@ -206,6 +214,8 @@ export function replacementOf(p: Project, id: string, form: SignalForm): Replace
   const reads = old.type !== now.type ? `type ${old.type}` : old.unit !== now.unit ? (old.unit ?? 'no unit') : old.type === 'enum' && !same(old.enumValues, now.enumValues) ? 'the old values' : undefined;
   if (reads) {
     for (const x of at) if (x.field) attention.push(`Field ${x.field.name} in ${x.at} is still encoded for ${reads}. Check its scale, offset and code entry.`);
+    for (const x of analog) attention.push(`The analog channel of ${x.at} is still scaled for ${reads}. Check its scaling${now.type === 'float' || now.type === 'uint' ? '' : ', or remove it: a channel carries numbers only'}.`);
+    if (now.accuracy !== undefined && now.accuracy === old.accuracy) attention.push(`Its accuracy, ±${now.accuracy}, was stated for ${reads}.`);
     for (const m of mappings) if (m.variable) attention.push(`${m.variable} in ${m.device}${m.type ? ` (${m.type})` : ''} was mapped for ${reads}.`);
   }
   for (const m of mappings) if (m.requirement) attention.push(`${m.requirement} in ${m.device} was written against ${id}.`);
@@ -241,6 +251,7 @@ export function signalReferences(p: Project, id: string): Reference[] {
   return [
     ...p.messages.filter((m) => m.signalIds.includes(id)).map((m): Reference => ({ text: `Message ${m.name} (${m.id}) holds it`, screen: 'messages', param: m.id })),
     ...places(p, id).map((x): Reference => ({ text: `${x.at} carries it`, screen: 'messages', param: x.r.messageId, target: { realization: x.r.id, frame: x.f.id } })),
+    ...channelsWith(p, id).map((x): Reference => ({ text: `The analog channel of ${x.at} carries it`, screen: 'analog', param: x.r.bus, target: { realization: x.r.id, channel: x.c.id } })),
     ...p.realizations.filter((r) => placeOf(r.unassignedLayout, id)).map((r): Reference => ({ text: `The layout set aside in ${r.id} has a field for it`, screen: 'messages', param: r.messageId, target: { realization: r.id } })),
     ...p.mappings.filter((m) => m.signalId === id).map((m): Reference => ({ text: `Software mapping in ${m.device}${m.variable ? `: ${m.variable}` : ''}`, screen: 'software', param: m.device })),
     ...others.flatMap((x): Reference[] => [

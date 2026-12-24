@@ -6,6 +6,7 @@ import {
   settingProblem, suggestBusName, type BusProtocol,
 } from '../lib/busEdit';
 import { busLoad, loadAssumption, type BusLoad } from '../lib/busLoad';
+import { carriesFrames } from '../lib/framing';
 import { Go } from '../lib/router';
 import { devicesOn, plural, trafficOn } from '../lib/routing';
 import { useProject } from '../model/store';
@@ -15,8 +16,8 @@ const LEDE =
   'Define each bus, its electrical and protocol settings, and which device ports attach to it. Loading is computed from the messages assigned in Routing.';
 const ONE_DEVICE = 'Only one device is attached. A link needs at least two.';
 
-/** Buses that carry framed traffic, with or without a bit rate. Discrete links live on the Discretes screen. */
-export const loadableBuses = (p: Project) => p.buses.filter((b) => b.protocol !== 'Discrete');
+/** Buses that carry framed traffic, with or without a bit rate. Discrete and analog links have their own screens. */
+export const loadableBuses = (p: Project) => p.buses.filter(carriesFrames);
 
 /** Green only for a whole figure with a limit to be under. */
 const loadTone = (bus: Bus, load: BusLoad) => (load.over ? 'error' : bus.loadLimitPct === undefined || load.unassessed || load.understated ? 'warn' : 'ok');
@@ -45,7 +46,9 @@ export function Buses({ param }: ScreenProps) {
     setLastParam(param);
     if (param) setPicked(param);
   }
-  const bus = buses.find((b) => b.name === picked) ?? buses[0];
+  // An analog link has its own screen, so it is not swapped for the first bus here.
+  const analog = project.buses.find((b) => b.name === picked && b.protocol === 'Analog');
+  const bus = analog ? undefined : buses.find((b) => b.name === picked) ?? buses[0];
 
   return (
     <Page>
@@ -104,7 +107,7 @@ export function Buses({ param }: ScreenProps) {
         </div>
 
         <div style={{ flex: '999 1 600px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {bus ? <BusDetail key={bus.name} project={project} bus={bus} /> : <Panel><p className="secondary">No buses are defined.</p></Panel>}
+          {bus ? <BusDetail key={bus.name} project={project} bus={bus} /> : analog ? <Panel><p>{analog.name} is an analog link. It has no bit rate and no load. <Go to="analog" param={analog.name}>Open it on Analog I/O</Go></p></Panel> : <Panel><p className="secondary">No buses are defined.</p></Panel>}
         </div>
       </div>
     </Page>
@@ -146,7 +149,7 @@ function AddBus({ project, onCreate, onCancel }: { project: Project; onCreate: (
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </form>
       <p id="add-bus-help" className={touched && problem ? 'error' : 'muted'} role={touched && problem ? 'alert' : undefined} style={{ marginTop: 10, fontSize: 13 }}>
-        {touched && problem ? problem : 'It starts as a draft with the usual settings for its protocol, which you can change below. Discrete links are added on the Discretes screen.'}
+        {touched && problem ? problem : 'It starts as a draft with the usual settings for its protocol, which you can change below. Discrete links are added on the Discretes screen, and analog links on Analog I/O.'}
       </p>
     </Panel>
   );

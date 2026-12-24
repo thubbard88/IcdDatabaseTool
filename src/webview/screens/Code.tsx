@@ -3,6 +3,7 @@ import type { ScreenProps } from '../App';
 import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
 import { FrameAddress } from '../components/FrameAddress';
 import { Go } from '../lib/router';
+import { busByName } from '../lib/routing';
 import { useProject } from '../model/store';
 import { codegenBuses, generateHeader, headerBanner, headerFileName, type StructMode } from '../lib/codegen';
 import { BUILTIN_TEMPLATES, defaultTemplate, isBuiltin, type CodeLanguage, type CodeTemplate } from '../lib/codeTemplates';
@@ -25,6 +26,8 @@ const USES: [name: string, holds: ReactNode][] = [
   ['enums', <>A list. Each has <span className="mono">name</span> and <span className="mono">values</span>, each value with <span className="mono">name</span> and <span className="mono">value</span></>],
   ['messages', <>A list. Each has <span className="mono">name, icd_id, id, rate_hz, bytes, fields</span></>],
   ['fields', <>A list in each message. Each has <span className="mono">name, type, unit, start_bit, bit_length, scale, offset, note</span></>],
+  ['analog', <>A list of messages on an analog link. Each has <span className="mono">name, icd_id, fields, ends</span></>],
+  ['ends', <>A list in each analog message, one for each converter. Each has <span className="mono">name, icd_id, device, kind, is_input, raw, bits, code_min, code_max, scale, offset, unit, invalid_below, invalid_above, in_range, limit_min, limit_max</span></>],
   ['loop', <>Inside a <span className="mono">for</span>: <span className="mono">index, index0, first, last, length</span></>],
   ['Filters', <span className="mono">upper, lower, snake, length</span>],
 ];
@@ -52,7 +55,8 @@ export function Code({ param }: ScreenProps) {
     // The banner is added here, so a custom template cannot leave it out.
     return r.error ? r : { ...r, output: headerBanner(header) + r.output };
   }, [cur.text, header]);
-  const nothing = header.context.messages.length === 0;
+  const analog = busByName(project, bus)?.protocol === 'Analog';
+  const nothing = header.context.messages.length === 0 && header.context.analog.length === 0;
   const hasExamples = header.definitions.some((d) => d.example);
 
   const say = (text: string, bad = false) => setMsg({ text, bad });
@@ -181,22 +185,22 @@ export function Code({ param }: ScreenProps) {
             {error ? (
               <div role="alert" className="callout error error" style={{ lineHeight: 1.5 }}>Template error: {error}</div>
             ) : nothing ? (
-              <p className="callout">No frame on {bus} is complete enough to generate. See Frames below for what each one needs.</p>
+              <p className="callout">No {analog ? 'channel' : 'frame'} on {bus} is complete enough to generate. See {analog ? 'Channels' : 'Frames'} below for what each one needs.</p>
             ) : (
               <pre tabIndex={0} aria-label="Generated header" style={{ ...codeBox, height: 556 }}>{output}</pre>
             )}
-            {!error && !nothing && !header.ready && <div className="warn" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>Not ready for integration. The header says so at the top; the reasons are listed under Frames.</div>}
+            {!error && !nothing && !header.ready && <div className="warn" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>Not ready for integration. The header says so at the top; the reasons are listed under {analog ? 'Channels' : 'Frames'}.</div>}
           </Panel>
         </div>
       </div>
 
-      <Panel title="Frames" note={header.ready ? <span className="ok">All included</span> : <span className="warn">Not ready for integration</span>}>
+      <Panel title={analog ? 'Channels' : 'Frames'} note={header.ready ? <span className="ok">All included</span> : <span className="warn">Not ready for integration</span>}>
         {header.problems.map((x) => <p key={x} className="error" style={{ marginBottom: 8 }}>{x}</p>)}
         <div className="scroll-x">
-          <table className="t" aria-label="Frames" style={{ minWidth: 720 }}>
+          <table className="t" aria-label={analog ? 'Channels' : 'Frames'} style={{ minWidth: 720 }}>
             <thead>
               <tr>
-                <th scope="col" style={{ width: '26%' }}>Frame</th><th scope="col" style={{ width: '12%' }}>In the header</th>
+                <th scope="col" style={{ width: '26%' }}>{analog ? 'Channel' : 'Frame'}</th><th scope="col" style={{ width: '12%' }}>In the header</th>
                 <th scope="col" style={{ width: '22%' }}>ID on the bus</th><th scope="col">Why</th>
               </tr>
             </thead>
@@ -205,7 +209,7 @@ export function Code({ param }: ScreenProps) {
                 <tr key={d.frameId}>
                   <th scope="row"><Go to="messages" param={d.messageId}>{d.title}</Go><div className="mono muted" style={{ fontWeight: 400 }}>{d.frameId}</div></th>
                   <td><span className={'badge ' + { included: 'ok', omitted: 'warn', blocked: 'error' }[d.state]}>{{ included: 'Included', omitted: 'Left out', blocked: 'Blocked' }[d.state]}</span></td>
-                  <td><FrameAddress frameId={d.frameId} /></td>
+                  <td>{analog ? 'None' : <FrameAddress frameId={d.frameId} />}</td>
                   <td>{d.notes.length ? d.notes.join(' ') : <span className="muted">—</span>}</td>
                 </tr>
               ))}

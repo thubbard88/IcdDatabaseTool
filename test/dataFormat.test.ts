@@ -105,10 +105,10 @@ describe('the data format reference', () => {
       execFileSync(process.execPath, [script, folder]);
       const after = (await new JsonRepository(folder).load())!.project;
       const added = after.signals.filter((s) => !before.signals.some((x) => x.id === s.id));
-      expect(added).toMatchObject([{ id: 'ICD-SIG-0664', name: '[Total Air Temp]', rateHz: 5 }]);
+      expect(added).toMatchObject([{ id: 'ICD-SIG-0672', name: '[Total Air Temp]', rateHz: 5 }]);
       expect(after.signals.slice(0, -1)).toEqual(before.signals);
       expect(referenceProblems(after)).toEqual(referenceProblems(before));
-      expect(pendingItems(after).filter((i) => i.kind === 'added').map((i) => i.id)).toContain('ICD-SIG-0664');
+      expect(pendingItems(after).filter((i) => i.kind === 'added').map((i) => i.id)).toContain('ICD-SIG-0672');
       expect(readdirSync(folder).filter((f) => f.endsWith('.tmp'))).toEqual([]);
     } finally {
       rmSync(folder, { recursive: true, force: true });
@@ -125,7 +125,7 @@ describe('the README', () => {
   });
 
   it('names every screen', () => {
-    for (const s of ['Philosophy', 'Signals', 'Messages', 'Devices', 'Buses', 'Discretes', 'Connectors', 'Topology', 'Routing', 'Timing', 'Software', 'Requirements', 'Code', 'Checks', 'Changes', 'Baselines']) expect(readme).toContain(s);
+    for (const s of ['Philosophy', 'Signals', 'Messages', 'Devices', 'Buses', 'Discretes', 'Analog I/O', 'Connectors', 'Topology', 'Routing', 'Timing', 'Software', 'Requirements', 'Code', 'Checks', 'Changes', 'Baselines']) expect(readme).toContain(s);
   });
 
   it.each(['README.md', 'CHANGELOG.md', 'docs/data-format.md'])('and %s only link to what is there', (name) => {

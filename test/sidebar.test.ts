@@ -24,7 +24,7 @@ describe('side bar tree', () => {
     expect(section('Devices').children!.map((n) => n.open)).toContainEqual({ screen: 'devices', param: 'FCC-A' });
     expect(section('Buses').children!.find((n) => n.label === 'CAN-A')!.open).toEqual({ screen: 'buses', param: 'CAN-A' });
     expect(section('Buses').children!.find((n) => n.label === 'DISC-J4')!.open!.screen).toBe('discretes');
-    expect(section('Signals').description).toBe('16');
+    expect(section('Signals').description).toBe('18');
     expect(section('Signals').children!.find((n) => n.description === 'ICD-SIG-0614 · retired')).toBeTruthy();
   });
 

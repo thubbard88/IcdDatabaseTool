@@ -19,6 +19,7 @@ import { SoftwareTrace } from '../components/SoftwareTrace';
 import { StudioTabs } from '../components/StudioTabs';
 import { MessageTools } from '../components/logical/MessageTools';
 import { pendingItems } from '../lib/changes';
+import { ChannelTable } from '../components/analog/ChannelTable';
 import { frameLabel, frameSignals, rateNote, realizationTitle } from '../lib/frames';
 import { useProject } from '../model/store';
 import type { Message, Project, Signal } from '../model/types';
@@ -90,7 +91,7 @@ function Sidebar({ selectedId, onPick, search, onSearch }: { selectedId?: string
       })}
       <div className="msg-grp">Buses and links</div>
       {p.buses.map((b) => (
-        <Go key={b.name} to={b.protocol === 'Discrete' ? 'discretes' : 'buses'} param={b.name} className="msg-tree">
+        <Go key={b.name} to={b.protocol === 'Discrete' ? 'discretes' : b.protocol === 'Analog' ? 'analog' : 'buses'} param={b.name} className="msg-tree">
           {b.name} <span className="muted">{b.kind}{b.draft ? ' · draft' : ''}</span>
         </Go>
       ))}
@@ -516,7 +517,7 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
               }}
             />
           )}
-          <div className="scroll-x">
+          {bus?.protocol === 'Analog' ? <ChannelTable project={p} realizations={[real]} /> : <div className="scroll-x">
             <table className="t" aria-label={`Frames of ${real.id}`} style={{ minWidth: 640 }}>
               <thead>
                 <tr><th scope="col">{bus?.protocol === 'ARINC 429' ? 'Label' : 'Frame'}</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Signals</th><th scope="col">Layout</th>{real.frames.length > 1 && <th scope="col"><span className="sr-only">Remove</span></th>}</tr>
@@ -544,7 +545,7 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
                 })}
               </tbody>
             </table>
-          </div>
+          </div>}
           {frame && (
             <>
               <FrameHeader message={message} realization={real} frame={frame} />

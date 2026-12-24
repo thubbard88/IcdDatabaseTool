@@ -1,4 +1,5 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
+import { channelsOf } from './analogPolicy';
 import { busByName, list, messageById, signalById } from './routing';
 
 /** What a frame carries, what it is called and how it is addressed. */
@@ -148,6 +149,9 @@ export function setFrameAddress(p: Project, frameId: string, text: string): Proj
   return setFrame(p, frameId, change);
 }
 
+/** Every signal a realization brings, in its frames or on its analog channels. */
+export const signalsOf = (p: Project, r: Realization): string[] => [...new Set([...r.frames.flatMap((f) => frameSignals(p, r, f).signalIds), ...channelsOf(p, r).map((c) => c.signalId)])];
+
 const hz = (n: number) => `${n} Hz`;
 
 /** One line describing a realization as it is now, so it cannot fall behind the data. */
@@ -155,6 +159,7 @@ export function realizationTitle(p: Project, r: Realization): string {
   if (r.example) return r.title;
   const bus = busByName(p, r.bus);
   const [f] = r.frames;
+  if (bus?.protocol === 'Analog') return `${r.bus} · ${r.channels?.length ?? 0} analog ${r.channels?.length === 1 ? 'channel' : 'channels'} · ${r.id}`;
   if (!f) return `${r.bus} · no frames · ${r.id}`;
   if (bus?.protocol === 'ARINC 429') return `${r.bus} · ${r.frames.length === 1 ? `label ${frameLabel(bus, f) ?? '?'}` : `labels ${r.frames.map((x) => frameLabel(bus, x) ?? '?').join(', ')}`} · ${r.id}`;
   const what = bus?.protocol === 'Ethernet' ? 'message ID' : 'frame ID';

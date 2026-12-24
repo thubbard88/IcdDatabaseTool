@@ -147,20 +147,23 @@ export interface TakeOut {
   project: Project;
   /** Frames that carry it now, with the fields that go or shrink. */
   frames: { at: string; fields: string[]; shared: string[]; empty: boolean }[];
+  /** Analog channels that carry it now. They go, with every figure stated for them. */
+  channels: string[];
   /** LRUs that receive it through this message and through no other. */
   lose: string[];
   /** Mappings of LRUs that no longer handle the signal at all. */
   mappings: SoftwareMapping[];
 }
 
-/** Takes a signal out of a message and out of the frames of that message, and says what goes with it. */
+/** Takes a signal out of a message and out of the frames and analog channels of that message, and says what goes with it. */
 export function takeOut(p: Project, messageId: string, signalId: string): TakeOut | undefined {
   const m = messageById(p, messageId);
   const s = signalById(p, signalId);
   if (!m || !s || !m.signalIds.includes(signalId)) return undefined;
   const frames: TakeOut['frames'] = [];
+  const channels = p.realizations.filter((r) => r.messageId === messageId).flatMap((r) => (r.channels ?? []).filter((c) => c.signalId === signalId).map((c) => `${r.bus} (${c.id}${r.example ? ', example' : ''})`));
   const realizations = p.realizations.map((r) => (r.messageId !== messageId ? r : {
-    ...r,
+    ...r, ...(r.channels ? { channels: r.channels.filter((c) => c.signalId !== signalId) } : {}),
     frames: r.frames.map((f) => {
       const carried = frameSignals(p, r, f).signalIds;
       if (!carried.includes(signalId) && !layoutSignals(f.layout).includes(signalId)) return f;
@@ -182,7 +185,7 @@ export function takeOut(p: Project, messageId: string, signalId: string): TakeOu
   const mappings = p.mappings.filter((x) => x.signalId === signalId && lost.has(x.device));
   const elsewhere = new Set(bare.messages.filter((x) => x.signalIds.includes(signalId)).flatMap((x) => subscribersOf(bare, x)));
   return {
-    project: { ...bare, mappings: p.mappings.filter((x) => !mappings.includes(x)) }, frames, mappings,
+    project: keepRemoved(p, { ...bare, mappings: p.mappings.filter((x) => !mappings.includes(x)) }), frames, channels, mappings,
     lose: subscribersOf(p, m).filter((d) => !elsewhere.has(d)),
   };
 }

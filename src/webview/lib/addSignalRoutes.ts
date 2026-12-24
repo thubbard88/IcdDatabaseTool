@@ -1,5 +1,6 @@
 import type { Project } from '../model/types';
 import { allReceivers, messageIdOf, publisherOf, withLogical, type Logical, type Problem } from './addSignal';
+import { carriesFrames } from './framing';
 import { evaluateRoute, type Connection, type Rejection } from './interfaces';
 import { pinFaults, withStaged, type StagedEdit } from './addSignalSetup';
 import { busVariant, endpointsOf, gaps, joins, portLabel, typeOf, type Endpoint } from './ports';
@@ -75,7 +76,7 @@ function evaluate(p: Project, d: Routed, receiver: string): Omit<ReceiverRoute, 
   const options: RouteOption[] = [];
   const open: { text: string; setup: SetupTarget }[] = [];
   const pins: string[] = [];
-  for (const bus of p.buses.filter((b) => b.protocol !== 'Discrete')) {
+  for (const bus of p.buses.filter(carriesFrames)) {
     const good: RouteOption[] = [];
     const here: typeof open = [];
     for (const pair of joins(p, from, to, bus.name, messageId)) {

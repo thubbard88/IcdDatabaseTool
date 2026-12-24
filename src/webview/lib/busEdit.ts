@@ -21,7 +21,7 @@ interface ProtocolDefaults {
   singleTransmitter?: boolean;
 }
 
-export const BUS_PROTOCOLS: Record<Exclude<Protocol, 'Discrete'>, ProtocolDefaults> = {
+export const BUS_PROTOCOLS: Record<Exclude<Protocol, 'Discrete' | 'Analog'>, ProtocolDefaults> = {
   CAN: {
     prefix: 'CAN-', bitRate: 500_000, loadLimitPct: 50, color: '#6cb0ff', fill: '#243a55', rateLabel: RATE_LABEL.CAN,
     settings: [['Bit rate', '500 kbit/s'], ['Identifier length', '11-bit'], ['Variant', 'Classic CAN 2.0'], ['Sample point', '87.5%'], ['Termination', '120 Ω, both ends'], ['Load limit', '50%']],

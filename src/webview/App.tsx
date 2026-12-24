@@ -8,6 +8,7 @@ import { StartHere } from './components/StartHere';
 import type { ScreenId } from './lib/checks';
 import { navigate, useRoute, type Target } from './lib/router';
 import { ProjectProvider, useProject } from './model/store';
+import { Analog } from './screens/Analog';
 import { Baselines } from './screens/Baselines';
 import { Philosophy } from './screens/Philosophy';
 import { Requirements } from './screens/Requirements';
@@ -36,7 +37,7 @@ export interface ScreenProps {
 }
 
 const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
-  philosophy: Philosophy, signals: Signals, messages: Messages, devices: Devices, buses: Buses, discretes: Discretes,
+  philosophy: Philosophy, signals: Signals, messages: Messages, devices: Devices, buses: Buses, discretes: Discretes, analog: Analog,
   connectors: Connectors, topology: Topology, routing: Routing, timing: Timing, software: Software,
   code: Code, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
 };

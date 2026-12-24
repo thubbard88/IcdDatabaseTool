@@ -47,7 +47,7 @@ export function Discretes({ param }: ScreenProps) {
   return (
     <Page>
       <PageHead
-        title="Discretes and analog"
+        title="Discretes"
         lede="Single-wire signals that have no message or frame. Each one is defined by its electrical states, and what the receiver concludes from them."
       >
         <button ref={addButton} type="button" className="btn primary" aria-expanded={about?.kind === 'add'} onClick={(e) => show(e, { kind: 'add', bus: '' })}>Add discrete</button>
@@ -147,11 +147,6 @@ export function Discretes({ param }: ScreenProps) {
                 </div>
               </Panel>
             )}
-            <Panel title="Analog" actions={<button type="button" className="btn">Add analog signal</button>}>
-              <div className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>
-                No analog signals yet. Each one records its span, scale, accuracy, source and load impedance, filter and excitation.
-              </div>
-            </Panel>
           </>
         }
         aside={
