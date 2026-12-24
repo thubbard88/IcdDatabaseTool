@@ -4,6 +4,7 @@ import '../addLruSession';
 import '../addMessageSession';
 import '../addSignalSession';
 import '../dbc/session';
+import '../sheets/session';
 import '../replaceLruSession';
 import '../changeRateSession';
 import '../fixLatencySession';

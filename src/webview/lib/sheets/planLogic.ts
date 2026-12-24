@@ -1,0 +1,526 @@
+import { settled } from '../../../storage/names';
+import type { Bus, Device, DeviceType, EnumValue, Message, Port, PortType, Project, Requirement, Role, Signal, Subsystem } from '../../model/types';
+import { diagramFor } from '../busEdit';
+import { addDefinition, editDefinition, publish, subscribe, unsubscribe, type RoleCellId } from '../designEdits';
+import { same } from '../diff';
+import { explicitMembership, subsystemId } from '../editMessage';
+import { changeProblems, fixedFor, fixedIn, formOf, replaceSignal, SPEC } from '../editSignal';
+import { bracketed, isNumeric, plainName } from '../newSignal';
+import { busByName, messageById, signalById } from '../lookup';
+import { carriesChannels, carriesLevels, defaultsOf, isKnownProtocol, kindText, protocolNames, valueOf, withSetting } from '../protocols';
+import { parseBitRate, parsePercent, rateText } from '../protocols/read';
+import { rename, renameProblem, nameTextProblem, type Renamable } from '../rename';
+import { webAddress } from '../requirementLinks';
+import { list } from '../routing';
+import { samplingMethods } from '../sampling';
+import { CARD_H, CARD_W } from '../topology';
+import { columnOf } from './columns';
+import type { FileRow } from './mapping';
+import { idKey, type Planner, type Rec } from './planner';
+import { put } from './rows';
+
+/** What the rows about signals, messages, LRUs and buses do. Each function reads one sheet, or two that are about one record. */
+
+const OMIT = { value: 'omit', label: 'Leave it out' };
+const minus = (n: number) => String(n).replace(/^-/, '−');
+
+/** Rows about parts of other records, by what they call the record. Each is taken once. */
+class Parts {
+  private readonly by = new Map<string, Rec[]>();
+  constructor(rows: Rec[], keyOf: (r: Rec) => string | undefined) {
+    for (const r of rows) { const k = plainName(keyOf(r) ?? ''); this.by.set(k, [...(this.by.get(k) ?? []), r]); }
+  }
+  take(...names: (string | undefined)[]): Rec[] {
+    return names.flatMap((n) => { const k = plainName(n ?? ''); const xs = this.by.get(k) ?? []; this.by.delete(k); return xs; });
+  }
+  left(): [string, Rec[]][] { return [...this.by]; }
+}
+
+// ---------------------------------------------------------------------------
+
+/** A subsystem that the file names, made when there is none. Its name is all there is to one. */
+function subsystemsNamed(pl: Planner) {
+  for (const r of [...pl.all('messages'), ...pl.all('lrus')]) {
+    const name = pl.text(r, 'subsystemId');
+    if (name === undefined || 'is' in pl.find('subsystem', name)) continue;
+    pl.q = { ...pl.q, subsystems: [...pl.q.subsystems, { id: subsystemId(pl.q, name), name }] };
+    pl.rows.push({ key: `subsystem:${plainName(name)}`, kind: 'Subsystems', name, place: `${r.place}, Subsystem`, state: 'new', details: [{ text: 'Named here and not in the project.' }] });
+  }
+}
+
+export function subsystems(pl: Planner) {
+  const t = pl.table<Subsystem>(pl.q.subsystems, (s) => s.id, (s) => s.name);
+  const seen = new Set<string>();
+  for (const r of pl.recs('subsystems', (x) => idKey(x, pl))) {
+    const name = pl.text(r, 'name') ?? '';
+    const it = pl.identify(r, 'subsystem', t);
+    if (!it) continue;
+    const [given, now] = [pl.text(r, 'id') ?? '', { ...pl.q, subsystems: [...t.all.values()] }];
+    // It keeps the ID of the file where that has the usual form and nothing here has or had it.
+    const id = it.was?.id ?? (given && subsystemId(now, given) === given ? given : name ? subsystemId(now, name) : '');
+    const f = pl.fill(r, it.was, it.was ?? ({ id, name } as Subsystem));
+    if (!pl.close(r, it.was, f, name, id)) continue;
+    pl.call('subsystem', pl.text(r, 'id'), id);
+    pl.enter(t, id, f.next.name, f.next);
+    seen.add(id);
+  }
+  pl.q = { ...pl.q, subsystems: [...t.all.values()] };
+  pl.stays('subsystems', pl.base.subsystems.filter((s) => !seen.has(s.id)).map((s) => s.name));
+  subsystemsNamed(pl);
+}
+
+// ---------------------------------------------------------------------------
+
+/** The range in words, as the form for a signal writes it. */
+function rangeText(s: Signal): string | undefined {
+  if (isNumeric(s.type)) return s.min !== undefined && s.max !== undefined ? `${minus(s.min)} to ${minus(s.max)}` : undefined;
+  if (s.type === 'bool') return 'false, true';
+  return s.enumValues?.length ? s.enumValues.filter((v) => !v.reserved).map((v) => v.name).join(', ') : undefined;
+}
+const SCALE = ['unit', 'min', 'max', 'range', 'resolution', 'accuracy', 'maxRate'] as const;
+
+export function signals(pl: Planner) {
+  const t = pl.table<Signal>(pl.q.signals, (s) => s.id, (s) => (s.retiredBy ? undefined : s.name));
+  const values = new Parts(pl.recs('enums', (r) => { const v = pl.value<number>(r, 'value'); const s = pl.text(r, 'signalId') ?? pl.text(r, 'signal'); return s && v !== undefined ? `${plainName(s)}|${v}` : undefined; }), (r) => pl.text(r, 'signalId') ?? pl.text(r, 'signal'));
+  const replaced: { r: Rec; was: Signal; next: Signal }[] = [];
+  const seen = new Set<string>();
+
+  /** The values of an enumeration, those of the file put into those there are. Told as rows of their own once it is known what becomes of the signal. */
+  const enumerated = (s: Signal, was: Signal | undefined, rows: Rec[]) => {
+    const tell: ((state?: string) => void)[] = [];
+    let list = s.enumValues ?? [];
+    for (const r of rows) {
+      const value = pl.value<number>(r, 'value');
+      const name = `${s.name} ${value ?? ''}`.trim();
+      if (value === undefined) { tell.push(() => pl.out(r, name, 'The value is missing.')); continue; }
+      if (s.type !== 'enum') { tell.push(() => pl.out(r, name, `${s.name} is not an enumeration.`)); continue; }
+      const old = list.find((v) => v.value === value);
+      const f = pl.fill(r, old, old ?? ({ value, name: '', meaning: '' } as EnumValue));
+      if (f.next.meaning === undefined) f.next.meaning = '';
+      const twin = list.find((v) => v !== old && v.name.toLowerCase() === f.next.name.toLowerCase());
+      if (twin) { tell.push(() => pl.out(r, name, `${f.next.name} is the name of value ${twin.value} already.`)); continue; }
+      tell.push((why) => { if (why) pl.out(r, name, why); else pl.close(r, old, f, name); });
+      if (!f.missing.length) list = old ? list.map((v) => (v === old ? f.next : v)) : [...list, f.next];
+    }
+    const gone = was?.enumValues?.filter((v) => rows.length && !rows.some((r) => pl.value<number>(r, 'value') === v.value)) ?? [];
+    if (gone.length) pl.kept.push(`Values of ${s.name}: ${gone.map((v) => `${v.value} ${v.name}`).join(', ')}`);
+    return { next: list === s.enumValues || !list.length ? s : { ...s, enumValues: list }, tell };
+  };
+
+  const one = (r: Rec | undefined, id: string, was: Signal | undefined, rows: Rec[]) => {
+    const name = was?.name ?? bracketed(pl.text(r!, 'name') ?? '');
+    const f = r ? pl.fill(r, was, was ?? ({ id, name } as Signal), (c) => c.key !== 'name') : { next: was!, changed: false, missing: [] as string[] };
+    let next = f.next;
+    const { tell } = (() => { const e = enumerated(next, was, rows); next = e.next; return e; })();
+    const done = (why?: string) => tell.forEach((x) => x(why));
+    const said = (k: string) => { const got = r?.cells.get(k); return !!got && 'value' in got; };
+    if (r && f.missing.length) { pl.close(r, was, f, name, id); return done('Its signal is left out.'); }
+    if (r && (said('min') || said('max')) && next.min !== undefined && next.max !== undefined && !(next.max > next.min)) {
+      pl.unread(r, columnOf('signals', 'max'), String(next.max), `it is not above the minimum, ${next.min}`, 'Neither of them is taken.');
+      next = { ...next, min: was?.min, max: was?.max };
+      for (const k of ['min', 'max'] as const) if (next[k] === undefined) delete next[k];
+    }
+    // The range goes with the numbers and the values it is made from, unless it says something of its own.
+    if (r && !said('min') && !said('max') && said('range') && next.min === undefined && next.max === undefined && isNumeric(next.type)) {
+      const m = /^([-−]?\d+(?:\.\d+)?) (?:to|\.\.|…|–) ([-−]?\d+(?:\.\d+)?)$/.exec(next.range ?? '');
+      const [min, max] = m ? [m[1], m[2]].map((x) => Number(x.replace('−', '-'))) : [];
+      if (m && max > min) { next = { ...next, min, max }; r.details.push({ text: `Minimum ${min} and maximum ${max}, read from the range.` }); }
+    }
+    if (!said('range') && (!was || was.range === undefined || was.range === rangeText(was))) { const text = rangeText(next); if (text !== undefined && text !== next.range) next = { ...next, range: text }; }
+    if (next.type !== was?.type && next.enumValues && next.type !== 'enum') { const { enumValues: _values, ...rest } = next; next = rest; }
+
+    const spec = was ? SPEC.filter((k) => !same(was[k], next[k])) : [];
+    const about = r ?? rows[0];
+    const back = (keys: readonly string[]) => { for (const k of keys) next = put(next, k, (was as unknown as Record<string, unknown>)[k]); };
+    const differ = list(spec.filter((k) => k !== 'range' || spec.length === 1).map((k) => (k === 'enumValues' ? 'values' : columnOf('signals', k).heading)));
+    const where = was && spec.length ? fixedIn(pl.base, id) : undefined;
+    if (was && where && (spec.includes('range') || fixedFor({ ...pl.base, signals: [was] }, id, formOf(next)))) {
+      const wrong = was.retiredBy ? `it is retired in favour of ${was.retiredBy}` : Object.values(changeProblems({ ...pl.base, signals: [was] }, was, formOf(next)))[0];
+      const choice = pl.ask(about, 'fixed', `${was.name} (${id}) is fixed in ${where}, and the file differs in ${differ}${wrong ? `. It cannot be replaced by this: ${wrong}` : ''}`, [
+        ...(wrong ? [] : [{ value: 'replace', label: 'Replace it with a new signal' }]), { value: 'keep', label: 'Keep the definition of the project' }, OMIT]);
+      if (!choice || choice === 'omit') { if (r) pl.waiting(r, choice, name, id); return done(choice ? 'Its signal is left out, as decided.' : 'Waits for a decision about its signal.'); }
+      if (choice === 'replace') { replaced.push({ r: about, was, next }); back(SPEC); } else { back(SPEC); about.details.push({ text: `The definition stays, as decided. Not taken: ${differ}.` }); if (rows.length) { done('The definition of its signal stays, as decided.'); tell.length = 0; } }
+    } else if (was && spec.includes('unit') && was.unit) {
+      const choice = pl.ask(about, 'unit', `${was.name} is in ${was.unit} in the project and in ${next.unit ?? 'no unit'} in the file`, [
+        { value: 'file', label: 'Take the unit and the numbers of the file' }, { value: 'keep', label: 'Keep the unit and the numbers of the project' }, OMIT]);
+      if (!choice || choice === 'omit') { if (r) pl.waiting(r, choice, name, id); return done(choice ? 'Its signal is left out, as decided.' : 'Waits for a decision about its signal.'); }
+      if (choice === 'keep') { back(SCALE); about.details.push({ text: 'The unit and the numbers stay, as decided. Nothing was converted.' }); }
+    }
+    if (r) pl.close(r, was, { changed: !same(was, next) || replaced.some((x) => x.r === r), missing: [] }, name, id);
+    done();
+    pl.enter(t, id, next.retiredBy ? undefined : next.name, next);
+    seen.add(id);
+  };
+
+  for (const r of pl.recs('signals', (x) => idKey(x, pl))) {
+    const given = pl.text(r, 'name');
+    const parts = () => values.take(pl.text(r, 'id'), pl.text(r, 'retiredBy') ? undefined : given);
+    const it = pl.identify(r, 'signal', t);
+    const skip = (why: string) => parts().forEach((x) => pl.out(x, pl.nameIn(x), why));
+    if (!it) { skip('Its signal is left out or waits for a decision.'); continue; }
+    const { id, was } = it;
+    if (!was && !given) { pl.out(r, '', 'Name is missing, and a new signal needs it.', id); skip('Its signal is left out.'); continue; }
+    if (!was && /[[\]]/.test(bracketed(given!).slice(1, -1))) { pl.out(r, given!, 'A name can have brackets only round the whole of it.', id); skip('Its signal is left out.'); continue; }
+    if (was && given && plainName(given) !== plainName(was.name)) {
+      const choice = pl.ask(r, 'name', `${id} is ${was.name} in the project and ${bracketed(given)} in the file`, [{ value: 'keep', label: 'Keep the name of the project' }, OMIT]);
+      if (choice !== 'keep') { pl.waiting(r, choice, given, id); skip('Its signal is left out or waits for a decision.'); continue; }
+      r.details.push({ text: `The name stays ${was.name}, as decided. A signal is renamed on its page.` });
+      pl.call('signal', given, id);
+    }
+    one(r, id, was, [...parts(), ...(was ? values.take(id, was.retiredBy ? undefined : was.name) : [])]);
+  }
+  pl.q = { ...pl.q, signals: [...t.all.values()] };
+  // Values of signals that have no row of their own.
+  for (const [, rows] of values.left()) {
+    const hit = pl.pick(rows[0], 'signal', 'signalId', 'signal');
+    const was = hit && 'is' in hit ? t.all.get(hit.is) : undefined;
+    if (!was) { rows.forEach((x) => pl.out(x, pl.nameIn(x), hit && 'problem' in hit ? hit.problem : 'It does not say which signal it is about.')); continue; }
+    one(undefined, was.id, was, rows);
+  }
+  // A signal that says what replaced it can come before the one that did.
+  const lineage = [...t.all.values()].map((s) => {
+    const lost = (['retiredBy', 'replaces'] as const).filter((k) => s[k] && !t.all.has(s[k]!));
+    for (const k of lost) pl.notes.push({ what: 'Links to signals that are not there', place: 'Signals', text: `${s.name} (${s.id}): ${s[k]} is not in the project and not in the file, so the link is left out.` });
+    return lost.length ? lost.reduce((x, k) => put(x, k, undefined), s) : s;
+  });
+  pl.q = { ...pl.q, signals: lineage };
+  for (const { r, was, next } of replaced) {
+    const id = pl.fresh('signal');
+    const q = replaceSignal(pl.q, was.id, formOf(next), id);
+    if (q === pl.q) { pl.notes.push({ what: 'Signals that could not be replaced', place: r.place, text: `${was.name} (${was.id}) stays as it is.` }); continue; }
+    pl.q = { ...q, signals: q.signals.map((s) => (s.id === id ? { ...next, id, replaces: was.id } : s)) };
+    r.details.push({ text: `${id} replaces ${was.id} and takes over every reference to it.` });
+    // What the file says of the old one is meant for the new one from here on.
+    pl.call('signal', was.id, id);
+    pl.call('signal', was.name, id);
+  }
+  pl.stays('signals', pl.base.signals.filter((s) => !seen.has(s.id)).map((s) => s.name));
+}
+
+// ---------------------------------------------------------------------------
+
+const letters = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** The bus type a text means: by its own name, however it is written. */
+export function protocolNamed(text: string): string | undefined {
+  return protocolNames().find((x) => letters(x) === (letters(text) === 'a429' ? 'arinc429' : letters(text)));
+}
+/** The row with the bus type as the project writes it, or why there is none. */
+function withProtocol(pl: Planner, r: Rec): string | undefined {
+  const text = pl.text(r, 'protocol');
+  if (text === undefined || isKnownProtocol(text)) return undefined;
+  const is = protocolNamed(text);
+  if (!is) return `The project knows no bus type ${text}. It knows ${list(protocolNames())}.`;
+  r.cells = new Map(r.cells).set('protocol', { value: is, text });
+  return undefined;
+}
+
+export function types(pl: Planner) {
+  const t = pl.table<DeviceType>(pl.q.deviceTypes ?? [], (x) => x.id, (x) => x.name);
+  const seen = new Set<string>();
+  for (const r of pl.recs('types', (x) => idKey(x, pl))) {
+    const it = pl.identify(r, 'type', t);
+    if (!it) continue;
+    const f = pl.fill(r, it.was, it.was ?? ({ id: it.id, name: '', ports: [] } as DeviceType));
+    if (!pl.close(r, it.was, f, f.next.name, it.id)) continue;
+    pl.enter(t, it.id, f.next.name, f.next);
+    seen.add(it.id);
+  }
+  if (t.all.size) pl.q = { ...pl.q, deviceTypes: [...t.all.values()] };
+  pl.stays('types', (pl.base.deviceTypes ?? []).filter((x) => !seen.has(x.id)).map((x) => x.name));
+  if (!pl.has('typePorts')) return;
+  for (const r of pl.recs('typePorts', (x) => { const [a, b] = [pl.text(x, 'type'), pl.text(x, 'id')]; return a && b ? `${plainName(a)}|${b.toLowerCase()}` : undefined; })) {
+    const [type, port] = [pl.find('type', pl.text(r, 'type') ?? ''), pl.text(r, 'id')];
+    const name = pl.nameIn(r);
+    if ('problem' in type) { pl.out(r, name, type.problem); continue; }
+    if (!port) { pl.out(r, name, 'Port is missing.'); continue; }
+    const wrong = withProtocol(pl, r);
+    if (wrong) { pl.out(r, name, wrong); continue; }
+    const owner = t.all.get(type.is)!;
+    const was = owner.ports.find((x) => x.id.toLowerCase() === port.toLowerCase());
+    const f = pl.fill(r, was, was ?? ({ id: port, protocol: '' } as PortType));
+    if (pl.close(r, was, f, name)) t.all.set(type.is, { ...owner, ports: was ? owner.ports.map((x) => (x === was ? f.next : x)) : [...owner.ports, f.next] });
+  }
+  if (t.all.size) pl.q = { ...pl.q, deviceTypes: [...t.all.values()] };
+}
+
+// ---------------------------------------------------------------------------
+
+/** Renames an LRU or a bus when the file gives an ID another name and a person agrees. False when the row is told of already. */
+function renamed(pl: Planner, r: Rec, kind: Renamable, id: string, was: string): boolean {
+  const to = pl.text(r, 'name');
+  if (!to || to === was) return true;
+  const wrong = renameProblem(pl.q, kind, was, to);
+  const choice = pl.ask(r, 'name', `${id} is ${was} in the project and ${to} in the file${wrong ? `. It cannot be renamed: ${wrong}` : ''}`, [
+    ...(wrong ? [] : [{ value: 'rename', label: 'Rename it to that of the file' }]), { value: 'keep', label: 'Keep the name of the project' }, OMIT]);
+  if (!choice || choice === 'omit') { pl.waiting(r, choice, to, id); return false; }
+  const ref = kind === 'devices' ? 'lru' : 'bus';
+  if (choice === 'rename') { pl.q = rename(pl.q, kind, was, to); r.details.push({ text: `Name: ${was} → ${to}` }); pl.call(ref, was, to); } else { r.details.push({ text: `The name stays ${was}, as decided.` }); pl.call(ref, to, was); }
+  return true;
+}
+
+const NOT_SET = 'Not set';
+
+export function buses(pl: Planner) {
+  const texts = new Parts(pl.recs('settings', (r) => { const [b, s] = [pl.text(r, 'bus'), pl.text(r, 'setting')]; return b && s ? `${plainName(b)}|${s.toLowerCase()}` : undefined; }), (r) => pl.text(r, 'bus'));
+  const seen = new Set<string>();
+  const kindOf = new Map<string, Bus>();
+  const recs = pl.recs('buses', (x) => idKey(x, pl));
+
+  /** The settings of the file put into a bus, with the speed and the limit that go with them. */
+  const settings = (bus: Bus, was: Bus | undefined, rows: Rec[], r: Rec | undefined): Bus => {
+    let b = bus;
+    const rate = valueOf(defaultsOf(b.protocol))?.rateLabel;
+    const given = new Map<string, string>();
+    if (!was) for (const s of valueOf(defaultsOf(b.protocol))?.settings ?? []) if (rows.length === 0) b = { ...b, settings: [...b.settings, [s.label, NOT_SET]] };
+    for (const x of rows) {
+      const label = pl.text(x, 'setting');
+      const name = `${b.name} ${label ?? ''}`.trim();
+      if (!label) { pl.out(x, name, 'Setting is missing.'); continue; }
+      const old = b.settings.find(([l]) => l.toLowerCase() === label.toLowerCase());
+      const f = pl.fill(x, old && { value: old[1] }, { value: old?.[1] ?? '' });
+      pl.close(x, was && old, f, name);
+      if (old && !f.changed && was) continue;
+      const text = f.next.value ?? '';
+      if (!old) b = { ...b, settings: [...b.settings, [label, text]] };
+      b = withSetting(b, old?.[0] ?? label, text);
+      given.set(old?.[0] ?? label, text);
+    }
+    if (!r) return b;
+    // The number and the text of a speed are one thing. Where the file changes only one of them, that one holds.
+    for (const [key, label, read, write] of [['bitRate', rate, parseBitRate, rateText], ['loadLimitPct', 'Load limit', parsePercent, (n: number) => `${n}%`]] as const) {
+      const got = r.cells.get(key);
+      const n = got && 'value' in got ? (got.value as number) : undefined;
+      if (n === undefined) { if (got && 'bad' in got) pl.unread(r, columnOf('buses', key), got.text, got.bad, was?.[key] === undefined ? 'It is not set.' : 'It stays as it is.'); continue; }
+      const text = label === undefined ? undefined : given.get(label);
+      const says = text === undefined ? undefined : read(text);
+      if (says !== undefined && says !== n) {
+        if (n === was?.[key]) continue;
+        pl.notes.push({ what: 'Numbers that disagree', place: `${r.place}, ${columnOf('buses', key).heading}`, text: `${b.name} has ${n} here and ${text} on the sheet Bus settings. The setting is taken.` });
+        continue;
+      }
+      if (b[key] === n) continue;
+      if (was) r.details.push({ text: `${columnOf('buses', key).heading}: ${was[key] ?? 'nothing'} → ${n}` });
+      if (label !== undefined) { if (!b.settings.some(([l]) => l === label)) b = { ...b, settings: [...b.settings, [label, '']] }; b = withSetting(b, label, write(n)); }
+      b = { ...b, [key]: n };
+    }
+    return b;
+  };
+
+  for (const r of recs) {
+    const t = pl.table<Bus>(pl.q.buses, (b) => b.id, (b) => b.name);
+    const name = pl.text(r, 'name');
+    const skip = (why: string) => texts.take(name, pl.text(r, 'id')).forEach((x) => pl.out(x, pl.nameIn(x), why));
+    const it = pl.identify(r, 'bus', t);
+    if (!it) { skip('Its bus is left out or waits for a decision.'); continue; }
+    const wrong = it.was ? undefined : withProtocol(pl, r) ?? nameTextProblem(name ?? '', 'buses');
+    if (wrong) { pl.out(r, name ?? '', wrong, it.id); skip('Its bus is left out.'); continue; }
+    if (it.was) { withProtocol(pl, r); if (!renamed(pl, r, 'buses', it.id, it.was.name)) { skip('Its bus is left out or waits for a decision.'); continue; } }
+    const was = it.was && pl.q.buses.find((b) => b.id === it.id);
+    const protocol = pl.text(r, 'protocol') ?? '';
+    const look = valueOf(defaultsOf(protocol));
+    const wires = carriesChannels({ protocol }) || carriesLevels({ protocol });
+    const start: Bus = was ?? { name: name!, id: it.id, protocol, kind: '', settings: [], color: look?.color ?? (carriesLevels({ protocol }) ? '#d7a6f5' : '#c9b79c'), fill: look?.fill ?? '#1f2126', diagram: wires ? { kind: 'link', route: 'straight' } : diagramFor(pl.q) };
+    const f = pl.fill(r, was, start, (c) => !['name', 'bitRate', 'loadLimitPct', 'kind'].includes(c.key));
+    if (f.missing.length) { pl.close(r, was, f, name ?? '', it.id); skip('Its bus is left out.'); continue; }
+    let next = settings(f.next, was, texts.take(name, was?.name, it.id), r);
+    const made = kindText(next);
+    const kind = pl.text(r, 'kind');
+    // One line that somebody wrote is kept. One that was made from the settings goes with them.
+    next = { ...next, kind: kind !== undefined && !(kind === was?.kind && was.kind === kindText(was)) ? kind : was && was.kind !== kindText(was) ? was.kind : made };
+    if (was && kind !== undefined && next.kind !== was.kind) r.details.push({ text: `In short: ${was.kind} → ${next.kind}` });
+    pl.q = { ...pl.q, buses: was ? pl.q.buses.map((b) => (b === was ? next : b)) : [...pl.q.buses, next] };
+    pl.close(r, was, { changed: !same(was, next) || (!!it.was && it.was.name !== next.name), missing: [] }, next.name, it.id);
+    seen.add(it.id);
+    kindOf.set(it.id, next);
+  }
+  for (const [, rows] of texts.left()) {
+    const hit = pl.find('bus', pl.text(rows[0], 'bus') ?? '');
+    if ('problem' in hit) { rows.forEach((x) => pl.out(x, pl.nameIn(x), hit.problem)); continue; }
+    const was = busByName(pl.q, hit.is)!;
+    const next = settings(was, was, rows, undefined);
+    pl.q = { ...pl.q, buses: pl.q.buses.map((b) => (b === was ? next : b)) };
+  }
+  pl.q = settled(pl.q);
+  pl.stays('buses', pl.base.buses.filter((b) => !seen.has(b.id)).map((b) => b.name));
+}
+
+// ---------------------------------------------------------------------------
+
+/** Free places on the connectivity diagram, in rows under everything there is. */
+function places(p: Project): () => Device['diagram'] {
+  const under = Math.max(144, ...p.devices.map((d) => d.diagram.y + CARD_H), ...p.buses.flatMap((b) => (b.diagram.kind === 'link' ? [] : [b.diagram.y + 40]))) + 72;
+  let n = -1;
+  return () => { n++; return { x: 160 + (n % 6) * (CARD_W + 80), y: under + Math.floor(n / 6) * (CARD_H + 72) }; };
+}
+
+export function lrus(pl: Planner) {
+  const recs = pl.recs('lrus', (x) => idKey(x, pl));
+  const seen = new Set<string>();
+  const tableOf = () => pl.table<Device>(pl.q.devices, (d) => d.uid ?? d.id, (d) => d.id);
+  let t = tableOf();
+  const place = places(pl.q);
+  const methods = new Set(samplingMethods(pl.q).map((m) => m.id));
+  for (const r of recs) {
+    const name = pl.text(r, 'name');
+    const it = pl.identify(r, 'lru', t);
+    if (!it) continue;
+    const wrong = it.was ? undefined : nameTextProblem(name ?? '', 'devices');
+    if (wrong) { pl.out(r, name ?? '', wrong, it.id); continue; }
+    if (it.was && name !== it.was.id) {
+      pl.q = { ...pl.q, devices: [...t.all.values()] };
+      if (!renamed(pl, r, 'devices', it.id, it.was.id)) continue;
+      t = tableOf();
+    }
+    const was = it.was && t.all.get(it.id);
+    const method = pl.text(r, 'sampling.method');
+    if (method !== undefined && !methods.has(method)) r.cells = new Map(r.cells).set('sampling.method', { bad: `the project knows no such method. It knows ${list([...methods])}`, text: method });
+    const f = pl.fill(r, was, was ?? ({ id: name!, uid: it.id, title: '', ports: [], diagram: { x: 0, y: 0 } } as Device), (c) => c.key !== 'name');
+    // Nobody has said how it samples, so a rate alone has nothing to belong to.
+    if (f.next.sampling && !f.next.sampling.method) { pl.unread(r, columnOf('lrus', 'sampling.rateHz'), String(f.next.sampling.rateHz), 'it needs a sampling method beside it', 'It is not set.'); f.next = put(f.next, 'sampling', undefined); }
+    if (f.next.title === undefined) f.next.title = '';
+    if (!was) f.next.diagram = place();
+    if (!pl.close(r, was, { ...f, changed: f.changed || (!!it.was && it.was.id !== f.next.id) }, f.next.id, it.id)) continue;
+    pl.enter(t, it.id, f.next.id, f.next);
+    seen.add(it.id);
+  }
+  // An LRU that is new under a name in other case would not be told apart by those who read it.
+  pl.q = settled({ ...pl.q, devices: [...t.all.values()] });
+  pl.stays('lrus', pl.base.devices.filter((d) => !seen.has(d.uid ?? d.id)).map((d) => d.id));
+}
+
+export function ports(pl: Planner) {
+  if (!pl.has('ports')) return;
+  const all = new Map(pl.q.devices.map((d) => [d.id, d]));
+  for (const r of pl.recs('ports', (x) => { const [a, b] = [pl.text(x, 'lru'), pl.text(x, 'name')]; return a && b ? `${plainName(a)}|${b.toLowerCase()}` : undefined; })) {
+    const shown = pl.nameIn(r);
+    const [hit, name] = [pl.find('lru', pl.text(r, 'lru') ?? ''), pl.text(r, 'name')];
+    if ('problem' in hit) { pl.out(r, shown, hit.problem); continue; }
+    if (!name) { pl.out(r, shown, 'Port is missing.'); continue; }
+    const d = all.get(hit.is)!;
+    const was = d.ports.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    const f = pl.fill(r, was, was ?? ({ name, bus: '' } as Port), (c) => c.key !== 'name');
+    if (f.next.bus === undefined) f.next.bus = '';
+    if (!pl.close(r, was, f, `${d.id} ${was?.name ?? name}`)) continue;
+    all.set(d.id, { ...d, ports: was ? d.ports.map((x) => (x === was ? f.next : x)) : [...d.ports, f.next] });
+  }
+  pl.q = { ...pl.q, devices: [...all.values()] };
+}
+
+// ---------------------------------------------------------------------------
+
+export function messages(pl: Planner) {
+  const t = pl.table<Message>(pl.q.messages as Message[], (m) => m.id, (m) => m.name);
+  const had = new Set(t.all.keys());
+  const seen = new Set<string>();
+  for (const r of pl.recs('messages', (x) => idKey(x, pl))) {
+    const it = pl.identify(r, 'message', t);
+    if (!it) continue;
+    const { id, was } = it;
+    const name = pl.text(r, 'name');
+    if (was && name && plainName(name) !== plainName(was.name)) {
+      const choice = pl.ask(r, 'name', `${id} is ${was.name} in the project and ${name} in the file`, [{ value: 'rename', label: 'Rename it to that of the file' }, { value: 'keep', label: 'Keep the name of the project' }, OMIT]);
+      if (!choice || choice === 'omit') { pl.waiting(r, choice, name, id); continue; }
+      const taken = t.named.get(plainName(name));
+      if (choice === 'rename' && taken?.some((x) => x !== id)) { pl.out(r, name, `${name} is the name of ${list(taken)} already.`, id); continue; }
+      if (choice === 'keep') { r.cells = new Map(r.cells); r.cells.delete('name'); r.details.push({ text: `The name stays ${was.name}, as decided.` }); pl.call('message', name, id); } else pl.call('message', was.name, id);
+    } else if (was) { r.cells = new Map(r.cells); r.cells.delete('name'); }
+    const f = pl.fill(r, was, was ?? ({ id, name: '', subsystemId: '', signalIds: [], requirements: [] } as Message));
+    if (!pl.close(r, was, f, f.next.name, id)) continue;
+    pl.enter(t, id, f.next.name, f.next);
+    seen.add(id);
+  }
+  pl.q = editDefinition(pl.q, (m) => t.all.get(m.id) !== m, (m) => t.all.get(m.id)!);
+  for (const [id, m] of t.all) if (!had.has(id)) pl.q = addDefinition(pl.q, m);
+  pl.stays('messages', pl.base.messages.filter((m) => !seen.has(m.id)).map((m) => m.name));
+}
+
+export function members(pl: Planner) {
+  if (!pl.has('members')) return;
+  const add = new Map<string, string[]>();
+  const has = new Map(pl.q.messages.map((m) => [m.id, new Set(m.signalIds)]));
+  const old = new Set(pl.base.messages.map((m) => m.id));
+  for (const r of pl.recs('members', (x) => { const [m, s] = [pl.text(x, 'messageId') ?? pl.text(x, 'message'), pl.text(x, 'signalId') ?? pl.text(x, 'signal')]; return m && s ? `${plainName(m)}|${plainName(s)}` : undefined; })) {
+    const shown = pl.nameIn(r);
+    const [m, s] = [pl.pick(r, 'message', 'messageId', 'message'), pl.pick(r, 'signal', 'signalId', 'signal')];
+    if (!m || !s) { pl.out(r, shown, `It does not say which ${m ? 'signal' : 'message'} it is about.`); continue; }
+    const bad = [m, s].find((x) => 'problem' in x) as { problem: string } | undefined;
+    if (bad) { pl.out(r, shown, bad.problem); continue; }
+    const [mid, sid] = [(m as { is: string }).is, (s as { is: string }).is];
+    if (has.get(mid)!.has(sid)) { pl.tell(r, 'same', shown); continue; }
+    has.get(mid)!.add(sid);
+    add.set(mid, [...(add.get(mid) ?? []), sid]);
+    pl.tell(r, 'new', shown);
+  }
+  for (const id of add.keys()) if (old.has(id)) pl.q = explicitMembership(pl.q, id);
+  pl.q = editDefinition(pl.q, (m) => add.has(m.id), (m) => ({ ...m, signalIds: [...m.signalIds, ...add.get(m.id)!] }));
+}
+
+export function requirements(pl: Planner) {
+  if (!pl.has('requirements')) return;
+  const next = new Map<string, Requirement[]>();
+  const find = (text: string) => { const m = pl.find('message', text); const s = pl.find('signal', text); return 'is' in m && 'is' in s ? { problem: `${text} is a message and a signal. Give the ID.` } : 'is' in m ? m : 'is' in s ? s : { problem: `There is no message or signal ${text} in the project, or its row in the file is left out.` }; };
+  for (const r of pl.recs('requirements', (x) => { const [a, b] = [pl.text(x, 'of'), pl.text(x, 'id')]; return a && b ? `${plainName(a)}|${b.toLowerCase()}` : undefined; })) {
+    const shown = pl.nameIn(r);
+    const [hit, id, url] = [find(pl.text(r, 'of') ?? ''), pl.text(r, 'id'), pl.text(r, 'url')];
+    if ('problem' in hit) { pl.out(r, shown, hit.problem); continue; }
+    if (!id || id.includes(';')) { pl.out(r, shown, id ? 'A requirement ID cannot have a semicolon in it.' : 'Requirement ID is missing.'); continue; }
+    if (url !== undefined && !webAddress(url)) r.cells = new Map(r.cells).set('url', { bad: 'it is not a web address that starts with https:// or http://', text: url });
+    const now = next.get(hit.is) ?? messageById(pl.q, hit.is)?.requirements ?? signalById(pl.q, hit.is)?.requirements ?? [];
+    const was = now.find((x) => x.id.toLowerCase() === id.toLowerCase());
+    const f = pl.fill(r, was, was ?? ({ id, title: '' } as Requirement), (c) => c.key !== 'id');
+    if (f.next.title === undefined) f.next.title = '';
+    if (pl.close(r, was, f, shown)) next.set(hit.is, was ? now.map((x) => (x === was ? f.next : x)) : [...now, f.next]);
+  }
+  pl.q = { ...editDefinition(pl.q, (m) => next.has(m.id), (m) => ({ ...m, requirements: next.get(m.id)! })), signals: pl.q.signals.map((s) => (next.has(s.id) ? { ...s, requirements: next.get(s.id)! } : s)) };
+}
+
+export function routing(pl: Planner) {
+  if (!pl.has('routing')) return;
+  const rows = new Map<string, Record<string, Role>>();
+  const cells: Record<'P' | 'S' | '', RoleCellId[]> = { P: [], S: [], '': [] };
+  const roleKey = (x: FileRow) => { const [m, d] = [pl.text(x, 'messageId') ?? pl.text(x, 'message'), pl.value<string[]>(x, 'lru')]; return m && d ? `${plainName(m)}|${d.map(plainName).join('|')}` : undefined; };
+  for (const r of pl.recs('routing', roleKey)) {
+    const shown = pl.nameIn(r);
+    const m = pl.pick(r, 'message', 'messageId', 'message');
+    const role = pl.value<'P' | 'S'>(r, 'role');
+    const devices = (pl.value<string[]>(r, 'lru') ?? []).map((x) => pl.find('lru', x));
+    const bad = [m, ...devices].find((x) => x && 'problem' in x) as { problem: string } | undefined;
+    if (bad) { pl.out(r, shown, bad.problem); continue; }
+    const got = r.cells.get('role');
+    if (got && 'bad' in got) pl.unread(r, columnOf('routing', 'role'), got.text, got.bad, 'The row is left out.');
+    if (!m || !role || !devices.length) { pl.out(r, shown, `${!m ? 'Message' : !role ? 'Role' : 'LRU'} is missing or cannot be read.`); continue; }
+    const id = (m as { is: string }).is;
+    if (!rows.has(id)) rows.set(id, { ...pl.q.roles[id] });
+    const row = rows.get(id)!;
+    const mine = devices.map((d) => (d as { is: string }).is);
+    const others = Object.keys(row).filter((d) => row[d] === 'P' && !mine.includes(d));
+    if (role === 'P' && others.length && mine.some((d) => row[d] !== 'P')) {
+      const choice = pl.ask(r, 'publisher', `${messageById(pl.q, id)!.name} is published by ${list(others)}, and the file says ${list(mine)}`, [
+        { value: 'take', label: 'Take the publisher of the file in its place' }, { value: 'keep', label: 'Keep the publisher there is' }]);
+      if (choice !== 'take') { pl.waiting(r, choice, shown); continue; }
+      for (const d of others) { row[d] = ''; cells[''].push({ messageId: id, device: d }); r.details.push({ text: `${d} does not publish it any more.` }); }
+    }
+    const changed = mine.filter((d) => row[d] !== role);
+    const had = mine.filter((d) => row[d]);
+    for (const d of changed) { if (row[d]) r.details.push({ text: `${d}: ${row[d] === 'P' ? 'publishes' : 'receives'} → ${role === 'P' ? 'publishes' : 'receives'}` }); row[d] = role; cells[role].push({ messageId: id, device: d }); }
+    pl.tell(r, !changed.length ? 'same' : had.length ? 'changed' : 'new', `${messageById(pl.q, id)!.name} ${role === 'P' ? 'from' : 'to'} ${list(mine)}`);
+  }
+  pl.q = subscribe(publish(unsubscribe(pl.q, cells['']), cells.P), cells.S);
+}
+
+export function software(pl: Planner) {
+  if (!pl.has('software')) return;
+  const all = new Map(pl.q.mappings.map((m) => [`${m.device}|${m.signalId}`, m]));
+  for (const r of pl.recs('software', (x) => { const [d, s] = [pl.text(x, 'lru'), pl.text(x, 'signalId') ?? pl.text(x, 'signal')]; return d && s ? `${plainName(d)}|${plainName(s)}` : undefined; })) {
+    const shown = pl.nameIn(r);
+    const [d, s] = [pl.find('lru', pl.text(r, 'lru') ?? ''), pl.pick(r, 'signal', 'signalId', 'signal') ?? { problem: 'It does not say which signal it is about.' }];
+    if ('problem' in d) { pl.out(r, shown, d.problem); continue; }
+    if ('problem' in s) { pl.out(r, shown, s.problem); continue; }
+    const key = `${d.is}|${s.is}`;
+    const was = all.get(key);
+    const f = pl.fill(r, was, was ?? { device: d.is, signalId: s.is, variable: '', type: '', requirement: '' });
+    for (const k of ['variable', 'type', 'requirement'] as const) f.next[k] ??= '';
+    if (pl.close(r, was, f, shown)) all.set(key, f.next);
+  }
+  pl.q = { ...pl.q, mappings: [...all.values()] };
+}
