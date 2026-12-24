@@ -76,7 +76,11 @@ export function readCell(c: Column, cell: GridCell | undefined, unit?: string): 
       if (c.kind !== 'text' && own in {}) return bad('it cannot be used as a name');
       return got(own);
     }
-    case 'refs': { const xs = pieces(plain); return xs.some((x) => x in {}) ? bad('it cannot be used as a name') : got([...new Set(xs)]); }
+    case 'refs': {
+      const xs = pieces(plain);
+      if (c.choices) { const hits = xs.map((x) => c.choices!.find((y) => y.some((z) => wordy(z) === wordy(x)))?.[0]); return hits.includes(undefined) ? bad(`it is none of ${c.choices.map(([, s]) => s).join(', ')}`) : got([...new Set(hits as string[])]); }
+      return xs.some((x) => x in {}) ? bad('it cannot be used as a name') : got([...new Set(xs)]);
+    }
     case 'yesno': {
       if (cell!.kind === 'yesno') return got(cell!.value);
       const w = wordy(plain);
@@ -124,7 +128,7 @@ export function writeCell(c: Column, value: unknown): string | number | undefine
     case 'number': case 'whole': return value as number;
     case 'yesno': return value ? 'Yes' : 'No';
     case 'choice': return c.choices!.find(([v]) => v === value)?.[1] ?? String(value);
-    case 'refs': case 'numbers': return (value as (string | number)[]).join('; ');
+    case 'refs': case 'numbers': return ((value as (string | number)[]).map((x) => c.choices?.find(([v]) => v === x)?.[1] ?? x)).join('; ');
     case 'ranges': return (value as { from: number; to: number }[]).map((r) => (r.from === r.to ? String(r.from) : `${r.from}..${r.to}`)).join('; ');
     default: { const s = String(value); return /^'*\(none\)$/.test(s.trim()) ? `'${s}` : s; }
   }

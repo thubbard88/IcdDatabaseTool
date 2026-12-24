@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { PreviewConflict, PreviewNote, PreviewRow, RowState } from '../../lib/guided/importPreview';
 import type { Problem } from '../../lib/guided/steps';
 import { pagesOf } from '../../lib/pages';
-import { plural } from '../../lib/routing';
+import { list, plural } from '../../lib/routing';
 import { Paged } from '../Paged';
 import { ChipGroup, Panel } from '../ui';
 import { controlId, problemOf } from './fields';
@@ -22,14 +22,20 @@ export function PreviewCounts({ rows }: { rows: PreviewRow[] }) {
     for (const r of rows) { const n = by.get(r.kind) ?? {}; n[r.state] = (n[r.state] ?? 0) + 1; by.set(r.kind, n); }
     return [...by];
   }, [rows]);
+  const total = (s: RowState) => rows.filter((r) => r.state === s).length;
+  const quiet = kinds.filter(([, n]) => ORDER.every((s) => s === 'same' || !n[s]));
+  const busy = kinds.filter((k) => !quiet.includes(k));
+  const shown = ORDER.filter((s) => total(s) > 0);
   return (
     <Panel title="What the import does">
-      <div className="scroll-x">
+      <p>{list([total('conflict') && `${total('conflict')} in conflict`, total('new') && `${total('new')} new`, total('changed') && `${total('changed')} changed`, total('out') && `${total('out')} left out`, total('same') && `${total('same')} without a change`].filter((x): x is string => !!x)) || 'No rows'}.</p>
+      {busy.length > 0 && <div className="scroll-x as-gap">
         <table className="t" aria-label="What the import does">
-          <thead><tr><th scope="col">In the file</th>{ORDER.map((s) => <th key={s} scope="col">{WORD[s]}</th>)}</tr></thead>
-          <tbody>{kinds.map(([kind, n]) => <tr key={kind}><th scope="row">{kind}</th>{ORDER.map((s) => <td key={s} className={n[s] ? TONE[s] : 'muted'}>{n[s] ?? 0}</td>)}</tr>)}</tbody>
+          <thead><tr><th scope="col">In the file</th>{shown.map((s) => <th key={s} scope="col">{WORD[s]}</th>)}</tr></thead>
+          <tbody>{busy.map(([kind, n]) => <tr key={kind}><th scope="row">{kind}</th>{shown.map((s) => <td key={s} className={n[s] ? TONE[s] : 'muted'}>{n[s] ?? 0}</td>)}</tr>)}</tbody>
         </table>
-      </div>
+      </div>}
+      {quiet.length > 0 && <p className="muted as-gap">No change in {list(quiet.map(([kind]) => kind))}.</p>}
     </Panel>
   );
 }
@@ -81,7 +87,8 @@ export function PreviewRows({ title, rows, without, onTake }: { title: string; r
   const [kind, setKind] = useState('');
   const [page, setPage] = useState(0);
   const kinds = useMemo(() => [...new Set(rows.map((r) => r.kind))], [rows]);
-  const mine = useMemo(() => (kinds.includes(kind) ? rows.filter((r) => r.kind === kind) : rows), [rows, kinds, kind]);
+  // What stays as it is comes last, so that it does not hide the rest.
+  const mine = useMemo(() => { const xs = kinds.includes(kind) ? rows.filter((r) => r.kind === kind) : rows; return [...xs.filter((r) => r.state !== 'same'), ...xs.filter((r) => r.state === 'same')]; }, [rows, kinds, kind]);
   const shown = useMemo(() => mine.filter((r) => show === 'all' || r.state === show), [mine, show]);
   const pages = useMemo(() => pagesOf([shown.length]), [shown.length]);
   const out = useMemo(() => new Set(without), [without]);
@@ -98,14 +105,14 @@ export function PreviewRows({ title, rows, without, onTake }: { title: string; r
       </div>
       <Paged what="rows" pages={pages} page={at} onPage={setPage}>
         <div className="scroll-x as-gap">
-          <table className="t" aria-label={title} style={{ minWidth: 760 }}>
-            <thead><tr><th scope="col">Take</th><th scope="col">Name</th><th scope="col">ID</th><th scope="col">Place</th><th scope="col">State</th><th scope="col">What happens</th></tr></thead>
-            <tbody>
+          <table className="t as-rows" role="table" aria-label={title}>
+            <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Take</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">ID</th><th scope="col" role="columnheader">Place</th><th scope="col" role="columnheader">State</th><th scope="col" role="columnheader">What happens</th></tr></thead>
+            <tbody role="rowgroup">
               {pages[at].flatMap((s) => shown.slice(s.from, s.to)).map((r) => (
-                <tr key={r.key}>
-                  <td><input type="checkbox" aria-label={`Take ${r.name}, ${r.place}`} checked={!out.has(r.key)} onChange={(e) => onTake(r.key, e.target.checked)} /></td>
-                  <th scope="row" style={{ overflowWrap: 'anywhere' }}>{r.name}</th><td className="mono" style={{ whiteSpace: 'nowrap' }}>{r.id}</td><td>{r.place}</td><td className={TONE[r.state]}>{WORD[r.state]}</td>
-                  <td><Details row={r} /></td>
+                <tr key={r.key} role="row">
+                  <td role="cell"><input type="checkbox" aria-label={`Take ${r.name}, ${r.place}`} checked={!out.has(r.key)} onChange={(e) => onTake(r.key, e.target.checked)} /></td>
+                  <th scope="row" role="rowheader" style={{ overflowWrap: 'anywhere' }}>{r.name}</th><td role="cell" className="mono">{r.id}</td><td role="cell">{r.place}</td><td role="cell" className={TONE[r.state]} style={{ whiteSpace: 'nowrap' }}>{WORD[r.state]}</td>
+                  <td role="cell"><Details row={r} /></td>
                 </tr>
               ))}
             </tbody>

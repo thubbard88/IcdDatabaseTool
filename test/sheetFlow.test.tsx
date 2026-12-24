@@ -8,6 +8,7 @@ import { sheetsOf, xlsxFile } from '../src/webview/lib/sheets/workbook';
 import { emptyProject } from '../src/webview/model/empty';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
+import { redundantExample } from '../src/webview/model/sampleRedundant';
 import type { Project } from '../src/webview/model/types';
 import { utf8 } from './sheetFixture';
 
@@ -125,6 +126,32 @@ describe('import', () => {
     press('Continue to review');
     expect(alerts()).toContain('Nothing would change.');
     expect(now.project).toBe(p);
+  });
+});
+
+describe('a file of ICD Workbench with redundant LRUs', () => {
+  const take = async (p: Project) => { const f = await xlsxFile('whole', sheetsOf(redundantExample())); open(p); press('Import spreadsheet'); await choose(['whole.xlsx', f.bytes as Uint8Array]); };
+  it('has nothing to do in the second step, and says how many revisions come in as released', async () => {
+    await take(emptyProject());
+    // The box for an empty project offers the import, and is not in its way.
+    expect(screen.queryByText('Nothing to release yet')).toBeNull();
+    expect(screen.getByText('Message definitions: 1 row')).toBeTruthy();
+    press('Continue');
+    expect(screen.getByText(/There is nothing to do in this step/)).toBeTruthy();
+    press('Continue');
+    for (const next of ['Continue to review', undefined]) {
+      const panel = screen.getByRole('heading', { name: 'Revisions that come in as released' }).closest('section')!;
+      expect(panel.textContent).toContain('3 new revisions come in as released.');
+      expect(panel.textContent).toContain('AirData_Status 1.2, released by Example');
+      if (next) press(next);
+    }
+    expect(title()).toBe('Review and apply');
+  });
+  it('says nothing of that where the project has them', async () => {
+    await take(redundantExample());
+    press('Continue'); press('Continue');
+    expect(screen.queryByText('Revisions that come in as released')).toBeNull();
+    expect(screen.getByText('123 without a change.')).toBeTruthy();
   });
 });
 

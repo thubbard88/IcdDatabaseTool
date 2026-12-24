@@ -1,11 +1,14 @@
 import type { Project } from '../../model/types';
+import { editRecords } from '../editRecords';
+import { edit } from '../instances/edit';
+import type { InstanceDesign, NewId } from '../instances/types';
+import { recordsBehind } from '../../../storage/records';
 import { idSource, usedIds, type NumberedKind } from '../usedIds';
 import { same } from '../diff';
 import type { PreviewConflict, PreviewNote, PreviewRow, RowState } from '../guided/importPreview';
 import { list, plural } from '../routing';
 import { plainName } from '../newSignal';
 import { readable } from './cells';
-import { guardOf } from './beyond';
 import { sheetOf, type Column, type Ref, type SheetKey } from './columns';
 import type { FileRow } from './mapping';
 import { at, put } from './rows';
@@ -31,9 +34,13 @@ export interface Table<T> {
 }
 
 export const UNREAD = 'Cells that could not be read';
-const NOUN: Record<Ref, string> = { subsystem: 'subsystem', signal: 'signal', message: 'message', type: 'LRU type', bus: 'bus', lru: 'LRU', transmission: 'transmission', frame: 'frame', channel: 'analog channel' };
-const KIND: Partial<Record<Ref, NumberedKind>> = { signal: 'signals', message: 'messages', type: 'deviceTypes', bus: 'buses', lru: 'devices', transmission: 'realizations' };
-const FORM: Partial<Record<Ref, RegExp>> = { signal: /^ICD-SIG-\d{1,9}$/, message: /^ICD-MSG-\d{1,9}$/, type: /^ICD-LRU-\d{1,9}$/, bus: /^ICD-BUS-\d{1,9}$/, lru: /^ICD-DEV-\d{1,9}$/, transmission: /^ICD-PHY-\d{1,9}$/ };
+const NOUN: Record<Ref, string> = { subsystem: 'subsystem', signal: 'signal', message: 'message', type: 'LRU type', bus: 'bus', lru: 'LRU', transmission: 'transmission', frame: 'frame', channel: 'analog channel',
+  definition: 'message definition', revision: 'revision of a message definition', encoding: 'encoding', sharedFrame: 'frame of a message definition', interface: 'interface', interfaceRevision: 'revision of an interface', output: 'interface output', input: 'interface input',
+};
+const KIND: Partial<Record<Ref, NumberedKind>> = { signal: 'signals', message: 'messages', type: 'deviceTypes', bus: 'buses', lru: 'devices', transmission: 'realizations', definition: 'definitions', interface: 'interfaces' };
+const FORM: Partial<Record<Ref, RegExp>> = { signal: /^ICD-SIG-\d{1,9}$/, message: /^ICD-MSG-\d{1,9}$/, type: /^ICD-LRU-\d{1,9}$/, bus: /^ICD-BUS-\d{1,9}$/, lru: /^ICD-DEV-\d{1,9}$/, transmission: /^ICD-PHY-\d{1,9}$/, definition: /^ICD-DEF-\d{1,9}$/, interface: /^ICD-IFC-\d{1,9}$/ };
+/** Whether a text is an ID of the form that the project gives to such a record. */
+export const formed = (ref: Ref, text: string | undefined): text is string => text !== undefined && !!FORM[ref]?.test(text);
 
 /**
  * Goes through the rows of a file, sheet by sheet, and works out the project as it would be. Each sheet is read against
@@ -45,7 +52,15 @@ export class Planner {
   readonly rows: PreviewRow[] = [];
   readonly conflicts: PreviewConflict[] = [];
   readonly notes: PreviewNote[] = [];
+  /** New revisions that come in as released, and by whom the file says. */
+  readonly released: { name: string; by: string }[] = [];
   readonly kept: string[] = [];
+  /** Why an edit of the records was refused. There should be none, as with the faults of a plan. */
+  readonly faults: string[] = [];
+  /** What can only be put in once it is known who sends and receives. */
+  /** Which source took the place of another, by message and receiver. */
+  readonly instead = new Map<string, string>();
+  readonly later = { outputs: new Map<string, string | undefined>(), inputs: new Map<string, { messageId: string; device: string; input: string | undefined }>() };
   /** Every ID the project ever had, and those the file gives. */
   readonly used: Set<string>;
   private readonly claimed = new Set<string>();
@@ -55,12 +70,10 @@ export class Planner {
   private readonly alias = new Map<string, string>();
   private readonly found = new Map<Ref, { of: unknown; ids: Map<string, string>; names: Map<string, string[]> }>();
   private readonly sheets = new Map<SheetKey, FileRow[]>();
-  private readonly guard: ReturnType<typeof guardOf>;
 
   constructor(readonly base: Project, rows: FileRow[], private readonly choices: Choices) {
     this.q = base;
     this.used = usedIds(base);
-    this.guard = guardOf(base);
     this.without = new Set(choices.without);
     for (const r of rows) {
       const so = this.sheets.get(r.sheet);
@@ -116,7 +129,7 @@ export class Planner {
   /** Tells of a row that waits for an answer, or that the answer left out. */
   waiting(r: Rec, choice: string | undefined, name: string, id?: string) {
     if (choice) this.tell(r, 'out', name, id, 'Left out, as decided.');
-    else this.tell(r, 'conflict', name, id, 'Has to be decided first.');
+    else this.tell(r, 'conflict', name, id, 'Waits for your answer, under Conflicts to decide.');
   }
 
   /**
@@ -129,8 +142,6 @@ export class Planner {
     for (const r of this.sheets.get(sheet) ?? []) {
       const rec: Rec = { ...r, details: [] };
       if (this.without.has(r.key)) { this.out(rec, this.nameIn(r), 'Left out by you.'); continue; }
-      const guarded = this.guard(sheet, (key) => { const x = this.value<string | string[]>(r, key); return typeof x === 'string' ? [x] : Array.isArray(x) ? x : []; });
-      if (guarded) { this.out(rec, this.nameIn(r), guarded); continue; }
       const lost = this.lost(r);
       if (lost.length) { this.out(rec, this.nameIn(r), `${list(lost)} cannot be read.`); continue; }
       const key = keyOf(r);
@@ -155,10 +166,15 @@ export class Planner {
       return [{ ...mine, key: rec.key, details: [{ text: `Taken from ${mine.place}, as decided.` }] }];
     });
   }
+  /** Who sends a message, to tell it from others with its name. */
+  sender(id: string): string { const from = Object.entries(this.q.roles[id] ?? {}).filter(([, x]) => x === 'P').map(([d]) => d); return from.length ? `, from ${list(from)}` : ''; }
   /** What to call a row before it is known what it is about. */
   nameIn(r: FileRow): string {
     const { own, columns } = sheetOf(r.sheet);
     const shown = (k: string) => { const got = r.cells.get(k); return got && !('none' in got) ? got.text.trim() : ''; };
+    // A revision by its name, where the file has it beside the ID.
+    const revision = own.includes('revision') && shown('revisionName');
+    if (revision) return [revision, ...own.filter((k) => k !== 'revision' && k !== 'id' && (!/Id$/.test(k) || !shown(k.slice(0, -2)))).map(shown)].filter(Boolean).join(' ');
     if (own.includes('name') && own.includes('id')) return shown('name') || shown('id');
     return own.filter((k) => !/Id$/.test(k) || !shown(k.slice(0, -2))).map(shown).filter(Boolean).join(' ') || columns.map((c) => shown(c.key)).find(Boolean) || '';
   }
@@ -167,11 +183,12 @@ export class Planner {
 
   private index(ref: Ref) {
     const { q } = this;
-    const of = { subsystem: q.subsystems, signal: q.signals, message: q.messages, type: q.deviceTypes, bus: q.buses, lru: q.devices, transmission: q.realizations, frame: q.realizations, channel: q.realizations }[ref];
+    const shared = SHARED.has(ref) ? q.records ?? recordsBehind(q) : undefined;
+    const of = shared ? (q.records ?? q) : { subsystem: q.subsystems, signal: q.signals, message: q.messages, type: q.deviceTypes, bus: q.buses, lru: q.devices, transmission: q.realizations, frame: q.realizations, channel: q.realizations }[ref as Exclude<Ref, SharedRef>];
     const so = this.found.get(ref);
     if (so && so.of === of) return so;
     const xs: { ids: (string | undefined)[]; name?: string; is: string }[] =
-      ref === 'lru' ? q.devices.map((d) => ({ ids: [d.uid], name: d.id, is: d.id })) : ref === 'bus' ? q.buses.map((b) => ({ ids: [b.id], name: b.name, is: b.name }))
+      shared ? sharedOf(shared, ref as SharedRef) : ref === 'lru' ? q.devices.map((d) => ({ ids: [d.uid], name: d.id, is: d.id })) : ref === 'bus' ? q.buses.map((b) => ({ ids: [b.id], name: b.name, is: b.name }))
         : ref === 'signal' ? q.signals.map((s) => ({ ids: [s.id], name: s.retiredBy ? undefined : s.name, is: s.id }))
           : ref === 'frame' ? q.realizations.flatMap((r) => r.frames.map((f) => ({ ids: [f.id], is: f.id }))) : ref === 'channel' ? q.realizations.flatMap((r) => (r.channels ?? []).map((c) => ({ ids: [c.id], is: c.id })))
             : ((of ?? []) as { id: string; name?: string }[]).map((x) => ({ ids: [x.id], name: x.name, is: x.id }));
@@ -182,6 +199,13 @@ export class Planner {
     }
     this.found.set(ref, next);
     return next;
+  }
+
+  /** One edit of the records behind the project. A released revision that it would change refuses it, whoever asks. */
+  change(work: (d: InstanceDesign, newId: NewId) => void) {
+    const { project, result } = editRecords(this.q, (d, newId) => edit(d, (next) => work(next, newId)));
+    this.faults.push(...result.problems);
+    this.q = project;
   }
 
   /** What the file calls `text` is `is` in the project. */
@@ -243,19 +267,20 @@ export class Planner {
     if (!so) t.named.set(k, [id]); else if (!so.includes(id)) so.push(id);
   }
 
-  /** Which record a row is about: one that is there, or a new one under an ID that nothing ever had. Undefined when that is open or it is left out, which has then been told. */
-  identify<T>(r: Rec, ref: Ref, t: Table<T>): { id: string; was?: T } | undefined {
+  /** Which record a row is about: one that is there, or a new one under an ID that nothing ever had. Undefined when that is open or it is left out, which has then been told. With `beside`, others can have the name as well. */
+  identify<T>(r: Rec, ref: Ref, t: Table<T>, beside = false): { id: string; was?: T } | undefined {
     const [given, name] = [this.text(r, 'id'), this.text(r, 'name')];
     const shown = this.nameIn(r);
     if (given && t.all.has(given)) return { id: given, was: t.all.get(given) };
     const mine = given !== undefined && !!FORM[ref]?.test(given);
     const twins = name === undefined || r.cells.has('retiredBy') ? [] : t.named.get(plainName(name)) ?? [];
-    const use = twins.map((id) => ({ value: id, label: `It is ${id} of the project` }));
+    const use = twins.map((id) => ({ value: id, label: `It is ${id} of the project${ref === 'message' && twins.length > 1 ? this.sender(id) : ''}` }));
     const omit = { value: 'omit', label: 'Leave it out' };
     const made = (id: string) => { this.call(ref, given, id); return { id }; };
     const old = (id: string) => { this.call(ref, given, id); return { id, was: t.all.get(id) }; };
     if (mine && twins.length) {
-      const choice = this.ask(r, 'other', `${shown} is ${given} in the file, and the project has ${list(twins)} with this name`, [...use, omit]);
+      const choice = this.ask(r, 'other', `${shown} is ${given} in the file, and the project has ${list(twins)} with this name`, [...use, ...(beside && !this.used.has(given!) ? [{ value: 'beside', label: 'Add it as another message with this name' }] : []), omit]);
+      if (choice === 'beside') { this.used.add(given!); return { id: given! }; }
       if (choice && choice !== 'omit') return old(choice);
       this.waiting(r, choice, shown, given);
       return undefined;
@@ -274,7 +299,8 @@ export class Planner {
       this.waiting(r, choice, shown, given);
       return undefined;
     }
-    if (given) r.details.push({ text: `${given} is not an ID of this project. It is used inside the file only.` });
+    // A subsystem can keep its ID, which is told where that is known.
+    if (given && ref !== 'subsystem') r.details.push({ text: `${given} is not an ID of this project. It is used inside the file only.` });
     return made(FORM[ref] ? this.fresh(ref) : '');
   }
 
@@ -282,9 +308,9 @@ export class Planner {
 
   /**
    * The record with what the row says put into it. Told are the values that change; `missing` are those that a new one
-   * cannot do without. What says nothing or cannot be read leaves the value as it is.
+   * cannot do without: none when nothing is needed, as of values that are otherwise those of a definition. What says nothing or cannot be read leaves the value as it is.
    */
-  fill<T extends object>(r: Rec, was: T | undefined, start: T, only: (c: Column) => boolean = () => true): { next: T; changed: boolean; missing: string[] } {
+  fill<T extends object>(r: Rec, was: T | undefined, start: T, only: (c: Column) => boolean = () => true, needs = true): { next: T; changed: boolean; missing: string[] } {
     let next = start;
     let changed = false;
     const missing: string[] = [];
@@ -292,16 +318,17 @@ export class Planner {
       if (c.path === undefined || !only(c)) continue;
       const got = r.cells.get(c.key);
       const before = at(was, c.path);
-      const has = before !== undefined && before !== '';
+      const has = before !== undefined && before !== '' && !(Array.isArray(before) && !before.length);
+      const needed = needs && c.needed;
       if (!got) {
-        if (!was && c.needed) missing.push(c.heading);
-        else if (has && r.empty.includes(c.key)) r.details.push({ text: `${c.heading} is empty in the file and stays ${short(readable(c, before))}.` });
+        if (!was && needed) missing.push(c.heading);
+        else if (has && !c.since && r.empty.includes(c.key)) r.details.push({ text: `${c.heading} is empty in the file and stays ${short(readable(c, before))}.` });
         continue;
       }
       const stays = was && has ? `It stays ${short(readable(c, before))}.` : 'It is not set.';
-      if ('bad' in got) { this.unread(r, c, got.text, got.bad, stays); if (!was && c.needed) missing.push(c.heading); continue; }
+      if ('bad' in got) { this.unread(r, c, got.text, got.bad, stays); if (!was && needed) missing.push(c.heading); continue; }
       if ('none' in got) {
-        if (c.needed) { this.unread(r, c, got.text, 'it is needed', stays); if (!was) missing.push(c.heading); continue; }
+        if (needed) { this.unread(r, c, got.text, 'it is needed', stays); if (!was) missing.push(c.heading); continue; }
         if (has) { r.details.push({ text: `${c.heading}: ${short(readable(c, before))} → nothing` }); next = put(next, c.path, undefined); changed = true; }
         continue;
       }
@@ -309,7 +336,7 @@ export class Planner {
       if (c.ref) {
         const hits = (Array.isArray(value) ? (value as string[]) : [value as string]).map((x) => this.find(c.ref!, x));
         const bad = hits.find((x) => 'problem' in x);
-        if (bad && 'problem' in bad) { this.unread(r, c, got.text, bad.problem.replace(/\.$/, ''), stays); if (!was && c.needed) missing.push(c.heading); continue; }
+        if (bad && 'problem' in bad) { this.unread(r, c, got.text, bad.problem.replace(/\.$/, ''), stays); if (!was && needed) missing.push(c.heading); continue; }
         const is = hits.map((x) => (x as { is: string }).is);
         value = Array.isArray(value) ? is : is[0];
       }
@@ -331,6 +358,25 @@ export class Planner {
   /** Says what the project has and a sheet of the file does not. It stays. */
   stays(sheet: SheetKey, names: string[]) {
     if (this.has(sheet) && names.length) this.kept.push(`${sheetOf(sheet).name}: ${names.length > 20 ? `${names.slice(0, 20).join(', ')} and ${names.length - 20} more` : names.join(', ')}`);
+  }
+}
+
+type SharedRef = 'definition' | 'revision' | 'encoding' | 'sharedFrame' | 'interface' | 'interfaceRevision' | 'output' | 'input';
+const SHARED: ReadonlySet<Ref> = new Set<SharedRef>(['definition', 'revision', 'encoding', 'sharedFrame', 'interface', 'interfaceRevision', 'output', 'input']);
+/** The definitions, the interfaces and their parts. A revision goes by its name and label as well. */
+function sharedOf(d: Pick<InstanceDesign, 'definitions' | 'interfaces'>, ref: SharedRef): { ids: string[]; name?: string; is: string }[] {
+  const [defined, offered] = [d.definitions.flatMap((x) => x.revisions), d.interfaces.flatMap((x) => x.revisions)];
+  const ids = (xs: { id: string }[]) => [...new Set(xs.map((x) => x.id))].map((id) => ({ ids: [id], is: id }));
+  const revisions = (xs: { id: string; name: string; label: string }[]) => xs.map((r) => ({ ids: [r.id], name: `${r.name} ${r.label}`, is: r.id }));
+  switch (ref) {
+    case 'definition': return ids(d.definitions);
+    case 'interface': return ids(d.interfaces);
+    case 'revision': return revisions(defined);
+    case 'interfaceRevision': return revisions(offered);
+    case 'encoding': return ids(defined.flatMap((r) => r.encodings));
+    case 'sharedFrame': return ids(defined.flatMap((r) => r.encodings.flatMap((e) => e.frames)));
+    case 'output': return ids(offered.flatMap((r) => r.outputs));
+    case 'input': return ids(offered.flatMap((r) => r.inputs));
   }
 }
 
