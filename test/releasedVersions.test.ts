@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -133,6 +134,27 @@ describe.each(VERSIONS)('a folder of version %s', (version) => {
       expect(content()).toEqual(before);
     }
   });
+});
+
+/** Their code is taken from the history, which a copy without it does not have. CI has it on Linux. */
+const history = (() => { try { execFileSync('git', ['cat-file', '-e', 'a133118^{commit}'], { cwd: __dirname, stdio: 'ignore' }); return true; } catch { return false; } })();
+describe.skipIf(!history && !(process.env.CI && process.platform === 'linux'))('the versions of then', () => {
+  const said = (...folders: string[]) => execFileSync(process.execPath, [join(__dirname, '../scripts/oldVersions.mjs'), 'open', ...folders], { encoding: 'utf8' }).trim().split('\n').map((x) => x.split(': '));
+  const convert = async () => { restore('0.0.15'); const { project, revision } = (await repo().load())!; await repo().save(edit(project), revision); };
+
+  it('refuse a folder of today, and write nothing', async () => {
+    await convert();
+    const all = said(dir);
+    expect(all.map(([v]) => v)).toEqual(['0.0.10', '0.0.11', '0.0.12', '0.0.13', '0.0.14', '0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.21', '0.0.22', '0.0.23']);
+    for (const [v, ...text] of all) expect(text.join(': '), v).toMatch(/^refused\. (messages\.json is missing|The data is in format 4, written by a newer version).* Nothing was written\.$/);
+  }, 120_000);
+
+  it('from 0.0.15 on do not save over one that was converted while they had it open', async () => {
+    await convert();
+    const all = said(dir, join(RELEASED, '0.0.15'));
+    expect(all.map(([v]) => v)).toEqual(['0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.21', '0.0.22', '0.0.23']);
+    for (const [v, ...text] of all) expect(text.join(': '), v).toMatch(/^refused\. .* Nothing was written\.$/);
+  }, 120_000);
 });
 
 describe('in a database', () => {
