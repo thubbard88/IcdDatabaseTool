@@ -58,7 +58,7 @@ function Sidebar({ selectedId, onPick, search, onSearch }: { selectedId?: string
   return (
     <nav className="msg-side" aria-label="Project tree">
       <div className="msg-grp">Devices</div>
-      <div className="msg-some">
+      <div className="msg-some fills">
         {p.devices.map((d) => (
           <Go key={d.id} to="devices" param={d.id} className="msg-tree">
             {d.id} <span className="muted">{d.title}</span>

@@ -187,6 +187,8 @@ textarea { width: 100%; resize: vertical; }
 .vscode-high-contrast .t tr.selected > *, .vscode-high-contrast-light .t tr.selected > * { border-block: 2px solid var(--accent); }
 .vscode-high-contrast :focus-visible, .vscode-high-contrast-light :focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }
 .vscode-high-contrast .btn:disabled, .vscode-high-contrast-light .btn:disabled { opacity: 1; border-style: dashed; color: var(--muted); background: transparent; }
+/* Items that fill a box which scrolls: it would cut off a ring drawn around them. */
+.fills :focus-visible { outline-offset: -3px; }
 @media (forced-colors: active) {
   [aria-pressed='true'], [aria-current] { outline: 2px solid Highlight; outline-offset: -2px; }
   .t tr.selected > * { border-block: 2px solid Highlight; }
