@@ -1,6 +1,8 @@
 import { useCallback, useLayoutEffect, useState, type MouseEvent, type RefObject } from 'react';
 import { DEFAULT_VIEW, type DelayView } from '../../lib/delayView';
+import type { DelayPart } from '../../lib/delayModel';
 import { useRoute } from '../../lib/router';
+import type { PathRef } from '../../lib/timingSelection';
 import { useProject } from '../../model/store';
 
 /**
@@ -22,11 +24,28 @@ interface Place {
   route: string;
 }
 
+/** What the rest of the Timing screen shows: the path, the tab and the terms that are open. */
+export interface Shown {
+  path?: PathRef;
+  tab: TimingTab;
+  terms: ReadonlySet<DelayPart>;
+}
+
+export const TIMING_TABS = [
+  { id: 'latency', label: 'End-to-end latency' },
+  { id: 'bus', label: 'Bus utilization' },
+  { id: 'sampling', label: 'Sampling error' },
+  { id: 'quantization', label: 'Quantization error' },
+  { id: 'rates', label: 'Rate optimization' },
+] as const;
+export type TimingTab = (typeof TIMING_TABS)[number]['id'];
+
 interface Kept {
   /** useProject().opening */
   owner: object;
   view: DelayView;
   place?: Place;
+  shown: Shown;
 }
 
 let kept: Kept | undefined;
@@ -34,7 +53,7 @@ let kept: Kept | undefined;
 const drawn = new Set<(v: DelayView) => void>();
 
 function keptFor(owner: object): Kept {
-  if (kept?.owner !== owner) kept = { owner, view: DEFAULT_VIEW };
+  if (kept?.owner !== owner) kept = { owner, view: DEFAULT_VIEW, shown: { tab: 'latency', terms: new Set() } };
   return kept;
 }
 
@@ -53,6 +72,23 @@ export function useDelayView(): [DelayView, (change: (v: DelayView) => DelayView
   return [keptFor(opening).view, change];
 }
 
+/**
+ * What the Timing screen showed when it was left, and whether this visit is a
+ * return to it: by the navigation, or by the address it was left from. Any
+ * other link names what it wants to show.
+ */
+export function useShown(): { shown: Shown; returning: boolean; keep: (change: Partial<Shown>) => void } {
+  const { opening } = useProject();
+  const { param, target } = useRoute();
+  const [first] = useState(() => {
+    const k = keptFor(opening);
+    const names = !!(param || target?.realization || target?.frame || target?.signal || target?.receiver);
+    return { shown: k.shown, returning: !names || k.place?.route === JSON.stringify([param, target]) };
+  });
+  const keep = useCallback((change: Partial<Shown>) => { const k = keptFor(opening); k.shown = { ...k.shown, ...change }; }, [opening]);
+  return { ...first, keep };
+}
+
 const linksIn = (row: Element | null | undefined) => [...(row?.querySelectorAll<HTMLElement>('a') ?? [])];
 
 /** Puts scroll and focus back on the link that was followed. Returns the handler that notes it; attach it to onClickCapture. */
@@ -69,6 +105,8 @@ export function useReturnPlace(root: RefObject<HTMLElement | null>): (e: MouseEv
     const row = place.row ? [...(root.current?.querySelectorAll<HTMLElement>('[data-place]') ?? [])].find((el) => el.dataset.place === place.row) : undefined;
     const link = linksIn(row)[place.index];
     link?.focus({ preventScroll: true });
+    // The list can scroll by itself.
+    link?.scrollIntoView?.({ block: 'nearest' });
     window.scrollTo(0, link ? window.scrollY + link.getBoundingClientRect().top - place.top : place.scroll);
     // Only on arrival.
   }, []);

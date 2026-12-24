@@ -67,3 +67,29 @@
 .tl-steps dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .tl-steps dt { color: var(--muted); }
 .tl-steps dd { margin: 0; overflow-wrap: anywhere; }
+
+/* The path beside the list it is chosen from. On a narrow window the path comes first. */
+.tl-root { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.tl-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+.tl-shown, .tl-tabpanel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tl-tabpanel[hidden] { display: none; }
+.tl-catalogue { min-width: 0; scroll-margin-top: 12px; }
+.tl-catalogue .dl > .scroll-x { max-height: 70vh; overflow: auto; }
+.tl-catalogue .dl-table thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
+@media (min-width: 1100px) {
+  .tl-panes { grid-template-columns: minmax(0, 1fr) minmax(400px, 460px); }
+  .tl-jump { display: none; }
+}
+.tl-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.tl-tabs [role='tab'] { padding: 8px 10px; margin-bottom: -1px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--text-2); font: inherit; }
+.tl-tabs [role='tab']:hover { color: var(--text); }
+.tl-tabs [aria-selected='true'] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.tl-verdict { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; font-size: 14px; }
+.tl-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 8px 20px; font-size: 13px; }
+.tl-facts dt, .tl-term dt { color: var(--muted); }
+.tl-facts dd, .tl-term dd { margin: 0; overflow-wrap: anywhere; }
+.tl-term { margin: 0; font-size: 13px; }
+.tl-term > div { display: grid; grid-template-columns: minmax(110px, 160px) minmax(0, 1fr); gap: 2px 12px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.tl-tabpanel .tl-form > .field { max-width: 340px; }
+.tl-over { height: 5px; min-width: 2px; margin-top: 2px; background: var(--error); }
+.tl-more > summary { cursor: pointer; color: var(--accent); width: fit-content; font-size: 13px; }
