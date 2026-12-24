@@ -5,6 +5,7 @@ import '../installLruSession';
 import '../addMessageSession';
 import '../addSignalSession';
 import '../replaceLruSession';
+import '../combineSession';
 import '../changeRateSession';
 import '../fixLatencySession';
 import '../prepareReleaseSession';

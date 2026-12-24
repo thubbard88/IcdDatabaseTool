@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
 import { AddLru } from '../components/addLru/AddLru';
+import { Combine } from '../components/combine/Combine';
+import { WayBack } from '../components/combine/WayBack';
 import { InstallLru } from '../components/installLru/InstallLru';
 import { DeviceCatalogue } from '../components/devices/DeviceCatalogue';
 import { DeleteDevice } from '../components/devices/DeleteDevice';
@@ -15,6 +17,7 @@ import { TypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
 import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
 import { ReplaceLru } from '../components/replaceLru/ReplaceLru';
 import { ADD_LRU, beginLru } from '../lib/addLruSession';
+import { beginCombine, COMBINE_LRUS } from '../lib/combineSession';
 import { INSTALL_LRU } from '../lib/installLruSession';
 import { beginReplace, REPLACE_LRU } from '../lib/replaceLruSession';
 import { errorCount, warningCount } from '../lib/checks';
@@ -67,6 +70,7 @@ export function Devices({ param, target }: ScreenProps) {
   if (param === ADD_LRU) return <AddLru target={target} />;
   if (param === INSTALL_LRU) return <InstallLru target={target} />;
   if (param === REPLACE_LRU) return <ReplaceLru target={target} />;
+  if (param === COMBINE_LRUS) return <Combine target={target} />;
   if (device) return <DeviceDetail key={device.uid ?? device.id} device={device} instances={instances} port={device.ports.find((x) => `${device.id} ${x.name}` === param)?.name} target={target} said={said} onDone={setLast} />;
   if (param !== undefined) {
     return (
@@ -81,6 +85,7 @@ export function Devices({ param, target }: ScreenProps) {
         <button type="button" className="btn" aria-expanded={interfacesOpen} title="What LRUs of one kind send and need, defined once" onClick={() => { setShowInterfaces(!interfacesOpen); if (target?.interface) navigate('devices'); }}>Interfaces</button>
         <button type="button" className="btn" aria-expanded={typesOpen} title="Hardware, defined once and installed as often as needed" onClick={() => { setShowTypes(!typesOpen); if (target?.type) navigate('devices'); }}>LRU types</button>
         <button type="button" className="btn" aria-expanded={adding} title="Only its name, title and LRU type" onClick={() => { setLast(undefined); setAdding(!adding); }}>New device</button>
+        <button type="button" className="btn" title="Make LRUs that were entered one by one installations of one interface" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices' })}>Combine LRUs</button>
         <button type="button" className="btn primary" title="Its hardware, ports, wiring and sampling, step by step" onClick={() => { setAdding(false); beginLru(project, { opening, folder: source.folder }, { screen: 'devices' }); }}>Add LRU</button>
       </PageHead>
       {said}
@@ -152,6 +157,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
         <PageHead title={id} lede={`${device.title ? `${device.title}. ` : ''}Its ports, what it sends and receives, its power, and the hardware and software it is defined against.`}>
           <button ref={renameButton} type="button" className="btn" aria-expanded={asking === 'rename'} onClick={() => ask('rename')}>Rename {id}</button>
           <button type="button" className="btn" title="Give it other hardware, and see what that does to every connection first" onClick={() => beginReplace(project, { opening, folder: source.folder }, device)}>Replace {id}</button>
+          <button type="button" className="btn" title="Make other LRUs of this kind installations of one interface with it" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices', param: device.uid ?? id }, device.uid)}>Combine {id} with others</button>
           <button type="button" className="btn danger" aria-expanded={asking === 'delete'} onClick={() => ask('delete')}>Delete {id}</button>
         </PageHead>
       </div>
@@ -166,6 +172,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
               onEdit={(typeId) => { const t = project.deviceTypes?.find((x) => x.id === typeId); if (t) setDraft({ type: t }); }}
             />
             <TypePanel draft={draft} onDraft={setDraft} />
+            {device.uid && <WayBack view={instances} device={device.uid} />}
             {pinned ? <Installation view={instances} project={project} device={device.uid!} target={target} /> : <Panel title={sent ? 'Messages it publishes' : 'Messages'} actions={<Go to="routing" style={{ fontSize: 13 }}>Edit in routing matrix</Go>}>
               {sent && <p style={{ marginBottom: 10, fontSize: 13 }}><Go to="devices" param={id}>Show those it receives too</Go></p>}
               <div ref={messages} tabIndex={-1} style={{ overflowX: 'auto' }}>

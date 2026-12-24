@@ -74,6 +74,10 @@
         "title": "ICD Workbench: Replace LRU"
       },
       {
+        "command": "icdWorkbench.combineLrus",
+        "title": "ICD Workbench: Combine LRUs"
+      },
+      {
         "command": "icdWorkbench.changeSignalRate",
         "title": "ICD Workbench: Change Signal Rate"
       },
