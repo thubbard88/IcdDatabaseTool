@@ -170,7 +170,7 @@ describe('codegen context and default templates', () => {
       ['source_select', 'CAN_A_SourceSelect_t', 'bits 53-54'],
       ['rolling_counter', 'uint8_t', 'bits 60-63'],
     ]);
-    expect(ctx.enums).toEqual([{ name: 'SourceSelect', values: [{ name: 'ADC1', value: 0 }, { name: 'ADC2', value: 1 }, { name: 'STBY', value: 2 }] }]);
+    expect(ctx.enums).toEqual([{ name: 'SourceSelect', payload: '', values: [{ name: 'ADC1', value: 0 }, { name: 'ADC2', value: 1 }, { name: 'STBY', value: 2 }] }]);
   });
 
   it('uses std:: types and the bare enum name in C++ raw mode', () => {
