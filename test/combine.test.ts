@@ -11,7 +11,10 @@ import type { InstanceDesign } from '../src/webview/lib/instances/types';
 import type { Design, Project } from '../src/webview/model/types';
 import { coverage, deviceMessages } from '../src/webview/lib/coverage';
 import { checksum } from '../src/model/keys';
-import { copy, done, giver } from './instances/fixtures';
+import { separate } from '../src/webview/lib/instances/consolidate';
+import { setValue } from '../src/webview/lib/instances/installations';
+import { deviceOf } from '../src/webview/lib/instances/values';
+import { copy, done, giver, threeAdcs } from './instances/fixtures';
 import { inStore } from './instances/withView';
 import { ADC1, ADC2, ADC3, RATES, results, STATUS, threeCopies } from './instances/threeCopies';
 
@@ -64,6 +67,39 @@ describe('three ADCs that were entered one by one become three installations', (
     expect(mapped(q)).toEqual(mapped(p));
     expect(instanceFindings(made.design!).filter((f) => f.rule === 'mapping')).toEqual([]);
     expect(results(made.design!, made.names)).toEqual(results(one, made.names));
+  });
+  describe('LRUs whose interface was taken off, one with an ID of its own', () => {
+    /** The interface stays in the project, and permits the ID. */
+    const off = (apart: boolean) => {
+      const s = threeAdcs();
+      let d = done(setValue(s.d, s.d.realizations[1].frames[0].id, 'address', { address: '0x190' }));
+      for (const id of s.adcs) d = done(dropInterface(d, id));
+      if (apart) for (const id of s.messages.slice(1)) d = done(separate(d, id, s.newId));
+      const x = withPairs(d, withPorts(d, { ...newCombination({ model: s.adcs[0] }), others: s.adcs.slice(1), typeId: deviceOf(d, s.adcs[0])!.typeId!, name: 'ADC again' }));
+      return { s, d, x };
+    };
+    it.each([['separated', true], ['with the definition still shared', false]])('are settled at the differences, %s', (_, apart) => {
+      const { s, d, x } = off(apart);
+      const got = plan(d, x);
+      expect(Object.keys(texts(got))).toEqual(['4', '5']);
+      const [{ slot, comparison }] = got.compared;
+      const y = comparison.differences.find((z) => z.outcome === 'in the way')!;
+      expect(y).toMatchObject({ what: 'address', own: '0x190', shared: '0x18F' });
+      expect(remedyFor(d, x, slot, y).permit).toBe('address');
+      const made = plan(d, withSetting(x, slot.key, 'address', true));
+      expect(texts(made)).toEqual({});
+      expect(made.design!.devices.filter((z) => s.adcs.includes(z.id)).map((z) => z.interfaceRevision).every((r, _i, all) => r !== undefined && r === all[0])).toBe(true);
+      expect(results(made.design!, made.names)).toEqual(results(d, made.names));
+    });
+    it('are settled when the first has it, and when its message is not shared', () => {
+      const { s, d, x } = off(false);
+      const first = withPairs(d, withPorts(d, { ...x, model: s.adcs[1], others: [s.adcs[0], s.adcs[2]], messages: {}, reads: {} }));
+      const [{ slot }] = plan(d, first).compared;
+      expect(Object.keys(texts(plan(d, first)))).toEqual(['4', '5']);
+      expect(texts(plan(d, withSetting(first, slot.key, 'address', true)))).toEqual({});
+      const alone = { ...x, messages: { ...x.messages, [Object.keys(x.messages).find((k) => k.startsWith(s.adcs[1]))!]: NONE } };
+      expect(texts(plan(d, alone))).toEqual({});
+    });
   });
   it('is one edit, or none', () => {
     expect(combine(x)(d, giver()).problems).toEqual([]);
