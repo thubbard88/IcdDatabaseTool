@@ -1,0 +1,64 @@
+import { codegenBuses } from '../codegen';
+import { asProject, trialIds } from '../instances/sharedEdit';
+import { routeChanges } from '../interfaces';
+import type { InstanceDesign } from '../instances/types';
+import { upgradeWith, type Picks } from '../instances/upgrade';
+import { definitionRevision, deviceName, messageLabel, messageOf } from '../instances/values';
+import { once } from '../once';
+import { delayChanges, headerChanges, requirementChanges, type DelayChange, type RequirementChanges } from '../replaceLru';
+import { list } from '../routing';
+
+/** What moving LRUs to another revision does beyond the LRUs themselves. */
+export interface Affected {
+  /** Each message that is another revision afterwards, to each of its receivers. */
+  routes: string[];
+  delays: DelayChange[];
+  /** Software variables of those receivers and senders, and signals that have none yet. */
+  mappings: string[];
+  headers: string[];
+  requirements: RequirementChanges;
+}
+
+const projectOf = once(asProject);
+
+export function affectedBy(before: InstanceDesign, after: InstanceDesign): Affected {
+  const [p, q] = [projectOf(before), projectOf(after)];
+  const moved = after.messages.filter((m) => { const was = messageOf(before, m.id); return was && was.definition !== m.definition; });
+  const status = new Map(routeChanges(p, q).map((r) => [`${r.messageId}/${r.receiver}`, r]));
+  const said = new Set<string>();
+  const routes = moved.flatMap((m) => after.subscriptions.filter((s) => s.messageId === m.id).map((s) => {
+    const to = deviceName(after, s.device);
+    const change = status.get(`${m.id}/${to}`);
+    said.add(`${m.id}/${to}`);
+    const on = list(after.realizations.filter((r) => r.messageId === m.id).map((r) => after.buses.find((b) => b.id === r.bus)?.name ?? r.bus));
+    return `${messageLabel(after, m)} to ${to}${on ? ` on ${on}` : ', on no bus'}${change && change.before !== change.after ? `: ${change.before} becomes ${change.after}` : ''}`;
+  }));
+  for (const [key, r] of status) if (!said.has(key)) routes.push(`${r.name} to ${r.receiver}: ${r.before === r.after ? `the buses that bring it change` : `${r.before} becomes ${r.after}`}`);
+
+  const mappings: string[] = [];
+  const touched = new Set<string>();
+  const signal = (id: string) => after.signals.find((s) => s.id === id)?.name ?? id;
+  for (const m of moved) {
+    const [was, is] = [definitionRevision(before, messageOf(before, m.id)!.definition)?.signalIds ?? [], definitionRevision(after, m.definition)?.signalIds ?? []];
+    for (const id of [...was, ...is]) touched.add(id);
+    for (const [device, subscription] of [...(m.publisher === undefined ? [] : [[m.publisher, undefined] as const]), ...after.subscriptions.filter((s) => s.messageId === m.id).map((s) => [s.device, s.id] as const)]) {
+      const own = after.mappings.filter((x) => x.device === device && (x.subscriptionId === undefined || x.subscriptionId === subscription));
+      const of = `${deviceName(after, device)}, ${messageLabel(after, m)}`;
+      for (const id of new Set([...was, ...is])) {
+        const x = own.find((y) => y.signalId === id);
+        if (x) mappings.push(`${of}: ${x.variable || 'the variable'} for ${signal(id)} ${is.includes(id) ? (was.includes(id) ? 'stays. Check it against the new revision' : 'is there already') : 'has no signal any more'}.`);
+        else if (!was.includes(id)) mappings.push(`${of}: ${signal(id)} is new and has no variable.`);
+      }
+    }
+  }
+  return { routes, delays: delayChanges(p, q), mappings, headers: headerChanges(p, q, codegenBuses(q).map((b) => b.name)), requirements: requirementChanges(p, q, [...touched]) };
+}
+
+/** The same for every LRU that is on an earlier revision of an interface, were it to move. Nothing when there is none. */
+export function affectedByMove(d: InstanceDesign, revisionId: string, picks: Picks = {}): { devices: string[]; problems: string[]; affected?: Affected } {
+  const owner = d.interfaces.find((x) => x.revisions.some((r) => r.id === revisionId));
+  const devices = d.devices.filter((x) => x.interfaceRevision !== revisionId && owner?.revisions.some((r) => r.id === x.interfaceRevision)).map((x) => x.id);
+  if (!devices.length) return { devices, problems: [] };
+  const moved = upgradeWith(d, devices, revisionId, picks, trialIds());
+  return { devices, problems: moved.problems, ...(moved.problems.length ? {} : { affected: affectedBy(d, moved.design) }) };
+}

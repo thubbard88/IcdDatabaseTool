@@ -45,7 +45,7 @@ IDs are unique in one project only: two suppliers can both have an `ICD-DEF-0142
 | Record | Field | Holds |
 |---|---|---|
 | Revision of an interface or a definition | `origin` | Its library ID, its label in the library, supplier, source, and the hash of the package that brought it |
-| Signal, LRU type | `libraryIds` | Library IDs. Several, because two suppliers can mean one signal |
+| Signal, LRU type | `libraryIds` | Library IDs. Several, because two suppliers can mean one signal. One that was in the project before also notes its own, as `/ICD-SIG-0611`, so that an export goes on calling it by that |
 | Project | `library` | Its own namespace and supplier name, once it has exported |
 
 All three are optional, and older projects have none. So this needs no new format number.

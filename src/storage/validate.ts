@@ -15,7 +15,9 @@ export interface ShapeProblem {
   actual: string;
 }
 
-type Check = (value: unknown, path: string, out: ShapeProblem[]) => void;
+/** With `strict`, a field that is not known is a problem too. */
+type Found = ShapeProblem[] & { strict?: true };
+type Check = (value: unknown, path: string, out: Found) => void;
 
 export function describe(v: unknown): string {
   if (v === undefined) return 'nothing';
@@ -47,6 +49,7 @@ const obj = (required: Record<string, Check>, optional: Record<string, Check> = 
   const at = (k: string) => (path ? `${path}.${k}` : k);
   for (const [k, check] of Object.entries(required)) check(v[k], at(k), out);
   for (const [k, check] of Object.entries(optional)) if (v[k] !== undefined) check(v[k], at(k), out);
+  if (out.strict) for (const k of Object.keys(v)) if (!Object.hasOwn(required, k) && !Object.hasOwn(optional, k)) fail(out, at(k), 'nothing, as this version does not know it', v[k]);
 };
 const record = (item: Check): Check => (v, path, out) => {
   if (!isObj(v)) return fail(out, path, 'an object', v);
@@ -113,7 +116,7 @@ const COLLECTIONS: Record<string, Check> = {
   signals: list(obj({ id: key, name: str, type: oneOf('float', 'bool', 'enum', 'uint') }, {
     description: str, unit: str, range: str, resolution: str, min: num, max: num, rateHz: num, onChange: bool, latencyMs: num, endToEndMs: num, accuracy: num, bandwidthHz: num, maxRate: num,
     enumValues: list(obj({ value: num, name: str, meaning: str }, { reserved: bool })), owner: str, validWhen: str, staleAfter: str, valueOnLoss: str,
-    positiveDirection: str, requirements: list(obj({ id: str, title: str })), retiredBy: str, replaces: str, libraryIds: list(key),
+    positiveDirection: str, requirements: list(obj({ id: str, title: str }, { url: str })), retiredBy: str, replaces: str, libraryIds: list(key),
   })),
   subsystems: list(obj({ id: key, name: str }, { collapsed: bool })),
   messages: list(obj({ id: key, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str }, { url: str })) }, { description: str, status: str })),
@@ -189,6 +192,25 @@ const instanceDesign: Check = (v, path, out) => {
   obj(of((k) => !optional(k)), of(optional))(v, path, out);
 };
 RECORD_COLLECTIONS.committed = instanceDesign;
+
+/* ---------- Library packages: docs/design/supplier-libraries.md ---------- */
+
+const packed = (required: Record<string, Check>) => list(obj({ id: key, revisions: list(obj({ id: key, label: str, name: str, released: obj({ by: str, date: str }), ...required }, { basedOn: key, description: str })) }));
+const framed: Check = (v, path, out) => { frame(v, path, out); if (isObj(v)) key(v.id, `${path}.id`, out); };
+const libraryPackage = obj({
+  kind: str, format: num, hash: str, package: obj({ interface: key, name: str, version: str, supplier: str }, { source: str }), dependencies: list(obj({ id: key, name: str })),
+  content: obj({
+    interfaces: packed({ typeIds: list(str), outputs: list(ends({ definition: key, encodings: list(str), configurable: list(oneOf('address', 'rate', 'layout')) })), inputs: list(ends({ name: str, accepts: list(str) })) }),
+    definitions: packed({ subsystem: str, signalIds: list(str), requirements: list(obj({ id: str, title: str }, { url: str })), encodings: list(obj({ id: key, frames: list(framed) }, { name: str })) }),
+    signals: COLLECTIONS.signals, deviceTypes: COLLECTIONS.deviceTypes, busTypes: COLLECTIONS.busTypes,
+  }),
+});
+/** Problems with the shape of a library package. It comes from outside, so what is not known is a problem as well. */
+export function packageShapeProblems(value: unknown): ShapeProblem[] {
+  const out: Found = Object.assign([], { strict: true as const });
+  libraryPackage(value, '', out);
+  return [...out];
+}
 
 /** Problems with the shape of one collection of a project in format 4. */
 export function instanceShapeProblems(collection: string, value: unknown): ShapeProblem[] {
@@ -359,6 +381,15 @@ export function recordProblems(d: InstanceDesign): ReferenceProblem[] {
     for (const i of r.inputs) for (const id of i.accepts) need(revisions, id, 'definition revision', i.id, 'devices');
     for (const x of [...r.outputs, ...r.inputs]) for (const id of x.ports) need(ports, id, 'port type', x.id, 'devices');
   }
+  // Two people who import one package on two branches: Git puts both records side by side where the IDs differ.
+  const brought = (where: ReferenceProblem['where'], what: string, xs: { id: string; from: string[] }[]) => {
+    for (const id of repeated(xs.flatMap((x) => [...new Set(x.from)]))) say(where, xs.filter((x) => x.from.includes(id)).map((x) => x.id).join(', '), `More than one ${what} is ${id} of a supplier library. Keep one of them, and let what uses the others use it.`);
+  };
+  brought('signals', 'signal', d.signals.map((x) => ({ id: x.id, from: x.libraryIds ?? [] })));
+  brought('devices', 'LRU type', (d.deviceTypes ?? []).map((x) => ({ id: x.id, from: x.libraryIds ?? [] })));
+  const origins = (xs: { revisions: { id: string; origin?: { id: string } }[] }[]) => xs.flatMap((x) => x.revisions.map((r) => ({ id: r.id, from: r.origin ? [r.origin.id] : [] })));
+  brought('messages', 'definition revision', origins(d.definitions));
+  brought('devices', 'interface revision', origins(d.interfaces));
   const messages = new Map(d.messages.map((m) => [m.id, m]));
   for (const x of d.realizations) {
     // Without the message or its encoding, that is what is reported.

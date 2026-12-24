@@ -6,7 +6,7 @@ import { moveFrames } from './settle';
 import type { DefinitionRevision, Encoding, FrameAssignment, InstanceDesign, MessageDefinition, NewId, PublishedMessage, Records, Subscription, Transmission, UnplacedRole } from './types';
 import { frameOver } from './values';
 
-export type RecordKind = 'device' | 'deviceType' | 'message' | 'realization' | 'definition' | 'interface';
+export type RecordKind = 'signal' | 'device' | 'deviceType' | 'message' | 'realization' | 'definition' | 'interface';
 
 /**
  * The records as the workbench of today reads them, and the edits it makes. Messages with their content, roles and

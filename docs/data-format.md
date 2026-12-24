@@ -265,7 +265,7 @@ A piece of hardware, defined once and installed as many times as needed.
 | `partNumber` | text | no | Part number |
 | `revision` | text | no | Hardware revision |
 | `ports` | list of [port types](#port-type) | yes | What its ports can do |
-| `libraryIds` | list of text | no | IDs it has in [library packages](design/supplier-libraries.md), each with the namespace of its project: `example-avionics-482137/ICD-LRU-0001`. Written by an import |
+| `libraryIds` | list of text | no | IDs it has in [library packages](design/supplier-libraries.md), each with the namespace of its project: `example-avionics-482137/ICD-LRU-0001`. Written by an import, as on a [signal](#signal) |
 
 ### Port type
 
@@ -396,7 +396,7 @@ A list of signals. A signal is what a value means, whatever carries it.
 | `requirements` | list of [requirements](#requirement) | no | Requirements it answers itself, besides those of its message |
 | `retiredBy` | text | no | On a retired signal: ID of the signal that replaced it |
 | `replaces` | text | no | On a replacement: ID of the signal it replaced |
-| `libraryIds` | list of text | no | IDs it has in [library packages](design/supplier-libraries.md), each with the namespace of its project: `example-avionics-482137/ICD-SIG-0611`. Written by an import |
+| `libraryIds` | list of text | no | IDs it has in [library packages](design/supplier-libraries.md), each with the namespace of its project: `example-avionics-482137/ICD-SIG-0611`. Written by an import. One that starts with `/` is the ID in this project, for a signal that was here before the import |
 
 Once a signal is in a baseline, its type, unit, range, resolution, rate, specified delay, end-to-end limit, bandwidth and fastest change should not change. Make a new signal with `replaces`, and set `retiredBy` on the old one, which stays in the file. Two exceptions: `endToEndMs` and `maxRate` are newer than the rest, so each can be added to such a signal as long as neither the committed design nor a baseline has a value for it.
 
