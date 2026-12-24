@@ -218,6 +218,16 @@ export class JsonRepository implements ProjectRepository {
     return { project, revision, ...(warning ? { warning } : {}), ...(Object.keys(unknown).length ? { unknown } : {}) };
   }
 
+  /** Hidden files are left out: they say nothing about what the folder is for. */
+  async others(): Promise<string[]> {
+    try {
+      return (await fs.readdir(this.folder)).filter((name) => !name.startsWith('.') && !(name in FILES)).sort();
+    } catch (e) {
+      if (code(e) === 'ENOENT') return [];
+      throw new Error(`The folder could not be read: ${(e as Error).message}`);
+    }
+  }
+
   /** Saves run one after another, in the order they were asked for. */
   save(project: Project, base: string, unknown?: Record<string, unknown>): Promise<string> {
     const next = this.queue.then(() => this.publish(project, base, unknown));

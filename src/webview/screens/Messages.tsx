@@ -55,11 +55,13 @@ function Sidebar({ selectedId, onPick, search, onSearch }: { selectedId?: string
   return (
     <nav className="msg-side" aria-label="Project tree">
       <div className="msg-grp">Devices</div>
-      {p.devices.map((d) => (
-        <Go key={d.id} to="devices" param={d.id} className="msg-tree">
-          {d.id} <span className="muted">{d.title}</span>
-        </Go>
-      ))}
+      <div className="msg-some">
+        {p.devices.map((d) => (
+          <Go key={d.id} to="devices" param={d.id} className="msg-tree">
+            {d.id} <span className="muted">{d.title}</span>
+          </Go>
+        ))}
+      </div>
       <div className="msg-grp">Logical messages</div>
       <p aria-live="polite" className={searching ? 'msg-found' : 'sr-only'}>
         {!searching ? '' : found.length ? `${found.length} of ${plural(p.messages.length, 'message')} found` : `No message matches “${search.trim()}”.`}
@@ -360,7 +362,8 @@ function PhysicalLayer({ message, target, onChange }: { message: Message; target
     due.current = false;
     const find = (css: string) => box.current?.querySelector<HTMLElement>(css);
     const el = find('.frame-missing') ?? find('.frame-seg[aria-pressed="true"]') ?? find('.frame-name[aria-pressed="true"]') ?? find('.frame-head');
-    el?.focus();
+    // Not when the link came from the side bar: the focus stays where the person is.
+    if (document.hasFocus()) el?.focus();
     el?.scrollIntoView?.({ block: 'center' });
   });
 

@@ -1,6 +1,7 @@
 import type { AnalogChannel, Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal, SoftwareMapping } from '../model/types';
 import { channelsOf } from './analogPolicy';
 import type { AnalogPath } from './analogDelay';
+import { grouped, hasWords, number, text, wordsOf, type Group as Rows } from './catalogue';
 import { coverage } from './coverage';
 import { assess } from './encoding';
 import { completeCount, endToEnd, isComplete, type Stage } from './endToEnd';
@@ -218,12 +219,6 @@ export interface View {
 
 export const DEFAULT_VIEW: View = { search: '', status: 'all', group: 'subsystem', sort: 'name', descending: false };
 
-/** Names compare without their brackets, and "Label 2" sorts before "Label 10". */
-export const text = (a: string, b: string) => a.replace(/^\[/, '').localeCompare(b.replace(/^\[/, ''), 'en', { numeric: true, sensitivity: 'base' });
-/** Missing numbers sort last whichever way the column is sorted. */
-const number = (a: number | undefined, b: number | undefined, descending: boolean) =>
-  a === undefined ? (b === undefined ? 0 : 1) : b === undefined ? -1 : descending ? b - a : a - b;
-
 function compare(a: CatalogueRow, b: CatalogueRow, key: SortKey, descending: boolean): number {
   const flip = descending ? -1 : 1;
   switch (key) {
@@ -251,14 +246,10 @@ export function matches(row: CatalogueRow, view: Pick<View, 'search' | 'status'>
   // Every word must appear somewhere: name, ID, unit, type, description, message, subsystem, device or bus.
   const hay = [row.signal.name, row.signal.id, row.signal.unit, row.signal.type, row.signal.description ? plainText(row.signal.description) : '', ...row.messages.flatMap((m) => [m.name, m.id]), ...row.subsystems, ...row.publishers, ...row.buses]
     .join(' ').toLowerCase();
-  return view.search.toLowerCase().split(/\s+/).filter(Boolean).every((word) => hay.includes(word));
+  return hasWords(hay, wordsOf(view.search));
 }
 
-export interface Group {
-  /** Empty when the view is not grouped. */
-  title: string;
-  rows: CatalogueRow[];
-}
+export type Group = Rows<CatalogueRow>;
 
 const NONE: Record<GroupKey, string> = { none: '', subsystem: 'Not in a message', publisher: 'No publisher', bus: 'Not on a bus', type: '', status: '' };
 
@@ -280,21 +271,11 @@ function groupsOf(row: CatalogueRow, key: GroupKey): string[] {
  * the "nothing" group (not in a message, not on a bus) comes last.
  */
 export function arrange(rows: CatalogueRow[], view: View, groupOrder: string[] = []): Group[] {
-  const groups = new Map<string, CatalogueRow[]>();
-  for (const row of rows.filter((r) => matches(r, view))) {
-    for (const title of groupsOf(row, view.group)) groups.set(title, [...(groups.get(title) ?? []), row]);
-  }
-  const rank = (title: string) => {
-    if (title === NONE[view.group] && view.group !== 'none') return 1e6;
-    const i = groupOrder.indexOf(title);
-    return i === -1 ? 1e5 : i;
-  };
-  return [...groups.entries()]
-    .sort(([a], [b]) => rank(a) - rank(b) || text(a, b))
-    .map(([title, list]) => ({
-      title,
-      rows: [...list].sort((a, b) => compare(a, b, view.sort, view.descending) || text(a.signal.name, b.signal.name) || text(a.signal.id, b.signal.id)),
-    }));
+  return grouped(
+    rows.filter((r) => matches(r, view)), (r) => groupsOf(r, view.group),
+    (a, b) => compare(a, b, view.sort, view.descending) || text(a.signal.name, b.signal.name) || text(a.signal.id, b.signal.id),
+    groupOrder, view.group === 'none' ? undefined : NONE[view.group],
+  );
 }
 
 /** Order in which groups should appear, following the project rather than the alphabet. */
