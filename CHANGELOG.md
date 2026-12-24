@@ -10,7 +10,9 @@
 - **The largest value error from sampling counts the frame period and the receiver period together**, because the two are not in step. It was too low before, by up to half. (Wrong in 0.0.12 to 0.0.22)
 - **The slowest delay of a receiver that interpolates, uses a first-order hold or takes the nearest sample** counts both periods as well, so such a path can now be over its limit. Zero-order hold, the default, is not affected. (Wrong in 0.0.12 to 0.0.22)
 - **Quantization on Analog I/O counts a whole LSB where a signal reaches the top of the converter's range.** It counted half of one. (Wrong in 0.0.18 to 0.0.22)
-- **Two signals whose enumerations have the same name but different values are no longer both in a header.** The header used the values of the first for both. What would get the wrong values is now left out, and Checks names both signals. Check headers that were generated before. (Wrong in all versions up to 0.0.22)
+- **Two signals whose enumerations have the same name but different values are no longer both in a header.** The header used the values of the first for both. What would get the wrong values is now left out, and Checks names both signals. This could happen with a retired signal and its replacement. If you have such signals, make their headers again. (Wrong in all versions up to 0.0.22)
+- Code refuses a field whose type names the enumeration of another signal with other values. After renaming a signal, change the type in its layouts too.
+- Code no longer calls an analog channel ready when two of its converters would get the same name.
 - `docs/install.md` tells how to install, check, upgrade and go back to an older version, and what has not been tested.
 
 ## 0.0.22
