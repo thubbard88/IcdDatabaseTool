@@ -1,3 +1,4 @@
+import { realpath } from 'node:fs/promises';
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { version } from '../../package.json';
 import { about, timing, TIMING_CLASSES, validate, VALIDATE_CLASSES } from './assess';
@@ -7,6 +8,7 @@ import { EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES } from './files
 import { Output } from './output';
 import { open, versionOf, type Opened } from './project';
 import { EXIT, exitCode, OUTCOME, Refusal, type Classes, type ExitCode, type Result } from './result';
+import { records, RECORDS_CLASSES } from './records';
 import { verify, VERIFY_CLASSES } from './verify';
 
 /** Goes up when a field of the JSON is removed, renamed or changes its meaning. A new field does not change it. */
@@ -86,6 +88,17 @@ export const COMMANDS: Record<string, Command> = {
       if (v.option && one(v, 'baseline') === undefined) throw new Refusal(EXIT.usage, '--option is about the files of a release, so it needs --baseline.');
       const opened = await open(folder);
       return { result: await exportFiles(opened, one(v, 'baseline'), options, all(v, 'without'), await outputOf(v, folder)), opened, version: madeOf(v, opened) };
+    },
+  },
+  records: {
+    usage: 'records <folder> --against <folder>', what: 'Whether commits and releases were only added since an earlier state of the folder', options: { against: text }, classes: RECORDS_CLASSES, failOn: ['error'],
+    run: async (folder, v) => {
+      const other = one(v, 'against');
+      if (other === undefined) throw new Refusal(EXIT.usage, 'Name the folder with the earlier state with --against.');
+      const [opened, earlier] = [await open(folder), await open(other)];
+      // A build that names one folder twice would find nothing wrong for ever.
+      if (await realpath(folder) === await realpath(other)) throw new Refusal(EXIT.usage, 'Both are the same folder. Name a copy with the earlier state with --against.');
+      return { result: records(opened, earlier), opened: { ...opened, notes: [...opened.notes, ...earlier.notes.map((n) => `${other}: ${n}`)] } };
     },
   },
   'release verify': {
