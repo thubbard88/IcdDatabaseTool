@@ -6,10 +6,15 @@ import { designOfStored, designRead, INSTANCE_KEYS, isKept, kept, keptDesign, ke
 import type { StoredProject } from '../../storage/storedProject';
 import { fromOldForm, toOldForm, type OldForm } from '../../storage/oldNames';
 import type { Design, Project, Revision } from '../model/types';
-import { applyChanges, conflictId, diff, merge, revertWaiting, same, valueAt, type Change, type Conflict, type Waiting } from './diff';
+import { applyChanges, conflictId, diff, inOrderOf, merge, revertWaiting, same, valueAt, type Change, type Conflict, type Waiting } from './diff';
 import { mended } from './instances/mend';
-import type { InstanceDesign } from './instances/types';
+import { inWords } from './changeWords';
+import { beside, leftBehind, releasedBeside, wrongTogether } from './instances/beside';
+import { sourceUnits } from './instances/oneSource';
+import { newIdFor } from './instances/present';
+import type { InstanceDesign, NewId, Note } from './instances/types';
 import { withFreeIds } from './newIds';
+import { withFreeParts } from './newParts';
 import { checksum } from './sha256';
 
 /**
@@ -367,11 +372,21 @@ function statesOf(p: StoredProject, newest: Revision[]): InstanceDesign[] | unde
   return out;
 }
 
+/** How many of the things that do not fit are named. */
+const FIRST = 5;
+/** IDs for parts of a definition, passing over those that either side has or had. */
+function partIds(...all: StoredProject[]): NewId {
+  let give: NewId | undefined;
+  return (kind, within) => (give ??= newIdFor(() => { throw new Error('Only parts are numbered here.'); }, new Set(all.flatMap((p) => [...JSON.stringify(p).matchAll(/ICD-(?:DEF|IFC)-[\w.-]+/g)].map((m) => m[0])))))(kind, within);
+}
+
 /** `to` was made from `from`; gives the same step made on `at`. What the step changed wins over what `at` holds. */
 function rebase(from: InstanceDesign, to: InstanceDesign, at: InstanceDesign): InstanceDesign {
   if (same(from, at)) return to;
-  const { conflicts } = merge(from, to, at);
-  return merge(from, to, at, Object.fromEntries(conflicts.map((c) => [conflictId(c), 'local' as const]))).merged;
+  const whole = releasedBeside(from, to, at);
+  const units = sourceUnits(from, to, at);
+  const { conflicts } = merge(from, to, at, {}, whole, units);
+  return merge(from, to, at, Object.fromEntries(conflicts.map((c) => [conflictId(c), 'local' as const])), whole, units).merged;
 }
 
 /** Labels for records about to go on top of a stored history. Stored labels stay as they are, and so does one that a baseline names. */
@@ -396,19 +411,31 @@ function relabel(mine: Revision[], stored: Revision[], cited: Set<string>): stri
  * the conflicts name those.
  */
 export function mergeProjects(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'> = {}): ProjectMerge {
-  const { merged, conflicts, notes } = combined(before, ours, theirs, choose);
-  const codes = withFreeCodes(kept(before), kept(theirs), merged);
+  const { merged: both, conflicts, notes } = combined(before, ours, theirs, choose);
+  const [base, own, disk] = [before, ours, theirs].map((p) => designOfStored(kept(p)));
+  const codes = withFreeCodes(kept(before), kept(theirs), both);
   // One may have taken a frame out of a definition while the other sent it once more.
-  const whole = mended(designOfStored(codes.project));
-  return { merged: opened(whole === designOfStored(codes.project) ? codes.project : { ...codes.project, ...whole }), conflicts, notes: [...notes, ...codes.notes] };
+  const lost: Note[] = [];
+  const whole = mended(designOfStored(codes.project), lost);
+  const say = inWords([whole, own, disk, base]);
+  const missed = leftBehind(base, own, disk, whole).map((x) => `${x.by ?? x.message} ${x.by ? 'sends' : 'uses'} ${x.to} now, which does not have what was changed in ${x.from} at the same time.`);
+  const merged = opened(whole === designOfStored(codes.project) ? codes.project : { ...codes.project, ...whole });
+  const wrong = wrongTogether(own, disk, whole);
+  const told = [...lost.map((n) => n.text), ...missed, ...(wrong.length ? [`Together the two versions do not fit yet, see Checks: ${wrong.slice(0, FIRST).join(' ')}${wrong.length > FIRST ? ` And ${wrong.length - FIRST} more.` : ''}`] : [])];
+  return { merged, conflicts, notes: [...notes, ...codes.notes, ...told.map(say)] };
 }
 
 function combined(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'>): Omit<ProjectMerge, 'merged'> & { merged: StoredProject } {
   const [base, given, disk] = [before, ours, theirs].map(kept);
-  const { project: local, notes: moved } = withFreeIds(base, given, disk);
-  const work = merge(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose);
+  const free = withFreeIds(base, given, disk);
+  const parts = withFreeParts(base, free.project, disk);
+  // Its commits are still those that led to its own design, so they are followed before anything is turned.
+  const { turn, notes: turned } = beside(base, parts.project, disk, partIds(base, parts.project, disk));
+  const [working, committedNow] = [turn(parts.project, base), turn(parts.project.committed, base.committed)];
+  const local = working === parts.project && committedNow === parts.project.committed ? parts.project : { ...working, committed: committedNow };
+  const work = merge(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose, releasedBeside(base, local, disk), sourceUnits(base, local, disk));
   const marks = disk.lastChanged ? { lastChanged: disk.lastChanged } : {};
-  const notes = [...moved];
+  const notes = [...free.notes, ...parts.notes, ...turned];
   const stored = new Set(disk.history.map(identityOf));
   const known = new Set(base.history.map(identityOf));
   const gone = missingFrom(base.history, disk.history);
@@ -426,10 +453,10 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
     else if (disk.history.some((h) => h.rev === r.rev)) notes.push(`Your commit ${r.rev} keeps its label because a baseline names it, though another ${r.rev} is stored.`);
   });
 
-  const states = mine.length ? statesOf(local, mine) : undefined;
+  const states = mine.length ? statesOf(parts.project, mine)?.map((d) => turn(d, base.committed)) : undefined;
   if (!states) {
     // The unsaved records do not explain the unsaved design, so there is nothing to work it out from: ask.
-    const { merged, conflicts } = merge({ committed: base.committed }, { committed: local.committed }, { committed: disk.committed }, choose);
+    const { merged, conflicts } = merge({ committed: base.committed }, { committed: local.committed }, { committed: disk.committed }, choose, [], sourceUnits(base.committed, local.committed, disk.committed).map((u) => u.map((path) => ['committed', ...path])));
     const history = [...mine.map((r, i) => ({ ...r, rev: labels[i] })), ...disk.history];
     return { merged: { ...work.merged, ...marks, committed: merged.committed, history }, conflicts: [...work.conflicts, ...conflicts], notes };
   }
@@ -444,7 +471,9 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
     history = [asMade ? mine[i] : { ...mine[i], rev: labels[i], format: FORM, parents, changes: diff(committed, next), design: designSum(next) }, ...history];
     committed = next;
   }
-  const merged: StoredProject = { ...work.merged, ...marks, history, committed };
+  // The order of these says nothing, so it is not left as a change to commit.
+  const ordered = { ...work.merged, subscriptions: inOrderOf(committed.subscriptions, work.merged.subscriptions, 'subscriptions'), mappings: inOrderOf(committed.mappings, work.merged.mappings, 'mappings') };
+  const merged: StoredProject = { ...ordered, ...marks, history, committed };
   const overruled = work.conflicts.filter((c) => choose[conflictId(c)] === 'disk' && !same(valueAt(committed, c.path), valueAt(disk.committed, c.path)));
   if (overruled.length) notes.push('You kept a stored value over one you had committed. It is now a pending change, to commit with a message.');
   return { merged, conflicts: work.conflicts, notes };
