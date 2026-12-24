@@ -1,7 +1,8 @@
 import { canonical } from '../sha256';
 import { instanceFindings, type InstanceFinding } from './findings';
-import { encodingLabel, inTurn, inputsFor, neededOf, setEncoding, setInput, sourceLabel, sourcesFor } from './installed';
+import { encodingLabel, inputsFor, neededOf, setEncoding, setInput, sourceLabel, sourcesFor } from './installed';
 import { setValue, upgrade } from './installations';
+import { inTurn } from './sharedEdit';
 import { changeSource, subscribe, unsubscribe } from './subscriptions';
 import type { Edited, InstanceDesign, NewId } from './types';
 import { definitionRevision, deviceName, deviceOf, effectiveFrame, interfaceRevision, messageLabel, messageOf, notPermitted, outputOf } from './values';
@@ -95,16 +96,10 @@ export function upgradeWith(d: InstanceDesign, devices: string[], revisionId: st
   if (moved.problems.length) return { ...moved, choices: [] };
   const found = openChoices(d, moved.design, devices);
   const chosen = found.filter((c) => c.options.some((o) => o.value === picks[c.key]));
-  const settled = inTurn(moved.design, chosen.map((c) => (x) => c.step(x, picks[c.key], newId)));
+  const settled = inTurn(chosen.map((c) => (x, give) => c.step(x, picks[c.key], give)))(moved.design, newId);
   const choices = found.map(({ step: _step, ...c }) => c);
   // One refused choice refuses the whole upgrade.
   return settled.problems.length ? { design: d, problems: settled.problems, notes: [], choices } : { ...settled, notes: [...moved.notes, ...settled.notes], choices };
-}
-
-/** IDs for a design that is only looked at and never stored. */
-export function trialIds(): NewId {
-  let n = 0;
-  return (kind, within) => `${within ?? 'trial'}-${kind}-${++n}`;
 }
 
 /** What an edit changes for one installation, in words. */

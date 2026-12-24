@@ -1,6 +1,6 @@
 import type { DeviceType, PortType } from '../../model/types';
-import { inTurn } from './installed';
 import { release, releaseProblems } from './revisions';
+import { inTurn, trialIds } from './sharedEdit';
 import type { Edited, InstanceDesign, InterfaceContent, InterfaceInput, InterfaceOutput } from './types';
 import { definitionRevision, interfaceRevision } from './values';
 
@@ -49,7 +49,7 @@ export function workingDefinitions(d: InstanceDesign, id: string): string[] {
 }
 /** Releases an interface, and before it the working definitions it names. */
 export const releaseTogether = (d: InstanceDesign, id: string, by: string, date: string): Edited =>
-  inTurn(d, [...workingDefinitions(d, id), id].map((x) => (y) => release(y, x, by, date)));
+  inTurn([...workingDefinitions(d, id), id].map((x) => (y) => release(y, x, by, date)))(d, trialIds());
 /** What stands in the way of that. */
 export function releaseTogetherProblems(d: InstanceDesign, id: string): string[] {
   const definitions = workingDefinitions(d, id).flatMap((x) => releaseProblems(d, x));

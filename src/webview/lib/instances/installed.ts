@@ -3,7 +3,7 @@ import { addressWords } from '../protocols';
 import { edit } from './edit';
 import { moveFrames } from './settle';
 import { subscriptionProblems } from './subscriptions';
-import type { Edited, InstanceDesign, InstalledDevice, InterfaceInput, InterfaceOutput, NewId, Note, PublishedMessage, Subscription, Transmission } from './types';
+import type { Edited, InstanceDesign, InstalledDevice, InterfaceInput, InterfaceOutput, NewId, PublishedMessage, Subscription, Transmission } from './types';
 import { definitionRevision, deviceOf, effective, inputsOf, interfaceRevision, messageLabel, messageOf, outputOf, type Effective } from './values';
 
 /** What one installed LRU sends and needs, and the edits that its page offers beside those of the other files. */
@@ -110,19 +110,6 @@ export const setEncoding = (d: InstanceDesign, realizationId: string, encodingId
   r.encodingId = encodingId;
   moveFrames(next, r, to, newId, notes);
 });
-
-/** Several edits as one. The first that is refused refuses them all. */
-export function inTurn(d: InstanceDesign, steps: ((d: InstanceDesign) => Edited)[]): Edited {
-  let design = d;
-  const notes: Note[] = [];
-  for (const step of steps) {
-    const x = step(design);
-    if (x.problems.length) return { design: d, problems: x.problems, notes: [] };
-    design = x.design;
-    notes.push(...x.notes);
-  }
-  return { design, problems: [], notes };
-}
 
 /** What a source is called in a list to choose from. */
 export const sourceLabel = (d: InstanceDesign, m: PublishedMessage) => `${messageLabel(d, m)} ${definitionRevision(d, m.definition)?.label ?? ''}`.trim();

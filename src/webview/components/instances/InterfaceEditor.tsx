@@ -33,12 +33,13 @@ export function InterfaceEditor({ view, revisionId, onDone, onCancel }: {
   const [keys, setKeys] = useState(() => ({ outputs: first.outputs.map((_, i) => i), inputs: first.inputs.map((_, i) => i), next: 1000 }));
   const [label, setLabel] = useState('1.0');
   const [tried, setTried] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
+  /** The edit that is previewed. Kept, so that the preview is worked out once. */
+  const [review, setReview] = useState<{ edit: Parameters<InstanceView['run']>[0] }>();
   const [failed, setFailed] = useState<string[]>([]);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => form.current?.querySelector('input')?.focus(), []);
 
-  const change = (next: InterfaceContent) => { setReviewing(false); setFailed([]); setX(next); };
+  const change = (next: InterfaceContent) => { setReview(undefined); setFailed([]); setX(next); };
   const add = (kind: 'outputs' | 'inputs') => {
     change(kind === 'outputs' ? { ...x, outputs: [...x.outputs, newOutput()] } : { ...x, inputs: [...x.inputs, newInput()] });
     setKeys({ ...keys, [kind]: [...keys[kind], keys.next], next: keys.next + 1 });
@@ -57,7 +58,7 @@ export function InterfaceEditor({ view, revisionId, onDone, onCancel }: {
     e.preventDefault();
     setTried(true);
     if (problems.length) return;
-    if (revisionId !== undefined) return setReviewing(true);
+    if (revisionId !== undefined) return setReview({ edit: (d, newId) => editInterface(d, revisionId, () => structuredClone(clean), newId) });
     const done = view.run((d, newId) => addInterface(d, structuredClone(clean), label.trim(), newId));
     setFailed(done.problems);
     if (!done.problems.length) onDone(done.design.interfaces.at(-1)!.revisions[0].id, `Made ${clean.name} ${label.trim()}. No LRU has it yet.`);
@@ -96,10 +97,10 @@ export function InterfaceEditor({ view, revisionId, onDone, onCancel }: {
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         </div>
       </form>
-      {reviewing && revisionId !== undefined && (
+      {review && revisionId !== undefined && (
         <SharedEdit
-          view={view} revisionId={revisionId} edit={(d, newId) => editInterface(d, revisionId, () => structuredClone(clean), newId)}
-          onApplied={() => onDone(revisionId, `Changed ${clean.name}. Undo takes it back.`)} onCancel={() => setReviewing(false)}
+          view={view} revisionId={revisionId} edit={review.edit}
+          onApplied={() => onDone(revisionId, `Changed ${clean.name}. Undo takes it back.`)} onCancel={() => setReview(undefined)}
         />
       )}
     </div>

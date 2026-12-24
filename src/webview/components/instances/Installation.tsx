@@ -1,7 +1,8 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { connectionsOf } from '../../lib/connections';
 import { publishOutput, setValue } from '../../lib/instances/installations';
-import { addressTitle, inputsFor, inTurn, neededOf, sentOf, setInput, setRedundancy, shownOf, sourceLabel, sourcesFor, type Needed, type Sent } from '../../lib/instances/installed';
+import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, shownOf, sourceLabel, sourcesFor, type Needed, type Sent } from '../../lib/instances/installed';
+import { inTurn } from '../../lib/instances/sharedEdit';
 import { changeSource, subscribe, unsubscribe } from '../../lib/instances/subscriptions';
 import type { InstalledDevice, Transmission } from '../../lib/instances/types';
 import { configurable, definitionRevision, deviceName, deviceOf, interfaceRevision, messageLabel, messageOf } from '../../lib/instances/values';
@@ -11,7 +12,9 @@ import { busScreen, list } from '../../lib/routing';
 import type { Project } from '../../model/types';
 import { Panel } from '../ui';
 import { Problems } from './Revisions';
+import { InstallationValues } from './InstallationValues';
 import { UpgradeReview } from './UpgradeReview';
+import { ValueFrom } from './ValueFrom';
 import './installation.css';
 
 type Run = (edit: Parameters<InstanceView['run']>[0], said: string) => boolean;
@@ -98,6 +101,8 @@ function Sends({ view, project, device, run }: PartProps) {
   const id = addressTitle(rows.flatMap((r) => (r.transmission ? [busOf(r.transmission)] : [])));
   const free = rows.filter((r) => !r.message).map((r) => r.output!);
   const ports = deviceOf(design, device)!.ports;
+  /** The message whose values are set for this LRU alone. */
+  const [setting, setSetting] = useState<string>();
   return (
     <Panel title="Sends">
       <div className="scroll-x">
@@ -126,6 +131,7 @@ function Sends({ view, project, device, run }: PartProps) {
                   <th scope="row">
                     {again ? <span className="sr-only">{what?.name}</span> : <><Go to="messages" param={m.id}>{what?.name ?? m.id}</Go> <span className="muted">{what?.label}</span></>}
                     <div className="mono muted">{r?.id ?? m.id}</div>
+                    {r && !again && configurable(design, m).some((c) => c !== 'layout') && <button type="button" className="btn inst-small" aria-label={`Set values of ${what?.name}`} aria-expanded={setting === m.id} onClick={() => setSetting(setting === m.id ? undefined : m.id)}>Set values</button>}
                     {!output && !again && (
                       <div className="row"><span className="error">Not an output of its interface</span>
                         {free.filter((o) => o.definition === m.definition || design.definitions.some((x) => [o.definition, m.definition].every((y) => x.revisions.some((z) => z.id === y)))).map((o) => (
@@ -149,6 +155,7 @@ function Sends({ view, project, device, run }: PartProps) {
           </tbody>
         </table>
       </div>
+      {setting !== undefined && rows.some((x) => x.message?.id === setting) && <div style={{ marginTop: 12 }}><InstallationValues key={setting} view={view} messageId={setting} onClose={() => setSetting(undefined)} /></div>}
     </Panel>
   );
 }
@@ -164,13 +171,13 @@ function Value({ view, transmission: r, setting, run }: { view: InstanceView; tr
   return values.map((v) => (
     <div key={v.frames[0]}>
       {v.value === undefined ? <span className="warn">Not set</span> : <span className={setting === 'address' ? 'mono' : undefined}>{v.value}</span>}{' '}
-      {v.from === 'definition' ? <span className="muted">from {from?.label}</span> : v.inherited === undefined ? <span className="muted">set here</span> : (
+      <ValueFrom here={v.from === 'installation'} from={from?.label ?? ''} refused={v.from === 'installation' && !allowed} />
+      {v.from === 'installation' && v.inherited !== undefined && (
         <>
-          <span className={allowed ? undefined : 'error'}>set here{allowed ? '' : ', not permitted'}</span>
           <div className="muted">{from?.name} {from?.label} has {v.inherited}</div>
           <button
             type="button" className="btn inst-small" aria-label={`Use ${v.inherited} for ${v.frames.join(', ')}`}
-            onClick={() => run((d) => inTurn(d, v.frames.map((f) => (y) => setValue(y, f, setting, undefined))), `${v.inherited} again, from ${from?.name} ${from?.label}.`)}
+            onClick={() => run(inTurn(v.frames.map((f) => (y) => setValue(y, f, setting, undefined))), `${v.inherited} again, from ${from?.name} ${from?.label}.`)}
           >Use {v.inherited}</button>
         </>
       )}

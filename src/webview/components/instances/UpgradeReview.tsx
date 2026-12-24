@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { changesOf, findingsBetween, trialIds, upgradeWith, type Picks } from '../../lib/instances/upgrade';
+import { trialIds } from '../../lib/instances/sharedEdit';
+import { changesOf, findingsBetween, upgradeWith, type Picks } from '../../lib/instances/upgrade';
 import { deviceName, interfaceRevision } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { plural } from '../../lib/routing';
