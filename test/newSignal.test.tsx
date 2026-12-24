@@ -13,6 +13,7 @@ import { Changes } from '../src/webview/screens/Changes';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { named } from '../src/storage/names';
+import { checksum } from '../src/model/keys';
 import { jsonRepository } from './present';
 
 const p = sampleProject();
@@ -167,8 +168,8 @@ it('is still there after Save and a reload, and is listed in Changes as added', 
     await jsonRepository(dir).save(q, EMPTY);
     const back = named((await jsonRepository(dir).load())!.project);
     expect(back.signals.at(-1)).toEqual(q.signals.at(-1));
-    const had = new Set(pendingItems(p).map((x) => JSON.stringify(x)));
-    const item = pendingItems(back).filter((x) => !had.has(JSON.stringify(x)));
+    const had = new Set(pendingItems(p).map((x) => checksum(x)));
+    const item = pendingItems(back).filter((x) => !had.has(checksum(x)));
     expect(item).toHaveLength(1);
     expect(JSON.stringify(item[0])).toContain('ICD-SIG-100000');
     expect(item[0].kind).toBe('added');

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { DefinitionRevision, InterfaceRevision, Transmission } from '../model/instances';
+import { inFixedOrder, sameValue } from './keyOrder';
 import type { Obj, RecordsPlace } from './layout';
 import { byPlace, placesFor } from './places';
 import { intact, plainText, sealed } from './recordFiles';
@@ -80,7 +81,7 @@ export const RECORDS: RecordsPlace = {
       const at = known(names.map((n) => [n, stored[n] === undefined ? undefined : placeIn(stored[n]).place]));
       const places = placesFor(names, at);
       if (key !== 'messages') {
-        list(key).forEach((x, i) => { files[names[i]] = json({ place: places[i], [what]: x, ...mark(`${key}/${x.id}`) }); });
+        list(key).forEach((x, i) => { files[names[i]] = json({ place: places[i], [what]: inFixedOrder(x), ...mark(`${key}/${x.id}`) }); });
         continue;
       }
       // The first message of an ID counts, as it does everywhere else.
@@ -95,11 +96,11 @@ export const RECORDS: RecordsPlace = {
       const held = new Map<string, Obj[]>();
       realizations.forEach((r, i) => {
         const n = of.get(r.messageId) ?? UNPLACED;
-        held.set(n, [...(held.get(n) ?? []), { place: where[i], realization: r, ...mark(`realizations/${r.id}`) }]);
+        held.set(n, [...(held.get(n) ?? []), { place: where[i], realization: inFixedOrder(r), ...mark(`realizations/${r.id}`) }]);
       });
-      list(key).forEach((x, i) => { files[names[i]] = json({ place: places[i], [what]: x, ...mark(`${key}/${x.id}`), realizations: held.get(names[i]) ?? [] }); });
+      list(key).forEach((x, i) => { files[names[i]] = json({ place: places[i], [what]: inFixedOrder(x), ...mark(`${key}/${x.id}`), realizations: held.get(names[i]) ?? [] }); });
       const [roles, orphans] = [design.unplaced as unknown[] | undefined, held.get(UNPLACED)];
-      if (roles || orphans) files[UNPLACED] = json({ ...(roles ? { roles } : {}), ...(orphans ? { realizations: orphans } : {}) });
+      if (roles || orphans) files[UNPLACED] = json({ ...(roles ? { roles: inFixedOrder(roles) } : {}), ...(orphans ? { realizations: orphans } : {}) });
     }
 
     for (const key of REVISED) {
@@ -120,7 +121,7 @@ export const RECORDS: RecordsPlace = {
         const orders = placesFor(names, known(names.map((n) => [n, storedIn.get(folders[i])?.get(n)?.order])));
         x.revisions.forEach((r, k) => {
           // The mark is about all of it, and goes with the latest revision.
-          const body = { place: places[i], order: orders[k], of: x.id, revision: r, ...(k === x.revisions.length - 1 ? mark(`${key}/${x.id}`) : {}) };
+          const body = { place: places[i], order: orders[k], of: x.id, revision: inFixedOrder(r), ...(k === x.revisions.length - 1 ? mark(`${key}/${x.id}`) : {}) };
           files[names[k]] = r.state === 'released' ? sealed(body) : json(body);
         });
       });
@@ -131,8 +132,8 @@ export const RECORDS: RecordsPlace = {
   same(name, stored, next) {
     if (!isReleased(name, stored)) return false;
     // Who changed something about its later revisions, and its place among others, are no reason to touch a released one.
-    const content = (v: unknown) => { const { of, revision } = v as Obj; return JSON.stringify([of, revision]); };
-    return content(JSON.parse(plainText(stored))) === content(JSON.parse(next));
+    const content = (text: string) => { const { of, revision } = JSON.parse(plainText(text)) as Obj; return [of, revision]; };
+    return sameValue(content(next), content(stored));
   },
   known: (name) => (name === UNPLACED ? ['roles', 'realizations'] : REVISED.some((k) => name.startsWith(`${k}/`)) ? ['sum', 'place', 'order', 'of', 'revision', 'changed'] : ['place', 'device', 'message', 'subscription', 'realizations', 'changed']),
 

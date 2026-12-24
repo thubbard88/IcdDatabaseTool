@@ -1,4 +1,5 @@
 import type { Project } from '../model/types';
+import { assertStorable } from './checked';
 import { stored as inStoredForm } from './names';
 import { converted, opened } from './records';
 import { ConflictError, type ProjectRepository, type Stored } from './repository';
@@ -18,6 +19,8 @@ export function present(repository: ProjectRepository<StoredProject>): ProjectRe
   return {
     load: async () => { const s = await repository.load(); return s && shown(s); },
     async save(project, base, unknown) {
+      // Before it is converted, so that a message names the record as people know it.
+      assertStorable(project);
       try {
         return await repository.save(converted(inStoredForm(project)), base, unknown);
       } catch (e) {

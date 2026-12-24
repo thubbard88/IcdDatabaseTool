@@ -1,6 +1,7 @@
 import type { Project } from '../model/types';
 import { assertStorable, isOptional, isShared, PROJECT_KEYS, ProjectFileError, readProject, STORED_KEYS } from './checked';
 import { doubledKey, unmerged } from './jsonText';
+import { likeStored } from './keyOrder';
 import { allPlaces, CHANGES_FILE, isFile, isFolder, isRecords, LAYOUT, layoutOf, prefixOf, PROJECT_FILE, type Held, type Layout, type Obj, type Place, type RecordsPlace } from './layout';
 import { designOf } from './migrate';
 import { markKeys, PEOPLE_FILE, readPeople, writePeople } from './peopleFile';
@@ -200,6 +201,11 @@ export function ontoStored(own: FileSet, stored: FileSet | undefined, extras: Ex
     const value = has ? { ...(JSON.parse(text) as Obj), ...more } : parse(name, text);
     if (old !== undefined) {
       const now = parse(name, old);
+      // The first line of a sealed file is about the text after it, so that one stays as it was made.
+      if (own && isObj(value) && !('sum' in value)) {
+        const like = write(likeStored(value, now));
+        return [name, like === write(now) ? old : like];
+      }
       if (name === PEOPLE_FILE) {
         // Places without a mark are no reason to write. What a Git merge left in the file is read, but not kept.
         if (!Object.keys(value as Obj).length || (equal(value, now) && isJson(old))) return [name, old];
