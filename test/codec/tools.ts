@@ -88,7 +88,7 @@ export function randomVectors(f: WireFrame, options: CodecOptions, n: number): V
 }
 const vectorBase = new WeakMap<WireFrame, number[]>();
 
-export interface Sent { frame: WireFrame; data: number[] }
+export interface Sent { frame: WireFrame; data: number[]; /** Bytes of the data that the capture holds, if not all. */ kept?: number }
 export type Shown = Record<string, string>;
 const lines = (said: string) => said.split('\n').slice(0, -1);
 
@@ -96,7 +96,7 @@ const lines = (said: string) => said.split('\n').slice(0, -1);
 export function dissectWithLua(codec: Codec, sent: Sent[]): Shown[] {
   const at = folder();
   writeFileSync(join(at, 'd.lua'), codec.files[0].text);
-  writeFileSync(join(at, 'frames.lua'), `return {\n${sent.map((x) => `{ id = ${x.frame.address}, extended = ${!!x.frame.extended}, data = { ${x.data.join(', ')} } }`).join(',\n')}\n}\n`);
+  writeFileSync(join(at, 'frames.lua'), `return {\n${sent.map((x) => `{ id = ${x.frame.address}, extended = ${!!x.frame.extended}, data = { ${x.data.slice(0, x.kept).join(', ')} }, sent = ${x.data.length} }`).join(',\n')}\n}\n`);
   return lines(run(lua!, [resolve('test/codec/wireshark_stub.lua'), join(at, 'd.lua'), join(at, 'frames.lua')])).map((l) => Object.fromEntries(l.split('\t').map((x) => [x.slice(0, x.indexOf('=')), x.slice(x.indexOf('=') + 1)])));
 }
 
@@ -105,10 +105,10 @@ export function capture(sent: Sent[]): Buffer {
   const u32 = (n: number, big = false) => { const b = Buffer.alloc(4); if (big) b.writeUInt32BE(n >>> 0); else b.writeUInt32LE(n >>> 0); return b; };
   return Buffer.concat([
     Buffer.from('d4c3b2a1020004000000000000000000', 'hex'), u32(65535), u32(227),
-    ...sent.flatMap(({ frame, data }, i) => {
+    ...sent.flatMap(({ frame, data, kept = data.length }, i) => {
       const fd = frame.protocol === 'CAN FD' || data.length > 8;
       const packet = Buffer.concat([u32(frame.address | (frame.extended ? 0x80000000 : 0), true), Buffer.from([data.length, fd ? 4 : 0, 0, 0]), Buffer.from(data)]);
-      return [u32(i), u32(0), u32(packet.length), u32(packet.length), packet];
+      return [u32(i), u32(0), u32(8 + kept), u32(packet.length), packet.subarray(0, 8 + kept)];
     }),
   ]);
 }
@@ -122,6 +122,7 @@ export function dissectWithTshark(codec: Codec, sent: Sent[]): Shown[] {
     ...['codec-status', 'codec-field', 'wrong-length', 'wrong-value', 'no-value'].map((x) => `${proto}.${x}`),
     ...[...block.matchAll(/\{ name = "(\w+)"/g)].flatMap(([, x]) => [`${proto}.${x}`, `${proto}.${x}.raw`, `${proto}.${x}.state`]),
   ]);
+  names.push('_ws.expert.message');
   const said = run(tshark!, ['-r', join(at, 'can.pcap'), '-X', `lua_script:${join(at, 'd.lua')}`, '-T', 'fields', '-E', 'separator=/t', ...names.flatMap((n) => ['-e', n])]);
   return lines(said).map((l) => Object.fromEntries(l.split('\t').flatMap((x, i) => (x === '' ? [] : [[names[i], x.replace(/^True$/, '1').replace(/^False$/, '0')]]))));
 }

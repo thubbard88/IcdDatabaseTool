@@ -167,8 +167,9 @@ function check(codec: Codec, shown: Shown, { frame, data }: Sent, exact: boolean
     const v = want.values[x.name];
     if (want.values[`${x.name}_valid`] === false) { expect([value, state], id).toEqual([undefined, x.invalid.some((n) => String(n) === raw) ? 'invalid' : 'reserved']); return; }
     expect(state, id).toBe('valid');
-    // tshark prints fewer digits than a value has.
-    if (typeof v === 'number') expect(exact ? Number(value) === v : Math.abs(Number(value) - v) <= 1e-5 * Math.abs(v), `${id}: ${x.name} is ${value} and not ${v}`).toBe(true);
+    // tshark prints 6 digits of a float and 15 of a double. The largest double is then more than a number can hold, so the exponent is lowered.
+    const lower = (t: string) => Number(t.replace(/e\+308$/, 'e+300'));
+    if (typeof v === 'number') expect(exact ? Number(value) === v : Math.abs(lower(value) - lower(String(v))) <= (x.value.type === 'float' ? 1e-5 : 1e-14) * Math.abs(lower(String(v))), `${id}: ${x.name} is ${value} and not ${v}`).toBe(true);
     else expect(value, id).toBe(typeof v === 'boolean' ? String(Number(v)) : String(v));
   });
 }
@@ -204,8 +205,9 @@ describe(`Wireshark dissector, in a stand-in for Wireshark${lua ? '' : ' (skippe
   }, SLOW);
   it.skipIf(!lua)('says how many bytes there are and how many there should be', () => {
     const c = ws(kinds(), 'CAN-T');
-    const said = dissectWithLua(c, [0, 7, 9].map((n) => ({ frame: c.wire.frames[0], data: Array(n).fill(0) }))).map((x) => x['icd_can_t_intel.wrong-length']);
-    expect(said).toEqual([0, 7, 9].map((n) => `${n} bytes were sent, but the design has 8. Nothing is decoded.`));
+    const frame = c.wire.frames[0];
+    const said = dissectWithLua(c, [...[0, 7, 9].map((n) => ({ frame, data: Array(n).fill(0) })), { frame, data: Array(8).fill(0), kept: 3 }]).map((x) => x['icd_can_t_intel.wrong-length']);
+    expect(said).toEqual([...[0, 7, 9].map((n) => `${n} bytes were sent, but the design has 8. Nothing is decoded.`), 'The capture holds only 3 of 8 bytes. Nothing is decoded.']);
   }, SLOW);
   it('refuses a bus and frames that a capture does not tell apart', () => {
     expect(why(ws(words(), 'A429-T'))).toMatch(/^Dissectors are made for CAN and CAN FD\. A429-T is ARINC 429/);
@@ -229,6 +231,18 @@ describe(`Wireshark dissector, in tshark${tshark ? '' : ' (skipped: there is no 
     const shown = dissectWithTshark(codec, sent);
     expect(shown).toHaveLength(sent.length);
     shown.forEach((x, i) => check(codec, x, sent[i], false));
+  }, SLOW);
+  it.skipIf(!tshark)('says what is wrong with the length, also without any bytes and where the capture cut the frame', () => {
+    const c = ws(kinds(), 'CAN-T');
+    const frame = c.wire.frames[0];
+    const said = dissectWithTshark(c, [...[0, 7, 9].map((n) => ({ frame, data: Array(n).fill(0) })), { frame, data: Array(8).fill(0), kept: 3 }]);
+    expect(said.map((x) => x['icd_can_t_intel.codec-status'])).toEqual(['LENGTH', 'LENGTH', 'LENGTH', 'LENGTH']);
+    [...[0, 7, 9].map((n) => `${n} bytes were sent, but the design has 8. Nothing is decoded.`), 'The capture holds only 3 of 8 bytes. Nothing is decoded.'].forEach((text, i) => expect(said[i]['_ws.expert.message']).toContain(text));
+  }, SLOW);
+  it.skipIf(!tshark)('keeps text of the design as text', () => {
+    const c = filesFor(hostile(), 'CAN-T', 'wireshark', DEFAULT_CODEC, HOSTILE);
+    const [said] = dissectWithTshark(c, [{ frame: c.wire.frames[0], data: handFrames.Intel[0].data! }]);
+    expect(said).toMatchObject({ 'icd_can_t_intel.codec-status': 'OK', 'icd_can_t_intel.speed': '1', 'icd_can_t_intel.design-source': expect.stringContaining('# coding: utf-7 print(') });
   }, SLOW);
   it('is given a capture as the format says', () => {
     const frame = ws(cantoolsDesign(), 'CANFD-1').wire.frames[0];

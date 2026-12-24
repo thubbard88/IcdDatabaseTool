@@ -37,4 +37,4 @@ jobs:
       - run: |
           useradd --create-home tester
           chown -R tester .
-          runuser -u tester -- env PATH="$PATH" HOME=/home/tester ICD_TEST_TOOLS=python,lua,tshark npx vitest run test/codecTools.test.ts --reporter=verbose
+          runuser -u tester -- env PATH="$PATH" HOME=/home/tester NO_COLOR=1 ICD_TEST_TOOLS=python,lua,tshark npx vitest run test/codecTools.test.ts --reporter=verbose

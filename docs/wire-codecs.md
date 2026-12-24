@@ -139,7 +139,7 @@ print(can_a.AirData_Status_decode(data).airspeed)
 
 One Lua script for each CAN or CAN FD bus, such as `icd_can_a_wireshark.lua`. It is written for Wireshark 4.4 or later. Try it with `tshark -X lua_script:icd_can_a_wireshark.lua -r capture.pcap`, or put it in the folder for personal Lua plugins.
 
-**It has not been run in Wireshark itself yet.** It was run in Lua with a stand-in for the functions of Wireshark that it calls, which was written from the source code of Wireshark 4.4.
+It is tested in tshark 4.4.19, the Wireshark of the command line: captures with the test vectors and random bytes show what the C code decodes. It has not been looked at in the window of Wireshark, nor tested with a later version.
 
 | Covered | Not covered |
 |---|---|
@@ -149,7 +149,7 @@ One Lua script for each CAN or CAN FD bus, such as `icd_can_a_wireshark.lua`. It
 - **The bus is not checked.** A capture has IDs, not the name of a bus of the design. A frame with the same ID on another interface is decoded too. Filter by interface, and load the script of one bus and one version at a time.
 - **Each field** shows its engineering value as `icd_can_a_airdata_status.airspeed`, its count as `.airspeed.raw`, and `.airspeed.state`: `valid`, `invalid`, `reserved`, `RANGE`, `UNDEFINED` or `NAN`. Without a valid value there is no engineering value.
 - **Each frame** has `codec-status`, the status that `decode` gives in C, and `codec-field`, the field it refuses. Unlike `decode`, the dissector goes on and shows the other fields.
-- **A wrong length** is an error in the expert information, with the number of bytes sent and in the design. Nothing is decoded then. The same goes for a capture that cut the frame short.
+- **A wrong length** is an error in the expert information, with the number of bytes sent and in the design. Nothing is decoded then. The same goes for a frame without any bytes, and for a capture that cut the frame short.
 - **Expert information** has the filter names `wrong-length`, `wrong-value` and `no-value`, such as `icd_can_a_airdata_status.wrong-length`.
 - An incomplete script stops with an error, unless the environment has `ICD_WIRE_ALLOW_INCOMPLETE`.
 
