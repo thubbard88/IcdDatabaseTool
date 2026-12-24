@@ -10,7 +10,7 @@ import { allPlaces, isFile, isFolder, isRecords, LAYOUT, prefixOf, PROJECT_FILE,
 import { patiently } from './patiently';
 import { PEOPLE_FILE, readPeople } from './peopleFile';
 import { plainText } from './recordFiles';
-import { ConflictError, EMPTY, type Progress, type ProjectRepository, type Stored as StoredAs } from './repository';
+import { ConflictError, EMPTY, ReadOnlyError, type Progress, type ProjectRepository, type Stored as StoredAs } from './repository';
 
 type Stored = StoredAs<StoredProject>;
 
@@ -83,6 +83,8 @@ export interface RepositoryOptions {
   settleMs?: number;
   /** Another form of the folder than the one of today. For tests. */
   layout?: Layout;
+  /** Rejects with ReadOnlyError in place of the lock, which every write here needs first. See readOnly.ts. */
+  readOnly?: boolean;
 }
 
 /** Folders where this program is finishing an interrupted save. The side bar and the workbench open the same one, and the second waits, however long that takes. */
@@ -245,6 +247,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   }
 
   private async withLock<T>(work: () => Promise<T>): Promise<T> {
+    if (this.options.readOnly) throw new ReadOnlyError('This folder was opened to read only.');
     const token = `${randomUUID()} ${process.pid} ${HERE}`;
     const until = Date.now() + (this.options.lockWaitMs ?? 2000);
     for (;;) {

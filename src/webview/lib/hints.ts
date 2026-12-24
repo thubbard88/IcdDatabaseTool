@@ -53,6 +53,16 @@ export const HINTS = {
     text: 'Turns the drawing around, so that the lowest bit number is on the right or on the left.',
     changes: 'Only this drawing. Bit numbers, positions, byte order and generated code stay as they are.',
   },
+  wireRange: {
+    title: 'Values out of range',
+    text: 'What the generated code does when it is given an engineering value outside the range of its signal to send. Refuse returns an error and makes no bytes. Clip sends the nearest end of the range. A value that is received out of range is always refused.',
+    changes: 'Only the wire codec. The headers of decoded values stay the same.',
+  },
+  wireLabel: {
+    title: 'Label in the word',
+    text: 'A label is sent with its most significant bit first, so bit 1 of the word is the highest bit of the label. Many interface cards turn the label round themselves. For those, choose As a number.',
+    changes: 'Only the lowest 8 bits of the word in the wire codec.',
+  },
   structMembers: {
     title: 'Struct members',
     text: 'Engineering values hold a quantity in its unit, such as knots. Raw counts hold the number exactly as it is on the bus. The comment beside each member gives the scale and offset between the two.',

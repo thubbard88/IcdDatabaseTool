@@ -135,7 +135,7 @@ describe.skipIf(process.platform === 'win32')('the files of a release', () => {
 });
 
 it('docs/install.md tells which data formats this version writes and opens', () => {
-  const newest = /^\| 0\.0\.19 and later \| (\d+) \| 1 and (\d+) \|/m.exec(readFileSync(join(__dirname, '../docs/install.md'), 'utf8'));
+  const newest = /^\| \S+ and later \| (\d+) \| 1 to (\d+) \|/m.exec(readFileSync(join(__dirname, '../docs/install.md'), 'utf8'));
   expect(newest?.slice(1)).toEqual([String(FORMAT), String(FORMAT)]);
 });
 

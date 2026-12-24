@@ -5,6 +5,7 @@ import { approvalStates } from './approvals';
 import { baselineDesign, blockersOf, candidateOf, labelProblem, release, type Blocker, type Candidate } from './baselines';
 import { compareDesigns, pendingChanges, type ChangedItem } from './changes';
 import type { StructMode } from './codegen';
+import type { CodecOptions } from './codec/cCodec';
 import { diff } from './diff';
 import { sortFindings } from './dispositions';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState, type Verdict } from './guided/steps';
@@ -38,6 +39,8 @@ export interface ReleaseDraft {
   off: string[];
   /** What the structs in the headers hold. */
   mode: StructMode;
+  /** Also make wire codecs, in this way. Absent unless they are asked for. */
+  codecs?: CodecOptions;
   /** The first step was finished, so there is something to come back to. */
   begun?: boolean;
 }

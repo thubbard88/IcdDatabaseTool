@@ -1,4 +1,5 @@
 import { asStored, named, namedDesign, namesAcross, shownKey, stored } from '../../storage/names';
+import { keptDesign } from '../../storage/records';
 import type { Bus, Design, Project } from '../model/types';
 import { readChanges } from './readChanges';
 import { natureOf, type ChangedItem, type Nature } from './changes';
@@ -9,6 +10,7 @@ import { frameName } from './frames';
 import { once } from './once';
 import { carriesChannels, withBusTypes } from './protocols';
 import { deviceById, publishersOf, subscribersOf } from './routing';
+import { checksum } from './sha256';
 import { signalTrace } from './signalCatalogue';
 import { mappingFor } from './sources';
 import { outcomeText } from './timing';
@@ -189,6 +191,9 @@ export function impactOf(p: Project, changed: ChangedItem[], before: Design = p.
 const known = (x: ImpactPath | undefined) => (x ? x.margin ?? 'not known' : 'none');
 export const marginChange = (r: ImpactRow) => (r.role === 'Publisher' ? '' : r.before?.margin === r.after?.margin ? r.after?.margin ?? 'not known' : `${known(r.before)} to ${known(r.after)}`);
 export const loadChange = (r: ImpactRow) => (r.before?.loadText === r.after?.loadText ? r.after?.loadText ?? '' : `${r.before?.loadText ?? 'none'} to ${r.after?.loadText ?? 'none'}`);
+
+/** The exact content of a project, in short, with the commit it is on. */
+export const contentOf = (p: Project) => `${checksum(keptDesign(p)).slice(0, 12)}, on ${p.history[0]?.rev ?? 'no revision'}`;
 
 /** Plain text for a review record. `candidate` names the exact content reviewed. */
 export function impactSummary(p: Project, items: ChangedItem[], impact: Impact, candidate: string): string {

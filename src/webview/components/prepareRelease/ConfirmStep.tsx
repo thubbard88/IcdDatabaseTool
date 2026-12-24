@@ -4,7 +4,9 @@ import { MANIFEST, packageFolder, type ReleaseFile } from '../../lib/releaseFile
 import { list, plural } from '../../lib/routing';
 import { chooseExportFolder, type ExportFolder } from '../../lib/saveFile';
 import type { Project } from '../../model/types';
+import { DEFAULT_CODEC } from '../../lib/codec/cCodec';
 import { ChipGroup, KeyValue, Panel } from '../ui';
+import { CodecChoices } from '../WireCodecs';
 
 interface Props {
   base: Project;
@@ -45,6 +47,10 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
 
         <Panel title="Files" note={`${wanted.length} of ${files.length} selected`}>
           <div style={{ marginBottom: 12 }}><div className="as-hint" style={{ marginBottom: 6 }}>Values in the headers</div><ChipGroup label="Values in the headers" options={[{ value: 'values' as const, label: 'Engineering values' }, { value: 'raw' as const, label: 'Raw counts' }]} value={draft.mode} onChange={(mode) => edit((d) => ({ ...d, mode }))} /></div>
+          <div className="row" style={{ marginBottom: 12, gap: '12px 28px', alignItems: 'flex-end' }}>
+            <label className="as-check"><input type="checkbox" checked={!!draft.codecs} onChange={(e) => { const codecs = e.target.checked ? DEFAULT_CODEC : undefined; edit((d) => ({ ...d, codecs })); }} /><span>Wire codecs in C, for CAN, CAN FD and ARINC 429</span></label>
+            {draft.codecs && <CodecChoices value={draft.codecs} words onChange={(codecs) => edit((d) => ({ ...d, codecs }))} />}
+          </div>
           <div className="scroll-x">
             <table className="t" aria-label="Files to make" style={{ minWidth: 620 }}>
               <thead><tr><th scope="col" style={{ width: '34%' }}>File</th><th scope="col">Name</th><th scope="col" style={{ width: '32%' }}>What happens</th></tr></thead>
@@ -63,7 +69,7 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
               </tbody>
             </table>
           </div>
-          {wanted.some((f) => f.skip) && <p className="callout warn as-gap">A header is only written when it is ready for integration. With a skipped file the package does not count as complete. Leave the file out, or mend the design first.</p>}
+          {wanted.some((f) => f.skip) && <p className="callout warn as-gap">A header or codec is only written when it is ready for integration. With a skipped file the package does not count as complete. Leave the file out, or mend the design first.</p>}
         </Panel>
 
         <Panel title="Where the files go">

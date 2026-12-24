@@ -1,5 +1,5 @@
 import { keptDesign } from '../../storage/records';
-import { editRecords } from '../model/instances';
+import { editRecords } from './editRecords';
 import type { Project } from '../model/types';
 import { setFrame } from './designEdits';
 import { setValue } from './instances/installations';

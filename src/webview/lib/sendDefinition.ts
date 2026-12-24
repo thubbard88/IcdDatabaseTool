@@ -1,5 +1,5 @@
 import { keptDesign } from '../../storage/records';
-import { editRecords } from '../model/instances';
+import { editRecords } from './editRecords';
 import type { Bus, Project } from '../model/types';
 import type { Finding } from './checks';
 import { effectOf, type Effect } from './guided/review';

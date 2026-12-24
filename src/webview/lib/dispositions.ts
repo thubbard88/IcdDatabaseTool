@@ -1,7 +1,7 @@
 import type { Disposition, Project } from '../model/types';
 import type { CheckReport, Finding } from './checks';
 import { toCsv } from './csv';
-import { SCREENS } from './router';
+import { SCREENS } from './screens';
 
 /** Decisions to live with a warning: what they apply to, and what became of them. */
 

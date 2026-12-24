@@ -2,8 +2,11 @@ import { keptDesign } from '../../storage/records';
 import { emptyProject } from '../model/empty';
 import type { Baseline, Project } from '../model/types';
 import { baselineProject, exportProblem, identityRows, inFileName, pinCsv, pinFileName } from './baselines';
-import { codegenBuses, generateHeader, headerFileName, type StructMode } from './codegen';
+import { busNamespace, codegenBuses, generateHeader, headerFileName, type StructMode } from './codegen';
 import { defaultTemplate, type CodeLanguage } from './codeTemplates';
+import type { CodecOptions } from './codec/cCodec';
+import { codecFor } from './codec/codecFiles';
+import { hasWireFrames } from './codec/wireFrames';
 import { toCsv } from './csv';
 import { tryRender } from './jinja';
 import { withBusTypes } from './protocols';
@@ -41,7 +44,7 @@ export const packageFolder = (b: Pick<Baseline, 'label' | 'revision'>) => `icd-r
 const bytes = (text: string) => new TextEncoder().encode(text);
 const once = <T>(work: () => T) => { let had: { is: T } | undefined; return () => (had ??= { is: work() }).is; };
 
-export function releaseFiles(b: Baseline, mode: StructMode): ReleaseFile[] {
+export function releaseFiles(b: Baseline, mode: StructMode, codecs?: CodecOptions): ReleaseFile[] {
   // With nothing else in it, nothing of the working copy can get into a file. Being superseded later changes no file either.
   const of: Baseline = { ...b, state: 'Released' };
   const whole: Project = { ...emptyProject(), baseline: b.label, baselines: [of] };
@@ -53,8 +56,18 @@ export function releaseFiles(b: Baseline, mode: StructMode): ReleaseFile[] {
   };
   const report = once(() => { const r = buildReport(input); if ('problem' in r) throw new Error(r.problem); return r.report; });
   const reportName = (extension: 'pdf' | 'csv') => reportFileName(input, { snapshot: { checksum: b.checksum ?? '' } }, extension);
+  const source = `baseline ${b.id ?? b.label}, revision ${b.revision}, checksum ${b.checksum}`;
+  const codec = (bus: string, options: CodecOptions): ReleaseFile[] => {
+    const c = codecFor(p, bus, options, source);
+    const why = [...c.wire.problems, ...c.wire.refused.map((r) => `${r.title}: ${r.reasons.join(' ')}`)];
+    if (!c.files.length && !why.length) return [];
+    // Without any frame there are no files, but what was asked for and not made still has to be seen.
+    const files = c.files.length ? c.files : [{ name: `icd_${busNamespace(bus)}_codec.c`, title: `Wire codec, ${bus}`, type: 'text/plain', text: '' }];
+    const skip = c.ready ? {} : { skip: `Not ready for integration. ${why.slice(0, 3).join(' ')}${why.length > 3 ? ` And ${why.length - 3} more, see Code.` : ''}` };
+    return files.map((f) => ({ key: `codec:${f.name}`, path: `codecs/${f.name}`, title: f.title, type: f.type, ...skip, make: () => bytes(f.text) }));
+  };
   const header = (bus: string, lang: CodeLanguage): ReleaseFile | undefined => {
-    const h = generateHeader(p, bus, lang, mode, { source: `baseline ${b.id ?? b.label}, revision ${b.revision}, checksum ${b.checksum}` });
+    const h = generateHeader(p, bus, lang, mode, { source });
     const parts = h.definitions.filter((d) => !d.example);
     // As on Health: a bus with nothing to generate lacks nothing.
     if (!parts.length && !h.problems.length) return undefined;
@@ -76,6 +89,7 @@ export function releaseFiles(b: Baseline, mode: StructMode): ReleaseFile[] {
     { key: 'latency-pdf', path: reportName('pdf'), title: 'Latency report, PDF', type: 'application/pdf', make: () => reportPdf(report()) },
     { key: 'latency-csv', path: reportName('csv'), title: 'Latency report, CSV', type: csv, make: () => bytes(reportCsv(report())) },
     ...codegenBuses(p).flatMap((bus) => (['c', 'cpp'] as const).flatMap((lang) => header(bus.name, lang) ?? [])),
+    ...(codecs ? codegenBuses(p).filter(hasWireFrames).flatMap((bus) => codec(bus.name, codecs)) : []),
   ]);
 }
 
