@@ -16,6 +16,8 @@ import { affectedByMove } from '../../src/webview/lib/library/affected';
 import { aroundOf, importPackage, type Imported } from '../../src/webview/lib/library/import';
 import { exportPackage, hashOf, LIMITS, newNamespace, readPackage, type LibraryPackage } from '../../src/webview/lib/library/package';
 import { checksum } from '../../src/webview/lib/sha256';
+import { setMessage } from '../../src/webview/lib/instances/present';
+import { formOf, replaceSignal } from '../../src/webview/lib/editSignal';
 import { editRecords } from '../../src/webview/model/instances';
 import type { Project } from '../../src/webview/model/types';
 import { copy, done, threeAdcs, type Scenario } from './fixtures';
@@ -203,6 +205,7 @@ describe('what stops an import', () => {
       (x) => { x.content.interfaces[0].revisions[0].outputs[0].ports = ['CAN9']; },
       (x) => { x.content.interfaces[0].revisions[0].outputs[0].id = 'x/ICD-IFC-1-O1'; },
       (x) => { x.content.signals.push(copy(x.content.signals[0])); },
+      (x) => { x.content.signals[0].replaces = x.content.definitions[0].revisions[0].id; },
       (x) => { const [a, b] = x.content.signals; [a.replaces, b.replaces] = [b.id, a.id]; },
     ];
     for (const change of wrong) expect(refused(customer(), forged(pack, change))).toMatch(/incompatible/);
@@ -237,6 +240,11 @@ describe('a signal that the supplier replaced', () => {
     const { p } = fits(fits(customer(), read(packed(s.d, s.interface).text)).p, next);
     const twins = p.signals.filter((x) => x.name === old.name);
     expect(twins.map((x) => [x.id, x.replaces, x.retiredBy])).toEqual([[old.id, undefined, undefined], ['ICD-SIG-0998', old.id, undefined]]);
+    // A signal with the old values is not taken for the new one, whether both were here or came in the same file.
+    const other = forged(read(packed(s.d, s.interface, { namespace: 'other-100001', supplier: 'Other' }).text), () => {});
+    const conflicts = (q: Project, x: LibraryPackage) => taken(q, x).result.rows.filter((r) => r.state === 'conflict').map((r) => r.is);
+    expect(conflicts(p, other)).toEqual(['ICD-SIG-0998']);
+    expect(conflicts(customer(), forged(next, (x) => { x.content.signals.push({ ...x.content.signals.find((y) => y.id.endsWith(old.id))!, id: `${library.namespace}/ICD-SIG-0999999` }); }))).toEqual(['ICD-SIG-0998']);
     const named = (q: Project) => runChecks(q).findings.filter((f) => f.rule === 'unique-signal');
     expect(named(p)).toEqual([]);
     expect(named({ ...p, signals: p.signals.map(({ replaces: _r, ...x }) => x) })).toHaveLength(1);
@@ -306,15 +314,18 @@ describe('two people who import the same package', () => {
     expect(conflicts).toEqual([]);
     expect(design(merged)).toEqual(design(ann));
   });
-  it('take a file with as many signals as the limit allows, in a few seconds', () => {
+  it('take a file with almost as many signals as the size allows, each replacing the one before, in a few seconds', () => {
     const s = supplier();
     const many = forged(read(packed(s.d, s.interface).text), (x) => {
-      const one = x.content.signals[0];
+      const { description: _d, ...one } = x.content.signals[0];
       const base = x.content.signals.length;
-      for (let i = base; i < 20_000; i++) x.content.signals.push({ ...one, id: `${library.namespace}/ICD-SIG-${200_000 + i}`, name: `[Extra ${i}]`, ...(i > base ? { replaces: `${library.namespace}/ICD-SIG-${200_000 + i - 1}` } : {}) });
+      for (let i = base; i < 15_000; i++) x.content.signals.push({ ...one, id: `${library.namespace}/ICD-SIG-${200_000 + i}`, name: `[Extra ${i}]`, ...(i > base ? { replaces: `${library.namespace}/ICD-SIG-${200_000 + i - 1}` } : {}) });
     });
+    many.content.signals.reverse();
     const start = performance.now();
-    expect(fits(customer(), many).p.signals).toHaveLength(20_000);
+    const { signals } = fits(customer(), many).p;
+    expect(signals).toHaveLength(15_000);
+    expect(signals.filter((x) => x.replaces)).toHaveLength(many.content.signals.filter((x) => x.replaces).length);
     expect(performance.now() - start).toBeLessThan(10_000);
   }, 30_000);
   it('are told when the records got different numbers', () => {
@@ -337,4 +348,17 @@ it('keeps what an LRU set for itself through an import and the move', () => {
   const { p: q, result } = fits(p, read(packed(s.d3, s.r3).text));
   const d = design(made(q, (x, n) => upgrade(x, [x.devices.find((y) => y.name === 'ADC-L')!.id], result.revision!, n)));
   expect(d.realizations[0].frames[0].address).toBe('0x19F');
+});
+
+it('goes on knowing where a definition is from when its message is edited, and forgets it for a signal made in its place', () => {
+  const s = supplier();
+  const first = fits(customer(), read(packed(s.d, s.interface).text));
+  const p = committed(installed(first.p, first.result.revision!));
+  const origin = design(p).definitions[0].revisions[0].origin;
+  expect(origin).toBeDefined();
+  expect(setMessage(design(p), 0, p.messages[0]).definitions![0].revisions[0].origin).toEqual(origin);
+  const old = p.signals.find((x) => x.libraryIds)!;
+  const q = replaceSignal(p, old.id, { ...formOf(old), latencyMs: '7' });
+  expect(q.signals.find((x) => x.replaces === old.id)).toBeDefined();
+  expect(q.signals.find((x) => x.replaces === old.id)!.libraryIds).toBeUndefined();
 });

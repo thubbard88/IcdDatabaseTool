@@ -129,7 +129,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
     const active = next.signals.filter((x) => !x.retiredBy);
     const old = new Set(active.flatMap((x) => x.replaces ?? []));
     const name = (s: Signal) => { const k = plainName(s.name); const xs = named.get(k); if (xs) xs.push(s); else named.set(k, [s]); };
-    for (const s of active) if (!old.has(s.id)) name(s);
+    for (const s of active) name(s);
     const twinOf = (s: Signal, not: string | undefined) => named.get(plainName(s.name))?.find((x) => x.id !== not && !old.has(x.id));
     const add = (s: Signal) => { next.signals.push(s); if (s.replaces !== undefined) old.add(s.replaces); name(s); };
     // One that replaces another comes after it.
@@ -164,7 +164,10 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
 
   function signal(all: Map<string, Signal>, twinOf: (s: Signal, not: string | undefined) => Signal | undefined, add: (s: Signal) => void, s: Signal): void {
     const replaces = s.replaces === undefined ? undefined : ids.get(s.replaces);
-    if (s.replaces !== undefined && replaces === undefined) lacks(s.replaces);
+    if (s.replaces !== undefined && replaces === undefined) {
+      if (there.includes(s.replaces) && !c.signals.some((x) => x.id === s.replaces)) broken(s, `It replaces ${s.replaces}, which is no signal.`);
+      else lacks(s.replaces);
+    }
     const had = all.get(s.id);
     if (had) {
       ids.set(s.id, had.id);
