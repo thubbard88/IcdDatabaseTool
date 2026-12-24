@@ -1,5 +1,10 @@
 # Changes
 
+## Not released yet
+
+- Signals can be edited until they are committed, and replaced after that. Validity, loss behaviour and owner can be edited at any time.
+- Messages and subsystems can be created, edited and deleted.
+
 ## 0.0.16
 
 - Opens on a Philosophy page that explains what each layer means.
