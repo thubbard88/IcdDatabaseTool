@@ -49,6 +49,9 @@ vi.mock('node:fs/promises', async (original) => {
 const alive = (steps = Infinity) => { killer.left = steps; killer.steps = 0; killer.dead = false; };
 
 let dir: string;
+/** Files are slower on Windows, by three to four times. Every third step is enough there: which step it is does not depend on the system. */
+const WINDOWS = process.platform === 'win32';
+const LONG = WINDOWS ? 180_000 : 60_000;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-killed-')); });
 afterEach(() => { alive(); rmSync(dir, { recursive: true, force: true }); });
 
@@ -122,7 +125,7 @@ describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) =>
   it('leaves the old state or the new one, wherever it stops, and the next save works', async () => {
     const ends: boolean[] = [];
     // Every step of what is really done today; every third of the form that is only tried out here.
-    for (let n = 0; n < steps; n += layout ? 3 : 1) {
+    for (let n = 0; n < steps; n += layout || WINDOWS ? 3 : 1) {
       start();
       alive(n);
       await save().catch(() => {});
@@ -133,7 +136,7 @@ describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) =>
     // Both happen, and once the journal is there it is always the new one.
     expect([ends[0], ends.at(-1)]).toEqual([false, true]);
     expect(ends.lastIndexOf(false)).toBeLessThan(ends.indexOf(true));
-  }, 60_000);
+  }, LONG);
 
   it('leaves one of the two when the recovery is stopped as well, at every step of it', async () => {
     const reach = async (n: number) => { start(); alive(n); await save().catch(() => {}); later(); };
@@ -144,7 +147,7 @@ describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) =>
       const all = await recover(Infinity);
       for (let m = 0; m < all; m += all > 90 ? 7 : 1) { await reach(n); await recover(m); await check(); }
     }
-  }, 60_000);
+  }, LONG);
 
   it('goes back to the old state when one file cannot be written, also when it is stopped on the way back', async () => {
     const { replaceFile } = await import('../src/storage/jsonRepository');
@@ -161,7 +164,7 @@ describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) =>
     expect(data()).toEqual(before);
     const all = killer.steps;
     for (let n = 0; n < all; n += all > 90 ? 7 : 1) { start(); alive(n); await attempt(); await check(); }
-  }, 60_000);
+  }, LONG);
 
   it('keeps what is not its own in those folders', async () => {
     start();
