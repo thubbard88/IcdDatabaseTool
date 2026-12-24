@@ -311,7 +311,7 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
         Object.assign(into, got.design);
         warnings.push(...got.warnings.map((w) => prefixOf(p) + w));
         if (!p.committed) marks.push(got.marks);
-        at.set(prefixOf(p), got.where);
+        at.set(prefixOf(p) + p.records, got.where);
       } catch (e) {
         throw new ProjectFileError(prefixOf(p) + (e as Error).message);
       }
@@ -371,7 +371,7 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
     }
     const p = layout.places.find((x) => !!x.committed === !!of && (isFolder(x) ? x.key === key : x.keys.includes(key)));
     if (!p) return key;
-    if (isRecords(p)) return prefixOf(p) + at.get(prefixOf(p))!(key, path);
+    if (isRecords(p)) return prefixOf(p) + at.get(prefixOf(p) + p.records)!(key, path);
     if (isFolder(p)) {
       const [, n, rest] = /^\[(\d+)\](.*)$/.exec(path) ?? [];
       return n === undefined ? `${p.folder} at ${path}` : `${places.get(`${of ? 'committed/' : ''}${key}`)![Number(n)]}${rest}`;
