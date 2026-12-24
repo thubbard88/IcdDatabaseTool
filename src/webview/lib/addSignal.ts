@@ -1,10 +1,11 @@
 import type { CodeRange, Message, Project, Requirement, Signal } from '../model/types';
 import { nameAdvice } from './codeNames';
+import { addDefinition, connect, editDefinition } from './designEdits';
 import { NEW_SUBSYSTEM, explicitMembership, subsystemId } from './editMessage';
 import type { Problem } from './guided/steps';
 import { formProblems, isNumeric, plainName, readNumber, signalOf as definitionOf, type SignalForm as DefinitionForm } from './newSignal';
 import { idSource, type NumberedKind } from './usedIds';
-import { deviceById, messageById, publishersOf, roleOf, severalPublishers, signalById, subscribersOf } from './routing';
+import { deviceById, messageById, publishersOf, severalPublishers, signalById, subscribersOf } from './routing';
 
 /**
  * The draft behind Signals, New signal: steps 1 and 2, the logical layer.
@@ -305,7 +306,7 @@ export function withLogical(p: Project, d: Logical): Project {
     const m = messageById(p, id);
     if (!m) return next;
     next = explicitMembership(next, id);
-    if (!m.signalIds.includes(s.id)) next = { ...next, messages: next.messages.map((x) => (x === m ? { ...m, signalIds: [...m.signalIds, s.id] } : x)) };
+    if (!m.signalIds.includes(s.id)) next = editDefinition(next, m, (x) => ({ ...x, signalIds: [...x.signalIds, s.id] }));
   } else if (f.mode === 'new' && !messageById(p, id)) {
     let subsystem = f.subsystem;
     if (subsystem === NEW_SUBSYSTEM) {
@@ -313,13 +314,10 @@ export function withLogical(p: Project, d: Logical): Project {
       next = { ...next, subsystems: [...next.subsystems, { id: subsystem, name: f.newSubsystem.trim() }] };
     }
     const message: Message = { id, name: f.name.trim(), subsystemId: subsystem, ...given({ description: f.description.trim() }), signalIds: [s.id], requirements: readRequirements(f.requirements) };
-    next = { ...next, messages: [...next.messages, message] };
+    next = addDefinition(next, message);
   } else return next;
-  const row = { ...next.roles[id] };
   const publisher = publisherOf(p, d);
-  if (deviceById(p, publisher) && roleOf(p, id, publisher) !== 'P') row[publisher] = 'P';
-  for (const r of allReceivers(p, d)) if (deviceById(p, r) && !row[r]) row[r] = 'S';
-  return { ...next, roles: { ...next.roles, [id]: row } };
+  return connect(next, id, deviceById(p, publisher) && publisher, allReceivers(p, d).filter((r) => deviceById(p, r)));
 }
 
 /** "251-254, 255" as ranges. Undefined when any part cannot be read. */

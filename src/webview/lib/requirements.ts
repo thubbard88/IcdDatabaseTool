@@ -3,6 +3,7 @@ import type { Message, Project, Signal } from '../model/types';
 import { ANALOG_FORMULAS, analogRequirements, isAnalogReceiver } from './analogRequirements';
 import { toCsv, type Cell } from './csv';
 import { orderClause } from './byteOrder';
+import { forReading } from './designEdits';
 import { codeSpan } from './encoding';
 import { addressWords } from './protocols';
 import { frameName, frameSignals, placeOf } from './frames';
@@ -328,7 +329,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
 export function aboutSignal(p: Project, signalId: string): Project {
   const messages = p.messages.filter((m) => m.signalIds.includes(signalId));
   const mine = new Set(messages.map((m) => m.id));
-  return { ...p, messages, realizations: p.realizations.filter((r) => mine.has(r.messageId)) };
+  return forReading(p, { messages, realizations: p.realizations.filter((r) => mine.has(r.messageId)) });
 }
 
 export function projectRequirements(p: Project): SignalRequirement[] {

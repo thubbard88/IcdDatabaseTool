@@ -1,7 +1,8 @@
 import { useId, useMemo, useState } from 'react';
 import { limitUnread, payloadLimit } from '../../lib/framing';
 import { byPriority, draftOf, editFrame, effectOf, priorityMeaning, type FrameDraft, type FrameEffect } from '../../lib/frameSettings';
-import { frameAddress, setFrame } from '../../lib/frames';
+import { setFrame } from '../../lib/designEdits';
+import { frameAddress } from '../../lib/frames';
 import { addressWords, payloadRule, valueOf } from '../../lib/protocols';
 import { busByName, list } from '../../lib/routing';
 import { Go } from '../../lib/router';
@@ -73,7 +74,7 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
       {!can && (
         <p className="secondary">
           {priorityMeaning(bus, f)}
-          {f.priority !== undefined && <> Priority {f.priority} is recorded on this frame and nothing uses it. <button type="button" className="msg-btn" onClick={() => update((p) => setFrame(p, f.id, { priority: undefined }))}>Clear it</button></>}
+          {f.priority !== undefined && <> Priority {f.priority} is recorded on this frame and nothing uses it. <button type="button" className="msg-btn" onClick={() => update((p) => setFrame(p, f.id, 'undecided', { priority: undefined }))}>Clear it</button></>}
         </p>
       )}
       {unread.length > 0 && <p className="warn">The largest payload on {bus.name} is not known, because {list(unread)} cannot be read, so the size is not checked against it. Correct it on <Go to="buses" param={bus.name}>Buses</Go>.</p>}

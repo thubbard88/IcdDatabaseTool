@@ -4,6 +4,7 @@ import { endKind, unitOf } from './analog';
 import { channelsOf } from './analogPolicy';
 import { attachDevice, busNameProblem, detachDevice, diagramFor } from './busEdit';
 import { nameAdvice } from './codeNames';
+import { editTransmission, stopTransmitting, transmit } from './designEdits';
 import { carriesChannels } from './protocols';
 import { busByName, messageById, publishersOf, severalPublishers, signalById, subscribersOf } from './routing';
 import { channelIds, keepRemoved, nextId } from './usedIds';
@@ -189,10 +190,9 @@ function put(node: Obj, [head, ...rest]: string[], value: unknown): Obj {
   return head in node ? { ...node, [head]: next } : { ...others, [head]: next };
 }
 
-const editRealization = (p: Project, id: string, change: (r: Realization) => Realization): Project => ({ ...p, realizations: p.realizations.map((r) => (r.id === id ? change(r) : r)) });
 const editChannel = (p: Project, id: string, change: (c: AnalogChannel) => AnalogChannel): Project => {
   const r = p.realizations.find((x) => x.channels?.some((c) => c.id === id));
-  return r ? editRealization(p, r.id, (x) => ({ ...x, channels: x.channels!.map((c) => (c.id === id ? change(c) : c)) })) : p;
+  return r ? editTransmission(p, r.id, (x) => ({ ...x, channels: x.channels!.map((c) => (c.id === id ? change(c) : c)) })) : p;
 };
 
 export const endAt = (c: AnalogChannel, side: Side): AnalogChannel | AnalogSourceEnd | AnalogReceiverEnd | undefined =>
@@ -262,7 +262,7 @@ export function addAnalogLink(p: Project, x: NewLink): Project {
   const id = nextId(p, 'realizations');
   const channelId = channelIds(p, id);
   const channels = m.signalIds.filter((s) => isNumeric(signalById(p, s))).map((signalId): AnalogChannel => ({ id: channelId(), signalId, quantity: x.quantity, source: { ...source }, receivers: receivers.map((r) => ({ ...r })) }));
-  return { ...q, realizations: [...q.realizations, { id, messageId: m.id, bus: name, title: `${name} · analog · ${id}`, frames: [], channels }] };
+  return transmit(q, { id, messageId: m.id, bus: name, title: `${name} · analog · ${id}`, frames: [], channels });
 }
 
 /** Numeric signals of the message that no channel of this realization carries. */
@@ -287,7 +287,7 @@ export function addChannel(p: Project, realizationId: string, signalId: string):
     id: channelIds(p, r.id)(), signalId, quantity: like?.quantity ?? (/current/i.test(busByName(p, r.bus)?.kind ?? '') ? 'current' : 'voltage'),
     source: like ? bare(like.source) : { device: publisher, kind: 'converter', wiring: 'differential' }, receivers: (like?.receivers ?? []).map(bare),
   };
-  return editRealization(p, r.id, (x) => ({ ...x, channels: [...(x.channels ?? []), channel] }));
+  return editTransmission(p, r.id, (x) => ({ ...x, channels: [...(x.channels ?? []), channel] }));
 }
 
 /** Subscribers of the message with no end on this channel. */
@@ -312,15 +312,15 @@ export const removeReceiver = (p: Project, channelId: string, device: string): P
 export function removeChannel(p: Project, channelId: string): Project {
   const r = p.realizations.find((x) => x.channels?.some((c) => c.id === channelId));
   if (!r) return p;
-  if (r.channels!.length === 1) return keepRemoved(p, { ...p, realizations: p.realizations.filter((x) => x.id !== r.id) });
-  return keepRemoved(p, editRealization(p, r.id, (x) => ({ ...x, channels: x.channels!.filter((c) => c.id !== channelId) })));
+  if (r.channels!.length === 1) return keepRemoved(p, stopTransmitting(p, r.id));
+  return keepRemoved(p, editTransmission(p, r.id, (x) => ({ ...x, channels: x.channels!.filter((c) => c.id !== channelId) })));
 }
 
 /** Deletes a link with every channel on it. The messages and signals they carried stay. */
 export function deleteAnalogLink(p: Project, name: string): Project {
   const link = busByName(p, name);
   if (!link || !carriesChannels(link)) return p;
-  return removeAnalogLink(keepRemoved(p, { ...p, realizations: p.realizations.filter((r) => r.bus !== name) }), name);
+  return removeAnalogLink(keepRemoved(p, stopTransmitting(p, (r) => r.bus === name)), name);
 }
 
 /** Takes a link with no channels off its LRUs and out of the project. Pins that name it are left for the checks to point out. */
@@ -328,7 +328,7 @@ export function removeAnalogLink(p: Project, name: string): Project {
   const bus = busByName(p, name);
   if (!bus || !carriesChannels(bus) || p.realizations.some((r) => r.bus === name && !r.example)) return p;
   const off = p.devices.reduce((q, d) => detachDevice(q, name, d.id), p);
-  return keepRemoved(p, { ...off, buses: off.buses.filter((b) => b.name !== name), realizations: off.realizations.filter((r) => r.bus !== name) });
+  return keepRemoved(p, { ...stopTransmitting(off, (r) => r.bus === name), buses: off.buses.filter((b) => b.name !== name) });
 }
 
 const shown = (n: unknown) => String(n).replace(/^-/, '−');

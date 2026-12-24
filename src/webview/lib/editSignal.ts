@@ -1,5 +1,6 @@
-import type { CodeField, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
+import type { CodeField, Frame, Layout, LayoutField, Project, Signal } from '../model/types';
 import { runChecks } from './checks';
+import { editDefinition, editEncoding, editTransmission, type OwnPart } from './designEdits';
 import { same } from './diff';
 import { sortFindings } from './dispositions';
 import { codeEntries, frameName, placeOf } from './frames';
@@ -101,11 +102,12 @@ function changed(p: Project, s: Signal, form: SignalForm): Signal {
 
 const TEXTS = ['description', 'validWhen', 'staleAfter', 'valueOnLoss', 'positiveDirection'] as const;
 
-const mapLayouts = (p: Project, change: (l: Layout) => Layout): Realization[] => p.realizations.map((r) => ({
-  ...r,
-  ...(r.unassignedLayout ? { unassignedLayout: change(r.unassignedLayout) } : {}),
-  frames: r.frames.map((f) => (f.layout ? { ...f, layout: change(f.layout) } : f)),
-}));
+const everyOne = () => true;
+/** Changes every layout, and with it whatever else of a frame or a transmission names the signal. */
+const throughout = (p: Project, layout: (l: Layout) => Layout, frame: (f: Frame) => Frame, own: (r: OwnPart) => OwnPart): Project => editTransmission(
+  editEncoding(p, everyOne, 'definition', (frames) => frames.map((f) => frame(f.layout ? { ...f, layout: layout(f.layout) } : f))),
+  everyOne, (r) => own(r.unassignedLayout ? { ...r, unassignedLayout: layout(r.unassignedLayout) } : r),
+);
 
 /** A name written in brackets is unique, so wherever it is written it means this signal. */
 function renamed(p: Project, from: string, to: string): Project {
@@ -114,11 +116,11 @@ function renamed(p: Project, from: string, to: string): Project {
     const hit = keys.filter((k) => typeof x[k] === 'string' && (x[k] as string).includes(from));
     return hit.length ? { ...x, ...Object.fromEntries(hit.map((k) => [k, (x[k] as string).replaceAll(from, to)])) } : x;
   };
-  return {
-    ...p,
-    signals: p.signals.map((s) => text(s, TEXTS)),
-    realizations: mapLayouts(p, (l) => ({ ...l, fields: l.fields.map((f) => text(f, ['name', 'detail'])) })).map((r) => text(r.channels ? { ...r, channels: r.channels.map((c) => text(c, ['description'])) } : r, ['note', 'rateNote'])),
-  };
+  const q = throughout(
+    p, (l) => ({ ...l, fields: l.fields.map((f) => text(f, ['name', 'detail'])) }), (f) => f,
+    (r) => text(r.channels ? { ...r, channels: r.channels.map((c) => text(c, ['description'])) } : r, ['note', 'rateNote']),
+  );
+  return { ...q, signals: p.signals.map((s) => text(s, TEXTS)) };
 }
 
 /** Edits a signal in place. Unchanged when it is fixed or the form has a problem. */
@@ -160,16 +162,12 @@ const swapField = (f: LayoutField, from: string, to: string): LayoutField => {
 /** Every reference to one signal, except the lineage between signals, now leads to another. */
 function redirected(p: Project, from: string, to: string): Project {
   const ids = (xs: string[]) => xs.map((x) => (x === from ? to : x));
-  const realizations = mapLayouts(p, (l) => ({ ...l, fields: l.fields.map((f) => swapField(f, from, to)) }));
-  return {
-    ...p,
-    messages: p.messages.map((m) => (m.signalIds.includes(from) ? { ...m, signalIds: ids(m.signalIds) } : m)),
-    realizations: realizations.map((r) => ({
-      ...r, ...(r.channels ? { channels: r.channels.map((c) => (c.signalId === from ? { ...c, signalId: to } : c)) } : {}),
-      frames: r.frames.map((f) => (f.signalIds?.includes(from) ? { ...f, signalIds: ids(f.signalIds) } : f)),
-    })),
-    mappings: p.mappings.map((m) => (m.signalId === from ? { ...m, signalId: to } : m)),
-  };
+  const q = throughout(
+    editDefinition(p, (m) => m.signalIds.includes(from), (m) => ({ ...m, signalIds: ids(m.signalIds) })),
+    (l) => ({ ...l, fields: l.fields.map((f) => swapField(f, from, to)) }), (f) => (f.signalIds?.includes(from) ? { ...f, signalIds: ids(f.signalIds) } : f),
+    (r) => (r.channels ? { ...r, channels: r.channels.map((c) => (c.signalId === from ? { ...c, signalId: to } : c)) } : r),
+  );
+  return { ...q, mappings: p.mappings.map((m) => (m.signalId === from ? { ...m, signalId: to } : m)) };
 }
 
 const specOf = (s: Signal) => Object.fromEntries(SPEC.flatMap((k) => (s[k] === undefined || s[k] === '' || s[k] === false ? [] : [[k, s[k]]])));

@@ -1,4 +1,5 @@
 import type { Message, Project, Requirement } from '../model/types';
+import { editDefinition } from './designEdits';
 
 /** Links from a message to requirements kept in another database: an ID, a title and, if there is one, a web address. */
 
@@ -38,9 +39,7 @@ export function linkProblems(m: Message, f: LinkForm): LinkProblems {
   return out;
 }
 
-const edit = (p: Project, messageId: string, change: (xs: Requirement[]) => Requirement[]): Project => ({
-  ...p, messages: p.messages.map((m) => (m.id === messageId ? { ...m, requirements: change(m.requirements) } : m)),
-});
+const edit = (p: Project, messageId: string, change: (xs: Requirement[]) => Requirement[]): Project => editDefinition(p, messageId, (m) => ({ ...m, requirements: change(m.requirements) }));
 
 /** The project with the link added. Unchanged when the form has a problem or the message is gone. */
 export function addLink(p: Project, messageId: string, f: LinkForm): Project {

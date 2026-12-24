@@ -1,9 +1,10 @@
 import type { Bus, Frame, Layout, Project, Realization } from '../model/types';
 import { busBounds, type BusBound } from './busBound';
 import { busLoad } from './busLoad';
+import { forReading, setFrame, type Reach } from './designEdits';
 import { boundsProblems, layoutBits } from './encoding';
 import { frameFaults } from './inputFaults';
-import { frameAddress, frameName, parseAddress, setFrame } from './frames';
+import { frameAddress, frameName, parseAddress } from './frames';
 import { addressWords, delayRule, payloadRule, valueOf } from './protocols';
 import { busByName, messageById, realizationsOn } from './routing';
 import { estimateMs, timingPaths } from './timing';
@@ -106,7 +107,13 @@ export function editFrame(p: Project, frameId: string, draft: FrameDraft): Frame
     }
   }
   if (Object.keys(problems).length || !Object.keys(change).length) return { project: p, problems };
-  return { project: setFrame(p, frameId, change), problems, layout };
+  // In this order, so that values set for the first time are written down in the order they always were.
+  const parts: [Reach, (keyof Frame)[]][] = [['definition', ['label']], ['undecided', ['priority', 'jitterMs']], ['definition', ['payloadBytes', 'code', 'layout']]];
+  const project = parts.reduce((q, [reach, keys]) => {
+    const own = Object.entries(change).filter(([k]) => keys.includes(k as keyof Frame));
+    return own.length ? setFrame(q, frameId, reach, Object.fromEntries(own)) : q;
+  }, p);
+  return { project, problems, layout };
 }
 
 export interface DelayRow {
@@ -141,7 +148,7 @@ export function effectOf(p: Project, next: Project, r: Realization, frameId: str
   const side = (q: Project) => {
     const bus = busByName(q, r.bus);
     // Only this bus can be affected, which keeps a large project quick.
-    const paths = timingPaths({ ...q, realizations: q.realizations.filter((x) => x.bus === r.bus) });
+    const paths = timingPaths(forReading(q, { realizations: q.realizations.filter((x) => x.bus === r.bus) }));
     return bus && { bus, bounds: busBounds(q, bus), estimate: estimateMs(q, bus), load: busLoad(q, bus).text, paths: new Map(paths.map((t) => [pathKey(t), t])) };
   };
   const [a, b] = [side(p), side(next)];

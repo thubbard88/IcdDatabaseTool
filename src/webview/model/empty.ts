@@ -1,4 +1,4 @@
-import type { Design, Project } from './types';
+import type { Design, Project, WholeProject } from './types';
 
 /** What a data folder without files opens as: no records, and no history that never happened. */
 
@@ -10,10 +10,11 @@ const noDesign = (): Design => ({
 const newIds = () => ({ requirementIds: { scheme: 2 } });
 
 export function emptyProject(): Project {
-  return {
+  const empty: WholeProject = {
     ...noDesign(), ...newIds(), committed: { ...noDesign(), ...newIds() },
     baselineLabel: 'No baseline yet', baseline: '', nextRelease: '1.0', approvals: [], approvalRecords: [], commitDraft: '', history: [], baselines: [], oldNames: { devices: {}, buses: {} },
   };
+  return empty as Project;
 }
 
 const blank = (v: unknown): boolean => v === undefined || v === '' || (typeof v === 'object' && v !== null && Object.values(v).every(blank));

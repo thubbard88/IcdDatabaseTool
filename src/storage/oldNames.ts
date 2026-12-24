@@ -168,7 +168,7 @@ function marks(before: Project, after: Project, names: Names): Project['lastChan
       const { design, names: called } = toOldForm(after, after.oldNames);
       const plain = (x: string) => unmarkText(called, x);
       const dispositions = after.dispositions?.map((d) => ({ ...d, finding: plain(d.finding), item: plain(d.item), text: plain(d.text), evidence: plain(d.evidence) }));
-      then = { project: { ...after, ...design, ...(dispositions ? { dispositions } : {}) }, key: (c, x) => (c === 'dispositions' ? plain(x) : shownKey(called, c, x)) };
+      then = { project: { ...after, ...design, ...(dispositions ? { dispositions } : {}) } as Project, key: (c, x) => (c === 'dispositions' ? plain(x) : shownKey(called, c, x)) };
     }
     return valueAt(then.project, key === undefined ? [k] : [k, then.key(k, key)]);
   };
@@ -218,7 +218,7 @@ export function convertOld(p: Project): Project {
   const mixed = (d: Design) => !fresh && !(d.devices.length && d.devices.every((x) => x.uid !== undefined));
   const read = (d: Design, from: Design): [Design, Names] => { const n = loading(d, table, mixed(from)); return [idDesign(d, n, mixed(from)), n]; };
   const [[design, now], [before]] = [read(working, p), read(committed, p.committed)];
-  let next: Project = { ...p, ...design, committed: before };
+  let next = { ...p, ...design, committed: before } as Project;
   assertClear(next, next);
   if (p.dispositions) {
     const plain = (d: NonNullable<Project['dispositions']>[number]) => fresh || ![d.finding, d.item, d.text, d.evidence].some((x) => MARKED.test(x));

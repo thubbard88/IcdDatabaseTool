@@ -229,7 +229,7 @@ export function commitChanges(p: Project, ids: string[], info: CommitInfo): Proj
 /** Puts the selected values back to what was last committed. */
 export function discardChanges(p: Project, ids: string[]): Project {
   const design = outcome(p, new Set(ids), 'discard');
-  const next: Project = { ...stored(p), ...design };
+  const next = { ...stored(p), ...design } as Project;
   if (design.samplingMethods === undefined) delete next.samplingMethods;
   if (design.deviceTypes === undefined) delete next.deviceTypes;
   if (design.busTypes === undefined) delete next.busTypes;

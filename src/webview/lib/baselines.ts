@@ -141,7 +141,7 @@ export const pinFileName = (label: string) => `icd-pins-${inFileName(label)}.csv
 export function baselineProject(p: Project, b: Baseline): Project | undefined {
   const { samplingMethods: _methods, deviceTypes: _types, busTypes: _busTypes, requirementIds: _ids, ...rest } = p;
   const design = namedSnapshot(b);
-  return design && { ...rest, ...design };
+  return design && ({ ...rest, ...design } as Project);
 }
 
 /** Every connector pin in a baseline. The same baseline always gives the same bytes. */
