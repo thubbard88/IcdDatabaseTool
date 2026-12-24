@@ -1,7 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { ChipGroup, Columns, KeyValue, Page, PageHead, Panel } from '../components/ui';
+import { DELAY_EQUATIONS, DelayTable } from '../components/DelayTable';
+import { RichText } from '../components/RichText';
+import { receiverDelays } from '../lib/endToEndDelay';
 import { Go } from '../lib/router';
+import { addSamplingMethod, methodProblem, removeSamplingMethod, samplingMethods } from '../lib/sampling';
 import { publishersOf } from '../lib/routing';
 import { marginMs, signedMs, timingPaths, type TimingPath } from '../lib/timing';
 import { pathKey, whatIfFaster } from '../lib/timingWhatIf';
@@ -13,9 +17,9 @@ const MODES = [
   { value: 'bus' as const, label: 'Bus transfer only' },
 ];
 
-const LEDE = 'Worst-case age of each signal when it reaches the receiver, against its latency requirement. Computed from message rates and bus settings.';
+const LEDE = 'Age of each signal when the receiver uses it, nominal and worst case, against its latency requirement. Computed from message rates, bus settings and each LRU\'s sampling.';
 const PROCESSING_NOTE = 'Processing times are not included until both devices supply them.';
-const HOW = 'Wait to send is one full period. On the bus is this frame or word, plus every other one on that bus going first once.';
+const HOW = 'Wait to send is one full period. On the bus is this frame or word, plus every other one on that bus going first once. Sampling is the wait for the slowest receiver\'s next sample plus the delay of its sampling method.';
 
 /** "20 ms", "33.3 ms": whole numbers without a decimal. */
 const ms = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1)) + ' ms';
@@ -43,6 +47,7 @@ export function Timing({ param }: ScreenProps) {
   const [mode, setMode] = useState<Mode>('wait');
   const includeWait = mode === 'wait';
   const paths = useMemo(() => timingPaths(project), [project]);
+  const delays = useMemo(() => receiverDelays(project, paths), [project, paths]);
 
   // Initial selection: the signal named in the URL, else the first path over its limit, else the tightest margin.
   const [picked, setPicked] = useState<string | undefined>(() => {
@@ -72,11 +77,12 @@ export function Timing({ param }: ScreenProps) {
               <table className="t" style={{ minWidth: 720 }}>
                 <thead>
                   <tr>
-                    <th scope="col" style={{ width: '27%' }}>Signal</th>
-                    <th scope="col" style={{ width: '25%' }}>Path</th>
-                    <th scope="col" style={{ width: '13%' }}>Wait to send</th>
-                    <th scope="col" style={{ width: '12%' }}>On the bus</th>
-                    <th scope="col" style={{ width: '10%' }}>Limit</th>
+                    <th scope="col" style={{ width: '24%' }}>Signal</th>
+                    <th scope="col" style={{ width: '22%' }}>Path</th>
+                    <th scope="col" style={{ width: '12%' }}>Wait to send</th>
+                    <th scope="col" style={{ width: '11%' }}>On the bus</th>
+                    <th scope="col" style={{ width: '10%' }}>Sampling</th>
+                    <th scope="col" style={{ width: '8%' }}>Limit</th>
                     <th scope="col" style={{ width: '13%' }}>Margin</th>
                   </tr>
                 </thead>
@@ -94,13 +100,14 @@ export function Timing({ param }: ScreenProps) {
                         <td>{t.bus.name} to {t.receivers.length ? t.receivers.join(', ') : 'no receiver'}</td>
                         <td className="mono">{includeWait ? ms(t.waitMs) : 'not counted'}</td>
                         <td className="mono">{ms1(t.busMs)}</td>
+                        <td className="mono">{!includeWait ? 'not counted' : t.samplingMs ? ms1(t.samplingMs) : '—'}</td>
                         <td className="mono">{ms(t.limitMs)}</td>
                         <td className="mono"><Margin value={marginMs(t, includeWait)} /></td>
                       </tr>
                     );
                   })}
                   {paths.length === 0 && (
-                    <tr><td colSpan={6} className="muted">No signal with a latency limit is carried on a bus.</td></tr>
+                    <tr><td colSpan={7} className="muted">No signal with a latency limit is carried on a bus.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -109,6 +116,17 @@ export function Timing({ param }: ScreenProps) {
         }
         aside={selected && <Aside path={selected} />}
       />
+      <Panel title="End-to-end delay by receiver" note="Nominal / worst case">
+        <DelayTable rows={delays} />
+        <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
+          Each LRU's sampling method and sample rate are set on its <Go to="devices">Devices</Go> page.
+        </p>
+      </Panel>
+      <Methods />
+      <Panel title="How it is computed">
+        <RichText source={DELAY_EQUATIONS} />
+      </Panel>
+
     </Page>
   );
 }
@@ -117,7 +135,7 @@ function Aside({ path: t }: { path: TimingPath }) {
   const { project } = useProject();
   const publisher = publishersOf(project, t.message)[0];
   const receiver = t.receivers[0];
-  const total = t.waitMs + t.busMs;
+  const total = t.waitMs + t.busMs + t.samplingMs;
   const whatIf = useMemo(() => whatIfFaster(project, t), [project, t]);
   const what = t.frame.label ? `label ${t.frame.label} of ${t.message.name}` : t.message.name;
 
@@ -130,6 +148,7 @@ function Aside({ path: t }: { path: TimingPath }) {
             [`Wait for next ${unit(t)}, ${t.frame.rateHz} Hz`, <span className="mono">{ms1(t.waitMs)}</span>],
             [`Other ${t.bus.name} ${unit(t)}s ahead`, <span className="mono">{ms1(t.busMs - t.frameMs)}</span>],
             [`${unit(t) === 'word' ? 'Word' : 'Frame'} on the wire, ${t.frameBits} bits`, <span className="mono">{ms1(t.frameMs)}</span>],
+            ['Receiver sampling, slowest receiver', <span className="mono">{ms1(t.samplingMs)}</span>],
             [`${receiver ?? 'Receiver'} read and scale`, undefined],
             ['Known total', <Total value={total} limit={t.limitMs} />],
             ['Limit', <span className="mono">{ms(t.limitMs)}</span>],
@@ -161,9 +180,91 @@ function Aside({ path: t }: { path: TimingPath }) {
         </Panel>
       )}
 
-      <Panel title="How it is computed">
-        <p className="secondary" style={{ fontSize: 13, lineHeight: 1.5 }}>{HOW}</p>
+      <Panel title="Worst case in brief">
+        <p className="secondary" style={{ fontSize: 13, lineHeight: 1.5 }}>{HOW} The equations are under How it is computed.</p>
       </Panel>
     </>
+  );
+}
+
+const num = (text: string) => (text.trim() === '' ? NaN : Number(text));
+const factor = (n: number) => Number(n.toPrecision(3)).toString();
+
+/** The sampling methods on offer, and a form to add one of the project's own. */
+function Methods() {
+  const { project, update } = useProject();
+  const [adding, setAdding] = useState(false);
+  const [f, setF] = useState({ label: '', summary: '', dn: '0', dw: '0', order: '1', en: '0.5', ew: '1' });
+  const [tried, setTried] = useState(false);
+  const draft = { label: f.label, summary: f.summary.trim(), delay: { nominal: num(f.dn), worst: num(f.dw) }, error: { order: (f.order === '2' ? 2 : 1) as 1 | 2, nominal: num(f.en), worst: num(f.ew) } };
+  const problem = methodProblem(project, draft);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (problem) return;
+    update((p) => addSamplingMethod(p, draft));
+    setF({ ...f, label: '', summary: '' });
+    setTried(false);
+    setAdding(false);
+  };
+  const box = (key: keyof typeof f, label: string, width = 110) => (
+    <label className="field" style={{ flex: `0 1 ${width}px` }}>
+      <span>{label}</span>
+      <input value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} />
+    </label>
+  );
+  return (
+    <Panel title="Sampling methods" actions={<button type="button" className="btn" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add method</button>}>
+      {adding && (
+        <form onSubmit={submit} noValidate style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid var(--line)' }}>
+          <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }}>
+            {box('label', 'Name', 200)}
+            {box('dn', 'Delay, nominal (samples)', 150)}
+            {box('dw', 'Delay, worst (samples)', 150)}
+            <label className="field">
+              <span>Error grows with</span>
+              <select value={f.order} onChange={(e) => setF({ ...f, order: e.target.value })}>
+                <option value="1">Slope (n = 1)</option>
+                <option value="2">Curvature (n = 2)</option>
+              </select>
+            </label>
+            {box('en', 'Error factor, nominal', 150)}
+            {box('ew', 'Error factor, worst', 150)}
+            {box('summary', 'What it does', 260)}
+            <button type="submit" className="btn primary">Add</button>
+            <button type="button" className="btn" onClick={() => { setAdding(false); setTried(false); }}>Cancel</button>
+          </div>
+          {tried && problem && <p className="error" role="alert" style={{ marginTop: 8, fontSize: 13 }}>{problem}</p>}
+        </form>
+      )}
+      <div className="scroll-x">
+        <table className="t" style={{ minWidth: 760 }}>
+          <thead>
+            <tr>
+              <th scope="col" style={{ width: '24%' }}>Method</th><th scope="col">What it does</th>
+              <th scope="col" style={{ width: '13%' }}>Delay, samples</th><th scope="col" style={{ width: '17%' }}>Error factor c, order n</th>
+              <th scope="col" style={{ width: '9%' }}>Used by</th>
+            </tr>
+          </thead>
+          <tbody>
+            {samplingMethods(project).map((m) => {
+              const users = project.devices.filter((d) => (d.sampling?.method ?? 'zoh') === m.id).map((d) => d.id);
+              return (
+                <tr key={m.id}>
+                  <th scope="row">{m.label}{m.custom && <div className="muted">Added by this project</div>}</th>
+                  <td>{m.summary || <span className="muted">—</span>}</td>
+                  <td className="mono">{factor(m.delay.nominal)} / {factor(m.delay.worst)}</td>
+                  <td className="mono">{factor(m.error.nominal)} / {factor(m.error.worst)}, n = {m.error.order}</td>
+                  <td>
+                    {users.length ? users.join(', ') : <span className="muted">None</span>}
+                    {m.custom && <div><button type="button" className="btn danger" style={{ minHeight: 26, padding: '1px 8px', marginTop: 4 }} aria-label={`Remove ${m.label}`} onClick={() => update((p) => removeSamplingMethod(p, m.id))}>Remove</button></div>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
   );
 }

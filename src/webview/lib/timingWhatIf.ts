@@ -38,12 +38,12 @@ export interface WhatIf {
 export function whatIfFaster(p: Project, path: TimingPath): WhatIf | undefined {
   const index = path.realization.frames.indexOf(path.frame);
   const key = pathKey(path);
-  const fitsNow = path.waitMs + path.busMs <= path.limitMs;
+  const fitsNow = path.waitMs + path.busMs + path.samplingMs <= path.limitMs;
   for (const rateHz of STANDARD_RATES_HZ.filter((r) => r > path.frame.rateHz)) {
     const changed = withFrameRate(p, path.realization.id, index, rateHz);
     const next = timingPaths(changed).find((t) => pathKey(t) === key);
     if (!next) return undefined;
-    const totalMs = next.waitMs + next.busMs;
+    const totalMs = next.waitMs + next.busMs + next.samplingMs;
     if (!fitsNow && totalMs > next.limitMs) continue;
     const bus = busByName(p, path.bus.name);
     const busAfter = busByName(changed, path.bus.name);

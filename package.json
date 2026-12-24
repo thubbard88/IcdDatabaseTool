@@ -2,7 +2,7 @@
   "name": "icd-workbench",
   "displayName": "ICD Workbench",
   "description": "Define, check and review interface control data: signals, messages, buses, routing, connectors and software mapping.",
-  "version": "0.0.11",
+  "version": "0.0.12",
   "private": true,
   "publisher": "local",
   "license": "UNLICENSED",

@@ -129,3 +129,9 @@ textarea { width: 100%; resize: vertical; }
 .savebar.dirty { border-bottom-color: var(--warn); }
 .savebar .spacer { flex: 1 1 0; }
 .savebar .btn { min-height: 30px; padding: 4px 12px; }
+
+/* End-to-end delay table: figures stay on one line */
+.delay-table td.mono, .delay-table td .mono { white-space: nowrap; }
+.delay-table { min-width: 1240px !important; }
+.delay-table td:nth-last-child(11) { white-space: nowrap; }
+.delay-table td:nth-last-child(10) { min-width: 170px; }

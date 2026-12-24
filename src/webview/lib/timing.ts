@@ -1,11 +1,14 @@
 import type { Bus, Frame, Message, Project, Realization, Signal } from '../model/types';
 import { frameBits } from './busLoad';
-import { busByName, messageById, realizationsOn, receiversOn, signalById } from './routing';
+import { receiverSampling } from './sampling';
+import { busByName, deviceById, messageById, realizationsOn, receiversOn, signalById } from './routing';
 
 /**
  * Worst-case age of a signal at the receiver.
  * Wait to send is one full period of the frame that carries it. On the bus is
- * that frame plus every other frame on the bus going first once.
+ * that frame plus every other frame on the bus going first once. Sampling is
+ * the receiver's wait for its next sample plus what its sampling method adds;
+ * it is zero until a receiver is given a sample rate or a method with delay.
  */
 
 export interface TimingPath {
@@ -21,6 +24,8 @@ export interface TimingPath {
   frameMs: number;
   frameBits: number;
   limitMs: number;
+  /** Worst-case delay at the slowest receiver from its sampling: the wait for its next sample plus what its method adds. */
+  samplingMs: number;
 }
 
 /** Time for every frame on the bus to be sent once. */
@@ -52,6 +57,10 @@ export function timingPaths(p: Project): TimingPath[] {
           frameBits: bits,
           frameMs: (bits / bus.bitRate) * 1000,
           limitMs: signal.latencyMs,
+          samplingMs: Math.max(0, ...receivers.map((d) => {
+            const r = receiverSampling(p, deviceById(p, d), 1000 / frame.rateHz);
+            return r.sampleMs.worst + r.methodMs.worst;
+          })),
         });
       }
     }
@@ -61,7 +70,7 @@ export function timingPaths(p: Project): TimingPath[] {
   return out;
 }
 
-export const marginMs = (path: TimingPath, includeWait: boolean) => path.limitMs - path.busMs - (includeWait ? path.waitMs : 0);
+export const marginMs = (path: TimingPath, includeWait: boolean) => path.limitMs - path.busMs - (includeWait ? path.waitMs + path.samplingMs : 0);
 
 /** "+18.7 ms" or "−1.3 ms" */
 export const signedMs = (ms: number) => (ms < 0 ? '−' : '+') + Math.abs(ms).toFixed(1) + ' ms';

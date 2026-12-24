@@ -11,7 +11,8 @@ describe('JSON file storage', () => {
 
   it('stores every project key in exactly one file', () => {
     const stored = Object.values(FILES).flat().sort();
-    expect(stored).toEqual(Object.keys(sampleProject()).sort());
+    // samplingMethods is optional: the sample has none.
+    expect(stored.filter((k) => k !== 'samplingMethods')).toEqual(Object.keys(sampleProject()).sort());
     expect(new Set(stored).size).toBe(stored.length);
   });
 

@@ -12,7 +12,7 @@ type Key = keyof Project;
 
 /** File name → the project keys it holds. A single key is stored bare; several as an object. */
 export const FILES: Record<string, Key[]> = {
-  'project.json': ['baselineLabel', 'baseline', 'nextRelease', 'approvals', 'commitDraft'],
+  'project.json': ['baselineLabel', 'baseline', 'nextRelease', 'approvals', 'commitDraft', 'samplingMethods'],
   'signals.json': ['signals'],
   'messages.json': ['subsystems', 'messages'],
   'devices.json': ['devices'],
@@ -36,6 +36,9 @@ export function toFiles(project: Project): FileSet {
   return out;
 }
 
+/** Added after the first release; a folder written before then does not have them. */
+const OPTIONAL = new Set<string>(['samplingMethods']);
+
 export class ProjectFileError extends Error {}
 
 /** Throws ProjectFileError naming the file when one is missing or is not valid JSON. */
@@ -55,7 +58,10 @@ export function fromFiles(files: FileSet): Project {
     } else {
       if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new ProjectFileError(`${name} must hold an object.`);
       for (const k of keys) {
-        if (!(k in value)) throw new ProjectFileError(`${name} has no "${k}".`);
+        if (!(k in value)) {
+          if (OPTIONAL.has(k)) continue;
+          throw new ProjectFileError(`${name} has no "${k}".`);
+        }
         project[k] = (value as Record<string, unknown>)[k];
       }
     }

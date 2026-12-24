@@ -1,0 +1,143 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { App } from '../src/webview/App';
+import { runChecks } from '../src/webview/lib/checks';
+import { receiverDelays } from '../src/webview/lib/endToEndDelay';
+import { STANDARD_METHODS, addSamplingMethod, methodOf, receiverSampling, removeSamplingMethod, samplingMethods, setDeviceSampling, valueError } from '../src/webview/lib/sampling';
+import { marginMs, timingPaths } from '../src/webview/lib/timing';
+import { sampleProject } from '../src/webview/model/sample';
+import type { Project } from '../src/webview/model/types';
+
+const p = sampleProject();
+const fcc = (q: Project) => q.devices.find((d) => d.id === 'FCC-A');
+const casOnCan = (q: Project) => receiverDelays(q, timingPaths(q)).find((r) => r.path.signal.id === 'ICD-SIG-0611' && r.path.bus.name === 'CAN-A' && r.receiver === 'FCC-A')!;
+
+describe('sampling methods', () => {
+  it('offers the standard methods and defaults to zero-order hold', () => {
+    expect(STANDARD_METHODS.map((m) => m.id)).toEqual(['zoh', 'foh', 'interp', 'predictive-foh', 'nearest']);
+    expect(methodOf(p, fcc(p)).id).toBe('zoh');
+    expect(methodOf(setDeviceSampling(p, 'FCC-A', { method: 'gone' }), fcc(setDeviceSampling(p, 'FCC-A', { method: 'gone' }))).id).toBe('zoh');
+  });
+
+  it('with nothing set, sampling adds no delay and existing margins are unchanged', () => {
+    const t = timingPaths(p).find((x) => x.signal.id === 'ICD-SIG-0611' && x.bus.name === 'CAN-A')!;
+    expect(t.samplingMs).toBe(0);
+    expect(marginMs(t, true)).toBeCloseTo(t.limitMs - t.waitMs - t.busMs, 9);
+  });
+
+  it('quantization delay is half a sample nominal and a whole sample worst case', () => {
+    const q = setDeviceSampling(p, 'FCC-A', { rateHz: 100 });
+    const r = receiverSampling(q, fcc(q), 20);
+    expect(r.sampleMs).toEqual({ nominal: 5, worst: 10 });
+    expect(r.methodMs).toEqual({ nominal: 0, worst: 0 });
+    expect(r.spacingMs).toBe(20);
+    // A slow LRU sets the spacing.
+    const slow = setDeviceSampling(p, 'FCC-A', { rateHz: 10 });
+    expect(receiverSampling(slow, fcc(slow), 20).spacingMs).toBe(100);
+  });
+
+  it('first-order hold and interpolation add one sample of delay; predictive adds none', () => {
+    const at = (method: string) => { const q = setDeviceSampling(p, 'FCC-A', { method, rateHz: 100 }); return receiverSampling(q, fcc(q), 20).methodMs; };
+    expect(at('foh')).toEqual({ nominal: 20, worst: 20 });
+    expect(at('interp')).toEqual({ nominal: 20, worst: 20 });
+    expect(at('predictive-foh')).toEqual({ nominal: 0, worst: 0 });
+    expect(at('nearest')).toEqual({ nominal: 5, worst: 10 });
+  });
+
+  it('adds up the end-to-end delay, nominal and worst case', () => {
+    const q = setDeviceSampling(p, 'FCC-A', { method: 'foh', rateHz: 100 });
+    const r = casOnCan(q);
+    const t = r.path;
+    expect(t.waitMs).toBe(20);
+    expect(r.nominalMs).toBeCloseTo(10 + t.frameMs + 5 + 20, 9);
+    expect(r.worstMs).toBeCloseTo(20 + t.busMs + 10 + 20, 9);
+    expect(r.marginMs).toBeCloseTo(t.limitMs - r.worstMs, 9);
+    expect(r.nominalMs).toBeLessThan(r.worstMs);
+    // The path margin, and so the project checks, use the slowest receiver's sampling.
+    expect(t.samplingMs).toBe(30);
+    expect(marginMs(t, true)).toBeCloseTo(r.marginMs, 9);
+    expect(marginMs(t, false)).toBeCloseTo(t.limitMs - t.busMs, 9);
+    expect(runChecks(q).findings.length).toBeGreaterThanOrEqual(runChecks(p).findings.length);
+  });
+
+  it('value error follows the method: slope for a hold, curvature for linear methods', () => {
+    const cas = p.signals.find((s) => s.id === 'ICD-SIG-0611')!; // 0 to 512 kt, 10 Hz bandwidth
+    const w = 2 * Math.PI * 10 * 0.02;
+    const zoh = valueError(STANDARD_METHODS[0], cas, 20)!;
+    expect(zoh.worst).toBeCloseTo(w * 256, 6);
+    expect(zoh.nominal).toBeCloseTo(zoh.worst / 2, 6);
+    const foh = valueError(STANDARD_METHODS[1], cas, 20)!;
+    expect(foh.worst).toBeCloseTo((w * w / 8) * 256, 6);
+    expect(foh.worst).toBeLessThan(zoh.worst);
+    expect(foh.worstPct).toBeCloseTo((foh.worst / 512) * 100, 6);
+    // Never more than the whole range, and unknown without a bandwidth.
+    expect(valueError(STANDARD_METHODS[0], cas, 5000)!.worst).toBe(512);
+    expect(valueError(STANDARD_METHODS[0], { ...cas, bandwidthHz: undefined }, 20)).toBeUndefined();
+  });
+
+  it('a project can add its own method, use it, store it and remove it', () => {
+    let q = addSamplingMethod(p, { label: 'Boxcar average', summary: 'Mean of the last two samples.', delay: { nominal: 0.5, worst: 0.5 }, error: { order: 1, nominal: 0.25, worst: 0.5 } });
+    expect(samplingMethods(q).at(-1)).toMatchObject({ id: 'boxcar-average', custom: true });
+    expect(addSamplingMethod(q, { label: 'boxcar average', summary: '', delay: { nominal: 0, worst: 0 }, error: { order: 1, nominal: 0, worst: 0 } })).toBe(q);
+    expect(addSamplingMethod(q, { label: 'ZOH', summary: '', delay: { nominal: 2, worst: 1 }, error: { order: 1, nominal: 0, worst: 0 } })).toBe(q);
+    q = setDeviceSampling(q, 'FCC-A', { method: 'boxcar-average', rateHz: 50 });
+    expect(casOnCan(q).sampling.methodMs).toEqual({ nominal: 10, worst: 10 });
+    const back = fromFiles(JSON.parse(JSON.stringify(toFiles(q))));
+    expect(back.samplingMethods).toEqual(q.samplingMethods);
+    expect(fcc(back)!.sampling).toEqual({ method: 'boxcar-average', rateHz: 50 });
+    q = removeSamplingMethod(q, 'boxcar-average');
+    expect(fcc(q)!.sampling).toEqual({ method: 'zoh', rateHz: 50 });
+  });
+
+  it('a data folder written before sampling methods existed still loads', () => {
+    const files = toFiles(p);
+    expect(JSON.parse(files['project.json']).samplingMethods).toBeUndefined();
+    expect(() => fromFiles(files)).not.toThrow();
+  });
+});
+
+describe('sampling on screen', () => {
+  it('sets an LRU\'s method and rate on Devices, and Timing shows nominal, worst case and the equations', () => {
+    window.location.hash = '#/devices/FCC-A';
+    render(<App />);
+    expect(screen.getByText(/no quantization delay is counted/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Sampling method'), { target: { value: 'foh' } });
+    fireEvent.change(screen.getByLabelText('Sample rate, Hz'), { target: { value: '100' } });
+    expect(screen.getByText(/waits 5\.0 ms on average and 10\.0 ms at worst/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Timing' }));
+    const panel = screen.getByRole('heading', { name: 'End-to-end delay by receiver' }).closest('section')!;
+    const row = within(panel).getAllByRole('row').find((r) => /Calibrated Airspeed/.test(r.textContent!) && /FCC-A on CAN-A/.test(r.textContent!))!;
+    expect(row.textContent).toContain('First-order hold (FOH)');
+    expect(row.textContent).toContain('100 Hz');
+    expect(row.textContent).toContain('5.0 ms / 10.0 ms');
+    expect(row.textContent).toContain('20.0 ms / 20.0 ms');
+    expect(row.textContent).toMatch(/over/);
+    expect(within(panel).getAllByText('Sample rate not set').length).toBeGreaterThan(0);
+    const how = screen.getByRole('heading', { name: 'How it is computed' }).closest('section')!;
+    expect(how.textContent).toMatch(/Assumptions\. Publisher and receiver clocks are not synchronised/);
+    expect(how.querySelectorAll('.katex').length).toBeGreaterThan(5);
+  });
+
+  it('adds a project method from the Timing screen and offers it on Devices', () => {
+    window.location.hash = '#/timing';
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add method' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/Give the method a name/);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Boxcar average' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByText('Added by this project')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('link', { name: 'Devices' })[0]);
+    expect(within(screen.getByLabelText('Sampling method')).getByRole('option', { name: 'Boxcar average' })).toBeTruthy();
+  });
+
+  it('the signal page shows its end-to-end delay to each receiver', () => {
+    window.location.hash = '#/signals/ICD-SIG-0611';
+    render(<App />);
+    const panel = screen.getByRole('heading', { name: 'End-to-end delay' }).closest('section')!;
+    expect(within(panel).getAllByRole('row').length).toBeGreaterThan(2);
+    expect(within(panel).getByRole('columnheader', { name: 'Worst-case error' })).toBeTruthy();
+  });
+});

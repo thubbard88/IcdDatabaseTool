@@ -87,8 +87,25 @@ export interface Device {
   softwarePart?: string;
   assuranceLevel?: string;
   power?: { supply?: string; typical?: string; maximum?: string; holdUp?: string; powerUp?: string };
+  /** How this LRU samples the signals it receives, and how often. */
+  sampling?: { method: string; rateHz?: number };
   /** Top-left corner on the connectivity diagram. */
   diagram: { x: number; y: number };
+}
+
+/**
+ * A way of turning received samples into the value an LRU uses.
+ * Delays are in sample periods. The value error is factor · w^order · A, where
+ * w = 2·pi·bandwidth·period and A is half the signal's range.
+ */
+export interface SamplingMethod {
+  id: string;
+  label: string;
+  summary: string;
+  delay: { nominal: number; worst: number };
+  error: { order: 1 | 2; nominal: number; worst: number };
+  /** Set on methods defined by the project rather than built in. */
+  custom?: boolean;
 }
 
 export type BusDiagram =
@@ -295,4 +312,6 @@ export interface Project {
   baselines: Baseline[];
   approvals: string[];
   compare: CompareRow[];
+  /** Sampling methods this project adds to the standard ones. */
+  samplingMethods?: SamplingMethod[];
 }

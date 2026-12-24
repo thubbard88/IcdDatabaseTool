@@ -12,6 +12,9 @@ import {
 import { signedMs } from '../lib/timing';
 import { useProject } from '../model/store';
 import { fillMappings, missingMappings, suggestFor } from '../lib/suggestMappings';
+import { DelayTable } from '../components/DelayTable';
+import { receiverDelays } from '../lib/endToEndDelay';
+import { timingPaths } from '../lib/timing';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
 import type { Signal, SoftwareMapping } from '../model/types';
 import './signals/signals.css';
@@ -232,6 +235,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
   const tone = trace.status === 'Current' ? 'ok' : 'warn';
   const prev = s.replaces ? project.signals.find((x) => x.id === s.replaces) : undefined;
   const next = s.retiredBy ? project.signals.find((x) => x.id === s.retiredBy) : undefined;
+  const delays = receiverDelays(project, timingPaths(project).filter((t) => t.signal.id === s.id));
   const spec = (x: Signal) => [x.resolution, x.unit].filter(Boolean).join(' ') || x.type;
 
   return (
@@ -271,6 +275,12 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
             <EndToEnd stages={endToEnd(project, trace)} />
             <Description signal={s} />
             <SoftwareVariables trace={trace} />
+            {delays.length > 0 && (
+              <Panel title="End-to-end delay" note="Nominal / worst case, to each receiving LRU">
+                <DelayTable rows={delays} showSignal={false} />
+                <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>Equations and assumptions are on the <Go to="timing" param={s.id}>Timing</Go> screen.</p>
+              </Panel>
+            )}
             <Panel title="Where it is implemented" note={real.length ? `${plural(real.length, 'place')} on the physical layer` : undefined}>
               {real.length === 0 && <p className="muted">This signal is not on any bus. Add it to a message, then give that message a realization.</p>}
               {real.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}

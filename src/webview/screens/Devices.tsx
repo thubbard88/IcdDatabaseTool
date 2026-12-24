@@ -6,6 +6,7 @@ import { coverage, deviceMessages } from '../lib/coverage';
 import { connectorFor } from '../lib/pins';
 import { Go } from '../lib/router';
 import { busByName, deviceById, plural, publishersOf, realizationsOf, receiversOn, trafficOn } from '../lib/routing';
+import { methodOf, samplingMethods, setDeviceSampling } from '../lib/sampling';
 import { useProject } from '../model/store';
 import type { Project } from '../model/types';
 
@@ -19,7 +20,7 @@ function rateOn(p: Project, messageId: string, bus: string): string {
 }
 
 export function Devices({ param }: ScreenProps) {
-  const { project } = useProject();
+  const { project, update } = useProject();
   const [picked, setPicked] = useState<string | undefined>(param);
   const device = deviceById(project, picked ?? '') ?? deviceById(project, param ?? '') ?? deviceById(project, 'FCC-A') ?? project.devices[0];
   if (!device) {
@@ -53,6 +54,7 @@ export function Devices({ param }: ScreenProps) {
     return buses.map((bus) => ({ dm, bus }));
   });
 
+  const method = methodOf(project, device);
   const placeholder = (v: string | undefined, text: string) => v ?? text;
 
   return (
@@ -143,6 +145,30 @@ export function Devices({ param }: ScreenProps) {
                   ['Assurance level', placeholder(device.assuranceLevel, '[DAL]')],
                 ]}
               />
+            </Panel>
+            <Panel title="Sampling">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <label className="field">
+                  <span>Sampling method</span>
+                  <select value={method.id} onChange={(e) => update((p) => setDeviceSampling(p, id, { method: e.target.value }))}>
+                    {samplingMethods(project).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Sample rate, Hz</span>
+                  <input
+                    type="number" min="0" step="any" placeholder="Not set" value={device.sampling?.rateHz ?? ''}
+                    onChange={(e) => update((p) => setDeviceSampling(p, id, { rateHz: Number(e.target.value) > 0 ? Number(e.target.value) : null }))}
+                  />
+                </label>
+              </div>
+              <p className="secondary" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{method.summary}</p>
+              <p className={device.sampling?.rateHz ? 'secondary' : 'warn'} style={{ marginTop: 6, fontSize: 13, lineHeight: 1.5 }}>
+                {device.sampling?.rateHz
+                  ? `Received data waits ${(500 / device.sampling.rateHz).toFixed(1)} ms on average and ${(1000 / device.sampling.rateHz).toFixed(1)} ms at worst for the next sample.`
+                  : 'Until a sample rate is set, no quantization delay is counted for this LRU.'}
+              </p>
+              <div style={{ marginTop: 8, fontSize: 13 }}><Go to="timing">End-to-end delay</Go></div>
             </Panel>
             <Panel title="Power">
               <KeyValue

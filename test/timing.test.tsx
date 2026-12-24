@@ -49,7 +49,7 @@ describe('Timing screen', () => {
     const chip = screen.getByRole('button', { name: 'Bus transfer only' });
     fireEvent.click(chip);
     expect(chip.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getAllByText('not counted')).toHaveLength(10);
+    expect(screen.getAllByText('not counted')).toHaveLength(20); // wait to send and sampling, on 10 paths
     expect(screen.getByText('All 10 paths within their limit')).toBeTruthy();
   });
 
