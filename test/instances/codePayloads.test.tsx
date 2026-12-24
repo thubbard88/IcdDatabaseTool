@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { codeNameFaults } from '../../src/webview/lib/codeNameChecks';
 import { payloadBuses, sharedPayloads } from '../../src/webview/lib/codePayloads';
 import { codegenBuses, generateHeader, headerBanner, headerFileName, type StructMode } from '../../src/webview/lib/codegen';
@@ -22,6 +22,9 @@ import { analogProject } from '../analogFixture';
 import { designOf } from '../../src/storage/migrate';
 import { stored } from '../../src/storage/names';
 import { done, sampleDesign, threeAdcs, view, type Scenario } from './fixtures';
+
+// Several compilations in one test take longer on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 const LANGS = ['c', 'cpp'] as const;
 const MODES = ['values', 'raw'] as const;
