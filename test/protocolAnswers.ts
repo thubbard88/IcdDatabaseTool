@@ -4,7 +4,7 @@ import { addBus, setBusSetting, settingProblem } from '../src/webview/lib/busEdi
 import { busLoad, frameBits, loadAssumption } from '../src/webview/lib/busLoad';
 import { boundsProblems } from '../src/webview/lib/encoding';
 import { conventionText, payloadText } from '../src/webview/lib/fieldDetails';
-import { addressProblem, frameAddress, frameLabel, frameName, isExtended, labelDoubt, realizationTitle, setFrameAddress } from '../src/webview/lib/frames';
+import { addressProblem, frameAddress, frameLabel, frameName, labelDoubt, realizationTitle, setFrameAddress } from '../src/webview/lib/frames';
 import { limitUnread, notAssessed, payloadLimit } from '../src/webview/lib/framing';
 import { evaluateRoute } from '../src/webview/lib/interfaces';
 import { timingPaths, untimed } from '../src/webview/lib/timing';

@@ -76,8 +76,11 @@ describe('status of a subscription', () => {
     const fd = { variant: 'CAN FD', rates: [2_000_000] };
     const p = { ...network([can('C', fd)], [can('C', fd)]) };
     const [c] = evaluateRoute(p, MSG, 'RX').connections;
-    expect(c.newBus).toMatchObject({ bitRate: 2_000_000, variant: 'CAN FD' });
-    expect(status(previewConnection(p, c).project)).toBe('Realized');
+    // CAN FD is a protocol of its own since #46, and no longer a variant of a CAN bus.
+    expect(c.newBus).toEqual({ protocol: 'CAN FD', bitRate: 2_000_000 });
+    const { project } = previewConnection(p, c);
+    expect(status(project)).toBe('Realized');
+    expect(project.buses.find((b) => b.name === c.bus)).toMatchObject({ protocol: 'CAN FD', bitRate: 2_000_000 });
   });
   it('compatible ports on separate buses are unrealized, not delivered', () => {
     const p = realize(network([can('C1')], [can('C1')], { tx: [wired('C1', 'CAN-A')], rx: [wired('C1', 'CAN-B')] }), 'CAN-A');

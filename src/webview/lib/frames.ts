@@ -1,6 +1,7 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
 import { addressChange, addressProblem as problemOn, addressWords, frameId, payloadRule, valueOf } from './protocols';
 import { extendedBus } from './protocols/can';
+import { numberAddress } from './protocols/read';
 import { busByName, list, messageById, signalById } from './routing';
 
 export { parseLabel } from './protocols/arinc429';
@@ -61,12 +62,15 @@ export const frameProblem = (bus: Bus | undefined, f: Frame): string | undefined
 /** Whether a CAN bus is set to 29-bit identifiers. */
 export const isExtended = (bus: Bus | undefined) => !!bus && extendedBus(bus);
 
+const anyNumber = numberAddress('frame ID', '');
+
 /** Why an address cannot be used on this bus, or undefined when it can. */
 export function addressProblem(bus: Bus | undefined, text: string | undefined): string | undefined {
   const a = bus && problemOn(bus, text);
   if (a?.status === 'known') return a.value;
-  // No bus, or one that says nothing about IDs: only whether there is one can be told.
-  return text?.trim() ? undefined : 'No frame ID has been chosen.';
+  if (!text?.trim()) return 'No frame ID has been chosen.';
+  // Frames do not belong on a discrete link, but one that is there is still held to the usual form of an ID.
+  return bus && a?.status === 'none' ? anyNumber.problem(bus, text) : undefined;
 }
 
 export function setFrame(p: Project, frameId: string, change: Partial<Frame>): Project {

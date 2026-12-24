@@ -4,7 +4,7 @@ import { boundsProblems } from './encoding';
 import { codeEntries, frameAddress, frameName, frameProblem, frameSignals } from './frames';
 import { FILTERS } from './jinja';
 import { overlaps } from './layout';
-import { addressCode, addressWords } from './protocols';
+import { addressCode, addressProblem, addressWords } from './protocols';
 import { busByName } from './routing';
 import type { CodeLanguage } from './codeTemplates';
 
@@ -160,6 +160,9 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
 
       const bad = frameProblem(bus, f);
       if (bad) notes.push(bad);
+      // A header must not declare a number nobody has checked.
+      const readable = bus && addressProblem(bus, '0');
+      if (readable?.status === 'unassessed') notes.push(readable.reason);
       if (bus) notes.push(...boundsProblems(bus, f));
       notes.push(...overlaps(layout).map(([a, b]) => `${a.name} and ${b.name} overlap.`));
       if (!isIdentifier(name, cpp)) notes.push(`${name} cannot be used as a name in code.`);

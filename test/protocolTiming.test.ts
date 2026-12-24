@@ -2,18 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { FD_SIZES, fdBits } from '../src/webview/lib/protocols/canFd';
 import { flexrayBits, leastSlotMs, parseSlotAddress } from '../src/webview/lib/protocols/flexray';
 import {
-  addressesClash, addressProblem, addressRule, defaultsOf, delayBounds, emptyLayout, kindText, loadOf, loadText, packing, payloadLimit, payloadProblem, settingProblem, unreadableSettings, wireTime, withSetting, type Answer, type BusView,
+  addressCode, addressesClash, addressProblem, emptyLayout, loadOf, loadText, notAssessed, packing, payloadLimit, payloadProblem, sendMs, settingProblem, wireBits, wireParts, type Answer,
 } from '../src/webview/lib/protocols';
-import type { Frame } from '../src/webview/model/types';
+import { busBounds } from '../src/webview/lib/busBound';
+import { busLoad } from '../src/webview/lib/busLoad';
+import { addBus, setBusSetting } from '../src/webview/lib/busEdit';
+import { sampleProject } from '../src/webview/model/sample';
+import type { Bus, Frame } from '../src/webview/model/types';
 
-/** CAN FD and FlexRay against their published figures (#46, stage 1). */
+/** CAN FD and FlexRay against their published figures (#46). */
 
 const value = <T>(a: Answer<T>): T => { if (a.status !== 'known') throw new Error(`${a.status}: ${a.reason}`); return a.value; };
-const newBus = (protocol: string, ...changes: [string, string][]) => {
-  const d = value(defaultsOf(protocol));
-  const bus: BusView & { kind: string } = { name: 'B-1', protocol, kind: '', bitRate: d.bitRate, loadLimitPct: d.loadLimitPct, settings: d.settings.map((s): [string, string] => [s.label, s.initial]) };
-  return changes.reduce((b, [l, v]) => withSetting(b, l, v), { ...bus, kind: kindText(bus) });
-};
+const newBus = (protocol: string, ...changes: [string, string][]): Bus =>
+  changes.reduce((p, [l, v]) => setBusSetting(p, 'B-1', l, v), addBus(sampleProject(), 'B-1', protocol)).buses.find((b) => b.name === 'B-1')!;
+const bounds = (bus: Bus, frames: Frame[]) => { const p = sampleProject(); return busBounds({ ...p, buses: [bus], realizations: [{ id: 'R', messageId: p.messages[0].id, bus: bus.name, title: '', frames }] }, bus); };
 const frame = (id: string, address?: string, more: Partial<Frame> = {}): Frame => ({ id, address, rateHz: 10, payloadBytes: 8, ...more });
 
 /**
@@ -82,14 +84,14 @@ describe('a CAN FD bus', () => {
   const bus = newBus('CAN FD');
   it('sends the two parts at their own rates', () => {
     expect(bus.kind).toBe('CAN FD, 500 kbit/s, data at 2 Mbit/s');
-    const t = value(wireTime(bus, frame('f', '0x10', { payloadBytes: 64 })));
+    const long = frame('f', '0x10', { payloadBytes: 64 });
     // 33 bits at 2 µs and 680 at 0.5 µs.
-    expect(t.ms).toBeCloseTo(0.066 + 0.34);
-    expect(t.parts.map((p) => [p.bits, p.bitRate])).toEqual([[33, 500_000], [680, 2_000_000]]);
+    expect(sendMs(bus, [long])).toBeCloseTo(0.066 + 0.34);
+    expect(value(wireParts(bus, long)).map((p) => [p.bits, p.bitRate])).toEqual([[33, 500_000], [680, 2_000_000]]);
     expect(value(loadOf(bus, [frame('f', '0x10', { payloadBytes: 64, rateHz: 100 })])).pct).toBeCloseTo(4.06);
   });
   it('is faster with a faster data rate, and longer with 29-bit identifiers', () => {
-    const ms = (b: BusView, address?: string) => value(wireTime(b, frame('f', address))).ms!;
+    const ms = (b: Bus, address?: string) => sendMs(b, [frame('f', address)]);
     expect(ms(newBus('CAN FD', ['Data bit rate', '5 Mbit/s']))).toBeLessThan(ms(bus));
     expect(ms(newBus('CAN FD', ['Identifier length', '29-bit']))).toBeCloseTo(57 * 0.002 + 114 * 0.0005);
     expect(ms(bus, '0x800')).toBeCloseTo(57 * 0.002 + 114 * 0.0005);
@@ -99,29 +101,29 @@ describe('a CAN FD bus', () => {
     const p = value(packing(bus));
     expect(p.capacityBits / 8).toBe(limit);
     expect([p.payloadFor(limit), p.payloadFor(limit + 1)]).toEqual([limit, undefined]);
-    expect(wireTime(bus, frame('f', '1', { payloadBytes: limit })).status).toBe('known');
-    expect(wireTime(bus, frame('f', '1', { payloadBytes: limit + 1 })).status).toBe('unassessed');
-    expect(value(payloadProblem(bus, limit + 1))).toBe('Payload is 65 bytes, but CAN FD carries at most 64.');
+    expect(wireParts(bus, frame('f', '1', { payloadBytes: limit })).status).toBe('known');
+    expect(wireParts(bus, frame('f', '1', { payloadBytes: limit + 1 })).status).toBe('unassessed');
+    expect(payloadProblem(bus, limit + 1)).toBe('Payload is 65 bytes, but CAN FD carries at most 64.');
   });
   it('sends only the legal lengths', () => {
-    expect(value(payloadProblem(bus, 13))).toBe('Payload is 13 bytes, which is not a CAN FD length.');
-    expect(FD_SIZES.map((n) => value(payloadProblem(bus, n)))).toEqual(FD_SIZES.map(() => undefined));
+    expect(payloadProblem(bus, 13)).toBe('Payload is 13 bytes, which is not a CAN FD length.');
+    expect(FD_SIZES.map((n) => payloadProblem(bus, n))).toEqual(FD_SIZES.map(() => undefined));
     expect(value(packing(bus)).payloadFor(13)).toBe(16);
-    expect(value(wireTime(bus, frame('f', '1', { payloadBytes: 13 }))).bits).toBe(value(wireTime(bus, frame('f', '1', { payloadBytes: 16 }))).bits);
+    expect(wireBits(bus, frame('f', '1', { payloadBytes: 13 }))).toBe(wireBits(bus, frame('f', '1', { payloadBytes: 16 })));
   });
   it('bounds the delay by priority, with both rates in it', () => {
     const [hi, lo] = [frame('hi', '0x10', { payloadBytes: 8 }), frame('lo', '0x20', { payloadBytes: 64 })];
-    const ms = (f: Frame) => value(wireTime(bus, f)).ms!;
-    const b = delayBounds(bus, [hi, lo]);
+    const ms = (f: Frame) => sendMs(bus, [f]);
+    const b = bounds(bus, [hi, lo]);
     // Each waits for the other once: the higher for a frame already being sent, the lower for one going first.
     expect(b.get('hi')).toEqual({ status: 'bounded', ms: expect.closeTo(ms(hi) + ms(lo), 9) });
     expect(b.get('lo')).toEqual({ status: 'bounded', ms: expect.closeTo(ms(hi) + ms(lo), 9) });
   });
-  it.each([['Data bit rate', 'fast', /not set/], ['Data bit rate', '250 kbit/s', /below/], ['Frame format', 'Bosch', /not ISO/], ['Bit rate', 'fast', /cannot be read/]] as [string, string, RegExp][])('%s "%s" is not worked with', (label, text, why) => {
+  it.each([['Data bit rate', 'fast', /cannot be read/], ['Data bit rate', 'Not set', /not set/], ['Data bit rate', '250 kbit/s', /below/], ['Frame format', 'Bosch', /Frame format/], ['Bit rate', 'fast', /cannot be read/]] as [string, string, RegExp][])('%s "%s" is not worked with', (label, text, why) => {
     const b = newBus('CAN FD', [label, text]);
-    expect(wireTime(b, frame('f', '1'))).toMatchObject({ status: 'unassessed', reason: expect.stringMatching(why) });
+    expect(notAssessed(b)).toMatch(why);
     expect(loadOf(b, []).status).toBe('unassessed');
-    expect(delayBounds(b, [frame('f', '1')]).get('f')).toMatchObject({ status: 'unknown', reason: expect.stringMatching(why) });
+    expect(bounds(b, [frame('f', '1')]).get('f')).toMatchObject({ status: 'unknown', reason: expect.stringMatching(why) });
   });
 });
 
@@ -144,7 +146,7 @@ describe('a FlexRay bus', () => {
   const bus = newBus('FlexRay');
   it('starts with a schedule that works', () => {
     expect(bus.kind).toBe('FlexRay, 10 Mbit/s, 5 ms cycle');
-    expect(unreadableSettings(bus)).toBeUndefined();
+    expect(notAssessed(bus)).toBeUndefined();
   });
   it.each([
     ['12, 3/8, A', undefined], ['12,0/1,A and B', undefined], ['60, 63/64, AB', undefined], ['61, 0/1, A', /above the last static slot, 60/], ['0, 0/1, A', /cannot be read/], ['12', /cannot be read/],
@@ -155,41 +157,44 @@ describe('a FlexRay bus', () => {
   });
   it('knows its channels, and the slot is the number in the header', () => {
     expect(value(addressProblem(newBus('FlexRay', ['Channels', 'A']), '12, 0/1, B'))).toBe('B-1 has no channel B.');
-    expect(value(addressRule('FlexRay')).code('12, 3/8, A')).toBe(12);
+    expect(addressCode(bus, '12, 3/8, A')).toBe('12');
     expect(parseSlotAddress('12, 3/8, b')).toEqual({ slot: 12, base: 3, repetition: 8, channels: ['B'] });
   });
   it.each([
     ['12, 0/1, A', '12, 3/8, A', true], ['12, 0/2, A', '12, 1/2, A', false], ['12, 1/2, A', '12, 3/8, AB', true], ['12, 0/2, A', '12, 3/8, A', false], ['12, 0/1, A', '12, 0/1, B', false], ['12, 0/1, A', '13, 0/1, A', false],
   ])('%s and %s share a slot: %s', (a, b, same) => {
-    expect(value(addressesClash(bus, a, b))).toBe(same);
+    expect(addressesClash(bus, a, b)).toBe(same);
     // The same, by going through all 64 cycles.
     const sends = (t: string) => { const x = parseSlotAddress(t)!; return Array.from({ length: 64 }, (_, i) => i).filter((c) => c % x.repetition === x.base).flatMap((c) => x.channels.map((ch) => `${x.slot} ${c} ${ch}`)); };
     expect(sends(a).some((x) => sends(b).includes(x))).toBe(same);
   });
   it('carries whole words up to the length of its slots', () => {
     expect(value(payloadLimit(bus)).bytes).toBe(32);
-    expect(value(payloadProblem(bus, 33))).toBe('Payload is 33 bytes, but a static slot of 16 words carries at most 32.');
-    expect(value(payloadProblem(bus, 7))).toBe('Payload is 7 bytes, which is not a whole number of two-byte words.');
+    expect(payloadProblem(bus, 33)).toBe('Payload is 33 bytes, but a static slot of 16 words carries at most 32.');
+    expect(payloadProblem(bus, 7)).toBe('Payload is 7 bytes, which is not a whole number of two-byte words.');
     const p = value(packing(bus));
     expect([p.capacityBits, p.payloadFor(1), p.payloadFor(7), p.payloadFor(32), p.payloadFor(33)]).toEqual([256, 2, 8, 32, undefined]);
     expect(value(emptyLayout(bus, 8))).toMatchObject({ unit: 'bit', total: 64, major: 16 });
   });
   it('sends every static frame at full length', () => {
     // 15 start, 1, 80, 320 and 2 bits, then 11 idle, at 10 Mbit/s.
-    const t = value(wireTime(bus, frame('f', '1, 0/1, A', { payloadBytes: 2 })));
-    expect(t.bits).toBe(429);
-    expect(t.ms).toBeCloseTo(0.0429);
+    const f = frame('f', '1, 0/1, A', { payloadBytes: 2 });
+    expect(wireBits(bus, f)).toBe(429);
+    expect(sendMs(bus, [f])).toBeCloseTo(0.0429);
   });
   it('counts slots in use on the busier channel, whatever the rate of the data', () => {
     const frames = [frame('a', '1, 0/1, A'), frame('b', '2, 0/2, AB'), frame('c', '3, 1/4, B')];
     const l = value(loadOf(bus, frames));
     expect(l.pct).toBeCloseTo((1.5 / 60) * 100);
     expect(l.framesPerSecond).toBeCloseTo(300);
-    expect(value(loadText('FlexRay')).total(bus, l)).toBe('1.5 of 60 static slots a cycle, on the busier channel');
-    expect(loadOf(bus, [...frames, frame('d')])).toEqual({ status: 'unassessed', reason: 'd has no usable slot.' });
+    expect(loadText('FlexRay')!.total(bus, l)).toBe('1.5 of 60 static slots a cycle, on the busier channel');
+    // A frame with no slot takes none. It is reported as understating the load.
+    expect(value(loadOf(bus, [...frames, frame('d')])).pct).toBeCloseTo(l.pct);
+    const p = sampleProject();
+    expect(busLoad({ ...p, realizations: [{ id: 'R', messageId: p.messages[0].id, bus: 'B-1', title: '', frames: [...frames, frame('d')] }] }, bus).understated).toBe('R has a frame with no usable slot');
   });
   it('takes the delay bound from the schedule', () => {
-    const b = delayBounds(bus, [frame('every', '1, 0/1, A', { rateHz: 200 }), frame('fourth', '60, 3/4, A', { rateHz: 50 }), frame('late', '3, 0/1, A', { jitterMs: 1 })]);
+    const b = bounds(bus, [frame('every', '1, 0/1, A', { rateHz: 200 }), frame('fourth', '60, 3/4, A', { rateHz: 50 }), frame('late', '3, 0/1, A', { jitterMs: 1 })]);
     // One repetition of the 5 ms cycle and the 50 µs slot. Other frames do not matter.
     expect(b.get('every')).toEqual({ status: 'bounded', ms: expect.closeTo(5.05) });
     expect(b.get('fourth')).toEqual({ status: 'bounded', ms: expect.closeTo(20.05) });
@@ -202,14 +207,14 @@ describe('a FlexRay bus', () => {
       const starts = Array.from({ length: 128 }, (_, c) => c).filter((c) => c % 64 % repetition === base).map((c) => c * 5 + (slot - 1) * 0.05);
       let worst = 0;
       for (let queued = 0; queued < 320; queued += 0.0125) worst = Math.max(worst, starts.find((s) => s >= queued - 1e-9)! + 0.05 - queued);
-      const bound = delayBounds(bus, [frame('f', text, { rateHz: 1 })]).get('f')!;
+      const bound = bounds(bus, [frame('f', text, { rateHz: 1 })]).get('f')!;
       expect(bound).toEqual({ status: 'bounded', ms: expect.closeTo(ms) });
       expect(worst).toBeLessThanOrEqual(ms);
       expect(worst).toBeGreaterThan(ms - 0.02);
     }
   });
   it('gives no bound without a slot of its own, or when data is queued faster than it is sent', () => {
-    const b = delayBounds(bus, [frame('a', '1, 0/2, A'), frame('b', '1, 0/1, A'), frame('none'), frame('bad', '99, 0/1, A'), frame('fast', '5, 0/2, A', { rateHz: 200 })]);
+    const b = bounds(bus, [frame('a', '1, 0/2, A'), frame('b', '1, 0/1, A'), frame('none'), frame('bad', '99, 0/1, A'), frame('fast', '5, 0/2, A', { rateHz: 200 })]);
     expect(['a', 'b', 'none', 'bad', 'fast'].map((id) => b.get(id)!.status)).toEqual(['unknown', 'unknown', 'unknown', 'unknown', 'overload']);
   });
   it.each([
@@ -218,8 +223,8 @@ describe('a FlexRay bus', () => {
   ])('%s "%s" is not worked with', (label, text, why) => {
     const b = newBus('FlexRay', [label, text]);
     expect(loadOf(b, [frame('f', '1, 0/1, A')])).toMatchObject({ status: 'unassessed', reason: expect.stringMatching(why) });
-    expect(wireTime(b, frame('f', '1, 0/1, A')).status).toBe('unassessed');
-    expect(delayBounds(b, [frame('f', '1, 0/1, A')]).get('f')!.status).toBe('unknown');
+    expect(notAssessed(b)).toMatch(why);
+    expect(bounds(b, [frame('f', '1, 0/1, A')]).get('f')!.status).toBe('unknown');
   });
   it('asks for what it can read', () => {
     expect(settingProblem(bus, 'Cycle time', '5')).toMatch(/for example 5 ms/);

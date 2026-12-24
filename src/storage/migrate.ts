@@ -1,5 +1,5 @@
+import { migrateCanFd } from '../model/protocols';
 import type { Frame, Layout, Project } from '../model/types';
-import { migrateCanFd } from '../webview/lib/protocols/migrateCanFd';
 import { DESIGN_KEYS } from './validate';
 
 /** Brings a project written by an earlier version up to the current model. Input has already passed the shape checks. */

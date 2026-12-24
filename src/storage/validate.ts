@@ -1,4 +1,4 @@
-import { protocolNames } from '../webview/lib/protocols';
+import { protocolNames } from '../model/protocols';
 import type { Project } from '../model/types';
 
 /**
