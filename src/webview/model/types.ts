@@ -6,7 +6,8 @@
  */
 
 export type Role = 'P' | 'S' | '';
-export type Protocol = 'CAN' | 'ARINC 429' | 'Ethernet' | 'RS-422' | 'Discrete' | 'Analog';
+/** The name of a protocol in lib/protocols, which has its rules. Checked when a project is read, not by the compiler, so that adding one needs no change here. */
+export type Protocol = string;
 
 export interface EnumValue {
   value: number;

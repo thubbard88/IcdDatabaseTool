@@ -15,6 +15,11 @@ export type ToHost =
   | { type: 'draft'; session: number; version: number; base: string; project?: Project }
   /** The name to record from now on, or without one: ask for it. Answered by `user`. */
   | { type: 'name'; name?: string }
+  /**
+   * The signal being added while it is only a draft, or no text once there is none. Not part of any project: the host
+   * keeps it, unread, until the workbench is opened again. The text says which folder it was started in.
+   */
+  | { type: 'signalDraft'; text?: string }
   /** Write a report or CSV where the user chooses. */
   | { type: 'export'; name: string; text: string }
   /**
@@ -38,6 +43,8 @@ export type ToWebview =
   | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged'] }
   /** The name that is recorded with every change, when it becomes known or changes. */
   | { type: 'user'; user?: string }
+  /** Put back the signal that was being added when the workbench was last closed. Comes after the project and its unsaved edits. */
+  | { type: 'signalDraft'; session: number; text: string }
   | { type: 'saveFailed'; session: number; version: number; message: string }
   /** Not saved: storage changed first. Holds what is stored now; no project when the files are gone. */
   | { type: 'conflict'; session: number; version: number; revision: string; project?: Project }

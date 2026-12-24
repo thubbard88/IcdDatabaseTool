@@ -31,6 +31,12 @@ export interface Names {
   need(): Promise<string | undefined>;
 }
 
+/** Holds one text for longer than the workbench is open, and longer than the window. */
+export interface Keeper {
+  get(): string | undefined;
+  set(text: string | undefined): void;
+}
+
 interface Session {
   id: number;
   at?: Location;
@@ -63,8 +69,10 @@ export class SessionHost {
   private nextId = 1;
   /** Grows with every switch, so a slow load that has been overtaken is dropped. */
   private switches = 0;
+  /** The webview has started and has not been given the kept signal draft yet. */
+  private owed = false;
 
-  constructor(private readonly open: (at: Location) => ProjectRepository, private readonly ui: Ui, private readonly names: Names) {}
+  constructor(private readonly open: (at: Location) => ProjectRepository, private readonly ui: Ui, private readonly names: Names, private readonly signalDraft?: Keeper) {}
 
   get location(): Location | undefined {
     return this.active?.at;
@@ -93,6 +101,14 @@ export class SessionHost {
     s.warned = doubt;
   }
 
+  /** Gives a webview that has just started the signal draft of the one before it, once there is a project to check it against. */
+  private giveSignalDraft(s: Session) {
+    if (!this.owed) return;
+    this.owed = false;
+    const text = this.signalDraft?.get();
+    if (text) this.ui.post({ type: 'signalDraft', session: s.id, text });
+  }
+
   private watch(s: Session) {
     s.watching = s.repository?.watch?.(
       (stored) => {
@@ -100,6 +116,7 @@ export class SessionHost {
         const first = s.versions.size === 0;
         this.remember(s, stored.revision, stored.project);
         this.announce(s, stored, first ? 'load' : 'external');
+        this.giveSignalDraft(s);
       },
       (e) => { if (this.active === s) this.ui.error(`The stored data changed but was not loaded; the last good version is still shown. ${e.message}`); },
     );
@@ -117,6 +134,7 @@ export class SessionHost {
   async start(at: Location | undefined): Promise<void> {
     const back = this.restoring;
     this.restoring = undefined;
+    this.owed = true;
     const target = back ? back.session.at : at;
     const turn = ++this.switches;
     this.active?.watching?.dispose();
@@ -137,7 +155,10 @@ export class SessionHost {
       return;
     }
     if (turn !== this.switches) return;
-    if (!back) return this.activate(s, stored);
+    if (!back) {
+      this.activate(s, stored);
+      return this.giveSignalDraft(s);
+    }
     // Show the version the edits were made on, then the edits, then anything that has changed since.
     const base = back.session.versions.get(back.base);
     this.activate(s, base ? { project: base, revision: back.base } : undefined);
@@ -147,6 +168,7 @@ export class SessionHost {
       this.remember(s, stored.revision, stored.project);
       this.announce(s, stored, 'external');
     }
+    this.giveSignalDraft(s);
   }
 
   /**
@@ -195,6 +217,7 @@ export class SessionHost {
     }
     if (overtaken()) return false;
     this.activate(s!, stored);
+    this.giveSignalDraft(s!);
     return true;
   }
 
@@ -208,6 +231,7 @@ export class SessionHost {
       const first = s.versions.size === 0;
       this.remember(s, stored.revision, stored.project);
       this.announce(s, stored, first ? 'load' : 'external');
+      this.giveSignalDraft(s);
     } catch (e) {
       if (this.active === s) this.ui.error((e as Error).message);
     }
@@ -247,7 +271,8 @@ export class SessionHost {
   }
 
   async receive(m: ToHost): Promise<void> {
-    if (m.type === 'draft') {
+    if (m.type === 'signalDraft') this.signalDraft?.set(m.text);
+    else if (m.type === 'draft') {
       const s = this.active;
       if (!s || s.id !== m.session) return;
       if (m.project) this.draft = { session: s, version: m.version, base: m.base, project: m.project };

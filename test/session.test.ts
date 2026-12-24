@@ -22,6 +22,8 @@ let errors: string[];
 let asked: string[][];
 let answer: (choices: string[]) => string | undefined | Promise<string | undefined>;
 let reopened: number;
+/** What the editor keeps for the workspace. Outlives every host here. */
+let kept: string | undefined;
 let wrap: (path: string, r: ProjectRepository) => ProjectRepository;
 
 const labelled = (baselineLabel: string): Project => ({ ...sampleProject(), baselineLabel });
@@ -37,7 +39,7 @@ beforeEach(() => {
   stores = [];
   A = create(labelled('A'));
   B = create(labelled('B'));
-  posts = []; errors = []; asked = []; reopened = 0;
+  posts = []; errors = []; asked = []; reopened = 0; kept = undefined;
   answer = () => undefined;
   wrap = (_f, r) => r;
 });
@@ -46,7 +48,7 @@ afterEach(() => stores.forEach((s) => s.dispose()));
 const host = () => new SessionHost((l) => checked(wrap(l.path, store(l.path).open())), {
   post: (m) => posts.push(m), ask: async (_m, _d, ...choices) => { asked.push(choices); return answer(choices); },
   error: (m) => errors.push(m), show: () => {}, reopen: () => { reopened += 1; },
-}, { known: 'me', need: async () => 'me' });
+}, { known: 'me', need: async () => 'me' }, { get: () => kept, set: (text) => { kept = text; } });
 
 /** Opens A and leaves an unsaved edit in it. */
 async function editing(folder = A) {
@@ -204,6 +206,58 @@ describe('closing', () => {
     await h.start(at(A));
     await h.closed();
     expect(asked).toEqual([]);
+  });
+});
+
+describe('the signal being added', () => {
+  const types = () => posts.map((m) => m.type);
+  it('is given back after the panel was closed or the window reloaded, once, and asks nothing', async () => {
+    const h = host();
+    await h.start(at(A));
+    expect(types()).toEqual(['project']);
+    await h.receive({ type: 'signalDraft', text: 'draft' });
+    await h.closed();
+    expect(asked).toEqual([]);
+    for (const next of [h, host()]) {
+      posts = [];
+      await next.start(at(A));
+      expect(types()).toEqual(['project', 'signalDraft']);
+      expect(last('signalDraft')).toEqual({ type: 'signalDraft', session: last('project').session, text: 'draft' });
+      await next.switchTo(at(B));
+      expect(types()).toEqual(['project', 'signalDraft', 'project']);
+    }
+  });
+  it('is gone once the webview says so, and is no unsaved edit', async () => {
+    const h = host();
+    await h.start(at(A));
+    await h.receive({ type: 'signalDraft', text: 'draft' });
+    expect(h.unsaved).toBe(false);
+    await h.receive({ type: 'signalDraft' });
+    await h.closed();
+    posts = [];
+    await h.start(at(A));
+    expect(types()).toEqual(['project']);
+  });
+  it('comes after the unsaved edits it may rest on', async () => {
+    const { h } = await editing();
+    await h.receive({ type: 'signalDraft', text: 'draft' });
+    fill(A, labelled('someone else'));
+    answer = () => 'Reopen';
+    await h.closed();
+    posts = [];
+    await h.start(at(A));
+    expect(types()).toEqual(['project', 'restore', 'project', 'signalDraft']);
+  });
+  it('waits until data that could not be read has been mended', async () => {
+    kept = 'draft';
+    store(A).spoil('buses', null);
+    const h = host();
+    await h.start(at(A));
+    expect(types()).toEqual(['error']);
+    fill(A, labelled('mended'));
+    await h.refresh();
+    expect(types().slice(-2)).toEqual(['project', 'signalDraft']);
+    expect(kept).toBe('draft');
   });
 });
 

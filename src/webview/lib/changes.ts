@@ -8,6 +8,7 @@ import { standingOf, type Standing } from './people';
 import { overlaps } from './layout';
 import { retiredInUse } from './routing';
 import { keepRemoved } from './usedIds';
+import { migrateCanFd } from './protocols/migrateCanFd';
 
 /**
  * Pending changes are the difference between the design as last committed and
@@ -215,7 +216,8 @@ export function markedItems(p: Project, saved: Project, query: string): { key: s
 
 export function compareDesigns(before: Design, after: Design): ChangedItem[] {
   // Either side may be a whole project; only its design is compared.
-  const [a, b] = [designOf(before as Project), designOf(after as Project)];
+  // A baseline is kept as it was released, so its buses are read as those of an older folder are.
+  const [a, b] = [before, after].map((d) => { const x = designOf(d as Project); return { ...x, buses: x.buses.map(migrateCanFd) }; });
   return groupChanges(a, b, diff(a, b));
 }
 

@@ -1,20 +1,23 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
 import { AddAnalogLink } from '../components/analog/AddAnalogLink';
 import { AnalogTerms } from '../components/analog/AnalogDelayDetail';
 import '../components/analog/analog.css';
 import { BudgetPanel, FilterPanel, ReadingPanel, TransferPanel } from '../components/analog/AnalogPanels';
+import { DeleteAnalog } from '../components/analog/DeleteAnalog';
 import { ChannelTable } from '../components/analog/ChannelTable';
 import { FieldForm, FieldGroups, NotStated, type Editing } from '../components/analog/FieldGroups';
+import { IoTabs } from '../components/IoTabs';
 import { ChipGroup, Level, Page, PageHead, Panel } from '../components/ui';
 import { endKind } from '../lib/analog';
 import { analogChains, analogChecks } from '../lib/analogChecks';
 import { analogDelay } from '../lib/analogDelay';
 import {
-  accuracyFixed, addAnalogLink, addChannel, addReceiver, channelFields, endFields, openReceivers, openSignals, receiverSide, removeAnalogLink, removeChannel, removeReceiver, setAccuracy, setAnalogField, type AnalogField,
+  accuracyFixed, addAnalogLink, addChannel, addReceiver, channelFields, deleteAnalogLink, endFields, openReceivers, openSignals, receiverSide, removeChannel, removeReceiver, setAccuracy, setAnalogField, type AnalogField,
 } from '../lib/analogEdit';
 import { setBusDraft } from '../lib/busEdit';
 import { channelsOf } from '../lib/analogPolicy';
+import { carriesChannels } from '../lib/protocols';
 import { Go, navigate } from '../lib/router';
 import { deviceById, messageById, plural, signalById } from '../lib/routing';
 import { useProject } from '../model/store';
@@ -25,8 +28,13 @@ const LEDE = 'Signals carried as a voltage or a current: how each value is scale
 /** Starts afresh for each link followed and each data folder opened. */
 export function Analog({ param, target }: ScreenProps) {
   const { session } = useProject();
-  return <AnalogScreen key={JSON.stringify([session, param, target])} param={param} target={target} />;
+  // Kept here, because a deletion leaves the address it was made at.
+  const [done, setDone] = useState<Done>();
+  return <AnalogScreen key={JSON.stringify([session, param, target])} param={param} target={target} done={done} setDone={setDone} />;
 }
+
+/** One edit, and what is said about it for as long as it is the last one. */
+interface Done { text: string; project: Project }
 
 interface Found {
   bus?: Bus;
@@ -37,7 +45,7 @@ interface Found {
 
 /** What an address leads to. What it names and cannot be found is said, never replaced by something else. */
 export function resolveAnalog(p: Project, param: string | undefined, target: ScreenProps['target']): Found {
-  const links = p.buses.filter((b) => b.protocol === 'Analog');
+  const links = p.buses.filter(carriesChannels);
   const wanted = target?.channel ?? (param && !p.buses.some((b) => b.name === param) ? param : undefined);
   if (wanted) {
     const r = p.realizations.find((x) => x.channels?.some((c) => c.id === wanted));
@@ -57,30 +65,54 @@ export function resolveAnalog(p: Project, param: string | undefined, target: Scr
   return {};
 }
 
-function AnalogScreen({ param, target }: ScreenProps) {
+function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: Done; setDone: (done?: Done) => void }) {
   const { project: p, update } = useProject();
-  const links = p.buses.filter((b) => b.protocol === 'Analog');
+  const links = p.buses.filter(carriesChannels);
   const [picked, setPicked] = useState<{ bus?: string; channel?: string; field?: string; opens?: number }>();
   const [adding, setAdding] = useState(false);
-  const [said, setSaid] = useState('');
+  const said = done?.project === p ? done.text : '';
+  const apply = (change: (q: Project) => Project, text: string) => {
+    const next = change(p);
+    if (next === p) return;
+    update((q) => (q === p ? next : change(q)));
+    setDone({ text, project: next });
+  };
+  /** What the question about deleting is about: a link, or one channel on it. */
+  const [asking, setAsking] = useState<{ bus: string; channel?: string }>();
+  const opener = useRef<HTMLElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  // After a deletion the button that asked for it is gone.
+  useEffect(() => { if (said.startsWith('Deleted')) addButton.current?.focus(); }, [said]);
   const found = picked ? resolveAnalog(p, picked.bus, picked.channel ? { channel: picked.channel } : undefined) : resolveAnalog(p, param, target);
   const { bus } = found;
   const realizations = bus ? p.realizations.filter((r) => r.bus === bus.name) : [];
   const realization = realizations.find((r) => channelsOf(p, r).some((c) => c.id === found.channel));
   const channel = realization && channelsOf(p, realization).find((c) => c.id === found.channel);
   /** With a field its form is opened, each time it is asked for. */
-  const pick = (name: string, id?: string, field?: string) => { setPicked((was) => ({ bus: name, channel: id, ...(field ? { field, opens: (was?.opens ?? 0) + 1 } : {}) })); setSaid(''); };
+  const pick = (name: string, id?: string, field?: string) => { setAsking(undefined); setPicked((was) => ({ bus: name, channel: id, ...(field ? { field, opens: (was?.opens ?? 0) + 1 } : {}) })); setDone(); };
   /** After a removal the address may name what has gone, so it is left behind. */
   const leave = (name?: string) => { setPicked({ bus: name }); if (param || target) navigate('analog', name); };
+
+  // Undo can take away what the question is about, and choosing something else leaves it behind.
+  const about = asking && asking.bus === bus?.name && (!asking.channel || asking.channel === channel?.id) ? asking : undefined;
+  const ask = (e: MouseEvent<HTMLElement>, next: NonNullable<typeof asking>) => { opener.current = e.currentTarget; setDone(); setAsking(about && about.channel === next.channel ? undefined : next); };
+  const confirm = () => {
+    if (!about) return;
+    apply((q) => (about.channel ? removeChannel(q, about.channel) : deleteAnalogLink(q, about.bus)), `Deleted ${about.channel ?? about.bus}. Undo brings it back.`);
+    setAsking(undefined);
+    leave(about.channel ? about.bus : undefined);
+  };
 
   return (
     <Page>
       <PageHead title="Analog I/O" lede={LEDE}>
-        <button type="button" className="btn primary" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add analog link</button>
+        <button ref={addButton} type="button" className="btn primary" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add analog link</button>
       </PageHead>
-      {adding && <AddAnalogLink project={p} onCancel={() => setAdding(false)} onCreate={(x) => { update((q) => addAnalogLink(q, x)); setAdding(false); pick(x.name.trim()); setSaid(`Added ${x.name.trim()} as a draft. Its electrical figures are not stated yet.`); }} />}
+      <IoTabs active="analog" />
+      {adding && <AddAnalogLink project={p} onCancel={() => setAdding(false)} onCreate={(x) => { setAdding(false); pick(x.name.trim()); apply((q) => addAnalogLink(q, x), `Added ${x.name.trim()} as a draft. Its electrical figures are not stated yet.`); }} />}
       <p role="status" className="secondary" style={{ fontSize: 13, margin: 0 }}>{said}</p>
       {found.problem && <p role="alert" className="callout warn">{found.problem} {found.channel ? 'The channel itself is shown.' : links.length ? 'Nothing was opened in its place. Choose a link.' : ''}</p>}
+      {about && <DeleteAnalog key={`${about.bus}/${about.channel}`} project={p} {...about} onDelete={confirm} onCancel={() => { setAsking(undefined); (opener.current?.isConnected ? opener.current : addButton.current)?.focus(); }} />}
       {links.length > 0 && (
         <div className="cols">
           <div className="an-links" role="group" aria-label="Analog links">
@@ -95,9 +127,9 @@ function AnalogScreen({ param, target }: ScreenProps) {
           </div>
           <div className="an-main">
             {!bus ? <Panel><p className="muted">Choose a link to see its channels.</p></Panel> : (
-              <Panel title={`Channels on ${bus.name}`} actions={<Go to="topology" param={bus.name}>Show on Topology</Go>}>
+              <Panel title={`Channels on ${bus.name}`} actions={<span className="row"><Go to="topology" param={bus.name} aria-label={`Show ${bus.name} on Topology`} style={{ fontSize: 13 }}>Show on Topology</Go><button type="button" className="btn danger" aria-label={`Delete link ${bus.name}`} aria-expanded={!!about && !about.channel} onClick={(e) => ask(e, { bus: bus.name })}>Delete link</button></span>}>
                 {realizations.length ? <ChannelTable project={p} realizations={realizations} selected={channel?.id} onPick={(id, field) => pick(bus.name, id, field)} /> : (
-                  <div className="row"><span className="muted">This link carries nothing.</span><button type="button" className="btn danger" onClick={() => { update((q) => removeAnalogLink(q, bus.name)); leave(); setSaid(`Removed ${bus.name}.`); }}>Remove link</button></div>
+                  <p className="muted">This link carries nothing.</p>
                 )}
                 {realizations.flatMap((r) => openSignals(p, r).map((s) => (
                   <div key={r.id + s.id} className="row" style={{ marginTop: 10 }}><span className="warn">No channel carries {s.name}.</span><button type="button" className="btn" onClick={() => update((q) => addChannel(q, r.id, s.id))}>Add a channel for {s.name}</button></div>
@@ -106,7 +138,7 @@ function AnalogScreen({ param, target }: ScreenProps) {
             )}
             {bus && !channel && realizations.length > 0 && <Panel><p className="muted">Choose a channel to see its ends, errors and delay.</p></Panel>}
             {bus && realization && channel && (
-              <ChannelDetail key={`${channel.id}/${picked?.opens ?? 0}`} project={p} bus={bus} realization={realization} channel={channel} receiver={picked ? undefined : target?.receiver} field={picked ? picked.field : target?.field} onRemoved={(text) => { leave(bus.name); setSaid(text); }} />
+              <ChannelDetail key={`${channel.id}/${picked?.opens ?? 0}`} project={p} bus={bus} realization={realization} channel={channel} receiver={picked ? undefined : target?.receiver} field={picked ? picked.field : target?.field} deleting={about?.channel === channel.id} onDelete={(e) => ask(e, { bus: bus.name, channel: channel.id })} />
             )}
           </div>
         </div>
@@ -118,7 +150,7 @@ function AnalogScreen({ param, target }: ScreenProps) {
 const CLOSED = ['Filter', 'Faults', 'Errors'];
 const ACCURACY: AnalogField = { key: 'accuracy', label: 'Accuracy', help: 'Largest allowed error at the receiver, plus or minus.', parts: [{ name: '', label: 'Accuracy', type: 'number', min: 0, above: true }] };
 
-function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, field, onRemoved }: { project: Project; bus: Bus; realization: Realization; channel: AnalogChannel; receiver?: string; field?: string; onRemoved: (text: string) => void }) {
+function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, field, deleting, onDelete }: { project: Project; bus: Bus; realization: Realization; channel: AnalogChannel; receiver?: string; field?: string; deleting: boolean; onDelete: (e: MouseEvent<HTMLElement>) => void }) {
   const { update } = useProject();
   const signal = signalById(p, c.signalId);
   const message = messageById(p, r.messageId);
@@ -139,7 +171,7 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
     <>
       <Panel
         title={signal?.name ?? c.signalId} note={<span className="mono">{c.id}</span>}
-        actions={<button type="button" className="btn danger" onClick={() => { update((q) => removeChannel(q, c.id)); onRemoved(`Removed ${c.id}. Undo brings it back.`); }}>Remove channel</button>}
+        actions={<button type="button" className="btn danger" aria-expanded={deleting} onClick={onDelete}>Delete channel</button>}
       >
         <p className="secondary" style={{ marginBottom: 12, fontSize: 13 }}>
           {signal ? <Go to="signals" param={signal.id}>Signal</Go> : <span className="error">Its signal is not in the project.</span>}{message && <> in <Go to="messages" param={message.id}>{message.name}</Go></>}. Select a value to change it.

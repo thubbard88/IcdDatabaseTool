@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { errorCount, runChecks, warningCount } from '../src/webview/lib/checks';
@@ -52,11 +53,13 @@ describe('sample project', () => {
     expect(report.passing).toEqual([
       'Every reference points to a record that exists',
       'Signal names and IDs are unique',
+      'No signal has a minimum above its maximum',
       'No message holds a retired signal',
       'Every message has exactly one publisher',
       'No fields overlap in any frame or word',
       'Every frame and field fits its payload',
       'Every field assessed holds its signal’s full range and resolution',
+      'Every name can be used in code',
       'Every frame ID set is valid and used once',
       'Every periodic signal is sent at least as fast as it needs',
       'Every analog link has one channel for each signal and no frames',
@@ -80,6 +83,17 @@ describe('sample project', () => {
 
 describe('failing rules', () => {
   const mod = (fn: (p: Project) => void) => { const p = sampleProject(); fn(p); return runChecks(p); };
+  it('minimum above maximum, written by hand in the files', () => {
+    const found = (min: number, max: number, more: Partial<Project['signals'][number]> = {}) => {
+      const p = sampleProject();
+      const q = fromFiles(toFiles({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, min, max, ...more })) }));
+      return runChecks(q).findings.filter((f) => f.rule === 'range');
+    };
+    expect(found(450, 30)).toEqual([expect.objectContaining({ id: 'range:ICD-SIG-0611', level: 'Error', text: 'The minimum, 450, is above the maximum, 30.', targets: [expect.objectContaining({ screen: 'signals', param: 'ICD-SIG-0611' })] })]);
+    expect(found(30, 450)).toEqual([]);
+    expect(found(0, 0)).toEqual([]);
+    expect(found(450, 30, { retiredBy: 'ICD-SIG-0612' })).toEqual([]);
+  });
 
   it('duplicate signal names and ids', () => {
     const r = mod((p) => { p.signals.push({ ...p.signals[0], id: 'NEW' }); p.signals.push({ ...p.signals[1], name: 'other' }); });
@@ -146,7 +160,7 @@ describe('empty project parts', () => {
     const r = runChecks(empty());
     expect(r.findings).toEqual([]);
     // Rules with nothing to judge do not claim a pass.
-    expect(r.passing).toHaveLength(9);
+    expect(r.passing).toHaveLength(11);
     expect(r.passing).not.toContain('Every field assessed holds its signal’s full range and resolution');
   });
   it('no realizations: no timing or overlap findings, but routing errors remain', () => {

@@ -1,7 +1,8 @@
 import { useId, useMemo, useState } from 'react';
 import { limitUnread, payloadLimit } from '../../lib/framing';
-import { draftOf, editFrame, effectOf, priorityMeaning, type FrameDraft, type FrameEffect } from '../../lib/frameSettings';
+import { byPriority, draftOf, editFrame, effectOf, priorityMeaning, type FrameDraft, type FrameEffect } from '../../lib/frameSettings';
 import { frameAddress, setFrame } from '../../lib/frames';
+import { addressWords, payloadRule, valueOf } from '../../lib/protocols';
 import { busByName, list } from '../../lib/routing';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
@@ -28,8 +29,8 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
   const draft = { ...draftOf(f), ...typed };
   const problems = edit.problems;
   const done = !changed && applied === JSON.stringify(draftOf(f));
-  const a429 = bus.protocol === 'ARINC 429';
-  const can = bus.protocol === 'CAN';
+  const fixed = valueOf(payloadRule(bus.protocol))?.fixed;
+  const can = byPriority(bus);
   const id = frameAddress(bus, f);
   const limit = payloadLimit(bus);
   const unread = limitUnread(bus);
@@ -60,13 +61,13 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
       }}
     >
       <div className="frame-setting-row">
-        {!a429 && field('label', 'Short name', 'Tells it apart when the message has several frames.')}
+        {!addressWords(bus).isName && field('label', 'Short name', 'Tells it apart when the message has several frames.')}
         {can && (!id || draft.priority !== '' || typed.priority !== undefined
           ? field('priority', 'Priority', priorityMeaning(bus, f))
           : <div className="field frame-setting"><span>Priority</span><div className="readonly mono">Set by frame ID {id}</div><span className="muted">{priorityMeaning(bus, f)}</span></div>)}
         {field('jitter', 'Jitter, ms', 'How late the frame can be queued after its period starts. It adds to the delay of this frame and of those behind it. Blank counts as none.')}
-        {a429
-          ? <div className="field frame-setting"><span>Payload</span><div className="readonly">One 32-bit word</div><span className="muted">Every ARINC 429 word has this size.</span></div>
+        {fixed
+          ? <div className="field frame-setting"><span>Payload</span><div className="readonly">One {fixed.text}</div><span className="muted">Every {bus.protocol} word has this size.</span></div>
           : field('payload', 'Payload, bytes', `Has to hold the layout.${limit ? ` At most ${limit.bytes}: ${limit.why}.` : ''} A layout that fills the payload changes length with it.`)}
       </div>
       {!can && (
@@ -91,7 +92,8 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
   );
 }
 
-function Effect({ effect: e, frameId, bus }: { effect: FrameEffect; frameId: string; bus: string }) {
+/** What a change to a frame does to its bus, before it is applied. */
+export function Effect({ effect: e, frameId, bus }: { effect: FrameEffect; frameId: string; bus: string }) {
   const others = e.rows.filter((x) => x.frameId !== frameId);
   const shown = e.rows.slice(0, OTHERS_SHOWN + 1);
   const mine = e.rows.find((x) => x.frameId === frameId);

@@ -3,7 +3,7 @@ import { busBounds, type BusBound } from './busBound';
 import { frameBits } from './busLoad';
 import { receiverDelay, spare, type Outcome, type ReceiverDelay } from './endToEndDelay';
 import { frameName, frameSignals } from './frames';
-import { notAssessed } from './framing';
+import { carriesFrames, delayRule, notAssessed, sendMs, valueOf, wireParts, type WirePart } from './protocols';
 import { busByName, messageById, realizationsOn, receiversOn, sendingBuses, signalById } from './routing';
 
 /**
@@ -30,6 +30,8 @@ export interface TimingPath extends Outcome {
   bound: BusBound;
   frameMs: number;
   frameBits: number;
+  /** The bits of the frame by the rate they are sent at. */
+  wire: WirePart[];
   limitMs: number;
   /** One result for each receiver. */
   results: ReceiverDelay[];
@@ -39,9 +41,30 @@ export interface TimingPath extends Outcome {
 
 /** Time for every frame on the bus to be sent once. */
 export function busCycleMs(p: Project, bus: Bus): number {
-  if (!bus.bitRate) return 0;
-  const bits = realizationsOn(p, bus.name).reduce((sum, r) => sum + r.frames.reduce((s, f) => s + frameBits(bus, f), 0), 0);
-  return (bits / bus.bitRate) * 1000;
+  return bus.bitRate ? sendMs(bus, realizationsOn(p, bus.name).flatMap((r) => r.frames)) : 0;
+}
+
+/**
+ * Whether every other frame going first once says anything about the wait. Not where a schedule decides: a frame with
+ * no place in it is never sent. Not where nobody knows how the bus works either. Such a frame has a proven bound or no figure.
+ */
+function canEstimate(bus: Bus): boolean {
+  const kind = valueOf(delayRule(bus.protocol))?.kind;
+  return kind !== undefined && kind !== 'schedule';
+}
+
+/** How the time of a frame is worked out: "1000 × 135 bits / 500000 bit/s", with a term for each rate. */
+export const transmissionText = (t: Pick<TimingPath, 'wire'>) => t.wire.map((w) => `1000 × ${w.bits} bits / ${w.bitRate} bit/s`).join(' + ');
+
+/** Time every frame of a bus takes once, for a first guess at the wait. NaN where that says nothing about it. */
+export const estimateMs = (p: Project, bus: Bus): number => (canEstimate(bus) ? busCycleMs(p, bus) : NaN);
+
+/** Why a frame has no time on the bus, not even an estimate. Reads on as "..., so the delay is not checked". */
+export function untimedReason(p: Project, bus: Bus, f: Frame, bounds = canEstimate(bus) ? undefined : busBounds(p, bus)): string | undefined {
+  const why = notAssessed(bus) ?? (f.rateHz > 0 ? undefined : `${frameName(bus, f) || f.id} has no valid rate`);
+  if (why || canEstimate(bus)) return why;
+  const bound = bounds?.get(f.id);
+  return bound?.status === 'unknown' ? bound.reason.replace(/\.$/, '') : undefined;
 }
 
 type Parts = Omit<TimingPath, keyof Outcome | 'results' | 'governing'>;
@@ -79,16 +102,17 @@ export function timingPaths(p: Project): TimingPath[] {
     for (const frame of realization.frames) {
       if (!(frame.rateHz > 0)) continue;
       const bound = bounds.get(frame.id) ?? { status: 'unknown', reason: 'Not analysed.' };
+      if (bound.status === 'unknown' && !canEstimate(bus)) continue;
       const busMs = bound.status === 'bounded' ? bound.ms : bound.status === 'unknown' ? estimateMs : undefined;
       for (const id of frameSignals(p, realization, frame).signalIds) {
         const signal = signalById(p, id);
         if (!signal || signal.latencyMs === undefined) continue;
-        const bits = frameBits(bus, frame);
         group.push(withResults(p, {
           signal, message, realization, bus, frame, receivers, busMs, bound,
           waitMs: 1000 / frame.rateHz,
-          frameBits: bits,
-          frameMs: (bits / bus.bitRate) * 1000,
+          frameBits: frameBits(bus, frame),
+          frameMs: sendMs(bus, [frame]),
+          wire: valueOf(wireParts(bus, frame)) ?? [],
           limitMs: signal.latencyMs,
         }));
       }
@@ -103,9 +127,10 @@ export function timingPaths(p: Project): TimingPath[] {
 export function untimed(p: Project): { signal: Signal; realization: Realization; reason: string }[] {
   return p.realizations.filter((r) => !r.example).flatMap((realization) => {
     const bus = busByName(p, realization.bus);
-    if (!bus || bus.protocol === 'Discrete' || bus.protocol === 'Analog') return [];
+    if (!bus || !carriesFrames(bus)) return [];
+    const bounds = canEstimate(bus) ? undefined : busBounds(p, bus);
     return realization.frames.flatMap((f) => {
-      const reason = notAssessed(bus) ?? (f.rateHz > 0 ? undefined : `${frameName(bus, f) || f.id} has no valid rate`);
+      const reason = untimedReason(p, bus, f, bounds);
       if (!reason) return [];
       return frameSignals(p, realization, f).signalIds.flatMap((id) => {
         const signal = signalById(p, id);

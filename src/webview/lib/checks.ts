@@ -3,14 +3,16 @@ import { referenceProblems } from '../../storage/validate';
 import { analogChains, analogChecks } from './analogChecks';
 import { busLoad, loadAssumption } from './busLoad';
 import { orderGaps } from './byteOrder';
+import { codeNameFaults } from './codeNameChecks';
 import { historyProblems, type HistoryProblem } from './commits';
 import { coverage, deviceMessages } from './coverage';
-import { assess, boundsProblems, isCanFd } from './encoding';
-import { codeEntries, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress } from './frames';
+import { assess, boundsProblems } from './encoding';
+import { codeEntries, frameAddress, frameName, frameProblem, frameSignals, labelDoubt } from './frames';
 import { carriesFrames, limitUnread } from './framing';
 import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
 import { portLabel } from './ports';
+import { addressesClash, addressProblem, addressWords, delayRule, payloadLimit, valueOf } from './protocols';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
@@ -62,6 +64,10 @@ export interface Unassessed {
   where: ScreenId;
   /** The record to open there, when it is a single one. */
   param?: string;
+  /** What is not judged and why, when the text also holds figures or a list that change without that changing. */
+  gap?: string;
+  /** Names of the signals, or IDs of the frames, that the text lists or counts. */
+  covers?: string[];
 }
 
 export interface CheckReport {
@@ -108,6 +114,10 @@ export function runChecks(p: Project): CheckReport {
   const active = p.signals.filter((s) => !s.retiredBy);
   const dupe = (xs: string[]) => [...new Set(xs.filter((x, i) => xs.indexOf(x) !== i))];
   rule('Signal names and IDs are unique', [...dupe(active.map((s) => s.name)), ...dupe(p.signals.map((s) => s.id))].map((x) => finding('unique-signal', x, { item: x, level: 'Error', text: 'Used by more than one signal.', where: 'signals', devices: [] })));
+  // The forms refuse such a range, so it can only have come from the files. A retired signal cannot be changed any more.
+  rule('No signal has a minimum above its maximum', active.filter((s) => s.min !== undefined && s.max !== undefined && s.min > s.max).map((s) => finding('range', s.id, {
+    item: s.name, level: 'Error', text: `The minimum, ${s.min}, is above the maximum, ${s.max}.`, where: 'signals', devices: [], targets: [{ label: s.name, action: 'Open', screen: 'signals', param: s.id }],
+  })));
   rule('No message holds a retired signal', retiredInUse(p).map(({ message: m, signal: s }) => finding('retired-signal', `${m.id}/${s.id}`, {
     item: m.name, level: 'Error', text: `Holds ${s.name} (${s.id}), which was retired in favour of ${s.retiredBy}.`, where: 'messages', devices: [],
     targets: [{ label: m.name, action: 'Open', screen: 'messages', param: m.id }, { label: `${s.name}, ${s.retiredBy}`, action: 'Open', screen: 'signals', param: s.retiredBy }],
@@ -150,7 +160,13 @@ export function runChecks(p: Project): CheckReport {
   const misfits = frames.flatMap(({ r, f, bus, item, at }) =>
     (bus ? boundsProblems(bus, f) : []).map((text) => finding('payload', `${f.id}/${text}`, { item, level: 'Error', text: at + text, where: 'messages', devices: [], targets: [toFrame(r, f)] })));
   // With no limit to hold the frames of a bus to, nothing shows that they fit.
-  rule('Every frame and field fits its payload', misfits.length || !frames.some((x) => x.bus && limitUnread(x.bus).length) ? misfits : false);
+  rule('Every frame and field fits its payload', misfits.length || !frames.some((x) => x.bus && payloadLimit(x.bus).status === 'unassessed') ? misfits : false);
+  const used = p.buses.filter((b) => frames.some((x) => x.r.bus === b.name));
+  for (const b of used) {
+    // Settings that cannot be read are reported with the load.
+    const limit = payloadLimit(b);
+    if (limit.status === 'unassessed' && !limitUnread(b).length) unassessed.push({ item: b.name, text: `${limit.reason.replace(/\.$/, '')}, so the payload of its frames is not checked.`, where: 'buses', param: b.name });
+  }
 
   let judged = 0;
   const tooSmall: Finding[] = [];
@@ -182,21 +198,35 @@ export function runChecks(p: Project): CheckReport {
     targets: [{ label: r.id, action: 'Open', screen: 'messages', param: r.messageId, target: { realization: r.id } }],
   })));
 
+  // An error, as no header can be built from it. A name that only C++ refuses is a warning, which a project that builds in C can accept.
+  rule('Every name can be used in code', codeNameFaults(p).map((x) => finding('code-name', x.about, {
+    item: x.message?.name ?? x.signal?.name ?? `${x.places[0].realization.id} on ${x.places[0].realization.bus}`, level: x.cppOnly ? 'Warning' : 'Error',
+    text: `${x.text} The ${x.cppOnly ? 'C++ header leaves' : 'headers leave'} out ${x.places.every((at) => at.channel) ? 'every analog channel' : x.places.some((at) => at.channel) ? 'every frame and analog channel' : 'every frame'} that uses it.`, evidence: x.name, where: x.inRecord ? (x.signal ? 'signals' : 'messages') : x.places[0].channel ? 'analog' : 'messages', devices: [],
+    targets: [
+      ...(x.message ? [{ label: x.message.name, action: 'Open' as const, screen: 'messages' as const, param: x.message.id }] : []),
+      ...(x.signal ? [{ label: x.signal.name, action: 'Open' as const, screen: 'signals' as const, param: x.signal.id }] : []),
+      ...(x.inRecord ? [] : x.places).flatMap((at): FindingTarget[] => (at.frame ? [toFrame(at.realization, at.frame, at.field?.tag, at.field?.signalId)]
+        : at.channel ? [{ label: `${at.channel.id} on ${at.realization.bus}`, action: 'Open', screen: 'analog', param: at.realization.bus, target: { realization: at.realization.id, channel: at.channel.id } }] : [])),
+    ],
+  })));
+
   // Addresses
   const addressed = frames.filter((x) => !x.r.example);
-  rule('Every frame ID set is valid and used once', p.buses.flatMap((b): Finding[] => {
+  const unread = p.buses.flatMap((b) => { const a = addressProblem(b, '0'); return a.status === 'unassessed' && addressed.some((x) => x.r.bus === b.name) ? [{ b, reason: a.reason }] : []; });
+  for (const { b, reason } of unread) unassessed.push({ item: b.name, text: `${reason.replace(/\.$/, '')}, so the IDs of its frames are not checked.`, where: 'buses', param: b.name });
+  const misaddressed = p.buses.flatMap((b): Finding[] => {
     const here = addressed.filter((x) => x.r.bus === b.name && (frameAddress(b, x.f) || labelDoubt(b, x.f)));
-    const values = here.map((x) => parseAddress(frameAddress(b, x.f)));
     return here.flatMap((x, i): Finding[] => {
       const bad = frameProblem(b, x.f);
       if (bad) return [finding('address', x.f.id, { item: x.item, level: 'Error', text: x.at + bad, where: 'messages', devices: [], targets: [toFrame(x.r, x.f)] })];
-      const first = values.indexOf(values[i]);
+      const first = here.findIndex((y) => y === x || addressesClash(b, frameAddress(b, y.f) ?? '', frameAddress(b, x.f) ?? ''));
       return first < i ? [finding('address-reused', x.f.id, { item: x.item, level: 'Error', text: `${x.at}${frameAddress(b, x.f)} is already used by ${here[first].r.id} on this bus.`, where: 'messages', devices: [], targets: [x, here[first]].map((y) => toFrame(y.r, y.f)) })] : [];
     });
-  }));
+  });
+  rule('Every frame ID set is valid and used once', misaddressed.length || !unread.length ? misaddressed : false);
   for (const b of p.buses.filter(carriesFrames)) {
     const none = addressed.filter((x) => x.r.bus === b.name && !frameAddress(b, x.f) && !labelDoubt(b, x.f));
-    if (none.length) unassessed.push({ item: b.name, text: `${plural(none.length, 'frame')} of ${list([...new Set(none.map((x) => messageById(p, x.r.messageId)?.name ?? x.r.id))])} ${none.length === 1 ? 'has' : 'have'} no frame ID, so its use and priority are not checked.`, where: 'messages' });
+    if (none.length) unassessed.push({ item: b.name, text: `${plural(none.length, 'frame')} of ${list([...new Set(none.map((x) => messageById(p, x.r.messageId)?.name ?? x.r.id))])} ${none.length === 1 ? 'has' : 'have'} no ${addressWords(b).noun}, so its use and priority are not checked.`, where: 'messages', gap: `${b.name} frame ID`, covers: none.map((x) => x.f.id) });
   }
 
   // Rates, whether or not the signal has a latency limit
@@ -231,7 +261,7 @@ export function runChecks(p: Project): CheckReport {
   }
   if (slow.length) findings.push(...slow);
   else if (compared) passing.push('Every periodic signal is sent at least as fast as it needs');
-  if (onChange.size) unassessed.push({ item: 'Signals sent on change', text: `${list([...onChange])} ${onChange.size === 1 ? 'has' : 'have'} no fixed rate to compare with.`, where: 'signals' });
+  if (onChange.size) unassessed.push({ item: 'Signals sent on change', text: `${list([...onChange])} ${onChange.size === 1 ? 'has' : 'have'} no fixed rate to compare with.`, where: 'signals', gap: 'on change', covers: [...onChange] });
 
   // Timing
   const groups = new Map<string, TimingPath[]>();
@@ -267,19 +297,19 @@ export function runChecks(p: Project): CheckReport {
       }));
     }
     const guess = paths.filter((x) => x.results.some((r) => r.status === 'estimated' && !r.late));
-    if (guess.length) unassessed.push({ item, where: 'timing', text: `${plural(guess.length, 'signal')} ${guess.length === 1 ? 'is' : 'are'} within the limit by estimate, not proven: every other frame is taken to go first once. ${guess[0].bound.status === 'unknown' ? guess[0].bound.reason : ''}`.trim() });
+    if (guess.length) unassessed.push({ item, where: 'timing', gap: `${about} estimate`, covers: guess.map((x) => x.signal.name), text: `${plural(guess.length, 'signal')} ${guess.length === 1 ? 'is' : 'are'} within the limit by estimate, not proven: every other frame is taken to go first once. ${guess[0].bound.status === 'unknown' ? guess[0].bound.reason : ''}`.trim() });
     const nowhere = paths.filter((x) => !x.results.length && !x.late);
-    if (nowhere.length) unassessed.push({ item, where: 'routing', param: message.id, text: `${plural(nowhere.length, 'signal')} with a latency limit ${nowhere.length === 1 ? 'reaches' : 'reach'} no receiver on this bus, so there is no end-to-end delay to judge.` });
+    if (nowhere.length) unassessed.push({ item, where: 'routing', param: message.id, gap: `${about} no receiver`, covers: nowhere.map((x) => x.signal.name), text: `${plural(nowhere.length, 'signal')} with a latency limit ${nowhere.length === 1 ? 'reaches' : 'reach'} no receiver on this bus, so there is no end-to-end delay to judge.` });
     for (const r of paths.flatMap((x) => x.results)) if (r.missing.length) waiting.set(r.receiver, [...(waiting.get(r.receiver) ?? []), r]);
     if (paths.some((x) => x.status !== 'bounded' || x.late)) proven = false;
   }
   // One entry for each LRU to fill in, however many signals wait for it.
   for (const [device, results] of waiting) {
-    unassessed.push({ item: device, where: 'devices', param: device, text: `${list(results[0].missing)}. The delay of ${list([...new Set(results.map((r) => r.path.signal.name))])} to it is incomplete.` });
+    unassessed.push({ item: device, where: 'devices', param: device, gap: `${device} ${results[0].missing.join(' ')}`, covers: results.map((r) => r.path.signal.name), text: `${list(results[0].missing)}. The delay of ${list([...new Set(results.map((r) => r.path.signal.name))])} to it is incomplete.` });
   }
   const skipped = untimed(p);
   for (const reason of new Set(skipped.map((x) => x.reason))) {
-    unassessed.push({ item: [...new Set(skipped.filter((x) => x.reason === reason).map((x) => x.realization.id))].join(', '), where: 'messages', text: `${reason}, so the delay of ${list([...new Set(skipped.filter((x) => x.reason === reason).map((x) => x.signal.name))])} is not checked.` });
+    unassessed.push({ item: [...new Set(skipped.filter((x) => x.reason === reason).map((x) => x.realization.id))].join(', '), where: 'messages', gap: reason, covers: skipped.filter((x) => x.reason === reason).map((x) => x.signal.name), text: `${reason}, so the delay of ${list([...new Set(skipped.filter((x) => x.reason === reason).map((x) => x.signal.name))])} is not checked.` });
   }
   const analog = analogChecks(p);
   findings.push(...analog.findings, ...analogChains(p));
@@ -297,9 +327,8 @@ export function runChecks(p: Project): CheckReport {
     if (load.understated) unassessed.push({ item: b.name, text: `${load.understated}, so the load is understated.`, where: 'messages' });
     if (load.over) continue;
     const why = load.unassessed ? `${load.unassessed}, so its load is not judged.`
-      : b.loadLimitPct === undefined ? `${b.name} has no load limit, so its load of ${load.text} is not judged.`
-      : isCanFd(b) ? `${b.name} is CAN FD, whose frames are not modelled, so its load of ${load.text} is only an estimate.` : undefined;
-    if (why) unassessed.push({ item: b.name, text: why, where: 'buses', param: b.name });
+      : b.loadLimitPct === undefined ? `${b.name} has no load limit, so its load of ${load.text} is not judged.` : undefined;
+    if (why) unassessed.push({ item: b.name, text: why, where: 'buses', param: b.name, gap: why.replace(load.text, '') });
     if (why || load.understated) unjudged = true;
   }
   const over = loaded.flatMap((b): Finding[] => {
@@ -355,9 +384,9 @@ export function assumptions(p: Project): string[] {
     const key = `${b.protocol}: ${text}`;
     groups.set(key, { protocol: b.protocol, text, buses: [...(groups.get(key)?.buses ?? []), b.name] });
   }
-  // Buses of one protocol can differ, so each line then names the ones it is about.
+  // Buses of one protocol can differ, so each line then names the ones it is about. Where IDs are priorities, their length is set for each bus.
   const all = [...groups.values()];
-  return all.map((g) => `${g.protocol}${g.protocol === 'CAN' || all.filter((x) => x.protocol === g.protocol).length > 1 ? ` on ${list(g.buses)}` : ''}: ${g.text}`);
+  return all.map((g) => `${g.protocol}${valueOf(delayRule(g.protocol))?.kind === 'priority' || all.filter((x) => x.protocol === g.protocol).length > 1 ? ` on ${list(g.buses)}` : ''}: ${g.text}`);
 }
 
 type Findings = Pick<CheckReport, 'findings'>;

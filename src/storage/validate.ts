@@ -1,3 +1,4 @@
+import { protocolNames } from '../model/protocols';
 import type { Project } from '../model/types';
 
 /**
@@ -61,7 +62,11 @@ const layout = obj(
 const frame = obj({ rateHz: num }, { id: key, label: str, address: str, payloadBytes: num, signalIds: list(str), layout, code: obj({}, { name: str, bytes: num, icdId: str }), priority: num, jitterMs: num });
 const span = obj({ nominal: num, worst: num });
 
-const PROTOCOL = oneOf('CAN', 'ARINC 429', 'Ethernet', 'RS-422', 'Discrete', 'Analog');
+/** Asked when a project is read, since the registry decides. The usual reason for another name is a newer version. */
+const PROTOCOL: Check = (v, path, out) => {
+  const names = protocolNames();
+  if (typeof v !== 'string' || !names.includes(v)) fail(out, path, `a protocol this version knows (${names.join(', ')}). Update ICD Workbench if a newer version wrote this, or correct the name`, v);
+};
 
 /** Analog channels: every figure that has a source carries its basis. */
 const BASIS = oneOf('datasheet', 'measured', 'assumed');
