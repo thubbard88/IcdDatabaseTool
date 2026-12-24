@@ -3,7 +3,7 @@ import type { Finding } from '../../lib/checks';
 import { arrangeDevices, DEFAULT_DEVICE_VIEW, deviceRows, passes, type DeviceFilter, type DeviceGroup, type DeviceRow, type DeviceSort, type DeviceView } from '../../lib/deviceCatalogue';
 import { Go } from '../../lib/router';
 import { plural } from '../../lib/routing';
-import { checksOf } from '../../lib/shared';
+import { AnalysisNote, useAnalysis } from '../../model/analysis';
 import { useProject } from '../../model/store';
 import type { Message } from '../../model/types';
 import { CatalogueToolbar, GroupRows, SortHeader } from '../CatalogueControls';
@@ -30,8 +30,9 @@ const NAMED = 4;
 /** Every device in one table, with the LRU types behind a button of the page. */
 export function DeviceCatalogue({ view, onView, showTypes }: { view: DeviceView; onView: (v: DeviceView) => void; showTypes: boolean }) {
   const { project } = useProject();
+  const { results } = useAnalysis();
   const [draft, setDraft] = useState<TypeDraft>();
-  const rows = useMemo(() => deviceRows(project, checksOf(project).findings), [project]);
+  const rows = useMemo(() => deviceRows(project, results?.report.findings ?? []), [project, results]);
   // Typing stays quick with a long list: the box follows the keys and the list catches up.
   const search = useDeferredValue(view.search);
   const { filter, group, sort, descending } = view;
@@ -43,6 +44,7 @@ export function DeviceCatalogue({ view, onView, showTypes }: { view: DeviceView;
   return (
     <>
       {showTypes && <TypePanel draft={draft} onDraft={setDraft} />}
+      <AnalysisNote />
       <Panel title="Devices" note={<span aria-live="polite">{shown === rows.length ? plural(rows.length, 'device') : `${shown} of ${plural(rows.length, 'device')}`}</span>}>
         <CatalogueToolbar
           search={view.search} placeholder="Name, title, type, part number, bus, message or ID" onSearch={(x) => onView({ ...view, search: x })}
