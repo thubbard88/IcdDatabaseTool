@@ -99,6 +99,22 @@ describe('a link from the Command Palette', () => {
     expect(screen.getByRole('heading', { name: `Compare · ${p.baseline} to working copy` })).toBeTruthy();
   });
 
+  it('starts adding an LRU and a bus, and begins a new one after the last was applied', () => {
+    show();
+    go('devices', 'add:lru', { show: 'new' });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Name the LRU and its hardware');
+    go('buses', 'add:bus', { show: 'new' });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'CAN-H' } });
+    for (const x of ['Continue', 'Continue', 'Continue to review']) fireEvent.click(screen.getByRole('button', { name: x }));
+    const accept = screen.queryByRole('checkbox', { name: /^Apply with th/ });
+    if (accept) fireEvent.click(accept);
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to working copy' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('CAN-H is in the working copy');
+    go('buses', 'add:bus', { show: 'new' });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Choose the protocol and its settings');
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).not.toBe('CAN-H');
+  });
+
   it('starts adding a signal, and goes on with one that is not finished', () => {
     show();
     go('signals', 'add-signal', { show: 'new' });

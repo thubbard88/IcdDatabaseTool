@@ -32,7 +32,7 @@ export function Guided<D, S extends number, H, X extends object>({ guide: own, f
   useEffect(() => { if (!s) guide.open(project, { opening, folder: source.folder }, first); }, [s, guide, project, opening, source.folder]);
   // Asked for from the Command Palette. What is not finished is gone on with; what is, or was never begun, makes room.
   useEffect(() => {
-    if (target?.show === 'new' && s && !waitsFor(guide.rules.key) && (guide.isApplied(s, project) || (!guide.isModified(s) && guide.isStale(s, project, place)))) guide.open(project, place, first);
+    if (target?.show === 'new' && s && !waitsFor(guide.rules.key) && !callerOf(s) && (guide.isApplied(s, project) || (!guide.isModified(s) && guide.isStale(s, project, place)))) guide.open(project, place, first);
     // Only when the link arrives, or what was added could never be seen to be there.
   }, [target]);
   // The one it waits for can be given up.
