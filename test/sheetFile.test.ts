@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFile } from '../src/webview/lib/sheets/files';
 import { LIMITS, shown } from '../src/webview/lib/sheets/grid';
 import { csvFiles } from '../src/webview/lib/sheets/workbook';
@@ -37,6 +37,17 @@ describe('a zip from outside', () => {
     await expect(unzip(bytes, 1_000_000).read('x')).rejects.toThrow(/unpacks to more than/);
     new DataView(bytes.buffer).setUint32(at(bytes, 0x02014b50) + 24, 10, true);
     await expect(unzip(bytes, 1_000_000).read('x')).rejects.toThrow(/unpacks to more than/);
+  });
+  it('stops unpacking at the limit, and not after it', async () => {
+    const bytes = await zip([['x', new Uint8Array(20_000_000)]]);
+    new DataView(bytes.buffer).setUint32(at(bytes, 0x02014b50) + 24, 10, true);
+    let out = 0;
+    const read = ReadableStreamDefaultReader.prototype.read;
+    const spy = vi.spyOn(ReadableStreamDefaultReader.prototype, 'read').mockImplementation(async function (this: ReadableStreamDefaultReader) { const got = await read.call(this); out += got.value?.length ?? 0; return got; });
+    await expect(unzip(bytes, 1_000_000).read('x')).rejects.toThrow(/unpacks to more than/);
+    spy.mockRestore();
+    expect(out).toBeGreaterThan(1_000_000);
+    expect(out).toBeLessThan(3_000_000);
   });
   it('counts all parts together', async () => {
     const z = unzip(await zip([['x', new Uint8Array(700)], ['y', new Uint8Array(700)]]), 1000);

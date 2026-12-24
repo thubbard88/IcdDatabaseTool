@@ -4,6 +4,7 @@ import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
 import { changeId } from '../src/webview/lib/diff';
 import { NONE, SHEETS } from '../src/webview/lib/sheets/columns';
 import { readFile } from '../src/webview/lib/sheets/files';
+import { newImport, withFiles, withUses } from '../src/webview/lib/sheets/draft';
 import { infoOf, missingColumns, openUnits, propose, readAs, sourcesOf, unread } from '../src/webview/lib/sheets/mapping';
 import { rowsOf } from '../src/webview/lib/sheets/rows';
 import { csvFiles, sheetsOf, template, xlsxFile } from '../src/webview/lib/sheets/workbook';
@@ -114,6 +115,19 @@ describe('what a cell says', () => {
     const named = await csvOf({ Signals: 'Name,Type,Rate [ms]\nA,Float,50' });
     expect(openUnits(propose(named)[0], named[0].grids[0])).toEqual([]);
     expect(plan(emptyProject(), named).project.signals[0].rateHz).toBe(20);
+  });
+
+  it('does not take the number behind a date for a value', async () => {
+    const { f, use } = await (async () => { const f = await readFile('legacy.xlsx', sheetBytes('legacy.xlsx')); const { grid, from } = sourcesOf([f])[0]; return { f, use: readAs(grid, from, 'signals') }; })();
+    const got = plan(emptyProject(), [f], {}, [{ ...use, columns: { '0': 'name', '1': 'type', '14': 'max' } }]);
+    expect(got.project.signals[0].max).toBeUndefined();
+    expect(got.notes.find((n) => n.place === 'Interface Control, row 5, Maximum')?.text).toContain('holds a date');
+  });
+
+  it('tells a text that is (none) from no text', async () => {
+    const q = { ...small(), signals: [{ ...small().signals[0], description: NONE }] };
+    expect(plan(q, await book(q)).project).toBe(q);
+    expect(plan(emptyProject(), await book(q)).project.signals[0].description).toBe(NONE);
   });
 
   it('takes no name that belongs to every object', async () => {
@@ -270,6 +284,14 @@ describe('a legacy workbook', () => {
     const decided = plan(base, [f], { answers: { [got.conflicts[0].key]: got.conflicts[0].options[1].value } }, uses);
     expect(decided.project.signals.find((s) => s.name === '[Fuel Temp]')).toMatchObject({ unit: 'K', min: 218, max: 393 });
   });
+});
+
+it('drops what was decided about rows that are read in another way', async () => {
+  const files = await csvOf({ Signals: 'Name,Type\nA,Float' });
+  const d = { ...withFiles(newImport(), files), answers: { 'twice:0/signals/2': 'omit' }, without: ['0/signals/2'] };
+  expect(withFiles(d, files)).toMatchObject({ answers: d.answers, without: d.without });
+  expect(withUses(d, (u) => u)).toMatchObject({ answers: {}, without: [] });
+  expect(withFiles(d, await csvOf({ Signals: 'Name,Type\nB,Float' }))).toMatchObject({ answers: {}, without: [] });
 });
 
 describe('a large file', () => {
