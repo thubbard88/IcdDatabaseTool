@@ -6,6 +6,8 @@ import { definitionRevision, interfaceRevision } from '../../lib/instances/value
 import type { InstanceView } from '../../lib/instances/view';
 import { Go } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
+import { ExportPackage } from '../library/ExportPackage';
+import { ImportPackage } from '../library/ImportPackage';
 import { Panel } from '../ui';
 import { useArrival } from '../useArrival';
 import { InterfaceEditor, SETTING_NAMES } from './InterfaceEditor';
@@ -33,7 +35,8 @@ export function Interfaces({ view, selected, revision, onSelect }: {
   onSelect: (id: string | undefined, revision?: string) => void;
 }) {
   const { design } = view;
-  const [making, setMaking] = useState(false);
+  const [making, setMaking] = useState<'new' | 'import'>();
+  const start = (what: 'new' | 'import') => { setSaid(''); setMaking(making === what ? undefined : what); };
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
   const tell = (text: string) => { setSaid(text); line.current?.focus(); };
@@ -41,11 +44,15 @@ export function Interfaces({ view, selected, revision, onSelect }: {
   return (
     <Panel
       title="Interfaces" note="What an LRU sends and needs, defined once for all LRUs of a kind"
-      actions={<button type="button" className="btn" aria-expanded={making} onClick={() => { setSaid(''); setMaking(!making); }}>New interface</button>}
+      actions={<>
+        <button type="button" className="btn" aria-expanded={making === 'import'} title="From another project or a supplier" onClick={() => start('import')}>Import package</button>
+        <button type="button" className="btn" aria-expanded={making === 'new'} onClick={() => start('new')}>New interface</button>
+      </>}
     >
       <div className="stack">
         <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
-        {making && <InterfaceEditor view={view} onCancel={() => setMaking(false)} onDone={(id, text) => { setMaking(false); onSelect(id); tell(text); }} />}
+        {making === 'new' && <InterfaceEditor view={view} onCancel={() => setMaking(undefined)} onDone={(id, text) => { setMaking(undefined); onSelect(id); tell(text); }} />}
+        {making === 'import' && <ImportPackage view={view} onCancel={() => setMaking(undefined)} onDone={(id, r, text) => { setMaking(undefined); onSelect(id, r); tell(text); }} />}
         {design.interfaces.length === 0 ? !making && <p className="muted">No interfaces yet. An interface says what LRUs of one kind send and need, so that several of them are kept the same.</p> : (
           <div className="scroll-x">
             <table className="t" aria-label="Interfaces" style={{ minWidth: 560 }}>
@@ -55,7 +62,7 @@ export function Interfaces({ view, selected, revision, onSelect }: {
                   const last = x.revisions.at(-1)!;
                   return (
                     <tr key={x.id} className={x === open ? 'selected' : undefined}>
-                      <th scope="row"><button type="button" className="sig-link" aria-expanded={x === open} onClick={() => { setSaid(''); onSelect(x === open ? undefined : x.id); }}>{last.name}</button><div className="mono muted">{x.id}</div></th>
+                      <th scope="row"><button type="button" className="sig-link" aria-expanded={x === open} onClick={() => { setSaid(''); onSelect(x === open ? undefined : x.id); }}>{last.name}</button><div className="mono muted">{x.id}</div>{last.origin && <div className="muted">from {last.origin.supplier}</div>}</th>
                       <td>{list(x.revisions.map((r) => r.label))}{x.revisions.some((r) => r.state === 'working') && <div className="warn">{list(x.revisions.filter((r) => r.state === 'working').map((r) => r.label))} working</div>}</td>
                       <td>{hardware(design, last)}</td>
                       <td><Lrus design={design} revisions={x.revisions.map((r) => r.id)} /></td>
@@ -77,7 +84,7 @@ const hardware = (d: InstanceDesign, r: InterfaceRevision) => list(r.typeIds.map
 
 function OneInterface({ view, owner, revision, onRevision, onGone }: { view: InstanceView; owner: InterfaceDefinition; revision?: string; onRevision: (id: string) => void; onGone: () => void }) {
   const { design } = view;
-  const [doing, setDoing] = useState<{ what: 'edit' | 'upgrade'; id: string }>();
+  const [doing, setDoing] = useState<{ what: 'edit' | 'upgrade' | 'export'; id: string }>();
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
   // It stands below the list, which can be long.
@@ -93,7 +100,10 @@ function OneInterface({ view, owner, revision, onRevision, onGone }: { view: Ins
       <Revisions
         view={view} owner={owner} selected={r.id} onSelect={select} onEdit={(id) => { select(id); setDoing({ what: 'edit', id }); }} onGone={onGone}
         uses={(x) => <Lrus design={design} revisions={[x.id]} />}
-        actions={(x) => others(x.id) > 0 && <button type="button" className="btn" aria-label={`Upgrade LRUs to ${x.label}`} onClick={() => { select(x.id); setDoing({ what: 'upgrade', id: x.id }); }}>Move LRUs to it</button>}
+        actions={(x) => <>
+          {others(x.id) > 0 && <button type="button" className="btn" aria-label={`Upgrade LRUs to ${x.label}`} onClick={() => { select(x.id); setDoing({ what: 'upgrade', id: x.id }); }}>Move LRUs to it</button>}
+          {x.state === 'released' && <button type="button" className="btn" aria-label={`Export ${x.label}`} title="As a file for other projects" onClick={() => { select(x.id); setDoing({ what: 'export', id: x.id }); }}>Export</button>}
+        </>}
         releaseWith={releaseTogether} problemsOf={releaseTogetherProblems}
         releaseNote={(x) => {
           const along = workingDefinitions(design, x.id).map((id) => { const m = definitionRevision(design, id)!; return `${m.name} ${m.label}`; });
@@ -101,6 +111,7 @@ function OneInterface({ view, owner, revision, onRevision, onGone }: { view: Ins
         }}
       />
       {doing?.what === 'upgrade' && <UpgradeReview key={doing.id} view={view} interfaceId={owner.id} to={doing.id} onCancel={() => setDoing(undefined)} onDone={done} />}
+      {doing?.what === 'export' && <ExportPackage key={doing.id} design={design} revision={interfaceRevision(design, doing.id)!} onCancel={() => setDoing(undefined)} onDone={done} />}
       {doing?.what === 'edit' ? <InterfaceEditor key={doing.id} view={view} revisionId={doing.id} onCancel={() => setDoing(undefined)} onDone={(_, text) => done(text)} />
         : <Content design={design} revision={interfaceRevision(design, r.id)!} />}
     </section>
@@ -114,6 +125,7 @@ function Content({ design, revision: r }: { design: InstanceDesign; revision: In
   return (
     <div className="stack">
       <p><RevisionState revision={r} />. Runs on {hardware(design, r)}.</p>
+      {r.origin && <p>From {r.origin.supplier}{r.origin.source && `, ${r.origin.source}`}{r.origin.label !== r.label && `, where it is ${r.origin.label}`}. <span className="mono muted" style={{ overflowWrap: 'anywhere' }}>{r.origin.id}</span></p>}
       {r.description && <p>{r.description}</p>}
       <div className="scroll-x">
         <table className="t" aria-label={`Outputs of ${r.label}`} style={{ minWidth: 640 }}>

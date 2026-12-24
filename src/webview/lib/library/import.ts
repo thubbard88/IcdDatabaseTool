@@ -71,12 +71,13 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
   const { content: c } = pack;
   const listed = new Map(pack.dependencies.map((x) => [x.id, x.name]));
   const say = (kind: Row['kind'], x: { id: string; name: string }, state: RowState, text?: string, is?: string) => { rows.push({ kind, id: x.id, name: x.name, state, ...(text ? { text } : {}), ...(is ? { is } : {}) }); };
-  const missing = new Set<string>();
+  const there = contentsOf(c).map((x) => x.id);
+  // What is in the file and could not be taken has a row of its own that says why.
+  const missing = new Set<string>(there);
   const lacks = (id: string) => { if (!missing.has(id)) { missing.add(id); say('Package', { id, name: listed.get(id) ?? id }, 'missing', 'It is needed and is not in the file. Ask the supplier for a complete package.'); } };
   const broken = (x: { id: string; name: string }, text: string) => say('Package', x, 'incompatible', text);
 
   const main = c.interfaces.flatMap((x) => x.revisions).find((r) => r.id === pack.package.interface);
-  const there = contentsOf(c).map((x) => x.id);
   if (!main) lacks(pack.package.interface);
   for (const x of pack.dependencies) if (!there.includes(x.id)) lacks(x.id);
   for (const id of new Set([...there, ...c.interfaces.map((x) => x.id), ...c.definitions.map((x) => x.id)].filter((id, i, all) => all.indexOf(id) < i))) broken({ id, name: listed.get(id) ?? id }, 'It is in the file twice.');

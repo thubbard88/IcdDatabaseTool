@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
+import { affectedBy } from '../../lib/library/affected';
 import { trialIds } from '../../lib/instances/sharedEdit';
 import { findingsBetween, upgradeWith, type Picks } from '../../lib/instances/upgrade';
 import { deviceName, interfaceRevision } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { plural } from '../../lib/routing';
+import { AffectedBy } from '../library/AffectedBy';
 import { partsOf, ReviewEnd, ReviewParts, useReviewBox } from './ReviewParts';
 import './installation.css';
 
@@ -35,7 +37,7 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
     const ids = key ? key.split(' ') : [];
     if (!ids.length) return undefined;
     const done = upgradeWith(design, ids, target, picks, trialIds());
-    return { ...done, parts: partsOf(design, done, ids), ...findingsBetween(design, done.design) };
+    return { ...done, parts: partsOf(design, done, ids), ...findingsBetween(design, done.design), affected: done.problems.length ? undefined : affectedBy(design, done.design) };
   }, [design, key, target, picks]);
 
   const label = interfaceRevision(design, target)?.label ?? target;
@@ -71,6 +73,7 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
         </fieldset>
       )}
       {trial && <ReviewParts parts={trial.parts} picks={picks} onPicks={setPicks} />}
+      {trial?.affected && <AffectedBy affected={trial.affected} title="What else this affects" />}
       <ReviewEnd
         trial={trial} failed={failed} stays="Wiring, sources that still fit and values set here stay, unless you chose otherwise above."
         apply={chosen.length === 1 ? `Upgrade ${deviceName(design, chosen[0])}` : `Upgrade ${plural(chosen.length, 'LRU')}`} onApply={apply} onCancel={onCancel}

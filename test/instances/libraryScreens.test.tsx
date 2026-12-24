@@ -1,0 +1,144 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { designOfStored, kept } from '../../src/storage/records';
+import { Interfaces } from '../../src/webview/components/instances/Interfaces';
+import { install, transmit, wire } from '../../src/webview/lib/instances/installations';
+import { editDefinition, editInterface, release, reviseFrom } from '../../src/webview/lib/instances/revisions';
+import type { InstanceDesign } from '../../src/webview/lib/instances/types';
+import { exportPackage, LIMITS } from '../../src/webview/lib/library/package';
+import { useInstances } from '../../src/webview/model/instances';
+import { ProjectProvider, useProject } from '../../src/webview/model/store';
+import type { Project } from '../../src/webview/model/types';
+import { copy, done, threeAdcs } from './fixtures';
+import { projectOf } from './project';
+import { useState } from 'react';
+
+/* The way of a supplier's interface through the screens of Devices. All of it is made up. */
+
+const library = { namespace: 'example-avionics-482137', supplier: 'Example Avionics' };
+let store: ReturnType<typeof useProject>;
+function Page() {
+  store = useProject();
+  const view = useInstances();
+  const [[selected, revision], select] = useState<(string | undefined)[]>([]);
+  return <Interfaces view={view} selected={selected} revision={revision} onSelect={(...x) => select(x)} />;
+}
+const open = (p: Project) => render(<ProjectProvider initial={p}><Page /></ProjectProvider>);
+const design = () => designOfStored(kept(store.project));
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const choose = async (text: string, name = 'a.icdlib.json') => { await act(async () => { fireEvent.change(screen.getByLabelText('Library package to import'), { target: { files: [new File([text], name)] } }); await new Promise((r) => setTimeout(r, 30)); }); };
+
+function versions() {
+  const s = threeAdcs();
+  let d = done(reviseFrom(s.d, s.definition, '1.3', s.newId));
+  const definition = d.definitions[0].revisions[1].id;
+  d = done(editDefinition(d, definition, (c) => { c.encodings[0].frames[0].rateHz = 100; return c; }, s.newId));
+  d = done(reviseFrom(d, s.interface, '1.3', s.newId));
+  const r3 = d.interfaces[0].revisions[1].id;
+  d = done(editInterface(d, r3, (c) => ({ ...c, outputs: c.outputs.map((o) => ({ ...o, definition })) }), s.newId));
+  for (const id of [definition, r3]) d = done(release(d, id, 'A. Reviewer', '2026-12-24'));
+  return { s, v2: exportPackage(s.d, s.interface, library).text, v3: exportPackage(d, r3, library).text };
+}
+const bare = (d: InstanceDesign): Project => projectOf({ ...d, signals: [], deviceTypes: [], definitions: [], interfaces: [], messages: [], subscriptions: [], realizations: [], devices: d.devices.filter((x) => x.name!.startsWith('FCC')) });
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+describe('a library package on Devices', () => {
+  it('is shown first, imported as one edit, and taken back by Undo', async () => {
+    const { s, v2 } = versions();
+    open(bare(s.d));
+    const before = store.project;
+    press('Import package');
+    expect(screen.getByRole('button', { name: 'Import' })).toHaveProperty('disabled', true);
+    await choose(v2);
+    expect(store.project).toBe(before);
+    const rows = screen.getByRole('table', { name: 'What the package holds' });
+    expect(within(rows).getByText('ADC-500 air data 1.2')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toMatch(/^New: \d+$/);
+    const edits = store.edits;
+    press('Import');
+    expect(store.edits).toBe(edits + 1);
+    expect(design().interfaces[0].revisions[0].origin!.supplier).toBe('Example Avionics');
+    expect(screen.getByText(/Imported ADC-500 air data 1.2/)).toBeTruthy();
+    expect(screen.getByText(/^From Example Avionics/)).toBeTruthy();
+    act(() => store.undo());
+    expect(store.project).toBe(before);
+  });
+
+  it('says what a newer version would do to the LRUs, and leaves the move to the upgrade review', async () => {
+    const { s, v2, v3 } = versions();
+    open(bare(s.d));
+    press('Import package');
+    await choose(v2);
+    press('Import');
+    let d = design();
+    const newId = s.newId;
+    for (const [i, name] of ['ADC-L', 'ADC-C', 'ADC-R'].entries()) {
+      d = done(install(d, { name, title: 'ADC', typeId: d.deviceTypes![0].id, interfaceRevision: d.interfaces[0].revisions[0].id, diagram: { x: 0, y: 0 } }, newId));
+      d = done(wire(d, d.devices.at(-1)!.id, 'P1', d.buses[i].id));
+      d = done(transmit(d, d.messages.at(-1)!.id, { bus: d.buses[i].id, port: 'P1' }, newId));
+    }
+    cleanup();
+    open(projectOf(d));
+    press('Import package');
+    await choose(v3);
+    expect(screen.getByText('If the 3 LRUs on another revision moved to 1.3')).toBeTruthy();
+    expect(screen.getByText('Generated files: 4')).toBeTruthy();
+    press('Import');
+    const [old, next] = design().interfaces[0].revisions.map((r) => r.id);
+    const pins = () => design().devices.filter((x) => x.name!.startsWith('ADC')).map((x) => x.interfaceRevision);
+    expect(pins()).toEqual([old, old, old]);
+    press('Upgrade LRUs to 1.3');
+    expect(screen.getByText('What else this affects')).toBeTruthy();
+    for (const x of ['ADC-L', 'ADC-R']) fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(x) }));
+    press('Upgrade ADC-C');
+    expect(pins()).toEqual([old, next, old]);
+  });
+
+  it('is refused with the reason, before anything could be applied', async () => {
+    const { s, v2 } = versions();
+    const own = { ...copy(s.d.signals[0]), id: 'ICD-SIG-0001', rateHz: 1 };
+    open(projectOf({ ...designOfStored(kept(bare(s.d))), signals: [own] }));
+    press('Import package');
+    await choose('{}');
+    expect(screen.getByRole('alert').textContent).toMatch(/not a library package/);
+    await choose(v2.replace('"1.2"', '"1.9"'));
+    expect(screen.getByRole('alert').textContent).toMatch(/does not fit its hash/);
+    await choose(v2);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText(/another signal of that name, which differs in rate/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Import' })).toHaveProperty('disabled', true);
+    expect(screen.getByText('1 point to settle first')).toBeTruthy();
+  });
+
+  it('is not read when it is too large', async () => {
+    const { s } = versions();
+    open(bare(s.d));
+    press('Import package');
+    const big = new File(['x'], 'big.json');
+    Object.defineProperty(big, 'size', { value: LIMITS.bytes + 1 });
+    const read = vi.spyOn(big, 'text');
+    await act(async () => { fireEvent.change(screen.getByLabelText('Library package to import'), { target: { files: [big] } }); });
+    expect(read).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toMatch(/larger than 10 MB/);
+  });
+
+  it('is exported from a released revision, and the project remembers under which name', async () => {
+    const { s } = versions();
+    let saved: Blob | undefined;
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => { saved = b; return 'blob:x'; }, revokeObjectURL: () => {} }));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    open(projectOf(s.d));
+    fireEvent.click(screen.getByRole('button', { name: 'ADC-500 air data' }));
+    press('Export 1.2');
+    expect(screen.getByRole('button', { name: 'Save file' })).toHaveProperty('disabled', true);
+    fireEvent.change(screen.getByLabelText(/^Supplier/), { target: { value: 'Example Avionics' } });
+    expect(store.project.library).toBeUndefined();
+    press('Save file');
+    await waitFor(() => expect(store.project.library?.supplier).toBe('Example Avionics'));
+    expect(store.project.library!.namespace).toMatch(/^example-avionics-\d{6}$/);
+    expect(await saved!.text()).toBe(exportPackage(s.d, s.interface, store.project.library!).text);
+    press('Export 1.2');
+    expect(screen.getByText('Supplier: Example Avionics')).toBeTruthy();
+  });
+});

@@ -145,9 +145,15 @@ describe('export and import again', () => {
     expect(packed(design(p), s.interface, mine.library).text).toBe(before);
   });
 
+  it('puts a revision after the one it was made from, whatever their numbers', () => {
+    const s = supplier();
+    const d = JSON.parse(JSON.stringify(s.d3).replaceAll(s.interface, 'ICD-IFC-5005-R9').replaceAll(s.r3, 'ICD-IFC-5005-R10')) as InstanceDesign;
+    expect(packed(d, 'ICD-IFC-5005-R10').pack!.content.interfaces[0].revisions.map((r) => r.label)).toEqual(['1.2', '1.3']);
+  });
+
   it('refuses a working revision', () => {
     const s = threeAdcs({ released: false });
-    expect(exportPackage(s.d, s.interface, library).problems[0]).toMatch(/is not released/);
+    expect(exportPackage(s.d, s.interface, library).problems[0]).toMatch(/Only a released revision can be exported/);
     expect(newNamespace(' Example Avionics, Inc. ', () => 5)).toBe('example-avionics-inc-100005');
   });
 });
@@ -171,7 +177,7 @@ describe('what stops an import', () => {
     const other = forged(pack, (x) => { x.content.signals[0].unit = 'furlong'; });
     expect(refused(fits(customer(), pack).p, other)).toMatch(/conflict: .*another unit/);
     const named = projectOf({ ...design(customer()), signals: [{ ...copy(s.d.signals[0]), id: 'ICD-SIG-0001', rateHz: 1 }] });
-    expect(refused(named, pack)).toMatch(/conflict: .*another signal of that name, which differs in rate/);
+    expect(refused(named, pack)).toMatch(/^conflict: .*another signal of that name, which differs in rate.*$/);
   });
   it('is hardware or a bus type that differs, while more ports do not matter', () => {
     const { p } = fits(customer(), pack);
@@ -188,6 +194,8 @@ describe('what stops an import', () => {
     expect(refused(customer(), forged(pack, (x) => { x.content.definitions = []; }))).toMatch(/missing: AirData_Status 1.2/);
     expect(refused(customer(), forged(pack, (x) => { x.content.deviceTypes = []; }))).toMatch(/missing: ADC-500/);
     expect(refused(customer(), forged(pack, (x) => { x.content.deviceTypes[0].ports[0].protocol = 'TTP'; }))).toMatch(/missing: TTP/);
+    // Listed by the supplier, though nothing in the file names it.
+    expect(refused(customer(), forged(pack, (x) => { x.dependencies.push({ id: `${library.namespace}/ICD-SIG-0997`, name: '[Side Slip]' }); }))).toMatch(/^missing: \[Side Slip\]/);
   });
   it('is a file whose parts do not fit together', () => {
     const wrong: ((x: LibraryPackage) => void)[] = [
