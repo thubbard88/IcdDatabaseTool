@@ -119,7 +119,7 @@ export function dissectWithTshark(codec: Codec, sent: Sent[]): Shown[] {
   writeFileSync(join(at, 'd.lua'), codec.files[0].text);
   writeFileSync(join(at, 'can.pcap'), capture(sent));
   const names = [...codec.files[0].text.matchAll(/proto = "(\w+)"[\s\S]*?\n {4}\},\n/g)].flatMap(([block, proto]) => [
-    ...['codec-status', 'codec-field', 'wrong-length', 'wrong-value', 'no-value'].map((x) => `${proto}.${x}`),
+    ...['design-source', 'codec-status', 'codec-field', 'wrong-length', 'wrong-value', 'no-value'].map((x) => `${proto}.${x}`),
     ...[...block.matchAll(/\{ name = "(\w+)"/g)].flatMap(([, x]) => [`${proto}.${x}`, `${proto}.${x}.raw`, `${proto}.${x}.state`]),
   ]);
   names.push('_ws.expert.message');
