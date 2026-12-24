@@ -165,6 +165,50 @@ describe('changing folder', () => {
     expect(h.location).toEqual(at(C));
     expect(last('project').project!.baselineLabel).toBe('C');
   });
+  it('stays on A when A is chosen again while B is still loading', async () => {
+    let release = () => {};
+    wrap = (f, r) => (f === B ? { load: async () => { await new Promise<void>((d) => { release = d; }); return r.load(); }, save: (p, b) => r.save(p, b) } : r);
+    const { h, session, base } = await editing();
+    const slow = h.switchTo(at(B));
+    kept = 'draft';
+    expect(await h.switchTo(at(A))).toBe(true);
+    posts = [];
+    release();
+    expect(await slow).toBe(false);
+    expect(h.location).toEqual(at(A));
+    expect([posts, asked, errors]).toEqual([[], [], []]);
+    expect(h.unsaved).toBe(true);
+    const before = read(B);
+    await h.receive({ type: 'save', session, version: 1, base, project: labelled('A edited') });
+    expect(last('saved')).toMatchObject({ session, version: 1 });
+    expect(label(A)).toBe('A edited');
+    expect(read(B)).toEqual(before);
+  });
+  it('says nothing of a B that fails after A was chosen again', async () => {
+    let fail = (_e: Error) => {};
+    wrap = (f, r) => (f === B ? { load: () => new Promise((_d, reject) => { fail = reject; }), save: (p, b) => r.save(p, b) } : r);
+    const { h } = await editing();
+    const slow = h.switchTo(at(B));
+    expect(await h.switchTo(at(A))).toBe(true);
+    fail(new Error('B is broken'));
+    expect(await slow).toBe(false);
+    expect(errors).toEqual([]);
+    expect(h.unsaved).toBe(true);
+  });
+  it('gives false for a refresh that a later choice overtook', async () => {
+    let release = () => {};
+    const h = host();
+    await h.start(at(A));
+    // The repository of A is open already, so hold the store itself.
+    const s = (h as unknown as { active: { repository: ProjectRepository } }).active;
+    const { load } = s.repository;
+    s.repository.load = async () => { await new Promise<void>((d) => { release = d; }); return load(); };
+    const slow = h.switchTo(at(A));
+    expect(await h.switchTo(at(B))).toBe(true);
+    release();
+    expect(await slow).toBe(false);
+    expect(h.location).toEqual(at(B));
+  });
   it('treats the same folder as a refresh and keeps the edits', async () => {
     const { h, session } = await editing();
     fill(A, labelled('A from git'));

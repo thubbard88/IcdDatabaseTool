@@ -68,7 +68,7 @@ export class SessionHost {
   private draft?: Draft;
   private restoring?: Draft;
   private nextId = 1;
-  /** Grows with every switch, so a slow load that has been overtaken is dropped. */
+  /** Grows with every choice of a place, also of the one that is open, so a slow load that has been overtaken is dropped. */
   private switches = 0;
   /** The webview has started and has not been given the kept signal draft yet. */
   private owed = false;
@@ -179,15 +179,15 @@ export class SessionHost {
   /**
    * Moves to another location. The new one is read and checked first; until that
    * succeeds, and unsaved edits have been dealt with, the current one stays.
-   * Gives false when it did.
+   * Gives false when it did, and when a later choice came in between.
    */
   async switchTo(to: Location | undefined): Promise<boolean> {
-    if (this.active && sameLocation(this.active.at, to)) {
-      await this.refresh();
-      return true;
-    }
     const turn = ++this.switches;
     const overtaken = () => turn !== this.switches;
+    if (this.active && sameLocation(this.active.at, to)) {
+      await this.refresh();
+      return !overtaken();
+    }
     const from = this.active;
     let s: Session;
     let stored: Stored | undefined;

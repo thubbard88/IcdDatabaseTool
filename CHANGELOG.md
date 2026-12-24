@@ -3,6 +3,7 @@
 ## Not released yet
 
 - **Discretes and Analog I/O are one page with two tabs.** The heading and the text under it are the same on both and stay in place when you change tab. The tabs are the only place that names Discretes and Analog I/O, and the add button is at the same spot on both. The navigation and the side bar have one entry, which is marked on either tab and opens the tab you used last. Every link and address that opened either screen works as before.
+- **The last choice of a data folder counts.** When a folder was slow to open and you chose the one you were in again, the slow one still opened afterwards. Now it is dropped, it reports no failure, and the settings follow the last choice only. The same holds for databases and for changes to the settings.
 
 ## 0.0.19
 
