@@ -1,7 +1,7 @@
 import type { Bus, Frame, Message, Project, Realization } from '../model/types';
 import { frameSignals } from './frames';
 import { addressProblem, addressWords, delayRule, loadOf, loadText, notAssessed, payloadRule, valueOf, wireBits, type Load } from './protocols';
-import { list, messageById, plural, publishersOf, realizationsOn } from './routing';
+import { canTransmit, deviceById, list, messageById, plural, publishersOf, realizationsOn } from './routing';
 
 export { loadAssumption } from './framing';
 
@@ -40,7 +40,7 @@ export const limitText = (bus: Pick<Bus, 'loadLimitPct'>, l: Pick<BusLoad, 'ceil
 export interface BusLoad {
   /** Why there is no figure at all: "Speed of A429-TX3 cannot be read". The numbers are then 0 and mean nothing. */
   unassessed?: string;
-  /** Why the figure is only part of the load: "ICD-PHY-0304 has a frame with no valid rate". */
+  /** Why the figure is only part of the load: "ICD-PHY-0304 has a frame with no valid rate", or a message counted once that several devices can send. */
   understated?: string;
   bitsPerSecond: number;
   pct: number;
@@ -58,6 +58,16 @@ export interface BusLoad {
 const hz = (n: number) => `${n} Hz`;
 
 const NO_LOAD: Load = { pct: 0, bitsPerSecond: 0, framesPerSecond: 0 };
+
+/**
+ * What the load takes for granted where several publishers can send a message on the bus. It is counted once, because a
+ * message is meant to have one publisher: the others are more likely a mistake in Routing than frames to add up, and the
+ * delays count each frame once too.
+ */
+function countedOnce(p: Project, bus: Bus, m: Message): string | undefined {
+  const senders = publishersOf(p, m).filter((d) => canTransmit(p, deviceById(p, d)!, bus.name));
+  return senders.length > 1 ? `${m.name} is counted once, although ${list(senders)} would each send it` : undefined;
+}
 
 export function busLoad(p: Project, bus: Bus): BusLoad {
   const on = realizationsOn(p, bus.name).filter((r) => r.frames.length && messageById(p, r.messageId));
@@ -88,7 +98,10 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
   const frames = on.reduce((n, r) => n + r.frames.length, 0);
   const basis = !rows.length ? 'No messages'
     : words?.counts ? `${plural(rows.length, 'message')}, ${plural(frames, words.counts)}` : `${plural(rows.length, 'message')} from ${plural(publishers, 'publisher')}`;
-  const understated = [...gaps].map(([gap, ids]) => `${list(ids)} ${ids.length === 1 ? 'has' : 'have'} a frame with ${gap}`).join('; ') || undefined;
+  const understated = [
+    ...[...gaps].map(([gap, ids]) => `${list(ids)} ${ids.length === 1 ? 'has' : 'have'} a frame with ${gap}`),
+    ...[...new Set(rows.map((r) => r.message))].flatMap((m) => countedOnce(p, bus, m) ?? []),
+  ].join('; ') || undefined;
   return {
     ...(unassessed ? { unassessed } : {}), ...(understated ? { understated } : {}),
     bitsPerSecond: load.bitsPerSecond, pct, rows, basis, ceilingPct,
