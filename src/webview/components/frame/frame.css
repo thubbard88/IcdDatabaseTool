@@ -4,7 +4,7 @@
 .frame-graphic { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .frame-graphic > .muted { font-size: 12px; }
 @container (min-width: 740px) {
-  .frame-grid { grid-template-columns: minmax(0, 1fr) 300px; }
+  .frame-grid { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto 1fr; }
   .frame-graphic, .frame-table { grid-column: 1; }
   .frame-inspector { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
 }
@@ -18,7 +18,7 @@
 /* Padding leaves room for the outlines, which a scrolling box would cut off. */
 .frame-scroll { padding: 5px; margin: -5px; }
 .frame-map { min-width: 400px; display: flex; flex-direction: column; gap: 5px; }
-.frame-map.wide { min-width: 760px; }
+.frame-map.wide { min-width: 620px; }
 .frame-row { display: flex; align-items: center; gap: 8px; }
 .frame-label { flex: 0 0 84px; position: relative; }
 .frame-map.bytes .frame-label { flex-basis: 28px; }
@@ -29,7 +29,8 @@
 .frame-seg-text { overflow: hidden; text-overflow: ellipsis; }
 .frame-seg[aria-pressed='true'] { z-index: 2; box-shadow: 0 0 0 2px var(--text), inset 0 0 0 2px var(--on-accent); font-weight: 700; }
 .frame-seg:focus-visible { z-index: 3; outline: 2px solid var(--accent); outline-offset: 3px; }
-.frame-ticks { position: absolute; inset: 0; z-index: 2; pointer-events: none; background-image: linear-gradient(to right, transparent calc(100% - 1px), color-mix(in srgb, var(--on-accent) 35%, transparent) calc(100% - 1px)), linear-gradient(to right, transparent calc(100% - 2px), var(--ground) calc(100% - 2px)); }
+/* Along the bottom edge only, so that no line runs through a name. */
+.frame-ticks { position: absolute; inset: auto 0 1px; height: 8px; z-index: 2; pointer-events: none; background-image: linear-gradient(to right, transparent calc(100% - 1px), color-mix(in srgb, var(--on-accent) 35%, transparent) calc(100% - 1px)), linear-gradient(to right, transparent calc(100% - 2px), var(--ground) calc(100% - 2px)); }
 
 /* Kinds differ in pattern as well as colour. */
 .frame-swatch { display: inline-block; flex: 0 0 14px; width: 14px; height: 14px; border: 1px solid var(--line-strong); background-color: var(--accent); }
@@ -43,7 +44,7 @@
 .frame-legend li { display: flex; align-items: center; gap: 6px; }
 
 .frame-table { position: relative; max-height: 460px; overflow-y: auto; min-width: 0; }
-.frame-table .t { min-width: 720px; overflow: visible; font-variant-numeric: tabular-nums; }
+.frame-table .t { min-width: 620px; overflow: visible; font-variant-numeric: tabular-nums; }
 .frame-table .t thead th { position: sticky; top: 0; z-index: 2; background: var(--panel); }
 .frame-table .t tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); }
 .frame-table .t thead tr > :first-child { z-index: 3; }
