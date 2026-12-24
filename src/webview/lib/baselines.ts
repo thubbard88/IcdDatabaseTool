@@ -55,7 +55,7 @@ export function release(p: Project, candidate: Candidate, label: string, actor: 
   const name = label.trim();
   const baseline: Baseline = {
     label: name, state: 'Released', date: now, id: `${name}-${current.revision}-${current.checksum.slice(0, 12)}`, revision: current.revision, actor: actor.trim(),
-    checksum: current.checksum, generator: GENERATOR, 
+    checksum: current.checksum, generator: GENERATOR,
     // The decisions are copied, so withdrawing one later does not rewrite what was released.
     validation: { errors, warnings, unassessed: report.unassessed.length, accepted, reopened, decisions: sorted.accepted.map((a) => a.decision) },
     snapshot: structuredClone(p.committed),
