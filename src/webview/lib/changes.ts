@@ -5,7 +5,7 @@ import type { Design, Project, Revision } from '../model/types';
 import { designSum, findRevision, heads, newIdentity, nextRevision, Rewind } from './commits';
 import { applyChanges, changeId, diff, keyOf, valueAt, type Change, type Conflict } from './diff';
 import { boundsProblems } from './encoding';
-import { standingOf, type Standing } from './people';
+import { standingsIn, type Standing } from './people';
 import { overlaps } from './layout';
 import { retiredInUse } from './routing';
 import { keepRemoved } from './usedIds';
@@ -44,31 +44,47 @@ const KIND: Record<Collection, string> = {
 /** A newer version may have recorded changes to a collection that has no name here. */
 export const kindLabel = (c: Collection) => KIND[c] ?? c;
 
-/** What a device ID stands for in a version of the design. In one with names, or for a device that is gone, it stays as it is. */
-const deviceName = (d: Design, id: string) => { const x = d.devices.find((y) => y.id === id || y.uid === id); return x ? x.name ?? x.id : id; };
-const busName = (d: Design, ref: string) => d.buses.find((b) => b.id === ref)?.name ?? ref;
+/** A list by ID, of which the first record with an ID is the one it names. */
+const byId = <T extends { id: string }>(xs: readonly T[], also: (x: T) => string | undefined = () => undefined): Map<string, T> => {
+  const out = new Map<string, T>();
+  for (const x of xs) for (const id of [x.id, also(x)]) if (id !== undefined && !out.has(id)) out.set(id, x);
+  return out;
+};
+/** Made when it is first asked for. */
+const later = <T,>(make: () => T): (() => T) => { let made: { it: T } | undefined; return () => (made ??= { it: make() }).it; };
 
-function nameOf(d: Design, collection: Collection, id: string): string | undefined {
-  switch (collection) {
-    case 'devices': { const x = d.devices.find((y) => y.id === id || y.uid === id); return x && (x.name ?? x.id); }
-    case 'discreteLinks': return d.discreteLinks.some((l) => l.bus === id) ? busName(d, id) : undefined;
-    case 'signals': return d.signals.find((s) => s.id === id)?.name;
-    case 'messages': return d.messages.find((m) => m.id === id)?.name;
-    case 'roles': return d.messages.find((m) => m.id === id)?.name;
-    case 'subsystems': return d.subsystems.find((s) => s.id === id)?.name;
-    case 'buses': return d.buses.find((b) => b.id === id)?.name;
-    case 'deviceTypes': return d.deviceTypes?.find((t) => t.id === id)?.name || undefined;
-    case 'realizations': {
-      const r = d.realizations.find((x) => x.id === id);
-      return r && `${d.messages.find((m) => m.id === r.messageId)?.name ?? r.messageId} on ${busName(d, r.bus)}`;
+/** What each record of a version of the design is called. Made once for a list of records, as each of them can be one of thousands. */
+function callerOf(d: Design): (collection: Collection, id: string) => string | undefined {
+  const signals = later(() => byId(d.signals));
+  const messages = later(() => byId(d.messages));
+  const buses = later(() => byId(d.buses));
+  const devices = later(() => byId(d.devices, (x) => x.uid));
+  const realizations = later(() => byId(d.realizations));
+  /** In a version with names, or for a device that is gone, the ID stays as it is. */
+  const deviceName = (id: string) => { const x = devices().get(id); return x ? x.name ?? x.id : id; };
+  const busName = (ref: string) => buses().get(ref)?.name ?? ref;
+  return (collection, id) => {
+    switch (collection) {
+      case 'devices': { const x = devices().get(id); return x && (x.name ?? x.id); }
+      case 'discreteLinks': return d.discreteLinks.some((l) => l.bus === id) ? busName(id) : undefined;
+      case 'signals': return signals().get(id)?.name;
+      case 'messages': return messages().get(id)?.name;
+      case 'roles': return messages().get(id)?.name;
+      case 'subsystems': return d.subsystems.find((s) => s.id === id)?.name;
+      case 'buses': return buses().get(id)?.name;
+      case 'deviceTypes': return d.deviceTypes?.find((t) => t.id === id)?.name || undefined;
+      case 'realizations': {
+        const r = realizations().get(id);
+        return r && `${messages().get(r.messageId)?.name ?? r.messageId} on ${busName(r.bus)}`;
+      }
+      case 'mappings': {
+        const [device, signalId] = id.split('|');
+        return `${signals().get(signalId)?.name ?? signalId} in ${deviceName(device)}`;
+      }
+      case 'connectors': { const at = id.indexOf('|'); return `${deviceName(id.slice(0, at))} ${id.slice(at + 1)}`; }
+      default: return undefined;
     }
-    case 'mappings': {
-      const [device, signalId] = id.split('|');
-      return `${d.signals.find((s) => s.id === signalId)?.name ?? signalId} in ${deviceName(d, device)}`;
-    }
-    case 'connectors': { const at = id.indexOf('|'); return `${deviceName(d, id.slice(0, at))} ${id.slice(at + 1)}`; }
-    default: return undefined;
-  }
+  };
 }
 
 const shownAs = new WeakMap<Change, Change>();
@@ -82,6 +98,7 @@ function showWith(c: Change, was: Names, now: Names): void {
 
 export function groupChanges(before: Design, after: Design, changes: Change[], p?: Project): ChangedItem[] {
   const [was, now] = [namesAcross(before, after, p), namesAcross(after, before, p)];
+  const [nameAfter, nameBefore] = [callerOf(after), callerOf(before)];
   const out = new Map<string, ChangedItem>();
   for (const c of changes) {
     const collection = c.path[0] as Collection;
@@ -91,7 +108,7 @@ export function groupChanges(before: Design, after: Design, changes: Change[], p
     if (!item) {
       const whole = c.path.length === 2;
       item = {
-        key, collection, id, label: collection === 'devices' ? id : shownKey(now, collection, id), name: (id && (nameOf(after, collection, id) ?? nameOf(before, collection, id))) || id || `All ${kindLabel(collection).toLowerCase()} records`,
+        key, collection, id, label: collection === 'devices' ? id : shownKey(now, collection, id), name: (id && (nameAfter(collection, id) ?? nameBefore(collection, id))) || id || `All ${kindLabel(collection).toLowerCase()} records`,
         kind: whole && c.before === undefined ? 'added' : whole && c.after === undefined ? 'removed' : 'modified', changes: [],
       };
       out.set(key, item);
@@ -250,10 +267,11 @@ export function historyOf(p: Project, query: string): Revision[] {
   if (!q) return p.history;
   const names = everCalled(p);
   const known = stored(p).oldNames?.devices ?? {};
+  const [nameNow, nameThen] = [callerOf(p), callerOf(p.committed)];
   return p.history.filter((h) => h.changes?.some((c) => {
     const [collection, id = ''] = c.path;
     const value = (c.after ?? c.before) as { name?: unknown } | undefined;
-    const name = nameOf(p, collection as Collection, id) ?? nameOf(p.committed, collection as Collection, id) ?? (typeof value?.name === 'string' ? value.name : '');
+    const name = nameNow(collection as Collection, id) ?? nameThen(collection as Collection, id) ?? (typeof value?.name === 'string' ? value.name : '');
     const first = collection === 'devices' ? id : collection === 'mappings' || collection === 'connectors' ? id.slice(0, id.indexOf('|')) : collection === 'buses' || collection === 'discreteLinks' ? id : undefined;
     // A commit from before devices had IDs goes by what the device was called then.
     const own = first === undefined ? undefined : !h.format && collection !== 'buses' && Object.hasOwn(known, first) ? known[first] : first;
@@ -267,15 +285,17 @@ export function markedItems(shown: Project, savedAs: Project, query: string): { 
   if (!q) return [];
   const [p, saved] = [stored(shown), stored(savedAs)];
   const names = namesOf(p, p);
+  const [nameNow, nameThen] = [callerOf(p), callerOf(p.committed)];
+  const standing = standingsIn(p, saved);
   const ids = DESIGN_KEYS.flatMap((c): [Collection, string][] => {
     const held: unknown = p[c];
     return Array.isArray(held) ? held.flatMap((x) => { const k = keyOf(c, x); return k === undefined ? [] : [[c, k] as [Collection, string]]; }) : Object.keys(held ?? {}).map((k) => [c, k]);
   });
   const gone = Object.entries(saved.lastChanged ?? {}).filter(([k, m]) => m.content === undefined && k.includes('/')).map(([k]): [Collection, string] => [k.slice(0, k.indexOf('/')) as Collection, k.slice(k.indexOf('/') + 1)]).filter(([c]) => c in KIND);
   const all = new Map([...ids, ...gone].map(([c, id]) => [`${c}/${id}`, [c, id] as const]));
-  return [...all].map(([key, [collection, id]]) => ({ key, collection, id, name: nameOf(p, collection, id) ?? nameOf(p.committed, collection, id) ?? shownKey(names, collection, id) }))
+  return [...all].map(([key, [collection, id]]) => ({ key, collection, id, name: nameNow(collection, id) ?? nameThen(collection, id) ?? shownKey(names, collection, id) }))
     .filter((x) => x.id.toLowerCase().includes(q) || x.name.toLowerCase().includes(q))
-    .map(({ id, ...x }) => ({ ...x, standing: standingOf(p, saved, [x.collection, id]) }));
+    .map(({ id, ...x }) => ({ ...x, standing: standing([x.collection, id]) }));
 }
 
 export function compareDesigns(before: Design, after: Design): ChangedItem[] {

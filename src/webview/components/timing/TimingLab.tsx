@@ -37,7 +37,7 @@ export interface Trial {
  * One path, as designed and as it would be with other rates. The trial values
  * live here and nowhere else, so leaving or resetting has nothing to undo.
  */
-export function TimingLab({ result: r, paths, onTrial }: { result: ReceiverDelay; paths: TimingPath[]; onTrial?: (trial: Trial | undefined) => void }) {
+export function TimingLab({ shown = true, result: r, paths, onTrial }: { /** Its tab is open. */ shown?: boolean; result: ReceiverDelay; paths: TimingPath[]; onTrial?: (trial: Trial | undefined) => void }) {
   const { project, update, dirty } = useProject();
   const [draft, setDraft] = useState<Draft>({});
   const [preview, setPreview] = useState<Preview>();
@@ -57,7 +57,8 @@ export function TimingLab({ result: r, paths, onTrial }: { result: ReceiverDelay
     () => compare(project, { realization: realization.id, frame: frame.id, signal: signal.id, receiver }, { frameHz, receiverHz, method }, paths)!,
     [project, realization.id, frame.id, signal.id, receiver, frameHz, receiverHz, method, paths],
   );
-  const faster = useMemo(() => whatIfFaster(project, path), [project, path]);
+  // Times the whole project once for each rate it tries, so not before it is looked at.
+  const faster = useMemo(() => (shown ? whatIfFaster(project, path) : undefined), [shown, project, path]);
   const invalid = !!(frameRate.problem || receiverRate.problem);
   const stale = !!preview && preview.basis !== project;
   const trying = cmp.changed && !invalid;

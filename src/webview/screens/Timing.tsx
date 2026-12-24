@@ -5,6 +5,7 @@ import { AnalogPathRows } from '../components/analog/AnalogPathRows';
 import { DELAY_EQUATIONS, NoSpecifiedDelay, NotConfigured } from '../components/DelayTable';
 import { TIMING_TABS, useReturnPlace, useShown, type TimingTab } from '../components/delays/useDelayView';
 import { ReceiverDelays } from '../components/delays/ReceiverDelays';
+import { Paged } from '../components/Paged';
 import { StudioTabs } from '../components/StudioTabs';
 import { RichText } from '../components/RichText';
 import { ReportPanel } from '../components/report/ReportPanel';
@@ -19,10 +20,11 @@ import { FIX_LATENCY } from '../lib/fixLatencySession';
 import { TERMS, type DelayPart } from '../lib/delayModel';
 import { hasDelay, receiverDelays, slowText, type Outcome } from '../lib/endToEndDelay';
 import { frameSignals } from '../lib/frames';
+import { pagesOf } from '../lib/pages';
 import { useForgetOther } from '../lib/review';
 import { list, messageById, signalById } from '../lib/routing';
-import { analogOf, pathsOf } from '../lib/shared';
-import { delayText, marginText, outcomeTone, untimed, type TimingPath } from '../lib/timing';
+import { analogOf, pathsOf, untimedOf } from '../lib/shared';
+import { delayText, marginText, outcomeTone, type TimingPath } from '../lib/timing';
 import { findResult, refKey, refOf, selectPath, type PathRef } from '../lib/timingSelection';
 import { pathKey } from '../lib/timingWhatIf';
 import { useProject } from '../model/store';
@@ -97,8 +99,12 @@ function TimingScreen({ param, target }: ScreenProps) {
     limited.length && !over && !stuck && !slow && !incomplete && !estimated ? <span key="a" className="ok">{limited.length === outcomes.length ? `All ${limited.length} paths proven within their end-to-end limit` : `All ${limited.length} paths with an end-to-end limit proven within it`}</span> : undefined,
     limited.length < outcomes.length ? <span key="n" className="muted">{outcomes.length - limited.length} of {outcomes.length} paths without an end-to-end limit</span> : undefined,
   ].filter((x) => !!x);
-  const skipped = untimed(project);
-  const unlimited = withoutDelay(project);
+  const skipped = untimedOf(project);
+  const unlimited = useMemo(() => withoutDelay(project), [project]);
+  const [turned, setTurned] = useState(0);
+  const pages = pagesOf([paths.length, analog.length].filter((n) => n > 0));
+  const page = Math.min(turned, pages.length - 1);
+  const slices = pages[page].map((x) => ({ ...x, analog: x.group === 1 || !paths.length }));
 
   return (
     <Page>
@@ -131,6 +137,7 @@ function TimingScreen({ param, target }: ScreenProps) {
             <p className="secondary" style={{ margin: '10px 0', fontSize: 13 }}>
               The delay is to the slowest receiver, which is named. The margin is the end-to-end limit minus that delay, for signals that have a limit.
             </p>
+            <Paged what="paths" pages={pages} page={page} onPage={setTurned}>
             <div className="scroll-x tl-scroll" tabIndex={0} role="region" aria-label="Signal paths">
               <table className="t" style={{ minWidth: 1000 }}>
                 <thead>
@@ -148,7 +155,7 @@ function TimingScreen({ param, target }: ScreenProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {paths.map((t) => {
+                  {slices.filter((x) => !x.analog).flatMap((x) => paths.slice(x.from, x.to)).map((t) => {
                     const isSel = !!result && pathKey(result.path) === pathKey(t);
                     const g = t.governing;
                     const s = g?.sampling;
@@ -172,13 +179,14 @@ function TimingScreen({ param, target }: ScreenProps) {
                       </tr>
                     );
                   })}
-                  <AnalogPathRows paths={analog} />
+                  <AnalogPathRows paths={slices.filter((x) => x.analog).flatMap((x) => analog.slice(x.from, x.to))} />
                   {outcomes.length === 0 && (
                     <tr><td colSpan={10} className="muted">No signal with a specified delay is carried on a bus.</td></tr>
                   )}
                 </tbody>
               </table>
             </div>
+            </Paged>
           </details>
           {skipped.length > 0 && <p className="warn" style={{ marginTop: 10, fontSize: 13 }}>Not timed: {[...new Set(skipped.map((x) => `${x.signal.name}, because ${x.reason}`))].join('; ')}.</p>}
           {unlimited.length > 0 && <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>Not listed, because they have no specified delay: {list(unlimited)}.</p>}

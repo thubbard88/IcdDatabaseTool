@@ -23,7 +23,7 @@ import { SignalTable } from '../components/values/SignalTable';
 import { AddMessage } from '../components/addMessage/AddMessage';
 import { ADD_MESSAGE } from '../lib/addMessageSession';
 import { MessageTools } from '../components/logical/MessageTools';
-import { pendingItems } from '../lib/changes';
+import { pendingOf } from '../lib/shared';
 import { ChannelTable } from '../components/analog/ChannelTable';
 import { frameLabel, frameSignals, layoutSignals, rateNote, realizationTitle } from '../lib/frames';
 import { addressWords, carriesChannels, payloadRule, screenOf, valueOf } from '../lib/protocols';
@@ -601,7 +601,7 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
   const subsystem = p.subsystems.find((s) => s.id === message.subsystemId);
   const rates = signals.flatMap((s) => (s.rateHz !== undefined ? [s.rateHz] : []));
   const latencies = signals.flatMap((s) => (s.latencyMs !== undefined ? [s.latencyMs] : []));
-  const touched = pendingItems(p).filter((i) => (i.collection === 'messages' || i.collection === 'roles') && i.id === message.id);
+  const touched = pendingOf(p).filter((i) => (i.collection === 'messages' || i.collection === 'roles') && i.id === message.id);
   const status = touched.some((i) => i.collection === 'messages' && i.kind === 'added') ? 'Added' : touched.length ? 'Modified' : 'Unchanged';
   const stats: [string, string, string?][] = [
     ['Signals', String(signals.length)],

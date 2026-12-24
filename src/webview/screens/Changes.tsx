@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { DESIGN_KEYS } from '../../storage/validate';
 import { ImpactPanel } from '../components/ImpactPanel';
+import { Paged } from '../components/Paged';
 import { NameField, useYourName } from '../components/YourName';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
 import {
@@ -11,9 +12,11 @@ import {
 import { pendingOf } from '../lib/shared';
 import { findRevision, identityOf, labelOf } from '../lib/commits';
 import { changeId, type Change } from '../lib/diff';
-import { cleanName, moment, nameProblem, NOT_RECORDED, standingOf, standingText } from '../lib/people';
+import { pagesOf, pageWith, type Slice } from '../lib/pages';
+import { cleanName, moment, nameProblem, NOT_RECORDED, standingsIn, standingText } from '../lib/people';
 import { list, plural } from '../lib/routing';
 import { renameNote } from '../lib/rename';
+import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
 import type { Revision } from '../model/types';
 
@@ -37,9 +40,10 @@ export function Changes({ param }: ScreenProps) {
   const [asking, setAsking] = useState<{ how: 'commit' | 'discard'; coupling: Coupling }>();
   const [notice, setNotice] = useState('');
 
-  const ids = items.flatMap((i) => i.changes.map(changeId));
-  const unchecked = new Set(review.unchecked);
-  const selected = ids.filter((id) => !unchecked.has(id));
+  const ids = useMemo(() => items.flatMap((i) => i.changes.map(changeId)), [items]);
+  const unchecked = useMemo(() => new Set(review.unchecked), [review.unchecked]);
+  const selected = useMemo(() => ids.filter((id) => !unchecked.has(id)), [ids, unchecked]);
+  const ticked = useMemo(() => new Set(selected), [selected]);
   const chosen = items.filter((i) => i.changes.some((c) => !unchecked.has(changeId(c))));
   const find = (key: string | undefined) => items.find((i) => i.key === key || (key && (i.id === key || i.label === key || i.name === key)));
   const current = find(review.view) ?? find(param) ?? items[0];
@@ -48,11 +52,12 @@ export function Changes({ param }: ScreenProps) {
   const baseRev = project.history[0] && labelOf(project.history, project.history[0]);
 
   // Whose saved work is waiting here.
-  const standings = useMemo(() => new Map(items.map((i) => [i.key, standingOf(reviewed, saved, i.id ? [i.collection, i.id] : [i.collection])])), [items, reviewed, saved]);
+  const standings = useMemo(() => { const of = standingsIn(reviewed, saved); return new Map(items.map((i) => [i.key, of(i.id ? [i.collection, i.id] : [i.collection])])); }, [items, reviewed, saved]);
   const others = [...new Set(chosen.flatMap((i) => standings.get(i.key)?.mark?.by ?? []))].filter((by) => by !== cleanName(you.name));
 
   const include = (some: string[], on: boolean) => {
-    setReview({ ...review, unchecked: on ? review.unchecked.filter((id) => !some.includes(id)) : [...new Set([...review.unchecked, ...some])] });
+    const those = new Set(some);
+    setReview({ ...review, unchecked: on ? review.unchecked.filter((id) => !those.has(id)) : [...new Set([...review.unchecked, ...some])] });
     setAsking(undefined);
   };
 
@@ -60,7 +65,7 @@ export function Changes({ param }: ScreenProps) {
     setNotice(text);
     setError('');
     setAsking(undefined);
-    setReview({ unchecked: review.unchecked.filter((id) => !selected.includes(id)) });
+    setReview({ unchecked: review.unchecked.filter((id) => !ticked.has(id)) });
   };
   const commit = (all: string[]) => {
     const info = { message, author: cleanName(you.name), request, date: new Date().toISOString() };
@@ -87,6 +92,18 @@ export function Changes({ param }: ScreenProps) {
   };
   const also = asking ? items.filter((i) => i.changes.some((c) => asking.coupling.extra.includes(changeId(c)))) : [];
 
+  // A list of one page needs no search. In a longer one the browser finds only what is on the page.
+  const long = pagesOf([items.length]).length > 1;
+  const [looking, setLooking] = useView('changes/search', '');
+  const words = useDeferredValue(long ? looking : '').toLowerCase().split(/\s+/).filter(Boolean);
+  const found = words.length ? items.filter((i) => { const text = `${i.name} ${i.kind} ${kindLabel(i.collection)} ${i.label} ${standingText(standings.get(i.key)!)}`.toLowerCase(); return words.every((w) => text.includes(w)); }) : items;
+  const pages = pagesOf([found.length]);
+  // The page that was turned to, until another item is reviewed or the list is another one.
+  const [turned, setTurned] = useView<{ of?: string; page: number }>('changes/page', { page: 0 });
+  const of = `${words.join(' ')}|${current?.key}`;
+  const page = Math.min(pages.length - 1, turned.of === of ? turned.page : current && found.includes(current) ? pageWith(pages, 0, found.indexOf(current)) : 0);
+  const [slice] = pages[page];
+
   const n = items.length;
   return (
     <Page>
@@ -99,10 +116,18 @@ export function Changes({ param }: ScreenProps) {
         aside={
           <section className="panel" style={{ padding: 8 }}>
             {n === 0 && <div className="muted" style={{ padding: '10px 12px' }}>{baseRev || project.baselines.length ? <>Nothing pending. Your working copy matches {baseRev ?? 'the last commit'}.</> : 'Nothing pending, and nothing committed yet.'}</div>}
+            {long && (
+              <label className="field" style={{ padding: '6px 12px 10px' }}>
+                <span>Find a changed item</span>
+                <input type="search" value={looking} placeholder="Name, ID, kind or who saved it" onChange={(e) => setLooking(e.target.value)} />
+              </label>
+            )}
+            {found.length === 0 && n > 0 && <p className="muted" style={{ padding: '4px 12px' }}>No changed item matches. All {n} are still there.</p>}
+            <Paged what="changed items" pages={pages} page={page} onPage={(x) => setTurned({ of, page: x })}>
             <div role="group" aria-label="Changed items">
-              {items.map((item) => {
+              {found.slice(slice.from, slice.to).map((item) => {
                 const mine = item.changes.map(changeId);
-                const on = mine.filter((id) => selected.includes(id)).length;
+                const on = mine.filter((id) => ticked.has(id)).length;
                 const isCur = item === current;
                 return (
                   <div key={item.key} style={{ display: 'flex', gap: 8, padding: '10px 12px', borderRadius: 4, background: isCur ? 'var(--selected)' : undefined }}>
@@ -120,6 +145,7 @@ export function Changes({ param }: ScreenProps) {
                 );
               })}
             </div>
+            </Paged>
           </section>
         }
         main={
@@ -128,7 +154,7 @@ export function Changes({ param }: ScreenProps) {
               <>
                 <Panel title={`${current.name} · what changed`} note={`${baseRev ?? 'Last commit'} → working copy`}>
                   {renameNote(current.changes) && <p className="callout warn" style={{ marginBottom: 12 }}>{renameNote(current.changes)}</p>}
-                  <ChangeTable changes={current.changes} before={baseRev ?? 'Last commit'} after="Working copy" selected={selected} onInclude={include} />
+                  <ChangeTable changes={current.changes} before={baseRev ?? 'Last commit'} after="Working copy" selected={ticked} onInclude={include} />
                 </Panel>
                 <ImpactPanel key={current.key} project={reviewed} items={shown} title={`Impact of ${current.name}`} />
               </>
@@ -186,7 +212,7 @@ export function Changes({ param }: ScreenProps) {
   );
 }
 
-function ChangeTable({ changes, before, after, selected, onInclude }: { changes: Change[]; before: string; after: string; selected?: string[]; onInclude?: (ids: string[], on: boolean) => void }) {
+function ChangeTable({ changes, before, after, selected, onInclude }: { changes: Change[]; before: string; after: string; selected?: ReadonlySet<string>; onInclude?: (ids: string[], on: boolean) => void }) {
   const value = (v: unknown) => (v === undefined ? <span className="muted">(none)</span> : <pre className="mono" style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 180, overflow: 'auto' }}>{showValue(v)}</pre>);
   return (
     <div style={{ overflowX: 'auto' }}>
@@ -202,7 +228,7 @@ function ChangeTable({ changes, before, after, selected, onInclude }: { changes:
             const id = changeId(c);
             return (
               <tr key={id}>
-                {onInclude && <td><input type="checkbox" checked={selected!.includes(id)} onChange={(e) => onInclude([id], e.target.checked)} aria-label={`Include ${fieldOf(c)}`} /></td>}
+                {onInclude && <td><input type="checkbox" checked={selected!.has(id)} onChange={(e) => onInclude([id], e.target.checked)} aria-label={`Include ${fieldOf(c)}`} /></td>}
                 <th scope="row" className="mono">{fieldOf(c)}</th>
                 <td>{natureOf(c)}</td>
                 <td>{value(shownOf(c).before)}</td>
@@ -301,15 +327,23 @@ function RevisionDetail({ revision: h }: { revision: Revision }) {
 }
 
 function ItemList({ items, before, after }: { items: ChangedItem[]; before: string; after: string }) {
+  // The items are made anew each time this is drawn, so what names them tells whether they are others.
+  const of = `${before}|${after}|${items.length}`;
+  const [turned, setTurned] = useState({ of, page: 0 });
   if (!items.length) return <p className="muted" style={{ marginTop: 12 }}>No differences.</p>;
+  const pages = pagesOf(items.map((i) => i.changes.length));
+  const page = turned.of === of ? Math.min(turned.page, pages.length - 1) : 0;
+  const part = ({ group, from, to }: Slice) => ({ ...items[group], from, changes: items[group].changes.slice(from, to) });
   return (
+    <Paged what="changed values" pages={pages} page={page} onPage={(x) => setTurned({ of, page: x })}>
     <div className="stack" style={{ gap: 16, marginTop: 12 }}>
-      {items.map((i) => (
+      {pages[page].map(part).map((i) => (
         <section key={i.key} aria-label={i.name}>
-          <h3 style={heading}>{kindLabel(i.collection)} {i.name} <span className="mono">{i.label}</span> · {i.kind}</h3>
+          <h3 style={heading}>{kindLabel(i.collection)} {i.name} <span className="mono">{i.label}</span> · {i.kind}{i.from > 0 && ', continued'}</h3>
           <ChangeTable changes={i.changes} before={before} after={after} />
         </section>
       ))}
     </div>
+    </Paged>
   );
 }

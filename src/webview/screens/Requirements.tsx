@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { Paged } from '../components/Paged';
 import { RichText } from '../components/RichText';
 import { useArrival } from '../components/useArrival';
 import { Page, PageHead, Panel, Stat } from '../components/ui';
-import { REQUIREMENT_FORMULAS, projectRequirements, repeatedIds, requirementsCsv, type RequirementFormula, type SignalRequirement } from '../lib/requirements';
-import { Go } from '../lib/router';
+import { pagesOf, pageWith } from '../lib/pages';
+import { REQUIREMENT_FORMULAS, repeatedIds, requirementsCsv, type RequirementFormula, type SignalRequirement } from '../lib/requirements';
+import { cameBack, Go, keepView, viewOf } from '../lib/router';
+import { requirementsOf } from '../lib/shared';
 import { saveFile } from '../lib/saveFile';
 import { useProject } from '../model/store';
 
@@ -46,41 +49,85 @@ function FormulaRows({ title, rows }: { title: string; rows: RequirementFormula[
   );
 }
 
+/** What is looked at. Going back to the screen brings it back; a link starts afresh. */
+interface View {
+  signal: string;
+  level: Level;
+  status: Status;
+  search: string;
+  /** Absent until a page is turned or the filters change: the page of the requirement that a link asks for. */
+  page?: number;
+}
+const VIEW = 'requirements';
+
+/** Everything that a row shows, and the heading above it. */
+const wordsIn = (r: SignalRequirement, signal: string) =>
+  `${r.id} ${r.level} ${signal} ${r.signalId} ${r.text} ${r.allocatedTo} ${r.traces.join(', ')} ${r.verification}${r.tbd ? ' Incomplete: contains [TBD]' : ''}`.toLowerCase();
+
 /** Every generated requirement, filtered by signal, level, completeness and text. */
 export function Requirements({ param, target }: ScreenProps) {
   const wanted = target?.requirement;
-  const row = useArrival<HTMLTableRowElement>(target, wanted !== undefined);
   const { project } = useProject();
-  const all = useMemo(() => projectRequirements(project), [project]);
+  const all = requirementsOf(project);
   const repeated = useMemo(() => repeatedIds(all), [all]);
-  const [signal, setSignal] = useState(param && project.signals.some((s) => s.id === param) ? param : 'all');
-  const [lastParam, setLastParam] = useState(param);
-  if (param !== lastParam) {
-    setLastParam(param);
-    setSignal(param && project.signals.some((s) => s.id === param) ? param : 'all');
-  }
-  const [level, setLevel] = useState<Level>('all');
-  const [status, setStatus] = useState<Status>('all');
-  const [search, setSearch] = useState('');
+  const totals = useMemo(() => {
+    const count = (f: (r: SignalRequirement) => boolean) => all.reduce((n, r) => n + (f(r) ? 1 : 0), 0);
+    return { high: count((r) => r.level === 'HLR'), low: count((r) => r.level === 'LLR'), open: count((r) => r.tbd) };
+  }, [all]);
+  const signals = useMemo(() => {
+    const written = new Set(all.map((r) => r.signalId));
+    return project.signals.filter((s) => written.has(s.id));
+  }, [all, project]);
 
-  // A link to one requirement clears what could hide it.
-  const [followed, setFollowed] = useState(target);
-  if (followed !== target) {
-    setFollowed(target);
-    if (wanted !== undefined) { setLevel('all'); setStatus('all'); setSearch(''); setSignal(param && project.signals.some((s) => s.id === param) ? param : 'all'); }
+  /** A link to one requirement clears what could hide it. Any other keeps the filters and sets the signal. */
+  const arrive = (was?: View): View => {
+    const kept = cameBack() ? viewOf<View>(VIEW) : undefined;
+    if (kept) return kept;
+    const { level, status, search } = was && wanted === undefined ? was : { level: 'all' as const, status: 'all' as const, search: '' };
+    return { level, status, search, signal: param && project.signals.some((s) => s.id === param) ? param : 'all' };
+  };
+  const [view, setView] = useState<View>(() => arrive());
+  const [followed, setFollowed] = useState({ param, target });
+  if (followed.param !== param || followed.target !== target) {
+    setFollowed({ param, target });
+    setView(arrive(view));
   }
+  useEffect(() => keepView(VIEW, view), [view]);
+  const { signal, level, status } = view;
+  const narrow = (change: Partial<View>) => setView({ ...view, ...change, page: 0 });
 
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = all.filter((r) =>
-    (signal === 'all' || r.signalId === signal) && (level === 'all' || r.level === level)
-    && (status === 'all' || (status === 'incomplete') === r.tbd)
-    && words.every((w) => `${r.id} ${r.text} ${r.allocatedTo} ${r.traces.join(' ')}`.toLowerCase().includes(w)));
-  const written = new Set(all.map((r) => r.signalId));
-  const signals = project.signals.filter((s) => written.has(s.id));
-  const bySignal = new Map<string, SignalRequirement[]>(signals.map((s) => [s.id, []]));
-  for (const r of shown) bySignal.get(r.signalId)!.push(r);
-  const groups = signals.map((s) => ({ signal: s, rows: bySignal.get(s.id)! })).filter((g) => g.rows.length > 0);
-  const count = (f: (r: SignalRequirement) => boolean) => all.filter(f).length;
+  // Typing stays quick with a long list: the box follows the keys and the list catches up.
+  const search = useDeferredValue(view.search);
+  /** Made at the first search, as it is as long as all requirements together. */
+  const texts = useMemo(() => {
+    let made: string[] | undefined;
+    const names = new Map(signals.map((s) => [s.id, s.name]));
+    return () => (made ??= all.map((r) => wordsIn(r, names.get(r.signalId) ?? '')));
+  }, [all, signals]);
+  const shown = useMemo(() => {
+    const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+    const text = words.length ? texts() : [];
+    return all.filter((r, i) =>
+      (signal === 'all' || r.signalId === signal) && (level === 'all' || r.level === level)
+      && (status === 'all' || (status === 'incomplete') === r.tbd)
+      && words.every((w) => text[i].includes(w)));
+  }, [all, texts, search, signal, level, status]);
+  const { groups, pages, starts } = useMemo(() => {
+    const bySignal = new Map<string, SignalRequirement[]>(signals.map((s) => [s.id, []]));
+    for (const r of shown) bySignal.get(r.signalId)!.push(r);
+    const groups = signals.map((s) => ({ signal: s, rows: bySignal.get(s.id)! })).filter((g) => g.rows.length > 0);
+    // Where each group begins in the whole table, below its column headings.
+    const starts = [2];
+    groups.forEach((g, i) => starts.push(starts[i] + g.rows.length + 1));
+    return { groups, pages: pagesOf(groups.map((g) => g.rows.length)), starts };
+  }, [signals, shown]);
+  const page = Math.min(pages.length - 1, view.page ?? (() => {
+    if (wanted === undefined) return 0;
+    const group = groups.findIndex((g) => g.rows.some((r) => r.id === wanted));
+    return group < 0 ? 0 : pageWith(pages, group, groups[group].rows.findIndex((r) => r.id === wanted));
+  })());
+  const row = useArrival<HTMLTableRowElement>(target, wanted !== undefined);
+  const options = useMemo(() => signals.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.id}</option>), [signals]);
   const chip = <T extends string>(value: T, current: T, set: (v: T) => void, label: string) => (
     <button key={value} type="button" className="chip" aria-pressed={current === value} onClick={() => set(value)}>{label}</button>
   );
@@ -104,9 +151,9 @@ export function Requirements({ param, target }: ScreenProps) {
 
       <div className="row" style={{ gap: 28 }}>
         <Stat label="Requirements" value={String(all.length)} />
-        <Stat label="High-level" value={String(count((r) => r.level === 'HLR'))} />
-        <Stat label="Low-level" value={String(count((r) => r.level === 'LLR'))} />
-        <Stat label="Incomplete" value={String(count((r) => r.tbd))} tone={count((r) => r.tbd) ? 'warn' : 'ok'} />
+        <Stat label="High-level" value={String(totals.high)} />
+        <Stat label="Low-level" value={String(totals.low)} />
+        <Stat label="Incomplete" value={String(totals.open)} tone={totals.open ? 'warn' : 'ok'} />
       </div>
 
       <Panel title="How each requirement is generated" note="Values in <angle brackets> are read from the database">
@@ -132,44 +179,45 @@ export function Requirements({ param, target }: ScreenProps) {
         <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px', marginBottom: 14 }}>
           <label className="field" style={{ flex: '1 1 220px' }}>
             <span>Search</span>
-            <input type="search" value={search} placeholder="ID, text, LRU or traced requirement" onChange={(e) => setSearch(e.target.value)} />
+            <input type="search" value={view.search} placeholder="ID, signal, text, LRU or traced requirement" onChange={(e) => narrow({ search: e.target.value })} />
           </label>
           <label className="field">
             <span>Signal</span>
-            <select value={signal} onChange={(e) => setSignal(e.target.value)}>
+            <select value={signal} onChange={(e) => narrow({ signal: e.target.value })}>
               <option value="all">All signals</option>
-              {signals.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.id}</option>)}
+              {options}
             </select>
           </label>
           <div className="chips" role="group" aria-label="Level">
-            {chip<Level>('all', level, setLevel, 'HLR and LLR')}
-            {chip<Level>('HLR', level, setLevel, 'HLR, logical layer')}
-            {chip<Level>('LLR', level, setLevel, 'LLR, physical layer and software')}
+            {chip<Level>('all', level, (x) => narrow({ level: x }), 'HLR and LLR')}
+            {chip<Level>('HLR', level, (x) => narrow({ level: x }), 'HLR, logical layer')}
+            {chip<Level>('LLR', level, (x) => narrow({ level: x }), 'LLR, physical layer and software')}
           </div>
           <div className="chips" role="group" aria-label="Status">
-            {chip<Status>('all', status, setStatus, 'All')}
-            {chip<Status>('incomplete', status, setStatus, 'Incomplete')}
-            {chip<Status>('complete', status, setStatus, 'Complete')}
+            {chip<Status>('all', status, (x) => narrow({ status: x }), 'All')}
+            {chip<Status>('incomplete', status, (x) => narrow({ status: x }), 'Incomplete')}
+            {chip<Status>('complete', status, (x) => narrow({ status: x }), 'Complete')}
           </div>
         </div>
+        <Paged what="requirements" pages={pages} page={page} onPage={(x) => setView({ ...view, page: x })}>
         <div className="scroll-x">
-          <table className="t" style={{ minWidth: 980 }}>
+          <table className="t" style={{ minWidth: 980 }} aria-rowcount={starts[groups.length] - 1}>
             <thead>
-              <tr>
+              <tr aria-rowindex={1}>
                 <th scope="col" style={{ width: '16%' }}>ID</th><th scope="col" style={{ width: '6%' }}>Level</th><th scope="col">Requirement</th>
                 <th scope="col" style={{ width: '11%' }}>Allocated to</th><th scope="col" style={{ width: '17%' }}>Traces to</th>
                 <th scope="col" style={{ width: '9%' }}>Verification</th>
               </tr>
             </thead>
-            {groups.map((g) => (
+            {pages[page].map(({ group, from, to }) => ({ ...groups[group], at: starts[group], from, to })).filter((g) => g.rows).map((g) => (
               <tbody key={g.signal.id}>
-                <tr className="sig-group">
+                <tr className="sig-group" aria-rowindex={g.at}>
                   <th scope="colgroup" colSpan={6}>
-                    <Go to="signals" param={g.signal.id}>{g.signal.name}</Go> <span className="mono muted">{g.signal.id}</span> · {g.rows.length}
+                    <Go to="signals" param={g.signal.id}>{g.signal.name}</Go> <span className="mono muted">{g.signal.id}</span> · {g.rows.length}{g.from > 0 && ', continued'}
                   </th>
                 </tr>
-                {g.rows.map((r) => (
-                  <tr key={r.id} {...(r.id === wanted ? { ref: row, className: 'selected', tabIndex: -1 } : {})}>
+                {g.rows.slice(g.from, g.to).map((r, i) => (
+                  <tr key={r.id} aria-rowindex={g.at + 1 + g.from + i} {...(r.id === wanted ? { ref: row, className: 'selected', tabIndex: -1 } : {})}>
                     <th scope="row"><span className="mono" style={{ whiteSpace: 'nowrap' }}>{r.id}</span></th>
                     <td>{r.level}</td>
                     <td>{r.text.includes('$') ? <RichText source={r.text} /> : r.text}{r.tbd && <div className="warn">Incomplete: contains [TBD]</div>}</td>
@@ -183,6 +231,7 @@ export function Requirements({ param, target }: ScreenProps) {
             {groups.length === 0 && <tbody><tr><td colSpan={6} className="muted">{all.length ? 'No requirement matches.' : 'No requirements yet.'}</td></tr></tbody>}
           </table>
         </div>
+        </Paged>
       </Panel>
 
       <Panel title="How they are written">

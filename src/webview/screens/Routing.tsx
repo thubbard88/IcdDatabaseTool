@@ -301,8 +301,8 @@ export function Routing({ param, target }: ScreenProps) {
                 <input type="search" value={view.deviceSearch} placeholder="Name, title, type, bus or message" onChange={(e) => set({ deviceSearch: e.target.value })} />
               </label>
               <button type="button" className="btn" aria-pressed={transposed} onClick={() => set({ transposed: !transposed })}>Devices as rows</button>
-              <label className="row" style={{ minHeight: 36, fontSize: 13 }}>
-                <input type="checkbox" checked={withRole} onChange={(e) => set({ withRole: e.target.checked })} style={{ width: 16, height: 16 }} />
+              <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
+                <input type="checkbox" checked={withRole} onChange={(e) => set({ withRole: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
                 Only devices with a role in these messages
               </label>
             </CatalogueToolbar>
@@ -343,7 +343,7 @@ export function Routing({ param, target }: ScreenProps) {
               {choice('Subsystem', 'subsystem', 'All subsystems', project.subsystems.map((x) => ({ value: x.id, label: x.name })))}
               {choice('Device', 'device', 'All devices', project.devices.map((d) => ({ value: d.id })))}
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 32 }}>
-                <input type="checkbox" checked={openOnly} onChange={(e) => set({ openOnly: e.target.checked })} style={{ width: 16, height: 16 }} />
+                <input type="checkbox" checked={openOnly} onChange={(e) => set({ openOnly: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
                 Only messages with open checks
               </label>
             </div>

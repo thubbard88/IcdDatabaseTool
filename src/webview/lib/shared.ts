@@ -4,6 +4,7 @@ import { pendingItems, type ChangedItem } from './changes';
 import { runChecks, type CheckReport } from './checks';
 import { requiredDeliveries, type Deliveries } from './deliveries';
 import { once } from './once';
+import { projectRequirements, type SignalRequirement } from './requirements';
 import { timingPaths, untimed, type TimingPath } from './timing';
 
 /** Results about the whole project that several screens and functions need, worked out once for each version of it. */
@@ -13,4 +14,5 @@ export const untimedOf = once((p: Project) => untimed(p));
 export const analogOf = once((p: Project): AnalogPath[] => analogPaths(p));
 export const deliveriesOf = once((p: Project): Deliveries => requiredDeliveries(p, { paths: pathsOf(p), untimed: untimedOf(p), analog: analogOf(p) }));
 export const checksOf = once((p: Project): CheckReport => runChecks(p, deliveriesOf(p)));
+export const requirementsOf = once((p: Project): SignalRequirement[] => projectRequirements(p));
 export const pendingOf = once((p: Project): ChangedItem[] => pendingItems(p));
