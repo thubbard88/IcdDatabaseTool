@@ -16,6 +16,7 @@ import { connectorFor } from './pins';
 import { busByName, deviceById, list, publishersOf, receiversOn, subscribersOf } from './routing';
 import { analogOf, pathsOf } from './shared';
 import { definitionKey, isShared, mappingFor, messageTexts, severalSources, sourceOf, subscriptionOf } from './sources';
+import { nameText, namesOfSignal, type SoftwareName } from './softwareNames';
 import { hasDelay, rateForDelay } from './endToEndDelay';
 import type { TimingPath } from './timing';
 
@@ -38,6 +39,8 @@ export interface CatalogueRow {
   problems: string[];
   /** How far the signal is defined, from specification to simulation. */
   chain: Stage[];
+  /** What software and simulation call it. */
+  names: SoftwareName[];
 }
 
 export interface Endpoint {
@@ -237,6 +240,7 @@ export function catalogueRows(p: Project): CatalogueRow[] {
       buses: uniq(real.map((i) => i.bus.name)),
       problems: trace.problems,
       chain: endToEnd(p, trace),
+      names: namesOfSignal(p, signal.id),
     };
   });
 }
@@ -273,16 +277,38 @@ function compare(a: CatalogueRow, b: CatalogueRow, key: SortKey, descending: boo
 /** A signal still in use whose chain has a gap. */
 export const isIncomplete = (row: CatalogueRow) => row.status !== 'Retired' && !isComplete(row.chain);
 
+/** What a row says of itself. Kept, as every key press asks for that of every row. */
+const hayOf = new WeakMap<CatalogueRow, string>();
+function hay(row: CatalogueRow): string {
+  let text = hayOf.get(row);
+  if (text === undefined) {
+    // Name, ID, unit, type, description, message, subsystem, device or bus.
+    text = [row.signal.name, row.signal.id, row.signal.unit, row.signal.type, row.signal.description ? plainText(row.signal.description) : '', ...row.messages.flatMap((m) => [m.name, m.id]), ...row.subsystems, ...row.publishers, ...row.receivers, ...row.buses]
+      .join(' ').toLowerCase();
+    hayOf.set(row, text);
+  }
+  return text;
+}
+/** The names in software and simulation that hold every word the row itself does not. */
+function namesFor(row: CatalogueRow, words: string[]): SoftwareName[] {
+  const rest = words.filter((w) => !hay(row).includes(w));
+  return rest.length ? row.names.filter((n) => hasWords(n.hay, rest)) : [];
+}
+/** Why a row is there that does not show what was typed: "variable air_1.cas_kt in FCC-1". */
+export function whyFound(row: CatalogueRow, search: string): string | undefined {
+  const found = namesFor(row, wordsOf(search));
+  return found.length ? found.slice(0, 2).map(nameText).join(', ') + (found.length > 2 ? ` and ${found.length - 2} more` : '') : undefined;
+}
+
 export function matches(row: CatalogueRow, view: Pick<View, 'search' | 'status'>): boolean {
   if (view.status === 'current' && row.status !== 'Current') return false;
   if (view.status === 'retired' && row.status !== 'Retired') return false;
   if (view.status === 'unused' && row.status !== 'Unused') return false;
   if (view.status === 'problems' && row.problems.length === 0) return false;
   if (view.status === 'incomplete' && !isIncomplete(row)) return false;
-  // Every word must appear somewhere: name, ID, unit, type, description, message, subsystem, device or bus.
-  const hay = [row.signal.name, row.signal.id, row.signal.unit, row.signal.type, row.signal.description ? plainText(row.signal.description) : '', ...row.messages.flatMap((m) => [m.name, m.id]), ...row.subsystems, ...row.publishers, ...row.receivers, ...row.buses]
-    .join(' ').toLowerCase();
-  return hasWords(hay, wordsOf(view.search));
+  // Every word must appear somewhere: in what the row says, and the rest together in one name of software or simulation.
+  const words = wordsOf(view.search);
+  return hasWords(hay(row), words) || namesFor(row, words).length > 0;
 }
 
 export type Group = Rows<CatalogueRow>;

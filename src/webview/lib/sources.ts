@@ -49,6 +49,8 @@ export const definitionKey = (p: Project, messageId: string): string => [...(kno
 
 /** Subscription.id of a device to a message. */
 export const subscriptionOf = (p: Project, messageId: string, device: string): string | undefined => knownOf(p)?.subscription.get(pair(messageId, idOf(p, device)));
+/** Message.id of a subscription. */
+export const messageOf = (p: Project, subscriptionId: string): string | undefined => knownOf(p)?.messageOf.get(subscriptionId);
 /** The messages that a device reads beside another instance of the same definition. */
 export function severalSources(p: Project, device: string): ReadonlySet<string> {
   const several = knownOf(p)?.several;

@@ -2,6 +2,7 @@ import { HINTS } from '../lib/hints';
 import { saveFile } from '../lib/saveFile';
 import { useEffect, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { FindName } from '../components/FindName';
 import { Hint } from '../components/Hint';
 import { Columns, Id, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { coverage, deviceMessages } from '../lib/coverage';
@@ -104,6 +105,7 @@ export function Software({ param, target }: ScreenProps) {
     <Page>
       <style>{css}</style>
       {head}
+      <FindName />
       <div className="sw-bar">
         <PickOne label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={setDevice} />
         {status && <span role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}

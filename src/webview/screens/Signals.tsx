@@ -20,7 +20,7 @@ import { addSignal, isNumeric, nextSignalId } from '../lib/newSignal';
 import { Go, navigate, select } from '../lib/router';
 import { plural } from '../lib/routing';
 import {
-  DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace, userOf,
+  DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace, userOf, whyFound,
   type CatalogueRow, type GroupKey, type Implementation, type SignalTrace, type SortKey, type StatusFilter, type View,
 } from '../lib/signalCatalogue';
 import { carriedBy } from '../lib/signalPlaces';
@@ -146,7 +146,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
       )}
       <Panel title="Signals" note={shown === rows.length ? plural(rows.length, 'signal') : `${shown} of ${plural(rows.length, 'signal')}`}>
         <CatalogueToolbar
-          search={view.search} placeholder="Name, ID, unit, message, device or bus" onSearch={(search) => setView({ ...view, search })}
+          search={view.search} placeholder="Name, ID, unit, message, device, bus or software variable" onSearch={(search) => setView({ ...view, search })}
           groups={GROUPS} group={view.group} onGroup={(group) => setView({ ...view, group })}
         >
           <ChipGroup label="Show" options={STATUSES.map((x) => ({ value: x.value, label: `${x.label} ${counts[x.value]}` }))} value={view.status} onChange={(status) => setView({ ...view, status })} />
@@ -164,7 +164,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
                 <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No signals yet.' : <>No signals match. <button type="button" className="sig-link" onClick={() => setView({ ...view, search: '', status: 'all' })}>Clear the search and filter</button></>}</td></tr>
               )}
               {groups.map((g) => (
-                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const place = placeOf(g.title, r); return <SignalRow key={r.signal.id} row={r} place={place} selected={r.signal.id === selected} tab={place === tab} />; })}</GroupRows>
+                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const place = placeOf(g.title, r); return <SignalRow key={r.signal.id} row={r} why={whyFound(r, view.search)} place={place} selected={r.signal.id === selected} tab={place === tab} />; })}</GroupRows>
               ))}
             </tbody>
           </table>
@@ -175,13 +175,14 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
 }
 
 /** Memoized, so that choosing a row draws two of them and not every one. */
-const SignalRow = memo(function SignalRow({ row: r, place, selected, tab }: { row: CatalogueRow; place: string; selected: boolean; tab: boolean }) {
+const SignalRow = memo(function SignalRow({ row: r, why, place, selected, tab }: { row: CatalogueRow; why?: string; place: string; selected: boolean; tab: boolean }) {
   const s = r.signal;
   return (
     <tr {...rowProps(s.id, place, selected, tab)}>
       <th scope="row">
         <button type="button" className={'sig-link' + (r.status === 'Retired' ? ' retired' : '')} onClick={() => navigate('signals', s.id)}>{s.name}</button>
         <div><Id>{s.id}</Id></div>
+        {why && <div className="muted" style={{ overflowWrap: 'anywhere' }}>{why}</div>}
       </th>
       <td>{s.type}{s.unit ? <span className="muted"> · {s.unit}</span> : null}</td>
       <td>{rate(s) ?? <span className="muted">—</span>}</td>
