@@ -29,7 +29,7 @@ export function SourceBar({ step, device, messageId, message, label, onInput, on
         <div id="source-why" role="radiogroup" aria-label={`Inputs of ${device}`} className="row">
           {step.inputs.map((i) => (
             <label key={i.id} className="row" style={{ minHeight: 32 }}>
-              <input type="radio" name="source-input" value={i.id} checked={input === i.id} onChange={() => setInput(i.id)} /> {i.name}{i.required ? '' : ' (optional)'}
+              <input type="radio" name="source-input" value={i.id} checked={input === i.id} onChange={() => setInput(i.id)} /> {i.name}{i.required ? '' : ' (optional)'}{step.far.includes(i.id) && <span className="warn"> not on its bus{i.ports.length ? `: it takes it at ${i.ports.join(' or ')}` : ''}</span>}
             </label>
           ))}
         </div>

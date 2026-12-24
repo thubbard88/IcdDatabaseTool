@@ -334,7 +334,7 @@ const fitInterface = (d: InstanceDesign, x: CombineDraft, revision: string, slot
       const source = messageOf(next, s.messageId)!;
       const ports = unique(portsOn(next, device, sentOf(source).map((r) => r.bus), 'Receive'));
       const known = pin.inputs.find((y) => y.id === inputs.find((z) => z.key === own(x.reads, s.id))?.input);
-      if (known) { s.input = known.id; add(known.accepts, [source.definition]); add(known.ports, ports); continue; }
+      if (known) { s.input = known.id; add(known.accepts, [source.definition]); if (known.ports.length) add(known.ports, ports); continue; }
       s.input = newId('input', owner);
       const base = definitionRevision(next, source.definition)?.name ?? source.id;
       let name = base;
