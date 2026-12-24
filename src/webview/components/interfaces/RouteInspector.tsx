@@ -6,7 +6,7 @@ import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Conn
 import { portLabel, rateText } from '../../lib/ports';
 import { Go } from '../../lib/router';
 import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, receiversOn, roleOf, subscribersOf } from '../../lib/routing';
-import { analogOf, pathsOf } from '../../lib/shared';
+import { analogOf, pathsOf, untimedOf } from '../../lib/shared';
 import { marginText } from '../../lib/timing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
@@ -117,7 +117,8 @@ function PathTiming({ project, path }: { project: Project; path: RoutePath }) {
   // An overloaded frame has no figure at all, which is worse than any figure.
   const slack = (r: (typeof timed)[number]) => r.knownMarginMs ?? -Infinity;
   const worst = timed.reduce<(typeof timed)[number] | undefined>((a, r) => (!a || slack(r) < slack(a) ? r : a), undefined);
-  const text = !worst ? 'no latency limit to compare with'
+  const open = untimedOf(project).find((x) => path.realizationIds.includes(x.realization.id))?.reason;
+  const text = !worst ? (open ? `latency not worked out: ${open}` : 'no latency limit to compare with')
     : worst.status === 'overloaded' ? 'no limit can be put on the delay'
       : worst.status === 'incomplete' && !worst.late ? `latency not complete: ${worst.missing.join(', ')}`
         : `tightest latency margin ${marginText(worst)}`;

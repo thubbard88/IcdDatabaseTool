@@ -3,9 +3,11 @@ import type { AnalogDelay } from '../analogDelay';
 import type { ReceiverDelay } from '../endToEndDelay';
 import { frameName, frameSignals } from '../frames';
 import { notAssessed } from '../framing';
+import { invalidInput, limitFaults } from '../inputFaults';
 import { evaluateRoute } from '../interfaces';
 import { carriesChannels } from '../protocols';
 import { busByName, carrierBuses, list, publishersOf, realizationsOf, routingIssues, signalById, subscribersOf, type RoutingIssue } from '../routing';
+import { untimedReason } from '../timing';
 
 /**
  * Holds what was asked for against what could be modelled. Each signal of each
@@ -68,6 +70,11 @@ function carriers(p: Project, m: Message, signalId: string, receiver: string, us
       const why = notAssessed(bus);
       if (why) faults.push(why);
       if (!(f.rateHz > 0)) faults.push(`${name} on ${bus.name} has no valid rate`);
+      const untimed = why || !(f.rateHz > 0) ? undefined : untimedReason(p, bus, f);
+      if (untimed) faults.push(untimed);
+      const signal = signalById(p, signalId);
+      const [limit] = signal ? limitFaults(signal) : [];
+      if (limit) faults.push(invalidInput(limit));
     }
   }
   return { carried, faults: [...new Set(faults)] };

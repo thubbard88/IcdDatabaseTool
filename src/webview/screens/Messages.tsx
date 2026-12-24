@@ -56,11 +56,13 @@ function Sidebar({ selectedId, onPick, search, onSearch }: { selectedId?: string
   return (
     <nav className="msg-side" aria-label="Project tree">
       <div className="msg-grp">Devices</div>
-      {p.devices.map((d) => (
-        <Go key={d.id} to="devices" param={d.id} className="msg-tree">
-          {d.id} <span className="muted">{d.title}</span>
-        </Go>
-      ))}
+      <div className="msg-some">
+        {p.devices.map((d) => (
+          <Go key={d.id} to="devices" param={d.id} className="msg-tree">
+            {d.id} <span className="muted">{d.title}</span>
+          </Go>
+        ))}
+      </div>
       <div className="msg-grp">Logical messages</div>
       <p aria-live="polite" className={searching ? 'msg-found' : 'sr-only'}>
         {!searching ? '' : found.length ? `${found.length} of ${plural(p.messages.length, 'message')} found` : `No message matches “${search.trim()}”.`}
@@ -161,8 +163,8 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
         </div>
         <div>
           <div className="msg-label">Latency</div>
-          <div className={late.length ? 'warn' : undefined}>
-            {pr.margins.length === 0 ? 'No signal states a latency limit' : late.length ? `${plural(late.length, 'signal')} late` : pr.margins.every((m) => m.status === 'bounded') ? 'All within limits' : 'None late so far, not proven'}
+          <div className={late.length || pr.untimed ? 'warn' : undefined}>
+            {pr.untimed ? `Not worked out: ${pr.untimed}${late.length ? `. ${plural(late.length, 'signal')} late` : ''}` : pr.margins.length === 0 ? 'No signal states a latency limit' : late.length ? `${plural(late.length, 'signal')} late` : pr.margins.every((m) => m.status === 'bounded') ? 'All within limits' : 'None late so far, not proven'}
           </div>
         </div>
       </div>
