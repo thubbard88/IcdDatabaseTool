@@ -55,7 +55,7 @@ export function MoveReview({ view, definition, to, onDone, onCancel }: {
   };
 
   return (
-    <section ref={box} tabIndex={-1} className="callout stack" aria-label={`Move to another revision of ${name}`} onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}>
+    <section ref={box} tabIndex={-1} className="callout stack" style={{ marginBottom: 14 }} aria-label={`Move to another revision of ${name}`} onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}>
       <h3>Move to another revision of {name}</h3>
       <label className="field" style={{ maxWidth: 320 }}>
         <span>To revision</span>

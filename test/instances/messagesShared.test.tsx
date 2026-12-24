@@ -69,10 +69,10 @@ describe('the page of a definition on Messages', () => {
     const s = threeAdcs();
     open(projectOf(s.d));
     go('messages', undefined, { definition: s.d.definitions[0].id });
-    press(s.messages[1]);
+    press(`Open ${s.messages[1]}`);
     expect(currentRoute().param).toBe(s.messages[1]);
     expect(screen.getAllByRole('heading', { level: 1 }).map((x) => x.textContent)).toEqual(['AirData_Status']);
-    expect(screen.getByRole('heading', { name: 'ADC-C.AirData_Status' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'ADC-C.AirData_Status' }));
     expect(screen.getByRole('heading', { name: /Physical layer/ })).toBeTruthy();
   });
   it('says so when the definition is gone', () => {

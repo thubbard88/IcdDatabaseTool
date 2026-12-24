@@ -156,7 +156,7 @@ function Installations({ d, revision, installed, selected, open, onInstance, onS
                   {i === 0 && (
                     <th scope="row" rowSpan={rows}>
                       {m.publisher ? <Go to="devices" param={nameOf(d, m)}>{nameOf(d, m)}</Go> : <span className="error">{m.publishersToSettle?.length ? 'Several publishers' : 'No publisher'}</span>}
-                      <div>{onInstance ? <button type="button" className="btn mono" onClick={() => onInstance(m.id)}>{m.id}</button> : <span className="mono muted">{m.id}</span>}</div>
+                      <div>{onInstance ? <button type="button" className="btn mono" title="Its signals and frames, below" onClick={() => onInstance(m.id)}>Open {m.id}</button> : <span className="mono muted">{m.id}</span>}</div>
                     </th>
                   )}
                   {at ? (

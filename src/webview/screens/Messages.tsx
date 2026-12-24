@@ -665,7 +665,7 @@ function Editor({ message, target, called }: { message: Message; target?: Target
           <div className="mono muted">
             {subsystem?.name ?? message.subsystemId} › {message.name} · {message.id}
           </div>
-          {called ? <h2 style={{ margin: '4px 0 6px' }}>{called}</h2> : <h1 style={{ margin: '4px 0 6px' }}>{message.name}</h1>}
+          {called ? <h2 data-instance tabIndex={-1} style={{ margin: '4px 0 6px', outline: 'none' }}>{called}</h2> : <h1 style={{ margin: '4px 0 6px' }}>{message.name}</h1>}
           {!called && message.description && <p style={{ color: 'var(--text-2)', maxWidth: 620, lineHeight: 1.5 }}>{message.description}</p>}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px 28px' }}>
@@ -728,14 +728,24 @@ function MessageScreen({ param, target, search = '', onSearch }: ScreenProps) {
     setPicked({ from: param, id });
     navigate('messages', id);
   };
+  // Opened from the page of its definition, an LRU is further down than the screen reaches.
+  const main = useRef<HTMLElement>(null);
+  const due = useRef(false);
+  useEffect(() => {
+    if (!due.current) return;
+    due.current = false;
+    const head = main.current?.querySelector<HTMLElement>('[data-instance]');
+    focusHere(head);
+    head?.scrollIntoView?.({ block: 'start' });
+  });
   return (
     <div className="msg-shell">
       <Sidebar view={view} selected={definition?.id ?? message?.id} onPick={(x) => (x.definition ? navigate('messages', undefined, { definition: x.definition }) : open(x.id))} search={search} onSearch={onSearch} />
-      <main className="msg-main">
+      <main ref={main} className="msg-main">
         <MessageTools message={message} />
         {definition && (
           <DefinitionPage
-            key={definition.id} view={view} definition={definition} messageId={message?.id} onInstance={open} onGone={() => navigate('messages')}
+            key={definition.id} view={view} definition={definition} messageId={message?.id} onInstance={(id) => { due.current = true; open(id); }} onGone={() => navigate('messages')}
             revisionId={wanted === undefined ? undefined : target?.revision} onRevision={(revision) => navigate('messages', undefined, { definition: definition.id, revision })}
           />
         )}
