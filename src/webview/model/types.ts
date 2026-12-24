@@ -601,6 +601,14 @@ export interface Design {
   records?: Records;
 }
 
+/** Who a project is as a supplier of library packages. */
+export interface LibrarySource {
+  /** "example-avionics-482137": comes before every ID in its packages, as two projects can both have an ICD-DEF-0142. */
+  namespace: string;
+  /** Name of the supplier: "Example Avionics". */
+  supplier: string;
+}
+
 /** A released, frozen copy of the committed design. */
 export interface Baseline {
   label: string;
@@ -694,6 +702,8 @@ export interface Project extends Design {
   lastChanged?: Record<string, LastChange>;
   /** What a missing approval does to a release. Absent on projects from before there was a choice, which warn. */
   missingApprovals?: 'warn' | 'block';
+  /** Set when the project first exports a library package. Never changed after that, or the next version would not be recognised where the last one was imported. */
+  library?: LibrarySource;
   /** Review decisions. Not part of the design, so they are not pending changes. */
   dispositions?: Disposition[];
   /**
