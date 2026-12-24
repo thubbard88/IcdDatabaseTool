@@ -120,12 +120,32 @@ describe('a draft that already goes to a new revision', () => {
   it('goes on with the one made on Messages only if it was left for that, and says what that one lacks', () => {
     open(project(made), 'messages', undefined, { definition: owner.id });
     fireEvent.click(screen.getAllByRole('button', { name: 'Upgrade step by step' })[0]);
-    expect(screen.getByText('That revision is made from 1.2. It does not have what is new in 1.3.')).toBeTruthy();
+    expect(screen.getByText(/1\.2 is released, so press Change 1\.3 there when it is offered\. This upgrade goes to 1\.3, with your change\.$/)).toBeTruthy();
+    expect(screen.queryByText(/It does not have what is new/)).toBeNull();
     const { rebase } = upgradeGuide.rules;
     const x = upgradeGuide.current()!.draft;
     expect(rebase(project(two), x).draft.to).toBe(last(made, owner.id));
     const { draft: after } = rebase(project(two), { ...x, waits: true });
     expect([after.to, after.waits]).toEqual([last(two, owner.id), undefined]);
+  });
+  it('stays with the revision in work that is changed on Messages', () => {
+    open(project(made), 'messages', undefined, { definition: owner.id });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Upgrade step by step' })[0]);
+    press('Change signals or layout on Messages');
+    const box = screen.getByLabelText(/^ID on the bus of/) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: '0x199' } });
+    fireEvent.blur(box);
+    press('Change 1.3, which is in work');
+    expect(currentRoute().target).toEqual({ definition: owner.id, revision: last(made, owner.id) });
+    press('Back to the draft');
+    press('Check against the project now');
+    expect(screen.queryByText(/was made in the meantime/)).toBeNull();
+    expect(upgradeGuide.current()!.draft.to).toBe(last(made, owner.id));
+  });
+  it('says what a released one has that a revision made on Messages would lack', () => {
+    open(project(run(made, (d) => release(d, last(made, owner.id), 'A', '2026-01-01'))), 'messages', undefined, { definition: owner.id });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Upgrade step by step' })[0]);
+    expect(screen.getByText('That revision is made from 1.2. It does not have what is new in 1.3.')).toBeTruthy();
   });
   it('is kept when the workbench is closed', () => {
     const at = { opening: {}, folder: '/a' };

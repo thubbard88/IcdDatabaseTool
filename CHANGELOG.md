@@ -7,6 +7,18 @@
 - **Ports are added, renamed and removed on the page of an LRU.** Before a port that is wired is removed, you see which messages no longer arrive. Where the ports come from an LRU type, the page says so and opens that type.
 - **The panel of a route in Routing says first why the message does not arrive**, and offers only what mends it, such as attaching the LRU to the bus that carries the message, with the form filled in.
 
+**LRUs that are there more than once**
+
+- **Upgrade step by step** gives LRUs a new revision of a shared message in one edit: what changes, the interfaces that send and accept it, and the LRUs that move to it. Before, each of these was made on its own page, about 30 clicks for seven LRUs. One Undo takes it back, and nothing is released.
+- **An edit of a released message goes to the revision that is in work after it**, if there is one: Change 1.3, which is in work. Only what you changed goes there, and you see first which LRUs have it. A new revision is still offered, and the question says that it would not have what is new in 1.3. Before, a 1.4 without it was made without a word.
+- A new revision of a shared message lists its next steps, with links. Upgrading a sender before its receivers gives a warning that names them.
+- With a shared message, each button on Messages says whether it changes the message for all LRUs or for one. The frame ID of a released message can be set for one LRU, where its interface allows it.
+- Where several LRUs send a message of the same name, every screen and the list of changes say which LRU it is from.
+- "Sent by" on Messages shows where a message does not arrive, for example after a wire was cut.
+- A finding about a subscription to a message that was deleted names the LRUs that subscribe to it.
+- Add signal: the review also recognizes the findings of a message whose name several LRUs share.
+- "Upgrade LRUs" is now the one name for moving LRUs to another revision of their interface. **Release** stands beside the state of a revision, away from Edit and Remove, because it is final.
+
 ## 0.0.24
 
 - **Two people can both commit when each works in a Git clone.** Each commit and each release now has a file of its own, and the committed design is split like the other files. Two branches that each hold commits merge with nothing to settle, also with GitHub's merge button. The workbench then shows the commits of both in one order, the same on every computer, and every version is what its author left. See [the README](README.md#working-on-git-branches) for how a team works, and for what still makes Git stop: above all, two branches that each add a signal or a bus at the end of the list.

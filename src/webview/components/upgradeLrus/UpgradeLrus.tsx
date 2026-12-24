@@ -102,8 +102,8 @@ function ChangeStep({ plan, draft, edit, problems }: StepProps) {
         )}
         {definition && senders.length > 0 && (
           <Panel title="Signals and layout">
-            <p>They are not changed here, but on Messages, at the message that LRUs send now. {now.at(-1)!.state === 'released' ? `${now.at(-1)!.label} is released, so press Make revision there when it is offered. The new revision then has your change, and this upgrade goes to it.` : `${now.at(-1)!.label} is a working revision, so a change there is for every LRU that sends it.`}</p>
-            {!isNew && base && now.at(-1)!.state === 'released' && base.id !== now.at(-1)!.id && <p className="callout warn as-gap">That revision is made from {now.at(-1)!.label}. It does not have what is new in {base.label}.</p>}
+            <p>They are not changed here, but on Messages, at the message that LRUs send now. {now.at(-1)!.state === 'released' ? !isNew && base?.state === 'working' ? `${now.at(-1)!.label} is released, so press Change ${base.label} there when it is offered. This upgrade goes to ${base.label}, with your change.` : `${now.at(-1)!.label} is released, so press Make revision there when it is offered. The new revision then has your change, and this upgrade goes to it.` : `${now.at(-1)!.label} is a working revision, so a change there is for every LRU that sends it.`}</p>
+            {!isNew && base?.state === 'released' && now.at(-1)!.state === 'released' && base.id !== now.at(-1)!.id && <p className="callout warn as-gap">That revision is made from {now.at(-1)!.label}. It does not have what is new in {base.label}.</p>}
             <div className="row as-gap">
               <button
                 type="button" className="btn"

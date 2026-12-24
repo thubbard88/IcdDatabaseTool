@@ -1,8 +1,11 @@
+import { merge } from '../diff';
+import { overlaps, usage } from '../layout';
 import { canonical } from '../sha256';
 import { edit } from './edit';
 import { nextLabel } from './labels';
 import { editDefinition, reviseFrom } from './revisions';
 import { inTurn } from './sharedEdit';
+import { list } from '../routing';
 import type { DefinitionContent, DefinitionRevision, Edited, InstanceDesign, MessageDefinition, NewId } from './types';
 
 /** What an edit made anywhere in the workbench does to definitions that others share. */
@@ -54,6 +57,74 @@ export function definitionChanges(before: Pick<InstanceDesign, 'definitions' | '
 /** The label that a new revision with a refused change would get. */
 export const labelFor = (x: DefinitionChange): string => nextLabel(x.definition.revisions, x.before.label);
 
+/** The newest revision that was made from this one, or from one that was. A working one can take the change. */
+export function newerThan(x: DefinitionChange): DefinitionRevision | undefined {
+  const line = new Set([x.before.id]);
+  for (const r of x.definition.revisions) if (r.basedOn && line.has(r.basedOn)) line.add(r.id);
+  const newer = x.definition.revisions.filter((r) => r.id !== x.before.id && line.has(r.id));
+  return newer.filter((r) => r.state === 'working').at(-1) ?? newer.at(-1);
+}
+
+const contentOf = ({ id: _i, label: _l, state: _s, released: _r, basedOn: _b, ...content }: DefinitionRevision): DefinitionContent => structuredClone(content);
+/** Single values that the edit may replace where the revision in work has another one. */
+const VALUES: Record<string, string> = { name: 'name', description: 'description', subsystemId: 'subsystem', rateHz: 'rate', address: 'frame ID', jitterMs: 'jitter' };
+const partOf = (path: string[]) => (path.includes('layout') ? 'the layout' : path.includes('signalIds') ? 'the signals of a frame' : path.includes('payloadBytes') ? 'the size of a frame' : path[0] === 'encodings' ? 'the frames' : path[0] === 'requirements' ? 'the requirements' : path[0]);
+
+export interface InWork {
+  revision: DefinitionRevision;
+  /** With the change in it, and with all else that it has. Absent where the two do not go together. */
+  content?: DefinitionContent;
+  /** It has all of the change already. */
+  has: boolean;
+  /** What it has another value for, which the edit replaces. */
+  replaced: string[];
+  /** What stands in the way. */
+  why?: string;
+}
+/** What a refused change does to the revision that is in work after the released one. Only what the edit changed goes there. */
+export function inWork(x: DefinitionChange): InWork | undefined {
+  const revision = newerThan(x);
+  if (revision?.state !== 'working') return undefined;
+  const [base, own, there] = [x.before, x.after, revision].map(contentOf);
+  // Both can have given the same ID to a part of their own.
+  const old = new Set(base.encodings.flatMap((e) => [e.id, ...e.frames.map((f) => f.id)]));
+  const fresh = new Set<string>();
+  const mark = (part: { id: string }) => { if (!old.has(part.id)) { part.id = `new ${part.id}`; fresh.add(part.id); } };
+  for (const e of own.encodings) { e.frames.forEach(mark); mark(e); }
+  // Lists of IDs take what the edit added and lose what it took out, whatever else is in them.
+  const both = (a?: { signalIds?: string[] }, b?: { signalIds?: string[] }, c?: { signalIds?: string[] }) => {
+    if (!a?.signalIds || !b?.signalIds || !c?.signalIds) return;
+    const [was, is] = [a.signalIds, b.signalIds];
+    b.signalIds = c.signalIds = [...c.signalIds.filter((id) => is.includes(id) || !was.includes(id)), ...is.filter((id) => !was.includes(id) && !c.signalIds!.includes(id))];
+  };
+  both(base, own, there);
+  const framesOf = (c: DefinitionContent) => new Map(c.encodings.flatMap((e) => e.frames.map((f) => [f.id, f] as const)));
+  const [a, b, c] = [base, own, there].map(framesOf);
+  for (const [id, f] of a) both(f, b.get(id), c.get(id));
+
+  const { conflicts } = merge(base, own, there);
+  const hard = conflicts.filter((y) => !(y.path.at(-1)! in VALUES) || y.path.includes('layout') || y.local === undefined);
+  const content = merge(base, own, there, Object.fromEntries(conflicts.map((y) => [y.path.join('/'), 'local' as const]))).merged;
+  const wrong = content.encodings.flatMap((e) => e.frames.flatMap((f) => {
+    if (!f.layout || !b.get(f.id)?.layout) return [];
+    const [now, was] = [f.layout, [b.get(f.id)!.layout!, c.get(f.id)?.layout]];
+    const known = (n: (l: typeof now) => number) => Math.max(...was.map((l) => (l ? n(l) : 0)));
+    const clash = overlaps(now).length > known((l) => overlaps(l).length) ? overlaps(now).at(-1) : undefined;
+    return clash ? [`${clash[0].name} and ${clash[1].name} would lie on each other`] : usage(now).outside > known((l) => usage(l).outside) ? ['the fields would not fit in the frame'] : [];
+  }));
+  const why = hard.length ? `it has a change of its own of ${list([...new Set(hard.map((y) => partOf(y.path)))])}` : wrong[0];
+  for (const e of content.encodings) for (const part of [e, ...e.frames]) if (fresh.has(part.id)) part.id = '';
+  const replaced = [...new Set(conflicts.map((y) => VALUES[y.path.at(-1)!]))];
+  return why ? { revision, has: false, replaced: [], why } : { revision, content, has: canonical(content) === canonical(contentOf(revision)), replaced };
+}
+
+/** Puts each refused change into the revision that is in work, as it is by then. */
+export const intoWorking = (changes: DefinitionChange[], from: InstanceDesign) => (d: InstanceDesign, newId: NewId): Edited =>
+  inTurn([withNew(changes, from), ...changes.map((x) => (y: InstanceDesign): Edited => {
+    const there = inWork({ ...x, definition: y.definitions.find((z) => z.id === x.definition.id) ?? x.definition });
+    return there?.content ? editDefinition(y, there.revision.id, () => there.content!, newId) : { design: y, problems: [`${x.before.name} has no revision in work that can take the change.`], notes: [] };
+  })])(d, newId);
+
 /** Signals and subsystems that a changed revision names and that the refused edit was the first to make. */
 const withNew = (changes: DefinitionChange[], from: InstanceDesign) => (d: InstanceDesign): Edited => edit(d, (next) => {
   const added = <T extends { id: string }>(all: T[], has: T[], named: (id: string) => boolean) => all.filter((x) => named(x.id) && !has.some((y) => y.id === x.id)).map((x) => structuredClone(x));
@@ -70,7 +141,7 @@ export const intoNewRevisions = (changes: DefinitionChange[], from: InstanceDesi
       const known = new Set(owner.revisions.flatMap((r) => r.encodings.flatMap((e) => [e.id, ...e.frames.map((f) => f.id)])));
       const own = (id: string) => (known.has(id) ? id : '');
       return editDefinition(y, owner.revisions[owner.revisions.length - 1].id, (): DefinitionContent => {
-        const { id: _i, label: _l, state: _s, released: _r, basedOn: _b, ...content } = structuredClone(x.after);
+        const content = contentOf(x.after);
         return { ...content, encodings: content.encodings.map((e) => ({ ...e, id: own(e.id), frames: e.frames.map((f) => ({ ...f, id: own(f.id) })) })) };
       }, newId);
     },

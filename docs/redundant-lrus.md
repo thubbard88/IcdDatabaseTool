@@ -84,7 +84,7 @@ LRUs without an interface are not part of it. The same by hand:
 5. Move the receivers first: at the new revision of FCC-700 air data press **Upgrade LRUs**. FCC-1 to FCC-4 are ticked already, so press **Upgrade 4 LRUs**. Then do the same for the ADCs. In this order every receiver can read what it gets at every step. If you begin with the ADCs, the review warns you and names the receivers that do not accept 1.3 yet. Before you apply it, you see what changes at each LRU, and which findings of Checks are open after it.
 6. Look at **Checks**. That the message is now "Sent faster than required" is a note. When all is well, press **Release** at the new revisions of the interfaces. That releases the message definitions they use as well.
 
-You can also begin with the edit. Change a signal, the layout or a rate where you always do. If the definition is released, nothing is changed, and **Make revision 1.3 with this change** puts the edit into a new revision. This is also the way to change signals and layout, which the form in step 2 does not have.
+You can also begin with the edit. Change a signal, the layout or a rate where you always do. If the definition is released, nothing is changed, and **Make revision 1.3 with this change** puts the edit into a new revision. If 1.3 is in work by then, **Change 1.3, which is in work** comes first and changes nothing else in it. A new revision beside it would be made from 1.2, without what is new in 1.3. This is also the way to change signals and layout, which the form in step 2 does not have.
 
 What an upgrade keeps: wiring, CAN IDs that are set for one LRU, who reads whom, and all IDs.
 
