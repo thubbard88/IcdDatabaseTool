@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { ApprovalsPanel } from '../components/ApprovalsPanel';
 import { Columns, Id, Page, PageHead, Panel } from '../components/ui';
+import { approvalsAt } from '../lib/approvals';
 import { baselineDesign, candidateOf, exportProblem, labelProblem, pinCsv, release, releaseBlockers, type Candidate } from '../lib/baselines';
 import { compareDesigns, fieldOf, kindLabel, pendingChanges } from '../lib/changes';
 import { runChecks } from '../lib/checks';
 import { signedBy, sortFindings, tally } from '../lib/dispositions';
 import { Go } from '../lib/router';
-import { plural } from '../lib/routing';
+import { list, plural } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
 import { useProject } from '../model/store';
 
@@ -26,6 +28,7 @@ export function Baselines(_: ScreenProps) {
   const { errors, warnings, accepted, reopened } = useMemo(() => tally(sortFindings(report, project.dispositions)), [report, project.dispositions]);
   const pending = useMemo(() => pendingChanges(project).length, [project]);
   const blockers = useMemo(() => releaseBlockers(project), [project]);
+  const approvals = useMemo(() => approvalsAt(project), [project]);
   const [candidate, setCandidate] = useState<Candidate>();
   const [label, setLabel] = useState(project.nextRelease);
   const [actor, setActor] = useState(source.user ?? '');
@@ -74,7 +77,7 @@ export function Baselines(_: ScreenProps) {
                   onSubmit={(e) => { e.preventDefault(); confirm(); }}
                 >
                   <p>This freezes revision <span className="mono">{candidate.revision}</span>, checksum <span className="mono">{candidate.checksum.slice(0, 12)}</span>. A released label cannot be changed or reused.</p>
-                  {project.approvals.length > 0 && <p className="warn" style={{ marginTop: 6 }}>This tool does not record approvals. Get them for this revision and checksum before you release.</p>}
+                  {approvals.missing.length > 0 && <p className="warn" style={{ marginTop: 6 }}>Not approved for this content: {list(approvals.missing)}. You can still release. The release will say so.</p>}
                   <div className="row" style={{ alignItems: 'flex-end', marginTop: 10 }}>
                     <label className="field"><span>Label</span><input value={label} onChange={(e) => { setLabel(e.target.value); setProblem(''); }} /></label>
                     <label className="field"><span>Released by</span><input value={actor} onChange={(e) => { setActor(e.target.value); setProblem(''); }} /></label>
@@ -103,17 +106,19 @@ export function Baselines(_: ScreenProps) {
                         {(warnings + accepted > 0 || report.unassessed.length > 0) && <div className="muted" style={{ fontSize: 13 }}>{plural(warnings, 'open warning')}{reopened > 0 ? `, ${reopened} of them reopened` : ''}, {accepted} accepted with a reason and {report.unassessed.length} not assessed. They do not block. The numbers and the accepted reasons are recorded in the release.</div>}
                       </td>
                     </tr>
-                    {project.approvals.map((a) => (
-                      <tr key={a}>
-                        <th scope="row">{a}</th>
-                        <td><span className="muted">Not tracked</span></td>
-                        <td>Approval is not recorded by this tool yet. Get it outside, for the revision and checksum shown when you release.</td>
+                    {project.approvals.length > 0 && (
+                      <tr>
+                        <th scope="row">Get approvals</th>
+                        <td>{approvals.missing.length ? <span className="warn">{approvals.missing.length} missing</span> : <span className="ok">None missing</span>}</td>
+                        <td>Recorded under Approvals, below. A missing one does not block, but the release says which were missing.</td>
                       </tr>
-                    ))}
+                    )}
                   </tbody>
                 </table>
               </div>
             </Panel>
+
+            <ApprovalsPanel />
 
             <Panel title={`Compare · ${project.baseline} to working copy`}>
               {!compared ? <p className="muted">The content of {project.baseline} was not recorded, so it cannot be compared.</p> : (
@@ -160,6 +165,8 @@ export function Baselines(_: ScreenProps) {
                           </ul>
                         </details>
                       )}
+                      {b.approvals?.given.map((a) => <div key={a.role} className="muted">{a.role}: {a.name}, {a.date.slice(0, 10)}</div>)}
+                      {!!b.approvals?.missing.length && <div className="warn">Released without {list(b.approvals.missing)}</div>}
                       {!b.snapshot && <div className="muted">Content not kept</div>}
                     </dd>
                   </div>

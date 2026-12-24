@@ -1,0 +1,109 @@
+import { useMemo, useState } from 'react';
+import { approvalBlocker, approvalStates, approve, askFor, removeApproval, roleProblem, stopAsking } from '../lib/approvals';
+import { candidateOf, type Candidate } from '../lib/baselines';
+import { useProject } from '../model/store';
+import type { ApprovalRecord } from '../model/types';
+import { Panel } from './ui';
+
+const small = { minHeight: 28, padding: '2px 10px' } as const;
+const givenBy = (r: ApprovalRecord) => <>{r.name}, {r.date.slice(0, 10)}, for <span className="mono">{r.revision}</span> <span className="mono muted">{r.checksum.slice(0, 12)}</span></>;
+
+/** Who has approved the design as it is now, and who approved something it no longer is. */
+export function ApprovalsPanel() {
+  const { project, update } = useProject();
+  const states = useMemo(() => approvalStates(project), [project]);
+  const blocker = useMemo(() => approvalBlocker(project), [project]);
+  const [open, setOpen] = useState<{ role: string; seen: Candidate }>();
+  const [name, setName] = useState('');
+  const [problem, setProblem] = useState('');
+  const [role, setRole] = useState('');
+  const [roleError, setRoleError] = useState('');
+  const asked = states.filter((s) => s.asked);
+  const given = asked.filter((s) => s.current).length;
+
+  const start = (r: string) => {
+    setOpen({ role: r, seen: candidateOf(project) });
+    setName('');
+    setProblem('');
+  };
+  const record = () => {
+    const result = approve(project, open!.seen, open!.role, name, new Date().toISOString());
+    if (result.error) return setProblem(result.error);
+    update(() => result.project);
+    setOpen(undefined);
+  };
+
+  return (
+    <Panel title="Approvals" note={asked.length ? `${given} of ${asked.length} given for the design as it is now` : 'None asked for'}>
+      <div className="stack">
+        <p className="secondary" style={{ fontSize: 13 }}>
+          This is a record in a shared file, not a signature: anyone who can edit the files can add or change one. Each is for one exact content of the design, and stops counting when that changes.
+        </p>
+        {blocker && asked.length > 0 && <p id="approval-blocker" className="warn" style={{ fontSize: 13 }}>{blocker}</p>}
+        {states.length > 0 && (
+          <div className="scroll-x">
+            <table className="t" style={{ minWidth: 560 }}>
+              <thead><tr><th scope="col" style={{ width: '30%' }}>Approval</th><th scope="col">State</th><th scope="col" style={{ width: '26%' }}><span className="sr-only">Actions</span></th></tr></thead>
+              <tbody>
+                {states.map((s) => (
+                  <tr key={s.role}>
+                    <th scope="row">{s.role}{!s.asked && <div className="muted" style={{ fontWeight: 400 }}>No longer asked for</div>}</th>
+                    <td>
+                      {s.current
+                        ? <><span className="ok">Approved</span> by {givenBy(s.current)}</>
+                        : <span className="warn">Not approved for the design as it is now</span>}
+                      {s.earlier.map((r) => (
+                        <div key={r.checksum} className="muted" style={{ marginTop: 6 }}>
+                          No longer counts, because the design has changed since: {givenBy(r)}{' '}
+                          <button type="button" className="btn" style={small} aria-label={`Remove the record of ${s.role} for ${r.revision}`} onClick={() => update((p) => removeApproval(p, r))}>Remove</button>
+                        </div>
+                      ))}
+                    </td>
+                    <td>
+                      <div className="row">
+                        {s.current
+                          ? <button type="button" className="btn" style={small} aria-label={`Withdraw ${s.role}`} onClick={() => update((p) => removeApproval(p, s.current!))}>Withdraw</button>
+                          : s.asked && <button type="button" className="btn" style={small} disabled={!!blocker} aria-describedby={blocker ? 'approval-blocker' : undefined} aria-label={`Record ${s.role}`} aria-expanded={open?.role === s.role} onClick={() => start(s.role)}>Record</button>}
+                        {s.asked && !s.current && <button type="button" className="btn" style={small} aria-label={`Stop asking for ${s.role}`} onClick={() => { update((p) => stopAsking(p, s.role)); if (open?.role === s.role) setOpen(undefined); }}>Stop asking</button>}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {open && (
+          <form
+            className="callout stack" aria-label={`Record ${open.role}`}
+            onSubmit={(e) => { e.preventDefault(); record(); }}
+            onKeyDown={(e) => { if (e.key === 'Escape') setOpen(undefined); }}
+          >
+            <p>{open.role}, for revision <span className="mono">{open.seen.revision}</span>, checksum <span className="mono">{open.seen.checksum.slice(0, 12)}</span>. Record it only when this person has approved exactly this.</p>
+            <div className="row" style={{ alignItems: 'flex-end' }}>
+              <label className="field"><span>Approved by</span><input type="text" autoFocus autoComplete="off" value={name} onChange={(e) => { setName(e.target.value); setProblem(''); }} /></label>
+              <button type="submit" className="btn primary">Record approval</button>
+              <button type="button" className="btn" onClick={() => setOpen(undefined)}>Cancel</button>
+            </div>
+            {problem && <p className="error" role="alert">{problem}</p>}
+          </form>
+        )}
+        <form
+          className="row" aria-label="Ask for another approval" style={{ alignItems: 'flex-end' }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const bad = roleProblem(project, role);
+            setRoleError(bad ?? '');
+            if (bad) return;
+            update((p) => askFor(p, role));
+            setRole('');
+          }}
+        >
+          <label className="field"><span>Ask for another approval</span><input type="text" autoComplete="off" placeholder="Safety approval" value={role} onChange={(e) => { setRole(e.target.value); setRoleError(''); }} /></label>
+          <button type="submit" className="btn">Add</button>
+          {roleError && <span className="error" role="alert">{roleError}</span>}
+        </form>
+      </div>
+    </Panel>
+  );
+}

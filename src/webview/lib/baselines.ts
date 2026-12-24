@@ -1,5 +1,6 @@
 import { version } from '../../../package.json';
 import type { Baseline, Design, Project } from '../model/types';
+import { approvalsAt } from './approvals';
 import { designAt, pendingChanges } from './changes';
 import { runChecks } from './checks';
 import { sortFindings, tally } from './dispositions';
@@ -58,6 +59,7 @@ export function release(p: Project, candidate: Candidate, label: string, actor: 
     checksum: current.checksum, generator: GENERATOR,
     // The decisions are copied, so withdrawing one later does not rewrite what was released.
     validation: { errors, warnings, unassessed: report.unassessed.length, accepted, reopened, decisions: sorted.accepted.map((a) => a.decision) },
+    approvals: approvalsAt(p),
     snapshot: structuredClone(p.committed),
   };
   return {

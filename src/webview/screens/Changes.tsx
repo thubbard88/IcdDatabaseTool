@@ -20,7 +20,9 @@ const when = (iso: string | undefined) => (iso ? iso.slice(0, 16).replace('T', '
 export function Changes({ param }: ScreenProps) {
   const { project, update, review, setReview, source } = useProject();
   const items = useMemo(() => pendingItems(project), [project]);
-  const [message, setMessage] = useState(project.commitDraft);
+  // Kept in the project as it is typed. It is not part of the design, so it is never a pending change itself.
+  const message = project.commitDraft;
+  const setMessage = (commitDraft: string) => update((p) => (p.commitDraft === commitDraft ? p : { ...p, commitDraft }));
   const [author, setAuthor] = useState(source.user ?? '');
   const [request, setRequest] = useState('');
   const [error, setError] = useState('');
@@ -48,7 +50,6 @@ export function Changes({ param }: ScreenProps) {
   const commit = (all: string[]) => {
     const info = { message, author, request, date: new Date().toISOString() };
     update((p) => commitChanges(p, all, info));
-    setMessage('');
     setRequest('');
     done(`Committed ${plural(all.length, 'change')} as ${nextRevision(project.history)}. Save to store it.`);
   };
@@ -124,6 +125,7 @@ export function Changes({ param }: ScreenProps) {
                     <textarea rows={3} value={message} aria-invalid={!!error} aria-describedby={error ? 'commit-error' : undefined}
                       onChange={(e) => { setMessage(e.target.value); if (error) setError(''); }} />
                   </label>
+                  <p className="muted" style={{ fontSize: 13 }}>What you type is kept as a draft when you save. It does not count as a change to the design.</p>
                   {error && <div id="commit-error" role="alert" className="error">{error}</div>}
                   <div className="row" style={{ gap: 14, alignItems: 'flex-end' }}>
                     <label className="field" style={{ flex: '1 1 160px' }}>
