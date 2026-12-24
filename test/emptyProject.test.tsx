@@ -99,7 +99,7 @@ it.each(SCREENS)('shows no first steps on $label of a filled project', ({ id }) 
 const renamed = (): Project => JSON.parse(JSON.stringify(sampleProject()).replaceAll('FCC-A', 'NAV-1'));
 
 describe('a project without a device named FCC-A', () => {
-  it('opens Software and Devices on the first device, with its real coverage', () => {
+  it('opens Software on the first device, with its real coverage, and Devices on all of them', () => {
     const p = renamed();
     const first = p.devices[0].id;
     const { mapped, total } = coverage(p, first);
@@ -109,7 +109,9 @@ describe('a project without a device named FCC-A', () => {
     expect(screen.getByTestId('coverage-total').textContent).toBe(`${mapped} of ${total}`);
     unmount();
     open('#/devices', p);
-    expect(screen.getByRole('heading', { name: new RegExp(`^${first} · ports`) })).toBeTruthy();
+    const table = within(screen.getByRole('table', { name: 'Devices' }));
+    expect(p.devices.every((d) => table.getByRole('link', { name: d.id }))).toBe(true);
+    expect(table.getByRole('row', { name: new RegExp(`^${first} `) }).textContent).toContain(`${mapped} of ${total}`);
   });
 
   it('shows software mapping for each device that uses the message, and only those', () => {

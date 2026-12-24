@@ -55,11 +55,13 @@ function Sidebar({ selectedId, onPick, search, onSearch }: { selectedId?: string
   return (
     <nav className="msg-side" aria-label="Project tree">
       <div className="msg-grp">Devices</div>
-      {p.devices.map((d) => (
-        <Go key={d.id} to="devices" param={d.id} className="msg-tree">
-          {d.id} <span className="muted">{d.title}</span>
-        </Go>
-      ))}
+      <div className="msg-some">
+        {p.devices.map((d) => (
+          <Go key={d.id} to="devices" param={d.id} className="msg-tree">
+            {d.id} <span className="muted">{d.title}</span>
+          </Go>
+        ))}
+      </div>
       <div className="msg-grp">Logical messages</div>
       <p aria-live="polite" className={searching ? 'msg-found' : 'sr-only'}>
         {!searching ? '' : found.length ? `${found.length} of ${plural(p.messages.length, 'message')} found` : `No message matches “${search.trim()}”.`}

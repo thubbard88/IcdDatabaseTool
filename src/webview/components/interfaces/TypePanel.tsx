@@ -16,6 +16,9 @@ export interface TypeDraft {
   note?: string;
 }
 
+/** Installations named in a row. */
+const NAMED = 8;
+
 export function TypePanel({ draft, onDraft }: { draft: TypeDraft | undefined; onDraft: (d: TypeDraft | undefined) => void }) {
   const { project, update } = useProject();
   const types = project.deviceTypes ?? [];
@@ -33,7 +36,7 @@ export function TypePanel({ draft, onDraft }: { draft: TypeDraft | undefined; on
                 return (
                   <tr key={t.id}>
                     <th scope="row">{t.name}<div className="mono muted">{t.id}</div></th>
-                    <td>{t.partNumber || 'Not set'}</td><td>{t.revision || 'Not set'}</td><td>{t.ports.length}</td><td>{list(used) || 'None'}</td>
+                    <td>{t.partNumber || 'Not set'}</td><td>{t.revision || 'Not set'}</td><td>{t.ports.length}</td><td>{used.length > NAMED ? `${used.slice(0, NAMED).join(', ')} and ${used.length - NAMED} more` : list(used) || 'None'}</td>
                     <td>
                       <div className="row">
                         <button type="button" className="btn" aria-label={`Edit ${t.name}`} onClick={() => onDraft({ type: t })}>Edit</button>
