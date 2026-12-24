@@ -12,6 +12,14 @@ const ratio = (a: string, b: string) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
+it('the page is dark in a light theme of the editor too, and so is what the browser draws in it', () => {
+  const root = css.slice(css.indexOf(':root')).split('}')[0];
+  expect(root).toMatch(/color-scheme: dark;/);
+  const t = tokens(':root');
+  expect(ratio(t.muted, t.ground)).toBeGreaterThanOrEqual(3);
+  expect(root).toContain('scrollbar-color: var(--muted) var(--ground);');
+});
+
 it.each([['the VS Code class', 'body.vscode-high-contrast,'], ['the system setting', '@media (prefers-contrast: more)']])('high contrast by %s: text at 7 to 1, lines at 3 to 1', (_n, from) => {
   const t = tokens(from);
   for (const name of ['text', 'text-2', 'muted', 'nav', 'accent', 'warn', 'ok', 'error', 'violet']) for (const on of ['ground', 'panel', 'selected']) expect(ratio(t[name], t[on]), `${name} on ${on}`).toBeGreaterThanOrEqual(name === 'text' || on !== 'selected' ? 7 : 4.5);

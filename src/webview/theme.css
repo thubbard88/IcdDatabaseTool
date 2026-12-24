@@ -20,6 +20,9 @@
   --spare: #3a3e47;
   --font: 'Inter', system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* The page is dark in every theme of the editor, so what the browser draws has to be too: lists that drop down, tick boxes and scroll bars. */
+  color-scheme: dark;
+  scrollbar-color: var(--muted) var(--ground);
 }
 
 /* VS Code puts these classes on the body when a high-contrast theme is chosen. The page stays dark in both. */
