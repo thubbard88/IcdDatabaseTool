@@ -8,6 +8,7 @@ import { useProject } from '../../model/store';
 import { leave } from '../guided/Guided';
 import type { AnyGuide } from '../../lib/guided/session';
 import { KeyValue, Panel } from '../ui';
+import { UntilChecked } from '../UntilChecked';
 
 const SAID: Record<FileResult['state'], [text: string, tone: string]> = { written: ['Written', 'ok'], handed: ['Handed to the browser', 'warn'], skipped: ['Skipped', 'warn'], failed: ['Failed', 'error'] };
 
@@ -74,8 +75,8 @@ export function Done() {
           </div>
           {stored && outcome && outcome.failed > 0 && (
             <div className="row as-gap">
-              <button type="button" className="btn primary" onClick={() => void writeFiles(stored)}>Try the failed files again</button>
-              {folder && <button type="button" className="btn" onClick={() => void elsewhere()}>Write all to another folder</button>}
+              <UntilChecked><button type="button" className="btn primary" onClick={() => void writeFiles(stored)}>Try the failed files again</button></UntilChecked>
+              {folder && <UntilChecked><button type="button" className="btn" onClick={() => void elsewhere()}>Write all to another folder</button></UntilChecked>}
               <span className="as-hint">Both use {b.label} as it was released, whatever has been edited since.</span>
             </div>
           )}

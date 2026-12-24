@@ -11,6 +11,7 @@ import { cameBack, Go, keepView, viewOf } from '../lib/router';
 import { requirementsOf } from '../lib/shared';
 import { saveFile } from '../lib/saveFile';
 import { useProject } from '../model/store';
+import { UntilChecked } from '../components/UntilChecked';
 
 const LEDE =
   'Requirements written from the database for every signal in use. High-level requirements (HLR) state what the logical layer must provide; low-level requirements (LLR) state how each bus and each LRU implements it, and trace to the HLRs they satisfy. They are generated each time, so they follow every edit.';
@@ -144,9 +145,9 @@ export function Requirements({ param, target }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Generated requirements" lede={LEDE}>
-        <button type="button" className="btn primary" disabled={shown.length === 0} onClick={() => saveFile(file, requirementsCsv(project, shown))}>
+        <UntilChecked><button type="button" className="btn primary" disabled={shown.length === 0} onClick={() => saveFile(file, requirementsCsv(project, shown))}>
           Export {shown.length === all.length ? 'all' : shown.length} as CSV
-        </button>
+        </button></UntilChecked>
       </PageHead>
 
       {repeated.length > 0 && (

@@ -178,6 +178,11 @@ export class KeptEdits {
     return Date.now() - (await fs.promises.stat(file)).mtimeMs < 3 * this.o.beatMs;
   }
 
+  /** Whether there may be any for a place. */
+  async any(at: Location | undefined): Promise<boolean> {
+    return (await fs.promises.readdir(this.dir).catch(() => [] as string[])).some((n) => SET.test(n) && n.startsWith(keyOf(at)));
+  }
+
   /** Sets for a place that no other window has open, the latest first. */
   async find(at: Location | undefined): Promise<Found[]> {
     const names = await fs.promises.readdir(this.dir).catch((e: unknown) => { if (missing(e)) return []; throw e; });

@@ -12,6 +12,7 @@ import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { useDelayView } from '../delays/useDelayView';
 import { ChipGroup, Panel } from '../ui';
+import { UntilChecked } from '../UntilChecked';
 
 /** The whole project, one record, or what the list of receiver delays shows now. */
 type Choice = ScopeKind | 'filtered';
@@ -151,8 +152,8 @@ export function ReportPanel({ candidate, onClose }: { candidate?: ReportInput['c
         )}
         {report && <p className="muted" style={{ fontSize: 13, overflowWrap: 'anywhere' }}>File name: <span className="mono">{reportFileName(input, report, 'pdf')}</span>. The CSV has one row for each path.</p>}
         <div className="row">
-          <button type="button" className="btn primary" disabled={!report || busy} onClick={() => void save('pdf')}>Save PDF</button>
-          <button type="button" className="btn" disabled={!report || busy} onClick={() => void save('csv')}>Save CSV</button>
+          <UntilChecked><button type="button" className="btn primary" disabled={!report || busy} onClick={() => void save('pdf')}>Save PDF</button></UntilChecked>
+          <UntilChecked><button type="button" className="btn" disabled={!report || busy} onClick={() => void save('csv')}>Save CSV</button></UntilChecked>
           <button type="button" className="btn" onClick={onClose}>Close</button>
         </div>
         {message && <p className={message.bad ? 'callout error' : 'secondary'} role={message.bad ? 'alert' : 'status'}>{message.text}</p>}

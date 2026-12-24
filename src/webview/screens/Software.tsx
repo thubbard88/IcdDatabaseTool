@@ -12,6 +12,7 @@ import { isApart } from '../lib/signalCatalogue';
 import { givenSource, mappingFor, messageText, openVariables, sourceOf, subscriptionOf, type OpenVariable } from '../lib/sources';
 import { useProject } from '../model/store';
 import type { Message, SoftwareMapping } from '../model/types';
+import { UntilChecked } from '../components/UntilChecked';
 
 type Field = 'variable' | 'type' | 'requirement' | 'simulation';
 const FIELDS: Field[] = ['variable', 'type', 'requirement', 'simulation'];
@@ -206,7 +207,7 @@ export function Software({ param, target }: ScreenProps) {
               </div>
               <div className="row">
                 <span className="with-hint"><button type="button" className="btn" onClick={() => fileRef.current?.click()}>Import CSV</button><Hint of={HINTS.importCsv} /></span>
-                <button type="button" className="btn" onClick={exportCsv}>Export CSV</button>
+                <UntilChecked><button type="button" className="btn" onClick={exportCsv}>Export CSV</button></UntilChecked>
                 <input
                   ref={fileRef}
                   type="file"

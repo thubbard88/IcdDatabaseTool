@@ -57,6 +57,7 @@ function Workflow() {
       applyLabel={`Release ${label.trim()} and save`}
       promise="Nothing is released, saved or written until you confirm the last step."
       apply={(live) => {
+        if (source.unchecked) return { ok: false, why: 'blocked', text: 'The folder is still being checked. Release once that is done.' };
         if (inFolder && wanted && !s.filesTo) return { ok: false, why: 'blocked', text: 'Choose a folder for the files first, or select no files.' };
         const got = applyRelease(live === seen, base, draft, around, new Date().toISOString());
         // What an earlier try left behind is not about this one.

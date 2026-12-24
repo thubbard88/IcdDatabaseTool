@@ -5,8 +5,12 @@ import { embedded, hasReal, real } from '../test/postgresServer';
 import { readFolder } from '../test/folder';
 import { manyDevices } from '../test/largeProject';
 import { checked, jsonRepository, postgresRepository } from '../test/present';
+import { Pictures } from '../src/extension/pictures';
+import { SessionHost } from '../src/extension/session';
+import type { ToWebview } from '../src/storage/messages';
 import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
+import { toSend } from '../src/storage/records';
 import { setUpTables } from '../src/storage/postgresRepository';
 import { ConflictError, EMPTY, type ProjectRepository } from '../src/storage/repository';
 import { commitChanges, designAt, pendingChanges } from '../src/webview/lib/changes';
@@ -69,6 +73,35 @@ async function storage(name: string, open: () => ProjectRepository, first: Proje
   await measure(`${name}: save one edit`, 20, async (i) => { p = describe(p, i, `Saved ${i}`); revision = await r.save(p, revision); });
 }
 
+/** What people wait for: the project on its way to the screen, first as it was last time, and then the word that the folder still holds that. */
+async function opening(dir: string, pictures: string, first: Project): Promise<void> {
+  const open = () => checked(jsonRepository(dir));
+  const at = { kind: 'folder', path: dir } as const;
+  const make = new Pictures(pictures, { slowMs: 0 });
+  make.keep(at, { project: first, revision: (await open().load())!.revision });
+  await make.flush();
+  const shown: number[] = [];
+  const known: number[] = [];
+  for (let i = 0; i < 20; i++) {
+    const start = performance.now();
+    let early = false;
+    await new Promise<void>((done, failed) => {
+      const post = (m: ToWebview) => {
+        // As the extension sends it.
+        JSON.stringify('project' in m && m.project ? { ...m, project: toSend(m.project as Project) } : m);
+        const now = performance.now() - start;
+        if (m.type === 'project' && m.unchecked) { early = true; shown.push(now); }
+        else if (m.type === 'checked' && early) { known.push(now); void host.closed(); done(); }
+        else failed(new Error(`Not the way it was meant to open: ${JSON.stringify(m).slice(0, 200)}`));
+      };
+      const host = new SessionHost(open, { post, ask: async () => undefined, error: (e) => failed(new Error(e)), show: () => {}, reopen: () => {} }, { need: async () => undefined }, undefined, undefined, new Pictures(pictures));
+      host.start(at).catch(failed);
+    });
+  }
+  record('Folder: shown', shown);
+  record('Folder: checked', known);
+}
+
 /** Each saves its own edits, and starts again from what another one saved. */
 async function together(name: string, open: () => ProjectRepository): Promise<void> {
   const times: number[] = [];
@@ -117,6 +150,7 @@ async function main(): Promise<void> {
     const db = () => checked(postgresRepository('Large', { user: 'me', connect: () => server.connect() }));
     await storage('Folder', folder, inFiles);
     await together('Folder', folder);
+    await opening(join(dir, 'icd'), join(dir, 'pictures'), (await folder().load())!.project);
     await storage(database, db, inFiles);
     if (hasReal) await together(database, db);
     const files = Object.values(readFolder(join(dir, 'icd'))).map((t) => Buffer.byteLength(t));

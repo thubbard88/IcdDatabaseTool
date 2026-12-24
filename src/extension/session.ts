@@ -49,10 +49,17 @@ export interface Keeper {
 export interface EditKeeper {
   /** The unsaved edits are others now, or there are none any more. */
   hold(current: () => Unsaved | undefined): void;
+  any(at: Location | undefined): Promise<boolean>;
   find(at: Location | undefined): Promise<Found[]>;
   /** False when another window took them first. */
   adopt(f: Found): Promise<boolean>;
   drop(f: Found): Promise<void>;
+}
+
+/** Has the project as it was last here, to show until it has been read. See pictures.ts. */
+export interface Pictured {
+  find(at: Location): Promise<Stored | undefined>;
+  keep(at: Location | undefined, stored: Stored, tookMs?: number): void;
 }
 
 interface Session {
@@ -71,6 +78,8 @@ interface Session {
   warned?: string;
   /** The latest that was read, while a question about kept edits is open and nothing is shown yet. */
   first?: Stored;
+  /** A picture is shown, and what is stored has not been read yet. Settles when that is done, or failed. */
+  unchecked?: Promise<void>;
 }
 
 interface Draft {
@@ -109,7 +118,7 @@ export class SessionHost {
   /** The webview has started and has not been given the kept signal draft yet. */
   private owed = false;
 
-  constructor(private readonly open: (at: Location) => ProjectRepository, private readonly ui: Ui, private readonly names: Names, private readonly signalDraft?: Keeper, private readonly keeper?: EditKeeper) {}
+  constructor(private readonly open: (at: Location) => ProjectRepository, private readonly ui: Ui, private readonly names: Names, private readonly signalDraft?: Keeper, private readonly keeper?: EditKeeper, private readonly pictures?: Pictured) {}
 
   private change(which: 'draft' | 'restoring' | 'leaving', d: Draft | undefined) {
     if (this.edits[which] === d) return;
@@ -164,7 +173,12 @@ export class SessionHost {
 
   private announce(s: Session, stored: Stored | undefined, reason: 'load' | 'external') {
     this.ui.show(stored?.project);
-    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known });
+    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known, ...(s.unchecked ? { unchecked: true } : {}) });
+    if (!s.unchecked) this.remark(s, stored);
+  }
+
+  /** Says what there is to say about what was read. */
+  private remark(s: Session, stored: Stored | undefined) {
     if (stored?.warning) this.ui.error(stored.warning);
     const doubt = stored ? historyProblems(stored.project).map((x) => x.text).join(' ') : '';
     if (doubt && doubt !== s.warned) this.ui.error(`The commit history and the committed design do not agree. ${doubt} Nothing has been changed. Checks lists this too.`);
@@ -181,6 +195,7 @@ export class SessionHost {
 
   private takeIn(s: Session, stored: Stored) {
     this.tell(s);
+    s.unchecked = undefined;
     if (s.versions.size === 0) {
       const asking = !!s.first;
       s.first = stored;
@@ -188,6 +203,7 @@ export class SessionHost {
       return;
     }
     this.remember(s, stored.revision, stored.project);
+    this.pictures?.keep(s.at, stored);
     this.announce(s, stored, 'external');
   }
 
@@ -289,9 +305,16 @@ export class SessionHost {
     const repository = at ? this.open(at) : undefined;
     const s = this.session(at, repository);
     if (!repository) this.ui.post({ type: 'error', message: 'No data folder. Run "ICD Workbench: Choose Data Folder" to save changes; until then edits are kept in memory only.' });
+    if (at && !this.pending && !(await this.keeper?.any(at))) {
+      const picture = await this.pictures?.find(at);
+      if (overtaken()) return;
+      if (picture) return this.showUnchecked(s, picture);
+    }
     let stored: Stored | undefined;
+    const began = performance.now();
     try {
       stored = await repository?.load();
+      if (stored) this.pictures?.keep(at, stored, performance.now() - began);
     } catch (e) {
       if (overtaken()) return;
       // Nothing to show, and nothing may be written over it. Keep watching: the data may be mended.
@@ -303,6 +326,37 @@ export class SessionHost {
     }
     if (!overtaken()) await this.putBack(s, stored, overtaken);
     if (!overtaken()) this.activate(s, stored);
+  }
+
+  /** Shows how the project was when it was last here, and reads it behind that. What is stored then comes like a change by somebody else. */
+  private showUnchecked(s: Session, picture: Stored) {
+    this.active?.watching?.dispose();
+    this.starting = undefined;
+    this.active = s;
+    const began = performance.now();
+    // Not in the same moment, so that the page has the picture before the reading takes this process.
+    const read = new Promise((done) => setTimeout(done)).then(() => s.repository!.load());
+    s.unchecked = read.then((stored) => {
+      if (this.active !== s) { s.unchecked = undefined; return; }
+      if (stored) this.pictures?.keep(s.at, stored, performance.now() - began);
+      s.unchecked = undefined;
+      if (stored?.revision === s.revision) {
+        this.ui.post({ type: 'checked', session: s.id });
+        // Holding the history against the design takes seconds with many commits. The page is told first.
+        setTimeout(() => { if (this.active === s) this.remark(s, stored); });
+      } else {
+        this.remember(s, stored?.revision ?? EMPTY, stored?.project);
+        this.announce(s, stored, 'external');
+      }
+      this.watch(s);
+    }).catch((e: Error) => {
+      if (this.active !== s) return;
+      // It stays unchecked, so nothing can be stored from it. Keep watching: the data may be mended.
+      this.ui.error(`The data in ${s.label} was not loaded, and has not been changed. ${e.message} What is shown is how it was when it was last open here. Until the folder can be read, nothing can be saved, committed or exported.`);
+      this.tell(s, e);
+      this.watch(s);
+    });
+    this.present(s, picture);
   }
 
   /**
@@ -441,7 +495,7 @@ export class SessionHost {
       const stored = await s.repository.load();
       if (this.active !== s || !stored) return;
       this.tell(s);
-      if (stored.revision === s.revision && s.versions.size) return;
+      if (stored.revision === s.revision && s.versions.size && !s.unchecked) return;
       this.takeIn(s, stored);
     } catch (e) {
       if (this.active !== s) return;
@@ -455,6 +509,10 @@ export class SessionHost {
    * the rules of the project, and marks what it changes.
    */
   private async store(s: Session, project: Project, base: string, unknown?: Stored['unknown'], overtaken = () => false): Promise<{ revision: string; project: Project }> {
+    if (s.unchecked) {
+      await s.unchecked;
+      if (s.unchecked !== undefined) throw new Error(`Nothing was written, because ${s.label} could not be read since the workbench was opened. Your edits are still here.`);
+    }
     const before = this.names.known;
     const name = await this.names.need();
     if (name !== before) this.ui.post({ type: 'user', user: name });
@@ -506,6 +564,7 @@ export class SessionHost {
     try {
       const { revision, project } = await this.store(d.session, d.project, d.base);
       this.remember(d.session, revision, project);
+      this.pictures?.keep(d.session.at, { project, revision });
       if (this.draft?.session === d.session && this.draft.version <= d.version) this.draft = undefined;
       // The same edits, wherever they are by now: they may have been put back on screen while this was running.
       if (this.pending?.project === d.project) this.draft = this.restoring = undefined;
@@ -537,6 +596,7 @@ export class SessionHost {
       try {
         const { revision, project } = await this.store(s, given, m.base);
         this.remember(s, revision, project);
+        this.pictures?.keep(s.at, { project, revision });
         if (this.draft?.session === s) {
           if (this.draft.version <= m.version) this.draft = undefined;
           // Edits made while the save was running now rest on what it stored.

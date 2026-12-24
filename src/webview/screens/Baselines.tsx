@@ -23,6 +23,7 @@ import { list, plural } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
 import { IMPORT_SHEETS } from '../lib/sheets/session';
 import { useProject } from '../model/store';
+import { UntilChecked } from '../components/UntilChecked';
 
 /** Exports the design calls for that do not exist yet. */
 const NOT_YET = [
@@ -204,8 +205,8 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                     <div className="muted">CSV, every connector, for the harness team</div>
                     {cannotExport && <div className="warn" id="export-reason">{cannotExport}</div>}
                   </div>
-                  <button type="button" className="btn" style={{ flex: 'none' }} disabled={!!cannotExport} aria-describedby={cannotExport ? 'export-reason' : undefined} aria-label="Export Pin lists"
-                    onClick={() => saveFile(pinFileName(chosen!.label), pinCsv(chosen!))}>Export</button>
+                  <UntilChecked><button type="button" className="btn" style={{ flex: 'none' }} disabled={!!cannotExport} aria-describedby={cannotExport ? 'export-reason' : undefined} aria-label="Export Pin lists"
+                    onClick={() => saveFile(pinFileName(chosen!.label), pinCsv(chosen!))}>Export</button></UntilChecked>
                 </div>
                 <p className="muted">Prepare a release writes all files of a new baseline to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready.</p>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>

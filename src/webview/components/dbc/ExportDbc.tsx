@@ -7,6 +7,7 @@ import { saveBytes } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
 import type { Bus } from '../../model/types';
 import { Panel } from '../ui';
+import { UntilChecked } from '../UntilChecked';
 
 /** One bus as a DBC file, from the working copy or a baseline. */
 export function ExportDbc({ bus: { id, name }, onClose }: { bus: Bus; onClose: () => void }) {
@@ -36,7 +37,7 @@ export function ExportDbc({ bus: { id, name }, onClose }: { bus: Bus; onClose: (
             {project.baselines.map((b) => { const bad = exportProblem(b); return <option key={b.label} value={b.label} disabled={!!bad}>Baseline {b.label}{bad ? ' (no usable copy)' : ''}</option>; })}
           </select>
         </label>
-        <button type="button" className="btn primary" disabled={'problem' in made || !made.messages} onClick={() => void save()}>Save DBC file</button>
+        <UntilChecked><button type="button" className="btn primary" disabled={'problem' in made || !made.messages} onClick={() => void save()}>Save DBC file</button></UntilChecked>
         <button type="button" className="btn" onClick={onClose}>Close</button>
       </div>
       <p role="status" className={said?.bad ? 'error' : 'ok'} style={{ marginTop: 10 }}>{said?.text}</p>

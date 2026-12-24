@@ -23,6 +23,7 @@ import type { Project } from '../webview/model/types';
 import { nameProblem } from '../webview/lib/people';
 import { exportFile } from './exportFile';
 import { workbenchPage } from './page';
+import { Pictures } from './pictures';
 import { Places } from './places';
 import { KeptEdits } from './keptEdits';
 import { savingNotice } from './savingNotice';
@@ -186,6 +187,7 @@ export function activate(context: vscode.ExtensionContext): void {
     onError: (e) => void vscode.window.showWarningMessage(`ICD Workbench: unsaved edits cannot be kept in case the window closes, so save often. ${e.message}`),
   });
   ending = () => keptEdits.dispose();
+  const pictures = new Pictures(path.join((context.storageUri ?? context.globalStorageUri).fsPath, 'pictures'));
 
   const host = new SessionHost(openRepository, {
     post: send,
@@ -202,7 +204,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // Kept with the workspace, not in the data folder: it is one person's unfinished work, and no part of the project.
     get: () => context.workspaceState.get<string>(SIGNAL_DRAFT),
     set: (text) => void context.workspaceState.update(SIGNAL_DRAFT, text),
-  }, keptEdits);
+  }, keptEdits, pictures);
 
   const open = (screen?: string, param?: string, target?: Record<string, string>, keepFocus = false) => {
     const route = typeof screen === 'string' ? { screen, param, target } : undefined;
