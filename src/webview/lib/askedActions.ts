@@ -40,7 +40,8 @@ function has(p: Project, { kind, param }: AskedAction): boolean {
   return p.signals.some((x) => x.id === param);
 }
 
-const nameOf = (b: HTMLElement) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim();
+/** `data-ask` is the name without the LRUs that a button of a shared record adds. */
+const nameOf = (b: HTMLElement) => (b.dataset.ask ?? b.getAttribute('aria-label') ?? b.textContent ?? '').trim();
 /** Out of sight: in a hidden box, such as an editor the properties panel keeps for another record. */
 const hidden = (b: HTMLElement) => !!b.closest('[hidden], [aria-hidden="true"], [inert]');
 

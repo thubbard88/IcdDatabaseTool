@@ -33,7 +33,7 @@ const working = () => threeAdcs({ released: false });
 function withOwn() {
   const s = working();
   open(s.d);
-  press('Set for ADC-L');
+  press('Set ID or rate for ADC-L only');
   type('Frame ID', '0x190');
   fireEvent.click(within(screen.getByRole('form', { name: 'Set for ADC-L' })).getByRole('button', { name: 'Set for ADC-L' }));
   return s;
@@ -115,7 +115,7 @@ describe('a value set for one LRU', () => {
     const s = threeAdcs({ released: false, shared: true });
     s.d.realizations[1].frames[0].address = '0x190';
     open(s.d);
-    press('Set for ADC-L');
+    press('Set ID or rate for ADC-L only');
     type('Frame ID', '0x190');
     expect(screen.getByText(/^0x190 of ADC-L.AirData_Status is already used on CAN-A, by ADC-C.AirData_Status/)).toBeTruthy();
     type('Frame ID', '0x192');
@@ -124,14 +124,14 @@ describe('a value set for one LRU', () => {
   });
   it('shows the load of its bus before and after another rate', () => {
     open(threeAdcs({ released: false, configurable: ['rate'] }).d);
-    press('Set for ADC-C');
+    press('Set ID or rate for ADC-C only');
     type('Rate (Hz)', '100');
     expect(screen.getByText('The load of CAN-B goes from 1.4% to 2.7%.')).toBeTruthy();
     expect(screen.queryByText(/The load of CAN-A/)).toBeNull();
   });
   it('is not offered where the interface does not permit it', () => {
     open(working().d);
-    press('Set for ADC-L');
+    press('Set ID or rate for ADC-L only');
     const form = within(screen.getByRole('form', { name: 'Set for ADC-L' }));
     expect(form.queryByLabelText('Rate (Hz)')).toBeNull();
     expect(form.getByText(/does not let it set its own rate/)).toBeTruthy();
@@ -141,7 +141,7 @@ describe('a value set for one LRU', () => {
     s.d.realizations[0].frames[0].rateHz = 10;
     open(s.d);
     expect(cells('Installations')[0][4]).toBe('10 Hz set here, not permitted');
-    press('Set for ADC-L');
+    press('Set ID or rate for ADC-L only');
     press('Use 50 Hz');
     expect(view.design.realizations[0].frames[0].rateHz).toBeUndefined();
   });

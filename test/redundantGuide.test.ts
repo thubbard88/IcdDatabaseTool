@@ -45,7 +45,7 @@ describe('the guide to redundant LRUs', () => {
     // A name with an LRU, a value or a revision in it is put together on the screen.
     const made: Record<string, string> = {
       'Combine ADC-L with others': 'Combine {id} with others', 'Let each LRU set its frame ID': 'Let each LRU set its {SETTING', 'Take the interface off ADC-C': 'Take the interface off {name}',
-      'Set for ADC-C': 'Set for {who}', 'Use 0x18F': 'Use {v.inherited}', 'Make revision 1.3 with this change': 'Make revision ${labelFor(changes[0])} with this change',
+      'Set ID or rate for ADC-C only': 'Set ID or rate for {nameOf(d, m)} only', 'Use 0x18F': 'Use {v.inherited}', 'Make revision 1.3 with this change': 'Make revision ${labelFor(changes[0])} with this change',
       'Use 0x190': 'Use {', 'Apply with this error open': 'Apply with {errors', 'Upgrade 4 LRUs': 'Upgrade ', 'It is from ADC-L': 'It is from {from(m)}', 'All are from ADC-L': 'All are from {from(m)}',
     };
     const data = ['Air data 1', 'Air data 2', 'AirData_Status 1', 'ADC-500 air data', 'FCC-700 air data'];
