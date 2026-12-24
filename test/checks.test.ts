@@ -22,15 +22,16 @@ describe('sample project', () => {
     expect(f).toHaveLength(1);
     expect(f[0]).toMatchObject({ level: 'Error', where: 'routing', text: 'EICAS subscribes but is on no bus that carries this message.' });
   });
-  it('AirData_Status on CAN-A: 3 signals 1.3 ms past their 20 ms limit', () => {
+  it('AirData_Status on CAN-A: 3 signals 1.3 ms past their 40 ms end-to-end limit', () => {
     const f = find(report, 'AirData_Status on CAN-A')[0];
-    expect(f).toMatchObject({ level: 'Error', where: 'timing', text: '3 signals can arrive 1.3 ms past their 20 ms limit, by estimate. The sampling of FCC-A and FCC-B is not fully configured and can only add to this.' });
-    expect(f.devices).toEqual(['FCC-A', 'FCC-B']);
+    expect(f).toMatchObject({ level: 'Error', where: 'timing', text: '3 signals to FCC-A can arrive 1.3 ms past their 40 ms end-to-end limit, by estimate.' });
+    // FCC-B has no sampling rate, so it is reported as open, not as late.
+    expect(f.devices).toEqual(['FCC-A']);
   });
-  it('AirData_Status on A429-TX3: 4 signals 1.4 ms past', () => {
+  it('AirData_Status on A429-TX3: 2 signals 1.4 ms past', () => {
     const f = find(report, 'AirData_Status on A429-TX3')[0];
     expect(f).toMatchObject({ level: 'Error', where: 'timing' });
-    expect(f.text).toMatch(/^4 signals can arrive 1\.4 ms past /);
+    expect(f.text).toMatch(/^2 signals can arrive 1\.4 ms past /);
     expect(f.devices).toEqual(['EICAS']);
   });
   it('Crew_Alerts has no subscriber', () => {
@@ -50,6 +51,7 @@ describe('sample project', () => {
   it('FCC-A: 11 of 16 signals not mapped', () => {
     expect(find(report, 'FCC-A')[0]).toMatchObject({ level: 'Warning', where: 'software', text: '11 of 16 signals are not mapped to software.' });
   });
+  // Not the rate of every periodic signal: EICAS is only on A429-TX3, where no label carries [Air Data Valid].
   it('rules pass, for buses and for analog links', () => {
     expect(report.passing).toEqual([
       'Every reference points to a record that exists',
@@ -62,7 +64,7 @@ describe('sample project', () => {
       'Every field assessed holds its signal’s full range and resolution',
       'Every name can be used in code',
       'Every frame ID set is valid and used once',
-      'Every periodic signal is sent at least as fast as it needs',
+      'Every frame is sent often enough for the specified delay of its signals',
       'Every analog link has one channel for each signal and no frames',
       'Every signal on an analog link is a number',
       'Every analog channel joins the publisher to subscribers on its link',
@@ -76,6 +78,7 @@ describe('sample project', () => {
       'Every analog converter can keep its schedule',
       'Every anti-alias filter suits its sample rate and signal',
       'Every D/A output settles within its update period',
+      'Every analog source is updated often enough for the specified delay of its signal',
       'Every bus is under its load limit',
       'No pin is used twice',
     ]);

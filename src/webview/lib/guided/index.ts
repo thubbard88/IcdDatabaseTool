@@ -2,5 +2,6 @@
 import '../addBusSession';
 import '../addLruSession';
 import '../addSignalSession';
+import '../changeRateSession';
 
 export * from './session';

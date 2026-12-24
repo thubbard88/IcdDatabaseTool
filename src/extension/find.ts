@@ -137,6 +137,15 @@ export class Find {
     return this.offer('Every signal in use is in a message.', 'Open Signals', { screen: 'signals' });
   }
 
+  async changeRate(): Promise<void> {
+    const asked = await this.desk.shown();
+    const live = asked.project.signals.filter((s) => !s.retiredBy);
+    if (!live.length) return this.offer('There are no signals in this project yet.', 'Add Signal', ADD_SIGNAL);
+    await this.choose('Change Signal Rate', 'Signal', asked,
+      live.map((s) => ({ label: s.name, description: `${s.id} · ${s.onChange ? 'sent on change' : s.rateHz === undefined ? 'states no rate' : `needs ${s.rateHz} Hz`}`, icon: 'symbol-variable', value: `signal:${s.id}` })),
+      (e) => ({ screen: 'signals', param: 'change:rate', target: { show: 'new', signal: e.id } }));
+  }
+
   latencyReport(): void {
     this.desk.open({ screen: 'timing', target: { show: 'report' } });
   }

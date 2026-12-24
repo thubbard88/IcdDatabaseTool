@@ -10,7 +10,8 @@ import {
   addBus, attachDevice, busInUse, busNameProblem, detachDevice, portProblem, removeBus, setBusDraft, setBusSetting,
   settingProblem, suggestBusName,
 } from '../lib/busEdit';
-import { busLoad, loadAssumption, type BusLoad } from '../lib/busLoad';
+import { LoadFigure, loadTone } from '../components/LoadFigure';
+import { busLoad } from '../lib/busLoad';
 import { busTypeOf, draftForUnknown, draftOfType } from '../lib/busTypes';
 import { currentName } from '../lib/currentName';
 import { HINTS, settingHint } from '../lib/hints';
@@ -28,8 +29,7 @@ const ONE_DEVICE = 'Only one device is attached. A link needs at least two.';
 /** Buses that carry framed traffic, with or without a bit rate. Discrete and analog links have their own screens. */
 export const loadableBuses = (p: Project) => p.buses.filter(carriesFrames);
 
-/** Green only for a whole figure with a limit to be under. Without a message there is nothing that was found to fit. */
-const loadTone = (bus: Bus, load: BusLoad) => (load.over ? 'error' : !load.rows.length && !load.unassessed ? 'muted' : bus.loadLimitPct === undefined || load.unassessed || load.understated ? 'warn' : 'ok');
+/** Green only for a whole figure with a limit to be under. */
 
 /** What a device does on this bus: its port role when the link sets one, otherwise its traffic. */
 export function deviceRoleText(p: Project, d: Device, bus: Bus): string {
@@ -195,19 +195,6 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
  * The scale under the load bar. The limit is centred under its mark, but kept half its own width (about 2.7em) from
  * either end so that it never sticks out. Near an end it takes the place of the number there.
  */
-function LoadScale({ limit }: { limit: number | undefined }) {
-  const at = limit === undefined ? undefined : Math.min(limit, 100);
-  return (
-    <div className="muted" style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, margin: '6px 0 14px' }}>
-      <span style={{ visibility: at !== undefined && at < 20 ? 'hidden' : undefined }}>0%</span>
-      {at === undefined
-        ? <span className="warn">No limit set, so the load is not judged below 100%</span>
-        : <span className="warn" style={{ position: 'absolute', left: `clamp(2.7em, ${at}%, 100% - 2.7em)`, transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>limit {limit}%</span>}
-      <span style={{ visibility: at !== undefined && at > 80 ? 'hidden' : undefined }}>100%</span>
-    </div>
-  );
-}
-
 function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Project; bus: Bus; onType: (form: TypeForm) => void; onDeleted: () => void; onRenamed: () => void }) {
   const [renaming, setRenaming] = useState(false);
   const renameButton = useRef<HTMLButtonElement>(null);
@@ -236,10 +223,6 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
     setAttaching(false);
   };
   const load = busLoad(project, bus);
-  const limit = bus.loadLimitPct;
-  const tone = loadTone(bus, load);
-  const assumes = loadAssumption(bus);
-  const width = Math.min(100, Math.max(load.pct, load.pct > 0 ? 0.5 : 0));
   const devices = devicesOn(project, bus.name);
 
   return (
@@ -298,23 +281,7 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
       </Panel>
 
       <Panel title="Bus loading" hint={HINTS.load} actions={<span className="secondary" style={{ fontSize: 13 }}>{load.basis}</span>}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 8 }}>
-          <div className={tone} style={{ fontSize: 30, fontWeight: 600 }}>{load.text}</div>
-          <div className="secondary" style={{ fontSize: 13 }}>{load.detail}</div>
-        </div>
-        <div
-          role="img"
-          aria-label={`Bus load ${load.text}${limit !== undefined ? `, limit ${limit}%` : ''}`}
-          style={{ position: 'relative', height: 14, background: 'var(--ground)', border: '1px solid var(--line-strong)', borderRadius: 3 }}
-        >
-          <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${width}%`, background: `var(--${tone})`, borderRadius: 2 }} />
-          {limit !== undefined && (
-            <div style={{ position: 'absolute', left: `${Math.min(limit, 100)}%`, top: -4, bottom: -4, width: 2, background: 'var(--warn)' }} />
-          )}
-        </div>
-        <LoadScale limit={limit} />
-        {load.understated && <p className="warn" style={{ fontSize: 13, marginBottom: 10 }}>{load.understated}, so the load is understated.</p>}
-        {assumes && <p className="muted" style={{ fontSize: 12, marginBottom: 10 }}>{assumes}</p>}
+        <LoadFigure bus={bus} load={load} />
         <div className="scroll-x">
           <table className="t" style={{ minWidth: 560 }}>
             <thead>
@@ -333,7 +300,7 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
                   <td>{r.publisher}</td>
                   <td>{r.rate}</td>
                   <td className="mono">{r.wire}</td>
-                  <td className="mono">{load.unassessed ? 'Not assessed' : `${r.pct.toFixed(2)}%`}</td>
+                  <td className="mono">{load.unassessed ? 'Unassessed' : `${r.pct.toFixed(2)}%`}</td>
                 </tr>
               ))}
             </tbody>

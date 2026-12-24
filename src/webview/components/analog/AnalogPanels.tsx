@@ -163,7 +163,7 @@ export function FilterPanel({ c, r, signal, onField }: Props) {
   );
 }
 
-const STATE = { ok: ['ok', 'Safe'], unsafe: ['error', 'Unsafe'], unassessed: ['warn', 'Not assessed'] } as const;
+const STATE = { ok: ['ok', 'Safe'], unsafe: ['error', 'Unsafe'], unassessed: ['warn', 'Unassessed'] } as const;
 
 export function ReadingPanel({ c, r, signal, onField }: Props) {
   const eng = withUnit(signal);

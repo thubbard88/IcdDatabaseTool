@@ -26,7 +26,7 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
 /** Guided Add signal, at signals/add-signal. */
 export function AddSignal({ target }: { target?: Target }) {
   const s = signalGuide.use();
-  return <Guided guide={signalGuide} target={target} first={{ origin: { screen: 'signals' } }} done={s && <Done session={s} />}>{s && <Workflow session={s} />}</Guided>;
+  return <Guided guide={signalGuide} first={{ origin: { screen: 'signals' } }} target={target} done={s && <Done session={s} />}>{s && <Workflow session={s} />}</Guided>;
 }
 
 function Workflow({ session: s }: { session: Session }) {

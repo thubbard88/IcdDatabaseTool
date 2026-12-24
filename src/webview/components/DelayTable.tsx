@@ -4,6 +4,7 @@ import type { ReceiverDelay } from '../lib/endToEndDelay';
 import { Go } from '../lib/router';
 import { methodLabel, type ErrorGap } from '../lib/sampling';
 import { marginText, outcomeTone } from '../lib/timing';
+import type { Signal } from '../model/types';
 import { Status } from './timing/Status';
 import { useReviewTarget } from './timing/useReviewTarget';
 import './timing/timing.css';
@@ -16,10 +17,15 @@ export function NotConfigured({ receiver, text = 'Not configured' }: { receiver:
   return <Go to="devices" param={receiver} target={{ ...useReviewTarget(), receiver }} className="warn" aria-label={`${text}: set the sampling of ${receiver}`}>{text}</Go>;
 }
 
+/** The same for a signal that states no specified delay. */
+export function NoSpecifiedDelay({ signal, text = 'Not set' }: { signal: Signal; text?: string }) {
+  return <Go to="signals" param={signal.id} target={useReviewTarget()} className="warn" aria-label={`${text}: set the specified delay of ${signal.name}`}>{text}</Go>;
+}
+
 /** Nominal / slowest. A known zero reads 0.0 ms, and an unknown says so. */
 export function Pair({ row, part }: { row: ReceiverDelay; part: DelayPart }) {
   const v = partOf(row, part);
-  if ('none' in v) return v.none === 'No limit' ? <span className="error">No limit</span> : <NotConfigured receiver={row.receiver} text={v.none} />;
+  if ('none' in v) return v.none === 'No limit' ? <span className="error">No limit</span> : v.none === 'Not set' ? <NoSpecifiedDelay signal={row.path.signal} /> : <NotConfigured receiver={row.receiver} text={v.none} />;
   return <span className="mono">{v.atLeast ? 'at least ' : ''}{ms1(v.nominal)} / {ms1(v.worst)}</span>;
 }
 
@@ -44,7 +50,7 @@ export function ErrorCell({ row, which }: { row: ReceiverDelay; which: 'nominal'
   );
 }
 
-const COLUMNS = ['send', 'access', 'frame', 'receive', 'method'] as const;
+const COLUMNS = ['specified', 'access', 'frame', 'receive', 'method'] as const;
 
 /** What each column means, reached by keyboard, with a link to where its input is set. */
 export function Definitions({ id }: { id: string }) {
@@ -62,8 +68,8 @@ export function Definitions({ id }: { id: string }) {
       </dl>
       <p>
         Nominal figures assume a uniformly random phase between publisher and receiver, and a free bus. Their sum is an output of this model, not a measured average.
-        Left out: sensor acquisition, application processing, scheduler jitter and clock alignment. A synchronised schedule would need its own model.
-        Bus transfer time is one part of the delay from publisher to receiver, and that delay is not the age of the data since it was measured.
+        Processing inside the publisher belongs to the specified delay. Left out: sensor acquisition, processing inside the receiver and clock alignment.
+        The delay from publisher to receiver is not the age of the data since it was measured.
       </p>
     </details>
   );
@@ -72,7 +78,7 @@ export function Definitions({ id }: { id: string }) {
 /** End-to-end delay of each signal to each receiving LRU: nominal and slowest, with the value error from sampling. */
 export function DelayTable({ rows, showSignal = true }: { rows: ReceiverDelay[]; showSignal?: boolean }) {
   const id = useId();
-  if (rows.length === 0) return <p className="muted">No receiver is reached by a signal with a latency limit.</p>;
+  if (rows.length === 0) return <p className="muted">No receiver is reached by a signal with a specified delay.</p>;
   const head = (key: keyof typeof TERMS, note?: string) => <th scope="col" aria-describedby={`${id}-${key}`}>{TERMS[key].label}{note && <div className="tl-unit">{note}</div>}</th>;
   return (
     <>
@@ -87,7 +93,7 @@ export function DelayTable({ rows, showSignal = true }: { rows: ReceiverDelay[];
               {COLUMNS.map((c) => <th key={c} scope="col" aria-describedby={`${id}-${c}`}>{TERMS[c].label}<div className="tl-unit">nominal / slowest</div></th>)}
               <th scope="col">Nominal modelled delay</th>
               <th scope="col">Slowest modelled delay</th>
-              {head('margin', 'full path')}
+              {head('margin')}
               <th scope="col">Status</th>
               {head('nominalError')}
               {head('worstError')}
@@ -104,8 +110,8 @@ export function DelayTable({ rows, showSignal = true }: { rows: ReceiverDelay[];
                 </td>
                 {COLUMNS.map((c) => <td key={c}><Pair row={r} part={c} /></td>)}
                 <td className="mono">{r.nominalMs !== undefined ? ms1(r.nominalMs) : r.knownMs ? <>{ms1(r.knownMs.nominal)}<div className="warn">known part</div></> : <span className="error">No figure</span>}</td>
-                <td className="mono">{r.worstMs !== undefined ? <>{ms1(r.worstMs)} <span className="muted">of {r.limitMs}</span></> : r.knownMs ? <>{ms1(r.knownMs.worst)} <span className="muted">of {r.limitMs}</span><div className="warn">known part</div></> : <span className="error">No limit</span>}</td>
-                <td className="mono"><span className={outcomeTone(r)}>{marginText(r)}</span></td>
+                <td className="mono">{r.worstMs !== undefined ? <>{ms1(r.worstMs)} {r.limitMs !== undefined && <span className="muted">of {r.limitMs}</span>}</> : r.knownMs ? <>{ms1(r.knownMs.worst)} {r.limitMs !== undefined && <span className="muted">of {r.limitMs}</span>}<div className="warn">known part</div></> : <span className="error">No limit</span>}</td>
+                <td className="mono"><span className={r.limitMs === undefined ? 'muted' : outcomeTone(r)}>{marginText(r)}</span></td>
                 <td><Status outcome={r} /></td>
                 {r.error ? <><td><ErrorCell row={r} which="nominal" /></td><td><ErrorCell row={r} which="worst" /></td></> : <td colSpan={2}><ErrorCell row={r} which="worst" /></td>}
               </tr>
@@ -118,19 +124,25 @@ export function DelayTable({ rows, showSignal = true }: { rows: ReceiverDelay[];
 }
 
 /** The equations and assumptions behind the delay and error figures. */
-export const DELAY_EQUATIONS = String.raw`Delay. With frame period $T_f = 1000/f_{frame}$, the receiving LRU's sample period $T_r = 1000/f_{LRU}$, both in ms, and sample spacing $T = \max(T_f, T_r)$:
+export const DELAY_EQUATIONS = String.raw`End-to-end delay. It starts when the publishing LRU has a new value and ends when the receiving LRU uses it:
 
-$$t_{nominal} = \tfrac{1}{2}T_f + t_{frame} + \tfrac{1}{2}T_r + k_{n}\,T$$
+$$t_{slowest} = D + t_{access} + t_{frame} + T_r + k_{w}\,T$$
 
-$$t_{slowest} = T_f + B + T_r + k_{w}\,T, \qquad B = t_{access} + t_{frame}$$
+$$t_{nominal} = D + t_{frame} + \tfrac{1}{2}T_r + k_{n}\,T$$
 
-In order, the parts are the transmit scheduling wait, bus access + transmission, the receiver sampling wait and the reconstruction delay. $t_{frame}$ is this frame's bits divided by the bit rate, and $t_{access}$ is the wait for other frames. Where the priority of every frame on a CAN bus is known, $B$ is a proven bound: one lower-priority frame already sending, plus every higher-priority frame as often as it recurs during the wait, with jitter. Elsewhere it is a one-pass estimate, every other frame sent once ahead of this one, and the true slowest case can be longer. An overloaded bus has no $B$ and so no margin. $k$ is the delay coefficient of the sampling method, in samples.
+$D$ is the specified delay of the signal: the longest time from the new value until its message is in the output buffer. It covers everything inside the publisher, also the wait for the next transmission.
 
-Remaining latency budget. With the latency limit $L$ of the signal:
+$t_{access}$ is the wait for other frames, zero when nothing else is sent. $t_{frame}$ is the transmission time, bits divided by bit rate. A serial line sends each byte as a start bit, the data bits, a parity bit if there is one, and the stop bits. That is 10 bits with 8 data bits, no parity and one stop bit, and 11 with two stop bits. So 500 bytes at 500000 bit/s take 500 × 10 / 500000 = 10 ms with one stop bit, and 11 ms with two.
 
-$$M = L - (T_f + B + T_r + k_{w}\,T)$$
+$T_r = 1000/f_{LRU}$ is one sample period of the receiving LRU, in ms. $k\,T$ is what its sampling method adds, with $T = \max(T_f, T_r)$, frame period $T_f = 1000/f_{frame}$ and delay coefficient $k$ in samples. It is zero for zero-order hold.
 
-A path is judged by its slowest receiver as a whole; the largest parts of different receivers are never added together. Bus transfer only compares $L - B$. That is a partial comparison and no evidence of end-to-end compliance. A missing input leaves the result incomplete. If the known part alone is over $L$ the path is late whatever the rest turns out to be.
+Frame rate. A value can wait one whole frame period before it is sent, so the publisher can only meet $D$ when $T_f \le D$. That is checked by itself and not added to the delay.
+
+Time on the bus. Where the priority of every frame on a CAN bus is known, $t_{access} + t_{frame}$ is a proven bound: one lower-priority frame already sending, plus every higher-priority frame as often as it recurs during the wait, with jitter. Elsewhere it is a one-pass estimate, every other frame sent once ahead of this one, and the true slowest case can be longer. An overloaded bus has no slowest case.
+
+Analog links. $D$ lasts until the source hands the value to its converter, or until the value shows at the output of a source without one, so neither the update wait nor the response of the source is added again. The transfer, conversion, settling and filter of the output, the link, and the receiver follow.
+
+End-to-end limit. When the signal has one, $L$, the margin is $M = L - t_{slowest}$. Without one there is a delay and nothing to judge it by. A path is judged by its slowest receiver as a whole; the largest parts of different receivers are never added together. A missing input leaves the result incomplete. If the known part alone is over $L$ the path is late whatever the rest turns out to be.
 
 Value error. A receiver sees a signal only at certain moments, and the signal goes on moving in between. How far depends on how fast it can change. With $S$ the fastest change of the signal, in its unit per second, and $\Delta = \max(T_f, T_r)/1000$ the time between samples in seconds, it moves by at most $S\,\Delta$: at 10 kt/s and 10 ms, by 0.1 kt. A method that holds a value ($n=1$) is off by
 
@@ -142,6 +154,6 @@ $$E = c\,b\,\Delta^{2}, \qquad b = \min\left(2\pi f S,\; (2\pi f)^{2}\,\tfrac{R}
 
 $c$ is the error factor of the method, one for the average and one for the largest error, separate from its delay coefficient $k$. Where the range is known, no error is shown as more than $R$. That is a convention, and does not prove that a method which extends a line forward cannot overshoot. A signal whose fastest change is not set has no error figure, because a guess would say nothing about it. A method that waits for a later sample is compared with the signal at the earlier time its value stands for; its age is counted as delay instead.
 
-Assumptions. Publisher and receiver clocks are not synchronised, and their relative phase is uniformly random. That is where the half-period waits come from. The nominal bus time assumes no other frame is ahead. A synchronised schedule needs its own phase model. Sensor acquisition, processing inside either LRU, scheduler jitter and clock alignment are not included. Each LRU has one sampling setting, taken to be the task that uses the signal.
+Assumptions. Publisher and receiver clocks are not synchronised, and their relative phase is uniformly random. That is where the half-period wait comes from. The nominal bus time assumes no other frame is ahead. A synchronised schedule needs its own phase model. Processing inside the publisher belongs to $D$. Sensor acquisition, processing inside the receiver and clock alignment are not included. Each LRU has one sampling setting, taken to be the task that uses the signal.
 
 Limits of the error figures. They count only what happens between samples. Rounding in the encoding, sensor noise and the time the value takes to arrive are left out. The average holds while the signal changes at its fastest. It is not an average over a flight, and there is no confidence level behind either figure.`;

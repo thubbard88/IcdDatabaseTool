@@ -158,7 +158,7 @@ export interface TimingChoice {
 export function timingChoice(p: Project, r: Realization, f: Frame, item: FrameItem, signalId: string | undefined): TimingChoice {
   const no = (reason: string): TimingChoice => ({ receivers: [], reason });
   if (item.kind === 'spare') return no('Spare bits carry no signal, so there is no timing to compare.');
-  if (item.kind === 'protocol') return no('This field belongs to the protocol, not to a signal, so it has no latency limit.');
+  if (item.kind === 'protocol') return no('This field belongs to the protocol, not to a signal, so it has no delay of its own.');
   if (!signalId) return no('This field carries several signals. Choose one first.');
   const s = signalById(p, signalId);
   if (!s) return no(`Signal ${signalId} is not in the catalogue.`);

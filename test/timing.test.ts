@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../src/webview/model/sample';
-import { busCycleMs, busOnly, signedMs, timingPaths } from '../src/webview/lib/timing';
+import { busCycleMs, signedMs, timingPaths } from '../src/webview/lib/timing';
 
 const p = sampleProject();
 const paths = timingPaths(p);
@@ -18,36 +18,35 @@ describe('timingPaths', () => {
     expect(paths.find((x) => x.bus.name === 'CAN-A')!.busMs!.toFixed(2)).toBe('1.27');
     expect(paths.find((x) => x.bus.name === 'A429-TX3')!.busMs!.toFixed(2)).toBe('1.44');
   });
-  it('[Calibrated Airspeed] on CAN-A: 21.3 ms against 20 ms, margin -1.3', () => {
+  it('[Calibrated Airspeed] on CAN-A: 41.3 ms against 40 ms, margin -1.3', () => {
     const x = paths.find((q) => q.signal.name === CAS && q.bus.name === 'CAN-A')!;
-    expect(x.waitMs).toBe(20);
-    expect(x.limitMs).toBe(20);
-    expect(x.waitMs + x.busMs!).toBeCloseTo(21.27, 5);
-    expect((x.waitMs + x.busMs!).toFixed(1)).toBe('21.3');
-    // Late on the known part alone. The receivers' sampling is not configured, so there is no full margin (#21).
+    expect(x).toMatchObject({ periodMs: 20, specifiedMs: 20, limitMs: 40, slow: false });
+    // The specified delay, the bus, and one period of FCC-A at 50 Hz.
+    expect(x.knownDelayMs).toBeCloseTo(20 + 1.27 + 20, 5);
+    // Late on the known part alone. The sampling of FCC-B is not configured, so there is no full margin (#21).
     expect(x).toMatchObject({ status: 'incomplete', late: true });
     expect(x.marginMs).toBeUndefined();
     expect(x.knownMarginMs).toBeCloseTo(-1.27, 5);
     expect(signedMs(x.knownMarginMs!)).toBe('−1.3 ms');
-    expect(busOnly(x).marginMs).toBeCloseTo(18.73, 5);
-    expect(signedMs(busOnly(x).marginMs!)).toBe('+18.7 ms');
     expect(x.receivers).toEqual(['FCC-A', 'FCC-B']);
     expect(x.frameBits).toBe(135);
     expect(x.frameMs).toBeCloseTo(0.27, 5);
   });
   it('A429 paths use per-label rates', () => {
-    const x = paths.filter((q) => q.bus.name === 'A429-TX3').map((q) => [q.signal.name, q.waitMs]);
+    const x = paths.filter((q) => q.bus.name === 'A429-TX3').map((q) => [q.signal.name, q.periodMs]);
     expect(x).toEqual([[CAS, 20], ['[Baro Altitude]', 20], ['[Mach]', 40], ['[Static Air Temp]', 200]]);
     expect(paths.find((q) => q.bus.name === 'A429-TX3')!.receivers).toEqual(['EICAS']);
   });
   it('sorted by tightest limit within a realization', () => {
-    const can = paths.filter((x) => x.bus.name === 'CAN-A').map((x) => x.limitMs);
+    const can = paths.filter((x) => x.bus.name === 'CAN-A').map((x) => x.limitMs!);
     expect(can).toEqual([...can].sort((a, b) => a - b));
   });
-  it('excludes examples and signals without latency', () => {
+  it('excludes examples and signals with neither a specified delay nor a limit', () => {
     expect(paths.some((x) => x.realization.example)).toBe(false);
     const q = sampleProject();
     q.signals.find((s) => s.name === CAS)!.latencyMs = undefined;
+    expect(timingPaths(q)).toHaveLength(10);
+    q.signals.find((s) => s.name === CAS)!.endToEndMs = undefined;
     expect(timingPaths(q)).toHaveLength(8);
   });
   it('buses without a bit rate and unknown signals are skipped', () => {

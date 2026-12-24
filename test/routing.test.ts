@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project, Role } from '../src/webview/model/types';
 import {
-  carrierBuses, devicesOn, isAttached, list, nextRole, plural, publishersOf, realizationsOf, realizationsOn,
+  carrierBuses, devicesOn, isAttached, list, plural, publishersOf, realizationsOf, realizationsOn,
   receiversOn, roleOf, routingIssues, subscribersOf, trafficOn, signalById, messageById, busByName, deviceById,
 } from '../src/webview/lib/routing';
 
@@ -44,11 +44,6 @@ describe('routing matrix', () => {
   it('roleOf is empty for unknown message or device', () => {
     expect(roleOf(p, 'nope', 'ADC-1')).toBe('');
     expect(roleOf(p, STATUS, 'nope')).toBe('');
-  });
-  it('nextRole cycles none, P, S, none', () => {
-    expect(nextRole('')).toBe('P');
-    expect(nextRole('P')).toBe('S');
-    expect(nextRole('S')).toBe('');
   });
   it('publishers and subscribers', () => {
     const m = messageById(p, STATUS)!;

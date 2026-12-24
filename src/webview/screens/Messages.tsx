@@ -8,7 +8,7 @@ import { findMessages } from '../lib/messageSearch';
 import { useForgetOther } from '../lib/review';
 import { Go, navigate, type Target } from '../lib/router';
 import { busByName, carrierBuses, list, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
-import { marginText, outcomeTone } from '../lib/timing';
+import { delayText, outcomeTone } from '../lib/timing';
 import { FieldInspector } from '../components/frame/FieldInspector';
 import { FrameSettings } from '../components/frame/FrameSettings';
 import { FrameHeader, FrameView } from '../components/frame/FrameView';
@@ -101,7 +101,7 @@ function Sidebar({ selectedId, onPick, search, onSearch }: { selectedId?: string
   );
 }
 
-/** One proposed realization: why this bus, its frames, a layout preview, load and latency. */
+/** One proposed realization: why this bus, its frames, a layout preview, load and delay. */
 function ProposedCard({ pr }: { pr: ProposedRealization }) {
   const r = pr.realization;
   const [frameIx, setFrameIx] = useState(0);
@@ -111,6 +111,8 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
   const item = items.find((x) => x.key === sel?.key);
   const signals = item ? itemSignals(item) : [];
   const late = pr.margins.filter((m) => m.late);
+  const slow = pr.margins.filter((m) => m.slow);
+  const limited = pr.margins.filter((m) => m.limitMs !== undefined);
   return (
     <section className="msg-prop" aria-label={`Proposed realization on ${r.bus}`}>
       <h3>
@@ -162,18 +164,19 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
           </div>
         </div>
         <div>
-          <div className="msg-label">Latency</div>
-          <div className={late.length || pr.untimed ? 'warn' : undefined}>
-            {pr.untimed ? `Not worked out: ${pr.untimed}${late.length ? `. ${plural(late.length, 'signal')} late` : ''}` : pr.margins.length === 0 ? 'No signal states a latency limit' : late.length ? `${plural(late.length, 'signal')} late` : pr.margins.every((m) => m.status === 'bounded') ? 'All within limits' : 'None late so far, not proven'}
+          <div className="msg-label">Delay</div>
+          <div className={late.length || slow.length || pr.untimed ? 'warn' : undefined}>
+            {pr.untimed ? `Not worked out: ${pr.untimed}${slow.length ? `. ${plural(slow.length, 'signal')} sent too slowly for the specified delay` : ''}${late.length ? `. ${plural(late.length, 'signal')} late` : ''}` : pr.margins.length === 0 ? 'No signal states a specified delay' : slow.length ? `${plural(slow.length, 'signal')} sent too slowly for the specified delay` : late.length ? `${plural(late.length, 'signal')} late` : !limited.length ? 'Sent often enough for every specified delay' : limited.every((m) => m.status === 'bounded') ? 'All within end-to-end limits' : 'None late so far, not proven'}
           </div>
         </div>
       </div>
       {pr.margins.length > 0 && (
-        <ul className="msg-margins" aria-label={`Worst-case latency margin on ${r.bus}`}>
+        <ul className="msg-margins" aria-label={`Slowest delay on ${r.bus}`}>
           {pr.margins.map((m) => (
-            <li key={m.signalId} className={outcomeTone(m) === 'ok' ? undefined : 'warn'}>
-              {m.name}: <span className="mono">{marginText(m)}</span> against {ms(m.limitMs)}
-              {m.late ? ' · late' : m.status === 'bounded' ? ' · ok' : ' · not proven'}
+            <li key={m.signalId} className={m.slow || outcomeTone(m) === 'error' || outcomeTone(m) === 'warn' ? 'warn' : undefined}>
+              {m.name}: <span className="mono">{delayText(m)}</span>
+              {m.limitMs !== undefined && <> of {ms(m.limitMs)} end to end{m.late ? ' · late' : m.status === 'bounded' ? ' · ok' : ' · not proven'}</>}
+              {m.specifiedMs !== undefined && ` · specified delay ${ms(m.specifiedMs)}${m.slow ? ', sent too slowly for it' : ''}`}
             </li>
           ))}
         </ul>
@@ -571,7 +574,7 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
   const stats: [string, string, string?][] = [
     ['Signals', String(signals.length)],
     ['Fastest rate needed', rates.length ? hz(Math.max(...rates)) : '—'],
-    ['Tightest latency', latencies.length ? ms(Math.min(...latencies)) : '—'],
+    ['Shortest specified delay', latencies.length ? ms(Math.min(...latencies)) : '—'],
     ['Status', status, status === 'Modified' ? 'warn' : status === 'Added' ? 'ok' : undefined],
   ];
   return (

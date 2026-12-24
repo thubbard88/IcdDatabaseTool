@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project, Signal } from '../model/types';
 import type { ScreenId } from './checks';
 import { carriesChannels } from './protocols';
 import { publishersOf, subscribersOf } from './routing';
@@ -36,6 +36,16 @@ const STAGES: { key: StageKey; label: string; short: string }[] = [
   { key: 'simulation', label: 'Simulation signal', short: 'Sim' },
 ];
 
+/** What a complete definition of a signal states, each with whether it does and what to say when it does not. */
+function specification(s: Signal): [boolean, string][] {
+  const spec: [boolean, string][] = [[!!s.description?.trim(), 'No description of what the signal is.']];
+  if (s.type === 'float' || s.type === 'uint') spec.push([!!s.range, 'No functional range.'], [!!s.resolution, 'No required resolution.']);
+  if (s.type === 'enum') spec.push([!!s.enumValues?.length, 'No enum values.']);
+  spec.push([s.onChange === true || s.rateHz !== undefined, 'No update rate.'], [s.latencyMs !== undefined, 'No specified delay.']);
+  return spec;
+}
+export const definitionGaps = (s: Signal) => specification(s).filter(([ok]) => !ok).map(([, text]) => text);
+
 export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
   const s = trace.signal;
   const make = (key: StageKey, checks: [boolean, string][], fix?: Stage['fix']): Stage => {
@@ -46,12 +56,7 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
   };
   if (trace.status === 'Retired') return STAGES.map((x) => ({ ...x, state: 'na', done: 0, total: 0, gaps: [] }));
 
-  const numeric = s.type === 'float' || s.type === 'uint';
-  const spec: [boolean, string][] = [[!!s.description?.trim(), 'No description of what the signal is.']];
-  if (numeric) spec.push([!!s.range, 'No functional range.'], [!!s.resolution, 'No required resolution.']);
-  if (s.type === 'enum') spec.push([!!s.enumValues?.length, 'No enum values.']);
-  spec.push([s.onChange === true || s.rateHz !== undefined, 'No update rate.'], [s.latencyMs !== undefined, 'No latency limit.']);
-  const definition = make('definition', spec);
+  const definition = make('definition', specification(s));
 
   const messages = trace.messages;
   const logical = make('logical', messages.length === 0
@@ -77,7 +82,8 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
           carriesChannels(i.bus) ? `No analog channel for it on ${i.bus.name}.` : `No bit position for it in ${m.name} on ${i.bus.name}.`,
         ]),
         ...impls.filter((i) => i.rateOk === false).map((i): [boolean, string] => [false, `Sent at ${i.sentHz} Hz on ${i.bus.name}; it needs ${s.rateHz} Hz.`]),
-        ...impls.filter((i) => i.timing?.late).map((i): [boolean, string] => [false, `Misses its latency limit on ${i.bus.name}.`]),
+        ...impls.filter((i) => i.timing?.late).map((i): [boolean, string] => [false, i.timing!.status === 'overloaded' ? `No limit can be put on its delay on ${i.bus.name}.` : `Misses its end-to-end limit on ${i.bus.name}.`]),
+        ...impls.filter((i) => i.timing?.slow).map((i): [boolean, string] => [false, `Updated too slowly on ${i.bus.name} for its specified delay of ${s.latencyMs} ms.`]),
         ...subscribersOf(p, m).map((d): [boolean, string] => [reached.has(d), `${d} receives ${m.name} but no bus carries it there.`]),
       ];
     }), { screen: 'messages', param: messages[0]?.id, label: messages.length ? `Open ${messages[0].name}` : 'Open Messages' });

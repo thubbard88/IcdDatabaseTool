@@ -37,7 +37,7 @@ export function inputProblems(p: Project): InputProblem[] {
       }
     }
   }
-  for (const m of p.samplingMethods ?? []) add(m.id, [...delayFaults(m), ...errorFaults(m)], { item: `Sampling method ${m.label}`, where: 'timing', devices: p.devices.filter((d) => d.sampling?.method === m.id).map((d) => d.id) });
+  for (const m of p.samplingMethods ?? []) add(m.id, [...delayFaults(m), ...errorFaults(m)], { item: `Sampling method ${m.label}`, where: 'timing', target: { tab: 'sampling' }, devices: p.devices.filter((d) => d.sampling?.method === m.id).map((d) => d.id) });
   for (const d of p.devices) add(d.id, samplingFaults(d), { item: d.id, where: 'devices', param: d.id, devices: [d.id] });
   // A retired signal cannot be changed any more.
   for (const s of p.signals.filter((x) => !x.retiredBy)) add(s.id, [...limitFaults(s), ...bandwidthFaults(s), ...maxRateFaults(s)], { item: s.name, where: 'signals', param: s.id });

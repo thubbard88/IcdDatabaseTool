@@ -103,7 +103,7 @@ try {
   for (const [title, choice, text, at] of [
     ['Find Object', 'ICD-PHY-0301-F1', 'Payload map'], ['Find Object', 'HLR-0611-020', 'Generated requirements', 'HLR-0611-020'], ['Find Object', 'FCC-A CAN1', 'FCC-A · ports', 'CAN1'],
     ['Show Messages Published by Device', 'ADC-1', 'Messages it publishes', 'AirData_Rates'], ['Define Physical Interface', 'FCC-A', 'FCC-A · ports', 'Define a type from these ports'],
-    ['Compare with Baseline', '2.2', 'Compare · 2.2 to working copy', 'Compare · 2.2'], ['Generate Latency Report', undefined, 'Whole project'], ['Add Signal', undefined, 'Define the signal'], ['Add LRU', undefined, 'Name the LRU and its hardware'], ['Add Bus', undefined, 'Choose the protocol and its settings'],
+    ['Compare with Baseline', '2.2', 'Compare · 2.2 to working copy', 'Compare · 2.2'], ['Generate Latency Report', undefined, 'Whole project'], ['Change Signal Rate', 'ICD-SIG-0611', 'Propose a rate'], ['Add Signal', undefined, 'Define the signal'], ['Add LRU', undefined, 'Name the LRU and its hardware'], ['Add Bus', undefined, 'Choose the protocol and its settings'],
   ]) {
     await command(title);
     if (choice) {
@@ -133,18 +133,18 @@ try {
   await until('Checks still open', async () => !(await rows()) && ui(`return !!by('a[aria-current="page"]', 'Checks')`));
   done('Find Object says when nothing matches, and changes nothing when dismissed');
   await has('No unsaved changes');
-  if (await ui(`return d.body.textContent.includes('No data folder, not saved')`)) throw new Error('Did not open the data folder');
+  if (await ui(`return d.body.textContent.includes('No folder selected')`)) throw new Error('Did not open the data folder');
   done('opens the data folder');
   // Fails when a font is missing from the package or the content security policy stops the style sheet or a font.
   for (const font of ['14px Inter', '600 14px Inter', "12px 'JetBrains Mono'", '16px KaTeX_Main', 'italic 16px KaTeX_Math']) {
     if (!(await view.run(`document.getElementById('active-frame').contentDocument.fonts.load(${JSON.stringify(font)}).then((f) => f.length > 0)`))) throw new Error('Font not loaded: ' + font);
   }
   done('style sheet and fonts load');
-  for (const s of ['Philosophy', 'Signals', 'Messages', 'Devices', 'Buses', 'Discretes and analog I/O', 'Connectors', 'Topology', 'Routing', 'Timing', 'Software', 'Requirements', 'Code', 'Checks', 'Changes', 'Baselines']) {
+  for (const s of ['Philosophy', 'Signals', 'Messages', 'Devices', 'Buses', 'Discretes and analog I/O', 'Connectors', 'Topology', 'Routing', 'Timing', 'Software', 'Requirements', 'Code', 'Health', 'Checks', 'Changes', 'Baselines']) {
     await click('header a, nav a', s);
     await until(s + ' is current', () => ui(`return by('a[aria-current="page"]', ${JSON.stringify(s)}) && !!d.querySelector('h1')`));
   }
-  done('all 16 screens open');
+  done('all 17 screens open');
   await click('header a, nav a', 'Signals');
   await click('button', 'New signal');
   await until('the workflow', () => ui(`return !!d.querySelector('h1') && d.body.textContent.includes('Logical signal') && d.body.textContent.includes('Frame assignment')`));
@@ -169,6 +169,19 @@ try {
   await click('button', 'Undo');
   await has('No unsaved changes');
   done('New device creates a device and opens it, Find Object knows it before it is saved, and Undo takes it back');
+  await click('header a, nav a', 'Devices');
+  await click('button', 'New device');
+  await until('the device form', () => ui(`return type('Name', 'SMOKE-2')`));
+  await click('button', 'Create device');
+  await click('button', 'Discard changes');
+  await until('Keep editing has the focus', () => ui(`return d.activeElement.textContent === 'Keep editing'`));
+  await shot('0-discard');
+  await click('button', 'Keep editing');
+  await has('Unsaved changes · 1 edit');
+  await click('button', 'Discard changes');
+  await click('button', 'Discard 1 unsaved edit');
+  await has('No unsaved changes');
+  done('Discard changes asks first, and then drops the edit');
   await click('header a, nav a', 'Devices');
   await click('button', 'Add LRU');
   await until('the workflow', () => ui(`return d.body.textContent.includes('Sampling and wiring') && type('Name', 'SMOKE-2')`));
@@ -205,6 +218,15 @@ try {
   await has('ADC-1');
   await has('No unsaved changes');
   done('Rename changes the name of a device on another screen too, and Undo takes it back');
+  await click('header a, nav a', 'Signals');
+  await until('the row of the airspeed', () => ui(`const cell = d.querySelector('[data-record="ICD-SIG-0611"] td'); if (cell) cell.click(); return !!cell`));
+  await until('its properties', () => ui(`return d.querySelector('.inspector:not([hidden]) h2')?.textContent === '[Calibrated Airspeed]'`));
+  await until('its heading below the bars', () => ui(`return d.querySelector('.inspector-head').getBoundingClientRect().top >= d.querySelector('.place-bar').getBoundingClientRect().bottom - 1`));
+  await shot('0-properties');
+  await click('.inspector a', 'ADC-1');
+  await click('button', 'Go back');
+  await until('its properties again', () => ui(`return d.querySelector('.inspector:not([hidden]) h2')?.textContent === '[Calibrated Airspeed]'`));
+  done('Selecting a signal shows its properties, and Back returns to them from a device');
   await click('header a, nav a', 'Checks');
   await click('button', 'AirData_Status on CAN-A');
   await shot('1-review');
@@ -212,6 +234,8 @@ try {
   await has('Opened from review');
   done('finding opens the timing of that signal and receiver');
   await until('rate box', () => ui(`return type('Frame rate', '100')`));
+  // Sending more often does not shorten the delay by itself: the receiver has to look more often too.
+  await until('sample rate box', () => ui(`return type('FCC-A sample rate', '100')`));
   await click('button', 'Preview changes');
   await shot('2-timing');
   await click('button', 'Apply');

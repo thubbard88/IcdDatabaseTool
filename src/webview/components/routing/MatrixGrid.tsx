@@ -1,58 +1,84 @@
-import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import type { Group } from '../../lib/catalogue';
+import type { RoleCellId } from '../../lib/roleEdit';
 import { Go } from '../../lib/router';
 import { pieces, recordAt, type Piece } from '../../lib/routingMatrix';
 import type { Device, Message } from '../../model/types';
 import './matrix.css';
 
-/** Holds a role, a status and a line under it. */
+/** Holds a role, a status and a line under it, or the three roles to choose from. */
 const ROW = 100;
 const GROUP = 34;
-const HEAD = 38;
 const COLUMN = 132;
 /** Drawn beyond each edge, so that scrolling does not run into empty space. */
 const [SPARE_ROWS, SPARE_COLUMNS] = [4, 2];
+/** More cells than this cannot be selected at once: nobody could look through them before the change. */
+export const MOST_PICKED = 1000;
 
 export interface MatrixHandle {
-  /** Scrolls to a cell, or to the row of a message, drawn or not. False when a filter hides it. */
+  /** Scrolls to a cell, or to the row or column of a message, drawn or not. False when a filter hides it. */
   show(messageId: string, device: string | undefined, focus: boolean): boolean;
 }
 
-type Item = { title: string; count: number } | { message: Message };
-const messageOf = (item: Item | undefined) => (item && 'message' in item ? item.message : undefined);
+/** One message or one device: a row or a column, whichever way the matrix is turned. */
+interface Line {
+  id: string;
+  message?: Message;
+  device?: Device;
+  /** Under the name. */
+  note?: string;
+}
+type Item = { title: string; count: number } | Line;
+const lineOf = (item: Item | undefined) => (item && 'id' in item ? item : undefined);
+/** What is selected or in use. '' stands for the heading, and nothing for no choice yet. */
+interface Place { message?: string; device?: string }
 
 /**
- * The matrix of a large project. It draws the rows and columns in view, and the
- * cell in use wherever that is, so the focus is never lost by scrolling. Tab
- * stops at that one cell and the arrow keys move it.
+ * The routing matrix. In a large project it draws the rows and columns in view,
+ * and the cell in use wherever that is, so the focus is never lost by scrolling.
+ * Tab stops at that one cell and the arrow keys move it.
  */
-export function MatrixGrid({ groups, devices, selected, view, empty, describedBy, cell, ref }: {
+export function MatrixGrid({ groups, devices, transposed, whole, selected, picked, editing, view, empty, describedBy, cell, onSelect, onPick, onToggle, onEscape, ref }: {
   groups: Group<Message>[];
   devices: Device[];
-  /** Message whose row is tinted. */
-  selected?: string;
-  /** The search and filters. The box goes back to its start when they change. */
+  transposed: boolean;
+  /** Draws everything, with rows as high as they need. */
+  whole: boolean;
+  /** Its row and column are highlighted. */
+  selected?: { messageId: string; device?: string };
+  picked: (c: RoleCellId) => boolean;
+  editing: boolean;
+  /** The search, filters and direction. The box goes to the selected cell, or else to its start, when they change. */
   view: string;
   empty: string;
   describedBy: string;
-  /** What is in a cell, and whether the inspector shows it. */
-  cell: (m: Message, d: Device, tabIndex: number) => { here: boolean; content: ReactNode };
+  cell: (m: Message, d: Device, tabIndex: number) => ReactNode;
+  /** `opened` when it was pressed, and not only moved to. */
+  onSelect: (at: { messageId: string; device?: string }, opened: boolean) => void;
+  /** The cells between where a selection began and where it was extended to, or how many when they are too many. */
+  onPick: (cells: RoleCellId[] | number) => void;
+  onToggle: (c: RoleCellId) => void;
+  onEscape: () => void;
   ref: Ref<MatrixHandle>;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLTableCellElement>(null);
-  const { items, starts, rowOf } = useMemo(() => {
-    const items: Item[] = groups.flatMap((g) => [...(g.title ? [{ title: g.title, count: g.rows.length }] : []), ...g.rows.map((message) => ({ message }))]);
+  const { items, starts, rowOf, across, columnOf } = useMemo(() => {
+    const down = devices.map((device): Line => ({ id: device.id, device }));
+    const items: Item[] = transposed ? down
+      : groups.flatMap((g): Item[] => [...(g.title ? [{ title: g.title, count: g.rows.length }] : []), ...g.rows.map((message) => ({ id: message.id, message, note: message.id }))]);
+    // Columns have no headings of their own, so each names its group.
+    const across = transposed ? groups.flatMap((g) => g.rows.map((message): Line => ({ id: message.id, message, note: g.title || message.id }))) : down;
     const starts = [0];
     const rowOf = new Map<string, number>();
     items.forEach((item, i) => {
-      starts.push(starts[i] + ('message' in item ? ROW : GROUP));
-      if ('message' in item) rowOf.set(item.message.id, i);
+      starts.push(starts[i] + ('id' in item ? ROW : GROUP));
+      if ('id' in item) rowOf.set(item.id, i);
     });
-    return { items, starts, rowOf };
-  }, [groups]);
-  const columnOf = useMemo(() => new Map(devices.map((d, i) => [d.id, i])), [devices]);
+    return { items, starts, rowOf, across, columnOf: new Map(across.map((x, i) => [x.id, i])) };
+  }, [groups, devices, transposed]);
+  const HEAD = transposed ? 56 : 38;
 
   // What is in view, in steps, so that most scroll events draw nothing.
   const [seen, setSeen] = useState({ top: 0, left: 0, width: 1000, height: 700 });
@@ -69,73 +95,122 @@ export function MatrixGrid({ groups, devices, selected, view, empty, describedBy
     watch.observe(box.current!);
     return () => watch.disconnect();
   }, []);
-  useLayoutEffect(() => {
-    box.current!.scrollTop = 0;
-    box.current!.scrollLeft = 0;
-  }, [view]);
 
   const names = seen.width < 600 ? 150 : 240;
   const last = items.length - 1;
   const top = Math.max(0, Math.min(seen.top, starts[items.length] - seen.height));
-  const left = Math.max(0, Math.min(seen.left, devices.length * COLUMN + names - seen.width));
+  const left = Math.max(0, Math.min(seen.left, across.length * COLUMN + names - seen.width));
 
-  /** The cell in use. '' stands for the headings; one that a filter hides gives way to the first. */
-  const [active, setActive] = useState<{ message?: string; device?: string }>({});
-  const firstRow = items.findIndex((x) => 'message' in x);
-  const row = active.message === '' ? -1 : rowOf.get(active.message ?? '') ?? firstRow;
-  const column = active.device === '' ? -1 : columnOf.get(active.device ?? '') ?? (devices.length ? 0 : -1);
-  const pending = useRef<'focus' | 'inspect'>(undefined);
+  /** The cell in use, by ID, so it stays the same when the matrix is turned or filtered. One that is hidden gives way to the first. */
+  const [active, setActive] = useState<Place>(() => (selected ? { message: selected.messageId, device: selected.device ?? '' } : {}));
+  const firstRow = items.findIndex((x) => 'id' in x);
+  const [rowId, columnId] = transposed ? [active.device, active.message] : [active.message, active.device];
+  const row = rowId === '' ? -1 : rowOf.get(rowId ?? '') ?? firstRow;
+  const column = columnId === '' ? -1 : columnOf.get(columnId ?? '') ?? (across.length ? 0 : -1);
+  const placeAt = (r: number, c: number): Place => {
+    const [a, b] = [lineOf(items[r])?.id ?? '', across[c]?.id ?? ''];
+    return transposed ? { message: b, device: a } : { message: a, device: b };
+  };
+  const pending = useRef(false);
 
   // Every row and column lies where it would be if all were drawn, so the browser can scroll to the cell in use.
   useLayoutEffect(() => {
-    const what = pending.current;
-    pending.current = undefined;
-    if (!what || !current.current) return;
-    const controls = current.current.querySelectorAll<HTMLElement>('a, button');
-    (controls[what === 'inspect' ? controls.length - 1 : 0] ?? current.current).focus({ preventScroll: true });
+    if (!pending.current || !current.current) return;
+    pending.current = false;
+    (current.current.querySelector<HTMLElement>('a, button') ?? current.current).focus({ preventScroll: true });
     current.current.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   });
-  const use = (r: number, c: number) => {
-    pending.current = 'focus';
-    setActive({ message: messageOf(items[r])?.id ?? '', device: devices[c]?.id ?? '' });
+
+  /** Where a selection of several cells began. */
+  const anchor = useRef<Place>(undefined);
+  const chosen = ({ message, device }: Place, opened: boolean) => { if (message) onSelect({ messageId: message, ...(device ? { device } : {}) }, opened); };
+  const use = (r: number, c: number, extend: boolean) => {
+    const from = anchor.current ?? placeAt(row, column);
+    pending.current = true;
+    setActive(placeAt(r, c));
+    if (extend) pick(from, r, c);
+    else {
+      anchor.current = placeAt(r, c);
+      chosen(anchor.current, false);
+    }
+  };
+  const pick = (from: Place, r: number, c: number) => {
+    anchor.current = from;
+    const [a, b] = transposed ? [from.device, from.message] : [from.message, from.device];
+    const [r0, c0] = [rowOf.get(a ?? '') ?? r, columnOf.get(b ?? '') ?? c];
+    const rows = items.slice(Math.max(0, Math.min(r, r0)), Math.max(r, r0) + 1).flatMap((x) => lineOf(x) ?? []);
+    const columns = across.slice(Math.max(0, Math.min(c, c0)), Math.max(c, c0) + 1);
+    const count = rows.length * columns.length;
+    onPick(count > MOST_PICKED ? count : rows.flatMap((x) => columns.map((y) => ({ messageId: (x.message ?? y.message)!.id, device: (x.device ?? y.device)!.id }))));
+  };
+  const press = (e: MouseEvent, r: number, c: number) => {
+    const at = placeAt(r, c);
+    if (editing && e.shiftKey) { pick(anchor.current ?? at, r, c); return; }
+    anchor.current = at;
+    if (editing && (e.ctrlKey || e.metaKey) && at.message && at.device) onToggle({ messageId: at.message, device: at.device });
+    else chosen(at, true);
   };
 
+  const bring = (r: number, c: number) => {
+    const el = box.current!;
+    const start = whole ? (el.querySelector<HTMLElement>(`[aria-rowindex="${r + 2}"]`)?.offsetTop ?? HEAD) - HEAD : starts[r];
+    const [tall, wide] = [seen.height - HEAD - ROW, seen.width - names - COLUMN];
+    // What is in view already stays where it is. The rest comes near the top, as the box can reach below the window.
+    if (r >= 0 && (el.scrollTop > start || el.scrollTop < start - tall)) el.scrollTop = start - ROW;
+    if (c >= 0 && (el.scrollLeft > c * COLUMN || el.scrollLeft < c * COLUMN - wide)) el.scrollLeft = c * COLUMN - wide / 2;
+    look();
+  };
+  /** Row and column of a message and a device, or nothing when either is hidden. Without a device, the heading of the message. */
+  const find = (messageId: string, device?: string): [number, number] | undefined => {
+    const m = (transposed ? columnOf : rowOf).get(messageId);
+    const d = device === undefined ? -1 : (transposed ? rowOf : columnOf).get(device);
+    return m === undefined || d === undefined ? undefined : transposed ? [d, m] : [m, d];
+  };
+  useLayoutEffect(() => {
+    box.current!.scrollTop = 0;
+    box.current!.scrollLeft = 0;
+    const at = selected && find(selected.messageId, selected.device);
+    if (at) bring(...at);
+  }, [view]);
   useImperativeHandle(ref, () => ({
     show(messageId, device, focus) {
-      const [r, c] = [rowOf.get(messageId), device === undefined ? -1 : columnOf.get(device)];
-      if (r === undefined || c === undefined) return false;
-      const el = box.current!;
-      const [tall, wide] = [seen.height - HEAD - ROW, seen.width - names - COLUMN];
-      // What is in view already stays where it is. The rest comes near the top, as the box can reach below the window.
-      if (el.scrollTop > starts[r] || el.scrollTop < starts[r] - tall) el.scrollTop = starts[r] - ROW;
-      if (c >= 0 && (el.scrollLeft > c * COLUMN || el.scrollLeft < c * COLUMN - wide)) el.scrollLeft = c * COLUMN - wide / 2;
-      look();
-      if (focus) pending.current = 'inspect';
-      setActive({ message: messageId, device: device ?? '' });
+      const at = find(messageId, device);
+      if (!at) return false;
+      bring(...at);
+      pending.current = focus;
+      anchor.current = { message: messageId, device: device ?? '' };
+      setActive(anchor.current);
       return true;
     },
   }));
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.altKey || e.metaKey || e.shiftKey) return;
+    if (e.key === 'Escape') { onEscape(); return; }
+    if (editing && e.key === ' ' && (e.ctrlKey || e.metaKey)) {
+      const { message, device } = placeAt(row, column);
+      if (message && device) onToggle({ messageId: message, device });
+      e.preventDefault();
+      return;
+    }
+    if (e.altKey || e.metaKey || (e.shiftKey && !editing)) return;
     const page = Math.max(1, Math.floor((seen.height - HEAD) / ROW));
-    /** Headings of groups are passed over. Above the first message are the devices. */
+    /** Headings of groups are passed over. Above the first row are the headings of the columns. */
     const down = (by: number) => {
       const step = Math.sign(by);
       let [r, n] = [row, Math.abs(by)];
-      for (let i = row + step; n > 0 && i >= -1 && i <= last; i += step) if (i === -1 ? Math.abs(by) === 1 : messageOf(items[i])) { r = i; n--; }
+      for (let i = row + step; n > 0 && i >= -1 && i <= last; i += step) if (i === -1 ? Math.abs(by) === 1 : lineOf(items[i])) { r = i; n--; }
       return r;
     };
-    const c = Math.min(devices.length - 1, Math.max(-1, column + (e.key === 'ArrowRight' ? 1 : -1)));
+    const c = Math.min(across.length - 1, Math.max(-1, column + (e.key === 'ArrowRight' ? 1 : -1)));
     if (e.ctrlKey && e.key !== 'Home' && e.key !== 'End') return;
     switch (e.key) {
-      case 'ArrowDown': use(down(1), column); break;
-      case 'ArrowUp': use(down(-1), column); break;
-      case 'PageDown': use(down(page), column); break;
-      case 'PageUp': use(down(-page), column); break;
-      case 'ArrowLeft': case 'ArrowRight': use(row, c); break;
-      case 'Home': use(e.ctrlKey ? firstRow : row, -1); break;
-      case 'End': use(e.ctrlKey ? last : row, devices.length - 1); break;
+      case 'ArrowDown': use(down(1), column, e.shiftKey); break;
+      case 'ArrowUp': use(down(-1), column, e.shiftKey); break;
+      case 'PageDown': use(down(page), column, e.shiftKey); break;
+      case 'PageUp': use(down(-page), column, e.shiftKey); break;
+      case 'ArrowLeft': case 'ArrowRight': use(row, c, e.shiftKey); break;
+      case 'Home': use(e.ctrlKey ? firstRow : row, -1, e.shiftKey); break;
+      case 'End': use(e.ctrlKey ? last : row, across.length - 1, e.shiftKey); break;
       default: return;
     }
     e.preventDefault();
@@ -144,52 +219,69 @@ export function MatrixGrid({ groups, devices, selected, view, empty, describedBy
     const at = e.target.closest('[aria-colindex]');
     if (!at) return;
     const [r, c] = [Number(at.parentElement!.getAttribute('aria-rowindex')) - 2, Number(at.getAttribute('aria-colindex')) - 2];
-    if (r !== row || c !== column) setActive({ message: messageOf(items[r])?.id ?? '', device: devices[c]?.id ?? '' });
+    if (r !== row || c !== column) setActive(placeAt(r, c));
   };
 
-  const rows = pieces(items.length, recordAt(starts, top) - SPARE_ROWS, recordAt(starts, top + seen.height) + SPARE_ROWS, row);
-  const columns = pieces(devices.length, Math.floor(left / COLUMN) - SPARE_COLUMNS, Math.floor((left + seen.width - names) / COLUMN) + SPARE_COLUMNS, column);
-  const across = (draw: (d: Device, i: number) => ReactNode) => columns.map((x) => ('at' in x ? draw(devices[x.at], x.at) : <td key={keyOf(x)} className="matrix-gap" aria-hidden="true" />));
+  const rows = pieces(items.length, whole ? 0 : recordAt(starts, top) - SPARE_ROWS, whole ? last : recordAt(starts, top + seen.height) + SPARE_ROWS, row);
+  const columns = pieces(across.length, whole ? 0 : Math.floor(left / COLUMN) - SPARE_COLUMNS, whole ? across.length : Math.floor((left + seen.width - names) / COLUMN) + SPARE_COLUMNS, column);
+  const draw = (one: (x: Line, i: number) => ReactNode) => columns.map((x) => ('at' in x ? one(across[x.at], x.at) : <td key={keyOf(x)} className="matrix-gap" aria-hidden="true" />));
   const isActive = (r: number, c: number) => r === row && c === column;
   const stop = (r: number, c: number) => (isActive(r, c) ? 0 : -1);
   const place = (r: number, c: number) => ({ 'aria-colindex': c + 2, ref: isActive(r, c) ? current : undefined });
+  const isLit = (x: Line) => selected !== undefined && (x.message ? x.id === selected.messageId : x.id === selected.device);
+  const link = (x: Line, tabIndex: number) => (x.message ? <Go to="messages" param={x.id} tabIndex={tabIndex}>{x.message.name}</Go> : <Go to="devices" param={x.id} tabIndex={tabIndex}>{x.id}</Go>);
 
   return (
     // Drawn within the same frame, or a fast scroll shows empty space.
     <div className="matrix-box" ref={box} onScroll={() => flushSync(look)} style={{ scrollPadding: `${HEAD}px 0 0 ${names}px` }}>
       <table
-        className="t matrix" role="grid" aria-label="Publish / subscribe matrix" aria-describedby={describedBy}
-        aria-rowcount={(items.length || 1) + 1} aria-colcount={devices.length + 1} style={{ width: names + devices.length * COLUMN, minWidth: '100%' }} onKeyDown={onKeyDown} onFocus={onFocus}
+        className="t matrix" role="grid" aria-label="Publish / subscribe matrix" aria-describedby={describedBy} data-compact={whole ? undefined : ''}
+        aria-readonly={!editing} aria-multiselectable={editing}
+        aria-rowcount={(items.length || 1) + 1} aria-colcount={across.length + 1} style={{ width: names + across.length * COLUMN, minWidth: '100%' }} onKeyDown={onKeyDown} onFocus={onFocus}
       >
         <colgroup>
           <col style={{ width: names }} />
           {columns.map((x) => <col key={keyOf(x)} style={{ width: ('at' in x ? 1 : x.to - x.from) * COLUMN }} />)}
-          {/* Takes what is left when the devices do not fill the box. */}
+          {/* Takes what is left when the columns do not fill the box. */}
           <col />
         </colgroup>
         <thead>
           <tr aria-rowindex={1} style={{ height: HEAD }}>
-            <th scope="col" {...place(-1, -1)} tabIndex={stop(-1, -1)}>Logical message</th>
-            {across((d, c) => <th key={d.id} scope="col" title={d.id} {...place(-1, c)}><Go to="devices" param={d.id} tabIndex={stop(-1, c)}>{d.id}</Go></th>)}
+            <th scope="col" {...place(-1, -1)} tabIndex={stop(-1, -1)}>{transposed ? 'Device' : 'Logical message'}</th>
+            {draw((x, c) => (
+              <th key={x.id} scope="col" title={x.message?.name ?? x.id} className={isLit(x) ? 'lit' : undefined} {...place(-1, c)}>
+                {link(x, stop(-1, c))}
+                {x.note && <div className="mono muted" style={{ fontWeight: 400 }}>{x.note}</div>}
+              </th>
+            ))}
             <td className="matrix-gap" aria-hidden="true" />
           </tr>
         </thead>
         <tbody>
           {items.length === 0 && <tr aria-rowindex={2}><td colSpan={columns.length + 2} className="muted">{empty}</td></tr>}
-          {rows.map((x) => {
-            if (!('at' in x)) return <tr key={keyOf(x)} aria-hidden="true" style={{ height: starts[x.to] - starts[x.from] }}><td className="matrix-gap" colSpan={columns.length + 2} /></tr>;
-            const item = items[x.at];
-            if (!('message' in item)) return <tr key={`group ${item.title}`} className="sig-group" aria-rowindex={x.at + 2} style={{ height: GROUP }}><th scope="rowgroup" colSpan={columns.length + 2}><span>{item.title} · {item.count}</span></th></tr>;
-            const m = item.message;
+          {rows.map((piece) => {
+            if (!('at' in piece)) return <tr key={keyOf(piece)} aria-hidden="true" style={{ height: starts[piece.to] - starts[piece.from] }}><td className="matrix-gap" colSpan={columns.length + 2} /></tr>;
+            const item = items[piece.at];
+            const r = piece.at;
+            if (!('id' in item)) return <tr key={`group ${item.title}`} className="sig-group" aria-rowindex={r + 2} style={{ height: GROUP }}><th scope="rowgroup" colSpan={columns.length + 2}><span>{item.title} · {item.count}</span></th></tr>;
             return (
-              <tr key={m.id} className={selected === m.id ? 'selected' : undefined} aria-rowindex={x.at + 2} style={{ height: ROW }}>
-                <th scope="row" title={m.name} {...place(x.at, -1)}>
-                  <div><Go to="messages" param={m.id} tabIndex={stop(x.at, -1)}>{m.name}</Go></div>
-                  <div className="mono muted" style={{ fontWeight: 400 }}>{m.id}</div>
+              <tr key={item.id} className={isLit(item) ? 'selected' : undefined} aria-rowindex={r + 2} style={whole ? undefined : { height: ROW }}>
+                <th scope="row" title={item.message?.name ?? item.id} {...place(r, -1)}>
+                  <div>{link(item, stop(r, -1))}</div>
+                  {item.note && <div className="mono muted" style={{ fontWeight: 400 }}>{item.note}</div>}
                 </th>
-                {across((d, c) => {
-                  const { here, content } = cell(m, d, stop(x.at, c));
-                  return <td key={d.id} {...place(x.at, c)} style={here ? { outline: '2px solid var(--accent)', outlineOffset: -2 } : undefined}>{content}</td>;
+                {draw((x, c) => {
+                  const [m, d] = [(item.message ?? x.message)!, (item.device ?? x.device)!];
+                  const here = isLit(item) && isLit(x);
+                  const many = picked({ messageId: m.id, device: d.id });
+                  return (
+                    <td
+                      key={x.id} {...place(r, c)} aria-selected={here || many} onClick={(e) => press(e, r, c)}
+                      className={[isLit(x) && 'lit', here && 'here', many && 'picked'].filter(Boolean).join(' ') || undefined}
+                    >
+                      {cell(m, d, stop(r, c))}
+                    </td>
+                  );
                 })}
                 <td className="matrix-gap" aria-hidden="true" />
               </tr>

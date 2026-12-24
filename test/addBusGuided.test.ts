@@ -120,7 +120,7 @@ describe('an RS-422 link', () => {
     expect(got.bus!.settings.find(([l]) => l === 'Parity')).toEqual(['Parity', 'Not set']);
     expect(unavailable(got).find((x) => x.what === 'Bus load')!.why).toMatch(/Parity of .* is not set/);
     const load = busLoad(got.project, got.bus!);
-    expect([load.text, load.unassessed]).toEqual(['Not assessed', expect.stringMatching(/Parity/)]);
+    expect([load.text, load.unassessed]).toEqual(['Unassessed', expect.stringMatching(/Parity/)]);
   });
 });
 
@@ -136,7 +136,7 @@ describe('what is not known', () => {
     const d = newBus(p);
     const got = connected(p, { ...d, settings: { ...d.settings, 'Bit rate': '' } });
     expect(got.bus!.bitRate).toBeUndefined();
-    expect(busLoad(got.project, got.bus!).text).toBe('Not assessed');
+    expect(busLoad(got.project, got.bus!).text).toBe('Unassessed');
   });
 });
 

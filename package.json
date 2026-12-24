@@ -2,7 +2,7 @@
   "name": "icd-workbench",
   "displayName": "ICD Workbench",
   "description": "Define, check and review interface control data: signals, messages, buses, routing, connectors and software mapping.",
-  "version": "0.0.19",
+  "version": "0.0.20",
   "private": true,
   "publisher": "local",
   "license": "MIT",
@@ -63,6 +63,10 @@
       {
         "command": "icdWorkbench.addBus",
         "title": "ICD Workbench: Add Bus"
+      },
+      {
+        "command": "icdWorkbench.changeSignalRate",
+        "title": "ICD Workbench: Change Signal Rate"
       },
       {
         "command": "icdWorkbench.showPublishedMessages",

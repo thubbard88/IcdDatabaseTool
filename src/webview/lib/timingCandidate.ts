@@ -1,11 +1,12 @@
-import type { Device, Project } from '../model/types';
-import { analogDelays, analogPaths, limitedPaths } from './analogDelay';
+import type { Bus, Device, Frame, Project, Realization } from '../model/types';
+import { analogDelays, analogPaths, timedPaths } from './analogDelay';
 import { busLoad, type BusLoad, limitText } from './busLoad';
-import type { ReceiverDelay } from './endToEndDelay';
+import { isPositive } from './inputFaults';
+import { NO_SPECIFIED_DELAY, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
 import { frameName, frameSignals, setFrame } from './frames';
 import { busByName, carrierBuses, deviceById, list, messageById, publishersOf, receiversOn, routingIssues, signalById } from './routing';
 import { methodChoice, methodLabel, setDeviceSampling } from './sampling';
-import { marginText, timingPaths, type TimingPath } from './timing';
+import { marginText, outcomeText, timingPaths, type TimingPath } from './timing';
 import { TERMS, type DelayPart } from './delayModel';
 import { refKey, refOf, type PathRef } from './timingSelection';
 
@@ -40,6 +41,8 @@ export interface Side {
   paths: TimingPath[];
   result?: ReceiverDelay;
   rate: { ok?: boolean; text: string };
+  /** Whether the frame is sent often enough for the specified delay. */
+  pace: { ok?: boolean; text: string };
   route: { ok: boolean; text: string };
   load: BusLoad;
   loadLimitPct?: number;
@@ -62,6 +65,10 @@ export function sideOf(p: Project, ref: PathRef, paths: TimingPath[] = timingPat
     rate: needed === undefined
       ? { text: signal.onChange ? 'Sent on change, so no rate is required' : 'No required rate is set' }
       : { ok: !slow, text: slow ? `${frame.rateHz} Hz, slower than the ${needed} Hz required` : `${frame.rateHz} Hz meets the ${needed} Hz required` },
+    pace: signal.latencyMs === undefined ? { text: NO_SPECIFIED_DELAY }
+      : !(isPositive(signal.latencyMs) && isPositive(frame.rateHz)) ? { text: 'Not checked, because the specified delay or the frame rate cannot be right' }
+      : tooSlow(signal.latencyMs, frame.rateHz) ? { ok: false, text: slowText(signal.latencyMs, frame.rateHz) }
+        : { ok: true, text: `Sent every ${Number((1000 / frame.rateHz).toPrecision(5))} ms, within the specified delay of ${signal.latencyMs} ms` },
     route: reached && !trouble.length ? { ok: true, text: `${list(pubs)} to ${ref.receiver} on ${bus.name}` } : { ok: false, text: trouble.map((i) => i.text).join(' ') || `${ref.receiver} is not reached on ${bus.name}.` },
     load: busLoad(p, bus), loadLimitPct: bus.loadLimitPct,
   };
@@ -70,7 +77,7 @@ export function sideOf(p: Project, ref: PathRef, paths: TimingPath[] = timingPat
 /** Whether the bus is under its ceiling. Undefined when that cannot be judged. */
 export const loadOk = (s: Side): boolean | undefined => (s.load.over ? false : s.loadLimitPct === undefined || s.load.unassessed || s.load.understated ? undefined : true);
 
-export const loadText = (s: Side) => s.load.unassessed ? `Not assessed. ${s.load.unassessed}.` : `${s.load.pct.toFixed(2)}%${s.loadLimitPct === undefined ? `, no ceiling is set${s.load.over ? ' and it is more than the bus can carry' : ''}` : `, ${s.load.over ? 'over' : 'within'} the ${s.loadLimitPct}% ceiling`}${s.load.understated ? `. Understated: ${s.load.understated}` : ''}`;
+export const loadText = (s: Side) => s.load.unassessed ? `Unassessed. ${s.load.unassessed}.` : `${s.load.pct.toFixed(2)}%${s.loadLimitPct === undefined ? `, no ceiling is set${s.load.over ? ' and it is more than the bus can carry' : ''}` : `, ${s.load.over ? 'over' : 'within'} the ${s.loadLimitPct}% ceiling`}${s.load.understated ? `. Understated: ${s.load.understated}` : ''}`;
 
 /** One receiver whose result the candidate changes, or could. */
 export interface Affected {
@@ -124,6 +131,31 @@ function inputChanges(p: Project, next: Project, ref: PathRef): InputChange[] {
   return out;
 }
 
+/** Why a bus cannot take a change, from its load before and after. */
+export function loadBlock(bus: Bus, was: BusLoad, now: BusLoad): string | undefined {
+  if (now.pct >= 100) return `${bus.name} would need ${now.pct.toFixed(2)}% of its capacity.`;
+  return now.over && now.pct > was.pct ? `${bus.name} would be at ${now.pct.toFixed(2)}%, over ${limitText(bus, now)}.` : undefined;
+}
+
+/** Paths that would have no finite delay any more. */
+export function stuckBlock(affected: { label: string; before?: ReceiverDelay; after?: ReceiverDelay }[]): string | undefined {
+  const stuck = affected.filter((a) => a.after?.status === 'overloaded' && a.before?.status !== 'overloaded');
+  if (!stuck.length) return undefined;
+  const { bound } = stuck[0].after!.path;
+  return `${bound.status === 'overload' ? bound.reason : ''} Affects ${list([...new Set(stuck.map((a) => a.label))])}.`.trim();
+}
+
+/** Signals in a frame that had a rate that is enough and would lose it. */
+export function rateBlocks(next: Project, realization: Realization, frame: Frame, wasHz: number): string[] {
+  return frameSignals(next, realization, frame).signalIds.flatMap((id) => {
+    const s = signalById(next, id);
+    return [
+      ...(s && !s.onChange && s.rateHz && frame.rateHz < s.rateHz && wasHz >= s.rateHz ? [`${s.name} needs ${s.rateHz} Hz and would be sent at ${frame.rateHz} Hz.`] : []),
+      ...(s && tooSlow(s.latencyMs, frame.rateHz) && !tooSlow(s.latencyMs, wasHz) ? [`${s.name}: ${slowText(s.latencyMs!, frame.rateHz)}`] : []),
+    ];
+  });
+}
+
 /** The design against a candidate, both from the same calculation. Pure: the project given is never changed. */
 export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPath[]): Comparison | undefined {
   const next = withCandidate(p, ref, c);
@@ -138,7 +170,7 @@ export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPa
     const own = refOf(after);
     const was = before.get(refKey(own));
     const touched = (frameChanged && own.frame === ref.frame) || (receiverChanged && own.receiver === ref.receiver);
-    const moved = was?.status !== after.status || was?.knownMarginMs !== after.knownMarginMs;
+    const moved = was?.status !== after.status || was?.knownDelayMs !== after.knownDelayMs;
     return touched || moved ? [{ ref: own, label: pathLabel(after), before: was, after }] : [];
   });
 
@@ -146,20 +178,10 @@ export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPa
   const cautions: string[] = [];
   const bus = busByName(next, candidate.result?.path.bus.name ?? '');
   if (changed && bus) {
-    if (candidate.load.pct >= 100) blocking.push(`${bus.name} would need ${candidate.load.pct.toFixed(2)}% of its capacity.`);
-    else if (candidate.load.over && candidate.load.pct > current.load.pct) blocking.push(`${bus.name} would be at ${candidate.load.pct.toFixed(2)}%, over ${limitText(bus, candidate.load)}.`);
-    if (candidate.load.pct < 100) {
-      const stuck = affected.filter((a) => a.after.status === 'overloaded' && a.before?.status !== 'overloaded');
-      if (stuck.length) blocking.push(`${stuck[0].after.path.bound.status === 'overload' ? stuck[0].after.path.bound.reason : ''} Affects ${list([...new Set(stuck.map((a) => a.label))])}.`.trim());
-    }
-    if (frameChanged) {
-      const { realization, frame } = candidate.result!.path;
-      const wasHz = current.result!.path.frame.rateHz;
-      for (const id of frameSignals(next, realization, frame).signalIds) {
-        const s = signalById(next, id);
-        if (s && !s.onChange && s.rateHz && frame.rateHz < s.rateHz && wasHz >= s.rateHz) blocking.push(`${s.name} needs ${s.rateHz} Hz and would be sent at ${frame.rateHz} Hz.`);
-      }
-    }
+    const full = loadBlock(bus, current.load, candidate.load);
+    const stuck = candidate.load.pct < 100 ? stuckBlock(affected) : undefined;
+    blocking.push(...(full ? [full] : []), ...(stuck ? [stuck] : []));
+    if (frameChanged) blocking.push(...rateBlocks(next, candidate.result!.path.realization, candidate.result!.path.frame, current.result!.path.frame.rateHz));
     for (const a of affected) {
       if (a.after.status !== 'overloaded' && a.after.late && !a.before?.late) cautions.push(`${a.label} would become late: ${marginText(a.after)}.`);
     }
@@ -167,12 +189,12 @@ export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPa
     if (open.length) cautions.push(`Analysis incomplete: ${list([...new Set(open.flatMap((a) => a.after.missing))])}.`);
     // The sampling of an LRU also sets when it reads its analog inputs, which are not among the paths above.
     if (receiverChanged) {
-      const analog = (x: Project) => analogDelays(limitedPaths(analogPaths(x))).filter((r) => r.receiver === ref.receiver);
+      const analog = (x: Project) => analogDelays(timedPaths(analogPaths(x))).filter((r) => r.receiver === ref.receiver);
       const was = new Map(analog(p).map((r) => [r.channel.id, r]));
       const moved = analog(next).filter((r) => r.knownMs?.worst !== was.get(r.channel.id)?.knownMs?.worst || r.status !== was.get(r.channel.id)?.status);
-      for (const r of moved) cautions.push(`${r.item.signal!.name} on ${r.item.bus.name} to ${r.receiver}, an analog path, changes as well: ${marginText(r)}${r.late && !was.get(r.channel.id)?.late ? ', which is late' : ''}.`);
+      for (const r of moved) cautions.push(`${r.item.signal!.name} on ${r.item.bus.name} to ${r.receiver}, an analog path, changes as well: ${outcomeText(r)}${r.late && !was.get(r.channel.id)?.late ? ', which is late' : ''}.`);
     }
-    if (affected.some((a) => a.after.byEstimate)) cautions.push('The time on the bus is an estimate, so a positive margin is not proven.');
+    if (affected.some((a) => a.after.byEstimate)) cautions.push('The time on the bus is an estimate, so the delay is not proven.');
   }
   return { changed, next, changes: changed ? inputChanges(p, next, ref) : [], current, candidate, affected, blocking, cautions };
 }
@@ -181,7 +203,7 @@ export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPa
 export function governs(r: ReceiverDelay): string {
   if (!r.busMs) return 'Bus capacity';
   if (r.missing.length) return `${r.missing[0].startsWith('Invalid input') ? '' : 'Missing input: '}${r.missing.join('; ')}`;
-  const parts: [DelayPart, number][] = [['send', r.sendMs.worst], ['access', r.accessMs!.worst], ['frame', r.frameMs], ['receive', r.sampling.sampleMs!.worst], ['method', r.sampling.methodMs!.worst]];
+  const parts: [DelayPart, number][] = [['specified', r.specifiedMs!], ['access', r.accessMs!.worst], ['frame', r.frameMs], ['receive', r.sampling.sampleMs!.worst], ['method', r.sampling.methodMs!.worst]];
   const [part, ms] = parts.reduce((a, b) => (b[1] > a[1] ? b : a));
   return `${TERMS[part].label}, ${ms.toFixed(2)} ms`;
 }

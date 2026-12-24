@@ -95,7 +95,7 @@ export function checked(repository: ProjectRepository): ProjectRepository {
     },
     ...(repository.others && { others: () => repository.others!() }),
     ...(repository.watch && {
-      watch: (onChange: (stored: Stored) => void, onError: (error: Error) => void) => repository.watch!((stored) => {
+      watch: (onChange: (stored: Stored) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void) => repository.watch!((stored) => {
         let good: Stored;
         try {
           good = accept(stored);
@@ -103,7 +103,7 @@ export function checked(repository: ProjectRepository): ProjectRepository {
           return onError(e as Error);
         }
         onChange(good);
-      }, onError),
+      }, onError, onFine),
     }),
   };
 }

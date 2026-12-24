@@ -6,6 +6,7 @@ import { useRoute } from '../../lib/router';
 import { perSecond } from '../../lib/sampling';
 import { useProject } from '../../model/store';
 import type { Signal } from '../../model/types';
+import { useUnfinished } from '../inspector/unfinished';
 import './logical.css';
 
 /**
@@ -23,6 +24,7 @@ export function FastestChange({ signal: s }: { signal: Signal }) {
   const can = canSetMaxRate(p, s);
   const now = s.maxRate === undefined ? '' : String(s.maxRate);
   const open = text !== undefined;
+  useUnfinished(open && can);
 
   // Each visit by such a link opens it, also one from this same page.
   useEffect(() => { if (route.target?.field === 'maxRate') setText((t) => t ?? now); }, [route]);

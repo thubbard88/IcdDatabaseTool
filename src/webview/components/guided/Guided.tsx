@@ -17,12 +17,12 @@ export function leave(guide: AnyGuide): void {
   const to = callerOf(s);
   guide.end();
   if (to) navigate(to.rules.at.screen, to.rules.at.param);
-  else navigate(s.origin.screen, s.origin.param);
+  else navigate(s.origin.screen, s.origin.param, s.origin.target);
 }
 
 const draftName = (g: AnyGuide) => { const s = g.current(); return s && (g.rules.nameOf(s.base, s.draft) as string | undefined); };
 
-/** The page of a workflow: its draft, or why it cannot be worked on. `first` is how it starts when it is opened by its address. */
+/** The page of a workflow: its draft, or why it cannot be worked on. `first` is how it starts when it is opened by its address, and `target` what that address asks for. */
 export function Guided<D, S extends number, H, X extends object>({ guide: own, first, target, done, children }: { guide: Guide<D, S, H, X>; first: Start<H>; target?: Target; done: ReactNode; children: ReactNode }) {
   const guide = own as unknown as AnyGuide;
   const { project, opening, source } = useProject();
@@ -32,8 +32,8 @@ export function Guided<D, S extends number, H, X extends object>({ guide: own, f
   useEffect(() => { if (!s) guide.open(project, { opening, folder: source.folder }, first); }, [s, guide, project, opening, source.folder]);
   // Asked for from the Command Palette. What is not finished is gone on with; what is, or was never begun, makes room.
   useEffect(() => {
-    if (target?.show === 'new' && s && !callerOf(s) && (guide.isApplied(s, project) || (!guide.isModified(s) && guide.isStale(s, project, place)))) guide.open(project, place, first);
-    // Only when the link arrives, or nothing could ever be seen to have been added.
+    if (target?.show === 'new' && s && !waitsFor(guide.rules.key) && !callerOf(s) && (guide.isApplied(s, project) || (!guide.isModified(s) && guide.isStale(s, project, place)))) guide.open(project, place, first);
+    // Only when the link arrives, or what was added could never be seen to be there.
   }, [target]);
   // The one it waits for can be given up.
   useDrafts();
@@ -228,7 +228,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
 }
 
 /** What follows once a draft is applied: what was made, where to go with it, and the way to take it back. */
-export function Applied<D, S extends number, H, X extends object>({ guide, title, undo: undoText, actions, children }: { guide: Guide<D, S, H, X>; title: string; undo: string; actions: ReactNode; children: ReactNode }) {
+export function Applied<D, S extends number, H, X extends object>({ guide, title, undo: undoText, actions, onClose, children }: { guide: Guide<D, S, H, X>; title: string; undo: string; actions: ReactNode; /** Where the origin is not the place to go back to any more. */ onClose?: () => void; children: ReactNode }) {
   const { project, undo, dirty } = useProject();
   const same = project === guide.current()?.applied?.project;
   const head = useRef<HTMLHeadingElement>(null);
@@ -240,7 +240,7 @@ export function Applied<D, S extends number, H, X extends object>({ guide, title
       <div className="row">
         {actions}
         <button type="button" className="btn" disabled={!same} onClick={undo}>{undoText}</button>
-        <button type="button" className="btn" onClick={() => leave(guide as unknown as AnyGuide)}>Close</button>
+        <button type="button" className="btn" onClick={onClose ?? (() => leave(guide as unknown as AnyGuide))}>Close</button>
       </div>
       {!same && <p className="as-hint">The project has been edited since. Use Undo above to step back.</p>}
     </>

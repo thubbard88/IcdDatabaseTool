@@ -193,7 +193,8 @@ describe('signal requirements', () => {
     expect(byId('HLR-0611-030').text).toBe('ADC-1 shall provide [Calibrated Airspeed] over the functional range 0 to 512 kt.');
     expect(byId('HLR-0611-040').text).toBe('ADC-1 shall provide [Calibrated Airspeed] with a resolution of 0.0625 kt or finer.');
     expect(byId('HLR-0611-050').text).toBe('ADC-1 shall update [Calibrated Airspeed] at a rate of not less than 50 Hz.');
-    expect(byId('HLR-0611-060')).toMatchObject({ text: '[Calibrated Airspeed] shall be available to each receiving LRU not later than 20 ms after ADC-1 determines its value.', verification: 'Analysis, Test' });
+    expect(byId('HLR-0611-060')).toMatchObject({ text: 'ADC-1 shall have each new value of [Calibrated Airspeed] ready to transmit not later than 20 ms after it determines that value.', verification: 'Analysis, Test' });
+    expect(byId('HLR-0611-065')).toMatchObject({ text: '[Calibrated Airspeed] shall be available to each receiving LRU not later than 40 ms after ADC-1 determines its value.', verification: 'Analysis, Test' });
     expect(byId('HLR-0611-010').traces).toEqual(['SYS-REQ-2210', 'SYS-REQ-2214']);
   });
 

@@ -38,7 +38,7 @@ export const portFacts = (x: PortType, rated: boolean) => ({
 /** Guided Add LRU, at devices/add:lru. */
 export function AddLru({ target }: { target?: Target }) {
   const s = lruGuide.use();
-  return <Guided guide={lruGuide} target={target} first={{ origin: { screen: 'devices' } }} done={<Done />}>{s && <Workflow />}</Guided>;
+  return <Guided guide={lruGuide} first={{ origin: { screen: 'devices' } }} target={target} done={<Done />}>{s && <Workflow />}</Guided>;
 }
 
 function Workflow() {

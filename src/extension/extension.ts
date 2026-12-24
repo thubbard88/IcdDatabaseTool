@@ -209,6 +209,8 @@ export function activate(context: vscode.ExtensionContext): void {
             write: async (target, bytes) => vscode.workspace.fs.writeFile(target, bytes),
           });
           if (answer) send(answer);
+        } else if (message.type === 'chooseFolder') {
+          await vscode.commands.executeCommand('icdWorkbench.chooseDataFolder');
         } else {
           // An edit: what was searched is out of date.
           if (message.type === 'draft') find.drop();
@@ -310,6 +312,7 @@ export function activate(context: vscode.ExtensionContext): void {
     task('addSignal', () => find.addSignal()),
     task('addLru', () => find.addLru()),
     task('addBus', () => find.addBus()),
+    task('changeSignalRate', () => find.changeRate()),
     task('showPublishedMessages', () => find.publishedBy()),
     task('showOverloadedBuses', () => find.overloadedBuses()),
     task('showUnassignedSignals', () => find.unassignedSignals()),
