@@ -705,6 +705,7 @@ Version 2. One row is one path. Which transmission a receiver takes, and at whic
 - Places on the connectivity diagram, colours, and how a layout is drawn. A message definition that several LRUs send does come with its drawing and colours.
 - What generated requirement IDs call an LRU or a bus.
 - A layout from an earlier version that belongs to no frame.
+- Which library package a record came from. A project that has it already keeps it.
 - Commits, releases, approvals, accepted warnings and who changed what.
 
 <!-- end of columns -->
