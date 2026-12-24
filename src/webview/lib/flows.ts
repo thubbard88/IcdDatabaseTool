@@ -1,8 +1,8 @@
 import type { Message, Project } from '../model/types';
+import { pathsBetween } from './connections';
 import { evaluateRoute, type RouteStatus } from './interfaces';
 import { once } from './once';
-import { joins } from './ports';
-import { deviceById, list, publishersOf, realizationsOf, subscribersOf } from './routing';
+import { busesOf, deviceById, list, publishersOf, realizationsOf, subscribersOf } from './routing';
 import { ARROW_GAP, CANVAS_PAD, CARD_H, CARD_W, BAR_H, LABEL_H, type Bounds, type Card, type Point, type TopologyGeometry } from './topology';
 
 /**
@@ -19,12 +19,10 @@ export interface Flow {
 }
 
 export const flowsOf = (p: Project): Flow[] =>
-  p.messages.flatMap((message) => {
-    const on = [...new Set(realizationsOf(p, message.id).map((r) => r.bus))];
-    return publishersOf(p, message).flatMap((publisher) => subscribersOf(p, message).map((receiver) => ({
-      message, publisher, receiver, buses: on.filter((bus) => joins(p, deviceById(p, publisher)!, deviceById(p, receiver)!, bus).length > 0),
-    })));
-  });
+  p.messages.flatMap((message) => publishersOf(p, message).flatMap((publisher) => subscribersOf(p, message).map((receiver) => ({
+    // Each publisher by itself: another one may well reach the subscriber.
+    message, publisher, receiver, buses: busesOf(pathsBetween(p, message.id, [deviceById(p, publisher)!], deviceById(p, receiver)!)),
+  }))));
 
 /** By message ID. */
 export const flowsWith = once((flows: Flow[]) => {

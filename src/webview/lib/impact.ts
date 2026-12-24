@@ -3,10 +3,11 @@ import type { Bus, Design, Project } from '../model/types';
 import { natureOf, type ChangedItem, type Nature } from './changes';
 import type { Change } from './diff';
 import { busLoad } from './busLoad';
+import { pathsTo, sentBy } from './connections';
 import { frameName } from './frames';
 import { once } from './once';
 import { carriesChannels, withBusTypes } from './protocols';
-import { carrierBuses, deviceById, publishersOf, subscribersOf } from './routing';
+import { deviceById, publishersOf, subscribersOf } from './routing';
 import { signalTrace } from './signalCatalogue';
 import { outcomeText } from './timing';
 
@@ -72,8 +73,8 @@ function pathsIn(p: Project, signalId: string): ImpactPath[] {
     const row = (device: string, role: ImpactPath['role']): ImpactPath[] => {
       const mapping = p.mappings.find((x) => x.device === device && x.signalId === signalId);
       const base = { device, role, signalId, signalName: trace.signal.name, messageId: m.id, messageName: m.name, variable: mapping?.variable || undefined, requirement: mapping?.requirement || undefined };
-      const buses = carrierBuses(p, m.id, device);
-      const on = trace.implementations.filter((i) => i.message.id === m.id && !i.realization.example && buses.includes(i.bus.name));
+      const by = role === 'Publisher' ? sentBy(p, m.id, device) : pathsTo(p, m.id, device).map((x) => x.realization);
+      const on = trace.implementations.filter((i) => by.includes(i.realization));
       if (!on.length) return [{ ...base, key: [role, device, signalId, m.id].join('|') }];
       const margin = (i: (typeof on)[number]) => { const r = i.timing?.results.find((x) => x.receiver === device); return r && outcomeText(r); };
       return on.map((i) => ({

@@ -78,7 +78,7 @@ describe('a protocol the registry does not know, or knows only by name', () => {
   ];
 
   it('covers every function the registry offers', () => {
-    const others = ['protocolNames', 'registerProtocol', 'builtInProtocols', 'isKnownProtocol', 'setBusTypes', 'withBusTypes', 'valueOf', 'known', 'none', 'unassessed'];
+    const others = ['protocolNames', 'registerProtocol', 'builtInProtocols', 'isKnownProtocol', 'setBusTypes', 'busTypesInUse', 'withBusTypes', 'valueOf', 'known', 'none', 'unassessed'];
     expect(Object.keys(registry).sort()).toEqual([...Object.keys(ASK), ...PLAIN.map(([n]) => n), ...others].sort());
   });
   it.each([['no entry', undefined], ['a name and nothing else', { name: 'Made up' }]])('%s: every question is answered with unassessed and a reason, or claims nothing', (_what, entry) => {

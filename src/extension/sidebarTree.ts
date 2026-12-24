@@ -1,5 +1,6 @@
 import { named } from '../storage/names';
 import { frameName, signalsOf } from '../webview/lib/frames';
+import { messageIdsByDevice } from '../webview/lib/lookup';
 import { carriesLevels, screenOf } from '../webview/lib/protocols';
 import { directionOf, endpointsOf, gaps, wiringFaults, type Endpoint } from '../webview/lib/ports';
 import { carrierBuses, roleOf, signalById } from '../webview/lib/routing';
@@ -63,15 +64,6 @@ const signalDraft = (p: Project, id: string, s = signalById(p, id)): Draft => {
   return { key: `sig:${id}`, label: s?.name ?? id, description: s?.retiredBy ? `${id} · retired` : id, icon: 'symbol-variable', open: { screen: 'signals', param: id }, ref: { kind: 'signal', id } };
 };
 
-/** Messages each device has a role in. */
-function rolesByDevice(p: Project): Map<string, string[]> {
-  const out = new Map<string, string[]>();
-  for (const [message, row] of Object.entries(p.roles)) {
-    for (const [device, role] of Object.entries(row)) if (role) out.set(device, [...(out.get(device) ?? []), message]);
-  }
-  return out;
-}
-
 const SPOT = ['health', 'checks', 'routing', 'timing', 'topology', 'software', 'code', 'requirements', 'changes', 'baselines'];
 
 const DIRECTION = { Transmit: ['sends', 'arrow-up'], Receive: ['receives', 'arrow-down'], Bidirectional: ['sends and receives', 'arrow-swap'] } as const;
@@ -120,11 +112,10 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
   };
 
   // What is looked up more than once is worked out when first needed.
-  let index: { onBus: Map<string, Realization[]>; links: Map<string, DiscreteLink[]>; roles: Map<string, string[]> } | undefined;
+  let index: { onBus: Map<string, Realization[]>; links: Map<string, DiscreteLink[]> } | undefined;
   const lookup = () => index ??= {
     onBus: groupBy(p.realizations.filter((r) => !r.example), (r) => r.bus),
     links: groupBy(p.discreteLinks, (l) => l.bus),
-    roles: rolesByDevice(p),
   };
   const messageOf = (id: string): Message | undefined => p.messages.find((m) => m.id === id);
   const bus = (name: string): Bus | undefined => p.buses.find((b) => b.name === name);
@@ -208,7 +199,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
   };
 
   const deviceChildren = (d: Device): Draft[] => {
-    const mine = lookup().roles.get(d.id) ?? [];
+    const mine = messageIdsByDevice(p).get(d.id) ?? [];
     const handled = mine.flatMap((id) => { const m = messageOf(id); return m ? [{ m, role: roleOf(p, id, d.id), on: carrierBuses(p, id, d.id) }] : []; });
     const linked = p.discreteLinks.filter((l) => l.from === d.id || l.to === d.id);
     const ends = endpointsOf(p, d);
@@ -229,7 +220,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
   };
 
   const deviceDraft = (d: Device): Draft => {
-    const idle = !d.ports.length && !d.typeId && !(lookup().roles.get(d.id)?.length) && !p.discreteLinks.some((l) => l.from === d.id || l.to === d.id);
+    const idle = !d.ports.length && !d.typeId && !(messageIdsByDevice(p).get(d.id)?.length) && !p.discreteLinks.some((l) => l.from === d.id || l.to === d.id);
     return {
       key: `dev:${d.uid ?? d.id}`, label: d.id, description: d.title, tooltip: `${d.id} · ${d.title}`, icon: 'server', open: { screen: 'devices', param: d.id }, ref: { kind: 'device', id: d.uid ?? d.id },
       ...(idle ? {} : { kids: () => deviceChildren(d) }),

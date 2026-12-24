@@ -1,13 +1,14 @@
 import type { Bus, Device, DeviceType, PortType, Project, Protocol } from '../model/types';
-import { busByName, deviceById } from './lookup';
+import { busByName, deviceById, roleOf } from './lookup';
 import { carriesFrames, portFits, singleTransmitter } from './protocols';
 import { rateText } from './protocols/read';
 
 export { rateText };
 
 /**
- * The one rule for whether ports can pass a message over a bus. Routing, and
- * through it every screen that says who receives what, is built on `joins`.
+ * The one rule for whether ports can pass a message over a bus. The list of
+ * connections (connections.ts), and through it every screen that says who
+ * receives what, is built on it.
  *
  * A capability nobody has defined never rules anything out; it is listed by
  * `gaps` so that a result resting on it can say so.
@@ -94,7 +95,7 @@ function handled(p: Project, e: Endpoint, bus: string, extra?: string): number {
   const ids = new Set(extra ? [extra] : []);
   for (const r of p.realizations) {
     if (r.bus !== bus || r.example) continue;
-    const role = p.roles[r.messageId]?.[e.device];
+    const role = roleOf(p, r.messageId, e.device);
     if ((role === 'P' && sends(e)) || (role === 'S' && receives(e))) ids.add(r.messageId);
   }
   return ids.size;
@@ -152,6 +153,10 @@ const on = (p: Project, d: Device, bus: string) => (bus ? endpointsOf(p, d).filt
 export const sendersOn = (p: Project, d: Device, bus: string) => on(p, d, bus).filter((e) => sends(e) && usable(p, e));
 export const listenersOn = (p: Project, d: Device, bus: string) => on(p, d, bus).filter((e) => receives(e) && usable(p, e));
 
+/** The pairs of these ports that can pass a message to each other. */
+export const fitting = (senders: Endpoint[], listeners: Endpoint[]): { from: Endpoint; to: Endpoint }[] =>
+  senders.flatMap((a) => listeners.filter((b) => !portsDiffer(a, b)).map((b) => ({ from: a, to: b })));
+
 /**
  * Port pairs that carry a message from one device to another over a bus, if it
  * is realized there. Give the message when it is not realized yet, so that it
@@ -161,7 +166,7 @@ export function joins(p: Project, from: Device, to: Device, bus: string, message
   const fit = (e: Endpoint) => !messageId || usable(p, e, messageId);
   const listeners = listenersOn(p, to, bus).filter(fit);
   if (!listeners.length) return [];
-  return sendersOn(p, from, bus).filter(fit).flatMap((a) => listeners.filter((b) => !portsDiffer(a, b)).map((b) => ({ from: a, to: b })));
+  return fitting(sendersOn(p, from, bus).filter(fit), listeners);
 }
 
 /** Capabilities of a port that nobody has defined. `otherVariant` is what it has to match, if that states a variant. */

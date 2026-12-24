@@ -2,7 +2,7 @@ import type { Project } from '../model/types';
 import type { AnalogDelay } from './analogDelay';
 import { hasDelay, type DelayStatus, type ReceiverDelay } from './endToEndDelay';
 import { frameAddress, frameName } from './frames';
-import { canTransmit, deviceById, publishersOf } from './routing';
+import { sendersOf } from './connections';
 import { methodLabel } from './sampling';
 import { text } from './catalogue';
 import { refKey, refOf } from './timingSelection';
@@ -72,13 +72,13 @@ export function delayRows(p: Project, results: ReceiverDelay[], analog: AnalogDe
   /** What the receivers of one path share. */
   const shared = new Map<ReceiverDelay['path'], Pick<DelayRow, 'subsystem' | 'publishers' | 'frame'>>();
   const rows = results.map((r) => {
-    const { signal, message, bus, frame } = r.path;
+    const { signal, message, realization, bus, frame } = r.path;
     let s = shared.get(r.path);
     if (!s) {
       const subsystem = p.subsystems.find((x) => x.id === message.subsystemId);
       s = {
         subsystem: { id: subsystem?.id ?? '', name: subsystem?.name ?? 'No subsystem' },
-        publishers: publishersOf(p, message).filter((d) => canTransmit(p, deviceById(p, d)!, bus.name)),
+        publishers: sendersOf(p, realization),
         frame: [...new Set([frameName(bus, frame), frameAddress(bus, frame)])].filter(Boolean).join(' · ') || frame.id,
       };
       shared.set(r.path, s);

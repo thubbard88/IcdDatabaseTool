@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { BAR_H, CANVAS_PAD, CARD_H, CARD_W, LABEL_H, pathD, topology, type Point } from '../../lib/topology';
+import { shade, tint } from '../../lib/shade';
 import type { Project } from '../../model/types';
 
 /** Most empty room kept between two things that are drawn. */
@@ -38,12 +39,12 @@ export function Preview({ project, bus }: { project: Project; bus: string }) {
         {g.lines.map((l, i) => {
           const points = l.points.map(([px, py]): Point => [px, y(py)]);
           const [tx, ty] = points[points.length - 1];
-          return <g key={i} stroke={l.color} strokeWidth="2" fill="none"><path d={pathD(points)} strokeDasharray={l.dashed ? '6 5' : undefined} />{l.arrow && <circle cx={tx} cy={ty} r="4" fill={l.color} />}</g>;
+          return <g key={i} stroke={shade(l.color)} strokeWidth="2" fill="none"><path d={pathD(points)} strokeDasharray={l.dashed ? '6 5' : undefined} />{l.arrow && <circle cx={tx} cy={ty} r="4" fill={shade(l.color)} />}</g>;
         })}
         {g.boxes.map((b) => (
           <g key={b.bus}>
-            <rect x={b.x} y={y(b.y)} width={b.w} height={BAR_H} rx="4" fill={b.fill} stroke={b.color} />
-            <text x={b.x + 16} y={y(b.y) + BAR_H / 2 + 5} fill={b.color}><tspan fontWeight="700">{b.bus}</tspan></text>
+            <rect x={b.x} y={y(b.y)} width={b.w} height={BAR_H} rx="4" fill={tint(b.fill)} stroke={shade(b.color)} />
+            <text x={b.x + 16} y={y(b.y) + BAR_H / 2 + 5} fill={shade(b.color)}><tspan fontWeight="700">{b.bus}</tspan></text>
           </g>
         ))}
         {g.cards.map((c) => (
@@ -53,7 +54,7 @@ export function Preview({ project, bus }: { project: Project; bus: string }) {
             <text x={c.x + CARD_W / 2} y={y(c.y) + CARD_H / 2 + 18} textAnchor="middle" fontSize="13" style={{ fill: 'var(--muted)' }}>{c.title.length > 26 ? `${c.title.slice(0, 25)}…` : c.title}</text>
           </g>
         ))}
-        {g.labels.map((l) => <text key={l.bus} x={l.x + l.w / 2} y={y(l.y) + 13} textAnchor="middle" fontSize="13" fill={l.color}>{l.text}</text>)}
+        {g.labels.map((l) => <text key={l.bus} x={l.x + l.w / 2} y={y(l.y) + 13} textAnchor="middle" fontSize="13" fill={shade(l.color)}>{l.text}</text>)}
       </svg>
     </div>
   );

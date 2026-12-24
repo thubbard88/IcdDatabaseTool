@@ -35,6 +35,8 @@
 .tl-seg.bus { background-color: color-mix(in srgb, var(--violet) 45%, var(--ground)); color: var(--text); background-image: repeating-linear-gradient(45deg, currentColor 0 1px, transparent 1px 7px); }
 .tl-seg.receive { background-color: var(--nav); background-image: radial-gradient(currentColor 1px, transparent 1.4px); background-size: 7px 7px; }
 .tl-seg.method { background-color: color-mix(in srgb, var(--accent) 40%, var(--ground)); color: var(--text); background-image: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 6px); }
+/* The two mixed colours are too pale for a light page to show where the bar ends. */
+.vscode-light .tl-seg.bus, .vscode-light .tl-seg.method, .vscode-high-contrast-light .tl-seg.bus, .vscode-high-contrast-light .tl-seg.method { box-shadow: inset 0 0 0 1px currentColor; }
 /* The label sits on plain colour so that no pattern runs through it. */
 .tl-seg > span { background-image: none; }
 .tl-open { min-width: 0; overflow: hidden; display: flex; align-items: center; padding: 0 8px; border: 1px dashed currentColor; font-size: 12px; white-space: nowrap; }

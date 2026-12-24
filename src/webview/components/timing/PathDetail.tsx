@@ -5,7 +5,8 @@ import { beginFix } from '../../lib/fixLatencySession';
 import { slowText, type ReceiverDelay } from '../../lib/endToEndDelay';
 import { frameAddress, frameName, placeOf } from '../../lib/frames';
 import { Go } from '../../lib/router';
-import { canTransmit, deviceById, publishersOf } from '../../lib/routing';
+import { sendersOf } from '../../lib/connections';
+import { deviceById } from '../../lib/routing';
 import type { TimingPath } from '../../lib/timing';
 import { isUnresolved } from '../../lib/unresolved';
 import { refKey, refOf, type PathRef } from '../../lib/timingSelection';
@@ -44,7 +45,7 @@ export function PathDetail({ result: r, note, finding, paths, trial, tab, onTab,
   const field = placeOf(frame.layout, signal.id)?.field.tag;
   const target = { ...ref, ...(field ? { field } : {}), ...(finding ? { finding } : {}) };
   const review = finding ? { finding } : undefined;
-  const publishers = publishersOf(project, message).map((d) => deviceById(project, d)!).filter((d) => canTransmit(project, d, bus.name));
+  const publishers = sendersOf(project, realization).map((d) => deviceById(project, d)!);
   const where = [...new Set([frameName(bus, frame), frameAddress(bus, frame)])].filter(Boolean).join(' ') || 'no frame ID';
 
   const onKey = (e: KeyboardEvent<HTMLElement>) => {

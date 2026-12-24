@@ -68,16 +68,29 @@ export const busOf = (p: Project, ref: string) => p.buses.find((b) => b.id === r
 export const realizationsOf = (p: Project, messageId: string, withExamples = false): Realization[] =>
   (realizations(p.realizations).get(messageId) ?? []).filter((r) => withExamples || !r.example);
 
+/** What Routing says about a message: each device that has a role in it, by name, whether or not that device exists. */
+export const rolesOf = (p: Project, messageId: string): [device: string, role: Exclude<Role, ''>][] =>
+  Object.entries(p.roles[messageId] ?? {}).filter((x): x is [string, Exclude<Role, ''>] => !!x[1]);
+
+/** Only what the routing itself says: every object also answers to names such as "constructor", which a device can have. */
+export const roleOf = (p: Project, messageId: string, device: string): Role => {
+  const row = p.roles[messageId];
+  return row && Object.hasOwn(row, device) ? row[device] : '';
+};
+
 /** Devices with this role in a message, in the order of the project. */
 export function devicesWith(p: Project, messageId: string, role: Exclude<Role, ''>): Device[] {
   const place = places(p.devices);
-  return Object.entries(p.roles[messageId] ?? {})
+  return rolesOf(p, messageId)
     .flatMap(([id, has]) => (has === role ? place.get(id) ?? [] : []))
     .sort((a, b) => a.place - b.place).map((d) => p.devices[d.place]);
 }
 
 /** Messages that hold a signal, in the order of the project. */
 export const messagesWith = (p: Project, signalId: string): Message[] => holding(p.messages).get(signalId) ?? [];
+
+/** IDs of the messages each device has a role in, also of those that do not exist. */
+export const messageIdsByDevice = (p: Project): ReadonlyMap<string, readonly string[]> => handled(p.roles);
 
 /** Messages a device publishes or receives, in the order of the project. */
 export function messagesAt(p: Project, device: string): Message[] {
