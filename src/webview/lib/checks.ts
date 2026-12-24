@@ -11,7 +11,7 @@ import { addressTwins, frameAddress, frameName, frameProblem, frameSignals, labe
 import { carriesFrames, limitUnread } from './framing';
 import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
-import { portLabel } from './ports';
+import { portLabel, transmitterConflicts } from './ports';
 import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes } from './protocols';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
@@ -146,6 +146,12 @@ function checksIn(p: Project): CheckReport {
       targets: [{ label: portLabel(endpoint), action: 'Open', screen: 'devices', param: endpoint.device }],
     })));
   }
+  // Needs only the direction, which a role gives, so it holds for ports without a type too.
+  findings.push(...transmitterConflicts(p).map(({ bus, ports }) => finding('transmitters', bus.name, {
+    item: bus.name, level: 'Error', where: 'buses', devices: [...new Set(ports.map((x) => x.device))],
+    text: `${ports.map(portLabel).join(', ')} transmit on ${bus.name}. ${/^[aeiou]/i.test(bus.protocol) ? 'An' : 'A'} ${bus.protocol} bus takes one. Make the others receivers, or wire them to another bus.`,
+    targets: [{ label: bus.name, action: 'Open' as const, screen: 'buses' as const, param: bus.name }, ...ports.map((x) => ({ label: portLabel(x), action: 'Open' as const, screen: 'devices' as const, param: x.device }))],
+  })));
   if (p.messages.every((m) => publishersOf(p, m).length === 1)) passing.push('Every message has exactly one publisher');
 
   // Frames and layouts
