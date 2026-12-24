@@ -37,10 +37,8 @@ const content = (signals = [/Calibrated Airspeed/, /Mach/]) => {
   type('Message name', 'Probe_Health'); type('Subsystem', 'air');
   signals.forEach(tick);
 };
-const lrus = (receivers = ['FCC-A', 'FCC-B']) => {
-  type('Publisher', 'ADC-1');
-  receivers.forEach((r) => fireEvent.click(within(screen.getByRole('group', { name: 'LRUs that receive it' })).getByRole('checkbox', { name: new RegExp(`^${r}`) })));
-};
+const receive = (receivers: string[]) => receivers.forEach((r) => fireEvent.click(within(screen.getByRole('group', { name: 'LRUs that receive it' })).getByRole('checkbox', { name: new RegExp(`^${r}`) })));
+const lrus = (receivers = ['FCC-A', 'FCC-B']) => { type('Publisher', 'ADC-1'); receive(receivers); };
 const fromBus = (p: Project) => { open(p, ['buses', 'CAN-B']); press('Add message on this bus'); };
 const toFrames = () => { content(); next(); lrus(); next(); };
 const toReview = () => { toFrames(); address(1, '0x190'); address(2, '0x191'); press('Continue to review'); };
@@ -202,6 +200,40 @@ describe('what is missing', () => {
     press('Cancel draft');
     expect(title()).toBe('Name the message and choose its signals');
     expect(messageGuide.current()!.draft.signals).toHaveLength(1);
+  });
+  it.each([
+    { as: 'receiver', name: 'HMU-1' }, { as: 'receiver', name: 'HMU-2' }, { as: 'publisher', name: 'HMU-1' }, { as: 'publisher', name: 'HMU-2' },
+  ])('defines an LRU that is not there in Add LRU, and takes it back as the $as under the name $name', ({ as, name }) => {
+    const p = hardware();
+    fromBus(p);
+    content(); next();
+    if (as === 'receiver') lrus(['FCC-A']); else lrus([]);
+    type('Short name of the LRU', 'HMU-1'); press(`Add as ${as}`);
+    // Offered beside the list, and again at each route that needs it.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Define HMU-1 step by step' })[0]);
+    expect(title()).toBe('Name the LRU and its hardware');
+    expect(value('Name')).toBe('HMU-1');
+    type('Name', name); type('What it is', 'Heater monitor'); type('Hardware it is', '+'); type('Type name', 'Heater monitor unit'); next();
+    press('Add port'); type('Port ID', 'CAN X'); type('Variants', 'CAN 2.0B'); type('Direction', 'Bidirectional'); type('Supported rates', '500 kbit/s'); next();
+    type('Reads its inputs at, Hz', '50'); type('Wire CAN X to', 'CAN-B'); press('Continue to review');
+    acceptErrors();
+    press('Use it for the message');
+    expect(title()).toBe('Choose the LRUs and the route');
+    expect([now.project === p, now.edits, lruGuide.current()]).toEqual([true, 0, undefined]);
+    if (as === 'publisher') receive(['FCC-A']);
+    const roles = as === 'receiver' ? { publisher: 'ADC-1', receivers: ['FCC-A', name] } : { publisher: name, receivers: ['FCC-A'] };
+    expect(messageGuide.current()!.draft).toMatchObject(roles);
+    next();
+    address(1, '0x190'); address(2, '0x191'); press('Continue to review');
+    expect(screen.getByText('Mapping complete.')).toBeTruthy();
+    acceptErrors();
+    press('Apply to working copy');
+    expect(now.edits).toBe(1);
+    expect(now.project.devices.filter((d) => d.id.startsWith('HMU'))).toMatchObject([{ id: name, ports: [{ name: 'CAN X', bus: 'CAN-B' }] }]);
+    const id = now.project.messages.find((m) => m.name === 'Probe_Health')!.id;
+    expect(now.project.roles[id]).toEqual({ [roles.publisher]: 'P', ...Object.fromEntries(roles.receivers.map((r) => [r, 'S'])) });
+    press('Undo this message');
+    expect(now.project).toBe(p);
   });
   it('offers Add bus where no bus fits, with the ports it needs, and takes the bus back', () => {
     const p = hardware({ without: ['ADC-1', 'FCC-A', 'FCC-B'] });
