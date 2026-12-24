@@ -2,6 +2,7 @@ import { DESIGN_KEYS, RECORD_KEYS } from './validate';
 import { RECORDS } from './instanceFiles';
 import { PEOPLE_FILE } from './peopleFile';
 import { BASELINES, HISTORY } from './recordFiles';
+import { REMOVED } from './removedFiles';
 
 /**
  * Which file holds which part of a project. Everything that goes through the
@@ -97,7 +98,7 @@ const TOGETHER: Layout = { format: 2, places: [...WORKING, { file: CHANGES_FILE,
 const design = new Set<string>([...DESIGN_KEYS, ...RECORD_KEYS]);
 /** The committed design, split like the working files, so that two people's work on different records merges here where it does there. */
 export const committedPlaces = (working: readonly Place[]): Place[] => working.flatMap((p): Place[] => {
-  if (isRecords(p)) return [{ ...p, committed: true }];
+  if (isRecords(p)) return p.keys.some((k) => design.has(k)) ? [{ ...p, committed: true }] : [];
   if (isFolder(p)) return design.has(p.key) ? [{ ...p, folder: `committed/${p.folder}`, committed: true }] : [];
   const keys = p.keys.filter((k) => design.has(k));
   return keys.length ? [{ file: `committed/${p.file}`, keys, committed: true }] : [];
@@ -106,8 +107,8 @@ export const committedPlaces = (working: readonly Place[]): Place[] => working.f
 const SPLIT: Layout = { format: 3, places: [...WORKING, ...committedPlaces(WORKING), HISTORY, BASELINES, PEOPLE] };
 
 const GONE = ['messages.json', 'devices.json', 'realizations.json', 'routing.json'];
-const SHARED: Place[] = [...WORKING.filter((p) => !GONE.includes(p.file)), { file: 'subsystems.json', keys: ['subsystems'] }, RECORDS];
-const INSTANCES: Layout = { format: 4, places: [...SHARED, ...committedPlaces(SHARED), HISTORY, BASELINES, PEOPLE] };
+const SHARED: Place[] = [...WORKING.filter((p) => !GONE.includes(p.file)).map((p) => (p.file === PROJECT_FILE ? { ...p, keys: p.keys.filter((k) => !REMOVED.keys.includes(k)) } : p)), { file: 'subsystems.json', keys: ['subsystems'] }, RECORDS];
+const INSTANCES: Layout = { format: 4, places: [...SHARED, ...committedPlaces(SHARED), REMOVED, HISTORY, BASELINES, PEOPLE] };
 
 /** The form that is written. */
 export const LAYOUT = INSTANCES;

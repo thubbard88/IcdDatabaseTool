@@ -6,6 +6,7 @@ import { allPlaces, CHANGES_FILE, isFile, isFolder, isRecords, LAYOUT, layoutOf,
 import { designOf } from './migrate';
 import { markKeys, PEOPLE_FILE, readPeople, writePeople } from './peopleFile';
 import { plainText } from './recordFiles';
+import { backAgain, REMOVED } from './removedFiles';
 import type { StoredProject } from './storedProject';
 import { DESIGN_KEYS, describe, INSTANCE_KEYS } from './validate';
 
@@ -354,6 +355,12 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
     const all = (raw.lastChanged ?? {}) as Obj;
     const later = Object.entries(own).filter(([k, m]) => !(k in all) || String((m as Obj).at) >= String((all[k] as Obj | undefined)?.at));
     if (later.length) raw.lastChanged = { ...all, ...Object.fromEntries(later) };
+  }
+
+  // A save leaves out the note of a record that is there, so this comes from a merge: one removed it, and the other changed it.
+  const back = layout.places.includes(REMOVED) ? backAgain(raw) : [];
+  if (back.length) {
+    warnings.push(`${list(back)} ${back.length === 1 ? 'was removed, and is' : 'were removed, and are'} in the project all the same. This comes from a Git merge in which one side removed what the other changed. Remove ${back.length === 1 ? 'it' : 'them'} again if that is what you want. Otherwise the next save keeps ${back.length === 1 ? 'it' : 'them'}.`);
   }
 
   /** "signals.json at [3].rateHz", or "messages.json at messages[3].name" in a file that holds several collections. */
