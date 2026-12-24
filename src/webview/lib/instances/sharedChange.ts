@@ -1,4 +1,5 @@
 import { canonical } from '../sha256';
+import { edit } from './edit';
 import { nextLabel } from './labels';
 import { editDefinition, reviseFrom } from './revisions';
 import { inTurn } from './sharedEdit';
@@ -53,9 +54,16 @@ export function definitionChanges(before: InstanceDesign, after: InstanceDesign)
 /** The label that a new revision with a refused change would get. */
 export const labelFor = (x: DefinitionChange): string => nextLabel(x.definition.revisions, x.before.label);
 
-/** Makes a new working revision with each change that a released one refused. Nobody moves to it by that. */
-export const intoNewRevisions = (changes: DefinitionChange[]) => (d: InstanceDesign, newId: NewId): Edited =>
-  inTurn(changes.flatMap((x) => [
+/** Signals and subsystems that a changed revision names and that the refused edit was the first to make. */
+const withNew = (changes: DefinitionChange[], from: InstanceDesign) => (d: InstanceDesign): Edited => edit(d, (next) => {
+  const added = <T extends { id: string }>(all: T[], has: T[], named: (id: string) => boolean) => all.filter((x) => named(x.id) && !has.some((y) => y.id === x.id)).map((x) => structuredClone(x));
+  next.signals.push(...added(from.signals, next.signals, (id) => changes.some((x) => x.after.signalIds.includes(id))));
+  next.subsystems.push(...added(from.subsystems, next.subsystems, (id) => changes.some((x) => x.after.subsystemId === id)));
+});
+
+/** Makes a new working revision with each change that a released one refused. Nobody moves to it by that. `from` is the design as the refused edit left it. */
+export const intoNewRevisions = (changes: DefinitionChange[], from: InstanceDesign) => (d: InstanceDesign, newId: NewId): Edited =>
+  inTurn([withNew(changes, from), ...changes.flatMap((x) => [
     (y: InstanceDesign) => reviseFrom(y, x.before.id, labelFor(x), newId),
     (y: InstanceDesign) => {
       const owner = y.definitions.find((z) => z.id === x.definition.id)!;
@@ -66,4 +74,4 @@ export const intoNewRevisions = (changes: DefinitionChange[]) => (d: InstanceDes
         return { ...content, encodings: content.encodings.map((e) => ({ ...e, id: own(e.id), frames: e.frames.map((f) => ({ ...f, id: own(f.id) })) })) };
       }, newId);
     },
-  ]))(d, newId);
+  ])])(d, newId);

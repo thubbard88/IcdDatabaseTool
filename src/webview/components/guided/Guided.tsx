@@ -4,6 +4,7 @@ import { lastStep, type Applied, type Problem, type StepState, type Verdict } fr
 import { navigate, type Target } from '../../lib/router';
 import { list } from '../../lib/routing';
 import { useProject } from '../../model/store';
+import { useEdit } from '../instances/SharedGate';
 import { Page, Panel } from '../ui';
 import { focusFirst } from './fields';
 import './guided.css';
@@ -92,7 +93,8 @@ interface FrameProps<D, S extends number, H, X extends object> {
 }
 
 export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', promise, besides, children }: FrameProps<D, S, H, X>) {
-  const { project, update, opening, source } = useProject();
+  const { project, opening, source } = useProject();
+  const edit = useEdit();
   const any = guide as unknown as AnyGuide;
   const { rules } = guide;
   const s = guide.use() as Session<D, S, H>;
@@ -144,9 +146,11 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
     // Otherwise a text box that still has the focus could merge this into its own Undo step.
     (document.activeElement as HTMLElement | null)?.blur?.();
     let done = false;
-    update((live) => { done = live === s.seen; return done ? got.project : live; });
-    if (done) guide.markApplied(got.project);
-    else { applying.current = false; setRefused('The project changed just now. Nothing was applied. Check the draft against the project as it is.'); }
+    const atOnce = edit((live) => { done = live === s.seen; return done ? got.project : live; }, () => {
+      if (done) guide.markApplied(got.project);
+      else setRefused('The project changed just now. Nothing was applied. Check the draft against the project as it is.');
+    });
+    if (!atOnce || !done) applying.current = false;
   };
   const cancel = () => (modified ? setLeaving(true) : leave(any));
   const shown = tried === step && step !== last ? problems[step] ?? [] : [];
