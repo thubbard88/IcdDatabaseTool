@@ -63,6 +63,32 @@ icd-workbench impact <folder> [--from <label>] [--to <label>] [--against <folder
 
 Records are matched by their permanent IDs. A folder that was last saved by version 0.0.18 or earlier may have no permanent IDs for devices. They are then given in the order of the list each time it is read, so save both folders with a current version before you compare them.
 
+### Check that records were only added
+
+```
+icd-workbench records <folder> --against <folder>
+```
+
+A commit and a release of the workbench stay as they are for good. This compares the folder with an earlier state of it, such as the branch a pull request goes to, and says whether commits and releases were only added. The two folders can be in different data formats: records are compared as they are read, not file by file.
+
+| Finding | Level | What it means |
+|---|---|---|
+| `commit-removed`, `commit-changed` | Error | A commit is gone, or differs in any field. One from before commits had IDs always reads as removed |
+| `release-removed`, `release-changed` | Error | A release is gone, or differs in anything but its state. That counts also when its checksum was worked out again |
+| `release-state` | Error | A release changed between Released and Superseded, and no new release explains it |
+| `release-order` | Error | The earlier releases are in another order, which decides what the latest one is |
+| `release-altered` | Error | A new release does not hold what its checksum says |
+| `release-label-reused` | Error | A new release has a label that is there already |
+| `old-name-changed` | Error | A device or bus in commits and releases of data format 1 now means another one |
+| `approval-removed`, `approval-changed` | Warning | An approval that was recorded is gone or different |
+
+What it allows:
+
+- **An earlier release becomes Superseded** when a new one is there. The workbench writes that into the earlier release each time. It is listed under `allowed`.
+- **An approval is withdrawn.** The workbench then removes its record, so a withdrawal and a deletion look the same. It is reported, and fails only with `--fail-on error,warning`. A release has a copy of its approvals, and a change of that is an error.
+
+It does not look at the design, at accepted warnings, or at which approvals are needed. It does not show who made a change. `validate` says whether the commits still explain the design. [A project in Git](git.md) says what else a team has to set up.
+
 ### Write files
 
 ```
@@ -151,7 +177,7 @@ This works for releases exported with a version that writes the source commit. A
 | Code | `outcome` | Meaning |
 |---|---|---|
 | 0 | `ok` | Nothing that `--fail-on` names was found |
-| 20 | `failing` | Something is wrong: a check fails, a critical path is over its limit, a header is not ready, a release file was changed |
+| 20 | `failing` | Something is wrong: a check fails, a critical path is over its limit, a header is not ready, a release file was changed, a commit or a release is gone |
 | 21 | `not assessed` | Nothing is known to be wrong, but critical paths cannot be judged |
 | 30 | `invalid` | The project, baseline or release cannot be read or used |
 | 2 | `usage` | The command is not written correctly, or names a baseline or bus that is not there |
@@ -167,6 +193,7 @@ This works for releases exported with a version that writes the source commit. A
 | `impact` | `update`: an LRU has to be updated. `unknown`: the effect is not known | `none` |
 | `generate` | `not-ready` | `not-ready` |
 | `export` | `skipped`: a file was not made because it is not ready | `none` |
+| `records` | `error`, `warning`: an approval is gone or was changed | `error` |
 | `release verify` | `error`, `warning`, `omitted`: a file was skipped or left out | `error` |
 
 `unassessed`, `estimated`, `open` and the `unknown` of `impact` lead to 21, everything else to 20. When both apply, it is 20.
@@ -232,6 +259,16 @@ Lists are in a fixed order: findings by level and then by key, everything else b
 | `state` | `written`, `unchanged` (it was there already), `made` (nothing was to be written), `skipped`, `left out`, `failed` |
 | `summary` | `ready`, `notReady`; `made`, `skipped`, `leftOut`, `failed` |
 
+### `records`
+
+| Field | What it is |
+|---|---|
+| `from`, `to` | The earlier state and this one: folder and revision |
+| `findings` | Each with `key`, `level`, `text` |
+| `allowed` | Changes to earlier records that are in order: `key` and `text` |
+| `added` | `commits` and `releases` that are new, each with `id` and `label` |
+| `summary` | `errors`, `warnings`, `commitsAdded`, `releasesAdded` |
+
 ### `release verify`
 
 | Field | What it is |
@@ -281,6 +318,29 @@ jobs:
 ```
 
 A pull request can change the tool too when it is in the same repository. Where that matters, run the one from `base/`.
+
+That commits and releases were only added, for a branch that is [protected](git.md). The tool is the one of the base branch, so that a pull request cannot bring its own:
+
+```yaml
+name: ICD records
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  records:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: head, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { path: base, ref: '${{ github.event.pull_request.base.sha }}', persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: Commits and releases were only added
+        run: node base/tools/icd-workbench.js records head/icd --against base/icd
+```
+
+The tool and the project have to be on the base branch already. Before that it fails with exit code 1 or 30. A pull request can still change this file itself, so give `.github/` owners of its own.
 
 To hold a build to a release, verify it and generate from the baseline and not from the working copy:
 
