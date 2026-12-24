@@ -213,7 +213,7 @@ function DeviceDetail({ device, target, said, onDone }: { device: Device; target
                   />
                 </label>
               </div>
-              {badDelay && <p className="error" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{faultSentence(badDelay)} Until it is corrected on <Go to="timing">Timing</Go>, delay to this LRU is incomplete.</p>}
+              {badDelay && <p className="error" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{faultSentence(badDelay)} Until it is corrected on <Go to="timing" target={{ tab: 'sampling' }}>Timing</Go>, delay to this LRU is incomplete.</p>}
               {choice.method
                 ? <p className="secondary" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{choice.source === 'default' ? 'No method is chosen, so the default is used. ' : ''}{choice.method.summary}</p>
                 : <p className="error" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>The method "{choice.id}" no longer exists in this project. Choose another: until then, delay to this LRU is incomplete.</p>}

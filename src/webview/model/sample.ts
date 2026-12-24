@@ -169,14 +169,14 @@ function workingCopy(): Omit<Project, 'committed'> {
 
 $$V_c = a_0 \sqrt{5\left[\left(\frac{q_c}{p_0} + 1\right)^{2/7} - 1\right]}$$
 
-Valid for subsonic flight, $M < 1$.`, type: 'float', unit: 'kt', range: '0 to 512', resolution: '0.0625', min: 0, max: 512, rateHz: 50, latencyMs: 20, bandwidthHz: 10, maxRate: 10 },
-      { id: SIG.alt, name: '[Baro Altitude]', type: 'float', unit: 'ft', range: '−2000 to 60000', resolution: '1', min: -2000, max: 60000, rateHz: 50, latencyMs: 20, bandwidthHz: 5, maxRate: 200 },
+Valid for subsonic flight, $M < 1$.`, type: 'float', unit: 'kt', range: '0 to 512', resolution: '0.0625', min: 0, max: 512, rateHz: 50, latencyMs: 20, endToEndMs: 40, bandwidthHz: 10, maxRate: 10 },
+      { id: SIG.alt, name: '[Baro Altitude]', type: 'float', unit: 'ft', range: '−2000 to 60000', resolution: '1', min: -2000, max: 60000, rateHz: 50, latencyMs: 20, endToEndMs: 40, bandwidthHz: 5, maxRate: 200 },
       { id: SIG.mach, name: '[Mach]', description: String.raw`Ratio of true airspeed to the local speed of sound, from impact pressure $q_c$ and static pressure $p_s$.
 
-$$M = \sqrt{5\left[\left(\frac{q_c}{p_s} + 1\right)^{2/7} - 1\right]}$$`, type: 'float', range: '0 to 1.0', resolution: '0.001', min: 0, max: 1, rateHz: 25, latencyMs: 40, bandwidthHz: 5, maxRate: 0.02 },
-      { id: SIG.satOld, name: '[Static Air Temp]', type: 'float', unit: '°C', range: '−100 to 60', resolution: '0.5', min: -100, max: 60, rateHz: 5, latencyMs: 200, bandwidthHz: 0.5, maxRate: 1, retiredBy: SIG.sat },
-      { id: SIG.valid, name: '[Air Data Valid]', type: 'bool', range: 'false, true', rateHz: 50, latencyMs: 20 },
-      { id: SIG.source, name: '[Source Select]', type: 'enum', range: 'ADC1, ADC2, STBY', onChange: true, latencyMs: 100,
+$$M = \sqrt{5\left[\left(\frac{q_c}{p_s} + 1\right)^{2/7} - 1\right]}$$`, type: 'float', range: '0 to 1.0', resolution: '0.001', min: 0, max: 1, rateHz: 25, latencyMs: 40, endToEndMs: 80, bandwidthHz: 5, maxRate: 0.02 },
+      { id: SIG.satOld, name: '[Static Air Temp]', type: 'float', unit: '°C', range: '−100 to 60', resolution: '0.5', min: -100, max: 60, rateHz: 5, latencyMs: 200, endToEndMs: 400, bandwidthHz: 0.5, maxRate: 1, retiredBy: SIG.sat },
+      { id: SIG.valid, name: '[Air Data Valid]', type: 'bool', range: 'false, true', rateHz: 50, latencyMs: 20, endToEndMs: 40 },
+      { id: SIG.source, name: '[Source Select]', type: 'enum', range: 'ADC1, ADC2, STBY', onChange: true, latencyMs: 100, endToEndMs: 150,
         enumValues: [
           { value: 0, name: 'ADC1', meaning: 'Data comes from air data computer 1' },
           { value: 1, name: 'ADC2', meaning: 'Data comes from air data computer 2' },
@@ -187,7 +187,7 @@ $$M = \sqrt{5\left[\left(\frac{q_c}{p_s} + 1\right)^{2/7} - 1\right]}$$`, type: 
 
 $$T_s = \frac{T_t}{1 + 0.2\,k\,M^2}$$
 
-Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '−100 to 60', resolution: '0.25', min: -100, max: 60, rateHz: 5, latencyMs: 200, bandwidthHz: 0.5, maxRate: 1,
+Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '−100 to 60', resolution: '0.25', min: -100, max: 60, rateHz: 5, latencyMs: 200, endToEndMs: 400, bandwidthHz: 0.5, maxRate: 1,
         replaces: SIG.satOld, validWhen: '[Air Data Valid] is true', positiveDirection: 'Warmer' },
       { id: 'ICD-SIG-0621', name: '[Airspeed Rate]', type: 'float', unit: 'kt/s', rateHz: 100 },
       { id: 'ICD-SIG-0622', name: '[Altitude Rate]', type: 'float', unit: 'ft/min', rateHz: 100 },
@@ -230,11 +230,11 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
       { id: 'ADC-1', title: 'Air data computer', diagram: { x: 160, y: 216 },
         ports: [{ name: 'CAN1', bus: 'CAN-A' }, { name: 'A429 TX3', bus: 'A429-TX3', role: 'Transmitter' }] },
       { id: 'FCC-A', title: 'Flight control, ch. A', diagram: { x: 480, y: 216 },
-        ports: [{ name: 'CAN1', bus: 'CAN-A' }, { name: 'DISC OUT', bus: 'DISC-J4' }, { name: 'AOUT1', bus: 'ANA-TRIM', role: 'Transmitter' }] },
+        ports: [{ name: 'CAN1', bus: 'CAN-A' }, { name: 'DISC OUT', bus: 'DISC-J4' }, { name: 'AOUT1', bus: 'ANA-TRIM', role: 'Transmitter' }], sampling: { method: 'zoh', rateHz: 50 } },
       { id: 'FCC-B', title: 'Flight control, ch. B', diagram: { x: 800, y: 216 },
         ports: [{ name: 'CAN1', bus: 'CAN-A' }, { name: 'DISC IN', bus: 'DISC-J4' }] },
       { id: 'EICAS', title: 'Crew alerting', diagram: { x: 1176, y: 216 },
-        ports: [{ name: 'A429 RX1', bus: 'A429-TX3', role: 'Receiver' }, { name: 'ETH2', bus: 'ETH-AV1' }] },
+        ports: [{ name: 'A429 RX1', bus: 'A429-TX3', role: 'Receiver' }, { name: 'ETH2', bus: 'ETH-AV1' }], sampling: { method: 'zoh', rateHz: 50 } },
       { id: 'DCU', title: 'Data concentrator', diagram: { x: 480, y: 488 },
         ports: [{ name: 'CAN2', bus: 'CAN-A' }, { name: 'ETH1', bus: 'ETH-AV1' }, { name: 'SER1', bus: 'RS422-M1' }, { name: 'AIN3', bus: 'ANA-SPL', role: 'Receiver' }], sampling: { method: 'zoh', rateHz: 200 } },
       ...sampleAnalog.devices,
@@ -261,7 +261,7 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
     realizations: [
       { id: 'ICD-PHY-0301', messageId: 'ICD-MSG-0142', bus: 'CAN-A', frames: [{ id: 'ICD-PHY-0301-F1', address: '0x18F', rateHz: 50, payloadBytes: 8, layout: canLayout, code: { bytes: 8 } }],
         title: 'CAN-A · frame ID 0x18F · DLC 8 · transmitted at 50 Hz · ICD-PHY-0301',
-        rateNote: 'One frame at 50 Hz meets all six update rates. Latency is checked in Timing. [Mach] is sent 2× and [Static Air Temp] 10× faster than required.',
+        rateNote: 'One frame at 50 Hz meets all six update rates. The specified delay is checked on Checks and Timing. [Mach] is sent 2× and [Static Air Temp] 10× faster than required.',
         note: 'Intel byte order; bit 0 is the least significant bit of byte 0.' },
       { id: 'ICD-PHY-0302', messageId: 'ICD-MSG-0142', bus: 'A429-TX3',
         frames: [

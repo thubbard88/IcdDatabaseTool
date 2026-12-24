@@ -20,8 +20,10 @@ export interface Target {
   type?: string;
   /** Finding.id the link was followed from, so the screen can offer the way back. */
   finding?: string;
+  /** The tab of the Timing screen to open. */
+  tab?: string;
 }
-const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'type', 'finding'] as const;
+const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'type', 'finding', 'tab'] as const;
 
 export interface Route {
   screen: ScreenId;

@@ -134,5 +134,5 @@ export function rateNote(p: Project, r: Realization): RateNote | undefined {
   }
   if (slow.length) return { ok: false, text: `${slow.join('; ')}.` };
   if (!compared) return undefined;
-  return { ok: true, text: `Meets the update rate of ${compared === 1 ? 'its signal' : `all ${compared} periodic signals`}.${fast.length ? ` Sent faster than required: ${list(fast)}.` : ''} Latency is checked in Timing.` };
+  return { ok: true, text: `Meets the update rate of ${compared === 1 ? 'its signal' : `all ${compared} periodic signals`}.${fast.length ? ` Sent faster than required: ${list(fast)}.` : ''} The specified delay is checked on Checks and Timing.` };
 }

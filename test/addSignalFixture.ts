@@ -31,7 +31,7 @@ export function hardware({ without = [] as string[], adc = ADC, fcc = FCC } = {}
 
 export const SPEC = {
   name: 'Probe Heater Current', description: 'Current drawn by the pitot probe heater.', type: 'float' as const, unit: 'A', min: '0', max: '25', resolution: '0.1',
-  bandwidthHz: '2', update: 'periodic' as const, rateHz: '20', latencyMs: '80', staleMs: '150', valueOnLoss: 'Mark invalid', owner: 'Air Data', requirements: 'AD-REQ-018',
+  bandwidthHz: '2', update: 'periodic' as const, rateHz: '20', latencyMs: '80', endToEndMs: '100', staleMs: '150', valueOnLoss: 'Mark invalid', owner: 'Air Data', requirements: 'AD-REQ-018',
 };
 
 /** Steps 1 and 2 as the fixture has them. */

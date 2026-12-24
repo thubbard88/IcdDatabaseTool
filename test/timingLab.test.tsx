@@ -12,17 +12,17 @@ const frameHz = (p: Project) => p.realizations[0].frames[0].rateHz;
 
 describe('comparison', () => {
   it.each([
-    [50, 20, 26.3, -6.3, 9.8],
-    [100, 10, 16.3, 3.7, 11.15],
-    [200, 5, 11.3, 8.7, 13.85],
-  ])('at %i Hz matches the table in #17 and #20', (hz, send, total, margin, load) => {
+    [50, 9.8],
+    [100, 11.15],
+    [200, 13.85],
+  ])('at %i Hz the load of #17 and #20 changes, and the delay does not', (hz, load) => {
     const cmp = compare(fixture(), REF, { frameHz: hz })!;
     const r = cmp.candidate.result!;
-    expect(r.sendMs.worst).toBeCloseTo(send, 9);
+    expect(r.specifiedMs).toBe(20);
     expect(r.busMs!.worst).toBeCloseTo(1.3, 9);
     expect(r.sampling.sampleMs!.worst).toBe(5);
-    expect(r.worstMs).toBeCloseTo(total, 9);
-    expect(r.marginMs).toBeCloseTo(margin, 9);
+    expect(r.worstMs).toBeCloseTo(26.3, 9);
+    expect(r.marginMs).toBeCloseTo(-6.3, 9);
     expect(cmp.candidate.load.pct).toBeCloseTo(load, 9);
     // The current side stays where it is.
     expect(cmp.current.result!.worstMs).toBeCloseTo(26.3, 9);
@@ -89,7 +89,13 @@ function Probe() {
     </div>
   );
 }
-const open = (p: Project, target?: Target, param?: string) => render(<ProjectProvider initial={settled(p)}><Probe /><Timing param={param} target={target} /></ProjectProvider>);
+const open = (p: Project, target?: Target, param?: string) => {
+  const view = render(<ProjectProvider initial={settled(p)}><Probe /><Timing param={param} target={target} /></ProjectProvider>);
+  // The comparison has a tab of its own since #126. A link that fits no path has none to open.
+  const rates = screen.queryByRole('tab', { name: 'Rate optimization' });
+  if (rates) fireEvent.click(rates);
+  return view;
+};
 const state = () => screen.getByTestId('state').textContent;
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -98,18 +104,21 @@ const cells = (label: string) => within(within(exact()).getByRole('rowheader', {
 
 describe('timing lab', () => {
   it('shows both sides with the same table, and Reset leaves the project alone', () => {
-    open(fixture(), REF);
+    open(withSignal(fixture(), { endToEndMs: 28 }), REF);
     expect(cells('Slowest modelled delay')).toEqual(['26.30 ms', '26.30 ms']);
     type('Frame rate, Hz', '100');
-    expect(cells('Transmit scheduling wait')).toEqual(['20.00 ms', '10.00 ms']);
+    expect(cells('Specified delay')).toEqual(['20.00 ms', '20.00 ms']);
     expect(cells('Bus access + transmission')).toEqual(['1.30 ms', '1.30 ms']);
     expect(cells('Receiver sampling wait')).toEqual(['5.00 ms', '5.00 ms']);
     expect(cells('Reconstruction delay')).toEqual(['0.00 ms', '0.00 ms']);
-    expect(cells('Remaining latency budget')).toEqual(['−6.30 ms, over by estimate', '+3.70 ms by estimate']);
+    expect(cells('End-to-end limit')).toEqual(['28.00 ms', '28.00 ms']);
+    expect(cells('Margin')).toEqual(['+1.70 ms by estimate', '+1.70 ms by estimate']);
+    expect(cells('Rate for the specified delay')).toEqual(['OK: Sent every 20 ms, within the specified delay of 20 ms', 'OK: Sent every 10 ms, within the specified delay of 20 ms']);
     expect(cells('Bus load')).toEqual(['OK: 9.80%, within the 50% ceiling', 'OK: 11.15%, within the 50% ceiling']);
     // An estimate within the limit is not shown as a pass.
-    expect(within(exact()).getByText('+3.70 ms by estimate').className).toBe('warn');
+    expect(within(exact()).getAllByText('+1.70 ms by estimate')[1].className).toBe('warn');
     type('RX-1 sample rate, Hz', '100');
+    expect(cells('Margin')).toEqual(['+1.70 ms by estimate', '−3.30 ms, over by estimate']);
     expect(cells('Receiver sampling wait')).toEqual(['5.00 ms', '10.00 ms']);
     press('Reset');
     expect(cells('Slowest modelled delay')).toEqual(['26.30 ms', '26.30 ms']);
@@ -151,7 +160,7 @@ describe('timing lab', () => {
     open(fixture(), REF);
     type('Frame rate, Hz', '5000');
     expect(screen.getByText('Not feasible, for exploring only')).toBeTruthy();
-    expect(cells('Remaining latency budget')[1]).toBe('No finite margin');
+    expect(cells('Margin')[1]).toBe('No finite margin');
     press('Preview changes');
     expect((screen.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(true);
     type('Frame rate, Hz', '0');
@@ -165,13 +174,11 @@ describe('timing lab', () => {
     const delays = within(screen.getByRole('region', { name: 'Delay by receiver' })).getAllByRole('row').find((r) => /Calibrated Airspeed/.test(r.textContent!))!;
     expect(delays.textContent).toMatch(/No limit.*No finite margin.*Overloaded/);
     expect(delays.querySelector('.ok')).toBeNull();
-    press('Bus transfer only');
-    expect(container.textContent).not.toMatch(/[+−]\d+\.\d+ ms/);
     expect(container.querySelectorAll('.tl-track [data-part="bus"]')).toHaveLength(0);
   });
 
   it('says when the margin is proven and when it is not configured', () => {
-    const { unmount } = open(prioritised(withSignal(fixture(), { latencyMs: 500 })), REF);
+    const { unmount } = open(prioritised(withSignal(fixture(), { endToEndMs: 500 })), REF);
     expect(within(exact()).getAllByText('Bounded')).toHaveLength(2);
     unmount();
     open(fixture({ 'RX-1': undefined }), REF);
@@ -183,23 +190,20 @@ describe('timing lab', () => {
     expect(link.getAttribute('href')).toBe('#/devices/RX-1?receiver=RX-1');
   });
 
-  it('bus only is marked as partial, and definitions need no hover', () => {
+  it('explains its columns without a hover', () => {
     open(fixture(), REF);
-    press('Bus transfer only');
-    expect(screen.getByText(/^Partial comparison:.*says nothing about end-to-end compliance/)).toBeTruthy();
-    expect(screen.getByText('Estimated, bus only')).toBeTruthy();
     expect(screen.getByText('What these columns mean').tagName).toBe('SUMMARY');
     expect(screen.getByText(/delay coefficient in samples/).closest('details')).toBeTruthy();
     // Since #22 the parts have no column of their own; the margin still does.
-    const header = screen.getByRole('columnheader', { name: /^Margin/ });
-    expect(document.getElementById(header.getAttribute('aria-describedby')!)!.textContent).toMatch(/latency limit of the signal minus/);
+    const header = screen.getAllByRole('columnheader', { name: /^Margin/ }).find((h) => h.hasAttribute('aria-describedby'))!;
+    expect(document.getElementById(header.getAttribute('aria-describedby')!)!.textContent).toMatch(/end-to-end limit of the signal minus/);
   });
 
   it('marks bar segments with letters, not colour alone', () => {
     const { container } = open(fixture(), REF);
     const bar = container.querySelector('.tl-track')!;
-    expect([...bar.querySelectorAll('[data-part]')].map((x) => x.getAttribute('data-part'))).toEqual(['send', 'bus', 'receive']);
-    expect(bar.querySelector('[data-part="send"]')!.textContent).toBe('S 20.00');
+    expect([...bar.querySelectorAll('[data-part]')].map((x) => x.getAttribute('data-part'))).toEqual(['specified', 'bus', 'receive']);
+    expect(bar.querySelector('[data-part="specified"]')!.textContent).toBe('S 20.00');
     expect(screen.getByRole('img', { name: /Current, 50 Hz: 26\.30 ms, estimated/ })).toBeTruthy();
   });
 });
@@ -230,13 +234,13 @@ describe('links into the timing lab', () => {
     fireEvent.click(choices[1]);
     expect(screen.getByRole('heading', { name: '[Calibrated Airspeed] to RX-1' })).toBeTruthy();
   });
-  it('explains a signal with no latency limit', () => {
-    open(withSignal(fixture(), { latencyMs: undefined }), REF);
-    expect(screen.getByRole('alert').textContent).toMatch(/has no latency limit, so there is no budget/);
+  it('explains a signal with neither a specified delay nor a limit', () => {
+    open(withSignal(fixture(), { latencyMs: undefined, endToEndMs: undefined }), REF);
+    expect(screen.getByRole('alert').textContent).toMatch(/has no specified delay, so its delay is not worked out/);
   });
   it('labels the default selection', () => {
     open(two());
-    expect(screen.getByText(/^Default selection: the first path over its limit/)).toBeTruthy();
+    expect(screen.getByText(/^Default selection: the first path over its end-to-end limit/)).toBeTruthy();
   });
 });
 
@@ -250,6 +254,7 @@ describe('changing data folder', () => {
     const send = (session: number) => act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'project', reason: 'load', session, revision: `r${session}`, folder: '/same', project: fixture() } })); });
     render(<store.ProjectProvider><Screen target={REF} /></store.ProjectProvider>);
     send(1);
+    fireEvent.click(screen.getByRole('tab', { name: 'Rate optimization' }));
     type('Frame rate, Hz', '100');
     press('Preview changes');
     send(2);

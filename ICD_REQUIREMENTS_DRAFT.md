@@ -20,12 +20,12 @@ The tool shall support this order of work, each step usable before the next is c
 | DM-01 | The tool shall model interfaces in three layers: Device, Logical, Physical. | 3 |
 | DM-02 | A Device shall represent one end-point LRU, with a name, description, and the list of Buses it connects to. | 4 |
 | DM-02a | Connectivity shall be specified directly, as attachments of a Device's ports to Buses and links, independently of any message. It shall not be inferred from publish/subscribe assignments. The connectivity diagram (UI-04a) is a view of these attachments; the bus shown in each matrix cell (UI-04) and the checks VA-04 and DM-12 are derived by comparing assignments against them. **NEW** | 4 |
-| DM-03 | A Logical Message shall be a named grouping of Signals with a description. It shall carry no rate or latency of its own; the tool shall display the fastest update rate and tightest latency among its Signals as derived values. | 5 |
+| DM-03 | A Logical Message shall be a named grouping of Signals with a description. It shall carry no rate or delay of its own; the tool shall display the fastest update rate and shortest specified delay among its Signals as derived values. | 5 |
 | DM-03a | Logical Messages shall be organised in a hierarchy of Subsystems (for example Air data, Engine control), nestable to any depth. Each Logical Message shall belong to exactly one Subsystem. The hierarchy is for organisation only and shall not change message IDs. **NEW** | 5 |
-| DM-04 | A Logical Message shall contain one or more Signals. Each Signal shall have a name, description, data type, engineering unit, functional range, required resolution, required update rate (or on-change / on-request), maximum latency, and bandwidth where applicable. | 5 |
+| DM-04 | A Logical Message shall contain one or more Signals. Each Signal shall have a name, description, data type, engineering unit, functional range, required resolution, required update rate (or on-change / on-request), specified delay (longest time from a new value in the publishing LRU to its message in the output buffer), optional end-to-end limit, and bandwidth where applicable. | 5 |
 | DM-04a | Signals shall be global definitions held in one catalogue. A Signal's name shall be unique across the whole database and written in requirements as `[Signal Name]` (for example `[Calibrated Airspeed]`). **NEW** | 5 |
 | DM-04b | A Logical Message shall reference Signals from the catalogue. The same Signal may be referenced by more than one Logical Message and carried by more than one Realization; its meaning and specification shall be identical wherever it appears. **NEW** | 5 |
-| DM-04c | A Signal's specification (data type, unit, functional range, resolution, update rate, latency, bandwidth) shall not be editable once the Signal is in a baseline. A change to any of these shall create a new Signal with a new ID; the old Signal shall be retired, not deleted, and keep its ID. Description text may be corrected without creating a new Signal. **NEW** | 5 |
+| DM-04c | A Signal's specification (data type, unit, functional range, resolution, update rate, specified delay, end-to-end limit, bandwidth) shall not be editable once the Signal is in a baseline, except that an end-to-end limit may be added where none was given. A change to any of these shall create a new Signal with a new ID; the old Signal shall be retired, not deleted, and keep its ID. Description text may be corrected without creating a new Signal. **NEW** | 5 |
 | DM-05 | Signal data types shall include boolean, signed and unsigned integer, float, enumeration (with named values), and fixed-length array. **NEW** (types not listed in the original) | 5 |
 | DM-06 | A Logical Message shall have zero or more Realizations. Each Realization binds the message to one Bus and defines how every Signal is encoded on it: bit position, bit length, byte order, scale, offset, signedness. | 6 |
 | DM-06a | Each Realization (or each frame, word, or label within it) shall state the rate at which it is transmitted. Fields that exist only on the wire (rolling counters, CRCs, parity, status matrices) shall belong to the Realization, not the Logical layer. **NEW** | 6 |
@@ -101,7 +101,7 @@ The tool shall support this order of work, each step usable before the next is c
 |---|---|
 | VA-01 | The tool shall flag overlapping Signals within a Realization. |
 | VA-02 | The tool shall flag a Realization whose bit length and scale cannot represent the Signal's logical range and resolution. |
-| VA-02a | The tool shall flag a Realization whose transmit rate or latency does not meet the requirement of every Signal it carries, and shall report Signals sent faster than required. |
+| VA-02a | The tool shall flag a Realization whose transmit rate does not meet the required update rate and specified delay of every Signal it carries, or whose end-to-end delay exceeds the end-to-end limit of a Signal that has one, and shall report Signals sent faster than required. |
 | VA-02b | The tool shall compute the loading of each Bus from the messages assigned to it (rate times on-the-wire size, including protocol overhead), show it per Bus and per message, and flag a Bus over its load limit (DM-14). |
 | VA-03 | The tool shall flag a Logical Message with no publisher, more than one publisher, or no subscriber. |
 | VA-04 | The tool shall flag a subscriber with no Realization on a Bus it is connected to. |
@@ -111,7 +111,7 @@ The tool shall support this order of work, each step usable before the next is c
 
 | ID | Requirement |
 |---|---|
-| AA-01 | Given the Signal requirements of a Logical Message and a target Bus, the tool shall propose a Realization: bit lengths and scales derived from functional range and resolution, and grouping into frames or labels derived from update rate and latency. |
+| AA-01 | Given the Signal requirements of a Logical Message and a target Bus, the tool shall propose a Realization: bit lengths and scales derived from functional range and resolution, and grouping into frames or labels derived from update rate and specified delay. |
 | AA-02 | A proposed Realization shall be editable and shall not be committed without user acceptance. |
 | AA-03 | The tool shall re-check a manually edited Realization against the Signal requirements (VA-02, VA-02a). |
 

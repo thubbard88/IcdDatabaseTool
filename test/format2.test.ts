@@ -140,7 +140,9 @@ describe('names that are hard to refer to', () => {
     expect([q.connectors[gone].pins, q.realizations[0].title]).toEqual([typed.connectors[gone].pins, 'To {ICD-DEV-0008}']);
   });
   it('can be mended by a rename: one of two with the same name', () => {
-    const p = messy();
+    const base = messy();
+    // With end-to-end limits, so that findings name the receivers that are late.
+    const p = { ...base, signals: base.signals.map((s) => ({ ...s, endToEndMs: 20 })) };
     // On the screens a reference by the name means the first of them, and so it stays.
     const roles = (x: Project, d: string) => Object.entries(x.roles).filter(([, row]) => row[d]).map(([m]) => m);
     expect(roles(p, 'TWICE').length).toBeGreaterThan(0);

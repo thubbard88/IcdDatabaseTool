@@ -13,6 +13,7 @@ import { once } from './once';
 import { connectorFor } from './pins';
 import { busByName, deviceById, publishersOf, receiversOn, subscribersOf } from './routing';
 import { analogOf, pathsOf } from './shared';
+import { hasDelay, rateForDelay } from './endToEndDelay';
 import type { TimingPath } from './timing';
 
 /** Sorting, grouping and filtering for the signal catalogue, and the trace of one signal down to the wire. */
@@ -138,7 +139,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
       const code = place?.code;
       const here = [frame ? frameName(bus, frame) : '', layout && field ? position(layout, field) : ''].filter(Boolean);
       const channel = carriesChannels(bus) ? channelsOf(p, realization).find((c) => c.signalId === signalId) : undefined;
-      const timing = channel ? analogOf(p).find((x) => x.channel === channel && !!x.governing && x.limitMs !== undefined) : pathOf(realization.id, signalId);
+      const timing = channel ? analogOf(p).find((x) => x.channel === channel && !!x.governing && hasDelay(signal)) : pathOf(realization.id, signalId);
       const publishers = publishersOf(p, message).map((d) => endpoint(p, d, bus.name, signalId));
       if (channel) {
         const ends = [channel.source, ...channel.receivers].filter((e) => e.kind === 'converter');
@@ -173,7 +174,9 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
     if (real.length === 0) problems.push('Not on any bus yet.');
     for (const i of real) {
       if (i.timing?.status === 'overloaded') problems.push(`No limit can be put on its delay on ${i.bus.name}.`);
-      else if (i.timing?.late) problems.push(`Can arrive ${(-i.timing.knownMarginMs!).toFixed(1)} ms past its ${signal.latencyMs} ms limit on ${i.bus.name}.`);
+      else if (i.timing?.late) problems.push(`Can arrive ${(-i.timing.knownMarginMs!).toFixed(1)} ms past its ${signal.endToEndMs} ms end-to-end limit on ${i.bus.name}.`);
+      if (i.timing && 'periodMs' in i.timing && i.timing.slow) problems.push(`Sent at ${i.sentHz} Hz on ${i.bus.name}, too slow for its specified delay of ${signal.latencyMs} ms, which needs ${rateForDelay(signal.latencyMs!)} or faster.`);
+      else if (i.timing && !('periodMs' in i.timing) && i.timing.slow) problems.push(`On ${i.bus.name}: ${i.timing.slow}`);
       if (i.rateOk === false) problems.push(`${i.channel ? 'Converted' : 'Sent'} at ${i.sentHz} Hz on ${i.bus.name}, slower than the ${signal.rateHz} Hz it needs.`);
     }
     const devices = new Set(messages.flatMap((m) => [...publishersOf(p, m), ...subscribersOf(p, m)]));

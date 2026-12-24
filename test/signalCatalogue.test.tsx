@@ -22,8 +22,8 @@ describe('catalogue rows', () => {
 
   it('lists a signal\'s open problems', () => {
     expect(rows.find((r) => r.signal.id === 'ICD-SIG-0611')!.problems).toEqual([
-      'Can arrive 1.3 ms past its 20 ms limit on CAN-A.',
-      'Can arrive 1.4 ms past its 20 ms limit on A429-TX3.',
+      'Can arrive 1.3 ms past its 40 ms end-to-end limit on CAN-A.',
+      'Can arrive 1.4 ms past its 40 ms end-to-end limit on A429-TX3.',
     ]);
     expect(rows.find((r) => r.signal.id === 'ICD-SIG-0613')!.problems).toContain('Not mapped to software in FCC-A.');
     expect(rows.find((r) => r.signal.id === 'ICD-SIG-0614')!.problems).toEqual([]);
@@ -141,11 +141,11 @@ describe('Signals screen', () => {
     fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'none' } });
     const firstSignal = () => within(screen.getAllByRole('row')[1]).getByRole('button').textContent;
     expect(firstSignal()).toBe('[Air Data Rates Valid]');
-    fireEvent.click(screen.getByRole('button', { name: /^Latency/ }));
-    expect(screen.getByRole('columnheader', { name: /^Latency/ }).getAttribute('aria-sort')).toBe('ascending');
+    fireEvent.click(screen.getByRole('button', { name: /^Specified delay/ }));
+    expect(screen.getByRole('columnheader', { name: /^Specified delay/ }).getAttribute('aria-sort')).toBe('ascending');
     expect(firstSignal()).toBe('[Air Data Valid]');
-    fireEvent.click(screen.getByRole('button', { name: /^Latency/ }));
-    expect(screen.getByRole('columnheader', { name: /^Latency/ }).getAttribute('aria-sort')).toBe('descending');
+    fireEvent.click(screen.getByRole('button', { name: /^Specified delay/ }));
+    expect(screen.getByRole('columnheader', { name: /^Specified delay/ }).getAttribute('aria-sort')).toBe('descending');
     expect(firstSignal()).toBe('[Static Air Temp]');
   });
 

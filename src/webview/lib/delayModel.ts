@@ -1,8 +1,8 @@
 import type { ScreenId } from './checks';
-import type { ReceiverDelay } from './endToEndDelay';
 import type { SamplingMethod, Signal } from '../model/types';
+import { slowText, type ReceiverDelay } from './endToEndDelay';
 import { methodLabel, perSecond, sharpestBend, spanOf, type ValueError } from './sampling';
-import { busOnly, marginText, transmissionText } from './timing';
+import { transmissionText, type TimingPath } from './timing';
 
 /** The names, definitions and worked figures of the delay model, in one place so that every view uses the same words. */
 
@@ -14,35 +14,35 @@ export interface Term {
 }
 
 export const TERMS = {
-  send: {
-    label: 'Transmit scheduling wait',
-    definition: 'From a new value being available at the publisher to the scheduled release of its frame, in ms. The frame period is Tf = 1000 / frame rate in Hz. Nominal is half a period and slowest is a whole one, because the phase between the two is not known. It uses the rate of the physical frame, not the update rate the signal requires.',
-    input: { screen: 'messages', label: 'Frame rates' },
+  specified: {
+    label: 'Specified delay',
+    definition: 'D, the longest time from a new value existing in the publishing LRU until its message is in the output buffer, in ms. It is stated for the signal and covers everything inside the publisher, the wait for the next transmission too. Nominal and slowest are the same. The frame has to be sent at least every D ms, or the publisher cannot meet it.',
+    input: { screen: 'signals', label: 'Specified delays' },
   },
   access: {
-    label: 'Bus access wait',
-    definition: 'From the frame being ready to it starting on the bus, in ms. Nominal is zero: it assumes no other frame is in the way. Slowest is a proven bound where the priority of every frame is known, otherwise an estimate in which every other frame goes first once. An overloaded bus has no limit.',
+    label: 'Wait for the bus',
+    definition: 'From the message being in the output buffer to its frame starting on the bus, in ms. It is zero when nothing else is sent. Nominal is zero: it assumes no other frame is in the way. Slowest is a proven bound where the priority of every frame is known, otherwise an estimate in which every other frame goes first once. An overloaded bus has no limit.',
     input: { screen: 'messages', label: 'Frame IDs and priorities' },
   },
   frame: {
     label: 'Transmission',
-    definition: 'Time the frame itself takes on the bus, in ms: 1000 × frame bits / bit rate, with each part at its own rate where a frame has two. With the access wait it makes up B, bus access + transmission.',
+    definition: 'Time the frame itself takes on the bus, in ms: its bits divided by the bit rate, with each part at its own rate where a frame has two. On a serial line every byte takes a start bit, the data bits, a parity bit if there is one, and the stop bits: 10 bits with 8 data bits, no parity and one stop bit, 11 with two.',
     input: { screen: 'buses', label: 'Bit rates' },
   },
   receive: {
     label: 'Receiver sampling wait',
-    definition: 'From the frame arriving to the next time the receiving task reads its mailbox, in ms. The sample period is Tr = 1000 / receiver rate in Hz. Nominal is half of it and slowest is all of it. This is about alignment in time, not the resolution of the encoding.',
+    definition: 'From the frame arriving to the next time the receiving task reads its mailbox, in ms. The sample period is Tr = 1000 / receiver rate in Hz. Nominal is half of it and slowest is all of it, because the two LRUs are not synchronised. This is about alignment in time, not the resolution of the encoding.',
     input: { screen: 'devices', label: 'Receiver sampling' },
   },
   method: {
     label: 'Reconstruction delay',
-    definition: 'What the sampling method adds before the rebuilt value is available, in ms: its delay coefficient in samples, times the larger of Tf and Tr.',
+    definition: 'What the sampling method adds before the rebuilt value is available, in ms: its delay coefficient in samples, times the larger of Tf and Tr, where Tf = 1000 / frame rate. It is zero for zero-order hold.',
     input: { screen: 'devices', label: 'Receiver sampling' },
   },
   margin: {
-    label: 'Remaining latency budget',
-    definition: 'The latency limit of the signal minus the slowest modelled delay, in ms. Positive is time to spare, negative is over budget, zero is exactly at the limit. It is a proven pass only when the result is bounded.',
-    input: { screen: 'signals', label: 'Latency limits' },
+    label: 'Margin',
+    definition: 'The end-to-end limit of the signal minus its slowest end-to-end delay, in ms. Negative is over the limit, zero is exactly at it. It is a proven pass only when the result is bounded. A signal without a limit has a delay and no margin, and that is not a fault.',
+    input: { screen: 'signals', label: 'End-to-end limits' },
   },
   nominalError: {
     label: 'Average value error',
@@ -56,7 +56,7 @@ export const TERMS = {
   },
 } satisfies Record<string, Term>;
 
-export type DelayPart = 'send' | 'access' | 'frame' | 'receive' | 'method';
+export type DelayPart = 'specified' | 'access' | 'frame' | 'receive' | 'method';
 
 /** Two decimals, less trailing zeros: 20, 1.3, 0.27. */
 export const plain = (n: number) => String(Number(n.toFixed(2)));
@@ -67,34 +67,42 @@ const orBlank = (n: number | undefined, name: string) => (n === undefined ? name
 
 export type Step = [label: string, text: string];
 
-/** The margin of one receiver worked through with its own numbers. */
-export function marginSteps(r: ReceiverDelay): Step[] {
-  const { path, sampling: s } = r;
+/** Why the wait for the bus is what it is. */
+function accessText(r: ReceiverDelay): string {
+  if (!r.accessMs) return `No limit. ${r.path.bound.status === 'overload' ? r.path.bound.reason : ''}`.trim();
+  const { worst } = r.accessMs;
+  if (r.path.alone) return worst < 1e-9 ? `0 ms, nothing else is sent on ${r.path.bus.name}` : `${plain(worst)} ms, the jitter of the frame. Nothing else is sent on ${r.path.bus.name}`;
+  return `${plain(worst)} ms for other frames, ${r.byEstimate ? 'by estimate' : 'a proven bound'}`;
+}
+
+/** The end-to-end delay to one receiver worked through with its own numbers, and the margin when there is a limit. */
+export function delaySteps(r: ReceiverDelay): Step[] {
+  const { path, sampling: s, specifiedMs: d } = r;
   const tr = s.sampleMs?.worst;
   const k = s.methodMs && s.choice.method?.delay.worst;
   const steps: Step[] = [
-    ['Latency limit L', `${plain(r.limitMs)} ms`],
-    ['Frame period Tf', `1000 / ${path.frame.rateHz} Hz = ${plain(path.waitMs)} ms`],
+    ['Specified delay', d === undefined ? 'Not set' : `${plain(d)} ms`],
+    ['Wait for the bus', accessText(r)],
     ['Transmission', `${transmissionText(path)} = ${plain(r.frameMs)} ms`],
-    ['Bus access + transmission B', r.busMs ? `${plain(r.accessMs!.worst)} + ${plain(r.frameMs)} = ${plain(r.busMs.worst)} ms, ${r.byEstimate ? 'by estimate' : 'a proven bound'}` : 'No limit'],
-    ['Receiver period Tr', tr === undefined ? (s.rateInvalid ? 'Invalid input' : 'Not configured') : `1000 / ${s.rateHz} Hz = ${plain(tr)} ms`],
-    ['Sample spacing T', tr === undefined ? `At least Tf = ${plain(s.spacingMs)} ms, while Tr is not configured` : `max(${plain(path.waitMs)}, ${plain(tr)}) = ${plain(s.spacingMs)} ms`],
-    ['Delay coefficient k_w', k === undefined ? `${s.choice.method ? 'Invalid input, ' : ''}${methodLabel(s.choice)}` : `${coefficient(k)} samples, ${methodLabel(s.choice)}`],
-    ['Formula', 'L − (Tf + B + Tr + k_w × T)'],
+    ['Receiver period', tr === undefined ? (s.rateInvalid ? 'Invalid input' : 'Not configured') : `1000 / ${s.rateHz} Hz = ${plain(tr)} ms`],
+    ['Reconstruction', k === undefined ? `${s.choice.method ? 'Invalid input, ' : ''}${methodLabel(s.choice)}`
+      : k === 0 ? `0 ms, ${methodLabel(s.choice)}`
+        : `${coefficient(k)} × ${tr === undefined ? `at least ${plain(s.spacingMs)}` : `max(${plain(path.periodMs)}, ${plain(tr)})`} = ${tr === undefined ? 'at least ' : ''}${plain(s.methodMs!.worst)} ms, ${methodLabel(s.choice)}`],
   ];
-  if (!r.busMs) return [...steps, ['Result', `No finite margin. ${path.bound.status === 'overload' ? path.bound.reason : ''}`.trim()]];
-  const sum = `${plain(r.limitMs)} − (${plain(path.waitMs)} + ${plain(r.busMs.worst)} + ${orBlank(tr, 'Tr')} + ${orBlank(k, 'k_w')} × ${k === 0 && tr === undefined ? 'T' : plain(s.spacingMs)})`;
-  if (r.marginMs !== undefined) return [...steps, ['Substituted', `${sum} = ${signed(r.marginMs)} ms`], ['Result', marginText(r)]];
-  return [...steps, ['Substituted', sum], ['Known part', `${plain(r.knownMs!.worst)} ms, so the margin can be no better than ${signed(r.knownMarginMs!)} ms`], ['Result', `${marginText(r)}. ${r.missing.join('. ')}.`]];
+  if (!r.knownMs) return [...steps, ['End-to-end delay', 'No finite delay']];
+  const sum = [orBlank(d, 'specified delay'), plain(r.accessMs!.worst), plain(r.frameMs), orBlank(tr, 'receiver period'), orBlank(s.methodMs?.worst, 'reconstruction')].join(' + ');
+  const basis = r.byEstimate ? ', by estimate' : '';
+  steps.push(['End-to-end delay', r.worstMs === undefined ? `${sum} = at least ${plain(r.knownMs.worst)} ms${basis}. ${r.missing.join('. ')}.` : `${sum} = ${plain(r.worstMs)} ms${basis}`]);
+  if (r.limitMs === undefined) return steps;
+  return [...steps, ['End-to-end limit', `${plain(r.limitMs)} ms`],
+    ['Margin', r.marginMs === undefined ? `${plain(r.limitMs)} − ${plain(r.knownMs.worst)} = at most ${signed(r.knownMarginMs!)} ms` : `${plain(r.limitMs)} − ${plain(r.knownMs.worst)} = ${signed(r.marginMs)} ms`]];
 }
 
-/** The partial comparison of the bus time alone. */
-export function busOnlySteps(r: ReceiverDelay): Step[] {
-  const o = busOnly(r.path);
-  return [
-    ['Formula', 'L − B, a partial comparison: bus time only'],
-    ['Result', o.marginMs === undefined ? 'No finite margin' : `${plain(r.limitMs)} − ${plain(r.busMs!.worst)} = ${signed(o.marginMs)} ms`],
-  ];
+/** Whether the frame is sent often enough for the specified delay, with both numbers. */
+export function rateStep(path: Pick<TimingPath, 'specifiedMs' | 'slow' | 'frame' | 'periodMs'>): Step[] {
+  const { specifiedMs: d, frame } = path;
+  if (d === undefined) return [];
+  return [['Frame rate', path.slow ? slowText(d, frame.rateHz) : `Sent every ${plain(path.periodMs)} ms, 1000 / ${frame.rateHz} Hz. That fits in the specified delay of ${plain(d)} ms`]];
 }
 
 /** What an error figure rests on. */
@@ -141,7 +149,7 @@ export function errorSteps(r: ReceiverDelay): Step[] {
   };
   return [
     ['Fastest change S', fastest(s)],
-    ['Time between samples Δ', tr === undefined ? `${delta} s, the frame period. The receiver rate is not configured, so it may be longer` : `${delta} s, the longer of ${plain(r.path.waitMs)} ms between frames and ${plain(tr)} ms between readings`],
+    ['Time between samples Δ', tr === undefined ? `${delta} s, the frame period. The receiver rate is not configured, so it may be longer` : `${delta} s, the longer of ${plain(r.path.periodMs)} ms between frames and ${plain(tr)} ms between readings`],
     ...(bend ? [
       ['Bandwidth f', `${f} Hz`],
       ['Sharpest bend b', bend.by === 'rate' ? `2π × f × S = 2π × ${f} × ${coefficient(s.maxRate!)} = ${coefficient(bend.value)} ${perSecond(s.unit)} in a second`
@@ -156,12 +164,12 @@ export function errorSteps(r: ReceiverDelay): Step[] {
 }
 
 /** One part of a delay as it can be shown: a figure, or the words for why there is none. */
-export type PartValue = { nominal: number; worst: number; atLeast?: boolean } | { none: 'No limit' | 'Not configured' | 'Unknown method' | 'Invalid input' };
+export type PartValue = { nominal: number; worst: number; atLeast?: boolean } | { none: 'No limit' | 'Not set' | 'Not configured' | 'Unknown method' | 'Invalid input' };
 
 export function partOf(r: ReceiverDelay, part: DelayPart | 'bus'): PartValue {
   const { sampling: s } = r;
   switch (part) {
-    case 'send': return r.sendMs;
+    case 'specified': return r.specifiedMs === undefined ? { none: 'Not set' } : { nominal: r.specifiedMs, worst: r.specifiedMs };
     case 'frame': return { nominal: r.frameMs, worst: r.frameMs };
     case 'access': return r.accessMs ?? { none: 'No limit' };
     case 'bus': return r.busMs ?? { none: 'No limit' };

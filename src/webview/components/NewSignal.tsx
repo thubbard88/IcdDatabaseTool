@@ -70,7 +70,7 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
   const note = (field: string, help?: ReactNode) => (problems[field] || help
     ? <span id={`${uid}${field}`} className={`new-signal-note ${problems[field] ? 'error' : 'muted'}`}>{problems[field] ?? help}</span>
     : null);
-  const text = (field: 'name' | 'unit' | 'min' | 'max' | 'resolution' | 'accuracy' | 'rateHz' | 'latencyMs' | 'bandwidthHz' | 'maxRate', label: string, help?: string) => (
+  const text = (field: 'name' | 'unit' | 'min' | 'max' | 'resolution' | 'accuracy' | 'rateHz' | 'latencyMs' | 'endToEndMs' | 'bandwidthHz' | 'maxRate', label: string, help?: string) => (
     <div className="field">
       <label className="field">
         <span>{label}</span>
@@ -154,7 +154,8 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
             </select>
           </label>
           {form.update === 'periodic' && text('rateHz', 'Update rate (Hz)')}
-          {text('latencyMs', 'Latency limit (ms)')}
+          {text('latencyMs', 'Specified delay (ms)', 'Longest time from a new value in the publishing LRU until its message is in its output buffer')}
+          {text('endToEndMs', 'End-to-end limit (ms)', 'Optional. Longest time from a new value at the publisher to its use at a receiver, the bus and the receiver included')}
           {isNumeric(form.type) && text('bandwidthHz', 'Bandwidth (Hz)')}
           {isNumeric(form.type) && text('maxRate', `Fastest change (${perSecond(form.unit)})`, MAX_RATE_HELP)}
           {isNumeric(form.type) && text('accuracy', 'Accuracy, plus or minus', 'Largest error allowed at a receiver')}

@@ -3,8 +3,9 @@ import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment } from '../src/webview/lib/autoAssign';
 import { overlaps } from '../src/webview/lib/layout';
+import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, Layout, Project } from '../src/webview/model/types';
+import type { CodeField, Layout, Project, Signal } from '../src/webview/model/types';
 
 const FCC = 'ICD-MSG-0150';
 const AIR = 'ICD-MSG-0142';
@@ -106,9 +107,9 @@ describe('proposeAssignment', () => {
       expect(f.layout.fields.find((x) => x.tag === 'SSM')).toMatchObject({ start: 29, len: 2 });
       expect(f.layout.fields.find((x) => x.tag === 'PAR')).toMatchObject({ start: 31, len: 1 });
     }
-    // Every worst-case margin is reported; the 50 Hz signals with a 20 ms limit are late.
+    // Every end-to-end result is reported; the signals with a 40 ms limit are late at a receiver reading at 50 Hz.
     expect(can.margins.map((m) => m.name)).toContain('[Calibrated Airspeed]');
-    expect(pr.warnings.some((w) => w.startsWith('CAN-A:') && w.includes('latency'))).toBe(true);
+    expect(pr.warnings.some((w) => /^CAN-A: \[Calibrated Airspeed\].* past their end-to-end limit .*let the receiver read more often/.test(w))).toBe(true);
     expect(can.load.limitPct).toBe(50);
     expect(can.load.over).toBe(false);
   });
@@ -190,41 +191,49 @@ describe('add realization helpers', () => {
     expect(r.frames[0].layout).toBeUndefined();
   });
 
-  it('sends signals faster when that is what it takes to meet their latency limits', () => {
-    const p = sampleProject();
+  /** The sample with another specification of the airspeed. */
+  const withCas = (change: Partial<Signal>) => { const p = sampleProject(); return { ...p, signals: p.signals.map((s) => (s.id === 'ICD-SIG-0611' ? { ...s, ...change } : s)) }; };
+
+  it('sends a signal faster when that is what it takes to meet its specified delay', () => {
+    const p = withCas({ latencyMs: 15 });
     const plain = proposeAssignment(p, AIR, { replace: true, meetLatency: false });
-    expect(plain.realizations.some((r) => r.margins.some((m) => m.late))).toBe(true);
     expect(plain.raised).toEqual([]);
+    expect(plain.warnings).toContain('CAN-A, [Calibrated Airspeed]: A value can wait 20 ms, one period at 50 Hz, before it is sent. That is longer than the specified delay of 15 ms, which needs 66.67 Hz or faster.');
 
     const pr = proposeAssignment(p, AIR, { replace: true });
-    for (const r of pr.realizations) {
-      expect(r.margins.every((m) => !m.late && m.knownMarginMs! >= 0)).toBe(true);
-      // Within the limit on what is known, but no pass while the receivers' sampling is not configured (#21).
-      expect(r.margins.every((m) => m.status === 'incomplete' && m.marginMs === undefined)).toBe(true);
-    }
-    expect(pr.warnings.filter((w) => /latency/.test(w))).toEqual([]);
+    expect(pr.raised.map((x) => [x.bus, x.signalId, x.neededHz, x.sentHz])).toEqual([['CAN-A', 'ICD-SIG-0611', 50, 100], ['A429-TX3', 'ICD-SIG-0611', 50, 100]]);
+    for (const r of pr.realizations) expect(r.margins.some((m) => m.slow)).toBe(false);
     const can = pr.realizations.find((r) => r.realization.bus === 'CAN-A')!;
-    // 50 Hz signals with a 20 ms limit go to 100 Hz, 25 Hz / 40 ms to 40 Hz, 5 Hz / 200 ms to 10 Hz.
-    expect(can.frames.map((f) => f.frame.rateHz)).toEqual([100, 40, 10]);
-    expect(pr.raised.find((x) => x.bus === 'CAN-A' && x.signalId === 'ICD-SIG-0611')).toMatchObject({ neededHz: 50, sentHz: 100, limitMs: 20 });
-    expect(can.realization.rateNote).toContain('[Calibrated Airspeed] is sent at 100 Hz, faster than the 50 Hz it needs, to arrive within its 20 ms limit.');
-    // The slowest rate that works is chosen, not simply the fastest.
-    expect(pr.raised.find((x) => x.bus === 'CAN-A' && x.signalId === 'ICD-SIG-0618')!.sentHz).toBe(10);
+    // The slowest standard rate that is often enough, not simply the fastest.
+    expect(can.frames.map((f) => f.frame.rateHz)).toEqual([100, 50, 25, 5]);
+    expect(can.realization.rateNote).toContain('[Calibrated Airspeed] is sent at 100 Hz, faster than the 50 Hz it needs, so that it waits no longer than its specified delay of 15 ms.');
     // The cost shows up as bus load, still under the limit.
     expect(can.load.afterPct).toBeGreaterThan(plain.realizations.find((r) => r.realization.bus === 'CAN-A')!.load.afterPct);
     expect(can.load.over).toBe(false);
   });
 
-  it('leaves rates alone when no signal has a latency limit', () => {
+  it('does not send faster for an end-to-end limit that no rate can keep', () => {
+    const pr = proposeAssignment(withCas({ endToEndMs: 10 }), AIR, { replace: true });
+    expect(pr.raised).toEqual([]);
+    expect(pr.warnings.some((w) => /\[Calibrated Airspeed\].*end-to-end limit/.test(w))).toBe(true);
+  });
+
+  it('sends faster for an end-to-end limit when the sampling method makes the delay depend on the rate', () => {
+    // Interpolation holds one spacing back: 20 + 1.3 + 10 + max(Tf, 10) ms.
+    const p = setDeviceSampling(withCas({ endToEndMs: 45 }), 'FCC-A', { method: 'interp', rateHz: 100 });
+    const cas = proposeAssignment(p, AIR, { replace: true }).raised.find((x) => x.bus === 'CAN-A' && x.signalId === 'ICD-SIG-0611');
+    expect(cas).toMatchObject({ neededHz: 50, sentHz: 100, why: expect.stringContaining('end-to-end limit of 45 ms') });
+  });
+
+  it('leaves rates alone when no signal has a specified delay or a limit', () => {
     const pr = proposeAssignment(sampleProject(), 'ICD-MSG-0150', { replace: true });
     expect(pr.raised).toEqual([]);
     expect(pr.realizations[0].frames[0].frame.rateHz).toBe(20);
   });
 
-  it('says so when no rate can meet a limit shorter than the bus transfer itself', () => {
-    const p = sampleProject();
-    const tight = { ...p, signals: p.signals.map((s) => (s.id === 'ICD-SIG-0611' ? { ...s, latencyMs: 1 } : s)) };
-    const pr = proposeAssignment(tight, AIR, { replace: true });
-    expect(pr.warnings.some((w) => /\[Calibrated Airspeed\].*latency limit/.test(w))).toBe(true);
+  it('says so when no standard rate is often enough for the specified delay', () => {
+    const pr = proposeAssignment(withCas({ latencyMs: 0.5 }), AIR, { replace: true });
+    expect(pr.raised).toEqual([]);
+    expect(pr.warnings.some((w) => /\[Calibrated Airspeed\].*longer than the specified delay of 0\.5 ms, which needs 2000 Hz or faster/.test(w))).toBe(true);
   });
 });

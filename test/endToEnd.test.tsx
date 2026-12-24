@@ -17,13 +17,13 @@ describe('end-to-end completeness', () => {
     expect(cas.definition.state).toBe('complete');
     expect(cas.logical.state).toBe('complete');
     expect(cas.physical.state).toBe('partial');
-    expect(cas.physical.gaps).toContain('Misses its latency limit on CAN-A.');
+    expect(cas.physical.gaps).toContain('Misses its end-to-end limit on CAN-A.');
     // One variable per LRU: FCC-A has one, the other three do not.
     expect(cas.software).toMatchObject({ state: 'partial', done: 1, total: 4 });
     expect(cas.software.gaps).toEqual(['No software variable in ADC-1.', 'No software variable in FCC-B.', 'No software variable in EICAS.']);
     expect(cas.simulation).toMatchObject({ done: 1, total: 4 });
     expect(chain(p, 'ICD-SIG-0650').physical.gaps).toContain('EICAS receives FCC_ModeCmd but no bus carries it there.');
-    expect(chain(p, 'ICD-SIG-0621').definition.gaps).toEqual(['No description of what the signal is.', 'No functional range.', 'No required resolution.', 'No latency limit.']);
+    expect(chain(p, 'ICD-SIG-0621').definition.gaps).toEqual(['No description of what the signal is.', 'No functional range.', 'No required resolution.', 'No specified delay.']);
   });
 
   it('two LRUs can hold different variables for the same signal, and both count', () => {
@@ -58,7 +58,7 @@ describe('end-to-end completeness', () => {
     window.location.hash = '#/signals/ICD-SIG-0613';
     render(<App />);
     const panel = screen.getByRole('heading', { name: 'End to end' }).closest('section')!;
-    expect(within(panel).getByText('2 of 5 stages complete')).toBeTruthy();
+    expect(within(panel).getByText('3 of 5 stages complete')).toBeTruthy();
     expect(within(panel).getByText('No software variable in FCC-B.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Map variables' }));
     for (const d of ['ADC-1', 'FCC-A', 'FCC-B', 'EICAS']) {
@@ -66,7 +66,7 @@ describe('end-to-end completeness', () => {
       fireEvent.change(screen.getByLabelText(`Simulation signal for [Mach] in ${d}`), { target: { value: 'sim/adc1/mach' } });
     }
     fireEvent.click(within(screen.getByRole('heading', { name: 'Software variables' }).closest('section')!).getByRole('button', { name: 'Apply' }));
-    expect(within(panel).getByText('4 of 5 stages complete')).toBeTruthy();
+    expect(within(panel).getAllByText('Complete')).toHaveLength(6);
     expect(within(panel).queryByText('No software variable in FCC-B.')).toBeNull();
   });
 });

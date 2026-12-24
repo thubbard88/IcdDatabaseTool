@@ -1,4 +1,5 @@
-import type { Project } from '../model/types';
+import type { Project, Signal } from '../model/types';
+import { isPositive } from './inputFaults';
 import { deviceById } from './routing';
 import { errorGap, receiverSampling, valueError, type ErrorGap, type ReceiverSampling, type Span, type ValueError } from './sampling';
 import type { TimingPath } from './timing';
@@ -13,16 +14,20 @@ import type { TimingPath } from './timing';
  */
 export type DelayStatus = 'bounded' | 'estimated' | 'overloaded' | 'incomplete';
 
-/** A delay held against its limit. Every view words its result from this, so they cannot disagree. */
+/** A delay, held against the end-to-end limit where the signal has one. Every view words its result from this, so they cannot disagree. */
 export interface Outcome {
   status: DelayStatus;
   /** The time on the bus is an estimate. Also says so where `status` is incomplete. */
   byEstimate: boolean;
-  /** Over the limit, or has no limit at all. True of an incomplete path when its known part alone is over: the missing part can only add. */
+  /** Over the end-to-end limit, or overloaded. True of an incomplete path when its known part alone is over: the missing part can only add. Never true for want of a limit. */
   late: boolean;
-  /** Limit minus the slowest delay. Absent while that delay is incomplete or has no limit. */
+  /** Slowest delay as far as it is known. Absent only when overloaded. */
+  knownDelayMs?: number;
+  /** End-to-end limit of the signal. Without one there is a delay, but no margin and no verdict. */
+  limitMs?: number;
+  /** Limit minus the slowest delay. Absent while that delay is incomplete, or without a limit. */
   marginMs?: number;
-  /** Limit minus the known part. The margin can be no better than this. Absent only when there is no limit. */
+  /** Limit minus the known part. The margin can be no better than this. */
   knownMarginMs?: number;
 }
 
@@ -30,17 +35,21 @@ export interface Outcome {
  * Delay of one signal from the publisher having a new value to one receiving
  * LRU using it, nominal and slowest. The one calculation behind every view.
  *
- *   transmit wait    half a frame period, or a whole one
+ *   specified delay  until the message is in the output buffer, as stated for the signal
  *   access wait      none, or behind other frames
  *   transmission     this frame alone
  *   receiver wait    half a receiver sample period, or a whole one
  *   reconstruction   what the receiver's sampling method adds
+ *
+ * The wait for the next transmission is inside the specified delay. Whether the
+ * frame is sent often enough for that is a check of its own: see tooSlow().
  */
 export interface ReceiverDelay extends Outcome {
   path: TimingPath;
   receiver: string;
   sampling: ReceiverSampling;
-  sendMs: Span;
+  /** Absent when the signal states none. */
+  specifiedMs?: number;
   /** Absent when the bus is overloaded for this frame. */
   accessMs?: Span;
   frameMs: number;
@@ -51,7 +60,6 @@ export interface ReceiverDelay extends Outcome {
   /** Totals. Absent while incomplete or overloaded. */
   nominalMs?: number;
   worstMs?: number;
-  limitMs: number;
   /** What is missing, in plain words. */
   missing: string[];
   error?: ValueError;
@@ -64,26 +72,51 @@ export interface ReceiverDelay extends Outcome {
 /** Takes rounding in the last binary digits out of a comparison, so a delay exactly at its limit is not late. */
 export const spare = (limitMs: number, ms: number) => (Math.abs(limitMs - ms) < 1e-9 ? 0 : limitMs - ms);
 
+export const NO_SPECIFIED_DELAY = 'Specified delay not set';
+
+/** Whether there is a delay of the signal to show: it states a specified delay, an end-to-end limit, or both. */
+export const hasDelay = (s: Pick<Signal, 'latencyMs' | 'endToEndMs'>) => s.latencyMs !== undefined || s.endToEndMs !== undefined;
+
+/** The delay as far as it is known, against the limit if there is one. No known delay means overloaded. */
+export function against(limitMs: number | undefined, knownDelayMs: number | undefined, complete: boolean): Pick<Outcome, 'late' | 'knownDelayMs' | 'limitMs' | 'marginMs' | 'knownMarginMs'> {
+  const knownMarginMs = limitMs === undefined || knownDelayMs === undefined ? undefined : spare(limitMs, knownDelayMs);
+  return { limitMs, knownDelayMs, knownMarginMs, marginMs: complete ? knownMarginMs : undefined, late: knownDelayMs === undefined || (knownMarginMs !== undefined && knownMarginMs < 0) };
+}
+
+/** Puts the worst first: overloaded, then the smallest margin, then what has no limit, longest delay first. */
+export function worstFirst(a: Outcome, b: Outcome): number {
+  const left = (o: Outcome) => (o.status === 'overloaded' ? -Infinity : o.knownMarginMs ?? Infinity);
+  const [x, y] = [left(a), left(b)];
+  return x === y ? (b.knownDelayMs ?? 0) - (a.knownDelayMs ?? 0) : x - y;
+}
+
+/** A value can wait one whole period before it is sent. When that is longer than the specified delay, the publisher cannot meet it. False says nothing where either number is missing or cannot be right. */
+export const tooSlow = (specifiedMs: number | undefined, rateHz: number | undefined): boolean => isPositive(specifiedMs) && isPositive(rateHz) && spare(specifiedMs, 1000 / rateHz) < 0;
+
+/** The rate that a specified delay asks for, rounded up: "50 Hz". */
+export const rateForDelay = (specifiedMs: number) => `${Number((Math.ceil(100000 / specifiedMs - 1e-6) / 100).toFixed(2))} Hz`;
+
+/** The two numbers behind tooSlow(), in words. */
+export const slowText = (specifiedMs: number, rateHz: number) => `A value can wait ${Number((1000 / rateHz).toPrecision(5))} ms, one period at ${rateHz} Hz, before it is sent. That is longer than the specified delay of ${specifiedMs} ms, which needs ${rateForDelay(specifiedMs)} or faster.`;
+
 export function receiverDelay(p: Project, path: TimingPath, receiver: string): ReceiverDelay {
-  const sampling = receiverSampling(p, deviceById(p, receiver), path.waitMs);
-  const sendMs = { nominal: path.waitMs / 2, worst: path.waitMs };
+  const sampling = receiverSampling(p, deviceById(p, receiver), path.periodMs);
+  const { specifiedMs } = path;
   const busMs = path.busMs === undefined ? undefined : { nominal: path.frameMs, worst: path.busMs };
-  const part = (of: keyof Span) => (busMs ? sendMs[of] + busMs[of] + (sampling.sampleMs?.[of] ?? 0) + (sampling.methodMs?.[of] ?? 0) : 0);
+  const part = (of: keyof Span) => (busMs ? (specifiedMs ?? 0) + busMs[of] + (sampling.sampleMs?.[of] ?? 0) + (sampling.methodMs?.[of] ?? 0) : 0);
   const knownMs = busMs && { nominal: part('nominal'), worst: part('worst') };
-  const complete = !!knownMs && !sampling.missing.length;
+  const missing = [...(specifiedMs === undefined ? [NO_SPECIFIED_DELAY] : []), ...sampling.missing];
+  const complete = !!knownMs && !missing.length;
   const byEstimate = path.bound.status === 'unknown';
-  const knownMarginMs = knownMs && spare(path.limitMs, knownMs.worst);
   const spacing = valueError(sampling.choice.method, path.signal, sampling.spacingMs);
   return {
-    path, receiver, sampling, sendMs, busMs, knownMs, knownMarginMs, byEstimate, frameMs: path.frameMs,
+    path, receiver, sampling, specifiedMs, busMs, knownMs, byEstimate, frameMs: path.frameMs,
+    ...against(path.limitMs, knownMs?.worst, complete),
     accessMs: busMs && { nominal: 0, worst: busMs.worst - path.frameMs },
     status: !knownMs ? 'overloaded' : !complete ? 'incomplete' : byEstimate ? 'estimated' : 'bounded',
     nominalMs: complete ? knownMs.nominal : undefined,
     worstMs: complete ? knownMs.worst : undefined,
-    limitMs: path.limitMs,
-    marginMs: complete ? knownMarginMs : undefined,
-    late: knownMarginMs === undefined || knownMarginMs < 0,
-    missing: sampling.missing,
+    missing,
     error: spacing, errorGap: errorGap(sampling.choice.method, path.signal), errorProvisional: !!spacing && !sampling.rateHz,
   };
 }
