@@ -1,0 +1,159 @@
+# Keeping projects in a PostgreSQL database
+
+JSON files in a folder are the default, and nothing changes for you if you stay with them. A database is worth it when several people work on one project at the same time, or when you want to query the data with SQL.
+
+| | Folder | Database |
+|---|---|---|
+| Needs | Nothing | A PostgreSQL server that someone runs and backs up |
+| Several people | Through a shared folder or Git | Yes, each with their own account |
+| Versions outside the workbench | Git, with readable differences | None. The workbench's own commits and baselines are kept in both |
+| Questions across records | Scripts that read JSON | SQL |
+
+The tests run on PostgreSQL 17. Version 12 is the oldest that has everything the tables need, but nothing older than 17 has been tried.
+
+## Set up the database
+
+This is done once, by someone who may create databases and accounts on the server.
+
+**1. Create a database and the accounts.** Give each person an account of their own: the database records who saved last.
+
+```sql
+create database icd encoding 'UTF8' template template0;
+```
+
+```sql
+create role icd_editors nologin;
+create role icd_readers nologin;
+create role ann login password 'choose-a-password' in role icd_editors;
+create role bob login password 'choose-another' in role icd_readers;
+```
+
+**2. Create the tables.** Run **ICD Workbench: Connect to Database** with an account that may create a schema in the database. The workbench says that the tables are not there and offers to create them. If that account must not be used on your computer, choose **Show the SQL** instead, and have the result run by whoever may.
+
+**3. Give the rights.** Connected to the new database, with the account that created the tables:
+
+```sql
+grant usage on schema icd_workbench to icd_editors, icd_readers;
+grant select on all tables in schema icd_workbench to icd_editors, icd_readers;
+grant insert, update, delete on all tables in schema icd_workbench to icd_editors;
+revoke insert, update, delete on icd_workbench.meta from icd_editors;
+```
+
+Someone who may only read can open a project and look at everything. The workbench has no read-only mode: they can also edit on screen, and are told on **Save** that nothing was written.
+
+Rights are given for the whole database. When two groups must not see each other's projects, use two databases.
+
+**4. Turn on TLS on the server**, unless it only serves programs on the same computer. The workbench refuses a connection over the network that is not encrypted. The certificate must be valid for the name people enter as the server.
+
+## Connect
+
+Run **ICD Workbench: Connect to Database**, or press the database button at the top of the side bar. It asks for the server, port, database, user name and password, and then for the project: one that is there, or a new one. A new project is stored on the first **Save**.
+
+- The password goes into the secret storage of your editor. It is never written to a settings file. It is kept for this server, port, database and user name only, so settings that name another server do not get it sent there.
+- The rest is kept in the setting `icdWorkbench.postgres`, in the workspace if one is open. To share it with a team through a workspace, take `user` out of the workspace settings, and have everyone put `"icdWorkbench.postgres": { "user": "their name" }` in their own user settings. The editor combines the two.
+- To enter a changed password, run the command again.
+- To go back to files, run **ICD Workbench: Choose Data Folder**. The project in the database stays as it is.
+
+| Setting | What it is |
+|---|---|
+| `icdWorkbench.storage` | `folder` (default) or `postgres` |
+| `icdWorkbench.postgres` | `host`, `port`, `database`, `user` and `project` |
+| `icdWorkbench.postgresEncryption` | `auto` (default): encrypted, except to a server on this computer. `always`: there too. `never`: not encrypted, so anyone on the network can read the data and may get at the password |
+| `icdWorkbench.postgresCertificate` | A file with the root certificate, in PEM form, when your organisation issues its own certificates |
+
+The last two can only be set for your computer, not by a workspace. An encrypted connection always checks the certificate, and is given up when the check fails.
+
+No connection is made from a workspace you have not marked as trusted.
+
+### When it does not connect
+
+| Message | What to do |
+|---|---|
+| The server could not be reached | Check the name, the port and the firewall. If `localhost` does not work, try `127.0.0.1` |
+| Does not offer an encrypted connection | Turn on TLS on the server |
+| The certificate could not be verified | Set `icdWorkbench.postgresCertificate`, or enter the server by the name that is in its certificate |
+| Did not accept the password | Run the command again. After a refusal the workbench does not retry by itself, so that your account is not locked |
+| May not read the tables | Step 3 above has not been done for this account |
+
+## Copy a project in and out
+
+Run **ICD Workbench: Copy Project** from the command palette, or from the **...** menu of the side bar. It copies the project that is open to a folder or to a database, with all commits, baselines, decisions and approvals.
+
+- It copies what is stored, so save first. It does not start while there are unsaved changes.
+- It never writes over a project. The folder must hold no ICD data, and the name in the database must be new.
+- It reads the copy back and compares it with the original before it says that it is done.
+- The workbench goes on with the original unless you press **Use the copy**. From then on the two are separate: a change to one does not reach the other.
+
+A value that this version does not know, for example from a newer version, is copied too, and named. In a folder it goes into `project.json`.
+
+## When two people save
+
+Nobody's work is overwritten without their knowing.
+
+1. Ann and Bob both have the project open. Ann saves.
+2. Bob's workbench looks for changes every five seconds. If Bob has no unsaved edits, it shows Ann's version. If he has, the two are combined.
+3. If Bob saves before that, the save is refused, nothing is written, and the two are combined in the same way.
+4. Where they changed different things, Bob is told, and saves again. Where both changed the same value, Bob sees both side by side and chooses. Commits of both are kept.
+
+A save is one transaction: all of it is stored, or none. If the connection breaks at the very moment a save is confirmed, the workbench cannot know which of the two happened, and says so. Save again: if it was stored after all, nothing is written twice.
+
+A change made with SQL counts like one by another person. It is noticed, and not written over.
+
+If the database cannot be reached, the last version read stays on screen, you are told once, and your edits stay in the workbench. They can be saved when the database is back.
+
+## Back up
+
+Have the database backed up by whoever runs the server, and try once that a backup can be restored. For one database, with the tools that come with PostgreSQL:
+
+```sh
+pg_dump --format=custom --file=icd.dump --host=db.example.com --username=ann icd
+pg_restore --create --clean --if-exists --dbname=postgres --host=db.example.com --username=postgres icd.dump
+```
+
+The second command replaces the database `icd` by what is in the file.
+
+For a copy that can be read without a database, copy the project to a folder and commit that folder to Git.
+
+## Ask questions with SQL
+
+Everything is in the schema `icd_workbench`. Each collection has a table with one row per record, and each row has a `project_id`, which is in `projects`.
+
+| Table or view | Holds |
+|---|---|
+| `projects` | Name of each project, and who saved it last, and when |
+| `signals`, `subsystems`, `messages`, `message_signals`, `message_roles`, `routing` | The Logical Layer. `routing` has a row for each message and device |
+| `devices`, `device_types`, `ports`, `buses`, `realizations`, `frames`, `frame_fields`, `discrete_links`, `connectors`, `connector_types` | The Physical Layer |
+| `software_mappings`, `sampling_methods` | Software variables, and the project's own sampling methods |
+| `history`, `baselines`, `dispositions`, `approval_records` | Commits, releases, accepted warnings, approvals |
+| `project_parts` | What is left, one value per row: labels, the design as last committed, and others |
+| `meta` | The form of the tables |
+
+`message_signals`, `routing`, `ports`, `frames` and `frame_fields` are views that unfold lists inside records.
+
+In each table, `data` is the whole record, in the form that [the data format](data-format.md) describes. The columns after it are read out of `data` by the database, for the fields that are asked for most. Any other field can be read with `data ->> 'fieldName'`.
+
+Which signals reach FCC-A, on which bus, and how often:
+
+```sql
+select s.name, f.bus, f.rate_hz
+from icd_workbench.projects p
+join icd_workbench.routing r on r.project_id = p.id and r.device = 'FCC-A' and r.role = 'S'
+join icd_workbench.message_signals m on m.project_id = p.id and m.message_id = r.message_id
+join icd_workbench.signals s on s.project_id = p.id and s.id = m.signal_id
+join icd_workbench.frames f on f.project_id = p.id and f.message_id = r.message_id
+where p.name = 'Demo'
+order by s.name, f.bus;
+```
+
+Make changes in the workbench, not with SQL: the database does not check that a record makes sense. If a record is damaged, the workbench names it and does not open the project. Two things can only be done with SQL:
+
+```sql
+update icd_workbench.projects set name = 'New name' where name = 'Old name';
+delete from icd_workbench.projects where name = 'New name';
+```
+
+The second removes the project for good, with its commits and baselines.
+
+## Versions
+
+The tables carry a version number in `meta`, and each project one in `projects`. A workbench that is older than either leaves the data alone and says so. When a newer workbench needs newer tables, **ICD Workbench: Connect to Database** offers to bring them up to date. Everyone has to update the extension then, so back up first and agree on a time.

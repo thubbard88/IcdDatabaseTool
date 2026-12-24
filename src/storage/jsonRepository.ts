@@ -208,12 +208,14 @@ export class JsonRepository implements ProjectRepository {
   async load(): Promise<Stored | undefined> {
     const { files, warning } = await this.settled();
     const revision = revisionOf(files);
+    // First, as it says best what is wrong with files that cannot be read.
+    const project = files && fromFiles(files);
     const extras = files && extrasOf(files);
-    const unknown = Object.assign({}, ...Object.values(extras ?? {})) as Record<string, unknown>;
-    const stored = files ? { project: fromFiles(files), revision, ...(warning ? { warning } : {}), ...(Object.keys(unknown).length ? { unknown } : {}) } : undefined;
     this.known = revision;
-    if (extras) this.extras = extras;
-    return stored;
+    if (!project || !extras) return undefined;
+    this.extras = extras;
+    const unknown = Object.assign({}, ...Object.values(extras)) as Record<string, unknown>;
+    return { project, revision, ...(warning ? { warning } : {}), ...(Object.keys(unknown).length ? { unknown } : {}) };
   }
 
   /** Saves run one after another, in the order they were asked for. */

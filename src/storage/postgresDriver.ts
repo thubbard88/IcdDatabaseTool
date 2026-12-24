@@ -41,7 +41,7 @@ function reason(e: unknown, at: DatabaseLocation, password: string): Error {
   if (code === '42501') return new RefusedError(`The account "${at.user}" may not connect to ${at.database}.`);
   if (/does not support SSL/.test(message)) return new RefusedError(`T${server.slice(1)} does not offer an encrypted connection, so nothing was sent to it, and no password. Ask whoever runs the database to turn on TLS.`);
   if (CERTIFICATE.test(code)) {
-    return new RefusedError(`The certificate of ${server} could not be verified, so nothing was sent to it, and no password. ${said}. If your organisation issues its own certificates, name the file with its root certificate in the setting icdWorkbench.postgresCertificate.`);
+    return new RefusedError(`The certificate of ${server} could not be verified, so the connection was broken off before the password was sent. ${said}. If your organisation issues its own certificates, name the file with its root certificate in the setting icdWorkbench.postgresCertificate.`);
   }
   if (message === 'timeout expired') return new UnreachableError(`T${server.slice(1)} did not answer in time.`);
   return new UnreachableError(`T${server.slice(1)} could not be reached. ${said || code}`);

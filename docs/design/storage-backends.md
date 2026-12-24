@@ -1,8 +1,25 @@
-# A SQL backend: what is decided and what is not
+# A SQL backend: the design, and why
 
-Issue #57. JSON files are the only backend today. This page says what a second one takes, and sets out two decisions that are still open: how a SQL backend stores a project, and how its driver gets into the package.
+Issue #57. The project is kept in JSON files by default, or in a PostgreSQL database. This page compared the ways to do the second. The recommended one is built: rows, behind the interface that was there, on a PostgreSQL server, through a driver written in JavaScript. [docs/database.md](../database.md) is the guide for users.
 
-**Recommendation in short:** store rows, keep the present interface, use a PostgreSQL server through a driver written in JavaScript, and leave JSON files as the default. Neither decision is needed before someone wants the database.
+## What was built, and where it differs from the plan
+
+| Plan below | Built | Why |
+|---|---|---|
+| Columns for the known fields, and one more for values that are not known | `data` holds the whole record as JSON. The columns are worked out from it by the database (generated columns) | One truth instead of two. A new field is kept without a change to the tables, and gets a column when someone wants to query it |
+| A column type for that JSON was not settled | `json`, not `jsonb` | `jsonb` changes the order of keys. A project copied to a database and back gives the same files, character for character |
+| A look at the revision every few seconds | A look at which transaction wrote each row (`xmin`) and how many rows there are. The revision is worked out from the rows when that differs, and is not stored | A stored revision would miss a change made with SQL, and the next save would write over it |
+| `committed` as one JSON value beside the row that describes it | One value in `project_parts`. The copy in a baseline is part of the baseline's row | It has no row that describes it |
+| One format version, in a one-row table | That one, for the tables, and one for each project, which is the `formatVersion` of the files | Tables are upgraded once for everybody. Records are brought up to date project by project, as with files |
+| Position column | Fractional numbers | Each commit goes to the front of `history`. With 1, 2, 3 it would rewrite every row |
+
+Also decided: one database holds any number of projects, by name. The tables have no keys between them, because a project may hold a reference that leads nowhere, which Checks reports; this also leaves room for the new IDs in [stable-references.md](stable-references.md). The tables are made only when a user agrees to it, not by a first save.
+
+Measured on 24 December 2026 with 1080 signals and five baselines, 8.9 MB of JSON in all, on a server on the same computer over TLS: first save 0.7 s, load 0.3 s, a save with one change 0.4 s, a look for changes 5 ms. Over a slow network, reading 8.9 MB is what will count.
+
+Still open: history tables after the decision on commits (#53), a read-only mode in the workbench (DB-04), and saves that send only their changes (C below).
+
+The rest of this page is the comparison as it was written before.
 
 ## What is in place
 

@@ -10,6 +10,19 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The database tests run on this as well as on the embedded engine. The password protects nothing: the server lives as long as the job.
+    services:
+      postgres:
+        image: postgres:17.7@sha256:2006493727bd5277eece187319af1ef82b4cf82cf4fc1ed00da0775b646ac2a4
+        env:
+          POSTGRES_PASSWORD: only-for-this-job
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -22,6 +35,8 @@ jobs:
       - run: npm run typecheck
       # Includes compiling the generated C and C++ headers.
       - run: npm test
+        env:
+          ICD_TEST_POSTGRES: postgres://postgres:only-for-this-job@localhost:5432/postgres
       # Builds, writes the .vsix, and fails if it holds a file that is not meant to ship.
       - run: npm run package
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
