@@ -54,9 +54,12 @@ export interface Subsystem {
   collapsed?: boolean;
 }
 
+/** A requirement kept in another database. */
 export interface Requirement {
   id: string;
   title: string;
+  /** Where to read it. As stored, so check it with `webAddress` before opening it. */
+  url?: string;
 }
 
 /** A named grouping of signals. It has no rate of its own. */
