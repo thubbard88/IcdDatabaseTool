@@ -57,6 +57,10 @@
         "title": "ICD Workbench: Add Signal"
       },
       {
+        "command": "icdWorkbench.changeSignalRate",
+        "title": "ICD Workbench: Change Signal Rate"
+      },
+      {
         "command": "icdWorkbench.showPublishedMessages",
         "title": "ICD Workbench: Show Messages Published by Device"
       },

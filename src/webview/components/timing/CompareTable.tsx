@@ -36,7 +36,7 @@ const outcome = (r: ReceiverDelay | undefined): ReactNode => (r && r.limitMs ===
 const verdict = (ok: boolean | undefined, text: string) => <span className={ok === undefined ? 'secondary' : ok ? 'ok' : 'error'}>{ok === undefined ? '' : ok ? 'OK: ' : 'Fails: '}{text}</span>;
 
 /** Exact slowest-case values, then the outcomes that a short delay says nothing about. */
-export function CompareTable({ cmp }: { cmp: Comparison }) {
+export function CompareTable({ cmp }: { cmp: Pick<Comparison, 'current' | 'candidate'> }) {
   const row = (label: string, of: (s: Side) => ReactNode, className?: string) => (
     <tr key={label} className={className}><th scope="row">{label}</th><td>{of(cmp.current)}</td><td>{of(cmp.candidate)}</td></tr>
   );
