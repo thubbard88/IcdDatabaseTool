@@ -123,7 +123,7 @@ describe('auto-assigned ARINC 429 numeric labels are BNR (#33)', () => {
     const made = generateHeader(after, TX3, 'c', 'values').context.messages.flatMap((m) => m.fields).find((f) => f.name === 'static_air_temp')!;
     expect(made.note).toBe('degC, bits 20-29, 0.25 per count');
     const text = (id: string, seq: string) => signalRequirements(after, id).find((r) => r.id === `LLR-${id.slice(-4)}-${TX3}-${seq}`)!;
-    expect(text(SAT, '020').text).toMatch(/label 303, bits 20–2[89]\b.*occupying (9|10) bits/);
+    expect(text(SAT, '020').text).toMatch(/in bits 20–29 of ARINC 429 label 303, occupying 10 bits\.$/);
     expect(text(SAT, '030').text).toMatch(/type i32 .* the scaling is 0\.25 °C per count\.$/);
     // One foot per count and no offset is a complete scaling, not a missing one.
     expect(text('ICD-SIG-0612', '030')).toMatchObject({ tbd: false, text: expect.stringMatching(/type i32 .* the scaling is 1 ft per count\.$/) });
