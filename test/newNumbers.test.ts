@@ -38,6 +38,12 @@ describe('the number of a new record', () => {
     expect(from.source('Y-', none)()).toBe(shown);
     expect(from.offered(none)['X-']).not.toContain(used);
   });
+  it('does not take longer for each one the more there are', () => {
+    const took = (n: number) => { const next = numbers(cryptoRandom).source('X-', none); const from = performance.now(); for (let i = 0; i < n; i++) next(); return performance.now() - from; };
+    took(1000);
+    // 900 times as long when each looks through all before it.
+    expect(took(30_000)).toBeLessThan(200 * Math.max(took(1000), 1));
+  });
   it('that a draft has written down is offered to nobody else', () => {
     const from = numbers(() => 0);
     const p = sampleProject();

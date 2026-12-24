@@ -1,6 +1,6 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { exportProblem, identityRows } from '../webview/lib/baselines';
+import { exportProblem, GENERATOR, identityRows } from '../webview/lib/baselines';
 import { parseCsv } from '../webview/lib/csv';
 import { madeWith, MANIFEST_VERSION, otherwise, packageText, readOptions, readProvenance, type ReleaseOptions } from '../webview/lib/provenance';
 import { MANIFEST, releaseFiles } from '../webview/lib/releaseFiles';
@@ -94,7 +94,10 @@ export async function verify(folder: string, o: Opened, label: string | undefine
         say('release-changed', 'Error', e.path, `Its content is not what was exported. The manifest has sha256 ${e.sum || 'nothing'}, the file ${sum}.`);
       } else if (made.length) {
         const again = made.flatMap((m) => m.get(e.path) ?? []);
-        if (!again.some((f) => !f.skip && sha256(f.make()) === sum)) say('release-not-reproduced', strict, e.path, `It agrees with the manifest, but this program makes something else from the baseline. ${why}`);
+        // Some files name the version that made them. That alone is no difference.
+        const then = provenance.made?.generator;
+        const asThen = (made: Uint8Array) => (then && then !== GENERATOR ? Buffer.from(Buffer.from(made).toString('latin1').replaceAll(GENERATOR, then), 'latin1') : made);
+        if (!again.some((f) => { if (f.skip) return false; const x = f.make(); return sha256(x) === sum || sha256(asThen(x)) === sum; })) say('release-not-reproduced', strict, e.path, `It agrees with the manifest, but this program makes something else from the baseline. ${why}`);
       }
     }
     files.push({ path: e.path, listed: e.result, state, sha256: e.sum || null, reason: e.reason || null });

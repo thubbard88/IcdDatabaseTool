@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Dirent } from 'node:fs';
 import * as fs from 'node:fs/promises';
-import { readFileSync, readlinkSync } from 'node:fs';
+import { constants, readFileSync, readlinkSync } from 'node:fs';
 import { hostname, networkInterfaces } from 'node:os';
 import * as path from 'node:path';
 import type { StoredProject } from './storedProject';
@@ -129,6 +129,42 @@ export function revisionOf(files: FileSet | undefined): string {
   return hash.digest('hex').slice(0, 24);
 }
 
+/** Files for which the disk is told once to keep them. After a stop, no more than these are left as unused new files. */
+const TOGETHER = 200;
+
+/**
+ * Like `replaceFile` for each, and as safe: no file takes its place before the disk holds its text. On a Mac, telling the
+ * disk to keep what it was given takes several milliseconds and is for all of it, so there it is told once for many files.
+ */
+async function replaceTogether(files: [file: string, text: string][], on: (file: string) => void): Promise<void> {
+  const temps = files.map(([file, text], i) => ({ file, text, temp: path.join(path.dirname(file), `.icd-tmp-${randomUUID()}`), last: i === files.length - 1 }));
+  const write = async ({ file, text, temp, last }: (typeof temps)[number]) => {
+    try {
+      const handle = await fs.open(temp, last ? 'w' : constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_DSYNC);
+      try {
+        await handle.writeFile(text);
+        if (last) await handle.sync();
+      } finally {
+        await handle.close();
+      }
+    } catch (e) {
+      on(file);
+      throw e;
+    }
+  };
+  try {
+    await each(temps.slice(0, -1), write);
+    await each(temps.slice(-1), write);
+    await each(temps, ({ file, temp }) => fs.rename(temp, file).catch((e: unknown) => { on(file); throw e; }));
+  } catch (e) {
+    await each(temps, ({ temp }) => fs.rm(temp, { force: true })).catch(() => {});
+    throw e;
+  }
+}
+
+/** More than any file system rounds its times to. */
+const JUST_NOW_MS = 2000;
+
 /** Files read or written side by side. More does not make it faster, and a program may only have so many open. */
 const AT_ONCE = 24;
 
@@ -158,6 +194,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   private queue: Promise<unknown> = Promise.resolve();
   /** Counts the saves asked for here, to know whether one began while the folder was being read. */
   private saves = 0;
+  /** Texts as last read, each with what `look` said before that. Reading thousands of files takes ten times as long as looking at them. */
+  private seen = new Map<string, { look: string; text: string }>();
   private readonly replace: (file: string, text: string) => Promise<void>;
   private readonly layout: Layout;
 
@@ -176,6 +214,16 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       if (code(e) === 'ENOENT' || code(e) === 'ENOTDIR') return undefined;
       throw new Error(`${name} could not be read: ${(e as Error).message}`);
     }
+  }
+
+  /**
+   * What tells one state of a file from another without reading it, as Git does. The time of the last change (ctime) is set
+   * by the system, so a program that writes a text of the same length and sets the time of writing back is seen as well.
+   * Undefined for a file that was changed a moment ago: the clock of a file system can stand still between two writes.
+   */
+  private async look(name: string): Promise<string | undefined> {
+    const s = await fs.stat(this.at(name), { bigint: true }).catch(() => undefined);
+    return s && Number(s.ctimeMs) < Date.now() - JUST_NOW_MS ? `${s.dev} ${s.ino} ${s.size} ${s.mtimeNs} ${s.ctimeNs}` : undefined;
   }
 
   /** Names of the workbench's own files that are there, and of others beside them that look like data. */
@@ -211,9 +259,14 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     const texts = new Map<string, string>();
     await each(own, async (name) => {
       goOn();
-      const text = await this.text(name);
+      const look = await this.look(name);
+      const seen = this.seen.get(name);
+      const text = look && seen?.look === look ? seen.text : await this.text(name);
       if (text !== undefined) texts.set(name, text);
+      if (look && text !== undefined) this.seen.set(name, { look, text });
+      else this.seen.delete(name);
     });
+    for (const name of this.seen.keys()) if (!texts.has(name)) this.seen.delete(name);
     // In one order, whatever came first.
     const files = Object.fromEntries([...texts].sort(([a], [b]) => (a < b ? -1 : 1)));
     return { files: texts.size ? files : undefined, strays };
@@ -341,7 +394,46 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     else await this.replace(this.at(name), text);
   }
 
-  /** Brings the files to one side of a journal. New ones first, so that nothing is gone before what takes its place is there. */
+  /**
+   * Has the disk keep which files are in these folders, new, replaced or removed. On a Mac one flush is for the whole
+   * disk. Windows has no such call for a folder, and keeps the order of these changes on its own.
+   */
+  private async keep(folders: Iterable<string>): Promise<void> {
+    if (process.platform === 'win32') return;
+    await each(process.platform === 'darwin' ? [''] : [...folders], async (folder) => {
+      try {
+        const handle = await fs.open(folder ? this.at(folder) : this.folder, 'r');
+        try { await handle.sync(); } finally { await handle.close(); }
+      } catch (e) {
+        // Gone with its last file, or on a file system that cannot do it.
+        if (!['ENOENT', 'EINVAL', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EPERM', 'EACCES', 'EBADF', 'EISDIR'].includes(code(e) ?? '')) throw e;
+      }
+    });
+  }
+
+  private async putTogether(files: [name: string, text: string][], on: (name: string) => void, did: () => void): Promise<void> {
+    const real = await fs.realpath(this.folder);
+    const own: [string, string][] = [];
+    const names = new Map<string, string>();
+    await each(files, async ([name, text]) => {
+      try {
+        const at = path.join(real, ...name.split('/'));
+        // A link can lead to another disk, which is told on its own.
+        if ((await fs.realpath(at).catch(async () => path.join(await fs.realpath(path.dirname(at)), path.basename(at)))) !== at) await this.put(name, text);
+        else if ((await this.text(name)) !== text) { own.push([at, text]); names.set(at, name); }
+      } catch (e) {
+        on(name);
+        throw e;
+      }
+    });
+    if (own.length) await replaceTogether(own, (file) => on(names.get(file)!));
+    files.forEach(did);
+  }
+
+  /**
+   * Brings the files to one side of a journal. New ones first, so that nothing is gone before what takes its place is there.
+   * The disk holds the journal before the first change, and all changes before this ends and the journal is taken away.
+   */
   private async putAll({ files }: Journal, direction: Journal['direction'], on: (name: string) => void = () => {}, progress?: Progress): Promise<void> {
     let done = 0;
     const texts = Object.entries(files).map(([name, f]) => [name, direction === 'back' ? f.before : f.after] as const);
@@ -356,11 +448,15 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         throw e;
       }
     };
+    const above = (folder: string): string[] => (folder ? [folder, ...above(folder.slice(0, Math.max(0, folder.lastIndexOf('/'))))] : []);
+    await this.keep(['']);
     for (const folder of folders(put)) await patiently(() => fs.mkdir(this.at(folder), { recursive: true }));
-    await each(put, one);
+    if (this.options.replace || process.platform !== 'darwin') await each(put, one);
+    else for (let i = 0; i < put.length; i += TOGETHER) await this.putTogether(put.slice(i, i + TOGETHER) as [string, string][], on, () => progress?.(++done, texts.length));
     await each(gone, one);
     // Only when nothing else is in it.
     for (const folder of folders(gone)) for (let at = folder; at; at = at.slice(0, Math.max(0, at.lastIndexOf('/')))) await patiently(() => fs.rmdir(this.at(at))).catch(() => {});
+    await this.keep(new Set(['', ...[...folders(texts)].flatMap(above)]));
   }
 
   /**
@@ -400,6 +496,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   }
 
   async load(): Promise<Stored | undefined> {
+    this.seen.clear();
     const { files, strays, warning } = await this.afterSaves();
     const revision = revisionOf(files);
     // First, as it says best what is wrong with files that cannot be read.

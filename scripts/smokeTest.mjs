@@ -32,14 +32,17 @@ const exe = own ? editor : app ? path.join(app, fs.readdirSync(app)[0])
   : await downloadAndUnzipVSCode({ version: editor === 'minimum' ? manifest.engines.vscode.replace(/^\D+/, '') : editor, cachePath: path.join(root, '.vscode-test') });
 const dirs = ['--user-data-dir', path.join(out, 'u'), '--extensions-dir', path.join(out, 'x')];
 fs.mkdirSync(path.join(out, 'u/User'), { recursive: true });
-fs.writeFileSync(path.join(out, 'u/User/settings.json'), JSON.stringify({ 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'workbench.startupEditor': 'none', 'security.workspace.trust.enabled': false, 'icdWorkbench.userName': 'Smoke Test' }));
+fs.writeFileSync(path.join(out, 'u/User/settings.json'), JSON.stringify({ 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'workbench.startupEditor': 'none', 'window.dialogStyle': 'custom', 'window.restoreWindows': 'all', 'security.workspace.trust.enabled': false, 'icdWorkbench.userName': 'Smoke Test' }));
+fs.writeFileSync(path.join(out, 'u/User/keybindings.json'), JSON.stringify([{ key: 'ctrl+shift+f9', command: 'workbench.action.quit' }]));
 const cli = own ? path.join(path.dirname(exe), 'bin', path.basename(exe)) : resolveCliPathFromVSCodeExecutablePath(exe);
 console.log((own ? 'Editor made from VS Code ' : 'VS Code ') + call(cli, ['--version', ...dirs], { encoding: 'utf8' }).split('\n')[0]);
 call(cli, ['--install-extension', vsix, ...dirs], { stdio: ['ignore', 'ignore', 'inherit'] });
-const PORT = await new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
+const freePort = () => new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
+let PORT = await freePort();
 // Chromium's own sandbox needs a set-uid helper that an unpacked download does not have.
 const linux = process.platform === 'linux' ? ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'] : [];
-const code = spawn(exe, [`--remote-debugging-port=${PORT}`, ...linux, ...dirs, '--skip-welcome', '--skip-release-notes', '--new-window', ws], { stdio: 'ignore' });
+const start = (...what) => spawn(exe, [`--remote-debugging-port=${PORT}`, ...linux, ...dirs, '--skip-welcome', '--skip-release-notes', ...what], { stdio: 'ignore' });
+let code = start('--new-window', ws);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(what, fn, ms = 60000) {
   const end = Date.now() + ms;
@@ -55,7 +58,7 @@ async function connect(t) {
   s.onmessage = (m) => { const d = JSON.parse(m.data); if (open.has(d.id)) { open.get(d.id)(d); open.delete(d.id); } };
   const send = (method, params = {}) => new Promise((r, j) => {
     // A page that reloads or closes never answers.
-    setTimeout(() => j(new Error('No answer to ' + method)), 10000).unref();
+    setTimeout(() => j(new Error('No answer to ' + method)), 10000);
     open.set(++n, r); s.send(JSON.stringify({ id: n, method, params }));
   });
   const run = async (expression) => {
@@ -323,6 +326,98 @@ try {
   await until('messages', () => v2.run(`(() => { ${D} return click('header a, nav a', 'Messages'); })()`));
   await until('saved rate after reload', () => v2.run(`(() => { ${D} return d.body.textContent.includes('transmitted at 100 Hz'); })()`));
   done('after a window reload the saved rate is shown');
+
+  // Edits that are not saved, over a reload and over quitting. The editor waits for neither.
+  const keptIn = path.join(out, 'u/User/workspaceStorage');
+  const kept = () => fs.readdirSync(keptIn).flatMap((d) => { const at = path.join(keptIn, d, `${manifest.publisher}.${manifest.name}`, 'unsaved'); return fs.existsSync(at) ? fs.readdirSync(at).filter((n) => /^[^.]+\.json$/.test(n)).map((n) => path.join(at, n)) : []; });
+  const data = () => { const at = path.join(ws, 'icd'); return fs.readdirSync(at, { recursive: true }).map(String).filter((n) => fs.statSync(path.join(at, n)).isFile()).sort().map((n) => n + fs.readFileSync(path.join(at, n), 'utf8')).join(); };
+  /** The window as it is now, with what is needed to press its buttons and to run its commands. */
+  const windowNow = async (isNew = async () => true) => {
+    const w = await until('the window', async () => { const t = (await targets()).find((x) => x.type === 'page' && x.url.includes('workbench')); if (!t) return; const c = await connect(t); return (await isNew(c)) && c; });
+    await w.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    const press = async (name) => { for (const type of ['keyDown', 'keyUp']) await w.send('Input.dispatchKeyEvent', { type, key: name, code: name, windowsVirtualKeyCode: KEYS[name], ...(name === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) }); };
+    const first = () => w.run(`[...document.querySelectorAll('.quick-input-widget .quick-input-list .monaco-list-row')][0]?.getAttribute('aria-label') ?? ''`);
+    return {
+      w, press,
+      reopen: () => until('the status bar item', () => w.run(`(() => { const a = [...document.querySelectorAll('.statusbar-item a')].find((x) => x.textContent.includes('ICD Workbench')); if (!a) return false; a.click(); return true; })()`)),
+      dialog: (says) => until(`the question: ${says}`, () => w.run(`(() => { const t = document.querySelector('.monaco-dialog-box')?.textContent ?? ''; return t.includes(${JSON.stringify(says)}) && t; })()`)),
+      closeTab: () => until('the button that closes the tab', () => w.run(`(() => { const t = [...document.querySelectorAll('.tabs-container .tab')].find((x) => x.textContent.includes('ICD Workbench')); const b = t?.querySelector('.tab-actions .action-label'); if (!b) return false; b.click(); return true; })()`)),
+      noDialog: () => until('no question', () => w.run(`!document.querySelector('.monaco-dialog-box')`)),
+      choose: (name) => until(`the button ${name}`, () => w.run(`(() => { const b = [...document.querySelectorAll('.monaco-dialog-box .monaco-button')].find((x) => x.textContent.trim() === ${JSON.stringify(name)}); if (!b) return false; b.click(); return true; })()`)),
+      // It may end the window, so nothing is waited for after the last key.
+      command: async (title) => { await press('F1'); await wait(500); await w.send('Input.insertText', { text: title }); await until(`the command ${title}`, async () => (await first()).includes(title)); press('Enter').catch(() => {}); },
+      shot: async (name) => { await wait(300); const { result } = await w.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(out, name + '.png'), Buffer.from(result.data, 'base64')); },
+      page: async () => {
+        const v = await until('the page', async () => { for (const t of (await targets()).filter((x) => x.type === 'iframe' && x.url.startsWith('vscode-webview:'))) { const c = await connect(t); if (await c.run(`!!document.getElementById('active-frame')?.contentDocument?.querySelector('header')`).catch(() => false)) return c; } });
+        const on = (body) => v.run(`(() => { ${D} ${body} })()`);
+        return { on, has: (t) => until('text: ' + t, () => on(`return d.body.textContent.includes(${JSON.stringify(t)})`)), click: (css, t) => until(`click ${t}`, () => on(`return click(${JSON.stringify(css)}, ${JSON.stringify(t)})`)) };
+      },
+    };
+  };
+  const stored = data();
+  let now = await windowNow();
+  let page = await now.page();
+  await page.click('header a, nav a', 'Devices');
+  await page.click('button', 'New device');
+  await until('the device form', () => page.on(`return type('Name', 'SMOKE-KEPT')`));
+  await page.click('button', 'Create device');
+  await page.has('Unsaved changes · 1 edit');
+  await until('the edits on disk', () => kept().length === 1);
+  await now.w.run('window.beforeReload = true');
+  await now.command('Developer: Reload Window');
+  now = await windowNow(async (c) => !(await c.run('!!window.beforeReload')) && c.run(`!!document.querySelector('.statusbar-item')`));
+  await now.reopen();
+  const words = await now.dialog('were not saved');
+  if (!words.includes('Device SMOKE-KEPT: added')) throw new Error('The question does not say what the edits are: ' + words);
+  await now.shot('5-restore');
+  await now.choose('Restore');
+  page = await now.page();
+  await page.has('Unsaved changes');
+  await page.click('header a, nav a', 'Devices');
+  await page.has('SMOKE-KEPT');
+  if (data() !== stored) throw new Error('Edits that were put back were written to the data folder');
+  done('after Reload Window the unsaved edits are offered, and put back');
+
+  // The editor's own command to quit, which its list of commands does not have on macOS. Then an end without any warning.
+  const quit = async () => { for (const type of ['keyDown', 'keyUp']) now.w.send('Input.dispatchKeyEvent', { type, key: 'F9', code: 'F9', windowsVirtualKeyCode: 120, modifiers: 2 | 8 }).catch(() => {}); };
+  for (const [how, end] of [['quitting', quit], ['the editor was killed', async () => code.kill('SIGKILL')]]) {
+    const ended = new Promise((r) => code.once('exit', r));
+    await end();
+    let late;
+    await Promise.race([ended, new Promise((_, j) => { late = setTimeout(() => j(new Error('The editor did not end: ' + how)), 30000); })]);
+    clearTimeout(late);
+    if (kept().length !== 1) throw new Error('The edits are not on disk after ' + how);
+    PORT = await freePort();
+    code = start(ws);
+    now = await windowNow((c) => c.run(`!!document.querySelector('.statusbar-item')`));
+    await now.reopen();
+    await now.dialog('were not saved');
+    await now.choose('Restore');
+    page = await now.page();
+    await page.click('header a, nav a', 'Devices');
+    await page.has('SMOKE-KEPT');
+    done(`after ${how} and a new start too`);
+  }
+
+  await now.closeTab();
+  await now.dialog('closed with unsaved changes');
+  await now.shot('6-closed');
+  await now.press('Escape');
+  await now.noDialog();
+  page = await now.page();
+  await page.click('header a, nav a', 'Devices');
+  await page.has('SMOKE-KEPT');
+  await page.has('Unsaved changes');
+  done('Escape goes back to the edits after the tab was closed');
+  await now.closeTab();
+  await now.dialog('closed with unsaved changes');
+  await now.choose('Discard');
+  await until('nothing kept on disk', () => kept().length === 0);
+  await now.reopen();
+  page = await now.page();
+  await page.has('No unsaved changes');
+  if (data() !== stored) throw new Error('The data folder was changed without a save');
+  done('Discard gives them up, and nothing is offered after it');
 } catch (e) {
   console.log('FAIL ' + e.message);
   for (const [name, read] of focusLogs) {
