@@ -97,6 +97,7 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
 }
 
 function kbit(bps: number): string {
-  const k = bps / 1000;
+  // Round on integers: 49 150 bit/s is 49.2, which toFixed gets wrong in floating point.
+  const k = Math.round(bps / 100) / 10;
   return Number.isInteger(k) ? String(k) : k.toFixed(1);
 }

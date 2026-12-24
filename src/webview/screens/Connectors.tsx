@@ -1,10 +1,472 @@
+import { useState, type ChangeEvent, type CSSProperties } from 'react';
 import type { ScreenProps } from '../App';
-import { Page, PageHead } from '../components/ui';
+import { Chip, ChipGroup, Columns, KeyValue, Page, PageHead, Panel } from '../components/ui';
+import {
+  clearPin, contactIds, duplicateNames, EMPTY_PIN, idRange, importPinsCsv, interfacesOn, lostPins, MAX_CSV_BYTES, place, setPinField, shapeLabel, totalContacts,
+} from '../lib/connectorFace';
+import { connectorLibrary, EMPTY_TYPE_FORM, FAMILIES, FAMILY_GROUP, findType, validateType, type TypeForm } from '../lib/connectorTypes';
+import { portsWithoutPins } from '../lib/pins';
+import { busByName } from '../lib/routing';
+import { useProject } from '../model/store';
+import type { Connector, ConnectorType, PinDef, Project } from '../model/types';
 
-export function Connectors(_: ScreenProps) {
+/** Interfaces that are not buses, with their face colours. */
+const EXTRA_IFACES: Record<string, string> = { Power: '#f28b8b', Shield: 'var(--nav)' };
+const SPARE = '#7b818d';
+const DIRECTIONS = ['In', 'Out', 'In / out', 'Return', 'Shield'];
+const PLACEHOLDER_PART = '[PART NUMBER]';
+
+type Msg = { text: string; bad: boolean } | null;
+type Family = 'All' | (typeof FAMILIES)[number];
+
+function ifaceColor(p: Project, iface: string | undefined): string {
+  if (!iface) return SPARE;
+  return busByName(p, iface)?.color ?? EXTRA_IFACES[iface] ?? SPARE;
+}
+
+const fieldStyle: CSSProperties = { width: '100%', minHeight: 36 };
+
+export function Connectors({ param }: ScreenProps) {
+  const { project, update } = useProject();
+  const lib = connectorLibrary(project);
+
+  const initialDev = () => {
+    if (param && project.devices.some((d) => d.id === param)) return param;
+    return project.connectors[0]?.dev ?? project.devices[0]?.id ?? '';
+  };
+  const [dev, setDev] = useState(initialDev);
+  const [lastParam, setLastParam] = useState(param);
+  if (param !== lastParam) {
+    setLastParam(param);
+    if (param && project.devices.some((d) => d.id === param)) setDev(param);
+  }
+  const [selRef, setSelRef] = useState('');
+  const [pinSel, setPinSel] = useState('');
+  const [msg, setMsg] = useState<Msg>(null);
+  const [fam, setFam] = useState<Family>('All');
+  const [form, setForm] = useState<TypeForm>(EMPTY_TYPE_FORM);
+  const [formMsg, setFormMsg] = useState<Msg>(null);
+
+  const mine = project.connectors.filter((c) => c.dev === dev);
+  const conn = mine.find((c) => c.ref === selRef) ?? mine[0];
+  const type = conn ? findType(lib, conn.type) : undefined;
+  const ids = type ? contactIds(type) : [];
+  const pin = ids.includes(pinSel) ? pinSel : ids[0] ?? '';
+
+  const changeConn = (fn: (c: Connector) => Partial<Connector>) => {
+    if (!conn) return;
+    const { dev: d, ref } = conn;
+    update((p) => ({ ...p, connectors: p.connectors.map((c) => (c.dev === d && c.ref === ref ? { ...c, ...fn(c) } : c)) }));
+    setMsg(null);
+  };
+
+  const pickDevice = (d: string) => {
+    setDev(d);
+    setSelRef('');
+    setPinSel('');
+    setMsg(null);
+  };
+  const pickConn = (c: Connector) => {
+    setSelRef(c.ref);
+    setPinSel('');
+    setMsg(null);
+  };
+  const pickPin = (k: string) => {
+    setPinSel(k);
+    setMsg(null);
+  };
+
+  const addConnector = () => {
+    let n = 1;
+    while (mine.some((x) => x.ref === 'J' + n)) n += 1;
+    const x: Connector = { dev, ref: 'J' + n, type: 'DE-9', gender: 'pin', pins: {} };
+    update((p) => ({ ...p, connectors: [...p.connectors, x] }));
+    setSelRef(x.ref);
+    setPinSel('1');
+    setMsg({ text: `${x.ref} added as a DE-9. Choose its type below.`, bad: false });
+  };
+
+  const importCsv = (e: ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file || !conn) return;
+    if (file.size > MAX_CSV_BYTES) {
+      setMsg({ text: 'That file is over 256 KB.', bad: true });
+      input.value = '';
+      return;
+    }
+    const target = { dev: conn.dev, ref: conn.ref };
+    const okIds = ids;
+    const r = new FileReader();
+    r.onload = () => {
+      input.value = '';
+      const text = String(r.result);
+      const { done, skipped } = importPinsCsv(text, okIds, conn.pins);
+      update((p) => ({
+        ...p,
+        connectors: p.connectors.map((c) => (c.dev === target.dev && c.ref === target.ref ? { ...c, pins: importPinsCsv(text, okIds, c.pins).pins } : c)),
+      }));
+      setMsg({ text: `${done} pins imported${skipped ? `, ${skipped} rows skipped because this connector has no such pin` : ''}.`, bad: skipped > 0 });
+    };
+    r.onerror = () => setMsg({ text: 'Could not read that file.', bad: true });
+    r.readAsText(file);
+  };
+
+  const saveType = () => {
+    const res = validateType(form, lib);
+    if (!res.ok) {
+      setFormMsg({ text: res.error, bad: true });
+      return;
+    }
+    const t = res.type;
+    update((p) => ({ ...p, connectorTypes: [...p.connectorTypes, t] }));
+    setFam('Custom');
+    setForm(EMPTY_TYPE_FORM);
+    setFormMsg({ text: `${t.label} added, ${totalContacts(t)} contacts. It is now in the Type list.`, bad: false });
+  };
+  const setF = (k: keyof TypeForm) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const v = e.target.value;
+    setForm((f) => ({ ...f, [k]: v }));
+    setFormMsg(null);
+  };
+
+  const open = portsWithoutPins(project, dev);
+  const shownTypes = lib.filter((t) => fam === 'All' || t.family === fam);
+  const customCount = project.connectorTypes.length;
+
   return (
     <Page>
-      <PageHead title="Connectors" />
+      <PageHead title="Connectors and pinout" lede="Give each device its connectors, choose a type from the library, then select a pin on the face to define it." />
+
+      <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={dev} onChange={pickDevice} />
+
+      <Columns
+        main={
+          <>
+            <Panel title={`Connectors on ${dev}`}>
+              <div className="chips" role="group" aria-label="Connector">
+                {mine.map((c) => (
+                  <Chip key={c.ref} pressed={c === conn} onClick={() => pickConn(c)}>
+                    {c.ref} · {findType(lib, c.type)?.label ?? c.type}
+                  </Chip>
+                ))}
+                <button type="button" className="btn" style={{ borderStyle: 'dashed' }} onClick={addConnector}>
+                  Add connector
+                </button>
+              </div>
+              {!conn && <div className="secondary" style={{ marginTop: 12, fontSize: 13 }}>No connectors defined for this device yet.</div>}
+              {conn && (
+                <>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 16px', marginTop: 14, alignItems: 'flex-end' }}>
+                    <label className="field" style={{ flex: '2 1 260px', minWidth: 0 }}>
+                      <span>Type</span>
+                      <select value={conn.type} onChange={(e) => { const v = e.target.value; changeConn(() => ({ type: v })); }} style={fieldStyle}>
+                        {!type && <option value={conn.type}>{conn.type} (not in the library)</option>}
+                        {FAMILIES.map((f) => {
+                          const ts = lib.filter((t) => t.family === f);
+                          return ts.length ? (
+                            <optgroup key={f} label={FAMILY_GROUP[f]}>
+                              {ts.map((t) => <option key={t.id} value={t.id}>{t.label}, {totalContacts(t)} contacts</option>)}
+                            </optgroup>
+                          ) : null;
+                        })}
+                      </select>
+                    </label>
+                    <label className="field" style={{ flex: '1 1 150px', minWidth: 0 }}>
+                      <span>Contacts</span>
+                      <select value={conn.gender} onChange={(e) => { const v = e.target.value as Connector['gender']; changeConn(() => ({ gender: v })); }} style={fieldStyle}>
+                        <option value="pin">Pins</option>
+                        <option value="socket">Sockets</option>
+                      </select>
+                    </label>
+                    <label className="field" style={{ flex: '1 1 230px', minWidth: 0 }}>
+                      <span>Import pins from CSV</span>
+                      <input type="file" accept=".csv,.txt" onChange={importCsv} style={{ maxWidth: '100%', minHeight: 36, paddingTop: 6, color: 'var(--text)', fontSize: 12 }} />
+                    </label>
+                  </div>
+                  {lostPins(conn, ids).length > 0 && (
+                    <div role="status" className="warn" style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>
+                      {lostPins(conn, ids).length} defined pins do not exist on this type: {lostPins(conn, ids).join(', ')}. They are kept in case you switch back.
+                    </div>
+                  )}
+                </>
+              )}
+              {msg && <div role="status" className={msg.bad ? 'warn' : 'ok'} style={{ marginTop: 12, fontSize: 13 }}>{msg.text}</div>}
+            </Panel>
+
+            {conn && type && <FacePanel project={project} conn={conn} type={type} ids={ids} pin={pin} onPick={pickPin} change={changeConn} />}
+            {conn && !type && (
+              <Panel title={conn.ref}>
+                <div className="warn" style={{ fontSize: 13 }}>Type {conn.type} is not in the connector library. Choose a type above.</div>
+              </Panel>
+            )}
+          </>
+        }
+        aside={
+          <>
+            {conn && (
+              <Panel title={`${conn.ref} hardware`}>
+                <KeyValue
+                  rows={[
+                    ['Standard', type?.standard],
+                    ['Connector', PLACEHOLDER_PART],
+                    ['Mating part', PLACEHOLDER_PART],
+                    ['Backshell', PLACEHOLDER_PART],
+                    ['Keying', '[KEYING]'],
+                    ['Shield bonded at', undefined],
+                  ]}
+                />
+              </Panel>
+            )}
+            {conn && (
+              <Panel title="Pin checks">
+                <KeyValue
+                  rows={[
+                    ['Names used twice', <CheckValue items={duplicateNames(conn, ids)} />],
+                    ['Pins not on this type', <CheckValue items={lostPins(conn, ids)} count />],
+                  ]}
+                />
+              </Panel>
+            )}
+            <Panel title="Ports with no pins">
+              <div className={open.length ? 'warn' : 'ok'} style={{ fontSize: 13 }}>{open.length ? open.join(', ') : 'None'}</div>
+            </Panel>
+          </>
+        }
+      />
+
+      <Columns
+        main={
+          <Panel title="Connector library">
+            <div style={{ marginBottom: 10 }}>
+              <ChipGroup<Family> label="Family" options={['All', ...FAMILIES]} value={fam} onChange={setFam} />
+            </div>
+            <div tabIndex={0} role="region" aria-label="Connector types" style={{ overflow: 'auto', maxHeight: 400 }}>
+              <table className="t" style={{ minWidth: 640 }}>
+                <thead>
+                  <tr>
+                    <th scope="col" style={{ width: '30%' }}>Type</th>
+                    <th scope="col" style={{ width: '30%' }}>Standard</th>
+                    <th scope="col" style={{ width: '12%' }}>Contacts</th>
+                    <th scope="col" style={{ width: '14%' }}>Shape</th>
+                    <th scope="col" style={{ width: '14%' }}>Labels</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shownTypes.map((t) => (
+                    <tr key={t.id}>
+                      <th scope="row">{t.label}</th>
+                      <td>{t.standard}</td>
+                      <td>{totalContacts(t)}</td>
+                      <td>{shapeLabel(t.shape)}</td>
+                      <td className="mono">{idRange(t)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {fam === 'Custom' && customCount === 0 && <div className="secondary" style={{ fontSize: 13, padding: 10 }}>No custom types yet. Add one with the form.</div>}
+          </Panel>
+        }
+        aside={
+          <Panel title="Add a connector type">
+            <div className="stack" style={{ gap: 10 }}>
+              <label className="field">
+                <span>Name</span>
+                <input value={form.name} onChange={setF('name')} placeholder="Micro-D 15" style={fieldStyle} />
+              </label>
+              <label className="field">
+                <span>Standard or part family</span>
+                <input value={form.standard} onChange={setF('standard')} placeholder="MIL-DTL-83513" style={fieldStyle} />
+              </label>
+              <label className="field">
+                <span>Shape</span>
+                <select value={form.shape} onChange={setF('shape')} style={fieldStyle}>
+                  <option value="D">D-shell</option>
+                  <option value="round">Circular</option>
+                  <option value="rect">Rectangular</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>{form.shape === 'round' ? 'Contacts per ring, outside in' : 'Contacts per row, top down'}</span>
+                <input value={form.rows} onChange={setF('rows')} placeholder="8, 7" style={fieldStyle} />
+              </label>
+              <label className="field">
+                <span>Contact labels</span>
+                <select value={form.labels} onChange={setF('labels')} style={fieldStyle}>
+                  <option value="numbers">Numbers: 1, 2, 3</option>
+                  <option value="letters">Letters: A, B, C, no I, O or Q</option>
+                  <option value="list">My own list</option>
+                </select>
+              </label>
+              {form.labels === 'list' && (
+                <label className="field">
+                  <span>Labels, in row order</span>
+                  <input value={form.list} onChange={setF('list')} placeholder="A1, A2, B1, B2" style={fieldStyle} />
+                </label>
+              )}
+              <button type="button" className="btn primary" onClick={saveType}>Add type</button>
+              <div role="status" className={formMsg?.bad ? 'error' : 'ok'} style={{ fontSize: 13, lineHeight: 1.5, minHeight: 20 }}>{formMsg?.text}</div>
+            </div>
+          </Panel>
+        }
+      />
     </Page>
+  );
+}
+
+function CheckValue({ items, count }: { items: string[]; count?: boolean }) {
+  if (!items.length) return <span className="ok">None</span>;
+  return <span className="warn">{count ? String(items.length) : items.join(', ')}</span>;
+}
+
+function FacePanel({ project, conn, type, ids, pin, onPick, change }: {
+  project: Project;
+  conn: Connector;
+  type: ConnectorType;
+  ids: string[];
+  pin: string;
+  onPick: (k: string) => void;
+  change: (fn: (c: Connector) => Partial<Connector>) => void;
+}) {
+  const g = place(type, conn.gender === 'socket');
+  const cur: PinDef = conn.pins[pin] ?? EMPTY_PIN;
+  const used = ids.filter((k) => conn.pins[k]).length;
+  const legend = interfacesOn(conn, ids);
+  const ifaceOptions = [...project.buses.map((b) => b.name), ...Object.keys(EXTRA_IFACES)];
+  if (cur[1] && !ifaceOptions.includes(cur[1])) ifaceOptions.push(cur[1]);
+  const set = (field: number) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const v = e.target.value;
+    change((c) => ({ pins: setPinField(c.pins, pin, field, v) }));
+  };
+  const font = Math.max(9, Math.min(12, g.size * 0.42));
+
+  return (
+    <Panel title={`${conn.ref} · ${type.label}`} note={`${used} of ${ids.length} pins used`}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start', marginBottom: 18 }}>
+        <div style={{ flex: '1 1 540px', minWidth: 0 }}>
+          <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>
+            {conn.ref} mating face, {conn.gender === 'pin' ? 'pin contacts' : 'socket contacts'}
+          </div>
+          <div style={{ overflowX: 'auto', padding: '4px 0' }}>
+            <div style={{ position: 'relative', width: g.w, height: g.h, margin: '0 auto' }}>
+              <svg aria-hidden="true" viewBox={`0 0 ${g.w} ${g.h}`} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }}>
+                <path d={g.shell} fill="var(--ground)" stroke="#5a5f6b" strokeWidth={2} />
+              </svg>
+              {ids.map((k, i) => {
+                const p = conn.pins[k];
+                const on = k === pin;
+                const aria = `Pin ${k}, ${p ? p[0] || 'unnamed' : 'spare'}`;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-label={aria}
+                    aria-pressed={on}
+                    title={aria}
+                    onClick={() => onPick(k)}
+                    style={{
+                      position: 'absolute', left: +(g.pts[i][0] - g.size / 2).toFixed(1), top: +(g.pts[i][1] - g.size / 2).toFixed(1),
+                      width: +g.size.toFixed(1), height: +g.size.toFixed(1), padding: 0, border: 0, borderRadius: '50%',
+                      background: ifaceColor(project, p?.[1]), color: '#10141a', fontSize: +font.toFixed(1), fontWeight: 600, lineHeight: 1,
+                      boxShadow: on ? '0 0 0 2px var(--ground), 0 0 0 4px #ffffff' : 'none',
+                    }}
+                  >
+                    {k}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="secondary" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', fontSize: 12, marginTop: 12 }}>
+            {[...legend, 'Spare'].map((x) => (
+              <span key={x} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ width: 10, height: 10, borderRadius: 5, background: x === 'Spare' ? SPARE : ifaceColor(project, x) }} />
+                {x}
+              </span>
+            ))}
+          </div>
+          <div className="muted" style={{ fontSize: 12, marginTop: 8, lineHeight: 1.5 }}>
+            {type.shape === 'round'
+              ? 'Contact IDs and count follow the type. Positions are schematic, so use the insert drawing for harness work.'
+              : 'Drawn from the mating side. Socket contacts are the mirror image of pins.'}
+          </div>
+        </div>
+
+        <div style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontWeight: 600 }}>Pin {pin}</span>
+            <button type="button" className="btn" onClick={() => change((c) => ({ pins: clearPin(c.pins, pin) }))}>Clear pin</button>
+          </div>
+          <label className="field">
+            <span>Signal name</span>
+            <input value={cur[0]} onChange={set(0)} placeholder="CAN1_H" style={fieldStyle} />
+          </label>
+          <label className="field">
+            <span>Interface</span>
+            <select value={cur[1]} onChange={set(1)} style={fieldStyle}>
+              <option value="">Spare</option>
+              {ifaceOptions.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>Direction</span>
+            <select value={cur[2]} onChange={set(2)} style={fieldStyle}>
+              <option value="">Not set</option>
+              {DIRECTIONS.map((x) => <option key={x} value={x}>{x}</option>)}
+              {cur[2] && !DIRECTIONS.includes(cur[2]) && <option value={cur[2]}>{cur[2]}</option>}
+            </select>
+          </label>
+          <label className="field">
+            <span>Wire</span>
+            <input value={cur[3]} onChange={set(3)} placeholder="Gauge, pair or shield" style={fieldStyle} />
+          </label>
+          <label className="field">
+            <span>Goes to</span>
+            <input value={cur[4]} onChange={set(4)} placeholder="Device, connector and pin" style={fieldStyle} />
+          </label>
+        </div>
+      </div>
+
+      <div tabIndex={0} role="region" aria-label="Pin list" style={{ overflow: 'auto', maxHeight: 420 }}>
+        <table className="t" style={{ minWidth: 700 }}>
+          <thead>
+            <tr>
+              <th scope="col" style={{ width: '9%' }}>Pin</th>
+              <th scope="col" style={{ width: '22%' }}>Signal name</th>
+              <th scope="col" style={{ width: '15%' }}>Interface</th>
+              <th scope="col" style={{ width: '13%' }}>Direction</th>
+              <th scope="col" style={{ width: '21%' }}>Wire</th>
+              <th scope="col" style={{ width: '20%' }}>Goes to</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ids.map((k) => {
+              const p = conn.pins[k];
+              return (
+                <tr key={k} className={k === pin ? 'selected' : undefined}>
+                  <th scope="row">
+                    <button
+                      type="button"
+                      aria-label={`Edit pin ${k}`}
+                      className="mono"
+                      onClick={() => onPick(k)}
+                      style={{ background: 'none', border: 0, padding: 0, minWidth: 28, minHeight: 20, textAlign: 'left', color: 'var(--accent)', textDecoration: 'underline' }}
+                    >
+                      {k}
+                    </button>
+                  </th>
+                  <td className="mono"><span className={p ? undefined : 'muted'}>{p ? p[0] || 'Unnamed' : 'Spare'}</span></td>
+                  <td>{p?.[1] ?? ''}</td>
+                  <td>{p?.[2] ?? ''}</td>
+                  <td>{p && <span className={p[3] ? undefined : 'warn'}>{p[3] || 'Not set'}</span>}</td>
+                  <td>{p && <span className={p[4] ? undefined : 'warn'}>{p[4] || 'Not set'}</span>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
   );
 }

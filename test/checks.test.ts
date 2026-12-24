@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import { sampleProject } from '../src/webview/model/sample';
+import type { Project } from '../src/webview/model/types';
+import { errorCount, runChecks, warningCount } from '../src/webview/lib/checks';
+
+const report = runChecks(sampleProject());
+const find = (r: ReturnType<typeof runChecks>, item: string) => r.findings.filter((f) => f.item === item);
+
+describe('sample project', () => {
+  it('has 3 errors and 4 warnings', () => {
+    expect(errorCount(report)).toBe(3);
+    expect(warningCount(report)).toBe(4);
+    expect(report.findings).toHaveLength(7);
+  });
+  it('errors come before warnings', () => {
+    expect(report.findings.map((f) => f.level)).toEqual(['Error', 'Error', 'Error', 'Warning', 'Warning', 'Warning', 'Warning']);
+  });
+  it('FCC_ModeCmd: EICAS on no bus that carries it', () => {
+    const f = find(report, 'FCC_ModeCmd');
+    expect(f).toHaveLength(1);
+    expect(f[0]).toMatchObject({ level: 'Error', where: 'routing', text: 'EICAS subscribes but is on no bus that carries this message.' });
+  });
+  it('AirData_Status on CAN-A: 3 signals 1.3 ms past their 20 ms limit', () => {
+    const f = find(report, 'AirData_Status on CAN-A')[0];
+    expect(f).toMatchObject({ level: 'Error', where: 'timing', text: '3 signals can arrive 1.3 ms past their 20 ms limit.' });
+    expect(f.devices).toEqual(['FCC-A', 'FCC-B']);
+  });
+  it('AirData_Status on A429-TX3: 4 signals 1.4 ms past', () => {
+    const f = find(report, 'AirData_Status on A429-TX3')[0];
+    expect(f).toMatchObject({ level: 'Error', where: 'timing' });
+    expect(f.text).toMatch(/^4 signals can arrive 1\.4 ms past /);
+    expect(f.devices).toEqual(['EICAS']);
+  });
+  it('Crew_Alerts has no subscriber', () => {
+    const f = find(report, 'Crew_Alerts');
+    expect(f).toHaveLength(1);
+    expect(f[0]).toMatchObject({ level: 'Warning', where: 'routing', text: 'Published on ETH-AV1 but no device subscribes.' });
+  });
+  it('RS422-M1 has only one device', () => {
+    expect(find(report, 'RS422-M1')[0]).toMatchObject({ level: 'Warning', where: 'buses', devices: ['DCU'], text: 'Only one device is attached. A link needs at least two.' });
+  });
+  it('9 ports have no connector pins', () => {
+    const f = report.findings.find((x) => x.where === 'connectors')!;
+    expect(f.level).toBe('Warning');
+    expect(f.text).toBe('9 ports have no connector pins yet.');
+    expect(f.devices).toEqual(['ADC-1', 'FCC-B', 'EICAS', 'DCU']);
+  });
+  it('FCC-A: 10 of 15 signals not mapped', () => {
+    expect(find(report, 'FCC-A')[0]).toMatchObject({ level: 'Warning', where: 'software', text: '10 of 15 signals are not mapped to software.' });
+  });
+  it('six rules pass', () => {
+    expect(report.passing).toEqual([
+      'Signal names and IDs are unique',
+      'Every message has exactly one publisher',
+      'No fields overlap in any frame or word',
+      'Every field holds its signal’s full range and resolution',
+      'Every bus is under its load limit',
+      'No pin is used twice',
+    ]);
+  });
+});
+
+describe('failing rules', () => {
+  const mod = (fn: (p: Project) => void) => { const p = sampleProject(); fn(p); return runChecks(p); };
+
+  it('duplicate signal names and ids', () => {
+    const r = mod((p) => { p.signals.push({ ...p.signals[0], id: 'NEW' }); p.signals.push({ ...p.signals[1], name: 'other' }); });
+    expect(r.passing).not.toContain('Signal names and IDs are unique');
+    expect(r.findings.filter((f) => f.where === 'signals').map((f) => f.item).sort()).toEqual(['ICD-SIG-0612', '[Calibrated Airspeed]'].sort());
+  });
+  it('a retired signal sharing a name is not a duplicate (sample)', () => {
+    expect(report.passing).toContain('Signal names and IDs are unique');
+  });
+  it('message with no publisher', () => {
+    const r = mod((p) => { p.roles['ICD-MSG-0150'] = {}; });
+    expect(r.passing).not.toContain('Every message has exactly one publisher');
+    expect(r.findings.some((f) => f.item === 'FCC_ModeCmd' && f.text === 'No device publishes this message.')).toBe(true);
+  });
+  it('message with two publishers', () => {
+    const r = mod((p) => { p.roles['ICD-MSG-0143']['FCC-A'] = 'P'; });
+    expect(r.passing).not.toContain('Every message has exactly one publisher');
+    expect(r.findings.find((f) => f.item === 'AirData_Rates')!.text).toBe('2 devices publish this message. It needs exactly one.');
+  });
+  it('overlapping layout fields', () => {
+    const r = mod((p) => { p.realizations[0].layout!.fields[1].start = 10; });
+    expect(r.passing).not.toContain('No fields overlap in any frame or word');
+    expect(r.findings.find((f) => f.where === 'messages')).toMatchObject({ item: 'ICD-PHY-0301', level: 'Error', text: '[Calibrated Airspeed] and [Baro Altitude] overlap.' });
+  });
+  it('field too narrow for the range', () => {
+    const r = mod((p) => { p.realizations[0].layout!.fields[0].len = 8; });
+    expect(r.passing).not.toContain('Every field holds its signal’s full range and resolution');
+    expect(r.findings.find((f) => f.item === '[Calibrated Airspeed] on CAN-A')!.text).toBe('8 bits cannot hold the range at this scale.');
+  });
+  it('field without code, or byte layout, is not range-checked', () => {
+    const r = mod((p) => { p.realizations[0].layout!.fields[0].code = undefined; p.realizations[0].layout!.fields[0].len = 1; });
+    expect(r.passing).toContain('Every field holds its signal’s full range and resolution');
+  });
+  it('over-limit bus', () => {
+    const r = mod((p) => { p.buses[0].loadLimitPct = 5; });
+    expect(r.passing).not.toContain('Every bus is under its load limit');
+    const f = r.findings.find((x) => x.item === 'CAN-A' && x.where === 'buses')!;
+    expect(f).toMatchObject({ level: 'Error', text: 'Load is 9.8%, over the 5% limit.' });
+    expect(f.devices).toEqual(['ADC-1', 'FCC-A', 'FCC-B', 'DCU']);
+  });
+  it('duplicate pin names', () => {
+    const r = mod((p) => { p.connectors[0].pins['4'] = ['CAN1_H', 'CAN-A', '', '', '']; });
+    expect(r.passing).not.toContain('No pin is used twice');
+    expect(r.findings.find((f) => f.where === 'connectors' && f.level === 'Error')!.item).toBe('FCC-A J1 CAN1_H');
+  });
+  it('device on no carrier bus', () => {
+    const r = mod((p) => { p.roles['ICD-MSG-0170']['FCC-A'] = 'S'; });
+    expect(r.findings.some((f) => f.item === 'Crew_Alerts' && f.text === 'FCC-A subscribes but is on no bus that carries this message.')).toBe(true);
+  });
+  it('fully mapped device is not flagged', () => {
+    const r = mod((p) => {
+      p.mappings = p.messages.flatMap((m) => m.signalIds.map((s) => ({ device: 'FCC-A', signalId: s, variable: 'v', type: 't', requirement: 'r' })));
+    });
+    expect(r.findings.some((f) => f.where === 'software')).toBe(false);
+  });
+  it('no mapping at all is not flagged', () => {
+    expect(mod((p) => { p.mappings = []; }).findings.some((f) => f.where === 'software')).toBe(false);
+  });
+});
+
+describe('empty project parts', () => {
+  const empty = (): Project => ({ ...sampleProject(), signals: [], messages: [], devices: [], buses: [], realizations: [], roles: {}, mappings: [], connectors: [] });
+  it('fully empty has no findings and every rule passes', () => {
+    const r = runChecks(empty());
+    expect(r.findings).toEqual([]);
+    expect(r.passing).toHaveLength(6);
+  });
+  it('no realizations: no timing or overlap findings, but routing errors remain', () => {
+    const p = sampleProject(); p.realizations = [];
+    const r = runChecks(p);
+    expect(r.findings.some((f) => f.where === 'timing')).toBe(false);
+    expect(r.findings.some((f) => f.where === 'routing' && f.level === 'Error')).toBe(true);
+  });
+  it('no devices: buses with no devices warn about attachment', () => {
+    const p = sampleProject(); p.devices = [];
+    expect(runChecks(p).findings.filter((f) => f.where === 'buses')).toHaveLength(4);
+  });
+  it('counts on an empty report', () => {
+    expect(errorCount({ findings: [], passing: [] })).toBe(0);
+    expect(warningCount({ findings: [], passing: [] })).toBe(0);
+  });
+});

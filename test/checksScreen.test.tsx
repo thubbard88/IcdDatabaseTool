@@ -1,0 +1,40 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Checks } from '../src/webview/screens/Checks';
+import { ProjectProvider } from '../src/webview/model/store';
+
+afterEach(cleanup);
+const setup = () => render(<ProjectProvider><Checks /></ProjectProvider>);
+const rows = () => screen.getAllByRole('row').length - 1;
+
+describe('Checks screen', () => {
+  it('shows counts on the filter chips and all rows', () => {
+    setup();
+    expect(screen.getByRole('button', { name: 'All 7' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Errors 3' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Warnings 4' })).toBeTruthy();
+    expect(rows()).toBe(7);
+    expect(screen.getByText('6 rules')).toBeTruthy();
+  });
+
+  it('filters by level', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Errors 3' }));
+    expect(screen.getByRole('button', { name: 'Errors 3' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'All 7' }).getAttribute('aria-pressed')).toBe('false');
+    expect(rows()).toBe(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Warnings 4' }));
+    expect(rows()).toBe(4);
+    expect(screen.queryByText('FCC_ModeCmd')).toBeNull();
+  });
+
+  it('accepts a warning with a reason and moves it', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Accept warning for RS422-M1' }));
+    fireEvent.change(screen.getByLabelText('Reason for accepting RS422-M1'), { target: { value: 'Second device later' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    expect(screen.getByRole('button', { name: 'All 6' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Warnings 3' })).toBeTruthy();
+    expect(screen.getByText(/Second device later/)).toBeTruthy();
+  });
+});

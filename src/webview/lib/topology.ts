@@ -1,0 +1,209 @@
+import type { Bus, Device, Project } from '../model/types';
+import { devicesOn, plural, realizationsOn } from './routing';
+
+/**
+ * Geometry for the device connectivity diagram. Pure: positions come from
+ * `device.diagram` and `bus.diagram`; everything else is derived here.
+ */
+
+export const CARD_W = 200;
+export const CARD_H = 88;
+export const BAR_H = 40;
+/** How far above the higher device an `over` route runs. */
+export const ROUTE_RISE = 48;
+/** Arrow lines stop this short of their target; the arrowhead fills the gap. */
+export const ARROW_GAP = 5;
+/** Link labels sit this far above their line. */
+export const LABEL_RISE = 28;
+export const LABEL_H = 16;
+export const CANVAS_PAD = 24;
+
+export type Point = [x: number, y: number];
+
+export interface Card {
+  id: string;
+  title: string;
+  x: number;
+  y: number;
+}
+
+/** A bar or stub box drawn for a bus. */
+export interface BusBox {
+  bus: string;
+  kind: 'bar' | 'stub';
+  x: number;
+  y: number;
+  w: number;
+  color: string;
+  fill: string;
+  /** Text after the bus name: "CAN, 500 kbit/s · 4 devices · 5 messages". */
+  summary: string;
+}
+
+export interface Line {
+  bus: string;
+  color: string;
+  points: Point[];
+  arrow: boolean;
+  dashed: boolean;
+  /** Accessible description, or undefined for segments that repeat another line's meaning. */
+  label?: string;
+}
+
+/** Text label for a link bus (no box of its own). */
+export interface LinkLabel {
+  bus: string;
+  x: number;
+  y: number;
+  w: number;
+  color: string;
+  text: string;
+}
+
+/** One row of the text alternative. */
+export interface BusEntry {
+  bus: string;
+  kind: string;
+  shape: 'bar' | 'link' | 'stub';
+  draft: boolean;
+  devices: string[];
+  from?: string;
+  to?: string;
+}
+
+export interface Bounds {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface TopologyGeometry {
+  cards: Card[];
+  boxes: BusBox[];
+  lines: Line[];
+  labels: LinkLabel[];
+  entries: BusEntry[];
+  bounds: Bounds;
+}
+
+const cx = (d: Device) => d.diagram.x + CARD_W / 2;
+const cy = (d: Device) => d.diagram.y + CARD_H / 2;
+
+/** Transmitter and receiver of a single-transmitter link: port roles, then discrete links, then model order. */
+export function linkEnds(p: Project, bus: Bus): { from?: Device; to?: Device } {
+  const attached = devicesOn(p, bus.name);
+  const withRole = (role: 'Transmitter' | 'Receiver') =>
+    attached.find((d) => d.ports.some((port) => port.bus === bus.name && port.role === role));
+  const dl = p.discreteLinks.find((l) => l.bus === bus.name);
+  const byId = (id?: string) => attached.find((d) => d.id === id);
+  const from = withRole('Transmitter') ?? byId(dl?.from) ?? attached[0];
+  const to = withRole('Receiver') ?? byId(dl?.to) ?? attached.find((d) => d !== from);
+  return { from, to };
+}
+
+/** Vertical drop from a device card to a bar, on the card's centre line. */
+export function dropPoints(d: Device, bar: { y: number }): Point[] {
+  const x = cx(d);
+  return d.diagram.y + CARD_H <= bar.y
+    ? [[x, d.diagram.y + CARD_H], [x, bar.y]]
+    : [[x, bar.y + BAR_H], [x, d.diagram.y]];
+}
+
+/** Bent arrow: up from the transmitter's top, across, and down onto the receiver's top. */
+export function overPoints(from: Device, to: Device): Point[] {
+  const routeY = Math.min(from.diagram.y, to.diagram.y) - ROUTE_RISE;
+  return [
+    [cx(from), from.diagram.y],
+    [cx(from), routeY],
+    [cx(to), routeY],
+    [cx(to), to.diagram.y - ARROW_GAP],
+  ];
+}
+
+/** Straight arrow between facing edges of two cards. */
+export function straightPoints(from: Device, to: Device): Point[] {
+  const f = from.diagram, t = to.diagram;
+  if (t.x >= f.x + CARD_W) return [[f.x + CARD_W, cy(from)], [t.x - ARROW_GAP, cy(from)]];
+  if (t.x + CARD_W <= f.x) return [[f.x, cy(from)], [t.x + CARD_W + ARROW_GAP, cy(from)]];
+  if (t.y >= f.y + CARD_H) return [[cx(from), f.y + CARD_H], [cx(from), t.y - ARROW_GAP]];
+  return [[cx(from), f.y], [cx(from), t.y + CARD_H + ARROW_GAP]];
+}
+
+/** Dashed connector from a stub box to its device, at the box's mid-height when side by side. */
+export function stubPoints(box: { x: number; y: number; w: number }, d: Device): Point[] {
+  const midY = box.y + BAR_H / 2;
+  if (d.diagram.x >= box.x + box.w) return [[box.x + box.w, midY], [d.diagram.x, midY]];
+  if (d.diagram.x + CARD_W <= box.x) return [[box.x, midY], [d.diagram.x + CARD_W, midY]];
+  const x = cx(d);
+  return d.diagram.y >= box.y + BAR_H ? [[x, box.y + BAR_H], [x, d.diagram.y]] : [[x, box.y], [x, d.diagram.y + CARD_H]];
+}
+
+export function busSummary(p: Project, bus: Bus): string {
+  const n = devicesOn(p, bus.name).length;
+  if (bus.diagram.kind === 'stub') return `${bus.protocol} · ${bus.draft ? 'draft, ' : ''}${plural(n, 'device')}`;
+  return `${bus.kind} · ${plural(n, 'device')} · ${plural(realizationsOn(p, bus.name).length, 'message')}`;
+}
+
+export function topology(p: Project): TopologyGeometry {
+  const cards: Card[] = p.devices.map((d) => ({ id: d.id, title: d.title, x: d.diagram.x, y: d.diagram.y }));
+  const boxes: BusBox[] = [];
+  const lines: Line[] = [];
+  const labels: LinkLabel[] = [];
+  const entries: BusEntry[] = [];
+
+  for (const bus of p.buses) {
+    const attached = devicesOn(p, bus.name);
+    const g = bus.diagram;
+    const base = { bus: bus.name, color: bus.color };
+    const entry: BusEntry = { bus: bus.name, kind: bus.kind, shape: g.kind, draft: !!bus.draft, devices: attached.map((d) => d.id) };
+    if (g.kind === 'bar') {
+      boxes.push({ ...base, kind: 'bar', x: g.x, y: g.y, w: g.w, fill: bus.fill, summary: busSummary(p, bus) });
+      for (const d of attached)
+        lines.push({ ...base, points: dropPoints(d, g), arrow: false, dashed: false, label: `${d.id} connects to ${bus.name}` });
+    } else if (g.kind === 'stub') {
+      boxes.push({ ...base, kind: 'stub', x: g.x, y: g.y, w: g.w, fill: bus.fill, summary: busSummary(p, bus) });
+      for (const d of attached)
+        lines.push({ ...base, points: stubPoints(g, d), arrow: false, dashed: true, label: `${d.id} connects to ${bus.name}${bus.draft ? ', draft link' : ''}` });
+    } else {
+      const { from, to } = linkEnds(p, bus);
+      if (from && to) {
+        const pts = g.route === 'over' ? overPoints(from, to) : straightPoints(from, to);
+        lines.push({ ...base, points: pts, arrow: true, dashed: false, label: `From ${from.id} to ${to.id} over ${bus.name}` });
+        entry.from = from.id;
+        entry.to = to.id;
+        if (g.route === 'over') {
+          const midX = (pts[1][0] + pts[2][0]) / 2;
+          labels.push({ ...base, x: midX - 120, y: pts[1][1] - LABEL_RISE, w: 240, text: `${bus.name} · ${bus.kind}` });
+        } else {
+          // Centre on the gap between the cards, not the line shortened for the arrowhead.
+          const [[x1, y1], [x2, y2]] = pts;
+          const end = x2 > x1 ? x2 + ARROW_GAP : x2 - ARROW_GAP;
+          if (y1 === y2) labels.push({ ...base, x: (x1 + end) / 2 - 36, y: y1 - LABEL_RISE, w: 72, text: bus.name });
+          else labels.push({ ...base, x: x1 + 8, y: (y1 + y2) / 2 - LABEL_H / 2, w: 72, text: bus.name });
+        }
+      }
+    }
+    entries.push(entry);
+  }
+
+  return { cards, boxes, lines, labels, entries, bounds: boundsOf(cards, boxes, lines, labels) };
+}
+
+function boundsOf(cards: Card[], boxes: BusBox[], lines: Line[], labels: LinkLabel[]): Bounds {
+  const rects: [number, number, number, number][] = [
+    ...cards.map((c): [number, number, number, number] => [c.x, c.y, c.x + CARD_W, c.y + CARD_H]),
+    ...boxes.map((b): [number, number, number, number] => [b.x, b.y, b.x + b.w, b.y + BAR_H]),
+    ...labels.map((l): [number, number, number, number] => [l.x, l.y, l.x + l.w, l.y + LABEL_H]),
+    ...lines.flatMap((l) => l.points.map(([x, y]): [number, number, number, number] => [x, y, x, y])),
+  ];
+  if (!rects.length) return { x: 0, y: 0, w: 0, h: 0 };
+  const x0 = Math.min(...rects.map((r) => r[0])) - CANVAS_PAD;
+  const y0 = Math.min(...rects.map((r) => r[1])) - CANVAS_PAD;
+  const x1 = Math.max(...rects.map((r) => r[2])) + CANVAS_PAD;
+  const y1 = Math.max(...rects.map((r) => r[3])) + CANVAS_PAD;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** SVG path data for a polyline. */
+export const pathD = (pts: Point[]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'} ${x} ${y}`).join(' ');
