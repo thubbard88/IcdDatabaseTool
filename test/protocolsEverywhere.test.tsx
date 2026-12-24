@@ -25,9 +25,11 @@ import { SCREENS } from '../src/webview/lib/router';
 import { timingPaths, untimed } from '../src/webview/lib/timing';
 import { topology } from '../src/webview/lib/topology';
 import { NO_FILTER } from '../src/webview/lib/report/scope';
+import { candidateOf, framesProblems, withProposals, type Assignment } from '../src/webview/lib/addSignalFrames';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
+import { ADC, FCC, hardware, logical, wired as hook } from './addSignalFixture';
 
 /** A bus of each new protocol, and of a made-up one, taken through the whole program (#46). */
 
@@ -150,6 +152,29 @@ describe.each([
     expect(topology(p).lines.some((x) => x.bus === 'NEW-1')).toBe(true);
     expect(projectRequirements(p).some((r) => r.text.includes('NEW-1'))).toBe(true);
     expect(priorityMeaning(busOf(p), own(p).frames[0])).toContain(protocol);
+  });
+});
+
+describe('Add Signal on the new protocols', () => {
+  it.each([
+    ['CAN FD', { protocol: 'CAN', variant: 'CAN 2.0B, CAN FD', rates: [500_000] }, '0x190', '9', '12', /not a CAN FD length/],
+    ['FlexRay', { protocol: 'FlexRay', variant: undefined, rates: [10_000_000] }, '7, 0/1, A', '3', '4', /not a whole number of two-byte words/],
+  ])('%s: ports fit, the frame is checked, and it is applied', (protocol, port, address, odd, even, why) => {
+    const type = (t: typeof ADC) => ({ ...t, ports: t.ports.map((x) => (x.id === 'CAN2' ? { ...x, ...port } : x)) });
+    const all = ['ADC-1', 'FCC-A', 'FCC-B'];
+    const bare = hardware({ without: all, adc: type(ADC), fcc: type(FCC) });
+    let p = addBus({ ...bare, buses: bare.buses.filter((b) => b.name !== 'CAN-B') }, 'CAN-B', protocol);
+    for (const d of all) p = hook(p, d, 'CAN2', 'CAN-B');
+    const d = withProposals(p, { ...logical(p), routes: { 'FCC-A': ['CAN-B'], 'FCC-B': ['CAN-B'] } });
+    const at = (change: Partial<Assignment>) => ({ ...d, assignments: { ...d.assignments, 'CAN-B': { ...d.assignments['CAN-B'], ...change } } });
+    const texts = (x: typeof d) => framesProblems(p, x).map((y) => y.text).join(' ');
+    expect(texts(d)).toMatch(/^No (frame ID|slot) has been chosen\.$/);
+    expect(texts(at({ address, payloadBytes: odd }))).toMatch(why);
+    expect(texts(at({ address, payloadBytes: even }))).toBe('');
+    const next = candidateOf(p, at({ address, payloadBytes: even }));
+    const [f] = next.realizations.find((r) => r.bus === 'CAN-B')!.frames;
+    expect(f).toMatchObject({ address, payloadBytes: Number(even), layout: { byteOrder: 'little' } });
+    expect(busBounds(next, busOf(next, 'CAN-B')).get(f.id)!.status).toBe('bounded');
   });
 });
 
