@@ -1,7 +1,8 @@
-import type { Bus, CodeField, CodeRange, Frame, Layout, LayoutField, Signal } from '../model/types';
+import type { Bus, CodeField, CodeRange, Frame, Layout, LayoutField, Project, Signal } from '../model/types';
 import { codeEntries } from './frames';
 import { payloadLimit } from './framing';
 import { payloadProblem, payloadRule, valueOf } from './protocols';
+import { signalById } from './routing';
 
 export { payloadLimit };
 
@@ -142,4 +143,16 @@ export function assess(s: Signal, l: Layout, f: LayoutField, c: CodeField | unde
   reasons.push(...clashes);
   if (reasons.length) return { status: 'fails', reasons };
   return missing.length ? { status: 'unassessed', reasons: missing } : { status: 'fits', reasons: [] };
+}
+
+/** Every signal in the layout of a frame, with how its encoding holds it. */
+export function assessFrame(p: Project, f: Frame): { field: LayoutField; signal: Signal; got: Assessment }[] {
+  const { layout } = f;
+  return layout?.fields.flatMap((field) => {
+    const entries = codeEntries(field);
+    return (entries.length ? entries : [undefined]).flatMap((c) => {
+      const signal = signalById(p, c?.signalId ?? field.signalId ?? '');
+      return signal ? [{ field, signal, got: assess(signal, layout, field, c) }] : [];
+    });
+  }) ?? [];
 }

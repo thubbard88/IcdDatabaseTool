@@ -101,7 +101,7 @@ export function reconcile(p: Project, results: ReceiverDelay[], analog: AnalogDe
         const reasons: string[] = [];
         if (!on) {
           if (!signal) reasons.push(`Signal ${signalId} is not in the catalogue`);
-          else if (signal.latencyMs === undefined) reasons.push('No latency limit is set');
+          else if (signal.latencyMs === undefined && signal.endToEndMs === undefined) reasons.push('Neither a specified delay nor an end-to-end limit is set');
           if (unreachable) reasons.push(unreachable);
           else if (!carried && !faults.length) reasons.push(`No ${usable.every((b) => { const at = busByName(p, b); return !!at && carriesChannels(at); }) ? 'channel' : 'frame'} on ${list(usable)} carries it`);
           reasons.push(...faults);

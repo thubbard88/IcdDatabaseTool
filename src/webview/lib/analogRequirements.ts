@@ -41,7 +41,7 @@ export function analogRequirements(s: Signal, i: Implementation): AnalogRequirem
     const at = i.receivers.find((e) => e.device === r.device);
     const add = (tail: string, parents: string[], text: string) => out.push({ tail, device: r.device, allocatedTo: r.device, parents, verification: 'Test', text });
     if (at) add('010', [], `${r.device} shall receive ${s.name} from ${link}${at.port ? ` at port ${at.port}` : ''}${at.connector ? `, connector ${at.connector}` : ''}.`);
-    if (r.kind === 'converter') add('110', ['030', '040', '060'], `${r.device} shall convert ${s.name} from ${link} with a resolution of ${or(r.converter?.bits)} bits over ${range(r)} at a rate of not less than ${or(r.sampleRateHz)} Hz.`);
+    if (r.kind === 'converter') add('110', ['030', '040', '065'], `${r.device} shall convert ${s.name} from ${link} with a resolution of ${or(r.converter?.bits)} bits over ${range(r)} at a rate of not less than ${or(r.sampleRateHz)} Hz.`);
     if (r.invalidBelow !== undefined || r.invalidAbove !== undefined) {
       add('120', ['070', '090'], `${r.device} shall declare ${s.name} invalid when the ${link} input is below ${or(r.invalidBelow)} or above ${or(r.invalidAbove)} ${elec}, and then: ${or(r.onInvalid?.trim().replace(/\.$/, ''))}.`);
     }

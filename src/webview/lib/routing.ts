@@ -72,8 +72,6 @@ export const receiversOn = (p: Project, m: Message, bus: string) =>
 export const faultsOn = (p: Project, d: Device, bus: string): string[] =>
   endpointsOf(p, d).filter((e) => e.bus === bus).flatMap((e) => (e.missing ? [`Its LRU type has no port ${e.portId}, which ${d.id} ${e.name} refers to.`] : wiringFaults(p, e, bus)));
 
-export const nextRole = (r: Role): Role => (r === '' ? 'P' : r === 'P' ? 'S' : '');
-
 export interface RoutingIssue {
   /** Stable name of the rule and, with the message and `about`, of this issue. */
   kind: 'no-publisher' | 'publishers' | 'no-subscriber' | 'publisher-off-bus' | 'undelivered' | 'no-sender' | 'no-reach';

@@ -100,6 +100,7 @@ export function numberAddress(noun: string, placeholder: string, max: (bus: BusV
     },
     of: (f) => ({ text: f.address?.trim() || undefined, name: f.label }),
     clash: (a, b) => parseAddress(a) !== undefined && parseAddress(a) === parseAddress(b),
+    normal: (text) => { const n = parseAddress(text); return n === undefined ? undefined : `0x${n.toString(16).toUpperCase()}`; },
   };
 }
 

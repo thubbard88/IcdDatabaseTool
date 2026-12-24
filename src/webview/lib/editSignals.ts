@@ -1,12 +1,12 @@
 import type { Project } from '../model/types';
-import { changeProblems, editSignal, fixedIn, formOf, replacementOf, replaceSignal } from './editSignal';
+import { changeProblems, editSignal, fixedFor, formOf, replacementOf, replaceSignal } from './editSignal';
 import type { SignalForm } from './newSignal';
 import { signalById } from './routing';
 
 /** Setting one needed value on several signals at once. Each follows its own rule: edited in place, or replaced once it is committed. */
 
-export type SharedKey = 'rateHz' | 'latencyMs';
-export const SHARED: { key: SharedKey; label: string; unit: string }[] = [{ key: 'rateHz', label: 'Update rate', unit: 'Hz' }, { key: 'latencyMs', label: 'Latency limit', unit: 'ms' }];
+export type SharedKey = 'rateHz' | 'latencyMs' | 'endToEndMs';
+export const SHARED: { key: SharedKey; label: string; unit: string }[] = [{ key: 'rateHz', label: 'Update rate', unit: 'Hz' }, { key: 'latencyMs', label: 'Specified delay', unit: 'ms' }, { key: 'endToEndMs', label: 'End-to-end limit', unit: 'ms' }];
 
 export interface ManyRow {
   id: string;
@@ -46,7 +46,7 @@ export function changeMany(p: Project, ids: string[], key: SharedKey, value: str
       if (wrong[key]) problem = wrong[key];
       return [{ ...row, why: wrong[key] ?? 'Its definition has a problem. Edit it by itself.' }];
     }
-    const fixed = !!fixedIn(project, id);
+    const fixed = !!fixedFor(project, id, form);
     const next = fixed ? replaceSignal(project, id, form) : editSignal(project, id, form);
     if (next === project) return [{ ...row, why: 'It has this value already.' }];
     project = next;

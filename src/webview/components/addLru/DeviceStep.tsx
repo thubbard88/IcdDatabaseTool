@@ -1,0 +1,73 @@
+import { NEW_TYPE, typeOfDraft, type LruDraft } from '../../lib/addLru';
+import { NEW_SUBSYSTEM } from '../../lib/editMessage';
+import { plural } from '../../lib/routing';
+import { Pick, Text } from '../guided/fields';
+import { KeyValue, Panel } from '../ui';
+import type { StepProps } from './AddLru';
+
+/** Devices named in a list. The rest are counted. */
+const NAMED = 8;
+export const someOf = (ids: string[]) => (ids.length > NAMED ? `${ids.slice(0, NAMED).join(', ')} and ${ids.length - NAMED} more` : ids.join(', '));
+
+export function DeviceStep({ base, draft, edit, problems }: StepProps) {
+  const f = draft.device;
+  const set = (part: Partial<LruDraft['device']>) => edit((d) => ({ ...d, device: { ...d.device, ...part } }));
+  const setType = (part: Partial<LruDraft['type']>) => edit((d) => ({ ...d, type: { ...d.type, ...part } }));
+  const types = base.deviceTypes ?? [];
+  const isNew = draft.typeId === NEW_TYPE;
+  const type = isNew ? undefined : typeOfDraft(base, draft);
+  const installed = type ? base.devices.filter((d) => d.typeId === type.id).map((d) => d.id) : [];
+  return (
+    <div className="as-body two">
+      <div className="as-main">
+        <Panel title="This device">
+          <div className="as-form">
+            <Text field="name" label="Name" value={f.name} onChange={(name) => set({ name })} problems={problems} hint="For example ADC-2" />
+            <Text field="title" label="What it is" value={f.title} onChange={(title) => set({ title })} problems={problems} hint="For example: air data computer, right side" />
+            <Pick field="subsystem" label="Subsystem, optional" value={f.subsystem} onChange={(subsystem) => set({ subsystem })} problems={problems}>
+              <option value="">Not set</option>
+              {base.subsystems.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              <option value={NEW_SUBSYSTEM}>New subsystem</option>
+            </Pick>
+            {f.subsystem === NEW_SUBSYSTEM && <Text field="newSubsystem" label="Name of the new subsystem" value={f.newSubsystem} onChange={(newSubsystem) => set({ newSubsystem })} problems={problems} />}
+          </div>
+        </Panel>
+        <Panel title="LRU type" note="Hardware, defined once and installed as often as needed">
+          <div className="as-form">
+            <Pick
+              field="typeId" label="Hardware it is" value={draft.typeId} problems={problems}
+              // Another type has other ports, so what was wired is not carried over.
+              onChange={(typeId) => edit((d) => ({ ...d, typeId, wires: {} }))}
+            >
+              <option value="">Choose a type</option>
+              {types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.revision ? `, revision ${t.revision}` : ''}</option>)}
+              <option value={NEW_TYPE}>New type</option>
+            </Pick>
+            {isNew && <>
+              <Text field="type-name" label="Type name" value={draft.type.name} onChange={(name) => setType({ name })} problems={problems} hint="For example ADC 3000" />
+              <Text field="type-manufacturer" label="Manufacturer, optional" value={draft.type.manufacturer} onChange={(manufacturer) => setType({ manufacturer })} problems={problems} />
+              <Text field="type-partNumber" label="Part number, if known" value={draft.type.partNumber} onChange={(partNumber) => setType({ partNumber })} problems={problems} />
+              <Text field="type-revision" label="Revision, optional" value={draft.type.revision} onChange={(revision) => setType({ revision })} problems={problems} />
+            </>}
+            {type && !type.partNumber && <Text field="hardwarePart" label="Part number of this device, if known" value={f.hardwarePart} onChange={(hardwarePart) => set({ hardwarePart })} problems={problems} hint="The type gives none. It is kept on this device only" />}
+          </div>
+        </Panel>
+      </div>
+      <aside className="as-side" aria-label="About this LRU">
+        {type && (
+          <Panel title={type.name}>
+            <KeyValue rows={[
+              ['ID', <span className="mono">{type.id}</span>], ['Manufacturer', type.manufacturer], ['Part number', type.partNumber], ['Revision', type.revision],
+              ['Ports', plural(type.ports.length, 'port')], ['Installed as', someOf(installed) || 'None yet'],
+            ]} />
+            <p className="as-hint as-gap">Used as it is. {installed.length ? 'The devices listed here do not change.' : 'Nothing about it changes.'}</p>
+          </Panel>
+        )}
+        <Panel title="Device and type">
+          <p style={{ fontSize: 13 }}>The type says what the hardware is and what its ports can do. The device is one of them in this aircraft, with its own name, wiring and sampling.</p>
+          <p className="as-hint as-gap">The device will be <span className="mono">{draft.ids.device}</span>{isNew && <>, and the new type <span className="mono">{draft.ids.type}</span></>}. These IDs stay when a name changes.</p>
+        </Panel>
+      </aside>
+    </div>
+  );
+}

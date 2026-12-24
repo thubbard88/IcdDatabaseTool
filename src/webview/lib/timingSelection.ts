@@ -1,5 +1,5 @@
 import type { Project } from '../model/types';
-import type { ReceiverDelay } from './endToEndDelay';
+import { hasDelay, worstFirst, type ReceiverDelay } from './endToEndDelay';
 import { frameName, frameSignals } from './frames';
 import { notAssessed } from './framing';
 import { invalidInput, limitFaults } from './inputFaults';
@@ -25,14 +25,16 @@ export type Selection =
   | { result: ReceiverDelay; /** Set when nobody chose this path: why it is the one shown. */ note?: string }
   | { problem: string; choices: ReceiverDelay[] };
 
-const urgency = (r: ReceiverDelay) => r.knownMarginMs ?? -Infinity;
 /** Least budget left first. The sort is stable, so equal ones keep path order. */
-export const byUrgency = (results: ReceiverDelay[]) => [...results].sort((a, b) => (urgency(a) === urgency(b) ? 0 : urgency(a) - urgency(b)));
+export const byUrgency = (results: ReceiverDelay[]) => [...results].sort(worstFirst);
 
-/** Offered when nobody chose: the first path that is late, else the one with least budget left. */
+/** Offered when nobody chose: the first path that is late, else one sent too slowly, else the one with the least left or the longest delay. */
 function offer(results: ReceiverDelay[], among: string): Selection {
   const late = results.find((r) => r.late);
-  return { result: late ?? byUrgency(results)[0], note: `Default selection${among}: ${late ? 'the first path over its limit' : 'the path with the least latency budget left'}.` };
+  const slow = results.find((r) => r.path.slow);
+  const result = late ?? slow ?? byUrgency(results)[0];
+  const why = late ? (late.status === 'overloaded' ? 'the first path with no finite delay' : 'the first path over its end-to-end limit') : slow ? 'the first path sent too slowly for its specified delay' : result.limitMs === undefined ? 'the path with the longest delay' : 'the path with the smallest margin';
+  return { result, note: `Default selection${among}: ${why}.` };
 }
 
 type Wanted = Pick<Target, 'realization' | 'frame' | 'signal' | 'receiver'>;
@@ -50,7 +52,7 @@ function whyNot(p: Project, w: Wanted, param: string | undefined): string {
   const bus = holder && busByName(p, holder.bus);
   if (signal && frame && !frameSignals(p, holder!, frame).signalIds.includes(signal.id)) return `${signal.name} is not carried in ${frameName(bus, frame) || frame.id}.`;
   if (w.receiver && !deviceById(p, w.receiver)) return `LRU ${w.receiver} is not in this project.`;
-  if (signal && signal.latencyMs === undefined) return `${signal.name} has no latency limit, so there is no budget to compare its delay with.`;
+  if (signal && !hasDelay(signal)) return `${signal.name} has no specified delay, so its delay is not worked out.`;
   if (holder && !bus) return `${holder.id} is on ${holder.bus}, which is not in this project.`;
   if (bus && carriesChannels(bus)) return `${holder!.id} is on ${bus.name}, an analog link. Its delay has no frame to compare: see the tables below, and Analog I/O for every term.`;
   if (bus && notAssessed(bus)) return `${notAssessed(bus)}, so nothing on it can be timed.`;

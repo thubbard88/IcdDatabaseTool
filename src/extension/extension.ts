@@ -220,6 +220,8 @@ export function activate(context: vscode.ExtensionContext): void {
             write: async (target, bytes) => vscode.workspace.fs.writeFile(target, bytes),
           });
           if (answer) send(answer);
+        } else if (message.type === 'chooseFolder') {
+          await vscode.commands.executeCommand('icdWorkbench.chooseDataFolder');
         } else {
           // An edit: what was searched is out of date.
           if (message.type === 'draft') find.drop();

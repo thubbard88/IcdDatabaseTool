@@ -52,7 +52,7 @@ const TBD = '[TBD]';
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
 /** Subject of a requirement on publishers. "Each of" several, so that every one has to meet it and not just one of them. */
 const subject = (pubs: string[]) => (pubs.length > 1 ? `Each of ${list(pubs)}` : pubs[0] ?? TBD);
-/** From when the latency counts. Where messages have different publishers, that depends on the message received. */
+/** From when the end-to-end limit counts. Where messages have different publishers, that depends on the message received. */
 function latencyStart(p: Project, messages: Message[]): string {
   const sent = messages.map((m) => ({ m, pubs: publishersOf(p, m) })).filter((x) => x.pubs.length);
   if (new Set(sent.map((x) => x.pubs.join())).size < 2) return `${subject(sent[0]?.pubs ?? []).replace(/^Each of/, 'each of')} determines its value`;
@@ -158,7 +158,11 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     s.onChange ? `${publisher} shall provide an updated value of ${s.name} upon each change of its value.`
       : `${publisher} shall update ${s.name} at a rate of not less than ${s.rateHz ?? TBD} Hz.`, system, 'Test');
   add(hlr('060'), owners,
-    `${s.name} shall be available to each receiving LRU not later than ${s.latencyMs ?? TBD} ms after ${latencyStart(p, trace.messages)}.`, system, 'Analysis, Test');
+    `${publisher} shall have each new value of ${s.name} ready to transmit not later than ${s.latencyMs ?? TBD} ms after it determines that value.`, system, 'Analysis, Test');
+  if (s.endToEndMs !== undefined) {
+    add(hlr('065'), owners,
+      `${s.name} shall be available to each receiving LRU not later than ${s.endToEndMs} ms after ${latencyStart(p, trace.messages)}.`, system, 'Analysis, Test');
+  }
   add(hlr('070'), owners, `${publisher} shall indicate ${s.name} as valid only when the following condition is true: ${s.validWhen ?? TBD}.`, system, 'Test');
   add(hlr('080'), 'Each receiving LRU', `Each receiving LRU shall declare ${s.name} stale when it has not been refreshed within ${s.staleAfter ?? TBD}.`, system, 'Test');
   add(hlr('090'), 'Each receiving LRU', `When ${s.name} is stale or indicated invalid, each receiving LRU shall use the following in its place: ${s.valueOnLoss ?? TBD}.`, system, 'Test');
@@ -182,7 +186,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
       const ends = new Map<string, typeof llr>();
       for (const r of analogRequirements(s, i)) {
         if (r.device && !ends.has(r.device)) ends.set(r.device, receiving(r.device));
-        (r.device ? ends.get(r.device)! : llr)(r.tail, r.allocatedTo, r.text, [provide, ...r.parents.map(hlr)], r.verification);
+        (r.device ? ends.get(r.device)! : llr)(r.tail, r.allocatedTo, r.text, [provide, ...r.parents.filter((x) => x !== '065' || s.endToEndMs !== undefined).map(hlr)], r.verification);
       }
       continue;
     }
@@ -219,7 +223,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
       const method = methodOf(p, device);
       llr('020', u.device, `${u.device} software shall store the received value of ${s.name} in software variable ${variable}.`, [...parents, ...own], 'Test');
       llr('030', u.device,
-        `${u.device} software shall sample ${s.name} at a rate of ${device?.sampling?.rateHz ?? TBD} Hz using ${method?.label.toLowerCase().replace(/\s*\(.*\)$/, '') ?? TBD}.`, [hlr('060')], 'Analysis, Test');
+        `${u.device} software shall sample ${s.name} at a rate of ${device?.sampling?.rateHz ?? TBD} Hz using ${method?.label.toLowerCase().replace(/\s*\(.*\)$/, '') ?? TBD}.`, s.endToEndMs === undefined ? parents : [hlr('065')], 'Analysis, Test');
       llr('040', u.device, `${u.device} software shall apply the stale and invalid handling of ${hlr('080')} and ${hlr('090')} to software variable ${variable}.`, [hlr('080'), hlr('090')], 'Test');
     }
     llr('050', 'Simulation', `The simulation shall exchange ${s.name} with the ${u.device} model as simulation signal ${u.mapping?.simulation ?? TBD}.`, parents, 'Inspection');
@@ -284,9 +288,12 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
   { level: 'HLR', id: 'HLR-nnnn-050', kind: 'Update rate', per: 'signal', verification: 'Test',
     template: '<publisher> shall update <signal> at a rate of not less than <rate> Hz. | <publisher> shall provide an updated value of <signal> upon each change of its value.',
     source: 'Signal: update rate, or on change' },
-  { level: 'HLR', id: 'HLR-nnnn-060', kind: 'Latency', per: 'signal', verification: 'Analysis, Test',
-    template: '<signal> shall be available to each receiving LRU not later than <latency> ms after <publisher> determines its value. | <signal> shall be available to each receiving LRU not later than <latency> ms after the publisher of the logical message received determines its value: <publisher> for <message>.',
-    source: 'Signal: maximum latency. The second form is for messages with different publishers' },
+  { level: 'HLR', id: 'HLR-nnnn-060', kind: 'Specified delay', per: 'signal', verification: 'Analysis, Test',
+    template: '<publisher> shall have each new value of <signal> ready to transmit not later than <specified delay> ms after it determines that value.',
+    source: 'Signal: specified delay. Ready to transmit means in the output buffer, waiting only for the bus' },
+  { level: 'HLR', id: 'HLR-nnnn-065', kind: 'End-to-end limit', per: 'signal with an end-to-end limit', verification: 'Analysis, Test',
+    template: '<signal> shall be available to each receiving LRU not later than <end-to-end limit> ms after <publisher> determines its value. | <signal> shall be available to each receiving LRU not later than <end-to-end limit> ms after the publisher of the logical message received determines its value: <publisher> for <message>.',
+    source: 'Signal: end-to-end limit. The second form is for messages with different publishers' },
   { level: 'HLR', id: 'HLR-nnnn-070', kind: 'Validity', per: 'signal', verification: 'Test',
     template: '<publisher> shall indicate <signal> as valid only when the following condition is true: <valid when>.',
     source: 'Signal: valid when' },

@@ -1,14 +1,38 @@
-/* The routing matrix of a large project: a box that scrolls both ways, with the devices and the messages held at its edges. */
+/* The routing matrix: a box that scrolls both ways, with the names of rows and columns held at its edges. */
 .matrix-box { overflow: auto; max-height: max(360px, calc(100vh - 150px)); border: 1px solid var(--line); border-radius: 4px; }
 .matrix.t { table-layout: fixed; overflow: visible; }
 .matrix.t th, .matrix.t td { padding: 6px 8px; vertical-align: middle; }
 .matrix.t thead th { position: sticky; top: 0; z-index: 2; background: var(--panel); font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--text); text-align: center; border-bottom-color: var(--line-strong); }
-.matrix.t thead th, .matrix tbody th > *, .matrix .role-buses { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.matrix.t thead th, .matrix thead th > *, .matrix tbody th > *, .matrix[data-compact] .role-buses { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .matrix.t tbody th[scope='row'] { position: sticky; left: 0; z-index: 1; background: var(--panel); border-right: 1px solid var(--line-strong); }
 .matrix.t thead th:first-child { left: 0; z-index: 3; text-align: left; border-right: 1px solid var(--line-strong); }
-.matrix.t tr.selected > th[scope='row'] { background: var(--selected); }
 .matrix .sig-group > th { padding: 6px 8px; }
 .matrix .sig-group span { position: sticky; left: 8px; }
 .matrix.t .matrix-gap { padding: 0; }
+.matrix td[aria-colindex] { cursor: pointer; }
+.matrix[aria-multiselectable='true'] { user-select: none; }
+/* The row and the column of the selected cell, headings included. */
+.matrix.t tr.selected > *, .matrix.t tr.selected > th[scope='row'], .matrix.t th.lit, .matrix.t td.lit { background: var(--selected); }
+.matrix.t td.here { outline: 2px solid var(--accent); outline-offset: -2px; }
+.matrix.t td.picked { box-shadow: inset 0 0 0 2px var(--accent); background: var(--selected); }
+.vscode-high-contrast .matrix .lit, .vscode-high-contrast-light .matrix .lit { border-inline: 2px solid var(--accent); }
+@media (forced-colors: active) {
+  .matrix .lit { border-inline: 2px solid Highlight; }
+  .matrix.t td.picked { outline: 2px dashed Highlight; outline-offset: -4px; }
+}
+.role-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--text-2); }
+.role-choice { display: flex; flex-direction: column; gap: 3px; }
+.role-choice button { min-height: 26px; padding: 2px 6px; border: 1px solid var(--accent); border-radius: 4px; background: var(--ground); color: var(--text); font-size: 12px; }
+.role-choice button:hover { background: var(--selected); }
+.role-choice button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 /* These cut off what is drawn outside them, so the focus is drawn inside. */
 .matrix th:focus-visible, .matrix th a:focus-visible { outline-offset: -2px; }
+.matrix .role-choice button:focus-visible { outline-color: var(--text); outline-offset: -3px; }
+.matrix .role-choice button[aria-pressed='true']:focus-visible { outline-color: var(--on-accent); }
+
+.edit-bar { position: sticky; bottom: 0; z-index: 4; display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); font-size: 13px; }
+.edit-bar h3 { font-size: 14px; font-weight: 600; }
+.edit-bar ul { margin: 0; padding-left: 18px; }
+.edit-bar-list { max-height: min(190px, 25vh); overflow: auto; border: 1px solid var(--line); }
+.edit-bar-list thead th { position: sticky; top: 0; background: var(--panel); }
+.edit-bar-list .t { overflow: visible; }

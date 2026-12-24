@@ -1,7 +1,8 @@
-import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
 import { AddSignal } from '../components/addSignal/AddSignal';
 import { CatalogueToolbar, GroupRows, SortHeader } from '../components/CatalogueControls';
+import { rowProps, useRows } from '../components/inspector/rows';
 import { NewSignal } from '../components/NewSignal';
 import { SignalEditor } from '../components/logical/SignalEditor';
 import { FastestChange } from '../components/logical/FastestChange';
@@ -13,12 +14,13 @@ import { ChipGroup, Columns, Id, KeyValue, Page, Panel, Stat } from '../componen
 import { HINTS } from '../lib/hints';
 import { ADD_SIGNAL, beginDraft, currentDraft } from '../lib/addSignalSession';
 import { addSignal, isNumeric, nextSignalId } from '../lib/newSignal';
-import { Go, navigate, type Target } from '../lib/router';
+import { Go, navigate, select } from '../lib/router';
 import { plural } from '../lib/routing';
 import {
   DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace,
   type CatalogueRow, type GroupKey, type Implementation, type SignalTrace, type SortKey, type StatusFilter, type View,
 } from '../lib/signalCatalogue';
+import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
 import { fillMappings, heldBack, missingMappings, suggestFor } from '../lib/suggestMappings';
 import { AnalogImplementation } from '../components/analog/AnalogImplementation';
@@ -26,7 +28,8 @@ import { AnalogTerms } from '../components/analog/AnalogDelayDetail';
 import { DelayTable } from '../components/DelayTable';
 import { receiverDelays } from '../lib/endToEndDelay';
 import { analogOf, pathsOf, untimedOf } from '../lib/shared';
-import { marginText, outcomeTone } from '../lib/timing';
+import { hasDelay } from '../lib/endToEndDelay';
+import { DelayOutcome } from '../components/timing/Status';
 import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
 import type { Project, Signal, SoftwareMapping } from '../model/types';
@@ -48,24 +51,29 @@ const COLUMNS: { key: SortKey; label: string; width: string }[] = [
   { key: 'name', label: 'Signal', width: '21%' },
   { key: 'type', label: 'Type', width: '8%' },
   { key: 'rate', label: 'Rate', width: '7%' },
-  { key: 'latency', label: 'Latency', width: '7%' },
+  { key: 'latency', label: 'Specified delay', width: '7%' },
   { key: 'usedBy', label: 'Used by', width: '15%' },
   { key: 'buses', label: 'On bus', width: '12%' },
   { key: 'chain', label: 'End to end', width: '19%' },
   { key: 'problems', label: 'Problems', width: '11%' },
 ];
 
+const STATUSES: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'All' }, { value: 'current', label: 'Current' }, { value: 'problems', label: 'With problems' }, { value: 'incomplete', label: 'Incomplete' },
+  { value: 'unused', label: 'Unused' }, { value: 'retired', label: 'Retired' },
+];
+const countOf = (rows: CatalogueRow[], status: StatusFilter) => rows.filter((r) =>
+  status === 'all' || (status === 'problems' ? r.problems.length > 0 : status === 'incomplete' ? isIncomplete(r) : r.status.toLowerCase() === status)).length;
+/** A signal in two groups has two rows. */
+const placeOf = (group: string, r: CatalogueRow) => `${group}|${r.signal.id}`;
+
 /** The catalogue, or one signal in detail when the address names it. */
 export function Signals({ param, target }: ScreenProps) {
   const { project } = useProject();
-  // Kept here so the sort, grouping and search survive a visit to a signal and back.
-  const [view, setView] = useState<View>(() => currentDraft()?.view ?? DEFAULT_VIEW);
+  // A draft put back after the workbench was closed brings the view it was begun from.
+  const [view, setView] = useView<View>('signals', currentDraft()?.view ?? DEFAULT_VIEW);
   // A link to the signals in no message sets the filter, and leaves it to be changed.
-  const [followed, setFollowed] = useState<Target>();
-  if (followed !== target) {
-    setFollowed(target);
-    if (target?.show === 'unused') setView({ ...DEFAULT_VIEW, status: 'unused' });
-  }
+  useEffect(() => { if (target?.show === 'unused') setView({ ...DEFAULT_VIEW, status: 'unused' }); }, [target]);
   const rows = useMemo(() => catalogueRows(project), [project]);
   const trace = param ? signalTrace(project, param) : undefined;
 
@@ -75,28 +83,25 @@ export function Signals({ param, target }: ScreenProps) {
       <SignalDetail key={trace.signal.id} trace={trace} />
     ) : (
       <Page>
-        <p><Go to="signals">Signal catalogue</Go></p>
         <Panel title="No such signal"><p className="muted">No signal has the ID {param}.</p></Panel>
       </Page>
     );
   }
-  return <Catalogue rows={rows} view={view} setView={setView} />;
+  return <Catalogue rows={rows} view={view} setView={setView} selected={target?.signal} />;
 }
 
-function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; setView: (v: View) => void }) {
+function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; view: View; setView: (v: View) => void; selected?: string }) {
   const { project, update, opening, source } = useProject();
   const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
-  const unnamed = missingMappings(project);
-  const held = heldBack(project);
-  const groups = arrange(rows, view, groupOrder(project, view.group));
-  const shown = new Set(groups.flatMap((g) => g.rows.map((r) => r.signal.id))).size;
-  const count = (status: StatusFilter) => rows.filter((r) =>
-    status === 'all' || (status === 'problems' ? r.problems.length > 0 : status === 'incomplete' ? isIncomplete(r) : r.status.toLowerCase() === status)).length;
-  const statuses: { value: StatusFilter; label: string }[] = [
-    { value: 'all', label: 'All' }, { value: 'current', label: 'Current' }, { value: 'problems', label: 'With problems' }, { value: 'incomplete', label: 'Incomplete' },
-    { value: 'unused', label: 'Unused' }, { value: 'retired', label: 'Retired' },
-  ];
+  // Choosing a row draws this again, so whatever takes a look at every signal is kept.
+  const unnamed = useMemo(() => missingMappings(project), [project]);
+  const held = useMemo(() => heldBack(project), [project]);
+  const groups = useMemo(() => arrange(rows, view, groupOrder(project, view.group)), [rows, view, project]);
+  const places = useMemo(() => groups.flatMap((g) => g.rows.map((r) => [placeOf(g.title, r), r.signal.id] as const)), [groups]);
+  const shown = useMemo(() => new Set(places.map(([, id]) => id)).size, [places]);
+  const { list, tab } = useRows({ screen: 'signals', selected, places, onSelect: useCallback((id: string | undefined) => select(id === undefined ? undefined : { signal: id }), []) });
+  const counts = useMemo(() => Object.fromEntries(STATUSES.map((x) => [x.value, countOf(rows, x.value)])), [rows]);
   const sortBy = (key: SortKey) => setView({ ...view, sort: key, descending: view.sort === key ? !view.descending : false });
 
   return (
@@ -104,7 +109,7 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
       <div className="page-head">
         <div>
           <h1>Signal catalogue</h1>
-          <p className="lede">Every signal, defined once and shared by every message, bus and device that uses it. Once committed, a specification is fixed, and changing it creates a new signal and retires the old one. Select a signal to see where it is implemented.</p>
+          <p className="lede">Every signal, defined once and shared by every message, bus and device that uses it. Once committed, a specification is fixed, and changing it creates a new signal and retires the old one. Select a row to see its properties beside the list, or open a signal by its name.</p>
         </div>
         <div className="row">
           <button
@@ -136,10 +141,11 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
           search={view.search} placeholder="Name, ID, unit, message, device or bus" onSearch={(search) => setView({ ...view, search })}
           groups={GROUPS} group={view.group} onGroup={(group) => setView({ ...view, group })}
         >
-          <ChipGroup label="Show" options={statuses.map((x) => ({ value: x.value, label: `${x.label} ${count(x.value)}` }))} value={view.status} onChange={(status) => setView({ ...view, status })} />
+          <ChipGroup label="Show" options={STATUSES.map((x) => ({ value: x.value, label: `${x.label} ${counts[x.value]}` }))} value={view.status} onChange={(status) => setView({ ...view, status })} />
         </CatalogueToolbar>
-        <div className="scroll-x">
-          <table className="t" style={{ minWidth: 1040 }}>
+        {selected !== undefined && !places.some(([, id]) => id === selected) && rows.some((r) => r.signal.id === selected) && <p className="secondary" style={{ marginBottom: 8 }}>The selected signal is not among those listed.</p>}
+        <div className="scroll-x" data-scroll="signals">
+          <table className="t" style={{ minWidth: 1040 }} {...list}>
             <thead>
               <tr>
                 {COLUMNS.map((c) => <SortHeader key={c.key} label={c.label} width={c.width} active={view.sort === c.key} descending={view.descending} onSort={() => sortBy(c.key)} />)}
@@ -150,7 +156,7 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
                 <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No signals yet.' : <>No signals match. <button type="button" className="sig-link" onClick={() => setView({ ...view, search: '', status: 'all' })}>Clear the search and filter</button></>}</td></tr>
               )}
               {groups.map((g) => (
-                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => <SignalRow key={r.signal.id} row={r} />)}</GroupRows>
+                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const place = placeOf(g.title, r); return <SignalRow key={r.signal.id} row={r} place={place} selected={r.signal.id === selected} tab={place === tab} />; })}</GroupRows>
               ))}
             </tbody>
           </table>
@@ -160,10 +166,11 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
   );
 }
 
-function SignalRow({ row: r }: { row: CatalogueRow }) {
+/** Memoized, so that choosing a row draws two of them and not every one. */
+const SignalRow = memo(function SignalRow({ row: r, place, selected, tab }: { row: CatalogueRow; place: string; selected: boolean; tab: boolean }) {
   const s = r.signal;
   return (
-    <tr>
+    <tr {...rowProps(s.id, place, selected, tab)}>
       <th scope="row">
         <button type="button" className={'sig-link' + (r.status === 'Retired' ? ' retired' : '')} onClick={() => navigate('signals', s.id)}>{s.name}</button>
         <div><Id>{s.id}</Id></div>
@@ -180,7 +187,7 @@ function SignalRow({ row: r }: { row: CatalogueRow }) {
       <td>{r.problems.length ? <span className="error" title={r.problems.join('\n')}>{plural(r.problems.length, 'problem')}</span> : r.status === 'Current' ? <span className="ok">None</span> : <span className="muted">—</span>}</td>
     </tr>
   );
-}
+});
 
 const STATE_WORD: Record<StageState, string> = { complete: 'complete', partial: 'partly done', missing: 'missing', na: 'not applicable' };
 const STATE_MARK: Record<StageState, string> = { complete: '✓', partial: '◐', missing: '✕', na: '–' };
@@ -244,7 +251,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
   return (
     <Page>
       <div>
-        <p className="mono muted" style={{ marginBottom: 6 }}><Go to="signals">Signal catalogue</Go> › {s.id}</p>
+        <p className="mono muted" style={{ marginBottom: 6 }}>{s.id}</p>
         <div className="page-head">
           <div>
             <h1>{s.name}</h1>
@@ -260,7 +267,8 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
             <Stat label="Resolution" value={s.resolution ?? '—'} />
             {s.accuracy !== undefined && <Stat label="Accuracy" value={`±${s.accuracy}${s.unit ? ` ${s.unit}` : ''}`} />}
             <Stat label="Update rate" value={rate(s) ?? '—'} />
-            <Stat label="Max latency" value={num(s.latencyMs, 'ms') ?? '—'} />
+            <Stat label="Specified delay" value={num(s.latencyMs, 'ms') ?? '—'} />
+            <Stat label="End-to-end limit" value={num(s.endToEndMs, 'ms') ?? '—'} />
             <Stat label="Status" value={trace.status} tone={tone} />
           </div>
         </div>
@@ -335,7 +343,8 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 ['Resolution', s.resolution ?? '—'],
                 ['Accuracy', s.accuracy === undefined ? '—' : `±${s.accuracy}${s.unit ? ` ${s.unit}` : ''}`],
                 ['Update rate', rate(s) ?? '—'],
-                ['Max latency', num(s.latencyMs, 'ms') ?? '—'],
+                ['Specified delay', num(s.latencyMs, 'ms') ?? '—'],
+                ['End-to-end limit', num(s.endToEndMs, 'ms') ?? 'Not set'],
                 ['Bandwidth', num(s.bandwidthHz, 'Hz') ?? '—'],
                 ...(isNumeric(s.type) ? [['Fastest change', <FastestChange signal={s} />] as [string, ReactNode]] : []),
                 ...(s.requirements?.length ? [['Requirements', s.requirements.map((r) => [r.id, r.title].filter(Boolean).join(' ')).join(', ')] as [string, ReactNode]] : []),
@@ -554,7 +563,6 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
   const { project } = useProject();
   const t = impl.timing;
   const open = t ? undefined : untimedOf(project).find((x) => x.signal.id === signal.id && x.frame.id === impl.frame?.id)?.reason;
-  const latency = open ? <span className="warn">Not worked out: {open}</span> : t && <span className={outcomeTone(t)}>{t.knownMarginMs === undefined ? '' : `${t.status === 'incomplete' ? 'Known part ' : ''}${(t.limitMs! - t.knownMarginMs).toFixed(1)} ms of ${t.limitMs} ms · `}{marginText(t)}</span>;
 
   return (
     <article className="sig-impl">
@@ -601,7 +609,7 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
         ]} />
         <KeyValue rows={[
           ['Sent at', sent],
-          ['Worst-case latency', latency ?? (signal.latencyMs === undefined ? 'No limit set' : r.example ? 'Not checked' : undefined)],
+          ['Slowest delay', open ? <span className="warn">Not worked out: {open}</span> : t ? <DelayOutcome outcome={t} /> : !hasDelay(signal) ? 'No specified delay' : r.example ? 'Not checked' : undefined],
           ...(publishers.length ? publishers : [undefined]).map((e): [string, ReactNode] => [
             publishers.length > 1 ? `Connector of ${e!.device}` : 'Publisher connector', e?.connector ? <Go to="connectors" param={e.device}>{e.device} {e.connector}</Go> : undefined,
           ]),

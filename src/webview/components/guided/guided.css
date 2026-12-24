@@ -26,7 +26,7 @@
 .as .field input, .as .field select, .as .field textarea { width: 100%; min-height: 36px; }
 .as [aria-invalid='true'] { border-color: var(--error); }
 .as-hint { font-size: 12px; color: var(--muted); }
-.as-error { font-size: 12px; color: var(--error); }
+.as-error, .field > span.as-error { font-size: 12px; color: var(--error); }
 .as-check { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.5; }
 .as-check input { margin-top: 4px; flex: none; }
 .as-gap { margin-top: 14px; }

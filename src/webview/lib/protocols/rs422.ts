@@ -39,7 +39,7 @@ export const rs422: CompleteEntry = {
         help: {
           text: 'The quiet time that ends each character: 1, 1.5 or 2 bits.',
           affects: LOAD,
-          changes: 'Load and transmission time. They are added to every byte.',
+          changes: 'Load and transmission time. They are added to every byte: with 8 data bits and no parity, a byte takes 10 bits with one stop bit and 11 with two, start bit included.',
         },
       },
       { label: 'Duplex', initial: 'Full, point to point', help: duplexHelp },
@@ -51,8 +51,8 @@ export const rs422: CompleteEntry = {
   address: numberAddress('frame ID', '0x0001'),
   payload: { limit: () => none('RS-422 is a stream of bytes and sets no largest frame.') },
   wire: (bus, f) => {
-    const bits = (f.payloadBytes ?? 0) * byteTime(bus);
-    return Number.isNaN(bits) ? unassessed(`The settings of a byte on ${bus.name} cannot be read.`) : known(oneRate(bus, 'Bytes', bits));
+    const each = { bytes: f.payloadBytes ?? 0, bits: byteTime(bus) };
+    return Number.isNaN(each.bits) ? unassessed(`The settings of a byte on ${bus.name} cannot be read.`) : known(oneRate(bus, 'Bytes', each.bytes * each.bits).map((w) => ({ ...w, each })));
   },
   load: undefined,
   loadText: {

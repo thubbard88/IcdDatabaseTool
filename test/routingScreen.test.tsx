@@ -21,31 +21,36 @@ describe('Routing screen', () => {
     expect(cell(/^ADC-1 publishes AirData_Status on /).textContent).toContain('CAN-A and A429-TX3');
   });
 
-  it('cycles a cell through none, PUB and SUB and updates the checks live', () => {
+  it('offers the three roles under Edit and updates the checks live', () => {
     renderScreen();
+    const choose = (at: RegExp, role: string) => { fireEvent.click(cell(at)); fireEvent.click(cell(new RegExp(`^${role}$`))); };
+    fireEvent.click(cell(/^Edit$/));
     expect(checks().getByText('Published but no device subscribes.')).toBeTruthy();
 
-    fireEvent.click(cell(/^DCU no role Crew_Alerts$/));
-    const pub = cell(/^DCU publishes Crew_Alerts on /);
-    expect(pub.textContent).toContain('PUB');
+    choose(/^DCU no role Crew_Alerts$/, 'Publish');
+    fireEvent.click(cell(/^Set to Publish$/));
+    expect(cell(/^DCU publishes Crew_Alerts on /).textContent).toContain('PUB');
     expect(checks().getByText('2 publishers. A logical message needs exactly one.')).toBeTruthy();
 
-    fireEvent.click(pub);
-    const sub = cell(/^DCU subscribes Crew_Alerts on /);
-    expect(sub.textContent).toContain('SUB');
+    choose(/^DCU publishes Crew_Alerts on /, 'Subscribe');
+    fireEvent.click(cell(/^Set to Subscribe$/));
+    expect(cell(/^DCU subscribes Crew_Alerts on /).textContent).toContain('SUB');
     expect(checks().queryByText('2 publishers. A logical message needs exactly one.')).toBeNull();
     expect(checks().queryByText('Published but no device subscribes.')).toBeNull();
 
-    fireEvent.click(sub);
+    choose(/^DCU subscribes Crew_Alerts on /, 'None');
+    fireEvent.click(cell(/^Remove the role$/));
     expect(cell(/^DCU no role Crew_Alerts$/).textContent).toContain('–');
-    expect(checks().getByText('Published but no device subscribes.')).toBeTruthy();
   });
 
-  it('flags a role with no carrier bus', () => {
+  it('shows a role that nothing carries as pending', () => {
     renderScreen();
+    fireEvent.click(cell(/^Edit$/));
     fireEvent.click(cell(/^ADC-1 no role Crew_Alerts$/));
-    const c = cell(/^ADC-1 publishes Crew_Alerts on no bus$/);
-    expect(c.textContent).toContain('no bus');
+    fireEvent.click(cell(/^Subscribe$/));
+    const c = cell(/^ADC-1 subscribes Crew_Alerts, pending: no wiring carries it/);
+    expect(c.textContent).toContain('pending');
+    expect(c.textContent).not.toContain('Realized');
     expect(checks().getByText('ADC-1 is on no bus that carries this message.')).toBeTruthy();
   });
 });

@@ -79,6 +79,8 @@ export interface Defaults {
 export interface WirePart {
   what: string;
   bits: number;
+  /** Where the bits are so many for each payload byte and nothing else: how they come about. */
+  each?: { bytes: number; bits: number };
   /** Missing when the bus has no bit rate. */
   bitRate?: number;
 }
@@ -116,6 +118,8 @@ export interface AddressRule {
   change?: (f: Frame, text: string) => Partial<Frame>;
   /** Whether two usable addresses would collide on the bus. */
   clash: (a: string, b: string) => boolean;
+  /** The same address however it was typed, to show one that collides: 0x18F for 399. Left out where that is the text itself. */
+  normal?: (text: string) => string | undefined;
   /** The integer the generated header declares, when that is not the address itself. */
   code?: (text: string) => string | undefined;
 }

@@ -18,7 +18,7 @@ import { fixture, prioritised } from './timingFixture';
 /** Settings that change how long a frame is, or how fast it is sent (#41). */
 
 const LOAD_RULE = 'Every bus is under its load limit';
-const LATENCY_RULE = 'Every signal with a latency limit is proven to arrive in time';
+const LATENCY_RULE = 'Every signal with an end-to-end limit is proven to arrive in time';
 const PAYLOAD_RULE = 'Every frame and field fits its payload';
 const busOf = (p: Project, name: string) => p.buses.find((b) => b.name === name)!;
 const loadOf = (p: Project, name: string) => busLoad(p, busOf(p, name));
@@ -74,13 +74,13 @@ describe('ARINC 429 word gap and speed', () => {
   it.each(['Low, 100 kbit/s', 'High, 12.5 kbit/s', 'slow', ''])('does not guess at %s, nor describe a speed it does not use', (text) => {
     const p = set(sampleProject(), 'A429-TX3', ['Speed', text]);
     expect(busOf(p, 'A429-TX3').kind).toBe('ARINC 429');
-    expect(loadOf(p, 'A429-TX3').text).toBe('Not assessed');
+    expect(loadOf(p, 'A429-TX3').text).toBe('Unassessed');
   });
   it('does not trust a rate stored before Low was understood', () => {
     const p = sampleProject();
     busOf(p, 'A429-TX3').settings[0] = ['Speed', 'Low'];
     expect(busOf(p, 'A429-TX3').bitRate).toBe(100_000);
-    expect(loadOf(p, 'A429-TX3').text).toBe('Not assessed');
+    expect(loadOf(p, 'A429-TX3').text).toBe('Unassessed');
     expect(timingPaths(p).some((x) => x.bus.name === 'A429-TX3')).toBe(false);
     expect(loadAssumption(busOf(p, 'A429-TX3'))).toBeUndefined();
     expect(settingProblem(busOf(p, 'A429-TX3'), 'Speed', 'Low')).toMatch(/does not match/);
@@ -147,7 +147,7 @@ describe('settings that cannot be read', () => {
   it.each(CASES)('%s, %s "%s": load and timing say so', (bus, label, value) => {
     const p = set(serial(), bus, [label, value]);
     const l = loadOf(p, bus);
-    expect(l).toMatchObject({ text: 'Not assessed', over: false });
+    expect(l).toMatchObject({ text: 'Unassessed', over: false });
     expect(l.unassessed).toBe(`${label} of ${bus} cannot be read`);
     expect(l.detail).toContain(label);
     expect(settingProblem(busOf(p, bus), label, value)).toBeTruthy();
@@ -272,7 +272,7 @@ describe('Buses screen', () => {
     show(p, 'ETH-AV1');
     expect(screen.getByRole('heading', { name: 'ETH-AV1 · settings' })).toBeTruthy();
     const row = within(screen.getByRole('group', { name: 'Buses' })).getByRole('button', { name: /ETH-AV1/ });
-    expect(row.textContent).toContain('Not assessed');
+    expect(row.textContent).toContain('Unassessed');
     expect(within(screen.getByRole('group', { name: 'Buses' })).queryByRole('button', { name: /DISC-J4/ })).toBeNull();
   });
   it('says at the box and at the load which setting cannot be read, and gives no figure', () => {
@@ -280,7 +280,7 @@ describe('Buses screen', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/bit times/);
     expect(screen.getByText(/Minimum word gap of A429-TX3 cannot be read/)).toBeTruthy();
     expect(screen.queryByText(/\d%$/, { selector: 'td' })).toBeNull();
-    expect(screen.getByRole('img', { name: /Bus load Not assessed/ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /Bus load Unassessed/ })).toBeTruthy();
   });
   it('says when the load leaves a frame out', () => {
     const p = sampleProject();

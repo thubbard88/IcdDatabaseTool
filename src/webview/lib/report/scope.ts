@@ -17,7 +17,7 @@ export type Filter = Pick<DelayView, 'search' | 'status' | 'estimated'>;
 
 export const NO_FILTER: Filter = { search: '', status: 'all', estimated: false };
 
-const STATUS_TEXT: Record<Filter['status'], string> = { all: '', late: 'late', overloaded: 'overloaded', incomplete: 'incomplete', within: 'within limit' };
+const STATUS_TEXT: Record<Filter['status'], string> = { all: '', late: 'late', overloaded: 'overloaded', incomplete: 'incomplete', within: 'within limit', nolimit: 'without an end-to-end limit' };
 
 export function filterText(f: Filter): string {
   return [f.search.trim() && `search "${f.search.trim()}"`, STATUS_TEXT[f.status], f.estimated && 'estimated'].filter(Boolean).join(', ') || 'none';

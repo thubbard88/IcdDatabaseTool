@@ -107,7 +107,7 @@ describe('shared results are the same as working each one out', () => {
     const id = 'ICD-SIG-0611';
     const late = catalogueRows(p).find((r) => r.signal.id === id)!.problems;
     expect(late.length).toBeGreaterThan(0);
-    const edited: Project = { ...p, signals: p.signals.map((s) => (s.id === id ? { ...s, latencyMs: 500 } : s)) };
+    const edited: Project = { ...p, signals: p.signals.map((s) => (s.id === id ? { ...s, endToEndMs: 500 } : s)) };
     expect(catalogueRows(edited).find((r) => r.signal.id === id)!.problems).toEqual([]);
     expect(catalogueRows(p).find((r) => r.signal.id === id)!.problems).toEqual(late);
     expect(timingPaths).toHaveBeenCalledTimes(2);

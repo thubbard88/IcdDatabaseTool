@@ -1,10 +1,11 @@
 import { draftPublishers } from '../../lib/addSignal';
 import { RESULT_MEANING, type ReceiverRoute, type RouteCheck, type RouteResult, type SetupTarget } from '../../lib/addSignalRoutes';
-import { editText, unstage, withStaged } from '../../lib/addSignalSetup';
+import { editText, unstage, withStaged } from '../../lib/guided/hardware';
 import { portLabel } from '../../lib/ports';
-import { list } from '../../lib/routing';
+import { deviceById, list } from '../../lib/routing';
+import { StepByStep } from '../addLru/StepByStep';
 import { Panel } from '../ui';
-import { controlId, problemOf } from './fields';
+import { controlId, problemOf } from '../guided/fields';
 import type { StepProps } from './SignalStep';
 
 const TONE: Record<RouteResult, string> = { Compatible: 'ok', 'Definition missing': 'warn', 'Wiring missing': 'warn', Incompatible: 'error' };
@@ -42,6 +43,7 @@ export function RouteStep({ base, draft, edit, problems, check, onSetup }: StepP
                 {r.result !== 'Compatible' && (
                   <div className="row">
                     {r.setup && <button type="button" className="btn primary" onClick={() => onSetup(r.setup!)}>{actionText(r.setup)}</button>}
+                    {r.setup?.screen === 'lru' && !deviceById(hardware, r.setup.device) && <StepByStep name={r.setup.device} />}
                     {r.result === 'Incompatible' && <>
                       <button type="button" className="btn" onClick={() => onSetup({ screen: 'lru', device: publisher })}>Review ports of {publisher}</button>
                       <button type="button" className="btn" onClick={() => onSetup({ screen: 'lru', device: r.receiver })}>Review ports of {r.receiver}</button>
