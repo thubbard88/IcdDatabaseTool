@@ -1,11 +1,11 @@
 import type { Message, Project, SoftwareMapping } from '../model/types';
 import { fieldWithout, type Reference } from './editSignal';
 import { frameName, frameSignals, layoutSignals } from './frames';
-import type { Problems } from './newSignal';
+import { plainName, type Problems } from './newSignal';
 import { busByName, messageById, realizationsOf, signalById, subscribersOf } from './routing';
 import { softwareFor } from './signalCatalogue';
 import { same } from './diff';
-import { keepRemoved, nextId } from './usedIds';
+import { keepRemoved, nextId, usedIds } from './usedIds';
 
 /** Messages, the signals they hold, and the subsystems that group them. */
 
@@ -22,7 +22,7 @@ export const messageForm = (p: Project, m?: Message): MessageForm => ({
   name: m?.name ?? '', description: m?.description ?? '', subsystem: m?.subsystemId ?? (p.subsystems.length ? '' : NEW_SUBSYSTEM), newSubsystem: '',
 });
 
-const key = (name: string) => name.trim().replace(/[\s_]+/g, ' ').toLowerCase();
+const key = plainName;
 
 export function subsystemProblem(p: Project, name: string, own?: string): string | undefined {
   if (!key(name)) return 'Give the subsystem a name.';
@@ -42,13 +42,13 @@ export function messageProblems(p: Project, f: MessageForm, own?: string): Probl
   return out;
 }
 
-/** A readable ID that no subsystem has or had. */
-function subsystemId(p: Project, name: string): string {
+/** A readable ID that nothing has or had. The shared list knows numbered records only, so what is said about subsystems is added. */
+export function subsystemId(p: Project, name: string): string {
   const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'subsystem';
   const taken = new Set([
     ...[p, p.committed, ...p.baselines.flatMap((b) => (b.snapshot ? [b.snapshot] : []))].flatMap((d) => [...d.subsystems.map((s) => s.id), ...d.messages.map((m) => m.subsystemId)]),
-    ...p.history.flatMap((h) => (h.changes ?? []).filter((c) => c.path[0] === 'subsystems').map((c) => c.path[1])),
-    ...Object.keys(p.removedIds ?? {}),
+    ...p.history.flatMap((h) => (h.changes ?? []).flatMap((c) => c.path[1] ?? [])),
+    ...usedIds(p),
   ]);
   let id = slug;
   for (let n = 2; taken.has(id); n++) id = `${slug}-${n}`;
@@ -113,7 +113,7 @@ export function deleteMessage(p: Project, id: string): Project {
  * the message. Otherwise a signal added to the message would seem to be in
  * every single-frame realization, without a field for it.
  */
-function explicitMembership(p: Project, messageId: string): Project {
+export function explicitMembership(p: Project, messageId: string): Project {
   if (!realizationsOf(p, messageId, true).some((r) => r.frames.some((f) => !f.signalIds))) return p;
   return {
     ...p,

@@ -1,8 +1,8 @@
 import type { CodeRange, Message, Project, Requirement, Signal } from '../model/types';
-import { frameSignals } from './frames';
+import { NEW_SUBSYSTEM, explicitMembership, subsystemId } from './editMessage';
 import { formProblems, isNumeric, plainName, readNumber, signalOf as definitionOf, type SignalForm as DefinitionForm } from './newSignal';
-import { idSource, usedIds, type NumberedKind } from './usedIds';
-import { deviceById, list, messageById, publishersOf, realizationsOf, roleOf, signalById, subscribersOf } from './routing';
+import { idSource, type NumberedKind } from './usedIds';
+import { deviceById, list, messageById, publishersOf, roleOf, signalById, subscribersOf } from './routing';
 
 /**
  * The draft behind Signals, New signal: steps 1 and 2, the logical layer.
@@ -30,7 +30,6 @@ export interface SignalForm extends DefinitionForm {
   mode: 'new' | 'reuse';
   /** The catalogue signal, when one is reused. */
   reuse: string;
-  bandwidthHz: string;
   owner: string;
   requirements: string;
   positiveDirection: string;
@@ -57,7 +56,7 @@ export interface MessageForm {
   /** Impact.evidence as it stood when the effect on an existing message was accepted. */
   accepted?: string;
 }
-export const NEW_SUBSYSTEM = '+';
+export { NEW_SUBSYSTEM };
 
 export interface Logical {
   /** Chosen once, when the draft is started. Never shown as final until applied. */
@@ -68,14 +67,6 @@ export interface Logical {
 
 // ---------------------------------------------------------------------------
 // IDs
-
-/** Every ID that is or ever was in use. Subsystem IDs are words, not numbers, so the shared list leaves them out. */
-function everUsed(p: Project): Set<string> {
-  const out = usedIds(p);
-  for (const d of [p, p.committed, ...p.baselines.flatMap((b) => (b.snapshot ? [b.snapshot] : []))]) for (const x of d.subsystems) out.add(x.id);
-  for (const h of p.history) for (const c of h.changes ?? []) if (c.path[1]) out.add(c.path[1]);
-  return out;
-}
 
 /** The next ID of a kind from the shared source, passing over those this draft has given out itself. */
 export function freshId(p: Project, kind: NumberedKind, taken: string[] = []): string {
@@ -114,7 +105,7 @@ export function signalOf(p: Project, d: Logical): Signal | undefined {
   return {
     ...definitionOf(f, d.ids.signal),
     ...given({
-      ...(isNumeric(f.type) ? { bandwidthHz: readNumber(f.bandwidthHz), positiveDirection: t(f.positiveDirection) } : {}),
+      ...(isNumeric(f.type) ? { positiveDirection: t(f.positiveDirection) } : {}),
       enumValues: f.type === 'bool' ? [{ value: 0, name: 'false', meaning: t(f.falseMeaning) }, { value: 1, name: 'true', meaning: t(f.trueMeaning) }] : undefined,
       owner: t(f.owner), requirements: readRequirements(f.requirements), validWhen: t(f.validWhen),
       staleAfter: readNumber(f.staleMs) === undefined ? '' : `${readNumber(f.staleMs)} ms`, valueOnLoss: t(f.valueOnLoss),
@@ -182,14 +173,9 @@ export function signalProblems(p: Project, d: Logical): Problem[] {
   }
   if (f.update === 'periodic') needed('rateHz', 'the minimum update rate');
 
-  const optional = (field: 'bandwidthHz' | 'staleMs', label: string, zero: boolean) => {
-    const n = readNumber(f[field]);
-    if (n === undefined) return;
-    if (Number.isNaN(n)) add(field, `${f[field].trim()} is not a number.`);
-    else if (n < 0 || (n === 0 && !zero)) add(field, `${label} ${zero ? 'cannot be negative' : 'must be above zero'}. Leave it blank if it is not known.`);
-  };
-  if (isNumeric(f.type)) optional('bandwidthHz', 'The bandwidth', true);
-  optional('staleMs', 'The stale timeout', false);
+  const stale = readNumber(f.staleMs);
+  if (Number.isNaN(stale)) add('staleMs', `${f.staleMs.trim()} is not a number.`);
+  else if (stale !== undefined && stale <= 0) add('staleMs', 'The stale timeout must be above zero. Leave it blank if it is not known.');
   const refs = readRequirements(f.requirements).map((r) => r.id);
   if (new Set(refs).size < refs.length) add('requirements', 'A requirement is listed twice.');
   return out;
@@ -267,13 +253,13 @@ export function messageProblems(p: Project, d: Logical): Problem[] {
   } else {
     const name = f.name.trim();
     if (!name) add('name', 'Give the message a name.');
-    const twin = p.messages.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    const twin = p.messages.find((x) => plainName(x.name) === plainName(name));
     if (name && twin) add('name', `${twin.name} already exists as ${twin.id}. Choose it instead, or use another name.`);
     if (messageById(p, d.ids.message)) add('name', `The ID ${d.ids.message} is taken now.`);
     if (!f.subsystem) add('subsystem', 'Choose a subsystem.');
     else if (f.subsystem === NEW_SUBSYSTEM) {
       if (!f.newSubsystem.trim()) add('newSubsystem', 'Name the new subsystem.');
-      else if (p.subsystems.some((s) => s.name.toLowerCase() === f.newSubsystem.trim().toLowerCase())) add('newSubsystem', 'A subsystem with this name exists. Choose it from the list.');
+      else if (p.subsystems.some((s) => plainName(s.name) === plainName(f.newSubsystem))) add('newSubsystem', 'A subsystem with this name exists. Choose it from the list.');
     } else if (!p.subsystems.some((s) => s.id === f.subsystem)) add('subsystem', 'That subsystem is no longer in the project. Choose another.');
   }
   const publisher = publisherOf(p, d);
@@ -293,33 +279,6 @@ export function provisionalProblem(p: Project, d: Logical, id: string): string |
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(name)) return 'Use letters, digits, hyphens and underscores only.';
   const known = [...p.devices.map((x) => x.id), ...provisional(p, d)].find((x) => x.toLowerCase() === name.toLowerCase());
   return known ? `${known} is already in the list.` : undefined;
-}
-
-/**
- * Writes down which signals each frame of a message carries, where that was
- * only implied. Without this, adding a signal to the message would add it to
- * every one-frame realization without giving it a field.
- */
-export function explicitMembership(p: Project, messageId: string): Project {
-  if (!realizationsOf(p, messageId, true).some((r) => r.frames.some((f) => !f.signalIds))) return p;
-  return {
-    ...p,
-    realizations: p.realizations.map((r) => (r.messageId !== messageId ? r : {
-      ...r,
-      frames: r.frames.map((f) => {
-        const { signalIds, ambiguous } = frameSignals(p, r, f);
-        return f.signalIds || ambiguous ? f : { ...f, signalIds };
-      }),
-    })),
-  };
-}
-
-function subsystemId(p: Project, name: string): string {
-  const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'subsystem';
-  const taken = everUsed(p);
-  let id = slug;
-  for (let n = 2; taken.has(id); n++) id = `${slug}-${n}`;
-  return id;
 }
 
 /** The project with the signal, its message and their roles in it. An LRU that does not exist gets no role. */

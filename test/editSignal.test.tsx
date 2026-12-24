@@ -8,7 +8,8 @@ import { designOf } from '../src/storage/migrate';
 import { EMPTY } from '../src/storage/repository';
 import { referenceProblems } from '../src/storage/validate';
 import { Shell } from '../src/webview/App';
-import { pendingItems } from '../src/webview/lib/changes';
+import { commitChanges, coupled, discardChanges, pendingItems } from '../src/webview/lib/changes';
+import { changeId } from '../src/webview/lib/diff';
 import { runChecks } from '../src/webview/lib/checks';
 import { acceptWarning } from '../src/webview/lib/dispositions';
 import {
@@ -194,6 +195,44 @@ describe('replacing', () => {
     fireEvent.click(screen.getByRole('link', { name: NEW }));
     expect(screen.getByRole('button', { name: 'Edit definition' })).toBeTruthy();
   });
+});
+
+describe('a message that still holds a retired signal', () => {
+  const swapped = () => { const p = clean(); return replaceSignal(p, CAS, form(p, CAS, { latencyMs: '7' })); };
+  const idsOf = (p: Project, keys: string[]) => pendingItems(p).filter((i) => keys.includes(i.key)).flatMap((i) => i.changes.map(changeId));
+  const retired = (p: Project) => runChecks(p).findings.filter((f) => f.rule === 'retired-signal');
+
+  it('is an error that leads to the message', () => {
+    const p = swapped();
+    expect(retired(p)).toEqual([]);
+    expect(runChecks(p).passing).toContain('No message holds a retired signal');
+    // Only the change to the message is discarded, without what goes with it.
+    const half = discardChanges(p, idsOf(p, ['messages/ICD-MSG-0142']));
+    expect(retired(half)).toMatchObject([{ item: 'AirData_Status', level: 'Error', targets: [{ screen: 'messages', param: 'ICD-MSG-0142' }, { screen: 'signals', param: NEW }] }]);
+    expect(retired(half)[0].text).toBe(`Holds [Calibrated Airspeed] (${CAS}), which was retired in favour of ${NEW}.`);
+  });
+
+  it('cannot be left behind by committing or discarding only part of a replacement', () => {
+    const p = swapped();
+    const signals = idsOf(p, [`signals/${CAS}`, `signals/${NEW}`]);
+    const commit = coupled(p, signals, 'commit');
+    expect(commit.reasons.join()).toContain('which is retired');
+    expect(commit.extra).toContain('messages/ICD-MSG-0142/signalIds');
+    const done = commitChanges(p, [...signals, ...commit.extra], { message: 'm', author: 'a', date: '2026-01-01' });
+    expect(retired({ ...done, ...done.committed })).toEqual([]);
+
+    const message = idsOf(p, ['messages/ICD-MSG-0142']);
+    const discard = coupled(p, message, 'discard');
+    expect(discard.extra).toContain(`signals/${CAS}/retiredBy`);
+    expect(retired(discardChanges(p, [...message, ...discard.extra]))).toEqual([]);
+  });
+});
+
+it('takes a bandwidth of zero, and none for a signal that is not a number', () => {
+  const p = sampleProject();
+  expect(changeProblems(p, sig(p, SAT), form(p, SAT, { bandwidthHz: '0' }))).toEqual({});
+  expect(Object.keys(changeProblems(p, sig(p, SAT), form(p, SAT, { bandwidthHz: '-1' })))).toEqual(['bandwidthHz']);
+  expect(changeProblems(p, sig(p, SAT), form(p, SAT, { type: 'bool', bandwidthHz: 'x' }))).toEqual({});
 });
 
 describe('validity, loss and owner', () => {

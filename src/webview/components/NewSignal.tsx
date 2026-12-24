@@ -153,7 +153,7 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
           </label>
           {form.update === 'periodic' && text('rateHz', 'Update rate (Hz)')}
           {text('latencyMs', 'Latency limit (ms)')}
-          {text('bandwidthHz', 'Bandwidth (Hz)')}
+          {isNumeric(form.type) && text('bandwidthHz', 'Bandwidth (Hz)')}
         </div>
         <label className="field">
           <span>Description</span>

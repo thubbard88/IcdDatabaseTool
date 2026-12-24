@@ -7,6 +7,7 @@ import { bracketed, formProblems, nextSignalId, signalOf, type Problems, type Si
 import { signalRequirements } from './requirements';
 import type { Place } from './targets';
 import { busByName, messageById, signalById } from './routing';
+import { checksOf } from './shared';
 import { keepRemoved } from './usedIds';
 
 /**
@@ -210,7 +211,7 @@ export function replacementOf(p: Project, id: string, form: SignalForm): Replace
   for (const m of mappings) if (m.requirement) attention.push(`${m.requirement} in ${m.device} was written against ${id}.`);
 
   // Problems that were there before are the same ones under the new ID.
-  const [had, has] = [runChecks(p), runChecks(after)];
+  const [had, has] = [checksOf(p), runChecks(after)];
   const plain = (text: string) => text.replaceAll(now.id, id);
   const line = (x: { item: string; text: string }) => plain(`${x.item}: ${x.text}`);
   const known = new Set([...had.findings, ...had.unassessed].map(line));

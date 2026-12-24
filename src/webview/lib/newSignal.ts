@@ -83,6 +83,8 @@ export function formProblems(p: Project, f: SignalForm): Problems {
     return n;
   };
   if (isNumeric(f.type)) {
+    // Zero says that it does not change, which is not the same as blank.
+    if (number('bandwidthHz', 'The bandwidth')! < 0) add('bandwidthHz', 'The bandwidth cannot be negative. Leave it blank if it is not known.');
     const min = number('min', 'The minimum');
     const max = number('max', 'The maximum');
     const step = number('resolution', 'The resolution', true);
@@ -111,7 +113,6 @@ export function formProblems(p: Project, f: SignalForm): Problems {
   }
   if (f.update === 'periodic') number('rateHz', 'The update rate', true);
   number('latencyMs', 'The latency limit', true);
-  number('bandwidthHz', 'The bandwidth', true);
   return out;
 }
 
@@ -123,7 +124,7 @@ export function signalOf(f: SignalForm, id: string): Signal {
   const rest: Partial<Signal> = {
     description: t(f.description),
     ...(isNumeric(f.type) ? {
-      unit: t(f.unit), resolution: t(f.resolution), min: readNumber(f.min), max: readNumber(f.max),
+      unit: t(f.unit), resolution: t(f.resolution), min: readNumber(f.min), max: readNumber(f.max), bandwidthHz: readNumber(f.bandwidthHz),
       // Written from the same two entries as min and max, so the text and the numbers cannot disagree.
       range: t(f.min) && t(f.max) ? `${minus(f.min)} to ${minus(f.max)}` : '',
     } : {}),
@@ -131,7 +132,7 @@ export function signalOf(f: SignalForm, id: string): Signal {
     ...(f.type === 'enum' && values.length ? { range: values.filter((v) => !v.reserved).map((v) => v.name).join(', '), enumValues: values } : {}),
     // A signal sent on change has no period, so none is made up for it.
     ...(f.update === 'change' ? { onChange: true } : { rateHz: readNumber(f.rateHz) }),
-    latencyMs: readNumber(f.latencyMs), bandwidthHz: readNumber(f.bandwidthHz),
+    latencyMs: readNumber(f.latencyMs),
   };
   const given = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && v !== ''));
   return { id, name: bracketed(f.name), type: f.type, ...given };

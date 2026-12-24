@@ -12,7 +12,7 @@ import { overlaps } from './layout';
 import { portLabel } from './ports';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
-import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById } from './routing';
+import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
 import type { ReceiverDelay } from './endToEndDelay';
 import { addressOf } from './targets';
 import { timingPaths, untimed, type TimingPath } from './timing';
@@ -107,6 +107,10 @@ export function runChecks(p: Project): CheckReport {
   const active = p.signals.filter((s) => !s.retiredBy);
   const dupe = (xs: string[]) => [...new Set(xs.filter((x, i) => xs.indexOf(x) !== i))];
   rule('Signal names and IDs are unique', [...dupe(active.map((s) => s.name)), ...dupe(p.signals.map((s) => s.id))].map((x) => finding('unique-signal', x, { item: x, level: 'Error', text: 'Used by more than one signal.', where: 'signals', devices: [] })));
+  rule('No message holds a retired signal', retiredInUse(p).map(({ message: m, signal: s }) => finding('retired-signal', `${m.id}/${s.id}`, {
+    item: m.name, level: 'Error', text: `Holds ${s.name} (${s.id}), which was retired in favour of ${s.retiredBy}.`, where: 'messages', devices: [],
+    targets: [{ label: m.name, action: 'Open', screen: 'messages', param: m.id }, { label: `${s.name}, ${s.retiredBy}`, action: 'Open', screen: 'signals', param: s.retiredBy }],
+  })));
 
   // Routing
   const routing = routingIssues(p).map((i) => explainIssue(p, i));
