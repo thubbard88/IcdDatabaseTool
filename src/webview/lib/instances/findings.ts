@@ -1,6 +1,6 @@
 import { allRevisions, revisionSum } from './edit';
 import type { DefinitionContent, InstanceDesign, PublishedMessage } from './types';
-import { notPermitted } from './values';
+import { notPermitted, setHere } from './values';
 
 /**
  * The rules of section 5 of docs/design/redundancy.md. They judge what is stored, however it came there: a merge can put
@@ -92,7 +92,7 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
       if (r.port !== undefined && !port) say('Error', 'sending port', r.id, `${r.id}/missing`, `${r.id} is sent through the port ${r.port}, which ${nameOf(m.publisher ?? '')} does not have.`, here);
       if (port && port.bus !== r.bus) say('Error', 'sending port', r.id, `${r.id}/wiring`, `${r.id} is sent through ${port.name}, which is not wired to its bus.`, here);
       if (port && output && !output.ports.includes(port.portId ?? '')) say('Error', 'sending port', r.id, `${r.id}/not offered`, `${r.id} is sent through ${port.name}, which the interface does not use for it.`, here);
-      for (const f of r.frames) for (const s of notPermitted(d, r, f)) say('Error', 'value', f.id, `${f.id}/${s}`, `${f.id} sets its own ${s}, which is not permitted.`, { ...here, frame: f.id });
+      for (const f of r.frames) if (setHere(f).length) for (const s of notPermitted(d, r, f)) say('Error', 'value', f.id, `${f.id}/${s}`, `${f.id} sets its own ${s}, which is not permitted.`, { ...here, frame: f.id });
     }
   }
 
