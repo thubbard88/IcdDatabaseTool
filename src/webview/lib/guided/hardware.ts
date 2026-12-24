@@ -1,13 +1,15 @@
 import { settled } from '../../../storage/names';
-import type { Device, DeviceType, Project, Signal } from '../../model/types';
+import type { Device, DeviceType, PortType, Project, Signal } from '../../model/types';
 import { addBus, busNameProblem, isBusProtocol, setBusSetting, settingProblem } from '../busEdit';
 import { addDevice } from '../deviceEdit';
 import { subsystemProblem } from '../editMessage';
 import { isPositive } from '../inputFaults';
-import { deleteType, installType, saveType, typeImpact, typeProblems, wirePort } from '../interfaces';
+import { deleteType, installType, ratesText, saveType, typeImpact, typeProblems, wirePort } from '../interfaces';
 import { endpointsOf, portLabel, typeOf, wiringFaults, type Endpoint } from '../ports';
 import { busByName, deviceById, list } from '../routing';
-import { defaultsOf, valueOf } from '../protocols';
+import { isNotSet } from '../protocols/custom';
+import { parseBitRate } from '../protocols/read';
+import { busProtocols, carriesFrames, defaultsOf, portFits, valueOf } from '../protocols';
 import { samplingMethods, setDeviceSampling } from '../sampling';
 import { plainName } from '../newSignal';
 import { CARD_W } from '../topology';
@@ -168,6 +170,43 @@ export function applyEdit(p: Project, e: StagedEdit): Project {
     }
     case 'wire': return wirePort(p, portOf(p, e.device, e.port)!, e.bus);
   }
+}
+
+/** What a route asks of the ports of one LRU. */
+export interface PortUse {
+  sends: boolean;
+  receives: boolean;
+  /** Protocols it can go over, as far as the rest of the route says. None when nothing does. */
+  protocols: string[];
+}
+export type PortNeed = 'direction' | 'rates' | 'variant';
+export const NEED_NAMES: Record<PortNeed, string> = { direction: 'direction', rates: 'supported rates', variant: 'variant' };
+
+/** Ports of a type that could serve the route, each with what the check would still find not defined. Empty once one of them is complete: the others are nobody's concern here. */
+export function portNeeds(ports: PortType[], use: PortUse): { index: number; needs: PortNeed[] }[] {
+  const out = ports.flatMap((x, index) => {
+    const wrongWay = (x.direction === 'Transmit' && !use.sends) || (x.direction === 'Receive' && !use.receives);
+    if (wrongWay || !carriesFrames(x) || (use.protocols.length && !use.protocols.some((k) => portFits(k, x) || portFits(x.protocol, { protocol: k })))) return [];
+    const needs: PortNeed[] = [];
+    if (!x.direction) needs.push('direction');
+    if (!x.rates?.length) needs.push('rates');
+    if (!x.variant?.trim() && usualSetting(x.protocol, 'Variant')) needs.push('variant');
+    return [{ index, needs }];
+  });
+  return out.some((x) => !x.needs.length) ? [] : out;
+}
+
+const usualSetting = (protocol: string, label: string | undefined) => {
+  const initial = valueOf(defaultsOf(protocol))?.settings.find((s) => s.label === label)?.initial;
+  return initial && !isNotSet(initial) ? initial : undefined;
+};
+/** What a port of this protocol is usually said to support, to choose from or to follow. */
+export function usualFor(protocol: string): { rates: string[]; variants: string[] } {
+  const rate = parseBitRate(usualSetting(protocol, valueOf(defaultsOf(protocol))?.rateLabel) ?? '');
+  const variant = usualSetting(protocol, 'Variant');
+  // A port of one protocol can be made for a bus of another, and says so in its variant: CAN for CAN FD.
+  const others = busProtocols().filter((x) => x !== protocol && portFits(x, { protocol, variant: x }));
+  return { rates: rate ? [ratesText([rate])] : [], variants: [...(variant ? [variant] : []), ...others] };
 }
 
 export interface Staged {

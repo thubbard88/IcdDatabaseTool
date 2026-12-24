@@ -6,6 +6,8 @@
 - **An empty project offers to start with a signal**, on the first page and in the side bar. The ways to start can be hidden, and keep out of the way of a workflow that is open. New signal lets you name the first LRU where it asks for a publisher.
 - **Ports are added, renamed and removed on the page of an LRU.** Before a port that is wired is removed, you see which messages no longer arrive. Where the ports come from an LRU type, the page says so and opens that type.
 - **The panel of a route in Routing says first why the message does not arrive**, and offers only what mends it, such as attaching the LRU to the bus that carries the message, with the form filled in.
+- **The hardware step of New signal takes one visit to each form.** The ports of a new LRU show which fields the route needs, with usual values to choose from. A type that only LRUs of this draft use needs no review of other installations. A receiver without a read rate has a button to set it.
+- A signal is no longer reported as sent faster than required when its specified delay needs that rate.
 
 ## 0.0.24
 

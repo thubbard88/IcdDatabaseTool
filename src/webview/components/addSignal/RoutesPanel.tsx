@@ -64,6 +64,12 @@ export function RoutesPanel({ publisher, check, hardware, problems, caller, onCh
                 </>}
               </div>
             )}
+            {deviceById(hardware, r.receiver) && !deviceById(hardware, r.receiver)!.sampling?.rateHz && r.setup?.screen !== 'lru' && (
+              <div className="row">
+                <span className="secondary">How often {r.receiver} reads its inputs is not set, so the delay to it stays open.</span>
+                <button type="button" className="btn" onClick={() => onSetup({ screen: 'lru', device: r.receiver })}>Set the read rate of {r.receiver}</button>
+              </div>
+            )}
             {children?.(r)}
             {r.rejected.length > 0 && (
               <details>

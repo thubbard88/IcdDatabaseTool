@@ -165,6 +165,21 @@ describe('what is missing', () => {
     expect(screen.getByText('All compatible, nothing to set up')).toBeTruthy();
     expect(messageGuide.current()!.draft.staged).toHaveLength(1);
   });
+  it('changes the type of an LRU of this draft without a review', () => {
+    fromBus(hardware());
+    content(); next(); lrus(['FCC-A']);
+    type('Short name of the LRU', 'HMU-1'); press('Add as receiver');
+    const define = () => fireEvent.click(within(screen.getByRole('region', { name: 'Route to HMU-1' })).getByRole('button', { name: 'Define HMU-1' }));
+    const reviewed = () => screen.queryByRole('checkbox', { name: 'I have reviewed what this does to every installation' });
+    define();
+    type('What it is', 'Heater monitor'); type('LRU type', '+'); type('Type name', 'Heater monitor unit');
+    press('Add port'); type('ID of port 1', 'CAN X'); press('Stage and return');
+    define();
+    type('Direction of CAN X', 'Bidirectional'); type('Supported rates of CAN X', '500 kbit/s');
+    expect(reviewed()).toBeNull();
+    press('Stage and return');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
   it('defines a signal in Add Signal, and makes one message', () => {
     const p = hardware();
     fromBus(p);

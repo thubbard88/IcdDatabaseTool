@@ -169,9 +169,7 @@ describe('hardware that is missing', () => {
     type('Supported rates of CAN X', '500 kbit/s');
     type('Reads its inputs at, Hz', '50');
     press('Stage and return');
-    expect(screen.getByRole('alert').textContent).toMatch(/Other LRUs use this type/);
-    tick('I have reviewed what this does to every installation');
-    press('Stage and return');
+    // The type is only in this draft, so there is nothing of anybody else to review.
     expect(badge('HMU-1')).toBe('Wiring missing');
     fireEvent.click(route('HMU-1').getByRole('button', { name: 'Choose a connection' }));
     press('Stage and return');

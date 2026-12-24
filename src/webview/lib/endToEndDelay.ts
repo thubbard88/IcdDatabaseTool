@@ -93,6 +93,10 @@ export function worstFirst(a: Outcome, b: Outcome): number {
 /** A value can wait one whole period before it is sent. When that is longer than the specified delay, the publisher cannot meet it. False says nothing where either number is missing or cannot be right. */
 export const tooSlow = (specifiedMs: number | undefined, rateHz: number | undefined): boolean => isPositive(specifiedMs) && isPositive(rateHz) && spare(specifiedMs, 1000 / rateHz) < 0;
 
+/** Rates a frame may be sent at when one has to be chosen. */
+export const STANDARD_RATES_HZ = [1, 2, 5, 10, 20, 25, 40, 50, 100, 200, 250, 400, 500, 1000];
+/** The slowest usual rate that is often enough for a specified delay. */
+export const rateThatMeets = (specifiedMs: number): number | undefined => STANDARD_RATES_HZ.find((r) => !tooSlow(specifiedMs, r));
 /** The rate that a specified delay asks for, rounded up: "50 Hz". */
 export const rateForDelay = (specifiedMs: number) => `${Number((Math.ceil(100000 / specifiedMs - 1e-6) / 100).toFixed(2))} Hz`;
 

@@ -22,7 +22,7 @@ import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueO
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
-import { NO_SPECIFIED_DELAY, rateForDelay, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
+import { NO_SPECIFIED_DELAY, rateForDelay, rateThatMeets, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
 import { messageText } from './sources';
 import { addressOf } from './targets';
 import type { TimingPath } from './timing';
@@ -298,7 +298,11 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
         if (!isPositive(s.rateHz)) continue;
         compared += 1;
         if (!(f.rateHz >= s.rateHz)) slow.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `Sent at ${f.rateHz} Hz in ${name || r.id}, slower than the ${s.rateHz} Hz it needs.`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
-        else if (f.rateHz > s.rateHz) fast.push(`${s.name}${name ? ` in ${name}` : ''} at ${f.rateHz} Hz, needs ${s.rateHz} Hz`);
+        else {
+          // What its specified delay asks for is not faster than required.
+          const enough = tooSlow(s.latencyMs, s.rateHz) ? rateThatMeets(s.latencyMs!) ?? f.rateHz : s.rateHz;
+          if (f.rateHz > enough) fast.push(`${s.name}${name ? ` in ${name}` : ''} at ${f.rateHz} Hz, needs ${enough} Hz`);
+        }
       }
     }
     if (fast.length) findings.push(finding('rate-faster', r.id, { item: `${r.id} on ${r.bus}`, level: 'Info', text: `Sent faster than required: ${fast.join('; ')}.`, where: 'messages', devices: [], targets: mine.map((x) => toFrame(r, x.f)) }));
