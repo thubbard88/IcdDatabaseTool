@@ -91,7 +91,8 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
   );
 }
 
-function Effect({ effect: e, frameId, bus }: { effect: FrameEffect; frameId: string; bus: string }) {
+/** What a change to a frame does to its bus, before it is applied. */
+export function Effect({ effect: e, frameId, bus }: { effect: FrameEffect; frameId: string; bus: string }) {
   const others = e.rows.filter((x) => x.frameId !== frameId);
   const shown = e.rows.slice(0, OTHERS_SHOWN + 1);
   const mine = e.rows.find((x) => x.frameId === frameId);
