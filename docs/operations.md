@@ -139,3 +139,28 @@ On another server, create the accounts first.
 | "The connection was lost while the save was being confirmed" | It is not known whether it was stored | Save again. If it was stored, nothing is written twice |
 
 If none of this helps: close the workbench, copy the whole folder with its `.icd-*` files, or make a database backup, **before** trying anything else.
+
+## Size and speed
+
+An invented project of 10,000 signals in 10,000 messages, 300 LRUs, 60 buses and 1,000 commits, 19 MB in 11 files. Each step was done 20 times on 24 December 2026. The first number is the median, the second the time that 95 % kept to.
+
+| | CI: Linux, 4 threads of an AMD EPYC 9V45, 16 GB, Node 24 | Apple M4 Pro, 24 GB, Node 26, other work beside it |
+|---|---|---|
+| Open a folder | 0.41 s, 0.43 s | 0.35 s, 0.51 s |
+| Save one edit to a folder | 0.64 s, 0.72 s | 1.1 s, 1.5 s |
+| Open from PostgreSQL 17 | 0.30 s, 0.33 s | not measured |
+| Save one edit to PostgreSQL 17 | 0.59 s, 0.65 s | not measured |
+| All checks | 0.72 s, 0.85 s | 0.52 s, 1.1 s |
+| Commit | 0.42 s, 0.47 s | 0.46 s, 0.67 s |
+| Check that the history explains the design | 4.7 s, 4.8 s | 2.5 s, 4.1 s |
+| Draft of all requirements | 0.63 s, 0.79 s | 0.57 s, 0.84 s |
+| Save while four save without a pause, folder | 2.3 s, 17 s | 3.3 s, 23 s |
+| Save while four save without a pause, PostgreSQL | 1.8 s, 22 s | not measured |
+
+The open project took 29 MB of memory, and the program that measured used 2.5 GB at its highest.
+
+When several people save at the very same moment, one is let through and the others start again on what that one saved. No edit was lost, but one of four that do nothing but save can wait 20 seconds. For a folder the workbench gives up after 2 seconds with "Another program is saving to this folder"; the measurement waited longer.
+
+This is storage and calculation only. The time the screens need to draw, the network between a computer and its database, and projects larger than this were not measured.
+
+`npm run benchmark` repeats it. CI does so for each change, and fails when a step takes longer than its limit in `scripts/benchmark.limits.json`, which is several times what is above. A small loss of speed does not show there.

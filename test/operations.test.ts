@@ -39,9 +39,10 @@ describe('a folder', () => {
     cpSync(join(__dirname, 'fixtures/released/0.0.18'), at, { recursive: true });
     writeFileSync(join(at, '.gitignore'), '.icd-*\n');
     git('git init --quiet');
-    backUpFolder.forEach(git);
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10 }));
+  /** Git for Windows is mostly set to give out files with Windows line ends. */
+  const backUp = (lineEnds: boolean) => { git(`git config core.autocrlf ${lineEnds}`); backUpFolder.forEach(git); };
   /** A first save, which is also the upgrade, that stops for good after some files. */
   const interrupted = async () => {
     let n = 0;
@@ -51,19 +52,22 @@ describe('a folder', () => {
     expect(existsSync(join(at, '.icd-journal.json'))).toBe(true);
   };
 
-  it('is as before the upgrade once it is restored, and can be upgraded again', async () => {
+  it.each([['as they were', false], ['as on Windows', true]])('is as before the upgrade once it is restored, with line ends %s, and can be upgraded again', async (_how, lineEnds) => {
+    backUp(lineEnds);
     const before = (await repo().load())!;
     await repo().save({ ...before.project, baselineLabel: 'upgraded' }, before.revision);
     writeFileSync(join(at, 'signals.json'), 'damaged');
     await expect(repo().load()).rejects.toThrow('signals.json is not valid JSON');
     restoreFolder.forEach(git);
     const again = (await repo().load())!;
-    expect(again).toEqual(before);
+    expect(again.project).toEqual(before.project);
+    expect(readFileSync(join(at, 'signals.json'), 'utf8').includes('\r\n')).toBe(lineEnds);
     await repo().save({ ...again.project, baselineLabel: 'upgraded' }, again.revision);
     expect((await repo().load())!.project.baselineLabel).toBe('upgraded');
   });
 
   it('is restored after an interrupted save, whose record has to be moved away', async () => {
+    backUp(false);
     const before = (await repo().load())!;
     // As the record of a save that got no further than being written.
     await interrupted();
