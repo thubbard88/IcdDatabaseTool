@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { timedPaths, type AnalogDelay } from '../../lib/analogDelay';
 import { isAnalogDelay } from '../../lib/delayView';
 import { worstFirst, type ReceiverDelay } from '../../lib/endToEndDelay';
+import { calledIn, membersOf } from '../../lib/instances/families';
 import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Connection, type RoutePath } from '../../lib/interfaces';
 import { portLabel, rateText, type Endpoint } from '../../lib/ports';
 import type { Inspected } from '../../lib/routeTarget';
@@ -10,9 +11,11 @@ import { receiversOf } from '../../lib/connections';
 import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, roleOf, subscribersOf } from '../../lib/routing';
 import { analogOf, pathsOf, untimedOf } from '../../lib/shared';
 import { delayText, marginText } from '../../lib/timing';
+import { useInstances } from '../../model/instances';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { channelTarget } from '../analog/AnalogDelayDetail';
+import { useEdit } from '../instances/SharedGate';
 import { KeyValue } from '../ui';
 import { RouteChanges, StatusBadge } from './RouteChanges';
 
@@ -45,12 +48,13 @@ export function RouteInspector({ at, notes, editable, locked, onSelect }: {
   onSelect: (at: Inspected) => void;
 }) {
   const { project } = useProject();
+  const members = membersOf(useInstances().design);
   const message = messageById(project, at.messageId);
   if (!message) return null;
   const role = at.device ? roleOf(project, message.id, at.device) : '';
   return (
     <section aria-labelledby="route-inspector">
-      <h2 id="route-inspector" tabIndex={-1} style={{ marginBottom: 8 }}>{message.name}{at.device ? ` at ${at.device}` : ''}</h2>
+      <h2 id="route-inspector" tabIndex={-1} style={{ marginBottom: 8 }}>{calledIn(members, message)}{at.device ? ` at ${at.device}` : ''}</h2>
       {notes.map((n) => <p key={n} className="callout warn" style={{ marginBottom: 8 }}>{n}</p>)}
       <p className="row" style={{ ...small, marginBottom: 10 }}>
         <Go to="messages" param={message.id}>Open the message</Go>
@@ -80,6 +84,11 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
   return (
     <>
       <KeyValue rows={[['Publisher', pubs.length ? list(pubs) : 'None chosen'], ...(at.device && pubs.includes(at.device) ? [['Sent on', list(carrierBuses(project, m.id, at.device)) || 'No bus'] as [string, string]] : [])]} />
+      {pubs.length > 1 && (
+        <p className="warn" style={{ ...small, marginTop: 8 }}>
+          It needs exactly one publisher. Set the others to None on Routing, under Edit: {pubs.map((d, i) => <Fragment key={d}>{i > 0 && ', '}<Go to="routing" target={{ message: m.id, device: d }}>{d}</Go></Fragment>)}.
+        </p>
+      )}
       <Part title="Realizations">
         {real.length ? <Lines items={real.map((r) => {
           const to = receiversOf(project, r);
@@ -128,7 +137,8 @@ function PathTiming({ project, path }: { project: Project; path: RoutePath }) {
 }
 
 function Subscription({ messageId, receiver, editable, locked }: { messageId: string; receiver: string; editable: boolean; locked: string }) {
-  const { project, update } = useProject();
+  const { project } = useProject();
+  const edit = useEdit();
   const e = useMemo(() => evaluateRoute(project, messageId, receiver), [project, messageId, receiver]);
   const need = requiredOf(project, messageId);
   const [picked, setPicked] = useState<string>();
@@ -184,7 +194,7 @@ function Subscription({ messageId, receiver, editable, locked }: { messageId: st
             ))}
             {shown.length < e.connections.length && <button type="button" className="btn" onClick={() => setAll(true)}>Show all {e.connections.length}</button>}
           </div>
-          {chosen && <ConnectionPreview key={picked} connection={chosen} editable={editable} locked={locked} onDone={() => setPicked(undefined)} apply={(assign) => update((p) => previewConnection(p, chosen, assign).project)} />}
+          {chosen && <ConnectionPreview key={picked} connection={chosen} editable={editable} locked={locked} onDone={() => setPicked(undefined)} apply={(assign) => edit((p) => previewConnection(p, chosen, assign).project, () => setPicked(undefined))} />}
         </Part>
       )}
       {e.rejected.length > 0 && (
@@ -219,7 +229,7 @@ function ConnectionPreview({ connection: c, editable, locked, apply, onDone }: {
       {preview.assignment?.warnings.map((w) => <p key={w} className="warn">{w}</p>)}
       <div style={{ marginTop: 6 }}><RouteChanges changes={preview.changes} /></div>
       <div className="row" style={{ marginTop: 8 }}>
-        <button type="button" className="btn primary" disabled={nothing || !editable} title={editable ? undefined : locked} onClick={() => { apply(assign); onDone(); }}>Apply</button>
+        <button type="button" className="btn primary" disabled={nothing || !editable} title={editable ? undefined : locked} onClick={() => apply(assign)}>Apply</button>
         <button type="button" className="btn" onClick={onDone}>Cancel</button>
         {!editable && <span className="muted">{locked}</span>}
       </div>

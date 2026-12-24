@@ -6,7 +6,8 @@ import { formerIds } from '../webview/lib/requirementIds';
 import { plural } from '../webview/lib/routing';
 import { aboutSignal, signalNumber, signalRequirements } from '../webview/lib/requirements';
 import type { Target } from '../webview/lib/router';
-import { calledWithSource, pinOf, revisionIn, sharedOf, sourceOf, type Revised } from '../webview/lib/sharedRecords';
+import { calledWithSource, pinOf, revisionIn, sharedOf, type Revised } from '../webview/lib/sharedRecords';
+import { sourceOf } from '../webview/lib/sources';
 import type { Bus, Message, Project, Requirement, Signal } from '../webview/model/types';
 
 /** Everything in a project that has a place in the workbench, for Find Object. Pure: knows nothing of the editor. */
@@ -126,7 +127,7 @@ function build(p: Project): ObjectIndex {
   for (const d of p.devices) add({ key: `device:${d.uid ?? d.id}`, kind: 'Device', name: d.id, id: d.uid ?? d.id, parent: d.title, place: { screen: 'devices', param: d.id }, node: deviceNode(d.id) });
   for (const b of p.buses) add({ key: `bus:${b.id}`, kind: 'Bus', name: b.name, id: b.id, parent: b.kind, place: busPlace(b), node: `buses/bus:${b.id}` });
   for (const m of p.messages) {
-    const from = sourceOf(p, m);
+    const from = sourceOf(p, m.id);
     add({ key: `message:${m.id}`, kind: 'Message', name: m.name, id: m.id, parent: (subsystems.get(m.subsystemId) ?? 'No subsystem') + (from ? ` · published by ${from}` : ''), place: { screen: 'messages', param: m.id }, node: messageNode(m) });
   }
   if (shared) addShared();

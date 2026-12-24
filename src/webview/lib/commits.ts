@@ -6,7 +6,7 @@ import { designOfStored, designRead, INSTANCE_KEYS, isKept, kept, keptDesign, ke
 import type { StoredProject } from '../../storage/storedProject';
 import { fromOldForm, toOldForm, type OldForm } from '../../storage/oldNames';
 import type { Design, Project, Revision } from '../model/types';
-import { applyChanges, conflictId, diff, merge, revertChanges, same, valueAt, type Change, type Conflict } from './diff';
+import { applyChanges, conflictId, diff, merge, revertWaiting, same, valueAt, type Change, type Conflict, type Waiting } from './diff';
 import { mended } from './instances/mend';
 import { inWords } from './changeWords';
 import { beside, leftBehind, releasedBeside, wrongTogether } from './instances/beside';
@@ -141,6 +141,8 @@ export class Rewind {
   private read: { now: Design; from: InstanceDesign; then: Design } | undefined;
   /** Set while it holds names as well. */
   private old: OldForm | undefined;
+  /** What was undone and has no place yet, in the form named. */
+  private waiting: { form: Form; all: Waiting[] } = { form: 'records', all: [] };
   constructor(private now: InstanceDesign, private readonly names: Project['oldNames']) {}
   private form(r: Revision): Design | InstanceDesign {
     const form = formOf(r);
@@ -163,7 +165,10 @@ export class Rewind {
   mismatch(r: Revision, but: (c: Change) => boolean = () => false) { return r.changes?.find((c) => !this.has(r, c) && !but(c)); }
   /** Whether the design holds what a change of this record left. */
   has(r: Revision, c: Change): boolean { return same(valueAt(this.form(r), c.path), c.after); }
-  undo(r: Revision): void { this.put(revertChanges(this.form(r), r.changes ?? [])); }
+  undo(r: Revision): void {
+    if (this.waiting.form !== formOf(r)) this.waiting = { form: formOf(r), all: [] };
+    this.put(revertWaiting(this.form(r), r.changes ?? [], this.waiting.all));
+  }
   redo(r: Revision): void { this.put(applyChanges(this.form(r), r.changes ?? [])); }
   /** Another one, with these values set as well. */
   with(changes: Change[], r: Revision): Rewind {

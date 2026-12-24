@@ -7,6 +7,7 @@ import type { InstanceView } from '../../lib/instances/view';
 import { Go } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { Panel } from '../ui';
+import { useArrival } from '../useArrival';
 import { InterfaceEditor, SETTING_NAMES } from './InterfaceEditor';
 import { RevisionState, Revisions } from './Revisions';
 import { UpgradeReview } from './UpgradeReview';
@@ -79,13 +80,15 @@ function OneInterface({ view, owner, revision, onRevision, onGone }: { view: Ins
   const [doing, setDoing] = useState<{ what: 'edit' | 'upgrade'; id: string }>();
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
+  // It stands below the list, which can be long.
+  const heading = useArrival<HTMLHeadingElement>(undefined, true);
   const r = owner.revisions.find((x) => x.id === revision) ?? owner.revisions.at(-1)!;
   const select = (id: string) => { onRevision(id); setDoing(undefined); setSaid(''); };
   const done = (text: string) => { setDoing(undefined); setSaid(text); line.current?.focus(); };
   const others = (id: string) => installed(design, owner.revisions.map((x) => x.id)).filter((x) => x.interfaceRevision !== id).length;
   return (
     <section className="stack" aria-label={r.name}>
-      <h3>{r.name}</h3>
+      <h3 ref={heading} tabIndex={-1}>{r.name}</h3>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       <Revisions
         view={view} owner={owner} selected={r.id} onSelect={select} onEdit={(id) => { select(id); setDoing({ what: 'edit', id }); }} onGone={onGone}

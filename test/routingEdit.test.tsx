@@ -48,8 +48,7 @@ describe('one role', () => {
     expect(lines).toContain('ADC-1 no longer publishes AirData_Status on CAN-A and A429-TX3.');
     expect(lines).toContain('It is the only publisher. AirData_Status then has none, and FCC-A, FCC-B and EICAS receive nothing.');
   });
-  it('names all publishers when there would be two, and asks nothing when nothing is lost', () => {
-    expect(consequences(p, { messageId: AIR, device: 'DCU' }, 'P')[0]).toContain('AirData_Status then has 2 publishers, ADC-1 and DCU.');
+  it('asks nothing when nothing is lost', () => {
     expect(consequences(p, { messageId: AIR, device: 'DCU' }, 'S')).toEqual([]);
     expect(consequences(p, { messageId: AIR, device: 'FCC-A' }, '')).toEqual(['FCC-A no longer receives AirData_Status, which reaches it on CAN-A.']);
   });
@@ -133,16 +132,40 @@ describe('Edit', () => {
     expect(store.dirty).toBe(false);
   });
 
-  it('asks before a second publisher, and undo takes it back', () => {
+  it('refuses a second publisher, offers a message of its own, and undo takes that back', () => {
     open();
     press('Edit');
     fireEvent.click(inGrid('DCU no role AirData_Status'));
     press('Publish');
-    expect(role('DCU')).toBe('');
-    press('Set to Publish');
-    expect(publishersOf(store.project, store.project.messages.find((m) => m.id === AIR)!)).toEqual(['ADC-1', 'DCU']);
+    expect(store.dirty).toBe(false);
+    press('Add AirData_Status from DCU');
+    expect([role('ADC-1'), role('DCU')]).toEqual(['P', '']);
+    const own = store.project.messages.at(-1)!;
+    expect([own.name, publishersOf(store.project, own), store.edits]).toEqual(['AirData_Status', ['DCU'], 1]);
+    expect(inspected()).toBe('DCU.AirData_Status at DCU');
     act(() => store.undo());
-    expect(role('DCU')).toBe('');
+    expect(store.dirty).toBe(false);
+  });
+
+  it('shows the publishers of an old message that has several, and leads to each of them', () => {
+    open({ ...p, roles: { ...p.roles, [AIR]: { ...p.roles[AIR], DCU: 'P' } } });
+    press('Edit');
+    fireEvent.click(inGrid(/^FCC-A subscribes AirData_Status/));
+    press('Publish');
+    const b = bar('Several publishers');
+    expect(b.getByText(/^ADC-1 and DCU publish it/)).toBeTruthy();
+    expect(store.dirty).toBe(false);
+    fireEvent.click(b.getByRole('link', { name: 'go to DCU' }));
+    expect(inspected()).toBe('AirData_Status at DCU');
+    const side = within(screen.getByRole('region', { name: 'AirData_Status at DCU' }));
+    expect(side.getByText(/^It needs exactly one publisher/)).toBeTruthy();
+    fireEvent.click(inGrid(/^DCU publishes AirData_Status/));
+    press('None');
+    press('Remove the role');
+    expect(publishersOf(store.project, store.project.messages.find((m) => m.id === AIR)!)).toEqual(['ADC-1']);
+    expect(side.queryByText(/^It needs exactly one publisher/)).toBeNull();
+    act(() => store.undo());
+    expect(role('DCU')).toBe('P');
   });
 
   it('ends with the switch, and is off again after a visit elsewhere', () => {
