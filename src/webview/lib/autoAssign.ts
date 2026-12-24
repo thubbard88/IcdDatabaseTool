@@ -1,6 +1,7 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal } from '../model/types';
 import { busLoad } from './busLoad';
-import { busByName, canReceive, canTransmit, list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
+import { joins } from './ports';
+import { busByName, canTransmit, list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
 import { marginMs, timingPaths } from './timing';
 
 /**
@@ -18,6 +19,8 @@ export interface AssignOptions {
    * meet its latency limit. On unless set to false.
    */
   meetLatency?: boolean;
+  /** Consider only these buses. */
+  buses?: string[];
 }
 
 /** bus name → signal ID → the rate to send that signal at. */
@@ -519,7 +522,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
   const publisher = p.devices.find((d) => d.id === pubs[0])!;
   // Buses the publisher can transmit on: attached, not only as a receiver, with a bit rate.
   const candidates = p.buses.filter(
-    (b) => canCarry(b) && publisher.ports.some((port) => port.bus === b.name && port.role !== 'Receiver'),
+    (b) => canCarry(b) && canTransmit(p, publisher, b.name) && (!options.buses || options.buses.includes(b.name)),
   );
   if (candidates.length === 0) {
     out.warnings.push(`Publisher is on no bus: ${publisher.id} is attached to no bus that can carry messages.`);
@@ -531,14 +534,15 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
   const existingOn = (bus: string) => existing.filter((r) => r.bus === bus).map((r) => r.id);
   const attached = (dev: string, bus: string) => {
     const d = p.devices.find((x) => x.id === dev);
-    return !!d && canReceive(d, bus);
+    // Ports that could take one more message: this one, unless it is on the bus already.
+    return !!d && joins(p, publisher, d, bus, m.id).length > 0;
   };
 
   // Without replace, buses already carrying the message are kept, and the subscribers they reach are covered.
   const kept = replace ? [] : candidates.filter((b) => existingOn(b.name).length > 0);
   const keptAll = replace ? [] : [...new Set(existing.map((r) => r.bus))];
   for (const b of kept) out.skipped.push({ bus: b.name, realizationIds: existingOn(b.name) });
-  const covered = new Set(subs.filter((s) => keptAll.some((bus) => canTransmit(publisher, bus) && attached(s, bus))));
+  const covered = new Set(subs.filter((s) => keptAll.some((bus) => attached(s, bus))));
   const open = candidates.filter((b) => !kept.includes(b));
 
   if (subs.length === 0) {
@@ -673,7 +677,7 @@ export function openBuses(p: Project, messageId: string): Bus[] {
   const pub = pubs.length === 1 ? p.devices.find((d) => d.id === pubs[0]) : undefined;
   if (!pub) return [];
   const taken = new Set(realizationsOf(p, messageId).map((r) => r.bus));
-  return p.buses.filter((b) => canCarry(b) && !taken.has(b.name) && pub.ports.some((port) => port.bus === b.name && port.role !== 'Receiver'));
+  return p.buses.filter((b) => canCarry(b) && !taken.has(b.name) && canTransmit(p, pub, b.name));
 }
 
 /** An empty realization: one frame at the given rate, no layout yet. */

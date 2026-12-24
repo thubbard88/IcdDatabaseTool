@@ -11,16 +11,18 @@ export function wiredInterfaces(p: Project, device: string): Set<string> {
   return out;
 }
 
-/** Buses a device has a port on, but no connector pins for yet. */
+/** Buses a device has a port on, but no connector pins for yet. A port that is not wired needs none. */
 export function portsWithoutPins(p: Project, device: string): string[] {
   const d = deviceById(p, device);
   if (!d) return [];
   const wired = wiredInterfaces(p, device);
-  return d.ports.map((port) => port.bus).filter((bus) => !wired.has(bus));
+  return d.ports.map((port) => port.bus).filter((bus) => bus !== '' && !wired.has(bus));
 }
 
 /** The connector on a device that carries a bus, if any pin is assigned to it. */
 export function connectorFor(p: Project, device: string, bus: string): string | undefined {
+  // An unassigned pin has '' for its interface, which must not match an unwired port.
+  if (!bus) return undefined;
   return p.connectors.find((c) => c.dev === device && Object.values(c.pins).some((pin) => pin[1] === bus))?.ref;
 }
 
