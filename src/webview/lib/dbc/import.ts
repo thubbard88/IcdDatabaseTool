@@ -458,7 +458,9 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
   // What changes in each
 
   const taken = new Set(base.signals.map((s) => plainName(s.name)));
-  const signalId = () => { let id = ids.signals(); while (signalById(q, id)) id = ids.signals(); return id; };
+  /** IDs of signals that replaced others here. The source of IDs does not know of them. */
+  const replacing = new Set<string>();
+  const signalId = () => { let id = ids.signals(); while (replacing.has(id)) id = ids.signals(); return id; };
   /** What the file said first about a signal that is in several messages. */
   const said = new Map<string, DbcSignal>();
   let subsystem = choices.subsystem;
@@ -481,6 +483,9 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     if (left === 'conflict') open = true;
     if (left === 'out') out = 'You left it out.';
     const names: string[] = [];
+    /** Added together, as every change to the list has it indexed again. */
+    let fresh: Signal[] = [];
+    const addFresh = () => { if (fresh.length) q = { ...q, signals: [...q.signals, ...fresh] }; fresh = []; };
 
     const settled = work.matches.map((x): Match & { final?: Signal; unseen?: true } => {
       const { sg } = x;
@@ -499,8 +504,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
           for (let n = 2; taken.has(plainName(name)) || names.includes(plainName(name)); n++) name = `${work.name} ${sg.name} ${n}`;
           names.push(plainName(name));
           const s = newSignal(signalId(), bracketed(name), sg);
-          // At once, so that a signal that replaces another one gets a different ID.
-          q = { ...q, signals: [...q.signals, s] };
+          fresh.push(s);
           if (several) say(sg.line, `${sg.name} is in several messages of the file or has values of its own. This one is called ${s.name}.`);
           else say(sg.line, `New signal ${s.name}, ${s.type}${s.unit ? ` in ${s.unit}` : ''}.`);
           notes.push(...signalNotes(s, sg, m));
@@ -529,13 +533,13 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
       if (range && (range.min !== s.min || range.max !== s.max)) { Object.assign(next, range); differ.push(`the range ${range.range}, not ${s.range ?? 'set'}`); }
       if (values) {
         const had = s.enumValues ?? [];
-        const fresh = values.filter((v) => !had.some((h) => h.value === v.value && enumText(h) === v.text));
-        if (fresh.length) {
-          const stay = had.filter((h) => !fresh.some((v) => v.value === h.value));
+        const other = values.filter((v) => !had.some((h) => h.value === v.value && enumText(h) === v.text));
+        if (other.length) {
+          const stay = had.filter((h) => !other.some((v) => v.value === h.value));
           const used = new Set(stay.map((v) => v.name.toLowerCase()));
-          next.enumValues = [...stay, ...fresh.map((v) => enumValue(v.value, v.text, used))].sort((a, b) => a.value - b.value);
+          next.enumValues = [...stay, ...other.map((v) => enumValue(v.value, v.text, used))].sort((a, b) => a.value - b.value);
           next.range = named(next.enumValues);
-          differ.push(`other values: ${fresh.map((v) => `${v.value} ${v.text}`).join(', ')}`);
+          differ.push(`other values: ${other.map((v) => `${v.value} ${v.text}`).join(', ')}`);
         }
         const more = had.filter((h) => !values.some((v) => v.value === h.value));
         if (more.length) say(sg.line, `${s.name} also has ${list(more.map((v) => `${v.value} ${v.name}`))} in the project, which stays.`);
@@ -553,8 +557,11 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
           ]);
         }
         if (how === 'replace' && !open && !out) {
+          // First, so that the replacement gets an ID that none of them has.
+          addFresh();
           q = replaceSignal(q, s.id, form);
           final = q.signals.find((y) => y.replaces === s.id)!;
+          replacing.add(final.id);
           say(sg.line, `${text} ${final.id} replaces ${s.id}, everywhere it is used.`);
         } else if (how === 'edit') {
           final = next;
@@ -620,6 +627,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     const cycle = attribute(dbc, 'message', m, 'GenMsgCycleTime');
     const ms = typeof cycle?.value === 'number' && cycle.value > 0 ? cycle.value : undefined;
     const rateHz = ms === undefined ? undefined : 1000 / ms;
+    addFresh();
     const added = matches.flatMap((x) => (x.unseen ? [x.final!] : []));
     for (const n of names) taken.add(n);
     const carried = matches.flatMap((x) => (x.final ? [x.final.id] : []));
@@ -684,8 +692,8 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
       say(m.line, `${publisher} publishes it.${publishers.length ? ` ${list(publishers)} no longer ${publishers.length === 1 ? 'does' : 'do'}.` : ''}`);
     }
     const receivers = receiving.flatMap((r) => devices.get(r) ?? []);
-    const fresh = receivers.filter((device) => roleOf(q, mid, device) === '');
-    if (fresh.length) { q = subscribe(q, fresh.map((device) => ({ messageId: mid, device }))); say(m.line, `${list(fresh)} ${fresh.length === 1 ? 'receives' : 'receive'} it.`); }
+    const joining = receivers.filter((device) => roleOf(q, mid, device) === '');
+    if (joining.length) { q = subscribe(q, joining.map((device) => ({ messageId: mid, device }))); say(m.line, `${list(joining)} ${joining.length === 1 ? 'receives' : 'receive'} it.`); }
     for (const d of receivers) if (roleOf(q, mid, d) === 'P') say(m.line, `${d} is also a receiver of it in the file. A device here has one role in a message.`);
     if (!publisher && !publishers.length) say(m.line, 'The file names no sender that is taken over, so its publisher stays open.');
 
