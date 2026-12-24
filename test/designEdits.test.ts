@@ -76,7 +76,7 @@ describe('what a message is', () => {
     const less = removeMessage(s, AIR);
     expect([less.messages.some((m) => m.id === AIR), AIR in less.roles]).toEqual([false, false]);
     // What it is sent on is not its business.
-    expect(less.realizations).toBe(s.realizations);
+    expect(less.realizations).toEqual(s.realizations);
   });
   it('tells two records with one ID apart when it is given a record', () => {
     const twice = addDefinition(s, { ...s.messages[0], name: 'Copy' });

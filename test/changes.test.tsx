@@ -9,7 +9,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { designOf } from '../src/storage/migrate';
 import { Changes } from '../src/webview/screens/Changes';
-import { fromFiles, toFiles } from './present';
+import { fromFiles, toFiles, byHand } from './present';
 
 /** The sample with nothing pending. */
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
@@ -24,8 +24,8 @@ describe('pending changes', () => {
     let p = clean();
     expect(pendingChanges(p)).toEqual([]);
     p = editSignal(p, CAS, { description: 'New words' });
-    p = { ...p, roles: { ...p.roles, 'ICD-MSG-0143': { ...p.roles['ICD-MSG-0143'], DCU: 'S' } }, mappings: [...p.mappings, { device: 'DCU', signalId: CAS, variable: 'cas', type: 'float', requirement: 'R-1' }] };
-    expect(pendingItems(p).map((i) => [i.collection, i.id, i.kind]).sort()).toEqual([['mappings', `ICD-DEV-0002|${CAS}`, 'added'], ['roles', 'ICD-MSG-0143', 'modified'], ['signals', CAS, 'modified']]);
+    p = { ...byHand(p), roles: { ...p.roles, 'ICD-MSG-0143': { ...p.roles['ICD-MSG-0143'], DCU: 'S' } }, mappings: [...p.mappings, { device: 'DCU', signalId: CAS, variable: 'cas', type: 'float', requirement: 'R-1' }] };
+    expect(pendingItems(p).map((i) => [i.collection, i.id, i.kind]).sort()).toEqual([['mappings', `ICD-DEV-0002|${CAS}`, 'added'], ['signals', CAS, 'modified'], ['subscriptions', 'ICD-SUB-0143-0002', 'added']]);
     // Putting the values back removes the differences.
     expect(pendingChanges({ ...clean(), committed: clean().committed })).toEqual([]);
     expect(pendingChanges(editSignal(editSignal(clean(), CAS, { min: 5 }), CAS, { min: clean().signals.find((s) => s.id === CAS)!.min }))).toEqual([]);
@@ -54,7 +54,7 @@ describe('pending changes', () => {
   it('names what a change cannot be separated from', () => {
     const p = sampleProject();
     // The message refers to the new signal, so committing the message alone would leave it dangling.
-    const message = pendingItems(p).find((i) => i.key === 'messages/ICD-MSG-0142')!.changes.map(changeId);
+    const message = pendingItems(p).find((i) => i.key === 'definitions/ICD-DEF-0142')!.changes.map(changeId);
     const c = coupled(p, message, 'commit');
     expect(c.extra).toContain('signals/ICD-SIG-0618');
     expect(c.reasons.join()).toMatch(/ICD-SIG-0618, which does not exist/);
@@ -143,7 +143,7 @@ describe('impact', () => {
     expect(fccB).toMatchObject({ action: 'Unknown', variable: undefined });
     expect(fccB.unknown).toMatch(/Not mapped/);
     const q = sampleProject();
-    const eicas = impactOf(q, only(q, 'roles/ICD-MSG-0150')).rows.filter((r) => r.device === 'EICAS');
+    const eicas = impactOf(q, only(q, 'subscriptions/ICD-SUB-0150-0007')).rows.filter((r) => r.device === 'EICAS');
     expect(eicas.length).toBeGreaterThan(0);
     expect(eicas.every((r) => r.route === 'Added' && r.bus === undefined && /No bus joins/.test(r.unknown!))).toBe(true);
   });
@@ -173,14 +173,14 @@ describe('Changes screen', () => {
     const { Shell } = await import('../src/webview/App');
     window.location.hash = '#/changes';
     render(<ProjectProvider><Shell /></ProjectProvider>);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Include Routing Crew_Alerts' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include Receiver Crew_Alerts to EICAS' }));
     const list = () => screen.getByRole('group', { name: 'Changed items' });
     fireEvent.click(within(list()).getByRole('button', { name: /FCC_ModeCmd/ }));
     fireEvent.click(screen.getAllByRole('link', { name: 'EICAS' })[0]);
     expect(screen.queryByRole('group', { name: 'Changed items' })).toBeNull();
     fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: 'Changes' }));
     expect(within(list()).getByRole('button', { name: /FCC_ModeCmd/ }).getAttribute('aria-pressed')).toBe('true');
-    expect((screen.getByRole('checkbox', { name: 'Include Routing Crew_Alerts' }) as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByRole('checkbox', { name: 'Include Receiver Crew_Alerts to EICAS' }) as HTMLInputElement).checked).toBe(false);
   });
 
 
@@ -211,7 +211,7 @@ describe('Changes screen', () => {
 
   it('shows coupled items before going on', () => {
     setup();
-    for (const box of screen.getAllByRole('checkbox', { name: /^Include (Signal|Routing|Realization|Message) / })) if (!/Message AirData_Status/.test(box.getAttribute('aria-label')!)) fireEvent.click(box);
+    for (const box of screen.getAllByRole('checkbox', { name: /^Include (Signal|Receiver|Realization|Message|Message definition) / })) if (!/Message definition AirData_Status/.test(box.getAttribute('aria-label')!)) fireEvent.click(box);
     message('Partly');
     author();
     fireEvent.click(screen.getByRole('button', { name: /^Commit \d+ changes?$/ }));

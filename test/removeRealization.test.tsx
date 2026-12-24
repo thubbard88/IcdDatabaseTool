@@ -1,3 +1,4 @@
+import { byHand } from './present';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { named, stored } from '../src/storage/names';
@@ -26,7 +27,7 @@ const A429 = 'ICD-PHY-0302';
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
 const reopen = (p: Project) => named(fromFiles(toFiles(p)));
 const commit = (p: Project) => commitChanges(p, pendingChanges(p).map(changeId), { message: 'why', author: 'reviewer', date: '2026-01-02T03:04:05Z' });
-const add = (p: Project, message = RATES, bus = 'A429-TX3'): Project => ({ ...p, realizations: [...p.realizations, emptyRealization(p, message, bus, 100)] });
+const add = (p: Project, message = RATES, bus = 'A429-TX3'): Project => ({ ...byHand(p), realizations: [...p.realizations, emptyRealization(p, message, bus, 100)] });
 const real = (p: Project, id: string) => p.realizations.find((r) => r.id === id);
 
 describe('removing a realization', () => {
@@ -42,7 +43,7 @@ describe('removing a realization', () => {
 
   it('shows a committed one as a single removed item, with the receivers it reached', () => {
     const p = remove(commit(add(clean())), 'ICD-PHY-100000');
-    expect(pendingItems(p).map((i) => [i.collection, i.id, i.kind, i.name])).toEqual([['realizations', 'ICD-PHY-100000', 'removed', 'AirData_Rates on A429-TX3']]);
+    expect(pendingItems(p).map((i) => [i.collection, i.id, i.kind, i.name])).toEqual([['definitions', 'ICD-DEF-0143', 'modified', 'AirData_Rates'], ['realizations', 'ICD-PHY-100000', 'removed', 'AirData_Rates on A429-TX3']]);
     const q = remove(clean(), A429);
     const lost = impactOf(q, pendingItems(q)).rows.filter((r) => r.route === 'Removed' && r.role === 'Subscriber');
     expect(new Set(lost.map((r) => r.device))).toContain('EICAS');
