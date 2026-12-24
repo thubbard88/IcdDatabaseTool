@@ -30,7 +30,8 @@ export function useInstances(): InstanceView {
     design: designOfStored(keptToShow(project)),
     run: (edit) => {
       const { project: next, result } = editRecords(current(), edit);
-      return take(() => next) ? result : { design: designOfStored(keptToShow(project)), problems: ['The edit would change a released revision, so nothing was changed.'], notes: [] };
+      const refused = next === current() ? undefined : take(() => next);
+      return refused === undefined ? result : { design: designOfStored(keptToShow(current())), problems: [refused], notes: [] };
     },
   }), [project, current, take]);
 }
