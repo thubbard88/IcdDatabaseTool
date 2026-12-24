@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { named, stored } from '../../src/storage/names';
 import { asRead, designOfStored, kept, opened } from '../../src/storage/records';
 import { commitChanges, designAt, pendingChanges, withWords } from '../../src/webview/lib/changes';
+import { runChecks } from '../../src/webview/lib/checks';
 import { historyProblems, identityOf, mergeProjects } from '../../src/webview/lib/commits';
 import { changeId, conflictId } from '../../src/webview/lib/diff';
 import { separate } from '../../src/webview/lib/instances/consolidate';
@@ -129,17 +130,8 @@ describe('what does not fit once it is put together', () => {
     const { merged, conflicts, notes } = both(p, mine, made(p, (d) => removeDevice(d, adcs[2])));
     expect(conflicts).toEqual([]);
     expect(notes.join()).toMatch(/do not fit yet, see Checks: .*ADC-R\.AirData_Status to FCC-1 names ADC-R\.AirData_Status, which does not exist/);
-    expect(errors(merged)).toHaveLength(1);
-  });
-
-  it('is said when each gave one input another source', () => {
-    const s = withConfiguration();
-    s.d.messages.push({ ...s.d.messages.find((m) => m.id === s.sources[0])!, id: 'ICD-MSG-0303', code: 'CFG_3' });
-    const p = projectOf(s.d);
-    const own = design(p).subscriptions.find((x) => x.device === s.adcs[0])!.id;
-    const { merged, notes } = both(p, made(p, (d) => changeSource(d, own, s.sources[1])), made(p, (d) => changeSource(d, own, 'ICD-MSG-0303')));
-    expect(notes.join()).toContain('ADC-L has 2 sources for Configuration, which takes one.');
-    expect(design(merged).subscriptions.filter((x) => x.device === s.adcs[0])).toHaveLength(2);
+    // Checks says it by its rule for references.
+    expect(runChecks(named(merged)).findings.filter((x) => x.rule === 'reference' && x.level === 'Error')).toHaveLength(1);
   });
 
   it('is asked when one set a value for one LRU in a frame that the other took out', () => {
@@ -164,6 +156,92 @@ describe('what does not fit once it is put together', () => {
     const { notes, conflicts } = both(q, mine, made(q, rate(definition, 10)));
     expect(conflicts).toEqual([]);
     expect(notes.join()).toMatch(/ADC-L sends AirData_Status 1 now, which does not have what was changed in AirData_Status 1\.2 at the same time/);
+  });
+});
+
+describe('one input takes one source', () => {
+  /** ADC-L reads its configuration from one unit and has a variable for it. ADC-R has no source for it yet. */
+  const inputs = (named = true) => {
+    const s = withConfiguration();
+    // One that the ADC does not publish itself, or a variable that names no source would be for its own.
+    const signal = 'ICD-SIG-9001';
+    s.d.signals.push({ ...s.d.signals[0], id: signal, name: 'Aircraft Type' });
+    s.d.definitions.flatMap((x) => x.revisions).find((r) => r.id === s.configuration)!.signalIds = [signal];
+    const was = s.d.subscriptions.find((x) => x.device === s.adcs[0] && x.input)!.id;
+    s.d.messages.push({ ...s.d.messages.find((m) => m.id === s.sources[0])!, id: 'ICD-MSG-0303', code: 'CFG_3' });
+    s.d.mappings = [{ device: s.adcs[0], signalId: signal, variable: 'speed', type: 'real', requirement: '', ...(named ? { subscriptionId: was } : {}) }];
+    const variable = (text: string) => (d: InstanceDesign): Edited => ({ design: { ...d, mappings: d.mappings.map((x) => ({ ...x, variable: text })) }, problems: [], notes: [] });
+    const source = (m: string) => (d: InstanceDesign) => changeSource(d, d.subscriptions.find((x) => x.device === s.adcs[0] && x.input)!.id, m);
+    return { ...s, p: projectOf(s.d), variable, source, third: 'ICD-MSG-0303' };
+  };
+  const heard = (p: Project, device: string) => design(p).subscriptions.filter((x) => x.device === device && x.input);
+
+  it('so two people who fill the same empty input are asked which source stays', () => {
+    const s = inputs();
+    const fill = (messageId: string) => (d: InstanceDesign) => subscribe(d, { messageId, device: s.adcs[2], input: s.inputs[0] });
+    for (const done of [(p: Project) => p, (p: Project) => committed(p, 'One')]) {
+      const [mine, disk] = [done(made(s.p, fill(s.sources[0]))), done(made(s.p, fill(s.sources[1])))];
+      const { conflicts } = both(s.p, mine, disk);
+      expect(conflicts).toHaveLength(1);
+      expect(withWords(s.p, conflicts[0], [mine, disk]).said).toEqual([{ path: ['Receiver', 'ADC-R: Configuration', 'source'], base: undefined, local: 'CFG-1.Aircraft_Configuration', disk: 'CFG-2.Aircraft_Configuration' }]);
+      for (const [pick, source] of [['local', s.sources[0]], ['disk', s.sources[1]]] as const) {
+        const { merged } = both(s.p, mine, disk, pick);
+        expect(heard(merged, s.adcs[2]).map((x) => x.messageId)).toEqual([source]);
+        expect(errors(merged).filter((x) => x.includes('sources'))).toEqual([]);
+        expect(historyProblems(merged)).toEqual([]);
+      }
+    }
+  });
+
+  it('and nobody is asked where both chose the same one, or filled different inputs', () => {
+    const s = inputs();
+    const fill = (device: string) => (d: InstanceDesign) => subscribe(d, { messageId: s.sources[0], device, input: s.inputs[0] });
+    expect(both(s.p, made(s.p, fill(s.adcs[2])), made(s.p, fill(s.adcs[2]))).conflicts).toEqual([]);
+    const { merged, conflicts } = both(s.p, made(s.p, fill(s.adcs[2])), made(s.p, s.source(s.third)));
+    expect(conflicts).toEqual([]);
+    expect([heard(merged, s.adcs[2])[0].messageId, heard(merged, s.adcs[0])[0].messageId]).toEqual([s.sources[0], s.third]);
+  });
+
+  it.each([['that name their source', true], ['that name none', false]])('and the variables %s go along with the choice', (_n, named) => {
+    const s = inputs(named);
+    const [mine, disk] = [made(s.p, s.source(s.sources[1]), s.variable('mine')), made(s.p, s.source(s.third), s.variable('theirs'))];
+    const { conflicts } = both(s.p, mine, disk);
+    expect(conflicts).toHaveLength(1);
+    expect(withWords(s.p, conflicts[0], [mine, disk]).said.map((x) => [x.path.at(-1), x.base, x.local, x.disk])).toEqual([
+      ['source', 'CFG-1.Aircraft_Configuration', 'CFG-2.Aircraft_Configuration', 'CFG-1.Aircraft_Configuration'], ['variable', 'speed', 'mine', 'theirs'],
+    ]);
+    for (const [pick, from] of [['local', mine], ['disk', disk]] as const) {
+      const { merged } = both(s.p, mine, disk, pick);
+      expect(heard(merged, s.adcs[0])).toEqual(heard(from, s.adcs[0]));
+      expect(design(merged).mappings).toEqual(design(from).mappings);
+    }
+  });
+
+  it('and two inputs are one choice where a source went from one to the other', () => {
+    const s = inputs();
+    const [first, second] = s.inputs;
+    const own = (d: InstanceDesign, input: string) => d.subscriptions.find((x) => x.device === s.adcs[0] && x.input === input)!.id;
+    const mine = made(s.p, (d) => subscribe(d, { messageId: s.sources[1], device: s.adcs[0], input: second }));
+    const disk = made(s.p, s.source(s.third), (d) => subscribe(d, { messageId: s.sources[0], device: s.adcs[0], input: second }));
+    expect(own(design(disk), first)).not.toBe(own(design(mine), first));
+    expect(both(s.p, mine, disk).conflicts).toHaveLength(1);
+    for (const [pick, from] of [['local', mine], ['disk', disk]] as const) {
+      const byInput = (p: Project) => Object.fromEntries(heard(p, s.adcs[0]).map((x) => [x.input, x.messageId]));
+      const { merged } = both(s.p, mine, disk, pick);
+      expect(byInput(merged)).toEqual(byInput(from));
+      expect(heard(merged, s.adcs[0])).toHaveLength(2);
+    }
+  });
+
+  it('and a variable that was changed for the source that the other replaced is part of the choice', () => {
+    const s = inputs();
+    for (const [mine, disk] of [[made(s.p, s.source(s.third)), made(s.p, s.variable('theirs'))], [made(s.p, s.variable('mine')), made(s.p, s.source(s.third))]]) {
+      expect(both(s.p, mine, disk).conflicts).toHaveLength(1);
+      for (const [pick, from] of [['local', mine], ['disk', disk]] as const) {
+        const { merged } = both(s.p, mine, disk, pick);
+        expect([heard(merged, s.adcs[0]), design(merged).mappings]).toEqual([heard(from, s.adcs[0]), design(from).mappings]);
+      }
+    }
   });
 });
 

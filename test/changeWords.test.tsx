@@ -5,11 +5,11 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { EMPTY } from '../src/storage/repository';
 import { named } from '../src/storage/names';
-import { designRead, keptDesign, withDesign } from '../src/storage/records';
+import { designOfStored, designRead, kept, keptDesign, withDesign } from '../src/storage/records';
 import { baselineDesign, candidateOf, release } from '../src/webview/lib/baselines';
-import { commitChanges, compareDesigns, countRows, coupled, designAt, discardChanges, pendingChanges, pendingItems, shownConflict, showValue, type ChangedItem } from '../src/webview/lib/changes';
+import { commitChanges, compareDesigns, countRows, coupled, designAt, discardChanges, pendingChanges, pendingItems, shownConflict, showValue, withWords, type ChangedItem } from '../src/webview/lib/changes';
 import { mergeProjects } from '../src/webview/lib/commits';
-import { changeId, diff } from '../src/webview/lib/diff';
+import { changeId, conflictId, diff } from '../src/webview/lib/diff';
 import * as door from '../src/webview/lib/designEdits';
 import { changeSource } from '../src/webview/lib/instances/subscriptions';
 import { install, removeDevice, setValue, upgrade, wire } from '../src/webview/lib/instances/installations';
@@ -164,10 +164,14 @@ describe('shared records', () => {
   it('say in a clash which input each of two people gave the same source', () => {
     const [mine, theirs] = ['ICD-SUB-0201-0005', 'ICD-SUB-0202-0005'].map((s) => edited(p, (d) => changeSource(d, s, 'ICD-MSG-0203')));
     const { conflicts } = mergeProjects(p, mine, theirs);
-    const said = conflicts.map((c) => shownConflict(mine, c));
-    expect(said).toContainEqual({ path: ['Receiver', 'ADC-R.AirData_Status', 'input'], local: 'FCC-2: Air data 1', disk: 'FCC-2: Air data 2' });
-    expect(said).toContainEqual({ path: ['Software mapping', '[Air Data Valid] in FCC-2, from ADC-R', 'variable'], local: 'air_1.valid', disk: 'air_2.valid' });
-    expect(said).toHaveLength(4);
+    // One choice: an input takes one source, and the variables go along with it.
+    expect(conflicts).toHaveLength(1);
+    expect(withWords(p, conflicts[0], [mine, theirs]).said).toEqual([
+      { path: ['Receiver', 'FCC-2: Air data 1', 'source'], base: 'ADC-L.AirData_Status', local: 'ADC-R.AirData_Status', disk: 'ADC-L.AirData_Status' },
+      { path: ['Receiver', 'FCC-2: Air data 2', 'source'], base: 'ADC-C.AirData_Status', local: 'ADC-C.AirData_Status', disk: 'ADC-R.AirData_Status' },
+    ]);
+    const of = (x: Project) => { const d = designOfStored(kept(x)); return [d.subscriptions, d.mappings].map((xs) => xs.map((y) => JSON.stringify(y)).sort()); };
+    for (const [pick, from] of [['local', mine], ['disk', theirs]] as const) expect(of(mergeProjects(p, mine, theirs, { [conflictId(conflicts[0])]: pick }).merged)).toEqual(of(from));
   });
   it('are on the Changes screen, with the counts of what is shown', () => {
     const { p: q, up } = next(p);
