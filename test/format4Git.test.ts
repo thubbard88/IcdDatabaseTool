@@ -13,6 +13,8 @@ import { install, renameDevice, transmit, upgrade, wire } from '../src/webview/l
 import { editDefinition, reviseFrom } from '../src/webview/lib/instances/revisions';
 import { changeSource, subscribe, unsubscribe } from '../src/webview/lib/instances/subscriptions';
 import type { InstanceDesign } from '../src/webview/lib/instances/types';
+import { importPackage } from '../src/webview/lib/library/import';
+import { exportPackage } from '../src/webview/lib/library/package';
 import { copy, done, giver, storedSample, threeAdcs, withConfiguration, type Scenario } from './instances/fixtures';
 
 /** The table of docs/design/redundancy.md, section 7: what Git makes of two branches in format 4. Real branches, saved with a commit each, by two people at two times. */
@@ -168,6 +170,19 @@ describe('two branches in format 4', () => {
     const ben: Edit = (d) => done(subscribe(d, { messageId: s.messages[0], device: s.fccs[2] }));
     expect(await branches(s.d, ann, ben)).toEqual([]);
     await both(s.d, ann, ben);
+  });
+
+  it('that each import the same library package have one record of each', async () => {
+    const s = threeAdcs();
+    const { pack } = exportPackage(s.d, s.interface, { namespace: 'example-avionics-482137', supplier: 'Example Avionics' });
+    const start: InstanceDesign = { ...s.d, signals: [], deviceTypes: [], definitions: [], interfaces: [], messages: [], subscriptions: [], realizations: [], devices: [] };
+    const take = (from: number): Edit => (d) => done(importPackage(d, pack!, { used: new Set(), subsystemId: () => 'library' }, giver(from)));
+    // Only who did it, and when, differs. The workbench settles that when it reads people.json.
+    expect((await branches(start, take(6000), take(7000))).filter((f) => f !== 'people.json')).toEqual([]);
+    const { d } = await design();
+    expect([d.interfaces.length, d.definitions.length]).toEqual([1, 1]);
+    expect(d.interfaces).toEqual(take(6000)(copy(start)).interfaces);
+    expect(new Set(d.signals.map((x) => x.id)).size).toBe(d.signals.length);
   });
 
   it('that each remove a receiver merge', async () => {
