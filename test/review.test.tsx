@@ -164,7 +164,7 @@ describe('review queue', () => {
     expect(vi.mocked(window.scrollTo)).toHaveBeenLastCalledWith(0, 120);
     // Looked at is not accepted and not resolved.
     expect(said()).toMatch(/Reviewed, still open: AirData_Status on CAN-A/);
-    expect(screen.getByLabelText('Whole project').textContent).toBe('Open errors3Open warnings5Accepted warnings0');
+    expect(screen.getByLabelText('Whole project').textContent).toBe('Open errors3Open warnings11Accepted warnings0');
     expect(screen.getByText(/No unsaved changes/)).toBeTruthy();
   });
 
@@ -234,11 +234,11 @@ describe('review queue', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Crew_Alerts' }));
     fireEvent.click(screen.getByRole('button', { name: 'Only Crew_Alerts' }));
     expect(screen.getByRole('button', { name: 'All 1' })).toBeTruthy();
-    expect(screen.getByText('Only Crew_Alerts. 8 more elsewhere in the project.')).toBeTruthy();
+    expect(screen.getByText('Only Crew_Alerts. 14 more elsewhere in the project.')).toBeTruthy();
     expect(screen.getByLabelText('Whole project').textContent).toContain('Open errors3');
     act(() => navigate('checks', 'ICD-MSG-9999'));
     expect(said()).toMatch(/ICD-MSG-9999 is not in the project/);
-    expect(screen.getByRole('button', { name: 'All 9' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'All 15' })).toBeTruthy();
   });
 
   it('opens no other record when the target was deleted, and offers Recheck', () => {
@@ -272,7 +272,7 @@ describe('review queue', () => {
 
   it('accepts from the keyboard and moves on, wording it apart from resolved', () => {
     open();
-    tabTo('Warnings 5');
+    tabTo('Warnings 11');
     press('Enter');
     tabTo('Accept warning for RS422-M1');
     press('Enter');
@@ -286,8 +286,8 @@ describe('review queue', () => {
     tabTo('Accept');
     fireEvent.submit(focused().closest('form')!);
     expect(said()).toMatch(/Accepted with a reason: RS422-M1/);
-    expect(screen.getByLabelText('Whole project').textContent).toBe('Open errors3Open warnings4Accepted warnings1');
-    expect(focused().textContent).toBe('ADC-1, FCC-B, EICAS, DCU');
+    expect(screen.getByLabelText('Whole project').textContent).toBe('Open errors3Open warnings10Accepted warnings1');
+    expect(focused().textContent).toBe('ADC-1, FCC-B, EICAS, DCU, SPT-L, PTA');
   });
 });
 
@@ -322,7 +322,7 @@ describe('another data folder', () => {
     load(sampleProject(), 2);
     expect(screen.queryByRole('region', { name: 'Review' })).toBeNull();
     act(() => router.navigate('checks'));
-    expect(pressed('All 9')).toBe('true');
+    expect(pressed('All 15')).toBe('true');
     expect(details().getByText(/Select a finding/)).toBeTruthy();
     expect(screen.queryByText(/First folder only/)).toBeNull();
     // The signed-in name is filled in.

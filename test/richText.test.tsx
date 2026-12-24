@@ -107,6 +107,6 @@ describe('signal description', () => {
     window.location.hash = '#/signals';
     render(<ProjectProvider initial={sampleProject()}><Shell /></ProjectProvider>);
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'recovery factor' } });
-    expect(screen.getByText('1 of 16 signals')).toBeTruthy();
+    expect(screen.getByText('1 of 18 signals')).toBeTruthy();
   });
 });

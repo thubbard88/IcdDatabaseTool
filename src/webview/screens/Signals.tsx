@@ -12,7 +12,10 @@ import {
 } from '../lib/signalCatalogue';
 import { useProject } from '../model/store';
 import { fillMappings, missingMappings, suggestFor } from '../lib/suggestMappings';
+import { AnalogImplementation } from '../components/analog/AnalogImplementation';
+import { AnalogTerms } from '../components/analog/AnalogDelayDetail';
 import { DelayTable } from '../components/DelayTable';
+import { analogPaths } from '../lib/analogDelay';
 import { receiverDelays } from '../lib/endToEndDelay';
 import { marginText, outcomeTone, timingPaths } from '../lib/timing';
 import { signalRequirements } from '../lib/requirements';
@@ -215,6 +218,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
   const prev = s.replaces ? project.signals.find((x) => x.id === s.replaces) : undefined;
   const next = s.retiredBy ? project.signals.find((x) => x.id === s.retiredBy) : undefined;
   const delays = receiverDelays(timingPaths(project).filter((t) => t.signal.id === s.id));
+  const analog = analogPaths(project).filter((x) => x.signal.id === s.id).flatMap((x) => x.results);
   const reqs = signalRequirements(project, s.id, trace);
   const spec = (x: Signal) => [x.resolution, x.unit].filter(Boolean).join(' ') || x.type;
 
@@ -235,6 +239,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
             <Stat label="Type" value={s.unit ? `${s.type} · ${s.unit}` : s.type} />
             <Stat label="Functional range" value={s.range ?? 'Not set'} tone={s.range ? undefined : 'warn'} />
             <Stat label="Resolution" value={s.resolution ?? '—'} />
+            {s.accuracy !== undefined && <Stat label="Accuracy" value={`±${s.accuracy}${s.unit ? ` ${s.unit}` : ''}`} />}
             <Stat label="Update rate" value={rate(s) ?? '—'} />
             <Stat label="Max latency" value={num(s.latencyMs, 'ms') ?? '—'} />
             <Stat label="Status" value={trace.status} tone={tone} />
@@ -264,6 +269,11 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>Equations and assumptions are on the <Go to="timing" param={s.id}>Timing</Go> screen.</p>
               </Panel>
             )}
+            {analog.map((r) => (
+              <Panel key={`${r.channel.id}/${r.receiver}`} title={`Analog delay to ${r.receiver}`} note={`On ${r.item.bus.name}`}>
+                <AnalogTerms result={r} />
+              </Panel>
+            ))}
             <Panel title="Where it is implemented" note={real.length ? `${plural(real.length, 'place')} on the physical layer` : undefined}>
               {real.length === 0 && <p className="muted">This signal is not on any bus. Add it to a message, then give that message a realization.</p>}
               {real.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}
@@ -302,6 +312,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 ['Unit', s.unit ?? '—'],
                 ['Functional range', s.range],
                 ['Resolution', s.resolution ?? '—'],
+                ['Accuracy', s.accuracy === undefined ? '—' : `±${s.accuracy}${s.unit ? ` ${s.unit}` : ''}`],
                 ['Update rate', rate(s) ?? '—'],
                 ['Max latency', num(s.latencyMs, 'ms') ?? '—'],
                 ['Bandwidth', num(s.bandwidthHz, 'Hz') ?? '—'],
@@ -497,6 +508,10 @@ function Description({ signal }: { signal: Signal }) {
 
 /** One realization: the path from publisher to receivers, and the encoding on the wire. */
 function ImplementationCard({ impl, signal }: { impl: Implementation; signal: Signal }) {
+  return impl.channel ? <AnalogImplementation impl={impl} channel={impl.channel} signal={signal} /> : <FrameImplementation impl={impl} signal={signal} />;
+}
+
+function FrameImplementation({ impl, signal }: { impl: Implementation; signal: Signal }) {
   const { bus, realization: r, publisher } = impl;
   const variable = (v: string | undefined) => (v ? <span className="mono">{v}</span> : <span className="warn">Not mapped</span>);
   const sent = impl.sentHz === undefined ? undefined
@@ -504,7 +519,7 @@ function ImplementationCard({ impl, signal }: { impl: Implementation; signal: Si
     : signal.rateHz !== undefined && impl.sentHz > signal.rateHz ? `${impl.sentHz} Hz, ${impl.sentHz / signal.rateHz}× the ${signal.rateHz} Hz needed`
     : `${impl.sentHz} Hz`;
   const t = impl.timing;
-  const latency = t && <span className={outcomeTone(t)}>{t.knownMarginMs === undefined ? '' : `${t.status === 'incomplete' ? 'Known part ' : ''}${(t.limitMs - t.knownMarginMs).toFixed(1)} ms of ${t.limitMs} ms · `}{marginText(t)}</span>;
+  const latency = t && <span className={outcomeTone(t)}>{t.knownMarginMs === undefined ? '' : `${t.status === 'incomplete' ? 'Known part ' : ''}${(t.limitMs! - t.knownMarginMs).toFixed(1)} ms of ${t.limitMs} ms · `}{marginText(t)}</span>;
 
   return (
     <article className="sig-impl">

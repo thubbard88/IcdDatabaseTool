@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { beforeAnalog } from './analogFixture';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { referenceProblems, shapeProblems } from '../src/storage/validate';
 import { openBuses, proposeAssignment } from '../src/webview/lib/autoAssign';
@@ -242,7 +243,7 @@ describe('LRU types', () => {
 
 describe('an older project', () => {
   it('has the same findings as before, and delivers what it did, not confirmed', () => {
-    const p = sampleProject();
+    const p = beforeAnalog();
     const { findings } = runChecks(p);
     expect(findings.map((f) => f.id).sort()).toEqual([
       'latency:ICD-PHY-0301', 'latency:ICD-PHY-0302', 'lone-device:RS422-M1', 'ports-without-pins:all', 'rate-faster:ICD-PHY-0301',

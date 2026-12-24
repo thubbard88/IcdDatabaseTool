@@ -1,4 +1,6 @@
-import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal, SoftwareMapping } from '../model/types';
+import type { AnalogChannel, Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal, SoftwareMapping } from '../model/types';
+import { channelsOf } from './analogPolicy';
+import { analogPaths, type AnalogPath } from './analogDelay';
 import { coverage } from './coverage';
 import { completeCount, endToEnd, isComplete, type Stage } from './endToEnd';
 import { frameName, frameSignals, placeOf } from './frames';
@@ -42,6 +44,8 @@ export interface Implementation {
   layout?: Layout;
   field?: LayoutField;
   code?: CodeField;
+  /** On an analog link, in place of a frame. */
+  channel?: AnalogChannel;
   /** "bits 42–51" or "label 213", when known. */
   where?: string;
   bits?: number;
@@ -50,7 +54,7 @@ export interface Implementation {
   rateOk?: boolean;
   publisher?: Endpoint;
   receivers: Endpoint[];
-  timing?: TimingPath;
+  timing?: TimingPath | AnalogPath;
 }
 
 /** One device's software handling of a signal. */
@@ -99,6 +103,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
   if (!signal) return undefined;
   const messages = p.messages.filter((m) => m.signalIds.includes(signalId));
   const paths = timingPaths(p);
+  const analog = analogPaths(p);
   const implementations: Implementation[] = [];
 
   for (const message of messages) {
@@ -111,8 +116,22 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
       const field = place?.field;
       const code = place?.code;
       const here = [frame ? frameName(bus, frame) : '', layout && field ? position(layout, field) : ''].filter(Boolean);
-      const timing = paths.find((x) => x.realization.id === realization.id && x.signal.id === signalId);
+      const channel = bus.protocol === 'Analog' ? channelsOf(p, realization).find((c) => c.signalId === signalId) : undefined;
+      const timing = channel ? analog.find((x) => x.channel === channel && !!x.governing && x.limitMs !== undefined) : paths.find((x) => x.realization.id === realization.id && x.signal.id === signalId);
       const publisher = publishersOf(p, message)[0];
+      if (channel) {
+        const ends = [channel.source, ...channel.receivers].filter((e) => e.kind === 'converter');
+        const rates = [channel.source.kind === 'converter' ? channel.source.updateRateHz : undefined, ...channel.receivers.map((r) => (r.kind === 'converter' ? r.sampleRateHz : undefined))].filter((x) => x !== undefined);
+        const sentHz = rates.length ? Math.min(...rates) : undefined;
+        implementations.push({
+          message, realization, bus, channel, where: `channel ${channel.id}`, bits: ends.length ? Math.min(...ends.map((e) => e.converter?.bits ?? NaN)) || undefined : undefined, sentHz,
+          rateOk: sentHz !== undefined && signal.rateHz !== undefined && !signal.onChange ? sentHz >= signal.rateHz : undefined,
+          publisher: publisher ? endpoint(p, publisher, bus.name, signalId) : undefined,
+          receivers: receiversOn(p, message, bus.name).filter((d) => channel.receivers.some((r) => r.device === d)).map((d) => endpoint(p, d, bus.name, signalId)),
+          timing,
+        });
+        continue;
+      }
       implementations.push({
         message, realization, bus, frame, layout, field, code,
         where: here.length ? here.join(', ') : undefined,
@@ -134,7 +153,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
     for (const i of real) {
       if (i.timing?.status === 'overloaded') problems.push(`No limit can be put on its delay on ${i.bus.name}.`);
       else if (i.timing?.late) problems.push(`Can arrive ${(-i.timing.knownMarginMs!).toFixed(1)} ms past its ${signal.latencyMs} ms limit on ${i.bus.name}.`);
-      if (i.rateOk === false) problems.push(`Sent at ${i.sentHz} Hz on ${i.bus.name}, slower than the ${signal.rateHz} Hz it needs.`);
+      if (i.rateOk === false) problems.push(`${i.channel ? 'Converted' : 'Sent'} at ${i.sentHz} Hz on ${i.bus.name}, slower than the ${signal.rateHz} Hz it needs.`);
     }
     // Software mapping is flagged for devices that have started mapping, as in the project checks.
     const devices = new Set(messages.flatMap((m) => [...publishersOf(p, m), ...subscribersOf(p, m)]));

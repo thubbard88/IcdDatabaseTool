@@ -5,6 +5,7 @@ import {
   arrange, clearFilters, DEFAULT_VIEW, delayRows, filterCounts, filterRows, isOpen, isWithin, setGroups, setSearch, summarize, summaryParts, toggleGroup, toggleRow, verdict,
   type DelayRow, type DelayView, type GroupKey,
 } from '../src/webview/lib/delayView';
+import { analogDelays, analogPaths } from '../src/webview/lib/analogDelay';
 import { receiverDelays } from '../src/webview/lib/endToEndDelay';
 import { navigate } from '../src/webview/lib/router';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
@@ -167,7 +168,7 @@ describe('receiver delays on Timing', () => {
     // Default order is by margin already; the heading says so.
     expect(inPanel().getByRole('columnheader', { name: /Margin/ }).getAttribute('aria-sort')).toBe('ascending');
     expect(chip(/^Late/).textContent).toBe(`Late ${late.length}`);
-    expect(panel().querySelector('.dl-count')!.textContent).toMatch(new RegExp(`^${late.length} of ${model.length} paths`));
+    expect(panel().querySelector('.dl-count')!.textContent).toMatch(new RegExp(`^${late.length} of ${model.length + analogDelays(analogPaths(p)).length} paths`));
     const min = `minimum margin −${Math.abs(tightest).toFixed(2)} ms`;
     expect(header(/^FCC-A · /).textContent).toContain(min);
     expect(details()[0].closest('tr')!.textContent).toContain(`−${Math.abs(tightest).toFixed(2)}`);

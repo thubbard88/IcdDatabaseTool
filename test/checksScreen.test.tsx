@@ -10,21 +10,21 @@ const rows = () => within(screen.getAllByRole('table')[0]).getAllByRole('row').l
 describe('Checks screen', () => {
   it('shows counts on the filter chips and all rows', () => {
     setup();
-    expect(screen.getByRole('button', { name: 'All 9' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'All 15' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Errors 3' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Warnings 5' })).toBeTruthy();
-    expect(rows()).toBe(9);
-    expect(screen.getByText('10 rules')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Warnings 11' })).toBeTruthy();
+    expect(rows()).toBe(15);
+    expect(screen.getByText('23 rules')).toBeTruthy();
   });
 
   it('filters by level', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Errors 3' }));
     expect(screen.getByRole('button', { name: 'Errors 3' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'All 9' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: 'All 15' }).getAttribute('aria-pressed')).toBe('false');
     expect(rows()).toBe(3);
-    fireEvent.click(screen.getByRole('button', { name: 'Warnings 5' }));
-    expect(rows()).toBe(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Warnings 11' }));
+    expect(rows()).toBe(11);
     expect(screen.queryByText('FCC_ModeCmd')).toBeNull();
   });
 
@@ -36,8 +36,8 @@ describe('Checks screen', () => {
     expect((screen.getByRole('button', { name: 'Accept' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Accepted by'), { target: { value: 'reviewer' } });
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
-    expect(screen.getByRole('button', { name: 'All 8' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Warnings 4' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'All 14' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Warnings 10' })).toBeTruthy();
     expect(screen.getByText(/Second device later/)).toBeTruthy();
   });
 });

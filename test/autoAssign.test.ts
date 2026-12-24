@@ -119,7 +119,7 @@ describe('proposeAssignment', () => {
     const both = proposeAssignment(p, 'ICD-MSG-0161', { replace: true });
     expect(both.realizations.map((r) => r.realization.bus).sort()).toEqual(['CAN-A', 'ETH-AV1']);
     const eth = both.realizations.find((r) => r.realization.bus === 'ETH-AV1')!;
-    expect(eth.realization.id).toBe('ICD-PHY-0308');
+    expect(eth.realization.id).toBe('ICD-PHY-0310');
     expect(eth.realization.frames[0].layout!.unit).toBe('byte');
     expect(eth.realization.frames).toMatchObject([{ rateHz: 100, payloadBytes: 5 }]);
 
@@ -168,7 +168,7 @@ describe('applyAssignment', () => {
     const p = sampleProject();
     p.roles['ICD-MSG-0161'] = { DCU: 'P', 'FCC-A': 'S', EICAS: 'S' };
     const after = applyAssignment(p, proposeAssignment(p, 'ICD-MSG-0161'));
-    expect(after.realizations.at(-1)!.id).toBe('ICD-PHY-0308');
+    expect(after.realizations.at(-1)!.id).toBe('ICD-PHY-0310');
     expect(fromFiles(toFiles(after))).toEqual(after);
   });
 });
@@ -179,7 +179,7 @@ describe('add realization helpers', () => {
     expect(openBuses(p, 'ICD-MSG-0161').map((b) => b.name)).toEqual(['ETH-AV1', 'RS422-M1']);
     expect(openBuses(p, AIR).map((b) => b.name)).toEqual([]);
     const r = emptyRealization(p, 'ICD-MSG-0161', 'ETH-AV1', 50);
-    expect(r).toMatchObject({ id: 'ICD-PHY-0308', bus: 'ETH-AV1', frames: [{ rateHz: 50, payloadBytes: 0 }] });
+    expect(r).toMatchObject({ id: 'ICD-PHY-0310', bus: 'ETH-AV1', frames: [{ rateHz: 50, payloadBytes: 0 }] });
     expect(r.frames[0].layout).toBeUndefined();
   });
 

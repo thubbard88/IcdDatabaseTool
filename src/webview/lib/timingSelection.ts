@@ -49,6 +49,7 @@ function whyNot(p: Project, w: Wanted, param: string | undefined): string {
   if (w.receiver && !deviceById(p, w.receiver)) return `LRU ${w.receiver} is not in this project.`;
   if (signal && signal.latencyMs === undefined) return `${signal.name} has no latency limit, so there is no budget to compare its delay with.`;
   if (holder && !bus) return `${holder.id} is on ${holder.bus}, which is not in this project.`;
+  if (bus?.protocol === 'Analog') return `${holder!.id} is on ${bus.name}, an analog link. Its delay has no frame to compare: see the tables below, and Analog I/O for every term.`;
   if (bus && !bus.bitRate) return `${bus.name} has no bit rate, so nothing on it can be timed.`;
   if (frame && !(frame.rateHz > 0)) return `${frameName(bus, frame) || frame.id} has no valid rate, so it cannot be timed.`;
   const message = holder && messageById(p, holder.messageId);

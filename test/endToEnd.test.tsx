@@ -48,7 +48,7 @@ describe('end-to-end completeness', () => {
     expect(catalogueRows(p).filter((r) => isComplete(r.chain))).toEqual([]);
     window.location.hash = '#/signals';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /^Incomplete 15$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Incomplete 17$/ }));
     expect(screen.queryByText('ICD-SIG-0614')).toBeNull();
     expect(screen.getAllByLabelText('Software variable partly done').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /End to end/ })).toBeTruthy();

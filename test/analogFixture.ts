@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fromFiles } from '../src/storage/jsonFiles';
 import { sampleAnalog } from '../src/webview/model/sampleAnalog';
 import { sampleProject } from '../src/webview/model/sample';
 import { designOf } from '../src/storage/migrate';
@@ -33,3 +36,8 @@ export const editSignal = (p: Project, id: string, change: Partial<Signal>): Pro
 /** Drops what was set to undefined, as JSON would. */
 export const strip = <T extends object>(x: T): T => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined)) as T;
 export const channelOf = (p: Project, id: string) => p.realizations.flatMap((r) => r.channels ?? []).find((c) => c.id === id)!;
+
+const beforeDir = join(__dirname, 'fixtures/before-analog');
+/** The files of a folder written before there were analog links. */
+export const beforeFiles = () => Object.fromEntries(readdirSync(beforeDir).map((n) => [n, readFileSync(join(beforeDir, n), 'utf8')]));
+export const beforeAnalog = () => fromFiles(beforeFiles());

@@ -102,7 +102,7 @@ export function timingPaths(p: Project): TimingPath[] {
 export function untimed(p: Project): { signal: Signal; realization: Realization; reason: string }[] {
   return p.realizations.filter((r) => !r.example).flatMap((realization) => {
     const bus = busByName(p, realization.bus);
-    if (!bus || bus.protocol === 'Discrete') return [];
+    if (!bus || bus.protocol === 'Discrete' || bus.protocol === 'Analog') return [];
     return realization.frames.flatMap((f) => {
       const reason = !bus.bitRate ? `${bus.name} has no bit rate` : !(f.rateHz > 0) ? `${frameName(bus, f) || f.id} has no valid rate` : undefined;
       if (!reason) return [];

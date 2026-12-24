@@ -228,3 +228,12 @@ export function analogPaths(p: Project): AnalogPath[] {
 
 /** Paths that are held against a limit, for the views that compare delays with one. */
 export const limitedPaths = (paths: AnalogPath[]) => paths.filter((x) => x.limitMs !== undefined);
+
+export const analogDelays = (paths: AnalogPath[]): AnalogDelay[] => paths.flatMap((x) => x.results);
+
+/** Worst figures added up by the columns of the end-to-end table. Undefined where a term of that column is not known. */
+export function columnTotals(r: AnalogDelay): Record<DelayColumn, number | undefined> {
+  const out: Record<DelayColumn, number | undefined> = { send: 0, conversion: 0, receive: 0, method: 0 };
+  for (const t of r.terms) { const c = columnOf(t.key); const n = out[c]; out[c] = n === undefined || !t.ms ? undefined : n + t.ms.worst; }
+  return out;
+}

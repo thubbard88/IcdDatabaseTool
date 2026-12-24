@@ -79,6 +79,7 @@ export function realizationTitle(p: Project, r: Realization): string {
   if (r.example) return r.title;
   const bus = busByName(p, r.bus);
   const [f] = r.frames;
+  if (bus?.protocol === 'Analog') return `${r.bus} · ${r.channels?.length ?? 0} analog ${r.channels?.length === 1 ? 'channel' : 'channels'} · ${r.id}`;
   if (!f) return `${r.bus} · no frames · ${r.id}`;
   if (bus?.protocol === 'ARINC 429') return `${r.bus} · ${r.frames.length === 1 ? `label ${f.label ?? '?'}` : `labels ${r.frames.map((x) => x.label ?? '?').join(', ')}`} · ${r.id}`;
   const what = bus?.protocol === 'Ethernet' ? 'message ID' : 'frame ID';
