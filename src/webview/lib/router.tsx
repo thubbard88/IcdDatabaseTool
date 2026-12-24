@@ -189,6 +189,8 @@ export function useRoute(): Route {
 const routeOf = (screen: ScreenId, param?: string, target?: Target): Route => ({ screen, param, ...(query(target) ? { target } : {}) });
 
 export function navigate(screen: ScreenId, param?: string, target?: Target): void {
+  // First takes in a hash that was changed by hand and not drawn yet.
+  snapshot();
   const next = routeOf(screen, param, target);
   // A link to the page that is open draws it afresh, but is no step to go back over.
   if ([current, entries[at].route].some((r) => addressOf(r) === addressOf(next))) {
@@ -205,7 +207,7 @@ export function navigate(screen: ScreenId, param?: string, target?: Target): voi
 
 /** Changes which record of the open screen is meant, without adding a step or moving the page. A finding that led here stays. */
 export function select(target: Target | undefined): void {
-  const finding = current.target?.finding;
+  const { finding } = snapshot().target ?? {};
   current = routeOf(current.screen, current.param, { ...target, ...(finding ? { finding } : {}) });
   entries[at] = { ...entries[at], route: current };
   writeHash('replaceState');
@@ -214,6 +216,7 @@ export function select(target: Target | undefined): void {
 
 /** Goes to a place in the history by its number, which useHistory gives. */
 export function travel(to: number): void {
+  snapshot();
   if (to === at || !entries[to]) return;
   leave();
   arrive(to);
@@ -279,8 +282,8 @@ export function forgetRecord(keepsParam: (r: Route) => boolean): void {
   tell();
 }
 
-/** A link to another screen. */
-export function Go({ to, param, target, children, onClick, ...rest }: { to: ScreenId; param?: string; target?: Target; children: ReactNode; ref?: Ref<HTMLAnchorElement> } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'target'>) {
+/** A link to another screen. With `up` it leads from a record to the list it is in. */
+export function Go({ to, param, target, up, children, onClick, ...rest }: { to: ScreenId; param?: string; target?: Target; up?: boolean; children: ReactNode; ref?: Ref<HTMLAnchorElement> } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'target'>) {
   return (
     <a
       href={href(to, param, target)}
@@ -290,7 +293,8 @@ export function Go({ to, param, target, children, onClick, ...rest }: { to: Scre
         // Leave modified clicks to the browser (open in new tab and so on).
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        navigate(to, param, target);
+        if (up) goUp(to);
+        else navigate(to, param, target);
       }}
     >
       {children}

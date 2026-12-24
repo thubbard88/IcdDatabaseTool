@@ -73,7 +73,7 @@ export function Shell() {
   const [search, setSearch] = useState('');
 
   useEffect(() => setSearch(''), [opening]);
-  useEffect(() => pinEntry((r) => pinnedRoute(project, r)), [project, route]);
+  useEffect(() => pinEntry((r) => pinnedRoute(project, currentRoute(project, r))), [project, route]);
   // After the screen has drawn itself, and before what it does on arrival, which knows better.
   useLayoutEffect(() => { const spot = takeArrival(); if (spot) arrived(spot); }, [route]);
 

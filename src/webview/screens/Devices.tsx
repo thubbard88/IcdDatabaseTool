@@ -63,7 +63,6 @@ export function Devices({ param, target }: ScreenProps) {
   if (param !== undefined) {
     return (
       <Page>
-        <p><Go to="devices">Device catalogue</Go></p>
         <Panel title="No such device"><p className="muted" role="status">{param} is not a device in this project. Find it in the catalogue by its name, title or ID.</p></Panel>
       </Page>
     );
@@ -131,7 +130,7 @@ function DeviceDetail({ device, target, said, onDone }: { device: Device; target
   return (
     <Page>
       <div>
-        <p className="mono muted" style={{ marginBottom: 6 }}><Go to="devices">Device catalogue</Go> › {device.uid ?? id}</p>
+        <p className="mono muted" style={{ marginBottom: 6 }}>{device.uid ?? id}</p>
         <PageHead title={id} lede={`${device.title ? `${device.title}. ` : ''}Its ports, what it sends and receives, its power, and the hardware and software it is defined against.`}>
           <button ref={renameButton} type="button" className="btn" aria-expanded={asking === 'rename'} onClick={() => ask('rename')}>Rename {id}</button>
           <button type="button" className="btn danger" aria-expanded={asking === 'delete'} onClick={() => ask('delete')}>Delete {id}</button>
