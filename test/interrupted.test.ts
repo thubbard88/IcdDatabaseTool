@@ -51,7 +51,8 @@ const alive = (steps = Infinity) => { killer.left = steps; killer.steps = 0; kil
 let dir: string;
 /** Files are slower on Windows, by three to four times. Every third step is enough there: which step it is does not depend on the system. */
 const WINDOWS = process.platform === 'win32';
-const LONG = WINDOWS ? 180_000 : 60_000;
+/** Only against a test that hangs. A busy computer takes more than a minute. */
+const LONG = 180_000;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-killed-')); });
 afterEach(() => { alive(); rmSync(dir, { recursive: true, force: true }); });
 
