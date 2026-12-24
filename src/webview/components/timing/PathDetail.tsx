@@ -93,7 +93,7 @@ export function PathDetail({ result: r, note, finding, paths, trial, tab, onTab,
       {TIMING_TABS.map((t) => (
         <div key={t.id} role="tabpanel" id={`${id}-panel-${t.id}`} aria-labelledby={`${id}-${t.id}`} hidden={t.id !== tab} className="tl-tabpanel">
           {/* The trial values live in the lab, so it stays while another tab is open. */}
-          {t.id === 'rates' ? <TimingLab key={refKey(ref)} result={r} paths={paths} onTrial={onTrial} />
+          {t.id === 'rates' ? <TimingLab key={refKey(ref)} shown={t.id === tab} result={r} paths={paths} onTrial={onTrial} />
             : t.id !== tab ? null
               : t.id === 'latency' ? <BudgetTab result={r} terms={terms} onTerms={onTerms} trying={!!trial} onRates={() => onTab('rates')} />
                 : t.id === 'bus' ? <BusTab result={r} />

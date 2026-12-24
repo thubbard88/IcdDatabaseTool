@@ -1,7 +1,7 @@
 import { stored } from '../../storage/names';
 import { NOT_MARKED } from '../../storage/peopleFile';
 import type { LastChange, Project } from '../model/types';
-import { diff, same, valueAt } from './diff';
+import { diff, keyOf, same, valueAt } from './diff';
 import { checksum } from './sha256';
 
 /**
@@ -65,15 +65,47 @@ export interface Standing {
 /** Who last saved a record, by its path in stored form: a device by its permanent ID. */
 export function standingOf(shown: Project, savedAs: Project, path: string[]): Standing {
   const [working, saved] = [stored(shown), stored(savedAs)];
-  const now = valueAt(saved, path);
-  const unsaved = !same(valueAt(working, path), now);
-  const content = now === undefined ? undefined : contentOf(now);
-  const own = saved.lastChanged?.[path.join('/')];
-  if (own && own.content === content) return { unsaved, mark: own };
-  // A list without unique keys, or put in another order, is marked as a whole.
-  const whole = saved.lastChanged?.[path[0]];
-  if (whole && path.length > 1 && whole.content === contentOf(valueAt(saved, [path[0]]))) return { unsaved, mark: whole };
-  return { unsaved, ...(own ? { outdated: own } : {}) };
+  return standingBy((x) => valueAt(working, x), (x) => valueAt(saved, x), saved.lastChanged)(path);
+}
+
+/** The same for many records of one project, each of which is found without going through its whole list. */
+export function standingsIn(shown: Project, savedAs: Project): (path: string[]) => Standing {
+  const [working, saved] = [stored(shown), stored(savedAs)];
+  return standingBy(recordsOf(working), recordsOf(saved), saved.lastChanged);
+}
+
+function standingBy(inWorking: (path: string[]) => unknown, inSaved: (path: string[]) => unknown, marks: Project['lastChanged']): (path: string[]) => Standing {
+  const whole = new Map<string, string>();
+  const wholeOf = (list: string) => {
+    if (!whole.has(list)) whole.set(list, contentOf(inSaved([list])));
+    return whole.get(list)!;
+  };
+  return (path) => {
+    const now = inSaved(path);
+    const unsaved = !same(inWorking(path), now);
+    const own = marks?.[path.join('/')];
+    if (own && own.content === (now === undefined ? undefined : contentOf(now))) return { unsaved, mark: own };
+    // A list without unique keys, or put in another order, is marked as a whole.
+    const all = marks?.[path[0]];
+    if (all && path.length > 1 && all.content === wholeOf(path[0])) return { unsaved, mark: all };
+    return { unsaved, ...(own ? { outdated: own } : {}) };
+  };
+}
+
+/** valueAt() for many paths. */
+function recordsOf(p: Project): (path: string[]) => unknown {
+  const lists = new Map<string, Map<string | undefined, unknown>>();
+  return ([list, key, ...rest]) => {
+    const held: unknown = p[list as keyof Project];
+    if (key === undefined || !Array.isArray(held)) return valueAt(p, key === undefined ? [list] : [list, key, ...rest]);
+    let known = lists.get(list);
+    if (!known) {
+      lists.set(list, known = new Map());
+      // The first with a key is the one it names.
+      for (const x of held) { const k = keyOf(list, x); if (!known.has(k)) known.set(k, x); }
+    }
+    return valueAt(known.get(key), rest, key);
+  };
 }
 
 export const NOT_RECORDED = 'Not recorded';

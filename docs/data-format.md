@@ -1161,7 +1161,7 @@ Version 0.0.15 and earlier do not look at the number. They open a folder of vers
 
 Up to version 2 one file, `changes.json`, held all commits, all releases and the committed design, in `history`, `baselines` and `committed`. It conflicted in Git whenever two branches each held a commit. Now each commit and each release has a file of its own, and the committed design is split like the working files. The records in them did not change: commits, releases and their checksums are the same to the letter.
 
-- **Everybody who works on a project has to update at the same time.** Versions 0.0.16 to 0.0.21 refuse a folder of version 3, say that a newer version wrote it, and leave it alone.
+- **Everybody who works on a project has to update at the same time.** Versions 0.0.16 to 0.0.22 refuse a folder of version 3, say that a newer version wrote it, and leave it alone.
 - **Merge open Git branches first, then convert.** The first save converts the folder, after asking. Opening alone changes nothing.
 - A branch from before the conversion that is merged later conflicts once more. Git keeps `changes.json` beside the new files, and the workbench does not open such a mixture, because `changes.json` may hold commits that are in no other file. Undo the merge, open the older branch with this version and save it, then merge again. Git then stops at the files in `committed/` that differ, as neither branch had them from the other. When all is committed on both sides, copy the merged file beside the folder over each.
 - Values at the top of `changes.json` that the extension does not know move to `project.json`.

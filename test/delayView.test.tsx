@@ -330,7 +330,13 @@ describe('receiver delays on Timing', () => {
     expect(rows).toHaveLength(1000);
     expect(timed(() => GROUPINGS.forEach((group) => arrange(rows, view({ group }))))).toBeLessThan(2000);
     open(p);
-    expect(details()).toHaveLength(1000);
+    // Drawn 200 at a time, all of them within reach.
+    expect(details()).toHaveLength(200);
+    const bar = () => within(screen.getByRole('navigation', { name: 'Pages of paths, above the list' }));
+    expect(bar().getByRole('status').textContent).toBe('1 to 200 of 1,000 paths');
+    fireEvent.click(bar().getByRole('button', { name: 'Last page of paths' }));
+    expect(bar().getByRole('status').textContent).toMatch(/to 1,000 of 1,000 paths$/);
+    fireEvent.click(bar().getByRole('button', { name: 'First page of paths' }));
     expect(document.querySelectorAll('.dl-detail')).toHaveLength(0);
     const first = details()[0];
     expect(timed(() => fireEvent.click(first))).toBeLessThan(2000);

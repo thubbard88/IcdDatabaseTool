@@ -23,7 +23,7 @@ export function random(seed: number): () => number {
 const DEVICES = ['FCC-A', 'FCC_A', 'FCC__A', 'CAN-A', 'A-1', '1', 'ADC-2', 'FCC-A-2', 'M0142', 'P0301-F1'];
 const BUSES = ['CAN-A', 'CAN_A', 'CAN', 'CAN-A-1', 'FCC-A', 'CAN__A', 'CAN-A-2'];
 
-/** The next ID as it was given out up to version 0.0.21: four digits, one above the highest. */
+/** The next ID as it was given out up to version 0.0.22: four digits, one above the highest. */
 function counted(p: Project, prefix: string): string {
   const top = [...usedIds(p)].reduce((n, x) => (x.startsWith(prefix) && /^\d+$/.test(x.slice(prefix.length)) ? Math.max(n, Number(x.slice(prefix.length))) : n), 0);
   return prefix + String(top + 1).padStart(4, '0');
