@@ -2,7 +2,7 @@
   "name": "icd-workbench",
   "displayName": "ICD Workbench",
   "description": "Define, check and review interface control data: signals, messages, buses, routing, connectors and software mapping.",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "publisher": "local",
   "license": "UNLICENSED",
@@ -13,7 +13,9 @@
     "Other"
   ],
   "main": "./dist/extension.js",
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "contributes": {
     "commands": [
       {

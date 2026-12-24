@@ -42,30 +42,40 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   };
 
-  context.subscriptions.push(
-    vscode.commands.registerCommand('icdWorkbench.open', () => {
-      if (panel) {
-        panel.reveal();
-        return;
+  const open = () => {
+    if (panel) {
+      panel.reveal();
+      return;
+    }
+    const root = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
+    panel = vscode.window.createWebviewPanel('icdWorkbench', 'ICD Workbench', vscode.ViewColumn.One, {
+      enableScripts: true,
+      retainContextWhenHidden: true,
+      localResourceRoots: [root],
+    });
+    const view = panel.webview;
+    view.onDidReceiveMessage(async (message: ToHost) => {
+      try {
+        if (message.type === 'ready') await connect();
+        else if (message.type === 'save') await repository?.save(message.project);
+      } catch (e) {
+        send({ type: 'error', message: (e as Error).message });
       }
-      const root = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
-      panel = vscode.window.createWebviewPanel('icdWorkbench', 'ICD Workbench', vscode.ViewColumn.One, {
-        enableScripts: true,
-        retainContextWhenHidden: true,
-        localResourceRoots: [root],
-      });
-      const view = panel.webview;
-      view.onDidReceiveMessage(async (message: ToHost) => {
-        try {
-          if (message.type === 'ready') await connect();
-          else if (message.type === 'save') await repository?.save(message.project);
-        } catch (e) {
-          send({ type: 'error', message: (e as Error).message });
-        }
-      });
-      view.html = html(view, root);
-      panel.onDidDispose(() => { watching?.dispose(); watching = undefined; repository = undefined; panel = undefined; }, null, context.subscriptions);
-    }),
+    });
+    view.html = html(view, root);
+    panel.onDidDispose(() => { watching?.dispose(); watching = undefined; repository = undefined; panel = undefined; }, null, context.subscriptions);
+  };
+
+  // A visible way in, so the workbench does not depend on knowing the command name.
+  const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
+  status.text = '$(circuit-board) ICD Workbench';
+  status.tooltip = 'Open the ICD Workbench';
+  status.command = 'icdWorkbench.open';
+  status.show();
+
+  context.subscriptions.push(
+    status,
+    vscode.commands.registerCommand('icdWorkbench.open', open),
 
     vscode.commands.registerCommand('icdWorkbench.chooseDataFolder', async () => {
       const picked = await vscode.window.showOpenDialog({
@@ -82,6 +92,8 @@ export function activate(context: vscode.ExtensionContext): void {
       const value = inside ? path.relative(workspace, chosen) || '.' : chosen;
       const target = workspace ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
       await vscode.workspace.getConfiguration('icdWorkbench').update(SETTING, value, target);
+      // Show the result: open the workbench, or bring it forward if it is already open.
+      open();
     }),
 
     vscode.workspace.onDidChangeConfiguration((e) => {
@@ -98,7 +110,7 @@ function html(webview: vscode.Webview, root: vscode.Uri): string {
   const csp = [
     "default-src 'none'",
     `style-src ${webview.cspSource} 'unsafe-inline'`,
-    `font-src ${webview.cspSource}`,
+    `font-src ${webview.cspSource} data:`,
     `img-src ${webview.cspSource} data:`,
     `script-src 'nonce-${nonce}'`,
   ].join('; ');
