@@ -5,7 +5,7 @@ import { referenceProblems, repeated } from '../../storage/validate';
 import { analogChains, analogChecks } from './analogChecks';
 import { busLoad, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
 import { orderGaps } from './byteOrder';
-import { codeNameFaults } from './codeNameChecks';
+import { codeNameFaults, enumClashes } from './codeNameChecks';
 import { historyProblems, type HistoryProblem } from './commits';
 import { coverage, deviceMessages } from './coverage';
 import { provenInTime, requiredDeliveries, type Deliveries } from './deliveries';
@@ -219,7 +219,12 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   })));
 
   // An error, as no header can be built from it. A name that only C++ refuses is a warning, which a project that builds in C can accept.
-  rule('Every name can be used in code', codeNameFaults(p).map((x) => finding('code-name', x.about, x.bus ? {
+  rule('Every name can be used in code', [...enumClashes(p).map((x) => finding('code-name', `enum-clash/${x.about}`, {
+    item: `${x.type} on ${x.bus}`, level: 'Error', text: `${x.text} The headers leave out what would get the wrong values.`, evidence: x.text, where: 'messages', devices: [], targets: [
+      ...x.signals.map((s): FindingTarget => ({ label: `${s.name}, ${s.id}`, action: 'Open', screen: 'signals', param: s.id })),
+      ...x.places.map((at) => toFrame(at.realization, at.frame, at.field.tag, at.field.signalId)),
+    ],
+  })), ...codeNameFaults(p).map((x) => finding('code-name', x.about, x.bus ? {
     item: x.name, level: x.cppOnly ? 'Warning' : 'Error', text: x.text, evidence: x.name, where: screenOf(x.bus.protocol), devices: [], targets: [{ label: x.name, action: 'Open', screen: screenOf(x.bus.protocol), param: x.name }],
   } : {
     item: x.message?.name ?? x.signal?.name ?? `${x.places[0].realization.id} on ${x.places[0].realization.bus}`, level: x.cppOnly ? 'Warning' : 'Error',
@@ -230,7 +235,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
       ...(x.inRecord ? [] : x.places).flatMap((at): FindingTarget[] => (at.frame ? [toFrame(at.realization, at.frame, at.field?.tag, at.field?.signalId)]
         : at.channel ? [{ label: `${at.channel.id} on ${at.realization.bus}`, action: 'Open', screen: 'analog', param: at.realization.bus, target: { realization: at.realization.id, channel: at.channel.id } }] : [])),
     ],
-  })));
+  }))]);
 
   // Addresses
   const addressed = frames.filter((x) => !x.r.example);
