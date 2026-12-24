@@ -1,6 +1,6 @@
 # ICD Workbench
 
-A VS Code / Positron extension for defining and checking interface control data: signals, logical messages, buses, routing, timing, connectors and per-device software mapping.
+A VS Code / Positron extension for defining and checking interface control data: signals, logical messages, buses, analog links, routing, timing, connectors and per-device software mapping.
 
 Requirements are in [ICD_REQUIREMENTS_DRAFT.md](ICD_REQUIREMENTS_DRAFT.md) (original notes: [ICD_GENERATION_TOOL.md](ICD_GENERATION_TOOL.md)).
 
@@ -46,6 +46,8 @@ The data is stored as JSON files, one per collection (`signals.json`, `messages.
 A save is all or nothing. It goes through a journal (`.icd-journal.json`) and a lock (`.icd-lock`) in the data folder, both removed when it finishes; one that was interrupted is completed the next time the folder is opened. Files that cannot be read are reported with the file and field, and are never overwritten.
 
 Version 0.0.15 moved bit layouts and frame IDs onto each frame and works out pending changes from the data. It opens older folders and writes the new form on the first save, after which older versions of the extension cannot read them.
+
+Analog links (Analog I/O screen) are a new protocol in `buses.json` and add `channels` to `realizations.json`. A folder without them is saved exactly as before. Once a folder holds one, older versions of the extension report the protocol as unknown and do not open it.
 
 To get a folder of example data to try: `npm run sample-data -- <folder>`.
 

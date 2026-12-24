@@ -42,7 +42,9 @@ export function Buses({ param }: ScreenProps) {
     setLastParam(param);
     if (param) setPicked(param);
   }
-  const bus = buses.find((b) => b.name === picked) ?? buses[0];
+  // An analog link has its own screen, so it is not swapped for the first bus here.
+  const analog = project.buses.find((b) => b.name === picked && b.protocol === 'Analog');
+  const bus = analog ? undefined : buses.find((b) => b.name === picked) ?? buses[0];
 
   return (
     <Page>
@@ -101,7 +103,7 @@ export function Buses({ param }: ScreenProps) {
         </div>
 
         <div style={{ flex: '999 1 600px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {bus ? <BusDetail key={bus.name} project={project} bus={bus} /> : <Panel><p className="secondary">No buses with a bit rate are defined.</p></Panel>}
+          {bus ? <BusDetail key={bus.name} project={project} bus={bus} /> : analog ? <Panel><p>{analog.name} is an analog link. It has no bit rate and no load. <Go to="analog" param={analog.name}>Open it on Analog I/O</Go></p></Panel> : <Panel><p className="secondary">No buses with a bit rate are defined.</p></Panel>}
         </div>
       </div>
     </Page>

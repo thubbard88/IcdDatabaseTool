@@ -37,8 +37,8 @@ const ms1 = (n: number) => n.toFixed(1) + ' ms';
 
 const plainButton = { background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', fontWeight: 'inherit', textAlign: 'left' } as const;
 
-/** Signals on a bus with nothing to be judged against. */
-const withoutLimit = (p: Project) => [...new Set(p.realizations.filter((r) => !r.example).flatMap((r) => r.frames.flatMap((f) => frameSignals(p, r, f).signalIds)))]
+/** Signals on a bus or an analog link with nothing to be judged against. */
+const withoutLimit = (p: Project) => [...new Set(p.realizations.filter((r) => !r.example).flatMap((r) => [...r.frames.flatMap((f) => frameSignals(p, r, f).signalIds), ...(r.channels ?? []).map((c) => c.signalId)]))]
   .map((id) => signalById(p, id)).filter((s) => !!s && s.latencyMs === undefined).map((s) => s!.name);
 
 /** Starts afresh for each link followed and each data folder opened, so no selection or trial value outlives what it was for. */

@@ -313,3 +313,57 @@ export function removeAnalogLink(p: Project, name: string): Project {
   const off = p.devices.reduce((q, d) => detachDevice(q, name, d.id), p);
   return { ...off, buses: off.buses.filter((b) => b.name !== name), realizations: off.realizations.filter((r) => r.bus !== name) };
 }
+
+const shown = (n: unknown) => String(n).replace(/^-/, '−');
+
+/** A stated value in words, without its basis and reference, which are shown beside it. */
+export function describeValue(f: AnalogField, value: unknown): string {
+  const v = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
+  const units = (i: number) => (f.parts[i].unit ? ` ${f.parts[i].unit}` : '');
+  const option = (i: number, x: unknown) => f.parts[i].options?.find(([o]) => o === x)?.[1] ?? String(x);
+  if (f.key === 'scaling') return `${shown(v.engLow)}${units(0)} is ${shown(v.elecLow)}${units(1)}, ${shown(v.engHigh)}${units(2)} is ${shown(v.elecHigh)}${units(3)}`;
+  if (f.key === 'range') return `${shown(v.low)} to ${shown(v.high)}${units(0)}`;
+  if (f.key === 'errors.tempC') return `${shown(v.min)} to ${shown(v.max)} °C, stated at ${shown(v.statedAt)} °C`;
+  if (f.key === 'converter') return [`${v.bits} bits`, option(1, v.coding).toLowerCase(), v.description].filter(Boolean).join(', ');
+  if (f.key === 'filter') return [option(0, v.response), v.order === undefined ? '' : `order ${v.order}`].filter(Boolean).join(', ');
+  if (f.key === 'pins') return [v.high, v.low, v.shield].filter(Boolean).map((x) => `${v.connector}-${x}`).join(', ');
+  if ('worst' in v) return v.nominal === undefined ? `${shown(v.worst)} ms` : `${shown(v.nominal)} ms, ${shown(v.worst)} ms at worst`;
+  if ('unit' in v) return `${shown(v.value)} ${option(1, v.unit)}`;
+  if ('value' in v) return `${shown(v.value)}${units(0)}`;
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  return f.parts[0].type === 'choice' ? option(0, value) : `${shown(value)}${units(0)}`;
+}
+
+/** The field that holds a term of the delay or of the error budget. Undefined for one that is worked out. */
+export const DELAY_FIELDS: Partial<Record<string, string>> = {
+  update: 'updateRateHz', sourceTransfer: 'transferMs', sourceConvert: 'convertMs', settle: 'settleMs', sourceFilter: 'filter', sourceResponse: 'responseMs',
+  filter: 'filter', mux: 'muxMs', acquire: 'acquireMs', sample: 'sampleRateHz', convert: 'convertMs', transfer: 'transferMs', response: 'responseMs',
+};
+
+/** Where to fill in a missing term of the delay: which end, and which of its fields. The LRU's own sampling is set on Devices. */
+export function delayField(c: AnalogChannel, end: 'source' | 'receiver', device: string, key: string): { side: Side; key: string } | undefined {
+  const side: Side = end === 'source' ? 'source' : receiverSide(device);
+  const e = endAt(c, side) as AnalogReceiverEnd | undefined;
+  if (key === 'read') return e?.trigger ? undefined : { side, key: 'trigger' };
+  if (key === 'mux' && e?.channelsInScan === undefined) return { side, key: 'channelsInScan' };
+  const field = DELAY_FIELDS[key];
+  if (!field) return undefined;
+  if (field !== 'filter' || !e?.filter) return { side, key: field };
+  return { side, key: e.filter.response === 'butterworth' && e.filter.order === 1 ? 'filter.cutoffHz' : 'filter.delayMs' };
+}
+
+/** The same for a term of the error budget. */
+export function budgetField(c: AnalogChannel, r: AnalogReceiverEnd, t: { end: 'source' | 'link' | 'receiver'; key: string; entered?: string }): { side: Side; key: string } | undefined {
+  if (t.end === 'link') {
+    if (!c.source.impedanceOhm) return { side: 'source', key: 'impedanceOhm' };
+    if (!c.cable?.resistanceOhm) return { side: 'channel', key: 'cable.resistanceOhm' };
+    const open = c.receivers.find((x) => (c.quantity === 'voltage' ? !x.impedanceOhm : !(x.senseOhm ?? x.impedanceOhm)));
+    return open ? { side: receiverSide(open.device), key: c.quantity === 'voltage' ? 'impedanceOhm' : 'senseOhm' } : { side: 'channel', key: 'scaling' };
+  }
+  const side: Side = t.end === 'source' ? 'source' : receiverSide(r.device);
+  const e = t.end === 'source' ? c.source : r;
+  if (t.key === 'quantization') return { side, key: e.converter ? 'range' : 'converter' };
+  if (!t.entered) return { side, key: `errors.${t.key}` };
+  if (/Drift$/.test(t.key) && !e.errors?.tempC) return { side, key: 'errors.tempC' };
+  return { side, key: e.range || e.kind === 'direct' ? 'converter' : 'range' };
+}

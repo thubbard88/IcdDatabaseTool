@@ -70,7 +70,7 @@ function pathsOf(p: Project, signalId: string): ImpactPath[] {
       return on.map((i) => ({
         ...base, key: [role, device, signalId, m.id, i.realization.id].join('|'),
         bus: i.bus.name, realizationId: i.realization.id, frame: i.frame ? frameName(i.bus, i.frame) || undefined : undefined,
-        margin: role === 'Subscriber' ? margin(i) : undefined, loadText: busLoad(p, busByName(p, i.bus.name)!).text,
+        margin: role === 'Subscriber' ? margin(i) : undefined, loadText: i.bus.protocol === 'Analog' ? 'no bus load' : busLoad(p, busByName(p, i.bus.name)!).text,
       }));
     };
     return [...publishersOf(p, m).flatMap((d) => row(d, 'Publisher')), ...subscribersOf(p, m).flatMap((d) => row(d, 'Subscriber'))];

@@ -27,7 +27,7 @@ export function AnalogImplementation({ impl, channel: c, signal }: { impl: Imple
     <article className="sig-impl">
       <div className="sig-impl-head">
         <span className="dot" style={{ background: bus.color }} aria-hidden="true" />
-        <h3><Go to="buses" param={bus.name}>{bus.name}</Go></h3>
+        <h3><Go to="analog" param={bus.name}>{bus.name}</Go></h3>
         <span className="secondary">Analog link</span>
         <span className="mono muted">{r.example ? 'Example layout' : r.id}</span>
       </div>

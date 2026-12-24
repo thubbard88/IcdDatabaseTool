@@ -1,9 +1,12 @@
 import type { AnalogDelay, DelayTerm } from '../../lib/analogDelay';
 import { analogChains } from '../../lib/analogChecks';
+import { delayField, fieldRef } from '../../lib/analogEdit';
 import { Go, type Target } from '../../lib/router';
 import { marginText, outcomeTone } from '../../lib/timing';
 import { useProject } from '../../model/store';
 import { Status } from '../timing/Status';
+import './analog.css';
+import { NotStated } from './FieldGroups';
 
 const ms = (n: number) => `${n.toFixed(3)} ms`;
 const small = (n: number) => String(Number(n.toPrecision(2)));
@@ -13,7 +16,14 @@ export const basisText = (t: Pick<DelayTerm, 'basis'>) => (t.basis === 'derived'
 export const channelTarget = (r: Pick<AnalogDelay, 'item' | 'receiver'>): Target => ({ realization: r.item.realization.id, channel: r.item.channel.id, receiver: r.receiver });
 
 /** Every term of the delay to one receiver, with where each figure comes from and what they add up to. */
-export function AnalogTerms({ result: r }: { result: AnalogDelay }) {
+export function AnalogTerms({ result: r, onField }: { result: AnalogDelay; onField?: (ref: string) => void }) {
+  /** Opens the field of a missing term: in place on Analog I/O, by a link from anywhere else. The sampling of an LRU is set on Devices. */
+  const gap = (t: DelayTerm) => {
+    const at = delayField(r.channel, t.end, t.device, t.key);
+    if (!at) return <Go to="devices" param={t.device} className="warn">Not stated</Go>;
+    const ref = fieldRef(at.side, at.key);
+    return onField ? <NotStated label={`${t.label.toLowerCase()} of ${t.device}`} onClick={() => onField(ref)} /> : <Go to="analog" param={r.item.bus.name} target={{ ...channelTarget(r), field: ref }} className="warn">Not stated</Go>;
+  };
   const total = r.worstMs !== undefined ? 'Total' : 'Total of what is known';
   return (
     <>
@@ -25,7 +35,7 @@ export function AnalogTerms({ result: r }: { result: AnalogDelay }) {
               <tr key={`${t.end}/${t.key}`}>
                 <th scope="row">{t.label}{t.note && <div className="muted" style={{ fontWeight: 400 }}>{t.note}</div>}</th>
                 <td>{t.device}</td>
-                {t.ms ? <><td className="num mono">{ms(t.ms.nominal)}</td><td className="num mono">{ms(t.ms.worst)}</td></> : <td colSpan={2} className="num warn">Not stated</td>}
+                {t.ms ? <><td className="num mono">{ms(t.ms.nominal)}</td><td className="num mono">{ms(t.ms.worst)}</td></> : <td colSpan={2} className="num">{gap(t)}</td>}
                 <td className={t.basis === 'assumed' || !t.ms ? 'warn' : undefined}>{t.ms ? basisText(t) : t.missing}{t.ref && <div className="muted">{t.ref}</div>}</td>
               </tr>
             ))}
