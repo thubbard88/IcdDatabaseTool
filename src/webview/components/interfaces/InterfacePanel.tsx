@@ -3,7 +3,7 @@ import { installType, matchPort, ratesText, removePort, routeChanges, wirePort }
 import { connectorFor } from '../../lib/pins';
 import { busVariant, directionOf, endpointsOf, gaps, protocolOf, typeOf, wiringFaults, type Endpoint } from '../../lib/ports';
 import { Go } from '../../lib/router';
-import { busByName, list, plural, trafficOn } from '../../lib/routing';
+import { busByName, busScreen, list, plural, trafficOn } from '../../lib/routing';
 import { carriesFrames, portFits } from '../../lib/protocols';
 import { useProject } from '../../model/store';
 import type { Device, Project } from '../../model/types';
@@ -92,7 +92,7 @@ export function InterfacePanel({ device, onDefine, onEdit }: { device: Device; o
                       {e.bus && !buses.some((b) => b.name === e.bus) && <option value={e.bus}>{e.bus} (does not exist)</option>}
                       {buses.map((b) => <option key={b.name} value={b.name} disabled={e.missing && b.name !== e.bus}>{b.name}{b.name !== e.bus && wiringFaults(project, e, b.name).length ? ' (not possible)' : ''}</option>)}
                     </select>
-                    {e.bus && <div><Go to="buses" param={e.bus} aria-label={`Open ${e.bus}`}>{busByName(project, e.bus)?.kind ?? e.bus}</Go></div>}
+                    {e.bus && <div><Go to={busScreen(project, e.bus)} param={e.bus} aria-label={`Open ${e.bus}`}>{busByName(project, e.bus)?.kind ?? e.bus}</Go></div>}
                   </td>
                   <td>{conn ? <Go to="connectors" param={device.id}>{conn}</Go> : e.bus ? <span className="warn">Not set</span> : <span className="muted">None</span>}</td>
                   <td>{e.bus ? carries(project, device.id, e.bus) : <span className="muted">Nothing</span>}</td>

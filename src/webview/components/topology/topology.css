@@ -1,0 +1,12 @@
+/* The drawing, and what is published and subscribed below it */
+.topo-scroll { overflow-x: auto; padding-bottom: 6px; }
+/* A scrollbar that is always there: where the system hides them, a cut-off drawing looks like a broken one. */
+.topo-scroll::-webkit-scrollbar { height: 12px; }
+.topo-scroll::-webkit-scrollbar-track { background: var(--panel); border-radius: 6px; }
+.topo-scroll::-webkit-scrollbar-thumb { background: var(--muted); border: 3px solid var(--panel); border-radius: 6px; }
+.topo-scroll.wider { border-right: 2px dashed var(--muted); }
+.topo-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; font-size: 13px; }
+.topo-key > span { display: inline-flex; align-items: center; gap: 8px; }
+.topo-flow { position: absolute; padding: 0; border: 1px dashed var(--error); border-radius: 11px; background: var(--ground); color: var(--error); font-size: 12px; line-height: 1; white-space: nowrap; }
+.topo-flow:hover, .topo-flow[aria-pressed='true'] { background: var(--selected); color: var(--text); }
+.topo-roles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
