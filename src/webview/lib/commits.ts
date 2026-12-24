@@ -2,7 +2,7 @@ import { withFreeCodes } from '../../storage/requirementCodes';
 import { designOf } from '../../storage/migrate';
 import { toInstances, toMessages } from '../../model/instances';
 import { FORM } from '../../storage/names';
-import { designOfStored, designRead, INSTANCE_KEYS, isKept, kept, keptDesign, opened, type AnyDesign } from '../../storage/records';
+import { designOfStored, designRead, INSTANCE_KEYS, isKept, kept, keptDesign, keptToShow, opened, type AnyDesign } from '../../storage/records';
 import type { StoredProject } from '../../storage/storedProject';
 import { fromOldForm, toOldForm, type OldForm } from '../../storage/oldNames';
 import type { Design, Project, Revision } from '../model/types';
@@ -283,7 +283,7 @@ export interface HistoryProblem {
  * merge that was settled by hand and lost a record. In words for the user.
  */
 export function historyProblems(p: Project): HistoryProblem[] {
-  const { history, committed, oldNames } = kept(p);
+  const { history, committed, oldNames } = keptToShow(p);
   const out: HistoryProblem[] = [];
   const say = (kind: string, r: Revision, text: string) => out.push({ about: `${kind}/${identityOf(r)}`, text });
   const name = (r: Revision) => labelOf(history, r);

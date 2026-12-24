@@ -106,7 +106,8 @@ export function instancesOf(d: Design, names?: () => Names): InstanceDesign {
   const plain: Design = 'history' in d ? designOf(d as Project) : held;
   const records = settledRecords(d, names);
   let next: InstanceDesign;
-  if (records) next = { ...plain, devices: installed(d.devices), ...records } as InstanceDesign;
+  const { roles: _roles, ...rest } = plain;
+  if (records) next = { ...rest, devices: installed(d.devices), ...records } as InstanceDesign;
   else { next = toInstances(plain); convertedFrom(next, d); }
   designs.set(d, next);
   return next;
