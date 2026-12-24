@@ -3,6 +3,7 @@ import type { ScreenProps } from '../App';
 import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
 import { FrameAddress } from '../components/FrameAddress';
 import { Go } from '../lib/router';
+import { busByName } from '../lib/routing';
 import { useProject } from '../model/store';
 import { codegenBuses, generateHeader, headerBanner, headerFileName, type StructMode } from '../lib/codegen';
 import { BUILTIN_TEMPLATES, defaultTemplate, isBuiltin, type CodeLanguage, type CodeTemplate } from '../lib/codeTemplates';
@@ -25,6 +26,8 @@ const USES: [name: string, holds: ReactNode][] = [
   ['enums', <>A list. Each has <span className="mono">name</span> and <span className="mono">values</span>, each value with <span className="mono">name</span> and <span className="mono">value</span></>],
   ['messages', <>A list. Each has <span className="mono">name, icd_id, id, rate_hz, bytes, fields</span></>],
   ['fields', <>A list in each message. Each has <span className="mono">name, type, unit, start_bit, bit_length, scale, offset, note</span></>],
+  ['analog', <>A list of messages on an analog link. Each has <span className="mono">name, icd_id, fields, ends</span></>],
+  ['ends', <>A list in each analog message, one for each converter. Each has <span className="mono">name, icd_id, device, kind, is_input, raw, bits, code_min, code_max, scale, offset, unit, invalid_below, invalid_above, in_range, limit_min, limit_max</span></>],
   ['loop', <>Inside a <span className="mono">for</span>: <span className="mono">index, index0, first, last, length</span></>],
   ['Filters', <span className="mono">upper, lower, snake, length</span>],
 ];
@@ -52,7 +55,8 @@ export function Code({ param }: ScreenProps) {
     // The banner is added here, so a custom template cannot leave it out.
     return r.error ? r : { ...r, output: headerBanner(header) + r.output };
   }, [cur.text, header]);
-  const nothing = header.context.messages.length === 0;
+  const analog = busByName(project, bus)?.protocol === 'Analog';
+  const nothing = header.context.messages.length === 0 && header.context.analog.length === 0;
   const hasExamples = header.definitions.some((d) => d.example);
 
   const say = (text: string, bad = false) => setMsg({ text, bad });
@@ -200,7 +204,7 @@ export function Code({ param }: ScreenProps) {
                 <tr key={d.frameId}>
                   <th scope="row"><Go to="messages" param={d.messageId}>{d.title}</Go><div className="mono muted" style={{ fontWeight: 400 }}>{d.frameId}</div></th>
                   <td><span className={'badge ' + { included: 'ok', omitted: 'warn', blocked: 'error' }[d.state]}>{{ included: 'Included', omitted: 'Left out', blocked: 'Blocked' }[d.state]}</span></td>
-                  <td><FrameAddress frameId={d.frameId} /></td>
+                  <td>{analog ? 'None' : <FrameAddress frameId={d.frameId} />}</td>
                   <td>{d.notes.length ? d.notes.join(' ') : <span className="muted">—</span>}</td>
                 </tr>
               ))}
