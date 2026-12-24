@@ -1,4 +1,4 @@
-// Drives the packaged extension in a throwaway VS Code profile, on macOS or Linux. Your own profile is not touched.
+// Drives the packaged extension in a throwaway VS Code profile, on Windows, macOS or Linux. Your own profile is not touched.
 //   npm run smoke -- [editor] [vsix] [output folder]
 // editor: "minimum" (the oldest that engines.vscode in package.json allows), "stable", a version such as 1.90.0, or the
 //   path of an installed macOS app such as "/Applications/Visual Studio Code.app". A version is downloaded to .vscode-test/ once.
@@ -19,7 +19,11 @@ if (!fs.existsSync(vsix)) { console.error(`${vsix} is not there. Run "npm run pa
 const out = given ? path.resolve(given) : fs.mkdtempSync(path.join(os.tmpdir(), 'icd-smoke-'));
 const ws = path.join(out, 'workspace');
 if (fs.existsSync(ws)) { console.error(`${ws} is left from an earlier run. The test changes its data, so name a new folder.`); process.exit(1); }
-execFileSync('npm', ['run', '--silent', 'sample-data', '--', path.join(ws, 'icd')], { cwd: root, stdio: 'inherit' });
+// npm and the editor's command line are .cmd files on Windows. Those start only through the shell, which takes one line of text.
+const call = (file, args, options) => (process.platform === 'win32'
+  ? execFileSync([file, ...args].map((x) => `"${x}"`).join(' '), { ...options, shell: true })
+  : execFileSync(file, args, options));
+call('npm', ['run', '--silent', 'sample-data', '--', path.join(ws, 'icd')], { cwd: root, stdio: 'inherit' });
 
 const app = editor.endsWith('.app') && path.join(editor, 'Contents/MacOS');
 const exe = app ? path.join(app, fs.readdirSync(app)[0])
@@ -28,8 +32,8 @@ const dirs = ['--user-data-dir', path.join(out, 'u'), '--extensions-dir', path.j
 fs.mkdirSync(path.join(out, 'u/User'), { recursive: true });
 fs.writeFileSync(path.join(out, 'u/User/settings.json'), JSON.stringify({ 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'workbench.startupEditor': 'none', 'security.workspace.trust.enabled': false, 'icdWorkbench.userName': 'Smoke Test' }));
 const cli = resolveCliPathFromVSCodeExecutablePath(exe);
-console.log('VS Code ' + execFileSync(cli, ['--version', ...dirs], { encoding: 'utf8' }).split('\n')[0]);
-execFileSync(cli, ['--install-extension', vsix, ...dirs], { stdio: ['ignore', 'ignore', 'inherit'] });
+console.log('VS Code ' + call(cli, ['--version', ...dirs], { encoding: 'utf8' }).split('\n')[0]);
+call(cli, ['--install-extension', vsix, ...dirs], { stdio: ['ignore', 'ignore', 'inherit'] });
 const PORT = await new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
 // Chromium's own sandbox needs a set-uid helper that an unpacked download does not have.
 const linux = process.platform === 'linux' ? ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'] : [];
