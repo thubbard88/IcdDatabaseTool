@@ -73,7 +73,7 @@ export function Signals({ param, target }: ScreenProps) {
   const trace = param ? signalTrace(project, param) : undefined;
 
   if (param === ADD_SIGNAL) return <AddSignal target={target} />;
-  if (param === CHANGE_RATE) return <ChangeRate />;
+  if (param === CHANGE_RATE) return <ChangeRate target={target} />;
   if (param) {
     return trace ? (
       <SignalDetail key={trace.signal.id} trace={trace} />

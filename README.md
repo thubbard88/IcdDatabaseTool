@@ -58,6 +58,7 @@ Then click the **ICD Workbench** icon in the activity bar on the left. Its side 
 | **ICD Workbench: Copy Project** | Copies the project to an empty folder or to a database, with its history |
 | **ICD Workbench: Refresh** | Reads the project again |
 | **ICD Workbench: Add Signal** | Starts the guided steps, or goes on with a signal that is not finished |
+| **ICD Workbench: Change Signal Rate** | Asks for a signal and starts the guided steps to change its rate |
 | **ICD Workbench: Show Messages Published by Device** | Asks for a device and lists what it sends |
 | **ICD Workbench: Show Overloaded Buses** | Lists the buses over their load limit, and says when the load of others is not fully known |
 | **ICD Workbench: Show Unassigned Signals** | Opens Signals on those that are in no message |

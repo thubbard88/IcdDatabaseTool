@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { applyRate, problemsByStep, rateStates, reviewRate, signalNow, type RateDraft, type StepId } from '../../lib/changeRate';
-import { rateGuide } from '../../lib/changeRateSession';
+import { beginRate, rateGuide } from '../../lib/changeRateSession';
 import type { Problem } from '../../lib/guided/steps';
-import { navigate } from '../../lib/router';
+import { navigate, type Target } from '../../lib/router';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
@@ -26,8 +26,13 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
   4: ['Review and apply', 'The exact records that change, and what Checks would say.'],
 };
 
-/** Guided change of a rate, at signals/change:rate. */
-export function ChangeRate() {
+/** Guided change of a rate, at signals/change:rate. A command names the signal in `target`. */
+export function ChangeRate({ target }: { target?: Target }) {
+  const { project, opening, source } = useProject();
+  useEffect(() => {
+    if (target?.signal) beginRate(project, { opening, folder: source.folder }, { screen: 'signals', param: target.signal }, { signal: target.signal });
+    // Only when the link arrives, or the draft would be begun again after each edit.
+  }, [target]);
   const s = rateGuide.use();
   return <Guided guide={rateGuide} first={{ origin: { screen: 'signals' } }} done={<Done />}>{s && <Workflow />}</Guided>;
 }
