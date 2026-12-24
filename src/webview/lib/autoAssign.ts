@@ -6,7 +6,7 @@ import { frameLabel } from './frames';
 import { joins } from './ports';
 import { busByName, canTransmit, list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
 import { timingPaths } from './timing';
-import { numberFrames, usedIds } from './usedIds';
+import { idSource, keepRemoved, nextId, numberFrames } from './usedIds';
 
 /**
  * Proposes realizations for a message from its signal requirements: which
@@ -459,11 +459,6 @@ function buildA429(p: Project, bus: Bus, id: string, sized: Sized[], fastest: nu
 // ---------------------------------------------------------------------------
 // Proposal
 
-function nextIds(p: Project): () => string {
-  let n = Math.max(0, ...[...usedIds(p)].map((id) => /^ICD-PHY-(\d+)$/.exec(id)).map((m) => (m ? Number(m[1]) : 0)));
-  return () => `ICD-PHY-${String(++n).padStart(4, '0')}`;
-}
-
 const canCarry = (b: Bus) => b.protocol !== 'Discrete' && !!b.bitRate;
 
 /**
@@ -593,7 +588,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
   const fastest = rates.length ? Math.max(...rates) : FALLBACK_RATE_HZ;
   if (!rates.length) out.warnings.push(`No signal in ${m.name} states an update rate, so ${hz(FALLBACK_RATE_HZ)} is used. Set rates in Signals.`);
 
-  const newId = nextIds(p);
+  const newId = idSource(p, 'realizations');
   for (const { bus, reach } of chosen) {
     const replaces = replace ? existingOn(bus.name) : [];
     const id = replaces[0] ?? newId();
@@ -680,7 +675,7 @@ export function applyAssignment(p: Project, proposal: Proposal): Project {
     } else added.push(pr.realization);
   }
   const realizations = p.realizations.flatMap((r) => (drop.has(r.id) ? [] : [replacedBy.get(r.id) ?? r]));
-  return { ...p, realizations: [...realizations, ...added] };
+  return keepRemoved(p, { ...p, realizations: [...realizations, ...added] });
 }
 
 /** Buses a new, empty realization of this message can go on: the publisher transmits there and it is not on it yet. */
@@ -696,7 +691,7 @@ export function openBuses(p: Project, messageId: string): Bus[] {
 
 /** An empty realization: one frame at the given rate, no layout yet. */
 export function emptyRealization(p: Project, messageId: string, bus: string, rateHz: number): Realization {
-  const id = nextIds(p)();
+  const id = nextId(p, 'realizations');
   const a429 = busByName(p, bus)?.protocol === 'ARINC 429';
   return { id, messageId, bus, title: `${bus} · transmitted at ${hz(rateHz)} · no layout yet · ${id}`, frames: [{ id: `${id}-F1`, rateHz, ...(a429 ? {} : { payloadBytes: 0 }) }] };
 }
