@@ -1,6 +1,7 @@
 import type { Bus, LayoutField, Project, Signal } from '../model/types';
+import { byteOrderOf, orderComment } from './byteOrder';
 import { boundsProblems } from './encoding';
-import { addressProblem, codeEntries, frameAddress, frameName, frameSignals } from './frames';
+import { codeEntries, frameAddress, frameName, frameProblem, frameSignals } from './frames';
 import { FILTERS } from './jinja';
 import { overlaps } from './layout';
 import { busByName } from './routing';
@@ -156,7 +157,7 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
         return cpp ? t : `${ident}_${t}_t`;
       };
 
-      const bad = addressProblem(bus, frameAddress(bus, f));
+      const bad = frameProblem(bus, f);
       if (bad) notes.push(bad);
       if (bus) notes.push(...boundsProblems(bus, f));
       notes.push(...overlaps(layout).map(([a, b]) => `${a.name} and ${b.name} overlap.`));
@@ -177,7 +178,7 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
           if (!isIdentifier(cf.name, cpp)) notes.push(`${lf.name}: ${cf.name || '(blank)'} cannot be used as a name in code.`);
           if (members.has(cf.name)) notes.push(`Two fields are named ${cf.name}.`);
           members.add(cf.name);
-          const note = [unit, s === e ? 'bit ' + s : 'bits ' + s + '-' + e, scale !== 1 || offset !== 0 ? scale + ' per count' : '', offset ? 'offset ' + offset : '']
+          const note = [unit, s === e ? 'bit ' + s : 'bits ' + s + '-' + e, scale !== 1 || offset !== 0 ? scale + ' per count' : '', offset ? 'offset ' + offset : '', cf.invalid?.length ? 'invalid ' + cf.invalid.join(' ') : '', cf.reserved?.length ? 'reserved ' + cf.reserved.map((r) => (r.from === r.to ? r.from : `${r.from}-${r.to}`)).join(' ') : '', orderComment(byteOrderOf(bus, layout, lf, cf))]
             .filter((x) => x)
             .join(', ');
           // Resolve the value type even for raw structs, so its enum is still declared.

@@ -1,7 +1,11 @@
 import type { Project, Signal } from '../model/types';
+import { orderClause } from './byteOrder';
+import { codeSpan } from './encoding';
+import { frameName } from './frames';
+import { position } from './layout';
 import { deviceById, publishersOf, subscribersOf } from './routing';
 import { methodOf } from './sampling';
-import { scaling, signalTrace, type SignalTrace } from './signalCatalogue';
+import { scalingOf, signalTrace, type Implementation, type SignalTrace } from './signalCatalogue';
 
 /**
  * Requirements for one signal, written from the database in the style used
@@ -15,8 +19,10 @@ import { scaling, signalTrace, type SignalTrace } from './signalCatalogue';
  *        software), each traced to the HLRs it satisfies
  *
  * Identifiers are derived from the signal, bus and LRU, so they stay the same
- * each time the requirements are generated. A value the database does not
- * hold is written [TBD] and the requirement is marked incomplete.
+ * each time the requirements are generated, whatever order the records are
+ * listed in. Where that would give two requirements the same identifier, one
+ * keeps it and the others are qualified (see `assignIds`). A value the database
+ * does not hold is written [TBD] and the requirement is marked incomplete.
  */
 
 export type Verification = 'Test' | 'Analysis' | 'Inspection' | 'Analysis, Test';
@@ -39,6 +45,42 @@ const TBD = '[TBD]';
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
 const tag = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+/** ICD-PHY-0999 before ICD-PHY-1000 before ICD-PHY-10000, the same on every machine. */
+const byRecordId = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true }) || byText(a, b);
+const short = (id: string) => id.replace(/^ICD-/, '');
+
+/** The LLRs of one bus, one receiver or one LRU, which share all of their ID but the last number. */
+interface Section {
+  /** Middle of the ID, most readable first. A `.` appears only in the qualified ones, so those never match a plain one. */
+  names: string[];
+  /** Order in which sections choose. */
+  rank: [kind: number, messageId: string, realizationId: string, device: string];
+  rows: { seq: string; requirement: SignalRequirement }[];
+}
+
+/**
+ * Gives each section the first of its names that leaves every ID unique. The
+ * earliest message and realization choose first, so carrying the signal in a
+ * later message does not change the IDs that people already trace to.
+ */
+function assignIds(n: string, sections: Section[]) {
+  const taken = new Set<string>();
+  const order = [...sections].sort(({ rank: a }, { rank: b }) => a[0] - b[0] || byRecordId(a[1], b[1]) || byRecordId(a[2], b[2]) || byText(a[3], b[3]));
+  for (const s of order) {
+    const ids = (name: string) => s.rows.map((r) => `LLR-${n}-${name}-${r.seq}`);
+    const name = s.names.find((x) => ids(x).every((id) => !taken.has(id))) ?? s.names[s.names.length - 1];
+    ids(name).forEach((id, i) => { s.rows[i].requirement.id = id; taken.add(id); });
+  }
+}
+
+/** The bits software reads, numbered as in the generated header. Without a code entry, the bits of the field itself. */
+function bitsOf({ layout, field, code }: Implementation): { where: string; count: number } | undefined {
+  if (!layout || !field) return undefined;
+  const { start, width } = codeSpan(layout, field, code ?? { name: '', value: '', raw: '' });
+  return { where: position({ ...layout, unit: 'bit' }, { start, len: width }), count: width };
+}
+
 export function signalRequirements(p: Project, signalId: string, given?: SignalTrace): SignalRequirement[] {
   const trace = given ?? signalTrace(p, signalId);
   if (!trace || trace.status === 'Retired') return [];
@@ -46,89 +88,119 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
   const n = s.id.replace(/^ICD-SIG-/, '');
   const out: SignalRequirement[] = [];
   const hlr = (seq: string) => `HLR-${n}-${seq}`;
-  const add = (level: 'HLR' | 'LLR', id: string, allocatedTo: string, text: string, traces: string[], verification: Verification) =>
-    out.push({ id, level, signalId: s.id, allocatedTo, text, traces: [...new Set(traces)], verification, tbd: text.includes(TBD) || allocatedTo === TBD });
+  const push = (level: 'HLR' | 'LLR', id: string, allocatedTo: string, text: string, traces: string[], verification: Verification) => {
+    const requirement = { id, level, signalId: s.id, allocatedTo, text, traces: [...new Set(traces)], verification, tbd: text.includes(TBD) || allocatedTo === TBD };
+    out.push(requirement);
+    return requirement;
+  };
+  const add = (id: string, allocatedTo: string, text: string, traces: string[], verification: Verification) => push('HLR', id, allocatedTo, text, traces, verification);
+  const sections: Section[] = [];
+  /** Starts a section and returns what adds to it. Its IDs are filled in by assignIds, once every section is known. */
+  const section = (names: string[], rank: Section['rank']) => {
+    const rows: Section['rows'] = [];
+    sections.push({ names, rank, rows });
+    return (seq: string, allocatedTo: string, text: string, traces: string[], verification: Verification) => {
+      rows.push({ seq, requirement: push('LLR', '', allocatedTo, text, traces, verification) });
+    };
+  };
+  // Messages are numbered by ID, not by their place in the list.
+  const numbered = trace.messages.map((m) => m.id).sort(byRecordId);
+  const provision = (messageId: string) => hlr(`01${Math.max(0, numbered.indexOf(messageId))}`);
 
   const unit = s.unit ? ' ' + s.unit : '';
   const publisher = trace.messages.map((m) => publishersOf(p, m)[0]).find(Boolean) ?? TBD;
   const system = [...new Set(trace.messages.flatMap((m) => m.requirements.map((r) => r.id)))];
 
   // ---- High-level requirements: the logical layer ----
-  trace.messages.forEach((m, i) => {
+  trace.messages.forEach((m) => {
     const subs = subscribersOf(p, m);
-    add('HLR', hlr(`01${i}`), publishersOf(p, m)[0] ?? TBD,
+    add(provision(m.id), publishersOf(p, m)[0] ?? TBD,
       `${publishersOf(p, m)[0] ?? TBD} shall provide ${s.name} to ${subs.length ? list(subs) : TBD} in logical message ${m.name}.`,
       m.requirements.map((r) => r.id), 'Test');
   });
-  if (trace.messages.length === 0) add('HLR', hlr('010'), TBD, `${TBD} shall provide ${s.name} to ${TBD} in logical message ${TBD}.`, [], 'Test');
+  if (trace.messages.length === 0) add(hlr('010'), TBD, `${TBD} shall provide ${s.name} to ${TBD} in logical message ${TBD}.`, [], 'Test');
 
   // Equations stay as LaTeX: the page typesets them, and an export keeps the source.
   const what = s.description?.trim() ? s.description.trim().replace(/\.$/, '') : TBD;
-  add('HLR', hlr('020'), publisher, `${s.name} shall represent the following quantity, expressed as ${s.type === 'float' ? 'a real number' : s.type === 'uint' ? 'an unsigned integer' : s.type === 'bool' ? 'a boolean' : 'an enumeration'}${s.unit ? ` in ${s.unit}` : ''}: ${what}.`, system, 'Inspection');
+  add(hlr('020'), publisher, `${s.name} shall represent the following quantity, expressed as ${s.type === 'float' ? 'a real number' : s.type === 'uint' ? 'an unsigned integer' : s.type === 'bool' ? 'a boolean' : 'an enumeration'}${s.unit ? ` in ${s.unit}` : ''}: ${what}.`, system, 'Inspection');
 
   if (s.type === 'float' || s.type === 'uint') {
-    add('HLR', hlr('030'), publisher, `${publisher} shall provide ${s.name} over the functional range ${s.range ?? TBD}${s.range ? unit : ''}.`, system, 'Test');
-    add('HLR', hlr('040'), publisher, `${publisher} shall provide ${s.name} with a resolution of ${s.resolution ?? TBD}${s.resolution ? unit : ''} or finer.`, system, 'Test');
+    add(hlr('030'), publisher, `${publisher} shall provide ${s.name} over the functional range ${s.range ?? TBD}${s.range ? unit : ''}.`, system, 'Test');
+    add(hlr('040'), publisher, `${publisher} shall provide ${s.name} with a resolution of ${s.resolution ?? TBD}${s.resolution ? unit : ''} or finer.`, system, 'Test');
   } else if (s.type === 'enum') {
-    const values = s.enumValues?.length ? s.enumValues.map((e) => `${e.value} = ${e.name}`).join(', ') : TBD;
-    add('HLR', hlr('030'), publisher, `${publisher} shall set ${s.name} to exactly one of the following values: ${values}.`, system, 'Test');
+    const values = s.enumValues?.filter((e) => !e.reserved).map((e) => `${e.value} = ${e.name}`).join(', ') || TBD;
+    add(hlr('030'), publisher, `${publisher} shall set ${s.name} to exactly one of the following values: ${values}.`, system, 'Test');
   }
-  add('HLR', hlr('050'), publisher,
+  add(hlr('050'), publisher,
     s.onChange ? `${publisher} shall provide an updated value of ${s.name} upon each change of its value.`
       : `${publisher} shall update ${s.name} at a rate of not less than ${s.rateHz ?? TBD} Hz.`, system, 'Test');
-  add('HLR', hlr('060'), publisher,
+  add(hlr('060'), publisher,
     `${s.name} shall be available to each receiving LRU not later than ${s.latencyMs ?? TBD} ms after ${publisher} determines its value.`, system, 'Analysis, Test');
-  add('HLR', hlr('070'), publisher, `${publisher} shall indicate ${s.name} as valid only when the following condition is true: ${s.validWhen ?? TBD}.`, system, 'Test');
-  add('HLR', hlr('080'), 'Each receiving LRU', `Each receiving LRU shall declare ${s.name} stale when it has not been refreshed within ${s.staleAfter ?? TBD}.`, system, 'Test');
-  add('HLR', hlr('090'), 'Each receiving LRU', `When ${s.name} is stale or indicated invalid, each receiving LRU shall use the following in its place: ${s.valueOnLoss ?? TBD}.`, system, 'Test');
-  if (s.type === 'float') add('HLR', hlr('100'), publisher, `A positive value of ${s.name} shall denote: ${s.positiveDirection ?? TBD}.`, system, 'Inspection');
+  add(hlr('070'), publisher, `${publisher} shall indicate ${s.name} as valid only when the following condition is true: ${s.validWhen ?? TBD}.`, system, 'Test');
+  add(hlr('080'), 'Each receiving LRU', `Each receiving LRU shall declare ${s.name} stale when it has not been refreshed within ${s.staleAfter ?? TBD}.`, system, 'Test');
+  add(hlr('090'), 'Each receiving LRU', `When ${s.name} is stale or indicated invalid, each receiving LRU shall use the following in its place: ${s.valueOnLoss ?? TBD}.`, system, 'Test');
+  if (s.type === 'float') add(hlr('100'), publisher, `A positive value of ${s.name} shall denote: ${s.positiveDirection ?? TBD}.`, system, 'Inspection');
 
   // ---- Low-level requirements: one set per bus ----
   for (const i of trace.implementations.filter((x) => !x.realization.example)) {
     const bus = tag(i.bus.name);
-    const llr = (seq: string) => `LLR-${n}-${bus}-${seq}`;
+    const inMessage = `${bus}.${short(i.message.id)}`;
+    const inRealization = `${inMessage}.${short(i.realization.id)}`;
+    const llr = section([bus, inMessage, inRealization], [0, i.message.id, i.realization.id, '']);
     const sender = i.publisher?.device ?? TBD;
-    const provide = hlr(`01${Math.max(0, trace.messages.indexOf(i.message))}`);
-    const frame = i.frame?.label ? `${i.bus.protocol} label ${i.frame.label}` : `the ${i.message.name} frame (${i.realization.id})`;
-    add('LLR', llr('010'), sender, `${sender} shall transmit ${s.name} on ${i.bus.name} in ${frame} at a rate of ${i.sentHz ?? TBD} Hz.`, [provide, hlr('050'), hlr('060')], 'Test');
-    add('LLR', llr('020'), sender, `${sender} shall place ${s.name} in ${i.where ?? TBD} of ${frame}, occupying ${i.bits ?? TBD} bits.`, [provide], 'Test');
+    const provide = provision(i.message.id);
+    const bits = bitsOf(i);
+    // A label in doubt is not stated, so the frame is named by its realization.
+    const label = i.frame && i.bus.protocol === 'ARINC 429' ? frameName(i.bus, i.frame) : '';
+    const frame = label ? `${i.bus.protocol} ${label}` : i.frame?.label && i.bus.protocol !== 'ARINC 429' ? `${i.frame.label} of ${i.message.name} (${i.realization.id})` : `the ${i.message.name} frame (${i.realization.id})`;
+    llr('010', sender, `${sender} shall transmit ${s.name} on ${i.bus.name} in ${frame} at a rate of ${i.sentHz ?? TBD} Hz.`, [provide, hlr('050'), hlr('060')], 'Test');
+    llr('020', sender, `${sender} shall place ${s.name} in ${bits?.where ?? TBD} of ${frame}${orderClause(i)}, occupying ${bits?.count ?? TBD} bits.`, [provide], 'Test');
     if (s.type === 'float' || s.type === 'uint') {
-      const scale = scaling(i.code, s.unit);
-      add('LLR', llr('030'), sender,
+      const scale = scalingOf(s, i);
+      llr('030', sender,
         `${sender} shall encode ${s.name} as ${i.code?.raw ? `a raw value of type ${i.code.raw}` : `a raw value of type ${TBD}`} such that the engineering value equals the raw value multiplied by the scale, plus the offset, where the scaling is ${scale ?? TBD}.`,
         [hlr('030'), hlr('040')], 'Test');
     }
     for (const r of i.receivers) {
-      add('LLR', `LLR-${n}-${bus}-${tag(r.device)}-010`, r.device,
+      // The last two spell the name as written: FCC-A and FCC_A shorten to the same thing.
+      section([`${bus}-${tag(r.device)}`, `${inMessage}-${tag(r.device)}`, `${inMessage}-${r.device}`, `${inRealization}-${r.device}`], [1, i.message.id, i.realization.id, r.device])('010', r.device,
         `${r.device} shall receive ${s.name} from ${frame} on ${i.bus.name}${r.port ? ` at port ${r.port}` : ''}${r.connector ? `, connector ${r.connector}` : ''}.`, [provide], 'Test');
     }
   }
 
   // ---- Low-level requirements: one set per LRU ----
   for (const u of trace.software) {
-    const dev = tag(u.device);
-    const llr = (seq: string) => `LLR-${n}-${dev}-${seq}`;
+    const llr = section([tag(u.device), `LRU.${u.device}`], [2, '', '', u.device]);
     const variable = u.mapping?.variable ? `${u.mapping.variable}${u.mapping.type ? ` of type ${u.mapping.type}` : ''}` : TBD;
-    const parents = u.messages.map((m) => hlr(`01${trace.messages.indexOf(m)}`));
+    const parents = u.messages.map((m) => provision(m.id));
     const own = u.mapping?.requirement ? [u.mapping.requirement] : [];
     if (u.roles.includes('Publishes')) {
-      add('LLR', llr('010'), u.device, `${u.device} software shall source the transmitted value of ${s.name} from software variable ${variable}.`, [...parents, ...own], 'Test');
+      llr('010', u.device, `${u.device} software shall source the transmitted value of ${s.name} from software variable ${variable}.`, [...parents, ...own], 'Test');
     }
     if (u.roles.includes('Receives')) {
       const device = deviceById(p, u.device);
       const method = methodOf(p, device);
-      add('LLR', llr('020'), u.device, `${u.device} software shall store the received value of ${s.name} in software variable ${variable}.`, [...parents, ...own], 'Test');
-      add('LLR', llr('030'), u.device,
+      llr('020', u.device, `${u.device} software shall store the received value of ${s.name} in software variable ${variable}.`, [...parents, ...own], 'Test');
+      llr('030', u.device,
         `${u.device} software shall sample ${s.name} at a rate of ${device?.sampling?.rateHz ?? TBD} Hz using ${method?.label.toLowerCase().replace(/\s*\(.*\)$/, '') ?? TBD}.`, [hlr('060')], 'Analysis, Test');
-      add('LLR', llr('040'), u.device, `${u.device} software shall apply the stale and invalid handling of ${hlr('080')} and ${hlr('090')} to software variable ${variable}.`, [hlr('080'), hlr('090')], 'Test');
+      llr('040', u.device, `${u.device} software shall apply the stale and invalid handling of ${hlr('080')} and ${hlr('090')} to software variable ${variable}.`, [hlr('080'), hlr('090')], 'Test');
     }
-    add('LLR', llr('050'), 'Simulation', `The simulation shall exchange ${s.name} with the ${u.device} model as simulation signal ${u.mapping?.simulation ?? TBD}.`, parents, 'Inspection');
+    llr('050', 'Simulation', `The simulation shall exchange ${s.name} with the ${u.device} model as simulation signal ${u.mapping?.simulation ?? TBD}.`, parents, 'Inspection');
   }
+  assignIds(n, sections);
   return out;
 }
 
 export function projectRequirements(p: Project): SignalRequirement[] {
   return p.signals.flatMap((s) => signalRequirements(p, s.id));
+}
+
+/** IDs that more than one requirement has. Only signals with the same number, or records with the same ID, can cause one. */
+export function repeatedIds(reqs: SignalRequirement[]): string[] {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { id } of reqs) (seen.has(id) ? repeated : seen).add(id);
+  return [...repeated];
 }
 
 const quote = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
@@ -147,7 +219,7 @@ export function requirementsCsv(p: Project, reqs: SignalRequirement[]): string {
  */
 export interface RequirementFormula {
   level: 'HLR' | 'LLR';
-  /** ID pattern: nnnn is the signal number, BUS and LRU are names. */
+  /** ID pattern: nnnn is the signal number, BUS and LRU are names. A repeated ID is qualified, as in BUS.MSG-0143. */
   id: string;
   kind: string;
   /** One requirement is written for each of these. */
@@ -167,7 +239,7 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     source: 'Signal: type, unit and description' },
   { level: 'HLR', id: 'HLR-nnnn-030', kind: 'Range', per: 'numeric or enum signal', verification: 'Test',
     template: '<publisher> shall provide <signal> over the functional range <range> <unit>. | <publisher> shall set <signal> to exactly one of the following values: <enum values>.',
-    source: 'Signal: functional range, or enum values' },
+    source: 'Signal: functional range, or enum values that are not reserved' },
   { level: 'HLR', id: 'HLR-nnnn-040', kind: 'Resolution', per: 'numeric signal', verification: 'Test',
     template: '<publisher> shall provide <signal> with a resolution of <resolution> <unit> or finer.',
     source: 'Signal: resolution' },
@@ -190,16 +262,16 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     template: 'A positive value of <signal> shall denote: <positive direction>.',
     source: 'Signal: positive direction' },
 
-  { level: 'LLR', id: 'LLR-nnnn-BUS-010', kind: 'Transmission', per: 'bus the signal is on', verification: 'Test',
+  { level: 'LLR', id: 'LLR-nnnn-BUS-010', kind: 'Transmission', per: 'message and bus the signal is on', verification: 'Test',
     template: '<publisher> shall transmit <signal> on <bus> in <frame> at a rate of <frame rate> Hz.',
     source: 'Realization: bus, frame or label, and its transmit rate' },
-  { level: 'LLR', id: 'LLR-nnnn-BUS-020', kind: 'Position', per: 'bus the signal is on', verification: 'Test',
-    template: '<publisher> shall place <signal> in <bit position> of <frame>, occupying <length> bits.',
-    source: 'Layout: the field that carries the signal' },
-  { level: 'LLR', id: 'LLR-nnnn-BUS-030', kind: 'Encoding', per: 'bus, for a numeric signal', verification: 'Test',
+  { level: 'LLR', id: 'LLR-nnnn-BUS-020', kind: 'Position', per: 'message and bus the signal is on', verification: 'Test',
+    template: '<publisher> shall place <signal> in <bit position> of <frame>, occupying <length> bits. | <publisher> shall place <signal> in <bit position> of <frame>, <byte order>, occupying <length> bits.',
+    source: 'Layout: the bits that generated code reads for the signal, including any sign bit' },
+  { level: 'LLR', id: 'LLR-nnnn-BUS-030', kind: 'Encoding', per: 'message and bus, for a numeric signal', verification: 'Test',
     template: '<publisher> shall encode <signal> as a raw value of type <raw type> such that the engineering value equals the raw value multiplied by the scale, plus the offset, where the scaling is <scale and offset>.',
-    source: 'Layout: raw type, scale and offset of the field' },
-  { level: 'LLR', id: 'LLR-nnnn-BUS-LRU-010', kind: 'Reception', per: 'bus and receiving LRU', verification: 'Test',
+    source: 'Layout: raw type, scale and offset in the code entry of the field. A missing scale is 1 per count only where the raw value is a float, the value is an integer, or 1 per count holds the range and resolution' },
+  { level: 'LLR', id: 'LLR-nnnn-BUS-LRU-010', kind: 'Reception', per: 'message, bus and receiving LRU', verification: 'Test',
     template: '<receiver> shall receive <signal> from <frame> on <bus> at port <port>, connector <connector>.',
     source: 'Devices and Connectors: the port attached to the bus and its connector' },
   { level: 'LLR', id: 'LLR-nnnn-LRU-010', kind: 'Source variable', per: 'publishing LRU', verification: 'Test',
@@ -225,7 +297,7 @@ export function formulaFor(r: SignalRequirement): RequirementFormula | undefined
   const middle = r.id.split('-').slice(2, -1).join('-');
   return REQUIREMENT_FORMULAS.find((f) => {
     if (f.level !== r.level) return false;
-    if (f.level === 'HLR') return f.id.endsWith('01x') ? /^01\d$/.test(seq) : f.id.endsWith(seq);
+    if (f.level === 'HLR') return f.id.endsWith('01x') ? /^01\d+$/.test(seq) : f.id.endsWith(seq);
     if (!f.id.endsWith(seq)) return false;
     if (f.kind === 'Reception') return r.text.includes(' shall receive ');
     const perLru = f.id.includes('-LRU-');
