@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { unsavedEdits, type ReleaseDraft, type ReleaseReview } from '../../lib/prepareRelease';
+import { useMemo, type ReactNode } from 'react';
+import { unsavedEdits, workingRevisions, type ReleaseDraft, type ReleaseReview } from '../../lib/prepareRelease';
 import { MANIFEST, packageFolder, type ReleaseFile } from '../../lib/releaseFiles';
 import { list, plural } from '../../lib/routing';
 import { chooseExportFolder, type ExportFolder } from '../../lib/saveFile';
@@ -23,6 +23,7 @@ interface Props {
 export function ConfirmStep({ base, draft, edit, review, files, by, saved, folder, preview, onFolder }: Props) {
   const b = review.baseline;
   const unsaved = useMemo(() => unsavedEdits(base, saved), [base, saved]);
+  const working = useMemo(() => workingRevisions(base), [base]);
   const others = unsaved.items.length + unsaved.other.length;
   if (!b || !files) return <div className="as-body"><Panel title="Nothing can be released yet"><p>What stands in the way is listed above. The files are shown here once it is settled.</p></Panel></div>;
   const v = b.validation!;
@@ -37,6 +38,7 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
             ['Baseline', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.id}</span>], ['Revision', <span className="mono">{b.revision}</span>], ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.checksum}</span>],
             ['Released by', by], ['Checks', `${v.errors} errors, ${plural(v.warnings, 'open warning')}, ${v.accepted ?? 0} accepted, ${v.unassessed ?? 0} not assessed`],
             ['Approvals', b.approvals?.missing.length ? <span className="warn">Will be released without {list(b.approvals.missing)}</span> : b.approvals?.given.length ? `Given: ${list(b.approvals.given.map((a) => a.role))}` : 'None asked for'],
+            ...(working.length ? [['Working revisions', <span className="warn">{plural(working.length, 'revision')} in use {working.length === 1 ? 'is' : 'are'} not released. The baseline keeps an exact copy</span>] as [string, ReactNode]] : []),
             ['Earlier baselines', base.baselines.length ? `${list(base.baselines.map((x) => x.label))} ${base.baselines.length === 1 ? 'stays' : 'stay'} as released` : undefined],
           ]} />
         </Panel>
