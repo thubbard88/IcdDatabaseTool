@@ -17,6 +17,7 @@ import {
 } from '../lib/analogEdit';
 import { setBusDraft } from '../lib/busEdit';
 import { channelsOf } from '../lib/analogPolicy';
+import { carriesChannels } from '../lib/protocols';
 import { Go, navigate } from '../lib/router';
 import { deviceById, messageById, plural, signalById } from '../lib/routing';
 import { useProject } from '../model/store';
@@ -39,7 +40,7 @@ interface Found {
 
 /** What an address leads to. What it names and cannot be found is said, never replaced by something else. */
 export function resolveAnalog(p: Project, param: string | undefined, target: ScreenProps['target']): Found {
-  const links = p.buses.filter((b) => b.protocol === 'Analog');
+  const links = p.buses.filter(carriesChannels);
   const wanted = target?.channel ?? (param && !p.buses.some((b) => b.name === param) ? param : undefined);
   if (wanted) {
     const r = p.realizations.find((x) => x.channels?.some((c) => c.id === wanted));
@@ -61,7 +62,7 @@ export function resolveAnalog(p: Project, param: string | undefined, target: Scr
 
 function AnalogScreen({ param, target }: ScreenProps) {
   const { project: p, update } = useProject();
-  const links = p.buses.filter((b) => b.protocol === 'Analog');
+  const links = p.buses.filter(carriesChannels);
   const [picked, setPicked] = useState<{ bus?: string; channel?: string; field?: string; opens?: number }>();
   const [adding, setAdding] = useState(false);
   const [said, setSaid] = useState('');

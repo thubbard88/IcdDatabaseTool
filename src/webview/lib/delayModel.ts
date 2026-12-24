@@ -1,7 +1,7 @@
 import type { ScreenId } from './checks';
 import type { ReceiverDelay } from './endToEndDelay';
 import { methodLabel } from './sampling';
-import { busOnly, marginText } from './timing';
+import { busOnly, marginText, transmissionText } from './timing';
 
 /** The names, definitions and worked figures of the delay model, in one place so that every view uses the same words. */
 
@@ -25,7 +25,7 @@ export const TERMS = {
   },
   frame: {
     label: 'Transmission',
-    definition: 'Time the frame itself takes on the bus, in ms: 1000 × frame bits / bit rate. With the access wait it makes up B, bus access + transmission.',
+    definition: 'Time the frame itself takes on the bus, in ms: 1000 × frame bits / bit rate, with each part at its own rate where a frame has two. With the access wait it makes up B, bus access + transmission.',
     input: { screen: 'buses', label: 'Bit rates' },
   },
   receive: {
@@ -74,7 +74,7 @@ export function marginSteps(r: ReceiverDelay): Step[] {
   const steps: Step[] = [
     ['Latency limit L', `${plain(r.limitMs)} ms`],
     ['Frame period Tf', `1000 / ${path.frame.rateHz} Hz = ${plain(path.waitMs)} ms`],
-    ['Transmission', `1000 × ${path.frameBits} bits / ${path.bus.bitRate} bit/s = ${plain(r.frameMs)} ms`],
+    ['Transmission', `${transmissionText(path)} = ${plain(r.frameMs)} ms`],
     ['Bus access + transmission B', r.busMs ? `${plain(r.accessMs!.worst)} + ${plain(r.frameMs)} = ${plain(r.busMs.worst)} ms, ${r.byEstimate ? 'by estimate' : 'a proven bound'}` : 'No limit'],
     ['Receiver period Tr', tr === undefined ? 'Not configured' : `1000 / ${s.rateHz} Hz = ${plain(tr)} ms`],
     ['Sample spacing T', tr === undefined ? `At least Tf = ${plain(s.spacingMs)} ms, while Tr is not configured` : `max(${plain(path.waitMs)}, ${plain(tr)}) = ${plain(s.spacingMs)} ms`],

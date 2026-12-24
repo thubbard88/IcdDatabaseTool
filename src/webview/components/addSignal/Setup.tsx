@@ -3,9 +3,10 @@ import { allReceivers, freshId, publisherOf } from '../../lib/addSignal';
 import type { Draft } from '../../lib/addSignalFrames';
 import type { RouteCheck, SetupTarget } from '../../lib/addSignalRoutes';
 import { editProblem, portKey, sameType, typeEvidence, wireProblem, withStaged, type StagedEdit } from '../../lib/addSignalSetup';
-import { addBus, BUS_PROTOCOLS, isBusProtocol, suggestBusName, type BusProtocol } from '../../lib/busEdit';
-import { fillFromWiring, typeFromDevice, typeImpact } from '../../lib/interfaces';
-import { endpointsOf, portLabel, rateText, typeOf } from '../../lib/ports';
+import { addBus, isBusProtocol, suggestBusName } from '../../lib/busEdit';
+import { busProtocols, defaultsOf, portFits, valueOf } from '../../lib/protocols';
+import { fillFromWiring, rateSetting, typeFromDevice, typeImpact } from '../../lib/interfaces';
+import { endpointsOf, portLabel, typeOf } from '../../lib/ports';
 import { busByName, deviceById, list } from '../../lib/routing';
 import { samplingMethods } from '../../lib/sampling';
 import type { DeviceType, Project } from '../../model/types';
@@ -176,7 +177,7 @@ function ConnectSetup({ check, receiver, onStage, onBack }: Props & { receiver: 
 
 function RateSetup({ hardware, bus: name, onStage, onBack }: Props & { hardware: Project; bus: string }) {
   const bus = busByName(hardware, name);
-  const label = bus && isBusProtocol(bus.protocol) ? BUS_PROTOCOLS[bus.protocol].rateLabel : 'Bit rate';
+  const label = valueOf(defaultsOf(bus?.protocol ?? ''))?.rateLabel ?? 'Bit rate';
   const [value, setValue] = useState('');
   const [tried, setTried] = useState(false);
   const edit: StagedEdit = { kind: 'busSetting', bus: name, label, value };
@@ -192,13 +193,14 @@ function RateSetup({ hardware, bus: name, onStage, onBack }: Props & { hardware:
 
 function BusSetup({ base, draft, check, hardware, receiver, onStage, onBack }: Props & { hardware: Project; receiver: string }) {
   const wanted = check.routes.find((r) => r.receiver === receiver)?.connections.find((c) => c.newBus)?.newBus;
-  const first: BusProtocol = wanted && isBusProtocol(wanted.protocol) ? wanted.protocol : 'CAN';
+  const first = wanted && isBusProtocol(wanted.protocol) ? wanted.protocol : 'CAN';
   /** The usual settings, except where the ports at both ends ask for something else. */
-  const defaults = (protocol: BusProtocol) => Object.fromEntries(BUS_PROTOCOLS[protocol].settings.map(([l, v]) => {
-    if (protocol === first && l === BUS_PROTOCOLS[protocol].rateLabel && wanted?.bitRate) return [l, rateText(wanted.bitRate)];
-    return [l, protocol === first && l === 'Variant' && wanted?.variant ? wanted.variant : v];
+  const usual = (protocol: string) => valueOf(defaultsOf(protocol));
+  const defaults = (protocol: string) => Object.fromEntries((usual(protocol)?.settings ?? []).map(({ label: l, initial }) => {
+    if (protocol === first && l === usual(protocol)!.rateLabel && wanted?.bitRate) return [l, rateSetting(protocol, wanted.bitRate)];
+    return [l, protocol === first && l === 'Variant' && wanted?.variant ? wanted.variant : initial];
   }));
-  const [protocol, setProtocol] = useState<BusProtocol>(first);
+  const [protocol, setProtocol] = useState(first);
   const [name, setName] = useState(() => suggestBusName(hardware, first));
   const [settings, setSettings] = useState<Record<string, string>>(() => defaults(first));
   const [ports, setPorts] = useState<Record<string, string>>({});
@@ -210,7 +212,7 @@ function BusSetup({ base, draft, check, hardware, receiver, onStage, onBack }: P
   const publisher = publisherOf(base, draft);
   const lrus = [publisher, ...allReceivers(base, draft)].filter((id) => deviceById(made, id));
   const rows = lrus.map((id) => {
-    const ends = endpointsOf(made, deviceById(made, id)!).filter((e) => (e.type?.protocol ?? protocol) === protocol);
+    const ends = endpointsOf(made, deviceById(made, id)!).filter((e) => !e.type || portFits(protocol, e.type));
     const free = ends.filter((e) => !e.bus && !wireProblem(made, e, name.trim()));
     const needed = id === publisher || check.routes.some((r) => r.receiver === id && r.result !== 'Compatible');
     return { id, free, used: ends.filter((e) => e.bus), port: ports[id] ?? (needed && free[0] ? portKey(free[0]) : '') };
@@ -222,10 +224,10 @@ function BusSetup({ base, draft, check, hardware, receiver, onStage, onBack }: P
       <Form label="Define a bus" problems={problems} tried={tried} onBack={onBack} onSubmit={() => (problems.length ? setTried(true) : onStage(edits))}>
         <div className="as-form">
           <Text field="bus-name" label="Bus name" value={name} onChange={setName} problems={[]} />
-          <Pick field="bus-protocol" label="Protocol" value={protocol} problems={[]} onChange={(v) => { const x = v as BusProtocol; setProtocol(x); setName(suggestBusName(hardware, x)); setSettings(defaults(x)); setPorts({}); }}>
-            {(Object.keys(BUS_PROTOCOLS) as BusProtocol[]).map((x) => <option key={x}>{x}</option>)}
+          <Pick field="bus-protocol" label="Protocol" value={protocol} problems={[]} onChange={(v) => { setProtocol(v); setName(suggestBusName(hardware, v)); setSettings(defaults(v)); setPorts({}); }}>
+            {busProtocols().map((x) => <option key={x}>{x}</option>)}
           </Pick>
-          {BUS_PROTOCOLS[protocol].settings.map(([l]) => <Text key={l} field={`bus-${l}`} label={l} value={settings[l] ?? ''} problems={[]} onChange={(v) => setSettings({ ...settings, [l]: v })} />)}
+          {(usual(protocol)?.settings ?? []).map(({ label: l }) => <Text key={l} field={`bus-${l}`} label={l} value={settings[l] ?? ''} problems={[]} onChange={(v) => setSettings({ ...settings, [l]: v })} />)}
         </div>
         <div className="scroll-x">
           <table className="t" aria-label="Proposed connections" style={{ minWidth: 460 }}>

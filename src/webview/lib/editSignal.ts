@@ -44,9 +44,9 @@ export function formOf(s: Signal): SignalForm {
   };
 }
 
-/** The same rules as for a new signal, except that its own name is not taken. */
+/** The same rules as for a new signal, except that its own name is not taken and names it holds already are let be. */
 export function changeProblems(p: Project, s: Signal, form: SignalForm): Problems {
-  const { name, ...rest } = formProblems({ ...p, signals: p.signals.filter((x) => x.id !== s.id) }, form);
+  const { name, ...rest } = formProblems({ ...p, signals: p.signals.filter((x) => x.id !== s.id) }, form, s);
   return name && !nameIsFixed(p, s) ? { name, ...rest } : rest;
 }
 

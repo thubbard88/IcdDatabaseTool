@@ -4,6 +4,7 @@ import { Hint } from '../components/Hint';
 import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
 import { FrameAddress } from '../components/FrameAddress';
 import { HINTS } from '../lib/hints';
+import { carriesChannels } from '../lib/protocols';
 import { Go } from '../lib/router';
 import { busByName } from '../lib/routing';
 import { useProject } from '../model/store';
@@ -57,7 +58,8 @@ export function Code({ param }: ScreenProps) {
     // The banner is added here, so a custom template cannot leave it out.
     return r.error ? r : { ...r, output: headerBanner(header) + r.output };
   }, [cur.text, header]);
-  const analog = busByName(project, bus)?.protocol === 'Analog';
+  const at = busByName(project, bus);
+  const analog = !!at && carriesChannels(at);
   const nothing = header.context.messages.length === 0 && header.context.analog.length === 0;
   const hasExamples = header.definitions.some((d) => d.example);
 

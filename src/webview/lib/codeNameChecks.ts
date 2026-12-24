@@ -1,0 +1,85 @@
+import type { AnalogChannel, Frame, LayoutField, Message, Project, Realization, Signal } from '../model/types';
+import { codeName } from './analogCode';
+import { channelsOf } from './analogPolicy';
+import { enumSignal, frameCodeName, isBasicType } from './codegen';
+import { faultText, nameFault, type NameUse } from './codeNames';
+import { codeEntries } from './frames';
+import { carriesChannels } from './protocols';
+import { busByName, messageById, signalById } from './routing';
+
+/** Names already in the project that the header generator refuses. */
+
+export interface CodeNameFault {
+  /** Tells the faults apart: the kind, the record and the name. */
+  about: string;
+  /** The name of a message or an enumeration value is changed in its record. The others are part of a layout. */
+  inRecord: boolean;
+  name: string;
+  text: string;
+  /** Only the C++ header refuses it. */
+  cppOnly: boolean;
+  /** The record that holds the name, or that it was made for. */
+  message?: Message;
+  signal?: Signal;
+  /** Where the name goes into a header. */
+  places: { realization: Realization; frame?: Frame; field?: LayoutField; channel?: AnalogChannel }[];
+}
+
+/**
+ * One for each name, however many frames and analog channels use it. Looks at what generateHeader looks at: a frame
+ * without a layout or code settings has nothing in a header yet, and an example is not part of the design. An analog channel is looked at as soon as it has a
+ * converter, before its scaling is stated, since that is all its name in code depends on.
+ */
+export function codeNameFaults(p: Project): CodeNameFault[] {
+  const out = new Map<string, CodeNameFault>();
+  const look = (about: string, name: string, what: string, place: CodeNameFault['places'][number], more: { use?: NameUse; message?: Message; signal?: Signal } = {}) => {
+    const fault = nameFault(name, more.use);
+    if (!fault) return;
+    const known = out.get(about);
+    if (known) {
+      known.cppOnly &&= fault.cppOnly;
+      if (!known.places.some((x) => x.frame === place.frame && x.field === place.field && x.channel === place.channel)) known.places.push(place);
+      return;
+    }
+    out.set(about, { about, inRecord: !!more.message || more.use === 'value', name, text: `${what}: ${faultText(name, fault)}`, cppOnly: fault.cppOnly, message: more.message, signal: more.signal, places: [place] });
+  };
+  for (const realization of p.realizations.filter((r) => !r.example)) {
+    const message = messageById(p, realization.messageId);
+    for (const frame of realization.frames) {
+      if (!frame.layout || !frame.code) continue;
+      const at = { realization, frame };
+      const own = frame.code.name;
+      if (own !== undefined) look(`frame/${frame.id}`, own, 'Name of the frame in code', at);
+      else if (message) {
+        // The name of one of several frames is the message's with more after it, so the message is what has to change.
+        const made = frameCodeName(realization, frame, message.name);
+        look(`message/${message.id}`, nameFault(made) && nameFault(message.name) ? message.name : made, 'Message name', at, { message });
+      }
+      for (const field of frame.layout.fields) {
+        for (const entry of codeEntries(field)) {
+          const here = { ...at, field };
+          const signal = signalById(p, entry.signalId ?? field.signalId ?? '');
+          look(`field/${signal?.id ?? `${frame.id}/${field.tag}`}/${entry.name}`, entry.name, `Name of the field ${field.name} in code`, here, { signal });
+          for (const type of new Set([entry.value, entry.raw])) {
+            const source = isBasicType(type) ? undefined : enumSignal(p, type, field);
+            if (!source) continue;
+            look(`enum/${source.id}/${type}`, type, `Name of the enumeration of ${source.name} in code`, here, { signal: source });
+            for (const v of source.enumValues!) if (!v.reserved) look(`value/${source.id}/${v.name}`, v.name, `Value ${v.value}`, here, { use: 'value', signal: source });
+          }
+        }
+      }
+    }
+    const bus = busByName(p, realization.bus);
+    if (!bus || !carriesChannels(bus)) continue;
+    for (const channel of channelsOf(p, realization)) {
+      const signal = signalById(p, channel.signalId);
+      if (!signal || ![channel.source, ...channel.receivers].some((e) => e.kind === 'converter')) continue;
+      const here = { realization, channel };
+      if (message) look(`message/${message.id}`, message.name, 'Message name', here, { message });
+      const name = codeName(channel, signal);
+      if (channel.code?.name !== undefined) look(`channel/${channel.id}`, name, 'Name of the analog channel in code', here, { signal });
+      else look(`field/${signal.id}/${name}`, name, `Name of ${signal.name} in code`, here, { signal });
+    }
+  }
+  return [...out.values()];
+}

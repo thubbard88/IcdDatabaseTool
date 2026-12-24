@@ -1,10 +1,10 @@
-import type { BusProtocol } from './busEdit';
+import { settingHelp } from './protocols';
 
 /**
  * Every explanation shown behind a "?" button, in one place so that the wording
- * can be reviewed. A hint says what the program really does: when a rule
- * changes, its hint changes with it. test/hints.test.tsx holds the bus settings
- * to that.
+ * can be reviewed. Those of the bus settings stand beside each setting in
+ * lib/protocols. A hint says what the program really does: when a rule changes,
+ * its hint changes with it. test/hints.test.tsx holds the bus settings to that.
  */
 
 export interface Hint {
@@ -17,94 +17,10 @@ export interface Hint {
   more?: string;
 }
 
-/** What a bus setting has a say in. With none, it is only recorded. */
-export type Affects = 'load' | 'timing' | 'checks' | 'code';
-
-export interface SettingHint {
-  text: string;
-  affects: readonly Affects[];
-  changes: string;
-}
-
-const LOAD: readonly Affects[] = ['load', 'timing', 'checks'];
-const RECORDED = 'Nothing. It is only recorded: load, timing, checks and generated code do not use it.';
-
-const speed = (what: string): SettingHint => ({
-  text: what,
-  affects: LOAD,
-  changes: 'Load and transmission time: at half the speed, both double. Checks compare it with the rates each connected port supports.',
-});
-
-const LOAD_LIMIT: SettingHint = {
-  text: 'The most of this bus that its messages may use.',
-  affects: ['checks'],
-  changes: 'Checks reports an error when the load is over it, and an error blocks a release. Without a limit the load is not judged below 100%. It does not change the load itself.',
-};
-
-/** By protocol, then by the label of the setting as stored with the bus. */
-export const BUS_SETTING_HINTS: Record<BusProtocol, Record<string, SettingHint>> = {
-  CAN: {
-    'Bit rate': speed('How many bits the bus sends in a second.'),
-    'Identifier length': {
-      text: 'How long the ID at the start of every frame is: 11 or 29 bits.',
-      affects: [...LOAD, 'code'],
-      changes: 'Load and timing, because 29-bit frames are longer. It also sets the largest frame ID allowed. A frame with a larger one is an error, and is left out of generated code.',
-    },
-    Variant: {
-      text: 'Classic CAN carries up to 8 bytes in a frame, and CAN FD up to 64.',
-      affects: ['timing', 'checks', 'code'],
-      changes: 'The largest payload allowed, and which ports fit this bus. CAN FD frames are not modelled: the load figure stays that of classic CAN and is only an estimate, and no proven delay is given.',
-    },
-    'Sample point': {
-      text: 'How far into each bit a controller reads the wire. It has to suit the cable length and the controllers. It is not how often a device samples its inputs, which is set on Devices.',
-      affects: [],
-      changes: RECORDED,
-    },
-    Termination: { text: 'The resistors that stop reflections at the ends of the cable.', affects: [], changes: RECORDED },
-    'Load limit': LOAD_LIMIT,
-  },
-  'ARINC 429': {
-    Speed: speed('High speed is 100 kbit/s and low speed is 12.5 kbit/s.'),
-    Transmitter: { text: 'The one device that sends on this link.', affects: [], changes: 'Nothing. This text is only recorded. The sender that the tool uses comes from Routing and from the ports of the attached devices.' },
-    Receivers: { text: 'How many devices listen, out of the most allowed.', affects: [], changes: 'Nothing. This text is only recorded and is not counted for you. The attached devices are listed below.' },
-    Parity: { text: 'How bit 32 of every word is set, so that a receiver can notice an error.', affects: [], changes: 'Nothing. It is only recorded. The bit is always counted, and a proposed layout always describes it as odd.' },
-    'Minimum word gap': {
-      text: 'The quiet time between two words, in bit times. The standard asks for at least 4.',
-      affects: LOAD,
-      changes: 'Load and transmission time. Each word takes 32 bit times and this gap.',
-    },
-    'Load limit': LOAD_LIMIT,
-  },
-  Ethernet: {
-    Speed: speed('How many bits the link sends in a second. 100BASE-TX is 100 Mbit/s.'),
-    Duplex: { text: 'Whether both ends can send at the same time.', affects: [], changes: 'Nothing. It is only recorded. The load adds up the messages in both directions, even when this says full.' },
-    Transport: {
-      text: 'The headers around every payload: UDP over IPv4 or over IPv6.',
-      affects: [...LOAD, 'code'],
-      changes: 'Load and timing, because IPv6 headers are 20 bytes longer. It also changes the largest payload that fits. A frame that does not fit is an error, and is left out of generated code.',
-    },
-    VLAN: { text: 'Tags that keep the traffic of several networks apart on one cable.', affects: LOAD, changes: 'Load and timing. Each tag adds 4 bytes to every frame.' },
-    MTU: {
-      text: 'The largest packet the network carries, IP and UDP headers included.',
-      affects: ['checks', 'code'],
-      changes: 'The largest payload allowed. A frame above it is an error, and is left out of generated code. Load and timing do not change.',
-    },
-    'Load limit': LOAD_LIMIT,
-  },
-  'RS-422': {
-    'Baud rate': speed('How many bits the link sends in a second.'),
-    'Data bits': { text: 'How many bits of data each character carries.', affects: LOAD, changes: 'Load and transmission time. Every payload byte is counted as one start bit, these bits, parity and stop bits.' },
-    Parity: { text: 'An extra bit in each character, so that a receiver can notice an error.', affects: LOAD, changes: 'Load and transmission time. Any choice but None adds one bit to every byte. Odd and even count the same.' },
-    'Stop bits': { text: 'The quiet time that ends each character: 1, 1.5 or 2 bits.', affects: LOAD, changes: 'Load and transmission time. They are added to every byte.' },
-    Duplex: { text: 'Whether both ends can send at the same time.', affects: [], changes: 'Nothing. It is only recorded. The load adds up the messages in both directions, even when this says full.' },
-    'Load limit': LOAD_LIMIT,
-  },
-};
-
 /** The hint of one setting. A folder can hold settings that no protocol here defines, and those get a plain answer too. */
 export function settingHint(protocol: string, label: string): Hint {
-  const known = (BUS_SETTING_HINTS as Record<string, Record<string, SettingHint>>)[protocol]?.[label];
-  return known ? { title: label, text: known.text, changes: known.changes }
+  const help = settingHelp(protocol, label);
+  return help ? { title: label, text: help.text, changes: help.changes }
     : { title: label, text: `This setting came with the data. It is not one the tool knows for ${protocol}.`, changes: 'Load and timing do not use it.' };
 }
 
@@ -116,7 +32,7 @@ export const HINTS = {
   },
   load: {
     title: 'Bus loading',
-    text: 'The share of each second the bus spends sending. For every frame routed here it takes the bits on the wire, overhead included, times its rate, and divides the sum by the speed of the bus.',
+    text: 'The share of each second the bus spends sending. For every frame routed here it takes the time its bits need on the wire, overhead included, times its rate, and adds them up. On FlexRay it is the share of static slots in use instead.',
     more: 'It rests on payload sizes, rates and those settings above whose hint names the load. Settings that are only recorded, and Draft, have no effect on it.',
   },
   suggestNames: {

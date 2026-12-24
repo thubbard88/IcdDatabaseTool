@@ -3,7 +3,8 @@ import { busBounds } from '../src/webview/lib/busBound';
 import { busLoad, frameBits, limitText } from '../src/webview/lib/busLoad';
 import { setBusSetting } from '../src/webview/lib/busEdit';
 import { assumptions, runChecks } from '../src/webview/lib/checks';
-import { timingPaths } from '../src/webview/lib/timing';
+import { migrateCanFd } from '../src/webview/lib/protocols/migrateCanFd';
+import { timingPaths, untimed } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { fixture, prioritised } from './timingFixture';
@@ -82,21 +83,32 @@ describe('29-bit identifiers (#32)', () => {
   });
 });
 
-describe('CAN FD is not modelled (#32)', () => {
-  it('is never bounded, with several frames or one', () => {
-    const q = fd(prioritised(fixture()));
-    expect(timingPaths(q)[0]).toMatchObject({ status: 'estimated', byEstimate: true });
-    expect(timingPaths(q)[0].bound).toMatchObject({ status: 'unknown', reason: expect.stringMatching(/CAN FD/) });
-    q.realizations = q.realizations.slice(0, 1);
-    expect(timingPaths(q)[0].bound.status).toBe('unknown');
-    expect(runChecks(q).passing).not.toContain('Every signal with a latency limit is proven to arrive in time');
+describe('CAN FD (#32, a protocol of its own since #46)', () => {
+  /** The bus as an older folder with that variant is read. */
+  const own = (p: Project, dataRate?: string) => {
+    const q = { ...p, buses: p.buses.map(migrateCanFd) };
+    return dataRate ? setBusSetting(q, 'CAN-A', 'Data bit rate', dataRate) : q;
+  };
+  it('is not worked with as a variant of CAN, nor while its data bit rate is not known', () => {
+    for (const [q, why] of [[fd(prioritised(fixture())), /Variant of CAN-A cannot be read/], [own(fd(prioritised(fixture()))), /Data bit rate of CAN-A is not set/]] as [Project, RegExp][]) {
+      expect(timingPaths(q)).toEqual([]);
+      expect(untimed(q)[0].reason).toMatch(why);
+      for (const b of busBounds(q, can(q)).values()) expect(b).toMatchObject({ status: 'unknown', reason: expect.stringMatching(why) });
+      const r = runChecks(q);
+      expect(r.unassessed.some((u) => u.item === 'CAN-A' && why.test(u.text) && /load/.test(u.text))).toBe(true);
+      expect(r.passing).not.toContain(RULE);
+      expect(r.passing).not.toContain('Every signal with a latency limit is proven to arrive in time');
+      expect(assumptions(q).join()).not.toMatch(/CAN FD/);
+    }
   });
-  it('its load is an estimate too, so it does not pass', () => {
-    const q = fd(prioritised(fixture()));
-    const r = runChecks(q);
-    expect(r.unassessed.some((u) => u.item === 'CAN-A' && /CAN FD/.test(u.text) && /load/.test(u.text))).toBe(true);
-    expect(r.passing).not.toContain(RULE);
-    expect(assumptions(q).join()).toMatch(/CAN FD/);
+  it('is bounded and loaded once it is, and says what that rests on', () => {
+    const q = own(fd(prioritised(fixture())), '2 Mbit/s');
+    expect(timingPaths(q)[0].bound.status).toBe('bounded');
+    expect(timingPaths(q)[0].wire.map((w) => w.bitRate)).toEqual([500_000, 2_000_000]);
+    const [now, was] = [q, prioritised(fixture())].map((p) => busLoad(p, can(p)).pct);
+    expect(now).toBeGreaterThan(0);
+    expect(now).toBeLessThan(was);
+    expect(assumptions(q).join()).toMatch(/ISO CAN FD/);
   });
 });
 

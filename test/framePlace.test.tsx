@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { FramePlace } from '../src/webview/components/frame/FramePlace';
-import { byteLayout } from '../src/webview/lib/autoAssign';
 import { countedAs, rowBits, rowsAround } from '../src/webview/lib/layout';
+import { emptyLayout, valueOf } from '../src/webview/lib/protocols';
 import { signalTrace } from '../src/webview/lib/signalCatalogue';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
@@ -11,6 +11,7 @@ import { Messages } from '../src/webview/screens/Messages';
 import { Signals } from '../src/webview/screens/Signals';
 
 const CAS = 'ICD-SIG-0611';
+const byteLayout = (bytes: number): Layout => valueOf(emptyLayout(sampleProject().buses.find((b) => b.protocol === 'Ethernet')!, bytes))!;
 const field = (tag: string, start: number, len: number, more: Partial<LayoutField> = {}): LayoutField => ({ tag, name: `[${tag}]`, start, len, color: '#6cb0ff', detail: '', ...more });
 /** Numbers above the columns and beside the rows, as drawn. */
 const numbers = (map: Element) => ({

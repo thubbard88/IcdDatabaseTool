@@ -1,11 +1,11 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal } from '../model/types';
 import { BNR_DATA_BITS, bnrFields, sizeBnr, type BnrSize } from './bnr';
 import { busLoad, limitText } from './busLoad';
-import { INTEL } from './byteOrder';
 import type { Outcome } from './endToEndDelay';
-import { carriesFrames, CLASSIC_CAN_BYTES, payloadLimit } from './framing';
 import { frameLabel } from './frames';
 import { joins } from './ports';
+import { addressWords, carriesFrames, emptyLayout, packing, payloadRule, valueOf, type Packing } from './protocols';
+import { A429_DATA, A429_WORD_BYTES } from './protocols/arinc429';
 import { busByName, canTransmit, list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
 import { timingPaths } from './timing';
 import { idSource, keepRemoved, nextId, numberFrames } from './usedIds';
@@ -91,12 +91,6 @@ export interface Proposal {
 
 /** The nine signal colours of the sample, in order. */
 export const SIGNAL_COLORS = ['#6cb0ff', '#f2a654', '#7dd3a8', '#d7a6f5', '#f28b8b', '#e8d46a', '#8fd6e8', '#b8c0cc', '#c9b79c'];
-const PROTOCOL_COLORS = { label: '#8fd6e8', sdi: '#e8d46a', ssm: '#f28b8b', parity: '#7dd3a8' };
-
-const RS422_PAYLOAD_BYTES = 64;
-/** Bits 11 to 29 of a discrete word. */
-const A429_DATA_BITS = 19;
-const A429_DATA_START = 10;
 /** Used only when no signal in the message states a rate. */
 const FALLBACK_RATE_HZ = 10;
 
@@ -258,28 +252,6 @@ function packBits(sized: Sized[], fastest: number, capacity: number): Packed[] {
   return frames;
 }
 
-/** `order` is left out when it is not known: a layout never gets one by default. */
-export function bitLayout(total: number, order: Pick<Layout, 'byteOrder' | 'bitNumbering'> = {}): Layout {
-  return {
-    unit: 'bit', total, perRow: 8, major: 8, reversed: true, origin: 0, ...order, colLeft: 'bit 7', colRight: 'bit 0',
-    tickNote: 'One row per byte, thin lines between bits.', fields: [],
-  };
-}
-
-export function byteLayout(total: number, order: Pick<Layout, 'byteOrder'> = {}): Layout {
-  return {
-    unit: 'byte', total, perRow: 8, major: 4, reversed: false, origin: 0, ...order, colLeft: 'byte +0', colRight: 'byte +7',
-    tickNote: 'Eight bytes per row, thin lines between bytes, heavy lines every 4.', fields: [],
-  };
-}
-
-export function a429Layout(): Layout {
-  return {
-    unit: 'bit', total: 32, perRow: 32, major: 8, reversed: true, origin: 1, colLeft: 'bit 32', colRight: 'bit 1',
-    tickNote: 'One 32-bit word, thin lines between bits, heavy lines every 8.', fields: [],
-  };
-}
-
 const nextOctal = (s: string) => (parseInt(s, 8) + 1).toString(8);
 
 function freeLabel(start: string, used: Set<string>): string {
@@ -290,7 +262,14 @@ function freeLabel(start: string, used: Set<string>): string {
 }
 
 // ---------------------------------------------------------------------------
-// Per-protocol builders
+// One builder for each style of packing
+
+/** An empty frame. Only a protocol that can be drawn can be packed. */
+function drawn(bus: Bus, bytes: number, more?: { address?: string; numeric?: boolean }): Layout {
+  const a = emptyLayout(bus, bytes, more);
+  if (a.status !== 'known') throw new Error(a.reason);
+  return a.value;
+}
 
 interface Built {
   frames: ProposedFrame[];
@@ -302,14 +281,15 @@ interface Built {
 const names = (zs: Sized[]) => list(zs.map((z) => z.signal.name));
 const allOf = (n: number) => (n === 1 ? 'the signal' : n === 2 ? 'both signals' : `all ${n} signals`);
 
-function buildBitPacked(message: Message, bus: Bus, id: string, sized: Sized[], fastest: number, warnings: string[]): Built {
-  const capacity = (bus.protocol === 'CAN' ? CLASSIC_CAN_BYTES : RS422_PAYLOAD_BYTES) * 8;
+function buildBitPacked(message: Message, bus: Bus, id: string, sized: Sized[], fastest: number, pack: Packing, warnings: string[]): Built {
+  const capacity = pack.capacityBits;
   const packed = packBits(sized, fastest, capacity);
   const frames = packed.map((p, n): ProposedFrame => {
     const used = p.fields.reduce((n, z) => n + z.bits, 0);
-    const bytes = Math.max(1, Math.ceil(used / 8));
-    // A choice on both: neither CAN nor RS-422 sets an order. The note says which was made.
-    const layout = bitLayout(bytes * 8, INTEL);
+    const need = Math.max(1, Math.ceil(used / 8));
+    const bytes = pack.payloadFor(need) ?? need;
+    // The byte order is a choice where the protocol sets none. The note says which was made.
+    const layout = drawn(bus, bytes);
     const tags = new Set<string>();
     let at = 0;
     for (const z of p.fields) {
@@ -327,47 +307,40 @@ function buildBitPacked(message: Message, bus: Bus, id: string, sized: Sized[], 
     return { frame, signalIds, bitsUsed: used, bitsTotal: bytes * 8, layout };
   });
 
-  const can = bus.protocol === 'CAN';
-  const sizeWord = can ? 'DLC' : 'bytes';
+  const dlc = valueOf(payloadRule(bus.protocol))?.dlc;
   const onChange = sized.filter((z) => z.signal.onChange || z.signal.rateHz === undefined);
   const rideNote = onChange.length ? ` ${names(onChange)} ${onChange.length === 1 ? 'has' : 'have'} no fixed rate, so ${onChange.length === 1 ? 'it rides' : 'they ride'} in the fastest frame.` : '';
   let title: string;
   let rateNote: string;
-  let note: string | undefined;
   if (frames.length === 1) {
     const f = frames[0];
-    title = can
-      ? `${bus.name} · frame ID not set · DLC ${f.frame.payloadBytes} · transmitted at ${hz(f.frame.rateHz)} · ${id}`
-      : `${bus.name} · frame ID not set · ${plural(f.frame.payloadBytes ?? 0, 'byte')} · transmitted at ${hz(f.frame.rateHz)} · ${id}`;
+    title = `${bus.name} · ${addressWords(bus).noun} not set · ${dlc ? `DLC ${f.frame.payloadBytes}` : plural(f.frame.payloadBytes ?? 0, 'byte')} · transmitted at ${hz(f.frame.rateHz)} · ${id}`;
     rateNote = `One frame at ${hz(f.frame.rateHz)}, the fastest rate any of its signals needs, carries ${allOf(sized.length)}.${rideNote}`;
   } else {
     const sizes = frames.map((f) => f.frame.payloadBytes).join(', ');
     const rates = [...new Set(frames.map((f) => f.frame.rateHz))].map(String);
-    title = `${bus.name} · ${frames.length} frames, IDs not set · ${sizeWord} ${sizes} · ${list(rates)} Hz · ${id}`;
+    title = `${bus.name} · ${frames.length} frames, IDs not set · ${dlc ? 'DLC' : 'bytes'} ${sizes} · ${list(rates)} Hz · ${id}`;
     rateNote =
       'Signals are grouped by the rate they need: ' +
       packed.map((p) => `${p.label.toLowerCase()} at ${hz(p.rateHz)} carries ${names(p.fields)}`).join('; ') +
       '.' + rideNote;
   }
-  if (!can) note = (note ? note + ' ' : '') + 'RS-422 sets no byte order, so this proposal uses little-endian, with bit 0 the least significant bit of byte 0. Confirm it with both units. Sync, length and checksum bytes are not drawn; add them to the layout as protocol fields.';
-  else note = (note ? note + ' ' : '') + 'Intel byte order; bit 0 is the least significant bit of byte 0.';
-  return { frames, title, rateNote, note };
+  return { frames, title, rateNote, note: pack.note };
 }
 
-function buildEthernet(bus: Bus, id: string, sized: Sized[], fastest: number, warnings: string[]): Built {
+function buildDatagram(bus: Bus, id: string, sized: Sized[], fastest: number, pack: Packing, warnings: string[]): Built {
   const bytesOf = (z: Sized) => (z.encoding === 'bool' ? 1 : z.encoding === 'enum' ? Math.ceil(z.bits / 8) : 4);
   // Four-byte values first, so every one sits on a four-byte boundary.
   const ordered = [...sized.filter((z) => bytesOf(z) === 4), ...sized.filter((z) => bytesOf(z) !== 4)];
   const total = Math.max(1, ordered.reduce((n, z) => n + bytesOf(z), 0));
-  const layout = byteLayout(total, { byteOrder: 'big' });
+  const layout = drawn(bus, total);
   const tags = new Set<string>();
   let at = 0;
   for (const z of ordered) {
     layout.fields.push(signalField(layout, z, at, bytesOf(z), tags, { bytes: true }));
     at += bytesOf(z);
   }
-  const limit = payloadLimit(bus)?.bytes;
-  if (limit !== undefined && total > limit) warnings.push(`${bus.name}: the datagram needs ${total} bytes, more than ${limit} fit in one UDP payload.`);
+  if (total * 8 > pack.capacityBits) warnings.push(`${bus.name}: the datagram needs ${total} bytes, more than ${pack.capacityBits / 8} fit in one UDP payload.`);
   const frame: Frame = { id: `${id}-F1`, rateHz: fastest, payloadBytes: total, layout, code: { bytes: total } };
   return {
     frames: [{ frame, signalIds: ordered.map((z) => z.signal.id), bitsUsed: total * 8, bitsTotal: total * 8, layout }],
@@ -375,15 +348,6 @@ function buildEthernet(bus: Bus, id: string, sized: Sized[], fastest: number, wa
     rateNote: `One datagram at ${hz(fastest)}, the fastest rate any of its signals needs, carries ${allOf(sized.length)}.`,
     note: 'Ethernet, IP and UDP headers are not drawn. Numeric values are float32, others one byte each. Values longer than one byte are big-endian, which is network order.',
   };
-}
-
-export function a429Protocol(label: string, ssm: string): LayoutField[] {
-  return [
-    { tag: 'LBL', name: 'Label', start: 0, len: 8, color: PROTOCOL_COLORS.label, detail: `bits 1–8 · octal ${label}` },
-    { tag: 'SDI', name: 'Source / destination', start: 8, len: 2, color: PROTOCOL_COLORS.sdi, detail: 'bits 9–10 · 00 = all receivers', code: { name: 'sdi', value: 'u8', raw: 'u8' } },
-    { tag: 'SSM', name: 'Sign / status matrix', start: 29, len: 2, color: PROTOCOL_COLORS.ssm, detail: `bits 30–31 · ${ssm}`, code: { name: 'ssm', value: 'u8', raw: 'u8' } },
-    { tag: 'PAR', name: 'Parity', start: 31, len: 1, color: PROTOCOL_COLORS.parity, detail: 'bit 32 · odd' },
-  ];
 }
 
 const A429_TAGS = ['LBL', 'SDI', 'SSM', 'PAR'];
@@ -395,7 +359,7 @@ function bnrSizeOf(z: Sized): BnrSize {
   return z.encoding === 'float32' ? { dataBits: BNR_DATA_BITS, neededBits: BNR_DATA_BITS } : { dataBits: z.bits, neededBits: z.bits, scale: 1 };
 }
 
-function buildA429(p: Project, bus: Bus, id: string, sized: Sized[], fastest: number, replaced: string[], warnings: string[]): Built {
+function buildWords(p: Project, bus: Bus, id: string, sized: Sized[], fastest: number, replaced: string[], warnings: string[]): Built {
   const used = new Set(
     p.realizations
       .filter((r) => r.bus === bus.name && !r.example && !replaced.includes(r.id))
@@ -404,11 +368,10 @@ function buildA429(p: Project, bus: Bus, id: string, sized: Sized[], fastest: nu
   const numeric = sized.filter((z) => z.encoding === 'unsigned' || z.encoding === 'float32');
   const discrete = sized.filter((z) => z.encoding === 'bool' || z.encoding === 'enum');
   const frames: ProposedFrame[] = [];
-  const word = (label: string, rateHz: number, fields: Sized[], ssm: string, data: LayoutField[], bits: number) => {
-    const layout = a429Layout();
-    const [lbl, sdi, ssmField, par] = a429Protocol(label, ssm);
-    layout.fields = [lbl, sdi, ...data, ssmField, par];
-    frames.push({ frame: { id: `${id}-F${frames.length + 1}`, label, address: '0' + label, rateHz, signalIds: fields.map((z) => z.signal.id), layout, code: { name: `Label_${label}`, bytes: 4 } }, signalIds: fields.map((z) => z.signal.id), bitsUsed: bits, bitsTotal: A429_DATA_BITS, layout });
+  const word = (label: string, rateHz: number, fields: Sized[], numeric: boolean, data: LayoutField[], bits: number) => {
+    const layout = drawn(bus, A429_WORD_BYTES, { address: label, numeric });
+    layout.fields = [...layout.fields, ...data].sort((a, b) => a.start - b.start);
+    frames.push({ frame: { id: `${id}-F${frames.length + 1}`, label, address: '0' + label, rateHz, signalIds: fields.map((z) => z.signal.id), layout, code: { name: `Label_${label}`, bytes: A429_WORD_BYTES } }, signalIds: fields.map((z) => z.signal.id), bitsUsed: bits, bitsTotal: A429_DATA.bits, layout });
   };
 
   let numLabel = '300';
@@ -423,12 +386,12 @@ function buildA429(p: Project, bus: Bus, id: string, sized: Sized[], fastest: nu
     numLabel = freeLabel(numLabel, used);
     const value = { tag: makeTag(s.name, new Set([...A429_TAGS, 'PAD', 'SGN'])), name: s.name, color: SIGNAL_COLORS[z.index % SIGNAL_COLORS.length], signalId: s.id };
     const negative = z.scale === undefined ? z.encoding === 'float32' : s.min! < 0;
-    word(numLabel, rateOf(s, fastest), [z], '11 = normal operation', bnrFields(value, codeFor(z, 32), size, s.unit, negative), size.dataBits + 1);
+    word(numLabel, rateOf(s, fastest), [z], true, bnrFields(value, codeFor(z, 32), size, s.unit, negative), size.dataBits + 1);
   }
   // Discrete words: first-fit into the 19 data bits, in message order.
   const bins: Sized[][] = [];
   for (const z of discrete) {
-    const bin = bins.find((b) => b.reduce((n, x) => n + x.bits, 0) + z.bits <= A429_DATA_BITS);
+    const bin = bins.find((b) => b.reduce((n, x) => n + x.bits, 0) + z.bits <= A429_DATA.bits);
     if (bin) bin.push(z);
     else bins.push([z]);
   }
@@ -437,14 +400,14 @@ function buildA429(p: Project, bus: Bus, id: string, sized: Sized[], fastest: nu
     discLabel = freeLabel(discLabel, used);
     const tags = new Set(A429_TAGS);
     const data: LayoutField[] = [];
-    let at = A429_DATA_START;
+    let at = A429_DATA.start;
     for (const z of bin) {
-      if (z.bits > A429_DATA_BITS) warnings.push(`${z.signal.name} needs ${z.bits} bits, but an ARINC 429 discrete word on ${bus.name} holds ${A429_DATA_BITS}. Use smaller values.`);
-      const len = Math.min(z.bits, A429_DATA_BITS);
-      data.push(signalField(a429Layout(), z, at, len, tags));
+      if (z.bits > A429_DATA.bits) warnings.push(`${z.signal.name} needs ${z.bits} bits, but an ARINC 429 discrete word on ${bus.name} holds ${A429_DATA.bits}. Use smaller values.`);
+      const len = Math.min(z.bits, A429_DATA.bits);
+      data.push(signalField(drawn(bus, A429_WORD_BYTES), z, at, len, tags));
       at += len;
     }
-    word(discLabel, Math.max(...bin.map((z) => rateOf(z.signal, fastest))), bin, '00 = normal operation', data, at - A429_DATA_START);
+    word(discLabel, Math.max(...bin.map((z) => rateOf(z.signal, fastest))), bin, false, data, at - A429_DATA.start);
   }
   if ([...used].some((l) => parseInt(l, 8) > 0o377)) warnings.push(`${bus.name}: ran out of free labels below 377.`);
 
@@ -467,6 +430,8 @@ function buildA429(p: Project, bus: Bus, id: string, sized: Sized[], fastest: nu
 // Proposal
 
 const canCarry = (b: Bus) => carriesFrames(b) && !!b.bitRate;
+/** Why no frames can be proposed for a bus, though a person can still define them. */
+const unpackable = (b: Bus): string | undefined => [packing(b), emptyLayout(b, 1)].find((a) => a.status !== 'known')?.reason;
 
 /**
  * Proposes realizations for a message. The first pass sends every frame at the
@@ -534,9 +499,12 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
   }
   const publisher = p.devices.find((d) => d.id === pubs[0])!;
   // Buses the publisher can transmit on: attached, not only as a receiver, with a bit rate.
-  const candidates = p.buses.filter(
+  const reachable = p.buses.filter(
     (b) => canCarry(b) && canTransmit(p, publisher, b.name) && (!options.buses || options.buses.includes(b.name)),
   );
+  const candidates = reachable.filter((b) => !unpackable(b));
+  for (const b of reachable) if (!candidates.includes(b)) out.warnings.push(`${b.name} is left out. ${unpackable(b)}`);
+  if (reachable.length && !candidates.length) return { ...out, empty: `Frames cannot be proposed for ${list(reachable.map((b) => b.name))}. ${unpackable(reachable[0])}` };
   if (candidates.length === 0) {
     out.warnings.push(`Publisher is on no bus: ${publisher.id} is attached to no bus that can carry messages.`);
     return { ...out, empty: `${publisher.id} publishes ${m.name} but is on no bus with a bit rate.` };
@@ -604,12 +572,13 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
     const faster = overrides[bus.name] ?? {};
     const sizedHere = sized.map((z) => (faster[z.signal.id] ? { ...z, signal: { ...z.signal, rateHz: faster[z.signal.id], onChange: false } } : z));
     const fastestHere = Math.max(fastest, ...Object.values(faster));
+    const pack = valueOf(packing(bus))!;
     const built =
-      bus.protocol === 'ARINC 429'
-        ? buildA429(p, bus, id, sizedHere, fastestHere, replaces, warnings)
-        : bus.protocol === 'Ethernet'
-          ? buildEthernet(bus, id, sizedHere, fastestHere, warnings)
-          : buildBitPacked(m, bus, id, sizedHere, fastestHere, warnings);
+      pack.style === 'words'
+        ? buildWords(p, bus, id, sizedHere, fastestHere, replaces, warnings)
+        : pack.style === 'bytes'
+          ? buildDatagram(bus, id, sizedHere, fastestHere, pack, warnings)
+          : buildBitPacked(m, bus, id, sizedHere, fastestHere, pack, warnings);
     out.warnings.push(...warnings);
     const index = chosen.findIndex((c) => c.bus === bus);
     const reason =
@@ -700,6 +669,6 @@ export function openBuses(p: Project, messageId: string): Bus[] {
 /** An empty realization: one frame at the given rate, no layout yet. */
 export function emptyRealization(p: Project, messageId: string, bus: string, rateHz: number): Realization {
   const id = nextId(p, 'realizations');
-  const a429 = busByName(p, bus)?.protocol === 'ARINC 429';
-  return { id, messageId, bus, title: `${bus} · transmitted at ${hz(rateHz)} · no layout yet · ${id}`, frames: [{ id: `${id}-F1`, rateHz, ...(a429 ? {} : { payloadBytes: 0 }) }] };
+  const fixed = valueOf(payloadRule(busByName(p, bus)?.protocol ?? ''))?.fixed;
+  return { id, messageId, bus, title: `${bus} · transmitted at ${hz(rateHz)} · no layout yet · ${id}`, frames: [{ id: `${id}-F1`, rateHz, ...(fixed ? {} : { payloadBytes: 0 }) }] };
 }
