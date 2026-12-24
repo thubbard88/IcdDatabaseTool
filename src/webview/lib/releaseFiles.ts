@@ -1,3 +1,4 @@
+import { keptDesign } from '../../storage/records';
 import { emptyProject } from '../model/empty';
 import type { Baseline, Project } from '../model/types';
 import { baselineProject, exportProblem, identityRows, inFileName, pinCsv, pinFileName } from './baselines';
@@ -12,7 +13,9 @@ import { reportPdf } from './report/reportPdf';
 import { NO_FILTER } from './report/scope';
 import { projectRequirements, requirementsCsv } from './requirements';
 import { plural } from './routing';
-import { workingRevisions } from './interfaceNames';
+import { workingRevisionsInUse } from './instances/decisions';
+import { usesInstances } from './instances/shown';
+import { definitionRevision, interfaceRevision } from './instances/values';
 import type { SaveResult } from './saveFile';
 import { sha256 } from './sha256';
 
@@ -86,11 +89,17 @@ export type Results = Record<string, FileResult>;
 
 const there = (r: FileResult | undefined): r is Extract<FileResult, { sum: string }> => r?.state === 'written' || r?.state === 'handed';
 
+/** The working revisions that a release uses. It holds an exact copy of them, so this only warns. */
+function workingRows(b: Baseline): string[][] {
+  const d = b.snapshot && keptDesign(b.snapshot);
+  if (!d || !usesInstances(d)) return [];
+  return workingRevisionsInUse(d).revisions.map((id) => { const r = (interfaceRevision(d, id) ?? definitionRevision(d, id))!; return ['# Warning', `Uses the working revision ${r.name} ${r.label}`, id]; });
+}
+
 /** What was released with what checksum. The same choice of files gives the same text. */
 function manifest(b: Baseline, files: ReleaseFile[], off: string[], results: Results): Uint8Array {
-  const p = baselineProject({ ...emptyProject(), baselines: [b] }, b);
   return bytes(toCsv([
-    ...identityRows(b), ...(p ? workingRevisions(p) : []).map((r) => ['# Warning', `Uses the working revision ${r.name} ${r.label}`, r.id]), ['file', 'result', 'sha256', 'reason'],
+    ...identityRows(b), ...workingRows(b), ['file', 'result', 'sha256', 'reason'],
     ...files.map((f) => {
       const r = results[f.key];
       if (off.includes(f.key)) return [f.path, 'left out', '', 'Not selected'];

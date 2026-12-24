@@ -1,9 +1,9 @@
 import type { Project } from '../model/types';
-import type { InterfaceRevision, Records, RevisionHead } from './instances/types';
+import type { InterfaceRevision, Records } from './instances/types';
 import { once } from './once';
-import { definitionKey, isShared } from './sources';
+import { isShared } from './sources';
 
-/** By which interface a message is published, for requirement texts, and which revisions a release uses. See section 6 of docs/design/redundancy.md. */
+/** By which interface a message is published, for requirement texts. See section 6 of docs/design/redundancy.md. */
 
 export interface PublishedBy {
   /** The name in its latest revision, so that installations of two revisions are called the same. */
@@ -33,23 +33,3 @@ export const hasSeveralSources = (p: Project): boolean => p.messages.some((m) =>
 
 /** A copy made only to calculate with has lost the records. This gives it those of the project it was made from. */
 export const withRecordsOf = (p: Project, copy: Project): Project => (p.records ? { ...copy, records: p.records } : copy);
-
-export interface WorkingRevision { id: string; name: string; label: string }
-/**
- * Working revisions in use that are, or are about to be, shared: of an interface, or of a definition that an interface names,
- * that has several instances or another revision. Every message of an older project has a working definition of its own, and
- * that says nothing.
- */
-export function workingRevisions(p: Project): WorkingRevision[] {
-  const r = p.records;
-  if (!r) return [];
-  const pinned = new Set(p.devices.map((d) => d.interfaceRevision));
-  const used = new Map(r.messages.map((m) => [m.definition, m.id]));
-  const shared = new Set(r.messages.filter((m) => isShared(p, m.id)).map((m) => definitionKey(p, m.id)));
-  const offered = new Set(r.interfaces.flatMap((x) => x.revisions.flatMap((v) => [...v.outputs.map((o) => o.definition), ...v.inputs.flatMap((i) => i.accepts)])));
-  const open = (revisions: (RevisionHead & { name: string })[], counts: (id: string) => boolean) => revisions.filter((v) => v.state === 'working' && counts(v.id)).map(({ id, name, label }) => ({ id, name, label }));
-  return [
-    ...r.interfaces.flatMap((x) => open(x.revisions, (id) => pinned.has(id))),
-    ...r.definitions.flatMap((x) => open(x.revisions, (id) => used.has(id) && (offered.has(id) || x.revisions.length > 1 || shared.has(definitionKey(p, used.get(id)!))))),
-  ];
-}

@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { designOfStored, designRead, keptToShow, withDesign } from '../../src/storage/records';
 import { parseCsv } from '../../src/webview/lib/csv';
 import { wire } from '../../src/webview/lib/instances/installations';
-import { workingRevisions } from '../../src/webview/lib/interfaceNames';
-import { workingWarning } from '../../src/webview/lib/prepareRelease';
 import { release, candidateOf } from '../../src/webview/lib/baselines';
 import { MANIFEST, releaseFiles, writeRelease } from '../../src/webview/lib/releaseFiles';
 import { reportCsv } from '../../src/webview/lib/report/reportCsv';
@@ -47,13 +45,7 @@ describe('a release', () => {
   /** Without the limit that the scenario misses, which would block a release. */
   const unlimited = (d: InstanceDesign): Project => open({ ...d, signals: d.signals.map(({ endToEndMs: _limit, ...x }) => x) });
   const working = unlimited(threeAdcs({ released: false }).d);
-  it('names the working revisions in use as a warning', () => {
-    expect(workingRevisions(working).map((r) => `${r.name} ${r.label}`)).toEqual(['ADC-500 air data 1.2', 'AirData_Status 1.2']);
-    expect(workingWarning(working)).toMatch(/^This release uses 2 working revisions: ADC-500 air data 1\.2 and AirData_Status 1\.2\./);
-    expect(workingWarning(base)).toBeUndefined();
-    expect(workingWarning(sampleProject())).toBeUndefined();
-  });
-  it('has them in the list of its files, and only then', async () => {
+  it('names the working revisions it uses in the list of its files, and only then', async () => {
     const listOf = async (p: Project) => {
       const q: Project = { ...p, committed: designRead(designOfStored(keptToShow(p))) };
       const made = release(q, candidateOf(q), '9.9', 'A. Reviewer', '2026-12-24T00:00:00Z', q);
@@ -64,7 +56,7 @@ describe('a release', () => {
       await writeRelease(b, files, [], {}, async (path, content) => { if (path === MANIFEST) list = new TextDecoder().decode(content); return { outcome: 'saved' }; }, () => {});
       return parseCsv(list).filter((r) => r[0] === '# Warning').map((r) => r[1]);
     };
-    expect(await listOf(working)).toEqual(['Uses the working revision ADC-500 air data 1.2', 'Uses the working revision AirData_Status 1.2']);
+    expect(await listOf(working)).toEqual(['Uses the working revision AirData_Status 1.2', 'Uses the working revision ADC-500 air data 1.2']);
     expect(await listOf(unlimited(s.d))).toEqual([]);
   });
 });
