@@ -47,7 +47,7 @@ describe('bus editing', () => {
     expect(fromFiles(JSON.parse(JSON.stringify(toFiles(q)))).buses.find((b) => b.name === 'CAN-B')).toEqual(bus);
   });
 
-  it('changing the speed or load limit changes the calculations; unreadable text does not', () => {
+  it('changing the speed or load limit changes the calculations; after unreadable text the speed is not known', () => {
     const before = busLoad(p, p.buses.find((b) => b.name === 'CAN-A')!).pct;
     const q = setBusSetting(p, 'CAN-A', 'Bit rate', '250 kbit/s');
     const bus = q.buses.find((b) => b.name === 'CAN-A')!;
@@ -55,7 +55,9 @@ describe('bus editing', () => {
     expect(bus.kind).toBe('CAN, 250 kbit/s');
     expect(busLoad(q, bus).pct).toBeCloseTo(before * 2, 5);
     const bad = setBusSetting(q, 'CAN-A', 'Bit rate', 'fast');
-    expect(bad.buses.find((b) => b.name === 'CAN-A')!.bitRate).toBe(250_000);
+    // The last speed that could be read is not used in its place (#41).
+    expect(bad.buses.find((b) => b.name === 'CAN-A')!.bitRate).toBeUndefined();
+    expect(bad.buses.find((b) => b.name === 'CAN-A')!.kind).toBe('CAN');
     expect(bad.buses.find((b) => b.name === 'CAN-A')!.settings.find(([l]) => l === 'Bit rate')![1]).toBe('fast');
     expect(setBusSetting(p, 'CAN-A', 'Load limit', '10%').buses.find((b) => b.name === 'CAN-A')!.loadLimitPct).toBe(10);
   });

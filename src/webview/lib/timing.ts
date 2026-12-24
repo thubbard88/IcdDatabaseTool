@@ -3,6 +3,7 @@ import { busBounds, type BusBound } from './busBound';
 import { frameBits } from './busLoad';
 import { receiverDelay, spare, type Outcome, type ReceiverDelay } from './endToEndDelay';
 import { frameName, frameSignals } from './frames';
+import { notAssessed } from './framing';
 import { busByName, messageById, realizationsOn, receiversOn, sendingBuses, signalById } from './routing';
 
 /**
@@ -68,7 +69,7 @@ export function timingPaths(p: Project): TimingPath[] {
     if (realization.example) continue;
     const bus = busByName(p, realization.bus);
     const message = messageById(p, realization.messageId);
-    if (!bus || !bus.bitRate || !message) continue;
+    if (!bus || !bus.bitRate || !message || notAssessed(bus)) continue;
     const receivers = receiversOn(p, message, bus.name);
     if (!receivers.length && !sendingBuses(p, message.id).includes(bus.name)) continue;
     const estimateMs = busCycleMs(p, bus);
@@ -104,7 +105,7 @@ export function untimed(p: Project): { signal: Signal; realization: Realization;
     const bus = busByName(p, realization.bus);
     if (!bus || bus.protocol === 'Discrete') return [];
     return realization.frames.flatMap((f) => {
-      const reason = !bus.bitRate ? `${bus.name} has no bit rate` : !(f.rateHz > 0) ? `${frameName(bus, f) || f.id} has no valid rate` : undefined;
+      const reason = notAssessed(bus) ?? (f.rateHz > 0 ? undefined : `${frameName(bus, f) || f.id} has no valid rate`);
       if (!reason) return [];
       return frameSignals(p, realization, f).signalIds.flatMap((id) => {
         const signal = signalById(p, id);
