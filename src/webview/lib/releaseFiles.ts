@@ -14,6 +14,7 @@ import { projectRequirements, requirementsCsv } from './requirements';
 import { plural } from './routing';
 import type { SaveResult } from './saveFile';
 import { sha256 } from './sha256';
+import { simulinkFiles, whyNotReady } from './simulink/files';
 
 /**
  * The files of a release. All of them are made from the baseline alone, never from the working copy, and carry its label,
@@ -37,7 +38,10 @@ export const packageFolder = (b: Pick<Baseline, 'label' | 'revision'>) => `icd-r
 const bytes = (text: string) => new TextEncoder().encode(text);
 const once = <T>(work: () => T) => { let had: { is: T } | undefined; return () => (had ??= { is: work() }).is; };
 
-export function releaseFiles(b: Baseline, mode: StructMode): ReleaseFile[] {
+/** Files that a release has only when they are asked for. */
+export interface AlsoMake { simulink?: boolean }
+
+export function releaseFiles(b: Baseline, mode: StructMode, also: AlsoMake = {}): ReleaseFile[] {
   // With nothing else in it, nothing of the working copy can get into a file. Being superseded later changes no file either.
   const of: Baseline = { ...b, state: 'Released' };
   const whole: Project = { ...emptyProject(), baseline: b.label, baselines: [of] };
@@ -72,6 +76,10 @@ export function releaseFiles(b: Baseline, mode: StructMode): ReleaseFile[] {
     { key: 'latency-pdf', path: reportName('pdf'), title: 'Latency report, PDF', type: 'application/pdf', make: () => reportPdf(report()) },
     { key: 'latency-csv', path: reportName('csv'), title: 'Latency report, CSV', type: csv, make: () => bytes(reportCsv(report())) },
     ...codegenBuses(p).flatMap((bus) => (['c', 'cpp'] as const).flatMap((lang) => header(bus.name, lang) ?? [])),
+    ...(also.simulink ? simulinkFiles(p, of) : []).map((f): ReleaseFile => ({
+      key: f.key, path: `simulink/${f.name}.m`, title: f.title, type: 'text/plain', ...(f.ready ? {} : { skip: whyNotReady(f) }),
+      make: () => { if (!f.make) throw new Error(whyNotReady(f)); return bytes(f.make()); },
+    })),
   ]);
 }
 

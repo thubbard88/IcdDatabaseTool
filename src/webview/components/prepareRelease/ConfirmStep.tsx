@@ -43,6 +43,7 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
 
         <Panel title="Files" note={`${wanted.length} of ${files.length} selected`}>
           <div style={{ marginBottom: 12 }}><div className="as-hint" style={{ marginBottom: 6 }}>Values in the headers</div><ChipGroup label="Values in the headers" options={[{ value: 'values' as const, label: 'Engineering values' }, { value: 'raw' as const, label: 'Raw counts' }]} value={draft.mode} onChange={(mode) => edit((d) => ({ ...d, mode }))} /></div>
+          <label className="as-check" style={{ marginBottom: 12 }}><input type="checkbox" checked={!!draft.simulink} onChange={(e) => { const simulink = e.target.checked; edit((d) => ({ ...d, simulink })); }} /><span>Also make MATLAB files for Simulink, one for each bus and each LRU</span></label>
           <div className="scroll-x">
             <table className="t" aria-label="Files to make" style={{ minWidth: 620 }}>
               <thead><tr><th scope="col" style={{ width: '34%' }}>File</th><th scope="col">Name</th><th scope="col" style={{ width: '32%' }}>What happens</th></tr></thead>
@@ -61,7 +62,7 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
               </tbody>
             </table>
           </div>
-          {wanted.some((f) => f.skip) && <p className="callout warn as-gap">A header is only written when it is ready for integration. With a skipped file the package does not count as complete. Leave the file out, or mend the design first.</p>}
+          {wanted.some((f) => f.skip) && <p className="callout warn as-gap">A header or MATLAB file is only written when it is ready for integration. With a skipped file the package does not count as complete. Leave the file out, or mend the design first.</p>}
         </Panel>
 
         <Panel title="Where the files go">

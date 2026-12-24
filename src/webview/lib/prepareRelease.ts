@@ -33,6 +33,8 @@ export interface ReleaseDraft {
   off: string[];
   /** What the structs in the headers hold. */
   mode: StructMode;
+  /** Whether the MATLAB files for Simulink are among them. */
+  simulink?: boolean;
   /** The first step was finished, so there is something to come back to. */
   begun?: boolean;
 }
