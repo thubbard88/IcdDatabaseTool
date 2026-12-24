@@ -288,7 +288,12 @@ export function Routing({ param, target, instances }: ScreenProps & { instances?
   };
   const headline = (f: FamilyEntry) => {
     const lost = undeliveredIn(f);
-    return <>{counted(f.messages.length, f.family.messages.length, 'source')}{lost > 0 && <span className="error"> · {lost} not delivered</span>}</>;
+    return (
+      <>
+        <div className="secondary" style={{ fontWeight: 400 }}>{counted(f.messages.length, f.family.messages.length, 'source')}</div>
+        {lost > 0 && <div className="error" style={{ fontWeight: 400 }}>{lost} not delivered</div>}
+      </>
+    );
   };
   const cellOf = (m: Message, d: Device, tabIndex: number) => {
     const role = roleOf(project, m.id, d.id);

@@ -97,7 +97,7 @@ describe('several LRUs that publish one definition', () => {
     expect(head().getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('link', { name: 'ADC-C.AirData_Status' })).toBeNull();
     const tr = head().closest('tr')!;
-    expect(tr.textContent).toContain('3 sources · 2 not delivered');
+    expect(tr.textContent).toContain('3 sources2 not delivered');
     const at = (device: string) => { const i = [...document.querySelectorAll('thead [aria-colindex]')].find((x) => x.textContent === device)!.getAttribute('aria-colindex'); return tr.querySelector(`[aria-colindex="${i}"]`)!.textContent; };
     expect([at('FCC-1'), at('FCC-2'), at('FCC-3'), at('ADC-C')]).toEqual(['Reads 1', 'Reads 21 not delivered', 'Reads 21 not delivered', 'Publishes']);
     fireEvent.click(head());

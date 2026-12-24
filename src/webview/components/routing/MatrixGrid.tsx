@@ -10,7 +10,7 @@ import './matrix.css';
 const ROW = 100;
 const GROUP = 34;
 /** The heading of a definition with several instances. */
-const FAMILY = 64;
+const FAMILY = 76;
 const COLUMN = 132;
 /** Drawn beyond each edge, so that scrolling does not run into empty space. */
 const [SPARE_ROWS, SPARE_COLUMNS] = [4, 2];
@@ -82,7 +82,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
     const down = devices.map((device): Line => ({ id: device.id, device, title: device.id }));
     /** Columns have no headings of their own, so each names its group. */
     const lineFor = (e: MatrixEntry, title: string): Line => {
-      if ('family' in e) return { id: `${title}/${e.family.id}`, family: e, title: e.family.name };
+      if ('family' in e) return { id: `${title}/${e.family.id}`, family: e, title: `${e.family.name} ${e.family.revisions}` };
       const { message, member } = e;
       if (!member) return { id: message.id, message, note: title || message.id, title: message.name };
       const revision = member.family.revisions === member.revision ? '' : ` · ${member.revision}`;
@@ -99,7 +99,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
     });
     return { items, starts, rowOf, across, columnOf: new Map(across.map((x, i) => [x.id, i])) };
   }, [groups, devices, transposed]);
-  const HEAD = transposed ? 56 : 38;
+  const HEAD = !transposed ? 38 : across.some((x) => x.family) ? FAMILY : 56;
 
   // What is in view, in steps, so that most scroll events draw nothing.
   const [seen, setSeen] = useState({ top: 0, left: 0, width: 1000, height: 700 });
@@ -261,7 +261,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
     if (x.source === undefined) return <Go to="messages" param={x.id} tabIndex={tabIndex}>{m.name}</Go>;
     return <><Go to="messages" param={x.id} tabIndex={tabIndex} aria-label={x.title}>{x.source}</Go> <span className="secondary">{busesOf(m)}</span></>;
   };
-  const under = (x: Line) => (x.family ? <div className="secondary" style={{ fontWeight: 400 }}>{headline(x.family)}</div> : x.note && <div className="mono muted" style={{ fontWeight: 400 }}>{x.note}</div>);
+  const under = (x: Line) => (x.family ? headline(x.family) : x.note && <div className="mono muted" style={{ fontWeight: 400 }}>{x.note}</div>);
 
   return (
     // Drawn within the same frame, or a fast scroll shows empty space.

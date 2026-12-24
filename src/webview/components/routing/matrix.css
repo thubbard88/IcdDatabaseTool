@@ -13,6 +13,7 @@
 .matrix[aria-multiselectable='true'] { user-select: none; }
 /* The heading of a definition with several instances, and under it a row for each. */
 .matrix-fold { padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-weight: 600; text-align: left; }
+.matrix-fold > span[aria-hidden] { display: inline-block; width: 14px; font-size: 16px; line-height: 1; }
 .matrix-fold:hover { text-decoration: underline; }
 .matrix.t td.matrix-sum { cursor: default; text-align: center; font-size: 12px; line-height: 16px; }
 .matrix.t td.matrix-sum:focus-visible { outline-offset: -2px; }

@@ -303,7 +303,7 @@ export function Topology({ param, target, instances }: ScreenProps & { instances
       {sources.length > 0 && (
         <p className="callout" role="status">
           {chosen} reads {list([...new Set(sources.map((f) => members.get(f.message.id)!.family))].map((family) =>
-            `${family.name} from ${list(sources.filter((f) => members.get(f.message.id)!.family === family).map((f) => `${f.publisher} ${isOpen(f) ? '(not delivered)' : `on ${list(f.buses)}`}`))}`))}.
+            `${family.name} from ${list(sources.filter((f) => members.get(f.message.id)!.family === family).map((f) => `${f.publisher} ${isOpen(f) ? '(not delivered)' : `(on ${list(f.buses)})`}`))}`))}.
         </p>
       )}
       <p style={{ fontSize: 13, lineHeight: '20px', color: 'var(--muted)', margin: 0 }}>{NOTE}</p></>}
