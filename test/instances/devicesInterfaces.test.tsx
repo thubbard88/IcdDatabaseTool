@@ -149,7 +149,7 @@ describe('an upgrade', () => {
     press('Upgrade LRUs');
     const review = screen.getByRole('region', { name: 'ADC-C' });
     expect(review.textContent).toContain('Interface 1.2 becomes 1.3.');
-    expect(review.textContent).toContain(`${s.d.realizations[1].id} on CAN-B: rate 50 Hz becomes 100 Hz.`);
+    expect(review.textContent).toContain('AirData_Status on CAN-B: rate 50 Hz becomes 100 Hz.');
     expect(screen.queryByRole('region', { name: 'ADC-L' })).toBeNull();
     expect(runs).toBe(0);
     press('Upgrade ADC-C');
@@ -183,7 +183,7 @@ describe('an upgrade', () => {
     tick(/ADC-C/);
     expect(parts()).toEqual(['ADC-L and ADC-R']);
     tick(/ADC-R/);
-    expect(lines()[2]).toBe(`${s.d.realizations[0].id} on CAN-A: rate 50 Hz becomes 100 Hz.`);
+    expect(lines()[2]).toBe('AirData_Status on CAN-A: rate 50 Hz becomes 100 Hz.');
   });
   it('shows an LRU whose changes differ on its own', () => {
     const s = threeAdcs({ configurable: ['address', 'rate'] });
@@ -284,7 +284,7 @@ describe('an upgrade', () => {
     const own = ['0x190', '0x191', '0x190'].reduce((d, address, i) => done(setValue(d, s.d.realizations[i].frames[0].id, 'address', { address })), s.d);
     expect(changesTogether(own, s.d, s.adcs, new Set())).toEqual([
       { devices: [s.adcs[0], s.adcs[2]], changes: ['AirData_Status: ID 0x190 becomes 0x18F.'] },
-      { devices: [s.adcs[1]], changes: [`${s.d.realizations[1].id} on CAN-B: ID 0x191 becomes 0x18F.`] },
+      { devices: [s.adcs[1]], changes: ['AirData_Status on CAN-B: ID 0x191 becomes 0x18F.'] },
     ]);
   });
   it('does not call a finding new and settled when it is there before and after', () => {

@@ -66,6 +66,22 @@ describe('the redundant example', () => {
   });
 });
 
+it('a file that changes a record leaves alone where a library brought it from, which it does not hold', async () => {
+  const d = copy(keptDesign(example));
+  d.signals[0].libraryIds = ['example-1/S'];
+  d.deviceTypes![0].libraryIds = ['example-1/T'];
+  for (const x of [...d.definitions, ...d.interfaces]) for (const r of x.revisions) r.origin = { id: `example-1/${r.id}`, label: '1', supplier: 'Example Avionics', hash: 'a' };
+  const library = { namespace: 'example-2', supplier: 'Example Systems' };
+  const p = { ...project(d), library };
+  const read = (change: (text: string) => string) => Promise.all(csvFiles(sheetsOf(p)).map((f) => readFile(f.name, utf8(change(f.bytes as string)))));
+  expect(plan(p, await read((x) => x)).project).toBe(p);
+  const got = plan(p, await read((x) => x.replaceAll(d.signals[0].description!, 'In other words')));
+  const e = keptDesign(got.project);
+  expect(e.signals[0]).toMatchObject({ description: 'In other words', libraryIds: ['example-1/S'] });
+  expect([e.deviceTypes, e.definitions, e.interfaces]).toEqual([d.deviceTypes, d.definitions, d.interfaces]);
+  expect(got.project.library).toEqual(library);
+});
+
 describe('a project of today', () => {
   it('gives a file as simple as before, of version 1', async () => {
     const sheets = sheetsOf(sample);

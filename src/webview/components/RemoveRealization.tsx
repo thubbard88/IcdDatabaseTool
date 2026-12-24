@@ -31,7 +31,7 @@ export function RemoveRealization({ asked, onRemoved, onCancel }: { asked: Remov
   const nameOf = (f: (typeof frames)[number]) => frameName(bus, f) || 'only frame';
   const title = frame ? `Remove ${nameOf(frame)} from ${message} on ${r.bus}?` : `Remove ${message} from ${r.bus}?`;
   const go = () => {
-    edit((q) => remove(q, asked.realization, asked.frame), () => onRemoved(`Removed ${frame ? `${nameOf(frame)} (${frame.id})` : `${r.id} on ${r.bus}`}. Undo brings it back until you save.`));
+    edit((q) => remove(q, asked.realization, asked.frame), () => onRemoved(`Removed ${frame ? `${nameOf(frame)} (${frame.id})` : `${message} from ${r.bus} (${r.id})`}. Undo brings it back until you save.`));
   };
   return (
     <div
