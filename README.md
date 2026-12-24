@@ -47,6 +47,21 @@ This writes `icd-workbench-<version>.vsix`. Run **Extensions: Install from VSIX.
 
 Then click the **ICD Workbench** icon in the activity bar on the left. Its side bar lists the screens and the project's messages, devices, buses and signals, and selecting one opens it. The button in the status bar opens the workbench too.
 
+### The side bar
+
+The side bar is a tree: the screens, what you pinned and opened lately, the logical architecture (messages and their signals), the physical architecture (devices and buses) and the places to review the design. Clicking an item opens its record and opens it in the tree; the arrow closes it.
+
+- **Devices** open to their ports, then the bus each port is wired to, then the messages the device sends and receives there, then their signals. A port says which way it works, and what is missing about it: no hardware type, not in its LRU type, capabilities not defined, wiring problems. Ports wired to nothing are together under **Unconnected ports**. Messages a device handles that are on no bus are under **No bus**.
+- **Buses** open to their messages, and these to the signals the bus carries; a discrete link shows its discretes. A bus with nothing on it says "empty".
+- **Pinned** and **Recent** are kept for each project, by where it is stored, in this workspace's storage on this computer. They are not part of the project's data and are never shown for another project. They refer to records by their permanent IDs, so a rename keeps them and a deleted record drops out. Right-click an item for **Pin** or **Unpin**; **Clear Recent** is on the Recent heading.
+- **Errors and warnings** from the checks show beside the items they are about, as words ("2 errors, 1 warning") and as a badge, and as a total on the view. The checks run a moment after the tree is shown, once for each saved revision. A finding that is about several records is counted once in the total. A finding you have accepted on Checks is not counted. **Show Findings** opens Checks, for a message on that message's findings.
+- **Add**, **Edit** and **Delete** in the right-click menu open the form or the question the workbench has for that record, with its preview of what depends on it. The side bar changes nothing itself. Duplicate is not offered, because the workbench has no way to duplicate a record, and a bus is not deleted from here, because the workbench deletes a bus at once, without a question.
+
+The magnifying glass at the top of the side bar is **Find Object**: what you choose there is selected in the tree.
+
+The side bar shows what is stored: the project as last loaded or saved. Edits you have not saved are in the workbench only, so a new device, or a rename, appears in the tree after **Save**. Its badges follow the same saved revision.
+
+
 ### Commands and settings
 
 | Command | What it does |
