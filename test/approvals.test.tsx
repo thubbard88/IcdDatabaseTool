@@ -169,6 +169,7 @@ describe('Approvals on the Baselines page', () => {
     expect(now.edits).toBe(1);
     const row = () => within(screen.getByRole('rowheader', { name: ROLE }).closest('tr')!);
     expect(row().getByText('Approved')).toBeTruthy();
+    expect(row().getByText('(recorded name, not verified)')).toBeTruthy();
     act(() => now.update((p) => describeFirst(p, 'other words')));
     expect(row().queryByText('Approved')).toBeNull();
     expect(row().getByText(/No longer counts/)).toBeTruthy();
@@ -176,6 +177,12 @@ describe('Approvals on the Baselines page', () => {
     act(() => { now.undo(); });
     expect(now.project.approvalRecords).toEqual([]);
     expect(row().getByText(/Not approved/)).toBeTruthy();
+  });
+
+  it('says of the names in a release as well that nobody verified them', () => {
+    const p = approved();
+    render(<ProjectProvider initial={release(p, candidateOf(p), '2.4', 'someone', NOW).project}><Baselines /></ProjectProvider>);
+    expect(screen.getByText(new RegExp(`^${ROLE}: .+ \\(recorded name, not verified\\), `))).toBeTruthy();
   });
 
   it('says in the release form which approvals are missing', () => {

@@ -10,7 +10,7 @@ import { Hint } from '../components/Hint';
 import { useArrival } from '../components/useArrival';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
 import { HINTS } from '../lib/hints';
-import { approvalsAt } from '../lib/approvals';
+import { approvalsAt, NOT_VERIFIED } from '../lib/approvals';
 import { baselineDesign, candidateOf, canWithdraw, exportProblem, labelProblem, pinCsv, pinFileName, release, releaseBlockers, withdrawRelease, type Candidate } from '../lib/baselines';
 import { compareDesigns, pendingChanges } from '../lib/changes';
 import { checksOf } from '../lib/shared';
@@ -179,7 +179,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                           </ul>
                         </details>
                       )}
-                      {b.approvals?.given.map((a) => <div key={a.role} className="muted">{a.role}: {a.name}, {a.date.slice(0, 10)}</div>)}
+                      {b.approvals?.given.map((a) => <div key={a.role} className="muted">{a.role}: {a.name} {NOT_VERIFIED}, {a.date.slice(0, 10)}</div>)}
                       {!!b.approvals?.missing.length && <div className="warn">Released without {list(b.approvals.missing)}</div>}
                       {!b.snapshot && <div className="muted">Content not kept</div>}
                     </dd>
