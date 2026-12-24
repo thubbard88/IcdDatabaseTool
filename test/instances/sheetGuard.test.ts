@@ -52,7 +52,7 @@ describe('an import', () => {
       ...await left(example, { Messages: `Name,Subsystem,Description\n${shared.name},Air data,Other` }),
       ...await left(example, { Message_signals: `Message,Signal\n${shared.name},${signal.name}` }),
       ...await left(example, { Transmissions: `Transmission ID,Message ID,Bus,Note\n${r.id},${shared.id},${r.bus},Other` }),
-      ...await left(example, { Frames: `Frame ID,Payload bytes\n${r.frames[0].id},4` }),
+      ...await left(example, { Frames: `Frame record ID,Payload bytes\n${r.frames[0].id},4` }),
     ]) expect(text).toContain('Several LRUs send this message definition, which a spreadsheet cannot say. It stays as it is.');
   });
   it('leaves the software of an LRU with several sources as it is', async () => {
