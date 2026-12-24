@@ -2,6 +2,7 @@ import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, AnalogSourceEnd, Bus,
 import { endKind, unitOf } from './analog';
 import { channelsOf } from './analogPolicy';
 import { attachDevice, busNameProblem, detachDevice, diagramFor } from './busEdit';
+import { nameAdvice } from './codeNames';
 import { carriesChannels } from './protocols';
 import { busByName, messageById, publishersOf, signalById, subscribersOf } from './routing';
 import { channelIds, keepRemoved, nextId } from './usedIds';
@@ -163,6 +164,9 @@ export function fromText(f: AnalogField, text: Record<string, string>, old: unkn
     else if (v === undefined) delete out[part.name];
     else out[part.name] = v;
   }
+  // A name it has already is let be; Checks reports it.
+  const bad = f.key === 'code.name' && typeof whole === 'string' && whole !== old ? nameAdvice(whole) : undefined;
+  if (bad) return { problem: bad, part: f.parts[0].name };
   if (!f.parts[0].name) return { value: whole };
   const n = out as Record<string, number>;
   if (f.key === 'range' && !(n.high > n.low)) return { problem: 'The high end has to be above the low end.', part: 'high' };
