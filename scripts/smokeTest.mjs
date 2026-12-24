@@ -133,7 +133,7 @@ try {
   await until('Checks still open', async () => !(await rows()) && ui(`return !!by('a[aria-current="page"]', 'Checks')`));
   done('Find Object says when nothing matches, and changes nothing when dismissed');
   await has('No unsaved changes');
-  if (await ui(`return d.body.textContent.includes('No data folder, not saved')`)) throw new Error('Did not open the data folder');
+  if (await ui(`return d.body.textContent.includes('No folder selected')`)) throw new Error('Did not open the data folder');
   done('opens the data folder');
   // Fails when a font is missing from the package or the content security policy stops the style sheet or a font.
   for (const font of ['14px Inter', '600 14px Inter', "12px 'JetBrains Mono'", '16px KaTeX_Main', 'italic 16px KaTeX_Math']) {
@@ -169,6 +169,19 @@ try {
   await click('button', 'Undo');
   await has('No unsaved changes');
   done('New device creates a device and opens it, Find Object knows it before it is saved, and Undo takes it back');
+  await click('header a, nav a', 'Devices');
+  await click('button', 'New device');
+  await until('the device form', () => ui(`return type('Name', 'SMOKE-2')`));
+  await click('button', 'Create device');
+  await click('button', 'Discard changes');
+  await until('Keep editing has the focus', () => ui(`return d.activeElement.textContent === 'Keep editing'`));
+  await shot('0-discard');
+  await click('button', 'Keep editing');
+  await has('Unsaved changes · 1 edit');
+  await click('button', 'Discard changes');
+  await click('button', 'Discard 1 unsaved edit');
+  await has('No unsaved changes');
+  done('Discard changes asks first, and then drops the edit');
   await click('header a, nav a', 'Devices');
   await until('the search box', () => ui(`return type('Search', 'air data')`));
   await until('fewer devices', () => ui(`return !!by('main th a', 'ADC-1') && !by('main th a', 'DCU')`));
