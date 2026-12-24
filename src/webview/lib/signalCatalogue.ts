@@ -6,7 +6,7 @@ import { position } from './layout';
 import { plainText } from './richText';
 import { connectorFor } from './pins';
 import { busByName, deviceById, publishersOf, receiversOn, subscribersOf } from './routing';
-import { marginMs, timingPaths, type TimingPath } from './timing';
+import { timingPaths, type TimingPath } from './timing';
 
 /** Sorting, grouping and filtering for the signal catalogue, and the trace of one signal down to the wire. */
 
@@ -51,8 +51,6 @@ export interface Implementation {
   publisher?: Endpoint;
   receivers: Endpoint[];
   timing?: TimingPath;
-  /** Worst-case margin including the wait to send; negative is over the limit. */
-  marginMs?: number;
 }
 
 /** One device's software handling of a signal. */
@@ -124,7 +122,6 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
         publisher: publisher ? endpoint(p, publisher, bus.name, signalId) : undefined,
         receivers: realization.example ? [] : receiversOn(p, message, bus.name).map((d) => endpoint(p, d, bus.name, signalId)),
         timing,
-        marginMs: timing ? marginMs(timing, true) : undefined,
       });
     }
   }
@@ -135,7 +132,8 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
     const real = implementations.filter((i) => !i.realization.example);
     if (real.length === 0) problems.push('Not on any bus yet.');
     for (const i of real) {
-      if (i.marginMs !== undefined && i.marginMs < 0) problems.push(`Can arrive ${(-i.marginMs).toFixed(1)} ms past its ${signal.latencyMs} ms limit on ${i.bus.name}.`);
+      if (i.timing?.status === 'overloaded') problems.push(`No limit can be put on its delay on ${i.bus.name}.`);
+      else if (i.timing?.late) problems.push(`Can arrive ${(-i.timing.knownMarginMs!).toFixed(1)} ms past its ${signal.latencyMs} ms limit on ${i.bus.name}.`);
       if (i.rateOk === false) problems.push(`Sent at ${i.sentHz} Hz on ${i.bus.name}, slower than the ${signal.rateHz} Hz it needs.`);
     }
     // Software mapping is flagged for devices that have started mapping, as in the project checks.

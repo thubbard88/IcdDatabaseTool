@@ -95,7 +95,10 @@ describe('signalTrace', () => {
     expect(scaling(can.code, trace.signal.unit)).toBe('0.25 °C per count, offset −100 °C');
     expect(can.publisher).toEqual({ device: 'ADC-1', port: 'CAN1', connector: undefined, variable: undefined });
     expect(can.receivers.map((e) => [e.device, e.port, e.connector])).toEqual([['FCC-A', 'CAN1', 'J1'], ['FCC-B', 'CAN1', undefined]]);
-    expect(can.marginMs).toBeGreaterThan(0);
+    // The receivers' sampling is not configured, so there is no margin to claim (#21).
+    expect(can.timing).toMatchObject({ status: 'incomplete', late: false });
+    expect(can.timing!.marginMs).toBeUndefined();
+    expect(can.timing!.knownMarginMs).toBeGreaterThan(0);
     expect(real[1].receivers.map((e) => e.device)).toEqual(['EICAS']);
     // The A429 layout drawn is for label 206, so it says nothing about label 213.
     expect(real[1].field).toBeUndefined();

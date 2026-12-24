@@ -186,11 +186,15 @@ describe('add realization helpers', () => {
   it('sends signals faster when that is what it takes to meet their latency limits', () => {
     const p = sampleProject();
     const plain = proposeAssignment(p, AIR, { replace: true, meetLatency: false });
-    expect(plain.realizations.some((r) => r.margins.some((m) => m.marginMs < 0))).toBe(true);
+    expect(plain.realizations.some((r) => r.margins.some((m) => m.late))).toBe(true);
     expect(plain.raised).toEqual([]);
 
     const pr = proposeAssignment(p, AIR, { replace: true });
-    for (const r of pr.realizations) expect(r.margins.every((m) => m.marginMs >= 0)).toBe(true);
+    for (const r of pr.realizations) {
+      expect(r.margins.every((m) => !m.late && m.knownMarginMs! >= 0)).toBe(true);
+      // Within the limit on what is known, but no pass while the receivers' sampling is not configured (#21).
+      expect(r.margins.every((m) => m.status === 'incomplete' && m.marginMs === undefined)).toBe(true);
+    }
     expect(pr.warnings.filter((w) => /latency/.test(w))).toEqual([]);
     const can = pr.realizations.find((r) => r.realization.bus === 'CAN-A')!;
     // 50 Hz signals with a 20 ms limit go to 100 Hz, 25 Hz / 40 ms to 40 Hz, 5 Hz / 200 ms to 10 Hz.

@@ -9,12 +9,11 @@ import {
   DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace,
   type CatalogueRow, type GroupKey, type Implementation, type SignalTrace, type SortKey, type StatusFilter, type View,
 } from '../lib/signalCatalogue';
-import { signedMs } from '../lib/timing';
 import { useProject } from '../model/store';
 import { fillMappings, missingMappings, suggestFor } from '../lib/suggestMappings';
 import { DelayTable } from '../components/DelayTable';
 import { receiverDelays } from '../lib/endToEndDelay';
-import { timingPaths } from '../lib/timing';
+import { marginText, outcomeTone, timingPaths } from '../lib/timing';
 import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
 import type { Signal, SoftwareMapping } from '../model/types';
@@ -237,7 +236,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
   const tone = trace.status === 'Current' ? 'ok' : 'warn';
   const prev = s.replaces ? project.signals.find((x) => x.id === s.replaces) : undefined;
   const next = s.retiredBy ? project.signals.find((x) => x.id === s.retiredBy) : undefined;
-  const delays = receiverDelays(project, timingPaths(project).filter((t) => t.signal.id === s.id));
+  const delays = receiverDelays(timingPaths(project).filter((t) => t.signal.id === s.id));
   const reqs = signalRequirements(project, s.id, trace);
   const spec = (x: Signal) => [x.resolution, x.unit].filter(Boolean).join(' ') || x.type;
 
@@ -282,7 +281,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
             <Description signal={s} />
             <SoftwareVariables trace={trace} />
             {delays.length > 0 && (
-              <Panel title="End-to-end delay" note="Nominal / worst case, to each receiving LRU">
+              <Panel title="End-to-end delay" note="Nominal / slowest, to each receiving LRU">
                 <DelayTable rows={delays} showSignal={false} />
                 <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>Equations and assumptions are on the <Go to="timing" param={s.id}>Timing</Go> screen.</p>
               </Panel>
@@ -526,9 +525,8 @@ function ImplementationCard({ impl, signal }: { impl: Implementation; signal: Si
     : impl.rateOk === false ? <span className="error">{impl.sentHz} Hz, slower than the {signal.rateHz} Hz needed</span>
     : signal.rateHz !== undefined && impl.sentHz > signal.rateHz ? `${impl.sentHz} Hz, ${impl.sentHz / signal.rateHz}× the ${signal.rateHz} Hz needed`
     : `${impl.sentHz} Hz`;
-  const latency = impl.timing && impl.marginMs !== undefined
-    ? <span className={impl.marginMs < 0 ? 'error' : 'ok'}>{(impl.timing.waitMs + impl.timing.busMs).toFixed(1)} ms of {impl.timing.limitMs} ms · {signedMs(impl.marginMs)}{impl.marginMs < 0 ? ', over' : ''}</span>
-    : undefined;
+  const t = impl.timing;
+  const latency = t && <span className={outcomeTone(t)}>{t.knownMarginMs === undefined ? '' : `${t.status === 'incomplete' ? 'Known part ' : ''}${(t.limitMs - t.knownMarginMs).toFixed(1)} ms of ${t.limitMs} ms · `}{marginText(t)}</span>;
 
   return (
     <article className="sig-impl">

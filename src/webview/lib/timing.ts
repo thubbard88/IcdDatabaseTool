@@ -1,22 +1,22 @@
 import type { Bus, Frame, Message, Project, Realization, Signal } from '../model/types';
 import { busBounds, type BusBound } from './busBound';
 import { frameBits } from './busLoad';
-import { frameSignals } from './frames';
-import { receiverSampling } from './sampling';
+import { receiverDelay, spare, type Outcome, type ReceiverDelay } from './endToEndDelay';
+import { frameName, frameSignals } from './frames';
 import { busByName, canTransmit, deviceById, messageById, publishersOf, realizationsOn, receiversOn, signalById } from './routing';
 
 /**
- * Age of a signal at the receiver.
- * Wait to send is one full period of the frame that carries it. Time on the
- * bus is a verified bound where the priority of every frame is known (see
+ * Age of a signal at its receivers.
+ * The transmit wait is one full period of the frame that carries it. Time on
+ * the bus is a verified bound where the priority of every frame is known (see
  * busBound.ts). Otherwise it is an estimate: this frame plus every other frame
  * on the bus going first once, which a frame that recurs while this one waits
- * can exceed. Sampling is the receiver's wait for its next sample plus what
- * its sampling method adds; it is zero until a receiver is given a sample rate
- * or a method with delay.
+ * can exceed. What each receiver adds is worked out in endToEndDelay.ts. The
+ * path takes the result of its slowest receiver as a whole, never the largest
+ * parts of different receivers.
  */
 
-export interface TimingPath {
+export interface TimingPath extends Outcome {
   signal: Signal;
   message: Message;
   realization: Realization;
@@ -24,14 +24,16 @@ export interface TimingPath {
   frame: Frame;
   receivers: string[];
   waitMs: number;
-  /** Total bus transfer: other frames ahead plus this one. A bound when `bound` is one, else an estimate. */
-  busMs: number;
+  /** Total bus transfer: other frames ahead plus this one. A bound when `bound` is one, an estimate when it is unknown, absent when overloaded. */
+  busMs?: number;
   bound: BusBound;
   frameMs: number;
   frameBits: number;
   limitMs: number;
-  /** Worst-case delay at the slowest receiver from its sampling: the wait for its next sample plus what its method adds. */
-  samplingMs: number;
+  /** One result for each receiver. */
+  results: ReceiverDelay[];
+  /** The receiver with the longest known delay: the one that decides the path. */
+  governing?: ReceiverDelay;
 }
 
 /** Time for every frame on the bus to be sent once. */
@@ -39,6 +41,24 @@ export function busCycleMs(p: Project, bus: Bus): number {
   if (!bus.bitRate) return 0;
   const bits = realizationsOn(p, bus.name).reduce((sum, r) => sum + r.frames.reduce((s, f) => s + frameBits(bus, f), 0), 0);
   return (bits / bus.bitRate) * 1000;
+}
+
+type Parts = Omit<TimingPath, keyof Outcome | 'results' | 'governing'>;
+
+function withResults(p: Project, parts: Parts): TimingPath {
+  const path: TimingPath = { ...parts, results: [], status: 'incomplete', byEstimate: parts.bound.status === 'unknown', late: false };
+  path.results = parts.receivers.map((d) => receiverDelay(p, path, d));
+  path.governing = path.results.reduce<ReceiverDelay | undefined>((a, b) => (a && (a.knownMs?.worst ?? 0) >= (b.knownMs?.worst ?? 0) ? a : b), undefined);
+  if (path.busMs === undefined) return Object.assign(path, { status: 'overloaded', late: true });
+  // With no receiver there is no end-to-end delay, only the part up to the bus.
+  path.knownMarginMs = path.governing ? path.governing.knownMarginMs : spare(parts.limitMs, parts.waitMs + path.busMs);
+  path.late = path.knownMarginMs! < 0;
+  // One receiver with a missing input leaves the path open, because that receiver may be the slowest.
+  if (path.governing && path.results.every((r) => r.status !== 'incomplete')) {
+    path.status = path.governing.status;
+    path.marginMs = path.governing.marginMs;
+  }
+  return path;
 }
 
 export function timingPaths(p: Project): TimingPath[] {
@@ -58,22 +78,18 @@ export function timingPaths(p: Project): TimingPath[] {
     for (const frame of realization.frames) {
       if (!(frame.rateHz > 0)) continue;
       const bound = bounds.get(frame.id) ?? { status: 'unknown', reason: 'Not analysed.' };
-      const busMs = bound.status === 'bounded' ? bound.ms : estimateMs;
+      const busMs = bound.status === 'bounded' ? bound.ms : bound.status === 'unknown' ? estimateMs : undefined;
       for (const id of frameSignals(p, realization, frame).signalIds) {
         const signal = signalById(p, id);
         if (!signal || signal.latencyMs === undefined) continue;
         const bits = frameBits(bus, frame);
-        group.push({
+        group.push(withResults(p, {
           signal, message, realization, bus, frame, receivers, busMs, bound,
           waitMs: 1000 / frame.rateHz,
           frameBits: bits,
           frameMs: (bits / bus.bitRate) * 1000,
           limitMs: signal.latencyMs,
-          samplingMs: Math.max(0, ...receivers.map((d) => {
-            const r = receiverSampling(p, deviceById(p, d), 1000 / frame.rateHz);
-            return r.sampleMs.worst + r.methodMs.worst;
-          })),
-        });
+        }));
       }
     }
     // Tightest limits first; the sort is stable, so signal order is kept within a limit.
@@ -82,20 +98,54 @@ export function timingPaths(p: Project): TimingPath[] {
   return out;
 }
 
-export const marginMs = (path: TimingPath, includeWait: boolean) => path.limitMs - path.busMs - (includeWait ? path.waitMs + path.samplingMs : 0);
+/** Signals with a latency limit that reach a bus but cannot be timed, with the input that is missing. */
+export function untimed(p: Project): { signal: Signal; realization: Realization; reason: string }[] {
+  return p.realizations.filter((r) => !r.example).flatMap((realization) => {
+    const bus = busByName(p, realization.bus);
+    if (!bus || bus.protocol === 'Discrete') return [];
+    return realization.frames.flatMap((f) => {
+      const reason = !bus.bitRate ? `${bus.name} has no bit rate` : !(f.rateHz > 0) ? `${frameName(bus, f) || f.id} has no valid rate` : undefined;
+      if (!reason) return [];
+      return frameSignals(p, realization, f).signalIds.flatMap((id) => {
+        const signal = signalById(p, id);
+        return signal?.latencyMs === undefined ? [] : [{ signal, realization, reason }];
+      });
+    });
+  });
+}
 
 /**
- * What can be said about a path. 'late' and 'met' rest on a bound; the
- * 'estimated' pair rest on the one-pass estimate; 'overload' has no figure.
+ * The time on the bus alone against the limit. A partial comparison: it leaves
+ * out the transmit wait and everything at the receiver, so it shows nothing
+ * about the end-to-end delay.
  */
-export type Verdict = 'met' | 'late' | 'estimated' | 'estimated-late' | 'overload';
-export function verdict(path: TimingPath, includeWait = true): Verdict {
-  if (path.bound.status === 'overload') return 'overload';
-  const late = marginMs(path, includeWait) < 0;
-  // The estimate leaves interference out, so a path it finds late is late.
-  if (path.bound.status === 'bounded') return late ? 'late' : 'met';
-  return late ? 'estimated-late' : 'estimated';
+export function busOnly(path: TimingPath): Outcome {
+  if (path.busMs === undefined) return { status: 'overloaded', byEstimate: false, late: true };
+  const marginMs = spare(path.limitMs, path.busMs);
+  return { status: path.byEstimate ? 'estimated' : 'bounded', byEstimate: path.byEstimate, marginMs, knownMarginMs: marginMs, late: marginMs < 0 };
 }
 
 /** "+18.7 ms" or "−1.3 ms" */
 export const signedMs = (ms: number) => (ms < 0 ? '−' : '+') + Math.abs(ms).toFixed(1) + ' ms';
+
+/** Enough decimals that a value just off zero does not read as zero. */
+const size = (ms: number) => {
+  const n = Math.abs(ms);
+  const digits = [1, 2, 3].find((d) => Number(n.toFixed(d)) > 0) ?? 4;
+  return n.toFixed(digits) + ' ms';
+};
+
+/** The margin in words. Never a bare positive figure unless it is proven. */
+export function marginText(o: Outcome): string {
+  if (o.status === 'overloaded') return 'No finite margin';
+  const known = o.knownMarginMs!;
+  if (o.status === 'incomplete') return o.late ? `At least ${size(known)} over${o.byEstimate ? ', by estimate' : ''}` : 'Incomplete';
+  const by = o.byEstimate ? ' by estimate' : '';
+  if (known === 0) return `0.0 ms, exactly at the limit${by}`;
+  return `${known < 0 ? '−' : '+'}${size(known)}${known < 0 ? `, over${by}` : by && `,${by}`}`;
+}
+
+/** Green only for a proven pass. */
+export const outcomeTone = (o: Outcome): 'ok' | 'warn' | 'error' => (o.late ? 'error' : o.status === 'bounded' ? 'ok' : 'warn');
+
+export const STATUS_LABEL = { bounded: 'Bounded', estimated: 'Estimated', overloaded: 'Overloaded', incomplete: 'Incomplete' } as const;
