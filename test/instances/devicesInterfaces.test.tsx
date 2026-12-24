@@ -199,6 +199,19 @@ describe('an upgrade', () => {
     expect(parts()).toEqual(['ADC-L and ADC-C', 'ADC-R']);
     expect(screen.getByRole('region', { name: 'ADC-R' }).textContent).toContain('ID 0x190 becomes 0x18F.');
   });
+  it('keeps the way to apply it in the bar at the bottom, with the number of errors that come', () => {
+    const s = threeAdcs();
+    const { d } = next(s, (c) => ({ ...c, outputs: c.outputs.map((o) => ({ ...o, configurable: [] })) }));
+    review(done(setValue(d, s.d.realizations[2].frames[0].id, 'address', { address: '0x190' })));
+    const bar = () => screen.getByRole('button', { name: /^Upgrade \d LRUs$/ }).closest<HTMLElement>('.as-bar')!;
+    expect(within(bar()).getByText('1 error open after this')).toBeTruthy();
+    expect(within(bar()).getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    // It comes after everything it could hide, and in the review itself, so that it leaves with it.
+    expect(bar().nextElementSibling).toBeNull();
+    expect(bar().parentElement!.getAttribute('aria-label')).toBe('Upgrade ADC-500 air data');
+    set(/sets its own address/, 'off');
+    expect(bar().textContent).toBe('Upgrade 3 LRUsCancel');
+  });
   it('does not take an LRU that sends on two buses for one that sends on one', () => {
     const s = threeAdcs();
     const { d, to } = next(s);
