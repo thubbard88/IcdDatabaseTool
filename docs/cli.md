@@ -12,6 +12,8 @@ npm run package:cli    # build/icd-workbench-cli-<version>.tgz, to install with 
 
 Copy `icd-workbench.js` to where you need it, and run it with `node icd-workbench.js`. With the package installed, the command is `icd-workbench`.
 
+The commands, their options, the exit codes and the JSON are the interface for other programs. There is no JavaScript interface: what is inside the file can change with every version.
+
 The results are those of an evaluation tool. Verify them independently before you rely on them.
 
 ## It only reads the data folder
