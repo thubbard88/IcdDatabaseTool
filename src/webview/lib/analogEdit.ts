@@ -303,6 +303,12 @@ export function removeChannel(p: Project, channelId: string): Project {
   return keepRemoved(p, editRealization(p, r.id, (x) => ({ ...x, channels: x.channels!.filter((c) => c.id !== channelId) })));
 }
 
+/** Deletes a link with every channel on it. The messages and signals they carried stay. */
+export function deleteAnalogLink(p: Project, name: string): Project {
+  if (busByName(p, name)?.protocol !== 'Analog') return p;
+  return removeAnalogLink(keepRemoved(p, { ...p, realizations: p.realizations.filter((r) => r.bus !== name) }), name);
+}
+
 /** Takes a link with no channels off its LRUs and out of the project. Pins that name it are left for the checks to point out. */
 export function removeAnalogLink(p: Project, name: string): Project {
   if (busByName(p, name)?.protocol !== 'Analog' || p.realizations.some((r) => r.bus === name && !r.example)) return p;

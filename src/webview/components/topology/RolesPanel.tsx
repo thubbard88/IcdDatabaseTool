@@ -28,8 +28,8 @@ export function RolesPanel({ project: p, devices, buses, flows, selected }: { pr
       const to = [...new Set(here.map((f) => f.receiver))];
       const pubs = publishersOf(p, m);
       return [{
-        key: id, text: <><Go to="topology" param={id}>{m.name}</Go>{here.length > 0 && ` from ${list(from)} to ${list(to)}`}</>,
-        note: here.length ? undefined : `assigned here, but delivered from ${pubs.length ? list(pubs) : 'nobody'} to nobody`,
+        key: id, text: <><Go to="topology" param={id}>{m.name}</Go>{here.length ? ` from ${list(from)} to ${list(to)}` : pubs.length ? ` from ${list(pubs)}` : ''}</>,
+        note: here.length ? undefined : 'assigned here, but reaches no subscriber',
       }];
     });
   };

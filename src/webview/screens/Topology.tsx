@@ -257,7 +257,7 @@ export function Topology({ param, target }: ScreenProps) {
               aria-current={param === l.bus ? 'true' : undefined}
               style={{
                 ...at(l.x, l.y), width: l.w, textAlign: 'center', fontSize: 13, lineHeight: `${LABEL_H}px`,
-                color: l.color, textDecoration: 'none', ...(ringed(l.bus) ? selectedRing : {}),
+                color: l.color, background: 'var(--ground)', textDecoration: 'none', ...(ringed(l.bus) ? selectedRing : {}),
               }}
             >
               {l.text}

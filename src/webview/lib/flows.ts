@@ -31,7 +31,11 @@ export const isOpen = (f: Flow) => f.buses.length === 0;
 export function whyOpen(p: Project, f: Flow): { status: RouteStatus; text: string } {
   const alone: Project = { ...p, roles: { ...p.roles, [f.message.id]: { [f.publisher]: 'P', [f.receiver]: 'S' } } };
   const e = evaluateRoute(alone, f.message.id, f.receiver);
-  const text = (e.status === 'Incompatible' ? e.rejected.map((x) => x.reason) : [...e.missing, ...e.unknown])[0] ?? 'No interfaces of the two devices fit each other.';
+  // Many options may be ruled out. The one that counts is on a bus the message is assigned to, then any pair of ports.
+  const on = realizationsOf(p, f.message.id).map((r) => ` on ${r.bus}`);
+  const pairs = e.rejected.filter((x) => x.option.includes(` to ${f.receiver} `));
+  const ruledOut = pairs.find((x) => on.some((bus) => x.option.includes(bus))) ?? pairs[0] ?? e.rejected[0];
+  const text = (e.status === 'Incompatible' ? ruledOut?.reason : [...e.missing, ...e.unknown][0]) ?? 'No interfaces of the two devices fit each other.';
   return { status: e.status, text };
 }
 
