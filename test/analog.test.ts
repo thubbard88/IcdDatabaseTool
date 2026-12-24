@@ -219,12 +219,13 @@ describe('delay', () => {
     expect([d.nominalMs!, d.worstMs!, d.marginMs!].map((x) => x.toFixed(4))).toEqual(['26.2551', '29.2551', '10.7449']);
     expect(d).toMatchObject({ status: 'bounded', byEstimate: false, late: false, estimates: [] });
     expect(d.schedules[0].needMs).toBeCloseTo(0.176, 9);
-    expect([d.error!.nominal, d.error!.worst].map((x) => x.toFixed(3))).toEqual(['0.150', '0.300']);
+    // 60 deg/s over the 1 ms of the converter and the 5 ms of the task.
+    expect([d.error!.nominal, d.error!.worst].map((x) => x.toFixed(3))).toEqual(['0.180', '0.360']);
   });
   it('example A with interpolation', () => {
     const p = analogProject();
     p.devices.find((d) => d.id === 'DCU')!.sampling!.method = 'interp';
-    expect(delays(p, A).worstMs!.toFixed(4)).toBe('34.2551');
+    expect(delays(p, A).worstMs!.toFixed(4)).toBe('35.2551');
   });
   it('example B, with the hold shown as zero', () => {
     const d = delays(analogProject(), B);
@@ -237,7 +238,7 @@ describe('delay', () => {
     const p = editSignal(editChannel(analogProject(), A, () => c), surfaceSignal.id, { latencyMs: 30, endToEndMs: 45 });
     const d = delays(p, A);
     expect([d.nominalMs!, d.worstMs!, d.marginMs!].map((x) => x.toFixed(4))).toEqual(['37.1219', '40.1219', '4.8781']);
-    expect(d.spacingMs).toBe(10);
+    expect(d.spacingMs).toEqual({ nominal: 10, worst: 10 + 1 + 5 });
     // Every figure is a datasheet limit here.
     expect(d.status).toBe('bounded');
     expect(outcomeTone(d)).toBe('ok');

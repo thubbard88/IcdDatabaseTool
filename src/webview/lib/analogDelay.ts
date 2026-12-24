@@ -5,7 +5,7 @@ import { against, hasDelay, NO_SPECIFIED_DELAY, slowText, tooSlow, type Outcome 
 import { analogEndFaults, delayFaults, invalidInput, isPositive, limitFaults, samplingFaults } from './inputFaults';
 import { receiversOf } from './connections';
 import { deviceById } from './routing';
-import { errorGap, methodChoice, methodLabel, STANDARD_METHODS, valueError, type ErrorGap, type Span, type ValueError } from './sampling';
+import { errorGap, methodChoice, methodLabel, spacing, STANDARD_METHODS, valueError, type ErrorGap, type Span, type ValueError } from './sampling';
 
 /**
  * Delay of an analog channel, from the source having a new value to one
@@ -15,7 +15,7 @@ import { errorGap, methodChoice, methodLabel, STANDARD_METHODS, valueError, type
  * specified delay lasts until the value shows at its output, so its response is
  * inside it. Neither is added again, only held against the specified delay: see
  * `slow`. Each sampler's wait is counted once, and a hold adds no delay: its
- * effect is the error in the value, worked at the slowest sampler.
+ * effect is the error in the value, worked with the periods of all samplers.
  */
 
 export type DelayKey =
@@ -72,8 +72,8 @@ export interface AnalogDelay extends Outcome {
   missing: string[];
   /** Worst figures that are not datasheet limits, by name. */
   estimates: string[];
-  /** The slowest sampler in the chain. */
-  spacingMs?: number;
+  /** Time between two values that get through every sampler in the chain. */
+  spacingMs?: Span;
   error?: ValueError;
   /** The method the error is worked with. Into a load it is the output's own hold. */
   errorMethod?: SamplingMethod;
@@ -176,9 +176,8 @@ export function analogDelay(p: Project, item: AnalogItem, end: AnalogReceiverEnd
   const [badRead] = samplingFaults(device);
   const free = converter && end.trigger === 'free-running';
   const Tr = free ? periodOf(readHz) : undefined;
-  // Without one of the rates the slowest sampler is not known, only that it is at least this.
   const periods = [Tu, Ts, Tr].filter((x) => x !== undefined);
-  const spacingMs = periods.length ? Math.max(...periods) : undefined;
+  const spacingMs = periods.length ? spacing(periods) : undefined;
   if (converter) {
     filter('filter', 'receiver', 'Anti-alias filter', end, true);
     if (end.channelsInScan === 1) add('mux', 'receiver', 'Multiplexer settling', { ms: { nominal: 0, worst: 0 }, basis: 'derived', note: 'The converter is not multiplexed' });
@@ -200,7 +199,7 @@ export function analogDelay(p: Project, item: AnalogItem, end: AnalogReceiverEnd
       const zero = method.delay.worst === 0;
       if (openUpdate && !zero) add('method', 'receiver', 'Reconstruction', { missing: badSource ?? `update rate of ${source.device} is not stated` });
       else if (spacingMs === undefined && !zero) add('method', 'receiver', 'Reconstruction', { missing: `sample spacing at ${end.device} is not known` });
-      else add('method', 'receiver', 'Reconstruction', { ms: { nominal: method.delay.nominal * (spacingMs ?? 0), worst: method.delay.worst * (spacingMs ?? 0) }, basis: 'derived', note: `${methodLabel(choice)}${zero ? '. It adds no delay.' : `, ${figure(method.delay.worst)} × ${figure(spacingMs!)} ms at worst`}` });
+      else add('method', 'receiver', 'Reconstruction', { ms: { nominal: method.delay.nominal * (spacingMs?.nominal ?? 0), worst: method.delay.worst * (spacingMs?.worst ?? 0) }, basis: 'derived', note: `${methodLabel(choice)}${zero ? '. It adds no delay.' : `, ${figure(method.delay.worst)} × ${periods.length > 1 ? `(${periods.map(figure).join(' + ')})` : figure(spacingMs!.worst)} ms at worst`}` });
     }
   } else {
     stated('response', 'receiver', 'Response', 'responseMs', end.responseMs);
@@ -238,7 +237,7 @@ export function analogDelay(p: Project, item: AnalogItem, end: AnalogReceiverEnd
     nominalMs: complete ? knownMs.nominal : undefined,
     worstMs: complete ? knownMs.worst : undefined,
     ...against(signal?.endToEndMs, knownMs?.worst, complete), ...(badLimit ? { knownMarginMs: undefined, marginMs: undefined, late: overloaded } : {}),
-    error: gap || !signal || spacingMs === undefined ? undefined : valueError(method, signal, spacingMs), errorMethod: method, errorGap: gap,
+    error: gap || !signal || spacingMs === undefined ? undefined : valueError(method, signal, spacingMs.worst), errorMethod: method, errorGap: gap,
   };
 }
 

@@ -219,10 +219,10 @@ describe('add realization helpers', () => {
   });
 
   it('sends faster for an end-to-end limit when the sampling method makes the delay depend on the rate', () => {
-    // Interpolation holds one spacing back: 20 + 1.3 + 10 + max(Tf, 10) ms.
-    const p = setDeviceSampling(withCas({ endToEndMs: 45 }), 'FCC-A', { method: 'interp', rateHz: 100 });
+    // Interpolation holds one spacing back: 20 + 1.3 + 10 + (Tf + 10) ms.
+    const p = setDeviceSampling(withCas({ endToEndMs: 55 }), 'FCC-A', { method: 'interp', rateHz: 100 });
     const cas = proposeAssignment(p, AIR, { replace: true }).raised.find((x) => x.bus === 'CAN-A' && x.signalId === 'ICD-SIG-0611');
-    expect(cas).toMatchObject({ neededHz: 50, sentHz: 100, why: expect.stringContaining('end-to-end limit of 45 ms') });
+    expect(cas).toMatchObject({ neededHz: 50, sentHz: 100, why: expect.stringContaining('end-to-end limit of 55 ms') });
   });
 
   it('leaves rates alone when no signal has a specified delay or a limit', () => {
