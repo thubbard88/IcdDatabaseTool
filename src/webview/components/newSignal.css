@@ -4,7 +4,9 @@
 .new-signal .field { min-width: 0; }
 .new-signal .field input, .new-signal .field select { width: 100%; min-height: 36px; }
 .new-signal [aria-invalid='true'] { border-color: var(--error); }
-.new-signal-note { font-size: 13px; }
+.new-signal-note, .new-signal .field > .new-signal-note { font-size: 13px; }
+/* The label rule for a field would otherwise turn its problem grey. */
+.new-signal .field > .error { color: var(--error); }
 .new-signal fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .new-signal legend { padding: 0; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
 .new-signal fieldset .scroll-x { width: 100%; }
