@@ -1,6 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { App } from '../src/webview/App';
 import { applyAssignment, proposeAssignment } from '../src/webview/lib/autoAssign';
@@ -12,6 +11,7 @@ import { renderTemplate } from '../src/webview/lib/jinja';
 import { signalRequirements } from '../src/webview/lib/requirements';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Layout, LayoutField, Project } from '../src/webview/model/types';
+import { fromFiles, toFiles } from './present';
 
 const ALT = 'ICD-SIG-0612';
 const MACH = 'ICD-SIG-0613';

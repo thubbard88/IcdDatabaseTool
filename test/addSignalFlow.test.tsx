@@ -1,6 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { Shell } from '../src/webview/App';
@@ -11,6 +10,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { ADC, FCC, hardware } from './addSignalFixture';
+import { fromFiles, toFiles } from './present';
 
 /* Issue #27 through the whole app: from New signal to one undoable edit, with the hardware there and with it missing. */
 

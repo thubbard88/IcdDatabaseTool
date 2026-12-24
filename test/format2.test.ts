@@ -5,9 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { checked, ProjectFileError } from '../src/storage/checked';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
-import { JsonRepository } from '../src/storage/jsonRepository';
+import { ProjectFileError } from '../src/storage/checked';
 import type { ToWebview } from '../src/storage/messages';
 import { named, stored } from '../src/storage/names';
 import { format2, readFolder, writeFolder } from './folder';
@@ -20,6 +18,7 @@ import { changeId } from '../src/webview/lib/diff';
 import { rename } from '../src/webview/lib/rename';
 import { projectRequirements } from '../src/webview/lib/requirements';
 import type { Project } from '../src/webview/model/types';
+import { checked, fromFiles, jsonRepository, toFiles } from './present';
 
 /** What happens to a folder of format 1 on its way to the present one: references by ID come from format 2, files for commits and releases from format 3. That it says the same as before is in format1.test.ts. */
 
@@ -34,7 +33,7 @@ const readAll = (from: string) => Object.fromEntries(Object.entries(readFolder(f
 const put = (name: string) => cpSync(source(name), dir, { recursive: true });
 const json = (n: string): Json => JSON.parse(readFileSync(join(dir, n), 'utf8'));
 const write = (n: string, v: unknown) => writeFileSync(join(dir, n), JSON.stringify(v, null, 2) + '\n');
-const repo = () => new JsonRepository(dir, { settleMs: 5 });
+const repo = () => jsonRepository(dir, { settleMs: 5 });
 const editSignal = (p: Project, description = 'edited', i = 1): Project => ({ ...p, signals: p.signals.map((s, k) => (k === i ? { ...s, description } : s)) });
 /** All that a person sees of a design, by which two readings of it are the same. */
 const seen = (p: Project) => { const v = named(p); return { ...v, committed: undefined, history: v.history.length, baselines: v.baselines.length }; };

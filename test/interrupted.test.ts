@@ -3,8 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { toFiles, type FileSet } from '../src/storage/jsonFiles';
-import { JsonRepository } from '../src/storage/jsonRepository';
+import { type FileSet } from '../src/storage/jsonFiles';
 import { committedPlaces, LAYOUT, type FolderPlace, type Layout, type Place } from '../src/storage/layout';
 import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
@@ -13,6 +12,7 @@ import { changeId } from '../src/webview/lib/diff';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { format2, readFolder, writeFolder } from './folder';
+import { jsonRepository, toFiles } from './present';
 
 /**
  * Stops the program at every single step that changes something on the disk,
@@ -86,7 +86,7 @@ const cases: Record<string, Case> = {
 
 describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) => {
   const before = sorted(given);
-  const repo = () => new JsonRepository(dir, { settleMs: 1, lockWaitMs: 200, ...(layout ? { layout } : {}) });
+  const repo = () => jsonRepository(dir, { settleMs: 1, lockWaitMs: 200, ...(layout ? { layout } : {}) });
   const save = async () => {
     const r = repo();
     const got = await r.load();
@@ -150,7 +150,7 @@ describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) =>
     const failing = () => {
       let writes = 0;
       // The last new file cannot be written, as on a full disk.
-      return new JsonRepository(dir, { settleMs: 1, lockWaitMs: 200, ...(layout ? { layout } : {}), replace: async (file, text) => { if (file.endsWith('signals.json') && text.includes('edited') || (++writes === 12)) throw new Error('disk full'); await replaceFile(file, text); } });
+      return jsonRepository(dir, { settleMs: 1, lockWaitMs: 200, ...(layout ? { layout } : {}), replace: async (file, text) => { if (file.endsWith('signals.json') && text.includes('edited') || (++writes === 12)) throw new Error('disk full'); await replaceFile(file, text); } });
     };
     const attempt = async () => { const r = failing(); const got = await r.load(); return r.save(next, got?.revision ?? 'empty').then(() => '', (e: Error) => e.message); };
     start();
@@ -173,7 +173,7 @@ describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) =>
 });
 
 describe('a form with a folder of records', () => {
-  const repo = () => new JsonRepository(dir, { settleMs: 1, layout: NEXT_FORM });
+  const repo = () => jsonRepository(dir, { settleMs: 1, layout: NEXT_FORM });
   it('keeps the order, writes only the record that changed, removes one that went, and tells every change apart', async () => {
     const r = repo();
     const a = await r.save(old, 'empty');
@@ -194,6 +194,6 @@ describe('a form with a folder of records', () => {
     const name = `committed/signals/${old.signals[2].id}.json`;
     writeFolder(dir, { ...data(), [name]: JSON.stringify({ place: 2, record: { ...old.signals[2], rateHz: 'fast' } }) });
     await expect(repo().load()).rejects.toThrow(`${name} at record.rateHz`);
-    await expect(new JsonRepository(dir).load()).rejects.toThrow(/format 4.*up to 3/);
+    await expect(jsonRepository(dir).load()).rejects.toThrow(/format 4.*up to 3/);
   });
 });

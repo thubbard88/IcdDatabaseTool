@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import manifest from '../package.json';
-import { FILES, fromFiles, readFiles, toFiles } from '../src/storage/jsonFiles';
+import { FILES } from '../src/storage/jsonFiles';
 import { LAYOUT } from '../src/storage/layout';
 import { named } from '../src/storage/names';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import { referenceProblems } from '../src/storage/validate';
 import { pendingItems } from '../src/webview/lib/changes';
 import { sampleProject } from '../src/webview/model/sample';
 import { writeFolder } from './folder';
+import { fromFiles, jsonRepository, readFiles, toFiles } from './present';
 
 /** docs/data-format.md is what people write scripts against, so it has to name every stored field, and no other. */
 
@@ -112,11 +112,11 @@ describe('the data format reference', () => {
     const folder = mkdtempSync(join(tmpdir(), 'icd-doc-'));
     try {
       writeFolder(folder, toFiles(sampleProject()));
-      const before = (await new JsonRepository(folder).load())!.project;
+      const before = (await jsonRepository(folder).load())!.project;
       const script = join(folder, 'add-signal.mjs');
       writeFileSync(script, /```js\n([\s\S]*?)```/.exec(doc)![1]);
       execFileSync(process.execPath, [script, folder]);
-      const after = (await new JsonRepository(folder).load())!.project;
+      const after = (await jsonRepository(folder).load())!.project;
       const added = after.signals.filter((s) => !before.signals.some((x) => x.id === s.id));
       expect(added).toMatchObject([{ id: expect.stringMatching(/^ICD-SIG-[1-9]\d{5}$/), name: '[Total Air Temp]', rateHz: 5 }]);
       expect(after.signals.slice(0, -1)).toEqual(before.signals);

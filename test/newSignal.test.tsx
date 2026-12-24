@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import { EMPTY } from '../src/storage/repository';
 import { Shell } from '../src/webview/App';
 import { pendingItems } from '../src/webview/lib/changes';
@@ -14,6 +13,7 @@ import { Changes } from '../src/webview/screens/Changes';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { named } from '../src/storage/names';
+import { jsonRepository } from './present';
 
 const p = sampleProject();
 const form = (x: Partial<SignalForm> = {}): SignalForm => ({ ...emptyForm(), name: 'Total Air Temp', ...x });
@@ -164,8 +164,8 @@ it('is still there after Save and a reload, and is listed in Changes as added', 
   const dir = mkdtempSync(join(tmpdir(), 'icd-new-signal-'));
   try {
     const q = addSignal(p, form({ type: 'enum', update: 'change', latencyMs: '40', description: 'What it is.', enumValues: [value('0', 'Off'), value('1', 'Spare', true)] }));
-    await new JsonRepository(dir).save(q, EMPTY);
-    const back = named((await new JsonRepository(dir).load())!.project);
+    await jsonRepository(dir).save(q, EMPTY);
+    const back = named((await jsonRepository(dir).load())!.project);
     expect(back.signals.at(-1)).toEqual(q.signals.at(-1));
     const had = new Set(pendingItems(p).map((x) => JSON.stringify(x)));
     const item = pendingItems(back).filter((x) => !had.has(JSON.stringify(x)));

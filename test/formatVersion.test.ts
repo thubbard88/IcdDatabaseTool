@@ -4,8 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { toFiles } from '../src/storage/jsonFiles';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import type { ToWebview } from '../src/storage/messages';
 import { ConflictError, EMPTY } from '../src/storage/repository';
 import { candidateOf, exportProblem, release } from '../src/webview/lib/baselines';
@@ -15,6 +13,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { stored } from '../src/storage/names';
 import { format2, readFolder, writeFolder } from './folder';
+import { jsonRepository, toFiles } from './present';
 
 /** What the stored form promises: nothing it does not know is lost, and a newer form is left alone. */
 
@@ -33,7 +32,7 @@ const change = (name: string, how: (v: Json) => void) => { const v = json(name);
 const everything = () => readFolder(dir);
 const differing = (before: Record<string, string>) => { const now = everything(); return [...new Set([...Object.keys(before), ...Object.keys(now)])].filter((n) => before[n] !== now[n]); };
 const editSignal = (p: Project, description = 'edited'): Project => ({ ...p, signals: p.signals.map((s, i) => (i === 1 ? { ...s, description } : s)) });
-const repo = () => new JsonRepository(dir, { settleMs: 5, lockWaitMs: 100 });
+const repo = () => jsonRepository(dir, { settleMs: 5, lockWaitMs: 100 });
 
 /** A folder as it was before files carried a version. */
 const unmark = () => change('project.json', (v) => { delete v.formatVersion; });

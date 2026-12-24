@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { audienceImpact, freshId, lookalikes, messageProblems, readCodes, signalOf, signalProblems, valueCount, withLogical, type SignalForm } from '../src/webview/lib/addSignal';
 import { assignmentProblems, buildAssignment, candidateOf, framesProblems, frameChoices, nextFrameId, proposeField, spareCodes, withProposals, type Assignment, type Draft } from '../src/webview/lib/addSignalFrames';
@@ -15,6 +14,7 @@ import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { sampleProject } from '../src/webview/model/sample';
 import type { CodeField, Project } from '../src/webview/model/types';
 import { ADC, complete, FCC, hardware, logical, wired } from './addSignalFixture';
+import { fromFiles, toFiles } from './present';
 
 const signal = (d: Draft, change: Partial<SignalForm>): Draft => ({ ...d, signal: { ...d.signal, ...change } });
 const fields = (p: Project, d: Draft) => signalProblems(p, d).map((x) => x.field);

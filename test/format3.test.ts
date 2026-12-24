@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { fromFiles, readFiles, toFiles, type FileSet } from '../src/storage/jsonFiles';
-import { JsonRepository } from '../src/storage/jsonRepository';
+import { type FileSet } from '../src/storage/jsonFiles';
 import type { ToWebview } from '../src/storage/messages';
 import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
@@ -20,6 +19,7 @@ import { usedIds } from '../src/webview/lib/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { format2, readFolder, writeFolder } from './folder';
+import { fromFiles, jsonRepository, readFiles, toFiles } from './present';
 
 /** A folder in which each commit and each release has a file of its own, and how a folder gets there. */
 
@@ -33,7 +33,7 @@ const worked = (() => { const p = stored(commit(commit(base, 'one'), 'two')); re
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-form3-')); });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
-const repo = () => new JsonRepository(dir, { settleMs: 5 });
+const repo = () => jsonRepository(dir, { settleMs: 5 });
 
 describe('the conversion', () => {
   it('keeps everything: commits, releases, their checksums and what is exported, to the letter', async () => {

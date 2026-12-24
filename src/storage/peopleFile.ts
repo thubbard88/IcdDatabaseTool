@@ -30,11 +30,12 @@ const MARKER = /^(<{7}|\|{7}|={7}|>{7})( |$)/;
 const END = '~end';
 
 /** The keys a mark can have, for every record there is. */
-export function markKeys(project: Obj, keys: readonly string[]): string[] {
+/** Those in `elsewhere` have the marks of single records in the files of these. */
+export function markKeys(project: Obj, keys: readonly string[], elsewhere: ReadonlySet<string> = new Set()): string[] {
   return keys.filter((k) => !NOT_MARKED.has(k)).flatMap((k) => {
     const held = project[k];
     // An ID is only noted as used when its record goes, and that record has a mark of its own.
-    if (k === 'removedIds' || typeof held !== 'object' || held === null) return [k];
+    if (k === 'removedIds' || elsewhere.has(k) || typeof held !== 'object' || held === null) return [k];
     const own = Array.isArray(held) ? held.map((x) => keyOf(k, x)) : Object.keys(held);
     return [k, ...own.flatMap((x) => (x === undefined ? [] : [`${k}/${x}`]))];
   });

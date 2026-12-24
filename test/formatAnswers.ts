@@ -1,4 +1,4 @@
-import { fromFiles, type FileSet } from '../src/storage/jsonFiles';
+import { type FileSet } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { approvalStates } from '../src/webview/lib/approvals';
 import { baselineDesign, exportProblem, pinCsv } from '../src/webview/lib/baselines';
@@ -25,6 +25,7 @@ import { timingPaths } from '../src/webview/lib/timing';
 import { topology } from '../src/webview/lib/topology';
 import type { Project } from '../src/webview/model/types';
 import { inputFor } from './reportFixture';
+import { fromFiles } from './present';
 
 /**
  * What the program says about a folder in format 1, where devices and buses were referred to by name.

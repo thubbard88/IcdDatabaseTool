@@ -13,8 +13,8 @@
 
 export const SCHEMA = 'icd_workbench';
 
-/** How a collection lies in its table: a list has a row per element, a map a row per key. */
-export type Form = 'list' | 'map';
+/** How a collection lies in its table: a list has a row per element, a map a row per key, and `revised` a row for each revision of each element. */
+export type Form = 'list' | 'map' | 'revised';
 
 /** Project key → its table. Any other part of a project is one value in `project_parts`, so a new one needs nothing here. */
 export const TABLES: Record<string, { table: string; form: Form }> = {
@@ -26,7 +26,11 @@ export const TABLES: Record<string, { table: string; form: Form }> = {
   buses: { table: 'buses', form: 'list' },
   busTypes: { table: 'bus_types', form: 'list' },
   realizations: { table: 'realizations', form: 'list' },
+  /** Only of a project that nobody has saved since format 4: a role is a publisher or a subscription now. */
   roles: { table: 'message_roles', form: 'map' },
+  definitions: { table: 'definition_revisions', form: 'revised' },
+  interfaces: { table: 'interface_revisions', form: 'revised' },
+  subscriptions: { table: 'subscriptions', form: 'list' },
   mappings: { table: 'software_mappings', form: 'list' },
   discreteLinks: { table: 'discrete_links', form: 'list' },
   connectors: { table: 'connectors', form: 'list' },
@@ -39,7 +43,9 @@ export const TABLES: Record<string, { table: string; form: Form }> = {
   lastChanged: { table: 'last_changed', form: 'map' },
 };
 
+/** The field may be one within another: "revision.name". */
 type Column = [name: string, field: string, type?: 'double precision' | 'boolean'];
+const read = (field: string) => { const names = field.split('.'); return `data ${names.map((n, i) => `${i === names.length - 1 ? '->>' : '->'} '${n}'`).join(' ')}`; };
 
 const recordTable = (table: string, columns: Column[] = []) => `create table ${SCHEMA}.${table} (
   project_id bigint not null references ${SCHEMA}.projects (id) on delete cascade,
@@ -47,7 +53,7 @@ const recordTable = (table: string, columns: Column[] = []) => `create table ${S
   copy integer not null default 0,
   position double precision not null,
   data json not null,
-${columns.map(([name, field, type]) => `  ${name} ${type ?? 'text'} generated always as (${type ? `(data ->> '${field}')::${type}` : `data ->> '${field}'`}) stored,\n`).join('')}  primary key (project_id, record, copy)
+${columns.map(([name, field, type]) => `  ${name} ${type ?? 'text'} generated always as (${type ? `(${read(field)})::${type}` : read(field)}) stored,\n`).join('')}  primary key (project_id, record, copy)
 );`;
 
 /** Takes a list out of a record. Nothing when it is absent. */
@@ -173,8 +179,67 @@ create or replace view ${SCHEMA}.frames as
 update ${SCHEMA}.meta set format = 2;
 `;
 
+const REVISION: Column[] = [['definition', 'of'], ['id', 'revision.id'], ['label', 'revision.label'], ['state', 'revision.state'], ['name', 'revision.name'], ['description', 'revision.description']];
+/**
+ * Form 3, for projects in format 4. A project that nobody has saved since is
+ * still as it was, so the views read both forms. `message_roles` holds the
+ * roles of such projects only, and is empty once all are saved.
+ */
+const FORM_3 = `alter table ${SCHEMA}.project_parts drop constraint project_parts_kind_check;
+alter table ${SCHEMA}.project_parts add constraint project_parts_kind_check check (kind in ('value', 'list', 'map', 'revised'));
+alter table ${SCHEMA}.messages
+  add column definition_revision text generated always as (data ->> 'definition') stored,
+  add column publisher text generated always as (data ->> 'publisher') stored;
+
+-- One row for each revision. "data" holds the revision, and in "of" the definition or the interface it belongs to.
+${recordTable('definition_revisions', [...REVISION, ['subsystem_id', 'revision.subsystemId']])}
+
+${recordTable('interface_revisions', REVISION.map(([name, field]): Column => [name === 'definition' ? 'interface' : name, field]))}
+
+${recordTable('subscriptions', [['id', 'id'], ['message_id', 'messageId'], ['device', 'device'], ['input', 'input']])}
+create index on ${SCHEMA}.definition_revisions (project_id, id);
+create index on ${SCHEMA}.subscriptions (project_id, message_id);
+
+-- What each message is called and holds, in both forms.
+create view ${SCHEMA}.published_messages as
+  select m.project_id, m.id, coalesce(d.name, m.name) as name, coalesce(d.subsystem_id, m.subsystem_id) as subsystem_id, coalesce(d.description, m.description) as description,
+    m.publisher, m.definition_revision, coalesce(d.data -> 'revision', m.data) as content, m.position
+  from ${SCHEMA}.messages m left join ${SCHEMA}.definition_revisions d on d.project_id = m.project_id and d.id = m.definition_revision and d.copy = 0;
+
+create or replace view ${SCHEMA}.message_signals as
+  select m.project_id, m.id as message_id, s.value #>> '{}' as signal_id, s.ordinality as place
+  from ${SCHEMA}.published_messages m ${each("m.content -> 'signalIds'", 's')};
+
+create or replace view ${SCHEMA}.routing as
+  select r.project_id, r.message_id, r.device, r.role, ${called('devices', 'r.device', 'r.project_id')} as device_name
+  from (
+    select o.project_id, o.record as message_id, d.key as device, d.value as role from ${SCHEMA}.message_roles o cross join lateral json_each_text(o.data) d
+    union all select m.project_id, m.id, m.publisher, 'P' from ${SCHEMA}.messages m where m.publisher is not null
+    union all select m.project_id, m.id, x.value #>> '{}', 'P' from ${SCHEMA}.messages m ${each("m.data -> 'publishersToSettle'", 'x')}
+    union all select s.project_id, s.message_id, s.device, 'S' from ${SCHEMA}.subscriptions s
+    union all select u.project_id, x.value ->> 'messageId', x.value ->> 'device', x.value ->> 'role' from ${SCHEMA}.project_parts u ${each('u.value', 'x')}
+      where u.name = 'unplaced' and x.value ->> 'device' is not null
+  ) r;
+
+-- A frame as it is sent: what is set for this LRU, and otherwise what the definition says.
+create or replace view ${SCHEMA}.frames as
+  select f.project_id, f.realization_id, f.message_id, f.bus, f.data ->> 'id' as id, f.data ->> 'label' as label, f.data ->> 'address' as address,
+    (f.data ->> 'rateHz')::double precision as rate_hz, (f.data ->> 'payloadBytes')::double precision as payload_bytes, f.data, ${called('buses', 'f.bus', 'f.project_id')} as bus_name
+  from (
+    select r.project_id, r.id as realization_id, r.message_id, r.bus,
+      case when x.value ->> 'of' is null then x.value else ((shared.value::jsonb || x.value::jsonb) - 'of')::json end as data
+    from ${SCHEMA}.realizations r ${each("r.data -> 'frames'", 'x')}
+    left join lateral (
+      select y.value from ${SCHEMA}.published_messages m ${each("m.content -> 'encodings'", 'e')} ${each("e.value -> 'frames'", 'y')}
+      where m.project_id = r.project_id and m.id = r.message_id and e.value ->> 'id' = r.data ->> 'encodingId' and y.value ->> 'id' = x.value ->> 'of' limit 1
+    ) shared on true
+  ) f where f.data is not null;
+
+update ${SCHEMA}.meta set format = 3;
+`;
+
 /** STEPS[n] takes the tables from form n to form n + 1, and records that. Form 0 is a database without them. */
-export const STEPS = [FORM_1, FORM_2];
+export const STEPS = [FORM_1, FORM_2, FORM_3];
 
 /** The form of the tables this version knows. */
 export const TABLES_FORMAT = STEPS.length;

@@ -1,11 +1,12 @@
 import type { Project } from '../model/types';
-import { isOptional, PROJECT_KEYS, ProjectFileError, readProject, storable } from './checked';
+import { assertStorable, isOptional, isShared, PROJECT_KEYS, ProjectFileError, readProject, STORED_KEYS } from './checked';
 import { doubledKey, unmerged } from './jsonText';
-import { allPlaces, CHANGES_FILE, isFolder, LAYOUT, layoutOf, PROJECT_FILE, type FilePlace, type FolderPlace, type Held, type Layout, type Obj, type Place } from './layout';
+import { allPlaces, CHANGES_FILE, isFile, isFolder, isRecords, LAYOUT, layoutOf, prefixOf, PROJECT_FILE, type Held, type Layout, type Obj, type Place, type RecordsPlace } from './layout';
 import { designOf } from './migrate';
 import { markKeys, PEOPLE_FILE, readPeople, writePeople } from './peopleFile';
 import { plainText } from './recordFiles';
-import { DESIGN_KEYS, describe } from './validate';
+import type { StoredProject } from './storedProject';
+import { DESIGN_KEYS, describe, INSTANCE_KEYS } from './validate';
 
 export { ProjectFileError };
 
@@ -16,7 +17,7 @@ export { ProjectFileError };
  */
 
 /** The files directly in the folder, with the project keys each holds. */
-export const FILES: Record<string, string[]> = Object.fromEntries(LAYOUT.places.flatMap((p) => (isFolder(p) || p.committed ? [] : [[p.file, [...p.keys]]])));
+export const FILES: Record<string, string[]> = Object.fromEntries(LAYOUT.places.flatMap((p) => (!isFile(p) || p.committed ? [] : [[p.file, [...p.keys]]])));
 
 /**
  * Version of the stored form, kept as `formatVersion` at the top of
@@ -37,6 +38,7 @@ export const FILES: Record<string, string[]> = Object.fromEntries(LAYOUT.places.
  *
  * 2: devices have a permanent ID, and everything refers to devices and buses by ID and no longer by name.
  * 3: a file for each commit and each release, and the committed design split like the working files. The records are as in 2.
+ * 4: what a message is stands once, in a definition, and each LRU that sends it has an instance. A file for each of these records and for each device.
  */
 export const FORMAT = LAYOUT.format;
 const FORMAT_KEY = 'formatVersion';
@@ -47,34 +49,54 @@ const write = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 
 /** Whether a file, by its path from the data folder with "/" in it, is or was one of the workbench's own. Nothing else is ever read, written or removed. */
 export function isOwn(name: string, layout: Layout = LAYOUT): boolean {
-  const cut = name.lastIndexOf('/');
-  return allPlaces(layout).some((p) => (isFolder(p) ? cut >= 0 && name.slice(0, cut) === p.folder && p.owns(name.slice(cut + 1)) : p.file === name));
+  return allPlaces(layout).some((p) => holds(p, name));
 }
-const holds = (p: Place, name: string) => (isFolder(p) ? name.startsWith(`${p.folder}/`) && p.owns(name.slice(p.folder.length + 1)) : p.file === name);
+/** The name of a file within a place of records, or undefined when it is not of that place. */
+const within = (p: RecordsPlace & Place, name: string) => { const at = prefixOf(p); return name.startsWith(at) && p.owns(name.slice(at.length)) ? name.slice(at.length) : undefined; };
+const holds = (p: Place, name: string) => (isRecords(p) ? within(p, name) !== undefined : isFolder(p) ? name.startsWith(`${p.folder}/`) && p.owns(name.slice(p.folder.length + 1)) : p.file === name);
+/** Of these files, those of one place of records, by their names within it. */
+const heldBy = (p: RecordsPlace & Place, files: FileSet): FileSet => Object.fromEntries(Object.entries(files).flatMap(([name, text]) => { const own = within(p, name); return own === undefined ? [] : [[own, text]]; }));
 
-/** Refuses a project that could not be read back. */
-export function toFiles(given: Project, layout: Layout = LAYOUT): FileSet {
-  const project = storable(given) as unknown as Obj;
-  const committed = (project.committed ?? designOf(project as unknown as Project)) as Obj;
+/**
+ * Refuses a project that could not be read back. `stored` are the files there
+ * now: a record keeps the place it has. A layout up to form 3 takes a project
+ * in the form of then, by ID.
+ */
+export function toFiles(given: StoredProject | Project, layout: Layout = LAYOUT, stored: FileSet = {}): FileSet {
+  assertStorable(given);
+  const project = given as unknown as Obj;
+  const shared = isShared(project);
+  if (shared !== layout.places.some(isRecords)) throw new ProjectFileError(`Format ${layout.format} of the folder cannot hold this form of the project.`);
+  const committed = (project.committed ?? designOf(given as Project)) as Obj;
   const out: FileSet = {};
   const index: Obj = {};
   const known = new Set(layout.places.flatMap((p) => (!p.committed ? [] : isFolder(p) ? [p.key] : p.keys)));
+  // A record in a file of its own has its mark there.
+  let marks = (project.lastChanged ?? {}) as Obj;
+  const inFiles = new Set<string>(layout.places.flatMap((p) => (isRecords(p) ? p.marked : [])));
+  for (const p of layout.places) {
+    if (!isRecords(p)) continue;
+    const made = p.write(p.committed ? committed : project, heldBy(p, stored), p.committed ? {} : marks);
+    for (const [name, text] of Object.entries(made.files)) out[prefixOf(p) + name] = text;
+    if (!p.committed) marks = made.marks;
+  }
   // What a newer version put in the committed design has no file of its own here.
   const more = Object.fromEntries(Object.entries(committed).filter(([k]) => !known.has(k)));
   for (const p of layout.places) {
     const from = p.committed ? committed : project;
+    if (isRecords(p)) continue;
     if (isFolder(p)) {
       const made = p.write((from[p.key] ?? []) as unknown[]);
       for (const [name, text] of Object.entries(made.files)) out[`${p.folder}/${name}`] = text;
       if (p.index) index[p.index] = made.index;
     } else if (p.file === PEOPLE_FILE) {
-      out[p.file] = writePeople((project.lastChanged ?? {}) as Obj, markKeys(project, PROJECT_KEYS));
+      out[p.file] = writePeople(marks, markKeys(project, shared ? STORED_KEYS : PROJECT_KEYS, inFiles));
     } else if (p.file !== PROJECT_FILE) {
       const extra = p.file === `committed/${PROJECT_FILE}` ? more : {};
       out[p.file] = write(p.keys.length === 1 ? from[p.keys[0]] : { ...pick(from, p.keys), ...extra });
     }
   }
-  const main = layout.places.find((p): p is FilePlace & Place => !isFolder(p) && p.file === PROJECT_FILE)!;
+  const main = layout.places.filter(isFile).find((p) => p.file === PROJECT_FILE)!;
   out[PROJECT_FILE] = write({ [FORMAT_KEY]: layout.format, ...pick(project, main.keys), ...index });
   return out;
 }
@@ -125,7 +147,7 @@ export function extrasOf(files: FileSet, newest: Layout = LAYOUT): Extras {
   const { places } = layoutFor(files, newest);
   const indexes = places.flatMap((p) => (isFolder(p) && p.index ? [p.index] : []));
   for (const p of places) {
-    if (isFolder(p) || p.committed || p.keys.length === 1 || files[p.file] === undefined) continue;
+    if (!isFile(p) || p.committed || p.keys.length === 1 || files[p.file] === undefined) continue;
     const value = parse(p.file, files[p.file]);
     const own = p.file === PROJECT_FILE ? [FORMAT_KEY, ...indexes, ...p.keys] : p.keys;
     if (isObj(value)) out[p.file] = Object.fromEntries(Object.entries(value).filter(([k]) => !own.includes(k)));
@@ -168,29 +190,42 @@ export function ontoStored(own: FileSet, stored: FileSet | undefined, extras: Ex
     delete kept[name];
   }
   return Object.fromEntries(Object.entries(own).map(([name, text]): [string, string] => {
-    const more = kept[name] ?? {};
-    const has = Object.keys(more).length > 0;
     const old = stored?.[name];
-    if (old !== undefined && !has && plainText(old) === text) return [name, old];
+    const own = recordsOf(name, layout);
+    if (old !== undefined && !kept[name] && plainText(old) === text) return [name, old];
+    if (own && old !== undefined && fixedAs(name, old, layout) && own.p.same(own.name, old, text)) return [name, old];
+    const beside = own && old !== undefined ? parse(name, old) : undefined;
+    const more = isObj(beside) ? Object.fromEntries(Object.entries(beside).filter(([k]) => !own!.p.known(own!.name).includes(k))) : kept[name] ?? {};
+    const has = Object.keys(more).length > 0;
     const value = has ? { ...(JSON.parse(text) as Obj), ...more } : parse(name, text);
     if (old !== undefined) {
       const now = parse(name, old);
       if (name === PEOPLE_FILE) {
         // Places without a mark are no reason to write. What a Git merge left in the file is read, but not kept.
         if (!Object.keys(value as Obj).length || (equal(value, now) && isJson(old))) return [name, old];
-      } else if (fixedAs(name, layout) ? equal(content(value), content(now)) : equal(value, now)) return [name, old];
+      } else if (!own && fixedAs(name, old, layout) ? equal(content(value), content(now)) : equal(value, now)) return [name, old];
     }
     return [name, has ? write(value) : text];
   }));
 }
 
-const fixedAs = (name: string, layout: Layout) => layout.places.find((p): p is FolderPlace & Place => isFolder(p) && !!p.fixed && holds(p, name))?.fixed;
+const recordsOf = (name: string, layout: Layout) => {
+  for (const p of layout.places) { const own = isRecords(p) ? within(p, name) : undefined; if (own !== undefined) return { p: p as RecordsPlace & Place, name: own }; }
+  return undefined;
+};
+/** What a stored file holds that is never changed any more. */
+const fixedAs = (name: string, text: string, layout: Layout): string | undefined => {
+  const own = recordsOf(name, layout);
+  if (own) return own.p.fixed(own.name, text);
+  return layout.places.filter(isFolder).find((p) => p.fixed && holds(p, name))?.fixed;
+};
 
-/** Why these files cannot take the place of what is stored: a commit or a release would be changed or lost. */
+/** Why these files cannot take the place of what is stored: a commit, a release or a released revision would be changed or lost. */
 export function fixedProblem(stored: FileSet, target: FileSet, layout: Layout = LAYOUT): string | undefined {
   for (const name of Object.keys(stored)) {
-    const what = fixedAs(name, layout);
-    if (what && stored[name] !== target[name]) return `Nothing was written, because ${name} would be ${target[name] === undefined ? 'removed' : 'changed'}, and ${what} never is once it is stored.`;
+    if (stored[name] === target[name]) continue;
+    const what = fixedAs(name, stored[name], layout);
+    if (what) return `Nothing was written, because ${name} would be ${target[name] === undefined ? 'removed' : 'changed'}, and ${what} never is once it is stored.`;
   }
   return undefined;
 }
@@ -204,11 +239,15 @@ function assertOneForm(files: FileSet, layout: Layout, newest: Layout): void {
   if (others.includes(CHANGES_FILE)) {
     throw new ProjectFileError(`${CHANGES_FILE} is from before each commit had a file of its own, and it is next to files from after that. This comes from a Git merge of a branch that was not converted yet, and it may hold commits that are in no other file. Undo the merge (git merge --abort, or git reset --hard to the commit before it), open the older branch with this version and save it, then merge again.`);
   }
+  const older = layoutOf(layout.format - 1, newest);
+  if (layout.format > older.format && others.every((name) => older.places.some((p) => holds(p, name)))) {
+    throw new ProjectFileError(`${list(others)} ${others.length === 1 ? 'is' : 'are'} from format ${older.format} of the folder, next to files in format ${layout.format}. This comes from a Git merge of a branch that was not converted yet, and what it changed is in no other file. Undo the merge (git merge --abort, or git reset --hard to the commit before it), open the older branch with this version and save it, then merge again.`);
+  }
   throw new ProjectFileError(`${PROJECT_FILE} says that the folder is in format ${layout.format}, but ${list(others)} ${others.length === 1 ? 'is' : 'are'} from a later one. Take ${PROJECT_FILE} from the later version too, then open the folder again.`);
 }
 
 /** What the files hold, and what the user should know about how it was read. */
-export interface ReadFiles { project: Project; warnings: string[] }
+export interface ReadFiles { project: StoredProject; warnings: string[] }
 
 /**
  * Reads a project from its files: parse, then the checks that every backend
@@ -243,8 +282,23 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
   const committed: Obj = {};
   const warnings: string[] = [];
   const places = new Map<string, string[]>();
+  const marks: Obj[] = [];
+  const at = new Map<string, (key: string, path: string) => string>();
   for (const p of layout.places) {
     const into = p.committed ? committed : raw;
+    if (isRecords(p)) {
+      const held = Object.keys(heldBy(p, files)).sort().map((name): Held => { const whole = prefixOf(p) + name; return { name, text: files[whole], value: valueOf(whole) }; });
+      try {
+        const got = p.read(held);
+        Object.assign(into, got.design);
+        warnings.push(...got.warnings.map((w) => prefixOf(p) + w));
+        if (!p.committed) marks.push(got.marks);
+        at.set(prefixOf(p), got.where);
+      } catch (e) {
+        throw new ProjectFileError(prefixOf(p) + (e as Error).message);
+      }
+      continue;
+    }
     if (isFolder(p)) {
       const missing = p.needs.filter((n) => files[`${p.folder}/${n}`] === undefined);
       if (missing.length) throw new ProjectFileError(`${missing.map((n) => `${p.folder}/${n}`).join(', ')} is missing.`);
@@ -261,7 +315,7 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
     }
     if (files[p.file] === undefined) {
       // Added after the first release, so an older folder does not have it.
-      if (p.keys.length === 1 && isOptional(p.keys[0] as keyof Project)) continue;
+      if (p.keys.length === 1 && isOptional(p.keys[0])) continue;
       throw new ProjectFileError(`${p.file} is missing.`);
     }
     const value = valueOf(p.file);
@@ -273,12 +327,17 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
     if (!isObj(value)) throw new ProjectFileError(`${p.file} must hold an object, but holds ${describe(value)}.`);
     for (const k of p.keys) {
       if (k in value) into[k] = value[k];
-      else if (!isOptional(k as keyof Project)) throw new ProjectFileError(`${p.file} has no "${k}".`);
+      else if (!isOptional(k)) throw new ProjectFileError(`${p.file} has no "${k}".`);
     }
     // The committed design may hold more, from a newer version.
-    if (p.committed) for (const [k, v] of Object.entries(value)) if (!(k in committed) && !(DESIGN_KEYS as readonly string[]).includes(k)) committed[k] = v;
+    if (p.committed) for (const [k, v] of Object.entries(value)) if (!(k in committed) && !(DESIGN_KEYS as readonly string[]).includes(k) && !INSTANCE_KEYS.includes(k)) committed[k] = v;
   }
   if (layout.places.some((p) => p.committed)) raw.committed = committed;
+  for (const own of marks) {
+    const all = (raw.lastChanged ?? {}) as Obj;
+    const later = Object.entries(own).filter(([k, m]) => !(k in all) || String((m as Obj).at) >= String((all[k] as Obj | undefined)?.at));
+    if (later.length) raw.lastChanged = { ...all, ...Object.fromEntries(later) };
+  }
 
   /** "signals.json at [3].rateHz", or "messages.json at messages[3].name" in a file that holds several collections. */
   const where = (key: string, path: string, of: 'committed' | undefined = undefined): string => {
@@ -288,17 +347,18 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
     }
     const p = layout.places.find((x) => !!x.committed === !!of && (isFolder(x) ? x.key === key : x.keys.includes(key)));
     if (!p) return key;
+    if (isRecords(p)) return prefixOf(p) + at.get(prefixOf(p))!(key, path);
     if (isFolder(p)) {
       const [, n, rest] = /^\[(\d+)\](.*)$/.exec(path) ?? [];
       return n === undefined ? `${p.folder} at ${path}` : `${places.get(`${of ? 'committed/' : ''}${key}`)![Number(n)]}${rest}`;
     }
-    const at = p.keys.length === 1 ? path : path && !path.startsWith('[') ? `${key}.${path}` : key + path;
-    return at ? `${p.file} at ${at}` : p.file;
+    const field = p.keys.length === 1 ? path : path && !path.startsWith('[') ? `${key}.${path}` : key + path;
+    return field ? `${p.file} at ${field}` : p.file;
   };
   return { project: readProject(raw, where), warnings };
 }
 
-export const fromFiles = (files: FileSet, newest: Layout = LAYOUT): Project => readFiles(files, newest).project;
+export const fromFiles = (files: FileSet, newest: Layout = LAYOUT): StoredProject => readFiles(files, newest).project;
 
 export const sameFiles = (a: FileSet, b: FileSet) => [...new Set([...Object.keys(a), ...Object.keys(b)])].every((name) => a[name] === b[name]);
 
@@ -306,5 +366,5 @@ export const sameFiles = (a: FileSet, b: FileSet) => [...new Set([...Object.keys
 export function conversionOf(projectText: string, layout: Layout = LAYOUT): string | undefined {
   const from = checkFileFormat(PROJECT_FILE, projectText, layout.format)!;
   if (from >= layout.format) return undefined;
-  return `The folder is in format ${from}, from an earlier version of ICD Workbench, and this save brings it to format ${layout.format}. Nothing in the project is lost or changed by it. Each commit and each release then has a file of its own, so that the work of two people merges in Git.\n\nEarlier versions can no longer open the folder, so everybody on the project has to update. If there are Git branches still to be merged, merge them first, then save.`;
+  return `The folder is in format ${from}, from an earlier version of ICD Workbench, and this save brings it to format ${layout.format}. Nothing in the project is lost or changed by it. Each commit, release, device and message then has a file of its own, so that the work of two people merges in Git. What a message is, and the LRU that publishes it, are kept apart.\n\nEarlier versions can no longer open the folder, so everybody on the project has to update. If there are Git branches still to be merged, merge them first, then save.`;
 }

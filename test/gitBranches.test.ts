@@ -8,7 +8,6 @@ import { SessionHost } from '../src/extension/session';
 import type { ToWebview } from '../src/storage/messages';
 import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import { commitChanges, designAt, pendingChanges } from '../src/webview/lib/changes';
 import { approvedRevision } from '../src/webview/lib/approvals';
 import { candidateOf } from '../src/webview/lib/baselines';
@@ -23,12 +22,13 @@ import { keepRemoved } from '../src/webview/lib/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { readFolder } from './folder';
+import { jsonRepository } from './present';
 
 /** What two people who work in Git clones get: real branches, saved through the extension host, and merged by Git with no settings of its own. */
 
 let dir: string;
 const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } });
-const repo = () => new JsonRepository(dir, { settleMs: 5 });
+const repo = () => jsonRepository(dir, { settleMs: 5 });
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)), commitDraft: '' }; };
 type Edit = (p: Project) => Project;
 

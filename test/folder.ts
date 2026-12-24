@@ -1,8 +1,9 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { toFiles, type FileSet } from '../src/storage/jsonFiles';
+import { type FileSet } from '../src/storage/jsonFiles';
 import { layoutOf } from '../src/storage/layout';
 import type { Project } from '../src/webview/model/types';
+import { toFiles } from './present';
 
 /** Everything in a data folder, by path with "/" in it, folders within it included. Git's own is left out. */
 export function readFolder(dir: string, below = ''): FileSet {

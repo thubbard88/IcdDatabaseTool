@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { pendingItems } from '../src/webview/lib/changes';
@@ -11,6 +10,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Changes } from '../src/webview/screens/Changes';
 import { Messages } from '../src/webview/screens/Messages';
+import { fromFiles, toFiles } from './present';
 
 const RATES = 'ICD-MSG-0143';
 const SIGNAL = 'ICD-SIG-0621';

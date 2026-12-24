@@ -1,12 +1,15 @@
 import { createHash, randomUUID } from 'node:crypto';
+import type { Dirent } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import type { Project } from '../model/types';
+import type { StoredProject } from './storedProject';
 import { checkFileFormat, checkFormat, conversionOf, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, readFiles, sameFiles, toFiles, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
-import { allPlaces, isFolder, LAYOUT, PROJECT_FILE, type Layout } from './layout';
+import { allPlaces, isFile, isFolder, isRecords, LAYOUT, prefixOf, PROJECT_FILE, type Layout } from './layout';
 import { PEOPLE_FILE, readPeople } from './peopleFile';
 import { plainText } from './recordFiles';
-import { ConflictError, EMPTY, type ProjectRepository, type Stored } from './repository';
+import { ConflictError, EMPTY, type ProjectRepository, type Stored as StoredAs } from './repository';
+
+type Stored = StoredAs<StoredProject>;
 
 /**
  * Keeps the project as JSON files in a folder. Which files, layout.ts says: some
@@ -106,7 +109,7 @@ async function each<T>(items: T[], work: (item: T) => Promise<void>): Promise<vo
   if (failed) throw failed.e;
 }
 
-export class JsonRepository implements ProjectRepository {
+export class JsonRepository implements ProjectRepository<StoredProject> {
   /** Revision last loaded or saved here, so that our own writes are not reported as outside changes. */
   private known = '';
   /** Values not known here, as last seen, for when the files are deleted while the project is open. */
@@ -135,21 +138,28 @@ export class JsonRepository implements ProjectRepository {
   /** Names of the workbench's own files that are there, and of others beside them that look like data. */
   private async names(): Promise<{ own: string[]; strays: string[] }> {
     const places = allPlaces(this.layout);
-    const own = new Set(places.flatMap((p) => (isFolder(p) ? [] : [p.file])));
+    const own = new Set(places.flatMap((p) => (isFile(p) ? [p.file] : isRecords(p) ? p.files.map((f) => prefixOf(p) + f) : [])));
     const strays: string[] = [];
-    for (const folder of new Set(places.flatMap((p) => (isFolder(p) ? [p.folder] : [])))) {
-      let held: string[];
+    const look = async (folder: string, deeper: boolean): Promise<void> => {
+      let held: Dirent[];
       try {
-        held = await fs.readdir(this.at(folder));
+        held = await fs.readdir(this.at(folder), { withFileTypes: true });
       } catch (e) {
-        if (code(e) === 'ENOENT' || code(e) === 'ENOTDIR') continue;
+        if (code(e) === 'ENOENT' || code(e) === 'ENOTDIR') return;
         throw new Error(`${folder} could not be read: ${(e as Error).message}`);
       }
-      for (const name of held.map((n) => `${folder}/${n}`)) {
+      const within: string[] = [];
+      for (const e of held) {
+        const name = `${folder}/${e.name}`;
         if (isOwn(name, this.layout)) own.add(name);
-        else if (name.endsWith('.json') && !name.includes('/.')) strays.push(name);
+        else if (e.name.startsWith('.')) continue;
+        else if (deeper && e.isDirectory()) within.push(name);
+        else if (name.endsWith('.json')) strays.push(name);
       }
-    }
+      await each(within, (name) => look(name, false));
+    };
+    const folders = new Set(places.flatMap((p) => (isFolder(p) ? [p.folder] : isRecords(p) ? p.folders.map((f) => prefixOf(p) + f) : [])));
+    await each([...folders], (folder) => look(folder, true));
     return { own: [...own], strays: strays.sort() };
   }
 
@@ -333,14 +343,15 @@ export class JsonRepository implements ProjectRepository {
   }
 
   /** Saves run one after another, in the order they were asked for. */
-  save(project: Project, base: string, unknown?: Record<string, unknown>): Promise<string> {
+  save(project: StoredProject, base: string, unknown?: Record<string, unknown>): Promise<string> {
     const next = this.queue.then(() => this.publish(project, base, unknown));
     this.queue = next.catch(() => {});
     return next;
   }
 
-  private async publish(project: Project, base: string, unknown?: Record<string, unknown>): Promise<string> {
-    const own = toFiles(project, this.layout);
+  private async publish(project: StoredProject, base: string, unknown?: Record<string, unknown>): Promise<string> {
+    // Before anything is touched, whatever is wrong with it.
+    const plain = toFiles(project, this.layout);
     await this.checkWritable();
     await fs.mkdir(this.folder, { recursive: true });
     return this.withLock(async () => {
@@ -350,6 +361,7 @@ export class JsonRepository implements ProjectRepository {
       let target: FileSet;
       try {
         // Which file a value not known here belongs in is not known either. project.json holds what belongs to the whole project.
+        const own = disk ? toFiles(project, this.layout, disk) : plain;
         target = ontoStored(own, disk, unknown ? { [PROJECT_FILE]: unknown } : this.extras, this.layout);
       } catch (e) {
         throw new Error(`Nothing was written, because the stored files cannot be read. ${(e as Error).message}`);
@@ -357,7 +369,7 @@ export class JsonRepository implements ProjectRepository {
       if (disk && sameFiles(disk, target)) return (this.known = current);
       if (current !== base) {
         if (!disk) throw new ConflictError(undefined);
-        let project: Project;
+        let project: StoredProject;
         try {
           project = fromFiles(disk, this.layout);
         } catch (e) {

@@ -1,6 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named as readable } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
 import { messageProblems as draftMessageProblems, signalProblems } from '../src/webview/lib/addSignal';
@@ -21,6 +20,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { CodeField, Project } from '../src/webview/model/types';
 import { complete, hardware, logical } from './addSignalFixture';
 import { A, analogProject, channelOf, editChannel, editReceiver, editSignal as patchSignal } from './analogFixture';
+import { fromFiles, toFiles } from './present';
 
 /* Issue #77: the forms, Checks and the header generator agree on which names can be used in code. */
 

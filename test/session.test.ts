@@ -3,13 +3,13 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { checked, readProject } from '../src/storage/checked';
 import { labelOf, type Location } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
 import { ConflictError, UnreachableError, type ProjectRepository } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { jsonStorage, memoryStorage, type Storage } from './storages';
+import { checked, readProject } from './present';
 
 // The same tests with files and with a backend that has none, so that the session leans on nothing but the interface.
 describe.each([['in files', jsonStorage], ['in memory', memoryStorage]])('a session on a project kept %s', (_kind, make) => {

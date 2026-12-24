@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { shapeProblems } from '../src/storage/validate';
 import { candidateOf, release, releaseBlockers } from '../src/webview/lib/baselines';
@@ -12,6 +11,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { designOf } from '../src/storage/migrate';
+import { fromFiles, toFiles } from './present';
 
 const NOW = '2026-05-06T07:08:09Z';
 const sorted = (p: Project) => sortFindings(runChecks(p), p.dispositions);

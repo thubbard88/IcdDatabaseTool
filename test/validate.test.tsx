@@ -1,6 +1,5 @@
 import { cleanup, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { format2 } from './folder';
 import { named } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
@@ -8,6 +7,7 @@ import { runChecks } from '../src/webview/lib/checks';
 import { SCREENS } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
+import { fromFiles, toFiles } from './present';
 
 const files = () => toFiles(sampleProject());
 const altered = (name: string, change: (v: any) => unknown) => { const f = files(); return { ...f, [name]: JSON.stringify(change(JSON.parse(f[name]))) }; };

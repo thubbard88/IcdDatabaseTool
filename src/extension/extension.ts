@@ -6,6 +6,8 @@ import type { ToHost, ToWebview } from '../storage/messages';
 import { JsonRepository } from '../storage/jsonRepository';
 import { watchPattern } from '../storage/layout';
 import { checked } from '../storage/checked';
+import { present } from '../storage/present';
+import type { StoredProject } from '../storage/storedProject';
 import { labelOf, sameLocation, type DatabaseLocation, type Location } from '../storage/location';
 import type { Encryption } from '../storage/postgresDriver';
 import { PostgresRepository } from '../storage/postgresRepository';
@@ -34,7 +36,7 @@ const NAME_SETTING = 'userName';
 const SIGNAL_DRAFT = 'signalDraft';
 
 /** The one place that chooses the storage backend. */
-function backend(at: Location, around: Surroundings): ProjectRepository {
+function backend(at: Location, around: Surroundings): ProjectRepository<StoredProject> {
   switch (at.kind) {
     case 'folder': return new JsonRepository(at.path, { watchFolder });
     case 'postgres': return new PostgresRepository(at.project, { connect: () => connectTo(at, around), user: at.user });
@@ -135,7 +137,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const around = surroundings(context.secrets);
   /** Everything the extension reads or writes goes through here, and so through the checks. */
-  const openRepository = (at: Location) => checked(backend(at, around));
+  const openRepository = (at: Location) => present(checked(backend(at, around)));
   const complain = (e: unknown) => void vscode.window.showErrorMessage(`ICD Workbench: ${(e as Error).message}`);
 
   const send = (message: ToWebview) => void panel?.webview.postMessage(message);

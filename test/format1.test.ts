@@ -2,8 +2,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { toFiles } from '../src/storage/jsonFiles';
 import { formatAnswers, openFormat1 } from './formatAnswers';
+import { toFiles } from './present';
 
 /**
  * Folders as the last version of format 1 wrote them, with what it said about them. "sample" is the bundled sample,

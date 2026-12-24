@@ -12,8 +12,8 @@ import { whatIfFaster } from '../src/webview/lib/timingWhatIf';
 import { sampleProject } from '../src/webview/model/sample';
 import { migrateCanFd } from '../src/webview/lib/protocols/migrateCanFd';
 import type { Bus, CodeField, Frame, Layout, Port, Project, Realization, Signal } from '../src/webview/model/types';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
+import { fromFiles, toFiles } from './present';
 
 const bus = (name: string, over: Partial<Bus> = {}): Bus => ({ ...sampleProject().buses[0], id: 'id-' + name, name, ...over });
 const device = (id: string, ports: Port[]) => ({ ...sampleProject().devices[0], id, title: id, ports });

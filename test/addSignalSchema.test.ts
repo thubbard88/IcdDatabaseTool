@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { pendingChanges, natureOf } from '../src/webview/lib/changes';
 import { generateHeader } from '../src/webview/lib/codegen';
 import { assess, decodeRaw, validCounts } from '../src/webview/lib/encoding';
 import { sampleProject } from '../src/webview/model/sample';
 import type { CodeField, Project, Signal } from '../src/webview/model/types';
+import { fromFiles, toFiles } from './present';
 
 const amps: Signal = { id: 'S', name: 'Current', type: 'float', unit: 'A', min: 0, max: 25, resolution: '0.1' };
 const u8: CodeField = { name: 'current', value: 'float', raw: 'u8', scale: 0.1, invalid: [255], reserved: [{ from: 251, to: 254 }] };

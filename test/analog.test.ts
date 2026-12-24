@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { referenceProblems, shapeProblems } from '../src/storage/validate';
 import { attenuation, codesOf, commandCode, compliance, conversionOf, filterPoints, loading, noiseFreeStep, readings, scalingLine } from '../src/webview/lib/analog';
@@ -11,6 +10,7 @@ import { analogItems } from '../src/webview/lib/analog';
 import { outcomeTone } from '../src/webview/lib/timing';
 import type { AnalogChannel, AnalogReceiverEnd, Project, StatedSpan } from '../src/webview/model/types';
 import { A, analogProject, B, channelA, channelB, channelOf, editChannel, editReceiver, editSignal, editSource, strip, surfaceSignal, trimSignal } from './analogFixture';
+import { fromFiles, toFiles } from './present';
 
 describe('storage', () => {
   const dir = join(__dirname, 'fixtures/before-analog');

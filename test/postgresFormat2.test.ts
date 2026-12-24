@@ -2,16 +2,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { checked } from '../src/storage/checked';
-import { fromFiles } from '../src/storage/jsonFiles';
 import { layoutOf, type FilePlace } from '../src/storage/layout';
 import { named } from '../src/storage/names';
-import { PostgresRepository, NotSetUpError, setUpTables, tablesReady, type Connection } from '../src/storage/postgresRepository';
+import { NotSetUpError, setUpTables, tablesReady, type Connection } from '../src/storage/postgresRepository';
 import { toParts, toRows, type Content } from '../src/storage/postgresRows';
 import { SCHEMA, setUpScript, STEPS } from '../src/storage/postgresTables';
 import { pendingChanges } from '../src/webview/lib/changes';
 import { formatAnswers } from './formatAnswers';
 import { servers, type Server } from './postgresServer';
+import { checked, fromFiles, postgresRepository } from './present';
 
 /** A database as version 0.0.18 left it, with a project in format 1, and what this version makes of it. */
 const dir = join(__dirname, 'fixtures/format1/worked');
@@ -27,7 +26,7 @@ const raw = (): Content => Object.assign({}, ...(layoutOf(1).places as FilePlace
 describe.each(servers)('a database with tables of form 1, on %s', (_name, start) => {
   let server: Server;
   let c: Connection;
-  const repo = () => checked(new PostgresRepository('p', { connect: () => server.connect(), user: 'me' }));
+  const repo = () => checked(postgresRepository('p', { connect: () => server.connect(), user: 'me' }));
   const rows = async (table: string) => server.sql(`select record, copy, data::text as data, xmin::text as written from ${SCHEMA}.${table} order by record, copy`);
   const ask = (sql: string) => server.sql(sql.replaceAll('from ', `from ${SCHEMA}.`));
 

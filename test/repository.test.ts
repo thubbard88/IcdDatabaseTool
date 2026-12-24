@@ -3,13 +3,13 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, uti
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { toFiles } from '../src/storage/jsonFiles';
-import { JsonRepository, replaceFile } from '../src/storage/jsonRepository';
+import { replaceFile } from '../src/storage/jsonRepository';
 import { ConflictError, EMPTY } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { stored } from '../src/storage/names';
 import { readFolder, writeFolder } from './folder';
+import { jsonRepository, toFiles } from './present';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-repo-')); });
@@ -26,14 +26,14 @@ const CHANGED = Object.keys(toFiles(old)).filter((n) => toFiles(old)[n] !== toFi
 const put = (p: Project) => writeFolder(dir, toFiles(p));
 const disk = () => Object.fromEntries(Object.entries(readFolder(dir)).filter(([n]) => !n.startsWith('.')));
 const leftovers = () => readdirSync(dir).filter((n) => n.startsWith('.icd'));
-const repo = (options = {}) => new JsonRepository(dir, { settleMs: 5, ...options });
+const repo = (options = {}) => jsonRepository(dir, { settleMs: 5, ...options });
 
 it('the fixture changes several files', () => expect(CHANGED).toHaveLength(4));
 
 describe('load', () => {
   it('starts empty only when there is nothing at all', async () => {
     expect(await repo().load()).toBeUndefined();
-    expect(await new JsonRepository(join(dir, 'not-there')).load()).toBeUndefined();
+    expect(await jsonRepository(join(dir, 'not-there')).load()).toBeUndefined();
     writeFileSync(join(dir, 'signals.json'), '[]');
     await expect(repo().load()).rejects.toThrow('project.json is missing.');
   });
@@ -155,7 +155,7 @@ describe('save', () => {
 
   it('makes the folder when it is not there', async () => {
     const at = join(dir, 'a', 'b');
-    await new JsonRepository(at).save(old, EMPTY);
+    await jsonRepository(at).save(old, EMPTY);
     expect(existsSync(join(at, 'signals.json'))).toBe(true);
     mkdirSync(join(dir, 'c'));
   });

@@ -4,21 +4,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { checked } from '../src/storage/checked';
 import { copyProject } from '../src/storage/copyProject';
-import { toFiles } from '../src/storage/jsonFiles';
 import { readFolder, writeFolder } from './folder';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import type { DatabaseLocation } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
 import { connect } from '../src/storage/postgresDriver';
-import { NotSetUpError, PostgresRepository, projectNames, RefusedError, setUpTables, tablesReady, type Connection } from '../src/storage/postgresRepository';
+import { NotSetUpError, projectNames, RefusedError, setUpTables, tablesReady, type Connection } from '../src/storage/postgresRepository';
 import { SCHEMA } from '../src/storage/postgresTables';
 import { ConflictError, EMPTY, UnreachableError } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { hasReal, real, servers, type Server } from './postgresServer';
 import { stored } from '../src/storage/names';
+import { checked, jsonRepository, postgresRepository, toFiles } from './present';
 
 const old = stored(sampleProject());
 const labelled = (baselineLabel: string): Project => ({ ...old, baselineLabel });
@@ -34,7 +32,7 @@ describe.each(servers)('on %s', (_name, start) => {
   afterAll(() => server?.stop());
   let n = 0;
   const fresh = () => `p${++n}`;
-  const repo = (name: string, connecting: () => Promise<Connection> = () => server.connect()) => new PostgresRepository(name, { connect: connecting, user: 'me', pollMs: 10 });
+  const repo = (name: string, connecting: () => Promise<Connection> = () => server.connect()) => postgresRepository(name, { connect: connecting, user: 'me', pollMs: 10 });
 
   it('keeps parts and fields that nobody has told it about', async () => {
     const name = fresh();
@@ -235,7 +233,7 @@ describe.each(servers)('on %s', (_name, start) => {
     const files = toFiles(old);
     files['project.json'] = JSON.stringify({ ...JSON.parse(files['project.json']), later: { a: 1 } }, null, 2) + '\n';
     writeFolder(first, files);
-    const [from, database, to] = [checked(new JsonRepository(first)), checked(repo(fresh())), checked(new JsonRepository(second))];
+    const [from, database, to] = [checked(jsonRepository(first)), checked(repo(fresh())), checked(jsonRepository(second))];
     expect((await copyProject(from, database)).unknown).toEqual(['later']);
     expect((await copyProject(database, to)).unknown).toEqual(['later']);
     expect(readFolder(second)).toEqual(files);
@@ -261,9 +259,9 @@ describe.each(servers)('on %s', (_name, start) => {
     const marks = { 'signals/ICD-SIG-0611': { by: 'Ann', at: '2026-01-02T03:04:05.000Z' } };
     // A release from before the rule, and a commit without an author, belong to the original and do not stand in the way.
     const from: Project = { ...old, missingApprovals: 'block', lastChanged: marks, history: [{ rev: 'r900', id: 'x', message: 'no author' }, ...old.history], baselines: [{ label: 'Old', id: 'old', state: 'Released' }, ...old.baselines] };
-    await checked(new JsonRepository(first)).save(from, EMPTY);
+    await checked(jsonRepository(first)).save(from, EMPTY);
     let me: string | undefined;
-    const host = new SessionHost((at) => checked(at.kind === 'folder' ? new JsonRepository(at.path) : repo(at.project)), { post: () => {}, ask: async () => undefined, error: () => {}, show: () => {}, reopen: () => {} }, { get known() { return me; }, need: async () => me });
+    const host = new SessionHost((at) => checked(at.kind === 'folder' ? jsonRepository(at.path) : repo(at.project)), { post: () => {}, ask: async () => undefined, error: () => {}, show: () => {}, reopen: () => {} }, { get known() { return me; }, need: async () => me });
     await expect(host.copy({ kind: 'folder', path: first }, server.at(name))).rejects.toThrow(/no name was given/);
     expect(await repo(name).load()).toBeUndefined();
     me = 'Copier';
@@ -293,7 +291,7 @@ describe.each(servers)('the tables, on %s', (_name, start) => {
   let c: Connection;
   beforeAll(async () => { server = await start(); c = await server.connect(); }, 60_000);
   afterAll(async () => { c?.close(); await server?.stop(); });
-  const repo = () => new PostgresRepository('p', { connect: () => server.connect(), user: 'me' });
+  const repo = () => postgresRepository('p', { connect: () => server.connect(), user: 'me' });
 
   it('are asked for when they are not there, made once, and left alone when they are newer', async () => {
     expect(await tablesReady(c)).toBe(false);
@@ -319,7 +317,7 @@ describe.skipIf(!hasReal)('what only a real server can show', () => {
   let server: Server;
   beforeAll(async () => { server = await withTables(await real()); }, 60_000);
   afterAll(() => server?.stop());
-  const repo = (name: string) => new PostgresRepository(name, { connect: () => server.connect(), user: 'me' });
+  const repo = (name: string) => postgresRepository(name, { connect: () => server.connect(), user: 'me' });
 
   it('lets one of many saves at the same moment through, for a first save and for the next', async () => {
     const race = async (base: string) => {
@@ -336,7 +334,7 @@ describe.skipIf(!hasReal)('what only a real server can show', () => {
 
   it('stores nothing of a save whose connection is cut in the middle', async () => {
     const rev = await repo('cut').save(old, EMPTY);
-    const r = new PostgresRepository('cut', { user: 'me', connect: async () => {
+    const r = postgresRepository('cut', { user: 'me', connect: async () => {
       const c = await server.connect();
       let writes = 0;
       return { close: c.close, get lost() { return c.lost; }, query: async (sql, values) => {
@@ -356,7 +354,7 @@ describe.skipIf(!hasReal)('what only a real server can show', () => {
     const [ann, bob] = [`ann${mark}`, `bob${mark}`];
     await server.sql(accounts);
     tidy.push(async () => { for (const r of [ann, bob, `icd_editors${mark}`, `icd_readers${mark}`]) { await server.sql(`drop owned by ${r}`); await server.sql(`drop role ${r}`); } });
-    const as = (user: string, password: string, name = 'Demo') => new PostgresRepository(name, { user, connect: () => connect(server.at(name, user), password, { encryption: 'auto' }) });
+    const as = (user: string, password: string, name = 'Demo') => postgresRepository(name, { user, connect: () => connect(server.at(name, user), password, { encryption: 'auto' }) });
     expect((await failure(as(bob, 'choose-another').load())).message).toMatch(/may not read the ICD Workbench tables/);
     await server.sql(rights);
 
