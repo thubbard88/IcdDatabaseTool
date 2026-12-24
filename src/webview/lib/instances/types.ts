@@ -178,7 +178,7 @@ export interface InstanceDesign extends Omit<Design, 'messages' | 'roles' | 'rea
 export type MessageContent = Omit<Message, 'id'>;
 
 /** The kinds of record that need a new ID. `within` is the record that a part belongs to. */
-export type NewIdKind = 'device' | 'message' | 'realization' | 'definition' | 'interface' | 'revision' | 'output' | 'input' | 'encoding' | 'encodingFrame' | 'frame';
+export type NewIdKind = 'device' | 'deviceType' | 'message' | 'realization' | 'definition' | 'interface' | 'revision' | 'output' | 'input' | 'encoding' | 'encodingFrame' | 'frame';
 /** Gives an ID that was never used. How it is made is not decided here. */
 export type NewId = (kind: NewIdKind, within?: string) => string;
 

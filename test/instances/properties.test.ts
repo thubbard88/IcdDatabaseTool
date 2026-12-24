@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { checksum } from '../../src/model/keys';
 import { applyChanges, diff, revertChanges } from '../../src/webview/lib/diff';
 import { allRevisions, edit, revisionSum } from '../../src/webview/lib/instances/edit';
+import { compareForConsolidation, consolidate, KEEP_ENCODING, separate } from '../../src/webview/lib/instances/consolidate';
+import { dropInterface, makeHardware, makeInterface, setHardware } from '../../src/webview/lib/instances/fromExisting';
 import { instanceFindings } from '../../src/webview/lib/instances/findings';
 import { repeatedRecordIds, toInstances } from '../../src/webview/lib/instances/form';
 import { choosePublisher, install, publishDefinition, pinInterface, publishOutput, removeDevice, renameDevice, setValue, transmit, upgrade, wire } from '../../src/webview/lib/instances/installations';
@@ -69,6 +71,16 @@ function step(d: InstanceDesign, r: Dice, newId: NewId, count: number): Step {
     ['publish', () => publishOutput(d, pinned?.id ?? device, some(r, d.interfaces.flatMap((x) => x.revisions).flatMap((x) => x.outputs), undefined)?.id ?? 'none', newId)],
     ['choose publisher', () => choosePublisher(d, message, device)],
     ['publish definition', () => publishDefinition(d, device, definition, newId)],
+    ['consolidate', () => {
+      const x = { into: message, messages: [message, some(r, d.messages, undefined)?.id ?? 'none', some(r, d.messages, undefined)?.id ?? 'none'], ...(transmission && r.chance(0.5) ? { encodings: { [transmission.id]: KEEP_ENCODING } } : {}) };
+      compareForConsolidation(d, x);
+      return consolidate(d, x, newId);
+    }],
+    ['separate', () => separate(d, message, newId)],
+    ['make interface', () => makeInterface(d, device, { name: `From ${count}`, label: '1', configurable: { [message]: ['address'] } }, newId), device],
+    ['drop interface', () => dropInterface(d, pinned?.id ?? device), pinned?.id ?? device],
+    ['make hardware', () => makeHardware(d, device, `Type ${count}`, newId, { P1: 'CAN' }), device],
+    ['set hardware', () => setHardware(d, device, type, { P1: 'CAN1' }), device],
     ['transmit', () => transmit(d, message, { bus, ...(r.chance(0.5) ? { port: 'P1' } : {}) }, newId)],
     ['set value', () => { const s = r.pick(SETTINGS); return setValue(d, some(r, transmission?.frames ?? [], undefined)?.id ?? 'none', s, r.chance(0.8) ? VALUES[s](r) : undefined); }],
     ['wire', () => wire(d, device, 'P1', r.chance(0.8) ? bus : ''), device],
@@ -129,7 +141,7 @@ describe('120 random edits, ten times over', () => {
           const own = (x: InstanceDesign) => x.realizations.map((t) => [{ ...t, frames: 0 }, t.frames.filter((f) => Object.keys(f).some((k) => k !== 'id' && k !== 'of'))]);
           expect(checksum(own(now)), `${at}: touches what an LRU has set`).toBe(checksum(own(d)));
         }
-        if (['upgrade', 'pin', 'wire', 'rename', 'remove device'].includes(kind)) {
+        if (['upgrade', 'pin', 'wire', 'rename', 'remove device', 'make interface', 'drop interface', 'make hardware', 'set hardware'].includes(kind)) {
           for (const x of d.devices) if (x.id !== target) {
             expect(about(now, x.id), `${at}: touches ${x.id}`).toBe(about(d, x.id));
             expect(reads(now, x.id, target), `${at}: what ${x.id} reads`).toBe(reads(d, x.id, target));
