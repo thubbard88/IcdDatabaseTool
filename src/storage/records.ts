@@ -2,7 +2,7 @@ import { convertedFrom, messagesRead, realizationsRead, rowsOf, subscriptionId, 
 import type { InstanceDesign, Records, Subscription } from '../model/instances';
 import type { Design, LastChange, Project } from '../model/types';
 import { designOf } from './migrate';
-import { again, alike, namesOf, stored, type Names } from './names';
+import { again, alike, isStoredDevice, namesOf, settled, stored, type Names } from './names';
 import type { StoredProject } from './storedProject';
 import { checksum } from '../model/keys';
 
@@ -83,24 +83,24 @@ function changedDirectly(d: Design, r: Records): string | undefined {
 }
 const agreed = new WeakMap<Design['roles'], Records>();
 
-/** Records that say what the design says, for one in stored form. `p` tells the names for the working design of a project. */
-function settledRecords(d: Design, p?: Project): Records | undefined {
+/** Records that say what the design says, for one in stored form. `names` are those of the working design of a project. */
+function settledRecords(d: Design, names?: () => Names): Records | undefined {
   const { records } = d;
   if (!records) return undefined;
   const wrong = changedDirectly(d, records);
   if (!wrong) return records;
-  const next = p ? refreshed(records, namesOf(p, p)) : records;
+  const next = names ? refreshed(records, names()) : records;
   if (next === records || changedDirectly(d, next)) throw new ChangedDirectlyError(wrong);
   return next;
 }
 
 const designs = new WeakMap<Design, InstanceDesign>();
 /** A design as it is kept, from one in stored form. One without records, as from before there were any, is converted. */
-export function instancesOf(d: Design, p?: Project): InstanceDesign {
+export function instancesOf(d: Design, names?: () => Names): InstanceDesign {
   const had = designs.get(d);
   if (had) return had;
   const plain = designOf(d as Project);
-  const records = settledRecords(d, p);
+  const records = settledRecords(d, names);
   let next: InstanceDesign;
   if (records) next = { ...plain, devices: installed(d.devices), ...records } as InstanceDesign;
   else { next = toInstances(plain); convertedFrom(next, d); }
@@ -128,7 +128,7 @@ export function kept(given: Project): StoredProject {
   const had = kepts.get(p);
   if (had) return had;
   const { messages: _m, roles: _r, realizations: _z, records: _own, committed, ...rest } = p;
-  const next = { ...rest, ...instancesOf(p, p), committed: committed && instancesOf(committed) } as StoredProject;
+  const next = { ...rest, ...instancesOf(p, () => namesFor(given)), committed: committed && instancesOf(committed) } as StoredProject;
   kepts.set(p, next);
   return next;
 }
@@ -154,13 +154,16 @@ export function designOfStored(s: StoredProject): InstanceDesign {
 }
 
 /** The rename of a device or bus needs its references by ID, also those that found their record only lately. */
-export const withFreshRecords = (p: Project): Project => (p.records ? { ...p, records: settledRecords(p, p) } : p);
+export const withFreshRecords = (s: Project, shown: Project): Project => (s.records ? { ...s, records: settledRecords(s, () => namesFor(shown)) } : s);
 
 // ---------------------------------------------------------------------------
 // For lib/designEdits.ts
 
 /** The names in which the working design of a project is read, and those its references are kept by. */
-export const namesFor = (p: Project): Names => { const s = stored(p); return namesOf(s, s); };
+export function namesFor(p: Project): Names {
+  const x = p.oldNames && p.devices.length && !p.devices.some(isStoredDevice) ? settled(p) : stored(p);
+  return namesOf(x, x);
+}
 
 /** The records of a project as they are, or for one without any what they would be. */
 export function recordsBehind(p: Project): Records {

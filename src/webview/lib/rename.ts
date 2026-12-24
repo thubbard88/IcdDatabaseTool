@@ -44,7 +44,8 @@ const plain = ({ records: _records, ...p }: Project) => p;
 /** With the one name changed, in stored form. The code stays, so an older record without one is given its first name. */
 function changed(p: Project, kind: Renamable, id: string, to: string): Project {
   // Read afresh: a record from before there was such a device may still hold its name in plain text, and would lose it now.
-  const s = withFreshRecords(stored(structuredClone(apart(p, kind, id))));
+  const q = apart(p, kind, id);
+  const s = withFreshRecords(stored(structuredClone(q)), q);
   const change = <T extends Device | Bus>(x: T): T => (x.id === id ? { ...x, name: to, code: x.code ?? x.name } : x);
   return kind === 'devices' ? { ...s, devices: s.devices.map(change) } : { ...s, buses: s.buses.map(change) };
 }
