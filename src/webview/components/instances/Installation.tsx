@@ -47,7 +47,7 @@ export function Installation({ view, project, device, target }: { view: Instance
   return (
     <>
       <Panel
-        title={own ? `Interface ${own.name} ${own.label}` : 'Interface'} note={type?.name}
+        title={own && owner ? <Go to="devices" target={{ interface: owner.id, revision: own.id }}>Interface {own.name} {own.label}</Go> : 'Interface'} note={type?.name}
         actions={owner && owner.revisions.length > 1 && <button type="button" className="btn" aria-expanded={upgrading} onClick={() => setUpgrading(!upgrading)}>Upgrade…</button>}
       >
         <div className="stack">
@@ -109,7 +109,7 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
   return (
     <Panel title="Sends">
       <div ref={arrival} tabIndex={-1} className="scroll-x">
-        <table className="t" aria-label="Sends" style={{ minWidth: 720 }}>
+        <table className="t" aria-label="Sends" style={{ minWidth: 560 }}>
           <thead><tr><th scope="col">Message</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">{id}</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={6} className="muted">Its interface has no outputs.</td></tr>}

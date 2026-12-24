@@ -136,13 +136,13 @@ describe('the data format reference', () => {
     expect(() => fromFiles({ ...toFiles(sampleProject()), [file]: text! })).not.toThrow();
   });
 
-  it('gives an example of a commit file that opens, and describes the three folders', () => {
+  it('gives an example of a commit file that opens, and describes every folder', () => {
     const text = example('history/')!;
     const { id } = (JSON.parse(text) as { commit: { id: string } }).commit;
     const files = { ...toFiles(sampleProject()), [`history/${id}.json`]: text };
     expect(readFiles(files).warnings).toEqual([]);
     expect(fromFiles(files).history[0].id).toBe(id);
-    expect([documented('history/'), documented('baselines/'), documented('Listed release')]).toEqual([{ sum: true, commit: true }, { sum: true, release: true }, { file: true, state: true }]);
+    expect([documented('history/'), documented('baselines/'), documented('Listed release'), documented('removed/')]).toEqual([{ sum: true, commit: true }, { sum: true, release: true }, { file: true, state: true }, { ids: false, changed: false }]);
     for (const p of LAYOUT.places) for (const name of p.committed ? ['committed/'] : 'folder' in p ? [`${p.folder}/`] : 'records' in p ? [...p.folders.map((f) => `${f}/`), ...p.files] : [p.file]) expect(sections.has(name), name).toBe(true);
   });
 

@@ -1,4 +1,4 @@
-import { kindLabel, shownOf, showValue } from '../../lib/changes';
+import { kindLabel, showValue } from '../../lib/changes';
 import type { Effect, Followup } from '../../lib/guided/review';
 import { navigate } from '../../lib/router';
 import { Level, Panel } from '../ui';
@@ -48,7 +48,7 @@ export function EditsPanel({ items }: Pick<Effect<number>, 'items'>) {
           <li key={i.key} style={{ marginBottom: 6 }}>
             <details>
               <summary>{kindLabel(i.collection)} {i.kind}: {i.name}</summary>
-              {i.kind === 'modified' ? <ul className="as-list">{i.changes.map((c) => [c.path.join('/'), shownOf(c)] as const).map(([key, c]) => <li key={key} style={{ overflowWrap: 'anywhere' }}><span className="mono">{c.path.slice(2).join(' › ')}</span>: {c.before === undefined ? 'not set' : showValue(c.before)} becomes {c.after === undefined ? 'not set' : showValue(c.after)}</li>)}</ul> : <p className="mono muted" style={{ marginTop: 4 }}>{i.label}</p>}
+              {i.kind === 'modified' ? <ul className="as-list">{i.rows.map((c) => <li key={c.key} style={{ overflowWrap: 'anywhere' }}><span className="mono">{c.shared ? c.field : c.path.slice(2).join(' › ')}</span>: {c.before === undefined ? 'not set' : showValue(c.before)} becomes {c.after === undefined ? 'not set' : showValue(c.after)}</li>)}</ul> : <p className="mono muted" style={{ marginTop: 4 }}>{i.label}</p>}
             </details>
           </li>
         ))}

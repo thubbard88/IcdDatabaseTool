@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { baselineDesign, candidateOf } from '../../lib/baselines';
-import { compareDesigns, kindLabel, pendingChanges, shownConflict, type Collection } from '../../lib/changes';
+import { compareDesigns, kindLabel, pendingCount, shownConflict, type Collection } from '../../lib/changes';
 import type { Conflict } from '../../lib/diff';
 import type { Problem } from '../../lib/guided/steps';
 import { moment } from '../../lib/people';
@@ -39,7 +39,7 @@ export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, 
   const latest = base.history[0];
   const by = latest && [latest.author, latest.date && moment(latest.date)].filter(Boolean).join(', ');
   const unsaved = useMemo(() => unsavedEdits(base, saved), [base, saved]);
-  const pending = useMemo(() => pendingChanges(base).length, [base]);
+  const pending = useMemo(() => pendingCount(base), [base]);
   const before = useMemo(() => (draft.against ? baselineDesign(base, draft.against) : undefined), [base, draft.against]);
   const compared = useMemo(() => before && compareDesigns(before, base), [before, base]);
   const nameErrors = problemOf(problems, 'by');

@@ -5,12 +5,12 @@ import { FlowPanel } from '../components/topology/FlowPanel';
 import { RolesPanel } from '../components/topology/RolesPanel';
 import '../components/topology/topology.css';
 import { Page, PageHead } from '../components/ui';
+import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import { useView } from '../lib/useView';
 import { beginBus } from '../lib/addBusSession';
 import { boundsWith, curveD, flowLines, flowsOf, isOpen, type Flow } from '../lib/flows';
 import { membersOf } from '../lib/instances/families';
-import type { InstanceView } from '../lib/instances/view';
 import { messagesAt } from '../lib/lookup';
 import { boundsAround, FRAME_PAD, sideBySide } from '../lib/redundancyFrames';
 import { Go, select } from '../lib/router';
@@ -49,7 +49,7 @@ function useRoom(): [number, (el: HTMLElement | null) => (() => void) | undefine
   return [room, measure];
 }
 
-export function Topology({ param, target, instances }: ScreenProps & { instances?: Pick<InstanceView, 'design'> }) {
+export function Topology({ param, target }: ScreenProps) {
   const { project, opening, source } = useProject();
   const [view, setView] = useView('topology', DEFAULT_VIEW);
   const { hidden, onlyConnected, showFlows } = view;
@@ -69,7 +69,7 @@ export function Topology({ param, target, instances }: ScreenProps & { instances
     for (const name of names) show ? next.delete(name) : next.add(name);
     setHidden(next);
   };
-  const design = instances?.design;
+  const { design } = useInstances();
   const members = useMemo(() => membersOf(design), [design]);
   const { project: placed, frames } = useMemo(() => sideBySide(project, design), [project, design]);
   // A choice in the drawing draws the page again, and changes nothing of what is worked out here.
