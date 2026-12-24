@@ -4,7 +4,7 @@ import { hasDelay, type DelayStatus, type ReceiverDelay } from './endToEndDelay'
 import { frameAddress, frameName } from './frames';
 import { canTransmit, deviceById, publishersOf } from './routing';
 import { methodLabel } from './sampling';
-import { text } from './signalCatalogue';
+import { text } from './catalogue';
 import { refKey, refOf } from './timingSelection';
 
 /**

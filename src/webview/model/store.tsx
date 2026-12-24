@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ADD_SIGNAL, keptText, restoreDraft, useDraft, type Place } from '../lib/addSignalSession';
+import { ADD_SIGNAL, keptText, placeDraft, restoreDraft, useDraft, type Place } from '../lib/addSignalSession';
 import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
 import { conflictId, diff, type Conflict } from '../lib/diff';
@@ -160,7 +160,10 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       const s = now.current;
       if (m.type === 'error') setError(m.message);
       if (m.type === 'user') setSource((src) => ({ ...src, user: m.user }));
-      if (m.type === 'navigate') navigate(parseHash(href(m.screen as ScreenId, m.param)).screen, m.param);
+      if (m.type === 'navigate') {
+        const to = parseHash(href(m.screen as ScreenId, m.param, m.target));
+        navigate(to.screen, m.param, to.target);
+      }
       if (m.type === 'project') {
         if (s && m.session < s.session) return;
         if (s && m.reason === 'external' && m.session !== s.session) return;
@@ -184,6 +187,17 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       if (!s || !('session' in m) || m.session !== s.session) return;
       if (m.type === 'restore') {
         put({ ...s, working: named(m.project), past: [s.saved], version: s.version + 1 });
+        return;
+      }
+      if (m.type === 'savedAs') {
+        const stored = named(m.project);
+        // Nothing edited since, or those edits given up: what is stored is what there is.
+        const same = s.version === m.version || s.working === s.saved;
+        setError(undefined);
+        setSource((src) => ({ ...src, folder: m.folder, stored: true }));
+        place.current = { ...place.current, folder: m.folder };
+        placeDraft(place.current);
+        put({ ...s, failed: undefined, base: m.revision, saved: stored, ...(same ? { working: stored, past: [] } : { working: withMarks(s.working, stored.lastChanged), past: [stored] }) });
         return;
       }
       if (m.type === 'signalDraft') {

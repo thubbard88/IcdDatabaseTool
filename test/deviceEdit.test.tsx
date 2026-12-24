@@ -12,7 +12,8 @@ import { BAR_H, CARD_H, CARD_W } from '../src/webview/lib/topology';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
-import { Devices } from '../src/webview/screens/Devices';
+import { Shell } from '../src/webview/App';
+import { navigate } from '../src/webview/lib/router';
 
 const TYPE = { id: 'LRU-0001', name: 'ADC 3000', manufacturer: 'Acme', partNumber: 'P-1', ports: [{ id: 'CAN-1', protocol: 'CAN' as const }, { id: 'TX-1', protocol: 'ARINC 429' as const }] };
 /** The sample with nothing pending and one LRU type. */
@@ -25,7 +26,7 @@ function Spy() {
   now = useProject();
   return null;
 }
-const open = (p: Project, param?: string) => render(<ProjectProvider initial={p}><Spy /><Devices param={param} /></ProjectProvider>);
+const open = (p: Project, param?: string) => { act(() => navigate('devices', param)); return render(<ProjectProvider initial={p}><Spy /><Shell /></ProjectProvider>); };
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 

@@ -223,6 +223,38 @@ describe('store inside the extension', () => {
     expect(dirty()).toBe('false');
   });
 
+  it('goes on in the folder that a project without one was saved to', async () => {
+    await mount();
+    fromHost({ type: 'project', revision: 'empty' });
+    click('edit');
+    const stored = { ...emptyProject(), baselineLabel: label()!, lastChanged: { baselineLabel: { by: 'T', at: '2026-01-01T00:00:00.000Z' } } };
+    click('save');
+    post({ type: 'saveFailed', session: 1, version: 1, message: 'No data folder is set.' });
+    post({ type: 'savedAs', session: 1, version: 1, revision: 'r1', project: stored, folder: '/new' });
+    expect([dirty(), label(), screen.getByTestId('failed').textContent, screen.getByTestId('source').textContent]).toEqual(['false', stored.baselineLabel, '', '/new true']);
+    click('edit');
+    click('save');
+    expect(saves().pop()).toMatchObject({ session: 1, base: 'r1' });
+  });
+  it('keeps edits made while a project was saved to its first folder, but not ones that were given up', async () => {
+    await mount();
+    fromHost({ type: 'project', revision: 'empty' });
+    click('edit');
+    const stored = { ...emptyProject(), baselineLabel: label()! };
+    click('edit');
+    post({ type: 'savedAs', session: 1, version: 1, revision: 'r1', project: stored, folder: '/new' });
+    expect([dirty(), label()]).toEqual(['true', stored.baselineLabel + '!']);
+    expect(posted.pop()).toMatchObject({ type: 'draft', version: 2, base: 'r1' });
+    click('undo');
+    expect([dirty(), label()]).toEqual(['false', stored.baselineLabel]);
+
+    fromHost({ type: 'project', revision: 'empty', session: 2 });
+    click('edit');
+    click('cancel');
+    post({ type: 'savedAs', session: 2, version: 1, revision: 'r1', project: stored, folder: '/new' });
+    expect([dirty(), label()]).toEqual(['false', stored.baselineLabel]);
+  });
+
   it('ignores answers about another save or another folder', async () => {
     await mount();
     load('x', 'r1');
@@ -280,6 +312,9 @@ describe('store inside the extension', () => {
     fromHost({ type: 'navigate', screen: 'buses', param: 'A429-TX3' });
     expect(screen.getByRole('link', { name: 'Buses', current: 'page' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: /A429-TX3/ })).toBeTruthy();
+    fromHost({ type: 'navigate', screen: 'messages', param: 'ICD-MSG-0142', target: { realization: 'ICD-PHY-0302' } });
+    expect(screen.getByRole('link', { name: 'Messages', current: 'page' })).toBeTruthy();
+    expect(document.body.textContent).toContain('ICD-PHY-0302');
     fromHost({ type: 'navigate', screen: 'not-a-screen' });
     expect(screen.getByRole('link', { name: 'Messages', current: 'page' })).toBeTruthy();
   });

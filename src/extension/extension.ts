@@ -5,7 +5,7 @@ import * as vscode from 'vscode';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { JsonRepository } from '../storage/jsonRepository';
 import { checked } from '../storage/checked';
-import { labelOf, sameLocation, type DatabaseLocation, type Location } from '../storage/location';
+import { labelOf, type DatabaseLocation, type Location } from '../storage/location';
 import type { Encryption } from '../storage/postgresDriver';
 import { PostgresRepository } from '../storage/postgresRepository';
 import type { ProjectRepository } from '../storage/repository';
@@ -16,6 +16,7 @@ import type { Project } from '../webview/model/types';
 import { nameProblem } from '../webview/lib/people';
 import { exportFile } from './exportFile';
 import { workbenchPage } from './page';
+import { Places } from './places';
 import { SessionHost } from './session';
 import { Sidebar } from './sidebar';
 import { gitUserName, UserName } from './userName';
@@ -116,9 +117,7 @@ export function activate(context: vscode.ExtensionContext): void {
   /** The project as last loaded or saved, for the side bar. */
   let latest: Project | undefined;
   /** Screen to show once the panel has loaded. */
-  let pending: { screen: string; param?: string } | undefined;
-  /** Settings are being written one after the other, so what they say together means nothing yet. */
-  let settling = false;
+  let pending: { screen: string; param?: string; target?: Record<string, string> } | undefined;
 
   const around = surroundings(context.secrets);
   /** Everything the extension reads or writes goes through here, and so through the checks. */
@@ -142,6 +141,9 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   });
 
+  const tree = vscode.window.createTreeView('icdWorkbench.explorer', { treeDataProvider: sidebar });
+  sidebar.view = tree;
+
   const host = new SessionHost(openRepository, {
     post: send,
     ask: async (message, detail, ...choices) => vscode.window.showWarningMessage(message, { modal: true, detail }, ...choices),
@@ -157,16 +159,16 @@ export function activate(context: vscode.ExtensionContext): void {
     set: (text) => void context.workspaceState.update(SIGNAL_DRAFT, text),
   });
 
-  const open = (screen?: string, param?: string) => {
-    const route = typeof screen === 'string' ? { screen, param } : undefined;
+  const open = (screen?: string, param?: string, target?: Record<string, string>, keepFocus = false) => {
+    const route = typeof screen === 'string' ? { screen, param, target } : undefined;
     if (panel) {
-      panel.reveal();
+      panel.reveal(undefined, keepFocus);
       if (route) send({ type: 'navigate', ...route });
       return;
     }
     pending = route;
     const root = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
-    panel = vscode.window.createWebviewPanel('icdWorkbench', 'ICD Workbench', vscode.ViewColumn.One, {
+    panel = vscode.window.createWebviewPanel('icdWorkbench', 'ICD Workbench', { viewColumn: vscode.ViewColumn.One, preserveFocus: keepFocus }, {
       enableScripts: true,
       retainContextWhenHidden: true,
       localResourceRoots: [root],
@@ -203,27 +205,28 @@ export function activate(context: vscode.ExtensionContext): void {
     }, null, context.subscriptions);
   };
 
-  /** Moves the workbench to another place, and then the settings. They follow only if that worked, so they never point somewhere the workbench is not. */
-  const moveTo = async (at: Location) => {
-    if (panel && !(await host.switchTo(at))) return;
+  const writeLocation = async (at: Location) => {
     const workspace = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     const target = workspace ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
     const set = (name: string, value: unknown) => settings().update(name, value, target);
-    settling = true;
-    try {
-      if (at.kind === 'folder') {
-        // Inside the workspace, store a relative path so the setting works for everyone who clones it.
-        const inside = workspace && (at.path === workspace || at.path.startsWith(workspace + path.sep));
-        await set(SETTING, inside ? path.relative(workspace, at.path) || '.' : at.path);
-        if (settings().get('storage') !== 'folder') await set('storage', 'folder');
-      } else {
-        const { kind: _kind, ...where } = at;
-        await set('postgres', where);
-        await set('storage', 'postgres');
-      }
-    } finally {
-      settling = false;
+    if (at.kind === 'folder') {
+      // Inside the workspace, store a relative path so the setting works for everyone who clones it.
+      const inside = workspace && (at.path === workspace || at.path.startsWith(workspace + path.sep));
+      await set(SETTING, inside ? path.relative(workspace, at.path) || '.' : at.path);
+      if (settings().get('storage') !== 'folder') await set('storage', 'folder');
+    } else {
+      const { kind: _kind, ...where } = at;
+      await set('postgres', where);
+      await set('storage', 'postgres');
     }
+  };
+
+  const places = new Places(host, { named: currentLocation, write: writeLocation }, () => !!panel, (named) => {
+    void vscode.window.showWarningMessage(`ICD Workbench: still using ${host.location ? labelOf(host.location) : 'no folder'}, although the setting now names ${named ? labelOf(named) : 'no folder'}.`);
+  });
+
+  const moveTo = async (at: Location) => {
+    if (!(await places.moveTo(at))) return;
     latest = undefined;
     sidebar.refresh();
     // Show the result: open the workbench, or bring it forward if it is already open.
@@ -248,13 +251,22 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     status,
-    vscode.window.registerTreeDataProvider('icdWorkbench.explorer', sidebar),
+    tree,
     vscode.commands.registerCommand('icdWorkbench.refresh', () => { latest = undefined; sidebar.refresh(); if (panel) void host.refresh(); }),
     vscode.commands.registerCommand('icdWorkbench.open', open),
+    // What an item in the side bar runs: show its record, then select the item, open it and keep the focus in the tree.
+    vscode.commands.registerCommand('icdWorkbench.openItem', async (id: string, screen: string, param?: string, target?: Record<string, string>) => {
+      open(screen, param, target, true);
+      await sidebar.show(id);
+    }),
 
     vscode.commands.registerCommand('icdWorkbench.chooseDataFolder', async () => {
-      const at = await pickFolder('Use for ICD data', 'Folder that holds the ICD data files');
-      if (at) await moveTo(at);
+      try {
+        const at = await pickFolder('Use for ICD data', 'Folder that holds the ICD data files');
+        if (at) await moveTo(at);
+      } catch (e) {
+        complain(e);
+      }
     }),
 
     vscode.commands.registerCommand('icdWorkbench.connectDatabase', async () => {
@@ -269,7 +281,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('icdWorkbench.copyProject', async () => {
       try {
         const from = host.location ?? currentLocation();
-        if (!from) throw new Error('No project is open, so there is nothing to copy.');
+        if (!from) throw new Error('No project is stored yet, so there is nothing to copy. Run "ICD Workbench: Choose Data Folder" to save this one in an empty folder.');
         if (host.unsaved) throw new Error('There are unsaved changes. A copy is made of what is stored, so save or cancel them first.');
         const kind = await questions.pick(`Copy ${labelOf(from)} to`, ['A folder', 'A database']);
         if (!kind) return;
@@ -286,14 +298,10 @@ export function activate(context: vscode.ExtensionContext): void {
 
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('icdWorkbench.' + NAME_SETTING)) void person.refresh().then(sayName);
-      if (settling || !e.affectsConfiguration('icdWorkbench')) return;
+      if (places.writing || !e.affectsConfiguration('icdWorkbench')) return;
       latest = undefined;
       sidebar.refresh();
-      const at = currentLocation();
-      if (!panel || sameLocation(at, host.location)) return;
-      void host.switchTo(at).then((moved) => {
-        if (!moved) void vscode.window.showWarningMessage(`ICD Workbench: still using ${host.location ? labelOf(host.location) : 'no folder'}, although the setting now names ${at ? labelOf(at) : 'no folder'}.`);
-      });
+      void places.settingsChanged([SETTING, 'storage', 'postgres'].some((name) => e.affectsConfiguration('icdWorkbench.' + name)));
     }),
   );
 }

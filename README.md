@@ -111,7 +111,8 @@ What has no name reads "Not recorded": data from before names were kept, and rec
 
 The ICD data is separate from the extension. Unless you choose otherwise, it is a folder of JSON files that you pick, and best kept in a Git repository of its own. It can also be kept in a PostgreSQL database: **[docs/database.md](docs/database.md)** tells how to set one up, connect, copy projects in and out, and back up. The rest of this section is about the folder. **[docs/data-format.md](docs/data-format.md)** describes every file and field, for scripts and other tools.
 
-- A folder without data files opens as an empty project. A folder that holds only some of the files, or damaged ones, is reported and left alone.
+- Without a data folder, edits are kept in memory only. Choose an empty folder to save them: the workbench then offers **Save project here**. It never saves over a project that is there already.
+- A folder without data files opens as an empty project, whatever other files are in it. A folder that holds only some of the files, or damaged ones, is reported and left alone.
 - Files changed on disk, by a script or a checkout, are loaded again. With unsaved edits open, changes that do not overlap are combined, and you choose between the rest side by side.
 - A save is all or nothing. One that was interrupted is finished the next time the folder is opened.
 - A folder written by a newer version of the extension than yours is not opened, and never written to. Values your version does not know are kept.
