@@ -65,7 +65,7 @@ describe('Add signal to a message whose definition others send', () => {
     const d = keptDesign(now.project);
     const added = d.signals.find((x) => x.name.includes('Probe Heater Current'))!;
     expect(d.definitions[0].revisions[0].signalIds).toContain(added.id);
-    expect(now.project.realizations.map((r) => r.frames.filter((f) => (f.fields ?? []).some((x) => x.signalId === added.id)).length)).toEqual([1, 1, 1]);
+    expect(now.project.realizations.map((r) => r.frames.filter((f) => f.address === '0x190' && f.signalIds?.includes(added.id)).length)).toEqual([1, 1, 1]);
     expect([d.messages, d.subscriptions, d.interfaces]).toEqual([s.d.messages, s.d.subscriptions, s.d.interfaces]);
     act(() => now.undo());
     expect(now.project).toBe(p);
