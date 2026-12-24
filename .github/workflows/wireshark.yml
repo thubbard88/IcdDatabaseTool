@@ -1,0 +1,40 @@
+name: Wireshark
+# Runs the generated dissectors in tshark itself, and in Lua. It is no part of ci.yml, so that neither a merge nor a release waits for it.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ['src/webview/lib/**', 'test/codec*', 'test/codec/**', 'test/fixtures/codec/**', 'package-lock.json', '.github/workflows/wireshark.yml']
+concurrency:
+  group: wireshark-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  dissectors:
+    name: dissectors in tshark
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Debian 13 has tshark 4.4. The image is pinned to its content, because a tag can be moved.
+    container: debian:trixie-20261218-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git gcc g++ python3 lua5.4 tshark
+          tshark --version | head -n 1; lua5.4 -v; python3 --version; gcc --version | head -n 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Not as root, for which Wireshark may leave out scripts. A tool that is missing fails here and does not skip.
+      - run: |
+          useradd --create-home tester
+          chown -R tester .
+          runuser -u tester -- env PATH="$PATH" HOME=/home/tester ICD_TEST_TOOLS=python,lua,tshark npx vitest run test/codecTools.test.ts --reporter=verbose

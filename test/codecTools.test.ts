@@ -7,7 +7,7 @@ import { decodeModel, vectorsOf } from '../src/webview/lib/codec/vectors';
 import type { WireFrame } from '../src/webview/lib/codec/wireFrames';
 import { sampleProject } from '../src/webview/model/sample';
 import type { CodeField, Project } from '../src/webview/model/types';
-import { build, cleanup, compilers, runner } from './codec/compile';
+import { buildOnce, cleanup, compilers, runner } from './codec/compile';
 import { colours, design, kinds, randomDesign, words, type FieldSketch } from './codec/fixture';
 import { cantoolsDesign, cantoolsVectors, handFrames, handWords } from './codec/golden';
 import { capture, dissectWithLua, dissectWithTshark, lua, python, randomVectors, runPython, runVectors, tshark, type Sent, type Shown } from './codec/tools';
@@ -44,13 +44,15 @@ describe(`Python${python ? '' : ' (skipped: there is no Python 3.8 or later here
     expect(codec.ready).toBe(true);
     expect(runVectors(codec, codecFor(make(), bus, options, 'test').files[2].text)).toMatch(ok);
   }, SLOW);
-  for (const [title, make, bus, options] of designs) it.skipIf(!python || !compilers.length)(`does what the C code does with values and bytes at random: ${title}`, () => {
+  for (const [title, make, bus, options] of designs) it.skipIf(!python || !compilers.length)(`does what the C code does with values and bytes at random: ${title}`, async () => {
     const vectors = (f: WireFrame) => randomVectors(f, options, 150);
     const c = codecFor(make(), bus, options, 'test');
     const seen = c.wire.frames.flatMap(vectors).flatMap((v) => [v.encode?.status, v.decode?.status]);
     expect(new Set(seen).size).toBeGreaterThan(2);
     expect(seen.filter((x) => x === 'OK').length).toBeGreaterThan(50);
-    expect(build(c, runner(c, options, vectors))[0]).toMatch(ok);
+    const said = await buildOnce(c, runner(c, options, vectors));
+    expect(said).toHaveLength(compilers.length * 3);
+    for (const x of said) expect(x).toMatch(ok);
     expect(runVectors(py(make(), bus, options), vectors)).toMatch(ok);
   }, SLOW);
 
@@ -223,8 +225,7 @@ describe(`Wireshark dissector, in a stand-in for Wireshark${lua ? '' : ' (skippe
 describe(`Wireshark dissector, in tshark${tshark ? '' : ' (skipped: there is no tshark 4.4 or later here)'}`, () => {
   for (const [title, make, bus] of dissected) it.skipIf(!tshark)(`shows what the C code decodes, from a capture: ${title}`, () => {
     const codec = ws(make(), bus);
-    // Whether Wireshark hands on a frame without bytes is not settled.
-    const sent = sentOf(codec).filter((x) => x.data.length);
+    const sent = sentOf(codec);
     const shown = dissectWithTshark(codec, sent);
     expect(shown).toHaveLength(sent.length);
     shown.forEach((x, i) => check(codec, x, sent[i], false));

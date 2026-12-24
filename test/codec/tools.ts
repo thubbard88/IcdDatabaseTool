@@ -22,6 +22,10 @@ export const python = first(['python3', 'python'], (t) => run(t, [...CLEAN, '-c'
 export const lua = first(['lua5.4', 'lua5.3', 'lua', 'texlua'], (t) => { const at = join(folder(), 'try.lua'); writeFileSync(at, 'print(math.type(1))'); return run(t, [at]) === 'integer\n'; });
 export const tshark = first(['tshark', '/Applications/Wireshark.app/Contents/MacOS/tshark', 'C:\\Program Files\\Wireshark\\tshark.exe'], (t) => /TShark \(Wireshark\) (4\.([4-9]|\d\d)|[5-9])/.test(run(t, ['--version'])));
 
+// Where they are asked for, a missing tool must fail, not skip.
+const missing = (process.env.ICD_TEST_TOOLS ?? '').split(',').filter((x) => x && !{ python, lua, tshark }[x]);
+if (missing.length) throw new Error(`There is no ${missing.join(', ')} that these tests can use.`);
+
 export function runPython(codec: Codec, code: string): string {
   const at = folder();
   for (const f of codec.files) writeFileSync(join(at, f.name), f.text);
