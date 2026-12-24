@@ -60,10 +60,25 @@ async function connect(t) {
   return { send, run };
 }
 const done = (x) => console.log('ok   ' + x);
+// Twice a list closed or a page came without the focus, just after the start and never again. So a failure tells who had it.
+const watchFocus = (w) => {
+  const { document } = w;
+  const log = (w.__focusLog = []);
+  const say = (what) => {
+    const e = document.activeElement;
+    log.push(`${new Date().toISOString().slice(17, 23)} ${what}, focus ${document.hasFocus()}, on ${e?.tagName} ${(e?.getAttribute('aria-label') ?? e?.textContent ?? '').trim().slice(0, 40)}`);
+    if (log.length > 40) log.shift();
+  };
+  for (const type of ['focus', 'blur']) w.addEventListener(type, () => say(`window ${type}`));
+  document.addEventListener('focusin', () => say('focusin'));
+};
+const focusLogs = [];
 try {
   const win = await connect(await until('window', async () => (await targets()).find((t) => t.type === 'page' && t.url.includes('workbench'))));
   // Another window that takes the focus would close the lists of commands, and send the keys somewhere else.
   await win.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  await win.run(`(${watchFocus})(globalThis)`);
+  focusLogs.push(['editor', () => win.run('__focusLog')]);
   const button = (press) => win.run(`(() => { const a = [...document.querySelectorAll('.statusbar-item a')].find((x) => x.textContent.includes('ICD Workbench')); if (!a) return false; ${press ? 'a.click();' : ''} return true; })()`);
   await until('status bar item', () => button(false));
   done('extension starts and shows its status bar button');
@@ -97,6 +112,8 @@ try {
   const click = (css, t) => until(`click ${t}`, () => ui(`return click(${JSON.stringify(css)}, ${JSON.stringify(t)})`));
   const shot = async (name) => { await wait(300); const { result } = await win.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(out, name + '.png'), Buffer.from(result.data, 'base64')); };
   await has('ICD-SIG-0613');
+  await ui(`(${watchFocus})(w)`);
+  focusLogs.push(['page', () => ui('return w.__focusLog')]);
   await until('the signal in the side bar', () => win.run(`!!document.querySelector('.pane-body .monaco-list-row.selected[aria-label*="Mach"]')`));
   await picture('0-found');
   done('Find Object opens a signal in a closed workbench, and selects it in the side bar');
@@ -293,6 +310,9 @@ try {
   done('after a window reload the saved rate is shown');
 } catch (e) {
   console.log('FAIL ' + e.message);
+  for (const [name, read] of focusLogs) {
+    try { console.log(`Focus in the ${name}:\n  ` + (await read()).join('\n  ')); } catch { /* It is gone. */ }
+  }
   process.exitCode = 1;
   // The window as it was at the failure, which is all there is to go by in CI.
   try {

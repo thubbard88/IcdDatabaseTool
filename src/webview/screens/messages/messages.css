@@ -5,8 +5,8 @@
 /* Hundreds of devices would push the messages out of sight. */
 .msg-some { max-height: 320px; overflow-y: auto; }
 .msg-tree { text-decoration: none; display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--nav); padding: 6px 10px 6px 26px; border-radius: 4px; font-size: 13px; min-height: 30px; }
-.msg-tree:hover { background: #262930; color: var(--nav); }
-.msg-tree[aria-current='true'] { background: var(--selected); color: #fff; }
+.msg-tree:hover { background: var(--hover); color: var(--nav); }
+.msg-tree[aria-current='true'] { background: var(--selected); color: var(--strong); }
 .msg-tree.sub { padding-left: 10px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
 .msg-tree.leaf { padding-left: 40px; }
 .msg-found { padding: 2px 10px 6px; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
@@ -15,8 +15,8 @@
 .msg-stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .msg-stat-value { font-size: 16px; font-weight: 500; }
 .msg-btn { border: 1px solid var(--line-strong); background: transparent; color: var(--nav); border-radius: 4px; padding: 6px 12px; font-size: 13px; min-height: 32px; text-decoration: none; display: inline-flex; align-items: center; }
-.msg-btn[aria-pressed='true'] { background: var(--selected); border-color: var(--accent); color: #fff; }
-.msg-btn.dashed { border: 1px dashed #5a5f6b; color: var(--text-2); }
+.msg-btn[aria-pressed='true'] { background: var(--selected); border-color: var(--accent); color: var(--strong); }
+.msg-btn.dashed { border: 1px dashed var(--edge); color: var(--text-2); }
 .msg-btn.accent { border-color: var(--accent); color: var(--accent); }
 .msg-btn.plain { color: var(--text); }
 .msg-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }

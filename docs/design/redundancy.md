@@ -220,7 +220,7 @@ CAN ID    0x190      set here. AirData_Status 1.2 has 0x18F        [Use 0x18F]
 
 **A value that is not permitted** is refused by every editor. If it is in the data all the same, after a merge or an upgrade, it is kept, it is the effective value, and it is an error. Silently ignoring it would hide what somebody entered.
 
-**A device without an interface** stays possible, and every migrated one is. Its instances have no `output`, so nothing is declared configurable. Its values are edited in the definition.
+**A device without an interface** stays possible, and every migrated one is. Its instances have no `output`, so no interface says what it may set. It may set what an interface *for its hardware* permits for the same definition revision, as that is the interface it can be given next. With no such interface it may set nothing, and its values are edited in the definition.
 
 ## 4. Revisions
 
@@ -251,7 +251,7 @@ The review shows this before it is applied. In the trial, giving ADC-C a definit
 
 **Editing a working interface** does the same for every installation that is pinned to it, since its outputs name the definition revisions.
 
-**Giving an LRU an interface.** A migrated LRU has none, so this is an edit of its own. It needs a hardware type first, which many old projects do not state. A message becomes the output with the same definition, and a subscription goes to the input that accepts it, if there is only one way. Otherwise the person chooses, and no second instance is made. Three LRUs whose messages were migrated to three definitions have to be consolidated before they can share an interface.
+**Giving an LRU an interface.** A migrated LRU has none, so this is an edit of its own. It needs a hardware type first, which many old projects do not state. Both can be made from an LRU that is there: a type with its ports, and an interface with what it publishes and reads. The person says what each installation may set, and what another LRU of the kind can do without. A message becomes the output with the same definition, and a subscription goes to the input that accepts it, if there is only one way. Otherwise the person chooses, and no second instance is made. Three LRUs whose messages were migrated to three definitions have to be consolidated before they can share an interface, see section 7. An interface can be taken off an LRU again. It keeps all it publishes and reads.
 
 **Changing hardware** is separate from this. Another `typeId` is an error if the interface revision does not list it.
 
@@ -453,7 +453,13 @@ The whole sample: 8 messages become 8 definitions and 8 instances, with 13 subsc
 | A value that this version does not know, under the name of a new key | Kept in `aside` of its record |
 | Sending ports and bindings that nobody stated | Left out. The wiring decides, as today |
 
-- **Consolidation** is a command and not part of the migration. The person picks messages. A table shows every difference in signals, requirements, layouts, rates and addresses. The instances then share one definition revision, and keep their IDs. Differences become values set here if the interface permits them, and otherwise stand in the way.
+- **Consolidation** is a command and not part of the migration. The person picks messages. A table shows every difference in signals, requirements, layouts, rates and addresses. The instances then share one definition revision, and keep their IDs, transmissions, frame IDs and subscriptions. Differences become values set here if an interface permits them, and otherwise stand in the way and say why.
+  - *The order for a person*, with ADC-1 and two copies of it: make the hardware type from ADC-1 and give it to the others; make the interface from ADC-1 and permit the address; consolidate each message; give the others the interface. Consolidating comes before the interface of the *receivers*, since an input names the definition revisions it accepts.
+  - *What is compared*: signals, requirements, subsystem and description have to be the same. Transmissions are matched to an encoding on the same kind of bus, and frames by label, address or content. With no way or several the person chooses, or keeps the transmission's own encoding, which is then added to the shared definition.
+  - *A missing value stands in the way*: an installation can set another priority, but not none.
+  - *Names*: the instances take the name of the shared definition. One whose name in the workbench or in code changes gets a `code`, so its symbols change once and are listed. The others keep theirs. An analog link has no place for a `code`, so two of one name on one link are refused.
+  - *The proof is part of the edit*: the present form is worked out before and after, and the edit is refused if anything but the listed names differs.
+  - *The way back* is Undo. Later, one instance can be given a definition of its own again, with the values it has then. Its names stay.
 - **Requirement IDs do not change in this migration.** They are made of the instance ID, and that is today's message ID.
 
 ### History, releases and approvals
@@ -491,7 +497,7 @@ The list comes from searching the code for every use of roles, publishers, subsc
 | Files | Change |
 |---|---|
 | `webview/model/types.ts`, `model/sample.ts` | The records of section 3 |
-| `lib/instances/` | Built in step 2: revisions and effective values, the edits, the rules, the migration and the way back |
+| `lib/instances/` | Built in step 2: revisions and effective values, the edits, the rules, the migration and the way back. `consolidate.ts` and `fromExisting.ts` were built ahead for step 6 |
 | `lib/routing.ts`, `lookup.ts`, `ports.ts`, `interfaces.ts`, `flows.ts` | The functions of section 5 |
 | `storage/jsonFiles.ts`, `jsonRepository.ts`, `checked.ts`, `storable.ts`, `validate.ts`, `names.ts`, `migrate.ts`, `oldNames.ts` | Folders of records, format, shapes, references, names |
 | `storage/postgresTables.ts`, `postgresRows.ts`, `postgresRepository.ts`, `copyProject.ts`° | Tables and views |

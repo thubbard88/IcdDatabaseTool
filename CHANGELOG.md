@@ -7,11 +7,11 @@
 - Find in the editor sees only the page that is open. The search on Requirements therefore looks through all pages, and now also at the signal, the level and the verification. A long list on Changes has a search of its own.
 - Requirements keeps its search and filters when you go to another screen and come back.
 - In a very narrow editor, the label "Only devices with a role in these messages" on Routing stays beside its tick box.
+- **The workbench follows the theme of the editor.** With a light theme it is light, and with High Contrast Light it is white with dark lines. It changes at once when you change the theme, and an open edit is kept. Buses and signals keep the colours they are stored with. A light page shows each in a darker shade of the same hue, so that it can be read. The dark themes look as before, and so do exported files.
 - **Easier to use with the keyboard.** Tab no longer ends on something hidden behind the bars at the top and bottom, behind a heading that stays in place, or outside a table or drawing that is wider than the editor. On Topology it no longer visits links that cannot be seen.
 - In a narrow editor, the properties panel closes when the keyboard goes on to a part of the page that the panel covers. An open editor in it is kept.
 - The ring around what has the focus is whole in the lists of buses and messages, and the list on Changes has the same ring as the other screens, also in high contrast.
 - The hints inside empty boxes are easier to read, and links in a paragraph are underlined.
-- With a light editor theme, tick boxes, drop-down lists and scroll bars are dark like the rest of the page.
 
 ## 0.0.21
 

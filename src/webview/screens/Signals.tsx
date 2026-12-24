@@ -24,6 +24,7 @@ import {
   type CatalogueRow, type GroupKey, type Implementation, type SignalTrace, type SortKey, type StatusFilter, type View,
 } from '../lib/signalCatalogue';
 import { useView } from '../lib/useView';
+import { shade } from '../lib/shade';
 import { useProject } from '../model/store';
 import { fillMappings, heldBack, missingMappings, suggestFor } from '../lib/suggestMappings';
 import { AnalogImplementation } from '../components/analog/AnalogImplementation';
@@ -572,7 +573,7 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
   return (
     <article className="sig-impl">
       <div className="sig-impl-head">
-        <span className="dot" style={{ background: bus.color }} aria-hidden="true" />
+        <span className="dot" style={{ background: shade(bus.color) }} aria-hidden="true" />
         <h3><Go to="buses" param={bus.name}>{bus.name}</Go></h3>
         <span className="secondary">{bus.kind}</span>
         <span className="mono muted">{r.example ? 'Example layout' : r.id}</span>

@@ -24,7 +24,7 @@
 .inspector { position: relative; display: flex; flex-direction: column; height: calc(100vh - var(--bars, 80px)); background: var(--panel); border-left: 1px solid var(--line-strong); font-size: 13px; }
 /* It hangs below the bars, wherever they are: the menu above them scrolls away. */
 .inspector-side:has(> .drawer:not([hidden])) { z-index: 4; width: 0; }
-.inspector.drawer { position: absolute; top: 0; right: 0; width: min(420px, calc(100vw - 40px)); box-shadow: -8px 0 24px rgb(0 0 0 / 50%); }
+.inspector.drawer { position: absolute; top: 0; right: 0; width: min(420px, calc(100vw - 40px)); box-shadow: -8px 0 24px var(--shadow); }
 .inspector-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
 .inspector-head .btn { min-height: 28px; padding: 3px 10px; }
 .inspector-body { flex: 1 1 0; overflow-y: auto; padding: 14px; }

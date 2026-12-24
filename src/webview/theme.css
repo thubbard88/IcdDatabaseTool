@@ -1,4 +1,4 @@
-/* Design tokens and shared classes for the ICD Workbench. */
+/* Design tokens and shared classes for the ICD Workbench. Dark, unless VS Code puts the class of a light theme on the body. */
 :root {
   --ground: #17181c;
   --panel: #1f2126;
@@ -17,16 +17,82 @@
   --ok: #7dd3a8;
   --error: #ff7b7b;
   --violet: #d7a6f5;
-  --spare: #3a3e47;
   --font: 'Inter', system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
-  /* The page is dark in every theme of the editor, so what the browser draws has to be too: lists that drop down, tick boxes and scroll bars. */
+  /* Text where the pointer is, or on what is chosen */
+  --strong: #ffffff;
+  --hover: #262930;
+  /* Outline of a card or a connector in a drawing */
+  --edge: #5a5f6b;
+  /* Around what has the focus in high contrast, and around a chosen contact */
+  --ring: #ffffff;
+  --on-color: #10141a;
+  --pin-spare: #7b818d;
+  --shadow: rgb(0 0 0 / 50%);
+  /* How much of a stored colour shows as it is stored. See lib/shade.ts. */
+  --as-stored: 100%;
+  /* For what the browser draws: lists that drop down, tick boxes and scroll bars. */
   color-scheme: dark;
   scrollbar-color: var(--muted) var(--ground);
 }
 
-/* VS Code puts these classes on the body when a high-contrast theme is chosen. The page stays dark in both. */
-body.vscode-high-contrast, body.vscode-high-contrast-light {
+/* On the root and not on the body, so that the scroll bars of the page follow too. */
+:root:has(> body.vscode-light), :root:has(> body.vscode-high-contrast-light) {
+  --ground: #f3f5f9;
+  --panel: #ffffff;
+  --sidebar: #eaeef4;
+  --line: #d5dae3;
+  --line-strong: #7a8291;
+  --text: #1a1f29;
+  --text-2: #3d4553;
+  --muted: #535c6c;
+  --nav: #2f3744;
+  --strong: #000000;
+  --accent: #0b5cad;
+  --accent-hover: #08427e;
+  --on-accent: #ffffff;
+  --selected: #d9e6f7;
+  --hover: #e2e7ef;
+  --warn: #804500;
+  --ok: #0b5f42;
+  --error: #ab1f1a;
+  --violet: #6d3596;
+  --edge: #7a8291;
+  --ring: #1a1f29;
+  --on-color: #ffffff;
+  --pin-spare: #5f6776;
+  --shadow: rgb(26 31 41 / 22%);
+  --as-stored: 0%;
+  color-scheme: light;
+}
+
+/* High contrast. VS Code puts both classes on the body for the light one. */
+:root:has(> body.vscode-high-contrast-light) {
+  --ground: #ffffff;
+  --panel: #ffffff;
+  --sidebar: #ffffff;
+  --line: #5c6472;
+  --line-strong: #2f3744;
+  --text: #000000;
+  --text-2: #000000;
+  --muted: #292f38;
+  --nav: #000000;
+  --strong: #000000;
+  --accent: #0a3f7d;
+  --accent-hover: #062a55;
+  --on-accent: #ffffff;
+  --selected: #dbe9fb;
+  --hover: #dbe9fb;
+  --warn: #5e3200;
+  --ok: #074430;
+  --error: #7d100d;
+  --violet: #4f2170;
+  --edge: #2f3744;
+  --ring: #000000;
+  --on-color: #ffffff;
+  --pin-spare: #414855;
+}
+body.vscode-high-contrast:not(.vscode-high-contrast-light) {
   --ground: #000000;
   --panel: #000000;
   --sidebar: #000000;
@@ -44,7 +110,6 @@ body.vscode-high-contrast, body.vscode-high-contrast-light {
   --ok: #8bf0c0;
   --error: #ff9a9a;
   --violet: #e5c2ff;
-  --spare: #000000;
 }
 @media (prefers-contrast: more) {
   :root {
@@ -65,7 +130,31 @@ body.vscode-high-contrast, body.vscode-high-contrast-light {
     --ok: #8bf0c0;
     --error: #ff9a9a;
     --violet: #e5c2ff;
-    --spare: #000000;
+  }
+  :root:has(> body.vscode-light) {
+    --ground: #ffffff;
+    --panel: #ffffff;
+    --sidebar: #ffffff;
+    --line: #5c6472;
+    --line-strong: #2f3744;
+    --text: #000000;
+    --text-2: #000000;
+    --muted: #292f38;
+    --nav: #000000;
+    --strong: #000000;
+    --accent: #0a3f7d;
+    --accent-hover: #062a55;
+    --on-accent: #ffffff;
+    --selected: #dbe9fb;
+    --hover: #dbe9fb;
+    --warn: #5e3200;
+    --ok: #074430;
+    --error: #7d100d;
+    --violet: #4f2170;
+    --edge: #2f3744;
+    --ring: #000000;
+    --on-color: #ffffff;
+    --pin-spare: #414855;
   }
 }
 
@@ -96,8 +185,8 @@ h1, h2, h3, p { margin: 0; }
 .header .brand { font-weight: 600; font-size: 14px; }
 .header nav { display: flex; flex-wrap: wrap; gap: 2px; font-size: 13px; }
 .header nav a { padding: 7px 7px; border-radius: 4px; color: var(--nav); text-decoration: none; }
-.header nav a:hover { color: #fff; }
-.header nav a[aria-current='page'] { background: var(--selected); color: #fff; }
+.header nav a:hover { color: var(--strong); }
+.header nav a[aria-current='page'] { background: var(--selected); color: var(--strong); }
 .header .search { flex: 1 1 420px; min-width: 0; display: flex; align-items: center; gap: 8px; }
 .header .search label { flex: 0 1 420px; min-width: 0; }
 .header .search input { width: 100%; font-size: 13px; }
@@ -142,7 +231,7 @@ h1, h2, h3, p { margin: 0; }
 
 /* Buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 7px 14px; border-radius: 4px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); font-size: 13px; text-decoration: none; }
-.btn:hover { border-color: var(--accent); color: #fff; }
+.btn:hover { border-color: var(--accent); color: var(--strong); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
 .btn.danger { color: var(--error); }
@@ -155,7 +244,7 @@ h1, h2, h3, p { margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { min-height: 36px; padding: 7px 12px; border-radius: 4px; border: 1px solid var(--line-strong); background: transparent; color: var(--nav); font-size: 13px; }
 .chip:hover { border-color: var(--accent); }
-.chip[aria-pressed='true'], .chip[aria-selected='true'] { background: var(--selected); border-color: var(--accent); color: #fff; }
+.chip[aria-pressed='true'], .chip[aria-selected='true'] { background: var(--selected); border-color: var(--accent); color: var(--strong); }
 
 /* Form fields */
 input[type='text'], input[type='search'], input[type='number'], input:not([type]), select, textarea { background: var(--ground); border: 1px solid var(--line-strong); border-radius: 4px; color: var(--text); padding: 7px 10px; font-size: 13px; }
@@ -191,7 +280,7 @@ textarea { width: 100%; resize: vertical; }
 /* High contrast: what is chosen is outlined, not only tinted. Forced colours drop the tint altogether. */
 .vscode-high-contrast [aria-pressed='true'], .vscode-high-contrast [aria-current], .vscode-high-contrast-light [aria-pressed='true'], .vscode-high-contrast-light [aria-current] { outline: 2px solid var(--accent); outline-offset: -2px; }
 .vscode-high-contrast .t tr.selected > *, .vscode-high-contrast-light .t tr.selected > * { border-block: 2px solid var(--accent); }
-.vscode-high-contrast :focus-visible, .vscode-high-contrast-light :focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }
+.vscode-high-contrast :focus-visible, .vscode-high-contrast-light :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .vscode-high-contrast .btn:disabled, .vscode-high-contrast-light .btn:disabled { opacity: 1; border-style: dashed; color: var(--muted); background: transparent; }
 /* Items that fill a box which scrolls: it would cut off a ring drawn around them. */
 .fills :focus-visible { outline-offset: -3px; }

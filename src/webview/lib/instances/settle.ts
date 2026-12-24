@@ -1,4 +1,4 @@
-import type { DefinitionRevision, InstalledDevice, InstanceDesign, NewId, Note, PublishedMessage, Transmission } from './types';
+import type { DefinitionRevision, InstalledDevice, InstanceDesign, NewId, Note, PublishedMessage, Subscription, Transmission } from './types';
 import { definitionRevision, deviceName, inputsOf, interfaceRevision, messageLabel, messageOf, notPermitted, setHere } from './values';
 
 /** What follows for an installation when what it shares has changed. These change the design they are given: only edits call them. */
@@ -61,17 +61,22 @@ export function settle(d: InstanceDesign, device: InstalledDevice, newId: NewId,
   for (const m of published) {
     if (m.output === undefined || !outputs.has(m.output)) notes.push({ kind: 'output gone', device: device.id, record: m.id, text: `${messageLabel(d, m)} is not an output of ${own.name} ${own.label}.` });
   }
-  for (const s of d.subscriptions) {
+  // Both ends can stop fitting: what this LRU reads, and who reads what it sends.
+  const reads = d.subscriptions.filter((s) => s.device === device.id);
+  for (const s of reads) {
     const m = messageOf(d, s.messageId);
-    // Both ends can stop fitting: what this LRU reads, and who reads what it sends.
-    const reads = s.device === device.id;
-    if (!m || !(reads || published.includes(m))) continue;
-    const pins = inputsOf(d, s.device);
-    const input = pins.find((i) => i.id === s.input);
-    if (reads && !input) notes.push({ kind: 'input gone', device: device.id, record: s.id, text: `${name} reads ${messageLabel(d, m)}, but ${own.name} ${own.label} has no input for it.` });
-    else if (input && !input.accepts.includes(m.definition)) {
-      const r = definitionRevision(d, m.definition);
-      notes.push({ kind: 'source not accepted', device: s.device, record: s.id, text: `${deviceName(d, s.device)} does not accept ${r?.name ?? m.definition} ${r?.label ?? ''} at ${input.name}.` });
-    }
+    if (m && !inputsOf(d, s.device).some((i) => i.id === s.input)) notes.push({ kind: 'input gone', device: device.id, record: s.id, text: `${name} reads ${messageLabel(d, m)}, but ${own.name} ${own.label} has no input for it.` });
+  }
+  noteReaders(d, d.subscriptions.filter((s) => reads.includes(s) || published.some((m) => m.id === s.messageId)), notes);
+}
+
+/** Notes which of the given subscriptions go to an input that does not accept the definition revision of its source. */
+export function noteReaders(d: InstanceDesign, subscriptions: Subscription[], notes: Note[]): void {
+  for (const s of subscriptions) {
+    const m = messageOf(d, s.messageId);
+    const input = inputsOf(d, s.device).find((i) => i.id === s.input);
+    if (!m || !input || input.accepts.includes(m.definition)) continue;
+    const r = definitionRevision(d, m.definition);
+    notes.push({ kind: 'source not accepted', device: s.device, record: s.id, text: `${deviceName(d, s.device)} does not accept ${r?.name ?? m.definition} ${r?.label ?? ''} at ${input.name}.` });
   }
 }
