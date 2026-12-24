@@ -7,7 +7,8 @@ import { frameAddress, frameName, placeOf } from '../../lib/frames';
 import { Go } from '../../lib/router';
 import { sendersOf } from '../../lib/connections';
 import { deviceById } from '../../lib/routing';
-import type { TimingPath } from '../../lib/timing';
+import { definitionKey } from '../../lib/sources';
+import { signalText, type TimingPath } from '../../lib/timing';
 import { isUnresolved } from '../../lib/unresolved';
 import { refKey, refOf, type PathRef } from '../../lib/timingSelection';
 import { useProject } from '../../model/store';
@@ -46,6 +47,10 @@ export function PathDetail({ result: r, note, finding, paths, trial, tab, onTab,
   const target = { ...ref, ...(field ? { field } : {}), ...(finding ? { finding } : {}) };
   const review = finding ? { finding } : undefined;
   const publishers = sendersOf(project, realization).map((d) => deviceById(project, d)!);
+  // The same signal at the same receiver, from every LRU that sends this definition to it. The first path of each.
+  const alike = path.source === undefined ? [] : paths.filter((x) => x.source !== undefined && x.signal.id === signal.id && x.receivers.includes(receiver) && definitionKey(project, x.message.id) === definitionKey(project, message.id));
+  const sources = [...new Set(alike.map((x) => x.source!))];
+  const pickSource = (source: string) => { const to = alike.find((x) => x.source === source)!; onPick({ realization: to.realization.id, frame: to.frame.id, signal: signal.id, receiver }); };
   const where = [...new Set([frameName(bus, frame), frameAddress(bus, frame)])].filter(Boolean).join(' ') || 'no frame ID';
 
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
@@ -68,7 +73,7 @@ export function PathDetail({ result: r, note, finding, paths, trial, tab, onTab,
 
   return (
     <>
-      <Panel title={`${signal.name} to ${receiver}`} actions={<span className="row">{isUnresolved(r) && <button type="button" className="btn" onClick={resolve}>Resolve step by step</button>}<button type="button" className="btn" onClick={changeRate}>Change rate step by step</button><button type="button" className="btn tl-jump" onClick={toCatalogue}>Choose another path</button></span>}>
+      <Panel title={`${signalText(path)} to ${receiver}`} actions={<span className="row">{isUnresolved(r) && <button type="button" className="btn" onClick={resolve}>Resolve step by step</button>}<button type="button" className="btn" onClick={changeRate}>Change rate step by step</button><button type="button" className="btn tl-jump" onClick={toCatalogue}>Choose another path</button></span>}>
         <div className="tl-lab">
           <div className="tl-verdict"><Status outcome={r} /> <DelayOutcome outcome={r} />{r.limitMs === undefined && <span className="muted">No end-to-end limit, so there is no verdict</span>}</div>
           <dl className="tl-facts">
@@ -79,6 +84,7 @@ export function PathDetail({ result: r, note, finding, paths, trial, tab, onTab,
           </dl>
           {path.slow && <p className="callout error tl-note">{slowText(signal.latencyMs!, frame.rateHz)}</p>}
           {note && <p className="callout tl-note">{note} Choose another in the list of receivers.</p>}
+          {sources.length > 1 && <ChipGroup label="Source" options={sources} value={path.source!} onChange={pickSource} />}
           {path.receivers.length > 1 && <ChipGroup label="Receiving LRU" options={path.receivers} value={receiver} onChange={(x) => onPick({ ...ref, receiver: x })} />}
         </div>
       </Panel>

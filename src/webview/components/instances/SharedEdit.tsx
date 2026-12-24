@@ -91,7 +91,7 @@ function Findings({ title, tone, of }: { title: string; tone?: 'warn'; of: Insta
     <div>
       <h4 className={tone}>{title}</h4>
       <ul className="edit-list">
-        {of.slice(0, FINDINGS_SHOWN).map((f) => <li key={f.item + f.text}>{f.level}: {f.text}</li>)}
+        {of.slice(0, FINDINGS_SHOWN).map((f, i) => <li key={i}>{f.level}: {f.text}</li>)}
         {of.length > FINDINGS_SHOWN && <li className="muted">And {of.length - FINDINGS_SHOWN} more.</li>}
       </ul>
     </div>

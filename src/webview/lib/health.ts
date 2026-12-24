@@ -1,3 +1,4 @@
+import { designOfStored, keptToShow } from '../../storage/records';
 import type { Frame, LayoutField, Message, Project, Realization } from '../model/types';
 import { analogChecks, figuresWith } from './analogChecks';
 import { busLoad, frameGap, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
@@ -13,6 +14,7 @@ import { carriesFrames } from './framing';
 import { carriesChannels } from './protocols';
 import type { Target } from './router';
 import { busByName, list, messageById, plural } from './routing';
+import { messageText } from './sources';
 import { delayText, marginText } from './timing';
 import type { PathRef } from './timingSelection';
 import { unresolvedRoute } from './unresolved';
@@ -41,7 +43,7 @@ export interface HealthItem {
   /** The way over a bus that the verdict is of, when it fails its limit or cannot be judged. */
   unresolved?: PathRef;
 }
-export type RowId = 'definition' | 'assignment' | 'encoding' | 'latency' | 'load' | 'headers';
+export type RowId = 'inputs' | 'definition' | 'assignment' | 'encoding' | 'latency' | 'load' | 'headers';
 export interface HealthRow {
   id: RowId;
   label: string;
@@ -111,10 +113,12 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
   for (const f of report.findings) if (f.rule === 'not-carried' && f.targets[0]?.param) push(notCarried, f.targets[0].param, f);
   const about = (id: string, rules: Set<string>) => (byRecord.get(id) ?? []).filter((f) => rules.has(f.rule));
 
+  const given = inputs();
   return {
     rows: [
       row('definition', 'Signal definition', 'signals', 'No signals are defined.', definitions()),
       row('assignment', 'Physical assignment', 'signals in messages, and discretes', 'No message holds a signal, and there are no discretes.', assignments()),
+      ...(given.length ? [row('inputs', 'Inputs', 'inputs of the interfaces of LRUs', 'No LRU has an interface with inputs.', given)] : []),
       row('encoding', 'Encoding', 'signals in frames and analog channels', 'No frame or analog channel holds a signal.', encodings()),
       row('latency', 'Receiver latency', 'required deliveries, each to one receiver', 'No LRU subscribes to a signal, and there are no discretes.', latencies()),
       row('load', 'Bus utilization', 'buses that carry frames', 'No bus carries frames.', loads()),
@@ -122,6 +126,32 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
     ],
     unlimited: deliveries.signals.filter((x) => x.signal.endToEndMs === undefined).length,
   };
+
+  /** What each LRU needs by its interface, and whether it has it. */
+  function inputs(): HealthItem[] {
+    if (!p.records?.interfaces.length) return [];
+    const design = designOfStored(keptToShow(p));
+    const pins = new Map(design.interfaces.flatMap((x) => x.revisions.map((r) => [r.id, r] as const)));
+    const nameOf = new Map(p.devices.map((d) => [d.uid ?? d.id, d.id]));
+    const found = (about: string) => { const f = byId.get(`instance-input:${about}`); return f && f.level !== 'Info' ? [failed(f)] : []; };
+    return design.devices.flatMap((d) => (pins.get(d.interfaceRevision ?? '')?.inputs ?? []).map((i): HealthItem => {
+      const sources = design.subscriptions.filter((s) => s.device === d.id && s.input === i.id);
+      const receiver = nameOf.get(d.id) ?? d.id;
+      const from = sources.flatMap((s) => { const m = messageById(p, s.messageId); return m ? [messageText(p, m)] : []; });
+      const known: Known = {
+        key: `${d.id}/${i.id}`, name: i.name, detail: `${i.required ? 'required' : 'optional'}, of ${receiver}`, evidence: from.length ? `Reads ${list(from)}` : 'No source',
+        link: { label: 'Open LRU', screen: 'devices', param: receiver },
+      };
+      if (!sources.length && !i.required) return itemOf(known, [{ verdict: 'N/A', text: 'Optional, and not used.' }]);
+      return itemOf(known, [
+        ...found(`${d.id}/${i.id}`), ...found(`${d.id}/${i.id}/several`),
+        ...sources.flatMap((s) => [
+          ...found(`${s.id}/revision`), ...found(`${s.id}/twice`), ...(s.bindings ?? []).flatMap((b) => found(`${s.id}/${b.realizationId}/${b.port}`)),
+          ...deliveries.signals.filter((x) => x.message.id === s.messageId && x.receiver === receiver && (x.state === 'disconnected' || x.state === 'not carried')).map(lost),
+        ]),
+      ], { verdict: 'Verified', text: 'It has a source that it accepts, and the source reaches it.' });
+    }));
+  }
 
   function definitions(): HealthItem[] {
     const own = new Map<string, Finding[]>();
@@ -158,6 +188,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
     const unnamed = new Map<string, string>();
     for (const f of report.findings) {
       if (/^routing-(no-publisher|publishers|publisher-off-bus|no-subscriber)$/.test(f.rule)) push(issues, f.targets[0].param!, f);
+      else if (f.rule.startsWith('instance-') && f.rule !== 'instance-input' && f.level === 'Error') for (const t of f.targets) if (t.screen === 'messages' && t.param) push(issues, t.param, f);
       if (f.rule === 'retired-signal') retired.set(f.id, f);
       if (f.rule === 'transmitters') push(ofBus, f.targets[0].param!, failed(f));
     }
@@ -190,7 +221,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
       }
       const [first] = carriers;
       return itemOf({
-        key: `${m.id}/${s.id}`, name: s.name, detail: `in ${m.name}`,
+        key: `${m.id}/${s.id}`, name: s.name, detail: `in ${messageText(p, m)}`,
         evidence: carriers.length ? `Carried by ${list([...new Set(carriers.map((c) => `${c.realization.id} on ${c.bus.name}`))])}${to.length ? `, required at ${list(to.map((d) => d.receiver))}` : ''}` : 'Not carried',
         link: to.some((d) => d.state === 'disconnected')
           ? { label: 'Open route', screen: 'routing', param: m.id, target: { receiver: to.find((d) => d.state === 'disconnected')?.receiver } }
@@ -249,7 +280,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
         reasons.push(...orderGaps(bus, { ...layout!, fields: [partOf(field, id)] }).map(open));
       }
       return [itemOf({
-        key: `${f.id}/${id}`, name: s.name, detail: `${m ? `${m.name}, ` : ''}${name}`,
+        key: `${f.id}/${id}`, name: s.name, detail: `${m ? `${messageText(p, m)}, ` : ''}${name}`,
         evidence: places.length ? places.map(({ field }) => `${field.name}, ${plural(field.len, layout!.unit)}`).join('; ') : 'No field',
         link: { label: places.length ? 'Locate field' : 'Open frame', screen: 'messages', param: r.messageId, target: { realization: r.id, frame: f.id, ...(places.length ? { field: places[0].field.tag } : {}), signal: id } },
       }, reasons)];
@@ -262,7 +293,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
       const way = d.routes.find((r) => r.state === d.state) ?? d.routes[0];
       const unresolved = unresolvedRoute(d);
       const known: Known = {
-        ...(unresolved ? { unresolved } : {}), key: `${m.id}/${s.id}/${receiver}`, name: s.name, detail: `in ${m.name}, to ${receiver}`,
+        ...(unresolved ? { unresolved } : {}), key: `${m.id}/${s.id}/${receiver}`, name: s.name, detail: `in ${messageText(p, m)}, to ${receiver}`,
         evidence: d.routes.length ? d.routes.map((r) => `${r.bus.name}: ${r.result ? delayText(r.result) : 'no delay worked out'}`).join('; ') : 'No route',
         link: d.state === 'disconnected' ? { label: 'Open route', screen: 'routing', param: m.id, target: { receiver } }
           : d.state === 'not carried' || !way?.result ? { label: 'Open message', screen: 'messages', param: m.id }

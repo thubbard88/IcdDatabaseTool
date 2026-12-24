@@ -1,8 +1,8 @@
 import { inputIsTaken } from './decisions';
 import { edit } from './edit';
 import { subscriptionId } from './form';
-import type { Edited, InstanceDesign, ReceiverBinding, Subscription } from './types';
-import { deviceName, deviceOf, inputsOf, interfaceRevision, messageLabel, messageOf } from './values';
+import type { Edited, InstanceDesign, Note, ReceiverBinding, SourceMapping, Subscription } from './types';
+import { definitionRevision, deviceName, deviceOf, inputsOf, interfaceRevision, messageLabel, messageOf } from './values';
 
 /** The edits of who listens to whom. */
 
@@ -31,20 +31,68 @@ export function subscriptionProblems(d: InstanceDesign, x: NewSubscription, inst
 
 const made = (x: NewSubscription): Subscription => ({ id: subscriptionId(x.messageId, x.device), messageId: x.messageId, device: x.device, ...(x.input === undefined ? {} : { input: x.input }) });
 
-export const subscribe = (d: InstanceDesign, x: NewSubscription): Edited => edit(d, (next) => {
+const signalsOf = (d: InstanceDesign, messageId: string) => { const m = messageOf(d, messageId); return (m && definitionRevision(d, m.definition)?.signalIds) ?? []; };
+const nameOfSignal = (d: InstanceDesign, id: string) => d.signals.find((x) => x.id === id)?.name ?? id;
+const sourceName = (d: InstanceDesign, messageId: string) => { const m = messageOf(d, messageId); return m ? messageLabel(d, m) : messageId; };
+
+/**
+ * Before a device gets another source of a signal, a variable that names none is written down as that of the source it
+ * was for. Otherwise it would go to the new one when the old one ends. One that several messages share is kept for each.
+ * What the device publishes itself keeps its variable, which is for no source. Gives those that were written down.
+ */
+function nameSources(next: InstanceDesign, device: string, messageId: string): SourceMapping[] {
+  const written: SourceMapping[] = [];
+  const definitionOf = (id: string) => { const m = messageOf(next, id)!; return next.definitions.find((x) => x.revisions.some((r) => r.id === m.definition))!.id; };
+  const coming = signalsOf(next, messageId);
+  const own = next.messages.filter((m) => m.publisher === device || m.publishersToSettle?.includes(device)).flatMap((m) => signalsOf(next, m.id));
+  const mine = next.subscriptions.filter((s) => s.device === device);
+  next.mappings = next.mappings.flatMap((x) => {
+    if (x.device !== device || x.subscriptionId !== undefined || !coming.includes(x.signalId) || own.includes(x.signalId)) return [x];
+    const named = new Set(next.mappings.flatMap((y) => (y.device === device && y.signalId === x.signalId && y.subscriptionId !== undefined ? [y.subscriptionId] : [])));
+    const was = mine.filter((s) => signalsOf(next, s.messageId).includes(x.signalId) && !named.has(s.id));
+    const definitions = was.map((s) => definitionOf(s.messageId));
+    // Two instances of one definition already, and it says neither: that is for a person, and Checks asks.
+    if (!was.length || new Set(definitions).size < definitions.length) return [x];
+    const each = was.map((s) => ({ ...x, subscriptionId: s.id }));
+    written.push(...each);
+    return each;
+  });
+  return written;
+}
+/** The variables of a source, by name. */
+const variablesOf = (d: InstanceDesign, subscription: string) => d.mappings.filter((x) => x.subscriptionId === subscription);
+const listed = (d: InstanceDesign, xs: InstanceDesign['mappings']) => xs.map((x) => `${x.variable || 'no variable yet'} for ${nameOfSignal(d, x.signalId)}`).join(', ');
+
+export const subscribe = (d: InstanceDesign, x: NewSubscription): Edited => edit(d, (next, notes) => {
   const problems = subscriptionProblems(next, x);
-  if (!problems.length) next.subscriptions.push(made(x));
-  return problems;
+  if (problems.length) return problems;
+  const kept = nameSources(next, x.device, x.messageId);
+  next.subscriptions.push(made(x));
+  for (const s of new Set(kept.map((m) => m.subscriptionId!))) {
+    const old = next.subscriptions.find((y) => y.id === s)!;
+    notes.push({ kind: 'choose', device: x.device, record: made(x).id, text: `${deviceName(next, x.device)} keeps ${listed(next, kept.filter((m) => m.subscriptionId === s))} from ${sourceName(next, old.messageId)}. Give what comes from ${sourceName(next, x.messageId)} a variable of its own.` });
+  }
 });
 
 /** Ends a subscription. A variable that was for this source stays, and is a finding until it has another. */
-export const unsubscribe = (d: InstanceDesign, id: string): Edited => edit(d, (next) => {
-  if (!next.subscriptions.some((s) => s.id === id)) return [`There is no subscription ${id}.`];
+export const unsubscribe = (d: InstanceDesign, id: string): Edited => edit(d, (next, notes) => {
+  const old = next.subscriptions.find((s) => s.id === id);
+  if (!old) return [`There is no subscription ${id}.`];
   next.subscriptions = next.subscriptions.filter((s) => s.id !== id);
+  notes.push(...leftOver(next, old));
 });
 
+/** What a source that ended leaves behind: variables that name it, and those that name none and nothing else brings. */
+function leftOver(d: InstanceDesign, old: Subscription): Note[] {
+  const signals = signalsOf(d, old.messageId);
+  const still = new Set([...d.subscriptions.filter((s) => s.device === old.device).map((s) => s.messageId), ...d.messages.filter((m) => m.publisher === old.device).map((m) => m.id)].flatMap((id) => signalsOf(d, id)));
+  const open = d.mappings.filter((x) => x.device === old.device && x.subscriptionId === undefined && signals.includes(x.signalId) && !still.has(x.signalId));
+  const left = [...variablesOf(d, old.id), ...open];
+  return left.length ? [{ kind: 'choose', device: old.device, record: old.id, text: `${deviceName(d, old.device)} no longer reads ${sourceName(d, old.messageId)}. These variables stay without a source: ${listed(d, left)}.` }] : [];
+}
+
 /** Takes the same input from another source. That is another subscription, and the variables of the old one go along. Its paths do not: they are of the old source. */
-export const changeSource = (d: InstanceDesign, id: string, messageId: string): Edited => edit(d, (next) => {
+export const changeSource = (d: InstanceDesign, id: string, messageId: string): Edited => edit(d, (next, notes) => {
   const at = next.subscriptions.findIndex((s) => s.id === id);
   if (at < 0) return [`There is no subscription ${id}.`];
   const old = next.subscriptions[at];
@@ -52,8 +100,15 @@ export const changeSource = (d: InstanceDesign, id: string, messageId: string): 
   const x = { messageId, device: old.device, input: old.input };
   const problems = subscriptionProblems(next, x, id);
   if (problems.length) return problems;
-  next.subscriptions[at] = made(x);
-  for (const m of next.mappings) if (m.subscriptionId === id) m.subscriptionId = next.subscriptions[at].id;
+  const now = made(x);
+  const brings = signalsOf(next, messageId);
+  const others = next.subscriptions.filter((s) => s.device === old.device && s.id !== id).flatMap((s) => signalsOf(next, s.messageId));
+  // With no other source of a signal, a variable that names none goes along by itself.
+  if (brings.some((signal) => others.includes(signal))) nameSources(next, old.device, messageId);
+  next.subscriptions[at] = now;
+  for (const m of next.mappings) if (m.subscriptionId === id) m.subscriptionId = now.id;
+  const lost = next.mappings.filter((m) => m.device === old.device && (m.subscriptionId === now.id || (m.subscriptionId === undefined && signalsOf(next, old.messageId).includes(m.signalId) && !others.includes(m.signalId))) && !brings.includes(m.signalId));
+  if (lost.length) notes.push({ kind: 'choose', device: old.device, record: now.id, text: `${sourceName(next, messageId)} does not bring what these variables of ${deviceName(next, old.device)} hold: ${listed(next, lost)}. They stay.` });
 });
 
 /** Names the paths that count for a receiver. Without any, the wiring decides again. */

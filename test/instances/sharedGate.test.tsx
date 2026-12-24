@@ -106,6 +106,18 @@ describe('an edit of a released revision', () => {
     expect(now().messages.map((m) => m.definition)).toEqual([old.id, old.id, old.id]);
     expect(store.edits).toBe(1);
   });
+  it('takes a signal along that the edit made for it, and nothing else of the edit', () => {
+    const s = threeAdcs();
+    open(s.d);
+    edit(direct((c) => { c.signalIds.push('ICD-SIG-7001'); }, (d) => {
+      d.signals.push({ ...d.signals[0], id: 'ICD-SIG-7001', name: '[New]' }, { ...d.signals[0], id: 'ICD-SIG-7002', name: '[Other]' });
+      d.devices[0].title = 'Something else';
+    }));
+    press('Make revision 1.3 with this change');
+    expect(now().signals.map((x) => x.id)).toEqual([...s.d.signals.map((x) => x.id), 'ICD-SIG-7001']);
+    expect(now().definitions[0].revisions[1].signalIds).toContain('ICD-SIG-7001');
+    expect(now().devices[0].title).toBe(s.d.devices[0].title);
+  });
   it('changes nothing when it is closed', () => {
     const p = open(threeAdcs().d);
     edit(faster);

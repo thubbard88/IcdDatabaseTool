@@ -7,6 +7,7 @@ import { frameAddress } from '../../lib/frames';
 import { addressWords } from '../../lib/protocols';
 import { list } from '../../lib/routing';
 import { methodLabel, samplingMethods } from '../../lib/sampling';
+import { signalText } from '../../lib/timing';
 import { useProject } from '../../model/store';
 import { Pick, Text } from '../guided/fields';
 import { Panel } from '../ui';
@@ -26,7 +27,7 @@ export function CorrectionStep({ base, draft: d, edit, problems }: StepProps) {
   const changeRate = (rateHz?: number) => { edit((x) => ({ ...x, away: true })); beginRate(project, { opening, folder: source.folder }, { screen: 'timing', param: FIX_LATENCY }, { signal: ref.signal, ref, rateHz }); };
   return (
     <div className="as-body">
-      <Panel title="What could mend it" note={`${r.path.signal.name} to ${r.receiver}`}>
+      <Panel title="What could mend it" note={`${signalText(r.path)} to ${r.receiver}`}>
         <p>{standing(r)}</p>
         {found.constraint && <div className="callout error as-gap" role="status"><strong>No change that can be tried here is enough</strong><p>{found.constraint}</p></div>}
         {found.options.length > 0 && (

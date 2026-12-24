@@ -56,7 +56,8 @@ describe('three air data computers of one kind', () => {
     expect(rates(done(up))).toEqual([50, 100, 50]);
     expect(up.design.messages.map((m) => m.id)).toEqual(s.messages);
     expect(up.design.realizations.map((r) => [r.id, r.frames[0].id])).toEqual(d.realizations.map((r) => [r.id, r.frames[0].id]));
-    expect(instanceFindings(up.design).map((f) => f.rule)).toEqual(['group']);
+    // FCC-2 and FCC-3 now read two revisions, and have no interface to say whether they can.
+    expect(instanceFindings(up.design).map((f) => [f.rule, f.item])).toEqual([['sources', s.fccs[1]], ['sources', s.fccs[2]], ['group', s.adcs[0]]]);
     expect(workingRevisionsInUse(up.design).revisions).toEqual([next, own]);
     expect(done(release(done(release(up.design, next, 'A', '2026-12-24')), own, 'A', '2026-12-24')).interfaces[0].revisions[1].state).toBe('released');
   });

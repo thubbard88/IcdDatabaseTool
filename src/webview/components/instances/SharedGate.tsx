@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { designOfStored, keptToShow } from '../../../storage/records';
 import { definitionChanges, intoNewRevisions, labelFor, type DefinitionChange } from '../../lib/instances/sharedChange';
 import type { Edited, InstanceDesign, NewId } from '../../lib/instances/types';
+import { navigate } from '../../lib/router';
 import { list } from '../../lib/routing';
+import { editRecords } from '../../model/instances';
+import { Ctx, useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { Problems } from './Revisions';
 import { changeAll, SharedReach } from './SharedEdit';
@@ -14,9 +18,12 @@ export interface RecordsOf {
   edit: (p: Project, edit: (d: InstanceDesign, newId: NewId) => Edited) => { project: Project; result: Edited };
 }
 type Change = (p: Project) => Project;
+/** Carries out an edit, and `then` once it is made: at once, or when it was confirmed. True when it was made at once. */
+type Edit = (change: Change, then?: () => void) => boolean;
 
 interface Held {
   change: Change;
+  then?: () => void;
   from: Project;
   to: Project;
   before: InstanceDesign;
@@ -31,9 +38,10 @@ interface Held {
  * other edit goes straight through. `update` gives true when the edit was made at once. Records are edited past it, as
  * their own screens show the same preview.
  */
-export function useSharedGate(update: (change: Change) => unknown, records: RecordsOf): { update: (change: Change) => boolean; asking: ReactNode } {
+export function useSharedGate(update: (change: Change) => unknown, records: RecordsOf, onRevised?: (definition: string, revision: string) => void): { update: Edit; asking: ReactNode; drop: () => void } {
   const [held, setHeld] = useState<Held>();
-  const gated = useCallback((change: Change): boolean => {
+  const drop = useCallback(() => setHeld(undefined), []);
+  const gated = useCallback<Edit>((change, then) => {
     let stopped: Held | undefined;
     // Looked at from inside the edit, so that it is judged by the project as it is and not as it was last drawn.
     const done = update((from) => {
@@ -42,18 +50,42 @@ export function useSharedGate(update: (change: Change) => unknown, records: Reco
       const [before, after] = [records.read(from), records.read(to)];
       const found = definitionChanges(before, after);
       if (!found.released.length && !found.shared.length) return to;
-      stopped = { change, from, to, before, after, ...found };
+      stopped = { change, then, from, to, before, after, ...found };
       return from;
     });
     if (stopped) setHeld(stopped);
-    return !stopped && done !== false;
+    const made = !stopped && done !== false;
+    if (made) then?.();
+    return made;
   }, [update, records]);
-  return { update: gated, asking: held && <Asking held={held} records={records} update={update} onClose={() => setHeld(undefined)} /> };
+  return { update: gated, drop, asking: held && <Asking held={held} records={records} update={update} onRevised={onRevised} onClose={drop} /> };
 }
 
-function Asking({ held, records, update, onClose }: { held: Held; records: RecordsOf; update: (change: Change) => unknown; onClose: () => void }) {
+const RECORDS: RecordsOf = { read: (p) => designOfStored(keptToShow(p)), edit: editRecords };
+const EditCtx = createContext<Edit | undefined>(undefined);
+
+/** Puts the gate before `update` for everything below it. */
+export function SharedGate({ children }: { children: ReactNode }) {
+  const store = useProject();
+  const { opening } = store;
+  const { update, asking, drop } = useSharedGate(store.take, RECORDS, (definition, revision) => navigate('messages', undefined, { definition, revision }));
+  // What was held belongs to a project that is no longer open.
+  useEffect(() => drop, [opening, drop]);
+  const gated = useMemo(() => ({ ...store, update }), [store, update]);
+  return <Ctx.Provider value={gated}><EditCtx.Provider value={update}>{children}{asking}</EditCtx.Provider></Ctx.Provider>;
+}
+
+/** For a form that closes, or says what it did, once its edit is made. */
+export function useEdit(): Edit {
+  const { update } = useProject();
+  const gated = useContext(EditCtx);
+  return gated ?? ((change, then) => { const made = update(change) !== false; if (made) then?.(); return made; });
+}
+
+function Asking({ held, records, update, onRevised, onClose }: { held: Held; records: RecordsOf; update: (change: Change) => unknown; onRevised?: (definition: string, revision: string) => void; onClose: () => void }) {
   const box = useRef<HTMLDialogElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
+  const after = useRef<() => void>(undefined);
   const [failed, setFailed] = useState<string[]>([]);
   const refused = held.released.length > 0;
   const changes = refused ? held.released : held.shared;
@@ -63,17 +95,21 @@ function Asking({ held, records, update, onClose }: { held: Held; records: Recor
     const back = document.activeElement as HTMLElement | null;
     box.current?.showModal?.();
     head.current?.focus();
-    return () => { if (back?.isConnected) back.focus(); };
+    // What follows can move the focus, which nothing outside takes while the dialog is open.
+    return () => { if (back?.isConnected) back.focus(); after.current?.(); };
   }, []);
   const apply = () => {
     // A save of somebody else may have come in between. The edit is then made anew on what there is.
-    update((p) => (p === held.from ? held.to : held.change(p)));
+    if (update((p) => (p === held.from ? held.to : held.change(p))) !== false) after.current = held.then;
     onClose();
   };
   const revise = () => {
-    let problems: string[] = [];
-    update((p) => { const done = records.edit(p, intoNewRevisions(held.released)); problems = done.result.problems; return done.project; });
-    if (problems.length) setFailed(problems); else onClose();
+    let result: Edited | undefined;
+    update((p) => { const done = records.edit(p, intoNewRevisions(held.released, held.after)); result = done.result; return done.project; });
+    if (result!.problems.length) return setFailed(result!.problems);
+    const made = result!.design.definitions.find((x) => x.id === held.released[0].definition.id)!;
+    after.current = () => onRevised?.(made.id, made.revisions[made.revisions.length - 1].id);
+    onClose();
   };
   return (
     <dialog
@@ -83,7 +119,7 @@ function Asking({ held, records, update, onClose }: { held: Held; records: Recor
       <div className="stack">
         <h3 id="shared-ask" ref={head} tabIndex={-1}>{refused ? `${names} ${changes.length === 1 ? 'is' : 'are'} released and cannot be changed` : `Change ${names} (working)`}</h3>
         {refused
-          ? <p>Nothing was changed. The change can go into {changes.length === 1 ? 'a new revision' : 'new revisions'}: {list(changes.map((x) => `${x.before.name} ${labelFor(x)}`))}. No LRU uses it until it is moved there.</p>
+          ? <p>Nothing was changed. What the edit changes in {names} can go into {changes.length === 1 ? 'a new revision' : 'new revisions'}: {list(changes.map((x) => `${x.before.name} ${labelFor(x)}`))}. Nothing else of the edit is made, and no LRU uses {changes.length === 1 ? 'the new revision' : 'the new revisions'} until it is moved there.</p>
           : <SharedReach before={held.before} after={held.after} revisionIds={ids} />}
         <Problems title="Nothing was changed" problems={failed} />
         <div className="row">

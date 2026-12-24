@@ -17,8 +17,8 @@ export function InterfaceEditor({ view, revisionId, onDone, onCancel }: {
   view: InstanceView;
   /** Without one, a new interface is made. */
   revisionId?: string;
-  /** Given the revision that was made or edited. */
-  onDone: (revisionId: string, said: string) => void;
+  /** Given the ID of the interface that was made or edited. */
+  onDone: (id: string, said: string) => void;
   onCancel: () => void;
 }) {
   const { design } = view;
@@ -61,7 +61,8 @@ export function InterfaceEditor({ view, revisionId, onDone, onCancel }: {
     if (revisionId !== undefined) return setReview({ edit: (d, newId) => editInterface(d, revisionId, () => structuredClone(clean), newId) });
     const done = view.run((d, newId) => addInterface(d, structuredClone(clean), label.trim(), newId));
     setFailed(done.problems);
-    if (!done.problems.length) onDone(done.design.interfaces.at(-1)!.revisions[0].id, `Made ${clean.name} ${label.trim()}. No LRU has it yet.`);
+    const made = done.design.interfaces.find((y) => !design.interfaces.some((z) => z.id === y.id));
+    if (!done.problems.length && made) onDone(made.id, `Made ${clean.name} ${label.trim()}. No LRU has it yet.`);
   };
 
   const types = design.deviceTypes ?? [];
@@ -100,7 +101,7 @@ export function InterfaceEditor({ view, revisionId, onDone, onCancel }: {
       {review && revisionId !== undefined && (
         <SharedEdit
           view={view} revisionId={revisionId} edit={review.edit}
-          onApplied={() => onDone(revisionId, `Changed ${clean.name}. Undo takes it back.`)} onCancel={() => setReview(undefined)}
+          onApplied={() => onDone(design.interfaces.find((y) => y.revisions.some((r) => r.id === revisionId))!.id, `Changed ${clean.name}. Undo takes it back.`)} onCancel={() => setReview(undefined)}
         />
       )}
     </div>
