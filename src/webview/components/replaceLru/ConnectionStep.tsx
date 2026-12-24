@@ -50,7 +50,7 @@ function Row({ base, mapping: m, problems, onChoose }: { base: StepProps['base']
       <div className="as-form">
         <div>
           <span className="as-hint">Now</span>
-          <p>{c.end.type ? portText(c.end.type) : `${directionOf(c.end) ?? 'Direction not defined'}, capabilities not defined`}</p>
+          <p>{c.end.type ? portText(c.end.type) : directionOf(c.end) ? `${directionOf(c.end)}, other capabilities not defined` : 'Capabilities not defined'}</p>
           <p className="muted">{kindOfBus(base, c.bus)}. {c.sends.length ? `Sends ${list(c.sends)}. ` : ''}{c.receives.length ? `Receives ${list(c.receives)}.` : ''}{!c.sends.length && !c.receives.length && 'Carries nothing.'}</p>
         </div>
         <Pick field={mapField(c.key)} label={`New port for ${what}`} value={m.chosen} onChange={onChoose} problems={problems} hint={mine && !mine.why ? `${portText(mine.port)}.${m.only ? ' The only port that fits.' : ''}` : undefined}>

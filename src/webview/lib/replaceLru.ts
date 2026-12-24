@@ -207,18 +207,19 @@ function needOf({ end, sends, receives }: Connection): { send: boolean; receive:
 }
 
 function judge(p: Project, d: ReplaceDraft, old: Device, type: DeviceType, connection: Connection, port: PortType, others: { port: PortType; connection: Connection }[]): Omit<PortOption, 'key'> {
-  const { project, device } = trial(p, d, old, type, others);
+  const taken = others.find((x) => x.port.id === port.id);
+  const { project, device } = trial(p, d, old, type, others.filter((x) => x !== taken));
   const { end, bus, sends, receives } = connection;
   const own = endpointsOf(project, device).find((e) => e.portId === port.id && e.index === undefined);
   const at: Endpoint = { ...(own ?? { device: old.id, name: port.id, bus: '', portId: port.id, type: port }), ...(end.role ? { role: end.role } : {}) };
   const need = needOf(connection);
-  const taken = others.find((x) => x.port.id === port.id);
   const says = (names: string[], does: string) => (names.length ? `${old.id} ${does} ${list(names)} on ${bus}` : `${portLabel(end)} ${does} on ${bus}`);
   const why = !busByName(p, bus) ? `${bus} is not in this project.`
-    : taken ? `${port.id} is given to ${taken.connection.end.name} on ${taken.connection.bus}. A port can be used once.`
-      : port.direction === 'Receive' && need.send ? `${port.id} can only receive, but ${says(sends, 'sends')}.`
+    : wireProblem(project, at, bus)
+      ?? (port.direction === 'Receive' && need.send ? `${port.id} can only receive, but ${says(sends, 'sends')}.`
         : port.direction === 'Transmit' && need.receive ? `${port.id} can only transmit, but ${says(receives, 'receives')}.`
-          : wireProblem(project, at, bus);
+          // Last, so that a port that could never take it says why.
+          : taken && `${port.id} is given to ${taken.connection.end.name} on ${taken.connection.bus}. A port can be used once.`);
   const open = gaps(at, busVariant(busByName(p, bus)));
   if (!need.send && !need.receive && port.direction !== 'Bidirectional' && port.direction) open.push('which way the connection is used');
   return { port, ...(why ? { why } : {}), open };
@@ -610,4 +611,4 @@ export function rebaseReplacement(p: Project, d: ReplaceDraft): { draft: Replace
 
 /** What a port or a connection does, in one line. */
 export const portText = (x: PortType) => [x.protocol, x.variant, x.direction ?? 'direction not defined', hasRates(x.protocol) && !x.rates?.length ? 'rates not defined' : ''].filter(Boolean).join(', ');
-export const kindOfBus = (p: Project, bus: string) => { const b = busByName(p, bus); return !b ? 'not in this project' : carriesLevels(b) ? 'discrete link' : carriesChannels(b) ? 'analog link' : b.protocol; };
+export const kindOfBus = (p: Project, bus: string) => { const b = busByName(p, bus); return !b ? 'Not in this project' : carriesLevels(b) ? 'Discrete link' : carriesChannels(b) ? 'Analog link' : b.protocol; };
