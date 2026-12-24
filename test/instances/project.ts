@@ -6,7 +6,9 @@ import type { Project } from '../../src/webview/model/types';
 import { copy, storedSample } from './fixtures';
 
 /** A project as it is opened, with these records and nothing pending. */
-export function projectOf(d: InstanceDesign): Project {
+export function projectOf(given: InstanceDesign): Project {
+  // Every device that was stored has a code.
+  const d = { ...given, devices: given.devices.map((x) => ({ ...x, code: x.code ?? x.name })) };
   const plain = toMessages(copy(d));
   const p = withDesign(named({ ...storedSample(), ...plain, committed: plain, history: [], baselines: [] }), d);
   return { ...p, committed: { ...toMessages(copy(d)), records: p.records } as Project['committed'] };
