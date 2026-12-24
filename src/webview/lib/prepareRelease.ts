@@ -81,6 +81,7 @@ export function problemsByStep(p: Project, d: ReleaseDraft, at: Around): Partial
   for (const b of blockersOf(p, at.saved)) {
     if (b.kind === 'pending') one.push({ text: `There ${b.text.startsWith('1 ') ? 'is' : 'are'} ${b.text}. Commit or discard first, so that what is reviewed is what is released.` });
     if (b.kind === 'empty') one.push({ text: 'Nothing has been committed yet, so there is nothing to release.' });
+    if (b.kind === 'same') one.push({ text: `N${b.text.slice(1)}, so there is nothing to release.` });
   }
   const label = labelProblem(p, d.label);
   if (label) one.push({ field: 'label', text: label });
@@ -147,9 +148,9 @@ export function workingRevisions(p: Project): WorkingRevision[] {
   return [...all.filter((x) => x.kind === 'Interface'), ...all.filter((x) => x.kind !== 'Interface').sort((a, b) => b.installations - a.installations)];
 }
 
-const STEP_OF: Record<Blocker['kind'], StepId> = { errors: 2, pending: 1, empty: 1, approvals: 3 };
+const STEP_OF: Record<Blocker['kind'], StepId> = { errors: 2, pending: 1, empty: 1, same: 1, approvals: 3 };
 const SAY: Record<Blocker['kind'], (text: string) => string> = {
-  errors: (t) => `${t} open. An error always blocks a release.`, pending: (t) => `${t}.`, empty: (t) => `There is ${t}.`,
+  errors: (t) => `${t} open. An error always blocks a release.`, pending: (t) => `${t}.`, empty: (t) => `There is ${t}.`, same: (t) => `${t}.`,
   approvals: (t) => `${t}. This project blocks a release while one is missing.`,
 };
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);

@@ -23,8 +23,8 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
 /** Guided release, at baselines/prepare:release. */
 export function PrepareRelease({ target }: { target?: Target }) {
   const s = releaseGuide.use();
-  const { project } = useProject();
-  return <Guided guide={releaseGuide} first={{ origin: { screen: 'baselines' } }} target={target} done={s && releaseIn(project, s.draft) && <Done />}>{s && <Workflow />}</Guided>;
+  const { saved } = useProject();
+  return <Guided guide={releaseGuide} first={{ origin: { screen: 'baselines' } }} target={target} done={s && releaseIn(saved, s.draft) && <Done />}>{s && <Workflow />}</Guided>;
 }
 
 function Workflow() {
@@ -54,13 +54,13 @@ function Workflow() {
   return (
     <Frame
       guide={releaseGuide} states={states} problems={problems} head={HEAD} review={review} made={() => ({ id: label, edits: [] })}
-      applyLabel={`Release ${label.trim()} and save`}
+      act="release" applyLabel={`Release ${label.trim()} and save`}
       promise="Nothing is released, saved or written until you confirm the last step."
       apply={(live) => {
         if (inFolder && wanted && !s.filesTo) return { ok: false, why: 'blocked', text: 'Choose a folder for the files first, or select no files.' };
         const got = applyRelease(live === seen, base, draft, around, new Date().toISOString());
         // What an earlier try left behind is not about this one.
-        if (got.ok) { releaseGuide.patch({ results: undefined, saveAsked: undefined, writing: undefined }); you.remember(); }
+        if (got.ok) { releaseGuide.patch({ results: undefined, writing: undefined }); you.remember(); }
         return got;
       }}
     >

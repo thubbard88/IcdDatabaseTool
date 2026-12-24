@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { callerOf, handBack, isElsewhere, useDrafts, waitsFor, type AnyGuide, type Guide, type Made, type Session, type Start } from '../../lib/guided/session';
+import type { Act } from '../../lib/lasting';
 import { lastStep, type Applied, type Problem, type StepState, type Verdict } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
 import { list } from '../../lib/routing';
@@ -85,6 +86,8 @@ interface FrameProps<D, S extends number, H, X extends object> {
   setup?: [title: string, lede: string];
   /** On the button that ends it, and what is said beside it, where applying does more than edit the working copy. */
   applyLabel?: string;
+  /** What applying does when it is stored at once, and not an edit. */
+  act?: Act;
   promise?: string;
   /** "and everything staged in it", said when the draft is given up. */
   besides?: string;
@@ -92,8 +95,8 @@ interface FrameProps<D, S extends number, H, X extends object> {
   children: (shown: Problem[], go: (to: S) => void, tries: number) => ReactNode;
 }
 
-export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', promise, besides, children }: FrameProps<D, S, H, X>) {
-  const { project, take, opening, source } = useProject();
+export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', act, promise, besides, children }: FrameProps<D, S, H, X>) {
+  const { project, take, settle, saving, opening, source } = useProject();
   const any = guide as unknown as AnyGuide;
   const { rules } = guide;
   const s = guide.use() as Session<D, S, H>;
@@ -144,6 +147,16 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
     if (caller) return handBack(any, made());
     // Otherwise a text box that still has the focus could merge this into its own Undo step.
     (document.activeElement as HTMLElement | null)?.blur?.();
+    if (act) {
+      return settle({
+        act, seen: project, change: () => got.project,
+        done: (how) => {
+          applying.current = false;
+          if (how.ok) guide.markApplied(how.project);
+          else setRefused(how.why);
+        },
+      });
+    }
     let done = false;
     // The review showed what a shared definition does to others, so nobody is asked again.
     const taken = take((live) => { done = live === s.seen; return done ? got.project : live; });
@@ -232,7 +245,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
         <span className="as-hint">{promise ?? `Draft only. The project is not changed until you apply${caller ? ` the ${caller.rules.noun}` : ''}.`}</span>
         <span className="spacer" />
         {!setup && (step === last
-          ? <button type="button" className="btn primary" disabled={!ready} onClick={finish}>{caller ? `Use it for the ${caller.rules.noun}` : applyLabel}</button>
+          ? <button type="button" className="btn primary" disabled={!ready || (!!act && saving)} onClick={finish}>{act && saving ? 'Saving…' : caller ? `Use it for the ${caller.rules.noun}` : applyLabel}</button>
           : <button type="button" className="btn primary" onClick={next}>{step === before ? 'Continue to review' : 'Continue'}</button>)}
       </div>
     </>

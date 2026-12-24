@@ -12,8 +12,6 @@ export const PREPARE_RELEASE = 'prepare:release';
 interface Extras {
   /** Where the files go. Known only as long as the workbench is open. */
   filesTo: ExportFolder;
-  /** The save that belongs to the release was asked for. */
-  saveAsked: boolean;
   /** How it went with each file of the release. */
   results: Results;
   writing: boolean;

@@ -1,3 +1,4 @@
+import type { Act } from '../webview/lib/lasting';
 import type { Project } from '../model/types';
 import type { Sent } from './records';
 
@@ -24,7 +25,8 @@ export interface PageAddress {
  */
 export type ToHost =
   | { type: 'ready' }
-  | { type: 'save'; session: number; version: number; base: string; project: Sent }
+  /** With `act` it holds a commit or a release on top of the edits. Until it is stored there is none, so only the edits are kept meanwhile. */
+  | { type: 'save'; session: number; version: number; base: string; project: Sent; act?: Act }
   /** The working copy while it has unsaved edits, or no project once it is clean. Lets the host ask before they are lost. */
   | { type: 'draft'; session: number; version: number; base: string; project?: Sent }
   /** The page that is open, with permanent IDs, to open the project there the next time. */

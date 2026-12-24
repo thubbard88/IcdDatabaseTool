@@ -32,7 +32,7 @@ const heading = { fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase
 const when = (iso: string | undefined) => (iso ? moment(iso) : 'date not recorded');
 
 export function Changes({ param }: ScreenProps) {
-  const { project, saved, update, review, setReview } = useProject();
+  const { project, saved, update, settle, saving, review, setReview } = useProject();
   // Typing the message makes a new project on every key. What was reviewed did not change, so it is not worked out again.
   const reviewed = useMemo(() => project, [project.committed, project.history, ...DESIGN_KEYS.map((k) => project[k])]);
   const items = pendingOf(reviewed);
@@ -46,7 +46,10 @@ export function Changes({ param }: ScreenProps) {
   const [asked, setAsking] = useState<{ how: 'commit' | 'discard'; coupling: Coupling; of: typeof project }>();
   // What has to go together was worked out for these changes. After another edit, or Undo, it may be something else.
   const asking = asked?.of === reviewed ? asked : undefined;
-  const [notice, setNotice] = useState('');
+  const [said, setNotice] = useState<{ text: string; after?: string }>();
+  // What was said about one commit is not about the next.
+  const last = project.history[0]?.id;
+  const notice = said && said.after === last ? said.text : '';
 
   const ids = useMemo(() => [...new Set(items.flatMap((i) => i.changes.map(changeId)))], [items]);
   const unchecked = useMemo(() => new Set(review.unchecked), [review.unchecked]);
@@ -75,18 +78,24 @@ export function Changes({ param }: ScreenProps) {
     setAsking(undefined);
   };
 
-  const done = (text: string) => {
-    setNotice(text);
+  const done = (text: string, after = last) => {
+    setNotice({ text, after });
     setError('');
     setAsking(undefined);
     setReview({ unchecked: review.unchecked.filter((id) => !ticked.has(id)) });
   };
   const commit = (all: string[]) => {
     const info = { message, author: cleanName(you.name), request, date: new Date().toISOString() };
-    update((p) => commitChanges(p, all, info));
-    you.remember();
-    setRequest('');
-    done(`Committed ${plural(rowsWith(new Set(all)), 'change')} as ${nextRevision(project.history)}. Save to store it.`);
+    settle({
+      act: 'commit', seen: project, change: (p) => commitChanges(p, all, info),
+      done: (how) => {
+        if (!how.ok) return setError(how.why);
+        you.remember();
+        setRequest('');
+        const [made] = how.project.history;
+        done(`Committed ${plural(rowsWith(new Set(all)), 'change')} as ${made.rev}, and saved.`, made.id);
+      },
+    });
   };
   const discard = (all: string[]) => {
     update((p) => discardChanges(p, all));
@@ -195,9 +204,10 @@ export function Changes({ param }: ScreenProps) {
                       <input className="mono" value={request} onChange={(e) => setRequest(e.target.value)} />
                     </label>
                     <button type="button" className="btn" disabled={!selected.length || !!asking} onClick={() => ask('discard')}>Discard selected</button>
-                    <button type="button" className="btn primary" disabled={!selected.length || !!asking} onClick={() => ask('commit')}>Commit {plural(count, 'change')}</button>
+                    <button type="button" className="btn primary" disabled={!selected.length || !!asking || saving} aria-describedby="commit-lasts" onClick={() => ask('commit')}>Commit {plural(count, 'change')}</button>
                   </div>
                   <div className="muted" style={{ fontSize: 13 }}>{count === total ? total === 1 ? 'The one change is selected.' : `All ${total} changes selected.` : `${count} of ${total} changes selected.`}{others.length > 0 && ` Includes changes last saved by ${list(others)}.`}</div>
+                  <p id="commit-lasts" className="muted" style={{ fontSize: 13 }}>Commit saves the project at once, with every unsaved edit in it. It cannot be undone.</p>
                   {asking && (
                     <div className="callout warn" role="alertdialog" aria-label={`Confirm ${asking.how}`}>
                       {also.length > 0 && (
@@ -209,7 +219,7 @@ export function Changes({ param }: ScreenProps) {
                       )}
                       <p>{asking.how === 'commit' ? `Commit ${plural(rowsWith(new Set([...selected, ...asking.coupling.extra])), 'change')}?` : `Put ${plural(rowsWith(new Set([...selected, ...asking.coupling.extra])), 'change')} back to what was last committed? Undo brings them back until you save.`}</p>
                       <div className="row" style={{ marginTop: 8 }}>
-                        <button type="button" className={asking.how === 'commit' ? 'btn primary' : 'btn danger'} onClick={() => (asking.how === 'commit' ? commit : discard)([...selected, ...asking.coupling.extra])}>
+                        <button type="button" className={asking.how === 'commit' ? 'btn primary' : 'btn danger'} disabled={saving} onClick={() => (asking.how === 'commit' ? commit : discard)([...selected, ...asking.coupling.extra])}>
                           {asking.how === 'commit' ? 'Commit together' : 'Confirm discard'}
                         </button>
                         <button type="button" className="btn" onClick={() => setAsking(undefined)}>Keep as they are</button>

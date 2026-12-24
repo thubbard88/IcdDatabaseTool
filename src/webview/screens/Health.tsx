@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { VerdictWord } from '../components/VerdictWord';
 import { Page, PageHead, Panel } from '../components/ui';
-import { releaseBlockers } from '../lib/baselines';
+import { blockedText, blockersOf } from '../lib/baselines';
 import { labelOf } from '../lib/commits';
 import { healthOf, type HealthItem, type HealthRow } from '../lib/health';
 import { beginFix } from '../lib/fixLatencySession';
 import { withBusTypes } from '../lib/protocols';
 import { Go, navigate } from '../lib/router';
-import { list, plural } from '../lib/routing';
+import { plural } from '../lib/routing';
 import { isVerdict, VERDICT, VERDICTS, type Verdict } from '../lib/verdict';
 import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useProject } from '../model/store';
@@ -28,7 +28,7 @@ export function Health({ param, target }: ScreenProps) {
   const { project, saved, dirty, source, opening } = useProject();
   const { state, results } = useAnalysis();
   const health = useMemo(() => results && withBusTypes(results.project.busTypes, () => healthOf(results.project, results.report, results.deliveries)), [results]);
-  const blockers = useMemo(() => results && releaseBlockers(results.project, saved), [results, saved]);
+  const blockers = useMemo(() => results && blockersOf(results.project, saved), [results, saved]);
 
   const row = health?.rows.find((r) => r.id === param);
   const verdict = isVerdict(target?.verdict) ? target.verdict : undefined;
@@ -60,7 +60,7 @@ export function Health({ param, target }: ScreenProps) {
           {blockers && (
             <div className="stat">
               <span className="label">Release</span>
-              <span className={`value ${blockers.length ? 'error' : 'ok'}`}>{blockers.length ? `Blocked by ${list(blockers)}` : 'Nothing blocks it'}</span>
+              <span className={`value ${blockers.length ? 'error' : 'ok'}`}>{blockers.length ? blockedText(blockers) : 'Nothing blocks it'}</span>
               <Go to="baselines">Open Baselines</Go>
             </div>
           )}
