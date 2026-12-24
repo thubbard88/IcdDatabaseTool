@@ -270,8 +270,9 @@
     },
     "encoding": {
       "type": "object",
-      "required": ["protocol", "bytes", "fields", "unused"],
+      "required": ["name", "protocol", "bytes", "fields", "unused"],
       "properties": {
+        "name": {"type": "string", "minLength": 1, "description": "What generated code calls the frame."},
         "protocol": {"enum": ["CAN", "CAN FD", "ARINC 429"]},
         "bytes": {"type": "integer", "minimum": 0},
         "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}},

@@ -389,7 +389,7 @@ describe('docs/cli.md', () => {
     const fields = new Set<string>();
     // What is below a value of the project itself is described in data-format.md, and counts go by verdict.
     const walk = (v: unknown): void => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (!/^(Verified|Failed|Estimated|Unassessed|N\/A)$|\.j2$/.test(k)) fields.add(k); if (k !== 'before' && k !== 'after') walk(x); } };
-    for (const args of [['validate', PROJECTS.sample()], ['timing', PROJECTS.sample()], ['diff', PROJECTS.sample()], ['impact', PROJECTS.sample()], ['generate', PROJECTS.sample()], ['export', folder, '--baseline', '2.4'], ['release', 'verify', release, '--project', folder], ['validate', 'nowhere']]) walk((await json(...args)).out);
+    for (const args of [['validate', PROJECTS.sample()], ['timing', PROJECTS.sample()], ['diff', PROJECTS.sample()], ['impact', PROJECTS.sample()], ['generate', PROJECTS.sample()], ['simulation', PROJECTS.sample()], ['export', folder, '--baseline', '2.4'], ['release', 'verify', release, '--project', folder], ['validate', 'nowhere']]) walk((await json(...args)).out);
     expect([...fields].filter((f) => !docs.includes(`\`${f}\``))).toEqual([]);
   });
 });

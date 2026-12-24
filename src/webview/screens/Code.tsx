@@ -3,6 +3,7 @@ import type { ScreenProps } from '../App';
 import { Hint } from '../components/Hint';
 import { ChipGroup, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { FrameAddress } from '../components/FrameAddress';
+import { SimulationExport } from '../components/SimulationExport';
 import { SimulinkExport } from '../components/SimulinkExport';
 import { WireCodecs } from '../components/WireCodecs';
 import { HINTS } from '../lib/hints';
@@ -257,6 +258,7 @@ export function Code({ param }: ScreenProps) {
       <WireCodecs bus={bus} />
 
       <SimulinkExport />
+      <SimulationExport />
 
       <Panel title="What a template can use">
         <div className="scroll-x">

@@ -88,6 +88,8 @@ export interface MessageEntry {
 }
 
 export interface Encoding {
+  /** What generated code calls the frame. */
+  name: string;
   protocol: string;
   bytes: number;
   extended?: boolean;

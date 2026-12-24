@@ -2,7 +2,8 @@ import type { EncodedField, Encoding, FrameEntry, MessageEntry, SignalEntry, Sim
 
 /** For the tests of the workbench. The harness itself needs none of this. */
 
-export type Value = number | boolean | null;
+/** A bigint is a whole number that a number cannot hold exactly. */
+export type Value = number | bigint | boolean | null;
 export interface FrameEvent { tMs: number; n: number; message: MessageEntry; source: string; transmission: string; bus: string; frame: FrameEntry }
 export type Cut = ({ lru: string; port: string } | { bus: string }) & { fromMs?: number; toMs?: number };
 export interface Options {

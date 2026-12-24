@@ -18,9 +18,10 @@ export function readFile(text) {
 }
 
 // ---------------------------------------------------------------------------
-// Values and bytes, by the rules in docs/wire-codecs.md. A value that is not valid is null.
+// Values and bytes, by the rules in docs/wire-codecs.md. A value that is not valid is null, and a whole number that is
+// too large for a number to hold exactly is a BigInt.
 
-const roundAway = (x) => Math.sign(x) * Math.floor(Math.abs(x) + 0.5);
+const roundAway = (x) => { const n = Math.trunc(x); return Math.abs(x - n) >= 0.5 ? n + Math.sign(x) : n; };
 const inRanges = (ranges, n) => ranges.some((r) => n >= BigInt(r.from) && n <= BigInt(r.to));
 const isNoValue = (f, n) => f.invalid.some((x) => BigInt(x) === n) || inRanges(f.reserved, n);
 const lowest = (f) => (f.raw.kind === 'signed' ? -(2n ** BigInt(f.bits.length - 1)) : 0n);
@@ -31,9 +32,12 @@ function countOf(f, value) {
     if (!f.invalid.length) throw new Error(`${f.name} has no count that says "not valid".`);
     return BigInt(f.invalid[0]);
   }
-  const x = roundAway((Number(value) - f.offset) / f.scale);
-  if (!Number.isFinite(x)) throw new Error(`${f.name} is ${value}, which cannot be sent.`);
-  const n = BigInt(x);
+  let n = value;
+  if (typeof value !== 'bigint' || f.scale !== 1 || f.offset !== 0) {
+    const x = roundAway((Number(value) - f.offset) / f.scale);
+    if (!Number.isFinite(x)) throw new Error(`${f.name} is ${value}, which cannot be sent.`);
+    n = BigInt(x);
+  }
   const range = f.range ? [f.range] : [{ from: lowest(f), to: highest(f) }];
   if (!inRanges(range, n) || isNoValue(f, n) || (f.values && !f.values.some((v) => BigInt(v.count) === n))) throw new Error(`${f.name} is ${value}, which is out of range.`);
   return n;
@@ -75,7 +79,9 @@ export function decode(encoding, bytes) {
     const n = f.raw.kind === 'signed' ? BigInt.asIntN(f.bits.length, bits) : bits;
     if (isNoValue(f, n)) return [f.name, null];
     if (f.values ? !f.values.some((v) => BigInt(v.count) === n) : f.range && !inRanges([f.range], n)) throw new Error(`${f.name} is out of range.`);
-    return [f.name, f.value.kind === 'bool' ? n === 1n : Number(n) * f.scale + f.offset];
+    if (f.value.kind === 'bool') return [f.name, n === 1n];
+    const x = Number(n) * f.scale + f.offset;
+    return [f.name, f.value.kind === 'real' || Number.isSafeInteger(x) ? x : n * BigInt(f.scale) + BigInt(f.offset)];
   }));
 }
 

@@ -1,18 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { run } from '../examples/simulation/harness.mjs';
+import { decode, encode, run, type Value } from '../examples/simulation/harness.mjs';
+import { busBounds } from '../src/webview/lib/busBound';
+import { estimateMs } from '../src/webview/lib/timing';
+import { vectorsOf } from '../src/webview/lib/codec/vectors';
+import { wireFrames } from '../src/webview/lib/codec/wireFrames';
 import { simulationFile, simulationText } from '../src/webview/lib/simulation/build';
 import type { SimulationFile, Source } from '../src/webview/lib/simulation/file';
 import { readOnLoss, readTime } from '../src/webview/lib/simulation/words';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { exampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
+import { kinds, words } from './codec/fixture';
 import { faults } from './simulationSchema';
 
 const SOURCE: Source = { kind: 'working copy', checksum: '0'.repeat(64) };
-/** The three ADCs and four FCCs, with what a receiver does without a value. */
+/** The three ADCs and four FCCs, with what a receiver does without a value and how bits are numbered. */
 function example(change: (p: Project) => void = () => {}): Project {
   const p = redundantExample();
   for (const s of p.signals) Object.assign(s, { staleAfter: '100 ms', valueOnLoss: s.type === 'bool' ? 'false' : 'the last valid value' });
+  for (const r of p.realizations) for (const x of r.frames) if (x.layout) x.layout.bitNumbering = 'lsb0';
   change(p);
   return p;
 }
@@ -110,6 +116,25 @@ describe('the file for simulation', () => {
     expect([named(odd, 'frame-rate'), named(odd, 'frame-size'), named(odd, 'bit-rate')]).toEqual([[first.id, second.id], [first.id], [idOf(odd, 'CAN-C')]]);
     expect(run(odd).assumptions.find((x) => x.startsWith('Not sent'))).toContain(first.id);
   });
+  it('says why a frame has no encoding', () => {
+    const s = system(exampleProject());
+    const of = (code: string, id: string) => gap(s, code)?.items.find((x) => x.id === id);
+    expect(of('encoding', 'ICD-PHY-0302-F2')!.detail).toBe('No field layout yet.');
+    expect(of('encoding-protocol', 'ICD-PHY-0307-F1')).toBeTruthy();
+    expect(of('encoding', 'ICD-PHY-0307-F1')).toBeUndefined();
+    // Two buses that code would call the same are no reason.
+    const twice = system(example((x) => { x.buses.push({ ...x.buses[0], id: 'ICD-BUS-0999', name: x.buses[0].name.replace('-', '_') }); }));
+    expect(twice.transmissions.every((t) => t.frames[0].encoding)).toBe(true);
+  });
+  it('does not take the stored priorities for the order on the bus', () => {
+    const p = kinds();
+    Object.assign(p.realizations[0].frames[0], { address: '', priority: 1 });
+    const [bus] = p.buses;
+    const bounds = busBounds(p, bus);
+    const [id, ms] = [...bounds].flatMap(([k, b]) => (b.status === 'unknown' && b.ms !== undefined ? [[k, b.ms] as const] : []))[0];
+    expect(ms).not.toBe(estimateMs(p, bus));
+    expect(system(p).transmissions.flatMap((t) => t.frames).find((x) => x.id === id)!.busTime).toMatchObject({ basis: 'estimated', worstMs: ms });
+  });
   it('names a subscription that nothing brings', () => {
     const cut = system(example((x) => { x.devices.find((d) => d.id === 'ADC-C')!.ports[0].bus = ''; }));
     expect(cut.subscriptions.filter((s) => !s.paths.length).map((s) => s.id)).toEqual(named(cut, 'no-delivery'));
@@ -169,6 +194,38 @@ describe('the example harness', () => {
     expect([at(r, fromL, 10), at(r, fromC, 10)]).toMatchObject([{ state: 'ok', value: 100 }, { state: 'ok', value: 200 }]);
     expect(readsOf(r, fromL).filter((x) => x.state !== 'ok').map((x) => x.tMs)).toEqual([0]);
     expect(run(f, apart(f))).toEqual(r);
+  });
+  it('sends and reads the bytes of the wire codecs', () => {
+    const [frame] = f.transmissions[0].frames;
+    expect(frame.encoding!.fields.find((x) => x.signalId === cas)!.bits).toHaveLength(16);
+    const { sent, assumptions } = run(f, apart(f));
+    expect(sent.every((x) => x.bytes?.length === 8)).toBe(true);
+    expect(assumptions.some((x) => x.startsWith('Values arrive as they were sent'))).toBe(false);
+    const protocols = new Set<string>();
+    let n = 0;
+    const options = { outOfRange: 'refuse', label: 'sent' } as const;
+    for (const q of [p, kinds(), words(), words('Even')]) for (const frames of system(q).transmissions.map((t) => t.frames)) for (const x of frames.filter((y) => y.encoding)) {
+      const wire = q.buses.flatMap((b) => wireFrames(q, b.name).frames).find((w) => w.frameId === x.id)!;
+      const plain = (values: Record<string, unknown>) => Object.fromEntries(wire.fields.map((w) => [w.name, (values[`${w.name}_valid`] === false ? null : typeof values[w.name] === 'bigint' && Number.isSafeInteger(Number(values[w.name])) ? Number(values[w.name]) : values[w.name]) as Value]));
+      for (const v of vectorsOf(wire, options)) {
+        if (v.encode?.status === 'OK') { expect([...encode(x.encoding!, x.address!.number, plain(v.values!))], v.name).toEqual(v.encode.data); n++; } else if (v.encode) expect(() => encode(x.encoding!, x.address!.number, plain(v.values!)), v.name).toThrow();
+        if (v.decode?.status === 'OK') {
+          const got = decode(x.encoding!, Uint8Array.from(v.data!));
+          for (const [name, value] of Object.entries(plain(v.decode.values!))) if (typeof value === 'number') expect(got[name], v.name).toBeCloseTo(value, 3); else expect(got[name], v.name).toBe(value);
+        } else if (v.decode && v.decode.status !== 'LABEL') expect(() => decode(x.encoding!, Uint8Array.from(v.data!)), v.name).toThrow();
+      }
+      protocols.add(x.encoding!.protocol);
+    }
+    const half = { ...frame.encoding!, fields: frame.encoding!.fields.filter((x) => x.signalId === cas) };
+    const [{ name, scale, offset }] = half.fields;
+    expect([...encode(half, undefined, { [name]: offset + 2.5 * scale })]).toEqual([...encode(half, undefined, { [name]: offset + 3 * scale })]);
+    expect(n).toBeGreaterThan(50);
+    expect([...protocols].sort()).toEqual(['ARINC 429', 'CAN']);
+  });
+  it('sends a value that is not valid, and uses the value on loss for it', () => {
+    const g = system(example((x) => { for (const r of x.realizations) for (const y of r.frames[0].layout!.fields) if (y.signalId === cas && y.code && !Array.isArray(y.code)) y.code.invalid = [65535]; }));
+    const r = run(g, { values: (e, s) => (s.type === 'bool' ? true : s.id === cas && e.tMs >= 500 ? null : 100) });
+    expect([at(r, fromL, 490), at(r, fromL, 510)]).toMatchObject([{ state: 'ok', value: 100 }, { state: 'invalid', value: 100 }]);
   });
   it('loses the frames that are dropped, from one source only', () => {
     const adc = idOf(f, 'ADC-C');

@@ -3,7 +3,7 @@ import { version } from '../../package.json';
 import { about, timing, TIMING_CLASSES, validate, VALIDATE_CLASSES } from './assess';
 import { diff, DIFF_CLASSES, impact, IMPACT_CLASSES, sides } from './compare';
 import { readOptions } from '../webview/lib/provenance';
-import { EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES } from './files';
+import { EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES, simulation } from './files';
 import { Output } from './output';
 import { open, versionOf, type Opened } from './project';
 import { EXIT, exitCode, OUTCOME, Refusal, type Classes, type ExitCode, type Result } from './result';
@@ -86,6 +86,13 @@ export const COMMANDS: Record<string, Command> = {
       if (v.option && one(v, 'baseline') === undefined) throw new Refusal(EXIT.usage, '--option is about the files of a release, so it needs --baseline.');
       const opened = await open(folder);
       return { result: await exportFiles(opened, one(v, 'baseline'), options, all(v, 'without'), await outputOf(v, folder)), opened, version: madeOf(v, opened) };
+    },
+  },
+  simulation: {
+    usage: 'simulation <folder> [--baseline <label>] [--lru <name>]... [--out <folder> [--replace]]', what: 'A file for simulation, SIL and HIL, of the whole system or of single LRUs', options: { baseline: text, lru: many, out: text, replace: flag }, classes: {}, failOn: [],
+    run: async (folder, v) => {
+      const opened = await open(folder);
+      return { result: await simulation(opened, one(v, 'baseline'), (v.lru as string[] | undefined) ?? [], await outputOf(v, folder)), opened, version: madeOf(v, opened) };
     },
   },
   'release verify': {

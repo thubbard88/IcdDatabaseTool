@@ -11,9 +11,10 @@ import { directionOf, endpointsOf, protocolOf, typeOf, type Endpoint } from '../
 import { carriesChannels, carriesFrames, payloadProblem, payloadRule, sendMs, valueOf, withBusTypes } from '../protocols';
 import { busByName, plural, realizationsOn } from '../routing';
 import { methodChoice } from '../sampling';
+import { once } from '../once';
 import { mappingFor } from '../sources';
 import { estimateMs, untimedReason } from '../timing';
-import { encodingsOf } from './encodings';
+import { encodingsOf, type Described } from './encodings';
 import { FORMAT, FORMAT_VERSION, type FrameEntry, type Lru, type MessageEntry, type PortRef, type SignalEntry, type SimulationFile, type Source, type SubscriptionEntry, type TransmissionEntry, type Variable } from './file';
 import { Gaps } from './gaps';
 import { readOnLoss, readTime } from './words';
@@ -25,7 +26,31 @@ const byId = <T extends { id: string }>(xs: T[]) => [...xs].sort((a, b) => (a.id
 const finite = (n: number | undefined) => n !== undefined && Number.isFinite(n);
 const only = <K extends string, T>(key: K, value: T | undefined) => (value === undefined || value === '' ? {} : { [key]: value }) as { [k in K]?: T };
 
-interface Context { p: Project; gaps: Gaps; records: Records; definitions: Map<string, DefinitionRevision & { of: string }>; interfaces: Map<string, InterfaceRevision & { of: string }> }
+interface Known {
+  definitions: Map<string, DefinitionRevision & { of: string }>;
+  interfaces: Map<string, InterfaceRevision & { of: string }>;
+  /** DefinitionRevision.id by message. */
+  definitionOf: Map<string, string>;
+  /** By device. */
+  subscriptions: Map<string, Records['subscriptions']>;
+}
+const known = once((r: Records): Known => ({
+  definitions: new Map(r.definitions.flatMap((d) => d.revisions.map((x) => [x.id, { ...x, of: d.id }] as const))),
+  interfaces: new Map(r.interfaces.flatMap((d) => d.revisions.map((x) => [x.id, { ...x, of: d.id }] as const))),
+  definitionOf: new Map(r.messages.map((m) => [m.id, m.definition])),
+  subscriptions: r.subscriptions.reduce((all, s) => { const own = all.get(s.device); if (own) own.push(s); else all.set(s.device, [s]); return all; }, new Map<string, Records['subscriptions']>()),
+}));
+interface BusFacts { bounds: Map<string, BusBound>; encoding: (frameId: string) => Described }
+/** Asked for again by the file of every LRU. It rests on the bus types of the project alone, which simulationFile sets. */
+const busFacts = once((_p: Project) => new Map<Bus, BusFacts>());
+function factsOf(p: Project, bus: Bus): BusFacts {
+  const all = busFacts(p);
+  let own = all.get(bus);
+  if (!own) all.set(bus, (own = { bounds: busBounds(p, bus), encoding: encodingsOf(p, bus) }));
+  return own;
+}
+
+interface Context extends Known { p: Project; gaps: Gaps }
 
 /** What a file is about. Everything in it is found from these. */
 interface Scope { lru?: Device; devices: Device[]; messages: Message[]; buses: Bus[] }
@@ -43,12 +68,7 @@ export function simulationFile(p: Project, source: Source, lruName?: string): Si
   const lru = lruName === undefined ? undefined : deviceById(p, lruName);
   if (lruName !== undefined && !lru) throw new Error(`There is no LRU ${lruName}.`);
   return withBusTypes(p.busTypes, () => {
-    const records = recordsBehind(p);
-    const c: Context = {
-      p, gaps: new Gaps(), records,
-      definitions: new Map(records.definitions.flatMap((d) => d.revisions.map((r) => [r.id, { ...r, of: d.id }] as const))),
-      interfaces: new Map(records.interfaces.flatMap((d) => d.revisions.map((r) => [r.id, { ...r, of: d.id }] as const))),
-    };
+    const c: Context = { p, gaps: new Gaps(), ...known(recordsBehind(p)) };
     const s = scopeOf(p, lru);
     const signals = [...new Set(s.messages.flatMap((m) => m.signalIds))].flatMap((id) => signalById(p, id) ?? []);
     const made = {
@@ -76,7 +96,7 @@ const DIRECTION = { Transmit: 'transmit', Receive: 'receive', Bidirectional: 'bo
 const portId = (p: Project, e: Endpoint) => deviceById(p, e.device)?.ports[e.index ?? -1]?.id ?? e.name;
 const portRefs = (p: Project, es: Endpoint[]): PortRef[] => es.map((e) => ({ lru: idOf(deviceById(p, e.device)!), port: portId(p, e) }));
 
-function lruOf({ p, gaps, records, interfaces }: Context, s: Scope, d: Device): Lru {
+function lruOf({ p, gaps, subscriptions, interfaces }: Context, s: Scope, d: Device): Lru {
   const id = idOf(d);
   const peer = !!s.lru && s.lru !== d;
   const known = new Set(s.buses.map((b) => b.name));
@@ -92,7 +112,7 @@ function lruOf({ p, gaps, records, interfaces }: Context, s: Scope, d: Device): 
       direction: direction ? DIRECTION[direction] : gaps.open('port-direction', 'port', ref),
     };
   });
-  if (!peer) for (const x of own?.inputs ?? []) if (!records.subscriptions.some((y) => y.device === id && y.input === x.id)) gaps.open('input-open', 'lru', id, `${x.name}${x.required ? ', which is required' : ''}.`);
+  if (!peer) for (const x of own?.inputs ?? []) if (!subscriptions.get(id)?.some((y) => y.input === x.id)) gaps.open('input-open', 'lru', id, `${x.name}${x.required ? ', which is required' : ''}.`);
   return {
     id, name: d.id, ...only('title', d.title), ...(peer ? { peer: true as const } : {}),
     ...(type ? { type: { id: type.id, name: type.name } } : {}),
@@ -153,7 +173,7 @@ function openPublisher({ p, gaps }: Context, m: Message): null {
 function messageOf(c: Context, m: Message): MessageEntry {
   const { p, gaps } = c;
   const publisher = publisherOf(p, m);
-  const def = c.definitions.get(c.records.messages.find((x) => x.id === m.id)?.definition ?? '');
+  const def = c.definitions.get(c.definitionOf.get(m.id) ?? '');
   const here = m.signalIds.filter((id) => signalById(p, id) ?? gaps.open('missing-record', 'signal', id, `In ${m.name}, ${m.id}.`));
   return {
     id: m.id, name: m.name, definition: def ? { id: def.of, revision: def.label, revisionId: def.id } : gaps.open('missing-record', 'message', m.id, 'Its definition.'),
@@ -166,16 +186,17 @@ function transmissionsOn(c: Context, s: Scope, bus: Bus): TransmissionEntry[] {
   const { p, gaps } = c;
   const messages = new Set(s.messages.map((m) => m.id));
   const own = realizationsOn(p, bus.name).filter((r) => messages.has(r.messageId));
-  const encodings = own.length && carriesFrames(bus) ? encodingsOf(p, bus) : undefined;
-  const bounds = carriesFrames(bus) ? busBounds(p, bus) : new Map<string, BusBound>();
   return own.map((r) => {
     for (const x of carriesChannels(bus) ? r.channels ?? [] : []) gaps.open('analog', 'analog-channel', x.id);
     const from = connectionsOf(p, r.messageId).sent.find((x) => x.realization === r)?.senders ?? [];
-    return { id: r.id, message: r.messageId, bus: bus.id, from: portRefs(p, from), frames: r.frames.map((f) => frameOf(c, bus, r, f, bounds.get(f.id), encodings?.get(f.id))) };
+    return { id: r.id, message: r.messageId, bus: bus.id, from: portRefs(p, from), frames: r.frames.map((f) => frameOf(c, bus, r, f)) };
   });
 }
 
-function frameOf({ p, gaps }: Context, bus: Bus, r: Realization, f: Frame, bound: BusBound | undefined, encoding: ReturnType<ReturnType<typeof encodingsOf>['get']>): FrameEntry {
+function frameOf({ p, gaps }: Context, bus: Bus, r: Realization, f: Frame): FrameEntry {
+  const facts = factsOf(p, bus);
+  const bound = facts.bounds.get(f.id);
+  const encoding = facts.encoding(f.id);
   const open = (code: Parameters<Gaps['open']>[0], detail?: string) => gaps.open(code, 'frame', f.id, detail);
   const text = frameAddress(bus, f);
   const wrong = frameProblem(bus, f);
@@ -191,14 +212,14 @@ function frameOf({ p, gaps }: Context, bus: Bus, r: Realization, f: Frame, bound
     payloadBytes: bytes === undefined || size ? open('frame-size', size) : bytes,
     signals: ambiguous ? open('frame-signals') : [...new Set(signalIds)].filter((id) => signalById(p, id)),
     busTime: busTimeOf(p, bus, f, bound) ?? open('bus-time', bound?.status === 'overload' ? bound.reason : untimedReason(p, bus, f)),
-    encoding: encoding && 'fields' in encoding ? encoding : open(encoding?.code ?? 'encoding', encoding?.reasons.join(' ')),
+    encoding: 'fields' in encoding ? encoding : open(encoding.code, encoding.reasons.join(' ')),
   };
 }
 
 function busTimeOf(p: Project, bus: Bus, f: Frame, bound: BusBound | undefined): FrameEntry['busTime'] {
   if (!bound || bound.status === 'overload' || untimedReason(p, bus, f)) return null;
   const transmissionMs = sendMs(bus, [f]);
-  const worstMs = bound.status === 'bounded' ? bound.ms : estimateMs(p, bus);
+  const worstMs = bound.ms ?? estimateMs(p, bus);
   return finite(transmissionMs) && finite(worstMs) ? { transmissionMs, worstMs, basis: bound.status === 'bounded' ? 'bounded' : 'estimated' } : null;
 }
 
@@ -207,7 +228,7 @@ function subscriptionsTo(c: Context, s: Scope, m: Message): SubscriptionEntry[] 
   const publisher = publisherOf(p, m);
   return readersOf(p, s, m).map((d) => {
     const lru = idOf(d);
-    const record = c.records.subscriptions.find((x) => x.messageId === m.id && x.device === lru);
+    const record = c.subscriptions.get(lru)?.find((x) => x.messageId === m.id);
     const id = record?.id ?? `${m.id}/${lru}`;
     const input = c.interfaces.get(d.interfaceRevision ?? '')?.inputs.find((x) => x.id === record?.input);
     const paths = (connectionsOf(p, m.id).routes.find((x) => x.receiver === d.id)?.paths ?? [])

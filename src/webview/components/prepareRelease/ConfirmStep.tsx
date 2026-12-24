@@ -51,6 +51,7 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
             <label className="as-check"><input type="checkbox" checked={!!draft.codecs} onChange={(e) => { const codecs = e.target.checked ? DEFAULT_CODEC : undefined; edit((d) => ({ ...d, codecs })); }} /><span>Wire codecs in C, for CAN, CAN FD and ARINC 429</span></label>
             {draft.codecs && <CodecChoices value={draft.codecs} words onChange={(codecs) => edit((d) => ({ ...d, codecs }))} />}
             <label className="as-check"><input type="checkbox" checked={!!draft.simulink} onChange={(e) => { const simulink = e.target.checked || undefined; edit((d) => ({ ...d, simulink })); }} /><span>MATLAB files for Simulink, one for each bus and each LRU</span></label>
+            <label className="as-check"><input type="checkbox" checked={!!draft.simulation} onChange={(e) => { const simulation = e.target.checked || undefined; edit((d) => ({ ...d, simulation })); }} /><span>Files for simulation, SIL and HIL: the whole system and each LRU</span></label>
           </div>
           <div className="scroll-x">
             <table className="t" aria-label="Files to make" style={{ minWidth: 620 }}>

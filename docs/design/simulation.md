@@ -16,6 +16,10 @@ One description of the interfaces that a simulation, a software-in-the-loop or a
 
 A file for one LRU has that LRU in full, the messages it sends and reads, the LRUs at the other end (`peer: true`, with only the ports on these buses), and the buses. Whatever else is on those buses is left out and counted under `notModelled`, since the times in the file do count it.
 
+## In a release
+
+`simulation` is an option of a release, like `simulink`, and stands in the manifest. The files are never skipped for a gap: other release files are held back when they are not ready, since somebody would compile them, but here a gap is stated in the file itself. A manifest from before the option has none, which reads as `no`.
+
 ## Versions
 
 `formatVersion` goes up when a reader of the old one would go wrong: a field is removed, renamed or means something else. A new field does not change it, so a reader ignores what it does not know. The schema, [simulation.schema.json](../simulation.schema.json), therefore allows more fields. The tests do not: they fail when the export writes one that the schema does not have.
@@ -27,6 +31,8 @@ A file for one LRU has that LRU in full, the messages it sends and reads, the LR
 | The file | `src/webview/lib/simulation/file.ts` holds its types, `build.ts` makes it |
 | Reading "stale after" and "value on loss" | `src/webview/lib/simulation/words.ts` |
 | What is not modelled | `src/webview/lib/simulation/gaps.ts` |
+| Encodings, from the description of the wire codecs | `src/webview/lib/simulation/encodings.ts` |
+| The files of a project, for the screen, a release and the command line tool | `src/webview/lib/simulation/files.ts` |
 | Schema | `docs/simulation.schema.json` |
 | Example harness | `examples/simulation/`, not part of the extension |
 

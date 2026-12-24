@@ -39,7 +39,7 @@ function main() {
 
   const result = run(file, { untilMs: number(o.until, 'The time'), cuts, drop: from(o.drop), freeze: from(o.freeze), ...(jitter ? { jitterMs: (e) => (e.n % 2) * jitter } : {}) });
   const name = (list, id) => list.find((x) => x.id === id)?.name ?? id ?? 'nobody';
-  console.log(`${file.source.kind} ${file.source.label ?? ''}, checksum ${file.source.checksum.slice(0, 12)}, made by ${file.generator}`);
+  console.log(`${[file.source.kind, file.source.label].filter(Boolean).join(' ')}, checksum ${file.source.checksum.slice(0, 12)}, made by ${file.generator}`);
   for (const s of file.subscriptions) {
     const mine = result.reads.filter((r) => r.subscription === s.id);
     const count = ['ok', 'unjudged', 'stale', 'invalid', 'none'].flatMap((state) => { const n = mine.filter((r) => r.state === state).length; return n ? [`${n} ${state}`] : []; }).join(', ');
