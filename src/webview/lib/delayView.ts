@@ -45,15 +45,18 @@ export interface DelayRow {
 
 export const isAnalogDelay = (r: ReceiverDelay | AnalogDelay): r is AnalogDelay => 'kind' in r;
 
+/** Made of stable IDs, as refKey() is for a path on a bus. */
+export const analogKey = (r: AnalogDelay) => `${r.item.realization.id}/${r.channel.id}/${r.receiver}`;
+
 /** A row for each receiver of an analog channel that is held against a limit. */
 function analogRows(p: Project, results: AnalogDelay[]): DelayRow[] {
   return results.flatMap((r): DelayRow[] => {
-    const { signal, message, bus, realization, channel } = r.item;
+    const { signal, message, bus, channel } = r.item;
     if (!signal || !message || r.limitMs === undefined) return [];
     const subsystem = p.subsystems.find((x) => x.id === message.subsystemId);
     const publisher = channel.source.device;
     return [{
-      key: `${realization.id}/${channel.id}/${r.receiver}`, signal, message, subsystem: { id: subsystem?.id ?? '', name: subsystem?.name ?? 'No subsystem' },
+      key: analogKey(r), signal, message, subsystem: { id: subsystem?.id ?? '', name: subsystem?.name ?? 'No subsystem' },
       publishers: [publisher], receiver: r.receiver, bus: bus.name, frame: channel.id,
       status: r.status, late: r.late && r.status !== 'overloaded', estimated: r.byEstimate,
       delayMs: r.worstMs, marginMs: r.marginMs, limitMs: r.limitMs, knownDelayMs: r.knownMs?.worst, knownMarginMs: r.knownMarginMs,

@@ -134,9 +134,9 @@ describe('scope and filters', () => {
   it('the filters of the delay list count what they leave out, and keep what could not be modelled', () => {
     const r = build(issueInput({ filter: { search: 'eicas airdata', status: 'late', estimated: false } }));
     const { text } = agrees(r);
-    expect([r.tally.paths, r.excluded, r.omissions.length]).toEqual([4, 12, 2]);
+    expect([r.tally.paths, r.excluded, r.omissions.length]).toEqual([4, 14, 2]);
     expect(r.filters).toBe('search "eicas airdata", late');
-    expect(text.replaceAll('\n', ' ')).toContain('12 paths of 16 are left out, so the finding is about the rest only.');
+    expect(text.replaceAll('\n', ' ')).toContain('14 paths of 18 are left out, so the finding is about the rest only.');
     // The candidate still reaches paths that are not shown.
     expect(r.comparison).toMatchObject({ affected: [], affectedOutside: 12, newlyLateOutside: 0 });
     expect(text.replaceAll('\n', ' ')).toContain('Outside the scope of this report, 12 more paths are affected, and none of them would become late.');
