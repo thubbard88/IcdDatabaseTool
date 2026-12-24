@@ -1,0 +1,69 @@
+/* Frame layout: payload map, field table and inspector. Sized by the room it is given, not by the window. */
+.frame { container-type: inline-size; min-width: 0; font-size: 13px; }
+.frame-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.frame-graphic { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.frame-graphic > .muted { font-size: 12px; }
+@container (min-width: 740px) {
+  .frame-grid { grid-template-columns: minmax(0, 1fr) 300px; }
+  .frame-graphic, .frame-table { grid-column: 1; }
+  .frame-inspector { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+}
+
+.frame-head { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 13px; }
+.frame-head dt { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.frame-head dd { margin: 0; font-weight: 500; }
+.frame-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+.frame-bar h3, .frame-inspector h3 { font-size: 15px; font-weight: 600; margin: 0; }
+
+/* Padding leaves room for the outlines, which a scrolling box would cut off. */
+.frame-scroll { padding: 5px; margin: -5px; }
+.frame-map { min-width: 400px; display: flex; flex-direction: column; gap: 5px; }
+.frame-map.wide { min-width: 760px; }
+.frame-row { display: flex; align-items: center; gap: 8px; }
+.frame-label { flex: 0 0 84px; position: relative; }
+.frame-map.bytes .frame-label { flex-basis: 28px; }
+.frame-cells { position: relative; flex: 1; min-width: 0; display: flex; height: 36px; }
+.frame-columns { height: 16px; font-size: 11px; }
+.frame-columns > span { flex: 1 1 0; text-align: center; }
+.frame-seg { position: relative; min-width: 0; padding: 0 2px; border: 1px solid var(--ground); border-radius: 0; color: var(--on-accent); display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; font-size: 11px; font-weight: 500; }
+.frame-seg-text { overflow: hidden; text-overflow: ellipsis; }
+.frame-seg[aria-pressed='true'] { z-index: 2; box-shadow: 0 0 0 2px var(--text), inset 0 0 0 2px var(--on-accent); font-weight: 700; }
+.frame-seg:focus-visible { z-index: 3; outline: 2px solid var(--accent); outline-offset: 3px; }
+.frame-ticks { position: absolute; inset: 0; z-index: 2; pointer-events: none; background-image: linear-gradient(to right, transparent calc(100% - 1px), color-mix(in srgb, var(--on-accent) 35%, transparent) calc(100% - 1px)), linear-gradient(to right, transparent calc(100% - 2px), var(--ground) calc(100% - 2px)); }
+
+/* Kinds differ in pattern as well as colour. */
+.frame-swatch { display: inline-block; flex: 0 0 14px; width: 14px; height: 14px; border: 1px solid var(--line-strong); background-color: var(--accent); }
+.frame-swatch.unplaced { background-color: transparent; border-style: dashed; border-color: var(--warn); }
+.frame-seg.protocol, .frame-swatch.protocol { background-color: var(--muted); background-image: radial-gradient(color-mix(in srgb, var(--on-accent) 45%, transparent) 1px, transparent 1.5px); background-size: 6px 6px; }
+.frame-seg.spare, .frame-swatch.spare { background-color: var(--ground); color: var(--text); background-image: repeating-linear-gradient(135deg, transparent 0 5px, var(--line-strong) 5px 7px); }
+.frame-seg.spare .frame-seg-text { background: var(--ground); padding: 0 4px; }
+.frame-seg.overlap, .frame-swatch.overlap { background-color: var(--error); background-image: repeating-linear-gradient(45deg, transparent 0 4px, color-mix(in srgb, var(--on-accent) 40%, transparent) 4px 5px), repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--on-accent) 40%, transparent) 4px 5px); }
+.frame-usage { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.frame-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-2); }
+.frame-legend li { display: flex; align-items: center; gap: 6px; }
+
+.frame-table { position: relative; max-height: 460px; overflow-y: auto; min-width: 0; }
+.frame-table .t { min-width: 720px; overflow: visible; font-variant-numeric: tabular-nums; }
+.frame-table .t thead th { position: sticky; top: 0; z-index: 2; background: var(--panel); }
+.frame-table .t tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); }
+.frame-table .t thead tr > :first-child { z-index: 3; }
+.frame-table .t tbody tr { cursor: pointer; }
+.frame-table .t tr.selected > * { background: var(--selected); }
+.frame-table .t tr.selected > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.frame-name { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 4px; border: 0; background: none; color: inherit; font-weight: 500; text-align: left; }
+.frame-name:focus-visible { outline-offset: 0; }
+.frame-state { margin-left: 8px; font-size: 11px; color: var(--accent); }
+
+.frame-inspector { border: 1px solid var(--line-strong); border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.frame-inspector .msg-label { margin-bottom: 4px; }
+.frame-values { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.frame-missing { display: flex; flex-direction: column; gap: 8px; }
+
+.vscode-high-contrast .frame-seg { border-color: var(--text); }
+@media (forced-colors: active) {
+  /* Keep the field colours and patterns, and use real outlines: shadows are not drawn here. */
+  .frame-seg, .frame-swatch { forced-color-adjust: none; border-color: CanvasText; }
+  .frame-seg[aria-pressed='true'] { outline: 3px solid Highlight; }
+  .frame-seg:focus-visible { outline: 3px dashed CanvasText; }
+  .frame-table .t tr.selected > * { border-block: 2px solid Highlight; }
+}

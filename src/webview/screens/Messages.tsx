@@ -1,16 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
 import { deviceMessages } from '../lib/coverage';
-import { layoutRows } from '../lib/layout';
-import { Go, navigate } from '../lib/router';
+import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
+import { Go, navigate, type Target } from '../lib/router';
 import { busByName, carrierBuses, list, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
 import { signedMs } from '../lib/timing';
+import { FieldInspector } from '../components/frame/FieldInspector';
+import { FrameHeader, FrameView } from '../components/frame/FrameView';
 import { FrameAddress } from '../components/FrameAddress';
 import { pendingItems } from '../lib/changes';
 import { frameSignals, rateNote, realizationTitle } from '../lib/frames';
 import { useProject } from '../model/store';
-import type { Layout, Message, Project, Realization, Signal } from '../model/types';
+import type { Message, Project, Signal } from '../model/types';
 import './messages/messages.css';
 
 /** Device whose software mapping is shown under Traceability, as in the design. */
@@ -130,87 +132,15 @@ function SignalTable({ signals }: { signals: Signal[] }) {
   );
 }
 
-function LayoutGraphic({ layout, note, sel, onPick, fieldsLabel = 'Fields' }: { layout: Layout; note?: string; sel: string; onPick: (tag: string) => void; fieldsLabel?: string }) {
-  const rows = layoutRows(layout);
-  const selected = layout.fields.find((f) => f.tag === sel) ?? layout.fields[0];
-  const tickMinor = `${100 / layout.perRow}%`;
-  const tickMajor = layout.major ? `${(100 * layout.major) / layout.perRow}%` : '100%';
-  return (
-    <>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px 28px', alignItems: 'flex-start' }}>
-        <div style={{ flex: '1 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{ flex: '0 0 84px' }} />
-            <div className="mono muted" style={{ flex: 1, display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
-              <span>{layout.colLeft}</span>
-              <span>{layout.colRight}</span>
-            </div>
-          </div>
-          {rows.map((row) => (
-            <div key={row.label} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div className="mono muted" style={{ flex: '0 0 84px' }}>{row.label}</div>
-              <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', height: 36, borderRadius: 3, overflow: 'hidden' }}>
-                {row.segments.map((seg, i) => {
-                  const f = seg.field;
-                  const bg = seg.kind === 'none' ? 'transparent' : seg.kind === 'spare' ? 'var(--spare)' : f!.color;
-                  const fg = seg.kind === 'field' ? '#10141a' : seg.kind === 'spare' ? 'var(--nav)' : 'var(--muted)';
-                  const ring = f && selected && f.tag === selected.tag ? 'inset 0 0 0 2px #fff' : 'none';
-                  return (
-                    <div key={i} className="mono msg-seg" title={seg.title || undefined} style={{ flex: `${seg.span} 1 0px`, background: bg, color: fg, boxShadow: ring }}>
-                      {seg.label}
-                    </div>
-                  );
-                })}
-                <div
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    pointerEvents: 'none',
-                    backgroundImage:
-                      'linear-gradient(to right, transparent calc(100% - 1px), rgba(16, 20, 26, 0.4) calc(100% - 1px)), linear-gradient(to right, transparent calc(100% - 2px), var(--ground) calc(100% - 2px))',
-                    backgroundSize: `${tickMinor} 100%, ${tickMajor} 100%`,
-                  }}
-                />
-              </div>
-            </div>
-          ))}
-          <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-            {layout.tickNote}
-            {note ? ' ' + note : ''}
-          </div>
-        </div>
-        <div role="group" aria-label={fieldsLabel} style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {layout.fields.map((f) => (
-            <button key={f.tag} type="button" className="msg-field" aria-pressed={f.tag === selected?.tag} onClick={() => onPick(f.tag)}>
-              <span style={{ flex: '0 0 12px', height: 12, borderRadius: 2, background: f.color }} />
-              <span style={{ flex: 1, minWidth: 0 }}>{f.name}</span>
-              <span className="mono muted">
-                {f.len} {layout.unit}
-                {f.len === 1 ? '' : 's'}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-      {selected && (
-        <div style={{ borderTop: '1px solid var(--line)', paddingTop: 12, display: 'flex', flexWrap: 'wrap', gap: '6px 24px', alignItems: 'baseline' }}>
-          <div style={{ fontWeight: 600 }}>{selected.name}</div>
-          <div className="mono secondary">{selected.detail}</div>
-        </div>
-      )}
-    </>
-  );
-}
-
 /** One proposed realization: why this bus, its frames, a layout preview, load and latency. */
 function ProposedCard({ pr }: { pr: ProposedRealization }) {
   const r = pr.realization;
   const [frameIx, setFrameIx] = useState(0);
-  const [sel, setSel] = useState('');
-  const frame = pr.frames[Math.min(frameIx, pr.frames.length - 1)];
-  const layout = frame.layout;
-  const tag = layout.fields.some((f) => f.tag === sel) ? sel : (layout.fields.find((f) => f.signalId) ?? layout.fields[0])?.tag ?? '';
+  const [sel, setSel] = useState<{ key: string; signal?: string }>();
+  const { frame } = pr.frames[Math.min(frameIx, pr.frames.length - 1)];
+  const items = frameItems(frame.layout);
+  const item = items.find((x) => x.key === sel?.key);
+  const signals = item ? itemSignals(item) : [];
   const late = pr.margins.filter((m) => m.marginMs < 0);
   return (
     <section className="msg-prop" aria-label={`Proposed realization on ${r.bus}`}>
@@ -288,7 +218,10 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
           ))}
         </div>
       )}
-      <LayoutGraphic layout={layout} sel={tag} onPick={setSel} fieldsLabel={`Proposed fields on ${r.bus}`} />
+      <FrameView
+        frame={frame} items={items} selected={item?.key} onSelect={(x) => setSel({ key: x.key })} mapLabel={`Proposed payload on ${r.bus}`} fieldsLabel={`Proposed fields on ${r.bus}`}
+        inspector={<FieldInspector proposed realization={r} frame={frame} item={item} signalId={sel?.signal ?? (signals.length === 1 ? signals[0] : undefined)} onSignal={(signal) => item && setSel({ key: item.key, signal })} />}
+      />
     </section>
   );
 }
@@ -416,19 +349,41 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
   );
 }
 
-function PhysicalLayer({ message, realizations }: { message: Message; realizations: Realization[] }) {
+function PhysicalLayer({ message, target }: { message: Message; target?: Target }) {
   const { project: p } = useProject();
-  const [realId, setRealId] = useState<string>();
-  const [sel, setSel] = useState<string>();
+  const realizations = realizationsOf(p, message.id, true);
   const [panel, setPanel] = useState<'auto' | 'add'>();
   const [status, setStatus] = useState('');
-  const real = realizations.find((r) => r.id === realId) ?? realizations[0];
-  const [frameId, setFrameId] = useState<string>();
+  // A choice made here holds until another link arrives. It is checked against the project on every draw, so it cannot outlive what it names.
+  const [picked, setPicked] = useState<{ from?: Target; wanted: Wanted }>();
+  const wanted: Wanted = picked && picked.from === target ? picked.wanted : target ?? {};
+  const { realization: real, frame, item, signal, receiver, missing } = resolveSelection(p, message, wanted);
+  const finding = target?.finding;
+  const want = (w: Wanted) => setPicked({ from: target, wanted: { ...w, ...(finding ? { finding } : {}) } });
+  const here = { realization: real?.id, frame: frame?.id };
   const bus = real && busByName(p, real.bus);
-  const frame = real?.frames.find((f) => f.id === frameId) ?? real?.frames[0];
-  const layout = frame?.layout;
   const note = real && rateNote(p, real);
-  const tag = layout && (layout.fields.some((f) => f.tag === sel) ? sel! : (layout.fields.find((f) => f.signalId) ?? layout.fields[0])?.tag ?? '');
+  const carried = real && frame ? frameSignals(p, real, frame) : undefined;
+  const items = frameItems(frame?.layout, carried?.signalIds);
+  const wantItem = (x: FrameItem): Wanted => ({ ...here, ...('field' in x ? { field: x.key } : { item: x.key }) });
+
+  // Following a link, or answering "no longer there", moves the focus to what was found or to the message saying it was not.
+  const box = useRef<HTMLDivElement>(null);
+  const seen = useRef<Target>(undefined);
+  const due = useRef(false);
+  useEffect(() => {
+    if (seen.current !== target) {
+      seen.current = target;
+      due.current = !!target;
+    }
+    if (!due.current) return;
+    due.current = false;
+    const find = (css: string) => box.current?.querySelector<HTMLElement>(css);
+    const el = find('.frame-missing') ?? find('.frame-seg[aria-pressed="true"]') ?? find('.frame-name[aria-pressed="true"]') ?? find('.frame-head');
+    el?.focus();
+    el?.scrollIntoView?.({ block: 'center' });
+  });
+
   const open = (which: 'auto' | 'add') => {
     setStatus('');
     setPanel(panel === which ? undefined : which);
@@ -439,7 +394,7 @@ function PhysicalLayer({ message, realizations }: { message: Message; realizatio
         <h2>Physical layer · realizations</h2>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="group" aria-label="Realizations">
           {realizations.map((r) => (
-            <button key={r.id} type="button" className="msg-btn" aria-pressed={r.id === real?.id} onClick={() => setRealId(r.id)}>
+            <button key={r.id} type="button" className="msg-btn" aria-pressed={r.id === real?.id} onClick={() => want({ realization: r.id })}>
               {r.bus}
               {r.example ? ' (example)' : ''}
             </button>
@@ -464,8 +419,7 @@ function PhysicalLayer({ message, realizations }: { message: Message; realizatio
           }}
           onApplied={(ids) => {
             setPanel(undefined);
-            setRealId(ids[0]);
-            setSel(undefined);
+            want({ realization: ids[0] });
             setStatus(`Applied: ${list(ids)}.`);
           }}
         />
@@ -476,13 +430,34 @@ function PhysicalLayer({ message, realizations }: { message: Message; realizatio
           onClose={() => setPanel(undefined)}
           onAdded={(id) => {
             setPanel(undefined);
-            setRealId(id);
+            want({ realization: id });
             setStatus(`Added ${id}.`);
           }}
         />
       )}
+      <div ref={box} style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+      {missing && (
+        <div className="callout warn frame-missing" role="alert" tabIndex={-1}>
+          <p>{missing.text}{missing.choices.length > 0 && ' Choose from:'}</p>
+          {missing.choices.length > 0 && (
+            <div className="chips">
+              {missing.choices.map((c) => (
+                <button
+                  key={c.label} type="button" className="chip"
+                  onClick={() => {
+                    due.current = true;
+                    want(c.wanted);
+                  }}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {!real ? (
-        <p className="muted" style={{ fontSize: 13 }}>This message has no realization yet. Add one to put it on a bus.</p>
+        realizations.length === 0 && <p className="muted" style={{ fontSize: 13 }}>This message has no realization yet. Add one to put it on a bus.</p>
       ) : (
         <>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -501,7 +476,7 @@ function PhysicalLayer({ message, realizations }: { message: Message; realizatio
                     <tr key={f.id} className={f.id === frame?.id && real.frames.length > 1 ? 'selected' : undefined}>
                       <th scope="row">
                         {real.frames.length > 1
-                          ? <button type="button" className="msg-btn" aria-pressed={f.id === frame?.id} onClick={() => setFrameId(f.id)}>{f.label ?? f.id}</button>
+                          ? <button type="button" className="msg-btn" aria-pressed={f.id === frame?.id} onClick={() => want({ realization: real.id, frame: f.id })}>{f.label ?? f.id}</button>
                           : f.label ?? 'Only frame'}
                       </th>
                       <td><FrameAddress frameId={f.id} /></td>
@@ -515,15 +490,25 @@ function PhysicalLayer({ message, realizations }: { message: Message; realizatio
               </tbody>
             </table>
           </div>
-          {layout ? (
-            <LayoutGraphic layout={layout} note={real.note} sel={tag ?? ''} onPick={setSel} />
-          ) : (
-            <p className="muted" style={{ fontSize: 13, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
-              No bit layout defined for this frame yet.
-            </p>
+          {frame && (
+            <>
+              <FrameHeader message={message} realization={real} frame={frame} />
+              {carried?.ambiguous && <p className="warn" style={{ fontSize: 13 }}>The data does not say which signals this frame carries.</p>}
+              <FrameView
+                frame={frame} items={items} selected={item?.key} onSelect={(x) => want(wantItem(x))} note={real.note}
+                inspector={
+                  <FieldInspector
+                    realization={real} frame={frame} item={item} signalId={signal} receiver={receiver} finding={finding}
+                    onSignal={(id) => item && want({ ...wantItem(item), signal: id })}
+                    onReceiver={(id) => item && want({ ...wantItem(item), signal, receiver: id })}
+                  />
+                }
+              />
+            </>
           )}
         </>
       )}
+      </div>
     </section>
   );
 }
@@ -592,7 +577,7 @@ function Traceability({ message }: { message: Message }) {
   );
 }
 
-function Editor({ message }: { message: Message }) {
+function Editor({ message, target }: { message: Message; target?: Target }) {
   const { project: p } = useProject();
   const signals = messageSignals(p, message);
   const subsystem = p.subsystems.find((s) => s.id === message.subsystemId);
@@ -628,23 +613,27 @@ function Editor({ message }: { message: Message }) {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
         <div style={{ flex: '999 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
           <SignalTable signals={signals} />
-          <PhysicalLayer key={message.id} message={message} realizations={realizationsOf(p, message.id, true)} />
         </div>
         <aside style={{ flex: '1 1 280px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
           <PubSub message={message} />
           <Traceability message={message} />
         </aside>
       </div>
+      {/* Full width, so that the map and its inspector fit side by side. */}
+      <PhysicalLayer key={message.id} message={message} target={target} />
     </>
   );
 }
 
-export function Messages({ param }: ScreenProps) {
+export function Messages({ param, target }: ScreenProps) {
   const { project } = useProject();
   const [picked, setPicked] = useState<{ from?: string; id: string }>();
   // A new param from the URL wins over an earlier click.
   const chosen = picked && picked.from === param ? picked.id : param;
-  const message = project.messages.find((m) => m.id === chosen) ?? project.messages.find((m) => m.id === param) ?? project.messages[0];
+  // A link may name only the realization or frame; it still says which message.
+  const asked = !chosen && (target?.realization || target?.frame);
+  const named = asked ? project.realizations.find((r) => r.id === target?.realization || r.frames.some((f) => f.id === target?.frame))?.messageId : chosen;
+  const message = named || asked ? project.messages.find((m) => m.id === named) : project.messages[0];
   const pick = (id: string) => {
     setPicked({ from: param, id });
     navigate('messages', id);
@@ -653,7 +642,9 @@ export function Messages({ param }: ScreenProps) {
     <div className="msg-shell">
       <Sidebar selectedId={message?.id} onPick={pick} />
       <main className="msg-main">
-        {message ? <Editor message={message} /> : <p className="muted">No messages in this project yet.</p>}
+        {message ? <Editor message={message} target={chosen === param ? target : undefined} />
+          : project.messages.length === 0 ? <p className="muted">No messages in this project yet.</p>
+          : <p className="callout warn" role="alert">{named || asked} is no longer in this project. Choose a message from the project tree.</p>}
       </main>
     </div>
   );
