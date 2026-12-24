@@ -3,16 +3,23 @@ import { approvalBlocker, approvalStates, approve, approvedRevision, askFor, rem
 import { candidateOf, type Candidate } from '../lib/baselines';
 import { historyProblems } from '../lib/commits';
 import { Go } from '../lib/router';
+import { cleanName, standingOf } from '../lib/people';
 import { useProject } from '../model/store';
 import type { ApprovalRecord, Project } from '../model/types';
+import { ReleaseRule } from './ReleaseRule';
 import { Panel } from './ui';
 
 const small = { minHeight: 28, padding: '2px 10px' } as const;
-const givenBy = (p: Project, r: ApprovalRecord) => <>{r.name}, {r.date.slice(0, 10)}, for {approvedRevision(p, r)} <span className="mono muted">{r.checksum.slice(0, 12)}</span></>;
+/** Who put the record in, where that was someone else than who approved. */
+const recordedBy = (saved: Project, r: ApprovalRecord) => {
+  const by = standingOf(saved, saved, ['approvalRecords', `${r.role}|${r.checksum}`]).mark?.by;
+  return by && by !== r.name ? ` (recorded by ${by})` : '';
+};
+const givenBy = (p: Project, saved: Project, r: ApprovalRecord) => <>{r.name || 'Not recorded'}{recordedBy(saved, r)}, {r.date.slice(0, 10)}, for {approvedRevision(p, r)} <span className="mono muted">{r.checksum.slice(0, 12)}</span></>;
 
 /** Who has approved the design as it is now, and who approved something it no longer is. */
 export function ApprovalsPanel() {
-  const { project, update } = useProject();
+  const { project, saved, update, source } = useProject();
   const states = useMemo(() => approvalStates(project), [project]);
   const blocker = useMemo(() => approvalBlocker(project), [project]);
   const doubt = useMemo(() => historyProblems(project).length > 0, [project]);
@@ -26,13 +33,14 @@ export function ApprovalsPanel() {
 
   const start = (r: string) => {
     setOpen({ role: r, seen: candidateOf(project) });
-    setName('');
+    // Proposed, not fixed: people also record an approval that somebody else gave.
+    setName(source.user ?? '');
     setProblem('');
   };
   const record = () => {
-    const result = approve(project, open!.seen, open!.role, name, new Date().toISOString());
+    const result = approve(project, open!.seen, open!.role, cleanName(name), new Date().toISOString());
     if (result.error) return setProblem(result.error);
-    update((p) => approve(p, open!.seen, open!.role, name, new Date().toISOString()).project);
+    update((p) => approve(p, open!.seen, open!.role, cleanName(name), new Date().toISOString()).project);
     setOpen(undefined);
   };
 
@@ -42,6 +50,7 @@ export function ApprovalsPanel() {
         <p className="secondary" style={{ fontSize: 13 }}>
           This is a record in a shared file, not a signature: anyone who can edit the files can add or change one. Each is for one exact content of the design, and stops counting when that changes.
         </p>
+        <ReleaseRule />
         {blocker && asked.length > 0 && <p id="approval-blocker" className="warn" style={{ fontSize: 13 }}>{blocker}</p>}
         {states.length > 0 && (
           <div className="scroll-x">
@@ -53,11 +62,11 @@ export function ApprovalsPanel() {
                     <th scope="row">{s.role}{!s.asked && <div className="muted" style={{ fontWeight: 400 }}>No longer asked for</div>}</th>
                     <td>
                       {s.current
-                        ? <><span className="ok">Approved</span> by {givenBy(project, s.current)}</>
+                        ? <><span className="ok">Approved</span> by {givenBy(project, saved, s.current)}</>
                         : <span className="warn">Not approved for the design as it is now</span>}
                       {s.earlier.map((r) => (
                         <div key={r.checksum} className="muted" style={{ marginTop: 6 }}>
-                          No longer counts, because the design has changed since: {givenBy(project, r)}{' '}
+                          No longer counts, because the design has changed since: {givenBy(project, saved, r)}{' '}
                           <button type="button" className="btn" style={small} aria-label={`Remove the record of ${s.role} for ${r.revision}`} onClick={() => update((p) => removeApproval(p, r))}>Remove</button>
                         </div>
                       ))}

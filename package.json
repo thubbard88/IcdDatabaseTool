@@ -42,6 +42,12 @@
           "default": "icd",
           "scope": "resource",
           "markdownDescription": "Folder that holds the ICD data files. An absolute path (`~` is your home folder), or a path relative to the workspace folder. The data is separate from the extension and can live in its own repository."
+        },
+        "icdWorkbench.userName": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "Your name, recorded with every change you save. When it is empty, Git's `user.name` is used, and without that the workbench asks. Give a name, not an email address. It is a recorded name, not proof of identity."
         }
       }
     },

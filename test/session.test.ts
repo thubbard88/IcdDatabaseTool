@@ -46,7 +46,7 @@ afterEach(() => stores.forEach((s) => s.dispose()));
 const host = () => new SessionHost((l) => checked(wrap(l.path, store(l.path).open())), {
   post: (m) => posts.push(m), ask: async (_m, _d, ...choices) => { asked.push(choices); return answer(choices); },
   error: (m) => errors.push(m), show: () => {}, reopen: () => { reopened += 1; },
-}, 'me');
+}, { known: 'me', need: async () => 'me' });
 
 /** Opens A and leaves an unsaved edit in it. */
 async function editing(folder = A) {

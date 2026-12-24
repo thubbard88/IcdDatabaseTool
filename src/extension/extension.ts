@@ -9,11 +9,14 @@ import type { ProjectRepository } from '../storage/repository';
 import { dataFolder } from './dataFolder';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
+import { nameProblem } from '../webview/lib/people';
 import { exportFile } from './exportFile';
 import { SessionHost } from './session';
 import { Sidebar } from './sidebar';
+import { gitUserName, UserName } from './userName';
 
 const SETTING = 'dataFolder';
+const NAME_SETTING = 'userName';
 
 /** The one place that chooses the storage backend. */
 function backend(at: Location): ProjectRepository {
@@ -33,13 +36,34 @@ function watchFolder(folder: string, onEvent: () => void): vscode.Disposable {
   return watcher;
 }
 
-function userName(): string | undefined {
+/** Name of the account on this computer. Only ever proposed, never recorded unasked. */
+function computerName(): string | undefined {
   try {
     return os.userInfo().username || undefined;
   } catch {
     return undefined;
   }
 }
+
+/** The Git that the editor uses, which is not always the one on the path. */
+function gitPath(): string | undefined {
+  try {
+    return (vscode.extensions.getExtension('vscode.git')?.exports as { getAPI(version: 1): { git: { path: string } } } | undefined)?.getAPI(1).git.path;
+  } catch {
+    return undefined; // Git is switched off in the editor.
+  }
+}
+
+const names = () => new UserName({
+  setting: () => vscode.workspace.getConfiguration('icdWorkbench').get<string>(NAME_SETTING),
+  git: () => gitUserName([currentFolder(), vscode.workspace.workspaceFolders?.[0]?.uri.fsPath, os.homedir()], gitPath()),
+  computer: computerName,
+  ask: async (proposal) => vscode.window.showInputBox({
+    title: 'ICD Workbench: your name', prompt: 'Recorded with every change you save, and kept in your own settings. Others on the project can see it. It is not checked.',
+    value: proposal, ignoreFocusOut: true, validateInput: (text) => nameProblem(text),
+  }),
+  keep: async (name) => vscode.workspace.getConfiguration('icdWorkbench').update(NAME_SETTING, name, vscode.ConfigurationTarget.Global),
+});
 
 function currentFolder(): string | undefined {
   const setting = vscode.workspace.getConfiguration('icdWorkbench').get<string>(SETTING, 'icd');
@@ -63,6 +87,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const send = (message: ToWebview) => void panel?.webview.postMessage(message);
 
+  const person = names();
+  const sayName = () => send({ type: 'user', user: person.known });
+
   const sidebar = new Sidebar(async () => {
     if (latest) return latest;
     try {
@@ -84,7 +111,7 @@ export function activate(context: vscode.ExtensionContext): void {
       sidebar.refresh();
     },
     reopen: () => open(),
-  }, userName());
+  }, person);
 
   const open = (screen?: string, param?: string) => {
     const route = typeof screen === 'string' ? { screen, param } : undefined;
@@ -104,9 +131,13 @@ export function activate(context: vscode.ExtensionContext): void {
     view.onDidReceiveMessage(async (message: ToHost) => {
       try {
         if (message.type === 'ready') {
+          await person.refresh();
           await host.start(currentLocation());
           if (pending) send({ type: 'navigate', ...pending });
           pending = undefined;
+        } else if (message.type === 'name') {
+          await (message.name === undefined ? person.change() : person.set(message.name));
+          sayName();
         } else if (message.type === 'export' || message.type === 'exportBytes') {
           const base = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir());
           const answer = await exportFile(message, {
@@ -163,6 +194,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
 
     vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('icdWorkbench.' + NAME_SETTING)) void person.refresh().then(sayName);
       if (!e.affectsConfiguration('icdWorkbench.' + SETTING)) return;
       latest = undefined;
       sidebar.refresh();

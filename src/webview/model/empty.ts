@@ -18,7 +18,8 @@ const blank = (v: unknown): boolean => v === undefined || v === '' || (typeof v 
 /** True only when there is nothing at all to lose. Every key counts, so a collection added to the model later is covered too. */
 export function isEmptyProject(p: Project): boolean {
   const start = emptyProject();
-  return (Object.keys(p) as (keyof Project)[]).every((k) => blank(p[k]) || (typeof p[k] === 'string' && p[k] === start[k]));
+  // Who last changed records that are gone is nothing to lose: the storage keeps it whatever is loaded.
+  return (Object.keys(p) as (keyof Project)[]).every((k) => k === 'lastChanged' || blank(p[k]) || (typeof p[k] === 'string' && p[k] === start[k]));
 }
 
 /** True for a design without a single record. */

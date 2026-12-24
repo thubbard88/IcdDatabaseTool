@@ -13,6 +13,8 @@ export type ToHost =
   | { type: 'save'; session: number; version: number; base: string; project: Project }
   /** The working copy while it has unsaved edits, or no project once it is clean. Lets the host ask before they are lost. */
   | { type: 'draft'; session: number; version: number; base: string; project?: Project }
+  /** The name to record from now on, or without one: ask for it. Answered by `user`. */
+  | { type: 'name'; name?: string }
   /** Write a report or CSV where the user chooses. */
   | { type: 'export'; name: string; text: string }
   /**
@@ -32,7 +34,10 @@ export type ToWebview =
   | { type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Project; folder?: string; user?: string }
   /** Put back unsaved edits, made on the project just loaded. */
   | { type: 'restore'; session: number; project: Project }
-  | { type: 'saved'; session: number; version: number; revision: string }
+  /** Stored, with the marks of who changed what that the host put on it. */
+  | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged'] }
+  /** The name that is recorded with every change, when it becomes known or changes. */
+  | { type: 'user'; user?: string }
   | { type: 'saveFailed'; session: number; version: number; message: string }
   /** Not saved: storage changed first. Holds what is stored now; no project when the files are gone. */
   | { type: 'conflict'; session: number; version: number; revision: string; project?: Project }

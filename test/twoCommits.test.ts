@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -268,9 +268,12 @@ describe('two Git branches', () => {
   it('commits on different records stop only in changes.json, which is reported by name and not written over', async () => {
     expect(branches(base, a, b)).toEqual(['changes.json']);
     await expect(repo().load()).rejects.toThrow(/^changes\.json holds a Git merge that is not finished.*keep every commit record/);
-    const before = Object.keys(FILES).map(read);
+    // Neither branch was saved by the workbench, so there is no people.json.
+    const there = Object.keys(FILES).filter((name) => existsSync(join(dir, name)));
+    expect(Object.keys(FILES).filter((name) => !there.includes(name))).toEqual(['people.json']);
+    const before = there.map(read);
     await expect(repo().save(b, 'anything')).rejects.toThrow(/Nothing was written.*changes\.json/);
-    expect(Object.keys(FILES).map(read)).toEqual(before);
+    expect(there.map(read)).toEqual(before);
   });
 
   it('with both records kept, both load, are told apart, and every version is right', async () => {
@@ -302,7 +305,7 @@ describe('two Git branches', () => {
     expect(historyProblems(p).map((x) => x.text)).toEqual([expect.stringMatching(/^The committed design is not what r119 left.*its record was lost/)]);
     expect(runChecks(p).findings.filter((f) => f.rule === 'history')).toMatchObject([{ level: 'Warning', where: 'changes' }]);
     const said: string[] = [];
-    const h = new SessionHost(() => repo(), { post: () => {}, ask: async () => undefined, error: (m) => said.push(m), show: () => {}, reopen: () => {} });
+    const h = new SessionHost(() => repo(), { post: () => {}, ask: async () => undefined, error: (m) => said.push(m), show: () => {}, reopen: () => {} }, { need: async () => 'me' });
     await h.start({ kind: 'folder', path: dir });
     expect(said).toEqual([expect.stringMatching(/history and the committed design do not agree/)]);
     // Committing on top does not hide it.

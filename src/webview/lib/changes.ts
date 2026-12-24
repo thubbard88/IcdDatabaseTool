@@ -1,9 +1,10 @@
 import { designOf } from '../../storage/migrate';
-import { referenceProblems } from '../../storage/validate';
+import { DESIGN_KEYS, referenceProblems } from '../../storage/validate';
 import type { Design, Project, Revision } from '../model/types';
 import { designSum, findRevision, heads, newIdentity, nextRevision } from './commits';
-import { applyChanges, changeId, diff, revertChanges, valueAt, type Change } from './diff';
+import { applyChanges, changeId, diff, keyOf, revertChanges, valueAt, type Change } from './diff';
 import { boundsProblems } from './encoding';
+import { standingOf, type Standing } from './people';
 import { overlaps } from './layout';
 import { retiredInUse } from './routing';
 import { keepRemoved } from './usedIds';
@@ -195,6 +196,21 @@ export function historyOf(p: Project, query: string): Revision[] {
     const name = nameOf(p, c.path[0] as Collection, c.path[1] ?? '') ?? nameOf(p.committed, c.path[0] as Collection, c.path[1] ?? '') ?? (typeof value?.name === 'string' ? value.name : '');
     return (c.path[1] ?? '').toLowerCase().includes(q) || name.toLowerCase().includes(q);
   }));
+}
+
+/** Items found by ID or name, removed ones included, with who last saved each. */
+export function markedItems(p: Project, saved: Project, query: string): { key: string; collection: Collection; name: string; standing: Standing }[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const ids = DESIGN_KEYS.flatMap((c): [Collection, string][] => {
+    const held: unknown = p[c];
+    return Array.isArray(held) ? held.flatMap((x) => { const k = keyOf(c, x); return k === undefined ? [] : [[c, k] as [Collection, string]]; }) : Object.keys(held ?? {}).map((k) => [c, k]);
+  });
+  const gone = Object.entries(saved.lastChanged ?? {}).filter(([k, m]) => m.content === undefined && k.includes('/')).map(([k]): [Collection, string] => [k.slice(0, k.indexOf('/')) as Collection, k.slice(k.indexOf('/') + 1)]).filter(([c]) => c in KIND);
+  const all = new Map([...ids, ...gone].map(([c, id]) => [`${c}/${id}`, [c, id] as const]));
+  return [...all].map(([key, [collection, id]]) => ({ key, collection, id, name: nameOf(p, collection, id) ?? nameOf(p.committed, collection, id) ?? id }))
+    .filter((x) => x.id.toLowerCase().includes(q) || x.name.toLowerCase().includes(q))
+    .map(({ id, ...x }) => ({ ...x, standing: standingOf(p, saved, [x.collection, id]) }));
 }
 
 export function compareDesigns(before: Design, after: Design): ChangedItem[] {

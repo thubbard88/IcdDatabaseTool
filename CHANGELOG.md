@@ -4,6 +4,11 @@
 
 - Analog I/O: signals carried as a voltage or a current. Scaling, converters, an error budget, end-to-end delay, filters and wiring faults are worked out from what each end states, and what is not stated is said to be missing. Analog paths are in Timing, Checks, Requirements, Code and the latency report. **Earlier versions do not open a folder that holds an analog link.**
 
+- Every update has a name: a save marks each record it changes with who saved it and when, in the new file `people.json`. The name is a setting, or Git's `user.name`, or asked for once. It is a recorded name, not proof of identity.
+- A project can block a release while an approval is missing. The default is still to warn. **Earlier versions do not know this setting and do not enforce it.**
+- A release can be withdrawn until it is saved.
+- The licence is MIT, and the package holds the notices of the code and fonts it includes.
+
 ## 0.0.17
 
 - Signals can be edited until they are committed, and replaced after that. Validity, loss behaviour and owner can be edited at any time.

@@ -1,5 +1,6 @@
 import type { Project } from '../model/types';
 import { assertStorable, isOptional, ProjectFileError, readProject } from './checked';
+import { PEOPLE_FILE, readPeople, writePeople } from './peopleFile';
 import { describe } from './validate';
 
 export { ProjectFileError };
@@ -13,9 +14,9 @@ export { ProjectFileError };
 
 type Key = keyof Project;
 
-/** File name → the project keys it holds. A single key is stored bare; several as an object. */
+/** File name → the project keys it holds. A single key is stored bare; several as an object. A file whose only key is optional may be absent. */
 export const FILES: Record<string, Key[]> = {
-  'project.json': ['baselineLabel', 'baseline', 'nextRelease', 'approvals', 'approvalRecords', 'commitDraft', 'samplingMethods', 'deviceTypes', 'dispositions', 'removedIds'],
+  'project.json': ['baselineLabel', 'baseline', 'nextRelease', 'approvals', 'approvalRecords', 'missingApprovals', 'commitDraft', 'samplingMethods', 'deviceTypes', 'dispositions', 'removedIds'],
   'signals.json': ['signals'],
   'messages.json': ['subsystems', 'messages'],
   'devices.json': ['devices'],
@@ -26,6 +27,7 @@ export const FILES: Record<string, Key[]> = {
   'discretes.json': ['discreteLinks'],
   'connectors.json': ['connectors', 'connectorTypes'],
   'changes.json': ['history', 'baselines', 'committed'],
+  [PEOPLE_FILE]: ['lastChanged'],
 };
 
 /**
@@ -46,6 +48,9 @@ export const FILES: Record<string, Key[]> = {
  * it; keeping those out takes a file they cannot read.
  */
 export const FORMAT = 1;
+/** Added after the first release, so an older folder does not have it. */
+const mayLack = (name: string) => FILES[name].length === 1 && isOptional(FILES[name][0]);
+
 const FORMAT_FILE = 'project.json';
 const FORMAT_KEY = 'formatVersion';
 
@@ -60,13 +65,16 @@ export function toFiles(project: Project): FileSet {
   const out: FileSet = {};
   for (const [name, keys] of Object.entries(FILES)) {
     const value = keys.length === 1 ? project[keys[0]] : Object.fromEntries(keys.map((k) => [k, project[k]]));
-    out[name] = write(name === FORMAT_FILE ? { [FORMAT_KEY]: FORMAT, ...(value as Obj) } : value);
+    if (value === undefined) continue;
+    out[name] = name === PEOPLE_FILE ? writePeople(value as Obj) : write(name === FORMAT_FILE ? { [FORMAT_KEY]: FORMAT, ...(value as Obj) } : value);
   }
   return out;
 }
 
 /** Some editors put a byte order mark at the start of a file. It means nothing here. */
 function parse(name: string, text: string): unknown {
+  const people = name === PEOPLE_FILE ? readPeople(text) : undefined;
+  if (people) return people;
   try {
     return JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch (e) {
@@ -100,6 +108,15 @@ export function extrasOf(files: FileSet): Extras {
   return out;
 }
 
+const isJson = (text: string) => {
+  try {
+    JSON.parse(text.replace(/^\uFEFF/, ''));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const equal = (a: unknown, b: unknown) => {
   if (!isObj(a) || !isObj(b)) return JSON.stringify(a) === JSON.stringify(b);
   const keys = Object.keys(a);
@@ -114,17 +131,20 @@ const equal = (a: unknown, b: unknown) => {
  */
 export function ontoStored(own: FileSet, stored: FileSet | undefined, extras: Extras = {}): FileSet {
   const kept = stored ? extrasOf(stored) : extras;
-  return Object.fromEntries(Object.entries(own).map(([name, text]) => {
+  // A file that the project has nothing for is left as it is.
+  const rest = Object.entries(stored ?? {}).filter(([name]) => own[name] === undefined && name in FILES);
+  return Object.fromEntries([...rest, ...Object.entries(own).map(([name, text]): [string, string] => {
     const more = Object.entries(kept[name] ?? {});
     const value = more.length ? { ...(JSON.parse(text) as Obj), ...kept[name] } : (JSON.parse(text) as unknown);
     if (stored?.[name] !== undefined) {
       let now = parse(name, stored[name]);
       // No version means 1, so there is nothing to add to an older folder until project.json changes anyway.
       if (name === FORMAT_FILE && isObj(now) && !(FORMAT_KEY in now)) now = { [FORMAT_KEY]: 1, ...now };
-      if (equal(value, now)) return [name, stored[name]];
+      // What a Git merge left in people.json is read, but not kept.
+      if (equal(value, now) && (name !== PEOPLE_FILE || isJson(stored[name]))) return [name, stored[name]];
     }
     return [name, more.length ? write(value) : text];
-  }));
+  })]);
 }
 
 /** "signals.json at [3].rateHz", or "messages.json at messages[3].name" in a file that holds several collections. */
@@ -144,7 +164,7 @@ const unmerged = (text: string | undefined) => text !== undefined && /^<{7}( |\r
  */
 export function fromFiles(files: FileSet): Project {
   // A file Git left half merged cannot be read at all, not even for its format.
-  const halfway = Object.keys(FILES).filter((name) => unmerged(files[name]));
+  const halfway = Object.keys(FILES).filter((name) => name !== PEOPLE_FILE && unmerged(files[name]));
   if (halfway.length) {
     throw new ProjectFileError(`${halfway.join(', ')} ${halfway.length === 1 ? 'holds' : 'hold'} a Git merge that is not finished: both versions are there, between lines that start with <<<<<<< and >>>>>>>. Settle each place in an editor, then open the folder again.${
       halfway.includes('changes.json') ? ' In changes.json keep every commit record, each one whole.' : ''}`);
@@ -154,6 +174,7 @@ export function fromFiles(files: FileSet): Project {
   const raw: Record<string, unknown> = {};
   for (const [name, keys] of Object.entries(FILES)) {
     const text = files[name];
+    if (text === undefined && mayLack(name)) continue;
     if (text === undefined) throw new ProjectFileError(`${name} is missing.`);
     const value = parse(name, text);
     if (keys.length === 1) {

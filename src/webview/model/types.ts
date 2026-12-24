@@ -558,7 +558,19 @@ export interface ApprovalRecord {
   checksum: string;
 }
 
+/** Who last saved a change to a record. A recorded name, not proof of who someone is. See lib/people.ts. */
+export interface LastChange {
+  by: string;
+  at: string;
+  /** Start of the checksum of the record as it was saved, which shows whether something else changed it since. Absent when the save removed it. */
+  content?: string;
+}
+
 export interface Project extends Design {
+  /** By collection and key: "signals/ICD-SIG-0611". Set by the extension host on every save. */
+  lastChanged?: Record<string, LastChange>;
+  /** What a missing approval does to a release. Absent on projects from before there was a choice, which warn. */
+  missingApprovals?: 'warn' | 'block';
   /** Review decisions. Not part of the design, so they are not pending changes. */
   dispositions?: Disposition[];
   /**
