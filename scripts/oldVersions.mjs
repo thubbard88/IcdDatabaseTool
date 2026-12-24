@@ -1,6 +1,7 @@
 // Runs the storage code of versions that were handed out, taken from the history of this repository.
 //   node scripts/oldVersions.mjs write            makes test/fixtures/released again: a folder as each of them wrote it
 //   node scripts/oldVersions.mjs open <folder>    has each of them open a copy of a data folder and save an edit to it, and says what came of it
+//   node scripts/oldVersions.mjs open <folder> <old folder>    the same, but it had the old folder open, and that became the other one before it saves
 // Needs the whole history (git fetch --unshallow) and node_modules.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -28,7 +29,7 @@ import * as changes from './src/webview/lib/changes';
 import * as baselines from './src/webview/lib/baselines';
 import * as diff from './src/webview/lib/diff';
 import * as names from './src/storage/names';
-const [how, dir] = process.argv.slice(2);
+const [how, dir, next] = process.argv.slice(2);
 const put = (p) => { for (const [n, t] of Object.entries(files.toFiles(p))) fs.writeFileSync(join(dir, n), t); };
 const signal = (i, description) => (p) => ({ ...p, signals: p.signals.map((s, k) => (k === i ? { ...s, description } : s)) });
 // 0.0.20 gave the whole way a limit of its own.
@@ -66,6 +67,7 @@ async function open() {
   }
   const repo = new storage.JsonRepository(dir, {});
   const { project, revision } = await repo.load();
+  if (next) { fs.rmSync(dir, { recursive: true }); fs.cpSync(next, dir, { recursive: true }); }
   await repo.save(signal(1, 'By an old version.')(project), revision);
 }
 (how === 'write' ? write() : open()).catch((e) => { console.log(e.message); process.exitCode = 1; });
@@ -84,7 +86,7 @@ async function programOf(version) {
 }
 const contentOf = (dir) => Object.fromEntries(fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name)).sort().map((f) => [path.relative(dir, f), fs.readFileSync(f, 'latin1')]));
 
-const [how, folder] = process.argv.slice(2);
+const [how, folder, old] = process.argv.slice(2);
 try {
   if (how === 'write') {
     for (const v of WRITES) {
@@ -95,11 +97,13 @@ try {
       console.log(`${v} wrote ${fs.readdirSync(to).length} files`);
     }
   } else if (how === 'open' && folder) {
+    const before = contentOf(folder);
     for (const v of Object.keys(VERSIONS)) {
+      // Before that the editor's side wrote the files, and what it did is not repeated here.
+      if (old && /^0\.0\.1[0-4]$/.test(v)) continue;
       const copy = path.join(work, `${v}-copy`);
-      fs.cpSync(folder, copy, { recursive: true });
-      const before = contentOf(copy);
-      const failed = (await programOf(v))('open', copy);
+      fs.cpSync(old ?? folder, copy, { recursive: true });
+      const failed = (await programOf(v))('open', copy, ...(old ? [folder] : []));
       const after = contentOf(copy);
       const touched = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((n) => before[n] !== after[n]);
       console.log(`${v}: ${failed ? `refused. ${failed.split('\n')[0]}` : 'opened and saved.'} ${touched.length ? `Changed ${touched.join(', ')}` : 'Nothing was written.'}`);

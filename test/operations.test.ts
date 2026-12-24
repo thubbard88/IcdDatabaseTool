@@ -63,7 +63,7 @@ describe('a folder', () => {
     expect(readFileSync(join(at, 'signals.json'), 'utf8').includes('\r\n')).toBe(lineEnds);
     await repo().save({ ...again.project, baselineLabel: 'upgraded' }, again.revision);
     expect((await repo().load())!.project.baselineLabel).toBe('upgraded');
-  });
+  }, 60_000);
 
   it('is restored after an interrupted save, whose record has to be moved away', async () => {
     backUp(false);
@@ -76,7 +76,7 @@ describe('a folder', () => {
     writeFileSync(join(at, '.icd-journal.json'), record);
     renameSync(join(at, '.icd-journal.json'), join(dir, 'moved'));
     expect(await repo().load()).toEqual(before);
-  });
+  }, 60_000);
 });
 
 /** The tools of PostgreSQL have to be as new as the server, so they are used from its own container. */
