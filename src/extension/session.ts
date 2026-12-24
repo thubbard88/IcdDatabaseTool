@@ -1,5 +1,5 @@
 import { copyProject, type Copied } from '../storage/copyProject';
-import type { ToHost, ToWebview } from '../storage/messages';
+import type { PageAddress, ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
 import { keptToShow, received } from '../storage/records';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
@@ -9,6 +9,7 @@ import { withMarks } from '../webview/lib/people';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
 import type { Found, Unsaved } from './keptEdits';
+import { placeIn } from './lastPlace';
 import { restoreQuestion, timeText } from './keptWords';
 import { lostReferences, prepareSave } from './prepareSave';
 import type { SavingNotice } from './savingNotice';
@@ -62,6 +63,12 @@ export interface Pictured {
   keep(at: Location | undefined, stored: Stored, tookMs?: number): void;
 }
 
+/** What the page showed last, for each project. See lastPlace.ts. */
+export interface PlaceKeeper {
+  get(at: Location | undefined): unknown;
+  set(at: Location | undefined, page: PageAddress): void;
+}
+
 interface Session {
   id: number;
   at?: Location;
@@ -80,6 +87,8 @@ interface Session {
   first?: Stored;
   /** A picture is shown, and what is stored has not been read yet. Settles when that is done, or failed. */
   unchecked?: Promise<void>;
+  /** Meanwhile: the place kept from last time, what the picture gave for it, and the page that is open as long as nobody has moved. */
+  left?: { kept: unknown; given?: PageAddress; page?: PageAddress };
 }
 
 interface Draft {
@@ -100,6 +109,8 @@ const FILES_NAMED = 3;
 /** The same project, whoever is recorded as having changed it. */
 const sameContent = (a: Project, b: Project) => diff(withMarks(keptToShow(a), undefined), withMarks(keptToShow(b), undefined)).length === 0;
 
+const samePage = (a: PageAddress | undefined, b: PageAddress | undefined) => a?.screen === b?.screen && a?.param === b?.param && diff(a?.target ?? {}, b?.target ?? {}).length === 0;
+
 export class SessionHost {
   private active?: Session;
   private edits: { draft?: Draft; restoring?: Draft; leaving?: Draft } = {};
@@ -118,7 +129,7 @@ export class SessionHost {
   /** The webview has started and has not been given the kept signal draft yet. */
   private owed = false;
 
-  constructor(private readonly open: (at: Location) => ProjectRepository, private readonly ui: Ui, private readonly names: Names, private readonly signalDraft?: Keeper, private readonly keeper?: EditKeeper, private readonly pictures?: Pictured) {}
+  constructor(private readonly open: (at: Location) => ProjectRepository, private readonly ui: Ui, private readonly names: Names, private readonly signalDraft?: Keeper, private readonly keeper?: EditKeeper, private readonly places?: PlaceKeeper, private readonly pictures?: Pictured) {}
 
   private change(which: 'draft' | 'restoring' | 'leaving', d: Draft | undefined) {
     if (this.edits[which] === d) return;
@@ -171,9 +182,9 @@ export class SessionHost {
     if (this.active === s) this.ui.post({ type: 'storage', session: s.id, trouble });
   }
 
-  private announce(s: Session, stored: Stored | undefined, reason: 'load' | 'external') {
+  private announce(s: Session, stored: Stored | undefined, reason: 'load' | 'external', place?: PageAddress) {
     this.ui.show(stored?.project);
-    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known, ...(s.unchecked ? { unchecked: true } : {}) });
+    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known, ...(s.unchecked ? { unchecked: true } : {}), ...(place ? { place } : {}) });
     if (!s.unchecked) this.remark(s, stored);
   }
 
@@ -196,6 +207,7 @@ export class SessionHost {
   private takeIn(s: Session, stored: Stored) {
     this.tell(s);
     s.unchecked = undefined;
+    const place = this.placeAfter(s, stored.project);
     if (s.versions.size === 0) {
       const asking = !!s.first;
       s.first = stored;
@@ -204,7 +216,7 @@ export class SessionHost {
     }
     this.remember(s, stored.revision, stored.project);
     this.pictures?.keep(s.at, stored);
-    this.announce(s, stored, 'external');
+    this.announce(s, stored, 'external', place);
   }
 
   private watch(s: Session) {
@@ -239,7 +251,8 @@ export class SessionHost {
     const base = back?.session.versions.get(back.base);
     const first = back ? base && { project: base, revision: back.base } : stored;
     this.remember(s, first?.revision ?? EMPTY, first?.project);
-    this.announce(s, first, 'load');
+    // Looked for in what will be on screen: a record can be in the edits alone.
+    this.announce(s, first, 'load', placeIn((back ?? stored)?.project, this.places?.get(s.at)));
     if (back) {
       // The page tells first that nothing is unsaved in what it loaded, its version 0. That is not about these edits.
       this.draft = { ...back, session: s, version: 1 };
@@ -305,8 +318,8 @@ export class SessionHost {
     const repository = at ? this.open(at) : undefined;
     const s = this.session(at, repository);
     if (!repository) this.ui.post({ type: 'error', message: 'No data folder. Run "ICD Workbench: Choose Data Folder" to save changes; until then edits are kept in memory only.' });
-    if (at && !this.pending && !(await this.keeper?.any(at))) {
-      const picture = await this.pictures?.find(at);
+    if (at && this.pictures && !this.pending && !(await this.keeper?.any(at))) {
+      const picture = await this.pictures.find(at);
       if (overtaken()) return;
       if (picture) return this.showUnchecked(s, picture);
     }
@@ -340,13 +353,14 @@ export class SessionHost {
       if (this.active !== s) { s.unchecked = undefined; return; }
       if (stored) this.pictures?.keep(s.at, stored, performance.now() - began);
       s.unchecked = undefined;
+      const place = this.placeAfter(s, stored?.project);
       if (stored?.revision === s.revision) {
         this.ui.post({ type: 'checked', session: s.id });
         // Holding the history against the design takes seconds with many commits. The page is told first.
         setTimeout(() => { if (this.active === s) this.remark(s, stored); });
       } else {
         this.remember(s, stored?.revision ?? EMPTY, stored?.project);
-        this.announce(s, stored, 'external');
+        this.announce(s, stored, 'external', place);
       }
       this.watch(s);
     }).catch((e: Error) => {
@@ -356,7 +370,19 @@ export class SessionHost {
       this.tell(s, e);
       this.watch(s);
     });
+    const kept = this.places?.get(s.at);
+    s.left = { kept, given: placeIn(picture.project, kept) };
     this.present(s, picture);
+  }
+
+  /** Once the folder has been read: where to go when the picture did not lead to the place that was left, and nobody has moved since. */
+  private placeAfter(s: Session, project: Project | undefined): PageAddress | undefined {
+    const { left } = s;
+    s.left = undefined;
+    if (!left) return undefined;
+    if (left.page) this.places?.set(s.at, left.page);
+    const place = placeIn(project, left.kept);
+    return place && !samePage(place, left.given) ? place : undefined;
   }
 
   /**
@@ -580,6 +606,16 @@ export class SessionHost {
 
   async receive(m: ToHost): Promise<void> {
     if (m.type === 'signalDraft') this.signalDraft?.set(m.text);
+    else if (m.type === 'place') {
+      const s = this.active;
+      if (s?.id !== m.session) return;
+      // The page a picture led to does not take the place of the one that was left. Another one, chosen since, does.
+      if (s.left && (!s.left.page || samePage(s.left.page, m.page))) s.left.page = m.page;
+      else {
+        s.left = undefined;
+        this.places?.set(s.at, m.page);
+      }
+    }
     else if (m.type === 'draft') {
       const s = this.active;
       if (!s || s.id !== m.session) return;

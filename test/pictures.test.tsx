@@ -19,6 +19,7 @@ import { Baselines } from '../src/webview/screens/Baselines';
 import { Changes } from '../src/webview/screens/Changes';
 import { Requirements } from '../src/webview/screens/Requirements';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
+import { currentRoute, navigate } from '../src/webview/lib/router';
 import { exportsWait, saveBytes, saveFile } from '../src/webview/lib/saveFile';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
@@ -40,6 +41,9 @@ let kept: string;
 let errors: string[];
 let posts: ToWebview[];
 let sent: string[];
+/** Kept with the workspace: the page that was open last. */
+let left: unknown;
+const places = { get: () => left, set: (_at: unknown, page: unknown) => { left = page; } };
 let store: ReturnType<typeof useProject>;
 /** Held before the folder is read, so that a test can do something meanwhile. */
 let gate: Promise<void> | undefined;
@@ -55,6 +59,7 @@ beforeEach(() => {
   mkdirSync(dir);
   writeFolder(dir, toFiles(inStoredForm(committed)));
   gate = undefined;
+  left = undefined;
 });
 afterEach(() => { close(); exportsWait(false); rmSync(root, { recursive: true, force: true, maxRetries: 5 }); });
 
@@ -74,7 +79,7 @@ function open({ pictures = true, screens = null as React.ReactNode, options = {}
     const r = jsonRepository(dir, { settleMs: 1, watchFolder: (_f, on) => { changed = on; return { dispose() {} }; } });
     return { load: async () => { await gate; return r.load(); }, save: (...x) => r.save(...x), watch: (...x) => r.watch!(...x), conversion: () => r.conversion!() };
   };
-  host = new SessionHost(repository, { post, ask: async () => 'Discard', error: (e) => errors.push(e), show: () => {}, reopen: () => {} }, { known: 'me', need: async () => 'me' }, undefined, keeper, pictures ? shown : undefined);
+  host = new SessionHost(repository, { post, ask: async () => 'Discard', error: (e) => errors.push(e), show: () => {}, reopen: () => {} }, { known: 'me', need: async () => 'me' }, undefined, keeper, places, pictures ? shown : undefined);
   const mine = host;
   sent = [];
   link = (m) => { sent.push(m.type); void (m.type === 'ready' ? mine.start(at(dir)) : mine.receive(JSON.parse(JSON.stringify(m)) as ToHost)); };
@@ -146,6 +151,7 @@ describe('until the folder has been read', () => {
     open({ screens: <><Changes /><Requirements /><Baselines /></> });
     await wait(() => expect(store.source.unchecked).toBe(true));
     screen.getByText('Checking the folder. This is how it was last time');
+    screen.getByText(/^\d+ changed items? not committed \(not checked yet\)$/);
     act(() => { store.update(describeSignal(0, 'mine')); });
     expect(store.dirty).toBe(true);
     const save = screen.getByRole('button', { name: 'Save' });
@@ -166,7 +172,7 @@ describe('until the folder has been read', () => {
     expect(store.saving).toBe(false);
     go();
     await settled();
-    expect(screen.queryByText(/This is how it was last time/)).toBeNull();
+    expect(screen.queryByText(/This is how it was last time|not checked yet/)).toBeNull();
     expect(store.project.signals[0].description).toBe('mine');
     expect((screen.getByRole('button', { name: /^Export \d+|^Export all/ }) as HTMLButtonElement).matches(':disabled')).toBe(false);
     act(() => store.save());
@@ -228,6 +234,73 @@ describe('until the folder has been read', () => {
     changed();
     await settled();
     expect(store.source.trouble).toBeUndefined();
+  });
+});
+
+describe('the page that was left', () => {
+  const NEW = 'ICD-SIG-7777';
+  const withNew = (p: Project): Project => ({ ...p, signals: [...p.signals, { ...p.signals[0], id: NEW, name: '[New]' }] });
+  const page = (param?: string) => ({ screen: 'signals', ...(param ? { param } : {}) });
+  /** Opens it with the place kept. The page tells where it is, as App.tsx does. */
+  async function reopened(param: string, meanwhile = () => {}) {
+    left = page(param);
+    window.location.hash = '';
+    const go = hold();
+    open();
+    await wait(() => expect(store.source.unchecked).toBe(true));
+    const tell = () => { const r = currentRoute(); act(() => store.keepPlace({ screen: r.screen, ...(r.param ? { param: r.param } : {}) })); };
+    tell();
+    act(meanwhile);
+    tell();
+    const during = [currentRoute().screen, currentRoute().param, left];
+    go();
+    await settled();
+    tell();
+    return { during, after: [currentRoute().screen, currentRoute().param], left };
+  }
+  it('that only the folder has is kept, and gone to once the folder has been read', async () => {
+    await before();
+    await byOther(withNew);
+    expect(await reopened(NEW)).toEqual({ during: ['signals', undefined, page(NEW)], after: ['signals', NEW], left: page(NEW) });
+  });
+  it('is not gone to when somebody has moved meanwhile', async () => {
+    await before();
+    await byOther(withNew);
+    const buses = { screen: 'buses' };
+    expect(await reopened(NEW, () => navigate('buses'))).toEqual({ during: ['buses', undefined, buses], after: ['buses', undefined], left: buses });
+  });
+  it('nor when the move is not told, as into a guided workflow', async () => {
+    await before();
+    await byOther(withNew);
+    left = page(NEW);
+    window.location.hash = '';
+    const go = hold();
+    open();
+    await wait(() => expect(store.source.unchecked).toBe(true));
+    act(() => { store.keepPlace(page()); navigate('buses'); });
+    go();
+    await settled();
+    expect(currentRoute().screen).toBe('buses');
+  });
+  it('that the folder no longer has leads to its screen', async () => {
+    await byOther(withNew);
+    await before();
+    await byOther((p) => ({ ...p, signals: p.signals.filter((s) => s.id !== NEW) }));
+    expect(await reopened(NEW)).toEqual({ during: ['signals', NEW, page(NEW)], after: ['signals', undefined], left: page() });
+  });
+  it('that neither has leads to its screen, also when nothing changed', async () => {
+    await before();
+    expect(await reopened(NEW)).toEqual({ during: ['signals', undefined, page(NEW)], after: ['signals', undefined], left: page() });
+  });
+  it('stays kept when the workbench is closed before the folder has been read', async () => {
+    await before();
+    left = page(NEW);
+    hold();
+    open();
+    await wait(() => expect(store.source.unchecked).toBe(true));
+    act(() => store.keepPlace(page()));
+    close();
+    expect(left).toEqual(page(NEW));
   });
 });
 

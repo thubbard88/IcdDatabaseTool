@@ -1,12 +1,7 @@
 import { useRef } from 'react';
 import { Go, NAV, navTarget, type Route } from '../lib/router';
-import { plural } from '../lib/routing';
-import { pendingOf } from '../lib/shared';
-import { useProject } from '../model/store';
-import { Stopped } from './Stopped';
 
 export function Header({ route, search, onSearch }: { route: Route; search: string; onSearch: (text: string) => void }) {
-  const { project } = useProject();
   const box = useRef<HTMLInputElement>(null);
   const onMessages = route.screen === 'messages';
   return (
@@ -33,13 +28,6 @@ export function Header({ route, search, onSearch }: { route: Route; search: stri
       ) : (
         <div className="spacer" />
       )}
-      {onMessages && <Stopped what="The number of changes" of={[project]} instead={<Go to="changes" className="btn primary">Review changes</Go>}><ToReview /></Stopped>}
     </header>
   );
-}
-
-/** Only counted where it is shown, as it is worked out again after every edit. */
-function ToReview() {
-  const pending = pendingOf(useProject().project).length;
-  return pending > 0 && <Go to="changes" className="btn primary">Review {plural(pending, 'change')}</Go>;
 }

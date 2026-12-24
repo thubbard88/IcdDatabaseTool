@@ -7,6 +7,13 @@ export interface Kept {
   kind?: 'folder' | 'postgres';
 }
 
+/** A page of the workbench. */
+export interface PageAddress {
+  screen: string;
+  param?: string;
+  target?: Record<string, string>;
+}
+
 /**
  * Messages between the webview and the extension host.
  *
@@ -20,6 +27,8 @@ export type ToHost =
   | { type: 'save'; session: number; version: number; base: string; project: Sent }
   /** The working copy while it has unsaved edits, or no project once it is clean. Lets the host ask before they are lost. */
   | { type: 'draft'; session: number; version: number; base: string; project?: Sent }
+  /** The page that is open, with permanent IDs, to open the project there the next time. */
+  | { type: 'place'; session: number; page: PageAddress }
   /** The name to record from now on, or without one: ask for it. Answered by `user`. */
   | { type: 'name'; name?: string }
   /**
@@ -46,10 +55,11 @@ export type ToWebview =
    * What is stored. `load`: a project was opened, replacing whatever was shown.
    * `external`: the same one changed from outside. `project` is absent when
    * nothing is stored yet; the webview then starts from an empty project. `folder` is
-   * where it is kept, as text to show, whichever backend keeps it. `unchecked`: it is how the folder was when it was last
+   * where it is kept, as text to show, whichever backend keeps it. `place`, the page that
+   * was open last, comes with `load`, and once more when it is another one after a check. `unchecked`: it is how the folder was when it was last
    * open here, shown until the folder has been read. Then `checked` follows, or what is stored now as `external`.
    */
-  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string; unchecked?: true } & Kept)
+  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string; unchecked?: true; place?: PageAddress } & Kept)
   /** What was shown `unchecked` is what is stored. */
   | { type: 'checked'; session: number }
   /** Put back unsaved edits, made on the project just loaded. */
@@ -71,7 +81,7 @@ export type ToWebview =
   /** Not saved: storage changed first. Holds what is stored now; no project when the files are gone. */
   | { type: 'conflict'; session: number; version: number; revision: string; project?: Sent }
   /** Show this screen, from the side bar. */
-  | { type: 'navigate'; screen: string; param?: string; target?: Record<string, string> }
+  | ({ type: 'navigate' } & PageAddress)
   /** Open the form or the question the workbench has for this: Add, Edit or Delete of a device, bus, message or signal. */
   | { type: 'action'; action: 'add' | 'edit' | 'delete'; kind: 'device' | 'bus' | 'message' | 'signal'; param?: string }
   /** How an `exportBytes` went. */

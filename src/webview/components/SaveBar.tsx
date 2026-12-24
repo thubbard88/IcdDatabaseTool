@@ -4,7 +4,8 @@ import { conflictId } from '../lib/diff';
 import { showValue } from '../lib/changes';
 import { plural } from '../lib/routing';
 import { WAITS } from '../lib/saveFile';
-import { pendingOf } from '../lib/shared';
+import { Go } from '../lib/router';
+import { NotCommitted, NotCommittedLink } from './NotCommitted';
 import { Stopped } from './Stopped';
 import { useProject, type Source } from '../model/store';
 import './saveBar.css';
@@ -95,6 +96,7 @@ export function SaveBar() {
           {trouble && <span className="error" role="status">{trouble}</span>}
           {source.unchecked && !trouble && <span role="status" className="warn">Checking the folder. This is how it was last time</span>}
           <span className="savebar-place" aria-live="polite"><span className="sr-only">Project: </span><Place source={source} />{!source.preview && source.folder && !source.stored && <span className="muted"> (nothing stored yet)</span>}</span>
+          <Stopped what="The number of changes" of={[project]} instead={<Go to="changes">Review changes</Go>}><NotCommittedLink /></Stopped>
           <span className="savebar-more muted">{revision} · {project.baselineLabel}</span>
         </div>
         <div className="savebar-do">
@@ -132,8 +134,6 @@ export function SaveBar() {
     </>
   );
 }
-
-const NotCommitted = () => <>{plural(pendingOf(useProject().project).length, 'change')} not committed</>;
 
 /** Keeping the edits has the focus, so Enter pressed once too often loses nothing. */
 function Question({ name, count, blocked, onKeep, onDiscard }: { name: string; count: string; blocked: boolean; onKeep: () => void; onDiscard: () => void }) {

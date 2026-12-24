@@ -226,6 +226,15 @@ export function select(target: Target | undefined, keepParam = true): void {
   tell();
 }
 
+/** The same for a screen that shows one record at a time: names the one that was chosen there, so that Back and reopening find it. */
+export function showRecord(param: string): void {
+  const { finding } = snapshot().target ?? {};
+  current = selected = routeOf(current.screen, param, finding ? { finding } : undefined);
+  entries[at] = { ...entries[at], route: current };
+  writeHash('replaceState');
+  tell();
+}
+
 /** Goes to a place in the history by its number, which useHistory gives. */
 export function travel(to: number): void {
   snapshot();
@@ -288,6 +297,17 @@ export function keepView(key: string, value: unknown): void {
   tell();
 }
 export const useKept = <V,>(key: string): V | undefined => useSyncExternalStore(subscribe, () => viewOf<V>(key));
+
+/** Where a project was left the last time. Nothing leads back from it. */
+export function beginAt(route: Route): void {
+  arriving = undefined;
+  current = route;
+  entries = [{ route }];
+  at = 0;
+  views.clear();
+  writeHash('replaceState');
+  tell();
+}
 
 /** For another data folder: the screen stays, but the record an address names is one of the last project. */
 export function forgetRecord(keepsParam: (r: Route) => boolean): void {

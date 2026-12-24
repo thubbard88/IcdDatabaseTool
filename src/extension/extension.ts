@@ -26,6 +26,7 @@ import { workbenchPage } from './page';
 import { Pictures } from './pictures';
 import { Places } from './places';
 import { KeptEdits } from './keptEdits';
+import { LastPlaces } from './lastPlace';
 import { savingNotice } from './savingNotice';
 import { SessionHost } from './session';
 import { EMPTY, memoryKey, readMemory } from './explorerMemory';
@@ -204,7 +205,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // Kept with the workspace, not in the data folder: it is one person's unfinished work, and no part of the project.
     get: () => context.workspaceState.get<string>(SIGNAL_DRAFT),
     set: (text) => void context.workspaceState.update(SIGNAL_DRAFT, text),
-  }, keptEdits, pictures);
+  }, keptEdits, new LastPlaces(context.workspaceState), pictures);
 
   const open = (screen?: string, param?: string, target?: Record<string, string>, keepFocus = false) => {
     const route = typeof screen === 'string' ? { screen, param, target } : undefined;

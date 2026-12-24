@@ -94,7 +94,7 @@ async function opening(dir: string, pictures: string, first: Project): Promise<v
         else if (m.type === 'checked' && early) { known.push(now); void host.closed(); done(); }
         else failed(new Error(`Not the way it was meant to open: ${JSON.stringify(m).slice(0, 200)}`));
       };
-      const host = new SessionHost(open, { post, ask: async () => undefined, error: (e) => failed(new Error(e)), show: () => {}, reopen: () => {} }, { need: async () => undefined }, undefined, undefined, new Pictures(pictures));
+      const host = new SessionHost(open, { post, ask: async () => undefined, error: (e) => failed(new Error(e)), show: () => {}, reopen: () => {} }, { need: async () => undefined }, undefined, undefined, undefined, new Pictures(pictures));
       host.start(at).catch(failed);
     });
   }

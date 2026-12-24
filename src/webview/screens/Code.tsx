@@ -7,7 +7,7 @@ import { SimulinkExport } from '../components/SimulinkExport';
 import { WireCodecs } from '../components/WireCodecs';
 import { HINTS } from '../lib/hints';
 import { carriesChannels } from '../lib/protocols';
-import { Go } from '../lib/router';
+import { Go, showRecord } from '../lib/router';
 import { busByName } from '../lib/routing';
 import { useProject } from '../model/store';
 import { codegenBuses, generateHeader, headerBanner, headerFileName, type StructMode } from '../lib/codegen';
@@ -145,7 +145,7 @@ export function Code({ param }: ScreenProps) {
       <section className="panel" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 36px' }}>
         <div className="stack" style={{ gap: 6 }}>
           <div style={controlLabel}>Bus or link</div>
-          <PickOne label="Bus or link" options={buses.map((b) => b.name)} value={bus} onChange={(v) => { setBus(v); setLost(undefined); say(''); }} />
+          <PickOne label="Bus or link" options={buses.map((b) => b.name)} value={bus} onChange={(v) => { setBus(v); showRecord(v); setLost(undefined); say(''); }} />
         </div>
         <div className="stack" style={{ gap: 6 }}>
           <div style={controlLabel}>Language</div>
