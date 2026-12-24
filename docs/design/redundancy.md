@@ -653,7 +653,7 @@ Step 3 is `src/webview/lib/designEdits.ts`. Nothing else puts messages, roles or
 | Timing trial: `withCandidate` in `timingCandidate.ts` | The same | This LRU where that is permitted, as the trial is about one path. Otherwise the definition, and the comparison counts every bus that changes |
 | Rates that are only tried: `withFrameRate` in `timingWhatIf.ts`, `optionsFor` in `fixLatency.ts` | The same | What the edit would do that they lead to. Never stored |
 | Remove a frame: `remove` in `removeRealization.ts` | A frame is part of the encoding. The realization it is taken from belongs to one LRU | The definition, with the preview of a shared edit. To remove the whole realization always means this LRU |
-| Lay out again: `applyAssignment` in `autoAssign.ts` | It replaces the frames of one realization, and may put one in place of several | The encoding, when only this LRU uses it. Otherwise a new encoding for this LRU, and the old one stays |
+| Lay out again: `applyAssignment` in `autoAssign.ts` | It replaces the frames of one realization, and may put one in place of several | The encoding, when only this LRU uses it. Otherwise a new encoding for this LRU, and the old one stays. If it is to differ in more than that, `separate` first |
 
 These do not go by the reach, and have to be decided as well:
 
@@ -664,7 +664,7 @@ These do not go by the reach, and have to be decided as well:
 | Delete a message: `deleteMessage` in `editMessage.ts` | The instance or the definition | The instance. The definition goes with the last one, if it was never released |
 | Take a signal out: `takeOut` in `editMessage.ts` | The definition, but analog channels and mappings of single LRUs go as well | One edit of the definition that takes them out for all instances. The preview names them |
 | Replace or rename a signal: `editSignal.ts` | It reaches every definition, and a released one cannot be changed | Working revisions are changed. For a released one a new revision is offered |
-| Titles of realizations: `applyAssignment`, `emptyRealization`, `realizationTitle` | They repeat bus, address and rate as text | Made from the data when shown. Old ones stay |
+| Titles of realizations: `applyAssignment`, `emptyRealization`, `buildAssignment` | They repeat bus, address and rate as text, and nobody corrects them. The screens show a line made from the data instead, except for examples | None for new ones. Old ones stay |
 
 ### Acceptance
 
