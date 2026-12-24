@@ -22,3 +22,21 @@
 .sig-strip-row > span { display: block; background: var(--spare); border-right: 1px solid var(--ground); }
 .sig-strip-row > span.other { background: #4a4f5a; }
 .sig-strip-row > span.none { background: transparent; border: 0; }
+
+/* End-to-end completeness */
+.sig-marks { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.sig-mark { font-family: var(--mono, monospace); font-size: 11px; line-height: 1; padding: 3px 5px; border-radius: 3px; border: 1px solid var(--line-strong); color: var(--muted); }
+.sig-mark.complete { color: var(--ok); border-color: var(--ok); }
+.sig-mark.partial { color: var(--warn); border-color: var(--warn); border-style: dashed; }
+.sig-mark.missing { color: var(--error); border-color: var(--error); border-style: dotted; text-decoration: line-through; }
+.sig-stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.sig-stage { border: 1px solid var(--line-strong); border-top-width: 3px; border-radius: 4px; padding: 10px 12px; font-size: 13px; min-width: 0; }
+.sig-stage.complete { border-top-color: var(--ok); }
+.sig-stage.partial { border-top-color: var(--warn); }
+.sig-stage.missing { border-top-color: var(--error); }
+.sig-stage-head { display: flex; align-items: baseline; gap: 6px; }
+.sig-stage.complete .sig-stage-mark { color: var(--ok); }
+.sig-stage.partial .sig-stage-mark { color: var(--warn); }
+.sig-stage.missing .sig-stage-mark { color: var(--error); }
+.sig-stage-state { color: var(--muted); font-size: 12px; margin: 2px 0 6px; }
+.sig-stage ul { margin: 0 0 6px; padding-left: 16px; color: var(--text-2); }

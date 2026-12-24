@@ -1,5 +1,6 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal, SoftwareMapping } from '../model/types';
 import { coverage } from './coverage';
+import { completeCount, endToEnd, isComplete, type Stage } from './endToEnd';
 import { position } from './layout';
 import { plainText } from './richText';
 import { connectorFor } from './pins';
@@ -19,6 +20,8 @@ export interface CatalogueRow {
   buses: string[];
   /** Open problems that concern this signal, in plain words. */
   problems: string[];
+  /** How far the signal is defined, from specification to simulation. */
+  chain: Stage[];
 }
 
 export interface Endpoint {
@@ -157,13 +160,14 @@ export function catalogueRows(p: Project): CatalogueRow[] {
       publishers: uniq(trace.messages.flatMap((m) => publishersOf(p, m))),
       buses: uniq(real.map((i) => i.bus.name)),
       problems: trace.problems,
+      chain: endToEnd(p, trace),
     };
   });
 }
 
-export type SortKey = 'name' | 'id' | 'type' | 'rate' | 'latency' | 'usedBy' | 'buses' | 'problems';
+export type SortKey = 'name' | 'id' | 'type' | 'rate' | 'latency' | 'usedBy' | 'buses' | 'problems' | 'chain';
 export type GroupKey = 'none' | 'subsystem' | 'publisher' | 'bus' | 'type' | 'status';
-export type StatusFilter = 'all' | 'current' | 'problems' | 'unused' | 'retired';
+export type StatusFilter = 'all' | 'current' | 'problems' | 'incomplete' | 'unused' | 'retired';
 
 export interface View {
   search: string;
@@ -191,15 +195,20 @@ function compare(a: CatalogueRow, b: CatalogueRow, key: SortKey, descending: boo
     case 'usedBy': return flip * text(a.messages.map((m) => m.name).join(), b.messages.map((m) => m.name).join());
     case 'buses': return flip * text(a.buses.join(), b.buses.join());
     case 'problems': return flip * (b.problems.length - a.problems.length);
+    case 'chain': return flip * (completeCount(a.chain) - completeCount(b.chain));
     default: return flip * text(a.signal.name, b.signal.name);
   }
 }
+
+/** A signal still in use whose chain has a gap. */
+export const isIncomplete = (row: CatalogueRow) => row.status !== 'Retired' && !isComplete(row.chain);
 
 export function matches(row: CatalogueRow, view: Pick<View, 'search' | 'status'>): boolean {
   if (view.status === 'current' && row.status !== 'Current') return false;
   if (view.status === 'retired' && row.status !== 'Retired') return false;
   if (view.status === 'unused' && row.status !== 'Unused') return false;
   if (view.status === 'problems' && row.problems.length === 0) return false;
+  if (view.status === 'incomplete' && !isIncomplete(row)) return false;
   // Every word must appear somewhere: name, ID, unit, type, description, message, subsystem, device or bus.
   const hay = [row.signal.name, row.signal.id, row.signal.unit, row.signal.type, row.signal.description ? plainText(row.signal.description) : '', ...row.messages.flatMap((m) => [m.name, m.id]), ...row.subsystems, ...row.publishers, ...row.buses]
     .join(' ').toLowerCase();

@@ -6,11 +6,12 @@ import { layoutRows } from '../lib/layout';
 import { Go, navigate } from '../lib/router';
 import { plural } from '../lib/routing';
 import {
-  DEFAULT_VIEW, arrange, catalogueRows, groupOrder, scaling, signalTrace,
+  DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace,
   type CatalogueRow, type GroupKey, type Implementation, type SignalTrace, type SortKey, type StatusFilter, type View,
 } from '../lib/signalCatalogue';
 import { signedMs } from '../lib/timing';
 import { useProject } from '../model/store';
+import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
 import type { Signal, SoftwareMapping } from '../model/types';
 import './signals/signals.css';
 
@@ -29,13 +30,14 @@ const GROUPS: { value: GroupKey; label: string }[] = [
 ];
 
 const COLUMNS: { key: SortKey; label: string; width: string }[] = [
-  { key: 'name', label: 'Signal', width: '25%' },
+  { key: 'name', label: 'Signal', width: '21%' },
   { key: 'type', label: 'Type', width: '8%' },
-  { key: 'rate', label: 'Rate', width: '9%' },
-  { key: 'latency', label: 'Latency', width: '9%' },
-  { key: 'usedBy', label: 'Used by', width: '19%' },
-  { key: 'buses', label: 'On bus', width: '15%' },
-  { key: 'problems', label: 'Problems', width: '15%' },
+  { key: 'rate', label: 'Rate', width: '7%' },
+  { key: 'latency', label: 'Latency', width: '7%' },
+  { key: 'usedBy', label: 'Used by', width: '15%' },
+  { key: 'buses', label: 'On bus', width: '12%' },
+  { key: 'chain', label: 'End to end', width: '19%' },
+  { key: 'problems', label: 'Problems', width: '11%' },
 ];
 
 /** The catalogue, or one signal in detail when the address names it. */
@@ -64,9 +66,9 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
   const groups = arrange(rows, view, groupOrder(project, view.group));
   const shown = new Set(groups.flatMap((g) => g.rows.map((r) => r.signal.id))).size;
   const count = (status: StatusFilter) => rows.filter((r) =>
-    status === 'all' || (status === 'problems' ? r.problems.length > 0 : r.status.toLowerCase() === status)).length;
+    status === 'all' || (status === 'problems' ? r.problems.length > 0 : status === 'incomplete' ? isIncomplete(r) : r.status.toLowerCase() === status)).length;
   const statuses: { value: StatusFilter; label: string }[] = [
-    { value: 'all', label: 'All' }, { value: 'current', label: 'Current' }, { value: 'problems', label: 'With problems' },
+    { value: 'all', label: 'All' }, { value: 'current', label: 'Current' }, { value: 'problems', label: 'With problems' }, { value: 'incomplete', label: 'Incomplete' },
     { value: 'unused', label: 'Unused' }, { value: 'retired', label: 'Retired' },
   ];
   const sortBy = (key: SortKey) => setView({ ...view, sort: key, descending: view.sort === key ? !view.descending : false });
@@ -101,7 +103,7 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
           </div>
         </div>
         <div className="scroll-x">
-          <table className="t" style={{ minWidth: 860 }}>
+          <table className="t" style={{ minWidth: 1040 }}>
             <thead>
               <tr>
                 {COLUMNS.map((c) => {
@@ -156,11 +158,58 @@ function GroupRows({ title, rows }: { title: string; rows: CatalogueRow[] }) {
                 : r.messages.length ? r.messages.map((m) => m.name).join(', ') : <span className="muted">Not used</span>}
             </td>
             <td>{r.buses.length ? r.buses.join(', ') : <span className="muted">—</span>}</td>
+            <td><ChainMarks stages={r.chain} /></td>
             <td>{r.problems.length ? <span className="error" title={r.problems.join('\n')}>{plural(r.problems.length, 'problem')}</span> : r.status === 'Current' ? <span className="ok">None</span> : <span className="muted">—</span>}</td>
           </tr>
         );
       })}
     </>
+  );
+}
+
+const STATE_WORD: Record<StageState, string> = { complete: 'complete', partial: 'partly done', missing: 'missing', na: 'not applicable' };
+const STATE_MARK: Record<StageState, string> = { complete: '✓', partial: '◐', missing: '✕', na: '–' };
+
+/** The five stages as compact marks, for a catalogue row. */
+function ChainMarks({ stages }: { stages: Stage[] }) {
+  return (
+    <span className="sig-marks">
+      {stages.map((x) => (
+        <span
+          key={x.key} className={'sig-mark ' + x.state}
+          title={`${x.label}: ${STATE_WORD[x.state]}${x.gaps.length ? '\n' + x.gaps.join('\n') : ''}`}
+          aria-label={`${x.label} ${STATE_WORD[x.state]}`}
+        >
+          {x.short}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The signal's chain from definition to simulation, with what is missing at each stage. */
+function EndToEnd({ stages }: { stages: Stage[] }) {
+  if (stages.every((x) => x.state === 'na')) return null;
+  const done = stages.filter((x) => x.state === 'complete').length;
+  return (
+    <Panel title="End to end" note={done === stages.length ? 'Complete' : `${done} of ${stages.length} stages complete`}>
+      <ol className="sig-stages">
+        {stages.map((x) => (
+          <li key={x.key} className={'sig-stage ' + x.state}>
+            <div className="sig-stage-head">
+              <span className="sig-stage-mark" aria-hidden="true">{STATE_MARK[x.state]}</span>
+              <strong>{x.label}</strong>
+            </div>
+            <div className="sig-stage-state">{x.state === 'complete' ? 'Complete' : `${x.done} of ${x.total} · ${STATE_WORD[x.state]}`}</div>
+            {x.gaps.length > 0 && <ul>{x.gaps.map((g) => <li key={g}>{g}</li>)}</ul>}
+            {x.fix && <Go to={x.fix.screen} param={x.fix.param}>{x.fix.label}</Go>}
+          </li>
+        ))}
+      </ol>
+      <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
+        Software variables and simulation signals are set per LRU, so two LRUs that handle this signal each have their own. Map them in the table below.
+      </p>
+    </Panel>
   );
 }
 
@@ -208,6 +257,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
       <Columns
         main={
           <>
+            <EndToEnd stages={endToEnd(project, trace)} />
             <Description signal={s} />
             <SoftwareVariables trace={trace} />
             <Panel title="Where it is implemented" note={real.length ? `${plural(real.length, 'place')} on the physical layer` : undefined}>
