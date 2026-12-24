@@ -27,7 +27,8 @@ describe('the command line package', () => {
     const manifest = JSON.parse(readFileSync(join(built, 'package.json'), 'utf8'));
     expect(manifest).toMatchObject({ version, private: true, bin: { 'icd-workbench': 'icd-workbench.js' } });
     expect(manifest.dependencies).toBeUndefined();
-    expect(statSync(join(built, 'icd-workbench.js')).mode & 0o111).toBeTruthy();
+    // Windows has no such right. There npm makes a command that calls Node.
+    if (process.platform !== 'win32') expect(statSync(join(built, 'icd-workbench.js')).mode & 0o111).toBeTruthy();
   });
 
   it('runs every command with Node alone and without the right to write', () => {
@@ -45,7 +46,7 @@ describe('the command line package', () => {
       expect(r.stdout).not.toBe('');
     }
     expect(held(folder)).toEqual(before);
-  });
+  }, 60_000);
 
   it('does not try to finish an interrupted save, which Node would refuse here', () => {
     const folder = put(folderOf(released()), { '.icd-journal.json': '{"format":1,"direction":"forward","files":{}}' });

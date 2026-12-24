@@ -75,7 +75,7 @@ export function budgetOf(p: Project, r: ReceiverDelay): Contribution[] {
       source: r.byEstimate ? 'Estimate from the frames on the bus' : bound.status === 'overload' ? 'Frames on the bus' : 'Bound from the frames on the bus',
       equation: path.alone ? 'Zero, or the jitter of the frame' : 'Slowest time on the bus − transmission of this frame',
       worked: r.busMs && !path.alone ? `${plain(r.busMs.worst)} − ${plain(r.frameMs)} = ${plain(r.accessMs!.worst)} ms` : steps.get('Wait for the bus')!,
-      assumption: bound.status === 'bounded' ? (path.alone ? `Nothing else is sent on ${bus.name}.` : 'A proven bound: the order of the frames on the bus is known. Nominal is zero, for a free bus.')
+      assumption: bound.status === 'bounded' ? (path.alone ? `Nothing else is sent on ${bus.name}.` : 'A proven bound for a bus without errors: the order of the frames on the bus is known. Nominal is zero, for a free bus.')
         : bound.status === 'overload' ? bound.reason : `${estimateBasis(bound)} ${bound.reason} Nominal is zero, for a free bus.`,
       inputs: [
         { label: 'Frames on the bus', value: String(frames), source: bus.name, edit: { ...onBus, label: `Open ${bus.name}` } },
@@ -103,9 +103,9 @@ export function budgetOf(p: Project, r: ReceiverDelay): Contribution[] {
     },
     method: {
       source: 'Receiver configuration',
-      equation: 'k × max(Tf, Tr)',
+      equation: 'k × (Tf + Tr)',
       worked: steps.get('Reconstruction')!,
-      assumption: 'k is the delay coefficient of the sampling method, in samples. A method that holds the last value adds nothing.',
+      assumption: 'k is the delay coefficient of the sampling method, in samples. The two LRUs are not synchronised, so two values it uses can be Tf + Tr apart at slowest, and are the larger of the two apart on average. A method that holds the last value adds nothing.',
       inputs: [
         { label: 'Sampling method', value: s.methodMs && k ? `${methodLabel(s.choice)}, k = ${coefficient(k.worst)} at slowest` : undefined, none: methodWrong ? 'Invalid input' : methodLabel(s.choice), source: methodWrong ? 'Sampling methods of the project' : `Sampling of ${receiver}`, edit: methodWrong ? { to: 'timing', param: signal.id, target: { ...at, tab: 'sampling' }, label: 'Correct the sampling method' } : onReceiver },
         ...(k?.worst === 0 ? [] : [frameRate, receiverRate]),

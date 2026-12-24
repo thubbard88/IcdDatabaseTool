@@ -208,7 +208,7 @@ export function rateFor(t: TimingPath, rates: number[]): number | undefined {
   const inTime = (hz: number) => t.results.every((r) => {
     if (r.limitMs === undefined || !r.knownMs) return r.limitMs === undefined;
     const k = r.sampling.choice.method?.delay.worst ?? 0;
-    return spare(r.limitMs, r.knownMs.worst - (r.sampling.methodMs?.worst ?? 0) + k * Math.max(1000 / hz, r.sampling.sampleMs?.worst ?? 0)) >= 0;
+    return spare(r.limitMs, r.knownMs.worst - (r.sampling.methodMs?.worst ?? 0) + k * (1000 / hz + (r.sampling.sampleMs?.worst ?? 0))) >= 0;
   });
   return rates.find((hz) => !tooSlow(t.specifiedMs, hz) && inTime(hz));
 }

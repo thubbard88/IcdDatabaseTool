@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { candidateOf, release } from '../src/webview/lib/baselines';
@@ -27,6 +27,9 @@ export function held(folder: string, at = ''): Record<string, string> {
     return [[name, `${s.mtimeMs}`] as [string, string], ...(s.isDirectory() ? Object.entries(held(folder, name)) : [[`${name}:`, readFileSync(join(folder, name), 'base64')] as [string, string]])];
   }));
 }
+
+/** A link to a folder, of the kind that Windows lets everybody make. Elsewhere it is an ordinary link. */
+export const link = (to: string, at: string) => symlinkSync(to, at, 'junction');
 
 /** The projects the tool is held against the workbench with. */
 export const PROJECTS: Record<string, () => string> = {

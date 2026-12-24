@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COMMANDS, HELP, run } from '../src/cli/run';
@@ -16,7 +16,7 @@ import { requirementsCsv } from '../src/webview/lib/requirements';
 import { sha256 } from '../src/webview/lib/sha256';
 import { checksOf, deliveriesOf, requirementsOf } from '../src/webview/lib/shared';
 import type { Project } from '../src/webview/model/types';
-import { fixture, folderOf, held, PROJECTS, put, released, scratch } from './cliFolder';
+import { fixture, folderOf, held, link, PROJECTS, put, released, scratch } from './cliFolder';
 
 /* Issue #183: the command line tool says what the workbench says, and leaves the data alone. */
 
@@ -246,12 +246,12 @@ describe('files', () => {
   it('are never written to a data folder, whatever way leads there', async () => {
     const folder = PROJECTS.released();
     const elsewhere = scratch();
-    symlinkSync(folder, join(elsewhere, 'link'));
+    link(folder, join(elsewhere, 'link'));
     const before = held(folder);
     for (const out of [folder, join(folder, 'new', 'deeper'), join(elsewhere, 'link'), join(elsewhere, 'link', 'x')]) for (const args of [['generate', folder], ['export', folder], ['export', folder, '--baseline', '2.4']]) expect((await run([...args, '--out', out, '--replace'])).code, out).toBe(EXIT.usage);
     // The folder of the package itself is the link.
     const b = (await projectIn(folder)).baselines[0];
-    symlinkSync(folder, join(elsewhere, packageFolder(b)));
+    link(folder, join(elsewhere, packageFolder(b)));
     expect((await run(['export', folder, '--baseline', '2.4', '--out', elsewhere])).code).toBe(EXIT.usage);
     expect(held(folder)).toEqual(before);
     expect(readdirSync(elsewhere).sort()).toEqual([packageFolder(b), 'link'].sort());
@@ -319,11 +319,10 @@ describe('release verify', () => {
     expect(await x.check()).toMatchObject({ code: EXIT.failing, keys: ['release-changed:icd-pins-2.4.csv'] });
     rmSync(x.pins);
     expect((await x.check()).keys).toEqual(['release-missing:icd-pins-2.4.csv']);
-    symlinkSync(x.manifest, x.pins);
-    expect((await x.check()).keys).toEqual(['release-link:icd-pins-2.4.csv']);
-    rmSync(x.pins);
     put(x.release, { 'headers/extra.h': 'x' });
     expect((await x.check()).keys).toEqual(['release-missing:icd-pins-2.4.csv', 'release-unlisted:headers/extra.h']);
+    link(scratch(), x.pins);
+    expect((await x.check()).keys).toEqual(['release-link:icd-pins-2.4.csv', 'release-unlisted:headers/extra.h']);
   });
   it('warns when the file and its line in the manifest were changed together', async () => {
     const x = await exported();

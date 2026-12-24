@@ -15,6 +15,11 @@ on:
         description: The current VS Code it was tested on
         value: ${{ jobs.smoke.outputs.stable }}
   pull_request:
+# A newer commit of a pull request takes the place of the one before. Any other run has a group of its own, so it is never stopped:
+# neither on main, nor for a release, which calls this file for a commit that has a run already.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 # Actions are pinned to a commit, because a tag can be moved to other code.
@@ -109,4 +114,48 @@ jobs:
         with:
           name: screenshots-${{ matrix.editor }}
           path: ${{ runner.temp }}/smoke/*.png
+          if-no-files-found: warn
+
+  # The same on Windows and macOS, beside the three checks above and not in their way. One job each, as computers with macOS are scarce.
+  platform:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+        env:
+          # Only the Linux job has a server. The embedded engine is used here too.
+          ICD_TEST_POSTGRES: none
+      # There is no published version, so people build the package on their own computer.
+      - run: npm run package
+        id: package
+        if: ${{ !cancelled() }}
+      - run: npm run package:cli
+        if: ${{ !cancelled() }}
+      - run: npm run smoke -- minimum "$(ls *.vsix)" "$RUNNER_TEMP/minimum"
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+      - run: npm run smoke -- stable "$(ls *.vsix)" "$RUNNER_TEMP/stable"
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/minimum/*.png
+            ${{ runner.temp }}/stable/*.png
           if-no-files-found: warn

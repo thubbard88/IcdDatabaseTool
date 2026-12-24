@@ -1,5 +1,6 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import { patiently } from '../storage/patiently';
 import { EXIT, Refusal } from './result';
 
 /** The only place in the command line tool that writes, and never into a data folder that was named to it. */
@@ -31,7 +32,7 @@ export class Output {
   /** Says whether the file was there already with this content. Other content stays unless --replace was given. */
   async put(name: string, bytes: Uint8Array): Promise<'written' | 'unchanged'> {
     const at = await this.place(name);
-    const had = await fs.readFile(at).catch((e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return undefined; throw e; });
+    const had = await patiently(() => fs.readFile(at)).catch((e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return undefined; throw e; });
     if (had && !Buffer.compare(had, bytes)) return 'unchanged';
     if (had && !this.replace) throw new Error('There is already a file with this name and other content. It was not replaced. Choose another folder, or add --replace.');
     await fs.mkdir(path.dirname(at), { recursive: true });
@@ -39,9 +40,9 @@ export class Output {
     const part = `${at}.icd-part`;
     try {
       await fs.writeFile(part, bytes);
-      await fs.rename(part, at);
+      await patiently(() => fs.rename(part, at));
     } catch (e) {
-      await fs.rm(part, { force: true });
+      await patiently(() => fs.rm(part, { force: true }));
       throw e;
     }
     return 'written';
