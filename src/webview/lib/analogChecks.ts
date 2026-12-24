@@ -231,9 +231,10 @@ function channelChecks(p: Project, x: AnalogItem, judge: Judge, skip: (text: str
   for (const r of c.receivers) {
     const b = errorBudget(c, r, signal);
     if (!b.complete) skip(`The error budget to ${r.device} is incomplete: ${list(b.missing)} not stated.`, 'analog-accuracy');
+    if (b.result === 'estimate') skip(`The error at ${r.device} is within the accuracy by estimate, not proven: ${list(b.estimates)}.`, 'analog-accuracy');
     const total = (t: { eng?: number }) => (t.eng === undefined ? 'not known' : `${digits(t.eng)}${unit}`);
     const more = { actual: `${total(b.worst)} worst case, ${total(b.rss)} RSS${b.complete ? '' : ', known part'}`, expected: `±${digits(b.limit ?? 0)}${unit}` };
-    judge('analog-accuracy', `${c.id}/${r.device}`, b.result === 'no-limit' || b.result === 'incomplete' ? null
+    judge('analog-accuracy', `${c.id}/${r.device}`, ['no-limit', 'incomplete', 'estimate'].includes(b.result) ? null
       : b.result === 'fails' ? base('Error', `The error at ${r.device} is over the accuracy of the signal, even as a root sum of squares.`, more, r.device)
       : b.result === 'over' ? base('Warning', `The worst-case error at ${r.device} is over the accuracy of the signal. The root sum of squares${b.complete ? '' : ' of the terms stated'} is within it.`, more, r.device) : undefined);
   }

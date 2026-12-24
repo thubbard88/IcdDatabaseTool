@@ -148,7 +148,7 @@ function channelRows(s: Signal, c: AnalogChannel): ValueRow[] {
     rows.push({
       key: 'error', label: `Error at ${r.device}`, ...(b.worst.eng === undefined ? {} : { sent: withUnit(`±${plainNumber(b.worst.eng, 3)}${b.complete ? '' : ' or more'}`, s) }), verdict,
       text: verdict === 'meets' ? `Within the ±${withUnit(String(b.limit), s)} needed.` : verdict === 'fails' ? `Does not meet the need: more than ±${withUnit(String(b.limit), s)} at the worst case.`
-        : b.result === 'no-limit' ? 'No needed accuracy is stated.' : 'Some of its error terms are not stated.',
+        : b.result === 'estimate' ? `Within ±${withUnit(String(b.limit), s)} by estimate, which is not proven.` : b.result === 'no-limit' ? 'No needed accuracy is stated.' : 'Some of its error terms are not stated.',
     });
   }
   return rows;

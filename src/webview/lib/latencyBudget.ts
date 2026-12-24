@@ -75,7 +75,7 @@ export function budgetOf(p: Project, r: ReceiverDelay): Contribution[] {
       source: r.byEstimate ? 'Estimate from the frames on the bus' : bound.status === 'overload' ? 'Frames on the bus' : 'Bound from the frames on the bus',
       equation: path.alone ? 'Zero, or the jitter of the frame' : 'Slowest time on the bus − transmission of this frame',
       worked: r.busMs && !path.alone ? `${plain(r.busMs.worst)} − ${plain(r.frameMs)} = ${plain(r.accessMs!.worst)} ms` : steps.get('Wait for the bus')!,
-      assumption: bound.status === 'bounded' ? (path.alone ? `Nothing else is sent on ${bus.name}.` : 'A proven bound: the order of the frames on the bus is known. Nominal is zero, for a free bus.')
+      assumption: bound.status === 'bounded' ? (path.alone ? `Nothing else is sent on ${bus.name}.` : 'A proven bound for a bus without errors: the order of the frames on the bus is known. Nominal is zero, for a free bus.')
         : bound.status === 'overload' ? bound.reason : `${estimateBasis(bound)} ${bound.reason} Nominal is zero, for a free bus.`,
       inputs: [
         { label: 'Frames on the bus', value: String(frames), source: bus.name, edit: { ...onBus, label: `Open ${bus.name}` } },

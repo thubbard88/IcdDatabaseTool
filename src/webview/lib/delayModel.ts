@@ -21,7 +21,7 @@ export const TERMS = {
   },
   access: {
     label: 'Wait for the bus',
-    definition: 'From the message being in the output buffer to its frame starting on the bus, in ms. It is zero when nothing else is sent. Nominal is zero: it assumes no other frame is in the way. Slowest is a proven bound where the priority of every frame is known, otherwise an estimate in which every other frame goes first once. An overloaded bus has no limit.',
+    definition: 'From the message being in the output buffer to its frame starting on the bus, in ms. It is zero when nothing else is sent. Nominal is zero: it assumes no other frame is in the way. Slowest is a proven bound for a bus without errors where the priority of every frame is known, otherwise an estimate in which every other frame goes first once. An overloaded bus has no limit.',
     input: { screen: 'messages', label: 'Frame IDs and priorities' },
   },
   frame: {
@@ -72,7 +72,7 @@ function accessText(r: ReceiverDelay): string {
   if (!r.accessMs) return `No limit. ${r.path.bound.status === 'overload' ? r.path.bound.reason : ''}`.trim();
   const { worst } = r.accessMs;
   if (r.path.alone) return worst < 1e-9 ? `0 ms, nothing else is sent on ${r.path.bus.name}` : `${plain(worst)} ms, the jitter of the frame. Nothing else is sent on ${r.path.bus.name}`;
-  return `${plain(worst)} ms for other frames, ${r.byEstimate ? 'by estimate' : 'a proven bound'}`;
+  return `${plain(worst)} ms for other frames, ${r.byEstimate ? 'by estimate' : 'a proven bound without bus errors'}`;
 }
 
 /** The end-to-end delay to one receiver worked through with its own numbers, and the margin when there is a limit. */

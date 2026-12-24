@@ -28,6 +28,8 @@ Where two layers disagree, there is something to fix. **Checks** and **Timing** 
 7. **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project. **Prepare a release** takes you through it in four steps: what is released, what has been verified, who approved it, and a review. Then it saves the baseline and writes its files to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready. Every file names the same revision.
 8. **Requirements** and **Code.** Export requirement text, and C or C++ headers.
 
+**[docs/analysis.md](docs/analysis.md)** gives the equation and the limits of every figure for load, delay, encoding and error, and how it is tested. The workbench is not a qualified tool.
+
 To look around first, open an empty folder and press **Load the example project**.
 
 ![Checks: open problems, what each was compared with, and where to fix it](docs/screenshots/studio-review.png)
