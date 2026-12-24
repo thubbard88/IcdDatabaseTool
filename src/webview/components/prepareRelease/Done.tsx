@@ -18,7 +18,7 @@ export function Done() {
   const { draft, results, filesTo: folder, writing, saveAsked } = s;
   const stored = releaseIn(saved, draft);
   const b = stored ?? releaseIn(project, draft)!;
-  const files = useMemo(() => releaseFiles(b, draft.mode), [b, draft.mode]);
+  const files = useMemo(() => releaseFiles(b, draft.mode, draft.codecs), [b, draft.mode, draft.codecs]);
   const wanted = files.some((f) => !draft.off.includes(f.key));
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
