@@ -7,15 +7,15 @@ import { codeNameFaults } from './codeNameChecks';
 import { historyProblems, type HistoryProblem } from './commits';
 import { coverage, deviceMessages } from './coverage';
 import { provenInTime, requiredDeliveries, type Deliveries } from './deliveries';
-import { assess, boundsProblems } from './encoding';
-import { codeEntries, frameAddress, frameName, frameProblem, frameSignals, labelDoubt } from './frames';
+import { assessFrame, boundsProblems } from './encoding';
+import { addressTwins, frameAddress, frameName, frameProblem, frameSignals, labelDoubt } from './frames';
 import { carriesFrames, limitUnread } from './framing';
 import { isPositive } from './inputFaults';
 import { inputProblems } from './inputProblems';
 import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
 import { portLabel, transmitterConflicts } from './ports';
-import { addressesClash, addressProblem, addressWords, delayRule, payloadLimit, valueOf, withBusTypes } from './protocols';
+import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes } from './protocols';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
@@ -202,17 +202,10 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
       continue;
     }
     if (!r.example) unassessed.push(...orderGaps(bus, layout).map((text) => ({ item, text: at + text, where: 'messages' as const, param: r.messageId })));
-    for (const field of layout.fields) {
-      const entries = codeEntries(field);
-      const pairs = entries.length ? entries.map((c) => ({ c, id: c.signalId ?? field.signalId })) : [{ c: undefined, id: field.signalId }];
-      for (const { c, id } of pairs) {
-        const s = id ? signalById(p, id) : undefined;
-        if (!s) continue;
-        const got = assess(s, layout, field, c);
-        if (got.status === 'unassessed') unassessed.push({ item: `${s.name} on ${r.bus}`, text: `${at}Range and resolution not checked: ${list(got.reasons)}.`, where: 'messages' });
-        else judged += 1;
-        if (got.status === 'fails') tooSmall.push(finding('encoding', `${f.id}/${field.tag}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `${at}The field does not hold it: ${got.reasons.join('; ')}.`, where: 'messages', devices: [], targets: [toFrame(r, f, field.tag, s.id)] }));
-      }
+    for (const { field, signal: s, got } of assessFrame(p, f)) {
+      if (got.status === 'unassessed') unassessed.push({ item: `${s.name} on ${r.bus}`, text: `${at}Range and resolution not checked: ${list(got.reasons)}.`, where: 'messages' });
+      else judged += 1;
+      if (got.status === 'fails') tooSmall.push(finding('encoding', `${f.id}/${field.tag}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `${at}The field does not hold it: ${got.reasons.join('; ')}.`, where: 'messages', devices: [], targets: [toFrame(r, f, field.tag, s.id)] }));
     }
   }
   if (tooSmall.length) findings.push(...tooSmall);
@@ -224,7 +217,9 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   })));
 
   // An error, as no header can be built from it. A name that only C++ refuses is a warning, which a project that builds in C can accept.
-  rule('Every name can be used in code', codeNameFaults(p).map((x) => finding('code-name', x.about, {
+  rule('Every name can be used in code', codeNameFaults(p).map((x) => finding('code-name', x.about, x.bus ? {
+    item: x.name, level: x.cppOnly ? 'Warning' : 'Error', text: x.text, evidence: x.name, where: screenOf(x.bus.protocol), devices: [], targets: [{ label: x.name, action: 'Open', screen: screenOf(x.bus.protocol), param: x.name }],
+  } : {
     item: x.message?.name ?? x.signal?.name ?? `${x.places[0].realization.id} on ${x.places[0].realization.bus}`, level: x.cppOnly ? 'Warning' : 'Error',
     text: `${x.text} The ${x.cppOnly ? 'C++ header leaves' : 'headers leave'} out ${x.places.every((at) => at.channel) ? 'every analog channel' : x.places.some((at) => at.channel) ? 'every frame and analog channel' : 'every frame'} that uses it.`, evidence: x.name, where: x.inRecord ? (x.signal ? 'signals' : 'messages') : x.places[0].channel ? 'analog' : 'messages', devices: [],
     targets: [
@@ -244,8 +239,8 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     return here.flatMap((x, i): Finding[] => {
       const bad = frameProblem(b, x.f);
       if (bad) return [finding('address', x.f.id, { item: x.item, level: 'Error', text: x.at + bad, where: 'messages', devices: [], targets: [toFrame(x.r, x.f)] })];
-      const first = here.findIndex((y) => y === x || addressesClash(b, frameAddress(b, y.f) ?? '', frameAddress(b, x.f) ?? ''));
-      return first < i ? [finding('address-reused', x.f.id, { item: x.item, level: 'Error', text: `${x.at}${frameAddress(b, x.f)} is already used by ${here[first].r.id} on this bus.`, where: 'messages', devices: [], targets: [x, here[first]].map((y) => toFrame(y.r, y.f)) })] : [];
+      const [first] = addressTwins(b, here.slice(0, i), x.f);
+      return first ? [finding('address-reused', x.f.id, { item: x.item, level: 'Error', text: `${x.at}${frameAddress(b, x.f)} is already used by ${first.r.id} on this bus.`, where: 'messages', devices: [], targets: [x, first].map((y) => toFrame(y.r, y.f)) })] : [];
     });
   });
   rule('Every frame ID set is valid and used once', misaddressed.length || !unread.length ? misaddressed : false);

@@ -97,7 +97,7 @@ const CPP_TEMPLATE = `// {{ bus.name }} messages. Generated from {{ icd.source }
 #include <cstdint>
 
 namespace icd {
-namespace {{ bus.ident | lower }} {
+namespace {{ bus.namespace }} {
 
 {% for e in enums %}
 enum class {{ e.name }} : std::uint8_t {
@@ -166,7 +166,7 @@ constexpr {{ e.raw }} fromEng(double value)
 
 {% endfor %}
 {% endfor %}
-} // namespace {{ bus.ident | lower }}
+} // namespace {{ bus.namespace }}
 } // namespace icd
 `;
 
