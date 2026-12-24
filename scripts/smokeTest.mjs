@@ -113,6 +113,17 @@ try {
   await has('Device catalogue');
   await has('No unsaved changes');
   done('Add LRU opens its workflow, and cancelling leaves the project as it was');
+  await click('header a, nav a', 'Buses');
+  await click('button', 'Add bus and connect');
+  await until('the workflow', () => ui(`return d.body.textContent.includes('Connectivity') && type('Name', 'SMOKE-BUS')`));
+  await click('button', 'Continue');
+  await has('Ports for SMOKE-BUS');
+  await shot('0-add-bus');
+  await click('button', 'Cancel draft');
+  await click('button', 'Discard the draft');
+  await has('Physical layer');
+  await has('No unsaved changes');
+  done('Add bus and connect opens its workflow, and cancelling leaves the project as it was');
   await click('header a, nav a', 'Devices');
   await until('the search box', () => ui(`return type('Search', 'air data')`));
   await until('fewer devices', () => ui(`return !!by('main th a', 'ADC-1') && !by('main th a', 'DCU')`));

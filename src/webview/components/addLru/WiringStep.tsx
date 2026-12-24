@@ -1,9 +1,15 @@
 import { useMemo } from 'react';
-import { hasRates, portChoices, timingInputs, wireField, type LruDraft, type PortChoice } from '../../lib/addLru';
+import { editsOf, hasRates, nameOfLru, portChoices, takeBack, timingInputs, wireField, wiringProblems, type LruDraft, type PortChoice } from '../../lib/addLru';
+import { defineBusFor } from '../../lib/addBusSession';
+import { isBusProtocol } from '../../lib/busEdit';
+import { isFor } from '../../lib/guided';
+import { withStaged } from '../../lib/guided/hardware';
 import { carriesChannels, carriesLevels } from '../../lib/protocols';
 import { list, plural } from '../../lib/routing';
 import { samplingMethods } from '../../lib/sampling';
+import { useProject } from '../../model/store';
 import { Pick, Text } from '../guided/fields';
+import { StagedPanel } from '../guided/StagedPanel';
 import { KeyValue, Panel } from '../ui';
 import type { StepProps } from './AddLru';
 
@@ -23,6 +29,12 @@ export function WiringStep({ base, draft, edit, problems }: StepProps) {
   const set = (part: Partial<LruDraft['sampling']>) => edit((d) => ({ ...d, sampling: { ...d.sampling, ...part } }));
   const choices = useMemo(() => portChoices(base, draft), [base, draft]);
   const wire = (key: string, bus: string) => edit((d) => { const { [key]: _was, ...wires } = d.wires; return { ...d, wires: bus ? { ...wires, [key]: bus } : wires }; });
+  const { project, opening, source } = useProject();
+  const staged = useMemo(() => wiringProblems(base, draft).flatMap((x) => (x.field?.startsWith('staged-') ? [{ index: Number(x.field.slice(7)), text: x.text }] : [])), [base, draft]);
+  const nested = isFor('add-lru', 'add-bus');
+  const addBus = (x: PortChoice) => defineBusFor('add-lru', x.port.id, project, { opening, folder: source.folder }, {
+    protocol: x.port.protocol, bitRate: x.port.rates?.[0], wires: [{ device: nameOfLru(draft), port: x.port.id }],
+  });
   const wired = choices.filter((x) => x.chosen).length;
   return (
     <div className="as-body two">
@@ -38,17 +50,18 @@ export function WiringStep({ base, draft, edit, problems }: StepProps) {
         </Panel>
         <Panel title="Wiring, optional" note={`${wired} of ${plural(choices.length, 'port')} wired`}>
           <p style={{ fontSize: 13 }}>Only this device is wired. Ports that are left free can be wired at any time.</p>
-          {choices.map((x) => <PortWire key={x.key} choice={x} problems={problems} onWire={(bus) => wire(x.key, bus)} />)}
+          {choices.map((x) => <PortWire key={x.key} choice={x} problems={problems} onWire={(bus) => wire(x.key, bus)} onAddBus={nested ? undefined : () => addBus(x)} />)}
         </Panel>
       </div>
       <aside className="as-side" aria-label="About sampling and wiring">
         <Panel title="Timing inputs"><TimingInputs base={base} draft={draft} /></Panel>
+        {draft.staged.length > 0 && <StagedPanel hardware={withStaged(base, editsOf(base, draft)).project} staged={draft.staged} problems={staged} onRemove={(i) => edit((d) => takeBack(base, d, i))} />}
       </aside>
     </div>
   );
 }
 
-function PortWire({ choice: x, problems, onWire }: { choice: PortChoice; problems: StepProps['problems']; onWire: (bus: string) => void }) {
+function PortWire({ choice: x, problems, onWire, onAddBus }: { choice: PortChoice; problems: StepProps['problems']; onWire: (bus: string) => void; /** Left out while the LRU is for a bus itself. */ onAddBus?: () => void }) {
   const { port } = x;
   const possible = x.buses.filter((b) => !b.why);
   const ruledOut = x.buses.filter((b) => b.why);
@@ -66,6 +79,7 @@ function PortWire({ choice: x, problems, onWire }: { choice: PortChoice; problem
         </Pick>
       ) : <p className="muted">It stays free. {x.buses.length ? 'No bus in the project can take it.' : `The project has no ${port.protocol} bus.`}</p>}
       {x.chosen && x.open.length > 0 && <p className="warn">Not confirmed: {list(x.open)} of {port.id} {x.open.length === 1 && x.open[0] !== 'supported rates' ? 'is' : 'are'} not defined.</p>}
+      {onAddBus && !x.chosen && isBusProtocol(port.protocol) && <div><button type="button" className="btn" onClick={onAddBus}>Add a bus for {port.id}</button></div>}
       {ruledOut.length > 0 && (
         <details>
           <summary>{plural(ruledOut.length, 'bus', 'buses')} ruled out</summary>

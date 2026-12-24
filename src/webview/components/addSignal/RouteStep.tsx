@@ -1,8 +1,11 @@
 import { draftPublishers } from '../../lib/addSignal';
-import { RESULT_MEANING, type ReceiverRoute, type RouteCheck, type RouteResult, type SetupTarget } from '../../lib/addSignalRoutes';
+import { defineBusFor } from '../../lib/addBusSession';
+import { busWanted, RESULT_MEANING, type ReceiverRoute, type RouteCheck, type RouteResult, type SetupTarget } from '../../lib/addSignalRoutes';
 import { unstage, withStaged } from '../../lib/guided/hardware';
 import { portLabel } from '../../lib/ports';
 import { deviceById, list } from '../../lib/routing';
+import { ADD_SIGNAL } from '../../lib/addSignalSession';
+import { useProject } from '../../model/store';
 import { StepByStep } from '../addLru/StepByStep';
 import { Panel } from '../ui';
 import { controlId, problemOf } from '../guided/fields';
@@ -13,6 +16,7 @@ const TONE: Record<RouteResult, string> = { Compatible: 'ok', 'Definition missin
 const actionText = (t: SetupTarget) => (t.screen === 'lru' ? `Define ${t.device}` : t.screen === 'connect' ? 'Choose a connection' : t.bus ? `Complete ${t.bus}` : 'Define a bus');
 
 export function RouteStep({ base, draft, edit, problems, check, onSetup }: StepProps & { check: RouteCheck; onSetup: (t: SetupTarget) => void }) {
+  const { project, opening, source } = useProject();
   const publisher = list(draftPublishers(base, draft));
   const choose = (r: ReceiverRoute, bus: string, on: boolean) =>
     edit((d) => ({ ...d, routes: { ...d.routes, [r.receiver]: on ? [...new Set([...r.chosen, bus])] : r.chosen.filter((b) => b !== bus) } }));
@@ -45,6 +49,7 @@ export function RouteStep({ base, draft, edit, problems, check, onSetup }: StepP
                   <div className="row">
                     {r.setup && <button type="button" className="btn primary" onClick={() => onSetup(r.setup!)}>{actionText(r.setup)}</button>}
                     {r.setup?.screen === 'lru' && !deviceById(hardware, r.setup.device) && <StepByStep name={r.setup.device} />}
+                    {(r.result === 'Incompatible' || (r.setup?.screen === 'bus' && !r.setup.bus)) && <button type="button" className="btn" onClick={() => defineBusFor(ADD_SIGNAL, r.receiver, project, { opening, folder: source.folder }, busWanted(check, r.receiver))}>Add a bus step by step</button>}
                     {r.result === 'Incompatible' && <>
                       <button type="button" className="btn" onClick={() => onSetup({ screen: 'lru', device: publisher })}>Review ports of {publisher}</button>
                       <button type="button" className="btn" onClick={() => onSetup({ screen: 'lru', device: r.receiver })}>Review ports of {r.receiver}</button>
