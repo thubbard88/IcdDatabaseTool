@@ -14,6 +14,10 @@ export interface Target {
   /** LayoutField.tag within that frame. */
   field?: string;
   signal?: string;
+  /** MessageDefinition.id on Messages, InterfaceDefinition.id on Devices, and which revision of it. Without one, the newest. */
+  definition?: string;
+  interface?: string;
+  revision?: string;
   /** AnalogChannel.id */
   channel?: string;
   /** Device.id of the publisher or the receiving LRU. */
@@ -40,7 +44,7 @@ export interface Target {
 }
 /** `new` on a guided workflow, `unused` on Signals, `published` and `ports` on Devices, `report` on Timing, `compare` on Baselines. */
 export type Show = 'new' | 'unused' | 'published' | 'ports' | 'report' | 'compare';
-const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'device', 'bus', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
+const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'device', 'bus', 'definition', 'interface', 'revision', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
 
 export interface Route {
   screen: ScreenId;
