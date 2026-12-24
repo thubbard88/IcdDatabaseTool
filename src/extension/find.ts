@@ -212,6 +212,14 @@ export class Find {
       (e) => ({ screen: 'devices', param: 'replace:lru', target: { show: 'new', device: e.id } }));
   }
 
+  async combineLrus(): Promise<void> {
+    await this.device('Combine LRUs: LRU to start from', (p) => {
+      const count = new Map<string, number>();
+      for (const m of p.messages) for (const d of publishersOf(p, m)) count.set(d, (count.get(d) ?? 0) + 1);
+      return (d) => `publishes ${plural(count.get(d.id) ?? 0, 'message')} · ${typeOf(p, d)?.name ?? 'no LRU type'}`;
+    }, (e) => ({ screen: 'devices', param: 'combine:lrus', target: { show: 'new', device: e.id } }));
+  }
+
   private async device(title: string, about: (p: Project) => (d: Project['devices'][number]) => string, place: (e: Entry) => Place): Promise<void> {
     const asked = await this.desk.shown();
     const p = named(asked.project);

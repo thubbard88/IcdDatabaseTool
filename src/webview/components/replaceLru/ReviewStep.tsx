@@ -79,7 +79,7 @@ export function ReviewStep({ draft, review: r, accepted, onAccept, onStep }: { b
 }
 
 /** Generated requirements, by ID. Long lists are folded. */
-function Requirements({ changes: c }: { changes: RequirementChanges }) {
+export function Requirements({ changes: c }: { changes: RequirementChanges }) {
   const parts = ([['added', c.added], ['removed', c.removed], ['changed in wording', c.changed]] as const).filter(([, ids]) => ids.length);
   return (
     <>
