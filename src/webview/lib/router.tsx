@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type AnchorHTMLAttributes, type ReactNode } from 'react';
+import { useSyncExternalStore, type AnchorHTMLAttributes, type ReactNode, type Ref } from 'react';
 import type { ScreenId } from './checks';
 
 /** Hash routing: #/screen, #/screen/param or #/screen/param?frame=...&signal=.... Works in a webview and in a browser. */
@@ -118,7 +118,7 @@ export function navigate(screen: ScreenId, param?: string, target?: Target): voi
 }
 
 /** A link to another screen. */
-export function Go({ to, param, target, children, onClick, ...rest }: { to: ScreenId; param?: string; target?: Target; children: ReactNode } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'target'>) {
+export function Go({ to, param, target, children, onClick, ...rest }: { to: ScreenId; param?: string; target?: Target; children: ReactNode; ref?: Ref<HTMLAnchorElement> } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'target'>) {
   return (
     <a
       href={href(to, param, target)}

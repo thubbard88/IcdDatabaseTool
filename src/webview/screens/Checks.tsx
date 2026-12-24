@@ -5,10 +5,11 @@ import { Decisions } from '../components/review/Decisions';
 import { FindingList } from '../components/review/FindingList';
 import { Inspector } from '../components/review/Inspector';
 import '../components/review/review.css';
+import { StudioTabs } from '../components/StudioTabs';
 import { Chip, Columns, Page, PageHead, Panel } from '../components/ui';
 import { assumptions, runChecks, type Finding, type FindingTarget } from '../lib/checks';
 import { acceptWarning, reportCsv, screenLabel, sortFindings, tally, withdrawDecision } from '../lib/dispositions';
-import { messagesOf, nextAfter, outcomeOf, useReview, type Filter, type Outcome } from '../lib/review';
+import { commonTarget, messagesOf, nextAfter, outcomeOf, useReview, type Filter, type Outcome } from '../lib/review';
 import { Go } from '../lib/router';
 import { messageById, plural } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
@@ -168,6 +169,16 @@ export function Checks({ param, target }: ScreenProps) {
   const wider = ofLevel(sorted.open, filter);
   return (
     <Page>
+      {message && (
+        <StudioTabs
+          active="checks" message={message}
+          at={selected && messagesOf(project, selected).includes(message.id) ? { ...commonTarget(selected), finding: selected.id } : param === message.id ? { ...target, finding: undefined } : {}}
+          onLeave={() => {
+            // Coming back restores this list. No place is noted, since a tab is not one of the finding's own places.
+            if (selected) change({ selected: selected.id, focus: undefined, pageY: window.scrollY, listY: element('list')?.scrollTop ?? 0, opened: { finding: selected.id, item: selected.item, order: shown.map((x) => x.id) } });
+          }}
+        />
+      )}
       <PageHead title="Checks" lede="Every rule, run across the whole project after each edit. Errors block a release; warnings need a fix or a written reason.">
         <button type="button" className="btn" onClick={() => saveFile('icd-checks-report.csv', reportCsv(report, sorted))}>Export report</button>
       </PageHead>

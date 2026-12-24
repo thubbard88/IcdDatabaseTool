@@ -3,7 +3,7 @@ import { useProject } from '../model/store';
 import type { Project } from '../model/types';
 import type { Finding } from './checks';
 import type { Sorted } from './dispositions';
-import { href } from './router';
+import { href, type Target } from './router';
 import { messageById } from './routing';
 import { missingParts, type MissingPart, type Place } from './targets';
 
@@ -64,6 +64,18 @@ export function useReview(): [ReviewContext, (change: Partial<ReviewContext>) =>
   return [review, change];
 }
 
+/**
+ * For a link to the list that names a message. A finding followed some time ago
+ * would otherwise take the list back to itself. The one this screen was opened
+ * from is kept, since going to the list is then the way back to it.
+ */
+export function useForgetOther(): (finding: string | undefined) => void {
+  const [review, change] = useReview();
+  return (finding) => {
+    if (review.opened && review.opened.finding !== finding) change({ opened: undefined });
+  };
+}
+
 /** Messages a finding is directly about, from its targets. A bus or a device alone is about none. */
 export function messagesOf(p: Project, f: Finding): string[] {
   return [...new Set(f.targets.flatMap((t) => {
@@ -71,6 +83,13 @@ export function messagesOf(p: Project, f: Finding): string[] {
     if (r) return [r.messageId];
     return (t.screen === 'messages' || t.screen === 'routing') && t.param && messageById(p, t.param) ? [t.param] : [];
   }))];
+}
+
+/** The parts of an address that every place to look at agrees on. */
+export function commonTarget(f: Finding | undefined): Target {
+  const [first, ...rest] = f?.targets.map((t) => t.target ?? {}) ?? [];
+  if (!first) return {};
+  return Object.fromEntries(Object.entries(first).filter(([k, v]) => rest.every((t) => t[k as keyof Target] === v)));
 }
 
 const samePlace = (a: Place, b: Place) => href(a.screen, a.param, { ...a.target, finding: undefined }) === href(b.screen, b.param, { ...b.target, finding: undefined });
