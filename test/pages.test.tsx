@@ -1,8 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { settled } from '../src/storage/names';
+import { designOf } from '../src/storage/migrate';
+import { settled, stored } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
 import { pagesOf, pageWith, rangeOf } from '../src/webview/lib/pages';
+import { fixRequirementIds, idRows } from '../src/webview/lib/requirementIds';
 import { projectRequirements, requirementsCsv } from '../src/webview/lib/requirements';
 import { markChanges, standingOf, standingsIn } from '../src/webview/lib/people';
 import { navigate } from '../src/webview/lib/router';
@@ -55,6 +57,18 @@ describe('Requirements', () => {
     expect(numbers).toEqual(numbers.map((_, i) => i + 2));
     expect(Number(document.querySelector('table[aria-rowcount]')!.getAttribute('aria-rowcount'))).toBe(numbers.at(-1));
     expect(all.length).toBeGreaterThan(1000);
+  });
+
+  it('opens the page of a requirement far down by the ID it had before the project changed its IDs', () => {
+    const old = { ...p, requirementIds: undefined };
+    const changed = fixRequirementIds({ ...old, committed: designOf(stored(old)) });
+    expect(changed.requirementIds?.scheme).toBe(2);
+    const { was, now } = idRows(changed).filter((r) => r.change === 'New ID').at(-1)!;
+    show(['requirements', undefined, { requirement: was }], changed);
+    expect(bar('requirements').getByRole('status').textContent).not.toMatch(/^1 to /);
+    expect(document.querySelector('main tr.selected')!.textContent).toContain(now);
+    fireEvent.change(box('Search'), { target: { value: was } });
+    expect(screen.getAllByText(new RegExp(`${was} was used .* It is called ${now.replace(/[()]/g, '.')} now`)).length).toBeGreaterThan(0);
   });
 
   it('opens the page of a requirement far down that a link asks for, and Back brings page, search and filters back', async () => {

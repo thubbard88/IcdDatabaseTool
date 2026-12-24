@@ -7,6 +7,13 @@
 - Find in the editor sees only the page that is open. The search on Requirements therefore looks through all pages, and now also at the signal, the level and the verification. A long list on Changes has a search of its own.
 - Requirements keeps its search and filters when you go to another screen and come back.
 - In a very narrow editor, the label "Only devices with a role in these messages" on Routing stays beside its tick box.
+- **IDs of generated requirements keep their meaning.** Until now they were numbered by the order of messages, so another message or LRU could make `HLR-0611-010` stand for something else. Now an ID names all that its requirement is about: `HLR-0611-M0142-010` is signal 0611 in message 0142, `LLR-0611-CAN-A_P0301-F1-010` is that signal in one frame on CAN-A, and `LLR-0611-FCC-A_M0142-020` is the software of FCC-A. Whatever is added, removed, renamed or reordered, an ID stands for the same requirement or is gone.
+  - New projects have these IDs from the start. **In an existing project nothing changes until you press Review the change, on Requirements.** It shows the old and new IDs, exports them as CSV for DOORS and test plans, and changes them in one step that Undo takes back. Everything has to be committed first.
+  - Released baselines and earlier commits keep the IDs they had, and requirement IDs entered by people are not touched.
+  - Find Object, links and the search on Requirements still lead from an old ID to its requirement, and say what it is called now.
+  - Where a signal is in several messages, "stale" and "value on loss", and what the software of an LRU does, are one requirement for each message.
+  - Everyone on a project should have this version before the change. An older one opens the project, but still shows and exports the old IDs.
+- What requirement IDs call a device or bus is not given to another one once the first is removed, in projects with the new IDs.
 - **The workbench follows the theme of the editor.** With a light theme it is light, and with High Contrast Light it is white with dark lines. It changes at once when you change the theme, and an open edit is kept. Buses and signals keep the colours they are stored with. A light page shows each in a darker shade of the same hue, so that it can be read. The dark themes look as before, and so do exported files.
 - **Easier to use with the keyboard.** Tab no longer ends on something hidden behind the bars at the top and bottom, behind a heading that stays in place, or outside a table or drawing that is wider than the editor. On Topology it no longer visits links that cannot be seen.
 - In a narrow editor, the properties panel closes when the keyboard goes on to a part of the page that the panel covers. An open editor in it is kept.

@@ -20,7 +20,7 @@ const PARTS: Record<keyof Project, 'required' | 'optional'> = {
   signals: 'required', subsystems: 'required', messages: 'required', devices: 'required', buses: 'required', realizations: 'required',
   roles: 'required', mappings: 'required', discreteLinks: 'required', connectors: 'required', connectorTypes: 'required',
   history: 'required', baselines: 'required',
-  committed: 'optional', samplingMethods: 'optional', deviceTypes: 'optional', busTypes: 'optional', dispositions: 'optional', removedIds: 'optional', approvalRecords: 'optional',
+  committed: 'optional', samplingMethods: 'optional', deviceTypes: 'optional', busTypes: 'optional', requirementIds: 'optional', dispositions: 'optional', removedIds: 'optional', approvalRecords: 'optional',
   lastChanged: 'optional', missingApprovals: 'optional', oldNames: 'optional',
 };
 export const PROJECT_KEYS = Object.keys(PARTS) as (keyof Project)[];

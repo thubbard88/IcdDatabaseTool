@@ -5,7 +5,7 @@ import { SCREENS } from '../src/webview/lib/router';
 import { addBus } from '../src/webview/lib/busEdit';
 import { coverage } from '../src/webview/lib/coverage';
 import { emptyProject } from '../src/webview/model/empty';
-import { sampleProject } from '../src/webview/model/sample';
+import { exampleProject, sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 
@@ -48,7 +48,7 @@ describe('an empty project', () => {
   it('loads the example as one edit that Undo takes back', () => {
     open('#/signals', emptyProject());
     fireEvent.click(screen.getByRole('button', LOAD));
-    expect(store.project).toEqual(sampleProject());
+    expect(store.project).toEqual(exampleProject());
     expect([store.dirty, store.edits, store.saved.signals.length]).toEqual([true, 1, 0]);
     expect(start()).toBeNull();
     expect(document.activeElement?.tagName).toBe('H1');

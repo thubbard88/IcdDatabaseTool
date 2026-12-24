@@ -134,7 +134,7 @@ Everything is in the schema `icd_workbench`. Each collection has a table with on
 
 In each table, `data` is the whole record, in the form that [the data format](data-format.md) describes. The columns after it are read out of `data` by the database, for the fields that are asked for most. Any other field can be read with `data ->> 'fieldName'`.
 
-Records refer to a device or a bus by its ID, such as `ICD-DEV-0004`, so that its name can change. `devices` and `buses` have both, and their `code`, which is what requirement IDs are made of. Of the views, `routing` has `device_name` beside `device`, `frames` has `bus_name` beside `bus`, and `ports` has both. A project that nobody has saved since the tables were updated still refers by name: the columns that end in `_name` are right for it too, but in `devices` its name is in `id`.
+Records refer to a device or a bus by its ID, such as `ICD-DEV-0004`, so that its name can change. `devices` and `buses` have both, and their `code`, which is what requirement IDs call them. How those IDs are made is the value `requirementIds` in `project_parts`. Of the views, `routing` has `device_name` beside `device`, `frames` has `bus_name` beside `bus`, and `ports` has both. A project that nobody has saved since the tables were updated still refers by name: the columns that end in `_name` are right for it too, but in `devices` its name is in `id`.
 
 Which signals reach FCC-A, on which bus, and how often:
 
