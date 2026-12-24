@@ -18,7 +18,7 @@ import type { Project } from './types';
 
 /** Where the project on screen came from. */
 export interface Source {
-  /** Data folder the extension reads and writes; absent in a browser or with no folder chosen. */
+  /** Where the extension keeps the project, as text to show; absent in a browser or with no folder chosen. */
   folder?: string;
   /** False while the built-in sample is shown and nothing has been written to the folder yet. */
   stored: boolean;
@@ -177,7 +177,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       } else if (m.project) {
         takeIn({ ...s, saving: undefined, waiting: undefined }, m.project, m.revision);
       } else {
-        put({ ...s, saving: undefined, waiting: undefined, base: m.revision, failed: 'The data files are gone from the folder. Your version is still here; Save again to write it as a new set of files.' });
+        put({ ...s, saving: undefined, waiting: undefined, base: m.revision, failed: 'The stored data is gone. Your version is still here; Save again to store it anew.' });
       }
     });
     link.postMessage({ type: 'ready' });

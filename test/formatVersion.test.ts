@@ -238,7 +238,7 @@ describe('the format version', () => {
     const errors: string[] = [];
     let reopened = 0;
     const h = new SessionHost(() => repo(), { post: (m) => posts.push(m), ask: async () => 'Save', error: (m) => errors.push(m), show: () => {}, reopen: () => { reopened += 1; } });
-    await h.start(dir);
+    await h.start({ kind: 'folder', path: dir });
     const { session, revision } = posts.find((m) => m.type === 'project')!;
     const project = editSignal(sampleProject());
     await h.receive({ type: 'draft', session, version: 1, base: revision, project });
@@ -250,7 +250,7 @@ describe('the format version', () => {
     await h.closed();
     expect(errors[0]).toMatch(/not saved.*format 2/);
     expect(reopened).toBe(1);
-    await h.start(dir);
+    await h.start({ kind: 'folder', path: dir });
     expect(posts[posts.length - 1]).toMatchObject({ type: 'error', message: expect.stringMatching(/format 2/) });
     expect(differing(before)).toEqual([]);
   });
