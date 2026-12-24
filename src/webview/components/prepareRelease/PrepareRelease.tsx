@@ -43,9 +43,9 @@ function Workflow() {
   const problems = useMemo(() => problemsByStep(base, draft, around), [base, draft, around]);
   const states = useMemo(() => releaseStates(base, draft, confirmed, problems), [base, draft, confirmed, problems]);
   const [opened] = useState(() => new Date().toISOString());
-  const { candidate, label, by, against, mode } = draft;
+  const { candidate, label, by, against, mode, codecs } = draft;
   const review = useMemo(() => (step === 4 ? reviewRelease(base, { ...draft, candidate, label, by, against }, around, opened) : undefined), [step, base, candidate, label, by, against, around]);
-  const files = useMemo(() => review?.baseline && releaseFiles(review.baseline, mode), [review, mode]);
+  const files = useMemo(() => review?.baseline && releaseFiles(review.baseline, mode, codecs), [review, mode, codecs]);
   const edit = (change: (d: ReleaseDraft) => ReleaseDraft) => releaseGuide.edit(change);
   const inFolder = !source.preview;
   const wanted = !!files?.some((f) => !draft.off.includes(f.key));
