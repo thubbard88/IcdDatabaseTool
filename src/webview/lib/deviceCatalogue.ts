@@ -1,6 +1,7 @@
 import type { Device, DeviceType, Message, Project } from '../model/types';
 import { grouped, hasWords, number, text, wordsOf, type Group } from './catalogue';
 import type { Finding } from './checks';
+import { rolesOf } from './lookup';
 
 /** The rows of the device catalogue, and how they are searched, filtered, grouped and sorted. */
 
@@ -49,9 +50,9 @@ export function deviceRows(p: Project, findings: Finding[]): DeviceRow[] {
   }));
   for (const m of p.messages) {
     const signals = m.signalIds.filter((id) => known.has(id));
-    for (const [device, role] of Object.entries(p.roles[m.id] ?? {})) {
+    for (const [device, role] of rolesOf(p, m.id)) {
       const row = rows.get(device);
-      if (!row || !role) continue;
+      if (!row) continue;
       (role === 'P' ? row.sends : row.receives).push(m);
       const own = mapped.get(device);
       row.signals += signals.length;

@@ -9,7 +9,7 @@ import { hasDelay, type ReceiverDelay } from './endToEndDelay';
 import { withStaged } from './guided/hardware';
 import { effectOf, newlyOpen, routeSubject, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Step, type StepState } from './guided/steps';
-import { busByName, deviceById, messageById, publishersOf, receiversOn, signalById } from './routing';
+import { busByName, deviceById, messageById, publishersOf, receiversOn, signalById, subscribersOf } from './routing';
 import { timingPaths, untimed } from './timing';
 
 /** Step 5, and what holds the five steps together: which are done, what is stale, and the one edit at the end. */
@@ -40,7 +40,7 @@ export function existingMessage(p: Project, id: string) {
   const pubs = m ? publishersOf(p, m) : [];
   return {
     mode: 'existing' as const, existing: id, publisher: pubs.length === 1 ? pubs[0] : '',
-    receivers: m ? p.devices.filter((d) => p.roles[id]?.[d.id] === 'S').map((d) => d.id) : [], accepted: undefined,
+    receivers: m ? subscribersOf(p, m) : [], accepted: undefined,
   };
 }
 

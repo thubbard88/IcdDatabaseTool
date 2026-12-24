@@ -3,6 +3,7 @@ import { nameAdvice } from './codeNames';
 import { fieldWithout, type Reference } from './editSignal';
 import { frameName, frameSignals, layoutSignals } from './frames';
 import { plainName, type Problems } from './newSignal';
+import { rolesOf } from './lookup';
 import { busByName, messageById, realizationsOf, signalById, subscribersOf } from './routing';
 import { softwareFor } from './signalCatalogue';
 import { same } from './diff';
@@ -107,7 +108,7 @@ export function editMessage(p: Project, id: string, f: MessageForm): Project {
 export function messageReferences(p: Project, id: string): Reference[] {
   return [
     ...p.realizations.filter((r) => r.messageId === id).map((r): Reference => ({ text: `Realization ${r.id} puts it on ${r.bus}${r.example ? ' (example)' : ''}`, screen: 'messages', param: id, target: { realization: r.id } })),
-    ...Object.entries(p.roles[id] ?? {}).filter(([, role]) => role).map(([device, role]): Reference => ({ text: `${device} ${role === 'P' ? 'publishes' : 'subscribes to'} it`, screen: 'routing', param: id })),
+    ...rolesOf(p, id).map(([device, role]): Reference => ({ text: `${device} ${role === 'P' ? 'publishes' : 'subscribes to'} it`, screen: 'routing', param: id })),
   ];
 }
 
