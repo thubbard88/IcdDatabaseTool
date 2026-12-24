@@ -12,6 +12,7 @@ import { historyProblems, identityOf } from '../src/webview/lib/commits';
 import { sortFindings, reportCsv as checksCsv } from '../src/webview/lib/dispositions';
 import { receiverDelays } from '../src/webview/lib/endToEndDelay';
 import { flowsOf } from '../src/webview/lib/flows';
+import { readChanges } from '../src/webview/lib/readChanges';
 import { impactOf } from '../src/webview/lib/impact';
 import { renderTemplate } from '../src/webview/lib/jinja';
 import { standingOf, standingText } from '../src/webview/lib/people';
@@ -36,8 +37,9 @@ import { fromFiles } from './present';
 export const openFormat1 = (files: FileSet): Project => named(fromFiles(files));
 
 const lines = (text: string) => text.split('\n');
-/** A device or a bus without what it did not have in format 1. */
+/** A device, one of its ports or a bus without what it did not have in format 1. */
 const bare = (x: object): object => {
+  if ('bus' in x && 'id' in x && /^P\d+$/.test(String(x.id))) { const { id: _port, ...port } = x; return port; }
   if (!('uid' in x) && !('protocol' in x && 'settings' in x)) return x;
   const { uid: _uid, code: _code, ...rest } = x as { uid?: string; code?: string };
   return rest;
@@ -56,8 +58,10 @@ const asThen = (v: unknown): unknown => {
 };
 
 /** Answers with the keys sorted in each text that shows a whole record: their order is no answer, and form 4 does not keep it. */
-export const sameOrder = (answers: unknown): unknown => JSON.parse(JSON.stringify(answers), (_k, v: unknown) => (typeof v === 'string' && v.startsWith('{\n') ? JSON.stringify(sortedKeys(JSON.parse(v)), null, 1) : v));
-const sortedKeys = (v: unknown): unknown => (Array.isArray(v) ? v.map(sortedKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sortedKeys(x)])) : v);
+export const sameOrder = (answers: unknown): unknown => JSON.parse(JSON.stringify(answers), (_k, v: unknown) => (
+  // A role that was taken away is no role, whether an empty text or nothing was stored for it.
+  Array.isArray(v) && v.length === 2 && (v[0] === 'P' || v[0] === 'S') && v[1] === '(blank)' ? [v[0], ''] : typeof v === 'string' && v.startsWith('{\n') ? JSON.stringify(sortedKeys(JSON.parse(v)), null, 1) : v));
+const sortedKeys = (v: unknown): unknown => (Array.isArray(v) ? v.map(sortedKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.entries('ports' in v || 'bus' in v ? bare(v) : v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sortedKeys(x)])) : v);
 
 /** What the Changes screen shows of an item. IDs of the records themselves are left out: that they became permanent is the change. */
 const shown = (items: ChangedItem[]) => items.map((i) => [i.collection, i.name, i.kind, i.changes.map((c) => [showValue(asThen(shownOf(c).before)), showValue(asThen(shownOf(c).after))])]);
@@ -77,7 +81,8 @@ export function formatAnswers(p: Project): Record<string, unknown> {
   }));
   const latency = buildReport(inputFor(p, { breakdown: 'every' }));
   const paths = timingPaths(p);
-  const pending = pendingItems(p);
+  // Changes are of the records of format 4. What is recorded is what they are to someone who reads messages, roles and frames.
+  const pending = readChanges(p, pendingItems(p));
   return plain(withBusTypes(p.busTypes, () => ({
     design: {
       signals: p.signals, subsystems: p.subsystems, messages: p.messages, devices: p.devices.map(device), buses: p.buses.map(bus), realizations: p.realizations, roles: p.roles,
@@ -89,23 +94,23 @@ export function formatAnswers(p: Project): Record<string, unknown> {
     bounds: p.buses.map((b) => [b.name, busBounds(p, b)]),
     delays: { paths, receivers: receiverDelays(paths) },
     // The checksum of a working copy covers the form it is stored in, so it is not an answer about the design.
-    latency: 'problem' in latency ? latency : lines(reportCsv(latency.report)).map((l) => l.replace(/[0-9a-f]{64}/g, '(checksum)')),
+    latency: 'problem' in latency ? latency : lines(reportCsv(latency.report)).map((l) => l.replace(/[0-9a-f]{64}/g, '(checksum)').replace(/\d+ records changed/, `${pending.length} records changed`)),
     requirements: lines(requirementsCsv(p, projectRequirements(p))),
     headers: p.buses.map((b) => [b.name, headers(p, b.name)]),
     software: p.devices.map((d) => [d.id, lines(mappingsToCsv(p, d.id))]),
     flows: flowsOf(p),
     topology: topology(p),
     pending: shown(pending),
-    impact: impactOf(p, pending),
+    impact: impactOf(p, pendingItems(p)),
     history: { problems: historyProblems(p), commits: p.history.map((h) => [h.rev, identityOf(h), h.changes && shown(groupChanges(p.committed, p, h.changes))]), steps: p.history.slice(1).map((h, i) => {
       const [from, to] = [designAt(p, identityOf(h)), designAt(p, identityOf(p.history[i]))];
-      return from && to ? shown(compareDesigns(from, to)) : null;
+      return from && to ? shown(readChanges(p, compareDesigns(from, to), from, to)) : null;
     }) },
     approvals: approvalStates(p),
     baselines: p.baselines.map((b) => {
       const was = baselineDesign(p, b.label);
       const old = buildReport(inputFor(p, { source: { kind: 'baseline', label: b.label } }));
-      return { b, problem: exportProblem(b), pins: b.snapshot && lines(pinCsv(b)), against: was && shown(compareDesigns(was, p)), latency: 'problem' in old ? old : lines(reportCsv(old.report)) };
+      return { b, problem: exportProblem(b), pins: b.snapshot && lines(pinCsv(b)), against: was && shown(readChanges(p, compareDesigns(was, p), was, p)), latency: 'problem' in old ? old : lines(reportCsv(old.report)) };
     }),
     names: Object.keys(p.lastChanged ?? {}).length ? { devices: p.devices.map((d) => [d.id, standingText(standingOf(p, p, ['devices', d.uid ?? d.id]))]), signals: p.signals.map((s) => [s.id, standingText(standingOf(p, p, ['signals', s.id]))]),
       buses: p.buses.map((b) => [b.id, standingText(standingOf(p, p, ['buses', b.id]))]) } : null,

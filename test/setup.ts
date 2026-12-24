@@ -19,7 +19,7 @@ vi.mock('../src/webview/lib/newNumbers', async (original) => {
  * together by hand. So one with them and one without are the same project when all the rest is the same.
  */
 interface Shown { records?: unknown; devices: { ports: { id?: string }[] }[]; mappings: { subscriptionId?: string }[] }
-const isDesign = (x: unknown): x is Shown => typeof x === 'object' && x !== null && ['signals', 'realizations', 'roles', 'devices', 'mappings'].every((k) => k in x);
+const isDesign = (x: unknown): x is Shown => typeof x === 'object' && x !== null && ['signals', 'realizations', 'roles', 'devices', 'mappings'].every((k) => k in x) && Array.isArray((x as Shown).devices);
 const without = (x: object, ...keys: string[]) => Object.fromEntries(Object.entries(x).filter(([k, v]) => v !== undefined && !keys.includes(k)));
 /** With only what the other side has as well. The keys in order, as a list, so that this is not asked again about what it gives. */
 function comparable(d: Shown, other: Shown) {

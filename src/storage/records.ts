@@ -6,6 +6,7 @@ import { designOf } from './migrate';
 import { again, alike, isStoredDevice, namedDesign, namesOf, settled, stored, type Names, named } from './names';
 import { toOldForm } from './oldNames';
 import type { StoredProject } from './storedProject';
+import { DESIGN_KEYS } from './validate';
 import { checksum } from '../model/keys';
 
 /**
@@ -120,7 +121,9 @@ export function designRead(d: InstanceDesign): Design {
   if (had) return had;
   const { definitions: _d, interfaces: _i, subscriptions: _s, unplaced: _u, ...rest } = d;
   const records = recordsFrom(d);
-  const next: Design = { ...rest, messages: messagesRead(records), roles: rowsOf(records), realizations: realizationsRead(records), records };
+  const read: Design = { ...rest, messages: messagesRead(records), roles: rowsOf(records), realizations: realizationsRead(records), records };
+  // In one order, so that a design reads the same however it was put together.
+  const next = { ...Object.fromEntries(DESIGN_KEYS.flatMap((k) => (read[k] === undefined ? [] : [[k, read[k]]]))), ...read };
   presents.set(d, next);
   designs.set(next, d);
   return next;
