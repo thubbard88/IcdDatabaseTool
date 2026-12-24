@@ -9,6 +9,7 @@ import { withMarks } from '../webview/lib/people';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
 import { prepareSave } from './prepareSave';
+import type { SavingNotice } from './savingNotice';
 
 /**
  * Pairs what the workbench shows with the place it came from, and keeps them
@@ -21,6 +22,8 @@ export interface Ui {
   /** Asks a question; undefined when it is dismissed. */
   ask(message: string, detail: string, ...choices: string[]): Promise<string | undefined>;
   error(message: string): void;
+  /** Asked for before each save, to show how far a long one is. */
+  saving?(converting: boolean): SavingNotice;
   /** What is stored now, for the side bar. */
   show(project: Project | undefined): void;
   /** Opens the workbench again after it was closed. */
@@ -392,7 +395,10 @@ export class SessionHost {
     const conversion = await s.repository!.conversion?.();
     if (conversion && (await this.ui.ask('This save changes how the project is stored.', `${s.label}\n\n${conversion}`, 'Convert and save')) === undefined) throw new Error(NOT_CONVERTED);
     if (overtaken()) throw new Error('Another place was chosen before anything was written.');
-    return { revision: await s.repository!.save(ready.project, base, unknown), project: ready.project };
+    const notice = this.ui.saving?.(conversion !== undefined);
+    try {
+      return { revision: await s.repository!.save(ready.project, base, unknown, notice?.report), project: ready.project };
+    } finally { notice?.end(); }
   }
 
   /**
