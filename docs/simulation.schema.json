@@ -1,0 +1,376 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ICD Workbench file for simulation",
+  "description": "null stands for something that is needed and not known, and is named in notModelled. A reader ignores fields it does not know.",
+  "type": "object",
+  "required": ["format", "formatVersion", "generator", "source", "scope", "lrus", "buses", "signals", "messages", "transmissions", "subscriptions", "notModelled"],
+  "properties": {
+    "format": {"const": "icd-workbench-simulation"},
+    "formatVersion": {"const": 1},
+    "generator": {"type": "string"},
+    "source": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["kind", "label", "id", "revision", "checksum"],
+          "properties": {
+            "kind": {"enum": ["baseline"]},
+            "label": {"type": "string"},
+            "id": {"type": "string", "minLength": 1},
+            "revision": {"type": "string"},
+            "checksum": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "checksum"],
+          "properties": {"kind": {"enum": ["working copy"]}, "checksum": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "baseline": {"type": "string"}}
+        }
+      ]
+    },
+    "scope": {
+      "anyOf": [
+        {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["system"]}}},
+        {"type": "object", "required": ["kind", "lru"], "properties": {"kind": {"enum": ["lru"]}, "lru": {"type": "string", "minLength": 1}}}
+      ]
+    },
+    "lrus": {"type": "array", "items": {"$ref": "#/$defs/lru"}},
+    "buses": {"type": "array", "items": {"$ref": "#/$defs/bus"}},
+    "signals": {"type": "array", "items": {"$ref": "#/$defs/signal"}},
+    "messages": {"type": "array", "items": {"$ref": "#/$defs/message"}},
+    "transmissions": {"type": "array", "items": {"$ref": "#/$defs/transmission"}},
+    "subscriptions": {"type": "array", "items": {"$ref": "#/$defs/subscription"}},
+    "notModelled": {"type": "array", "items": {"$ref": "#/$defs/gap"}}
+  },
+  "$defs": {
+    "lru": {
+      "type": "object",
+      "required": ["id", "name", "ports"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "ports": {"type": "array", "items": {"$ref": "#/$defs/port"}},
+        "title": {"type": "string"},
+        "peer": {"const": true, "description": "Only the other end of what the file is about."},
+        "type": {"type": "object", "required": ["id", "name"], "properties": {"id": {"type": "string", "minLength": 1}, "name": {"type": "string"}}},
+        "interface": {
+          "type": "object",
+          "required": ["id", "name", "revision", "revisionId"],
+          "properties": {
+            "id": {"type": "string", "minLength": 1},
+            "name": {"type": "string"},
+            "revision": {"type": "string"},
+            "revisionId": {"type": "string", "minLength": 1}
+          }
+        },
+        "redundancy": {
+          "type": "object",
+          "required": ["group", "channel"],
+          "properties": {"group": {"type": "string"}, "channel": {"type": "string"}},
+          "description": "For people. Nothing follows from it."
+        },
+        "sampling": {
+          "type": "object",
+          "required": ["method", "rateHz"],
+          "properties": {
+            "method": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "required": ["id", "label", "basis", "delay"],
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1},
+                    "label": {"type": "string"},
+                    "basis": {"enum": ["stated", "assumed"]},
+                    "delay": {
+                      "type": "object",
+                      "required": ["nominal", "worst"],
+                      "properties": {"nominal": {"type": "number", "minimum": 0}, "worst": {"type": "number", "minimum": 0}},
+                      "description": "In sample periods."
+                    }
+                  }
+                },
+                {"type": "null"}
+              ]
+            },
+            "rateHz": {"anyOf": [{"type": "number", "exclusiveMinimum": 0}, {"type": "null"}]}
+          },
+          "description": "Absent: it reads no message of this file."
+        }
+      }
+    },
+    "port": {
+      "type": "object",
+      "required": ["id", "name", "protocol", "direction"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "description": "Unique in the LRU."},
+        "name": {"type": "string"},
+        "protocol": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "direction": {"anyOf": [{"enum": ["transmit", "receive", "both"]}, {"type": "null"}]},
+        "bus": {"type": "string", "minLength": 1, "description": "Absent: not wired."}
+      }
+    },
+    "portRef": {
+      "type": "object",
+      "required": ["lru", "port"],
+      "properties": {"lru": {"type": "string", "minLength": 1}, "port": {"type": "string", "minLength": 1}}
+    },
+    "bus": {
+      "type": "object",
+      "required": ["id", "name", "protocol", "settings"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "protocol": {"type": "string"},
+        "settings": {
+          "type": "array",
+          "items": {"type": "object", "required": ["name", "value"], "properties": {"name": {"type": "string"}, "value": {"type": "string"}}}
+        },
+        "draft": {"const": true},
+        "bitRate": {"anyOf": [{"type": "number", "exclusiveMinimum": 0}, {"type": "null"}], "description": "In bit/s. Absent: the bus carries no frames."}
+      }
+    },
+    "signal": {
+      "type": "object",
+      "required": ["id", "name", "type", "specifiedDelay", "stale", "loss"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string"},
+        "type": {"enum": ["float", "bool", "enum", "uint"]},
+        "specifiedDelay": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": ["ms", "basis"],
+              "properties": {"ms": {"type": "number", "exclusiveMinimum": 0}, "basis": {"enum": ["stated"]}}
+            },
+            {"type": "null"}
+          ],
+          "description": "From a new value in the publisher to the message in its output buffer."
+        },
+        "stale": {
+          "type": "object",
+          "required": ["afterMs"],
+          "properties": {"afterMs": {"anyOf": [{"type": "number", "exclusiveMinimum": 0}, {"type": "null"}]}, "text": {"type": "string"}}
+        },
+        "loss": {
+          "type": "object",
+          "required": ["use"],
+          "properties": {
+            "use": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {"type": "object", "required": ["action"], "properties": {"action": {"enum": ["hold", "invalid"]}}},
+                    {
+                      "type": "object",
+                      "required": ["action", "value"],
+                      "properties": {"action": {"enum": ["value"]}, "value": {"type": ["number", "boolean"]}}
+                    }
+                  ]
+                },
+                {"type": "null"}
+              ]
+            },
+            "text": {"type": "string"}
+          }
+        },
+        "unit": {"type": "string"},
+        "min": {"type": "number"},
+        "max": {"type": "number"},
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["value", "name"],
+            "properties": {"value": {"type": "number"}, "name": {"type": "string"}, "reserved": {"const": true}}
+          }
+        },
+        "neededRateHz": {"type": "number", "exclusiveMinimum": 0},
+        "onChange": {"const": true},
+        "bandwidthHz": {"type": "number"},
+        "maxChangePerSecond": {"type": "number", "exclusiveMinimum": 0},
+        "endToEndLimitMs": {"type": "number", "exclusiveMinimum": 0},
+        "validWhen": {"type": "string"}
+      }
+    },
+    "variable": {
+      "type": "object",
+      "required": ["signal", "variable", "type"],
+      "properties": {
+        "signal": {"type": "string", "minLength": 1},
+        "variable": {"type": "string", "minLength": 1},
+        "type": {"type": "string"},
+        "simulation": {"type": "string"}
+      }
+    },
+    "message": {
+      "type": "object",
+      "required": ["id", "name", "definition", "publisher", "signals", "variables"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string"},
+        "definition": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": ["id", "revision", "revisionId"],
+              "properties": {"id": {"type": "string", "minLength": 1}, "revision": {"type": "string"}, "revisionId": {"type": "string", "minLength": 1}}
+            },
+            {"type": "null"}
+          ]
+        },
+        "publisher": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "signals": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "variables": {"type": "array", "items": {"$ref": "#/$defs/variable"}}
+      }
+    },
+    "transmission": {
+      "type": "object",
+      "required": ["id", "message", "bus", "from", "frames"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "message": {"type": "string", "minLength": 1},
+        "bus": {"type": "string", "minLength": 1},
+        "from": {"type": "array", "items": {"$ref": "#/$defs/portRef"}},
+        "frames": {"type": "array", "items": {"$ref": "#/$defs/frame"}}
+      }
+    },
+    "frame": {
+      "type": "object",
+      "required": ["id", "rateHz", "jitterMs", "payloadBytes", "signals", "busTime", "encoding"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "rateHz": {"anyOf": [{"type": "number", "exclusiveMinimum": 0}, {"type": "null"}]},
+        "jitterMs": {"anyOf": [{"type": "number", "minimum": 0}, {"type": "null"}]},
+        "payloadBytes": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "signals": {"anyOf": [{"type": "array", "items": {"type": "string", "minLength": 1}}, {"type": "null"}]},
+        "busTime": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": ["transmissionMs", "worstMs", "basis"],
+              "properties": {
+                "transmissionMs": {"type": "number", "minimum": 0},
+                "worstMs": {"type": "number", "minimum": 0},
+                "basis": {"enum": ["bounded", "estimated"]}
+              }
+            },
+            {"type": "null"}
+          ],
+          "description": "worstMs is from an analysis of a bus without errors. See docs/analysis.md."
+        },
+        "encoding": {"anyOf": [{"$ref": "#/$defs/encoding"}, {"type": "null"}]},
+        "name": {"type": "string"},
+        "address": {
+          "anyOf": [{"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}, "number": {"type": "integer"}}}, {"type": "null"}],
+          "description": "Absent: frames on this bus have none."
+        }
+      }
+    },
+    "encoding": {
+      "type": "object",
+      "required": ["protocol", "bytes", "fields", "unused"],
+      "properties": {
+        "protocol": {"enum": ["CAN", "CAN FD", "ARINC 429"]},
+        "bytes": {"type": "integer", "minimum": 0},
+        "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}},
+        "unused": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+        "extended": {"type": "boolean"},
+        "label": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+        "parity": {"type": "object", "required": ["bit", "kind"], "properties": {"bit": {"type": "integer", "minimum": 0}, "kind": {"enum": ["odd", "even"]}}}
+      },
+      "description": "See docs/wire-codecs.md."
+    },
+    "field": {
+      "type": "object",
+      "required": ["name", "title", "bits", "raw", "value", "scale", "offset", "invalid", "reserved"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "title": {"type": "string"},
+        "bits": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0},
+          "minItems": 1,
+          "description": "Position of each bit of the value, least significant first."
+        },
+        "raw": {
+          "type": "object",
+          "required": ["kind", "type"],
+          "properties": {"kind": {"enum": ["unsigned", "signed", "float"]}, "type": {"type": "string"}}
+        },
+        "value": {
+          "type": "object",
+          "required": ["kind", "type"],
+          "properties": {"kind": {"enum": ["integer", "real", "bool", "enum"]}, "type": {"type": "string"}}
+        },
+        "scale": {"type": "number"},
+        "offset": {"type": "number"},
+        "invalid": {"type": "array", "items": {"type": "integer"}},
+        "reserved": {
+          "type": "array",
+          "items": {"type": "object", "required": ["from", "to"], "properties": {"from": {"type": "integer"}, "to": {"type": "integer"}}}
+        },
+        "signalId": {"type": "string", "minLength": 1},
+        "unit": {"type": "string"},
+        "order": {"enum": ["little", "big"]},
+        "range": {"type": "object", "required": ["from", "to"], "properties": {"from": {"type": "integer"}, "to": {"type": "integer"}}},
+        "limits": {"type": "object", "required": ["min", "max"], "properties": {"min": {"type": "number"}, "max": {"type": "number"}}},
+        "values": {
+          "type": "array",
+          "items": {"type": "object", "required": ["count", "name"], "properties": {"count": {"type": "integer"}, "name": {"type": "string"}}}
+        }
+      }
+    },
+    "subscription": {
+      "type": "object",
+      "required": ["id", "lru", "message", "source", "paths", "variables"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "lru": {"type": "string", "minLength": 1},
+        "message": {"type": "string", "minLength": 1},
+        "source": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["transmission", "from", "to"],
+            "properties": {
+              "transmission": {"type": "string", "minLength": 1},
+              "from": {"type": "array", "items": {"$ref": "#/$defs/portRef"}, "minItems": 1},
+              "to": {"type": "array", "items": {"$ref": "#/$defs/portRef"}, "minItems": 1}
+            }
+          },
+          "description": "Empty: nothing brings the message."
+        },
+        "variables": {"type": "array", "items": {"$ref": "#/$defs/variable"}},
+        "input": {
+          "type": "object",
+          "required": ["id", "name", "required"],
+          "properties": {"id": {"type": "string", "minLength": 1}, "name": {"type": "string"}, "required": {"type": "boolean"}}
+        }
+      }
+    },
+    "gap": {
+      "type": "object",
+      "required": ["code", "why", "text", "items"],
+      "properties": {
+        "code": {"type": "string", "minLength": 1},
+        "why": {"enum": ["not-stated", "words-only", "not-in-file", "outside-icd"]},
+        "text": {"type": "string"},
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kind", "id"],
+            "properties": {
+              "kind": {"enum": ["lru", "port", "bus", "signal", "message", "transmission", "frame", "subscription", "discrete", "analog-channel"]},
+              "id": {"type": "string", "minLength": 1},
+              "detail": {"type": "string"}
+            }
+          }
+        }
+      }
+    }
+  }
+}
