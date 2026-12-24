@@ -1,4 +1,5 @@
 import type { Bus, Device, DeviceType, PortType, Project, Protocol } from '../model/types';
+import { busByName, deviceById } from './lookup';
 import { carriesFrames, portFits, singleTransmitter } from './protocols';
 import { rateText } from './protocols/read';
 
@@ -30,7 +31,6 @@ export interface Endpoint {
 
 export const portLabel = (e: Endpoint) => `${e.device} ${e.name}`;
 export const typeOf = (p: Project, d: Device): DeviceType | undefined => (p.deviceTypes ?? []).find((t) => t.id === d.typeId);
-const busOf = (p: Project, name: string) => p.buses.find((b) => b.name === name);
 
 /** Every port of an installation: those it has an entry for, then those only its type lists. */
 export function endpointsOf(p: Project, d: Device): Endpoint[] {
@@ -59,7 +59,7 @@ export function directionOf(e: Endpoint): PortType['direction'] {
 export const sends = (e: Endpoint) => directionOf(e) !== 'Receive';
 export const receives = (e: Endpoint) => directionOf(e) !== 'Transmit';
 
-export const protocolOf = (p: Project, e: Endpoint): Protocol | undefined => e.type?.protocol ?? busOf(p, e.bus)?.protocol;
+export const protocolOf = (p: Project, e: Endpoint): Protocol | undefined => e.type?.protocol ?? busByName(p, e.bus)?.protocol;
 
 /** Variants a text names, separated by commas. The CAN names for classic frames all mean the same thing on the wire. */
 function variants(text: string): string[] {
@@ -106,9 +106,9 @@ function handled(p: Project, e: Endpoint, bus: string, extra?: string): number {
  */
 export function wiringFaults(p: Project, e: Endpoint, busName: string, messageId?: string): string[] {
   const { type } = e;
-  const d = p.devices.find((x) => x.id === e.device);
+  const d = deviceById(p, e.device);
   if (!type || !d || !busName) return [];
-  const bus = busOf(p, busName);
+  const bus = busByName(p, busName);
   const out: string[] = [];
   if (bus) {
     if (!portFits(bus.protocol, type)) return [`${portLabel(e)} is ${type.protocol}, but ${bus.name} is ${bus.protocol}.`];
