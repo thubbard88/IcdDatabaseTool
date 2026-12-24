@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { audienceImpact, freshId, lookalikes, messageProblems, readCodes, signalOf, signalProblems, valueCount, withLogical, type SignalForm } from '../src/webview/lib/addSignal';
 import { assignmentProblems, buildAssignment, candidateOf, framesProblems, frameChoices, nextFrameId, proposeField, spareCodes, withProposals, type Assignment, type Draft } from '../src/webview/lib/addSignalFrames';
-import { applyDraft, confirm, existingMessage, loadText, rebase, reviewOf, stepStates } from '../src/webview/lib/addSignalReview';
+import { applyDraft, confirm, existingMessage, loadText, newlyOpen, rebase, reviewOf, stepStates } from '../src/webview/lib/addSignalReview';
 import { checkRoutes, routeProblems } from '../src/webview/lib/addSignalRoutes';
 import { typeEvidence, unstage, withStaged, readPins, type StagedEdit } from '../src/webview/lib/addSignalSetup';
 import { proposeAssignment } from '../src/webview/lib/autoAssign';
 import { setBusSetting } from '../src/webview/lib/busEdit';
+import { runChecks } from '../src/webview/lib/checks';
 import { decodeRaw } from '../src/webview/lib/encoding';
 import { installType, saveType } from '../src/webview/lib/interfaces';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
@@ -432,6 +433,45 @@ describe('review', () => {
 });
 
 describe('new and existing findings', () => {
+  describe('what is not judged', () => {
+    const unread = (p: Project, ...ids: string[]): Project => ({ ...p, devices: p.devices.map((d) => { const { sampling: _, ...rest } = d; return ids.includes(d.id) ? rest : d; }) });
+    const viaA = (p: Project, d = logical(p)) => {
+      const made = withProposals(p, { ...d, routes: { 'FCC-A': ['CAN-A'], 'FCC-B': ['CAN-A'] } });
+      return { ...made, assignments: { 'CAN-A': { ...made.assignments['CAN-A'], address: '0x190' } } };
+    };
+    it('is not new when its text only names the new signal too', () => {
+      const p = unread(hardware(), 'FCC-A');
+      const about = (q: Project) => runChecks(q).unassessed.find((u) => u.where === 'devices' && u.item === 'FCC-A')!.text;
+      const r = reviewOf(p, complete(p));
+      expect(about(p)).toMatch(/The delay of .* is incomplete/);
+      expect(about(p)).not.toContain('Probe Heater Current');
+      expect(about(r.candidate)).toContain('[Probe Heater Current]');
+      expect(r.unassessed.filter((u) => u.where === 'devices')).toEqual([]);
+    });
+    it('is not new when signals sent on change, or the load of a bus with no limit, were not judged before', () => {
+      const h = hardware();
+      const p = { ...h, buses: h.buses.map(({ loadLimitPct: _, ...b }) => b) };
+      const r = reviewOf(p, viaA(p, signal(logical(p), { update: 'change' })));
+      const text = (q: Project, item: string) => runChecks(q).unassessed.filter((u) => u.item === item).map((u) => u.text).join(' ');
+      for (const item of ['Signals sent on change', 'CAN-A']) {
+        expect(text(r.candidate, item), item).not.toBe(text(p, item));
+        expect(r.unassessed.filter((u) => u.item === item && /no fixed rate|no load limit/.test(u.text)), item).toEqual([]);
+      }
+    });
+    it('is new when nothing about it was open before', () => {
+      const h = unread(hardware(), 'FCC-B');
+      // Nothing else is sent to FCC-B, so only the new signal waits for its read rate.
+      const p = { ...h, roles: Object.fromEntries(Object.entries(h.roles).map(([m, row]) => [m, { ...row, 'FCC-B': row['FCC-B'] === 'S' ? '' as const : row['FCC-B'] }])) };
+      expect(reviewOf(p, complete(p)).unassessed.filter((u) => u.where === 'devices').map((u) => u.item)).toEqual(['FCC-B']);
+    });
+    it('is new when another signal joins one that was open', () => {
+      const open = (...covers: string[]) => [{ item: 'Air on CAN-A', where: 'timing' as const, text: `${covers.length} by estimate`, gap: 'R1 estimate', covers }];
+      expect(newlyOpen(open('[A]'), open('[A]', '[New]'), '[New]')).toEqual([]);
+      expect(newlyOpen(open('[A]'), open('[A]', '[B]'), '[New]')).toHaveLength(1);
+      expect(newlyOpen(open('[A]', '[B]'), open('[A]'), '[New]')).toEqual([]);
+      expect(newlyOpen([], open('[New]'), '[New]')).toHaveLength(1);
+    });
+  });
   it('an undelivered message that is only described differently is not a new error', () => {
     const p = strip(hardware({ ...only(), without: ['FCC-B'] }));
     const r = reviewOf(p, complete(p, { ...onB(p), staged: [{ kind: 'wire', device: 'FCC-B', port: 'CAN2', bus: 'CAN-B' }] }));

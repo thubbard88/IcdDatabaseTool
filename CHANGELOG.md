@@ -4,6 +4,7 @@
 
 - A name that the header generator refuses, such as `Probe Health` or `2nd`, is refused where it is typed, with one to use instead. Names a project holds already are listed in Checks and can still be edited around.
 - Checks reports a signal whose minimum is above its maximum.
+- The last step of New signal no longer lists something as newly not judged when it was not judged before either.
 
 ## 0.0.17
 

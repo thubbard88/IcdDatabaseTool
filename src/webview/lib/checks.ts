@@ -62,6 +62,10 @@ export interface Unassessed {
   where: ScreenId;
   /** The record to open there, when it is a single one. */
   param?: string;
+  /** What is not judged and why, when the text also holds figures or a list that change without that changing. */
+  gap?: string;
+  /** Names of the signals, or IDs of the frames, that the text lists or counts. */
+  covers?: string[];
 }
 
 export interface CheckReport {
@@ -211,7 +215,7 @@ export function runChecks(p: Project): CheckReport {
   }));
   for (const b of p.buses.filter((x) => x.protocol !== 'Discrete')) {
     const none = addressed.filter((x) => x.r.bus === b.name && !frameAddress(b, x.f) && !labelDoubt(b, x.f));
-    if (none.length) unassessed.push({ item: b.name, text: `${plural(none.length, 'frame')} of ${list([...new Set(none.map((x) => messageById(p, x.r.messageId)?.name ?? x.r.id))])} ${none.length === 1 ? 'has' : 'have'} no frame ID, so its use and priority are not checked.`, where: 'messages' });
+    if (none.length) unassessed.push({ item: b.name, text: `${plural(none.length, 'frame')} of ${list([...new Set(none.map((x) => messageById(p, x.r.messageId)?.name ?? x.r.id))])} ${none.length === 1 ? 'has' : 'have'} no frame ID, so its use and priority are not checked.`, where: 'messages', gap: `${b.name} frame ID`, covers: none.map((x) => x.f.id) });
   }
 
   // Rates, whether or not the signal has a latency limit
@@ -246,7 +250,7 @@ export function runChecks(p: Project): CheckReport {
   }
   if (slow.length) findings.push(...slow);
   else if (compared) passing.push('Every periodic signal is sent at least as fast as it needs');
-  if (onChange.size) unassessed.push({ item: 'Signals sent on change', text: `${list([...onChange])} ${onChange.size === 1 ? 'has' : 'have'} no fixed rate to compare with.`, where: 'signals' });
+  if (onChange.size) unassessed.push({ item: 'Signals sent on change', text: `${list([...onChange])} ${onChange.size === 1 ? 'has' : 'have'} no fixed rate to compare with.`, where: 'signals', gap: 'on change', covers: [...onChange] });
 
   // Timing
   const groups = new Map<string, TimingPath[]>();
@@ -282,19 +286,19 @@ export function runChecks(p: Project): CheckReport {
       }));
     }
     const guess = paths.filter((x) => x.results.some((r) => r.status === 'estimated' && !r.late));
-    if (guess.length) unassessed.push({ item, where: 'timing', text: `${plural(guess.length, 'signal')} ${guess.length === 1 ? 'is' : 'are'} within the limit by estimate, not proven: every other frame is taken to go first once. ${guess[0].bound.status === 'unknown' ? guess[0].bound.reason : ''}`.trim() });
+    if (guess.length) unassessed.push({ item, where: 'timing', gap: `${about} estimate`, covers: guess.map((x) => x.signal.name), text: `${plural(guess.length, 'signal')} ${guess.length === 1 ? 'is' : 'are'} within the limit by estimate, not proven: every other frame is taken to go first once. ${guess[0].bound.status === 'unknown' ? guess[0].bound.reason : ''}`.trim() });
     const nowhere = paths.filter((x) => !x.results.length && !x.late);
-    if (nowhere.length) unassessed.push({ item, where: 'routing', param: message.id, text: `${plural(nowhere.length, 'signal')} with a latency limit ${nowhere.length === 1 ? 'reaches' : 'reach'} no receiver on this bus, so there is no end-to-end delay to judge.` });
+    if (nowhere.length) unassessed.push({ item, where: 'routing', param: message.id, gap: `${about} no receiver`, covers: nowhere.map((x) => x.signal.name), text: `${plural(nowhere.length, 'signal')} with a latency limit ${nowhere.length === 1 ? 'reaches' : 'reach'} no receiver on this bus, so there is no end-to-end delay to judge.` });
     for (const r of paths.flatMap((x) => x.results)) if (r.missing.length) waiting.set(r.receiver, [...(waiting.get(r.receiver) ?? []), r]);
     if (paths.some((x) => x.status !== 'bounded' || x.late)) proven = false;
   }
   // One entry for each LRU to fill in, however many signals wait for it.
   for (const [device, results] of waiting) {
-    unassessed.push({ item: device, where: 'devices', param: device, text: `${list(results[0].missing)}. The delay of ${list([...new Set(results.map((r) => r.path.signal.name))])} to it is incomplete.` });
+    unassessed.push({ item: device, where: 'devices', param: device, gap: `${device} ${results[0].missing.join(' ')}`, covers: results.map((r) => r.path.signal.name), text: `${list(results[0].missing)}. The delay of ${list([...new Set(results.map((r) => r.path.signal.name))])} to it is incomplete.` });
   }
   const skipped = untimed(p);
   for (const reason of new Set(skipped.map((x) => x.reason))) {
-    unassessed.push({ item: [...new Set(skipped.filter((x) => x.reason === reason).map((x) => x.realization.id))].join(', '), where: 'messages', text: `${reason}, so the delay of ${list([...new Set(skipped.filter((x) => x.reason === reason).map((x) => x.signal.name))])} is not checked.` });
+    unassessed.push({ item: [...new Set(skipped.filter((x) => x.reason === reason).map((x) => x.realization.id))].join(', '), where: 'messages', gap: reason, covers: skipped.filter((x) => x.reason === reason).map((x) => x.signal.name), text: `${reason}, so the delay of ${list([...new Set(skipped.filter((x) => x.reason === reason).map((x) => x.signal.name))])} is not checked.` });
   }
   if (timed && proven && !skipped.length) passing.push('Every signal with a latency limit is proven to arrive in time');
 
@@ -310,7 +314,7 @@ export function runChecks(p: Project): CheckReport {
     const why = load.unassessed ? `${load.unassessed}, so its load is not judged.`
       : b.loadLimitPct === undefined ? `${b.name} has no load limit, so its load of ${load.text} is not judged.`
       : isCanFd(b) ? `${b.name} is CAN FD, whose frames are not modelled, so its load of ${load.text} is only an estimate.` : undefined;
-    if (why) unassessed.push({ item: b.name, text: why, where: 'buses', param: b.name });
+    if (why) unassessed.push({ item: b.name, text: why, where: 'buses', param: b.name, gap: why.replace(load.text, '') });
     if (why || load.understated) unjudged = true;
   }
   const over = loaded.flatMap((b): Finding[] => {
