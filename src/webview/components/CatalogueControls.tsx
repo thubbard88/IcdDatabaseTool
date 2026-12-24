@@ -3,7 +3,9 @@ import '../screens/signals/signals.css';
 
 /** Search, grouping and sortable headings, shared by the signal and device catalogues and the receiver delays. */
 
-export function CatalogueToolbar<G extends string>({ search, placeholder, onSearch, groups, group, onGroup, children }: {
+export function CatalogueToolbar<G extends string>({ label = 'Search', search, placeholder, onSearch, groups, group, onGroup, children }: {
+  /** Of the search box, when there is more than one. */
+  label?: string;
   search: string;
   placeholder: string;
   onSearch: (text: string) => void;
@@ -16,7 +18,7 @@ export function CatalogueToolbar<G extends string>({ search, placeholder, onSear
   return (
     <div className="sig-toolbar">
       <label className="field" style={{ flex: '1 1 260px' }}>
-        <span>Search</span>
+        <span>{label}</span>
         <input type="search" value={search} placeholder={placeholder} onChange={(e) => onSearch(e.target.value)} />
       </label>
       <label className="field">

@@ -1,18 +1,17 @@
 import type { Bus, Design, Device, Message, Project, Realization, Role, Signal } from '../model/types';
+import { busByName, deviceById, devicesWith, messageById, realizationsOf, signalById } from './lookup';
 import { screenOf } from './protocols';
 import { endpointsOf, joins, listenersOn, sendersOn, wiringFaults } from './ports';
 
 /** Lookups and publish/subscribe logic shared by most screens. */
 
-export const signalById = (p: Project, id: string) => p.signals.find((s) => s.id === id);
-export const messageById = (p: Project, id: string) => p.messages.find((m) => m.id === id);
+export { busByName, deviceById, messageById, realizationsOf, signalById };
+
 /** Messages that still hold a signal another one has replaced. */
 export const retiredInUse = (d: Pick<Design, 'messages' | 'signals'>): { message: Message; signal: Signal }[] => {
   const retired = new Map(d.signals.filter((s) => s.retiredBy).map((s) => [s.id, s]));
   return d.messages.flatMap((message) => message.signalIds.flatMap((id) => { const signal = retired.get(id); return signal ? [{ message, signal }] : []; }));
 };
-export const busByName = (p: Project, name: string) => p.buses.find((b) => b.name === name);
-export const deviceById = (p: Project, id: string) => p.devices.find((d) => d.id === id);
 
 /** The screen a bus or link is described on. Buses shows only those that carry frames. */
 export const busScreen = (p: Project, name: string) => screenOf(busByName(p, name)?.protocol ?? '');
@@ -21,10 +20,6 @@ export const roleOf = (p: Project, messageId: string, device: string): Role => p
 
 export const isAttached = (d: Device, bus: string) => bus !== '' && d.ports.some((port) => port.bus === bus);
 export const devicesOn = (p: Project, bus: string) => p.devices.filter((d) => isAttached(d, bus));
-
-/** Realizations that count: examples are left out of routing, loading and timing. */
-export const realizationsOf = (p: Project, messageId: string, withExamples = false): Realization[] =>
-  p.realizations.filter((r) => r.messageId === messageId && (withExamples || !r.example));
 
 export const realizationsOn = (p: Project, bus: string): Realization[] =>
   p.realizations.filter((r) => r.bus === bus && !r.example);
@@ -35,7 +30,7 @@ export const canReceive = (p: Project, d: Device, bus: string) => listenersOn(p,
 
 /** Buses the message is realized on where one of its publishers can transmit. */
 export function sendingBuses(p: Project, messageId: string): string[] {
-  const pubs = p.devices.filter((d) => roleOf(p, messageId, d.id) === 'P');
+  const pubs = devicesWith(p, messageId, 'P');
   return [...new Set(realizationsOf(p, messageId).map((r) => r.bus))].filter((bus) => pubs.some((d) => canTransmit(p, d, bus)));
 }
 
@@ -52,11 +47,11 @@ export function carrierBuses(p: Project, messageId: string, device: string): str
   const on = [...new Set(realizationsOf(p, messageId).map((r) => r.bus))];
   if (role === 'P') return on.filter((bus) => canTransmit(p, d, bus));
   if (role !== 'S') return on.filter((bus) => isAttached(d, bus));
-  const pubs = p.devices.filter((x) => roleOf(p, messageId, x.id) === 'P');
+  const pubs = devicesWith(p, messageId, 'P');
   return on.filter((bus) => pubs.some((pub) => joins(p, pub, d, bus).length > 0));
 }
 
-export const publishersOf = (p: Project, m: Message) => p.devices.filter((d) => roleOf(p, m.id, d.id) === 'P').map((d) => d.id);
+export const publishersOf = (p: Project, m: Message) => devicesWith(p, m.id, 'P').map((d) => d.id);
 /**
  * Rule for every place that needs a publisher: text that only says who publishes names all of them, and anything that has
  * to pick one asks for exactly one first. Nothing takes the first of several.
@@ -67,7 +62,7 @@ export const severalPublishers = (p: Project, m: Message): string | undefined =>
 };
 /** Everyone who publishes one of these messages, once each. For a signal, that is every message that carries it. */
 export const sourcesOf = (p: Project, messages: Message[]): string[] => [...new Set(messages.flatMap((m) => publishersOf(p, m)))];
-export const subscribersOf = (p: Project, m: Message) => p.devices.filter((d) => roleOf(p, m.id, d.id) === 'S').map((d) => d.id);
+export const subscribersOf = (p: Project, m: Message) => devicesWith(p, m.id, 'S').map((d) => d.id);
 
 /** Subscribers that receive the message over this particular bus. */
 export const receiversOn = (p: Project, m: Message, bus: string) =>

@@ -1,39 +1,29 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { ScreenProps } from '../App';
-import { StatusBadge } from '../components/interfaces/RouteChanges';
+import { CatalogueToolbar } from '../components/CatalogueControls';
 import { RouteInspector, type Inspected } from '../components/interfaces/RouteInspector';
+import { MatrixGrid, type MatrixHandle } from '../components/routing/MatrixGrid';
+import { RoleCell } from '../components/routing/RoleCell';
 import { Page, PageHead, Panel } from '../components/ui';
-import { evaluateRoute, explainIssue, subscriptionsOf } from '../lib/interfaces';
+import { evaluateRoute, explainIssue, type RouteEvaluation } from '../lib/interfaces';
 import { Go, type Target } from '../lib/router';
-import { carrierBuses, deviceById, list, messageById, nextRole, publishersOf, realizationsOf, roleOf, routingIssues } from '../lib/routing';
+import { carrierBuses, deviceById, list, messageById, nextRole, plural, publishersOf, realizationsOf, roleOf, routingIssues } from '../lib/routing';
+import { arrangeMessages, deviceTexts, findDevices, isLarge, matrixRows, type MessageGroup } from '../lib/routingMatrix';
 import { useProject } from '../model/store';
-import type { Project, Role } from '../model/types';
+import type { Device, Message, Project, Role } from '../model/types';
 
 const LEDE =
   'Each row is a logical message, each column a device. Click a cell to cycle through none, publish and subscribe. ' +
   'Under each role is the bus that carries the message to that device. A publisher lists every bus it sends the message on. ' +
   'The status below a subscription says whether hardware and wiring deliver it. Press it to see why. Setting a role never wires anything: Topology shows what is still to be wired as a dashed line.';
 
-const WORD: Record<Role, string> = { '': 'no role', P: 'publishes', S: 'subscribes' };
-const LABEL: Record<Role, string> = { '': '–', P: 'PUB', S: 'SUB' };
+const GROUPS: { value: MessageGroup; label: string }[] = [{ value: 'none', label: 'No grouping' }, { value: 'subsystem', label: 'Subsystem' }];
+/** Checks listed before the rest is asked for. */
+const FIRST = 20;
 
 /** Matrix headers in the design are larger and brighter than the shared table headers. */
 const headStyle: CSSProperties = { fontSize: 13, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: 'var(--text)', verticalAlign: 'bottom', padding: '6px 8px' };
 const cellPad: CSSProperties = { padding: '6px 8px', verticalAlign: 'middle' };
-
-function cellStyle(role: Role, noBus: boolean): CSSProperties {
-  const line = role && noBus ? 'var(--error)' : role === 'P' ? 'var(--accent)' : role === 'S' ? 'var(--warn)' : 'var(--line)';
-  return {
-    width: 112,
-    minHeight: 48,
-    padding: '5px 6px',
-    borderRadius: 4,
-    fontWeight: 500,
-    border: `1px solid ${line}`,
-    background: role === 'P' ? 'var(--accent)' : 'transparent',
-    color: role === 'P' ? 'var(--on-accent)' : role === 'S' ? 'var(--warn)' : 'var(--muted)',
-  };
-}
 
 /** The cell a link points at, and what is no longer as the link says. */
 export function openTarget(p: Project, param: string | undefined, target: Target | undefined): { at?: Inspected; notes: string[] } {
@@ -73,11 +63,21 @@ function AfterRole({ project: p, messageId, device }: { project: Project; messag
   );
 }
 
+const counted = (shown: number, all: number, what: string) => (shown === all ? plural(all, what) : `${shown} of ${plural(all, what)}`);
+
 export function Routing({ param, target }: ScreenProps) {
   const { project, update } = useProject();
   const [bus, setBus] = useState(() => (param && project.buses.some((b) => b.name === param) ? param : ''));
   const [device, setDevice] = useState(() => (param && project.devices.some((d) => d.id === param) ? param : ''));
   const [openOnly, setOpenOnly] = useState(false);
+  // A large project has searches as well, and draws only the part of the matrix in view.
+  const large = isLarge(project);
+  const [search, setSearch] = useState('');
+  const [deviceSearch, setDeviceSearch] = useState('');
+  const [group, setGroup] = useState<MessageGroup>('none');
+  const [withRole, setWithRole] = useState(false);
+  const [allIssues, setAllIssues] = useState(false);
+  const grid = useRef<MatrixHandle>(null);
 
   const [opened, setOpened] = useState(() => openTarget(project, param, target));
   const { at, notes } = opened;
@@ -95,16 +95,29 @@ export function Routing({ param, target }: ScreenProps) {
       setBus('');
       setDevice('');
       setOpenOnly(false);
+      setSearch('');
+      setDeviceSearch('');
+      setWithRole(false);
       setOpened(openTarget(project, param, target));
     }
   }
   useEffect(() => {
     if (target) focus.current = 'cell';
   }, [param, target]);
+  // A link to a message alone brings its row into view.
+  useEffect(() => {
+    if (param && !target) grid.current?.show(param, undefined, false);
+  }, [param, target]);
+  /** Puts the focus on a cell. False when it is not in the matrix. */
+  const reach = ({ messageId, device }: Inspected): boolean => {
+    if (grid.current) return grid.current.show(messageId, device, device !== undefined) && device !== undefined;
+    const cell = cells.current.get(cellKey(messageId, device));
+    cell?.focus();
+    return cell !== undefined;
+  };
   useEffect(() => {
     if (!focus.current) return;
-    const cell = at && cells.current.get(cellKey(at.messageId, at.device));
-    (focus.current === 'cell' ? cell ?? heading.current : heading.current)?.focus();
+    if (focus.current === 'inspector' || !at || !reach(at)) heading.current?.focus();
     focus.current = undefined;
   }, [opened, at]);
 
@@ -113,20 +126,22 @@ export function Routing({ param, target }: ScreenProps) {
     setOpened({ at: next, notes: [] });
   };
   const close = () => {
-    if (at) cells.current.get(cellKey(at.messageId, at.device))?.focus();
+    if (at) reach(at);
     setOpened({ notes: [] });
   };
 
-  const routes = useMemo(() => new Map(subscriptionsOf(project).map(({ message, receiver }) => [`${message.id}/${receiver}`, evaluateRoute(project, message.id, receiver)])), [project]);
+  /** How a subscription fares, worked out when its cell is first drawn. */
+  const routeOf = useMemo(() => {
+    const known = new Map<string, RouteEvaluation>();
+    return (messageId: string, receiver: string) => {
+      const key = cellKey(messageId, receiver);
+      const route = known.get(key) ?? evaluateRoute(project, messageId, receiver);
+      known.set(key, route);
+      return route;
+    };
+  }, [project]);
   const issues = useMemo(() => routingIssues(project).map((i) => explainIssue(project, i)), [project]);
   const flagged = useMemo(() => new Set(issues.map((i) => i.messageId)), [issues]);
-
-  const devices = device ? project.devices.filter((d) => d.id === device) : project.devices;
-  const messages = project.messages.filter(
-    (m) =>
-      (!bus || realizationsOf(project, m.id).some((r) => r.bus === bus)) &&
-      (!openOnly || flagged.has(m.id)),
-  );
 
   /** The role set last, for as long as this screen is open: what it leads to is worked out from the project as it is now. */
   const [changed, setChanged] = useState<{ messageId: string; device: string }>();
@@ -143,6 +158,42 @@ export function Routing({ param, target }: ScreenProps) {
     });
   };
 
+  // Typing stays quick: the boxes follow the keys and the matrix catches up. A cleared search counts at once, for links.
+  const [lateSearch, lateDevices] = [useDeferredValue(search), useDeferredValue(deviceSearch)];
+  const [forMessages, forDevices] = [search && lateSearch, deviceSearch && lateDevices];
+  const rows = useMemo(() => (large ? matrixRows(project) : []), [project, large]);
+  const texts = useMemo(() => (large ? deviceTexts(project) : new Map<string, string>()), [project, large]);
+  const groups = useMemo(() => {
+    const passes = (m: Message) => (!bus || realizationsOf(project, m.id).some((r) => r.bus === bus)) && (!openOnly || flagged.has(m.id));
+    return large ? arrangeMessages(rows.filter((r) => passes(r.message)), forMessages, group) : [{ title: '', rows: project.messages.filter(passes) }];
+  }, [project, large, rows, bus, openOnly, flagged, forMessages, group]);
+  const messages = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
+  const devices = useMemo(() => {
+    const found = findDevices(device ? project.devices.filter((d) => d.id === device) : project.devices, texts, forDevices);
+    if (!large || !withRole) return found;
+    const used = new Set(messages.flatMap((m) => Object.entries(project.roles[m.id] ?? {}).flatMap(([id, role]) => (role ? [id] : []))));
+    // A device stays while its role goes through none.
+    return found.filter((d) => used.has(d.id) || d.id === changed?.device);
+  }, [project, large, device, texts, forDevices, withRole, messages, changed]);
+
+  const cellOf = (m: Message, d: Device, tabIndex?: number) => {
+    const role = roleOf(project, m.id, d.id);
+    const here = at?.messageId === m.id && at.device === d.id;
+    const keep = (el: HTMLButtonElement | null) => { if (el) cells.current.set(cellKey(m.id, d.id), el); else cells.current.delete(cellKey(m.id, d.id)); };
+    return {
+      here,
+      content: (
+        <RoleCell
+          message={m} device={d} role={role} buses={role ? carrierBuses(project, m.id, d.id) : []} route={role === 'S' ? routeOf(m.id, d.id) : undefined}
+          here={here} keep={keep} tabIndex={tabIndex} compact={large}
+          onCycle={() => cycle(m.id, d.id)} onInspect={() => (here ? close() : inspect({ messageId: m.id, device: d.id }))}
+        />
+      ),
+    };
+  };
+  const nothing = project.messages.length ? 'No messages match the filter.' : 'No messages yet.';
+  const shownIssues = large && !allIssues ? issues.slice(0, FIRST) : issues;
+
   const summary =
     project.messages.length === 0
       ? 'No messages to check yet.'
@@ -151,6 +202,35 @@ export function Routing({ param, target }: ScreenProps) {
       : issues.length === 1
         ? '1 open check'
         : `${issues.length} open checks`;
+
+  const filter = (
+    <Panel title="Filter">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13 }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <span className="muted">Bus or link</span>
+          <select value={bus} onChange={(e) => setBus(e.target.value)} style={{ padding: 8 }}>
+            <option value="">All buses</option>
+            {project.buses.map((b) => (
+              <option key={b.name} value={b.name}>{b.name}</option>
+            ))}
+          </select>
+        </label>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <span className="muted">Device</span>
+          <select value={device} onChange={(e) => setDevice(e.target.value)} style={{ padding: 8 }}>
+            <option value="">All devices</option>
+            {project.devices.map((d) => (
+              <option key={d.id} value={d.id}>{d.id}</option>
+            ))}
+          </select>
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 32 }}>
+          <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} style={{ width: 16, height: 16 }} />
+          Only rows with open checks
+        </label>
+      </div>
+    </Panel>
+  );
 
   return (
     <Page>
@@ -174,6 +254,31 @@ export function Routing({ param, target }: ScreenProps) {
 
       <div className="cols">
         <section className="panel main" style={{ padding: '12px 18px 14px' }}>
+          {large ? (
+            <div>
+              <CatalogueToolbar
+                label="Search messages" search={search} placeholder="Name, ID, subsystem, signal, bus or device" onSearch={setSearch}
+                groups={GROUPS} group={group} onGroup={setGroup}
+              >
+                <label className="field" style={{ flex: '1 1 220px' }}>
+                  <span>Search devices</span>
+                  <input type="search" value={deviceSearch} placeholder="Name, title, type, bus or message" onChange={(e) => setDeviceSearch(e.target.value)} />
+                </label>
+                <label className="row" style={{ minHeight: 36, fontSize: 13 }}>
+                  <input type="checkbox" checked={withRole} onChange={(e) => setWithRole(e.target.checked)} style={{ width: 16, height: 16 }} />
+                  Only devices with a role in these messages
+                </label>
+              </CatalogueToolbar>
+              <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>
+                <span aria-live="polite">{counted(messages.length, project.messages.length, 'message')}, {counted(devices.length, project.devices.length, 'device')}.</span>{' '}
+                <span id="matrix-keys">In the matrix the arrow keys move from cell to cell, Enter changes the role and Tab goes on to its status.</span>
+              </p>
+              <MatrixGrid
+                ref={grid} groups={groups} devices={devices} selected={param} describedBy="matrix-keys" empty={nothing} cell={cellOf}
+                view={JSON.stringify([bus, device, openOnly, withRole, forMessages, forDevices, group])}
+              />
+            </div>
+          ) : (
           <div className="scroll-x">
             <table className="t" style={{ minWidth: 860 }}>
               <thead>
@@ -189,7 +294,7 @@ export function Routing({ param, target }: ScreenProps) {
               <tbody>
                 {messages.length === 0 && (
                   <tr>
-                    <td colSpan={devices.length + 1} className="muted" style={cellPad}>{project.messages.length ? 'No messages match the filter.' : 'No messages yet.'}</td>
+                    <td colSpan={devices.length + 1} className="muted" style={cellPad}>{nothing}</td>
                   </tr>
                 )}
                 {messages.map((m) => (
@@ -199,55 +304,26 @@ export function Routing({ param, target }: ScreenProps) {
                       <div className="mono muted" style={{ fontWeight: 400 }}>{m.id}</div>
                     </th>
                     {devices.map((d) => {
-                      const role = roleOf(project, m.id, d.id);
-                      const buses = role ? carrierBuses(project, m.id, d.id) : [];
-                      const route = routes.get(`${m.id}/${d.id}`);
-                      const here = at?.messageId === m.id && at.device === d.id;
-                      const keep = (el: HTMLButtonElement | null) => { if (el) cells.current.set(cellKey(m.id, d.id), el); else cells.current.delete(cellKey(m.id, d.id)); };
-                      const busText = !role ? '' : buses.length ? list(buses) : 'no bus';
-                      return (
-                        <td key={d.id} style={here ? { ...cellPad, outline: '2px solid var(--accent)', outlineOffset: -2 } : cellPad}>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-                            <button
-                              type="button"
-                              ref={role ? undefined : keep}
-                              className="mono"
-                              style={cellStyle(role, role !== '' && buses.length === 0)}
-                              aria-label={`${d.id} ${WORD[role]} ${m.name}${role ? ' on ' + busText : ''}`}
-                              onClick={() => cycle(m.id, d.id)}
-                            >
-                              <span style={{ display: 'block' }}>{LABEL[role]}</span>
-                              <span style={{ display: 'block', fontSize: 11, fontWeight: 400 }}>{busText}</span>
-                            </button>
-                            {role && (
-                              <button
-                                type="button" ref={keep} aria-expanded={here}
-                                aria-label={route ? `Inspect ${m.name} at ${d.id}: ${route.status}${route.status === 'Realized' && !route.confirmed ? ', capabilities not confirmed' : ''}` : `Inspect ${m.name} at ${d.id}`}
-                                style={{ minHeight: 24, padding: 2, border: 0, background: 'transparent', color: 'var(--text-2)', fontSize: 11 }}
-                                onClick={() => (here ? close() : inspect({ messageId: m.id, device: d.id }))}
-                              >
-                                {route ? <StatusBadge status={route.status} /> : <span style={{ textDecoration: 'underline' }}>Details</span>}
-                                {route?.status === 'Realized' && !route.confirmed && <span className="muted" style={{ display: 'block' }}>not confirmed</span>}
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      );
+                      const { here, content } = cellOf(m, d);
+                      return <td key={d.id} style={here ? { ...cellPad, outline: '2px solid var(--accent)', outlineOffset: -2 } : cellPad}>{content}</td>;
                     })}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          )}
         </section>
 
         <aside className="aside" style={{ flexBasis: 280 }}>
           {at && <RouteInspector at={at} notes={notes} headingRef={heading} onSelect={inspect} onClose={close} />}
+          {/* Before a list of checks that can be long. */}
+          {large && filter}
           <section className="panel" aria-labelledby="routing-checks">
             <h2 id="routing-checks" style={{ marginBottom: 4 }}>Consistency checks</h2>
             <div className="muted" style={{ fontSize: 13, marginBottom: 12 }} aria-live="polite">{summary}</div>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }} aria-label="Open checks">
-              {issues.map((issue, i) => (
+              {shownIssues.map((issue, i) => (
                 <li key={`${issue.messageId}-${i}`} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--warn)" strokeWidth="1.5" style={{ flex: '0 0 16px', marginTop: 2 }}>
                     <path d="M8 2 14.5 13.5h-13z" />
@@ -263,34 +339,10 @@ export function Routing({ param, target }: ScreenProps) {
                 </li>
               ))}
             </ul>
+            {shownIssues.length < issues.length && <button type="button" className="btn" style={{ marginTop: 12 }} onClick={() => setAllIssues(true)}>Show all {issues.length}</button>}
           </section>
 
-          <Panel title="Filter">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13 }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span className="muted">Bus or link</span>
-                <select value={bus} onChange={(e) => setBus(e.target.value)} style={{ padding: 8 }}>
-                  <option value="">All buses</option>
-                  {project.buses.map((b) => (
-                    <option key={b.name} value={b.name}>{b.name}</option>
-                  ))}
-                </select>
-              </label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span className="muted">Device</span>
-                <select value={device} onChange={(e) => setDevice(e.target.value)} style={{ padding: 8 }}>
-                  <option value="">All devices</option>
-                  {project.devices.map((d) => (
-                    <option key={d.id} value={d.id}>{d.id}</option>
-                  ))}
-                </select>
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 32 }}>
-                <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} style={{ width: 16, height: 16 }} />
-                Only rows with open checks
-              </label>
-            </div>
-          </Panel>
+          {!large && filter}
         </aside>
       </div>
     </Page>
