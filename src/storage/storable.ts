@@ -1,5 +1,5 @@
-import { keyOf } from '../webview/lib/diff';
-import type { Project } from '../webview/model/types';
+import { keyOf } from '../model/keys';
+import type { Project } from '../model/types';
 import { shapeProblems } from './validate';
 
 /**

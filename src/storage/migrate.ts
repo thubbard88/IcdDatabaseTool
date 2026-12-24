@@ -1,4 +1,4 @@
-import type { Frame, Layout, Project } from '../webview/model/types';
+import type { Frame, Layout, Project } from '../model/types';
 import { DESIGN_KEYS } from './validate';
 
 /** Brings a project written by an earlier version up to the current model. Input has already passed the shape checks. */

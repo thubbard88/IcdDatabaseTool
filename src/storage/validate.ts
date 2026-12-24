@@ -1,4 +1,4 @@
-import type { Project } from '../webview/model/types';
+import type { Project } from '../model/types';
 
 /**
  * Runtime checks on what was read from storage. A shape that the screens could

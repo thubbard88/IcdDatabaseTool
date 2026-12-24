@@ -1,11 +1,11 @@
-import type { Project } from '../webview/model/types';
+import type { Project } from '../model/types';
 
 /**
  * Messages between the webview and the extension host.
  *
- * `session` names one opening of one data folder. Anything about a project
- * carries it, so a message that was on its way when the folder changed cannot
- * be taken for one about the new folder. `version` counts edits in the
+ * `session` names one opening of one project. Anything about a project
+ * carries it, so a message that was on its way when another was opened cannot
+ * be taken for one about that. `version` counts edits in the
  * webview; `base` is the stored revision they were made on.
  */
 export type ToHost =
@@ -24,9 +24,10 @@ export type ToHost =
 
 export type ToWebview =
   /**
-   * What is stored. `load`: a folder was opened, replacing whatever was shown.
-   * `external`: the same folder changed from outside. `project` is absent when
-   * nothing is stored yet; the webview then starts from the sample.
+   * What is stored. `load`: a project was opened, replacing whatever was shown.
+   * `external`: the same one changed from outside. `project` is absent when
+   * nothing is stored yet; the webview then starts from the sample. `folder` is
+   * where it is kept, as text to show, whichever backend keeps it.
    */
   | { type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Project; folder?: string; user?: string }
   /** Put back unsaved edits, made on the project just loaded. */

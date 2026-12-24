@@ -1,7 +1,8 @@
-import type { Project } from '../webview/model/types';
-import { migrate } from './migrate';
-import { refusal, storeProblems } from './storable';
-import { describe, shapeProblems } from './validate';
+import type { Project } from '../model/types';
+import { assertStorable, isOptional, ProjectFileError, readProject } from './checked';
+import { describe } from './validate';
+
+export { ProjectFileError };
 
 /**
  * Maps a project to a set of JSON files and back. Pure: no file access here,
@@ -56,9 +57,7 @@ const write = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 
 /** Refuses a project that could not be read back. */
 export function toFiles(project: Project): FileSet {
-  const missing = Object.values(FILES).flat().filter((k) => project[k] === undefined && !OPTIONAL.has(k)).map((k) => `The project has no "${k}".`);
-  const problems = [...missing, ...storeProblems(project)];
-  if (problems.length) throw new ProjectFileError(refusal(problems));
+  assertStorable(project);
   const out: FileSet = {};
   for (const [name, keys] of Object.entries(FILES)) {
     const value = keys.length === 1 ? project[keys[0]] : Object.fromEntries(keys.map((k) => [k, project[k]]));
@@ -66,11 +65,6 @@ export function toFiles(project: Project): FileSet {
   }
   return out;
 }
-
-/** Added after the first release; a folder written before then does not have them. */
-const OPTIONAL = new Set<string>(['samplingMethods', 'committed', 'deviceTypes', 'dispositions', 'removedIds']);
-
-export class ProjectFileError extends Error {}
 
 /** Some editors put a byte order mark at the start of a file. It means nothing here. */
 function parse(name: string, text: string): unknown {
@@ -134,18 +128,22 @@ export function ontoStored(own: FileSet, stored: FileSet | undefined, extras: Ex
   }));
 }
 
-const MAX_SHOWN = 5;
+/** "signals.json at [3].rateHz", or "messages.json at messages[3].name" in a file that holds several collections. */
+function inFile(key: Key, path: string): string {
+  const [name, keys] = Object.entries(FILES).find(([, held]) => held.includes(key))!;
+  const at = keys.length === 1 ? path : path && !path.startsWith('[') ? `${key}.${path}` : key + path;
+  return at ? `${name} at ${at}` : name;
+}
 
 /**
- * Reads a project from its files: parse, check the shape of every collection,
- * then bring older data up to date. Throws ProjectFileError naming the file
- * and field when the result would not be safe to show.
+ * Reads a project from its files: parse, then the checks that every backend
+ * shares. Throws ProjectFileError naming the file and field when the result
+ * would not be safe to show.
  */
 export function fromFiles(files: FileSet): Project {
   // First of all: files in a newer form may fail every other check, and that is not what is wrong with them.
   if (files[FORMAT_FILE] !== undefined) checkFileFormat(FORMAT_FILE, files[FORMAT_FILE]);
   const raw: Record<string, unknown> = {};
-  const problems: string[] = [];
   for (const [name, keys] of Object.entries(FILES)) {
     const text = files[name];
     if (text === undefined) throw new ProjectFileError(`${name} is missing.`);
@@ -156,26 +154,14 @@ export function fromFiles(files: FileSet): Project {
       if (!isObj(value)) throw new ProjectFileError(`${name} must hold an object, but holds ${describe(value)}.`);
       for (const k of keys) {
         if (!(k in value)) {
-          if (OPTIONAL.has(k)) continue;
+          if (isOptional(k)) continue;
           throw new ProjectFileError(`${name} has no "${k}".`);
         }
         raw[k] = value[k];
       }
     }
-    for (const k of keys) {
-      if (!(k in raw)) continue;
-      const at = keys.length === 1 ? '' : k;
-      problems.push(...shapeProblems(k, raw[k]).map((x) => {
-        const path = at && x.path ? (x.path.startsWith('[') ? at + x.path : `${at}.${x.path}`) : at || x.path;
-        return `${name}${path ? ` at ${path}` : ''}: expected ${x.expected}, found ${x.actual}.`;
-      }));
-    }
   }
-  if (problems.length) {
-    const more = problems.length - MAX_SHOWN;
-    throw new ProjectFileError(problems.slice(0, MAX_SHOWN).join(' ') + (more > 0 ? ` And ${more} more.` : ''));
-  }
-  return migrate(raw);
+  return readProject(raw, inFile);
 }
 
 export const sameFiles = (a: FileSet, b: FileSet) => Object.keys(FILES).every((name) => a[name] === b[name]);
