@@ -9,7 +9,7 @@
 - **New records get a random number of six digits**, such as `ICD-DEV-482137`, so that two people do not give out the same one. Existing IDs stay. The number shown in a form or a guided workflow is the one the record gets.
 - A file of a commit or a release that was changed or removed outside the workbench is reported, and never written over. So are two versions of a value that a Git merge left side by side in one file, which were read as one before.
 - Converting and saving a large project is several times faster on a Mac, and a save is no longer taken for a change by somebody else.
-- **A very large project opens more slowly than before.** With 10,000 signals in 10,000 messages it took about 6 seconds, and less than one in 0.0.23.
+- **A very large project in a folder opens and saves more slowly than before.** With 10,000 signals in 10,000 messages, each took 4 to 6 seconds, and less than one in 0.0.23. In PostgreSQL it took about one second. See [size and speed](docs/operations.md#size-and-speed).
 - **Unsaved edits are kept on your computer.** After a reload, a restart or a crash, the workbench names them when you open the project again, and asks: Restore or Discard. A copy of the project is kept beside them until you save or discard, not encrypted, also when the project is in a database. See [what is kept, and where](docs/operations.md#edits-that-are-not-saved).
 - After closing the workbench with unsaved changes, Cancel and Escape go back to them. Only the new button Discard gives them up.
 - **Accepting a warning no longer leaves the whole workbench blank** in a recent VS Code. An error in one screen now stops only that screen: it says so, and Save and the other screens stay within reach.
