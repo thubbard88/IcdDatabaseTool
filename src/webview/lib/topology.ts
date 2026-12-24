@@ -15,6 +15,8 @@ export const BAR_H = 40;
 export const ROUTE_RISE = 48;
 /** Arrow lines stop this short of their target; the arrowhead fills the gap. */
 export const ARROW_GAP = 5;
+/** What a line leaves free above and under a bar that it only crosses. */
+export const CROSS_GAP = 8;
 /** Link labels sit this far above their line. */
 export const LABEL_RISE = 28;
 export const LABEL_H = 16;
@@ -46,6 +48,8 @@ export interface Line {
   bus: string;
   color: string;
   points: Point[];
+  /** Tops of the bars that a drop only crosses, on the way to its own. */
+  crosses?: number[];
   arrow: boolean;
   dashed: boolean;
   /** Accessible description, or undefined for segments that repeat another line's meaning. */
@@ -120,6 +124,11 @@ export function dropPoints(d: Device, bar: { y: number }): Point[] {
     : [[x, bar.y + BAR_H], [x, d.diagram.y]];
 }
 
+function crossed(p: Project, own: Bus, [[x, top], [, end]]: Point[], shown: (bus: string) => boolean): Pick<Line, 'crosses'> {
+  const crosses = p.buses.flatMap(({ name, diagram: g }) => (name !== own.name && shown(name) && g.kind !== 'link' && g.x <= x && x <= g.x + g.w && g.y >= top && g.y + BAR_H <= end ? [g.y] : []));
+  return crosses.length ? { crosses: crosses.sort((a, b) => a - b) } : {};
+}
+
 /** Bent arrow: up from the transmitter's top, across, and down onto the receiver's top. */
 export function overPoints(from: Device, to: Device): Point[] {
   const routeY = Math.min(from.diagram.y, to.diagram.y) - ROUTE_RISE;
@@ -186,7 +195,7 @@ export function topology(p: Project, filter: TopologyFilter = {}): TopologyGeome
     if (g.kind === 'bar') {
       boxes.push({ ...base, kind: 'bar', x: g.x, y: g.y, w: g.w, fill: bus.fill, summary: busSummary(p, bus) });
       for (const d of attached)
-        lines.push({ ...base, points: dropPoints(d, g), arrow: false, dashed: false, label: dropLabel(d.id, bus.name) });
+        lines.push({ ...base, points: dropPoints(d, g), ...crossed(p, bus, dropPoints(d, g), shown), arrow: false, dashed: false, label: dropLabel(d.id, bus.name) });
     } else if (g.kind === 'stub') {
       boxes.push({ ...base, kind: 'stub', x: g.x, y: g.y, w: g.w, fill: bus.fill, summary: busSummary(p, bus) });
       for (const d of attached)
@@ -240,3 +249,11 @@ function boundsOf(cards: Card[], boxes: BusBox[], lines: Line[], labels: LinkLab
 
 /** SVG path data for a polyline. */
 export const pathD = (pts: Point[]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'} ${x} ${y}`).join(' ');
+
+/** A line on the drawing. It stops short of a bar that it only crosses, on both sides, where a line to that bar touches it. */
+export const lineD = ({ points, crosses = [] }: Pick<Line, 'points' | 'crosses'>) => {
+  if (!crosses.length) return pathD(points);
+  const [[x, top], [, end]] = points;
+  const ys = [top, ...crosses.flatMap((y) => [y - CROSS_GAP, y + BAR_H + CROSS_GAP]), end];
+  return ys.map((y, i) => `${i % 2 ? 'L' : 'M'} ${x} ${y}`).join(' ');
+};
