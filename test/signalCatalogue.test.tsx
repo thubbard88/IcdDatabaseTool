@@ -69,7 +69,9 @@ describe('arrange', () => {
   });
 
   it('searches across name, ID, unit, message, device and bus, needing every word', () => {
-    expect(names({ search: 'mach' })).toEqual(['[Mach]']);
+    // [Static Air Temp] is found too: its description mentions the Mach number.
+    expect(names({ search: 'mach' })).toEqual(['[Mach]', '[Static Air Temp]']);
+    expect(names({ search: 'mach 0613' })).toEqual(['[Mach]']);
     expect(ids({ search: '0650' })).toEqual(['ICD-SIG-0650']);
     expect(names({ search: 'surfacepos_left' })).toEqual(['[Left Surface Position]', '[Left Surface Valid]']);
     expect(names({ search: 'dcu valid' })).toEqual(['[Left Surface Valid]', '[Right Surface Valid]']);
@@ -152,14 +154,14 @@ describe('Signals screen', () => {
 
   it('opens a signal, shows where it is implemented, and comes back with the view kept', () => {
     open('#/signals');
-    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'mach' } });
+    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'mach 0613' } });
     fireEvent.click(screen.getByRole('button', { name: '[Mach]' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('[Mach]');
     expect(screen.getByText('2 places on the physical layer')).toBeTruthy();
     expect(screen.getAllByText('bits 32–41').length).toBeGreaterThan(0);
     expect(screen.getAllByText('label 205').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('link', { name: 'Signal catalogue' }));
-    expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('mach');
+    expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('mach 0613');
   });
 
   it('says so when the address names a signal that does not exist', () => {

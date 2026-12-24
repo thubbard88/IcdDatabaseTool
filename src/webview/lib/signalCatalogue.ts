@@ -1,6 +1,7 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal } from '../model/types';
 import { coverage } from './coverage';
 import { position } from './layout';
+import { plainText } from './richText';
 import { connectorFor } from './pins';
 import { busByName, deviceById, publishersOf, receiversOn, subscribersOf } from './routing';
 import { marginMs, timingPaths, type TimingPath } from './timing';
@@ -173,8 +174,8 @@ export function matches(row: CatalogueRow, view: Pick<View, 'search' | 'status'>
   if (view.status === 'retired' && row.status !== 'Retired') return false;
   if (view.status === 'unused' && row.status !== 'Unused') return false;
   if (view.status === 'problems' && row.problems.length === 0) return false;
-  // Every word must appear somewhere: name, ID, unit, type, message, subsystem, device or bus.
-  const hay = [row.signal.name, row.signal.id, row.signal.unit, row.signal.type, ...row.messages.flatMap((m) => [m.name, m.id]), ...row.subsystems, ...row.publishers, ...row.buses]
+  // Every word must appear somewhere: name, ID, unit, type, description, message, subsystem, device or bus.
+  const hay = [row.signal.name, row.signal.id, row.signal.unit, row.signal.type, row.signal.description ? plainText(row.signal.description) : '', ...row.messages.flatMap((m) => [m.name, m.id]), ...row.subsystems, ...row.publishers, ...row.buses]
     .join(' ').toLowerCase();
   return view.search.toLowerCase().split(/\s+/).filter(Boolean).every((word) => hay.includes(word));
 }

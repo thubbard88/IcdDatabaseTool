@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
+import { RichText } from '../components/RichText';
 import { Columns, Id, KeyValue, Page, Panel, Stat } from '../components/ui';
 import { layoutRows } from '../lib/layout';
 import { Go, navigate } from '../lib/router';
@@ -207,6 +208,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
       <Columns
         main={
           <>
+            <Description signal={s} />
             <Panel title="Where it is implemented" note={real.length ? `${plural(real.length, 'place')} on the physical layer` : undefined}>
               {real.length === 0 && <p className="muted">This signal is not on any bus. Add it to a message, then give that message a realization.</p>}
               {real.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}
@@ -279,6 +281,56 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
         }
       />
     </Page>
+  );
+}
+
+/** What the signal is, in words and equations, with an editor that previews as you type. */
+function Description({ signal }: { signal: Signal }) {
+  const { update } = useProject();
+  const [draft, setDraft] = useState<string>();
+  const editing = draft !== undefined;
+  const save = () => {
+    const text = (draft ?? '').trim();
+    update((p) => ({
+      ...p,
+      signals: p.signals.map((x) => {
+        if (x.id !== signal.id) return x;
+        const { description: _old, ...rest } = x;
+        return text ? { ...rest, description: text } : rest;
+      }),
+    }));
+    setDraft(undefined);
+  };
+
+  return (
+    <Panel
+      title="Description"
+      note={editing ? undefined : 'What the signal is'}
+      actions={editing ? undefined : <button type="button" className="btn" onClick={() => setDraft(signal.description ?? '')}>{signal.description ? 'Edit' : 'Add a description'}</button>}
+    >
+      {!editing && (signal.description ? <RichText source={signal.description} /> : <p className="warn">Not set</p>)}
+      {editing && (
+        <div className="stack">
+          <label className="field">
+            <span>Description of {signal.name}</span>
+            <textarea className="mono" rows={8} value={draft} autoFocus spellCheck onChange={(e) => setDraft(e.target.value)} aria-describedby="sig-desc-help" />
+          </label>
+          <p id="sig-desc-help" className="muted" style={{ fontSize: 13 }}>
+            Plain text with LaTeX. Use <span className="mono">$q_c$</span> for maths in a sentence and <span className="mono">$$V = \sqrt{'{x}'}$$</span> for an equation on its own line. Leave a blank line between paragraphs. Editing the description does not create a new signal.
+          </p>
+          <div>
+            <div className="stat"><span className="label">Preview</span></div>
+            <div style={{ marginTop: 6, padding: '10px 12px', border: '1px solid var(--line)', borderRadius: 4, minHeight: 44 }} aria-live="polite">
+              {draft!.trim() ? <RichText source={draft!} /> : <span className="muted">Nothing to show yet.</span>}
+            </div>
+          </div>
+          <div className="row">
+            <button type="button" className="btn primary" onClick={save}>Save description</button>
+            <button type="button" className="btn" onClick={() => setDraft(undefined)}>Cancel</button>
+          </div>
+        </div>
+      )}
+    </Panel>
   );
 }
 

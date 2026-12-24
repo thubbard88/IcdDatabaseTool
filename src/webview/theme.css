@@ -117,3 +117,9 @@ textarea { width: 100%; resize: vertical; }
 .stat { display: flex; flex-direction: column; gap: 2px; }
 .stat .label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .stat .value { font-size: 15px; font-weight: 600; }
+
+/* Text with LaTeX maths */
+.rich { font-size: 14px; line-height: 1.6; color: var(--text); }
+.rich p + p, .rich p + .rich-equation, .rich .rich-equation + p { margin-top: 10px; }
+.rich .rich-equation { overflow-x: auto; padding: 4px 0; }
+.rich .katex { font-size: 1.1em; }

@@ -19,6 +19,11 @@ export interface EnumValue {
 export interface Signal {
   id: string;
   name: string;
+  /**
+   * What the signal is, in words and equations: plain text with LaTeX maths as
+   * $inline$ or $$display$$. Explanatory, so editing it does not make a new signal.
+   */
+  description?: string;
   type: 'float' | 'bool' | 'enum' | 'uint';
   unit?: string;
   /** Functional range as written in the ICD. */

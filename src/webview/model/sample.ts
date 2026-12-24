@@ -118,9 +118,15 @@ export function sampleProject(): Project {
     nextRelease: '2.4',
 
     signals: [
-      { id: SIG.cas, name: '[Calibrated Airspeed]', type: 'float', unit: 'kt', range: '0 to 512', resolution: '0.0625', min: 0, max: 512, rateHz: 50, latencyMs: 20, bandwidthHz: 10 },
+      { id: SIG.cas, name: '[Calibrated Airspeed]', description: String.raw`Airspeed corrected for instrument and position error, from impact pressure $q_c$ with sea-level standard pressure $p_0$ and speed of sound $a_0$.
+
+$$V_c = a_0 \sqrt{5\left[\left(\frac{q_c}{p_0} + 1\right)^{2/7} - 1\right]}$$
+
+Valid for subsonic flight, $M < 1$.`, type: 'float', unit: 'kt', range: '0 to 512', resolution: '0.0625', min: 0, max: 512, rateHz: 50, latencyMs: 20, bandwidthHz: 10 },
       { id: SIG.alt, name: '[Baro Altitude]', type: 'float', unit: 'ft', range: '−2000 to 60000', resolution: '1', min: -2000, max: 60000, rateHz: 50, latencyMs: 20, bandwidthHz: 5 },
-      { id: SIG.mach, name: '[Mach]', type: 'float', range: '0 to 1.0', resolution: '0.001', min: 0, max: 1, rateHz: 25, latencyMs: 40, bandwidthHz: 5 },
+      { id: SIG.mach, name: '[Mach]', description: String.raw`Ratio of true airspeed to the local speed of sound, from impact pressure $q_c$ and static pressure $p_s$.
+
+$$M = \sqrt{5\left[\left(\frac{q_c}{p_s} + 1\right)^{2/7} - 1\right]}$$`, type: 'float', range: '0 to 1.0', resolution: '0.001', min: 0, max: 1, rateHz: 25, latencyMs: 40, bandwidthHz: 5 },
       { id: SIG.satOld, name: '[Static Air Temp]', type: 'float', unit: '°C', range: '−100 to 60', resolution: '0.5', min: -100, max: 60, rateHz: 5, latencyMs: 200, bandwidthHz: 0.5, retiredBy: SIG.sat },
       { id: SIG.valid, name: '[Air Data Valid]', type: 'bool', range: 'false, true', rateHz: 50, latencyMs: 20 },
       { id: SIG.source, name: '[Source Select]', type: 'enum', range: 'ADC1, ADC2, STBY', onChange: true, latencyMs: 100,
@@ -130,7 +136,11 @@ export function sampleProject(): Project {
           { value: 2, name: 'STBY', meaning: 'Data comes from the standby source' },
           { value: 3, name: 'Reserved', meaning: 'Receiver treats it as invalid', reserved: true },
         ] },
-      { id: SIG.sat, name: '[Static Air Temp]', type: 'float', unit: '°C', range: '−100 to 60', resolution: '0.25', min: -100, max: 60, rateHz: 5, latencyMs: 200, bandwidthHz: 0.5,
+      { id: SIG.sat, name: '[Static Air Temp]', description: String.raw`Outside air temperature with the ram rise removed, from total air temperature $T_t$, Mach number $M$ and probe recovery factor $k$.
+
+$$T_s = \frac{T_t}{1 + 0.2\,k\,M^2}$$
+
+Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '−100 to 60', resolution: '0.25', min: -100, max: 60, rateHz: 5, latencyMs: 200, bandwidthHz: 0.5,
         replaces: SIG.satOld, validWhen: '[Air Data Valid] is true', positiveDirection: 'Warmer' },
       { id: 'ICD-SIG-0621', name: '[Airspeed Rate]', type: 'float', unit: 'kt/s', rateHz: 100 },
       { id: 'ICD-SIG-0622', name: '[Altitude Rate]', type: 'float', unit: 'ft/min', rateHz: 100 },
