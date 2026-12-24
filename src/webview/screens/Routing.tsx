@@ -124,7 +124,9 @@ export function Routing({ param, target }: ScreenProps) {
   };
 
   const summary =
-    issues.length === 0
+    project.messages.length === 0
+      ? 'No messages to check yet.'
+    : issues.length === 0
       ? 'All messages have one publisher and at least one subscriber.'
       : issues.length === 1
         ? '1 open check'
@@ -165,7 +167,7 @@ export function Routing({ param, target }: ScreenProps) {
               <tbody>
                 {messages.length === 0 && (
                   <tr>
-                    <td colSpan={devices.length + 1} className="muted" style={cellPad}>No messages match the filter.</td>
+                    <td colSpan={devices.length + 1} className="muted" style={cellPad}>{project.messages.length ? 'No messages match the filter.' : 'No messages yet.'}</td>
                   </tr>
                 )}
                 {messages.map((m) => (

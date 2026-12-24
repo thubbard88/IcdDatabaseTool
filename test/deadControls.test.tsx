@@ -8,7 +8,6 @@ import { ProjectProvider } from '../src/webview/model/store';
 /** Buttons known to do nothing, and the issue that gives each its action. Take one out when that is merged. */
 const EXCEPTIONS: Record<string, string> = {
   'Add analog signal': '#31',
-  'New signal': '#40, on work/new-signal',
 };
 
 /** What React was given for an element. Its handlers are not on the element itself, so there is no other way to see them. */

@@ -26,7 +26,7 @@ export type ToWebview =
   /**
    * What is stored. `load`: a folder was opened, replacing whatever was shown.
    * `external`: the same folder changed from outside. `project` is absent when
-   * nothing is stored yet; the webview then starts from the sample.
+   * nothing is stored yet; the webview then starts from an empty project.
    */
   | { type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Project; folder?: string; user?: string }
   /** Put back unsaved edits, made on the project just loaded. */

@@ -1,5 +1,6 @@
 import type { Disposition, Project } from '../model/types';
 import type { CheckReport, Finding } from './checks';
+import { toCsv } from './csv';
 import { SCREENS } from './router';
 
 /** Decisions to live with a warning: what they apply to, and what became of them. */
@@ -66,7 +67,6 @@ export function withdrawDecision(p: Project, finding: string): Project {
 export const signedBy = (d: Disposition) => [d.reviewer || 'Name not recorded', d.date.slice(0, 10)].filter(Boolean).join(', ');
 
 export const screenLabel = (id: Finding['where']) => SCREENS.find((s) => s.id === id)?.label ?? id;
-const csvCell = (s: string) => `"${s.replace(/"/g, '""')}"`;
 
 /** The whole project's report, whatever the screen is filtered to. */
 export function reportCsv(report: CheckReport, sorted: Sorted): string {
@@ -78,5 +78,5 @@ export function reportCsv(report: CheckReport, sorted: Sorted): string {
   for (const d of sorted.resolved) rows.push(['Resolved', d.item, '', d.text, '', ...signed(d), d.finding]);
   for (const u of report.unassessed) rows.push(['Not assessed', u.item, '', u.text, screenLabel(u.where), '', '', '', '']);
   for (const p of report.passing) rows.push(['Passing', p, '', '', '', '', '', '', '']);
-  return rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return toCsv(rows, { quoteAll: true });
 }
