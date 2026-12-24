@@ -149,7 +149,8 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   const routing = routingIssues(p).map((i) => explainIssue(p, i));
   findings.push(...routing.map((i) => {
     const byDevice = i.kind === 'undelivered' || i.kind === 'publisher-off-bus';
-    const name = messageText(p, { id: i.messageId, name: i.name });
+    const about = messageById(p, i.messageId);
+    const name = about ? messageText(p, about) : i.name;
     return finding(`routing-${i.kind}`, [i.messageId, i.about].filter(Boolean).join('/'), {
       item: name, level: i.level, text: i.detail, where: 'routing', devices: i.devices,
       targets: [{
