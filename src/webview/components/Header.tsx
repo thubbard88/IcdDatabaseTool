@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Go, SCREENS, type Route } from '../lib/router';
+import { Go, NAV, navTarget, type Route } from '../lib/router';
 import { plural } from '../lib/routing';
 import { pendingOf } from '../lib/shared';
 import { useProject } from '../model/store';
@@ -15,8 +15,8 @@ export function Header({ route, search, onSearch }: { route: Route; search: stri
     <header className="header">
       <div className="brand">ICD Workbench</div>
       <nav aria-label="Screens">
-        {SCREENS.map((s) => (
-          <Go key={s.id} to={s.id} aria-current={s.id === route.screen ? 'page' : undefined}>
+        {NAV.map((s) => (
+          <Go key={s.id} to={navTarget(s)} aria-current={s.id === route.screen || s.also?.includes(route.screen) ? 'page' : undefined}>
             {s.label}
           </Go>
         ))}

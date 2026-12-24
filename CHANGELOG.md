@@ -1,5 +1,9 @@
 # Changes
 
+## Not released yet
+
+- **Discretes and Analog I/O are one page with two tabs.** The heading and the text under it are the same on both and stay in place when you change tab. The tabs are the only place that names Discretes and Analog I/O, and the add button is at the same spot on both. The navigation and the side bar have one entry, which is marked on either tab and opens the tab you used last. Every link and address that opened either screen works as before.
+
 ## 0.0.19
 
 - **Devices and buses can be renamed**, at the top of the device or bus, and for discrete and analog links on their screens. The new name shows on every screen, in reports, generated headers and CSV files. It is one change in Changes. Requirement IDs that hold the earlier name stay as they are, so what refers to them from outside does not break. File names, types and functions in generated code follow the new name, and Changes says so. Links that hold an earlier name still open the device or bus.

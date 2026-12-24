@@ -5,7 +5,7 @@ import { useProject } from '../model/store';
 import './studioTabs.css';
 
 /**
- * Discretes and Analog I/O side by side, on top of both. They stay two screens
+ * The only place that says Discretes or Analog I/O, under the shared heading. They stay two screens
  * because their records differ: a discrete stands alone, while an analog
  * channel carries a signal of a message.
  */
@@ -23,7 +23,6 @@ export function IoTabs({ active }: { active: 'discretes' | 'analog' }) {
           <Go key={screen} to={screen} aria-current={screen === active ? 'page' : undefined} onClick={(e) => { if (screen === active) e.preventDefault(); }}>{label} ({count[screen]})</Go>
         ))}
       </nav>
-      <p className="secondary">A discrete is on or off. An analog channel carries a value as a voltage or a current.</p>
     </div>
   );
 }

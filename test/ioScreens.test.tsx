@@ -20,10 +20,42 @@ describe('Discretes and Analog I/O', () => {
     // The old Analog section is gone: analog signals are added in one place.
     expect(screen.queryByRole('button', { name: /analog/i })).toBeNull();
     fireEvent.click(tabs().getByRole('link', { name: 'Analog I/O (2)' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Analog I/O' })).toBeTruthy();
     expect(button('Add analog link')).toBeTruthy();
     fireEvent.click(tabs().getByRole('link', { name: 'Discretes (2)' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Discretes' })).toBeTruthy();
+    expect(button('Add discrete')).toBeTruthy();
+  });
+
+  it('are one page: the same heading and text on both tabs, and nothing under them that repeats a tab', () => {
+    open('#/discretes');
+    const frame = () => [screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent), document.querySelector('.page-head')!.textContent];
+    const first = frame();
+    expect(first[0]).toEqual(['Discretes and analog I/O']);
+    const link = tabs().getByRole('link', { name: 'Analog I/O (2)' });
+    const head = document.querySelector('.page-head');
+    link.focus();
+    fireEvent.click(link);
+    expect(frame()).toEqual(first);
+    expect(document.querySelector('.page-head')).toBe(head);
+    expect(document.activeElement).toBe(link);
+    for (const h of screen.getAllByRole('heading')) expect(h.textContent).not.toMatch(/^(Discretes|Analog I\/O)$/);
+    // The add button is in the same place on both: the first thing under the tabs.
+    const bar = () => document.querySelector('.io-bar')!.parentElement!.children;
+    expect(bar()[2].className).toBe('io-bar');
+  });
+
+  it('have one entry in the navigation, current on both tabs, that opens the tab used last', () => {
+    open('#/discretes');
+    const nav = () => within(screen.getByRole('navigation', { name: 'Screens' }));
+    expect(nav().queryByRole('link', { name: 'Analog I/O' })).toBeNull();
+    const entry = () => nav().getByRole('link', { name: 'Discretes and analog I/O' });
+    expect(entry().getAttribute('aria-current')).toBe('page');
+    fireEvent.click(tabs().getByRole('link', { name: 'Analog I/O (2)' }));
+    expect(entry().getAttribute('aria-current')).toBe('page');
+    fireEvent.click(nav().getByRole('link', { name: 'Signals' }));
+    expect(entry().getAttribute('aria-current')).toBeNull();
+    expect(entry().getAttribute('href')).toBe('#/analog');
+    fireEvent.click(entry());
+    expect(button('Add analog link')).toBeTruthy();
   });
 
   it('both lead to Topology and to the devices at the ends', () => {

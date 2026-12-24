@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { sidebarTree } from '../src/extension/sidebarTree';
 import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import { SCREENS } from '../src/webview/lib/router';
+import { NAV } from '../src/webview/lib/router';
 
 describe('side bar tree', () => {
   const tree = sidebarTree(sampleProject());
   const section = (label: string) => tree.find((n) => n.label === label)!;
 
   it('lists every screen, in the same order as the nav', () => {
-    expect(section('Screens').children!.map((n) => n.open!.screen)).toEqual(SCREENS.map((s) => s.id));
-    expect(section('Screens').children!.map((n) => n.label)).toEqual(SCREENS.map((s) => s.label));
+    expect(section('Screens').children!.map((n) => n.open!.screen)).toEqual(NAV.map((s) => s.id));
+    expect(section('Screens').children!.map((n) => n.label)).toEqual(NAV.map((s) => s.label));
   });
 
   it('groups messages under their subsystems and opens the one selected', () => {
