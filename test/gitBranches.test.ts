@@ -10,11 +10,14 @@ import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import { commitChanges, designAt, pendingChanges } from '../src/webview/lib/changes';
+import { candidateOf } from '../src/webview/lib/baselines';
 import { runChecks } from '../src/webview/lib/checks';
 import { historyProblems, identityOf } from '../src/webview/lib/commits';
 import { changeId } from '../src/webview/lib/diff';
 import { addDevice } from '../src/webview/lib/deviceEdit';
 import { addMessage, messageForm, type MessageForm } from '../src/webview/lib/editMessage';
+import { fixRequirementIds, idRows } from '../src/webview/lib/requirementIds';
+import { projectRequirements } from '../src/webview/lib/requirements';
 import { keepRemoved } from '../src/webview/lib/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
@@ -133,6 +136,27 @@ describe('two branches that each hold a commit', () => {
     const files = await branches(commit('Ann', EARLY, words(1, 'by Ann')), commit('Ben', LATE, words(1, 'by Ben')));
     for (const n of files) writeFileSync(join(dir, n), readFileSync(join(dir, n), 'utf8').replace(/^<{7}[^\n]*\n([\s\S]*?)^={7}\n([\s\S]*?)^>{7}[^\n]*\n/gm, '$1').replace('by Ben', 'by nobody'));
     expect((await open()).said.join()).toMatch(/both changed signals › \S+ › description on two Git branches, and the committed design holds neither/);
+  });
+
+  it('can be released and changed over to lasting requirement IDs at once, from both together', async () => {
+    const LONG = '2026-02-03T08:00:00.000Z';
+    const more = (i: number): Edit => (p) => ({ ...p, messages: p.messages.map((m, k) => (k === i ? { ...m, signalIds: [...m.signalIds, p.signals.find((s) => !m.signalIds.includes(s.id) && !s.retiredBy)!.id] } : m)) });
+    expect(await branches(commit('Ann', EARLY, more(1)), commit('Ben', LATE, more(3)))).toEqual([]);
+    const { project: p } = await open();
+    const tops = p!.history.slice(0, 2).map((h) => `r119 (${h.id!.slice(0, 6)})`).join(' + ');
+    expect(candidateOf(p!).revision).toBe(tops);
+    const old = projectRequirements(p!).map((r) => r.id).sort();
+    const was = (q: Project) => [...new Set(idRows(q).filter((r) => r.was && r.when.startsWith('until')).map((r) => r.was))].sort();
+    const next = fixRequirementIds(p!);
+    expect(was(next)).toEqual(old);
+    // Committed, and with later work on top: still the same.
+    await work('Cat', commit('Cat', LONG, fixRequirementIds));
+    expect(was((await open()).project!)).toEqual(old);
+    await work('Dan', commit('Dan', LONG, words(1, 'later')));
+    const last = (await open()).project!;
+    expect(idRows(last).find((r) => r.was)!.when).toBe(`until ${tops}`);
+    expect(was(last)).toEqual(old);
+    expect(historyProblems(last)).toEqual([]);
   });
 
   it('a lost commit file is noticed', async () => {

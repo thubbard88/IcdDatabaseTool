@@ -12,7 +12,11 @@ import { named, stored } from '../src/storage/names';
 import { releaseFile } from '../src/storage/recordFiles';
 import { candidateOf, exportProblem } from '../src/webview/lib/baselines';
 import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
+import { identityOf } from '../src/webview/lib/commits';
+import { addDevice, removeDevice } from '../src/webview/lib/deviceEdit';
 import { changeId } from '../src/webview/lib/diff';
+import { fixRequirementIds, idRows } from '../src/webview/lib/requirementIds';
+import { usedIds } from '../src/webview/lib/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { format2, readFolder, writeFolder } from './folder';
@@ -42,6 +46,32 @@ describe('the conversion', () => {
     expect(candidateOf(named(now.project))).toEqual(candidateOf(named(st.project)));
     expect(now.project.baselines.map(exportProblem)).toEqual(st.project.baselines.map(exportProblem));
     expect(Object.keys(readFolder(dir)).filter((n) => n.startsWith('history/'))).toEqual([`history/earlier.json`, ...worked.history.slice(0, 2).map((r) => `history/${r.id}.json`)].sort());
+  });
+
+  it('keeps the old requirement IDs of a project that was changed over, and the codes of what is gone', async () => {
+    // From a commit with an ID, and from one that only has its content to go by.
+    const clean = { ...base, commitDraft: '' };
+    for (const start of [clean, commit(clean, 'one')]) {
+      const fixed = fixRequirementIds(start);
+      const over = commitChanges(fixed, pendingChanges(fixed).map(changeId), { author: 'A', message: 'IDs', date: '2026-02-02T08:00:00.000Z' });
+      const later = removeDevice(commit(addDevice(over, 'GONE-1', 'Gone'), 'later'), 'GONE-1');
+      const code = Object.keys(later.removedIds!).find((k) => k.startsWith('code/ICD-DEV-'))!;
+      expect(later.removedIds![code]).toBe('GONE-1');
+      expect([...usedIds(later)].filter((id) => id.startsWith('code/'))).toEqual([]);
+      const rows = idRows(later);
+      expect(rows.filter((r) => r.was && r.was !== r.now).length).toBeGreaterThan(50);
+      writeFolder(dir, format2(stored(later)));
+      const st = (await repo().load())!;
+      expect(idRows(named(st.project))).toEqual(rows);
+      await repo().save(st.project, st.revision);
+      expect(existsSync(join(dir, 'changes.json'))).toBe(false);
+      const now = named((await repo().load())!.project);
+      expect(now.requirementIds!.from).toBe(identityOf(start.history[0]));
+      expect(idRows(now)).toEqual(rows);
+      expect(now.removedIds![code]).toBe('GONE-1');
+      expect(addDevice({ ...now, devices: now.devices }, 'GONE_1', 'Another').devices.at(-1)!.code).not.toMatch(/^GONE.1$/);
+      writeFolder(dir, {});
+    }
   });
 
   it('comes with the first save and after a question, never with opening', async () => {

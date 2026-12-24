@@ -9,7 +9,7 @@ import {
   type ChangedItem, type Coupling,
 } from '../lib/changes';
 import { pendingOf } from '../lib/shared';
-import { findRevision, identityOf, labelOf } from '../lib/commits';
+import { findRevision, identityOf, labelOf, latestLabel } from '../lib/commits';
 import { changeId, type Change } from '../lib/diff';
 import { cleanName, moment, nameProblem, NOT_RECORDED, standingOf, standingText } from '../lib/people';
 import { list, plural } from '../lib/routing';
@@ -45,7 +45,7 @@ export function Changes({ param }: ScreenProps) {
   const current = find(review.view) ?? find(param) ?? items[0];
   // The impact is worked out again for each new list, so typing a commit message must not make one.
   const shown = useMemo(() => (current ? [current] : []), [current]);
-  const baseRev = project.history[0] && labelOf(project.history, project.history[0]);
+  const baseRev = latestLabel(project.history);
 
   // Whose saved work is waiting here.
   const standings = useMemo(() => new Map(items.map((i) => [i.key, standingOf(reviewed, saved, i.id ? [i.collection, i.id] : [i.collection])])), [items, reviewed, saved]);

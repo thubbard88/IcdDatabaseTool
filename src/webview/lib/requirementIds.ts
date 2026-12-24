@@ -3,7 +3,7 @@ import { namedDesign, stored } from '../../storage/names';
 import type { Design, Project } from '../model/types';
 import { baselineDesign } from './baselines';
 import { designAt, pendingChanges } from './changes';
-import { identityOf, labelOf, Rewind } from './commits';
+import { designBefore, heads, identityOf, labelOf, latestLabel, Rewind } from './commits';
 import { toCsv, type Cell } from './csv';
 import { versionOf } from './impact';
 import { withBusTypes } from './protocols';
@@ -56,8 +56,19 @@ export interface Before {
 function lastBefore(p: Project): { design: Design; rev?: string } | undefined {
   const { from } = p.requirementIds!;
   const at = from === undefined ? undefined : p.history.find((h) => identityOf(h) === from);
-  if (at) { const design = designAt(p, from!); return design && { design, rev: labelOf(p.history, at) }; }
   const { committed, oldNames } = stored(p);
+  if (at) {
+    // It was the latest of several when two Git branches had just been merged. The IDs came from both together, which is what the commit that changed the project was made on.
+    const change = p.history.findIndex((h) => h.parents?.includes(from!) && h.changes?.some((c) => c.path[0] === 'requirementIds' && c.path.length === 1 && c.before === undefined));
+    if (change >= 0 && p.history[change].parents!.length > 1) {
+      const design = designBefore({ history: p.history, committed, oldNames }, change);
+      return design && { design, rev: p.history.filter((h) => p.history[change].parents!.includes(identityOf(h))).map((h) => labelOf(p.history, h)).join(' + ') };
+    }
+    const tops = heads(p.history);
+    if (!committed.requirementIds && tops.length > 1 && tops.includes(from!)) return { design: committed, rev: latestLabel(p.history) };
+    const design = designAt(p, from!);
+    return design && { design, rev: labelOf(p.history, at) };
+  }
   // A project that had these IDs from the start has no change to them in its history.
   if (from !== undefined || (committed.requirementIds && !p.history.some((h) => h.changes?.some((c) => c.path[0] === 'requirementIds'))) || p.history.some((h) => !h.changes)) return undefined;
   // It had no commit yet: what the first one was made on.

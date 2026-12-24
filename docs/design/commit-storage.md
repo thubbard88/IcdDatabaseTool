@@ -60,8 +60,14 @@ Git merges lines. **Two branches that each add a record at the end of the same l
 Ways to avoid that, and why none is in format 3:
 
 - **`merge=union`** joins both sides without asking. In a trial it ran two new signals into one record with every key twice, which is valid JSON. It is only safe for `people.json`. GitHub's merge button does not use it.
-- **A list sorted by ID.** With random IDs two new records are seldom neighbours, so most merges would go through. But the order of a list has a meaning: screens show it, and some results go by it. It would have to be stored as a number in each record.
+- **A list sorted by ID.** With random IDs two new records are seldom neighbours, but only once there are many of them: in an older project all new IDs come after the old ones of four digits. Tried on 70 old signals, with real Git merges of two branches that each add one: none merges at first, 92% with 20 random IDs in the list, and 97% with 100. With five added on each side it is 0%, 16% and 60%. None of the merges was wrong. Also, the order of a list has a meaning: screens show it, and some results go by it. It would have to be stored as a number in each record.
 - **A file for each record**, with such a number. That is what format 4 plans for devices and what belongs to them. The mechanism is there.
+
+## After the merge, until the next commit
+
+No single commit left the design that two branches make together. The workbench names it by both, such as `r119 (3f2a91) + r119 (b07c44)`: on the save bar, on Changes, in an approval and in a release made at that moment. A project that is changed over to lasting requirement IDs then finds its old IDs in both branches together, as they were. The next commit has both as its parents, and the design has one name again.
+
+## Removed records
 
 `removedIds` in `project.json` conflicts when both branches removed records. An entry for each ID on lines of their own does not help, as new entries are neighbours. It could go the way of the commits, a file for each removal, when it proves to be a nuisance.
 

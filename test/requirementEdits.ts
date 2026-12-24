@@ -3,7 +3,7 @@ import { addBus, removeBus } from '../src/webview/lib/busEdit';
 import { addDevice } from '../src/webview/lib/deviceEdit';
 import { remove } from '../src/webview/lib/removeRealization';
 import { rename } from '../src/webview/lib/rename';
-import { keepRemoved, nextId } from '../src/webview/lib/usedIds';
+import { keepRemoved, nextId, usedIds } from '../src/webview/lib/usedIds';
 import type { Project, Realization } from '../src/webview/model/types';
 
 /** Edits at random of what requirement IDs rest on, the same ones for the same seed. */
@@ -23,11 +23,18 @@ export function random(seed: number): () => number {
 const DEVICES = ['FCC-A', 'FCC_A', 'FCC__A', 'CAN-A', 'A-1', '1', 'ADC-2', 'FCC-A-2', 'M0142', 'P0301-F1'];
 const BUSES = ['CAN-A', 'CAN_A', 'CAN', 'CAN-A-1', 'FCC-A', 'CAN__A', 'CAN-A-2'];
 
-export function edit(p: Project, r: () => number): Project {
+/** The next ID as it was given out up to version 0.0.21: four digits, one above the highest. */
+function counted(p: Project, prefix: string): string {
+  const top = [...usedIds(p)].reduce((n, x) => (x.startsWith(prefix) && /^\d+$/.test(x.slice(prefix.length)) ? Math.max(n, Number(x.slice(prefix.length))) : n), 0);
+  return prefix + String(top + 1).padStart(4, '0');
+}
+
+/** With `old`, new records get the IDs that version 0.0.21 gave them. */
+export function edit(p: Project, r: () => number, old = false): Project {
   const pick = <T,>(xs: T[]): T => xs[Math.floor(r() * xs.length)];
   const shuffled = <T,>(xs: T[]): T[] => xs.map((x) => [r(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
   /** Four digits or six, so that both are side by side. */
-  const id = (kind: 'signals' | 'messages' | 'realizations', prefix: string) => (r() < 0.5 && !p[kind].some((x) => /\d{6}/.test(x.id)) ? `${prefix}${100000 + Math.floor(r() * 800000)}` : nextId(p, kind));
+  const id = (kind: 'signals' | 'messages' | 'realizations', prefix: string) => (old ? counted(p, prefix) : r() < 0.5 && !p[kind].some((x) => /\d{6}/.test(x.id)) ? `${prefix}${100000 + Math.floor(r() * 800000)}` : nextId(p, kind));
   const [m, d, b] = [p.messages.length ? pick(p.messages) : undefined, p.devices.length ? pick(p.devices) : undefined, p.buses.length ? pick(p.buses) : undefined];
   const edits: (() => Project)[] = [
     () => ({ ...p, messages: shuffled(p.messages), signals: shuffled(p.signals), realizations: shuffled(p.realizations), devices: shuffled(p.devices), buses: shuffled(p.buses) }),

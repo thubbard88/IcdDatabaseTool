@@ -191,7 +191,7 @@ describe('a project with IDs numbered by order', () => {
       const r = random(seed);
       let p = sampleProject();
       for (let i = 0; i < 40; i++) {
-        p = edit(p, r);
+        p = edit(p, r, true);
         if (i % 10 === 9) now.push(checksum(requirementsCsv(p, projectRequirements(p))).slice(0, 16));
       }
     }
@@ -314,10 +314,10 @@ describe('released baselines and earlier commits', () => {
 });
 
 describe('storage of the way IDs are made', () => {
-  it('is in every new project from the start, and format 2 stays', () => {
+  it('is in every new project from the start, in the present format', () => {
     expect([emptyProject().requirementIds, exampleProject().requirementIds, exampleProject().committed.requirementIds]).toEqual(Array(3).fill({ scheme: 2 }));
     expect(versionsBefore(exampleProject()).map((b) => b.when).filter((x) => !x.startsWith('in baseline'))).toEqual([]);
-    expect(JSON.parse(toFiles(exampleProject())['project.json'])).toMatchObject({ formatVersion: 2, requirementIds: { scheme: 2 } });
+    expect(JSON.parse(toFiles(exampleProject())['project.json'])).toMatchObject({ formatVersion: 3, requirementIds: { scheme: 2 } });
     expect(reopen(exampleProject())).toEqual(exampleProject());
   });
 

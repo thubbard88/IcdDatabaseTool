@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { labelOf } from '../lib/commits';
+import { latestLabel } from '../lib/commits';
 import { conflictId } from '../lib/diff';
 import { shownConflict, showValue } from '../lib/changes';
 import { plural } from '../lib/routing';
@@ -62,7 +62,7 @@ export function SaveBar() {
     return () => window.removeEventListener('keydown', onKey);
   }, [store, unsavable, undo]);
 
-  const revision = project.history.length ? labelOf(project.history, project.history[0]) : 'No commits yet';
+  const revision = latestLabel(project.history) ?? 'No commits yet';
   const who = source.user ?? 'not set';
   const count = plural(edits, 'unsaved edit');
   const trouble = source.trouble && (source.trouble.offline ? 'Database cannot be reached' : 'Stored data cannot be read');

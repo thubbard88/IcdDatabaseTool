@@ -42,6 +42,13 @@ export function labelOf(history: Revision[], r: Revision): string {
   return history.some((h) => h.rev === r.rev && identityOf(h) !== identityOf(r)) ? `${r.rev} (${identityOf(r).slice(0, 6)})` : r.rev;
 }
 
+/** What to call the design as it is committed now. After two Git branches were merged no single commit left it, until the next one. */
+export function latestLabel(history: Revision[]): string | undefined {
+  const tops = heads(history);
+  if (tops.length < 2) return history[0]?.rev;
+  return history.filter((r) => tops.includes(identityOf(r))).map((r) => labelOf(history, r)).join(' + ');
+}
+
 /** Position of the record with this ID, or with this label when only one has it; -1 otherwise. */
 export function findRevision(history: Revision[], ref: string): number {
   const at = history.findIndex((h) => identityOf(h) === ref);
@@ -220,6 +227,14 @@ export function rewindTo(p: Pick<Project, 'history' | 'committed' | 'oldNames'>,
     if (tried.left(target)) return tried;
   }
   return undefined;
+}
+
+/** The committed design that a commit was made on: of all its parents together, as they were merged. */
+export function designBefore(p: Pick<Project, 'history' | 'committed' | 'oldNames'>, index: number): Design | undefined {
+  if (!p.history[index].changes) return undefined;
+  const d = rewindTo(p, index);
+  d?.undo(p.history[index]);
+  return d?.design;
 }
 
 /** A checksum of the whole design takes time, so only the newest records are checked by it. */

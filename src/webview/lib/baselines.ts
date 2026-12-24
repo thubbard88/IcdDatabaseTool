@@ -6,6 +6,7 @@ import type { Baseline, Design, Project } from '../model/types';
 import { approvalsAt, approvalsLacking } from './approvals';
 import { designAt, pendingChanges } from './changes';
 import { runChecks } from './checks';
+import { latestLabel } from './commits';
 import { checksOf } from './shared';
 import { toCsv, type Cell } from './csv';
 import { sortFindings, tally } from './dispositions';
@@ -24,7 +25,7 @@ export interface Candidate {
   checksum: string;
 }
 
-export const candidateOf = (p: Project): Candidate => ({ revision: p.history[0]?.rev ?? 'r0', checksum: checksum(inStoredForm(p).committed) });
+export const candidateOf = (p: Project): Candidate => ({ revision: latestLabel(p.history) ?? 'r0', checksum: checksum(inStoredForm(p).committed) });
 
 /**
  * The checksums that stand for the committed design as it is now. Before devices had permanent IDs the same content had
