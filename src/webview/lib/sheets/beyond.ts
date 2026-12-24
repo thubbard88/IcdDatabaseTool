@@ -51,19 +51,24 @@ export function notInSheets(p: Project): string | undefined {
   return has.length || lrus.size ? `A spreadsheet cannot say everything this project has: ${has.join('; ')}. A file without it would be wrong, so none is made.` : undefined;
 }
 
-const OF_MESSAGE: SheetKey[] = ['messages', 'members', 'requirements', 'routing', 'transmissions', 'frames', 'fields', 'channels', 'ends', 'figures'];
-const OF_LRU: SheetKey[] = ['lrus', 'ports', 'routing', 'software'];
+/** The columns that say which message a row is about, and which LRU. */
+const MESSAGE = ['messageId', 'message', 'transmission', 'frame', 'channel'];
+const OF_MESSAGE: Partial<Record<SheetKey, string[]>> = {
+  messages: ['id', 'name'], members: MESSAGE, requirements: ['of'], routing: MESSAGE, transmissions: ['id', ...MESSAGE], frames: ['id', ...MESSAGE], fields: MESSAGE, channels: ['id', ...MESSAGE], ends: MESSAGE, figures: MESSAGE,
+};
+const OF_LRU: Partial<Record<SheetKey, string[]>> = { lrus: ['id', 'name'], ports: ['lru'], routing: ['lru'], software: ['lru'] };
 
 /** By sheet and by what a row calls its record, why the row is left out. */
-export function guardOf(p: Project): (sheet: SheetKey, names: string[]) => string | undefined {
+export function guardOf(p: Project): (sheet: SheetKey, cells: (key: string) => string[]) => string | undefined {
   const { why, lrus } = parts(p);
-  const known = (of: Map<string, string>, sheets: SheetKey[], stays: string) => (sheet: SheetKey, name: string) => { const reason = sheets.includes(sheet) ? of.get(plainName(name)) : undefined; return reason && `${reason}, which a spreadsheet cannot say. ${stays}`; };
   const named = new Map<string, string>();
   for (const m of p.messages) { const reason = why.get(m.id); if (reason) for (const x of [m.id, m.name]) named.set(plainName(x), reason); }
   for (const r of p.realizations) { const reason = why.get(r.messageId); if (reason) for (const x of [r.id, ...r.frames.map((f) => f.id), ...(r.channels ?? []).map((c) => c.id)]) named.set(plainName(x), reason); }
   const devices = new Map(p.devices.flatMap((x) => { const reason = lrus.get(x.id); return reason ? [x.id, ...(x.uid ? [x.uid] : [])].map((k) => [plainName(k), reason] as const) : []; }));
-  const checks = [known(named, OF_MESSAGE, 'It stays as it is.'), known(devices, OF_LRU, 'It stays as it is.')];
-  return (sheet, names) => { for (const name of names) for (const check of checks) { const reason = check(sheet, name); if (reason) return reason; } return undefined; };
+  return (sheet, cells) => {
+    const found = ([[OF_MESSAGE, named], [OF_LRU, devices]] as const).flatMap(([columns, of]) => (columns[sheet] ?? []).flatMap(cells).flatMap((x) => of.get(plainName(x)) ?? []));
+    return found.length ? `${found[0]}, which a spreadsheet cannot say. It stays as it is.` : undefined;
+  };
 }
 
 /** The signals of messages that an import leaves alone. A new one cannot take their place there. */

@@ -62,11 +62,11 @@ describe('an import', () => {
   });
   it('still takes what has nothing to do with them, and keeps every variable of every source', async () => {
     const got = await planCsv(example, {
-      Signals: 'Name,Type,Description\nBrand New,Float,Added', LRUs: 'Name,Title,Subsystem\nNEW-1,New one,Air data',
-      Messages: 'Name,Subsystem\nBrand_New,Air data', Message_signals: 'Message,Signal\nBrand_New,Brand New', Software: 'LRU,Signal,Variable\nNEW-1,Brand New,fresh',
+      Signals: `Name,Type,Description\nBrand New,Float,Added\n${shared.name},Float,Called like the shared message`, LRUs: 'Name,Title,Subsystem\nNEW-1,New one,Air data',
+      Messages: 'Name,Subsystem\nBrand_New,Air data', Message_signals: `Message,Signal\nBrand_New,Brand New\nBrand_New,${shared.name}`, Software: 'LRU,Signal,Variable\nNEW-1,Brand New,fresh',
     });
     expect(got).toMatchObject({ conflicts: [], notes: [], faults: [] });
-    expect(got.project.messages.map((m) => m.name)).toContain('Brand_New');
+    expect(got.project.messages.find((m) => m.name === 'Brand_New')!.signalIds).toHaveLength(2);
     expect(got.project.mappings.slice(0, example.mappings.length)).toEqual(example.mappings);
     expect(got.project.mappings).toHaveLength(example.mappings.length + 1);
     const [before, after] = [keptDesign(example), keptDesign(got.project)];

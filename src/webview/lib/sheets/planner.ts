@@ -129,7 +129,7 @@ export class Planner {
     for (const r of this.sheets.get(sheet) ?? []) {
       const rec: Rec = { ...r, details: [] };
       if (this.without.has(r.key)) { this.out(rec, this.nameIn(r), 'Left out by you.'); continue; }
-      const guarded = this.guard(sheet, sheetOf(sheet).own.flatMap((k) => this.value<string | string[]>(r, k) ?? []).filter((x) => typeof x === 'string'));
+      const guarded = this.guard(sheet, (key) => { const x = this.value<string | string[]>(r, key); return typeof x === 'string' ? [x] : Array.isArray(x) ? x : []; });
       if (guarded) { this.out(rec, this.nameIn(r), guarded); continue; }
       const lost = this.lost(r);
       if (lost.length) { this.out(rec, this.nameIn(r), `${list(lost)} cannot be read.`); continue; }
