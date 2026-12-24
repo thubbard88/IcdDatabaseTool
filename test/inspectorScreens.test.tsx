@@ -142,6 +142,14 @@ describe('Routing', () => {
     act(() => navigate('routing'));
     expect(title()).toBeUndefined();
   });
+  it('gives the focus to the cell a link names, also when it is the one chosen', () => {
+    open('routing');
+    const at = cell(/^FCC-A subscribes AirData_Status/);
+    fireEvent.click(at);
+    act(() => screen.getByLabelText('Search messages').focus());
+    act(() => navigate('routing', AIR, { receiver: 'FCC-A' }));
+    expect(document.activeElement).toBe(at);
+  });
   it('works out one route for a cell that is chosen, and not the matrix again', () => {
     open('routing');
     vi.mocked(evaluateRoute).mockClear();
@@ -209,6 +217,14 @@ describe('Messages', () => {
     press('Go back');
     expect(title()).toBe('[Calibrated Airspeed]');
     expect(address().target).toMatchObject({ frame: 'ICD-PHY-0302-F1', signal: CAS });
+  });
+  it('stays with its message when the page was opened without one', () => {
+    open('messages');
+    fireEvent.click(row(MACH).querySelectorAll('td')[1]);
+    expect(address()).toMatchObject({ param: undefined, target: { message: AIR, signal: MACH } });
+    act(() => store.update((p) => ({ ...p, messages: p.messages.filter((m) => m.id !== AIR) })));
+    expect(screen.getByRole('alert').textContent).toMatch(/ICD-MSG-0142 is no longer in this project/);
+    expect(title()).toBe('[Mach]');
   });
   it('shows nothing for spare bits', () => {
     open('messages', AIR, { realization: 'ICD-PHY-0301', signal: MACH });

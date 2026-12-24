@@ -221,7 +221,6 @@ try {
     ['Topology', '[data-testid=topology-canvas] [aria-label="CAN-A"]', 'CAN-A'], ['Messages', '[data-record="ICD-SIG-0613"] td', '[Mach]'],
   ]) {
     await click('header a, nav a', name);
-    if (name === 'Messages') await click('main a, main button', 'AirData_Status');
     await until(`something to select on ${name}`, () => ui(`const x = d.querySelector('main ' + ${JSON.stringify(css)}); if (x) x.click(); return !!x`));
     await until(`the properties of ${title}`, () => ui(`return d.querySelector('.inspector:not([hidden]) h2')?.textContent === ${JSON.stringify(title)}`));
     await shot(`0-properties-${name.toLowerCase()}`);

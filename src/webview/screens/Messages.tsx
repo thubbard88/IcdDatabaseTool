@@ -6,7 +6,8 @@ import { fillNote } from '../lib/fillNote';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
 import { findMessages } from '../lib/messageSearch';
 import { useForgetOther } from '../lib/review';
-import { byLink, Go, href, navigate, select, type Target } from '../lib/router';
+import { byLink, Go, href, navigate, routeNow, type Target } from '../lib/router';
+import { selectSignal } from '../lib/selection';
 import { busByName, carrierBuses, list, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
 import { delayText, outcomeTone } from '../lib/timing';
 import { FieldInspector } from '../components/frame/FieldInspector';
@@ -344,9 +345,9 @@ function PhysicalLayer({ message, target, onChange, shown }: {
     setRemoving(undefined);
     const { item: other, ...named } = w;
     const only = other?.startsWith('signal:') ? other.slice(7) : undefined;
-    const next: Target = { ...named, ...(only ? { signal: only } : {}), ...(finding ? { finding } : {}) };
+    const next: Target = { ...named, ...(routeNow().param ? {} : { message: message.id }), ...(only ? { signal: only } : {}), ...(finding ? { finding } : {}) };
     setPicked({ from: target, to: addressOf(next), wanted: { ...w, ...(finding ? { finding } : {}) } });
-    select(next);
+    selectSignal(next);
   };
   const askRemove = (what: Removing, from: HTMLElement) => {
     asker.current = from;
@@ -593,7 +594,7 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
   /** The realization on show below, which a signal chosen in the table stays on. */
   const below = useRef<Realization>(undefined);
   const pick = (id?: string) => {
-    select(id === undefined ? undefined : placeIn(p, message, below.current, id));
+    selectSignal(id === undefined ? undefined : { message: message.id, ...placeIn(p, message, below.current, id) });
   };
   const subsystem = p.subsystems.find((s) => s.id === message.subsystemId);
   const rates = signals.flatMap((s) => (s.rateHz !== undefined ? [s.rateHz] : []));
@@ -655,7 +656,7 @@ export function Messages({ param, target, search = '', onSearch }: ScreenProps) 
   const { project } = useProject();
   const [picked, setPicked] = useState<{ from?: string; id: string }>();
   // A new param from the URL wins over an earlier click.
-  const chosen = picked && picked.from === param ? picked.id : param;
+  const chosen = picked && picked.from === param ? picked.id : param ?? target?.message;
   // A link may name only the realization or frame; it still says which message.
   const asked = !chosen && (target?.realization || target?.frame);
   const named = asked ? project.realizations.find((r) => r.id === target?.realization || r.frames.some((f) => f.id === target?.frame))?.messageId : chosen;
@@ -669,7 +670,7 @@ export function Messages({ param, target, search = '', onSearch }: ScreenProps) 
       <Sidebar selectedId={message?.id} onPick={pick} search={search} onSearch={onSearch} />
       <main className="msg-main">
         <MessageTools message={message} />
-        {message ? <Editor key={message.id} message={message} target={chosen === param ? target : undefined} />
+        {message ? <Editor key={message.id} message={message} target={chosen === (param ?? target?.message) ? target : undefined} />
           : project.messages.length === 0 ? <p className="muted">No messages in this project yet.</p>
           : <p className="callout warn" role="alert">{named || asked} is no longer in this project. Choose a message from the project tree.</p>}
       </main>

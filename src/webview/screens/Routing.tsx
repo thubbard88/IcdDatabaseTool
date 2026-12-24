@@ -77,7 +77,7 @@ export function Routing({ param, target }: ScreenProps) {
   const grid = useRef<MatrixHandle>(null);
 
   const { at, notes } = useMemo(() => openTarget(project, param, target), [project, param, target]);
-  /** The cell chosen here, to tell it from one that a link or the properties led to. */
+  /** The cell chosen here, to tell it from one that the properties led to. */
   const own = useRef<string>(undefined);
   const chosen = (next: Inspected | undefined) => {
     own.current = keyOf(next);
@@ -121,8 +121,8 @@ export function Routing({ param, target }: ScreenProps) {
   useEffect(() => {
     // A link to a message alone brings it into view.
     if (param && !target) grid.current?.show(param, undefined, false);
-    if (!target || own.current === keyOf(at)) return;
     const link = byLink();
+    if (!target || (own.current === keyOf(at) && !link)) return;
     if (at && grid.current!.show(at.messageId, at.device, link && at.device !== undefined) && at.device) return;
     if (link) enterPanel();
   }, [param, target]);

@@ -58,7 +58,8 @@ export function selectSignal(t: Target | undefined): void {
   if (screen !== 'messages') return select(t);
   const { message, ...rest } = t ?? {};
   if (message && param && message !== param) navigate('messages', message, rest);
-  else select(rest);
+  // Opened from the menu, the page shows the first message, which the address then has to name.
+  else select(param || !t ? rest : t);
 }
 
 /** Screens that are a list while their address names no record, and what the list is called. */
