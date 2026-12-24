@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { trialIds } from '../../lib/instances/sharedEdit';
-import { changesOf, findingsBetween, upgradeWith, type Picks } from '../../lib/instances/upgrade';
+import { changesTogether, findingsBetween, upgradeWith, type Picks } from '../../lib/instances/upgrade';
 import { deviceName, interfaceRevision } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
-import { plural } from '../../lib/routing';
+import { list, plural } from '../../lib/routing';
 import { Level } from '../ui';
 import { Problems } from './Revisions';
 import './installation.css';
@@ -37,7 +37,10 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
     const ids = key ? key.split(' ') : [];
     if (!ids.length) return undefined;
     const done = upgradeWith(design, ids, target, picks, trialIds());
-    return { ...done, each: ids.map((id) => ({ id, changes: changesOf(design, done.design, id) })), ...findingsBetween(design, done.design) };
+    const lost = done.notes.filter((n) => n.kind === 'value lost');
+    // An LRU that loses a value or needs a choice is shown on its own.
+    const apart = new Set([...done.choices, ...lost].flatMap((x) => x.device ?? []));
+    return { ...done, lost, groups: changesTogether(design, done.design, ids, apart), ...findingsBetween(design, done.design) };
   }, [design, key, target, picks]);
 
   const label = interfaceRevision(design, target)?.label ?? target;
@@ -72,12 +75,13 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
           ))}
         </fieldset>
       )}
-      {trial?.each.map(({ id, changes }) => {
+      {trial?.groups.map(({ devices: [id, ...more], changes }) => {
         const mine = trial.choices.filter((c) => c.device === id);
-        const lost = trial.notes.filter((n) => n.device === id && n.kind === 'value lost');
+        const lost = trial.lost.filter((n) => n.device === id);
+        const names = list([id, ...more].map((x) => deviceName(design, x)));
         return (
-          <section key={id} aria-label={deviceName(design, id)} className="inst-each">
-            <h4>{deviceName(design, id)}</h4>
+          <section key={id} aria-label={names} className="inst-each">
+            <h4>{names}</h4>
             {changes.length > 0 && <ul className="edit-list">{changes.map((x, i) => <li key={i}>{x}</li>)}</ul>}
             {lost.map((n) => <p key={n.record} className="warn">{n.text}</p>)}
             {mine.map((c) => (

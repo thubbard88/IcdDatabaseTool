@@ -8,7 +8,7 @@ import { setEncoding, setInput, setRedundancy } from '../../src/webview/lib/inst
 import { setValue, transmit } from '../../src/webview/lib/instances/installations';
 import { editDefinition, editInterface, release, reviseFrom } from '../../src/webview/lib/instances/revisions';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
-import { changesOf, upgradeWith } from '../../src/webview/lib/instances/upgrade';
+import { changesOf, changesTogether, findingsBetween, upgradeWith } from '../../src/webview/lib/instances/upgrade';
 import type { InstanceView } from '../../src/webview/lib/instances/view';
 import { ProjectProvider } from '../../src/webview/model/store';
 import { done, threeAdcs, view as present, withConfiguration, type Scenario } from './fixtures';
@@ -167,6 +167,67 @@ describe('an upgrade', () => {
     press('Upgrade 2 LRUs');
     expect(runs).toBe(1);
     expect(pins(s)).toEqual([to, to, s.interface]);
+  });
+  const parts = () => screen.getAllByRole('region').map((x) => x.getAttribute('aria-label')).filter((x) => /^(ADC|FCC)-[A-Z0-9]\b/.test(x!));
+  const review = (d: InstanceDesign) => { openList(d); press('ADC-500 air data'); press('Upgrade LRUs to 1.3'); };
+  it('tells a change that is the same for several LRUs once, with their names', () => {
+    const s = threeAdcs();
+    const { d } = next(s);
+    review(d);
+    expect(parts()).toEqual(['ADC-L, ADC-C and ADC-R']);
+    const lines = () => within(screen.getByRole('region', { name: /^ADC-L/ })).getAllByRole('listitem').map((x) => x.textContent);
+    expect(lines()).toEqual(['Interface 1.2 becomes 1.3.', 'AirData_Status 1.2 becomes AirData_Status 1.3.', 'AirData_Status: rate 50 Hz becomes 100 Hz.']);
+    tick(/ADC-C/);
+    expect(parts()).toEqual(['ADC-L and ADC-R']);
+    tick(/ADC-R/);
+    expect(lines()[2]).toBe(`${s.d.realizations[0].id} on CAN-A: rate 50 Hz becomes 100 Hz.`);
+  });
+  it('shows an LRU whose changes differ on its own', () => {
+    const s = threeAdcs({ configurable: ['address', 'rate'] });
+    const { d } = next(s);
+    review(done(setValue(d, s.d.realizations[1].frames[0].id, 'rate', { rateHz: 20 })));
+    expect(parts()).toEqual(['ADC-L and ADC-R', 'ADC-C']);
+    expect(screen.getByRole('region', { name: 'ADC-C' }).textContent).not.toContain('rate');
+  });
+  it('shows an LRU that needs a choice on its own, also once it is made', () => {
+    const s = threeAdcs();
+    const { d } = next(s, (c) => ({ ...c, outputs: c.outputs.map((o) => ({ ...o, configurable: [] })) }));
+    review(done(setValue(d, s.d.realizations[2].frames[0].id, 'address', { address: '0x190' })));
+    expect(parts()).toEqual(['ADC-L and ADC-C', 'ADC-R']);
+    const own = within(screen.getByRole('region', { name: 'ADC-R' }));
+    fireEvent.change(own.getByLabelText(/sets its own address/), { target: { value: 'off' } });
+    expect(parts()).toEqual(['ADC-L and ADC-C', 'ADC-R']);
+    expect(screen.getByRole('region', { name: 'ADC-R' }).textContent).toContain('ID 0x190 becomes 0x18F.');
+  });
+  it('does not take an LRU that sends on two buses for one that sends on one', () => {
+    const s = threeAdcs();
+    const { d, to } = next(s);
+    const r = d.realizations[0];
+    d.realizations.push({ ...r, id: 'ICD-PHY-9001', bus: s.buses[1], frames: r.frames.map((f) => ({ ...f, id: 'ICD-PHY-9001-F1', rateHz: 20 })) });
+    const { design } = upgradeWith(d, s.adcs, to, {}, s.newId);
+    // One line each, as the rate on the second bus is its own and stays.
+    expect(s.adcs.map((x) => changesOf(d, design, x).filter((y) => y.includes('rate')).length)).toEqual([1, 1, 1]);
+    expect(changesTogether(d, design, s.adcs, new Set()).map((g) => g.devices)).toEqual([[s.adcs[0]], [s.adcs[1], s.adcs[2]]]);
+  });
+  it('does not take two changes of one kind for the same', () => {
+    const s = threeAdcs();
+    const own = ['0x190', '0x191', '0x190'].reduce((d, address, i) => done(setValue(d, s.d.realizations[i].frames[0].id, 'address', { address })), s.d);
+    expect(changesTogether(own, s.d, s.adcs, new Set())).toEqual([
+      { devices: [s.adcs[0], s.adcs[2]], changes: ['AirData_Status: ID 0x190 becomes 0x18F.'] },
+      { devices: [s.adcs[1]], changes: [`${s.d.realizations[1].id} on CAN-B: ID 0x191 becomes 0x18F.`] },
+    ]);
+  });
+  it('does not call a finding new and settled when it is there before and after', () => {
+    const s = threeAdcs();
+    const { d, to } = next(s);
+    const one = done(upgradeWith(d, [s.adcs[0]], to, {}, s.newId));
+    const mixed = (x: InstanceDesign) => instanceFindings(x).filter((f) => f.rule === 'group').length;
+    const two = done(upgradeWith(one, [s.adcs[1]], to, {}, s.newId));
+    expect([d, one, two].map(mixed)).toEqual([0, 1, 1]);
+    const rules = (a: InstanceDesign, b: InstanceDesign) => { const { comes, goes } = findingsBetween(a, b); return [comes, goes].map((x) => x.filter((f) => f.rule === 'group').length); };
+    expect(rules(d, one)).toEqual([1, 0]);
+    expect(rules(one, two)).toEqual([0, 0]);
+    expect(rules(two, done(upgradeWith(two, [s.adcs[2]], to, {}, s.newId)))).toEqual([0, 1]);
   });
   it('lets the person settle a value that is no longer permitted, in the same edit', () => {
     const s = threeAdcs();
