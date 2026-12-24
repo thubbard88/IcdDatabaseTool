@@ -163,9 +163,9 @@ One Lua script for each CAN or CAN FD bus, such as `icd_can_a_wireshark.lua`. It
 | `icd_can_a_codec.py` | The Python module, if you choose it |
 | `icd_can_a_wireshark.lua` | The Wireshark dissector, if you choose it |
 
-All of them name the source with its checksum, the version of the generator, and the options. The Wireshark script has no options, because it only reads. The same source, version and options give the same bytes. The manifest of a release has the SHA-256 of each file, and the options.
+All of them name the source with its checksum, the version of the generator, and the options. The Wireshark script has no options, because it only reads. The same source, version and options give the same bytes. There is no date in them. The manifest of a release has the SHA-256 of each file, and the options.
 
-Code, Prepare a release and the [command line tool](cli.md) make them with the same functions. For the command line tool they are options of `export`: `codecs`, `codec-python` and `codec-wireshark`. There is no date in them.
+Code, Prepare a release and the [command line tool](cli.md) make them with the same functions. For the command line tool they are options of `export`: `codecs`, `codec-python` and `codec-wireshark`.
 
 The expected results in the vectors come from a second implementation in the workbench, not from the C code. It reads the **same description of the frame**. The vectors therefore show that the code was generated, compiled and run correctly. They do not show that the design is what you meant, or what the other end of the bus does.
 
