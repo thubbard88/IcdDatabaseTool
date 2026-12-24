@@ -1,4 +1,4 @@
-import type { Project, Signal } from '../model/types';
+import type { Message, Project, Signal } from '../model/types';
 import { ANALOG_FORMULAS, analogRequirements, isAnalogReceiver } from './analogRequirements';
 import { toCsv } from './csv';
 import { orderClause } from './byteOrder';
@@ -26,6 +26,10 @@ import { scalingOf, signalTrace, type Implementation, type SignalTrace } from '.
  * listed in. Where that would give two requirements the same identifier, one
  * keeps it and the others are qualified (see `assignIds`). A value the database
  * does not hold is written [TBD] and the requirement is marked incomplete.
+ *
+ * A signal in messages with different publishers still has one set of HLRs from
+ * 020 on. Those about the publisher name every one, so an ID keeps standing for
+ * the same statement and is not handed to another publisher.
  */
 
 export type Verification = 'Test' | 'Analysis' | 'Inspection' | 'Analysis, Test';
@@ -48,6 +52,12 @@ const TBD = '[TBD]';
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
 /** Subject of a requirement on publishers. "Each of" several, so that every one has to meet it and not just one of them. */
 const subject = (pubs: string[]) => (pubs.length > 1 ? `Each of ${list(pubs)}` : pubs[0] ?? TBD);
+/** From when the latency counts. Where messages have different publishers, that depends on the message received. */
+function latencyStart(p: Project, messages: Message[]): string {
+  const sent = messages.map((m) => ({ m, pubs: publishersOf(p, m) })).filter((x) => x.pubs.length);
+  if (new Set(sent.map((x) => x.pubs.join())).size < 2) return `${subject(sent[0]?.pubs ?? []).replace(/^Each of/, 'each of')} determines its value`;
+  return `${sent.some((x) => x.pubs.length > 1) ? 'each' : 'the'} publisher of the logical message received determines its value: ${list(sent.map((x) => `${list(x.pubs)} for ${x.m.name}`))}`;
+}
 const tag = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -148,7 +158,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     s.onChange ? `${publisher} shall provide an updated value of ${s.name} upon each change of its value.`
       : `${publisher} shall update ${s.name} at a rate of not less than ${s.rateHz ?? TBD} Hz.`, system, 'Test');
   add(hlr('060'), owners,
-    `${s.name} shall be available to each receiving LRU not later than ${s.latencyMs ?? TBD} ms after ${publisher.replace(/^Each of/, 'each of')} determines its value.`, system, 'Analysis, Test');
+    `${s.name} shall be available to each receiving LRU not later than ${s.latencyMs ?? TBD} ms after ${latencyStart(p, trace.messages)}.`, system, 'Analysis, Test');
   add(hlr('070'), owners, `${publisher} shall indicate ${s.name} as valid only when the following condition is true: ${s.validWhen ?? TBD}.`, system, 'Test');
   add(hlr('080'), 'Each receiving LRU', `Each receiving LRU shall declare ${s.name} stale when it has not been refreshed within ${s.staleAfter ?? TBD}.`, system, 'Test');
   add(hlr('090'), 'Each receiving LRU', `When ${s.name} is stale or indicated invalid, each receiving LRU shall use the following in its place: ${s.valueOnLoss ?? TBD}.`, system, 'Test');
@@ -275,8 +285,8 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     template: '<publisher> shall update <signal> at a rate of not less than <rate> Hz. | <publisher> shall provide an updated value of <signal> upon each change of its value.',
     source: 'Signal: update rate, or on change' },
   { level: 'HLR', id: 'HLR-nnnn-060', kind: 'Latency', per: 'signal', verification: 'Analysis, Test',
-    template: '<signal> shall be available to each receiving LRU not later than <latency> ms after <publisher> determines its value.',
-    source: 'Signal: maximum latency' },
+    template: '<signal> shall be available to each receiving LRU not later than <latency> ms after <publisher> determines its value. | <signal> shall be available to each receiving LRU not later than <latency> ms after the publisher of the logical message received determines its value: <publisher> for <message>.',
+    source: 'Signal: maximum latency. The second form is for messages with different publishers' },
   { level: 'HLR', id: 'HLR-nnnn-070', kind: 'Validity', per: 'signal', verification: 'Test',
     template: '<publisher> shall indicate <signal> as valid only when the following condition is true: <valid when>.',
     source: 'Signal: valid when' },

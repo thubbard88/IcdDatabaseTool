@@ -1,13 +1,14 @@
 import type { Project, Signal, SoftwareMapping } from '../model/types';
 import { list, publishersOf, sourcesOf } from './routing';
-import { softwareFor } from './signalCatalogue';
+import { softwareFor, type SoftwareUse } from './signalCatalogue';
 
 /**
  * Proposes a software variable, software type and simulation signal for every
  * LRU that handles a signal and has none. Existing values are never changed.
  * Names follow the pattern already used in the project: adc_in.cas_kt for a
  * signal received from ADC-1, fcc_out.mode_cmd for one FCC-A publishes. A name
- * made from the publisher is left blank while a message has several of them.
+ * made from the publisher is left blank while a message has several of them. One
+ * that stands for several messages names the publisher of each: adc_dcu_in.cas_kt.
  */
 
 const snake = (text: string) => text.replace(/°/g, 'deg').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
@@ -36,17 +37,22 @@ export function suggestFor(p: Project, signalId: string): Suggestion[] {
   if (!signal || signal.retiredBy) return [];
   const uses = softwareFor(p, signalId);
   const slug = signalSlug(signal);
-  const sources = sourcesOf(p, uses.flatMap((u) => u.messages));
-  const publisher: string | undefined = sources[0];
-  const several = sources.length > 1;
+  const messages = uses.flatMap((u) => u.messages);
+  const sources = sourcesOf(p, messages);
+  const several = messages.some((m) => publishersOf(p, m).length > 1);
+  /** Who this LRU gets it from. With one publisher in all, also for a message that has none yet. */
+  const from = (u: SoftwareUse) => {
+    const own = sources.length > 1 ? sourcesOf(p, u.messages) : sources;
+    return [...new Set((own.length ? own : [u.device]).map(family))].join('_');
+  };
   // One simulation signal stands in for the signal, so every LRU shares the name already in use.
-  const simulation = uses.map((u) => u.mapping?.simulation).find(Boolean) ?? (several ? '' : `sim/${snake(publisher ?? 'bus').replace(/_/g, '')}/${slug}`);
+  const simulation = uses.map((u) => u.mapping?.simulation).find(Boolean) ?? (several ? '' : `sim/${(sources.length ? sources : ['bus']).map((d) => snake(d).replace(/_/g, '')).join('_')}/${slug}`);
   const taken = new Set(p.mappings.map((m) => `${m.device}/${m.variable}`));
   return uses.map((u) => {
     const publishes = u.roles.includes('Publishes');
     let variable = u.mapping?.variable ?? '';
     if (!variable && (publishes || !several)) {
-      const base = publishes ? `${family(u.device)}_out.${slug}` : `${family(publisher ?? u.device)}_in.${slug}`;
+      const base = publishes ? `${family(u.device)}_out.${slug}` : `${from(u)}_in.${slug}`;
       variable = base;
       for (let n = 2; taken.has(`${u.device}/${variable}`); n++) variable = `${base}_${n}`;
       taken.add(`${u.device}/${variable}`);

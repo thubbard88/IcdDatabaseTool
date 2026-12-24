@@ -420,7 +420,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
     for (const g of suggestFor(withBoxes(project, draft), s.id)) {
       const d = next[g.device];
       if (!d) continue;
-      const empty = (['variable', 'type', 'simulation'] as const).filter((k) => !d[k].trim());
+      const empty = (['variable', 'type', 'simulation'] as const).filter((k) => !d[k].trim() && g[k]);
       filled += empty.length;
       next[g.device] = { ...d, ...Object.fromEntries(empty.map((k) => [k, g[k]])) };
     }

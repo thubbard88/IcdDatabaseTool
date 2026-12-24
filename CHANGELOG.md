@@ -1,6 +1,6 @@
 # Changes
 
-## Not released yet
+## 0.0.19
 
 - **Devices and buses can be renamed**, at the top of the device or bus, and for discrete and analog links on their screens. The new name shows on every screen, in reports, generated headers and CSV files. It is one change in Changes. Requirement IDs that hold the earlier name stay as they are, so what refers to them from outside does not break. File names, types and functions in generated code follow the new name, and Changes says so. Links that hold an earlier name still open the device or bus.
 - **Everybody who shares a project has to update at the same time.** Devices and buses are now referred to by a permanent ID, so the data has a new form, format 2. The first save with this version writes it. Versions 0.0.16 to 0.0.18 then refuse to open the project and leave it as it is. Do not use version 0.0.15 or earlier on it, as they do not check. Before you update, save and combine what is still open in other branches: files of both forms can be combined in most cases, and are refused with the reason where that is not certain.
@@ -10,6 +10,7 @@
 - The checksum that a report gives for the working copy differs from the one an earlier version gave for the same design. Checksums of baselines do not change, and approvals still count.
 - One person can rename a device while another edits it: the two are combined without a question.
 - An address that names a bus, connector or header that does not exist says so and offers the ones there are.
+- A signal carried by messages with different publishers: its requirements, proposed software names and the headings in the PDF delay breakdown name every publisher. They named only that of the first message. The IDs of these requirements stay and stand for the same statements. For such signals the text or allocation of HLR 020 to 070 and 100 changes, so compare a stored or exported copy with the new text. Software names already filled in are kept.
 
 ## 0.0.18
 
