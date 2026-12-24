@@ -29,6 +29,23 @@
   .matrix.t td.picked { outline: 2px dashed Highlight; outline-offset: -4px; }
 }
 .role-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--text-2); }
+.matrix-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 12px; }
+.matrix-legend .role-mark > span { min-width: 0; padding: 0 6px; }
+/* The compact matrix: a row is one line. */
+.matrix[data-dense] tbody td, .matrix[data-dense] tbody th { padding-block: 0; }
+/* The ID follows the name. Under the heading of a definition its sources keep a line of their own. */
+.matrix[data-dense] tbody th[scope='row']:not(:has(.matrix-fold)) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.matrix[data-dense] tbody th[scope='row']:not(:has(.matrix-fold)) > * { display: inline; }
+.matrix[data-dense] tbody th[scope='row'] .mono { margin-left: 8px; font-size: 11px; }
+.role-mark { min-height: 28px; padding: 0; font-weight: 600; }
+.role-mark > span { display: inline-block; min-width: 48px; padding: 3px 6px; border: 1px solid transparent; border-radius: 4px; }
+.role-mark.pub > span { background: var(--accent); color: var(--on-accent); }
+.role-mark.sub > span { border-color: var(--warn); color: var(--warn); }
+.role-mark.pending > span { border-style: dashed; }
+.role-mark.pub.pending > span { background: transparent; border-color: var(--accent); color: var(--accent); }
+.matrix[data-dense] td:has(.role-choice) { position: relative; }
+.matrix[data-dense] .role-choice { position: absolute; z-index: 2; top: 2px; left: 2px; flex-direction: row; padding: 2px; border-radius: 4px; background: var(--panel); }
+.matrix[data-dense] .role-choice.leftward { left: auto; right: 2px; }
 .role-choice { display: flex; flex-direction: column; gap: 3px; }
 .role-choice button { min-height: 26px; padding: 2px 6px; border: 1px solid var(--accent); border-radius: 4px; background: var(--ground); color: var(--text); font-size: 12px; }
 .role-choice button:hover { background: var(--selected); }

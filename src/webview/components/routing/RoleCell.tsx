@@ -8,6 +8,16 @@ import { StatusBadge } from '../interfaces/RouteChanges';
 const WORD: Record<Role, string> = { '': 'no role', P: 'publishes', S: 'subscribes' };
 const LABEL: Record<Role, string> = { '': '–', P: 'PUB', S: 'SUB' };
 
+/** Whether hardware and wiring deliver a subscription, as the compact cells show it. In words in the legend. */
+export const MARKS: { mark: string; tone: string; says: string; of: (r: RouteEvaluation) => boolean }[] = [
+  { mark: '✓', tone: 'ok', says: 'delivered', of: (r) => r.status === 'Realized' && r.confirmed },
+  { mark: '~', tone: 'ok', says: 'delivered, capabilities not confirmed', of: (r) => r.status === 'Realized' },
+  { mark: '○', tone: 'warn', says: 'still to be wired', of: (r) => r.status === 'Unrealized' },
+  { mark: '✕', tone: 'error', says: 'cannot be delivered', of: (r) => r.status === 'Incompatible' },
+  { mark: '?', tone: 'muted', says: 'cannot be told', of: () => true },
+];
+const Mark = ({ route }: { route: RouteEvaluation }) => { const x = MARKS.find((m) => m.of(route))!; return <span className={x.tone}>{x.mark}</span>; };
+
 /** Filled, or with a full line, only when wiring carries the message. Dashed while that is pending. */
 function roleStyle(role: Role, pending: boolean, compact?: boolean): CSSProperties {
   const line = role === 'P' ? 'var(--accent)' : role === 'S' ? 'var(--warn)' : 'var(--line)';
@@ -23,7 +33,7 @@ function roleStyle(role: Role, pending: boolean, compact?: boolean): CSSProperti
 }
 
 /** The role of one device in one message, and how its route fares. The table cell around it takes the click: what that does depends on the mode. */
-export function RoleCell({ message: m, device: d, role, buses, route, tabIndex, compact, name = m.name, sources = 1 }: {
+export function RoleCell({ message: m, device: d, role, buses, route, tabIndex, compact, detailed, name = m.name, sources = 1 }: {
   message: Message;
   device: Device;
   role: Role;
@@ -32,6 +42,8 @@ export function RoleCell({ message: m, device: d, role, buses, route, tabIndex, 
   tabIndex?: number;
   /** Every row has the same height, so long lists of buses are cut off. */
   compact?: boolean;
+  /** With the buses and the status in words. Without, a letter and a mark, and the rest in the tooltip. */
+  detailed: boolean;
   /** What the message is called where others share its name. */
   name?: string;
   /** From how many LRUs the device reads this message. */
@@ -40,11 +52,16 @@ export function RoleCell({ message: m, device: d, role, buses, route, tabIndex, 
   const pending = role !== '' && buses.length === 0;
   const busText = list(buses);
   const status = route && `${route.status}${route.status === 'Realized' && !route.confirmed ? ', capabilities not confirmed' : ''}`;
+  const says = `${d.id} ${WORD[role]} ${name}${pending ? ', pending: no wiring carries it' : role ? ` on ${busText}` : ''}${status ? `. ${status}` : ''}${sources > 1 ? `. One of its ${sources} sources` : ''}`;
+  if (!detailed) {
+    return (
+      <button type="button" className={`role-cell role-mark${role ? ` ${role === 'P' ? 'pub' : 'sub'}${pending ? ' pending' : ''}` : ''}`} tabIndex={tabIndex} title={role ? says : undefined} aria-label={says}>
+        <span>{role || '–'}{route && <> <Mark route={route} /></>}</span>
+      </button>
+    );
+  }
   return (
-    <button
-      type="button" className="role-cell" tabIndex={tabIndex} title={compact && buses.length > 1 ? busText : undefined}
-      aria-label={`${d.id} ${WORD[role]} ${name}${pending ? ', pending: no wiring carries it' : role ? ` on ${busText}` : ''}${status ? `. ${status}` : ''}${sources > 1 ? `. One of its ${sources} sources` : ''}`}
-    >
+    <button type="button" className="role-cell" tabIndex={tabIndex} title={compact && buses.length > 1 ? busText : undefined} aria-label={says}>
       <span className="mono" style={roleStyle(role, pending, compact)}>
         <span>{LABEL[role]}{sources > 1 && <span style={{ fontSize: 11, fontWeight: 400 }}> · 1 of {sources}</span>}</span>
         {role && <span className="role-buses" style={{ fontSize: 11, fontWeight: 400 }}>{pending ? 'pending' : busText}</span>}
@@ -61,7 +78,11 @@ export function RoleChoice({ message, name = message.name, device, role, onChoos
   useEffect(() => {
     box.current!.querySelector<HTMLElement>('[aria-pressed="true"]')!.focus({ preventScroll: true });
     // The cell can have been pressed where only its upper part is in view.
-    box.current!.closest('td')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    // In a compact cell the roles lie beside each other over the cells to the right, or to the left at the right edge.
+    const cell = box.current!.closest('td');
+    const edge = cell?.closest('.matrix-box')?.getBoundingClientRect();
+    if (edge && box.current!.getBoundingClientRect().right > edge.right) box.current!.classList.add('leftward');
+    cell?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, []);
   const onKeyDown = (e: KeyboardEvent) => {
     // These keys belong to the choice here, and not to the matrix around it.

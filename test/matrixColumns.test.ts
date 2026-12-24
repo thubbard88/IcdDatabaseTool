@@ -21,5 +21,9 @@ describe('scrolling the matrix sideways to a column', () => {
     expect(columnInView(3, 48, 480)).toBe(48);
     expect(columnInView(1, 500, 480)).toBe(COLUMN);
   });
+  it('goes by the width that the columns have', () => {
+    expect(columnInView(9, 0, 400, 64)).toBe(4 * 64);
+    expect(columnInView(5, 0, 400, 64)).toBe(0);
+  });
   it('shows the start of a column that is wider than the room', () => expect(columnInView(3, 0, 100)).toBe(3 * COLUMN));
 });
