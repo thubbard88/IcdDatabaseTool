@@ -46,6 +46,8 @@ A frame has its IDs, its name in code, protocol, address, length in bytes, field
 
 **Not used.** Bits that no field has, and ARINC 429 pad bits, are sent as 0. They are not looked at when received.
 
+**Redundant LRUs.** When several LRUs send one definition, each has a frame of its own, such as `AirData_Status_ADC_L` with the title "AirData_Status from ADC-L". It has the ID, rate and layout that this LRU sends. All generated names follow from it: in Python `AirData_Status_ADC_L_decode`, in Wireshark `icd_can_a_airdata_status_adc_l`.
+
 ## Two layers
 
 For a frame `AirData_Status` on `CAN-A`:
@@ -146,7 +148,7 @@ It is tested in tshark 4.4.19, the Wireshark of the command line: captures with 
 | Captures of SocketCAN, for CAN and CAN FD | CAN in other containers, unless Wireshark hands them to the tables `can.id` and `can.extended_id` |
 | 11-bit IDs in the table `can.id`, 29-bit IDs in `can.extended_id` | ARINC 429. The design does not say how a capture holds a word |
 
-- **The bus is not checked.** A capture has IDs, not the name of a bus of the design. A frame with the same ID on another interface is decoded too. Filter by interface, and load the script of one bus and one version at a time.
+- **The bus is not checked.** A capture has IDs, not the name of a bus of the design. A frame with the same ID on another interface is decoded too. Filter by interface, and load the script of one bus and one version at a time. This matters most for redundant LRUs that send the same ID on buses of their own: with the wrong script, a frame of ADC-L is shown as one of ADC-C.
 - **Each field** shows its engineering value as `icd_can_a_airdata_status.airspeed`, its count as `.airspeed.raw`, and `.airspeed.state`: `valid`, `invalid`, `reserved`, `RANGE`, `UNDEFINED` or `NAN`. Without a valid value there is no engineering value.
 - **Each frame** has `codec-status`, the status that `decode` gives in C, and `codec-field`, the field it refuses. Unlike `decode`, the dissector goes on and shows the other fields.
 - **A wrong length** is an error in the expert information, with the number of bytes sent and in the design. Nothing is decoded then. The same goes for a frame without any bytes, and for a capture that cut the frame short.
