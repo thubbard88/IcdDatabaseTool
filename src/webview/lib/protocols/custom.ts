@@ -1,4 +1,5 @@
 import type { BusType } from '../../model/types';
+import { framingFaults, invalidInput, payloadLimitFaults } from '../inputFaults';
 import { limitHelp, recorded, speedHelp } from './help';
 import { bitLayout, kbit, numberAddress, oneRate, orderNotRecorded, parsePercent, rateText, sizeText, speed } from './read';
 import { known, unassessed, type AddressRule, type Defaults, type ProtocolEntry, type Setting, type SettingHelp } from './types';
@@ -110,12 +111,14 @@ export function entryOf(type: BusType, protocol: (name: string) => ProtocolEntry
     };
   }
   const gaps = framingGaps(type);
-  const why = gaps.length ? `The bus type ${name} does not give ${gaps.join(' or ')}` : undefined;
+  const [bad] = framingFaults(type);
+  const [badLimit] = payloadLimitFaults(type);
+  const why = gaps.length ? `The bus type ${name} does not give ${gaps.join(' or ')}` : bad && invalidInput(bad);
   const entry: ProtocolEntry = {
     name, screen: 'buses', carries: 'frames', defaults: defaults(type, undefined),
     kind: (bus) => (bus.bitRate ? `${name}, ${rateText(bus.bitRate)}` : name),
     conflict: () => why,
-    payload: { limit: () => (type.maxPayloadBytes === undefined ? unassessed(says('how large a payload can be')) : known({ bytes: type.maxPayloadBytes, why: `a ${name} frame` })), mayBeEmpty: true },
+    payload: { limit: () => (badLimit ? unassessed(`${invalidInput(badLimit)}.`) : type.maxPayloadBytes === undefined ? unassessed(says('how large a payload can be')) : known({ bytes: type.maxPayloadBytes, why: `a ${name} frame` })), mayBeEmpty: true },
     wire: (bus, f) => (why ? unassessed(`${why}.`) : known(oneRate(bus, 'Frame', type.overheadBits! + (f.payloadBytes ?? 0) * type.bitsPerByte!).map((w) => (type.overheadBits === 0 ? { ...w, each: { bytes: f.payloadBytes ?? 0, bits: type.bitsPerByte! } } : w)))),
     load: undefined,
     loadText: { row: sizeText, total: (bus, l) => `${kbit(l.bitsPerSecond)} of ${kbit(bus.bitRate!)} kbit/s, with ${type.overheadBits} overhead bits a frame` },

@@ -6,7 +6,7 @@ import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Conn
 import { portLabel, rateText } from '../../lib/ports';
 import { Go } from '../../lib/router';
 import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, receiversOn, roleOf, subscribersOf } from '../../lib/routing';
-import { analogOf, pathsOf } from '../../lib/shared';
+import { analogOf, pathsOf, untimedOf } from '../../lib/shared';
 import { delayText, marginText } from '../../lib/timing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
@@ -115,7 +115,8 @@ function PathTiming({ project, path }: { project: Project; path: RoutePath }) {
   const mine = <T extends { receiver: string }>(paths: { realization: { id: string }; results: T[] }[]) => paths.filter((t) => path.realizationIds.includes(t.realization.id)).flatMap((t) => t.results.filter((r) => r.receiver === path.to.device));
   const timed: (ReceiverDelay | AnalogDelay)[] = [...mine(pathsOf(project)), ...mine(timedPaths(analogOf(project)))];
   const worst = timed.reduce<(typeof timed)[number] | undefined>((a, r) => (!a || worstFirst(r, a) < 0 ? r : a), undefined);
-  const text = !worst ? 'no specified delay, so its delay is not worked out'
+  const open = untimedOf(project).find((x) => path.realizationIds.includes(x.realization.id))?.reason;
+  const text = !worst ? (open ? `delay not worked out: ${open}` : 'no specified delay, so its delay is not worked out')
     : worst.status === 'overloaded' ? 'no limit can be put on the delay'
       : worst.status === 'incomplete' && !worst.late ? `delay not complete: ${worst.missing.join(', ')}`
         : worst.limitMs === undefined ? `slowest delay ${delayText(worst)}` : `tightest end-to-end margin ${marginText(worst)}`;

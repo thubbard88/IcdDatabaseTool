@@ -1,4 +1,5 @@
 import type { Bus, BusType, Frame, Layout } from '../../model/types';
+import { bitRateFaults, invalidInput } from '../inputFaults';
 import { analog } from './analog';
 import { arinc429 } from './arinc429';
 import { can } from './can';
@@ -157,7 +158,8 @@ export function notAssessed(bus: BusView): string | undefined {
   if (!carriesFrames(bus)) return `${bus.name} carries no frames`;
   const wire = rule(bus.protocol, 'wire');
   if (wire.status === 'unassessed') return wire.reason.replace(/\.$/, '');
-  return settingsFault(bus) ?? (bus.bitRate ? valueOf(rule(bus.protocol, 'conflict'))?.(bus) : `${bus.name} has no bit rate`);
+  const [bad] = bus.bitRate ? bitRateFaults(bus) : [];
+  return settingsFault(bus) ?? (bad && invalidInput(bad)) ?? (bus.bitRate ? valueOf(rule(bus.protocol, 'conflict'))?.(bus) : `${bus.name} has no bit rate`);
 }
 const assessed = <T>(bus: BusView, next: () => Answer<T>): Answer<T> => { const why = notAssessed(bus); return why ? unassessed(`${why}.`) : next(); };
 

@@ -3,8 +3,9 @@ import { runChecks } from './checks';
 import { same } from './diff';
 import { sortFindings } from './dispositions';
 import { codeEntries, frameName, placeOf } from './frames';
-import { bracketed, formProblems, nextSignalId, signalOf, type Problems, type SignalForm } from './newSignal';
+import { bracketed, formProblems, isNumeric, nextSignalId, signalOf, type Problems, type SignalForm } from './newSignal';
 import { signalRequirements } from './requirements';
+import { perSecond } from './sampling';
 import type { Place } from './targets';
 import { busByName, messageById, signalById } from './routing';
 import { checksOf } from './shared';
@@ -16,11 +17,11 @@ import { keepRemoved } from './usedIds';
  * change makes a new signal that takes over every reference from the old one.
  */
 
-const SPEC = ['type', 'unit', 'range', 'resolution', 'min', 'max', 'accuracy', 'rateHz', 'onChange', 'latencyMs', 'endToEndMs', 'bandwidthHz', 'enumValues'] as const;
+const SPEC = ['type', 'unit', 'range', 'resolution', 'min', 'max', 'accuracy', 'rateHz', 'onChange', 'latencyMs', 'endToEndMs', 'bandwidthHz', 'maxRate', 'enumValues'] as const;
 type SpecKey = (typeof SPEC)[number];
 const SPEC_LABEL: Record<SpecKey, string> = {
   type: 'Type', unit: 'Unit', range: 'Functional range', resolution: 'Resolution', min: 'Minimum', max: 'Maximum', accuracy: 'Accuracy, plus or minus', rateHz: 'Update rate (Hz)', onChange: 'Sent on change',
-  latencyMs: 'Specified delay (ms)', endToEndMs: 'End-to-end limit (ms)', bandwidthHz: 'Bandwidth (Hz)', enumValues: 'Enumeration values',
+  latencyMs: 'Specified delay (ms)', endToEndMs: 'End-to-end limit (ms)', bandwidthHz: 'Bandwidth (Hz)', maxRate: 'Fastest change, per second', enumValues: 'Enumeration values',
 };
 
 /** Where the specification is already fixed: "the committed design", "baseline 2.3". Undefined while it can be edited in place. */
@@ -31,11 +32,16 @@ export function fixedIn(p: Project, id: string): string | undefined {
   return baseline && `baseline ${baseline.label}`;
 }
 
-/** Newer than the signals of older projects, so a signal that is fixed can still be given one, as long as no fixed copy of it has one. */
-const ADDABLE: readonly SpecKey[] = ['endToEndMs'];
+/** Newer than the rest of the specification, so a signal that was fixed without one can still be given one. */
+const ADDABLE = { endToEndMs: 'end-to-end limit', maxRate: 'fastest change' } as const;
+type AddableKey = keyof typeof ADDABLE;
+const addable = (k: SpecKey): k is AddableKey => k in ADDABLE;
 
-/** Whether the end-to-end limit of a signal that is fixed can still be given or changed in place. */
-export const endToEndOpen = (p: Project, id: string) => ![p.committed.signals, ...p.baselines.map((b) => b.snapshot?.signals)].some((signals) => signals?.find((s) => s.id === id)?.endToEndMs !== undefined);
+/** It is fixed itself once the committed design or a baseline holds a value for it. */
+const isOpen = (p: Project, id: string, key: AddableKey) => ![p.committed.signals, ...p.baselines.map((b) => b.snapshot?.signals)].some((signals) => signals?.some((s) => s.id === id && s[key] !== undefined));
+
+/** What a signal that is fixed can still be given in place, in words. */
+export const openFields = (p: Project, s: Signal): string[] => (Object.keys(ADDABLE) as AddableKey[]).filter((k) => isOpen(p, s.id, k) && (k !== 'maxRate' || isNumeric(s.type))).map((k) => ADDABLE[k]);
 
 /** Where the specification is fixed, for what the form changes. Undefined when it can be changed in place. */
 export function fixedFor(p: Project, id: string, form: SignalForm): string | undefined {
@@ -44,7 +50,17 @@ export function fixedFor(p: Project, id: string, form: SignalForm): string | und
   if (!s || !where) return where;
   const next = changed(p, s, form);
   const differ = SPEC.filter((k) => !same(s[k], next[k]));
-  return differ.length && differ.every((k) => ADDABLE.includes(k)) && endToEndOpen(p, id) ? undefined : where;
+  return differ.length && differ.every((k) => addable(k) && isOpen(p, id, k)) ? undefined : where;
+}
+
+export const canSetMaxRate = (p: Project, s: Signal): boolean => isNumeric(s.type) && !s.retiredBy && isOpen(p, s.id, 'maxRate');
+
+/** Fills in the fastest change in place, or clears it. Unchanged when it is fixed or the value cannot be one. */
+export function setMaxRate(p: Project, id: string, value: number | undefined): Project {
+  const s = signalById(p, id);
+  if (!s || !canSetMaxRate(p, s) || s.maxRate === value || (value !== undefined && !(value > 0 && Number.isFinite(value)))) return p;
+  const { maxRate: _was, ...rest } = s;
+  return { ...p, signals: p.signals.map((x) => (x === s ? { ...rest, ...(value === undefined ? {} : { maxRate: value }) } : x)) };
 }
 
 /** A replacement keeps the name of the signal it replaced, so that name is not up for editing. */
@@ -55,7 +71,7 @@ export function formOf(s: Signal): SignalForm {
   const n = (x: number | undefined) => (x === undefined ? '' : String(x));
   return {
     name: s.name, description: s.description ?? '', type: s.type, unit: s.unit ?? '', min: n(s.min), max: n(s.max), resolution: s.resolution ?? '', accuracy: n(s.accuracy),
-    update: s.onChange ? 'change' : 'periodic', rateHz: n(s.rateHz), latencyMs: n(s.latencyMs), endToEndMs: n(s.endToEndMs), bandwidthHz: n(s.bandwidthHz),
+    update: s.onChange ? 'change' : 'periodic', rateHz: n(s.rateHz), latencyMs: n(s.latencyMs), endToEndMs: n(s.endToEndMs), bandwidthHz: n(s.bandwidthHz), maxRate: n(s.maxRate),
     enumValues: (s.enumValues ?? []).map((v) => ({ value: String(v.value), name: v.name, meaning: v.meaning, reserved: !!v.reserved })),
   };
 }
@@ -164,7 +180,7 @@ export function replaceProblem(p: Project, id: string, form: SignalForm): string
   if (!s) return `${id} is no longer in this project.`;
   if (s.retiredBy) return `${id} is already retired. Replace ${s.retiredBy} instead.`;
   if (!fixedIn(p, id)) return `${id} is not committed yet, so edit it instead.`;
-  if (!fixedFor(p, id, form)) return `Only the end-to-end limit of ${id} is given, which needs no new signal. Edit it instead.`;
+  if (!fixedFor(p, id, form) && fixedIn(p, id)) return `Only values that ${id} can be given in place differ, so it needs no new signal. Edit it instead.`;
   if (Object.keys(changeProblems(p, s, form)).length) return 'Fix the marked fields first.';
   if (same(specOf(s), specOf(changed(p, s, form)))) return 'Nothing in the specification has changed, so there is nothing to replace. The description can be edited on the signal’s page.';
   return undefined;
@@ -233,6 +249,7 @@ export function replacementOf(p: Project, id: string, form: SignalForm): Replace
     for (const x of at) if (x.field) attention.push(`Field ${x.field.name} in ${x.at} is still encoded for ${reads}. Check its scale, offset and code entry.`);
     for (const x of analog) attention.push(`The analog channel of ${x.at} is still scaled for ${reads}. Check its scaling${now.type === 'float' || now.type === 'uint' ? '' : ', or remove it: a channel carries numbers only'}.`);
     if (now.accuracy !== undefined && now.accuracy === old.accuracy) attention.push(`Its accuracy, ±${now.accuracy}, was stated for ${reads}.`);
+    if (now.maxRate !== undefined && now.maxRate === old.maxRate) attention.push(`Its fastest change, ${now.maxRate} ${perSecond(old.unit)}, was stated for ${reads}.`);
     for (const m of mappings) if (m.variable) attention.push(`${m.variable} in ${m.device}${m.type ? ` (${m.type})` : ''} was mapped for ${reads}.`);
   }
   for (const m of mappings) if (m.requirement) attention.push(`${m.requirement} in ${m.device} was written against ${id}.`);

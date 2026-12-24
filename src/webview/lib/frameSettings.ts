@@ -2,6 +2,7 @@ import type { Bus, Frame, Layout, Project, Realization } from '../model/types';
 import { busBounds, type BusBound } from './busBound';
 import { busLoad } from './busLoad';
 import { boundsProblems, layoutBits } from './encoding';
+import { frameFaults } from './inputFaults';
 import { frameAddress, frameName, parseAddress, setFrame } from './frames';
 import { addressWords, delayRule, payloadRule, valueOf } from './protocols';
 import { busByName, messageById, realizationsOn } from './routing';
@@ -60,6 +61,8 @@ export function editFrame(p: Project, frameId: string, draft: FrameDraft): Frame
   if (!r || !f || !bus) return { project: p, problems: {} };
   const was = draftOf(f);
   const differs = (k: keyof FrameDraft) => draft[k].trim() !== was[k];
+  // A number that no delay can rest on is a problem even when it was there before.
+  const invalid = new Set(frameFaults(f).map((x) => x.field));
   const problems: FrameProblems = {};
   const change: Partial<Frame> = {};
   let layout: FrameEdit['layout'];
@@ -71,19 +74,19 @@ export function editFrame(p: Project, frameId: string, draft: FrameDraft): Frame
   }
   // A priority that contradicts the ID is wrong even when it was there before.
   if (byPriority(bus) && draft.priority.trim() && frameAddress(bus, f)) problems.priority = 'The frame ID already sets the priority. Leave this blank.';
-  else if (differs('priority')) {
+  else if (differs('priority') || (byPriority(bus) && invalid.has('priority'))) {
     const n = parseAddress(draft.priority);
     const delay = valueOf(delayRule(bus.protocol));
     const max = delay?.kind === 'priority' ? delay.highest(bus) : Number.MAX_SAFE_INTEGER;
     if (draft.priority.trim() && (n === undefined || n > max)) problems.priority = `Enter a whole number from 0 to ${max}, the range of a frame ID on this bus.`;
     else change.priority = n;
   }
-  if (differs('jitter')) {
+  if (differs('jitter') || invalid.has('jitterMs')) {
     const t = draft.jitter.trim();
-    if (t && !/^(\d+\.?\d*|\.\d+)$/.test(t)) problems.jitter = 'Enter a time in milliseconds, zero or more.';
+    if (t && !(/^(\d+\.?\d*|\.\d+)$/.test(t) && Number.isFinite(Number(t)))) problems.jitter = 'Enter a time in milliseconds, zero or more. Leave it blank for none.';
     else change.jitterMs = t ? Number(t) : undefined;
   }
-  if (differs('payload') && !valueOf(payloadRule(bus.protocol))?.fixed) {
+  if ((differs('payload') || invalid.has('payloadBytes')) && !valueOf(payloadRule(bus.protocol))?.fixed) {
     const t = draft.payload.trim();
     if (!/^\d+$/.test(t)) problems.payload = 'Enter a whole number of bytes, zero or more.';
     else {
@@ -131,7 +134,7 @@ export interface FrameEffect {
 }
 
 const delayText = (b: BusBound | undefined, estimateMs: number) =>
-  (!b ? 'Not counted' : b.status === 'bounded' ? `${b.ms.toFixed(2)} ms` : b.status === 'overload' ? 'No limit' : Number.isFinite(estimateMs) ? `About ${estimateMs.toFixed(2)} ms, estimated` : 'Not known');
+  (!b ? 'Not counted' : b.status === 'bounded' ? `${b.ms.toFixed(2)} ms` : b.status === 'overload' ? 'No limit' : !b.invalid && Number.isFinite(estimateMs) ? `About ${estimateMs.toFixed(2)} ms, estimated` : 'Not known');
 
 /** The delays on a bus before and after a change to one of its frames. */
 export function effectOf(p: Project, next: Project, r: Realization, frameId: string): FrameEffect | undefined {
@@ -145,7 +148,7 @@ export function effectOf(p: Project, next: Project, r: Realization, frameId: str
   if (r.example || !a || !b) return undefined;
   const ms = (s: NonNullable<typeof a>, id: string) => {
     const x = s.bounds.get(id);
-    return x?.status === 'bounded' ? x.ms : x?.status === 'unknown' && Number.isFinite(s.estimate) ? s.estimate : undefined;
+    return x?.status === 'bounded' ? x.ms : x?.status === 'unknown' && !x.invalid && Number.isFinite(s.estimate) ? s.estimate : undefined;
   };
   const rows = realizationsOn(next, r.bus).flatMap((x) => x.frames.map((f): DelayRow => {
     const [was, is] = [ms(a, f.id), ms(b, f.id)];
@@ -160,7 +163,7 @@ export function effectOf(p: Project, next: Project, r: Realization, frameId: str
   const flips = (from: typeof a, to: typeof a) => [...new Set([...to.paths].filter(([k, t]) => t.late && from.paths.has(k) && !from.paths.get(k)!.late).map(([, t]) => `${t.signal.name} in ${t.message.name}`))];
   return {
     rows: [...rows.filter((x) => x.frameId === frameId), ...rows.filter((x) => x.frameId !== frameId && x.before !== x.after)],
-    ...(bound && bound.status !== 'bounded' ? { reason: bound.reason, estimated: bound.status === 'unknown' && Number.isFinite(b.estimate) } : {}),
+    ...(bound && bound.status !== 'bounded' ? { reason: bound.reason, estimated: bound.status === 'unknown' && !bound.invalid && Number.isFinite(b.estimate) } : {}),
     ...(a.load !== b.load ? { load: { before: a.load, after: b.load } } : {}),
     late: flips(a, b), cured: flips(b, a),
   };

@@ -4,6 +4,7 @@ import { AddSignal } from '../components/addSignal/AddSignal';
 import { CatalogueToolbar, SortHeader } from '../components/CatalogueControls';
 import { NewSignal } from '../components/NewSignal';
 import { SignalEditor } from '../components/logical/SignalEditor';
+import { FastestChange } from '../components/logical/FastestChange';
 import { ValidityPanel } from '../components/logical/ValidityPanel';
 import { FramePlace } from '../components/frame/FramePlace';
 import { Hint } from '../components/Hint';
@@ -11,7 +12,7 @@ import { RichText } from '../components/RichText';
 import { ChipGroup, Columns, Id, KeyValue, Page, Panel, Stat } from '../components/ui';
 import { HINTS } from '../lib/hints';
 import { ADD_SIGNAL, beginDraft, currentDraft } from '../lib/addSignalSession';
-import { addSignal, nextSignalId } from '../lib/newSignal';
+import { addSignal, isNumeric, nextSignalId } from '../lib/newSignal';
 import { Go, navigate } from '../lib/router';
 import { plural } from '../lib/routing';
 import {
@@ -24,7 +25,7 @@ import { AnalogImplementation } from '../components/analog/AnalogImplementation'
 import { AnalogTerms } from '../components/analog/AnalogDelayDetail';
 import { DelayTable } from '../components/DelayTable';
 import { receiverDelays } from '../lib/endToEndDelay';
-import { analogOf, pathsOf } from '../lib/shared';
+import { analogOf, pathsOf, untimedOf } from '../lib/shared';
 import { hasDelay } from '../lib/endToEndDelay';
 import { DelayOutcome } from '../components/timing/Status';
 import { signalRequirements } from '../lib/requirements';
@@ -344,6 +345,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 ['Specified delay', num(s.latencyMs, 'ms') ?? '—'],
                 ['End-to-end limit', num(s.endToEndMs, 'ms') ?? 'Not set'],
                 ['Bandwidth', num(s.bandwidthHz, 'Hz') ?? '—'],
+                ...(isNumeric(s.type) ? [['Fastest change', <FastestChange signal={s} />] as [string, ReactNode]] : []),
                 ...(s.requirements?.length ? [['Requirements', s.requirements.map((r) => [r.id, r.title].filter(Boolean).join(' ')).join(', ')] as [string, ReactNode]] : []),
               ]} />
             </Panel>
@@ -557,7 +559,9 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
     : impl.rateOk === false ? <span className="error">{impl.sentHz} Hz, slower than the {signal.rateHz} Hz needed</span>
     : signal.rateHz !== undefined && impl.sentHz > signal.rateHz ? `${impl.sentHz} Hz, ${impl.sentHz / signal.rateHz}× the ${signal.rateHz} Hz needed`
     : `${impl.sentHz} Hz`;
+  const { project } = useProject();
   const t = impl.timing;
+  const open = t ? undefined : untimedOf(project).find((x) => x.signal.id === signal.id && x.frame.id === impl.frame?.id)?.reason;
 
   return (
     <article className="sig-impl">
@@ -604,7 +608,7 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
         ]} />
         <KeyValue rows={[
           ['Sent at', sent],
-          ['Slowest delay', t ? <DelayOutcome outcome={t} /> : !hasDelay(signal) ? 'No specified delay' : r.example ? 'Not checked' : undefined],
+          ['Slowest delay', open ? <span className="warn">Not worked out: {open}</span> : t ? <DelayOutcome outcome={t} /> : !hasDelay(signal) ? 'No specified delay' : r.example ? 'Not checked' : undefined],
           ...(publishers.length ? publishers : [undefined]).map((e): [string, ReactNode] => [
             publishers.length > 1 ? `Connector of ${e!.device}` : 'Publisher connector', e?.connector ? <Go to="connectors" param={e.device}>{e.device} {e.connector}</Go> : undefined,
           ]),

@@ -5,6 +5,7 @@ import { channelsOf } from './analogPolicy';
 import { assess, codeSpan, representable } from './encoding';
 import { rangeText, rateText } from './fieldDetails';
 import { frameName, frameSignals, layoutSignals, placeOf } from './frames';
+import { isPositive } from './inputFaults';
 import { isNumeric, readNumber } from './newSignal';
 import { busByName, realizationsOf } from './routing';
 import { slowText, tooSlow } from './endToEndDelay';
@@ -64,10 +65,12 @@ export const needsOf = (s: Signal) => NEEDS.filter((n) => isNumeric(s.type) || (
 
 function rateRow(s: Signal, f: Frame): ValueRow {
   const row = { key: 'rate' as const, label: 'Send rate', sent: `${f.rateHz} Hz` };
-  if (!s.onChange && s.rateHz && f.rateHz < s.rateHz) return { ...row, verdict: 'fails', text: `Does not meet the need: slower than ${s.rateHz} Hz.` };
+  if (!isPositive(f.rateHz)) return { ...row, verdict: 'unknown', text: 'Its rate is not valid. It must be above zero.' };
+  if (!s.onChange && isPositive(s.rateHz) && f.rateHz < s.rateHz) return { ...row, verdict: 'fails', text: `Does not meet the need: slower than ${s.rateHz} Hz.` };
   if (tooSlow(s.latencyMs, f.rateHz)) return { ...row, verdict: 'fails', text: `Does not meet the need: ${slowText(s.latencyMs!, f.rateHz)}` };
+  if (s.latencyMs !== undefined && !isPositive(s.latencyMs)) return { ...row, verdict: 'unknown', text: 'Its specified delay is not valid. It must be above zero.' };
   if (s.onChange) return { ...row, verdict: 'meets', text: 'It is needed on change, so there is no rate to compare with.' };
-  if (!s.rateHz) return { ...row, verdict: 'unknown', text: 'No needed rate is stated.' };
+  if (!isPositive(s.rateHz)) return { ...row, verdict: 'unknown', text: 'No needed rate is stated.' };
   return { ...row, verdict: 'meets', text: f.rateHz === s.rateHz ? `Meets the ${s.rateHz} Hz needed.` : `Meets the need: faster than ${s.rateHz} Hz.` };
 }
 

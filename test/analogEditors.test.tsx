@@ -77,7 +77,7 @@ describe('deleting what an analog link uses', () => {
     open(`#/signals/${S}`, p);
     fireEvent.click(screen.getByRole('button', { name: 'Delete signal' }));
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('link', { name: /analog channel of/ }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Analog I/O' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Analog I\/O/ }).getAttribute('aria-current')).toBe('page');
     expect(screen.queryByText(/is not in the project\./)).toBeNull();
   });
 

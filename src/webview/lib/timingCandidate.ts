@@ -1,6 +1,7 @@
 import type { Device, Project } from '../model/types';
 import { analogDelays, analogPaths, timedPaths } from './analogDelay';
 import { busLoad, type BusLoad, limitText } from './busLoad';
+import { isPositive } from './inputFaults';
 import { NO_SPECIFIED_DELAY, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
 import { frameName, frameSignals, setFrame } from './frames';
 import { busByName, carrierBuses, deviceById, list, messageById, publishersOf, receiversOn, routingIssues, signalById } from './routing';
@@ -65,6 +66,7 @@ export function sideOf(p: Project, ref: PathRef, paths: TimingPath[] = timingPat
       ? { text: signal.onChange ? 'Sent on change, so no rate is required' : 'No required rate is set' }
       : { ok: !slow, text: slow ? `${frame.rateHz} Hz, slower than the ${needed} Hz required` : `${frame.rateHz} Hz meets the ${needed} Hz required` },
     pace: signal.latencyMs === undefined ? { text: NO_SPECIFIED_DELAY }
+      : !(isPositive(signal.latencyMs) && isPositive(frame.rateHz)) ? { text: 'Not checked, because the specified delay or the frame rate cannot be right' }
       : tooSlow(signal.latencyMs, frame.rateHz) ? { ok: false, text: slowText(signal.latencyMs, frame.rateHz) }
         : { ok: true, text: `Sent every ${Number((1000 / frame.rateHz).toPrecision(5))} ms, within the specified delay of ${signal.latencyMs} ms` },
     route: reached && !trouble.length ? { ok: true, text: `${list(pubs)} to ${ref.receiver} on ${bus.name}` } : { ok: false, text: trouble.map((i) => i.text).join(' ') || `${ref.receiver} is not reached on ${bus.name}.` },
@@ -186,7 +188,7 @@ export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPa
 /** What decides a result: a missing input, the bus, or the largest part of its delay. */
 export function governs(r: ReceiverDelay): string {
   if (!r.busMs) return 'Bus capacity';
-  if (r.missing.length) return `Missing input: ${r.missing.join('; ')}`;
+  if (r.missing.length) return `${r.missing[0].startsWith('Invalid input') ? '' : 'Missing input: '}${r.missing.join('; ')}`;
   const parts: [DelayPart, number][] = [['specified', r.specifiedMs!], ['access', r.accessMs!.worst], ['frame', r.frameMs], ['receive', r.sampling.sampleMs!.worst], ['method', r.sampling.methodMs!.worst]];
   const [part, ms] = parts.reduce((a, b) => (b[1] > a[1] ? b : a));
   return `${TERMS[part].label}, ${ms.toFixed(2)} ms`;

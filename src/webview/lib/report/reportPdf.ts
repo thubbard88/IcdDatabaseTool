@@ -401,7 +401,7 @@ function basis(f: Flow, r: Report): void {
     'Processing inside the publisher belongs to D. Left out: sensor acquisition before a bus, processing inside the receiver and clock alignment. The delay is not the age of the data since it was measured.',
     'Each LRU has one sampling setting, taken to be that of the task that uses the signal. Where none is chosen, zero-order hold is assumed and marked as the default.',
     ...(r.rows.some((x) => x.analog) ? ['On an analog link the delay is the sum of the terms stated for each end: the specified delay, conversion, settling and filters, the wait for the next sample and for the software to read it, and reconstruction. T is then the longest period between samples on the path. The update wait of an output and the response of a transducer are inside the specified delay and are not added again. Only a figure from a datasheet counts as a limit, so one that is measured or assumed makes the result an estimate.'] : []),
-    'Sampling error in signal units is a separate matter and is not in this report. Figures are compared before rounding.',
+    'How far the value itself can be off between two samples is shown on Timing, not here. Figures are compared before rounding.',
   ]) f.paragraph(text, { size: 8.5 });
 }
 

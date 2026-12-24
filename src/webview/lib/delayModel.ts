@@ -1,6 +1,7 @@
 import type { ScreenId } from './checks';
+import type { SamplingMethod, Signal } from '../model/types';
 import { slowText, type ReceiverDelay } from './endToEndDelay';
-import { methodLabel } from './sampling';
+import { methodLabel, perSecond, sharpestBend, spanOf, type ValueError } from './sampling';
 import { transmissionText, type TimingPath } from './timing';
 
 /** The names, definitions and worked figures of the delay model, in one place so that every view uses the same words. */
@@ -44,14 +45,14 @@ export const TERMS = {
     input: { screen: 'signals', label: 'End-to-end limits' },
   },
   nominalError: {
-    label: 'Nominal sampling-error estimate',
-    definition: 'Output of a sampling model, in signal units and as a percentage of the full span. It assumes the signal is a sine across its whole functional range at its bandwidth, which overstates slowly varying quantities. It is not a measured mean, an RMS or a confidence interval.',
-    input: { screen: 'signals', label: 'Bandwidth and range' },
+    label: 'Average value error',
+    definition: 'How far the value a receiver uses is from the real one, on average while the signal changes at its fastest, because the receiver only sees it at certain moments. In the unit of the signal, and as a share of its range. It is not a measured average, and it is smaller whenever the signal changes more slowly.',
+    input: { screen: 'signals', label: 'Fastest change' },
   },
   worstError: {
-    label: 'Worst-model sampling-error estimate',
-    definition: 'The same model with the largest error coefficient of the method, capped at the full span. The cap is a convention of the model and does not prove that an extrapolating method cannot overshoot.',
-    input: { screen: 'signals', label: 'Bandwidth and range' },
+    label: 'Largest value error',
+    definition: 'The most that value can be off. Between two samples 10 ms apart, an airspeed that changes by at most 10 kt/s can move by up to 0.1 kt, so a receiver that holds the last value is off by up to 0.1 kt. It is never shown as more than the range of the signal.',
+    input: { screen: 'signals', label: 'Fastest change' },
   },
 } satisfies Record<string, Term>;
 
@@ -78,13 +79,13 @@ function accessText(r: ReceiverDelay): string {
 export function delaySteps(r: ReceiverDelay): Step[] {
   const { path, sampling: s, specifiedMs: d } = r;
   const tr = s.sampleMs?.worst;
-  const k = s.choice.method?.delay.worst;
+  const k = s.methodMs && s.choice.method?.delay.worst;
   const steps: Step[] = [
     ['Specified delay', d === undefined ? 'Not set' : `${plain(d)} ms`],
     ['Wait for the bus', accessText(r)],
     ['Transmission', `${transmissionText(path)} = ${plain(r.frameMs)} ms`],
-    ['Receiver period', tr === undefined ? 'Not configured' : `1000 / ${s.rateHz} Hz = ${plain(tr)} ms`],
-    ['Reconstruction', k === undefined ? methodLabel(s.choice)
+    ['Receiver period', tr === undefined ? (s.rateInvalid ? 'Invalid input' : 'Not configured') : `1000 / ${s.rateHz} Hz = ${plain(tr)} ms`],
+    ['Reconstruction', k === undefined ? `${s.choice.method ? 'Invalid input, ' : ''}${methodLabel(s.choice)}`
       : k === 0 ? `0 ms, ${methodLabel(s.choice)}`
         : `${coefficient(k)} × ${tr === undefined ? `at least ${plain(s.spacingMs)}` : `max(${plain(path.periodMs)}, ${plain(tr)})`} = ${tr === undefined ? 'at least ' : ''}${plain(s.methodMs!.worst)} ms, ${methodLabel(s.choice)}`],
   ];
@@ -104,32 +105,66 @@ export function rateStep(path: Pick<TimingPath, 'specifiedMs' | 'slow' | 'frame'
   return [['Frame rate', path.slow ? slowText(d, frame.rateHz) : `Sent every ${plain(path.periodMs)} ms, 1000 / ${frame.rateHz} Hz. That fits in the specified delay of ${plain(d)} ms`]];
 }
 
-/** The sampling error of one receiver worked through with its own numbers, or the reason there is none. */
+/** What an error figure rests on. */
+export interface ErrorBasis {
+  signal: Signal;
+  method: SamplingMethod;
+  spacingMs: number;
+  error: ValueError;
+  /** The receiver's rate is not set, so the samples may be further apart. */
+  provisional?: boolean;
+}
+
+export const errorBasis = (r: ReceiverDelay): ErrorBasis | undefined =>
+  (r.error && r.sampling.choice.method ? { signal: r.path.signal, method: r.sampling.choice.method, spacingMs: r.sampling.spacingMs, error: r.error, provisional: r.errorProvisional } : undefined);
+
+const withUnit = (n: number, unit: string | undefined) => `${coefficient(n)}${unit ? ` ${unit}` : ''}`;
+const fastest = (s: Signal) => `${coefficient(s.maxRate!)} ${perSecond(s.unit)}`;
+
+/** The error in plain words, for a reader who has not met it before. */
+export function errorText({ signal: s, method, spacingMs, error, provisional }: ErrorBasis): string {
+  const range = spanOf(s);
+  const move = (s.maxRate! * spacingMs) / 1000;
+  const most = range !== undefined && move > range ? `${withUnit(range, s.unit)}, its whole range,` : withUnit(move, s.unit);
+  return `Between two samples ${coefficient(spacingMs)} ms apart, ${s.name} can move by up to ${most} at ${fastest(s)}. `
+    + `With ${method.label}, the value used is off by up to ${withUnit(error.worst, s.unit)}, and by ${withUnit(error.nominal, s.unit)} on average while it changes that fast.`
+    + (provisional ? ' The receiver rate is not set, so only the frame rate is counted and the error may be larger.' : '');
+}
+
+/** The error of one receiver worked through with its own numbers, or the reason there is none. */
 export function errorSteps(r: ReceiverDelay): Step[] {
-  const { signal } = r.path;
-  const method = r.sampling.choice.method;
-  if (!r.error || !method) return [['Result', `Not available. ${r.errorProblem ?? ''}`.trim()]];
-  const range = signal.max! - signal.min!;
-  const delta = r.sampling.spacingMs / 1000;
-  const n = method.error.order;
-  const unit = r.error.unit ? ` ${r.error.unit}` : '';
-  const line = (c: number, value: number, pct: number, capped: boolean) =>
-    `min(${plain(range)}, ${coefficient(c)} × (2π × ${plain(signal.bandwidthHz!)} × ${coefficient(delta)})${n === 2 ? '²' : ''} × ${plain(range / 2)}) = ${plain(value)}${unit}, ${pct.toFixed(2)}% of span${capped ? ', capped at the full range' : ''}`;
+  const b = errorBasis(r);
+  if (!b) return [['Result', r.errorGap?.text ?? 'Not available']];
+  const { signal: s, method, error } = b;
+  const { order, nominal, worst } = method.error;
+  const range = spanOf(s);
+  const delta = coefficient(b.spacingMs / 1000);
+  const tr = r.sampling.sampleMs?.worst;
+  const bend = order === 2 ? sharpestBend(s) : undefined;
+  const f = s.bandwidthHz === undefined ? '' : coefficient(s.bandwidthHz);
+  const line = (c: number, value: number, pct: number | undefined, capped: boolean) => {
+    const whole = bend ? c * bend.value * (b.spacingMs / 1000) ** 2 : c * s.maxRate! * (b.spacingMs / 1000);
+    const share = pct === undefined ? '' : `, ${coefficient(pct)}% of its range`;
+    return `${coefficient(c)} × ${coefficient(bend ? bend.value : s.maxRate!)} × ${delta}${bend ? '²' : ''} = ${withUnit(whole, s.unit)}${capped ? `, but no more than its range, ${withUnit(value, s.unit)}` : share}`;
+  };
   return [
-    ['Range R', `${plain(signal.max!)} − ${plain(signal.min!)} = ${plain(range)}${unit}`],
-    ['Amplitude A', `R / 2 = ${plain(range / 2)}${unit}`],
-    ['Bandwidth f', `${plain(signal.bandwidthHz!)} Hz`],
-    ['Sample spacing Δ', `max(Tf, Tr) / 1000 = ${coefficient(delta)} s${r.errorProvisional ? ', provisional: the receiver rate is not configured, so only the frame period is used' : ''}`],
-    ['Method', `${methodLabel(r.sampling.choice)}: order n = ${n}, c = ${coefficient(method.error.nominal)} nominal and ${coefficient(method.error.worst)} worst`],
-    ['Formula', 'E = min(R, c × (2π × f × Δ)^n × A)'],
-    ['Nominal', line(method.error.nominal, r.error.nominal, r.error.nominalPct, r.error.nominalCapped)],
-    ['Worst model', line(method.error.worst, r.error.worst, r.error.worstPct, r.error.worstCapped)],
-    ...(method.delay.worst > 0 ? [['Reference time', 'The rebuilt value is compared with the signal at the earlier time it stands for. Its age is counted as reconstruction delay, not here.'] as Step] : []),
+    ['Fastest change S', fastest(s)],
+    ['Time between samples Δ', tr === undefined ? `${delta} s, the frame period. The receiver rate is not configured, so it may be longer` : `${delta} s, the longer of ${plain(r.path.periodMs)} ms between frames and ${plain(tr)} ms between readings`],
+    ...(bend ? [
+      ['Bandwidth f', `${f} Hz`],
+      ['Sharpest bend b', bend.by === 'rate' ? `2π × f × S = 2π × ${f} × ${coefficient(s.maxRate!)} = ${coefficient(bend.value)} ${perSecond(s.unit)} in a second`
+        : `(2π × f)² × half the range = (2π × ${f})² × ${coefficient(range! / 2)} = ${coefficient(bend.value)} ${perSecond(s.unit)} in a second, which is less than 2π × f × S`],
+    ] as Step[] : []),
+    ['Method', `${methodLabel(r.sampling.choice)}: c = ${coefficient(nominal)} on average, ${coefficient(worst)} at most`],
+    ['Formula', bend ? 'c × b × Δ²' : 'c × S × Δ'],
+    ['Average value error', line(nominal, error.nominal, error.nominalPct, error.nominalCapped)],
+    ['Largest value error', line(worst, error.worst, error.worstPct, error.worstCapped)],
+    ...(method.delay.worst > 0 ? [['Compared with', 'The signal at the earlier time that the value stands for. How old the value is counts as reconstruction delay, not here.'] as Step] : []),
   ];
 }
 
 /** One part of a delay as it can be shown: a figure, or the words for why there is none. */
-export type PartValue = { nominal: number; worst: number; atLeast?: boolean } | { none: 'No limit' | 'Not set' | 'Not configured' | 'Unknown method' };
+export type PartValue = { nominal: number; worst: number; atLeast?: boolean } | { none: 'No limit' | 'Not set' | 'Not configured' | 'Unknown method' | 'Invalid input' };
 
 export function partOf(r: ReceiverDelay, part: DelayPart | 'bus'): PartValue {
   const { sampling: s } = r;
@@ -138,8 +173,8 @@ export function partOf(r: ReceiverDelay, part: DelayPart | 'bus'): PartValue {
     case 'frame': return { nominal: r.frameMs, worst: r.frameMs };
     case 'access': return r.accessMs ?? { none: 'No limit' };
     case 'bus': return r.busMs ?? { none: 'No limit' };
-    case 'receive': return s.sampleMs ?? { none: 'Not configured' };
-    case 'method': return s.methodMs ? { ...s.methodMs, atLeast: s.methodAtLeast } : { none: 'Unknown method' };
+    case 'receive': return s.sampleMs ?? { none: s.rateInvalid ? 'Invalid input' : 'Not configured' };
+    case 'method': return s.methodMs ? { ...s.methodMs, atLeast: s.methodAtLeast } : { none: s.choice.method ? 'Invalid input' : 'Unknown method' };
   }
 }
 

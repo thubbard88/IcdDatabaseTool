@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { beginDraft } from '../../lib/addSignalSession';
 import { deliveriesOf, summaryOf } from '../../lib/delivered';
+import { perSecond } from '../../lib/sampling';
 import { useProject } from '../../model/store';
 import type { Message, Signal } from '../../model/types';
 import { ChangeMany } from './ChangeMany';
@@ -37,20 +38,21 @@ export function SignalTable({ message, signals, open, onOpen }: { message: Messa
       </p>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>{said}</p>
       <div className="scroll-x">
-        <table className="t" style={{ minWidth: 1020 }}>
+        <table className="t" style={{ minWidth: 1100 }}>
           <thead>
             <tr>
               <th scope="col" style={{ width: '16%' }}>Signal</th>
               <th scope="col" style={{ width: '8%' }}>Change</th>
               <th scope="col" style={{ width: '6%' }}>Type</th>
               <th scope="col" style={{ width: '6%' }}>Unit</th>
-              <th scope="col" style={{ width: '12%' }}>Functional range</th>
+              <th scope="col" style={{ width: '11%' }}>Functional range</th>
               <th scope="col" style={{ width: '9%' }}>Resolution</th>
               <th scope="col" style={{ width: '6%' }}>Update rate</th>
-              <th scope="col" style={{ width: '14%' }}>As sent</th>
-              <th scope="col" style={{ width: '8%' }}>Specified delay</th>
-              <th scope="col" style={{ width: '8%' }}>End-to-end limit</th>
+              <th scope="col" style={{ width: '12%' }}>As sent</th>
+              <th scope="col" style={{ width: '7%' }}>Specified delay</th>
+              <th scope="col" style={{ width: '7%' }}>End-to-end limit</th>
               <th scope="col" style={{ width: '7%' }}>Bandwidth</th>
+              <th scope="col" style={{ width: '7%' }}>Fastest change</th>
             </tr>
           </thead>
           <tbody>
@@ -73,6 +75,7 @@ export function SignalTable({ message, signals, open, onOpen }: { message: Messa
                   <td>{s.latencyMs !== undefined ? `${s.latencyMs} ms` : ''}</td>
                   <td>{s.endToEndMs !== undefined ? `${s.endToEndMs} ms` : ''}</td>
                   <td>{s.bandwidthHz !== undefined ? `${s.bandwidthHz} Hz` : ''}</td>
+                  <td>{s.maxRate !== undefined ? `${s.maxRate} ${perSecond(s.unit)}` : ''}</td>
                 </tr>
               );
             })}

@@ -69,18 +69,39 @@ describe('sampling methods', () => {
   });
 
   it('value error follows the method: slope for a hold, curvature for linear methods', () => {
-    const cas = p.signals.find((s) => s.id === 'ICD-SIG-0611')!; // 0 to 512 kt, 10 Hz bandwidth
+    const cas = p.signals.find((s) => s.id === 'ICD-SIG-0611')!; // 0 to 512 kt, 10 Hz bandwidth, 10 kt/s
     const w = 2 * Math.PI * 10 * 0.02;
+    const A = 10 / (2 * Math.PI * 10); // amplitude of the 10 Hz sine whose slope peaks at 10 kt/s
     const zoh = valueError(STANDARD_METHODS[0], cas, 20)!;
-    expect(zoh.worst).toBeCloseTo(w * 256, 6);
+    expect(zoh.worst).toBeCloseTo(0.2, 9);
     expect(zoh.nominal).toBeCloseTo(zoh.worst / 2, 6);
     const foh = valueError(STANDARD_METHODS[1], cas, 20)!;
-    expect(foh.worst).toBeCloseTo((w * w / 8) * 256, 6);
+    expect(foh.worst).toBeCloseTo((w * w / 8) * A, 9);
     expect(foh.worst).toBeLessThan(zoh.worst);
     expect(foh.worstPct).toBeCloseTo((foh.worst / 512) * 100, 6);
-    // Never more than the whole range, and unknown without a bandwidth.
-    expect(valueError(STANDARD_METHODS[0], cas, 5000)!.worst).toBe(512);
-    expect(valueError(STANDARD_METHODS[0], { ...cas, bandwidthHz: undefined }, 20)).toBeUndefined();
+    // Never more than the whole range, and unknown without a fastest change.
+    expect(valueError(STANDARD_METHODS[0], cas, 100_000)!.worst).toBe(512);
+    for (const maxRate of [undefined, 0, -1, NaN]) for (const m of STANDARD_METHODS) expect(valueError(m, { ...cas, maxRate }, 20)).toBeUndefined();
+    // Where the range is too small for a swing at that rate, the range decides how sharply it bends. A hold stays simple.
+    const small = { ...cas, max: 0.1 };
+    expect(valueError(STANDARD_METHODS[1], small, 2)!.worst).toBeCloseTo(((2 * Math.PI * 10 * 0.002) ** 2 / 8) * 0.05, 12);
+    expect(valueError(STANDARD_METHODS[0], small, 2)!.worst).toBeCloseTo(0.02, 12);
+  });
+
+  it('no sampled sine is ever further off than the largest error', () => {
+    const D = 0.02;
+    for (const f of [0.5, 2, 5, 10]) for (const range of [0.05, 512]) {
+      const s = { ...p.signals.find((x) => x.id === 'ICD-SIG-0611')!, bandwidthHz: f, max: range };
+      const A = Math.min(range / 2, 10 / (2 * Math.PI * f));
+      const x = (t: number) => A * Math.sin(2 * Math.PI * f * t);
+      let [hold, line] = [0, 0];
+      for (let phase = 0; phase < 1 / f; phase += 1 / f / 50) for (let u = 0; u <= 1; u += 0.05) {
+        hold = Math.max(hold, Math.abs(x(phase + u * D) - x(phase)));
+        line = Math.max(line, Math.abs(x(phase + u * D) - (x(phase) * (1 - u) + x(phase + D) * u)));
+      }
+      expect(hold).toBeLessThanOrEqual(valueError(STANDARD_METHODS[0], s, 20)!.worst + 1e-12);
+      expect(line).toBeLessThanOrEqual(valueError(STANDARD_METHODS[2], s, 20)!.worst + 1e-12);
+    }
   });
 
   it('a project can add its own method, use it, store it and remove it', () => {
@@ -147,6 +168,6 @@ describe('sampling on screen', () => {
     render(<App />);
     const panel = screen.getByRole('heading', { name: 'End-to-end delay' }).closest('section')!;
     expect(within(panel).getAllByRole('row').length).toBeGreaterThan(2);
-    expect(within(panel).getByRole('columnheader', { name: 'Worst-model sampling-error estimate' })).toBeTruthy();
+    expect(within(panel).getByRole('columnheader', { name: 'Largest value error' })).toBeTruthy();
   });
 });

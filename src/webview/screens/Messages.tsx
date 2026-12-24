@@ -162,8 +162,8 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
         </div>
         <div>
           <div className="msg-label">Delay</div>
-          <div className={late.length || slow.length ? 'warn' : undefined}>
-            {pr.margins.length === 0 ? 'No signal states a specified delay' : slow.length ? `${plural(slow.length, 'signal')} sent too slowly for the specified delay` : late.length ? `${plural(late.length, 'signal')} late` : !limited.length ? 'Sent often enough for every specified delay' : limited.every((m) => m.status === 'bounded') ? 'All within end-to-end limits' : 'None late so far, not proven'}
+          <div className={late.length || slow.length || pr.untimed ? 'warn' : undefined}>
+            {pr.untimed ? `Not worked out: ${pr.untimed}${slow.length ? `. ${plural(slow.length, 'signal')} sent too slowly for the specified delay` : ''}${late.length ? `. ${plural(late.length, 'signal')} late` : ''}` : pr.margins.length === 0 ? 'No signal states a specified delay' : slow.length ? `${plural(slow.length, 'signal')} sent too slowly for the specified delay` : late.length ? `${plural(late.length, 'signal')} late` : !limited.length ? 'Sent often enough for every specified delay' : limited.every((m) => m.status === 'bounded') ? 'All within end-to-end limits' : 'None late so far, not proven'}
           </div>
         </div>
       </div>

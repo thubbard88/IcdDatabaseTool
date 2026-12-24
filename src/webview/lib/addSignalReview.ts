@@ -9,7 +9,7 @@ import { runChecks, type Finding, type Unassessed } from './checks';
 import { hasDelay, type ReceiverDelay } from './endToEndDelay';
 import { busByName, deviceById, messageById, publishersOf, receiversOn, signalById } from './routing';
 import { missingParts } from './targets';
-import { timingPaths } from './timing';
+import { timingPaths, untimed } from './timing';
 
 /** Step 5, and what holds the five steps together: which are done, what is stale, and the one edit at the end. */
 
@@ -181,11 +181,12 @@ export function reviewOf(base: Project, d: Draft): Review {
     return a?.status === b?.status && a?.knownDelayMs === b?.knownDelayMs && a?.limitMs === b?.limitMs ? [] : [{ key, label: `${r.path.signal.name} to ${r.receiver} on ${r.path.bus.name}`, before: a, after: b }];
   });
 
+  const skipped = untimed(candidate);
   const delays = check.buses.flatMap((bus) => {
     const reached = message ? receiversOn(candidate, message, bus) : [];
     return check.routes.filter((r) => r.chosen.includes(bus) || reached.includes(r.receiver)).map((r) => {
       const result = after.find((x) => x.path.signal.id === id && x.path.bus.name === bus && x.receiver === r.receiver);
-      const why = result ? undefined : !signal || !hasDelay(signal) ? 'No specified delay is set, so the delay is not worked out.' : 'It is not delivered here yet.';
+      const why = result ? undefined : !signal || !hasDelay(signal) ? 'No specified delay is set, so the delay is not worked out.' : skipped.find((x) => x.signal.id === id && x.realization.bus === bus)?.reason.concat('.') ?? 'It is not delivered here yet.';
       return { receiver: r.receiver, bus, result, why };
     });
   });

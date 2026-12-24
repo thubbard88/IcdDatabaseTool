@@ -59,8 +59,8 @@ export const sampleAnalog: {
   roles: Record<string, Record<string, Role>>;
 } = {
   signals: [
-    { id: SURFACE, name: '[Left Surface Sensor Position]', type: 'float', unit: 'deg', range: '−30 to 30', resolution: '0.05', min: -30, max: 30, rateHz: 100, latencyMs: 20, endToEndMs: 40, accuracy: 0.5, bandwidthHz: 5, positiveDirection: 'Trailing edge down' },
-    { id: TRIM, name: '[Pitch Trim Rate Command]', type: 'float', unit: 'deg/s', range: '−2 to 2', resolution: '0.01', min: -2, max: 2, rateHz: 50, latencyMs: 30, endToEndMs: 60, accuracy: 0.05, bandwidthHz: 2, positiveDirection: 'Nose up' },
+    { id: SURFACE, name: '[Left Surface Sensor Position]', type: 'float', unit: 'deg', range: '−30 to 30', resolution: '0.05', min: -30, max: 30, rateHz: 100, latencyMs: 20, endToEndMs: 40, accuracy: 0.5, bandwidthHz: 5, maxRate: 60, positiveDirection: 'Trailing edge down' },
+    { id: TRIM, name: '[Pitch Trim Rate Command]', type: 'float', unit: 'deg/s', range: '−2 to 2', resolution: '0.01', min: -2, max: 2, rateHz: 50, latencyMs: 30, endToEndMs: 60, accuracy: 0.05, bandwidthHz: 2, maxRate: 10, positiveDirection: 'Nose up' },
   ],
   messages: [
     { id: 'ICD-MSG-0163', name: 'SurfaceSense_Left', subsystemId: 'flight', description: 'Left surface position as sensed, before the data concentrator.', signalIds: [SURFACE], requirements: [] },

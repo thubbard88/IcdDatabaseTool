@@ -145,6 +145,7 @@ export function termSize(e: AnalogEnd, t: { value: number; unit: string }): numb
     return codes ? size * codes.lsb : e.kind === 'direct' ? 'an end with no converter has no LSB' : converterProblem(e)!;
   }
   if (!e.range) return 'its range is not stated';
+  if (!(e.range.high > e.range.low)) return 'the high end of its range is not above the low end';
   return size * (e.range.high - e.range.low) * (unit === '%FS' ? 0.01 : 1e-6);
 }
 

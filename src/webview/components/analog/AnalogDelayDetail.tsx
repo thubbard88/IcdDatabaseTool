@@ -1,15 +1,16 @@
 import type { AnalogDelay, DelayTerm } from '../../lib/analogDelay';
 import { analogChains } from '../../lib/analogChecks';
 import { delayField, fieldRef } from '../../lib/analogEdit';
+import { errorText } from '../../lib/delayModel';
 import { Go, type Target } from '../../lib/router';
 import { marginText, outcomeTone } from '../../lib/timing';
 import { useProject } from '../../model/store';
+import { NoError } from '../DelayTable';
 import { Status } from '../timing/Status';
 import './analog.css';
 import { NotStated } from './FieldGroups';
 
 const ms = (n: number) => `${n.toFixed(3)} ms`;
-const small = (n: number) => String(Number(n.toPrecision(2)));
 export const basisText = (t: Pick<DelayTerm, 'basis'>) => (t.basis === 'derived' ? 'worked out' : t.basis ?? 'not stated');
 
 /** The Analog I/O page at one channel, and one receiver of it. */
@@ -53,7 +54,7 @@ export function AnalogTerms({ result: r, onField }: { result: AnalogDelay; onFie
         {r.slow && <li className="error">{r.slow}</li>}
         {r.schedules.map((s) => <li key={s.end}>{s.device} schedule: {s.text}. {s.over ? <span className="error">It cannot keep up, so no limit can be put on the delay.</span> : s.missing.length ? <span className="warn">Not stated: {s.missing.join(', ')}.</span> : 'It fits.'}</li>)}
         {r.estimates.length > 0 && <li className="warn">Not proven, because these are not datasheet limits: {r.estimates.join(', ')}.</li>}
-        <li>{r.error ? <>Sampling error estimate: {small(r.error.nominal)} nominal, {small(r.error.worst)} worst{r.error.unit ? ` ${r.error.unit}` : ''}, at a sample spacing of {small(r.spacingMs!)} ms.</> : <>Sampling error is not available. {r.errorProblem}</>}</li>
+        <li>Value error from sampling: {r.error && r.item.signal && r.errorMethod ? errorText({ signal: r.item.signal, method: r.errorMethod, spacingMs: r.spacingMs!, error: r.error }) : <NoError gap={r.errorGap} signal={r.channel.signalId} />}</li>
       </ul>
     </>
   );

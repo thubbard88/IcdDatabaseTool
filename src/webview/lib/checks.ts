@@ -9,6 +9,8 @@ import { coverage, deviceMessages } from './coverage';
 import { assess, boundsProblems } from './encoding';
 import { codeEntries, frameAddress, frameName, frameProblem, frameSignals, labelDoubt } from './frames';
 import { carriesFrames, limitUnread } from './framing';
+import { isPositive } from './inputFaults';
+import { inputProblems } from './inputProblems';
 import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
 import { portLabel } from './ports';
@@ -112,6 +114,11 @@ function checksIn(p: Project): CheckReport {
   rule('Every reference points to a record that exists', referenceProblems(p).filter((x) => !(x.where === 'signals' && x.text.startsWith('More than one'))).map((x) => finding('reference', `${x.item}/${x.text}`, {
     item: x.item, level: 'Error', text: x.text, where: x.where, devices: [],
     targets: [{ label: x.item, action: 'Open', screen: x.where, ...addressOf(p, x.where, x.item) }],
+  })));
+
+  // The forms refuse these too. A project that holds one still opens, so that it can be put right.
+  findings.push(...inputProblems(p).map((x) => finding('invalid-input', x.about, {
+    item: x.item, level: 'Error', text: x.text, where: x.where, devices: x.devices, targets: [{ label: x.item, action: x.where === 'messages' ? 'Open frame' : 'Open', screen: x.where, param: x.param, target: x.target }],
   })));
 
   // Names and IDs
@@ -237,6 +244,7 @@ function checksIn(p: Project): CheckReport {
   const slow: Finding[] = [];
   const late: Finding[] = [];
   let held = 0;
+  let doubtful = false;
   const onChange = new Set<string>();
   let compared = 0;
   for (const r of p.realizations.filter((x) => !x.example)) {
@@ -255,14 +263,15 @@ function checksIn(p: Project): CheckReport {
         const s = signalById(p, id);
         if (!s) continue;
         // A signal sent on change is still sent only when its frame is.
-        if (s.latencyMs !== undefined && f.rateHz > 0) {
+        if (s.latencyMs !== undefined && !(isPositive(s.latencyMs) && isPositive(f.rateHz))) doubtful = true;
+        else if (s.latencyMs !== undefined) {
           held += 1;
           if (tooSlow(s.latencyMs, f.rateHz)) late.push(finding('specified-delay', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `${name ? `In ${name}. ` : ''}${slowText(s.latencyMs, f.rateHz)}`, actual: `${f.rateHz} Hz, every ${Number((1000 / f.rateHz).toPrecision(5))} ms`, expected: `${rateForDelay(s.latencyMs)} or faster, every ${s.latencyMs} ms`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
         }
         if (s.onChange) { onChange.add(s.name); continue; }
-        if (!s.rateHz) continue;
+        if (!isPositive(s.rateHz)) continue;
         compared += 1;
-        if (f.rateHz < s.rateHz) slow.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `Sent at ${f.rateHz} Hz in ${name || r.id}, slower than the ${s.rateHz} Hz it needs.`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
+        if (!(f.rateHz >= s.rateHz)) slow.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `Sent at ${f.rateHz} Hz in ${name || r.id}, slower than the ${s.rateHz} Hz it needs.`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
         else if (f.rateHz > s.rateHz) fast.push(`${s.name}${name ? ` in ${name}` : ''} at ${f.rateHz} Hz, needs ${s.rateHz} Hz`);
       }
     }
@@ -273,7 +282,7 @@ function checksIn(p: Project): CheckReport {
   if (slow.length) findings.push(...slow);
   else if (compared) passing.push('Every periodic signal is sent at least as fast as it needs');
   if (late.length) findings.push(...late);
-  else if (held) passing.push('Every frame is sent often enough for the specified delay of its signals');
+  else if (held && !doubtful) passing.push('Every frame is sent often enough for the specified delay of its signals');
   if (onChange.size) unassessed.push({ item: 'Signals sent on change', text: `${list([...onChange])} ${onChange.size === 1 ? 'has' : 'have'} no fixed rate to compare with.`, where: 'signals', gap: 'on change', covers: [...onChange] });
 
   // Timing

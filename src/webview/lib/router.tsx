@@ -48,6 +48,19 @@ export const SCREENS: { id: ScreenId; label: string }[] = [
   { id: 'baselines', label: 'Baselines' },
 ];
 
+/** What the navigation shows. Discretes and Analog I/O are two tabs of one page, so one entry stands for both. */
+export const NAV: { id: ScreenId; label: string; also?: ScreenId[] }[] = SCREENS.flatMap((s) =>
+  s.id === 'analog' ? [] : s.id === 'discretes' ? [{ id: s.id, label: 'Discretes and analog I/O', also: ['analog' as const] }] : [s],
+);
+
+/** The tab of that page last opened in this session. */
+let lastIo: ScreenId = 'discretes';
+
+/** Where the navigation entry leads: for the I/O page, the tab used last. */
+export function navTarget(entry: { id: ScreenId; also?: ScreenId[] }): ScreenId {
+  return entry.also?.includes(lastIo) ? lastIo : entry.id;
+}
+
 const query = (t: Target | undefined) => TARGET_KEYS.flatMap((k) => (t?.[k] ? [`${k}=${encodeURIComponent(t[k])}`] : [])).join('&');
 
 export function href(screen: ScreenId, param?: string, target?: Target): string {
@@ -109,7 +122,9 @@ function subscribe(listener: () => void): () => void {
 }
 
 export function useRoute(): Route {
-  return useSyncExternalStore(subscribe, snapshot);
+  const route = useSyncExternalStore(subscribe, snapshot);
+  if (route.screen === 'discretes' || route.screen === 'analog') lastIo = route.screen;
+  return route;
 }
 
 export function navigate(screen: ScreenId, param?: string, target?: Target): void {

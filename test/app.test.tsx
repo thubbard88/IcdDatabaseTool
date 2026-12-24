@@ -3,10 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { App, Shell } from '../src/webview/App';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import { SCREENS } from '../src/webview/lib/router';
+import { NAV, SCREENS } from '../src/webview/lib/router';
 
 describe('App', () => {
-  it.each(SCREENS)('renders the $label screen without errors', ({ id, label }) => {
+  it.each(SCREENS)('renders the $label screen without errors', ({ id }) => {
+    const label = NAV.find((n) => n.id === id || n.also?.includes(id))!.label;
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     window.location.hash = `#/${id}`;
     const { container } = render(<App />);

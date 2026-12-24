@@ -1,6 +1,7 @@
 import type { Project, Signal } from '../model/types';
+import { isPositive } from './inputFaults';
 import { deviceById } from './routing';
-import { errorProblem, receiverSampling, valueError, type ReceiverSampling, type Span, type ValueError } from './sampling';
+import { errorGap, receiverSampling, valueError, type ErrorGap, type ReceiverSampling, type Span, type ValueError } from './sampling';
 import type { TimingPath } from './timing';
 
 /**
@@ -62,8 +63,8 @@ export interface ReceiverDelay extends Outcome {
   /** What is missing, in plain words. */
   missing: string[];
   error?: ValueError;
-  /** Why there is no error figure. */
-  errorProblem?: string;
+  /** Why there is no error figure. It says nothing about the delay, which can be complete without one. */
+  errorGap?: ErrorGap;
   /** The error rests on the frame period alone, because the receiver's rate is not set. */
   errorProvisional: boolean;
 }
@@ -89,8 +90,8 @@ export function worstFirst(a: Outcome, b: Outcome): number {
   return x === y ? (b.knownDelayMs ?? 0) - (a.knownDelayMs ?? 0) : x - y;
 }
 
-/** A value can wait one whole period before it is sent. When that is longer than the specified delay, the publisher cannot meet it. */
-export const tooSlow = (specifiedMs: number | undefined, rateHz: number | undefined): boolean => specifiedMs !== undefined && !!rateHz && rateHz > 0 && spare(specifiedMs, 1000 / rateHz) < 0;
+/** A value can wait one whole period before it is sent. When that is longer than the specified delay, the publisher cannot meet it. False says nothing where either number is missing or cannot be right. */
+export const tooSlow = (specifiedMs: number | undefined, rateHz: number | undefined): boolean => isPositive(specifiedMs) && isPositive(rateHz) && spare(specifiedMs, 1000 / rateHz) < 0;
 
 /** The rate that a specified delay asks for, rounded up: "50 Hz". */
 export const rateForDelay = (specifiedMs: number) => `${Number((Math.ceil(100000 / specifiedMs - 1e-6) / 100).toFixed(2))} Hz`;
@@ -116,7 +117,7 @@ export function receiverDelay(p: Project, path: TimingPath, receiver: string): R
     nominalMs: complete ? knownMs.nominal : undefined,
     worstMs: complete ? knownMs.worst : undefined,
     missing,
-    error: spacing, errorProblem: errorProblem(sampling.choice.method, path.signal), errorProvisional: !!spacing && !sampling.rateHz,
+    error: spacing, errorGap: errorGap(sampling.choice.method, path.signal), errorProvisional: !!spacing && !sampling.rateHz,
   };
 }
 

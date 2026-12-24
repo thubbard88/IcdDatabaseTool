@@ -219,7 +219,7 @@ describe('delay', () => {
     expect([d.nominalMs!, d.worstMs!, d.marginMs!].map((x) => x.toFixed(4))).toEqual(['26.2551', '29.2551', '10.7449']);
     expect(d).toMatchObject({ status: 'bounded', byEstimate: false, late: false, estimates: [] });
     expect(d.schedules[0].needMs).toBeCloseTo(0.176, 9);
-    expect([d.error!.nominal, d.error!.worst].map((x) => x.toFixed(3))).toEqual(['2.356', '4.712']);
+    expect([d.error!.nominal, d.error!.worst].map((x) => x.toFixed(3))).toEqual(['0.150', '0.300']);
   });
   it('example A with interpolation', () => {
     const p = analogProject();
@@ -230,7 +230,7 @@ describe('delay', () => {
     const d = delays(analogProject(), B);
     expect(fixed(d)).toEqual(['specified 30.0000 30.0000', 'sourceTransfer 0.0200 0.0200', 'sourceConvert 0.0010 0.0010', 'settle 0.0500 0.0500', 'sourceFilter 0.7958 0.7958', 'hold 0.0000 0.0000', 'response 0.5000 1.0000']);
     expect([d.nominalMs!, d.worstMs!, d.marginMs!].map((x) => x.toFixed(4))).toEqual(['31.3668', '31.8668', '28.1332']);
-    expect([d.error!.nominal, d.error!.worst].map((x) => x.toFixed(4))).toEqual(['0.1257', '0.2513']);
+    expect([d.error!.nominal, d.error!.worst].map((x) => x.toFixed(4))).toEqual(['0.0500', '0.1000']);
   });
   it('example C: an output into an input, each wait counted once', () => {
     const c: AnalogChannel = { ...channelA(), source: channelB().source };
@@ -272,7 +272,7 @@ describe('delay', () => {
     expect(delays(p, A).knownMs!.worst).toBeCloseTo(29.2451, 4);
     expect(delays(editSignal(p, surfaceSignal.id, { endToEndMs: 25 }), A)).toMatchObject({ status: 'incomplete', late: true });
     const negative = delays(editReceiver(p, A, { convertMs: { worst: -5, basis: 'datasheet' } }), A);
-    expect(negative.missing).toEqual(['conversion of DCU is not a valid delay']);
+    expect(negative.missing).toEqual([expect.stringMatching(/^Invalid input: the worst conversion time of DCU is −.* ms, and must be zero or more$/)]);
   });
   it('an output or input that cannot keep its schedule is overloaded, with no finite figure', () => {
     for (const p of [editReceiver(analogProject(), A, { channelsInScan: 50 }), editReceiver(analogProject(), A, { channelsInScan: 50, transferMs: undefined })]) {

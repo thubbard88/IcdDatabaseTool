@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { changeProblems, editSignal, endToEndOpen, fixedFor, fixedIn, formOf, nameIsFixed, replaceProblem, replaceSignal, replacementOf } from '../../lib/editSignal';
+import { changeProblems, editSignal, fixedFor, fixedIn, formOf, nameIsFixed, openFields, replaceProblem, replaceSignal, replacementOf } from '../../lib/editSignal';
 import { nextSignalId, type SignalForm } from '../../lib/newSignal';
 import { useProject } from '../../model/store';
 import type { Project, Signal } from '../../model/types';
@@ -11,7 +11,7 @@ import './logical.css';
 export function wayText(p: Project, s: Signal): string {
   const fixed = fixedIn(p, s.id);
   return s.retiredBy ? 'This signal is retired, so its specification stays as it was.'
-    : fixed ? `The specification is fixed, because it is in ${fixed}. A change makes a new signal and retires this one.${endToEndOpen(p, s.id) ? ' An end-to-end limit can still be given without a new signal.' : ''}`
+    : fixed ? `The specification is fixed, because it is in ${fixed}. A change makes a new signal and retires this one.${openFields(p, s).length ? ` The ${openFields(p, s).join(' and the ')} can still be given without a new signal.` : ''}`
     : 'Not committed yet, so the specification can still be edited.';
 }
 
@@ -34,7 +34,7 @@ export function SignalChange({ signal: s, carried, onClose, onDone }: {
   const initial = form ?? { ...formOf(s), ...carried };
 
   const fixed = fixedIn(p, s.id);
-  const open = endToEndOpen(p, s.id);
+  const open = openFields(p, s);
   if (!fixed) {
     return (
       <SignalDefinition
@@ -62,7 +62,7 @@ export function SignalChange({ signal: s, carried, onClose, onDone }: {
   return (
     <SignalDefinition
       title={`Replace ${s.name}`} note={<>The new signal will be <span className="mono">{nextSignalId(p)}</span></>} initial={initial} fixedName={s.name}
-      intro={`Change what has to change. The next step shows what will follow the new signal and what needs attention. ${s.id} stays in the catalogue as retired.${open ? ' Giving only an end-to-end limit needs no new signal: it is set in place.' : ''}`}
+      intro={`Change what has to change. The next step shows what will follow the new signal and what needs attention. ${s.id} stays in the catalogue as retired.${open.length ? ` If only the ${open.join(' or the ')} is filled in, it is put on this signal and nothing is replaced.` : ''}`}
       problemsOf={(f) => changeProblems(p, s, f)} submit="Review replacement" notYet="Fix the marked fields first." onCancel={onClose}
       onSubmit={(f) => {
         if (!fixedFor(p, s.id, f)) {
