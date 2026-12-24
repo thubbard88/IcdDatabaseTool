@@ -1,6 +1,6 @@
 import type { Project } from '../../model/types';
 import { compareDesigns, type ChangedItem } from '../changes';
-import type { Finding, Unassessed } from '../checks';
+import type { CheckReport, Finding, Unassessed } from '../checks';
 import { checksOf } from '../shared';
 import { missingParts } from '../targets';
 
@@ -42,6 +42,24 @@ export function newlyOpen(was: Unassessed[], now: Unassessed[], adding: string |
     const before = had.get(gapOf(u));
     return !before || u.covers?.some((x) => x !== adding && !before.has(x));
   });
+}
+
+/** What an edit does to all that Checks shows. */
+export interface Outcome {
+  comes: Finding[];
+  goes: Finding[];
+  /** Not judged any more, or for another reason. */
+  open: Unassessed[];
+}
+const LEVELS = ['Error', 'Warning', 'Info'];
+/** A finding that reads as it did is not new, also when what it rests on has changed. One that is there in other words has not gone. */
+export function outcomeOf(was: CheckReport, now: CheckReport): Outcome {
+  const key = (f: Finding) => JSON.stringify([f.id, f.level, f.text]);
+  const [had, left] = [new Set(was.findings.map(key)), new Set(now.findings.map((f) => f.id))];
+  return {
+    comes: now.findings.filter((f) => !had.has(key(f))).sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level)),
+    goes: was.findings.filter((f) => !left.has(f.id)), open: newlyOpen(was.unassessed, now.unassessed, undefined),
+  };
 }
 
 /** A project without a list, such as LRU types, has an empty one, so that its first record shows as added and by name. */

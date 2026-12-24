@@ -166,7 +166,7 @@ describe('edits of shared records on Devices', () => {
     edited(() => { press('Upgrade…'); press('Upgrade ADC-C'); }, () => { expect(pins()).toEqual([s.interface, to, s.interface]); expect(rates()).toEqual([50, 100, 50]); });
     cleanup();
     open(project(d), undefined, { interface: d.interfaces[0].id });
-    edited(() => { press('Upgrade LRUs to 1.3'); press('Upgrade 3 LRUs'); }, () => { expect(pins()).toEqual([to, to, to]); expect(rates()).toEqual([100, 100, 100]); });
+    edited(() => { press('Move LRUs to it: 1.3'); press('Upgrade 3 LRUs'); }, () => { expect(pins()).toEqual([to, to, to]); expect(rates()).toEqual([100, 100, 100]); });
   });
 });
 

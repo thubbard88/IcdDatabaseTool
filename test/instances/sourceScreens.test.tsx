@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it } from 'vitest';
 import { withDesign } from '../../src/storage/records';
 import { SignalInspector } from '../../src/webview/components/inspector/SignalInspector';
+import { coverage } from '../../src/webview/lib/coverage';
+import { deviceRows } from '../../src/webview/lib/deviceCatalogue';
 import { requiredDeliveries } from '../../src/webview/lib/deliveries';
 import { receiverDelays } from '../../src/webview/lib/endToEndDelay';
 import { FixLatency } from '../../src/webview/components/fixLatency/FixLatency';
@@ -153,5 +155,41 @@ describe('Health', () => {
   });
   it('gets the source with each delivery', () => {
     expect(requiredDeliveries(sampleProject()).signals.every((d) => !('source' in d))).toBe(true);
+  });
+});
+
+describe('variables that do not say which source they are for', () => {
+  const ids = base.messages.find((m) => m.id === s.messages[0])!.signalIds.slice(0, 2);
+  const two = { ...base, mappings: ids.map((signalId, i) => ({ ...map(`air.x${i}`), signalId })) };
+  const asked = () => checksOf(now).findings.filter((f) => f.rule === 'instance-mapping').length;
+  const of = () => now.mappings.map((m) => [m.variable, m.subscriptionId]);
+  const [left, centre] = s.messages.slice(0, 2).map((id) => s.d.subscriptions.find((x) => x.messageId === id && base.devices.find((y) => (y.uid ?? y.id) === x.device)!.id === 'FCC-2')!.id);
+  it('are given one in their row, as one edit', () => {
+    show(two, <Software param="FCC-2" />);
+    expect(asked()).toBe(2);
+    fireEvent.click(screen.getByRole('button', { name: 'It is from ADC-C: air.x0' }));
+    expect(of()).toEqual([['air.x0', centre], ['air.x1', undefined]]);
+    expect(asked()).toBe(1);
+    expect(screen.queryByRole('button', { name: /^It is from .*: air\.x0$/ })).toBeNull();
+  });
+  it('are given one all at once', () => {
+    show(two, <Software param="FCC-2" />);
+    fireEvent.click(screen.getByRole('button', { name: 'All are from ADC-L' }));
+    expect(of()).toEqual([['air.x0', left], ['air.x1', left]]);
+    expect(asked()).toBe(0);
+    expect(screen.queryByRole('region', { name: 'Variables without a source' })).toBeNull();
+  });
+  it('are not offered a source that has a variable of its own', () => {
+    show({ ...two, mappings: [two.mappings[0], { ...two.mappings[0], variable: 'own', subscriptionId: centre }] }, <Software param="FCC-2" />);
+    expect(screen.getAllByRole('button', { name: /^It is from/ }).map((x) => x.textContent)).toEqual(['It is from ADC-L']);
+  });
+  it('are not asked about where there is one source', () => {
+    show({ ...two, mappings: two.mappings.map((m) => ({ ...m, device: 'FCC-1' })) }, <Software param="FCC-1" />);
+    expect(screen.queryByRole('button', { name: /is from|are from/ })).toBeNull();
+  });
+  it('are counted in the catalogue of devices as on Software', () => {
+    const p = { ...two, mappings: two.mappings.map((m) => ({ ...m, subscriptionId: left })) };
+    expect(deviceRows(p, []).map((r) => [r.device.id, r.mapped, r.signals])).toEqual(p.devices.map((d) => { const c = coverage(p, d.id); return [d.id, c.mapped, c.total]; }));
+    expect(coverage(p, 'FCC-2').mapped).toBe(2);
   });
 });

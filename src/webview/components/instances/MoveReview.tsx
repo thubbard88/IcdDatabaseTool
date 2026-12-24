@@ -2,10 +2,12 @@ import { useMemo, useState } from 'react';
 import { byInterface, moveWith } from '../../lib/instances/move';
 import { trialIds } from '../../lib/instances/sharedEdit';
 import type { InstanceDesign, MessageDefinition, PublishedMessage } from '../../lib/instances/types';
-import { findingsBetween, type Picks } from '../../lib/instances/upgrade';
+import { type Picks } from '../../lib/instances/upgrade';
 import { definitionRevision, deviceName } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { plural } from '../../lib/routing';
+import { useOutcome } from '../../model/analysis';
+import { projectWith } from '../../lib/editRecords';
 import { partsOf, ReviewEnd, ReviewParts, useReviewBox } from './ReviewParts';
 import './installation.css';
 
@@ -20,7 +22,7 @@ export function MoveReview({ view, definition, to, onDone, onCancel }: {
   onDone: (said: string, revision: string) => void;
   onCancel: () => void;
 }) {
-  const { design } = view;
+  const { design, project } = view;
   const { revisions } = definition;
   const [target, setTarget] = useState(to);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
@@ -42,8 +44,9 @@ export function MoveReview({ view, definition, to, onDone, onCancel }: {
       const records = new Set(design.realizations.filter((r) => r.messageId === id).flatMap((r) => [`encoding:${r.id}`, ...r.frames.map((f) => f.id)]));
       parts.push({ id, name: id, changes: [], lost: done.notes.filter((n) => n.kind === 'value lost' && records.has(n.record)), choices: done.choices.filter((c) => records.has(c.key)) });
     }
-    return { ...done, parts, ...findingsBetween(design, done.design) };
-  }, [design, key, target, picks]);
+    return { ...done, parts, project: projectWith(project, done.design) };
+  }, [design, project, key, target, picks]);
+  const outcome = useOutcome(project, trial?.project);
 
   const { name, label } = definitionRevision(design, target)!;
   const tick = (id: string, on: boolean) => { const next = new Set(off); if (on) next.delete(id); else next.add(id); setOff(next); };
@@ -76,7 +79,7 @@ export function MoveReview({ view, definition, to, onDone, onCancel }: {
       )}
       {trial && <ReviewParts parts={trial.parts} picks={picks} onPicks={setPicks} />}
       <ReviewEnd
-        trial={trial} failed={failed} stays="Buses, receivers and values set for one LRU stay."
+        trial={trial} outcome={outcome} failed={failed} stays="Buses, receivers and values set for one LRU stay."
         apply={chosen.length ? `Move ${who}` : 'Move'} onApply={apply} onCancel={onCancel}
       />
     </section>

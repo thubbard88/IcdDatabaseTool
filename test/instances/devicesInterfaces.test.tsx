@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Installation } from '../../src/webview/components/instances/Installation';
 import { Interfaces } from '../../src/webview/components/instances/Interfaces';
 import { instanceFindings } from '../../src/webview/lib/instances/findings';
@@ -8,11 +8,14 @@ import { setEncoding, setInput, setRedundancy } from '../../src/webview/lib/inst
 import { setValue, transmit } from '../../src/webview/lib/instances/installations';
 import { editDefinition, editInterface, release, reviseFrom } from '../../src/webview/lib/instances/revisions';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
-import { changesOf, changesTogether, findingsBetween, upgradeWith } from '../../src/webview/lib/instances/upgrade';
+import { changesOf, changesTogether, upgradeWith } from '../../src/webview/lib/instances/upgrade';
 import type { InstanceView } from '../../src/webview/lib/instances/view';
+import { checksOf } from '../../src/webview/lib/shared';
+import { outcomeOf } from '../../src/webview/lib/guided/review';
 import { ProjectProvider } from '../../src/webview/model/store';
 import { done, threeAdcs, view as present, withConfiguration, type Scenario } from './fixtures';
 import { useLocalView } from './localView';
+import { inStore } from './withView';
 
 /* Step 6 of docs/design/redundancy.md on Devices: interfaces, one installed LRU, and upgrades. */
 
@@ -20,7 +23,7 @@ let shown: InstanceView;
 let runs = 0;
 function useCounted(d: InstanceDesign): InstanceView {
   const local = useLocalView(d);
-  shown = { design: local.design, run: (edit) => { runs++; return local.run(edit); } };
+  shown = { ...local, run: (edit) => { runs++; return local.run(edit); } };
   return shown;
 }
 function OneLru({ d, device }: { d: InstanceDesign; device: string }) {
@@ -161,7 +164,7 @@ describe('an upgrade', () => {
     const { d, to } = next(s);
     openList(d);
     press('ADC-500 air data');
-    press('Upgrade LRUs to 1.3');
+    press('Move LRUs to it: 1.3');
     expect(screen.getByRole('button', { name: 'Upgrade 3 LRUs' })).toBeTruthy();
     tick(/ADC-R/);
     press('Upgrade 2 LRUs');
@@ -169,7 +172,7 @@ describe('an upgrade', () => {
     expect(pins(s)).toEqual([to, to, s.interface]);
   });
   const parts = () => screen.getAllByRole('region').map((x) => x.getAttribute('aria-label')).filter((x) => /^(ADC|FCC)-[A-Z0-9]\b/.test(x!));
-  const review = (d: InstanceDesign) => { openList(d); press('ADC-500 air data'); press('Upgrade LRUs to 1.3'); };
+  const review = (d: InstanceDesign) => { openList(d); press('ADC-500 air data'); press('Move LRUs to it: 1.3'); };
   it('tells a change that is the same for several LRUs once, with their names', () => {
     const s = threeAdcs();
     const { d } = next(s);
@@ -212,6 +215,34 @@ describe('an upgrade', () => {
     set(/sets its own address/, 'off');
     expect(bar().textContent).toBe('Upgrade 3 LRUsCancel');
   });
+  it('tells of all that Checks finds, not only of what the interfaces say', () => {
+    const s = threeAdcs();
+    const { d, definition } = next(s);
+    review(done(editDefinition(d, definition, (c) => { c.encodings[0].frames[0].rateHz = 3000; return c; }, s.newId)));
+    expect(screen.queryByText('No new findings.')).toBeNull();
+    for (const bus of ['CAN-A', 'CAN-B', 'CAN-C']) expect(screen.getByText(new RegExp(`${bus}: Load is .* over the 50% limit`))).toBeTruthy();
+    expect(screen.getByText(/errors open after this/)).toBeTruthy();
+    press('Upgrade 3 LRUs');
+    press('Move LRUs to it: 1.2');
+    const settled = within(screen.getByRole('heading', { name: 'Settled by this' }).parentElement!);
+    expect(settled.getAllByText(/Load is .* over the 50% limit/)).toHaveLength(3);
+  });
+  it('waits with the button in a large project, until the findings are worked out', () => {
+    vi.useFakeTimers();
+    try {
+      const s = threeAdcs();
+      const { d } = next(s);
+      const one = present(d).signals[0];
+      review({ ...d, signals: [...d.signals, ...Array.from({ length: 1000 }, (_, i) => ({ ...one, id: `ICD-SIG-9${1000 + i}`, name: `[Filler ${i}]` }))] });
+      const button = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Upgrade 3 LRUs' });
+      expect(button().disabled).toBe(true);
+      expect(screen.getByText('Working out the findings…')).toBeTruthy();
+      expect(screen.queryByText(/^No new findings/)).toBeNull();
+      act(() => { vi.runAllTimers(); });
+      expect(button().disabled).toBe(false);
+      expect(screen.queryByText('Working out the findings…')).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
   it('does not take an LRU that sends on two buses for one that sends on one', () => {
     const s = threeAdcs();
     const { d, to } = next(s);
@@ -237,7 +268,7 @@ describe('an upgrade', () => {
     const mixed = (x: InstanceDesign) => instanceFindings(x).filter((f) => f.rule === 'group').length;
     const two = done(upgradeWith(one, [s.adcs[1]], to, {}, s.newId));
     expect([d, one, two].map(mixed)).toEqual([0, 1, 1]);
-    const rules = (a: InstanceDesign, b: InstanceDesign) => { const { comes, goes } = findingsBetween(a, b); return [comes, goes].map((x) => x.filter((f) => f.rule === 'group').length); };
+    const rules = (a: InstanceDesign, b: InstanceDesign) => { const { comes, goes } = outcomeOf(checksOf(inStore(a)), checksOf(inStore(b))); return [comes, goes].map((x) => x.filter((f) => f.rule === 'instance-group').length); };
     expect(rules(d, one)).toEqual([1, 0]);
     expect(rules(one, two)).toEqual([0, 0]);
     expect(rules(two, done(upgradeWith(two, [s.adcs[2]], to, {}, s.newId)))).toEqual([0, 1]);
