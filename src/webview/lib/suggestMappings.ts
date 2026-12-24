@@ -1,7 +1,8 @@
 import type { Project, Signal, SoftwareMapping } from '../model/types';
-import { mappingOf, signalById } from './lookup';
+import { signalById } from './lookup';
 import { list, publishersOf, sourcesOf } from './routing';
 import { softwareFor, type SoftwareUse } from './signalCatalogue';
+import { isShared } from './sources';
 
 /**
  * Proposes a software variable, software type and simulation signal for every
@@ -10,6 +11,8 @@ import { softwareFor, type SoftwareUse } from './signalCatalogue';
  * signal received from ADC-1, fcc_out.mode_cmd for one FCC-A publishes. A name
  * made from the publisher is left blank while a message has several of them. One
  * that stands for several messages names the publisher of each: adc_dcu_in.cas_kt.
+ * Where several LRUs send one message, each source has a variable and a
+ * simulation signal of its own, with its whole name: adc_l_in.cas_kt.
  */
 
 const snake = (text: string) => text.replace(/°/g, 'deg').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
@@ -30,6 +33,8 @@ export interface Suggestion {
   variable: string;
   type: string;
   simulation: string;
+  /** The source it is for, where the LRU has the signal from several. */
+  subscriptionId?: string;
 }
 
 /** Every variable of every LRU, so that none is proposed twice. */
@@ -46,11 +51,18 @@ export function suggestFor(p: Project, signalId: string, taken = takenIn(p)): Su
   const several = messages.some((m) => publishersOf(p, m).length > 1);
   /** Who this LRU gets it from. With one publisher in all, also for a message that has none yet. */
   const from = (u: SoftwareUse) => {
+    if (u.source !== undefined) return snake(u.source);
     const own = sources.length > 1 ? sourcesOf(p, u.messages) : sources;
     return [...new Set((own.length ? own : [u.device]).map(family))].join('_');
   };
-  // One simulation signal stands in for the signal, so every LRU shares the name already in use.
-  const simulation = uses.map((u) => u.mapping?.simulation).find(Boolean) ?? (several ? '' : `sim/${(sources.length ? sources : ['bus']).map((d) => snake(d).replace(/_/g, '')).join('_')}/${slug}`);
+  // One simulation signal stands in for the signal, so every LRU shares the name already in use. Each of several LRUs that send one message has a value of its own.
+  const oneOfSeveral = (u: SoftwareUse) => (u.messages.length === 1 && isShared(p, u.messages[0].id) ? u.messages[0].id : undefined);
+  const simulationOf = (u: SoftwareUse) => {
+    const own = oneOfSeveral(u);
+    const from = own === undefined ? sources : sourcesOf(p, u.messages);
+    return uses.filter((x) => oneOfSeveral(x) === own).map((x) => x.mapping?.simulation).find(Boolean)
+      ?? (several ? '' : `sim/${(from.length ? from : ['bus']).map((d) => snake(d).replace(/_/g, '')).join('_')}/${slug}`);
+  };
   return uses.map((u) => {
     const publishes = u.roles.includes('Publishes');
     let variable = u.mapping?.variable ?? '';
@@ -60,7 +72,7 @@ export function suggestFor(p: Project, signalId: string, taken = takenIn(p)): Su
       for (let n = 2; taken.has(`${u.device}/${variable}`); n++) variable = `${base}_${n}`;
       taken.add(`${u.device}/${variable}`);
     }
-    return { device: u.device, signalId, variable, type: u.mapping?.type || (variable ? TYPES[signal.type] : ''), simulation: u.mapping?.simulation || simulation };
+    return { device: u.device, signalId, variable, type: u.mapping?.type || (variable ? TYPES[signal.type] : ''), simulation: u.mapping?.simulation || simulationOf(u), ...(u.subscriptionId === undefined ? {} : { subscriptionId: u.subscriptionId }) };
   });
 }
 
@@ -84,11 +96,13 @@ export function fillMappings(p: Project, signalIds: string[] = p.signals.map((s)
   const filled = new Map<SoftwareMapping, SoftwareMapping>();
   const added: SoftwareMapping[] = [];
   for (const id of new Set(signalIds)) {
-    for (const s of suggestFor(p, id, taken)) {
-      const cur = mappingOf(p, s.device, id);
+    const uses = softwareFor(p, id);
+    for (const [i, s] of suggestFor(p, id, taken).entries()) {
+      const cur = uses[i].mapping;
       if (!cur && !s.variable && !s.simulation) continue;
       if (cur?.variable === s.variable && cur.type === s.type && (cur.simulation ?? '') === s.simulation) continue;
-      const next: SoftwareMapping = { device: s.device, signalId: id, variable: s.variable, type: s.type, requirement: cur?.requirement ?? '', ...(s.simulation ? { simulation: s.simulation } : {}) };
+      const source = s.subscriptionId ?? cur?.subscriptionId;
+      const next: SoftwareMapping = { device: s.device, signalId: id, variable: s.variable, type: s.type, requirement: cur?.requirement ?? '', ...(s.simulation ? { simulation: s.simulation } : {}), ...(source === undefined ? {} : { subscriptionId: source }) };
       if (cur) filled.set(cur, next);
       else added.push(next);
     }

@@ -10,6 +10,7 @@ import { once } from './once';
 import { carriesChannels, withBusTypes } from './protocols';
 import { deviceById, publishersOf, subscribersOf } from './routing';
 import { signalTrace } from './signalCatalogue';
+import { mappingFor } from './sources';
 import { outcomeText } from './timing';
 
 /**
@@ -72,7 +73,7 @@ function pathsIn(p: Project, signalId: string): ImpactPath[] {
   if (!trace) return [];
   return trace.messages.flatMap((m) => {
     const row = (device: string, role: ImpactPath['role']): ImpactPath[] => {
-      const mapping = p.mappings.find((x) => x.device === device && x.signalId === signalId);
+      const mapping = mappingFor(p, device, signalId, m.id);
       const base = { device, role, signalId, signalName: trace.signal.name, messageId: m.id, messageName: m.name, variable: mapping?.variable || undefined, requirement: mapping?.requirement || undefined };
       const by = role === 'Publisher' ? sentBy(p, m.id, device) : pathsTo(p, m.id, device).map((x) => x.realization);
       const on = trace.implementations.filter((i) => by.includes(i.realization));
