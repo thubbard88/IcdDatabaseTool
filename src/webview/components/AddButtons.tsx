@@ -17,9 +17,9 @@ interface Props {
 /** The guided steps to a complete record, and beside them the short form for a bare one. */
 export function AddButtons({ what, full, quick, open, onFull, onQuick, quickRef }: Props) {
   return (
-    <>
+    <div className="row">
       <button type="button" className="btn primary" title={full} onClick={onFull}>Add {what}</button>
       <button ref={quickRef} type="button" className="btn quiet" title={quick} aria-expanded={open} onClick={onQuick}>{QUICK_ADD}</button>
-    </>
+    </div>
   );
 }

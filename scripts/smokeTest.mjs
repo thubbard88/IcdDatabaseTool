@@ -194,6 +194,10 @@ try {
   await until('the short form', () => ui(`return type('Name', 'Smoke Test Signal')`));
   done('Add signal and Quick add open their forms');
   await click('header a, nav a', 'Devices');
+  await until('the question about what was typed', () => ui(`return d.activeElement.textContent === 'Keep editing'`));
+  await click('button', 'Discard the edits');
+  await has('Device catalogue');
+  done('Leaving a form with something typed in it asks first');
   await click('button', 'Quick add: basics only');
   await until('the device form', () => ui(`return type('Name', 'SMOKE-1')`));
   await click('button', 'Create device');
