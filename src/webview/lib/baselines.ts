@@ -1,7 +1,8 @@
 import { version } from '../../../package.json';
 import type { Baseline, Design, Project } from '../model/types';
 import { designAt, pendingChanges } from './changes';
-import { errorCount, runChecks, warningCount } from './checks';
+import { runChecks } from './checks';
+import { sortFindings, tally } from './dispositions';
 import { plural } from './routing';
 import { checksum } from './sha256';
 
@@ -20,7 +21,7 @@ export const candidateOf = (p: Project): Candidate => ({ revision: p.history[0]?
 /** What stands in the way of releasing the project as it is now. */
 export function releaseBlockers(p: Project): string[] {
   const pending = pendingChanges(p).length;
-  const errors = errorCount(runChecks(p));
+  const { errors } = tally(sortFindings(runChecks(p), p.dispositions));
   return [...(errors ? [plural(errors, 'error')] : []), ...(pending ? [plural(pending, 'uncommitted change')] : [])];
 }
 
@@ -49,10 +50,14 @@ export function release(p: Project, candidate: Candidate, label: string, actor: 
   const current = candidateOf(p);
   if (current.revision !== candidate.revision || current.checksum !== candidate.checksum) return fail(`Not released: the committed design changed since you opened this release (${candidate.revision} to ${current.revision}). Review it and try again.`);
   const report = runChecks(p);
+  const sorted = sortFindings(report, p.dispositions);
+  const { errors, warnings, accepted, reopened } = tally(sorted);
   const name = label.trim();
   const baseline: Baseline = {
     label: name, state: 'Released', date: now, id: `${name}-${current.revision}-${current.checksum.slice(0, 12)}`, revision: current.revision, actor: actor.trim(),
-    checksum: current.checksum, generator: GENERATOR, validation: { errors: 0, warnings: warningCount(report), unassessed: report.unassessed.length },
+    checksum: current.checksum, generator: GENERATOR,
+    // The decisions are copied, so withdrawing one later does not rewrite what was released.
+    validation: { errors, warnings, unassessed: report.unassessed.length, accepted, reopened, decisions: sorted.accepted.map((a) => a.decision) },
     snapshot: structuredClone(p.committed),
   };
   return {

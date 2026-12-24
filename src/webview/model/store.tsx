@@ -54,6 +54,8 @@ interface Store {
   /** What is being looked at on the Changes screen, kept while other screens are open. */
   review: Review;
   setReview: (r: Review) => void;
+  /** A new object each time a data folder is opened. What a screen remembers outside the project belongs to one of these. */
+  opening: object;
 }
 
 export interface Review {
@@ -104,6 +106,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const [notice, setNotice] = useState<string>();
   const [source, setSource] = useState<Source>({ stored: false });
   const [review, setReview] = useState<Review>({ unchecked: [] });
+  const [opening, setOpening] = useState<object>(() => ({}));
   const lastTyped = useRef<Element | null>(null);
   const put = useCallback((next: State) => {
     now.current = next;
@@ -143,6 +146,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         if (!s || m.reason === 'load') {
           setNotice(undefined);
           setReview({ unchecked: [] });
+          setOpening({});
           put(fresh(loaded, { session: m.session, base: m.revision }));
         } else if (s.saving) put({ ...s, waiting: { disk: loaded, revision: m.revision } });
         else takeIn(s, loaded, m.revision);
@@ -249,11 +253,11 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
 
   const store = useMemo<Store | null>(
     () => (state ? {
-      project: state.working, saved: state.saved, source, update, undo, save, cancel, notice, resolve, review, setReview,
+      project: state.working, saved: state.saved, source, update, undo, save, cancel, notice, resolve, review, setReview, opening,
       dirty: state.working !== state.saved, edits: state.past.length, saving: !!state.saving, failed: state.failed,
       conflicts: state.conflict ? merge(state.saved, state.working, state.conflict.disk).conflicts : [], blocked: !!state.conflict,
     } : null),
-    [state, source, update, undo, save, cancel, notice, resolve, review],
+    [state, source, update, undo, save, cancel, notice, resolve, review, opening],
   );
 
   if (!store) {

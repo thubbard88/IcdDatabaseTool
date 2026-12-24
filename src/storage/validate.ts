@@ -63,13 +63,15 @@ const span = obj({ nominal: num, worst: num });
 
 const PROTOCOL = oneOf('CAN', 'ARINC 429', 'Ethernet', 'RS-422', 'Discrete');
 
+const disposition = obj({ finding: key, item: str, text: str, evidence: str, reason: str, reviewer: str, date: str });
+
 const COLLECTIONS: Record<string, Check> = {
   baselineLabel: str, baseline: str, nextRelease: str, commitDraft: str, approvals: list(str),
   samplingMethods: list(obj({ id: key, label: str, summary: str, delay: span, error: obj({ order: num, nominal: num, worst: num }) })),
   deviceTypes: list(obj({ id: key, name: str, ports: list(obj({ id: key, protocol: PROTOCOL },
     { variant: str, direction: oneOf('Transmit', 'Receive', 'Bidirectional'), rates: list(num), electrical: str, connectorPins: str, capacity: num, resource: str })) },
     { manufacturer: str, partNumber: str, revision: str })),
-  dispositions: list(obj({ finding: key, item: str, text: str, evidence: str, reason: str, reviewer: str, date: str })),
+  dispositions: list(disposition),
   signals: list(obj({ id: key, name: str, type: oneOf('float', 'bool', 'enum', 'uint') }, {
     description: str, unit: str, range: str, resolution: str, min: num, max: num, rateHz: num, onChange: bool, latencyMs: num, bandwidthHz: num,
     enumValues: list(obj({ value: num, name: str, meaning: str }, { reserved: bool })), owner: str, validWhen: str, staleAfter: str, valueOnLoss: str,
@@ -103,7 +105,7 @@ const design: Check = (v, path, out) =>
   obj(Object.fromEntries(DESIGN_KEYS.filter((k) => k !== 'samplingMethods' && k !== 'deviceTypes').map((k) => [k, COLLECTIONS[k]])), { samplingMethods: COLLECTIONS.samplingMethods, deviceTypes: COLLECTIONS.deviceTypes })(v, path, out);
 COLLECTIONS.committed = design;
 COLLECTIONS.baselines = list(obj({ label: key, state: oneOf('Released', 'Superseded') }, {
-  date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation: obj({ errors: num, warnings: num }, { unassessed: num }), snapshot: design,
+  date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation: obj({ errors: num, warnings: num }, { unassessed: num, accepted: num, reopened: num, decisions: list(disposition) }), snapshot: design,
 }));
 
 /** Problems with the shape of one collection. */
