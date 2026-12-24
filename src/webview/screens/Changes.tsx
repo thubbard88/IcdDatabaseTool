@@ -117,7 +117,7 @@ export function Changes({ param }: ScreenProps) {
           <section className="panel" style={{ padding: 8 }}>
             {n === 0 && <div className="muted" style={{ padding: '10px 12px' }}>{baseRev || project.baselines.length ? <>Nothing pending. Your working copy matches {baseRev ?? 'the last commit'}.</> : 'Nothing pending, and nothing committed yet.'}</div>}
             {long && (
-              <label className="field" style={{ padding: '6px 12px 10px' }}>
+              <label className="field" style={{ padding: '6px 0 10px' }}>
                 <span>Find a changed item</span>
                 <input type="search" value={looking} placeholder="Name, ID, kind or who saved it" onChange={(e) => setLooking(e.target.value)} />
               </label>
