@@ -286,15 +286,16 @@ try {
   await click('nav a', 'Frame layout');
   await has('Payload map');
   await shot('3-frame');
-  const file = path.join(ws, 'icd/realizations.json');
-  const rate = () => JSON.parse(fs.readFileSync(file, 'utf8')).find((r) => r.id === 'ICD-PHY-0301').frames[0].rateHz;
+  const file = path.join(ws, 'icd/definitions/ICD-DEF-0142/R1.json');
+  const rate = () => JSON.parse(fs.readFileSync(file, 'utf8')).revision.encodings.find((e) => e.id === 'ICD-DEF-0142-E0301').frames[0].rateHz;
   if (rate() !== 50) throw new Error('Apply wrote to disk');
   done('Apply changes the working copy only');
   await click('button', 'Save');
   await until('100 Hz on disk', () => rate() === 100);
   await has('No unsaved changes');
   done('Save writes the data folder');
-  const mark = JSON.parse(fs.readFileSync(path.join(ws, 'icd/people.json'), 'utf8'))['realizations/ICD-PHY-0301'];
+  // Marked on the transmission while the session still works in the form before format 4. Then it is on the definition.
+  const mark = JSON.parse(fs.readFileSync(path.join(ws, 'icd/messages/ICD-MSG-0142.json'), 'utf8')).realizations.find((r) => r.realization.id === 'ICD-PHY-0301').changed;
   if (mark?.by !== 'Smoke Test') throw new Error('Save did not record who made the change');
   done('Save records the name from the setting');
   await click('button', 'Back to review');

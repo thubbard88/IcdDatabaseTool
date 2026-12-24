@@ -405,8 +405,9 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     }
   }
 
-  const kept = designOfStored(keptToShow(p));
-  if (usesInstances(kept)) {
+  // Without records it is a copy to calculate with, or as from before there were any.
+  if (p.records && usesInstances(p.records)) {
+    const kept = designOfStored(keptToShow(p));
     const nameOf = new Map([...p.devices.map((d) => [d.uid ?? d.id, d.id] as const), ...p.messages.map((m) => [m.id, m.name] as const)]);
     rule('Definitions, interfaces and installed LRUs agree', shownFindings(kept).map((x) => {
       const item = nameOf.get(x.item) ?? x.item;

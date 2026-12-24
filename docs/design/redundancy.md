@@ -391,7 +391,7 @@ committed/...                        the same once more, as last committed
 | Each adds an installation that FCC-A reads, with numbers of their own | Conflict | Merges |
 | The same, both with the next free number | Conflict | **Conflict** in the files of the device and the instance. See section 2 |
 | Each adds a receiver to one instance | Conflict | Merges |
-| Both add the same receiver | Merges | Merges, one subscription |
+| Both add the same receiver | Merges | One subscription. Git stops in its file at who added it and when, and either side is right |
 | Each gives one receiver another source | Conflict | Merges |
 | One edits the definition, the other adds an installation | | Merges. The new installation has the edit |
 | Each upgrades another installation | Merges | Merges |
@@ -407,7 +407,7 @@ Signals, buses and mappings stay lists. Two branches that each add a signal stil
 
 ### PostgreSQL
 
-- Tables for `interface_revisions`, `definition_revisions` and `subscriptions`, one row each. Messages get the columns `definition_revision` and `publisher`. `message_roles` goes.
+- Tables for `interface_revisions`, `definition_revisions` and `subscriptions`, one row each. Messages get the columns `definition_revision` and `publisher`. `message_roles` stays for projects that nobody has saved since, and is empty for the others: a step that changes the tables changes no stored record.
 - The views `routing` and `message_signals` keep their columns and are made from the new tables, so queries go on working.
 - The tables have one format for the whole database. Once somebody updates them, older versions are shut out of every project in it.
 

@@ -13,6 +13,7 @@ import { historyProblems, identityOf } from '../../src/webview/lib/commits';
 import { changeId } from '../../src/webview/lib/diff';
 import { editDefinition, reviseFrom } from '../../src/webview/lib/instances/revisions';
 import { fromFiles, toFiles } from '../present';
+import { editDefinition as editDefinitionRead } from '../../src/webview/lib/designEdits';
 import { threeAdcs } from './fixtures';
 
 /** The records in the store of the app: what a screen of steps 5 to 9 is given. */
@@ -21,6 +22,7 @@ const s = threeAdcs();
 const { history: _h, baselines: _b, committed: _c, ...rest } = emptyProject();
 const project = (): Project => named(opened({ ...rest, ...s.d, history: [], baselines: [], committed: { ...s.d, requirementIds: rest.requirementIds } } as unknown as StoredProject));
 const start = (p = project()) => renderHook(() => ({ store: useProject(), view: useInstances() }), { wrapper: ({ children }: { children: ReactNode }) => <ProjectProvider initial={p}>{children}</ProjectProvider> });
+const setSignals = (p: Project): Project => ({ ...p, signals: p.signals.map((x, i) => (i ? x : { ...x, description: 'other' })) });
 const reopen = (p: Project) => named(fromFiles(toFiles(p)));
 
 describe('the records in the store', () => {
@@ -34,6 +36,9 @@ describe('the records in the store', () => {
     expect(result.current.store.project.messages).toEqual(before.messages);
     act(() => { result.current.view.run((d, newId) => editDefinition(d, working.id, (c) => ({ ...c, description: 'new' }), newId)); });
     expect(result.current.store.edits).toBe(2);
+    // What an edit did not touch is still the same object, so nothing is worked out for it again.
+    expect(result.current.store.project.messages[0]).toBe(before.messages[0]);
+    expect(result.current.store.project.devices).toBe(before.devices);
     act(() => result.current.store.undo());
     act(() => result.current.store.undo());
     expect(result.current.store.project).toBe(before);
@@ -52,6 +57,16 @@ describe('the records in the store', () => {
     act(() => { expect(result.current.view.run((d, newId) => editDefinition(d, s.definition, (c) => ({ ...c, name: 'X' }), newId)).problems.length).toBeGreaterThan(0); });
     expect(result.current.store.project).toBe(before);
     expect(result.current.store.edits).toBe(0);
+  });
+
+  it('refuse a change of a released definition through a screen of before, and say why', () => {
+    const { result } = start();
+    const before = result.current.store.project;
+    act(() => { expect(result.current.store.update((p) => editDefinitionRead(p, s.messages[0], (m) => ({ ...m, description: 'other' })))).toBe(false); });
+    expect(result.current.store.project).toBe(before);
+    expect(result.current.store.notice).toBe('AirData_Status 1.2 is released and cannot be changed. Make a new revision.');
+    act(() => { expect(result.current.store.update((p) => setSignals(p))).toBe(true); });
+    expect(result.current.store.project.records).toBe(before.records);
   });
 
   it('refuse an edit after what is read was changed past them, and keep that change on screen', () => {
