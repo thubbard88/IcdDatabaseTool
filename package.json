@@ -49,6 +49,39 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "icdWorkbench.findObject",
+        "title": "ICD Workbench: Find Object",
+        "icon": "$(search)"
+      },
+      {
+        "command": "icdWorkbench.addSignal",
+        "title": "ICD Workbench: Add Signal"
+      },
+      {
+        "command": "icdWorkbench.showPublishedMessages",
+        "title": "ICD Workbench: Show Messages Published by Device"
+      },
+      {
+        "command": "icdWorkbench.showOverloadedBuses",
+        "title": "ICD Workbench: Show Overloaded Buses"
+      },
+      {
+        "command": "icdWorkbench.showUnassignedSignals",
+        "title": "ICD Workbench: Show Unassigned Signals"
+      },
+      {
+        "command": "icdWorkbench.generateLatencyReport",
+        "title": "ICD Workbench: Generate Latency Report"
+      },
+      {
+        "command": "icdWorkbench.compareWithBaseline",
+        "title": "ICD Workbench: Compare with Baseline"
+      },
+      {
+        "command": "icdWorkbench.definePhysicalInterface",
+        "title": "ICD Workbench: Define Physical Interface"
+      },
+      {
         "command": "icdWorkbench.pin",
         "title": "Pin",
         "category": "ICD Workbench"
@@ -188,6 +221,11 @@
     },
     "menus": {
       "view/title": [
+        {
+          "command": "icdWorkbench.findObject",
+          "when": "view == icdWorkbench.explorer",
+          "group": "navigation@0"
+        },
         {
           "command": "icdWorkbench.open",
           "when": "view == icdWorkbench.explorer",

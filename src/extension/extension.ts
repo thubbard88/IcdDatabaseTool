@@ -5,12 +5,15 @@ import * as vscode from 'vscode';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { JsonRepository } from '../storage/jsonRepository';
 import { checked } from '../storage/checked';
-import { labelOf, type DatabaseLocation, type Location } from '../storage/location';
+import { labelOf, sameLocation, type DatabaseLocation, type Location } from '../storage/location';
 import type { Encryption } from '../storage/postgresDriver';
 import { PostgresRepository } from '../storage/postgresRepository';
 import type { ProjectRepository } from '../storage/repository';
 import { askForDatabase, connectTo, databaseLocation, type Questions, type Surroundings } from './database';
 import { dataFolder } from './dataFolder';
+import { Find, type Shown } from './find';
+import { pick } from './picker';
+import type { Place } from './objectIndex';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
 import { nameProblem } from '../webview/lib/people';
@@ -119,6 +122,10 @@ export function activate(context: vscode.ExtensionContext): void {
   let panel: vscode.WebviewPanel | undefined;
   /** The project as last loaded or saved, for the side bar. */
   let latest: Project | undefined;
+  /** What was last read while the workbench was closed. Read again it is the same object, unless it changed. */
+  let read: (Shown & { revision: string }) | undefined;
+  /** The panel has started, so it can be told what to show. */
+  let started = false;
   /** Screen to show once the panel has loaded. */
   /** What to ask of the workbench once it has loaded: a form to open. */
   let pendingAction: Asked | undefined;
@@ -138,11 +145,18 @@ export function activate(context: vscode.ExtensionContext): void {
     read: () => { const at = currentLocation(); return at ? readMemory(context.workspaceState.get(memoryKey(at))) : EMPTY; },
     write: (memory) => { const at = currentLocation(); if (at) void context.workspaceState.update(memoryKey(at), memory); },
   };
+  const readStored = async (): Promise<Shown> => {
+    const at = currentLocation();
+    const stored = at && await openRepository(at).load();
+    const revision = stored?.revision ?? '';
+    if (!read || read.revision !== revision || !sameLocation(read.at, at)) read = { at, revision, project: stored?.project ?? emptyProject() };
+    return read;
+  };
+
   const sidebar = new Sidebar(async () => {
     if (latest) return latest;
     try {
-      const at = currentLocation();
-      latest = (at ? (await openRepository(at).load())?.project : undefined) ?? emptyProject();
+      latest = (await readStored()).project;
       return latest;
     } catch {
       // Not an empty project: there is data that cannot be read. Not remembered, so the next refresh tries again.
@@ -158,6 +172,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ask: async (message, detail, ...choices) => vscode.window.showWarningMessage(message, { modal: true, detail }, ...choices),
     error: (message) => void vscode.window.showErrorMessage(`ICD Workbench: ${message}`),
     show: (project) => {
+      find.drop();
       latest = project ?? emptyProject();
       sidebar.refresh();
     },
@@ -172,10 +187,12 @@ export function activate(context: vscode.ExtensionContext): void {
     const route = typeof screen === 'string' ? { screen, param, target } : undefined;
     if (panel) {
       panel.reveal(undefined, keepFocus);
-      if (route) send({ type: 'navigate', ...route });
+      if (route && started) send({ type: 'navigate', ...route });
+      else if (route) pending = route;
       return;
     }
     pending = route;
+    started = false;
     const root = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
     panel = vscode.window.createWebviewPanel('icdWorkbench', 'ICD Workbench', { viewColumn: vscode.ViewColumn.One, preserveFocus: keepFocus }, {
       enableScripts: true,
@@ -188,6 +205,7 @@ export function activate(context: vscode.ExtensionContext): void {
         if (message.type === 'ready') {
           await person.refresh();
           await host.start(currentLocation());
+          started = true;
           if (pending) send({ type: 'navigate', ...pending });
           pending = undefined;
           if (pendingAction) send(actionMessage(pendingAction));
@@ -203,6 +221,8 @@ export function activate(context: vscode.ExtensionContext): void {
           });
           if (answer) send(answer);
         } else {
+          // An edit: what was searched is out of date.
+          if (message.type === 'draft') find.drop();
           await host.receive(message);
         }
       } catch (e) {
@@ -212,6 +232,7 @@ export function activate(context: vscode.ExtensionContext): void {
     view.html = workbenchPage(view.cspSource, (name) => view.asWebviewUri(vscode.Uri.joinPath(root, 'assets', name)).toString());
     panel.onDidDispose(() => {
       panel = undefined;
+      find.drop();
       void host.closed();
     }, null, context.subscriptions);
   };
@@ -253,6 +274,31 @@ export function activate(context: vscode.ExtensionContext): void {
     return picked?.[0] && { kind: 'folder', path: picked[0].fsPath };
   };
 
+  const find = new Find({
+    shown: async () => {
+      if (panel && host.shown) return host.shown;
+      const stored = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: 'ICD Workbench: reading the project' }, readStored);
+      // Changed on disk while nothing was watching it.
+      if (!panel && latest !== stored.project) {
+        latest = stored.project;
+        sidebar.refresh();
+      }
+      return stored;
+    },
+    pick,
+    say: async (message, ...choices) => vscode.window.showInformationMessage(`ICD Workbench: ${message}`, ...choices),
+    open: (to: Place) => open(to.screen, to.param, to.target && { ...to.target }),
+    select: (node) => sidebar.select(node),
+  });
+  const task = (name: string, run: () => void | Promise<void>) => vscode.commands.registerCommand(`icdWorkbench.${name}`, async () => {
+    try {
+      await run();
+    } catch (e) {
+      // The data cannot be read. The workbench says more, and does not write over it.
+      if ((await vscode.window.showErrorMessage(`ICD Workbench: ${(e as Error).message}`, 'Open Workbench')) !== undefined) open();
+    }
+  });
+
   // A visible way in, so the workbench does not depend on knowing the command name.
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
   status.text = '$(circuit-board) ICD Workbench';
@@ -290,6 +336,15 @@ export function activate(context: vscode.ExtensionContext): void {
       // The forms and the previews are the workbench's: it holds the unsaved edits. This only opens the one asked for.
       if (panel) { panel.reveal(undefined, false); send(actionMessage(to)); } else { pendingAction = to; open(); }
     })),
+
+    task('findObject', () => find.object()),
+    task('addSignal', () => find.addSignal()),
+    task('showPublishedMessages', () => find.publishedBy()),
+    task('showOverloadedBuses', () => find.overloadedBuses()),
+    task('showUnassignedSignals', () => find.unassignedSignals()),
+    task('generateLatencyReport', () => find.latencyReport()),
+    task('compareWithBaseline', () => find.compareBaseline()),
+    task('definePhysicalInterface', () => find.defineInterface()),
 
     vscode.commands.registerCommand('icdWorkbench.chooseDataFolder', async () => {
       try {

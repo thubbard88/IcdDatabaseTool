@@ -94,7 +94,7 @@ describe('side bar tree', () => {
     const port = named(kids(named(kids(section('Devices')), 'ADC-1')), 'A429 TX3');
     expect(port.description).toBe('sends · to A429-TX3 · no hardware type');
     expect(port.icon).toBe('warning');
-    expect(port.open).toEqual({ screen: 'devices', param: 'ADC-1 A429 TX3' });
+    expect(port.open).toEqual({ screen: 'devices', param: 'ADC-1', target: { port: 'A429 TX3' } });
     expect(named(kids(named(kids(section('Devices')), 'ADC-1')), 'CAN1').description).toBe('direction not set · to CAN-A · no hardware type');
   });
 

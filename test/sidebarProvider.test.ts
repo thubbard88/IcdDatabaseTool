@@ -118,4 +118,24 @@ describe('side bar provider', () => {
       expect((await sidebar.getChildren()).some((n) => n.id === 'pinned' || n.id === 'recent')).toBe(false);
     });
   });
+
+  it('selects an item that was never opened, without taking the focus, and nothing when there is none', async () => {
+    const { sidebar, reveal } = make();
+    const can = sampleProject().buses.find((b) => b.name === 'CAN-A')!;
+    await sidebar.select(`buses/bus:${can.id}/msg:ICD-MSG-0142`);
+    expect(reveal).toHaveBeenCalledTimes(1);
+    const [node, how] = reveal.mock.calls[0] as unknown as [{ id: string; label: string }, object];
+    expect(node.label).toBe('AirData_Status');
+    expect(how).toEqual({ select: true, focus: false, expand: false });
+    expect(sidebar.getParent(node as never)!.label).toBe('CAN-A');
+    // A port is reached through its device, and a signal through the group that holds its heading.
+    const fcc = sampleProject().devices.find((d) => d.id === 'FCC-A')!;
+    await sidebar.select(`devices/dev:${fcc.uid ?? fcc.id}/port:CAN1`);
+    expect((reveal.mock.calls[1] as unknown as [{ label: string }])[0].label).toBe('CAN1');
+    await sidebar.select('signals/sig:ICD-SIG-0611');
+    expect((reveal.mock.calls[2] as unknown as [{ label: string }])[0].label).toBe('[Calibrated Airspeed]');
+    await sidebar.select('signals/sig:ICD-SIG-0000');
+    await sidebar.select('nowhere');
+    expect(reveal).toHaveBeenCalledTimes(3);
+  });
 });

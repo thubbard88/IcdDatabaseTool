@@ -30,6 +30,8 @@ export interface Node {
   /** The finding to open first, for an item that has some. */
   finding?: string;
   pinned?: boolean;
+  /** Only holds other items: the way to one of them goes through it without its ID being part of theirs. */
+  group?: boolean;
 }
 
 /** What the tree is made from besides the project: what is pinned and recent here, and what the checks found. */
@@ -57,8 +59,7 @@ type Draft = Omit<Node, 'id' | 'tooltip' | 'children'> & { key: string; tooltip?
 /** What is under an item, made when it is opened. Nothing under it leaves the item without an arrow. */
 const group = (drafts: Draft[]): (() => Draft[]) | undefined => (drafts.length ? () => drafts : undefined);
 
-const signalDraft = (p: Project, id: string): Draft => {
-  const s = signalById(p, id);
+const signalDraft = (p: Project, id: string, s = signalById(p, id)): Draft => {
   return { key: `sig:${id}`, label: s?.name ?? id, description: s?.retiredBy ? `${id} · retired` : id, icon: 'symbol-variable', open: { screen: 'signals', param: id }, ref: { kind: 'signal', id } };
 };
 
@@ -200,7 +201,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
       key: `port:${e.portId ?? e.name}`, label: e.name, description: parts.join(' · '),
       tooltip: [`${d.id} ${e.name}`, ...parts, ...faults].join(' · '),
       icon: problems.length ? 'warning' : direction ? way[1] : 'plug',
-      open: { screen: 'devices', param: e.index !== undefined ? `${d.id} ${e.name}` : d.id },
+      open: { screen: 'devices', param: d.id, target: { port: e.name } },
       ...(wiredTo ? { kids: () => [deviceOnBus(d, wiredTo, handled)] } : {}),
     };
   };
@@ -255,7 +256,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
       return { key: `sub:${s.id}`, label: s.name, description: count(inside.length), icon: 'folder', expanded: !s.collapsed && inside.length > 0, kids: group(inside.map(messageDraft)) };
     });
   }, 'message', { expanded: true });
-  const signals = section('signals', 'Signals', p.signals.length, () => p.signals.map((s) => signalDraft(p, s.id)), 'signal');
+  const signals = section('signals', 'Signals', p.signals.length, () => p.signals.map((s) => signalDraft(p, s.id, s)), 'signal');
   const devices = section('devices', 'Devices', p.devices.length, () => p.devices.map(deviceDraft), 'device');
   const buses = section('buses', 'Buses', p.buses.length, () => p.buses.map(busDraft), 'bus');
   const total = found && (found.total.errors || found.total.warnings) ? found.total : undefined;
@@ -264,8 +265,8 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
     screens,
     ...listed('pinned', 'Pinned', 'pinned', extras.pinned),
     ...listed('recent', 'Recent', 'history', extras.recent),
-    { id: 'logical', label: 'Logical architecture', tooltip: 'Logical architecture · messages and signals', icon: 'symbol-namespace', expanded: true, children: () => [messages, signals] },
-    { id: 'physical', label: 'Physical architecture', tooltip: 'Physical architecture · devices, their ports and the buses', icon: 'circuit-board', expanded: true, children: () => [devices, buses] },
+    { id: 'logical', group: true, label: 'Logical architecture', tooltip: 'Logical architecture · messages and signals', icon: 'symbol-namespace', expanded: true, children: () => [messages, signals] },
+    { id: 'physical', group: true, label: 'Physical architecture', tooltip: 'Physical architecture · devices, their ports and the buses', icon: 'circuit-board', expanded: true, children: () => [devices, buses] },
     {
       id: 'analysis', label: 'Analysis and review', icon: 'checklist',
       tooltip: `Analysis and review${total ? ` · ${countText(total)}` : ''}`, ...(total ? { description: countText(total), counts: total } : {}),
