@@ -258,7 +258,7 @@ describe('delay', () => {
     expect(delays(p, A).knownMs!.worst).toBeCloseTo(11.2451, 4);
     expect(delays(editSignal(p, surfaceSignal.id, { latencyMs: 5 }), A)).toMatchObject({ status: 'incomplete', late: true });
     const negative = delays(editReceiver(p, A, { convertMs: { worst: -5, basis: 'datasheet' } }), A);
-    expect(negative.missing).toEqual(['conversion of DCU is not a valid delay']);
+    expect(negative.missing).toEqual([expect.stringMatching(/^Invalid input: the worst conversion time of DCU is −.* ms, and must be zero or more$/)]);
   });
   it('an output or input that cannot keep its schedule is overloaded, with no finite figure', () => {
     for (const p of [editReceiver(analogProject(), A, { channelsInScan: 50 }), editReceiver(analogProject(), A, { channelsInScan: 50, transferMs: undefined })]) {
