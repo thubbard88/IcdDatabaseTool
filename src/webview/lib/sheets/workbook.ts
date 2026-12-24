@@ -1,5 +1,5 @@
 import type { Baseline, Project } from '../../model/types';
-import { baselineProject, GENERATOR, inFileName } from '../baselines';
+import { baselineProject, exportProblem, GENERATOR, inFileName } from '../baselines';
 import { pendingChanges } from '../changes';
 import { toCsv } from '../csv';
 import { unitsOf, writeCell } from './cells';
@@ -28,7 +28,7 @@ const pending = (p: Project) => pendingChanges(p).length > 0;
 /** The working copy, or a baseline of the project. */
 export function sheetsOf(p: Project, baseline?: Baseline): OutSheet[] {
   const from = baseline ? baselineProject(p, baseline) : p;
-  if (!from) return [];
+  if (!from) throw new Error(exportProblem(baseline) ?? 'The baseline cannot be read.');
   const rows = rowsOf(from);
   return [
     info(baseline
