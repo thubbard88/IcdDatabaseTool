@@ -1,22 +1,41 @@
-// Drives the packaged extension in a throwaway VS Code profile, on macOS. Your own profile is not touched.
-//   npm run sample-data -- <workspace>/icd
-//   node scripts/smokeTest.mjs <vsix> <workspace> <folder for the profile and screenshots>
-// Start with fresh sample data each time: the test saves a change to it.
+// Drives the packaged extension in a throwaway VS Code profile, on macOS or Linux. Your own profile is not touched.
+//   npm run smoke -- [editor] [vsix] [output folder]
+// editor: "minimum" (the oldest that engines.vscode in package.json allows), "stable", a version such as 1.90.0, or the
+//   path of an installed macOS app such as "/Applications/Visual Studio Code.app". A version is downloaded to .vscode-test/ once.
+// vsix: the package "npm run package" wrote, unless named.
+// output folder: a new temporary folder unless named. It gets the profile, a sample workspace and the screenshots.
+// On a Linux machine without a display: xvfb-run -a npm run smoke
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createServer } from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
-const [vsix, ws, out] = process.argv.slice(2);
-if (!out) { console.error('Give the package, a workspace holding icd/ sample data, and an output folder.'); process.exit(1); }
-const APP = '/Applications/Visual Studio Code.app/Contents';
+import { downloadAndUnzipVSCode, resolveCliPathFromVSCodeExecutablePath } from '@vscode/test-electron';
+const root = path.resolve(import.meta.dirname, '..');
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const [editor = 'stable', vsix = path.join(root, `${manifest.name}-${manifest.version}.vsix`), given] = process.argv.slice(2);
+if (!fs.existsSync(vsix)) { console.error(`${vsix} is not there. Run "npm run package" first.`); process.exit(1); }
+// Short on purpose: the profile holds a socket, and macOS allows about 100 characters for its path.
+const out = given ? path.resolve(given) : fs.mkdtempSync(path.join(os.tmpdir(), 'icd-smoke-'));
+const ws = path.join(out, 'workspace');
+if (fs.existsSync(ws)) { console.error(`${ws} is left from an earlier run. The test changes its data, so name a new folder.`); process.exit(1); }
+execFileSync('npm', ['run', '--silent', 'sample-data', '--', path.join(ws, 'icd')], { cwd: root, stdio: 'inherit' });
+
+const app = editor.endsWith('.app') && path.join(editor, 'Contents/MacOS');
+const exe = app ? path.join(app, fs.readdirSync(app)[0])
+  : await downloadAndUnzipVSCode({ version: editor === 'minimum' ? manifest.engines.vscode.replace(/^\D+/, '') : editor, cachePath: path.join(root, '.vscode-test') });
 const dirs = ['--user-data-dir', path.join(out, 'u'), '--extensions-dir', path.join(out, 'x')];
 fs.mkdirSync(path.join(out, 'u/User'), { recursive: true });
 fs.writeFileSync(path.join(out, 'u/User/settings.json'), JSON.stringify({ 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'workbench.startupEditor': 'none', 'security.workspace.trust.enabled': false }));
-execFileSync(APP + '/Resources/app/bin/code', ['--install-extension', vsix, ...dirs], { stdio: 'ignore' });
-const exe = fs.readdirSync(APP + '/MacOS')[0];
-const PORT = 9343;
-const code = spawn(path.join(APP, 'MacOS', exe), [`--remote-debugging-port=${PORT}`, ...dirs, '--skip-welcome', '--skip-release-notes', '--new-window', ws], { stdio: 'ignore' });
+const cli = resolveCliPathFromVSCodeExecutablePath(exe);
+console.log('VS Code ' + execFileSync(cli, ['--version', ...dirs], { encoding: 'utf8' }).split('\n')[0]);
+execFileSync(cli, ['--install-extension', vsix, ...dirs], { stdio: ['ignore', 'ignore', 'inherit'] });
+const PORT = await new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
+// Chromium's own sandbox needs a set-uid helper that an unpacked download does not have.
+const linux = process.platform === 'linux' ? ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'] : [];
+const code = spawn(exe, [`--remote-debugging-port=${PORT}`, ...linux, ...dirs, '--skip-welcome', '--skip-release-notes', '--new-window', ws], { stdio: 'ignore' });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(what, fn, ms = 20000) {
+async function until(what, fn, ms = 60000) {
   const end = Date.now() + ms;
   let last;
   while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch (e) { last = e; } await wait(200); }
@@ -28,7 +47,11 @@ async function connect(t) {
   await new Promise((r, j) => { s.onopen = r; s.onerror = j; });
   let n = 0; const open = new Map();
   s.onmessage = (m) => { const d = JSON.parse(m.data); if (open.has(d.id)) { open.get(d.id)(d); open.delete(d.id); } };
-  const send = (method, params = {}) => new Promise((r) => { open.set(++n, r); s.send(JSON.stringify({ id: n, method, params })); });
+  const send = (method, params = {}) => new Promise((r, j) => {
+    // A page that reloads or closes never answers.
+    setTimeout(() => j(new Error('No answer to ' + method)), 10000).unref();
+    open.set(++n, r); s.send(JSON.stringify({ id: n, method, params }));
+  });
   const run = async (expression) => {
     const { result } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? 'script failed');
@@ -53,6 +76,11 @@ try {
   await has('No unsaved changes');
   if (await ui(`return d.body.textContent.includes('No data folder, not saved')`)) throw new Error('Did not open the data folder');
   done('opens the data folder');
+  // Fails when a font is missing from the package or the content security policy stops the style sheet or a font.
+  for (const font of ['14px Inter', '600 14px Inter', "12px 'JetBrains Mono'", '16px KaTeX_Main', 'italic 16px KaTeX_Math']) {
+    if (!(await view.run(`document.getElementById('active-frame').contentDocument.fonts.load(${JSON.stringify(font)}).then((f) => f.length > 0)`))) throw new Error('Font not loaded: ' + font);
+  }
+  done('style sheet and fonts load');
   for (const s of ['Philosophy', 'Signals', 'Messages', 'Devices', 'Buses', 'Discretes', 'Connectors', 'Topology', 'Routing', 'Timing', 'Software', 'Requirements', 'Code', 'Checks', 'Changes', 'Baselines']) {
     await click('header a, nav a', s);
     await until(s + ' is current', () => ui(`return by('a[aria-current="page"]', ${JSON.stringify(s)}) && !!d.querySelector('h1')`));
@@ -84,11 +112,25 @@ try {
   await has('Resolved: the checks no longer find a problem with AirData_Status on CAN-A');
   done('Back to review shows the finding resolved');
   await shot('4-back');
-  await view.run('0'); await win.send('Page.reload');
+  await win.run('window.beforeReload = true'); await win.send('Page.reload');
   const w2 = await until('window after reload', async () => { const t = (await targets()).find((x) => x.type === 'page' && x.url.includes('workbench')); return t && connect(t); });
-  await until('reopen', () => w2.run(`(() => { const a = [...document.querySelectorAll('.statusbar-item a')].find((x) => x.textContent.includes('ICD Workbench')); if (!a) return false; a.click(); return true; })()`));
+  await until('reopen', () => w2.run(`(() => { if (window.beforeReload) return false; const a = [...document.querySelectorAll('.statusbar-item a')].find((x) => x.textContent.includes('ICD Workbench')); if (!a) return false; a.click(); return true; })()`));
   const v2 = await until('webview after reload', async () => { const t = (await targets()).find((x) => x.type === 'iframe' && x.url.startsWith('vscode-webview:')); if (!t) return; const c = await connect(t); return (await c.run(`!!document.getElementById('active-frame')?.contentDocument?.body?.textContent.includes('No unsaved changes')`)) && c; });
   await until('messages', () => v2.run(`(() => { ${D} return click('header a, nav a', 'Messages'); })()`));
   await until('saved rate after reload', () => v2.run(`(() => { ${D} return d.body.textContent.includes('transmitted at 100 Hz'); })()`));
   done('after a window reload the saved rate is shown');
-} catch (e) { console.log('FAIL ' + e.message); process.exitCode = 1; } finally { code.kill(); await wait(1500); process.exit(); }
+} catch (e) {
+  console.log('FAIL ' + e.message);
+  process.exitCode = 1;
+  // The window as it was at the failure, which is all there is to go by in CI.
+  try {
+    const t = (await targets()).find((x) => x.type === 'page' && x.url.includes('workbench'));
+    const { result } = await (await connect(t)).send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(out, 'failure.png'), Buffer.from(result.data, 'base64'));
+  } catch { /* No window to show. */ }
+} finally {
+  code.kill();
+  await wait(1500);
+  console.log('Screenshots: ' + out);
+  process.exit();
+}
