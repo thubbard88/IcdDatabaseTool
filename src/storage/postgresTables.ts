@@ -137,11 +137,47 @@ create view ${SCHEMA}.frame_fields as
 insert into ${SCHEMA}.meta (format) values (1);
 `;
 
+/** What a reference to a device or bus is called: by ID, or by name in a project that is still in format 1. Null when nothing has it. */
+const called = (table: 'devices' | 'buses', ref: string, project: string) => `(select coalesce(x.name, x.id) from ${SCHEMA}.${table} x
+    where x.project_id = ${project} and (x.id = case when ${ref} like 'id:%' then substr(${ref}, 4) else ${ref} end or x.name = ${ref})
+    order by x.name = ${ref}, x.position, x.copy limit 1)`;
+
+/**
+ * Form 2, for records that refer to devices and buses by ID (format 2 of the
+ * project). It adds the names that go with the IDs, for queries. The views keep
+ * the columns they had, and with them the rights that were given to them.
+ */
+const FORM_2 = `alter table ${SCHEMA}.devices
+  add column name text generated always as (data ->> 'name') stored,
+  add column code text generated always as (data ->> 'code') stored;
+alter table ${SCHEMA}.buses
+  add column code text generated always as (data ->> 'code') stored;
+
+create or replace view ${SCHEMA}.routing as
+  select r.project_id, r.record as message_id, d.key as device, d.value as role,
+    ${called('devices', 'd.key', 'r.project_id')} as device_name
+  from ${SCHEMA}.message_roles r cross join lateral json_each_text(r.data) d;
+
+create or replace view ${SCHEMA}.ports as
+  select d.project_id, d.id as device, p.value ->> 'name' as name, p.value ->> 'bus' as bus, p.value ->> 'role' as role, p.value ->> 'portId' as port_type,
+    coalesce(d.name, d.id) as device_name,
+    ${called('buses', "(p.value ->> 'bus')", 'd.project_id')} as bus_name
+  from ${SCHEMA}.devices d ${each("d.data -> 'ports'", 'p')};
+
+create or replace view ${SCHEMA}.frames as
+  select r.project_id, r.id as realization_id, r.message_id, r.bus, f.value ->> 'id' as id, f.value ->> 'label' as label, f.value ->> 'address' as address,
+    (f.value ->> 'rateHz')::double precision as rate_hz, (f.value ->> 'payloadBytes')::double precision as payload_bytes, f.value as data,
+    ${called('buses', 'r.bus', 'r.project_id')} as bus_name
+  from ${SCHEMA}.realizations r ${each("r.data -> 'frames'", 'f')};
+
+update ${SCHEMA}.meta set format = 2;
+`;
+
 /** STEPS[n] takes the tables from form n to form n + 1, and records that. Form 0 is a database without them. */
-export const STEPS = [FORM_1];
+export const STEPS = [FORM_1, FORM_2];
 
 /** The form of the tables this version knows. */
 export const TABLES_FORMAT = STEPS.length;
 
-/** What an administrator can run by hand, in one transaction. */
-export const setUpScript = () => `begin;\n\n${STEPS.join('\n')}\ncommit;\n`;
+/** What an administrator can run by hand, in one transaction, on a database whose tables are in this form. */
+export const setUpScript = (from = 0) => `begin;\n\n${STEPS.slice(from).join('\n')}\ncommit;\n`;

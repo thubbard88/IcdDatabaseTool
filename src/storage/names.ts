@@ -20,7 +20,7 @@ import { convertOld } from './oldNames';
 /** What a commit or a release says of itself when it refers to devices and buses by ID. */
 export const FORM = 2;
 export const DEVICE_ID = /^ICD-DEV-\d+$/;
-const USUAL_ID = /^ICD-(?:DEV|BUS)-\d+$/;
+export const USUAL_ID = /^ICD-(?:DEV|BUS)-\d+$/;
 const ESCAPED = /^name:(?:name:)*ICD-(?:DEV|BUS)-\d+$/;
 const TOKEN = /\{(\{*)(ICD-(?:DEV|BUS)-\d+|id:[^{}]+)\}/g;
 
@@ -217,6 +217,7 @@ function alike(a: unknown, b: unknown): boolean {
 
 /** Two records with one name, both referred to by ID: the name alone does not tell them apart, so the ID goes with it. */
 const suffix = (id: string) => ` (${id})`;
+export const withId = (name: string, id: string | undefined) => (id === undefined ? name : name + suffix(id));
 const withoutSuffix = (name: string, id: string | undefined) => (id && name.endsWith(suffix(id)) ? name.slice(0, -suffix(id).length) : name);
 
 function toNames(n: Names, called: Map<object, string>): Turn {
@@ -235,23 +236,26 @@ function toNames(n: Names, called: Map<object, string>): Turn {
  * `ids`: the design may hold IDs already, as when part of it is from before there were any. A plain name in a reference
  * is then still read as one. Running text is left alone in a record that refers by ID, where a name can be just a word.
  */
-function toIds(n: Names, ids: boolean): Turn {
-  const done = (ref: string) => ids && idIn(ref) !== undefined;
+function toIds(n: Names, ids: boolean, strip = withoutSuffix, d?: Design): Turn {
+  // A reference that leads nowhere is the same in both forms, so there the rest of the record tells, and then the rest of the file.
+  const plain = (pairs: Pairs, refs: string[] | undefined) => !refs || refs.some((x) => idIn(x) === undefined && pairs.idOf.has(x));
+  const [connectors, titles] = [plain(n.devices, d?.connectors.map((c) => c.dev)), plain(n.buses, d?.realizations.map((r) => r.bus))];
+  const converted = (c: Connector) => idIn(c.dev) !== undefined || (!n.devices.idOf.has(c.dev) && (!connectors || Object.values(c.pins).some((x) => idIn(x[1]) !== undefined)));
   return {
     device: (d) => {
       if (isStoredDevice(d)) return d.code === undefined ? { ...d, code: n.codes.get(d.id) ?? d.name! } : d;
       const { id, uid, code, ...rest } = d;
       const own = uid ?? n.devices.idOf.get(id);
       if (own === undefined) return d;
-      const name = withoutSuffix(id, uid);
+      const name = strip(id, uid);
       return { id: own, name, code: code ?? n.codes.get(own) ?? name, ...rest };
     },
-    bus: (b) => { const name = withoutSuffix(b.name, b.id); return patch(b, { name, code: b.code ?? n.codes.get(b.id) ?? name }); },
+    bus: (b) => { const name = strip(b.name, b.id); return patch(b, { name, code: b.code ?? n.codes.get(b.id) ?? name }); },
     deviceRef: (x) => nameRef(n.devices, x, ids), busRef: (x) => nameRef(n.buses, x, ids),
-    text: (x, c) => (done(c.dev) ? x : marked(n, x)),
+    text: (x, c) => (ids && converted(c) ? x : marked(n, x)),
     setting: (x, b) => (ids && b.code !== undefined ? x : n.devices.idOf.has(x) ? tokenOf(n, x) : escaped(n, x)),
     title: (r) => {
-      if (done(r.bus)) return r.title;
+      if (ids && (idIn(r.bus) !== undefined || (!titles && !n.buses.idOf.has(r.bus)))) return r.title;
       const id = n.buses.idOf.get(r.bus);
       const rest = r.title.slice(r.bus.length);
       const own = r.bus && id !== undefined && r.title.startsWith(r.bus) && !/^[\p{L}\p{N}_-]/u.test(rest) && !/[{}]/.test(id);
@@ -343,14 +347,15 @@ export function namedDesign<D extends Design>(d: D, names?: Names, p?: Pick<Proj
   const withSpecial = special.size ? { ...d, devices: d.devices.map((x) => (special.has(x) ? { ...x, name: special.get(x) } : x)), buses: d.buses.map((b) => (special.has(b) ? { ...b, name: special.get(b)! } : b)) } : d;
   const n = names ?? namesOf(withSpecial, p);
   const turn = toNames(n, special);
-  return turnDesign(d, n, turn, special.size ? undefined : { done: viewed, undone: kept, back: toIds(n, false) });
+  return turnDesign(d, n, turn, special.size ? undefined : { done: viewed, undone: kept, back: toIds(n, false, (name) => name) });
 }
 
 /** A design with names in stored form. What has no ID yet, and no name in `names`, stays as it is. */
 export function idDesign<D extends Design>(d: D, names: Names, ids = d.devices.some(isStoredDevice) || !d.devices.length, fresh = true): D {
-  return turnDesign(d, names, toIds(names, ids), fresh ? undefined : { done: kept, undone: viewed, back: toNames(names, new Map()) });
+  return turnDesign(d, names, toIds(names, ids, withoutSuffix, d), fresh ? undefined : { done: kept, undone: viewed, back: toNames(names, new Map()) });
 }
 export const markText = marked;
+export const unmarkText = unmarked;
 
 const texts = (p: Project, f: (x: string) => string): Partial<Project> =>
   (p.dispositions ? { dispositions: each(p.dispositions, (d) => patch(d, { finding: f(d.finding), item: f(d.item), text: f(d.text), evidence: f(d.evidence) })) } : {});

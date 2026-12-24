@@ -42,7 +42,7 @@ const sqlState = (e: unknown) => (e as { code?: unknown }).code;
 const TABLE_NAMES = Object.values(TABLES).map((t) => t.table);
 
 /** Turns away what this version cannot work with. Gives the form of the tables, 0 when there are none. */
-async function tablesFormat(c: Connection): Promise<number> {
+export async function tablesFormat(c: Connection): Promise<number> {
   const there = (await c.query('select to_regclass($1) is not null as there', [`${SCHEMA}.meta`])).rows[0].there;
   const format = there ? ((await c.query(`select format from ${SCHEMA}.meta`)).rows[0]?.format as number | undefined) ?? 0 : 0;
   if (format > TABLES_FORMAT) throw new Error(`The tables are in format ${format}, made by a newer version of ICD Workbench. This version knows formats up to ${TABLES_FORMAT}, so it leaves the database alone. Update the extension to open it.`);

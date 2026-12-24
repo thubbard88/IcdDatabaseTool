@@ -1,6 +1,6 @@
 import type { Design, Device, LastChange, OldNames, Project, Revision } from '../model/types';
 import { checksum, keyOf, valueAt } from '../model/keys';
-import { busPairs, DEVICE_ID, deviceId, devicePairs, flipped, highest, idDesign, isStoredDevice, markText, namedDesign, pairsOf, shared, TwoFormsError, type Names, type Pair } from './names';
+import { busPairs, DEVICE_ID, deviceId, devicePairs, flipped, highest, idDesign, isStoredDevice, markText, namedDesign, pairsOf, shared, shownKey, TwoFormsError, unmarkText, USUAL_ID, type Names, type Pair } from './names';
 
 /**
  * Data from before devices and buses were referred to by ID (format 1), and folders in which a Git merge put such data
@@ -47,7 +47,8 @@ function cover(p: Project): Table {
   const order = [...sorted(past.filter((n) => !added.includes(n))), ...added, ...sorted(names(p).filter((n) => !past.includes(n)))];
   const missing = order.filter((n) => !unclear.has(n) && !out.devices.has(n));
   if (missing.length) {
-    let top = highest(p);
+    // Who saved what does not count: people.json can be of the newer form next to files that are not.
+    let top = highest({ ...p, lastChanged: undefined });
     for (const n of missing) out.devices.set(n, deviceId(++top));
   }
 
@@ -124,16 +125,54 @@ function assertClear(p: Project, d: Design): void {
   }
 }
 
-/** Marks of who saved what, moved along with their records. Only one that still described its record is made to describe it again. */
+/**
+ * A file of a design that already refers by ID, next to a project.json from before. A reference that somebody once typed
+ * as an ID is not enough: it has to be the way of the whole file.
+ */
+function fileWithIds(d: Design): string | undefined {
+  const [devices, buses] = [new Set(d.devices.map((x) => x.id)), new Set(d.buses.map((b) => b.name))];
+  const all = (refs: string[], names: Set<string>, few = 1) => { const used = refs.filter(Boolean); return used.length >= few && used.every((x) => USUAL_ID.test(x) && !names.has(x)); };
+  if (all(Object.values(d.roles).flatMap((row) => Object.keys(row)), devices)) return 'routing.json';
+  if (all(d.mappings.map((m) => m.device), devices)) return 'software.json';
+  if (all(d.connectors.map((c) => c.dev), devices)) return 'connectors.json';
+  if (all(d.discreteLinks.flatMap((l) => [l.from, l.to]), devices)) return 'discretes.json';
+  if (d.realizations.some((x) => USUAL_ID.test(x.bus) && x.title.startsWith(`{${x.bus}}`)) || all(d.realizations.map((x) => x.bus), buses, 2)) return 'realizations.json';
+  if (d.buses.length && d.buses.every((b) => typeof b.code === 'string')) return 'buses.json';
+  return undefined;
+}
+
+const MARKED = /\{ICD-(?:DEV|BUS)-\d/;
+/** Collections whose records hold references, so that the same record has another checksum in each form. */
+const REFERRING = new Set(['devices', 'buses', 'realizations', 'roles', 'mappings', 'discreteLinks', 'connectors', 'dispositions']);
+
+/**
+ * Marks of who saved what, moved along with their records. Only one that still described its record is made to describe
+ * it again, also when it came with a people.json from before and the record did not. The same object when nothing moved.
+ */
 function marks(before: Project, after: Project, names: Names): Project['lastChanged'] {
   if (!before.lastChanged) return undefined;
   const refs = (from: Design, k: 'devices' | 'mappings' | 'connectors' | 'discreteLinks', key: string) => {
     const at = (from[k] as unknown[]).findIndex((x) => keyOf(k, x) === key);
     if (at >= 0) return keyOf(k, after[k][at]);
     const [first, ...rest] = key.split('|');
-    const id = (k === 'discreteLinks' ? names.buses : names.devices).idOf.get(k === 'mappings' || k === 'connectors' ? first : key);
+    const name = k === 'mappings' || k === 'connectors' ? first : key;
+    if (USUAL_ID.test(name)) return key;
+    const [pairs, table] = k === 'discreteLinks' ? [names.buses, after.oldNames?.buses] : [names.devices, after.oldNames?.devices];
+    const id = pairs.idOf.get(name) ?? (table && has(table, name) ? table[name] : undefined);
     return id === undefined ? key : k === 'mappings' || k === 'connectors' ? [id, ...rest].join('|') : id;
   };
+  let then: { project: Project; key: (k: string, key: string) => string } | undefined;
+  /** What a record was in the form before. Worked out only when a mark does not fit the present one. */
+  const old = (k: string, key?: string): unknown => {
+    if (!then) {
+      const { design, names: called } = toOldForm(after, after.oldNames);
+      const plain = (x: string) => unmarkText(called, x);
+      const dispositions = after.dispositions?.map((d) => ({ ...d, finding: plain(d.finding), item: plain(d.item), text: plain(d.text), evidence: plain(d.evidence) }));
+      then = { project: { ...after, ...design, ...(dispositions ? { dispositions } : {}) }, key: (c, x) => (c === 'dispositions' ? plain(x) : shownKey(called, c, x)) };
+    }
+    return valueAt(then.project, key === undefined ? [k] : [k, then.key(k, key)]);
+  };
+  let moved = false;
   const out = new Map<string, LastChange>();
   for (const [at, mark] of Object.entries(before.lastChanged)) {
     const cut = at.indexOf('/');
@@ -141,14 +180,19 @@ function marks(before: Project, after: Project, names: Names): Project['lastChan
     const [k, key] = path;
     const next = key === undefined ? path
       : k === 'devices' || k === 'mappings' || k === 'connectors' || k === 'discreteLinks' ? [k, refs(before, k, key) ?? key]
-        : k === 'dispositions' ? [k, markText(names, key)] : path;
-    const was = valueAt(before, path);
+        : k === 'dispositions' && !MARKED.test(key) ? [k, markText(names, key)] : path;
     const now = valueAt(after, next);
-    const holds = mark.content !== undefined && was !== undefined && now !== undefined && contentOf(was) === mark.content;
-    const moved = holds ? { ...mark, content: contentOf(now) } : mark;
-    const had = out.get(next.join('/'));
-    if (!had || had.at <= moved.at) out.set(next.join('/'), moved);
+    let mine = mark;
+    if (mark.content !== undefined && now !== undefined && REFERRING.has(k) && contentOf(now) !== mark.content) {
+      const fits = (was: unknown) => was !== undefined && contentOf(was) === mark.content;
+      if (fits(valueAt(before, path)) || fits(old(k, next[1]))) mine = { ...mark, content: contentOf(now) };
+    }
+    const to = next.join('/');
+    if (mine !== mark || to !== at) moved = true;
+    const had = out.get(to);
+    if (!had || had.at <= mine.at) out.set(to, mine);
   }
+  if (!moved) return before.lastChanged;
   return Object.fromEntries(out);
 }
 /** As people.ts marks a record. */
@@ -157,6 +201,8 @@ const contentOf = (value: unknown): string => checksum(value).slice(0, 12);
 /** Brings a project to the stored form, whatever mixture it is in. The same object when it is in that form already. */
 export function convertOld(p: Project): Project {
   const fresh = !p.oldNames;
+  const newer = fresh ? fileWithIds(p) ?? (fileWithIds(p.committed) && 'changes.json') : undefined;
+  if (newer) refuse(`${newer} refers to devices and buses by ID, but project.json is from before that and has no "oldNames", which says what everything was called. This comes from combining a folder from before devices had permanent IDs with one from after. Take project.json and devices.json from the newer of the two, then open the folder again.`);
   if (fresh && [p, p.committed].some((d) => d.devices.some(isStoredDevice))) {
     refuse('Some devices have a permanent ID, but project.json has no "oldNames", which says what everything was called before. This comes from combining a folder from before devices had permanent IDs with one from after. Take project.json from the newer of the two, then open the folder again.');
   }
@@ -175,7 +221,7 @@ export function convertOld(p: Project): Project {
   let next: Project = { ...p, ...design, committed: before };
   assertClear(next, next);
   if (p.dispositions) {
-    const plain = (d: NonNullable<Project['dispositions']>[number]) => fresh || ![d.finding, d.item, d.text, d.evidence].some((x) => /\{ICD-(?:DEV|BUS)-\d/.test(x));
+    const plain = (d: NonNullable<Project['dispositions']>[number]) => fresh || ![d.finding, d.item, d.text, d.evidence].some((x) => MARKED.test(x));
     const dispositions = p.dispositions.map((d) => {
       if (!plain(d)) return d;
       const [finding, item, text, evidence] = [d.finding, d.item, d.text, d.evidence].map((x) => markText(now, x));
@@ -186,9 +232,9 @@ export function convertOld(p: Project): Project {
   const size = (t: Record<string, string> | undefined) => Object.keys(t ?? {}).length;
   if (fresh || table.devices.size !== size(p.oldNames!.devices) || table.buses.size !== size(p.oldNames!.buses)) next.oldNames = { devices: Object.fromEntries(table.devices), buses: Object.fromEntries(table.buses) };
   const changed = (Object.keys(next) as (keyof Project)[]).some((k) => next[k] !== p[k]);
-  if (!changed) return p;
-  const lastChanged = marks({ ...p }, next, now);
-  if (lastChanged) next = { ...next, lastChanged };
+  const lastChanged = marks(p, next, now);
+  if (lastChanged !== p.lastChanged) next = { ...next, lastChanged };
+  else if (!changed) return p;
   return next;
 }
 

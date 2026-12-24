@@ -1,4 +1,4 @@
-import { named, stored } from '../../storage/names';
+import { named, stored, withId } from '../../storage/names';
 import type { Bus, Device, Project } from '../model/types';
 import { kindLabel, type Collection } from './changes';
 import { diff, type Change } from './diff';
@@ -25,9 +25,22 @@ export function nameTextProblem(name: string, kind: Renamable): string | undefin
 
 const idOf = (p: Project, kind: Renamable, name: string) => (kind === 'devices' ? p.devices.find((d) => d.id === name)?.uid : p.buses.find((b) => b.name === name)?.id);
 
+/** Where several have the name that is changed, a reference by it means the first, as everywhere. It is made to say so before. */
+function apart(p: Project, kind: Renamable, id: string): Project {
+  const from = kind === 'devices' ? p.devices.find((d) => d.uid === id)?.id : p.buses.find((b) => b.id === id)?.name;
+  const later = <T,>(xs: T[], nameOf: (x: T) => string, other: (x: T) => T) => {
+    const first = xs.findIndex((x) => nameOf(x) === from);
+    return xs.some((x, i) => i > first && nameOf(x) === from) ? xs.map((x, i) => (i > first && nameOf(x) === from ? other(x) : x)) : xs;
+  };
+  const devices = kind === 'devices' ? later(p.devices, (d) => d.id, (d) => ({ ...d, id: withId(d.id, d.uid) })) : p.devices;
+  const buses = kind === 'buses' ? later(p.buses, (b) => b.name, (b) => ({ ...b, name: withId(b.name, b.id) })) : p.buses;
+  return devices === p.devices && buses === p.buses ? p : { ...p, devices, buses };
+}
+
 /** With the one name changed, in stored form. The code stays, so an older record without one is given its first name. */
 function changed(p: Project, kind: Renamable, id: string, to: string): Project {
-  const s = stored(p);
+  // Read afresh: a record from before there was such a device may still hold its name in plain text, and would lose it now.
+  const s = stored(structuredClone(apart(p, kind, id)));
   const change = <T extends Device | Bus>(x: T): T => (x.id === id ? { ...x, name: to, code: x.code ?? x.name } : x);
   return kind === 'devices' ? { ...s, devices: s.devices.map(change) } : { ...s, buses: s.buses.map(change) };
 }
