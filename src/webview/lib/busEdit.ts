@@ -1,8 +1,8 @@
 import { settled } from '../../storage/names';
 import type { Bus, Port, Project } from '../model/types';
-import { stopTransmitting } from './designEdits';
+import { editTransmission, stopTransmitting } from './designEdits';
 import { busProtocols, defaultsOf, kindText, valueOf, withSetting } from './protocols';
-import { transmitterFault, transmittersOn } from './ports';
+import { endpointsOf, transmitterFault, transmittersOn, wiringFaults, type Endpoint } from './ports';
 import { nameTextProblem } from './rename';
 import { CARD_H, CARD_W } from './topology';
 import { keepRemoved, nextId, usedIds } from './usedIds';
@@ -101,6 +101,39 @@ export const detachDevice = (p: Project, busName: string, device: string): Proje
   ...p,
   devices: p.devices.map((d) => (d.id === device ? { ...d, ports: d.ports.filter((x) => x.bus !== busName) } : d)),
 });
+
+/** Names to offer for a port on this bus: the ports of the LRU type that are free and fit it, or, without a type, the next number after the ports that are like it. */
+export function portNames(p: Project, device: string, busName: string): string[] {
+  const d = p.devices.find((x) => x.id === device);
+  const bus = p.buses.find((b) => b.name === busName);
+  if (!d || !bus) return [];
+  const ends = endpointsOf(p, d);
+  if (p.deviceTypes?.some((t) => t.id === d.typeId)) return ends.filter((e) => e.type && !e.bus && !wiringFaults(p, e, busName).length).map((e) => e.name);
+  const stem = p.devices.flatMap((x) => x.ports).filter((x) => x.bus === busName && x.role !== 'Transmitter').flatMap((x) => /^(.*\D)\d+$/.exec(x.name)?.[1] ?? [])[0]
+    ?? (/\d$/.test(bus.protocol) ? `${bus.protocol} ` : bus.protocol);
+  for (let n = 1; ; n++) if (!d.ports.some((x) => x.name.toLowerCase() === `${stem}${n}`.toLowerCase())) return [`${stem}${n}`];
+}
+
+/** Why a port cannot be called this, or undefined when it can. */
+export function portNameProblem(p: Project, e: Endpoint, name: string): string | undefined {
+  const d = p.devices.find((x) => x.id === e.device);
+  const now = name.trim().toLowerCase();
+  if (!now) return 'Enter a name for the port.';
+  if (d && endpointsOf(p, d).some((x) => x.index !== e.index && x.name.toLowerCase() === now)) return `${e.device} already has a port named ${name.trim()}.`;
+  return undefined;
+}
+
+/** Calls a port something else, also where a channel on its bus says that it ends there. */
+export function renamePort(p: Project, e: Endpoint, name: string): Project {
+  if (e.index === undefined || portNameProblem(p, e, name)) return p;
+  const to = name.trim();
+  const end = <T extends { device: string; port?: string }>(x: T): T => (x.device === e.device && x.port === e.name ? { ...x, port: to } : x);
+  return editTransmission(
+    { ...p, devices: p.devices.map((d) => (d.id === e.device ? { ...d, ports: d.ports.map((x, i) => (i === e.index ? { ...x, name: to } : x)) } : d)) },
+    (r) => r.bus === e.bus && !!r.channels?.length,
+    (r) => ({ ...r, channels: r.channels!.map((c) => ({ ...c, source: end(c.source), receivers: c.receivers.map(end) })) }),
+  );
+}
 
 /** What still depends on a bus. It can be deleted only when this is empty. */
 export function busInUse(p: Project, busName: string): string[] {
