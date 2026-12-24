@@ -42,6 +42,16 @@ const lineOf = (item: Item | undefined) => (item && 'id' in item ? item : undefi
 interface Place { message?: string; device?: string }
 
 /**
+ * Where to scroll sideways so that a column is seen whole: as little as it takes, and always to the edge of a column, so
+ * that the pinned names do not cover part of another. `room` is the width beside the names.
+ */
+export function columnInView(column: number, now: number, room: number): number {
+  const [start, end] = [column * COLUMN, (column + 1) * COLUMN];
+  if (now > start) return start;
+  return now + room < end ? Math.min(start, Math.ceil((end - room) / COLUMN) * COLUMN) : now;
+}
+
+/**
  * The routing matrix. In a large project it draws the rows and columns in view,
  * and the cell in use wherever that is, so the focus is never lost by scrolling.
  * Tab stops at that one cell and the arrow keys move it.
@@ -119,6 +129,9 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
 
   const names = seen.width < 600 ? 150 : 240;
   const last = items.length - 1;
+  // Room after the last column, so that the box can be scrolled to the edge of a column there too.
+  const beyond = across.length * COLUMN + names - seen.width;
+  const rest = beyond > 0 ? Math.ceil(beyond / COLUMN) * COLUMN - beyond : 0;
   const top = Math.max(0, Math.min(seen.top, starts[items.length] - seen.height));
   const left = Math.max(0, Math.min(seen.left, across.length * COLUMN + names - seen.width));
 
@@ -136,11 +149,15 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
   const familyAt = (r: number, c: number) => (transposed ? across[c]?.family : lineOf(items[r])?.family);
   const pending = useRef(false);
 
+  /** The box can be narrower than when it was last drawn: choosing a cell opens the panel beside it. */
+  const aside = (c: number) => { const el = box.current!; if (c >= 0) el.scrollLeft = columnInView(c, el.scrollLeft, (el.clientWidth || seen.width) - names); };
+
   // Every row and column lies where it would be if all were drawn, so the browser can scroll to the cell in use.
   useLayoutEffect(() => {
     if (!pending.current || !current.current) return;
     pending.current = false;
     (current.current.querySelector<HTMLElement>('a, button') ?? current.current).focus({ preventScroll: true });
+    aside(column);
     current.current.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   });
 
@@ -178,10 +195,10 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
   const bring = (r: number, c: number) => {
     const el = box.current!;
     const start = whole ? (el.querySelector<HTMLElement>(`[aria-rowindex="${r + 2}"]`)?.offsetTop ?? HEAD) - HEAD : starts[r];
-    const [tall, wide] = [seen.height - HEAD - ROW, seen.width - names - COLUMN];
+    const tall = seen.height - HEAD - ROW;
     // What is in view already stays where it is. The rest comes near the top, as the box can reach below the window.
     if (r >= 0 && (el.scrollTop > start || el.scrollTop < start - tall)) el.scrollTop = start - ROW;
-    if (c >= 0 && (el.scrollLeft > c * COLUMN || el.scrollLeft < c * COLUMN - wide)) el.scrollLeft = c * COLUMN - wide / 2;
+    aside(c);
     look();
   };
   /** Row and column of a message and a device, or nothing when either is hidden. Without a device, the heading of the message. */
@@ -269,7 +286,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
       <table
         className="t matrix" role="grid" aria-label="Publish / subscribe matrix" aria-describedby={describedBy} data-compact={whole ? undefined : ''}
         aria-readonly={!editing} aria-multiselectable={editing}
-        aria-rowcount={(items.length || 1) + 1} aria-colcount={across.length + 1} style={{ width: names + across.length * COLUMN, minWidth: '100%' }} onKeyDown={onKeyDown} onFocus={onFocus}
+        aria-rowcount={(items.length || 1) + 1} aria-colcount={across.length + 1} style={{ width: names + across.length * COLUMN + rest, minWidth: '100%' }} onKeyDown={onKeyDown} onFocus={onFocus}
       >
         <colgroup>
           <col style={{ width: names }} />
