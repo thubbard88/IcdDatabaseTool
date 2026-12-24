@@ -1,0 +1,243 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { callerOf, handBack, isElsewhere, useDrafts, waitsFor, type AnyGuide, type Guide, type Made, type Session, type Start } from '../../lib/guided/session';
+import { lastStep, type Applied, type Problem, type StepState, type Verdict } from '../../lib/guided/steps';
+import { navigate } from '../../lib/router';
+import { list } from '../../lib/routing';
+import { useProject } from '../../model/store';
+import { Page, Panel } from '../ui';
+import { focusFirst } from './fields';
+import './guided.css';
+
+/** The frame around every guided workflow: its steps, its messages and the bar at the bottom. What a step asks is up to the workflow. */
+
+/** Leaves a draft, for the one that asked for it or else for the screen it was started from. */
+export function leave(guide: AnyGuide): void {
+  const s = guide.current();
+  if (!s) return;
+  const to = callerOf(s);
+  guide.end();
+  if (to) navigate(to.rules.at.screen, to.rules.at.param);
+  else navigate(s.origin.screen, s.origin.param);
+}
+
+const draftName = (g: AnyGuide) => { const s = g.current(); return s && (g.rules.nameOf(s.base, s.draft) as string | undefined); };
+
+/** The page of a workflow: its draft, or why it cannot be worked on. `first` is how it starts when it is opened by its address. */
+export function Guided<D, S extends number, H, X extends object>({ guide: own, first, done, children }: { guide: Guide<D, S, H, X>; first: Start<H>; done: ReactNode; children: ReactNode }) {
+  const guide = own as unknown as AnyGuide;
+  const { project, opening, source } = useProject();
+  const s = guide.use();
+  const place = { opening, folder: source.folder };
+  // Reached by its address, with no draft yet.
+  useEffect(() => { if (!s) guide.open(project, { opening, folder: source.folder }, first); }, [s, guide, project, opening, source.folder]);
+  // The one it waits for can be given up.
+  useDrafts();
+  const waits = waitsFor(guide.rules.key);
+  const body = !s ? <p className="muted">Opening a draft…</p>
+    : guide.isApplied(s, project) ? done
+      : isElsewhere(s, place) ? <Elsewhere guide={guide} />
+        : waits ? <Waiting guide={guide} for={waits} /> : children;
+  return <Page><div className="as">{body}</div></Page>;
+}
+
+/** The draft was made for a folder that is not open now. Nothing in it may reach this one. */
+function Elsewhere({ guide }: { guide: AnyGuide }) {
+  const s = guide.current()!;
+  return (
+    <Panel title="This draft belongs to another data folder">
+      <p>{draftName(guide) || 'The draft'} was started in {s.folder ?? 'a project that is no longer open'}. It cannot be applied here. Open that folder again to go on with it.</p>
+      <div className="row as-gap"><button type="button" className="btn danger" onClick={() => { guide.end(); navigate(guide.rules.at.screen); }}>Discard the draft</button></div>
+    </Panel>
+  );
+}
+
+/** The draft asked for something that is being made now. */
+function Waiting({ guide, for: other }: { guide: AnyGuide; for: AnyGuide }) {
+  return (
+    <Panel title={`This draft waits for the ${other.rules.noun}`}>
+      <p>You are defining the {other.rules.noun}{draftName(other) ? ` ${draftName(other)}` : ''} for {draftName(guide) || `this ${guide.rules.noun}`}. Finish it, or give it up. What you entered here is kept.</p>
+      <div className="row as-gap">
+        <button type="button" className="btn primary" onClick={() => navigate(other.rules.at.screen, other.rules.at.param)}>Go to the {other.rules.noun}</button>
+        <button type="button" className="btn danger" onClick={() => other.end()}>Give the {other.rules.noun} up</button>
+      </div>
+    </Panel>
+  );
+}
+
+interface FrameProps<D, S extends number, H, X extends object> {
+  guide: Guide<D, S, H, X>;
+  states: Record<S, StepState>;
+  problems: Partial<Record<S, Problem[]>>;
+  head: Record<S, [title: string, lede: string]>;
+  /** Only at the last step. */
+  review?: Verdict<S>;
+  /** Works the change out once more from the project as it is. */
+  apply: (live: Parameters<Guide<D, S, H, X>['isApplied']>[1]) => Applied;
+  /** What it hands back, when another draft asked for it. */
+  made: () => Made;
+  /** A form that is open inside the step, with its own heading. */
+  setup?: [title: string, lede: string];
+  /** "and everything staged in it", said when the draft is given up. */
+  besides?: string;
+  children: (shown: Problem[], go: (to: S) => void) => ReactNode;
+}
+
+export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, besides, children }: FrameProps<D, S, H, X>) {
+  const { project, update, opening, source } = useProject();
+  const any = guide as unknown as AnyGuide;
+  const { rules } = guide;
+  const { steps } = rules;
+  const s = guide.use() as Session<D, S, H>;
+  const { base, draft, step } = s;
+  const place = { opening, folder: source.folder };
+  const stale = any.isStale(s, project, place);
+  const last = lastStep(steps);
+  const before = steps[steps.length - 2].id;
+  const caller = callerOf(s);
+  const [tried, setTried] = useState<S>();
+  const [leaving, setLeaving] = useState(false);
+  const [refused, setRefused] = useState<string>();
+  const applying = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const name = rules.nameOf(base, draft);
+
+  // A new step starts at its heading, for the keyboard and for a screen reader.
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); setRefused(undefined); setLeaving(false); window.scrollTo?.(0, 0); }, [step, s.setup]);
+  const modified = any.isModified(s);
+  useEffect(() => {
+    if (!modified) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [modified]);
+
+  const go = (to: S) => { setTried(undefined); guide.go(to); };
+  const at = steps.findIndex((x) => x.id === step);
+  const next = () => {
+    const wrong = problems[step] ?? [];
+    if (wrong.length) {
+      setTried(step);
+      // The controls learn that they are invalid first.
+      setTimeout(() => focusFirst(wrong));
+      return;
+    }
+    setTried(undefined);
+    guide.finish(step, steps[at + 1].id);
+  };
+  const finish = () => {
+    if (applying.current) return;
+    const got = apply(project);
+    if (!got.ok) return setRefused(got.text);
+    applying.current = true;
+    if (caller) return handBack(any, made());
+    // Otherwise a text box that still has the focus could merge this into its own Undo step.
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    let done = false;
+    update((live) => { done = live === s.seen; return done ? got.project : live; });
+    if (done) guide.markApplied(got.project);
+    else { applying.current = false; setRefused('The project changed just now. Nothing was applied. Check the draft against the project as it is.'); }
+  };
+  const cancel = () => (modified ? setLeaving(true) : leave(any));
+  const shown = tried === step && step !== last ? problems[step] ?? [] : [];
+  const [title, lede] = setup ?? heads[step];
+  const { changed } = states[step];
+  const blockedAt = step === last ? steps.find((x) => x.id !== last && !states[x.id].done) : undefined;
+  const ready = !stale && !!review && !review.blocking.length && !blockedAt && (!review.evidence || review.evidence === s.accepted);
+
+  return (
+    <>
+      <nav aria-label="Steps">
+        <ol className="as-steps">
+          {steps.map(({ id, label }) => {
+            const x = states[id];
+            const again = x.changed.length > 0 || (!!s.confirmed[id] && !x.done && id !== last);
+            const can = id <= step || x.open;
+            return (
+              <li key={id} className={x.done ? 'done' : again ? 'again' : ''}>
+                <button type="button" aria-current={id === step ? 'step' : undefined} disabled={!can} onClick={() => go(id)}>
+                  <span className="as-mark" aria-hidden="true">{x.done ? '✓' : again ? '!' : id}</span>
+                  <span>{label}<span className="as-state">{id === step ? 'You are here' : x.done ? 'Done' : again ? 'Confirm again' : 'To do'}</span></span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+      <div className="page-head">
+        <div><h1 ref={heading} tabIndex={-1}>{title}</h1><p className="lede">{lede}</p></div>
+        <p className="mono muted">{rules.idOf(draft) || `No ${rules.noun} chosen`}, draft</p>
+      </div>
+
+      {caller && <p className="callout" role="note">Needed for the {caller.rules.noun} {draftName(caller) || 'you are adding'}. When it is ready you go back there with it, and it is applied together with that draft.</p>}
+      {s.asked && (
+        <div className="callout warn" role="alert">
+          <p>You already have a draft open{name ? `: ${name}` : ''}. Go on with it, or discard it and start a new one.</p>
+          <div className="row" style={{ marginTop: 8 }}>
+            <button type="button" className="btn" onClick={() => any.patch({ asked: undefined })}>Go on with this draft</button>
+            <button type="button" className="btn danger" onClick={() => any.open(project, place, s.asked!, any.extras(s))}>Discard it and start new</button>
+          </div>
+        </div>
+      )}
+      {stale && (
+        <div className="callout warn" role="alert">
+          <p><strong>The project has changed since this draft was checked.</strong> Nothing you entered is lost. Check the draft against the project as it is now before you apply it.</p>
+          <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => guide.recheck(project, place)}>Check against the project now</button>
+        </div>
+      )}
+      {s.notes.length > 0 && <div className="callout" role="status">{s.notes.map((n) => <p key={n}>{n}</p>)}<button type="button" className="sig-link" onClick={() => any.patch({ notes: [] })}>Dismiss</button></div>}
+      {changed.length > 0 && !setup && <p className="callout warn" role="status">Since you finished this step, {list(changed)} changed. Your entries are kept. Look them over and continue.</p>}
+      {blockedAt && !review?.blocking.length && <p className="callout warn" role="status">Confirm step {blockedAt.id} again before you apply. <button type="button" className="sig-link" onClick={() => go(blockedAt.id)}>Go to step {blockedAt.id}</button></p>}
+      {review && review.blocking.length > 0 && (
+        <div className="callout error" role="alert">
+          <strong>This has to be mended before it can be applied</strong>
+          <ul className="as-list">{review.blocking.map((x, i) => <li key={i}>{x.problem.text} <button type="button" className="sig-link" onClick={() => go(x.step)}>Go to step {x.step}</button></li>)}</ul>
+        </div>
+      )}
+
+      {children(shown, go)}
+
+      {shown.length > 0 && !setup && (
+        <div className="callout error" role="alert"><strong>{shown.length === 1 ? 'One thing to mend' : `${shown.length} things to mend`}</strong><ul className="as-list">{shown.map((x) => <li key={(x.field ?? '') + x.text}>{x.text}</li>)}</ul></div>
+      )}
+      {refused && <p className="callout error" role="alert">{refused}</p>}
+      {leaving && (
+        <div className="callout warn" role="alertdialog" aria-label="Discard the draft">
+          <p>Discard this draft{besides ? ` ${besides}` : ''}? {caller ? `The ${caller.rules.noun} it is for is kept as it is.` : 'The project is not affected.'}</p>
+          <div className="row" style={{ marginTop: 8 }}>
+            <button type="button" className="btn danger" onClick={() => leave(any)}>Discard the draft</button>
+            <button type="button" className="btn" autoFocus onClick={() => setLeaving(false)}>Keep editing</button>
+          </div>
+        </div>
+      )}
+      <div className="as-bar" role="group" aria-label="Draft">
+        <button type="button" className="btn" disabled={at === 0 && !setup} onClick={() => (setup ? any.patch({ setup: undefined }) : go(steps[at - 1].id))}>Back</button>
+        <button type="button" className="btn" onClick={cancel}>Cancel draft</button>
+        <span className="as-hint">Draft only. The project is not changed until you apply{caller ? ` the ${caller.rules.noun}` : ''}.</span>
+        <span className="spacer" />
+        {!setup && (step === last
+          ? <button type="button" className="btn primary" disabled={!ready} onClick={finish}>{caller ? `Use it for the ${caller.rules.noun}` : 'Apply to working copy'}</button>
+          : <button type="button" className="btn primary" onClick={next}>{step === before ? 'Continue to review' : 'Continue'}</button>)}
+      </div>
+    </>
+  );
+}
+
+/** What follows once a draft is applied: what was made, where to go with it, and the way to take it back. */
+export function Applied<D, S extends number, H, X extends object>({ guide, title, undo: undoText, actions, children }: { guide: Guide<D, S, H, X>; title: string; undo: string; actions: ReactNode; children: ReactNode }) {
+  const { project, undo, dirty } = useProject();
+  const same = project === guide.current()?.applied?.project;
+  const head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
+  return (
+    <>
+      <div className="page-head"><div><h1 ref={head} tabIndex={-1}>{title}</h1><p className="lede">{dirty ? 'It is not saved yet. Use Save above when you are ready.' : 'It is saved.'}</p></div></div>
+      {children}
+      <div className="row">
+        {actions}
+        <button type="button" className="btn" disabled={!same} onClick={undo}>{undoText}</button>
+        <button type="button" className="btn" onClick={() => leave(guide as unknown as AnyGuide)}>Close</button>
+      </div>
+      {!same && <p className="as-hint">The project has been edited since. Use Undo above to step back.</p>}
+    </>
+  );
+}

@@ -360,7 +360,7 @@ A requirement kept in another database.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `subsystems` | list of [subsystems](#subsystem) | yes | Folders that messages are sorted into |
+| `subsystems` | list of [subsystems](#subsystem) | yes | Folders that messages are sorted into. A device can name one too |
 | `messages` | list of [messages](#message) | yes | Groups of signals |
 
 ```json
@@ -383,7 +383,7 @@ A requirement kept in another database.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `id` | text, not empty | yes | What `subsystemId` of a message refers to |
+| `id` | text, not empty | yes | What `subsystemId` of a message or a device refers to |
 | `name` | text | yes | Name on screen |
 | `collapsed` | true or false | no | Starts closed in the lists |
 
@@ -430,6 +430,7 @@ A list of devices. A device is one unit (LRU) that sends or receives.
 | `code` | text | no | What IDs of requirements call it: `FCC-A`. Set once and never changed, also when the name is. Unique among devices |
 | `kept` | object | no | Values that an older folder had under `uid`, `name` or `code`, and that meant something else |
 | `title` | text | yes | What it is: "Flight control, ch. A" |
+| `subsystemId` | text | no | ID of the [subsystem](#subsystem) it belongs to |
 | `typeId` | text | no | ID of the device type it is one of |
 | `ports` | list of [ports](#port) | yes | May be empty |
 | `supplier` | text | no | Who supplies it |

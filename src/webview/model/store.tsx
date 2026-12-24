@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { keptText, placeDraft, restoreDraft, useDraft, type Place } from '../lib/addSignalSession';
 import { Analyst } from '../lib/analyst';
+import { keptText, placeDrafts, restoreDrafts, useDrafts, type Place } from '../lib/guided';
 import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
 import { conflictId, diff, type Conflict } from '../lib/diff';
@@ -197,13 +197,14 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         setError(undefined);
         setSource((src) => ({ ...src, folder: m.folder, stored: true }));
         place.current = { ...place.current, folder: m.folder };
-        placeDraft(place.current);
+        placeDrafts(place.current);
         put({ ...s, failed: undefined, base: m.revision, saved: stored, ...(same ? { working: stored, past: [] } : { working: withMarks(s.working, stored.lastChanged), past: [stored] }) });
         return;
       }
       if (m.type === 'signalDraft') {
-        if (restoreDraft(m.text, s.working, place.current)) return;
-        setNotice('The signal you were adding when the workbench was closed could not be read, so it was not put back.');
+        const failed = restoreDrafts(m.text, s.working, place.current);
+        if (!failed.length) return;
+        setNotice(failed.map((x) => `The ${x} you were adding when the workbench was closed could not be read, so it was not put back.`).join(' '));
         link.postMessage({ type: 'signalDraft' });
         return;
       }
@@ -245,10 +246,10 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     link.postMessage({ type: 'draft', session, version: version!, base: base!, ...(dirtyNow ? { project: inStoredForm(working!) } : {}) });
   }, [link, session, version, base, working, dirtyNow]);
 
-  // A signal being added is no edit yet, so the host is given it to keep. Nothing is said until there is a draft, or the
-  // one kept from last time would be cleared before it is put back.
-  const adding = useDraft();
-  const kept = useMemo(() => (link && working ? keptText(adding, working) : undefined), [link, adding, working]);
+  // What a guided workflow is adding is no edit yet, so the host is given it to keep. Nothing is said until there is a
+  // draft, or the one kept from last time would be cleared before it is put back.
+  const adding = useDrafts();
+  const kept = useMemo(() => (link && working ? keptText(working) : undefined), [link, adding, working]);
   const told = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!link || kept === told.current) return;

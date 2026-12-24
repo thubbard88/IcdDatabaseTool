@@ -170,6 +170,8 @@ export interface Device {
   /** Values of an older folder under names that now mean something else, kept as they were. */
   kept?: Record<string, unknown>;
   title: string;
+  /** Subsystem.id: the part of the aircraft it belongs to. */
+  subsystemId?: string;
   /** DeviceType.id: the hardware this is an installation of. */
   typeId?: string;
   ports: Port[];

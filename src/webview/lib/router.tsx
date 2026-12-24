@@ -18,10 +18,12 @@ export interface Target {
   receiver?: string;
   /** Result to list on Health, from lib/verdict.ts. */
   verdict?: string;
+  /** DeviceType.id: the definition to open for editing. */
+  type?: string;
   /** Finding.id the link was followed from, so the screen can offer the way back. */
   finding?: string;
 }
-const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'verdict', 'finding'] as const;
+const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'verdict', 'type', 'finding'] as const;
 
 export interface Route {
   screen: ScreenId;
