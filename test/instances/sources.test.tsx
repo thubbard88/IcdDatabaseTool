@@ -169,3 +169,17 @@ it('the question on Routing which input reads a message gives the same reason', 
   render(<SourceBar step={{ kind: 'choose', inputs: both, far: [both[1].id] }} device="FCC-1" messageId={m.id} message="AirData_Status" label="ADC-L.AirData_Status" whyNot={(i) => arrivalAt(p, m.id, 'FCC-1', i).why} onInput={() => {}} onOwn={() => {}} onCancel={() => {}} />);
   expect(screen.getAllByRole('radio').map((x) => x.closest('label')!.textContent!.trim())).toEqual(['Air data 1', 'Air data 2 (optional) port CAN2 of FCC-1 is not wired']);
 });
+
+describe('step 1 of Add LRU', () => {
+  it('says what is lost without the interface of the type, and leads to it with what was typed', () => {
+    open(redundantExample());
+    press('Add LRU');
+    type('Name', 'ADC-S');
+    expect(screen.queryByText(/sends nothing until/)).toBeNull();
+    pick('Hardware it is', 'ADC-500');
+    expect(screen.getByText('ADC-500 has the interface ADC-500 air data. Without it this LRU sends nothing until you add messages by hand.')).toBeTruthy();
+    press('Install from ADC-500 air data');
+    expect(installGuide.current()!.draft).toMatchObject({ revision: newInstall(now.project, { revision: installGuide.current()!.draft.revision }).revision, lrus: [{ name: 'ADC-S' }] });
+    expect((screen.getByLabelText('Install from') as HTMLSelectElement).selectedOptions[0].textContent).toContain('ADC-500 air data');
+  });
+});
