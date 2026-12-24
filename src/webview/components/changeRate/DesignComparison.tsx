@@ -43,7 +43,7 @@ export function LoadsPanel({ impact }: { impact: DesignImpact }) {
   );
 }
 
-export function PathsPanel({ impact, selected, onSelect }: { impact: DesignImpact; selected?: string; onSelect: (ref: PathRef) => void }) {
+export function PathsPanel({ impact, selected, onSelect }: { impact: DesignImpact; selected?: string; /** Without it there is nothing to break down. */ onSelect?: (ref: PathRef) => void }) {
   const cell = (r: ReceiverDelay | undefined) => (r ? <>{total(r)}<div className={outcomeTone(r)}>{margin(r)}</div><Status outcome={r} /></> : 'Not worked out');
   const error = (r: ReceiverDelay | undefined) => (r ? <ErrorCell row={r} which="worst" /> : '');
   return (
@@ -56,7 +56,7 @@ export function PathsPanel({ impact, selected, onSelect }: { impact: DesignImpac
               const on = refKey(x.ref) === selected;
               return (
                 <tr key={refKey(x.ref)} className={on ? 'selected' : undefined}>
-                  <th scope="row">{x.label}<div><button type="button" className="sig-link" aria-pressed={on} aria-label={`Break down ${x.label}`} onClick={() => onSelect(x.ref)}>{on ? 'Broken down below' : 'Break down'}</button></div></th>
+                  <th scope="row">{x.label}{onSelect && <div><button type="button" className="sig-link" aria-pressed={on} aria-label={`Break down ${x.label}`} onClick={() => onSelect(x.ref)}>{on ? 'Broken down below' : 'Break down'}</button></div>}</th>
                   <td>{cell(x.before)}</td><td>{cell(x.after)}</td><td>{error(x.before)}</td><td>{error(x.after)}</td><td>{x.after && governs(x.after)}</td>
                 </tr>
               );

@@ -117,8 +117,8 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
   );
 }
 
-/** Names an LRU the project does not have. It has to be installed in step 3 before the signal can be applied. */
-function Provisional({ onAdd, problem, canPublish }: { onAdd: (id: string, role: 'P' | 'S') => void; problem: (id: string) => string | undefined; canPublish: boolean }) {
+/** Names an LRU the project does not have. It has to be installed before the draft can be applied. */
+export function Provisional({ onAdd, problem, canPublish, later = 'in step 3' }: { later?: string; onAdd: (id: string, role: 'P' | 'S') => void; problem: (id: string) => string | undefined; canPublish: boolean }) {
   const [name, setName] = useState('');
   const [tried, setTried] = useState(false);
   const why = tried ? problem(name) : undefined;
@@ -137,7 +137,7 @@ function Provisional({ onAdd, problem, canPublish }: { onAdd: (id: string, role:
         {canPublish && <button type="button" className="btn" onClick={() => add('P')}>Add as publisher</button>}
       </div>
       {why && <p className="as-error" role="alert">{why}</p>}
-      <p className="as-hint" style={{ marginTop: 6 }}>It is only named here. Its hardware is defined in step 3.</p>
+      <p className="as-hint" style={{ marginTop: 6 }}>It is only named here. Its hardware is defined {later}.</p>
     </details>
   );
 }

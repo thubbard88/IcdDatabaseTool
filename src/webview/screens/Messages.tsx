@@ -19,6 +19,8 @@ import { SoftwareTrace } from '../components/SoftwareTrace';
 import { StudioTabs } from '../components/StudioTabs';
 import { SignalValues } from '../components/values/SignalValues';
 import { SignalTable } from '../components/values/SignalTable';
+import { AddMessage } from '../components/addMessage/AddMessage';
+import { ADD_MESSAGE } from '../lib/addMessageSession';
 import { MessageTools } from '../components/logical/MessageTools';
 import { pendingItems } from '../lib/changes';
 import { ChannelTable } from '../components/analog/ChannelTable';
@@ -622,7 +624,11 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
   );
 }
 
-export function Messages({ param, target, search = '', onSearch }: ScreenProps) {
+export function Messages(props: ScreenProps) {
+  return props.param === ADD_MESSAGE ? <AddMessage target={props.target} /> : <MessageScreen {...props} />;
+}
+
+function MessageScreen({ param, target, search = '', onSearch }: ScreenProps) {
   const { project } = useProject();
   const [picked, setPicked] = useState<{ from?: string; id: string }>();
   // A new param from the URL wins over an earlier click.

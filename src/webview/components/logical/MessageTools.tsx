@@ -3,6 +3,7 @@ import {
   NEW_SUBSYSTEM, addMessage, addSubsystem, addToMessage, addable, deleteMessage, deleteSubsystem, editMessage, messageForm, messageProblems, messageReferences,
   renameSubsystem, subsystemProblem, subsystemUses, takeOut, type MessageForm,
 } from '../../lib/editMessage';
+import { beginMessage } from '../../lib/addMessageSession';
 import { Go, navigate } from '../../lib/router';
 import { list, plural, signalById } from '../../lib/routing';
 import { nextId } from '../../lib/usedIds';
@@ -15,7 +16,7 @@ type Open = 'new' | 'edit' | 'signals' | 'delete' | 'subsystems';
 
 /** Creates and edits messages and subsystems. Stands above the message on screen, and works without one. */
 export function MessageTools({ message: m }: { message?: Message }) {
-  const { project: p, update } = useProject();
+  const { project: p, update, opening, source } = useProject();
   const [shown, setShown] = useState<{ what: Open; for?: string }>();
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
@@ -41,7 +42,7 @@ export function MessageTools({ message: m }: { message?: Message }) {
   return (
     <div className="edit-bar">
       <div className="edit-bar-head">
-        <div className="row">{button('new', 'New message')}{button('subsystems', 'Subsystems')}</div>
+        <div className="row"><button type="button" className="btn primary" title="Its signals, its route and its frames, step by step" onClick={() => beginMessage(p, { opening, folder: source.folder }, { screen: 'messages', ...(m ? { param: m.id } : {}) })}>Add message step by step</button>{button('new', 'New message')}{button('subsystems', 'Subsystems')}</div>
         {m && <div className="row" role="group" aria-label={`Change ${m.name}`}>{button('edit', 'Edit message')}{button('signals', 'Change signals')}{button('delete', 'Delete message')}</div>}
       </div>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>{said}</p>

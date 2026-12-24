@@ -6,6 +6,7 @@ import { BulkRoles, ConfirmRole } from '../components/routing/EditBar';
 import { MatrixGrid, MOST_PICKED, type MatrixHandle } from '../components/routing/MatrixGrid';
 import { RoleCell, RoleChoice } from '../components/routing/RoleCell';
 import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
+import { beginMessage } from '../lib/addMessageSession';
 import { evaluateRoute, explainIssue, type RouteEvaluation } from '../lib/interfaces';
 import { cellKey, consequences, roleLabel, setRole, type RoleCellId } from '../lib/roleEdit';
 import { Go, type Target } from '../lib/router';
@@ -69,7 +70,7 @@ function AfterRole({ project: p, messageId, device }: { project: Project; messag
 const counted = (shown: number, all: number, what: string) => (shown === all ? plural(all, what) : `${shown} of ${plural(all, what)}`);
 
 export function Routing({ param, target }: ScreenProps) {
-  const { project, update, opening } = useProject();
+  const { project, update, opening, source } = useProject();
   const [kept] = useState(() => (!param && !target && last?.opening === opening ? last : undefined));
   const [view, setView] = useState<MatrixView>(() => kept?.view ?? {
     ...DEFAULT_MATRIX_VIEW,
@@ -263,6 +264,7 @@ export function Routing({ param, target }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Publish / subscribe matrix" lede={LEDE}>
+        <button type="button" className="btn primary" title="Its signals, its route and its frames, step by step" onClick={() => beginMessage(project, { opening, folder: source.folder }, { screen: 'routing' }, at?.device ? { publisher: at.device } : undefined)}>{at?.device ? `Add message from ${at.device}` : 'Add message'}</button>
         <Go to="topology" style={{ fontSize: 14 }}>See it on Topology</Go>
         <div style={{ display: 'flex', gap: 18, fontSize: 13, alignItems: 'center' }}>
           <div className="row">
