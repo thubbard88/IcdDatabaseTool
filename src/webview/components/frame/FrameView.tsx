@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { conventionText, payloadText, undescribedBits } from '../../lib/fieldDetails';
-import { frameAddress } from '../../lib/frames';
+import { frameAddress, frameLabel } from '../../lib/frames';
 import type { FrameItem } from '../../lib/frameSelection';
 import { usage } from '../../lib/layout';
 import { busByName, plural } from '../../lib/routing';
@@ -18,7 +18,7 @@ export function FrameHeader({ message, realization: r, frame: f }: { message: Me
   const facts: [string, string | undefined][] = [
     ['Message', message.name],
     ['Bus', r.bus],
-    [a429 ? 'Label' : bus?.protocol === 'Ethernet' ? 'Message ID' : 'Frame ID', a429 && f.label ? f.label : frameAddress(bus, f)],
+    [a429 ? 'Label' : bus?.protocol === 'Ethernet' ? 'Message ID' : 'Frame ID', a429 ? frameLabel(bus, f) : frameAddress(bus, f)],
     ['Rate', `${f.rateHz} Hz`],
     ['Payload', payloadText(p, r.bus, f)],
     ['Encoding', conventionText(bus, f.layout)],

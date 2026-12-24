@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { addressProblem, frameAddress, setFrame } from '../lib/frames';
+import { addressProblem, frameAddress, frameLabel, labelDoubt, parseLabel, setFrameAddress } from '../lib/frames';
 import { busByName } from '../lib/routing';
 import { useProject } from '../model/store';
 
@@ -13,19 +13,25 @@ export function FrameAddress({ frameId }: { frameId: string }) {
   const [text, setText] = useState(saved);
   useEffect(() => setText(saved), [saved]);
   if (!r || !f) return null;
+  const a429 = bus?.protocol === 'ARINC 429';
+  const label = frameLabel(bus, f);
   const problem = text.trim() ? addressProblem(bus, text) : undefined;
+  // A stored label in doubt leaves the box empty, so it is only settled by typing one.
+  const shown = problem ?? (text.trim() ? undefined : labelDoubt(bus, f));
   const apply = () => {
     if (problem || text.trim() === saved) return;
-    update((p) => setFrame(p, frameId, { address: text.trim() || undefined }));
+    // 206 typed over 0206 is the same label, so there is nothing to change.
+    if (a429 && text.trim() && parseLabel(text) === label) { setText(saved); return; }
+    update((p) => setFrameAddress(p, frameId, text));
   };
   return (
     <>
       <input
-        className="mono" value={text} placeholder={bus?.protocol === 'CAN' ? '0x18F' : '0x0001'} aria-label={`ID on the bus of ${f.label ? `${f.label}, ` : ''}${frameId}`}
-        aria-invalid={!!problem} style={{ width: 110 }}
+        className="mono" value={text} placeholder={a429 ? '206' : bus?.protocol === 'CAN' ? '0x18F' : '0x0001'} aria-label={`ID on the bus of ${label ? `${label}, ` : ''}${frameId}`}
+        aria-invalid={!!shown} style={{ width: 110 }}
         onChange={(e) => setText(e.target.value)} onBlur={apply} onKeyDown={(e) => e.key === 'Enter' && apply()}
       />
-      {problem && <div className="error" role="alert" style={{ fontSize: 12, marginTop: 4 }}>{problem}</div>}
+      {shown && <div className="error" role="alert" style={{ fontSize: 12, marginTop: 4 }}>{shown}</div>}
     </>
   );
 }

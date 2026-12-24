@@ -1,6 +1,8 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal } from '../model/types';
-import { busLoad } from './busLoad';
+import { BNR_DATA_BITS, bnrFields, sizeBnr, type BnrSize } from './bnr';
+import { busLoad, limitText } from './busLoad';
 import type { Outcome } from './endToEndDelay';
+import { frameLabel } from './frames';
 import { joins } from './ports';
 import { busByName, canTransmit, list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
 import { timingPaths } from './timing';
@@ -39,7 +41,7 @@ interface Sized {
   bits: number;
   scale?: number;
   offset?: number;
-  /** 'float32' for an unscaled 32-bit float, 'bnr' for an A429 data field. */
+  /** 'float32' for an unscaled 32-bit float. ARINC 429 sizes its numbers again, as BNR. */
   encoding: 'bool' | 'enum' | 'unsigned' | 'float32';
 }
 
@@ -92,6 +94,7 @@ const PROTOCOL_COLORS = { label: '#8fd6e8', sdi: '#e8d46a', ssm: '#f28b8b', pari
 const CAN_PAYLOAD_BYTES = 8;
 const RS422_PAYLOAD_BYTES = 64;
 const ETH_PAYLOAD_BYTES = 1472;
+/** Bits 11 to 29 of a discrete word. */
 const A429_DATA_BITS = 19;
 const A429_DATA_START = 10;
 /** Used only when no signal in the message states a rate. */
@@ -191,7 +194,7 @@ function codeFor(z: Sized, bits: number, raw?: string): CodeField {
 }
 
 /** A layout field for a signal. `len` is in layout units; `bits` is what the field holds. */
-function signalField(layout: Layout, z: Sized, start: number, len: number, tags: Set<string>, opts: { bnr?: boolean; bytes?: boolean } = {}): LayoutField {
+function signalField(layout: Layout, z: Sized, start: number, len: number, tags: Set<string>, opts: { bytes?: boolean } = {}): LayoutField {
   const s = z.signal;
   const where = rangeText(layout, start, len);
   const unit = s.unit ? ' ' + s.unit : '';
@@ -211,19 +214,14 @@ function signalField(layout: Layout, z: Sized, start: number, len: number, tags:
   } else if (z.encoding === 'enum') {
     detail = `${where} · ${enumText(s)}`;
     code = codeFor(z, len);
-  } else if (z.encoding === 'float32' && !opts.bnr) {
+  } else if (z.encoding === 'float32') {
     detail = `${where} · float32${unit ? ' ·' + unit : ''}`;
     code = codeFor(z, len, 'float');
   } else {
-    const kind = opts.bnr ? 'BNR' : 'unsigned';
-    const parts = [where, kind];
-    if (z.scale !== undefined) {
-      parts.push(`${z.scale}${unit}/LSB`, `offset ${num(z.offset ?? 0)}${unit}`);
-    } else {
-      parts.push(opts.bnr ? 'scale not set' : `1${unit}/LSB`);
-    }
+    const parts = [where, 'unsigned', `${z.scale ?? 1}${unit}/LSB`];
+    if (z.scale !== undefined) parts.push(`offset ${num(z.offset ?? 0)}${unit}`);
     detail = parts.join(' · ');
-    code = opts.bnr ? { ...codeFor(z, 32, 'u32'), value: 'float' } : codeFor(z, len);
+    code = codeFor(z, len);
   }
   return { tag: makeTag(s.name, tags), name: s.name, start, len, color: SIGNAL_COLORS[z.index % SIGNAL_COLORS.length], detail, signalId: s.id, code };
 }
@@ -381,42 +379,44 @@ function a429Protocol(label: string, ssm: string): LayoutField[] {
   ];
 }
 
+const A429_TAGS = ['LBL', 'SDI', 'SSM', 'PAR'];
+
+/** Without a range a float fills the word and a count keeps the 16 bits it has elsewhere. */
+function bnrSizeOf(z: Sized): BnrSize {
+  const { min, max } = z.signal;
+  if (z.scale !== undefined && min !== undefined && max !== undefined) return sizeBnr(min, max, z.scale);
+  return z.encoding === 'float32' ? { dataBits: BNR_DATA_BITS, neededBits: BNR_DATA_BITS } : { dataBits: z.bits, neededBits: z.bits, scale: 1 };
+}
+
 function buildA429(p: Project, bus: Bus, id: string, sized: Sized[], fastest: number, replaced: string[], warnings: string[]): Built {
   const used = new Set(
     p.realizations
       .filter((r) => r.bus === bus.name && !r.example && !replaced.includes(r.id))
-      .flatMap((r) => r.frames.flatMap((f) => (f.label ? [f.label] : []))),
+      .flatMap((r) => r.frames.flatMap((f) => { const label = frameLabel(bus, f) ?? f.label; return label ? [label] : []; })),
   );
   const numeric = sized.filter((z) => z.encoding === 'unsigned' || z.encoding === 'float32');
   const discrete = sized.filter((z) => z.encoding === 'bool' || z.encoding === 'enum');
   const frames: ProposedFrame[] = [];
-  const word = (label: string, rateHz: number, fields: Sized[], ssm: string, bnr: boolean) => {
+  const word = (label: string, rateHz: number, fields: Sized[], ssm: string, data: LayoutField[], bits: number) => {
     const layout = a429Layout();
-    const tags = new Set(['LBL', 'SDI', 'SSM', 'PAR']);
     const [lbl, sdi, ssmField, par] = a429Protocol(label, ssm);
-    const placed: LayoutField[] = [];
-    let at = A429_DATA_START;
-    for (const z of fields) {
-      const len = Math.min(z.bits, A429_DATA_BITS);
-      placed.push(signalField(layout, z, at, len, tags, { bnr }));
-      at += len;
-    }
-    layout.fields = [lbl, sdi, ...placed, ssmField, par];
-    const bits = placed.reduce((n, f) => n + f.len, 0);
+    layout.fields = [lbl, sdi, ...data, ssmField, par];
     frames.push({ frame: { id: `${id}-F${frames.length + 1}`, label, address: '0' + label, rateHz, signalIds: fields.map((z) => z.signal.id), layout, code: { name: `Label_${label}`, bytes: 4 } }, signalIds: fields.map((z) => z.signal.id), bitsUsed: bits, bitsTotal: A429_DATA_BITS, layout });
   };
 
   let numLabel = '300';
   for (const z of numeric) {
-    if (z.bits > A429_DATA_BITS) {
-      warnings.push(
-        z.encoding === 'float32'
-          ? `${z.signal.name} has no range and resolution; on ${bus.name} it gets a 19-bit BNR field with its scale not set.`
-          : `${z.signal.name} needs ${z.bits} bits but an A429 BNR field holds ${A429_DATA_BITS}; coarsen its resolution or split it.`,
-      );
+    const s = z.signal;
+    const size = bnrSizeOf(z);
+    if (size.scale === undefined) warnings.push(`${s.name} has no range and resolution; on ${bus.name} it gets all ${BNR_DATA_BITS} BNR data bits with its scale not set.`);
+    else if (size.neededBits > BNR_DATA_BITS) {
+      const unit = s.unit ? ' ' + s.unit : '';
+      warnings.push(`${s.name} needs ${size.neededBits} data bits at ${z.scale}${unit}, but an ARINC 429 BNR word holds ${BNR_DATA_BITS}. On ${bus.name} it is sent at ${size.scale}${unit} per count, which holds its range but misses its resolution. Coarsen the resolution or split the signal.`);
     }
     numLabel = freeLabel(numLabel, used);
-    word(numLabel, rateOf(z.signal, fastest), [z], '11 = normal operation', true);
+    const value = { tag: makeTag(s.name, new Set([...A429_TAGS, 'PAD', 'SGN'])), name: s.name, color: SIGNAL_COLORS[z.index % SIGNAL_COLORS.length], signalId: s.id };
+    const negative = z.scale === undefined ? z.encoding === 'float32' : s.min! < 0;
+    word(numLabel, rateOf(s, fastest), [z], '11 = normal operation', bnrFields(value, codeFor(z, 32), size, s.unit, negative), size.dataBits + 1);
   }
   // Discrete words: first-fit into the 19 data bits, in message order.
   const bins: Sized[][] = [];
@@ -428,7 +428,16 @@ function buildA429(p: Project, bus: Bus, id: string, sized: Sized[], fastest: nu
   let discLabel = '270';
   for (const bin of bins) {
     discLabel = freeLabel(discLabel, used);
-    word(discLabel, Math.max(...bin.map((z) => rateOf(z.signal, fastest))), bin, '00 = normal operation', false);
+    const tags = new Set(A429_TAGS);
+    const data: LayoutField[] = [];
+    let at = A429_DATA_START;
+    for (const z of bin) {
+      if (z.bits > A429_DATA_BITS) warnings.push(`${z.signal.name} needs ${z.bits} bits, but an ARINC 429 discrete word on ${bus.name} holds ${A429_DATA_BITS}. Use smaller values.`);
+      const len = Math.min(z.bits, A429_DATA_BITS);
+      data.push(signalField(a429Layout(), z, at, len, tags));
+      at += len;
+    }
+    word(discLabel, Math.max(...bin.map((z) => rateOf(z.signal, fastest))), bin, '00 = normal operation', data, at - A429_DATA_START);
   }
   if ([...used].some((l) => parseInt(l, 8) > 0o377)) warnings.push(`${bus.name}: ran out of free labels below 377.`);
 
@@ -443,7 +452,7 @@ function buildA429(p: Project, bus: Bus, id: string, sized: Sized[], fastest: nu
     frames,
     title: `${bus.name} · labels ${frames.map((f) => f.frame.label).join(', ')} · ${id}`,
     rateNote,
-    note: `One label per numeric signal; bool and enum signals share discrete words. ${legend.join(', ')}.`,
+    note: `One label per numeric signal, in BNR; bool and enum signals share discrete words. ${legend.join(', ')}.`,
   };
 }
 
@@ -638,7 +647,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
     const now = busLoad(after, busByName(after, bus.name)!);
     pr.load = { beforePct: before.pct, afterPct: now.pct, beforeText: before.text, afterText: now.text, over: now.over };
     if (bus.loadLimitPct !== undefined) pr.load.limitPct = bus.loadLimitPct;
-    if (now.over) out.warnings.push(`${bus.name} load would be ${now.text}, over its ${bus.loadLimitPct}% limit.`);
+    if (now.over) out.warnings.push(`${bus.name} load would be ${now.text}, over ${limitText(bus, now)}.`);
     const worst = new Map<string, SignalMargin>();
     for (const t of paths.filter((x) => x.realization.id === pr.realization.id)) {
       const prev = worst.get(t.signal.id);
