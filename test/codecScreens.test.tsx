@@ -8,7 +8,7 @@ import { candidateOf, release } from '../src/webview/lib/baselines';
 import { DEFAULT_CODEC } from '../src/webview/lib/codec/cCodec';
 import { newRelease, reviewRelease, type ReleaseDraft } from '../src/webview/lib/prepareRelease';
 import { MANIFEST, releaseFiles, writeRelease } from '../src/webview/lib/releaseFiles';
-import { sha256 } from '../src/webview/lib/sha256';
+import { checksum, sha256 } from '../src/webview/lib/sha256';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Baseline, Project } from '../src/webview/model/types';
 import { Code } from '../src/webview/screens/Code';
@@ -79,32 +79,32 @@ describe('on Code', () => {
 describe('in a release', () => {
   it('there are none unless asked for, and the other files stay the same', () => {
     const b = baseline(settled());
-    const [off, on] = [releaseFiles(b, 'values'), releaseFiles(b, 'values', DEFAULT_CODEC)];
+    const [off, on] = [releaseFiles(b, 'values'), releaseFiles(b, 'values', { codecs: DEFAULT_CODEC })];
     expect(off.some((f) => f.path.startsWith('codecs/'))).toBe(false);
     expect(on.slice(0, off.length).map((f) => [f.key, f.path, f.skip])).toEqual(off.map((f) => [f.key, f.path, f.skip]));
     const more = on.slice(off.length);
     expect(more.filter((f) => !f.skip).map((f) => f.path)).toEqual(['codecs/icd_can_a_codec.h', 'codecs/icd_can_a_codec.c', 'codecs/icd_can_a_codec_vectors.json']);
     for (const f of more.filter((x) => !x.skip)) {
       expect(text(f.make())).toContain(`baseline ${b.id}, revision ${b.revision}, checksum ${b.checksum}`);
-      expect(releaseFiles({ ...structuredClone(b), state: 'Superseded' }, 'values', DEFAULT_CODEC).find((x) => x.key === f.key)!.make()).toEqual(f.make());
+      expect(releaseFiles({ ...structuredClone(b), state: 'Superseded' }, 'values', { codecs: DEFAULT_CODEC }).find((x) => x.key === f.key)!.make()).toEqual(f.make());
     }
     expect(more.filter((f) => f.skip).map((f) => [f.path, f.skip])[0]).toEqual(['codecs/icd_a429_tx3_codec.h', expect.stringMatching(/^Not ready for integration\. AirData_Status, label 203: No field layout yet\./)]);
   });
   it('has Python and Wireshark files when they are asked for, with their checksums in the manifest', async () => {
-    const p = settled();
-    const b = release(p, candidateOf(p), '2.4', 'someone', NOW).project.baselines[0];
-    const c = releaseFiles(b, 'values', DEFAULT_CODEC);
-    const all = releaseFiles(b, 'values', { ...DEFAULT_CODEC, python: true, wireshark: true });
+    const altered = baseline(settled());
+    const b = { ...altered, checksum: checksum(altered.snapshot) };
+    const c = releaseFiles(b, 'values', { codecs: DEFAULT_CODEC });
+    const all = releaseFiles(b, 'values', { codecs: { ...DEFAULT_CODEC, python: true, wireshark: true } });
     const more = all.filter((f) => !c.some((x) => x.key === f.key));
     expect(more.map((f) => [f.path, !!f.skip])).toEqual([['codecs/icd_can_a_codec.py', false], ['codecs/icd_can_a_wireshark.lua', false], ['codecs/icd_a429_tx3_codec.py', true]]);
     for (const f of c.filter((x) => !x.skip && x.path.startsWith('codecs/'))) expect(all.find((x) => x.key === f.key)!.make(), f.path).toEqual(f.make());
     for (const f of more.filter((x) => !x.skip)) expect(text(f.make())).toContain(`baseline ${b.id}, revision ${b.revision}, checksum ${b.checksum}`);
     const written = new Map<string, Uint8Array>();
-    await writeRelease(b, more, [], {}, async (path, content) => { written.set(path, content); return { outcome: 'saved' }; }, () => {});
+    await writeRelease(b, more, [], {}, async (path, content) => { written.set(path, content); return { outcome: 'saved' }; }, () => {}, { mode: 'values', codecs: { ...DEFAULT_CODEC, python: true, wireshark: true } });
     for (const f of more.filter((x) => !x.skip)) expect(text(written.get(MANIFEST)!)).toContain(`${f.path},included,${sha256(f.make())}`);
   });
   it('shows a bus without any codec as skipped', () => {
-    const more = releaseFiles(baseline(releasable()), 'values', DEFAULT_CODEC).filter((f) => f.path.includes('can_a_codec'));
+    const more = releaseFiles(baseline(releasable()), 'values', { codecs: DEFAULT_CODEC }).filter((f) => f.path.includes('can_a_codec'));
     expect(more.map((f) => [f.path, f.skip])).toEqual([['codecs/icd_can_a_codec.c', expect.stringContaining('No byte order is recorded')]]);
   });
   it('is asked for in the last step', () => {
@@ -112,7 +112,7 @@ describe('in a release', () => {
     function Step() {
       const [draft, setDraft] = useState<ReleaseDraft>(() => ({ ...newRelease(base), by: 'someone' }));
       const review = reviewRelease(base, draft, { saved: base, conflicts: 0, user: 'someone' }, NOW);
-      return <ConfirmStep base={base} draft={draft} edit={setDraft} review={review} files={releaseFiles(baseline(settled()), draft.mode, draft.codecs)} by="someone" saved={base} preview onFolder={() => {}} />;
+      return <ConfirmStep base={base} draft={draft} edit={setDraft} review={review} files={releaseFiles(baseline(settled()), draft.mode, draft)} by="someone" saved={base} preview onFolder={() => {}} />;
     }
     render(<Step />);
     const files = () => screen.getByRole('table', { name: 'Files to make' }).textContent!;

@@ -51,6 +51,7 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
             {draft.codecs && ([['python', 'Also in Python'], ['wireshark', 'Also Wireshark dissectors, for CAN and CAN FD']] as const).map(([key, says]) => (
               <label key={key} className="as-check"><input type="checkbox" checked={!!draft.codecs?.[key]} onChange={(e) => { const on = e.target.checked; edit((d) => (d.codecs ? { ...d, codecs: { ...d.codecs, [key]: on } } : d)); }} /><span>{says}</span></label>
             ))}
+            <label className="as-check"><input type="checkbox" checked={!!draft.simulink} onChange={(e) => { const simulink = e.target.checked || undefined; edit((d) => ({ ...d, simulink })); }} /><span>MATLAB files for Simulink, one for each bus and each LRU</span></label>
           </div>
           <div className="scroll-x">
             <table className="t" aria-label="Files to make" style={{ minWidth: 620 }}>
@@ -70,7 +71,7 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
               </tbody>
             </table>
           </div>
-          {wanted.some((f) => f.skip) && <p className="callout warn as-gap">A header or codec is only written when it is ready for integration. With a skipped file the package does not count as complete. Leave the file out, or mend the design first.</p>}
+          {wanted.some((f) => f.skip) && <p className="callout warn as-gap">A header, codec or MATLAB file is only written when it is ready for integration. With a skipped file the package does not count as complete. Leave the file out, or mend the design first.</p>}
         </Panel>
 
         <Panel title="Where the files go">

@@ -126,7 +126,7 @@ data = can_a.AirData_Status_encode(can_a.AirData_Status_eng(airspeed=250.0, airs
 print(can_a.AirData_Status_decode(data).airspeed)
 ```
 
-- **Names.** The functions and the two classes `_raw` and `_eng` have the names of the C code without the prefix of the bus. An enumeration is an `IntEnum`. The members of `AirData_Status_eng` in the example are only an example: they are those of your design.
+- **Names.** The functions and the two classes `_raw` and `_eng` have the names of the C code without the prefix of the bus. An enumeration is an `IntEnum`. Yours has the members of your design.
 - **Rules.** Those above, with the same rounding, ranges and order of checks. A value whose engineering type is `float` is first rounded to a C `float`, as it is when a C program stores it.
 - **Refused values** raise `WireError`, a `ValueError`. `status` has the names and numbers of the C code, `field` the name of the field and `index` its number.
 - **A wrong type in Python**, such as text for a number or a list for bytes, raises `TypeError`. A whole number that C has no type for is out of range. An ARINC 429 word that does not fit 32 bits has the status `LENGTH`.
@@ -150,7 +150,7 @@ One Lua script for each CAN or CAN FD bus, such as `icd_can_a_wireshark.lua`. It
 - **Each field** shows its engineering value as `icd_can_a_airdata_status.airspeed`, its count as `.airspeed.raw`, and `.airspeed.state`: `valid`, `invalid`, `reserved`, `RANGE`, `UNDEFINED` or `NAN`. Without a valid value there is no engineering value.
 - **Each frame** has `codec-status`, the status that `decode` gives in C, and `codec-field`, the field it refuses. Unlike `decode`, the dissector goes on and shows the other fields.
 - **A wrong length** is an error in the expert information, with the number of bytes sent and in the design. Nothing is decoded then. The same goes for a capture that cut the frame short.
-- **Messages with an expert note:** `wrong-length`, `wrong-value` and `no-value`. Filter by them, such as `icd_can_a_airdata_status.wrong-length`.
+- **Expert information** has the filter names `wrong-length`, `wrong-value` and `no-value`, such as `icd_can_a_airdata_status.wrong-length`.
 - An incomplete script stops with an error, unless the environment has `ICD_WIRE_ALLOW_INCOMPLETE`.
 
 ## The files
@@ -163,7 +163,9 @@ One Lua script for each CAN or CAN FD bus, such as `icd_can_a_wireshark.lua`. It
 | `icd_can_a_codec.py` | The Python module, if you choose it |
 | `icd_can_a_wireshark.lua` | The Wireshark dissector, if you choose it |
 
-All of them name the source with its checksum, the version of the generator, and the options. The Wireshark script has no options, because it only reads. The same source, version and options give the same bytes. The manifest of a release has the SHA-256 of each file. There is no date in them.
+All of them name the source with its checksum, the version of the generator, and the options. The Wireshark script has no options, because it only reads. The same source, version and options give the same bytes. The manifest of a release has the SHA-256 of each file, and the options.
+
+Code, Prepare a release and the [command line tool](cli.md) make them with the same functions. For the command line tool they are options of `export`: `codecs`, `codec-python` and `codec-wireshark`. There is no date in them.
 
 The expected results in the vectors come from a second implementation in the workbench, not from the C code. It reads the **same description of the frame**. The vectors therefore show that the code was generated, compiled and run correctly. They do not show that the design is what you meant, or what the other end of the bus does.
 
