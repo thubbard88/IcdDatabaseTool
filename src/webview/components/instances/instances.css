@@ -7,3 +7,5 @@
 .shared-rows { max-height: 420px; overflow-y: auto; }
 .definition-page { gap: 24px; min-width: 0; }
 .definition-page h1 { margin: 4px 0 6px; }
+.shared-ask { width: min(820px, calc(100vw - 24px)); max-height: calc(100vh - 24px); margin: auto; padding: 18px; overflow-y: auto; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 4px; }
+.shared-ask::backdrop { background: rgb(0 0 0 / 0.5); }
