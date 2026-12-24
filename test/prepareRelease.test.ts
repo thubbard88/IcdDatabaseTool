@@ -83,6 +83,7 @@ describe('the files', () => {
     return { outcome: 'saved' as const };
   };
   const quiet = () => {};
+  const VALUES = { mode: 'values' as const };
 
   it('all name the same release, and are the same however the project moved on', () => {
     const b = baseline();
@@ -112,7 +113,7 @@ describe('the files', () => {
     const files = releaseFiles(b, 'values').filter((f) => !f.skip);
     const disk = new Map<string, Uint8Array>();
     const told: Results[] = [];
-    const first = await writeRelease(b, files, [], {}, into(disk, (p) => p.endsWith('.pdf')), (r) => told.push(r));
+    const first = await writeRelease(b, files, [], {}, into(disk, (p) => p.endsWith('.pdf')), (r) => told.push(r), VALUES);
     expect(first['latency-pdf']).toEqual({ state: 'failed', why: 'The disk is full.' });
     expect(first[MANIFEST]).toMatchObject({ state: 'skipped' });
     expect(disk.has(MANIFEST)).toBe(false);
@@ -120,7 +121,7 @@ describe('the files', () => {
     expect(outcomeOf(files, [], first)).toMatchObject({ tone: 'error', failed: 1, text: expect.stringContaining('not complete') });
     const before = new Map(disk);
     const wrote: string[] = [];
-    const again = await writeRelease(b, files, [], first, async (path, content) => { wrote.push(path); return into(disk)(path, content); }, quiet);
+    const again = await writeRelease(b, files, [], first, async (path, content) => { wrote.push(path); return into(disk)(path, content); }, quiet, VALUES);
     expect(wrote).toEqual([files.find((f) => f.key === 'latency-pdf')!.path, MANIFEST]);
     for (const [path, content] of before) expect(disk.get(path)).toBe(content);
     expect(outcomeOf(files, [], again)).toMatchObject({ tone: 'ok', text: `The package is complete: ${files.length + 1} files written.` });
@@ -132,7 +133,7 @@ describe('the files', () => {
   it('is not complete with a skipped file, unless that was left out', async () => {
     const b = baseline();
     const files = releaseFiles(b, 'values').map((f) => (f.key === 'pins' ? { ...f, skip: 'Not ready.' } : { ...f, skip: undefined, make: () => new Uint8Array(1) }));
-    const run = (off: string[]) => writeRelease(b, files, off, {}, into(new Map()), quiet).then((r) => outcomeOf(files, off, r));
+    const run = (off: string[]) => writeRelease(b, files, off, {}, into(new Map()), quiet, VALUES).then((r) => outcomeOf(files, off, r));
     expect(await run([])).toMatchObject({ tone: 'warn', text: expect.stringContaining('not complete') });
     expect(await run(['pins'])).toMatchObject({ tone: 'ok' });
   });
@@ -142,9 +143,9 @@ describe('the files', () => {
     const files = releaseFiles(b, 'values').slice(0, 1);
     const disk = new Map<string, Uint8Array>();
     const altered = { ...b, snapshot: { ...b.snapshot!, connectors: [] } };
-    expect((await writeRelease(altered, files, [], {}, into(disk), quiet)).pins).toMatchObject({ state: 'failed', why: expect.stringContaining('altered since release') });
+    expect((await writeRelease(altered, files, [], {}, into(disk), quiet, VALUES)).pins).toMatchObject({ state: 'failed', why: expect.stringContaining('altered since release') });
     expect(disk.size).toBe(0);
-    const handed = await writeRelease(b, files, [], {}, async () => ({ outcome: 'started' }), quiet);
+    const handed = await writeRelease(b, files, [], {}, async () => ({ outcome: 'started' }), quiet, VALUES);
     expect(outcomeOf(files, [], handed).text).toMatch(/cannot be seen from here/);
   });
 });

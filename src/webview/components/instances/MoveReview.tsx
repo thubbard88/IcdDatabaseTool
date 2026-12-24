@@ -7,7 +7,7 @@ import { definitionRevision, deviceName } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { plural } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';
-import { projectWith } from '../../model/instances';
+import { projectWith } from '../../lib/editRecords';
 import { partsOf, ReviewEnd, ReviewParts, useReviewBox } from './ReviewParts';
 import './installation.css';
 

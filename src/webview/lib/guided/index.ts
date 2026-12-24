@@ -5,6 +5,8 @@ import '../installLruSession';
 import '../addMessageSession';
 import '../sendDefinitionSession';
 import '../addSignalSession';
+import '../dbc/session';
+import '../sheets/session';
 import '../replaceLruSession';
 import '../combineSession';
 import '../changeRateSession';

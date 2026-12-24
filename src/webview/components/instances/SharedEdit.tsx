@@ -6,7 +6,7 @@ import { definitionRevision, deviceName, interfaceRevision } from '../../lib/ins
 import type { InstanceView } from '../../lib/instances/view';
 import { list, plural } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';
-import { projectWith } from '../../model/instances';
+import { projectWith } from '../../lib/editRecords';
 import { Findings } from './Findings';
 import { Problems } from './Revisions';
 import './instances.css';

@@ -18,7 +18,7 @@ import { keepRemoved } from './usedIds';
  * change makes a new signal that takes over every reference from the old one.
  */
 
-const SPEC = ['type', 'unit', 'range', 'resolution', 'min', 'max', 'accuracy', 'rateHz', 'onChange', 'latencyMs', 'endToEndMs', 'bandwidthHz', 'maxRate', 'enumValues'] as const;
+export const SPEC = ['type', 'unit', 'range', 'resolution', 'min', 'max', 'accuracy', 'rateHz', 'onChange', 'latencyMs', 'endToEndMs', 'bandwidthHz', 'maxRate', 'enumValues'] as const;
 type SpecKey = (typeof SPEC)[number];
 const SPEC_LABEL: Record<SpecKey, string> = {
   type: 'Type', unit: 'Unit', range: 'Functional range', resolution: 'Resolution', min: 'Minimum', max: 'Maximum', accuracy: 'Accuracy, plus or minus', rateHz: 'Update rate (Hz)', onChange: 'Sent on change',
@@ -184,11 +184,11 @@ export function replaceProblem(p: Project, id: string, form: SignalForm): string
   return undefined;
 }
 
-/** Retires the signal in favour of a new one with the changed specification, and hands it every reference. One edit. */
-export function replaceSignal(p: Project, id: string, form: SignalForm): Project {
+/** Retires the signal in favour of a new one with the changed specification, and hands it every reference. One edit. `given` is an ID that nothing ever had, for one who replaces many. */
+export function replaceSignal(p: Project, id: string, form: SignalForm, given?: string): Project {
   if (replaceProblem(p, id, form)) return p;
   const old = signalById(p, id)!;
-  const fresh = nextSignalId(p);
+  const fresh = given ?? nextSignalId(p);
   const { replaces: _earlier, retiredBy: _none, ...next } = changed(p, old, form);
   const q = redirected(p, id, fresh);
   return { ...q, signals: [...q.signals.map((s) => (s === old ? { ...old, retiredBy: fresh } : s)), { ...next, id: fresh, replaces: id }] };

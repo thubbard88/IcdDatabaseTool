@@ -1,0 +1,135 @@
+{
+ "source": "cantools 40.7.1",
+ "vectors": [
+  {
+   "frame": "IntelMix",
+   "values": {
+    "i_speed": "0",
+    "i_temp": "-10",
+    "i_level": "0",
+    "i_count": "0"
+   },
+   "bytes": "0000000000000000"
+  },
+  {
+   "frame": "IntelMix",
+   "values": {
+    "i_speed": "511.9375",
+    "i_temp": "245.75",
+    "i_level": "134217727.5",
+    "i_count": "15"
+   },
+   "bytes": "f8fffffbffff7ff0"
+  },
+  {
+   "frame": "IntelMix",
+   "values": {
+    "i_speed": "123.4375",
+    "i_temp": "-266",
+    "i_level": "-134217728",
+    "i_count": "5"
+   },
+   "bytes": "b83d000400008050"
+  },
+  {
+   "frame": "IntelMix",
+   "values": {
+    "i_speed": "0.0625",
+    "i_temp": "-10.25",
+    "i_level": "-0.5",
+    "i_count": "1"
+   },
+   "bytes": "0800ffffffffff10"
+  },
+  {
+   "frame": "IntelMix",
+   "values": {
+    "i_speed": "300.5",
+    "i_temp": "21.25",
+    "i_level": "-1234567.5",
+    "i_count": "10"
+   },
+   "bytes": "40967d8897d2fea0"
+  },
+  {
+   "frame": "MotorolaMix",
+   "values": {
+    "m_speed": "0",
+    "m_temp": "-10",
+    "m_level": "0",
+    "m_count": "0"
+   },
+   "bytes": "0000000000000000"
+  },
+  {
+   "frame": "MotorolaMix",
+   "values": {
+    "m_speed": "511.9375",
+    "m_temp": "245.75",
+    "m_level": "134217727.5",
+    "m_count": "15"
+   },
+   "bytes": "1fff7fe3ffffffcf"
+  },
+  {
+   "frame": "MotorolaMix",
+   "values": {
+    "m_speed": "123.4375",
+    "m_temp": "-266",
+    "m_level": "-134217728",
+    "m_count": "5"
+   },
+   "bytes": "07b7800400000005"
+  },
+  {
+   "frame": "MotorolaMix",
+   "values": {
+    "m_speed": "0.0625",
+    "m_temp": "-10.25",
+    "m_level": "-0.5",
+    "m_count": "1"
+   },
+   "bytes": "0001ffe7ffffffc1"
+  },
+  {
+   "frame": "MotorolaMix",
+   "values": {
+    "m_speed": "300.5",
+    "m_temp": "21.25",
+    "m_level": "-1234567.5",
+    "m_count": "10"
+   },
+   "bytes": "12c80fa7f694bc4a"
+  },
+  {
+   "frame": "IntelLong",
+   "values": {
+    "f_first": "-9223372036854775808",
+    "f_real": "1.5",
+    "f_across": "137438953471",
+    "f_last": "-128"
+   },
+   "bytes": "0000000000000080000000000000c03f000000000000000000000000000000fcffffff7f00000000000000000000000000000000000000000000000000000080"
+  },
+  {
+   "frame": "IntelLong",
+   "values": {
+    "f_first": "9223372036854775807",
+    "f_real": "-0.15625",
+    "f_across": "78187493520",
+    "f_last": "127.875"
+   },
+   "bytes": "ffffffffffffff7f00000000000020be00000000000000000000000000000040e259d1480000000000000000000000000000000000000000000000000000e07f"
+  },
+  {
+   "frame": "IntelLong",
+   "values": {
+    "f_first": "-2",
+    "f_real": "0",
+    "f_across": "1",
+    "f_last": "-0.125"
+   },
+   "bytes": "feffffffffffffff000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000e0ff"
+  }
+ ]
+}

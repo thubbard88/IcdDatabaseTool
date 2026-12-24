@@ -78,7 +78,8 @@ describe('Baselines screen', () => {
     render(<ProjectProvider><Baselines /></ProjectProvider>);
     // Approvals can be recorded, but not while there are uncommitted changes.
     for (const b of screen.getAllByRole('button', { name: /^Record .*approval$/ })) expect((b as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getAllByText('Not available yet')).toHaveLength(3);
+    expect(screen.getAllByText('Not available yet')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Export on Buses' })).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Export Pin lists' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Release 2.4' }) as HTMLButtonElement).disabled).toBe(true);
   });

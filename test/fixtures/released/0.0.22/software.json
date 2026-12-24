@@ -1,0 +1,41 @@
+[
+  {
+    "device": "ICD-DEV-0004",
+    "signalId": "ICD-SIG-0611",
+    "variable": "adc_in.cas_kt",
+    "type": "float32",
+    "requirement": "SRS-FCC-0457",
+    "simulation": "sim/adc1/cas_kt"
+  },
+  {
+    "device": "ICD-DEV-0004",
+    "signalId": "ICD-SIG-0612",
+    "variable": "adc_in.baro_alt_ft",
+    "type": "float32",
+    "requirement": "SRS-FCC-0458",
+    "simulation": "sim/adc1/baro_alt_ft"
+  },
+  {
+    "device": "ICD-DEV-0004",
+    "signalId": "ICD-SIG-0615",
+    "variable": "adc_in.valid",
+    "type": "boolean",
+    "requirement": "SRS-FCC-0461",
+    "simulation": "sim/adc1/valid"
+  },
+  {
+    "device": "ICD-DEV-0004",
+    "signalId": "ICD-SIG-0650",
+    "variable": "fcc_out.mode_cmd",
+    "type": "uint8",
+    "requirement": "SRS-FCC-0502",
+    "simulation": "sim/fcc_a/mode_cmd"
+  },
+  {
+    "device": "ICD-DEV-0004",
+    "signalId": "ICD-SIG-0651",
+    "variable": "fcc_out.mode_valid",
+    "type": "boolean",
+    "requirement": "SRS-FCC-0503"
+  }
+]

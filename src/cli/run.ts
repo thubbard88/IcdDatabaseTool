@@ -1,0 +1,162 @@
+import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
+import { version } from '../../package.json';
+import { about, timing, TIMING_CLASSES, validate, VALIDATE_CLASSES } from './assess';
+import { diff, DIFF_CLASSES, impact, IMPACT_CLASSES, sides } from './compare';
+import { readOptions } from '../webview/lib/provenance';
+import { EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES } from './files';
+import { Output } from './output';
+import { open, versionOf, type Opened } from './project';
+import { EXIT, exitCode, OUTCOME, Refusal, type Classes, type ExitCode, type Result } from './result';
+import { verify, VERIFY_CLASSES } from './verify';
+
+/** Goes up when a field of the JSON is removed, renamed or changes its meaning. A new field does not change it. */
+export const JSON_VERSION = 1;
+
+type Values = Record<string, string | string[] | boolean | undefined>;
+interface Command {
+  usage: string;
+  what: string;
+  options: ParseArgsOptionsConfig;
+  classes: Classes;
+  /** What fails when --fail-on is not given. */
+  failOn: string[];
+  run: (folder: string, v: Values) => Promise<{ result: Result; opened: Opened; version?: string }>;
+}
+
+const text = { type: 'string' } as const;
+const many = { type: 'string', multiple: true } as const;
+const flag = { type: 'boolean' } as const;
+const one = (v: Values, name: string) => v[name] as string | undefined;
+const all = (v: Values, name: string) => ((v[name] as string[] | undefined) ?? []).flatMap((x) => x.split(',')).map((x) => x.trim()).filter(Boolean);
+const choice = <T extends string>(v: Values, name: string, of: readonly T[], otherwise: T): T => {
+  const got = one(v, name) ?? otherwise;
+  if (!of.includes(got as T)) throw new Refusal(EXIT.usage, `--${name} can be ${of.join(' or ')}, not "${got}".`);
+  return got as T;
+};
+
+async function outputOf(v: Values, folder: string): Promise<Output | undefined> {
+  const out = one(v, 'out');
+  if (out === undefined) { if (v.replace) throw new Refusal(EXIT.usage, '--replace needs --out.'); return undefined; }
+  const output = new Output(out, [folder], v.replace === true);
+  await output.check();
+  return output;
+}
+const compared = async (folder: string, v: Values) => {
+  const opened = await open(folder);
+  const other = one(v, 'against');
+  const against = other === undefined ? undefined : await open(other);
+  return { opened: { ...opened, notes: [...opened.notes, ...(against?.notes ?? []).map((n) => `${other}: ${n}`)] }, sides: sides(opened, one(v, 'from'), one(v, 'to'), against) };
+};
+const assessed = (work: typeof validate): Command['run'] => async (folder, v) => {
+  const opened = await open(folder);
+  const chosen = versionOf(opened, one(v, 'baseline'));
+  return { result: work(chosen), opened, version: about(chosen) };
+};
+const MEMBERS = ['values', 'raw'] as const;
+const SIDES = { from: text, to: text, against: text };
+const madeOf = (v: Values, o: Opened) => (one(v, 'baseline') === undefined ? `working copy ${o.revision}` : `baseline ${one(v, 'baseline')}`);
+
+export const COMMANDS: Record<string, Command> = {
+  validate: { usage: 'validate <folder> [--baseline <label>]', what: 'Runs every check, as Checks does, and says which critical paths are not proven', options: { baseline: text }, classes: VALIDATE_CLASSES, failOn: ['error', 'unassessed'], run: assessed(validate) },
+  timing: { usage: 'timing <folder> [--baseline <label>]', what: 'The delay of every signal to every LRU against its end-to-end limit', options: { baseline: text }, classes: TIMING_CLASSES, failOn: ['error', 'unassessed'], run: assessed(timing) },
+  diff: {
+    usage: 'diff <folder> [--from <label>] [--to <label>] [--against <folder>]', what: 'What changed since the last commit, a baseline or another folder', options: SIDES, classes: DIFF_CLASSES, failOn: [],
+    run: async (folder, v) => { const c = await compared(folder, v); return { result: diff(c.sides), opened: c.opened }; },
+  },
+  impact: {
+    usage: 'impact <folder> [--from <label>] [--to <label>] [--against <folder>]', what: 'Which LRUs and requirements these changes reach', options: SIDES, classes: IMPACT_CLASSES, failOn: [],
+    run: async (folder, v) => { const c = await compared(folder, v); return { result: impact(c.opened, c.sides), opened: c.opened }; },
+  },
+  generate: {
+    usage: 'generate <folder> [--baseline <label>] [--bus <name>]... [--lang c|cpp] [--members values|raw] [--drafts] [--out <folder> [--replace]]', what: 'C and C++ headers', options: { baseline: text, bus: many, lang: text, members: text, drafts: flag, out: text, replace: flag }, classes: GENERATE_CLASSES, failOn: ['not-ready'],
+    run: async (folder, v) => {
+      const lang = choice(v, 'lang', ['c', 'cpp', 'both'] as const, 'both');
+      const wanted = { buses: (v.bus as string[] | undefined) ?? [], langs: lang === 'both' ? ['c' as const, 'cpp' as const] : [lang], mode: choice(v, 'members', MEMBERS, 'values'), drafts: v.drafts === true };
+      const opened = await open(folder);
+      return { result: await generate(opened, one(v, 'baseline'), wanted, await outputOf(v, folder)), opened, version: madeOf(v, opened) };
+    },
+  },
+  export: {
+    usage: 'export <folder> [--baseline <label>] [--without <file>]... [--option <name>=<value>]... [--out <folder> [--replace]]', what: 'The files of a release, or the reports of the working copy', options: { baseline: text, without: many, option: many, out: text, replace: flag }, classes: EXPORT_CLASSES, failOn: [],
+    run: async (folder, v) => {
+      // As the rows of a manifest have them, so that the files of a release can be made again from its manifest.
+      const said = Object.fromEntries(all(v, 'option').map((x) => { const at = x.indexOf('='); return at < 0 ? [x, ''] : [x.slice(0, at), x.slice(at + 1)]; }));
+      const { options, wrong } = readOptions(said);
+      if (wrong.length) throw new Refusal(EXIT.usage, wrong.join(' '));
+      if (v.option && one(v, 'baseline') === undefined) throw new Refusal(EXIT.usage, '--option is about the files of a release, so it needs --baseline.');
+      const opened = await open(folder);
+      return { result: await exportFiles(opened, one(v, 'baseline'), options, all(v, 'without'), await outputOf(v, folder)), opened, version: madeOf(v, opened) };
+    },
+  },
+  'release verify': {
+    usage: 'release verify <release folder> --project <folder> [--baseline <label>]', what: 'Holds exported release files against their manifest and the baseline', options: { project: text, baseline: text }, classes: VERIFY_CLASSES, failOn: ['error'],
+    run: async (folder, v) => {
+      const project = one(v, 'project');
+      if (project === undefined) throw new Refusal(EXIT.usage, 'Name the data folder that holds the baseline with --project.');
+      const opened = await open(project);
+      return { result: await verify(folder, opened, one(v, 'baseline')), opened };
+    },
+  },
+};
+
+const COMMON = { json: flag, help: flag, version: flag, 'fail-on': many } satisfies ParseArgsOptionsConfig;
+
+export const HELP = `icd-workbench ${version}: checks and exports the data of an ICD Workbench project. It never writes to the data folder.
+
+${Object.values(COMMANDS).map((c) => `  icd-workbench ${c.usage}\n      ${c.what}. --fail-on: ${[...Object.keys(c.classes), ...(c === COMMANDS.validate ? ['rule:<name>'] : []), 'none'].join(', ')}. Default: ${c.failOn.join(',') || 'none'}`).join('\n')}
+
+  --json             One JSON object in place of the text
+  --fail-on <list>   What ends the command with a failure, separated by commas
+  --version, --help
+
+Exit codes: 0 nothing fails, 20 something fails, 21 a critical path is not assessed, 30 the project or release cannot be used,
+2 the command is not written correctly, 1 the tool itself failed or could not write a file.
+`;
+
+function failOnOf(command: Command, v: Values): string[] {
+  if (v['fail-on'] === undefined) return command.failOn;
+  const asked = all(v, 'fail-on');
+  if (!asked.length || (asked.includes('none') && asked.length > 1)) throw new Refusal(EXIT.usage, '--fail-on needs a list such as error,warning, or none by itself.');
+  const odd = asked.filter((x) => x !== 'none' && !Object.hasOwn(command.classes, x) && !(command.classes === VALIDATE_CLASSES && /^rule:./.test(x)));
+  if (odd.length) throw new Refusal(EXIT.usage, `--fail-on does not know ${odd.map((x) => `"${x}"`).join(', ')} here. It knows ${[...Object.keys(command.classes), 'none'].join(', ')}.`);
+  return asked.filter((x) => x !== 'none');
+}
+
+export interface Ran { code: ExitCode; stdout: string; stderr: string }
+
+/** Runs one command. Everything it says is in what it gives back, so that tests see what people see. */
+export async function run(argv: string[]): Promise<Ran> {
+  const json = argv.includes('--json');
+  let name = '';
+  const envelope = (code: ExitCode, more: object) => `${JSON.stringify({ format: 'icd-workbench-cli', formatVersion: JSON_VERSION, tool: version, command: name || null, exitCode: code, outcome: OUTCOME[code], ...more }, null, 2)}\n`;
+  const stop = (code: ExitCode, message: string): Ran => (json ? { code, stdout: envelope(code, { error: message }), stderr: '' } : { code, stdout: '', stderr: `${message}\n` });
+  try {
+    if (argv.includes('--version')) return { code: EXIT.ok, stdout: `${version}\n`, stderr: '' };
+    if (!argv.length || argv.includes('--help')) return { code: argv.length ? EXIT.ok : EXIT.usage, stdout: HELP, stderr: '' };
+    const words = argv[0] === 'release' ? 2 : 1;
+    const asked = argv.slice(0, words).join(' ');
+    const command = Object.hasOwn(COMMANDS, asked) ? COMMANDS[asked] : undefined;
+    if (!command) return stop(EXIT.usage, `There is no command "${asked}". There is ${Object.keys(COMMANDS).join(', ')}. See --help.`);
+    name = asked;
+    let values: Values;
+    let positionals: string[];
+    try {
+      ({ values, positionals } = parseArgs({ args: argv.slice(words), options: { ...COMMON, ...command.options }, allowPositionals: true }) as { values: Values; positionals: string[] });
+    } catch (e) {
+      return stop(EXIT.usage, `${(e as Error).message}\nicd-workbench ${command.usage}`);
+    }
+    if (positionals.length !== 1) return stop(EXIT.usage, `Name one folder.\nicd-workbench ${command.usage}`);
+    const failOn = failOnOf(command, values);
+    const [folder] = positionals;
+    const { result, opened, version: of } = await command.run(folder, values);
+    const code = exitCode(result, failOn, command.classes);
+    if (json) return { code, stdout: envelope(code, { project: { folder: opened.folder, revision: opened.revision, ...(of ? { version: of } : {}) }, failOn, notes: opened.notes, ...result.data }), stderr: '' };
+    return {
+      code, stderr: opened.notes.map((n) => `Note: ${n}\n`).join(''),
+      stdout: [`icd-workbench ${version}, ${name}: ${folder}${of ? `, ${of}` : ''}`, ...('from' in result.data ? [`From ${String(result.data.from)} to ${String(result.data.to)}`] : []), ...result.text, `Result: ${OUTCOME[code]} (exit code ${code}).`, ''].join('\n'),
+    };
+  } catch (e) {
+    if (e instanceof Refusal) return stop(e.code, e.message);
+    return stop(EXIT.fault, `The tool failed: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
+  }
+}

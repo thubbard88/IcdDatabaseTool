@@ -30,6 +30,9 @@ export type Progress = (done: number, of: number) => void;
 /** Storage cannot be reached at the moment. Says nothing about what it holds. */
 export class UnreachableError extends Error {}
 
+/** Something would have to be written, and storage was opened to read only. Nothing was written. */
+export class ReadOnlyError extends Error {}
+
 /**
  * Where a project is kept. The extension talks to storage only through this
  * interface. A new backend is a class that implements it, a kind in

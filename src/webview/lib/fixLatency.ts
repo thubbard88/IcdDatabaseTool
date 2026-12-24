@@ -1,4 +1,5 @@
 import type { Bus, Project } from '../model/types';
+import { estimateBasis, priorityOf } from './busBound';
 import { frameGap, invalidInputs } from './busLoad';
 import type { Finding } from './checks';
 import { signalNow } from './changeRate';
@@ -158,7 +159,7 @@ export const hasPriority = (p: Project, bus: Bus | undefined): boolean => !!bus 
 /** Free IDs ahead of the one the frame has, the smallest move first. Nothing when it is first, or the order is not known. */
 function placesAhead(p: Project, ref: PathRef): string[] {
   const { frame, bus } = partsOf(p, ref);
-  const priority = (f: NonNullable<typeof frame>) => f.priority ?? parseAddress(frameAddress(bus, f));
+  const priority = (f: NonNullable<typeof frame>) => priorityOf(bus, f);
   const own = frame && priority(frame);
   if (!frame || !bus || own === undefined) return [];
   const ahead = realizationsOn(p, bus.name).flatMap((r) => r.frames).filter((f) => f !== frame).map(priority).filter((n): n is number => n !== undefined && n < own).sort((a, b) => b - a);
@@ -221,7 +222,7 @@ function optionsIn(p: Project, r: ReceiverDelay, ref: PathRef): Options {
   }
   if (!hasPriority(p, bus)) { if (r.status !== 'overloaded') notes.push(`Which frame goes first on ${bus.name} is not set by a frame ID, so no other order can be tried here.`); }
   else if (idFixed) notes.push(idFixed);
-  else if (bound.status === 'unknown') notes.push(`Another frame ID cannot be judged yet: ${bound.reason} Until the order is known, every other frame is taken to go first once.`);
+  else if (bound.status === 'unknown') notes.push(`Another frame ID cannot be judged yet: ${bound.reason} Until the order is known, the time on the bus is ${estimateBasis(bound).replace('An e', 'an e')}`);
   else if (!ahead.length) notes.push(`${frameName(bus, frame) || frame.id} has no free ID ahead of the one it has, so its place on the bus cannot be improved.`);
   else {
     const move = (address: string) => tryOut('order', `The frame gets the ID ${address}, ahead of ${plural(ahead.indexOf(address) + 1, 'more frame')}`, { ...NOTHING, address, ...here });

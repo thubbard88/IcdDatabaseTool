@@ -1,0 +1,341 @@
+import type { Project } from '../../model/types';
+import { idSource, usedIds, type NumberedKind } from '../usedIds';
+import { same } from '../diff';
+import type { PreviewConflict, PreviewNote, PreviewRow, RowState } from '../guided/importPreview';
+import { list, plural } from '../routing';
+import { plainName } from '../newSignal';
+import { readable } from './cells';
+import { guardOf } from './beyond';
+import { sheetOf, type Column, type Ref, type SheetKey } from './columns';
+import type { FileRow } from './mapping';
+import { at, put } from './rows';
+
+/** What a person decided about a file, by the key of the conflict or the row. */
+export interface Choices {
+  answers: Record<string, string>;
+  /** Rows to leave out. */
+  without: string[];
+}
+
+type Obj = Record<string, unknown>;
+type Detail = PreviewRow['details'][number];
+
+/** A row, with what other rows said about the same record put into it. */
+export interface Rec extends FileRow { details: Detail[] }
+
+/** The records of one kind while the rows of its sheet are gone through. */
+export interface Table<T> {
+  all: Map<string, T>;
+  /** By name, those in use. */
+  named: Map<string, string[]>;
+}
+
+export const UNREAD = 'Cells that could not be read';
+const NOUN: Record<Ref, string> = { subsystem: 'subsystem', signal: 'signal', message: 'message', type: 'LRU type', bus: 'bus', lru: 'LRU', transmission: 'transmission', frame: 'frame', channel: 'analog channel' };
+const KIND: Partial<Record<Ref, NumberedKind>> = { signal: 'signals', message: 'messages', type: 'deviceTypes', bus: 'buses', lru: 'devices', transmission: 'realizations' };
+const FORM: Partial<Record<Ref, RegExp>> = { signal: /^ICD-SIG-\d{1,9}$/, message: /^ICD-MSG-\d{1,9}$/, type: /^ICD-LRU-\d{1,9}$/, bus: /^ICD-BUS-\d{1,9}$/, lru: /^ICD-DEV-\d{1,9}$/, transmission: /^ICD-PHY-\d{1,9}$/ };
+
+/**
+ * Goes through the rows of a file, sheet by sheet, and works out the project as it would be. Each sheet is read against
+ * what the ones before it made, so a frame can be on a bus of the same file. The project itself is never changed.
+ */
+export class Planner {
+  /** The project as it would be so far. */
+  q: Project;
+  readonly rows: PreviewRow[] = [];
+  readonly conflicts: PreviewConflict[] = [];
+  readonly notes: PreviewNote[] = [];
+  readonly kept: string[] = [];
+  /** Every ID the project ever had, and those the file gives. */
+  readonly used: Set<string>;
+  private readonly claimed = new Set<string>();
+  private readonly without: Set<string>;
+  private readonly sources = new Map<NumberedKind, () => string>();
+  /** What the file calls something, and what it is in the project. */
+  private readonly alias = new Map<string, string>();
+  private readonly found = new Map<Ref, { of: unknown; ids: Map<string, string>; names: Map<string, string[]> }>();
+  private readonly sheets = new Map<SheetKey, FileRow[]>();
+  private readonly guard: ReturnType<typeof guardOf>;
+
+  constructor(readonly base: Project, rows: FileRow[], private readonly choices: Choices) {
+    this.q = base;
+    this.used = usedIds(base);
+    this.guard = guardOf(base);
+    this.without = new Set(choices.without);
+    for (const r of rows) {
+      const so = this.sheets.get(r.sheet);
+      if (so) so.push(r); else this.sheets.set(r.sheet, [r]);
+      for (const got of r.cells.values()) if ('value' in got && typeof got.value === 'string' && /^ICD-[A-Z]{3}-\d/.test(got.value)) this.claimed.add(got.value);
+    }
+  }
+
+  has(sheet: SheetKey) { return this.sheets.has(sheet); }
+  /** The rows of a sheet as they are, only to look at. */
+  all(sheet: SheetKey): FileRow[] { return (this.sheets.get(sheet) ?? []).filter((r) => !this.without.has(r.key)); }
+
+  // ------------------------------------------------------------------ cells
+
+  text(r: FileRow, key: string): string | undefined {
+    const got = r.cells.get(key);
+    return got && 'value' in got && typeof got.value === 'string' ? got.value : undefined;
+  }
+  value<T>(r: FileRow, key: string): T | undefined {
+    const got = r.cells.get(key);
+    return got && 'value' in got ? (got.value as T) : undefined;
+  }
+
+  /** Values that say which record is meant and cannot be read. Without them nothing of the row can be used. */
+  private lost(r: FileRow): string[] {
+    const { columns, own } = sheetOf(r.sheet);
+    return columns.flatMap((c) => {
+      const got = r.cells.get(c.key);
+      if (got && 'bad' in got && own.includes(c.key)) { this.unread(r, c, got.text, got.bad, 'The row is left out.'); return [c.heading]; }
+      return [];
+    });
+  }
+  unread(r: FileRow, c: Column, text: string, why: string, then: string) {
+    this.notes.push({ what: UNREAD, place: `${r.place}, ${c.heading}`, text: `“${text.length > 60 ? `${text.slice(0, 59)}…` : text}”: ${why}. ${then}` });
+  }
+
+  // ------------------------------------------------------------------ rows
+
+  tell(r: Rec, state: RowState, name: string, id?: string, why?: string) {
+    this.rows.push({ key: r.key, kind: sheetOf(r.sheet).name, name: name || 'No name', ...(id ? { id } : {}), place: r.place, state, details: why ? [{ text: why }, ...r.details] : r.details });
+  }
+  out(r: Rec, name: string, why: string, id?: string) {
+    this.tell(r, 'out', name, id, why);
+    if (!this.without.has(r.key)) this.notes.push({ what: 'Rows that are left out', place: r.place, text: `${name || 'No name'}: ${why}` });
+  }
+
+  ask(r: Rec, kind: string, text: string, options: PreviewConflict['options']): string | undefined {
+    const key = `${kind}:${r.key}`;
+    const choice = options.find((o) => o.value === this.choices.answers[key])?.value;
+    this.conflicts.push({ key, kind, place: r.place, text, options, ...(choice ? { choice } : {}) });
+    return choice;
+  }
+  /** Tells of a row that waits for an answer, or that the answer left out. */
+  waiting(r: Rec, choice: string | undefined, name: string, id?: string) {
+    if (choice) this.tell(r, 'out', name, id, 'Left out, as decided.');
+    else this.tell(r, 'conflict', name, id, 'Has to be decided first.');
+  }
+
+  /**
+   * The rows of a sheet, one for each record. Rows that say the same about a record count as one. Where they disagree a
+   * person says which one holds.
+   */
+  recs(sheet: SheetKey, keyOf: (r: FileRow) => string | undefined): Rec[] {
+    const byKey = new Map<string, FileRow[]>();
+    const out: Rec[] = [];
+    for (const r of this.sheets.get(sheet) ?? []) {
+      const rec: Rec = { ...r, details: [] };
+      if (this.without.has(r.key)) { this.out(rec, this.nameIn(r), 'Left out by you.'); continue; }
+      const guarded = this.guard(sheet, (key) => { const x = this.value<string | string[]>(r, key); return typeof x === 'string' ? [x] : Array.isArray(x) ? x : []; });
+      if (guarded) { this.out(rec, this.nameIn(r), guarded); continue; }
+      const lost = this.lost(r);
+      if (lost.length) { this.out(rec, this.nameIn(r), `${list(lost)} cannot be read.`); continue; }
+      const key = keyOf(r);
+      if (key === undefined) { out.push(rec); continue; }
+      const so = byKey.get(key);
+      if (so) { so.push(r); continue; }
+      byKey.set(key, [r]);
+      out.push(rec);
+    }
+    return out.flatMap((rec): Rec[] => {
+      const twins = byKey.get(keyOf(rec) ?? '');
+      if (!twins || twins.length < 2 || twins[0].key !== rec.key) return [rec];
+      const cells = new Map(rec.cells);
+      const differ = new Set<string>();
+      for (const t of twins.slice(1)) for (const [k, got] of t.cells) { const was = cells.get(k); if (!was) cells.set(k, got); else if (!same(plainGot(was), plainGot(got))) differ.add(k); }
+      const others = twins.slice(1).map((t) => t.place);
+      if (!differ.size) return [{ ...rec, cells, empty: rec.empty.filter((k) => !cells.has(k)), details: [{ text: `Said again in ${list(others.length > 3 ? [...others.slice(0, 3), plural(others.length - 3, 'more row', 'more rows')] : others)}.` }] }];
+      const headings = sheetOf(sheet).columns.filter((c) => differ.has(c.key)).map((c) => c.heading);
+      const choice = this.ask(rec, 'twice', `${this.nameIn(rec)} is in ${plural(twins.length, 'row')} that differ in ${list(headings)}`, [...twins.map((t) => ({ value: t.key, label: `Take ${t.place}` })), { value: 'omit', label: 'Leave all of them out' }]);
+      const mine = twins.find((t) => t.key === choice);
+      if (!mine) { this.waiting(rec, choice, this.nameIn(rec)); return []; }
+      return [{ ...mine, key: rec.key, details: [{ text: `Taken from ${mine.place}, as decided.` }] }];
+    });
+  }
+  /** What to call a row before it is known what it is about. */
+  nameIn(r: FileRow): string {
+    const { own, columns } = sheetOf(r.sheet);
+    const shown = (k: string) => { const got = r.cells.get(k); return got && !('none' in got) ? got.text.trim() : ''; };
+    if (own.includes('name') && own.includes('id')) return shown('name') || shown('id');
+    return own.filter((k) => !/Id$/.test(k) || !shown(k.slice(0, -2))).map(shown).filter(Boolean).join(' ') || columns.map((c) => shown(c.key)).find(Boolean) || '';
+  }
+
+  // ------------------------------------------------------------------ references
+
+  private index(ref: Ref) {
+    const { q } = this;
+    const of = { subsystem: q.subsystems, signal: q.signals, message: q.messages, type: q.deviceTypes, bus: q.buses, lru: q.devices, transmission: q.realizations, frame: q.realizations, channel: q.realizations }[ref];
+    const so = this.found.get(ref);
+    if (so && so.of === of) return so;
+    const xs: { ids: (string | undefined)[]; name?: string; is: string }[] =
+      ref === 'lru' ? q.devices.map((d) => ({ ids: [d.uid], name: d.id, is: d.id })) : ref === 'bus' ? q.buses.map((b) => ({ ids: [b.id], name: b.name, is: b.name }))
+        : ref === 'signal' ? q.signals.map((s) => ({ ids: [s.id], name: s.retiredBy ? undefined : s.name, is: s.id }))
+          : ref === 'frame' ? q.realizations.flatMap((r) => r.frames.map((f) => ({ ids: [f.id], is: f.id }))) : ref === 'channel' ? q.realizations.flatMap((r) => (r.channels ?? []).map((c) => ({ ids: [c.id], is: c.id })))
+            : ((of ?? []) as { id: string; name?: string }[]).map((x) => ({ ids: [x.id], name: x.name, is: x.id }));
+    const next = { of, ids: new Map<string, string>(), names: new Map<string, string[]>() };
+    for (const x of xs) {
+      for (const id of x.ids) if (id) next.ids.set(id, x.is);
+      if (x.name !== undefined) { const k = plainName(x.name); next.names.set(k, [...(next.names.get(k) ?? []), x.is]); }
+    }
+    this.found.set(ref, next);
+    return next;
+  }
+
+  /** What the file calls `text` is `is` in the project. */
+  call(ref: Ref, text: string | undefined, is: string) { if (text) this.alias.set(`${ref}:${plainName(text)}`, is); }
+
+  /** The record a text names, by ID or by name, as other records refer to it. */
+  find(ref: Ref, text: string): { is: string } | { problem: string } {
+    const { ids, names } = this.index(ref);
+    const known = this.alias.get(`${ref}:${plainName(text)}`);
+    if (known !== undefined) return { is: known };
+    const id = ids.get(text);
+    if (id !== undefined) return { is: id };
+    const hits = names.get(plainName(text)) ?? [];
+    if (hits.length === 1) return { is: hits[0] };
+    return { problem: hits.length ? `More than one ${NOUN[ref]} is called ${text} (${list(hits)}). Give the ID.` : `There is no ${NOUN[ref]} ${text} in the project, or its row in the file is left out or waits for a decision.` };
+  }
+
+  /** A record given by ID, by name or by both. The two have to agree. */
+  pick(r: FileRow, ref: Ref, idKey: string, nameKey: string): { is: string } | { problem: string } | undefined {
+    const [id, name] = [this.text(r, idKey), this.text(r, nameKey)];
+    if (id === undefined) return name === undefined ? undefined : this.find(ref, name);
+    const byId = this.find(ref, id);
+    if ('problem' in byId || name === undefined) return byId;
+    const byName = this.find(ref, name);
+    // A name the project no longer has says nothing against the ID.
+    if ('problem' in byName || byName.is === byId.is) return byId;
+    return { problem: `${id} is not the ${NOUN[ref]} called ${name}. Correct one of them.` };
+  }
+
+  // ------------------------------------------------------------------ new IDs
+
+  fresh(ref: Ref): string {
+    const kind = KIND[ref]!;
+    let next = this.sources.get(kind);
+    if (!next) this.sources.set(kind, next = idSource(this.base, kind));
+    let id: string;
+    do id = next(); while (this.used.has(id) || this.claimed.has(id));
+    this.used.add(id);
+    return id;
+  }
+  /** The first free ID made by `form` from a number counted from 1. */
+  counted(form: (n: number) => string): string {
+    let n = 1;
+    while (this.used.has(form(n)) || this.claimed.has(form(n))) n++;
+    this.used.add(form(n));
+    return form(n);
+  }
+
+  table<T extends object>(xs: readonly T[], idOf: (x: T) => string, nameOf: (x: T) => string | undefined): Table<T> {
+    const t: Table<T> = { all: new Map(), named: new Map() };
+    for (const x of xs) this.enter(t, idOf(x), nameOf(x), x);
+    return t;
+  }
+  enter<T>(t: Table<T>, id: string, name: string | undefined, x: T) {
+    t.all.set(id, x);
+    if (name === undefined) return;
+    const k = plainName(name);
+    const so = t.named.get(k);
+    if (!so) t.named.set(k, [id]); else if (!so.includes(id)) so.push(id);
+  }
+
+  /** Which record a row is about: one that is there, or a new one under an ID that nothing ever had. Undefined when that is open or it is left out, which has then been told. */
+  identify<T>(r: Rec, ref: Ref, t: Table<T>): { id: string; was?: T } | undefined {
+    const [given, name] = [this.text(r, 'id'), this.text(r, 'name')];
+    const shown = this.nameIn(r);
+    if (given && t.all.has(given)) return { id: given, was: t.all.get(given) };
+    const mine = given !== undefined && !!FORM[ref]?.test(given);
+    const twins = name === undefined || r.cells.has('retiredBy') ? [] : t.named.get(plainName(name)) ?? [];
+    const use = twins.map((id) => ({ value: id, label: `It is ${id} of the project` }));
+    const omit = { value: 'omit', label: 'Leave it out' };
+    const made = (id: string) => { this.call(ref, given, id); return { id }; };
+    const old = (id: string) => { this.call(ref, given, id); return { id, was: t.all.get(id) }; };
+    if (mine && twins.length) {
+      const choice = this.ask(r, 'other', `${shown} is ${given} in the file, and the project has ${list(twins)} with this name`, [...use, omit]);
+      if (choice && choice !== 'omit') return old(choice);
+      this.waiting(r, choice, shown, given);
+      return undefined;
+    }
+    if (twins.length === 1) { r.details.push({ text: `Matched by name to ${twins[0]}.${given ? ` ${given} is used inside the file only.` : ''}` }); return old(twins[0]); }
+    if (twins.length > 1) {
+      const choice = this.ask(r, 'several', `${shown} can be any of ${list(twins)}`, [...use, omit]);
+      if (choice && choice !== 'omit') return old(choice);
+      this.waiting(r, choice, shown);
+      return undefined;
+    }
+    if (mine && !this.used.has(given!)) { this.used.add(given!); return { id: given! }; }
+    if (mine) {
+      const choice = this.ask(r, 'gone', `${given} was in the project before and is gone, so ${shown} cannot have this ID again`, [{ value: 'new', label: 'Add it with a new ID' }, omit]);
+      if (choice === 'new') return made(this.fresh(ref));
+      this.waiting(r, choice, shown, given);
+      return undefined;
+    }
+    if (given) r.details.push({ text: `${given} is not an ID of this project. It is used inside the file only.` });
+    return made(FORM[ref] ? this.fresh(ref) : '');
+  }
+
+  // ------------------------------------------------------------------ values
+
+  /**
+   * The record with what the row says put into it. Told are the values that change; `missing` are those that a new one
+   * cannot do without. What says nothing or cannot be read leaves the value as it is.
+   */
+  fill<T extends object>(r: Rec, was: T | undefined, start: T, only: (c: Column) => boolean = () => true): { next: T; changed: boolean; missing: string[] } {
+    let next = start;
+    let changed = false;
+    const missing: string[] = [];
+    for (const c of sheetOf(r.sheet).columns) {
+      if (c.path === undefined || !only(c)) continue;
+      const got = r.cells.get(c.key);
+      const before = at(was, c.path);
+      const has = before !== undefined && before !== '';
+      if (!got) {
+        if (!was && c.needed) missing.push(c.heading);
+        else if (has && r.empty.includes(c.key)) r.details.push({ text: `${c.heading} is empty in the file and stays ${short(readable(c, before))}.` });
+        continue;
+      }
+      const stays = was && has ? `It stays ${short(readable(c, before))}.` : 'It is not set.';
+      if ('bad' in got) { this.unread(r, c, got.text, got.bad, stays); if (!was && c.needed) missing.push(c.heading); continue; }
+      if ('none' in got) {
+        if (c.needed) { this.unread(r, c, got.text, 'it is needed', stays); if (!was) missing.push(c.heading); continue; }
+        if (has) { r.details.push({ text: `${c.heading}: ${short(readable(c, before))} → nothing` }); next = put(next, c.path, undefined); changed = true; }
+        continue;
+      }
+      let { value } = got as { value: unknown };
+      if (c.ref) {
+        const hits = (Array.isArray(value) ? (value as string[]) : [value as string]).map((x) => this.find(c.ref!, x));
+        const bad = hits.find((x) => 'problem' in x);
+        if (bad && 'problem' in bad) { this.unread(r, c, got.text, bad.problem.replace(/\.$/, ''), stays); if (!was && c.needed) missing.push(c.heading); continue; }
+        const is = hits.map((x) => (x as { is: string }).is);
+        value = Array.isArray(value) ? is : is[0];
+      }
+      if (equal(before, value)) continue;
+      if (was && c.once) { r.details.push({ text: `${c.heading} of a ${sheetOf(r.sheet).row} that exists is not changed by an import. It stays ${short(readable(c, before))}.` }); continue; }
+      if (was) { r.details.push({ text: `${c.heading}: ${short(readable(c, before))} → ${short(readable(c, value))}` }); changed = true; }
+      next = put(next, c.path, value);
+    }
+    return { next, changed, missing };
+  }
+
+  /** The usual end of a row: told as new, changed or the same. False when it is left out because something is missing. */
+  close(r: Rec, was: unknown, filled: { changed: boolean; missing: string[] }, name: string, id?: string): boolean {
+    if (filled.missing.length) { this.out(r, name, `${list(filled.missing)} ${filled.missing.length === 1 ? 'is' : 'are'} missing, and a new ${sheetOf(r.sheet).row} needs ${filled.missing.length === 1 ? 'it' : 'them'}.`, was ? id : undefined); return false; }
+    this.tell(r, !was ? 'new' : filled.changed ? 'changed' : 'same', name, id);
+    return true;
+  }
+
+  /** Says what the project has and a sheet of the file does not. It stays. */
+  stays(sheet: SheetKey, names: string[]) {
+    if (this.has(sheet) && names.length) this.kept.push(`${sheetOf(sheet).name}: ${names.length > 20 ? `${names.slice(0, 20).join(', ')} and ${names.length - 20} more` : names.join(', ')}`);
+  }
+}
+
+const plainGot = (g: object) => { const { text: _as, ...rest } = g as Obj; return rest; };
+const short = (s: string) => (s.length > 80 ? `${s.slice(0, 79)}…` : s);
+/** Blanks round a text and the way lines end are no difference. */
+const equal = (a: unknown, b: unknown) => same(a, b) || (typeof a === 'string' && typeof b === 'string' && a.replace(/\r\n?/g, '\n').trim() === b.trim()) || ((a === undefined || a === '') && b === '') || (a === undefined && b === false);
+export const idKey = (r: FileRow, p: Planner): string | undefined => { const id = p.text(r, 'id'); const name = p.text(r, 'name'); return id ? `#${id}` : name ? plainName(name) : undefined; };

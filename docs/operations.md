@@ -1,0 +1,170 @@
+# Running it: platforms, upgrades, backup and recovery
+
+For whoever looks after the ICD data of a team. The commands for backup and restore are run by the tests as they are written (`test/operations.test.ts`), against a real Git and a real PostgreSQL 17 server.
+
+This is evaluation software. Keep a backup that does not depend on it, and check any result you base a decision on by other means.
+
+## Where it has been run
+
+| | VS Code 1.85.0, the oldest supported | Current VS Code | Unit and storage tests |
+|---|---|---|---|
+| Windows Server 2025, x64 | yes | 1.151.1 | yes |
+| macOS 26, Apple silicon | yes | 1.151.1 | yes |
+| Ubuntu, x64 | yes | 1.151.1 | yes, also with a real PostgreSQL 17 server |
+
+Last run on 24 December 2026, with version 0.0.22 and the changes after it. CI repeats it for every change. In the editor the smoke test installs the package, opens a folder, uses the commands by keyboard, opens every screen, edits, saves, and reloads the window.
+
+Not verified, so not claimed:
+
+- **Positron.** Downloading it means accepting its licence agreement and privacy policy, which a person has to do. The job in `.github/workflows/positron.yml` is started by hand for that reason, and has not been run yet.
+- Windows 10 and 11 themselves (Windows Server 2025 has the same basis as 11), Intel Macs, and any system on ARM other than macOS.
+- Folders on a network drive or kept in step by a cloud service, and remote windows such as WSL, SSH and containers.
+- PostgreSQL versions other than 17.
+- Screen readers.
+
+## Upgrade
+
+A newer version may store the data in a newer form, which older ones do not open: see [Data formats](install.md#data-formats). So everybody on a project upgrades at the same time.
+
+1. Have everybody save, and `git push` or close the workbench. Merge the open Git branches first, with the version you have: [the data format](data-format.md#version-4) says why.
+2. [Back up](#back-up).
+3. [Install](install.md#install) the new version on every computer, and reload the window.
+4. With a database only: one person, with the account that made the tables, runs **ICD Workbench: Connect to Database** and lets it bring the tables up to date.
+5. One person opens the project, and looks at **Checks**, **Changes** and **Baselines**. Opening does not write anything.
+6. The same person makes an edit and saves. The workbench asks, and that save writes the new form. It takes seconds, or a minute or more for a very large project. Leave the editor open until it is done. Then `git add --all .`, `git commit` and push, as most of the files are new.
+7. Everybody else pulls, and goes on.
+
+| Written by | Format | Opened and upgraded by this version |
+|---|---|---|
+| 0.0.10 to 0.0.14 | none | yes. Commits could not be made then, so there are none to keep |
+| 0.0.15 | none | yes, with its commits and releases |
+| 0.0.16, 0.0.18 | 1 | yes, with its commits and releases |
+| 0.0.20 to 0.0.23 | 2 | yes, with its commits and releases |
+
+Tried with folders that the code of 0.0.10, 0.0.12, 0.0.15, 0.0.16, 0.0.18, 0.0.20 and 0.0.22 wrote, and with the first save stopped at every file it writes or removes. Each time the next opening gave the whole old folder or the whole new one. The versions between them write the files with the same code as the one before. Versions before 0.0.10 have not been tried.
+
+### What an older version does with upgraded data
+
+| Version | A folder in format 4, the present one | A folder in format 2 |
+|---|---|---|
+| 0.0.10 to 0.0.14 | Says that `messages.json` is missing, and writes nothing | Refuses it, and writes nothing |
+| **0.0.15** | Says that `messages.json` is missing, and writes nothing | **May open it, and damage it on save. Take this version off every computer** |
+| 0.0.16, 0.0.18 | Refuses it, names the format, and writes nothing | The same |
+| 0.0.20 to 0.0.23 | Refuses it, names the format, and writes nothing | Opens it |
+
+Versions from 0.0.15 on also write nothing when someone converts the folder while they have it open with edits. What was not saved then has to be entered again. Versions before that have not been tried in this case: close them first.
+
+### Going back
+
+[Go back to an older version](install.md#go-back-to-an-older-version) has the steps. They need the backup from before the upgrade.
+
+## Back up
+
+### A folder
+
+Keep the folder in a Git repository of its own, with `.icd-*` in its `.gitignore`, and push it to a server that is backed up. Save in the workbench first. Then, in the data folder:
+
+```sh
+git add --all .
+git commit --message="Before the upgrade"
+```
+
+Without Git: close the workbench, and copy the whole folder.
+
+### A database
+
+This writes the whole database `icd` to one file. Use the account that created the tables. The rights in [database.md](database.md) are not enough for it. People can go on working meanwhile: the file holds the state at the start.
+
+```sh
+pg_dump --host=db.example.com --username=postgres --format=custom --file=icd.dump icd
+```
+
+The accounts are not in that file. Whoever runs the server backs them up with `pg_dumpall --roles-only`.
+
+**ICD Workbench: Copy Project** also copies one project to a folder that you can keep in Git.
+
+A backup counts once it has been restored. Try the steps below on a copy, before you need them.
+
+## Restore
+
+### A folder
+
+1. Close the workbench everywhere it has this folder open. Unsaved edits are not in any backup.
+2. Look for `.icd-journal.json` in the folder. If it is there, a save was interrupted. Move it out of the folder. Otherwise that save may be finished over what you restore.
+3. Find the commit to go back to with `git log`, and bring its files back. Here it is the last one. The first command is needed too: with it, the second also takes away the files that were added since. A folder with files of two formats does not open.
+
+```sh
+git add --all .
+git restore --source=HEAD --staged --worktree .
+```
+
+4. Open the workbench. Look at **Checks** and at the last commits in **Changes**.
+5. If the version restored is not the last one, `git commit` it, so that the others get it too.
+
+Without Git: move the damaged folder away, and put the whole copy in its place. Do not copy single files into it, unless the workbench names one as damaged.
+
+### One project of a database
+
+The backup is restored beside the database in use, so nobody has to stop.
+
+```sh
+createdb --host=db.example.com --username=postgres --template=template0 --encoding=UTF8 icd_restored
+pg_restore --host=db.example.com --username=postgres --dbname=icd_restored icd.dump
+```
+
+1. Connect to `icd_restored` with **ICD Workbench: Connect to Database**, choose the project, and look at it.
+2. Copy it with **ICD Workbench: Copy Project** into the database in use, under a new name, or to a folder. It is never copied over a project that is there.
+3. Remove `icd_restored` when it is no longer needed.
+
+### A whole database
+
+**This replaces everything in `icd`, every project in it.** Have everybody close the workbench first: while someone is connected, it fails and changes nothing.
+
+```sh
+pg_restore --host=db.example.com --username=postgres --create --clean --if-exists --exit-on-error --dbname=postgres icd.dump
+```
+
+On another server, create the accounts first.
+
+## When something goes wrong
+
+| What you see | What happened | What to do |
+|---|---|---|
+| The editor or the computer stopped during a save | Nothing is lost that was saved before | Open the project again. The save is finished, or was never begun. Then look whether your last edits are there |
+| "An earlier save was interrupted and ... has been changed since" | Something else, such as a checkout, wrote to the files before the save could be finished | The files are as that program left them. What the save held is in `.icd-journal-unused-<time>.txt`. Enter what you still need again, and delete that file |
+| "... could not be written ... The stored files are as they were" | The disk is full, or the file may not be written, or another program kept it open | Mend that and save again. Your edits are still on screen |
+| "Another program is saving to this folder" | Another window or computer is saving, or one stopped while it did | Save again. A lock left behind is removed after half a minute |
+| The stored project changed since you opened it | Someone else saved first. Nothing was overwritten | Their work and yours are combined. Choose where both changed the same value, and save again |
+| "... holds a Git merge that is not finished" | Git stopped at a conflict | Settle it in the files the message names, or `git merge --abort` |
+| "project.json says that the folder is in format ..., but ... are from a later one", or files of an older format are named | Files of two formats are mixed, as after half a restore or a merge of a branch from before the upgrade | Restore with both commands above, or undo the merge and follow [the data format](data-format.md#version-4) |
+| "The data is in format ..., written by a newer version" | Someone has upgraded | Upgrade too. Nothing was written |
+| A file "is not valid JSON", or a field is not what was expected | The file is damaged, or a script wrote it wrongly | Mend the place that the message names, or restore |
+| The database cannot be reached | The network or the server is away | Your edits stay on screen. The workbench looks again by itself. Save when it is back. Do not close the window before that |
+| "The connection was lost while the save was being confirmed" | It is not known whether it was stored | Save again. If it was stored, nothing is written twice |
+
+If none of this helps: close the workbench, copy the whole folder with its `.icd-*` files, or make a database backup, **before** trying anything else.
+
+## Size and speed
+
+An invented project of 10,000 signals in 10,000 messages, 300 LRUs, 60 buses and 1,000 commits, 19 MB in 11 files. Each step was done 20 times on 24 December 2026. The first number is the median, the second the time that 95 % kept to.
+
+| | CI: Linux, 4 threads of an AMD EPYC 9V45, 16 GB, Node 24 | Apple M4 Pro, 24 GB, Node 26, other work beside it |
+|---|---|---|
+| Open a folder | 0.41 s, 0.43 s | 0.35 s, 0.51 s |
+| Save one edit to a folder | 0.64 s, 0.72 s | 1.1 s, 1.5 s |
+| Open from PostgreSQL 17 | 0.30 s, 0.33 s | not measured |
+| Save one edit to PostgreSQL 17 | 0.59 s, 0.65 s | not measured |
+| All checks | 0.72 s, 0.85 s | 0.52 s, 1.1 s |
+| Commit | 0.42 s, 0.47 s | 0.46 s, 0.67 s |
+| Check that the history explains the design | 4.7 s, 4.8 s | 2.5 s, 4.1 s |
+| Draft of all requirements | 0.63 s, 0.79 s | 0.57 s, 0.84 s |
+| Save while four save without a pause, folder | 2.3 s, 17 s | 3.3 s, 23 s |
+| Save while four save without a pause, PostgreSQL | 1.8 s, 22 s | not measured |
+
+The open project took 29 MB of memory, and the program that measured used 2.5 GB at its highest.
+
+When several people save at the very same moment, one is let through and the others start again on what that one saved. No edit was lost, but one of four that do nothing but save can wait 20 seconds. For a folder the workbench gives up after 2 seconds with "Another program is saving to this folder"; the measurement waited longer.
+
+This is storage and calculation only. The time the screens need to draw, the network between a computer and its database, and projects larger than this were not measured.
+
+`npm run benchmark` repeats it. CI does so for each change, and fails when a step takes longer than its limit in `scripts/benchmark.limits.json`, which is several times what is above. A small loss of speed does not show there.

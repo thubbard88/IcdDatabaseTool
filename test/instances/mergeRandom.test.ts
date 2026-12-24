@@ -11,7 +11,7 @@ import { changeSource, subscribe } from '../../src/webview/lib/instances/subscri
 import { inputsOf } from '../../src/webview/lib/instances/values';
 import { repeatedRecordIds } from '../../src/webview/lib/instances/form';
 import type { InstanceDesign, NewId } from '../../src/webview/lib/instances/types';
-import { editRecords } from '../../src/webview/model/instances';
+import { editRecords } from '../../src/webview/lib/editRecords';
 import type { Project } from '../../src/webview/model/types';
 import { dice, giver, withConfiguration, type Dice } from './fixtures';
 import { projectOf } from './project';

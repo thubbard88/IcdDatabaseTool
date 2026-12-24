@@ -126,25 +126,25 @@ export function DelayTable({ rows, showSignal = true }: { rows: ReceiverDelay[];
 /** The equations and assumptions behind the delay and error figures. */
 export const DELAY_EQUATIONS = String.raw`End-to-end delay. It starts when the publishing LRU has a new value and ends when the receiving LRU uses it:
 
-$$t_{slowest} = D + t_{access} + t_{frame} + T_r + k_{w}\,T$$
+$$t_{slowest} = D + t_{access} + t_{frame} + T_r + k_{w}\,(T_f + T_r)$$
 
-$$t_{nominal} = D + t_{frame} + \tfrac{1}{2}T_r + k_{n}\,T$$
+$$t_{nominal} = D + t_{frame} + \tfrac{1}{2}T_r + k_{n}\max(T_f, T_r)$$
 
 $D$ is the specified delay of the signal: the longest time from the new value until its message is in the output buffer. It covers everything inside the publisher, also the wait for the next transmission.
 
 $t_{access}$ is the wait for other frames, zero when nothing else is sent. $t_{frame}$ is the transmission time, bits divided by bit rate. A serial line sends each byte as a start bit, the data bits, a parity bit if there is one, and the stop bits. That is 10 bits with 8 data bits, no parity and one stop bit, and 11 with two stop bits. So 500 bytes at 500000 bit/s take 500 × 10 / 500000 = 10 ms with one stop bit, and 11 ms with two.
 
-$T_r = 1000/f_{LRU}$ is one sample period of the receiving LRU, in ms. $k\,T$ is what its sampling method adds, with $T = \max(T_f, T_r)$, frame period $T_f = 1000/f_{frame}$ and delay coefficient $k$ in samples. It is zero for zero-order hold.
+$T_r = 1000/f_{LRU}$ is one sample period of the receiving LRU, in ms. The last term is what its sampling method adds, with frame period $T_f = 1000/f_{frame}$ and delay coefficient $k$ in samples. Frames and readings are not in step, so a new value can just miss a reading: two values the LRU uses are $\max(T_f, T_r)$ apart on average, and up to $T_f + T_r$. The term is zero for zero-order hold.
 
 Frame rate. A value can wait one whole frame period before it is sent, so the publisher can only meet $D$ when $T_f \le D$. That is checked by itself and not added to the delay.
 
-Time on the bus. Where the priority of every frame on a CAN bus is known, $t_{access} + t_{frame}$ is a proven bound: one lower-priority frame already sending, plus every higher-priority frame as often as it recurs during the wait, with jitter. Elsewhere it is a one-pass estimate, every other frame sent once ahead of this one, and the true slowest case can be longer. An overloaded bus has no slowest case.
+Time on the bus. Where the priority of every frame on a CAN bus is known, $t_{access} + t_{frame}$ is a proven bound: one lower-priority frame already sending, plus every higher-priority frame as often as it recurs during the wait, with jitter. It holds while the bus has no errors, every node sends its most urgent frame first, and nothing is sent that is not in the project. A frame that is sent again after an error takes longer, and that is not counted. Elsewhere it is a one-pass estimate, every other frame sent once ahead of this one, and the true slowest case can be longer. An overloaded bus has no slowest case.
 
 Analog links. $D$ lasts until the source hands the value to its converter, or until the value shows at the output of a source without one, so neither the update wait nor the response of the source is added again. The transfer, conversion, settling and filter of the output, the link, and the receiver follow.
 
 End-to-end limit. When the signal has one, $L$, the margin is $M = L - t_{slowest}$. Without one there is a delay and nothing to judge it by. A path is judged by its slowest receiver as a whole; the largest parts of different receivers are never added together. A missing input leaves the result incomplete. If the known part alone is over $L$ the path is late whatever the rest turns out to be.
 
-Value error. A receiver sees a signal only at certain moments, and the signal goes on moving in between. How far depends on how fast it can change. With $S$ the fastest change of the signal, in its unit per second, and $\Delta = \max(T_f, T_r)/1000$ the time between samples in seconds, it moves by at most $S\,\Delta$: at 10 kt/s and 10 ms, by 0.1 kt. A method that holds a value ($n=1$) is off by
+Value error. A receiver sees a signal only at certain moments, and the signal goes on moving in between. How far depends on how fast it can change. With $S$ the fastest change of the signal, in its unit per second, and $\Delta = (T_f + T_r)/1000$ the longest time between two values the receiver uses, in seconds, it moves by at most $S\,\Delta$: at 10 kt/s, with 10 ms between frames and 10 ms between readings, by 0.2 kt. On an analog link $\Delta$ is the sum of the periods of all samplers on the path. A method that holds a value ($n=1$) is off by
 
 $$E = c\,S\,\Delta$$
 
@@ -156,4 +156,4 @@ $c$ is the error factor of the method, one for the average and one for the large
 
 Assumptions. Publisher and receiver clocks are not synchronised, and their relative phase is uniformly random. That is where the half-period wait comes from. The nominal bus time assumes no other frame is ahead. A synchronised schedule needs its own phase model. Processing inside the publisher belongs to $D$. Sensor acquisition, processing inside the receiver and clock alignment are not included. Each LRU has one sampling setting, taken to be the task that uses the signal.
 
-Limits of the error figures. They count only what happens between samples. Rounding in the encoding, sensor noise and the time the value takes to arrive are left out. The average holds while the signal changes at its fastest. It is not an average over a flight, and there is no confidence level behind either figure.`;
+Limits of the error figures. They count only what happens between samples. Rounding in the encoding, sensor noise and the time the value takes to arrive are left out, so against the signal at this moment a held value can be further off, by $S$ times that time. The average holds while the signal changes at its fastest. It is not an average over a flight, and there is no confidence level behind either figure.`;

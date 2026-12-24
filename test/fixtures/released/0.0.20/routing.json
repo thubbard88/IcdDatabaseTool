@@ -1,0 +1,38 @@
+{
+  "ICD-MSG-0142": {
+    "ICD-DEV-0001": "P",
+    "ICD-DEV-0004": "S",
+    "ICD-DEV-0005": "S",
+    "ICD-DEV-0003": "S"
+  },
+  "ICD-MSG-0143": {
+    "ICD-DEV-0001": "P",
+    "ICD-DEV-0004": "S",
+    "ICD-DEV-0005": "S"
+  },
+  "ICD-MSG-0150": {
+    "ICD-DEV-0004": "P",
+    "ICD-DEV-0005": "S"
+  },
+  "ICD-MSG-0161": {
+    "ICD-DEV-0004": "S",
+    "ICD-DEV-0005": "S",
+    "ICD-DEV-0002": "P"
+  },
+  "ICD-MSG-0162": {
+    "ICD-DEV-0004": "S",
+    "ICD-DEV-0005": "S",
+    "ICD-DEV-0002": "P"
+  },
+  "ICD-MSG-0163": {
+    "ICD-DEV-0007": "P",
+    "ICD-DEV-0002": "S"
+  },
+  "ICD-MSG-0164": {
+    "ICD-DEV-0004": "P",
+    "ICD-DEV-0006": "S"
+  },
+  "ICD-MSG-0170": {
+    "ICD-DEV-0003": "P"
+  }
+}

@@ -1,5 +1,5 @@
 import { designOfStored, keptToShow } from '../../storage/records';
-import { editRecords } from '../model/instances';
+import { editRecords } from './editRecords';
 import type { Project } from '../model/types';
 import { codegenBuses } from './codegen';
 import { isCombined, planOf, publishedBy, rebaseCombination, type CombineDraft, type Plan, type StepId } from './combine';

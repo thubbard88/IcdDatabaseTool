@@ -12,6 +12,7 @@ import { parseAddress } from './protocols/read';
 import { addressCode, addressNormal, addressProblem, addressWords, carriesChannels, carriesFrames, withBusTypes } from './protocols';
 import { busByName } from './routing';
 import type { CodeLanguage } from './codeTemplates';
+import { fromSource } from './sources';
 
 /**
  * Builds the context a header template sees: one message per frame that is
@@ -185,11 +186,13 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
 
   for (const r of project.realizations.filter((x) => x.bus === busName)) {
     const msgName = messageName(r);
+    // Several LRUs that send one definition each have a frame here, so what is said about one names its sender.
+    const said = msgName + fromSource(project, r.messageId);
     for (const f of r.frames) {
       const part = frameName(bus, f);
       const notes: string[] = [];
       const definition = (state: Definition['state']) => definitions.push({
-        frameId: f.id, realizationId: r.id, messageId: r.messageId, title: part ? `${msgName}, ${part}` : msgName, state, example: !!r.example, notes,
+        frameId: f.id, realizationId: r.id, messageId: r.messageId, title: part ? `${said}, ${part}` : said, state, example: !!r.example, notes,
       });
       if (r.example && !options.examples) { notes.push('Example layout, not part of the design.'); definition('omitted'); continue; }
       if (!f.layout || !f.code) {

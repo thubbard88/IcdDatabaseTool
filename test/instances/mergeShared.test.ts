@@ -14,7 +14,7 @@ import { changeSource, subscribe } from '../../src/webview/lib/instances/subscri
 import type { DefinitionContent, Edited, InstanceDesign, NewId } from '../../src/webview/lib/instances/types';
 import { sampleProject } from '../../src/webview/model/sample';
 import type { Project } from '../../src/webview/model/types';
-import { editRecords } from '../../src/webview/model/instances';
+import { editRecords } from '../../src/webview/lib/editRecords';
 import { byHand } from '../present';
 import { threeAdcs, withConfiguration } from './fixtures';
 import { projectOf } from './project';

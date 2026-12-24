@@ -7,9 +7,10 @@ import * as path from 'node:path';
 import type { StoredProject } from './storedProject';
 import { checkFileFormat, checkFormat, conversionOf, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, readFiles, sameFiles, toFiles, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
 import { allPlaces, isFile, isFolder, isRecords, LAYOUT, prefixOf, PROJECT_FILE, type Layout } from './layout';
+import { patiently } from './patiently';
 import { PEOPLE_FILE, readPeople } from './peopleFile';
 import { plainText } from './recordFiles';
-import { ConflictError, EMPTY, type Progress, type ProjectRepository, type Stored as StoredAs } from './repository';
+import { ConflictError, EMPTY, ReadOnlyError, type Progress, type ProjectRepository, type Stored as StoredAs } from './repository';
 
 type Stored = StoredAs<StoredProject>;
 
@@ -82,6 +83,8 @@ export interface RepositoryOptions {
   settleMs?: number;
   /** Another form of the folder than the one of today. For tests. */
   layout?: Layout;
+  /** Rejects with ReadOnlyError in place of the lock, which every write here needs first. See readOnly.ts. */
+  readOnly?: boolean;
 }
 
 /** Folders where this program is finishing an interrupted save. The side bar and the workbench open the same one, and the second waits, however long that takes. */
@@ -103,9 +106,9 @@ export async function replaceFile(file: string, text: string): Promise<void> {
     } finally {
       await handle.close();
     }
-    await fs.rename(temp, target);
+    await patiently(() => fs.rename(temp, target));
   } catch (e) {
-    await fs.rm(temp, { force: true }).catch(() => {});
+    await patiently(() => fs.rm(temp, { force: true })).catch(() => {});
     throw e;
   }
 }
@@ -166,7 +169,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   /** Text of a file, or undefined only when it does not exist. */
   private async text(name: string): Promise<string | undefined> {
     try {
-      return await fs.readFile(this.at(name), 'utf8');
+      return await patiently(() => fs.readFile(this.at(name), 'utf8'));
     } catch (e) {
       if (code(e) === 'ENOENT' || code(e) === 'ENOTDIR') return undefined;
       throw new Error(`${name} could not be read: ${(e as Error).message}`);
@@ -181,7 +184,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     const look = async (folder: string, deeper: boolean): Promise<void> => {
       let held: Dirent[];
       try {
-        held = await fs.readdir(this.at(folder), { withFileTypes: true });
+        held = await patiently(() => fs.readdir(this.at(folder), { withFileTypes: true }));
       } catch (e) {
         if (code(e) === 'ENOENT' || code(e) === 'ENOTDIR') return;
         throw new Error(`${folder} could not be read: ${(e as Error).message}`);
@@ -244,11 +247,12 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   }
 
   private async withLock<T>(work: () => Promise<T>): Promise<T> {
+    if (this.options.readOnly) throw new ReadOnlyError('This folder was opened to read only.');
     const token = `${randomUUID()} ${process.pid} ${HERE}`;
     const until = Date.now() + (this.options.lockWaitMs ?? 2000);
     for (;;) {
       try {
-        await fs.writeFile(this.at(LOCK), token, { flag: 'wx' });
+        await patiently(() => fs.writeFile(this.at(LOCK), token, { flag: 'wx' }));
         break;
       } catch (e) {
         if (code(e) !== 'EEXIST') throw e;
@@ -258,10 +262,10 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       if (holder !== undefined && (age > STALE_MS || leftBehind(holder))) {
         // Move it away before removing it, and only remove what was judged stale: someone else may have just replaced it.
         const aside = this.at(`${LOCK}-${randomUUID()}`);
-        await fs.rename(this.at(LOCK), aside).catch(() => {});
-        const moved = await fs.readFile(aside, 'utf8').catch(() => undefined);
+        await patiently(() => fs.rename(this.at(LOCK), aside)).catch(() => {});
+        const moved = await patiently(() => fs.readFile(aside, 'utf8')).catch(() => undefined);
         if (moved !== undefined && moved !== holder) await fs.link(aside, this.at(LOCK)).catch(() => {});
-        await fs.rm(aside, { force: true });
+        await patiently(() => fs.rm(aside, { force: true }));
         continue;
       }
       if (Date.now() > until) {
@@ -276,7 +280,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       return await work();
     } finally {
       clearInterval(alive);
-      if ((await this.text(LOCK).catch(() => undefined)) === token) await fs.rm(this.at(LOCK), { force: true });
+      if ((await this.text(LOCK).catch(() => undefined)) === token) await patiently(() => fs.rm(this.at(LOCK), { force: true }));
     }
   }
 
@@ -288,7 +292,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     if (text === undefined) return undefined;
     const setAside = async (why: string) => {
       const name = `.icd-journal-unused-${Date.now()}.txt`;
-      await fs.rename(this.at(JOURNAL), this.at(name));
+      await patiently(() => fs.rename(this.at(JOURNAL), this.at(name)));
       return `An earlier save was interrupted and ${why}. The files were left as they are; what that save held is in ${name}.`;
     };
     let journal: Journal;
@@ -314,7 +318,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     } finally {
       notice?.end();
     }
-    await fs.rm(this.at(JOURNAL), { force: true });
+    await patiently(() => fs.rm(this.at(JOURNAL), { force: true }));
     return undefined;
   }
 
@@ -330,7 +334,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
 
   private async put(name: string, text: string | null): Promise<void> {
     if ((await this.text(name)) === (text ?? undefined)) return;
-    if (text === null) await fs.rm(this.at(name), { force: true });
+    if (text === null) await patiently(() => fs.rm(this.at(name), { force: true }));
     else await this.replace(this.at(name), text);
   }
 
@@ -349,11 +353,11 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         throw e;
       }
     };
-    for (const folder of folders(put)) await fs.mkdir(this.at(folder), { recursive: true });
+    for (const folder of folders(put)) await patiently(() => fs.mkdir(this.at(folder), { recursive: true }));
     await each(put, one);
     await each(gone, one);
     // Only when nothing else is in it.
-    for (const folder of folders(gone)) for (let at = folder; at; at = at.slice(0, Math.max(0, at.lastIndexOf('/')))) await fs.rmdir(this.at(at)).catch(() => {});
+    for (const folder of folders(gone)) for (let at = folder; at; at = at.slice(0, Math.max(0, at.lastIndexOf('/')))) await patiently(() => fs.rmdir(this.at(at))).catch(() => {});
   }
 
   /** The files as one consistent set, not a mixture seen during someone else's save. */
@@ -390,7 +394,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   /** Hidden files are left out: they say nothing about what the folder is for. */
   async others(): Promise<string[]> {
     try {
-      return (await fs.readdir(this.folder)).filter((name) => !name.startsWith('.') && !isOwn(name, this.layout)).sort();
+      return (await patiently(() => fs.readdir(this.folder))).filter((name) => !name.startsWith('.') && !isOwn(name, this.layout)).sort();
     } catch (e) {
       if (code(e) === 'ENOENT') return [];
       throw new Error(`The folder could not be read: ${(e as Error).message}`);
@@ -413,7 +417,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     // Before anything is touched, whatever is wrong with it.
     const plain = toFiles(project, this.layout);
     await this.checkWritable();
-    await fs.mkdir(this.folder, { recursive: true });
+    await patiently(() => fs.mkdir(this.folder, { recursive: true }));
     return this.withLock(async () => {
       await this.recover();
       const { files: disk } = await this.read();
@@ -450,13 +454,13 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         try {
           await replaceFile(this.at(JOURNAL), JSON.stringify({ ...journal, direction: 'back' }));
           await this.putAll(journal, 'back');
-          await fs.rm(this.at(JOURNAL), { force: true });
+          await patiently(() => fs.rm(this.at(JOURNAL), { force: true }));
         } catch {
           throw new Error(`${why} The files already written could not be put back yet; that is finished the next time the folder is opened.`);
         }
         throw new Error(`${why} The stored files are as they were.`);
       }
-      await fs.rm(this.at(JOURNAL), { force: true });
+      await patiently(() => fs.rm(this.at(JOURNAL), { force: true }));
       this.extras = extrasOf(target, this.layout);
       return (this.known = revisionOf(target));
     });

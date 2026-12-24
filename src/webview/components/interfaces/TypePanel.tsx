@@ -3,6 +3,7 @@ import { deleteType, fillFromWiring, installType, nextTypeId, routeChanges, save
 import { deviceById, list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { DeviceType } from '../../model/types';
+import { Go } from '../../lib/router';
 import { Panel } from '../ui';
 import { PortTable, readType, rowOf } from './PortTable';
 import { RouteChanges } from './RouteChanges';
@@ -25,6 +26,7 @@ export function TypePanel({ draft, onDraft }: { draft: TypeDraft | undefined; on
   const copy = (t: DeviceType) => onDraft({ type: { ...t, id: nextTypeId(project), revision: '' }, note: `A copy of ${t.name}. Give it its own revision. No device uses it until you choose it for one.` });
   return (
     <Panel title="LRU types" note="Hardware, defined once and installed as often as needed" actions={<button type="button" className="btn" onClick={() => onDraft({ type: { id: nextTypeId(project), name: '', ports: [] } })}>New type</button>}>
+      <p className="secondary" style={{ fontSize: 13, marginBottom: 12, maxWidth: 760 }}>An LRU type describes a kind of hardware and what its ports can do, once for every LRU of that type: it is not a connection between LRUs.</p>
       {types.length === 0 && !draft && <p className="muted" style={{ fontSize: 13 }}>No types yet. Define one from a device’s ports, or start a new one.</p>}
       {types.length > 0 && (
         <div className="scroll-x">
@@ -52,6 +54,22 @@ export function TypePanel({ draft, onDraft }: { draft: TypeDraft | undefined; on
         </div>
       )}
       {draft && <TypeEditor key={draft.type.id} draft={draft} onClose={() => onDraft(undefined)} />}
+    </Panel>
+  );
+}
+
+/** The editor of one type, on the page of an LRU. The list of all types is on the Device catalogue. */
+export function OneTypePanel({ draft, onClose }: { draft: TypeDraft; onClose: () => void }) {
+  const { project } = useProject();
+  const before = project.deviceTypes?.find((t) => t.id === draft.type.id);
+  const used = project.devices.filter((d) => d.typeId === draft.type.id).map((d) => d.id);
+  const named = used.length > NAMED ? `${used.slice(0, NAMED).join(', ')} and ${used.length - NAMED} more` : list(used);
+  return (
+    <Panel title={before ? `LRU type (hardware): ${before.name}` : 'New LRU type (hardware)'} actions={<Go to="devices" target={{ show: 'types' }} style={{ fontSize: 13 }}>All LRU types</Go>}>
+      <p className="secondary" style={{ fontSize: 13 }}>
+        {before ? `This describes the hardware, not one LRU. A change here reaches ${used.length ? `${plural(used.length, 'LRU')}: ${named}` : 'no LRU, as none is of this type'}.` : `This describes the hardware${draft.device ? ` of ${draft.device}. Other LRUs with the same hardware can use it later` : ''}.`}
+      </p>
+      <TypeEditor key={draft.type.id} draft={draft} onClose={onClose} />
     </Panel>
   );
 }
