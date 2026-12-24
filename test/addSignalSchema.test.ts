@@ -5,6 +5,7 @@ import { generateHeader } from '../src/webview/lib/codegen';
 import { assess, decodeRaw, validCounts } from '../src/webview/lib/encoding';
 import { sampleProject } from '../src/webview/model/sample';
 import type { CodeField, Project, Signal } from '../src/webview/model/types';
+import { altered } from './folder';
 import { fromFiles, toFiles } from './present';
 
 const amps: Signal = { id: 'S', name: 'Current', type: 'float', unit: 'A', min: 0, max: 25, resolution: '0.1' };
@@ -40,9 +41,7 @@ describe('stored values', () => {
   });
   it('refuses codes of the wrong shape', () => {
     const files = toFiles(extended());
-    const bad = files['realizations.json'].replace(/"from": 1001/, '"from": "x"');
-    expect(bad).not.toBe(files['realizations.json']);
-    expect(() => fromFiles({ ...files, 'realizations.json': bad })).toThrow(/reserved\[0\]\.from: expected a number/);
+    expect(() => fromFiles(altered(files, /"from": 1001/, '"from": "x"').files)).toThrow(/reserved\[0\]\.from: expected a number/);
   });
   it('generated code states the codes', () => {
     const text = JSON.stringify(generateHeader(extended(), 'CAN-A', 'c', 'values').context);

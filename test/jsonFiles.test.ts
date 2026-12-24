@@ -13,8 +13,8 @@ describe('JSON file storage', () => {
 
   it('stores every project key in exactly one file', () => {
     const stored = [...Object.values(FILES).flat(), 'history', 'baselines', 'committed'].sort();
-    // These are optional: the sample has none.
-    expect(stored.filter((k) => !['samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'dispositions', 'lastChanged', 'missingApprovals'].includes(k))).toEqual(Object.keys(sampleProject()).sort());
+    // These are optional: the sample has none. Of the records that have files of their own, see format4.test.ts.
+    expect(stored.filter((k) => !['samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'dispositions', 'lastChanged', 'missingApprovals'].includes(k))).toEqual(Object.keys(sampleProject()).filter((k) => !['devices', 'messages', 'roles', 'realizations'].includes(k)).sort());
     expect(new Set(stored).size).toBe(stored.length);
   });
 
@@ -32,7 +32,7 @@ describe('JSON file storage', () => {
     const a = toFiles(before);
     const b = toFiles(after);
     const changed = Object.keys({ ...a, ...b }).filter((name) => a[name] !== b[name]);
-    expect(changed).toEqual(['routing.json']);
+    expect(changed).toEqual(['subscriptions/ICD-SUB-0170-0011.json']);
   });
 
   it('names the file when one is missing or broken', () => {
@@ -40,7 +40,7 @@ describe('JSON file storage', () => {
     const { ['buses.json']: _gone, ...rest } = files;
     expect(() => fromFiles(rest)).toThrow(new ProjectFileError('buses.json is missing.'));
     expect(() => fromFiles({ ...files, 'signals.json': '[{' })).toThrow(/signals\.json is not valid JSON/);
-    expect(() => fromFiles({ ...files, 'messages.json': '{"messages": []}' })).toThrow('messages.json has no "subsystems".');
+    expect(() => fromFiles({ ...files, 'connectors.json': '{"connectors": []}' })).toThrow('connectors.json has no "connectorTypes".');
     expect(() => fromFiles({ ...files, 'project.json': '[]' })).toThrow('project.json must hold an object, but holds');
   });
 });

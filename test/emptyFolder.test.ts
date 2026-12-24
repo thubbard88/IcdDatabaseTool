@@ -49,11 +49,11 @@ describe('a folder without data', () => {
     expect(posts.map((m) => m.type)).toEqual(['error']);
     expect(posts[0]).toMatchObject({ message: expect.stringMatching(/was not loaded, and has not been changed\. .*is missing/) });
     writeFolder(folder, files);
-    writeFileSync(join(folder, 'devices.json'), '{ broken');
+    writeFileSync(join(folder, 'buses.json'), '{ broken');
     posts = [];
     await host().start({ kind: 'folder', path: folder });
     expect(posts.map((m) => m.type)).toEqual(['error']);
-    expect(posts[0]).toMatchObject({ message: expect.stringMatching(/devices\.json is not valid JSON/) });
+    expect(posts[0]).toMatchObject({ message: expect.stringMatching(/buses\.json is not valid JSON/) });
     expect(shown).toEqual([]);
   });
 });

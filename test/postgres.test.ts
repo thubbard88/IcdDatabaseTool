@@ -308,7 +308,7 @@ describe.each(servers)('the tables, on %s', (_name, start) => {
 
     await c.query(`update ${SCHEMA}.meta set format = 99`);
     for (const work of [() => repo().load(), () => repo().save(labelled('x'), rev), () => setUpTables(c), () => tablesReady(c)]) expect((await failure(work())).message).toMatch(/tables are in format 99, made by a newer version/);
-    await c.query(`update ${SCHEMA}.meta set format = 2`);
+    await c.query(`update ${SCHEMA}.meta set format = 3`);
     expect((await repo().load())!.revision).toBe(rev);
   });
 });

@@ -22,6 +22,16 @@ export function writeFolder(dir: string, files: FileSet): void {
   }
 }
 
+/** The files as they were in format 3, before a message had a file of its own. */
+export const format3 = (p: Project): FileSet => toFiles(p, layoutOf(3));
+
+/** The files with one text put in the place of another, in the one file that has it, and which that is. */
+export function altered(files: FileSet, from: string | RegExp, to: string): { files: FileSet; name: string } {
+  const [name, ...more] = Object.keys(files).filter((n) => !n.startsWith('committed/') && files[n].search(from instanceof RegExp ? from : new RegExp(from.replace(/[^\w\s]/g, '\\$&'))) >= 0);
+  if (!name || more.length) throw new Error(`"${from}" is in ${name ? [name, ...more].join(', ') : 'no file'}.`);
+  return { name, files: { ...files, [name]: files[name].replace(from, to) } };
+}
+
 /** The files as they were in format 2, with commits, releases and the committed design in changes.json. */
 export function format2(p: Project): FileSet {
   const { 'people.json': people, ...files } = toFiles(p, layoutOf(2));

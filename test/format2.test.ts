@@ -63,7 +63,7 @@ describe.each(NAMES)('the %s folder', (name) => {
       expect(posts.filter((m) => m.type === 'saveFailed')).toEqual([]);
     } finally { await host.start(undefined); }
 
-    expect(json('project.json').formatVersion).toBe(3);
+    expect(json('project.json').formatVersion).toBe(4);
     const written = fromFiles(readAll(dir));
     expect(written.history).toEqual(old.changes.history);
     expect(written.baselines).toEqual(old.changes.baselines);

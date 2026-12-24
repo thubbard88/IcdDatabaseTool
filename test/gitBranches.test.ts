@@ -68,7 +68,8 @@ beforeEach(async () => {
   git('add', '-A');
   git('commit', '-qm', 'base');
 });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+// Git may still be tidying up in the background.
+afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 
 /** Both edits from the same start, each on a branch, and then merged. Gives the files Git stopped at. */
 async function branches(a: Edit, b: Edit): Promise<string[]> {
@@ -175,23 +176,23 @@ describe('two branches that change what all records share', () => {
     addDevice({ ...p, signals: [...p.signals, { id: `ICD-SIG-${n}`, name: `[${name}]`, type: 'float' }] }, name, name, undefined, { uid: `ICD-DEV-${n}` }), { ...messageForm(p), name, subsystem: p.subsystems[0].id } as MessageForm);
   const renamed = (from: string, to: string, edit: Edit): Edit => (p) => { const q = edit(p); return { ...q, messages: q.messages.map((m) => (m.id === from ? { ...m, id: to } : m)) }; };
 
-  it('stop where both add at the end of a list; with both kept, no ID meets another', async () => {
+  it('stop where both add at the end of a list, which signals still are; with both kept, no ID meets another', async () => {
     const files = await branches(
       commit('Ann', EARLY, renamed('ICD-MSG-100000', 'ICD-MSG-482137', addThree('482137', 'ONE'))),
       commit('Ben', LATE, renamed('ICD-MSG-100000', 'ICD-MSG-731906', addThree('731906', 'TWO'))),
     );
-    const lists = ['devices.json', 'messages.json', 'signals.json'];
-    expect(files.filter((n) => n !== 'people.json')).toEqual([...lists.map((n) => `committed/${n}`), ...lists]);
-    expect((await open()).failed).toMatch(/devices\.json, messages\.json, signals\.json, committed\/devices\.json/);
+    expect(files.filter((n) => n !== 'people.json')).toEqual(['committed/signals.json', 'signals.json']);
+    expect((await open()).failed).toMatch(/signals\.json, committed\/signals\.json hold a Git merge/);
     // What a person does in an editor: keep both records. Nothing is done to people.json.
     for (const n of files.filter((x) => x !== 'people.json')) {
       const [ours, theirs] = ['HEAD', 'a'].map((at) => JSON.parse(git('show', `${at}:${n}`)));
       const both = (x: { id: string }[], y: { id: string }[]) => [...x, ...y.filter((r) => !x.some((o) => o.id === r.id))];
-      writeFileSync(join(dir, n), JSON.stringify(Array.isArray(ours) ? both(ours, theirs) : { ...ours, messages: both(ours.messages, theirs.messages) }, null, 2) + '\n');
+      writeFileSync(join(dir, n), JSON.stringify(both(ours, theirs), null, 2) + '\n');
     }
     const { project: p, said } = await open();
     expect(said).toEqual([]);
-    expect([p!.devices, p!.signals, p!.messages].map((l) => l.slice(-2).map((x) => String('uid' in x ? x.uid : x.id).slice(-6)))).toEqual(Array(3).fill(['731906', '482137']));
+    // Devices and messages have files of their own, and both came last: the ID decides.
+    expect([p!.devices, p!.messages, p!.signals].map((l) => l.slice(-2).map((x) => String('uid' in x ? x.uid : x.id).slice(-6)))).toEqual([['482137', '731906'], ['482137', '731906'], ['731906', '482137']]);
     expect(historyProblems(p!)).toEqual([]);
     expect(p!.history.slice(0, 2).map((h) => designAt(p!, identityOf(h))?.devices.at(-1)?.name)).toEqual(['TWO', 'ONE']);
     await work('Cat', words(1, 'by Cat'));

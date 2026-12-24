@@ -11,7 +11,7 @@ import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
 import { changeId } from '../src/webview/lib/diff';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
-import { format2, readFolder, writeFolder } from './folder';
+import { format2, format3, readFolder, writeFolder } from './folder';
 import { jsonRepository, toFiles } from './present';
 
 /**
@@ -62,7 +62,7 @@ const old = clean();
 const edited = { ...old, signals: old.signals.map((s, i) => (i === 1 ? { ...s, description: 'edited' } : s)) };
 const next = stored(commitChanges(named(edited), pendingChanges(named(edited)).map(changeId), { author: 'A', message: 'm', date: '2026-02-01T08:00:00.000Z' }));
 
-/** A folder with a file for each device and each signal, as a later form may have: also in the committed design, and with a place, as a folder has no order. */
+/** A folder with a file for each bus and each signal, as a later form may have: also in the committed design, and with a place, as a folder has no order. */
 const each = (key: string): FolderPlace => ({
   folder: key, key, needs: [], owns: (name) => /^[A-Z0-9-]+\.json$/.test(name),
   write: (records) => ({ files: Object.fromEntries((records as { uid?: string; id: string }[]).map((r, place) => [`${r.uid ?? r.id}.json`, JSON.stringify({ place, record: r }, null, 2) + '\n'])) }),
@@ -72,16 +72,17 @@ const each = (key: string): FolderPlace => ({
   },
 });
 const own = LAYOUT.places.filter((p) => !p.committed);
-const later4: Place[] = own.map((p) => ('file' in p && ['signals.json', 'devices.json'].includes(p.file) ? each(p.file.slice(0, -5)) : p));
-const NEXT_FORM: Layout = { format: 4, places: [...later4, ...committedPlaces(later4)] };
+const later5: Place[] = own.map((p) => ('file' in p && ['signals.json', 'buses.json'].includes(p.file) ? each(p.file.slice(0, -5)) : p));
+const NEXT_FORM: Layout = { format: 5, places: [...later5, ...committedPlaces(later5)] };
 
 interface Case { before: FileSet; layout?: Layout }
 const cases: Record<string, Case> = {
   'a save with a commit': { before: toFiles(old) },
   'the conversion from format 2': { before: format2(old) },
+  'the conversion from format 3': { before: format3(old) },
   'the first save': { before: {} },
-  'the conversion from 2 to a form with a folder of records': { before: format2(old), layout: NEXT_FORM },
-  'the conversion from 3 to a form with a folder of records': { before: toFiles(old), layout: NEXT_FORM },
+  'the conversion from 2 to a later form': { before: format2(old), layout: NEXT_FORM },
+  'the conversion from 4 to a later form': { before: toFiles(old), layout: NEXT_FORM },
 };
 
 describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) => {
@@ -194,6 +195,6 @@ describe('a form with a folder of records', () => {
     const name = `committed/signals/${old.signals[2].id}.json`;
     writeFolder(dir, { ...data(), [name]: JSON.stringify({ place: 2, record: { ...old.signals[2], rateHz: 'fast' } }) });
     await expect(repo().load()).rejects.toThrow(`${name} at record.rateHz`);
-    await expect(jsonRepository(dir).load()).rejects.toThrow(/format 4.*up to 3/);
+    await expect(jsonRepository(dir).load()).rejects.toThrow(/format 5.*up to 4/);
   });
 });

@@ -124,9 +124,10 @@ describe('the address of a link', () => {
 
   it('must be text in the stored files', () => {
     const files = toFiles(clean());
-    const bad = JSON.parse(files['messages.json']) as Pick<Project, 'messages'>;
-    bad.messages[0].requirements = [{ id: 'SYS-1', title: 'One', url: 5 as unknown as string }];
-    expect(() => fromFiles({ ...files, 'messages.json': JSON.stringify(bad) })).toThrow(/requirements\[0\]\.url: expected text/);
+    const name = Object.keys(files).find((n) => n.startsWith('definitions/'))!;
+    const bad = JSON.parse(files[name]) as { revision: Project['messages'][number] };
+    bad.revision.requirements = [{ id: 'SYS-1', title: 'One', url: 5 as unknown as string }];
+    expect(() => fromFiles({ ...files, [name]: JSON.stringify(bad) })).toThrow(/requirements\[0\]\.url: expected text/);
   });
 });
 

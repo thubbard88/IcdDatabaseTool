@@ -18,7 +18,7 @@ import { fixRequirementIds, idRows } from '../src/webview/lib/requirementIds';
 import { usedIds } from '../src/webview/lib/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
-import { format2, readFolder, writeFolder } from './folder';
+import { format2, format3, readFolder, writeFolder } from './folder';
 import { fromFiles, jsonRepository, readFiles, toFiles } from './present';
 
 /** A folder in which each commit and each release has a file of its own, and how a folder gets there. */
@@ -42,7 +42,9 @@ describe('the conversion', () => {
     await repo().save(st.project, st.revision);
     const now = (await repo().load())!;
     expect(now.warning).toBeUndefined();
-    expect(JSON.stringify(now.project)).toBe(JSON.stringify(st.project));
+    expect(now.project).toEqual(st.project);
+    // The releases down to the order of their fields, as exports are made from them.
+    expect(JSON.stringify([now.project.history, now.project.baselines])).toBe(JSON.stringify([st.project.history, st.project.baselines]));
     expect(candidateOf(named(now.project))).toEqual(candidateOf(named(st.project)));
     expect(now.project.baselines.map(exportProblem)).toEqual(st.project.baselines.map(exportProblem));
     expect(Object.keys(readFolder(dir)).filter((n) => n.startsWith('history/'))).toEqual([`history/earlier.json`, ...worked.history.slice(0, 2).map((r) => `history/${r.id}.json`)].sort());
@@ -86,7 +88,7 @@ describe('the conversion', () => {
     const { session, revision } = posts.find((m) => m.type === 'project')!;
     const save = () => h.receive({ type: 'save', session, version: 1, base: revision, project: { ...worked, nextRelease: 'X' } });
     await save();
-    expect(asked[0]).toMatch(/format 2.*to format 3.*everybody on the project has to update.*merge them first/s);
+    expect(asked[0]).toMatch(/format 2.*to format 4.*everybody on the project has to update.*merge them first/s);
     expect(posts.at(-1)).toMatchObject({ type: 'saveFailed', message: expect.stringMatching(/Your edits are still here/) });
     expect(readFolder(dir)).toEqual(before);
     answer = 'Convert and save';
@@ -175,10 +177,12 @@ describe('names of release files', () => {
 describe('what a Git merge can leave behind without a marker', () => {
   const files = toFiles(worked);
   it('a key that is there twice is refused, with its line, as JSON would drop one', () => {
-    const text = files['routing.json'].replace(/\n( +)("[^"]+": )(".*?")/, '\n$1$2$3,\n$1$2"C"');
-    expect(() => fromFiles({ ...files, 'routing.json': text })).toThrow(/routing\.json has "[^"]+" twice in one place, the second time on line \d+/);
+    const name = 'devices/ICD-DEV-0004.json';
+    const text = files[name].replace(/\n( +)("title": )(".*?")/, '\n$1$2$3,\n$1$2"C"');
+    expect(() => fromFiles({ ...files, [name]: text })).toThrow(/devices\/ICD-DEV-0004\.json has "title" twice in one place, the second time on line \d+/);
   });
   it('files of two formats are not mixed', () => {
+    expect(() => fromFiles({ ...files, 'messages.json': format3(worked)['messages.json'] })).toThrow(/messages\.json is from format 3 of the folder, next to files in format 4\. .*not converted yet.*git merge --abort/);
     expect(() => fromFiles({ ...files, 'changes.json': format2(worked)['changes.json'] })).toThrow(/changes\.json is from before each commit had a file of its own/);
     expect(() => fromFiles({ ...files, 'project.json': format2(worked)['project.json'] })).toThrow(/format 2, but .* are from a later one/);
   });

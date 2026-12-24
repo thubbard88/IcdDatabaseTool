@@ -11,6 +11,7 @@ import { renderTemplate } from '../src/webview/lib/jinja';
 import { signalRequirements } from '../src/webview/lib/requirements';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Layout, LayoutField, Project } from '../src/webview/model/types';
+import { altered } from './folder';
 import { fromFiles, toFiles } from './present';
 
 const ALT = 'ICD-SIG-0612';
@@ -175,9 +176,7 @@ describe('bit numbering', () => {
     const p = byHand({ byteOrder: 'big', bitNumbering: 'msb0' }, [field({})]);
     const files = toFiles(p);
     expect(named(fromFiles(files))).toEqual(p);
-    const bad = files['realizations.json'].replace('"msb0"', '"motorola"');
-    expect(bad).not.toBe(files['realizations.json']);
-    expect(() => fromFiles({ ...files, 'realizations.json': bad })).toThrow(/bitNumbering/);
+    expect(() => fromFiles(altered(files, '"msb0"', '"motorola"').files)).toThrow(/bitNumbering/);
   });
 });
 

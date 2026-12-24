@@ -22,7 +22,7 @@ const next: Project = stored({
   ...sample, baselineLabel: 'new', signals: sample.signals.map((s, i) => (i ? s : { ...s, description: 'new' })),
   buses: sample.buses.map((b, i) => (i ? b : { ...b, loadLimitPct: 44 })), roles: { ...sample.roles, 'ICD-MSG-0170': { EICAS: 'P', DCU: 'S' } },
 });
-const CHANGED = Object.keys(toFiles(old)).filter((n) => toFiles(old)[n] !== toFiles(next)[n]);
+const CHANGED = Object.keys({ ...toFiles(old), ...toFiles(next) }).filter((n) => toFiles(old)[n] !== toFiles(next)[n]);
 const put = (p: Project) => writeFolder(dir, toFiles(p));
 const disk = () => Object.fromEntries(Object.entries(readFolder(dir)).filter(([n]) => !n.startsWith('.')));
 const leftovers = () => readdirSync(dir).filter((n) => n.startsWith('.icd'));
@@ -83,7 +83,7 @@ describe('save', () => {
 
   it('completes a save whose journal was written and nothing more', async () => {
     put(old);
-    const files = Object.fromEntries(CHANGED.map((n) => [n, { before: toFiles(old)[n], after: toFiles(next)[n] }]));
+    const files = Object.fromEntries(CHANGED.map((n) => [n, { before: toFiles(old)[n] ?? null, after: toFiles(next)[n] }]));
     writeFileSync(join(dir, CHANGED[0]), toFiles(next)[CHANGED[0]]);
     writeFileSync(join(dir, '.icd-journal.json'), JSON.stringify({ direction: 'forward', files }));
     expect((await repo().load())!.project).toEqual(next);

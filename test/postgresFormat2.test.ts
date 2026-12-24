@@ -79,7 +79,7 @@ describe.each(servers)('a database with tables of form 1, on %s', (_name, start)
     const { project, revision } = (await repo().load())!;
     const pending = pendingChanges(named(project)).length;
     await repo().save({ ...project, signals: project.signals.map((s, i) => (i ? s : { ...s, description: 'edited' })) }, revision);
-    expect(await server.sql(`select format from ${SCHEMA}.projects`)).toEqual([{ format: 2 }]);
+    expect(await server.sql(`select format from ${SCHEMA}.projects`)).toEqual([{ format: 4 }]);
     expect(await rows('history')).toEqual(history);
     expect(await rows('baselines')).toEqual(baselines);
     // Nobody is named for the new form. A mark goes by the ID now, with the same person and time.
