@@ -1,6 +1,6 @@
 import { readDesign, type AnyDesign } from '../../storage/records';
 import type { Signal } from '../model/types';
-import { natureOf, type ChangedItem, type ChangedRow } from './changes';
+import { natureOf, shownId, type ChangedItem, type ChangedRow } from './changes';
 import { same, type Change } from './diff';
 import { inTableOrder, tableOf } from './fieldWords';
 import { impactDevices, inRank, type Impact, type ImpactRow } from './impact';
@@ -29,6 +29,11 @@ export function replacedBetween(before: AnyDesign, after: AnyDesign): Map<string
   }
   return out;
 }
+
+/** What happened to an item, and its ID, with that of the signal that took its place. */
+export const kindOfItem = (i: ChangedItem) => (i.replacedBy ? 'replaced' : i.kind);
+export const idsOf = (i: ChangedItem): string => `${shownId(i)}${i.replacedBy ? ` by ${i.replacedBy}` : ''}`;
+export const ITEM_TONE = { added: 'ok', modified: 'warn', removed: 'error', replaced: 'warn' } as const;
 
 /** The fields in which two records differ, in the order in which they are shown elsewhere. */
 function differences(collection: 'signals' | 'mappings', id: string, was: object, is: object, ids: string[], skip: ReadonlySet<string> = new Set()): ChangedRow[] {

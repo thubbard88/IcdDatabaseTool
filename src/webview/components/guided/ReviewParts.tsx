@@ -46,7 +46,7 @@ function Findings<S extends number>({ title, none, items, onStep }: { title: str
   );
 }
 
-export function EditsPanel({ items }: Pick<Effect<number>, 'items'>) {
+export function EditsPanel({ of: { items, nameOf } }: { of: Pick<Effect<number>, 'items' | 'nameOf'> }) {
   return (
     <Panel title="Proposed edits" note={`${items.length}`}>
       <ul className="as-list" style={{ paddingLeft: 0, listStyle: 'none' }}>
@@ -54,7 +54,7 @@ export function EditsPanel({ items }: Pick<Effect<number>, 'items'>) {
           <li key={i.key} style={{ marginBottom: 6 }}>
             <details>
               <summary>{kindLabel(i.collection)} {i.kind}: {i.name}</summary>
-              {i.kind === 'modified' ? <ul className="as-list">{i.rows.flatMap((r) => linesOf(r)).map((l) => <li key={l.key} style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{l.label}: {l.before ?? 'not set'} becomes {l.after ?? 'not set'}</li>)}</ul> : <p className="mono muted" style={{ marginTop: 4 }}>{i.label}</p>}
+              {i.kind === 'modified' ? <ul className="as-list">{i.rows.flatMap((r) => linesOf(r, nameOf)).map((l) => <li key={l.key} style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{l.label}: {l.before ?? 'not set'} becomes {l.after ?? 'not set'}</li>)}</ul> : <p className="mono muted" style={{ marginTop: 4 }}>{i.label}</p>}
             </details>
           </li>
         ))}

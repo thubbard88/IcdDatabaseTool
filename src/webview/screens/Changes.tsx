@@ -8,13 +8,13 @@ import { ReplacedAttention } from '../components/ReplacedAttention';
 import { NameField, useYourName } from '../components/YourName';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
 import {
-  commitChanges, compareDesigns, countRows, coupled, designAt, discardChanges, groupChanges, historyOf, markedItems, kindLabel, nextRevision, shownId, showValue,
+  commitChanges, countRows, coupled, designAt, discardChanges, groupChanges, historyOf, markedItems, kindLabel, nextRevision, shownId, showValue,
   type ChangedItem, type ChangedRow, type Coupling,
 } from '../lib/changes';
 import { eachNamed, kindOf, linesOf, namesFrom, type Line } from '../lib/changeLines';
 import type { NameOf } from '../lib/fieldWords';
-import { joinReplaced } from '../lib/replacedSignals';
-import { pendingOf } from '../lib/shared';
+import { idsOf, ITEM_TONE, joinReplaced, kindOfItem } from '../lib/replacedSignals';
+import { comparedOf, pendingOf } from '../lib/shared';
 import { designBefore, findRevision, identityOf, labelOf, latestLabel } from '../lib/commits';
 import { changeId } from '../lib/diff';
 import { pagesOf, pageWith, type Slice } from '../lib/pages';
@@ -28,9 +28,6 @@ import type { Revision } from '../model/types';
 export { nextRevision };
 
 const heading = { fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 } as const;
-const TONE = { added: 'ok', modified: 'warn', removed: 'error', replaced: 'warn' } as const;
-const kindOfItem = (i: ChangedItem) => (i.replacedBy ? 'replaced' : i.kind);
-const idsOf = (i: ChangedItem) => <span className="mono">{shownId(i)}{i.replacedBy && ` by ${i.replacedBy}`}</span>;
 const when = (iso: string | undefined) => (iso ? moment(iso) : 'date not recorded');
 
 export function Changes({ param }: ScreenProps) {
@@ -151,9 +148,9 @@ export function Changes({ param }: ScreenProps) {
                     <button type="button" onClick={() => setReview({ ...review, view: item.key })} aria-pressed={isCur} className="change-pick">
                       <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                         <span style={{ fontWeight: 500 }}>{item.name}</span>
-                        <span className={'mono ' + TONE[kindOfItem(item)]}>{kindOfItem(item)}</span>
+                        <span className={'mono ' + ITEM_TONE[kindOfItem(item)]}>{kindOfItem(item)}</span>
                       </span>
-                      <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{kindLabel(item.collection)}{shownId(item) && <> {idsOf(item)}</>}</span>
+                      <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{kindLabel(item.collection)}{shownId(item) && <> <span className="mono">{idsOf(item)}</span></>}</span>
                       <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{standingText(standings.get(item.key)!)}</span>
                     </button>
                   </div>
@@ -330,7 +327,7 @@ function History() {
         </div>
         {comparing && (!a || !b
           ? <p className="warn" style={{ marginTop: 12 }}>{title(!a ? from : to)} cannot be rebuilt: a later commit did not record what it changed.</p>
-          : <ItemList items={joinReplaced(compareDesigns(a, b), a, b)} nameOf={namesFrom(a, b)} before={title(from)} after={title(to)} />)}
+          : <ItemList items={comparedOf(a, b)} nameOf={namesFrom(a, b)} before={title(from)} after={title(to)} />)}
       </Panel>}
     </>
   );
@@ -369,7 +366,7 @@ function ItemList({ items: given, nameOf, before, after }: { items: ChangedItem[
       <div><StoredButton on={stored} set={setStored} /></div>
       {pages[page].map(part).map((i) => (
         <section key={i.key} aria-label={i.name}>
-          <h3 style={heading}>{kindLabel(i.collection)} {i.name}{shownId(i) && <> {idsOf(i)}</>} · {kindOfItem(i)}{i.from > 0 && ', continued'}</h3>
+          <h3 style={heading}>{kindLabel(i.collection)} {i.name}{shownId(i) && <> <span className="mono">{idsOf(i)}</span></>} · {kindOfItem(i)}{i.from > 0 && ', continued'}</h3>
           <ChangeTable rows={i.rows} original={i.stored && (i.from > 0 ? [] : i.stored)} stored={stored} nameOf={nameOf} before={before} after={after} />
         </section>
       ))}

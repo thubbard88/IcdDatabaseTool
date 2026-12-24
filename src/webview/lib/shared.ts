@@ -1,7 +1,8 @@
+import type { AnyDesign } from '../../storage/records';
 import type { Project } from '../model/types';
 import { analogPaths, type AnalogPath } from './analogDelay';
 import { eachNamed } from './changeLines';
-import { countRows, pendingChanges, pendingItems, type ChangedItem } from './changes';
+import { compareDesigns, countRows, pendingChanges, pendingItems, type ChangedItem } from './changes';
 import { runChecks, type CheckReport } from './checks';
 import { requiredDeliveries, type Deliveries } from './deliveries';
 import { once } from './once';
@@ -19,4 +20,6 @@ export const checksOf = once((p: Project): CheckReport => runChecks(p, deliverie
 export const requirementsOf = once((p: Project): SignalRequirement[] => projectRequirements(p));
 /** What waits to be committed, as Changes shows it. */
 export const pendingOf = once((p: Project): ChangedItem[] => (pendingChanges(p).length ? joinReplaced(eachNamed(pendingItems(p)), p.committed, p) : []));
+/** What differs between two versions of the design, put together as on Changes. */
+export const comparedOf = (before: AnyDesign, after: AnyDesign): ChangedItem[] => joinReplaced(eachNamed(compareDesigns(before, after)), before, after);
 export const pendingCount = (p: Project): number => countRows(pendingOf(p));

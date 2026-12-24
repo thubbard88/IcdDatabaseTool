@@ -2,7 +2,7 @@
 
 ## Not released yet
 
-- **Changes shows a replaced signal as one change**, with the old and the new value of each field that differs, what needs attention, and each LRU once for each path.
+- **Changes shows a replaced signal as one change**, with the old and the new value of each field that differs, what needs attention, and each LRU once for each path. A comparison with a baseline shows it as one item too.
 - **Changes shows fields under the names that they have where you edit them**, and a new record field by field. **Show as stored** gives the names and values of the files. Guided workflows, comparisons, and the question when somebody else changed the same value use the same names.
 - Reports count the changed items as Changes does.
 - **An interface can go to another project as a library package**, with its messages, signals and LRU types. **Export** on a released revision on Devices writes the file, and **Import package** reads it, after showing what it would do. A new version is added beside the old one, and no LRU moves to it by itself. See [docs/design/supplier-libraries.md](docs/design/supplier-libraries.md).

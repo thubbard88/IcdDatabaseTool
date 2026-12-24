@@ -12,8 +12,7 @@ import { Columns, Page, PageHead, Panel } from '../components/ui';
 import { HINTS } from '../lib/hints';
 import { approvalsAt, NOT_VERIFIED } from '../lib/approvals';
 import { baselineDesign, candidateOf, canWithdraw, exportProblem, labelProblem, pinCsv, pinFileName, release, releaseBlockers, withdrawRelease, type Candidate } from '../lib/baselines';
-import { compareDesigns } from '../lib/changes';
-import { checksOf, pendingCount } from '../lib/shared';
+import { checksOf, comparedOf, pendingCount } from '../lib/shared';
 import { signedBy, sortFindings, tally } from '../lib/dispositions';
 import { cleanName, NOT_RECORDED } from '../lib/people';
 import { beginRelease, PREPARE_RELEASE } from '../lib/prepareReleaseSession';
@@ -72,7 +71,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   const against = param ?? project.baseline;
   const lost = param !== undefined && !project.baselines.some((b) => b.label === param);
   const before = baselineDesign(project, against);
-  const compared = useMemo(() => before && compareDesigns(before, project), [before, project]);
+  const compared = useMemo(() => before && comparedOf(before, project), [before, project]);
   const chosen = project.baselines.find((b) => b.label === exportLabel) ?? project.baselines[0];
   const cannotExport = useMemo(() => exportProblem(chosen), [chosen]);
 

@@ -8,7 +8,10 @@ import { formOf, replacementOf, replaceSignal } from '../src/webview/lib/editSig
 import { buildReport } from '../src/webview/lib/report/reportModel';
 import { impactOf } from '../src/webview/lib/impact';
 import { joinPaths, joinReplaced, replacedBetween } from '../src/webview/lib/replacedSignals';
-import { pendingOf } from '../src/webview/lib/shared';
+import { ComparedItems } from '../src/webview/components/ComparedItems';
+import { EditsPanel } from '../src/webview/components/guided/ReviewParts';
+import { effectOf } from '../src/webview/lib/guided/review';
+import { comparedOf, pendingOf } from '../src/webview/lib/shared';
 import type { SignalForm } from '../src/webview/lib/newSignal';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
@@ -132,5 +135,19 @@ describe('a replaced signal on Changes', () => {
     fireEvent.click(within(table).getAllByRole('checkbox')[0]);
     for (const b of within(table).getAllByRole('checkbox')) expect((b as HTMLInputElement).checked).toBe(false);
     expect((screen.getByRole('checkbox', { name: 'Include Signal [Calibrated Airspeed]' }) as HTMLInputElement).checked).toBe(false);
+  });
+});
+
+describe('a replaced signal in the other lists', () => {
+  it('is one item in a comparison with a baseline, as on Changes', () => {
+    render(<ComparedItems items={comparedOf(clean.committed, p)} />);
+    const rows = screen.getAllByRole('row').map((x) => x.textContent!).filter((x) => x.startsWith('[Calibrated Airspeed]Signal'));
+    expect(rows).toEqual([expect.stringMatching(new RegExp(`Signal ${CAS} by ${NEW}replaced.*Update rate`))]);
+    expect(comparedOf(clean.committed, p)).toEqual(pendingOf(p));
+  });
+
+  it('is named with its ID in the review of a guided workflow', () => {
+    const { container } = render(<EditsPanel of={effectOf(clean, p, () => undefined)} />);
+    expect(container.textContent).toContain(`Replaced by: not set becomes [Calibrated Airspeed] (${NEW})`);
   });
 });

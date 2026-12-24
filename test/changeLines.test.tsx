@@ -121,7 +121,7 @@ describe('the other lists of changes', () => {
   it('has the words of the forms in a review and in a comparison', () => {
     const q = signal(clean(), { rateHz: 100 });
     const items = pendingItems(q);
-    expect(render(<EditsPanel items={items} />).container.textContent).toContain('Update rate: 50 Hz becomes 100 Hz');
+    expect(render(<EditsPanel of={{ items, nameOf: namesFrom(q.committed, q) }} />).container.textContent).toContain('Update rate: 50 Hz becomes 100 Hz');
     expect(render(<ComparedItems items={items} />).container.textContent).toMatch(/modifiedUpdate rate$/);
     expect(render(<ComparedItems items={compareDesigns({ ...q, signals: q.signals.slice(1) }, q)} />).container.textContent).toMatch(/addedAll of it$/);
   });

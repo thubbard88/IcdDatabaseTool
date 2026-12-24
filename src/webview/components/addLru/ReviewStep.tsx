@@ -54,7 +54,7 @@ export function ReviewStep({ base, draft, review: r, accepted, onAccept, onStep 
       </div>
       <aside className="as-side" aria-label="About the change">
         <Panel title="Timing inputs"><TimingInputs base={base} draft={draft} /></Panel>
-        <EditsPanel items={r.items} />
+        <EditsPanel of={r} />
         <OneEdit />
       </aside>
     </div>

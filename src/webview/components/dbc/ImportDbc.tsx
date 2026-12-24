@@ -52,7 +52,7 @@ function Workflow({ session: s }: { session: Session<DbcDraft, StepId, string> }
                 <LeftOut plan={review.plan} />
                 <FindingsPanel review={review} accepted={accepted} onAccept={(x) => dbcGuide.patch({ accepted: x })} onStep={go} />
               </div>
-              <aside className="as-side" aria-label="About the change"><EditsPanel items={review.items} /><OneEdit /></aside>
+              <aside className="as-side" aria-label="About the change"><EditsPanel of={review} /><OneEdit /></aside>
             </div>
           );
         }
