@@ -57,7 +57,7 @@ describe('from Timing', () => {
     accept(); press('Apply to working copy');
     expect([reads(now.project), now.edits]).toEqual([100, 1]);
     expect(now.project.signals).toEqual(p.signals);
-    expect(screen.getByText(/^Estimated: .*It is an estimate and not verified\./)).toBeTruthy();
+    expect(screen.getByText(/^Estimated: .*This is an estimate, not verified: /)).toBeTruthy();
     expect(screen.getByText('Checks finds no late delay on this path.')).toBeTruthy();
     press('Undo this correction');
     expect(now.project).toBe(p);

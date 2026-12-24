@@ -15,8 +15,8 @@ import { addressWords, delayRule, valueOf, withBusTypes } from './protocols';
 import { busByName, list, messageById, plural, publishersOf, realizationsOn, signalById } from './routing';
 import { DEFAULT_METHOD, methodChoice, methodLabel, samplingMethods, setDeviceSampling } from './sampling';
 import { deliveriesOf } from './shared';
-import { delayText, marginText, timingPaths } from './timing';
-import { analogMoves, inputChanges, type InputChange } from './timingCandidate';
+import { timingPaths } from './timing';
+import { analogMoves, governs, inputChanges, type InputChange } from './timingCandidate';
 import { findResult, refKey, type PathRef } from './timingSelection';
 import { STANDARD_RATES_HZ } from './timingWhatIf';
 import { outcomeWords } from './verdict';
@@ -325,12 +325,24 @@ export type Confirmed = ConfirmedSteps<StepId>;
 export const confirmFix = (p: Project, d: FixDraft, step: StepId, so: Confirmed): Confirmed => ({ ...so, [step]: inputs(p, d, step) });
 export const fixStates = (p: Project, d: FixDraft, so: Confirmed, problems = problemsByStep(p, d)): Record<StepId, StepState> => statesOf(STEPS, so, (step) => inputs(p, d, step), problems);
 
+/** What decides the delay. Terms that take the same are all named, since none of them governs alone. */
+export function decides(r: ReceiverDelay): string {
+  const all = contributors(r);
+  const top = all.filter((c) => Math.abs(c.ms - (all[0]?.ms ?? 0)) < 1e-9);
+  return r.status === 'overloaded' || r.missing.length || top.length < 2 ? governs(r) : `${list(top.map((c) => c.label))}, ${top[0].ms.toFixed(2)} ms each`;
+}
+
 /** How the path stands, and what that rests on. An estimate within the limit is never called more than that. */
 export function standing(r: ReceiverDelay | undefined): string {
   if (!r) return 'No delay can be worked out.';
   const { bound } = r.path;
-  const why = r.status === 'overloaded' ? (bound.status === 'overload' ? bound.reason : '') : r.missing.length ? `${list(r.missing)}.` : r.byEstimate ? `It is an estimate and not verified. ${bound.status === 'unknown' ? bound.reason : ''}` : '';
-  return `${outcomeWords(r)}: ${r.status === 'overloaded' ? 'no limit can be put on the delay' : delayText(r)}${r.limitMs === undefined ? '' : `, limit ${r.limitMs} ms, margin ${marginText(r)}`}. ${why}`.trim();
+  const words = `${outcomeWords(r)}: `;
+  if (!r.knownMs) return `${words}no limit can be put on the delay. ${bound.status === 'overload' ? bound.reason : ''}`.trim();
+  const margin = r.knownMarginMs;
+  const ms = (n: number) => `${plain(Math.abs(n))} ms`;
+  const room = margin === undefined ? '' : ` of ${r.limitMs} ms, ${margin === 0 ? 'exactly at the limit' : margin < 0 ? `${ms(margin)} over` : `${ms(margin)} to spare`}`;
+  const why = [r.missing.length ? `${list(r.missing)}.` : '', r.byEstimate ? `This is an estimate, not verified: ${bound.status === 'unknown' ? bound.reason : ''}` : ''].filter(Boolean).join(' ');
+  return `${words}${r.missing.length ? 'the known part is ' : ''}${ms(r.knownMs.worst)}${room}. ${why}`.trim();
 }
 
 export interface FixReview extends Effect<StepId>, Verdict<StepId> {

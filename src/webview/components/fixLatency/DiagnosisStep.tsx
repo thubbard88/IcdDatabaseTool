@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { DelayPart } from '../../lib/delayModel';
-import { contributors, diagnose, newFix, standing } from '../../lib/fixLatency';
+import { contributors, decides, diagnose, newFix, standing } from '../../lib/fixLatency';
 import { fixGuide } from '../../lib/fixLatencySession';
 import { Go } from '../../lib/router';
 import { deliveriesOf } from '../../lib/shared';
-import { governs } from '../../lib/timingCandidate';
 import { refKey } from '../../lib/timingSelection';
 import { unresolvedOf } from '../../lib/unresolved';
 import { Pick } from '../guided/fields';
@@ -52,7 +51,7 @@ export function DiagnosisStep({ base, draft: d, edit, problems }: StepProps) {
           <div className="as-gap">
             <h3>What takes the most</h3>
             <ol className="as-list">{parts.map((c) => <li key={c.part}>{c.label}: {c.ms.toFixed(2)} ms, {(c.share * 100).toFixed(0)}%{r.missing.length ? ' of what is known' : ''}</li>)}</ol>
-            <p className="as-hint">Decided by: {governs(r)}. Each term below opens to where its figures are set.</p>
+            <p className="as-hint">Decided by: {decides(r)}. Each term below opens to where its figures are set.</p>
           </div>
         )}
         {(settled || !!x?.problem || !x) && <div className="row as-gap"><NextDelivery project={base} after={d.ref} origin={origin} /></div>}

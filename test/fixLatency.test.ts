@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFix, contributors, diagnose, impactOf, isChosen, newFix, optionsFor, problemsByStep, rebaseFix, reviewFix, standing, type FixDraft } from '../src/webview/lib/fixLatency';
+import { applyFix, contributors, decides, diagnose, impactOf, isChosen, newFix, optionsFor, problemsByStep, rebaseFix, reviewFix, standing, type FixDraft } from '../src/webview/lib/fixLatency';
 import { busLoad } from '../src/webview/lib/busLoad';
 import { receiverDelays } from '../src/webview/lib/endToEndDelay';
 import { setFrame } from '../src/webview/lib/frames';
@@ -30,6 +30,9 @@ describe('two receivers of which one is late', () => {
     const p = two();
     expect(unresolvedOf(deliveriesOf(p)).refs.map((x) => [x.ref, x.state])).toEqual([[LATE, 'late']]);
     expect(contributors(diagnose(p, LATE).result!).slice(0, 2).map((x) => [x.part, x.ms])).toEqual([['receive', 40], ['specified', 20]]);
+    expect(decides(diagnose(p, LATE).result!)).toBe('Receiver sampling wait, 40.00 ms');
+    // Neither of two equal terms governs alone.
+    expect(decides(diagnose(two(40, ZOH(50)), LATE).result!)).toBe('Specified delay and Receiver sampling wait, 20.00 ms each');
     expect(problemsByStep(p, draft({ ref: REF }))[1][0].text).toContain('within its limit by estimate, so there is nothing to correct');
   });
 
@@ -63,7 +66,7 @@ describe('two receivers of which one is late', () => {
   it('does not call an estimate within the limit verified', () => {
     const said = standing(reviewFix(two(), draft({ receiverHz: '100' })).after);
     expect(said).toMatch(/^Estimated: /);
-    expect(said).toContain('It is an estimate and not verified.');
+    expect(said).toContain('This is an estimate, not verified: ');
     expect(standing(reviewFix(prioritised(two()), draft({ receiverHz: '100' })).after)).toMatch(/^Verified: /);
   });
 
@@ -111,6 +114,7 @@ describe('the limit', () => {
     // 20 + 1.3 + 10 ms
     const p = two(31.3, ZOH(100));
     expect(diagnose(p, LATE).result!.late).toBe(false);
+    expect(standing(diagnose(p, LATE).result)).toContain('31.3 ms of 31.3 ms, exactly at the limit.');
     expect(problemsByStep(p, draft({}))[1][0].text).toContain('nothing to correct');
     const { options: found } = options(two(31.3));
     expect(found[0].set!.receiverHz).toBe('100');

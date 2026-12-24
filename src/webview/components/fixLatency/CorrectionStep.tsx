@@ -29,20 +29,22 @@ export function CorrectionStep({ base, draft: d, edit, problems }: StepProps) {
         {found.options.length > 0 && (
           <div className="scroll-x as-gap">
             <table className="t" aria-label="What could mend it" style={{ minWidth: 640 }}>
-              <thead><tr><th scope="col">Change</th><th scope="col">This delivery would be</th><th scope="col">Elsewhere</th><th scope="col">Use</th></tr></thead>
+              <thead><tr><th scope="col">Change</th><th scope="col">This delivery would be</th><th scope="col">Elsewhere</th></tr></thead>
               <tbody>
                 {found.options.map((o) => (
                   <tr key={o.id}>
-                    <th scope="row">{o.label}</th>
+                    <th scope="row">
+                      {o.label}
+                      <div style={{ marginTop: 6 }}>
+                        {o.set ? <button type="button" className="btn" disabled={o.blocking.length > 0 || same(o.set)} aria-label={`Use: ${o.label}`} onClick={() => edit((x) => ({ ...x, ...o.set }))}>{same(o.set) ? 'In use' : 'Use this'}</button>
+                          : <button type="button" className="btn" disabled={o.blocking.length > 0} aria-label={`Change the rate: ${o.label}`} onClick={() => changeRate(o.frameHz)}>Change the rate</button>}
+                      </div>
+                    </th>
                     <td>{standing(o.after)}</td>
                     <td>
                       {o.blocking.length > 0 && <div className="error">Cannot be used: {o.blocking.join(' ')}</div>}
                       {o.regressions.length > 0 && <div className="error">Would make late: {list(o.regressions)}</div>}
                       {!o.blocking.length && !o.regressions.length && 'No other delivery becomes late'}
-                    </td>
-                    <td>
-                      {o.set ? <button type="button" className="btn" disabled={o.blocking.length > 0 || same(o.set)} aria-label={`Use: ${o.label}`} onClick={() => edit((x) => ({ ...x, ...o.set }))}>{same(o.set) ? 'In use' : 'Use this'}</button>
-                        : <button type="button" className="btn" disabled={o.blocking.length > 0} aria-label={`Change the rate: ${o.label}`} onClick={() => changeRate(o.frameHz)}>Change the rate</button>}
                     </td>
                   </tr>
                 ))}
