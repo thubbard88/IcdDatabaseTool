@@ -9,11 +9,14 @@ import { useProject } from '../model/store';
 import { useView } from '../lib/useView';
 import { beginBus } from '../lib/addBusSession';
 import { boundsWith, curveD, flowLines, flowsOf, isOpen, type Flow } from '../lib/flows';
+import { membersOf } from '../lib/instances/families';
+import type { InstanceView } from '../lib/instances/view';
 import { messagesAt } from '../lib/lookup';
+import { boundsAround, FRAME_PAD, sideBySide } from '../lib/redundancyFrames';
 import { Go, select } from '../lib/router';
 import { busByName, busScreen, deviceById, devicesOn, list, messageById, plural, publishersOf, roleOf, subscribersOf } from '../lib/routing';
 import { shade, tint } from '../lib/shade';
-import { BAR_H, CARD_H, CARD_W, LABEL_H, pathD, topology, type BusEntry } from '../lib/topology';
+import { BAR_H, CARD_H, CARD_W, dropLabel, LABEL_H, linkLabel, pathD, topology, type BusEntry } from '../lib/topology';
 
 const LEDE = 'How the LRUs are wired. Bars are shared buses; arrows are single-transmitter links. A role set on Routing wires nothing: until wiring delivers it, it shows here as a dashed line of its own.';
 const NOTE = 'Select a device or bus to see its properties. Its name opens its page. A dashed line lists its messages below.';
@@ -46,7 +49,7 @@ function useRoom(): [number, (el: HTMLElement | null) => (() => void) | undefine
   return [room, measure];
 }
 
-export function Topology({ param, target }: ScreenProps) {
+export function Topology({ param, target, instances }: ScreenProps & { instances?: Pick<InstanceView, 'design'> }) {
   const { project, opening, source } = useProject();
   const [view, setView] = useView('topology', DEFAULT_VIEW);
   const { hidden, onlyConnected, showFlows } = view;
@@ -66,8 +69,11 @@ export function Topology({ param, target }: ScreenProps) {
     for (const name of names) show ? next.delete(name) : next.add(name);
     setHidden(next);
   };
+  const design = instances?.design;
+  const members = useMemo(() => membersOf(design), [design]);
+  const { project: placed, frames } = useMemo(() => sideBySide(project, design), [project, design]);
   // A choice in the drawing draws the page again, and changes nothing of what is worked out here.
-  const g = useMemo(() => topology(project, { buses: visible, onlyConnected }), [project, visible, onlyConnected]);
+  const g = useMemo(() => topology(placed, { buses: visible, onlyConnected }), [placed, visible, onlyConnected]);
 
   // A link from Routing names a message, and only that one is then shown.
   const message = param !== undefined && !deviceById(project, param) && !busByName(project, param) ? messageById(project, param) : undefined;
@@ -77,14 +83,16 @@ export function Topology({ param, target }: ScreenProps) {
   const about = useMemo(() => message && flows.filter((f) => f.message.id === message.id), [message, flows]);
   const carrying = new Set(about?.flatMap((f) => f.buses));
   // Room is kept for every line, so that nothing moves when they are switched on and off.
-  const b = useMemo(() => boundsWith(g.bounds, flowLines(topology(project), flows)), [g, project, flows]);
-  const lines = useMemo(() => (message || showFlows ? flowLines(g, about ?? flows) : []), [message, showFlows, g, about, flows]);
+  const b = useMemo(() => boundsAround(boundsWith(g.bounds, flowLines(topology(placed), flows)), frames), [g, placed, frames, flows]);
   const marked = (f: Flow) => !!target && (!!target.publisher || !!target.receiver) && (!target.message || target.message === f.message.id) && (!target.publisher || f.publisher === target.publisher) && (!target.receiver || f.receiver === target.receiver);
-  const picked = pair && lines.find((l) => l.from === pair.from && l.to === pair.to);
   useEffect(() => { setPair(undefined); }, [param, target]);
   useEffect(() => { if (pair) flowHeading.current?.focus(); }, [pair]);
   // The page can be about one message, device or bus, and another of them be selected in it.
   const chosen = target?.device ?? target?.bus ?? (target?.message ? undefined : param);
+  /** What the selected LRU reads of messages that several LRUs send. Each source is a delivery of its own. */
+  const sources = useMemo(() => flows.filter((f) => f.receiver === chosen && members.has(f.message.id)), [flows, chosen, members]);
+  const lit = new Set(sources.flatMap((f) => f.buses.flatMap((bus) => [dropLabel(f.publisher, bus), dropLabel(f.receiver, bus), linkLabel(f.publisher, f.receiver, bus)])));
+  const lines = useMemo(() => flowLines(g, about ?? (showFlows ? flows : sources)), [g, about, showFlows, flows, sources]);
   const recordOf = (name: string) => deviceById(project, name)?.uid ?? busByName(project, name)?.id ?? name;
   const selected = chosen === undefined || message?.id === chosen ? undefined : recordOf(chosen);
   const { list: picks, tab } = useRows({
@@ -92,6 +100,7 @@ export function Topology({ param, target }: ScreenProps) {
     onSelect: (id) => select(id === undefined ? undefined : project.devices.some((d) => (d.uid ?? d.id) === id) ? { device: id } : { bus: id }, !!message),
   });
   const pick = (name: string) => { const id = recordOf(name); return { ...rowProps(id, id, id === selected, id === tab), className: 'topo-pick' }; };
+  const picked = pair && lines.find((l) => l.from === pair.from && l.to === pair.to);
   const drawn = useMemo(() => project.devices.filter((d) => g.cards.some((c) => c.id === d.id)), [project, g]);
   const roles = (id: string) => {
     const n = (role: 'P' | 'S') => messagesAt(project, id).filter((m) => roleOf(project, m.id, id) === role).length;
@@ -202,6 +211,7 @@ export function Topology({ param, target }: ScreenProps) {
                 key={i}
                 data-bus={l.bus}
                 d={pathD(l.points)}
+                strokeWidth={l.label && lit.has(l.label) ? 5 : undefined}
                 stroke={shade(l.color)}
                 strokeLinecap={l.dashed ? undefined : 'round'}
                 strokeLinejoin="round"
@@ -210,6 +220,10 @@ export function Topology({ param, target }: ScreenProps) {
               />
             ))}
           </svg>
+
+          {frames.map((f) => f.members.some((x) => g.cards.some((c) => c.id === x)) && (
+            <div key={f.group} aria-hidden="true" className="topo-group" style={{ ...at(f.x, f.y), width: f.w, height: f.h, padding: `4px ${FRAME_PAD}px` }}>{f.group}</div>
+          ))}
 
           {g.boxes.map((x) => (
             <div
@@ -239,7 +253,7 @@ export function Topology({ param, target }: ScreenProps) {
               {lines.map((l) => (
                 <path
                   key={`${l.from}/${l.to}`} data-flow={`${l.from} to ${l.to}`} d={curveD(l.curve)} strokeDasharray="10 4 2 4"
-                  style={{ stroke: 'var(--error)', strokeWidth: l === picked ? 4 : 2 }} markerEnd={`url(#${uid}-flow)`}
+                  style={{ stroke: 'var(--error)', strokeWidth: l === picked || l.flows.some((f) => sources.includes(f)) ? 4 : 2 }} markerEnd={`url(#${uid}-flow)`}
                 />
               ))}
             </svg>
@@ -286,19 +300,25 @@ export function Topology({ param, target }: ScreenProps) {
         </div>
       </div>
 
+      {sources.length > 0 && (
+        <p className="callout" role="status">
+          {chosen} reads {list([...new Set(sources.map((f) => members.get(f.message.id)!.family))].map((family) =>
+            `${family.name} from ${list(sources.filter((f) => members.get(f.message.id)!.family === family).map((f) => `${f.publisher} ${isOpen(f) ? '(not delivered)' : `(on ${list(f.buses)})`}`))}`))}.
+        </p>
+      )}
       <p style={{ fontSize: 13, lineHeight: '20px', color: 'var(--muted)', margin: 0 }}>{NOTE}</p></>}
 
       {project.messages.length > 0 && project.devices.length > 0 && (
         <>
           <FlowPanel
-            project={project} all={flows} headingRef={flowHeading} marked={marked}
+            project={project} members={members} all={flows} headingRef={flowHeading} marked={marked}
             title={picked ? `Not delivered from ${picked.from} to ${picked.to}` : message ? `Routes of ${message.name}` : 'On Routing, not delivered yet'}
             flows={picked ? picked.flows : about ?? open}
             empty={message ? 'It needs a publisher and a subscriber on Routing before there is a route.' : flows.length ? 'Wiring delivers every message to every device that subscribes to it.' : 'No message has both a publisher and a subscriber on Routing yet.'}
             onSelect={(f) => select({ message: f.message.id, publisher: f.publisher, receiver: f.receiver })}
             onAll={picked ? () => setPair(undefined) : undefined}
           />
-          <RolesPanel project={project} devices={drawn} buses={project.buses.filter((x) => visible.has(x.name))} flows={flows} selected={chosen} />
+          <RolesPanel project={project} members={members} devices={drawn} buses={project.buses.filter((x) => visible.has(x.name))} flows={flows} selected={chosen} />
         </>
       )}
 
@@ -309,6 +329,7 @@ export function Topology({ param, target }: ScreenProps) {
           {g.entries.map((e) => (
             <li key={e.bus}><Go to={busScreen(project, e.bus)} param={e.bus} tabIndex={-1}>{e.bus}</Go>: {describe(e)}</li>
           ))}
+          {frames.map((f) => <li key={`group ${f.group}`}>Redundancy group {f.group}: {list(f.members)}.</li>)}
           {lines.map((l) => <li key={`${l.from}/${l.to}`}>{l.from} to {l.to}: {list(l.flows.map((f) => f.message.name))}, not delivered by any wiring.</li>)}
         </ul>
       </section>
