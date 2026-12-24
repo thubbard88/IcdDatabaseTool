@@ -2,11 +2,11 @@ import { useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { Page, PageHead, Panel } from '../components/ui';
 import {
-  BUS_PROTOCOLS, addBus, attachDevice, busInUse, busNameProblem, detachDevice, isBusProtocol, portProblem, removeBus, setBusDraft, setBusSetting,
-  settingProblem, suggestBusName, type BusProtocol,
+  addBus, attachDevice, busInUse, busNameProblem, detachDevice, portProblem, removeBus, setBusDraft, setBusSetting,
+  settingProblem, suggestBusName,
 } from '../lib/busEdit';
 import { busLoad, loadAssumption, type BusLoad } from '../lib/busLoad';
-import { carriesFrames } from '../lib/framing';
+import { busProtocols, carriesChannels, carriesFrames, singleTransmitter } from '../lib/protocols';
 import { Go } from '../lib/router';
 import { devicesOn, plural, trafficOn } from '../lib/routing';
 import { useProject } from '../model/store';
@@ -47,7 +47,7 @@ export function Buses({ param }: ScreenProps) {
     if (param) setPicked(param);
   }
   // An analog link has its own screen, so it is not swapped for the first bus here.
-  const analog = project.buses.find((b) => b.name === picked && b.protocol === 'Analog');
+  const analog = project.buses.find((b) => b.name === picked && carriesChannels(b));
   const bus = analog ? undefined : buses.find((b) => b.name === picked) ?? buses[0];
 
   return (
@@ -114,9 +114,9 @@ export function Buses({ param }: ScreenProps) {
   );
 }
 
-function AddBus({ project, onCreate, onCancel }: { project: Project; onCreate: (name: string, protocol: BusProtocol) => void; onCancel: () => void }) {
-  const [protocol, setProtocol] = useState<BusProtocol>('CAN');
-  const [name, setName] = useState(() => suggestBusName(project, 'CAN'));
+function AddBus({ project, onCreate, onCancel }: { project: Project; onCreate: (name: string, protocol: string) => void; onCancel: () => void }) {
+  const [protocol, setProtocol] = useState(busProtocols()[0]);
+  const [name, setName] = useState(() => suggestBusName(project, protocol));
   const [touched, setTouched] = useState(false);
   const problem = busNameProblem(project, name);
   const submit = (e: FormEvent) => {
@@ -132,13 +132,13 @@ function AddBus({ project, onCreate, onCancel }: { project: Project; onCreate: (
           <select
             value={protocol}
             onChange={(e) => {
-              const next = e.target.value as BusProtocol;
+              const next = e.target.value;
               // Follow the protocol with the suggested name unless the user has typed their own.
               if (!touched || name === suggestBusName(project, protocol)) setName(suggestBusName(project, next));
               setProtocol(next);
             }}
           >
-            {Object.keys(BUS_PROTOCOLS).map((x) => <option key={x}>{x}</option>)}
+            {busProtocols().map((x) => <option key={x}>{x}</option>)}
           </select>
         </label>
         <label className="field" style={{ flex: '0 1 220px' }}>
@@ -165,7 +165,7 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
   const [role, setRole] = useState<'Transmitter' | 'Receiver'>('Receiver');
   const [tried, setTried] = useState(false);
   const chosen = free.some((d) => d.id === device) ? device : free[0]?.id ?? '';
-  const single = isBusProtocol(bus.protocol) && !!BUS_PROTOCOLS[bus.protocol].singleTransmitter;
+  const single = singleTransmitter(bus.protocol);
   const portIssue = portProblem(project, chosen, port);
   const attach = (e: FormEvent) => {
     e.preventDefault();

@@ -1,12 +1,10 @@
 import type { Device, DeviceType, Port, PortType, Project, Protocol } from '../model/types';
 import { applyAssignment, proposeAssignment, type Proposal } from './autoAssign';
-import { addBus, BUS_PROTOCOLS, isBusProtocol, parseBitRate, setBusSetting, suggestBusName } from './busEdit';
-import { A429_RATES } from './framing';
+import { addBus, isBusProtocol, parseBitRate, setBusSetting, suggestBusName } from './busEdit';
 import { same } from './diff';
 import { connectorFor } from './pins';
-import {
-  busVariant, commonRates, endpointsOf, gaps, joins, portLabel, protocolOf, rateText, receives, sends, typeOf, variantsDiffer, wiringFaults, type Endpoint,
-} from './ports';
+import { busVariant, commonRates, endpointsOf, gaps, joins, portLabel, protocolOf, rateText, receives, sends, typeOf, variantsDiffer, wiringFaults, type Endpoint, portsDiffer, sharedProtocols, variantAsked } from './ports';
+import { busProtocols, carriesChannels, carriesLevels, defaultsOf, portFits, portRule, protocolNames, valueOf } from './protocols';
 import { busByName, carrierBuses, deviceById, list, messageById, realizationsOf, roleOf, type RoutingIssue } from './routing';
 import { keepRemoved, nextId } from './usedIds';
 
@@ -82,15 +80,19 @@ function typeGap(p: Project, d: Device): string[] {
 }
 
 /** Buses both ports could be put on, those already carrying the message first; or a new one. */
-function busesFor(p: Project, messageId: string, a: Endpoint, b: Endpoint, protocol: Protocol): Pick<Connection, 'bus' | 'newBus'>[] {
+function busesFor(p: Project, messageId: string, a: Endpoint, b: Endpoint): Pick<Connection, 'bus' | 'newBus'>[] {
   const carrying = new Set(realizationsOf(p, messageId).map((r) => r.bus));
-  const fit = p.buses.filter((bus) => bus.protocol === protocol && bus.bitRate && !wiringFaults(p, a, bus.name, messageId).length && !wiringFaults(p, b, bus.name, messageId).length);
+  const fit = p.buses.filter((bus) => [a, b].every((e) => e.type && portFits(bus.protocol, e.type)) && bus.bitRate && !wiringFaults(p, a, bus.name, messageId).length && !wiringFaults(p, b, bus.name, messageId).length);
   if (fit.length) return [...fit.filter((x) => carrying.has(x.name)), ...fit.filter((x) => !carrying.has(x.name))].map((x) => ({ bus: x.name }));
-  if (!isBusProtocol(protocol)) return [];
-  const rates = commonRates(a, b) ?? [];
-  const usual = BUS_PROTOCOLS[protocol].bitRate;
   const variant = a.type?.variant ?? b.type?.variant;
-  return [{ bus: suggestBusName(p, protocol), newBus: { protocol, bitRate: rates.includes(usual) ? usual : Math.max(...rates), ...(protocol === 'CAN' && variant ? { variant } : {}) } }];
+  const usualVariant = (x: string) => valueOf(defaultsOf(x))?.settings.find((s) => s.label === 'Variant')?.initial;
+  // Two CAN ports that can only do CAN FD need a CAN FD bus, although CAN would take them.
+  const possible = busProtocols().filter((x) => [a, b].every((e) => e.type && portFits(x, e.type)));
+  const protocol = possible.find((x) => !variantsDiffer(variant, usualVariant(x))) ?? possible[0];
+  const usual = protocol && valueOf(defaultsOf(protocol));
+  if (!usual) return [];
+  const rates = commonRates(a, b) ?? [];
+  return [{ bus: suggestBusName(p, protocol), newBus: { protocol, bitRate: rates.includes(usual.bitRate) ? usual.bitRate : Math.max(...rates), ...(usualVariant(protocol) && variant ? { variant } : {}) } }];
 }
 
 export function evaluateRoute(p: Project, messageId: string, receiver: string): RouteEvaluation {
@@ -118,8 +120,7 @@ export function evaluateRoute(p: Project, messageId: string, receiver: string): 
   for (const pub of to ? pubs : []) {
     for (const bus of on) {
       for (const pair of joins(p, pub, to!, bus)) {
-        const variant = busVariant(busByName(p, bus));
-        const open = (e: Endpoint, other: Endpoint) => { const g = gaps(e, other.type?.variant ?? variant); return g.length ? [undefinedText(e, g)] : []; };
+        const open = (e: Endpoint, other: Endpoint) => { const g = gaps(e, variantAsked(e, other, busByName(p, bus))); return g.length ? [undefinedText(e, g)] : []; };
         paths.push({ publisher: pub.id, ...pair, bus, realizationIds: realizationsOf(p, messageId).filter((r) => r.bus === bus).map((r) => r.id), unconfirmed: [...open(pair.from, pair.to), ...open(pair.to, pair.from)] });
       }
     }
@@ -134,7 +135,7 @@ export function evaluateRoute(p: Project, messageId: string, receiver: string): 
     const alone = (mine: Endpoint[], others: Endpoint[], device: string, can: string) => {
       for (const e of mine) {
         const protocol = protocolOf(p, e);
-        if (protocol && others.every((x) => { const k = protocolOf(p, x); return k && k !== protocol; })) reject(where(e), [`${device} has no ${protocol} port that can ${can}.`]);
+        if (protocol && others.every((x) => { const k = protocolOf(p, x); return k && !sharedProtocols({ protocol, variant: e.type?.variant }, { protocol: k, variant: x.type?.variant }).length; })) reject(where(e), [`${device} has no ${protocol} port that can ${can}.`]);
       }
     };
     alone(senders, listeners, receiver, 'receive');
@@ -143,14 +144,14 @@ export function evaluateRoute(p: Project, messageId: string, receiver: string): 
     for (const a of senders) for (const b of listeners) {
       if (a.index !== undefined && b.index !== undefined && paths.some((x) => samePort(x.from, a) && samePort(x.to, b))) continue;
       const [ka, kb] = [protocolOf(p, a), protocolOf(p, b)];
-      if (ka && kb && ka !== kb) continue;
+      if (ka && kb && !sharedProtocols({ protocol: ka, variant: a.type?.variant }, { protocol: kb, variant: b.type?.variant }).length) continue;
       const option = `${where(a)} to ${where(b)}`;
       const missing = [[a, b], [b, a]].flatMap(([e, other]) => { const g = gaps(e, other.type?.variant); return g.length ? [undefinedText(e, g)] : []; });
       if (!ka || !kb) { unknown.push(...missing); continue; }
       const faults: string[] = [];
-      if (ka === 'Discrete') faults.push('A discrete line does not carry messages.');
-      if (ka === 'Analog' && !on.includes(a.bus || b.bus)) faults.push('An analog link has a wire pair for each signal. Add the message to it on Analog I/O.');
-      if (variantsDiffer(a.type?.variant, b.type?.variant)) faults.push(`${portLabel(a)} is ${a.type!.variant}, but ${portLabel(b)} is ${b.type!.variant}.`);
+      if (carriesLevels({ protocol: ka })) faults.push('A discrete line does not carry messages.');
+      if (carriesChannels({ protocol: ka }) && !on.includes(a.bus || b.bus)) faults.push('An analog link has a wire pair for each signal. Add the message to it on Analog I/O.');
+      if (portsDiffer(a, b)) faults.push(`${portLabel(a)} is ${a.type!.variant}, but ${portLabel(b)} is ${b.type!.variant}.`);
       const rates = commonRates(a, b);
       if (rates && !rates.length) faults.push(`They support no common bit rate: ${a.type!.rates!.map(rateText).join(', ')} against ${b.type!.rates!.map(rateText).join(', ')}.`);
       // Two ports on different buses are each judged where they are; otherwise both on the bus either is on.
@@ -173,7 +174,7 @@ export function evaluateRoute(p: Project, messageId: string, receiver: string): 
       spare.push(...free);
       const wire = (bus: string) => free.map((e) => `Wire ${portLabel(e)} to ${bus}.`);
       if (at) connections.push({ messageId, from: a, to: b, bus: at, steps: [...wire(at), ...assign(at)] });
-      else for (const x of busesFor(p, messageId, a, b, ka)) connections.push({ messageId, from: a, to: b, ...x, steps: [...(x.newBus ? [`Add ${ka} bus ${x.bus}${x.newBus.bitRate ? ` at ${rateText(x.newBus.bitRate)}` : ''}.`] : []), ...wire(x.bus), ...assign(x.bus)] });
+      else for (const x of busesFor(p, messageId, a, b)) connections.push({ messageId, from: a, to: b, ...x, steps: [...(x.newBus ? [`Add ${x.newBus.protocol} bus ${x.bus}${x.newBus.bitRate ? ` at ${rateText(x.newBus.bitRate)}` : ''}.`] : []), ...wire(x.bus), ...assign(x.bus)] });
     }
   }
   connections.sort((x, y) => x.steps.length - y.steps.length);
@@ -299,8 +300,8 @@ export function previewConnection(p: Project, c: Connection, assign = true): Con
   if (c.newBus && isBusProtocol(c.newBus.protocol)) {
     const { protocol, bitRate, variant } = c.newBus;
     q = addBus(q, c.bus, protocol);
-    const { rateLabel, bitRate: usual } = BUS_PROTOCOLS[protocol];
-    if (bitRate && bitRate !== usual) q = setBusSetting(q, c.bus, rateLabel, protocol === 'ARINC 429' && bitRate < 50_000 ? `Low, ${rateText(bitRate)}` : rateText(bitRate));
+    const usual = valueOf(defaultsOf(protocol))!;
+    if (bitRate && bitRate !== usual.bitRate) q = setBusSetting(q, c.bus, usual.rateLabel, rateSetting(protocol, bitRate));
     if (variant && variantsDiffer(variant, busVariant(busByName(q, c.bus)))) q = setBusSetting(q, c.bus, 'Variant', variant.split(/[,;]/)[0].trim());
   }
   for (const e of [c.from, c.to]) q = wirePort(q, e, c.bus);
@@ -346,7 +347,7 @@ export function fillFromWiring(p: Project, type: DeviceType, extra: Device[] = [
     ...type,
     ports: type.ports.map((def) => {
       const mine = at.filter((x) => x.id === def.id && x.bus);
-      const buses = mine.flatMap((x) => busByName(p, x.bus) ?? []).filter((b) => b.protocol === def.protocol);
+      const buses = mine.flatMap((x) => busByName(p, x.bus) ?? []).filter((b) => portFits(b.protocol, def));
       if (!buses.length) return def;
       const roles = unique(mine.map((x) => x.role));
       const rates = unique(buses.flatMap((b) => (b.bitRate ? [b.bitRate] : [])));
@@ -425,6 +426,11 @@ export function typeProblems(type: DeviceType): string[] {
   return out;
 }
 
+/** Rates that a protocol has a name for: high and low. */
+const rateNames = () => Object.assign({}, ...protocolNames().map((x) => valueOf(portRule(x))?.namedRates)) as Record<string, number>;
+/** A rate as the text of a bus setting. */
+export const rateSetting = (protocol: string, bps: number) => valueOf(portRule(protocol))?.rateSetting?.(bps) ?? rateText(bps);
+
 /**
  * Reads supported bit rates: "125, 250, 500 kbit/s", "High / low". A number
  * with no unit takes the unit of the next one that has it. Undefined when any
@@ -435,7 +441,7 @@ export function parseRates(text: string): number[] | undefined {
   const out: number[] = [];
   let unit = '';
   for (const part of parts.reverse()) {
-    const named = A429_RATES[part.toLowerCase().replace(/\s*speed$/, '')];
+    const named = rateNames()[part.toLowerCase().replace(/\s*speed$/, '')];
     if (named) { out.push(named); continue; }
     const m = /^(\d+(?:\.\d+)?)\s*([a-zA-Z/]*)$/.exec(part);
     if (!m) return undefined;

@@ -1,27 +1,31 @@
 import type { Bus, Frame, Message, Project, Realization } from '../model/types';
-import { frameAddress, frameSignals, parseAddress } from './frames';
-import { carriesFrames, isCanFd, notAssessed, unitBits, wireBits } from './framing';
+import { frameSignals } from './frames';
+import { addressProblem, addressWords, delayRule, loadOf, loadText, notAssessed, payloadRule, valueOf, wireBits, type Load } from './protocols';
 import { list, messageById, plural, publishersOf, realizationsOn } from './routing';
 
 export { loadAssumption } from './framing';
 
 /** Bits one frame occupies on the wire, including protocol overhead. NaN when a setting it rests on cannot be read. */
-export const frameBits = (bus: Bus, f: Frame): number => wireBits(bus, f.payloadBytes ?? 0, parseAddress(frameAddress(bus, f)));
+export const frameBits = (bus: Bus, f: Frame): number => wireBits(bus, f);
 
 /**
  * What a frame lacks for its share of the bus to be known. A CAN frame may
  * carry no data, but not when it has signals to carry: that is a frame whose
- * size nobody has set yet.
+ * size nobody has set yet. Where a schedule decides, the size does not matter
+ * and the place in the schedule does.
  */
-export function frameGap(p: Project, bus: Bus, r: Realization, f: Frame): 'no payload size' | 'no valid rate' | undefined {
+export function frameGap(p: Project, bus: Bus, r: Realization, f: Frame): string | undefined {
   if (!(f.rateHz > 0)) return 'no valid rate';
-  if (bus.protocol === 'ARINC 429' || (f.payloadBytes ?? 0) > 0) return undefined;
+  if (valueOf(delayRule(bus.protocol))?.kind === 'schedule') return valueOf(addressProblem(bus, f.address)) ? `no usable ${addressWords(bus).noun}` : undefined;
+  const size = valueOf(payloadRule(bus.protocol));
+  if (size?.fixed || (f.payloadBytes ?? 0) > 0) return undefined;
   const members = frameSignals(p, r, f);
-  return bus.protocol === 'CAN' && f.payloadBytes === 0 && !members.signalIds.length && !members.ambiguous ? undefined : 'no payload size';
+  return size?.mayBeEmpty && f.payloadBytes === 0 && !members.signalIds.length && !members.ambiguous ? undefined : 'no payload size';
 }
 
 export interface LoadRow {
   message: Message;
+  /** Every device that publishes it, not only the first: with several, the wrong one would be named. "None" without any. */
   publisher: string;
   rate: string;
   wire: string;
@@ -53,70 +57,43 @@ export interface BusLoad {
 
 const hz = (n: number) => `${n} Hz`;
 
+const NO_LOAD: Load = { pct: 0, bitsPerSecond: 0, framesPerSecond: 0 };
+
 export function busLoad(p: Project, bus: Bus): BusLoad {
-  const unassessed = carriesFrames(bus) ? notAssessed(bus) : undefined;
-  const rate = unassessed ? 0 : bus.bitRate ?? 0;
+  const on = realizationsOn(p, bus.name).filter((r) => r.frames.length && messageById(p, r.messageId));
+  const sent = (r: Realization) => r.frames.filter((f) => f.rateHz > 0);
+  const answer = loadOf(bus, on.flatMap(sent));
+  const unassessed = answer.status === 'unassessed' ? notAssessed(bus) ?? answer.reason.replace(/\.$/, '') : undefined;
+  const load = valueOf(answer) ?? NO_LOAD;
+  const words = loadText(bus.protocol);
   const gaps = new Map<string, string[]>();
-  const rows: LoadRow[] = [];
-  let frames = 0;
-  let wordsPerSecond = 0;
-  for (const r of realizationsOn(p, bus.name)) {
-    const message = messageById(p, r.messageId);
-    if (!message) continue;
-    if (!r.frames.length) continue;
-    const sent = r.frames.filter((f) => f.rateHz > 0);
-    const bps = unassessed ? 0 : sent.reduce((sum, f) => sum + frameBits(bus, f) * f.rateHz, 0);
+  const rows = on.map((r): LoadRow => {
+    const message = messageById(p, r.messageId)!;
     for (const gap of new Set(r.frames.map((f) => frameGap(p, bus, r, f)))) if (gap) gaps.set(gap, [...(gaps.get(gap) ?? []), r.id]);
-    frames += r.frames.length;
-    wordsPerSecond += sent.reduce((sum, f) => sum + f.rateHz, 0);
     const rates = r.frames.map((f) => f.rateHz);
-    const lo = Math.min(...rates);
-    const hi = Math.max(...rates);
-    const first = r.frames[0];
-    let wire = '';
-    if (bus.protocol === 'ARINC 429') wire = `${plural(r.frames.length, 'label')}, 32 bits each`;
-    else if (bus.protocol === 'Ethernet') wire = `${first.payloadBytes ?? 0}-byte payload${unassessed ? '' : `, ${frameBits(bus, first) / 8} on wire`}`;
-    else wire = `${plural(first.payloadBytes ?? 0, 'byte')}${unassessed ? '' : `, ${frameBits(bus, first)} bits`}`;
-    rows.push({
+    const [lo, hi] = [Math.min(...rates), Math.max(...rates)];
+    const own = (!unassessed && valueOf(loadOf(bus, sent(r)))) || NO_LOAD;
+    return {
       message,
-      publisher: publishersOf(p, message)[0] ?? 'None',
-      rate: lo === hi ? hz(lo) : `${lo} to ${hi} Hz by label`,
-      wire,
-      bitsPerSecond: bps,
-      pct: rate ? (bps / rate) * 100 : 0,
-    });
-  }
-  const bitsPerSecond = rows.reduce((sum, r) => sum + r.bitsPerSecond, 0);
-  const pct = rate ? (bitsPerSecond / rate) * 100 : 0;
-  const publishers = new Set(rows.map((r) => r.publisher)).size;
-
+      publisher: list(publishersOf(p, message)) || 'None',
+      rate: lo === hi ? hz(lo) : `${lo} to ${hi} Hz by ${words?.counts ?? 'frame'}`,
+      wire: words?.row(r.frames, unassessed ? undefined : frameBits(bus, r.frames[0])) ?? '',
+      bitsPerSecond: own.bitsPerSecond,
+      pct: own.pct,
+    };
+  });
+  const { pct } = load;
   const ceilingPct = Math.min(bus.loadLimitPct ?? 100, 100);
-
-  let detail = '';
-  if (unassessed) detail = `${unassessed}.`;
-  else if (bus.protocol === 'CAN') detail = `${kbit(bitsPerSecond)} of ${kbit(rate)} kbit/s, ${isCanFd(bus) ? 'estimated as classic CAN' : 'worst-case bit stuffing'}`;
-  else if (bus.protocol === 'ARINC 429') detail = `${wordsPerSecond} words/s × ${unitBits(bus)} bit times of ${kbit(rate)} kbit/s`;
-  else if (bus.protocol === 'Ethernet') detail = `${kbit(bitsPerSecond)} kbit/s of ${rate / 1e6} Mbit/s, including headers and frame gap`;
-  else if (bus.protocol === 'RS-422') detail = `of ${Math.floor(rate / unitBits(bus)!).toLocaleString('en-US').replace(/,/g, ' ')} bytes/s at ${unitBits(bus)} bit times per byte`;
-
-  let basis = 'No messages';
-  if (rows.length) {
-    basis = bus.protocol === 'ARINC 429'
-      ? `${plural(rows.length, 'message')}, ${plural(frames, 'label')}`
-      : `${plural(rows.length, 'message')} from ${plural(publishers, 'publisher')}`;
-  }
-
+  const publishers = new Set(rows.flatMap((r) => publishersOf(p, r.message))).size;
+  const frames = on.reduce((n, r) => n + r.frames.length, 0);
+  const basis = !rows.length ? 'No messages'
+    : words?.counts ? `${plural(rows.length, 'message')}, ${plural(frames, words.counts)}` : `${plural(rows.length, 'message')} from ${plural(publishers, 'publisher')}`;
   const understated = [...gaps].map(([gap, ids]) => `${list(ids)} ${ids.length === 1 ? 'has' : 'have'} a frame with ${gap}`).join('; ') || undefined;
   return {
     ...(unassessed ? { unassessed } : {}), ...(understated ? { understated } : {}),
-    bitsPerSecond, pct, rows, detail, basis, ceilingPct,
+    bitsPerSecond: load.bitsPerSecond, pct, rows, basis, ceilingPct,
+    detail: unassessed ? `${unassessed}.` : answer.status === 'known' ? words?.total(bus, load) ?? '' : '',
     over: pct > ceilingPct,
     text: unassessed ? 'Not assessed' : pct === 0 ? '0%' : pct < 0.1 ? 'under 0.1%' : pct.toFixed(1) + '%',
   };
-}
-
-function kbit(bps: number): string {
-  // Round on integers: 49 150 bit/s is 49.2, which toFixed gets wrong in floating point.
-  const k = Math.round(bps / 100) / 10;
-  return Number.isInteger(k) ? String(k) : k.toFixed(1);
 }

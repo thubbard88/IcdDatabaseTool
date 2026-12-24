@@ -62,7 +62,7 @@ describe('replacing a signal on an analog channel', () => {
   it('renames it in the text of a channel too', () => {
     const own = { ...base, signals: [...base.signals, { id: 'ICD-SIG-0900', name: '[Old]', type: 'float' as const }] };
     const p = editChannel(own, A, (c) => ({ ...c, description: 'Follows [Old] closely' }));
-    expect(channelOf(editSignal(p, 'ICD-SIG-0900', form(p, 'ICD-SIG-0900', { name: 'New' })), A).description).toBe('Follows [New] closely');
+    expect(channelOf(editSignal(p, 'ICD-SIG-0900', form(p, 'ICD-SIG-0900', { name: 'Newer' })), A).description).toBe('Follows [Newer] closely');
   });
 });
 

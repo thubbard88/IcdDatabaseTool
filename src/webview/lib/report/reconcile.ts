@@ -4,6 +4,7 @@ import type { ReceiverDelay } from '../endToEndDelay';
 import { frameName, frameSignals } from '../frames';
 import { notAssessed } from '../framing';
 import { evaluateRoute } from '../interfaces';
+import { carriesChannels } from '../protocols';
 import { busByName, carrierBuses, list, publishersOf, realizationsOf, routingIssues, signalById, subscribersOf, type RoutingIssue } from '../routing';
 
 /**
@@ -49,7 +50,7 @@ function carriers(p: Project, m: Message, signalId: string, receiver: string, us
   for (const r of realizationsOf(p, m.id).filter((x) => usable.includes(x.bus))) {
     const bus = busByName(p, r.bus);
     if (!bus) { faults.push(`${r.bus} is not in the project`); continue; }
-    if (bus.protocol === 'Analog') {
+    if (carriesChannels(bus)) {
       if (!r.channels?.length) faults.push(`${r.id} on ${r.bus} has no channels`);
       for (const c of r.channels?.filter((x) => x.signalId === signalId) ?? []) {
         carried = true;
@@ -95,7 +96,7 @@ export function reconcile(p: Project, results: ReceiverDelay[], analog: AnalogDe
           if (!signal) reasons.push(`Signal ${signalId} is not in the catalogue`);
           else if (signal.latencyMs === undefined) reasons.push('No latency limit is set');
           if (unreachable) reasons.push(unreachable);
-          else if (!carried && !faults.length) reasons.push(`No ${usable.every((b) => busByName(p, b)?.protocol === 'Analog') ? 'channel' : 'frame'} on ${list(usable)} carries it`);
+          else if (!carried && !faults.length) reasons.push(`No ${usable.every((b) => { const at = busByName(p, b); return !!at && carriesChannels(at); }) ? 'channel' : 'frame'} on ${list(usable)} carries it`);
           reasons.push(...faults);
           if (!reasons.length) reasons.push('The timing model gave no result for it');
         }

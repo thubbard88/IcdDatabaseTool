@@ -27,7 +27,7 @@ type Kind = MissingPart['kind'];
 /** What the item in an address means on each screen. Screens left out do not open a record. */
 const PARAM: Partial<Record<ScreenId, Kind[]>> = {
   signals: ['signal'], requirements: ['signal'], timing: ['signal'], messages: ['message'], checks: ['message'], routing: ['message', 'bus', 'device'],
-  devices: ['device'], connectors: ['device'], software: ['device'], buses: ['bus'], code: ['bus'], topology: ['bus', 'device'], discretes: ['bus', 'discrete'], analog: ['bus', 'channel'],
+  devices: ['device'], connectors: ['device'], software: ['device'], buses: ['bus'], code: ['bus'], topology: ['bus', 'device', 'message'], discretes: ['bus', 'discrete'], analog: ['bus', 'channel'],
 };
 
 function exists(p: Project, kind: Kind, id: string): boolean {

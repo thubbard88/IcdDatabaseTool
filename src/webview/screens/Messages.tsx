@@ -22,6 +22,7 @@ import { MessageTools } from '../components/logical/MessageTools';
 import { pendingItems } from '../lib/changes';
 import { ChannelTable } from '../components/analog/ChannelTable';
 import { frameLabel, frameSignals, rateNote, realizationTitle } from '../lib/frames';
+import { addressWords, carriesChannels, payloadRule, screenOf, valueOf } from '../lib/protocols';
 import { useProject } from '../model/store';
 import type { Message, Project, Signal } from '../model/types';
 import './messages/messages.css';
@@ -89,7 +90,7 @@ function Sidebar({ selectedId, onPick, search, onSearch }: { selectedId?: string
       })}
       <div className="msg-grp">Buses and links</div>
       {p.buses.map((b) => (
-        <Go key={b.name} to={b.protocol === 'Discrete' ? 'discretes' : b.protocol === 'Analog' ? 'analog' : 'buses'} param={b.name} className="msg-tree">
+        <Go key={b.name} to={screenOf(b.protocol)} param={b.name} className="msg-tree">
           {b.name} <span className="muted">{b.kind}{b.draft ? ' · draft' : ''}</span>
         </Go>
       ))}
@@ -464,10 +465,10 @@ function PhysicalLayer({ message, target, onChange }: { message: Message; target
               }}
             />
           )}
-          {bus?.protocol === 'Analog' ? <ChannelTable project={p} realizations={[real]} /> : <div className="scroll-x">
+          {bus && carriesChannels(bus) ? <ChannelTable project={p} realizations={[real]} /> : <div className="scroll-x">
             <table className="t" aria-label={`Frames of ${real.id}`} style={{ minWidth: 640 }}>
               <thead>
-                <tr><th scope="col">{bus?.protocol === 'ARINC 429' ? 'Label' : 'Frame'}</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Signals</th><th scope="col">Layout</th>{real.frames.length > 1 && <th scope="col"><span className="sr-only">Remove</span></th>}</tr>
+                <tr><th scope="col">{addressWords(bus).isName ? addressWords(bus).title : 'Frame'}</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Signals</th><th scope="col">Layout</th>{real.frames.length > 1 && <th scope="col"><span className="sr-only">Remove</span></th>}</tr>
               </thead>
               <tbody>
                 {real.frames.map((f) => {
@@ -481,7 +482,7 @@ function PhysicalLayer({ message, target, onChange }: { message: Message; target
                       </th>
                       <td><FrameAddress frameId={f.id} /></td>
                       <td>{hz(f.rateHz)}</td>
-                      <td>{f.payloadBytes !== undefined ? plural(f.payloadBytes, 'byte') : bus?.protocol === 'ARINC 429' ? '32-bit word' : '—'}</td>
+                      <td>{f.payloadBytes !== undefined ? plural(f.payloadBytes, 'byte') : (bus && valueOf(payloadRule(bus.protocol))?.fixed?.text) ?? '—'}</td>
                       <td>{carried.ambiguous ? <span className="warn">Not stated</span> : carried.signalIds.map((id) => signalById(p, id)?.name ?? id).join(', ')}</td>
                       <td>{f.layout ? 'Defined' : <span className="warn">Not defined</span>}</td>
                       {real.frames.length > 1 && (

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { keptText, restoreDraft, useDraft, type Place } from '../lib/addSignalSession';
 import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
 import { conflictId, diff, type Conflict } from '../lib/diff';
@@ -117,6 +118,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const [review, setReview] = useState<Review>({ unchecked: [] });
   const [opening, setOpening] = useState<object>(() => ({}));
   const lastTyped = useRef<Element | null>(null);
+  /** The opening on screen, for work that cannot wait for React to draw it. */
+  const place = useRef<Place>({ opening });
   const put = useCallback((next: State) => {
     now.current = next;
     draw(next);
@@ -157,7 +160,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         if (!s || m.reason === 'load') {
           setNotice(undefined);
           setReview({ unchecked: [] });
-          setOpening({});
+          place.current = { opening: {}, folder: m.folder };
+          setOpening(place.current.opening);
           put(fresh(loaded, { session: m.session, base: m.revision }));
         } else if (s.saving) put({ ...s, waiting: { disk: loaded, revision: m.revision } });
         else takeIn(s, loaded, m.revision);
@@ -166,6 +170,12 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       if (!s || !('session' in m) || m.session !== s.session) return;
       if (m.type === 'restore') {
         put({ ...s, working: m.project, past: [s.saved], version: s.version + 1 });
+        return;
+      }
+      if (m.type === 'signalDraft') {
+        if (restoreDraft(m.text, s.working, place.current)) return;
+        setNotice('The signal you were adding when the workbench was closed could not be read, so it was not put back.');
+        link.postMessage({ type: 'signalDraft' });
         return;
       }
       if (!s.saving || s.saving.version !== m.version) return;
@@ -199,6 +209,17 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     if (!link || session === undefined) return;
     link.postMessage({ type: 'draft', session, version: version!, base: base!, ...(dirtyNow ? { project: working } : {}) });
   }, [link, session, version, base, working, dirtyNow]);
+
+  // A signal being added is no edit yet, so the host is given it to keep. Nothing is said until there is a draft, or the
+  // one kept from last time would be cleared before it is put back.
+  const adding = useDraft();
+  const kept = useMemo(() => (link && working ? keptText(adding, working) : undefined), [link, adding, working]);
+  const told = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!link || kept === told.current) return;
+    told.current = kept;
+    link.postMessage({ type: 'signalDraft', ...(kept === undefined ? {} : { text: kept }) });
+  }, [link, kept]);
 
   // In a browser, ask before the tab is closed or reloaded.
   useEffect(() => {

@@ -2,9 +2,10 @@ import type { Bus, Frame, Layout, Project, Realization } from '../model/types';
 import { busBounds, type BusBound } from './busBound';
 import { busLoad } from './busLoad';
 import { boundsProblems, layoutBits } from './encoding';
-import { frameAddress, frameName, isExtended, MAX_STANDARD_ID, parseAddress, setFrame } from './frames';
+import { frameAddress, frameName, parseAddress, setFrame } from './frames';
+import { addressWords, delayRule, payloadRule, valueOf } from './protocols';
 import { busByName, messageById, realizationsOn } from './routing';
-import { busCycleMs, timingPaths } from './timing';
+import { estimateMs, timingPaths } from './timing';
 import { pathKey } from './timingWhatIf';
 
 /** Setting the name, priority, jitter and payload size of a frame, and what that does to the delays on its bus. */
@@ -21,20 +22,18 @@ export type FrameProblems = Partial<Record<keyof FrameDraft, string>>;
 const text = (n: number | undefined) => (n === undefined ? '' : String(n));
 export const draftOf = (f: Frame): FrameDraft => ({ label: f.label ?? '', priority: text(f.priority), jitter: text(f.jitterMs), payload: text(f.payloadBytes) });
 
-/** What decides which frame goes first on each protocol, and so what a priority would mean there. */
+/** Whether frames compete by their ID, so that a priority can stand in for one that is not chosen yet. */
+export const byPriority = (bus: Bus): boolean => valueOf(delayRule(bus.protocol))?.kind === 'priority';
+
+/** What decides which frame goes first on a bus, and so what a priority would mean there. */
 export function priorityMeaning(bus: Bus, f: Frame): string {
-  switch (bus.protocol) {
-    case 'CAN': {
-      const id = frameAddress(bus, f);
-      return id
-        ? `On CAN the frame ID is the priority, and the lowest goes first. This frame has ID ${id}, so its priority is already set. To change it, change the ID.`
-        : 'On CAN the frame ID is the priority, and the lowest goes first. Until this frame has an ID, a number here stands in for it, so that delays can be worked out. Choosing an ID clears it.';
-    }
-    case 'ARINC 429': return 'ARINC 429 has no priority. One LRU sends every word on the bus, in the order of its own schedule, which is not recorded here.';
-    case 'Ethernet': return 'Ethernet has no priority between frames unless switches are set up for it (VLAN priority, 0 to 7, highest first). That is not modelled here, so there is no priority to set.';
-    case 'RS-422': return 'RS-422 has no priority. The one sender decides the order, which is not recorded here.';
-    default: return 'Frames on this bus have no priority.';
-  }
+  const delay = delayRule(bus.protocol);
+  if (delay.status !== 'known') return delay.status === 'none' ? 'Frames on this bus have no priority.' : delay.reason;
+  if (delay.value.kind !== 'priority') return delay.value.noPriority;
+  const id = frameAddress(bus, f);
+  return `On ${bus.protocol} the frame ID is the priority, and the lowest goes first. ${id
+    ? `This frame has ID ${id}, so its priority is already set. To change it, change the ID.`
+    : 'Until this frame has an ID, a number here stands in for it, so that delays can be worked out. Choosing an ID clears it.'}`;
 }
 
 /** The layout for a new payload size. One that covered the whole payload goes on doing so, as does one that would no longer fit. */
@@ -65,16 +64,17 @@ export function editFrame(p: Project, frameId: string, draft: FrameDraft): Frame
   const change: Partial<Frame> = {};
   let layout: FrameEdit['layout'];
 
-  if (differs('label') && bus.protocol !== 'ARINC 429') {
+  if (differs('label') && !addressWords(bus).isName) {
     const name = draft.label.trim();
     if (name && r.frames.some((x) => x !== f && x.label?.trim().toLowerCase() === name.toLowerCase())) problems.label = `Another frame here is already called ${name}.`;
     else change.label = name || undefined;
   }
   // A priority that contradicts the ID is wrong even when it was there before.
-  if (bus.protocol === 'CAN' && draft.priority.trim() && frameAddress(bus, f)) problems.priority = 'The frame ID already sets the priority. Leave this blank.';
+  if (byPriority(bus) && draft.priority.trim() && frameAddress(bus, f)) problems.priority = 'The frame ID already sets the priority. Leave this blank.';
   else if (differs('priority')) {
     const n = parseAddress(draft.priority);
-    const max = isExtended(bus) ? 0x1fffffff : MAX_STANDARD_ID;
+    const delay = valueOf(delayRule(bus.protocol));
+    const max = delay?.kind === 'priority' ? delay.highest(bus) : Number.MAX_SAFE_INTEGER;
     if (draft.priority.trim() && (n === undefined || n > max)) problems.priority = `Enter a whole number from 0 to ${max}, the range of a frame ID on this bus.`;
     else change.priority = n;
   }
@@ -83,7 +83,7 @@ export function editFrame(p: Project, frameId: string, draft: FrameDraft): Frame
     if (t && !/^(\d+\.?\d*|\.\d+)$/.test(t)) problems.jitter = 'Enter a time in milliseconds, zero or more.';
     else change.jitterMs = t ? Number(t) : undefined;
   }
-  if (differs('payload') && bus.protocol !== 'ARINC 429') {
+  if (differs('payload') && !valueOf(payloadRule(bus.protocol))?.fixed) {
     const t = draft.payload.trim();
     if (!/^\d+$/.test(t)) problems.payload = 'Enter a whole number of bytes, zero or more.';
     else {
@@ -139,7 +139,7 @@ export function effectOf(p: Project, next: Project, r: Realization, frameId: str
     const bus = busByName(q, r.bus);
     // Only this bus can be affected, which keeps a large project quick.
     const paths = timingPaths({ ...q, realizations: q.realizations.filter((x) => x.bus === r.bus) });
-    return bus && { bus, bounds: busBounds(q, bus), estimate: busCycleMs(q, bus), load: busLoad(q, bus).text, paths: new Map(paths.map((t) => [pathKey(t), t])) };
+    return bus && { bus, bounds: busBounds(q, bus), estimate: estimateMs(q, bus), load: busLoad(q, bus).text, paths: new Map(paths.map((t) => [pathKey(t), t])) };
   };
   const [a, b] = [side(p), side(next)];
   if (r.example || !a || !b) return undefined;
@@ -160,7 +160,7 @@ export function effectOf(p: Project, next: Project, r: Realization, frameId: str
   const flips = (from: typeof a, to: typeof a) => [...new Set([...to.paths].filter(([k, t]) => t.late && from.paths.has(k) && !from.paths.get(k)!.late).map(([, t]) => `${t.signal.name} in ${t.message.name}`))];
   return {
     rows: [...rows.filter((x) => x.frameId === frameId), ...rows.filter((x) => x.frameId !== frameId && x.before !== x.after)],
-    ...(bound && bound.status !== 'bounded' ? { reason: bound.reason, estimated: bound.status === 'unknown' } : {}),
+    ...(bound && bound.status !== 'bounded' ? { reason: bound.reason, estimated: bound.status === 'unknown' && Number.isFinite(b.estimate) } : {}),
     ...(a.load !== b.load ? { load: { before: a.load, after: b.load } } : {}),
     late: flips(a, b), cured: flips(b, a),
   };

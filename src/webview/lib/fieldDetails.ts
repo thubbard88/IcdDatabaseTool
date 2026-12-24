@@ -4,6 +4,7 @@ import { assess, codeSpan, layoutBits, rangeOfCodes, representable } from './enc
 import { codeEntries, placeOf } from './frames';
 import type { FrameItem } from './frameSelection';
 import { position } from './layout';
+import { ownConvention, payloadRule, valueOf } from './protocols';
 
 /** The words and numbers shown for a field in the frame table and inspector. Undefined means the data does not say. */
 
@@ -102,7 +103,8 @@ export function unlistedValues(s: Signal, bits: number): number[] {
 /** How positions in this frame are counted. Byte order is stated only where it is recorded. */
 export function conventionText(bus: Bus | undefined, l: Layout | undefined): string | undefined {
   if (!l) return undefined;
-  if (bus?.protocol === 'ARINC 429') return `Bits ${l.origin} to ${l.total - 1 + l.origin} of one word`;
+  const own = ownConvention(bus, l);
+  if (own) return own;
   if (l.unit === 'byte' || !l.byteOrder) return `${l.unit === 'byte' ? 'Bytes' : 'Bits'} counted from ${l.origin}. Byte order: ${l.byteOrder ? `${l.byteOrder}-endian` : 'Unknown'}`;
   const name = l.byteOrder === 'big' ? 'Big-endian' : l.bitNumbering === 'lsb0' ? 'Intel byte order' : 'Little-endian';
   return `${name}, ${l.bitNumbering ? `bit ${l.origin} is the ${l.bitNumbering === 'lsb0' ? 'lowest' : 'highest'} bit of byte 0` : `bits counted from ${l.origin}. Which end of a byte they start at: Unknown`}`;
@@ -110,7 +112,8 @@ export function conventionText(bus: Bus | undefined, l: Layout | undefined): str
 
 export function payloadText(p: Project, busName: string, f: Frame): string | undefined {
   if (f.payloadBytes !== undefined) return `${f.payloadBytes} ${f.payloadBytes === 1 ? 'byte' : 'bytes'}`;
-  return p.buses.find((b) => b.name === busName)?.protocol === 'ARINC 429' ? '32-bit word' : undefined;
+  const bus = p.buses.find((b) => b.name === busName);
+  return bus && valueOf(payloadRule(bus.protocol))?.fixed?.text;
 }
 
 /** Payload the layout says nothing about, in bits. */

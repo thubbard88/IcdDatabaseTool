@@ -1,4 +1,6 @@
 import type { Project, Signal } from '../model/types';
+import { snake } from './autoAssign';
+import { faultText, nameAdvice, nameFault } from './codeNames';
 import { nextId } from './usedIds';
 
 /**
@@ -69,12 +71,29 @@ export function nameProblem(p: Project, name: string): string | undefined {
   return `${twin.name} already exists as ${twin.id}${twin.retiredBy ? ', which is retired' : ''}. Choose another name.`;
 }
 
-export function formProblems(p: Project, f: SignalForm): Problems {
+/**
+ * Why code cannot use what it would call the signal, or undefined when it can. The form is the last chance to say so:
+ * the name goes into every layout, and is fixed once committed.
+ */
+function madeNameProblem(name: string): string | undefined {
+  const made = snake(name);
+  if (!made) return 'Code needs a name with letters from A to Z or digits in it.';
+  const bad = nameFault(made);
+  return bad && `Code calls this signal ${made}. ${faultText(made, bad)} Choose another name.`;
+}
+
+/**
+ * `was` is the signal being edited or replaced. Names it holds already are not refused, however unusable, so that the
+ * rest of it can still be changed; Checks reports them.
+ */
+export function formProblems(p: Project, f: SignalForm, was?: Signal): Problems {
   const out: Problems = {};
   // The first problem of a control is the one to mend first.
   const add = (field: string, text: string) => { out[field] ??= text; };
   const name = nameProblem(p, f.name);
   if (name) add('name', name);
+  const made = was && bracketed(f.name) === bracketed(was.name) ? undefined : madeNameProblem(f.name);
+  if (made) add('name', made);
 
   const number = (field: 'min' | 'max' | 'resolution' | 'accuracy' | 'rateHz' | 'latencyMs' | 'bandwidthHz', label: string, positive = false) => {
     const n = readNumber(f[field]);
@@ -110,6 +129,10 @@ export function formProblems(p: Project, f: SignalForm): Problems {
       else if (codes.indexOf(codes[i]) < i) add(`enumValues.${i}.value`, `Raw value ${codes[i]} is used more than once.`);
       if (!names[i]) add(`enumValues.${i}.name`, 'Name this value.');
       else if (names.indexOf(names[i]) < i) add(`enumValues.${i}.name`, `${f.enumValues[i].name.trim()} is used more than once.`);
+      const typed = f.enumValues[i].name.trim();
+      // Reserved values are not written to a header.
+      const bad = f.enumValues[i].reserved || was?.enumValues?.some((v) => v.name === typed) ? undefined : nameAdvice(typed, 'value');
+      if (bad) add(`enumValues.${i}.name`, bad);
     });
     if (f.enumValues.length && f.enumValues.every((v) => v.reserved)) add('enumValues', 'Add at least one value that is not reserved.');
   }

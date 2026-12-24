@@ -56,6 +56,10 @@ export function RouteInspector({ at, notes, headingRef, onSelect, onClose }: {
         <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} onClick={onClose}>Close</button>
       </div>
       {notes.map((n) => <p key={n} className="callout warn" style={{ marginBottom: 8 }}>{n}</p>)}
+      <p className="row" style={{ ...small, marginBottom: 10 }}>
+        <Go to="topology" param={message.id} target={role === 'S' ? { receiver: at.device } : role === 'P' ? { publisher: at.device } : undefined}>Show on Topology</Go>
+        {at.device && <Go to="devices" param={at.device}>Ports of {at.device}</Go>}
+      </p>
       {role === 'S'
         ? <Subscription key={`${message.id}/${at.device}`} messageId={message.id} receiver={at.device!} />
         : (

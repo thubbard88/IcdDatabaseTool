@@ -1,3 +1,4 @@
+import { migrateCanFd } from '../model/protocols';
 import type { Frame, Layout, Project } from '../model/types';
 import { DESIGN_KEYS } from './validate';
 
@@ -54,6 +55,9 @@ function realization(old: OldRealization): unknown {
   };
 }
 
+/** Buses of older folders. Only the parts being worked on: a baseline is frozen, with a checksum over what it held. */
+const buses = (xs: Project['buses']) => xs?.map(migrateCanFd);
+
 const realizations = (xs: unknown) => (Array.isArray(xs) ? xs.map((r) => realization(r as OldRealization)) : xs);
 
 export function designOf(p: Project): NonNullable<Project['committed']> {
@@ -63,11 +67,11 @@ export function designOf(p: Project): NonNullable<Project['committed']> {
 export function migrate(raw: Record<string, unknown>): Project {
   // Hand-written review lists from before changes were worked out from the data.
   const { changes: _changes, compare: _compare, ...rest } = raw;
-  const p = { ...rest, realizations: realizations(rest.realizations) } as unknown as Project;
+  const p = { ...rest, buses: buses(rest.buses as Project['buses']), realizations: realizations(rest.realizations) } as unknown as Project;
   // Always there, so that two people adding to them at once are merged record by record.
   p.removedIds ??= {};
   p.approvalRecords ??= [];
-  if (p.committed) p.committed = { ...p.committed, realizations: realizations(p.committed.realizations) as Project['realizations'] };
+  if (p.committed) p.committed = { ...p.committed, buses: buses(p.committed.buses), realizations: realizations(p.committed.realizations) as Project['realizations'] };
   // Nothing recorded as committed: what is stored becomes the starting point for review.
   else p.committed = designOf(p);
   return p;
