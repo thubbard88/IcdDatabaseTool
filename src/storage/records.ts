@@ -247,9 +247,11 @@ function sameWhereAlike<T extends object>(old: readonly T[] | undefined, next: T
   if (!old || old === next) return next;
   const idOf = (x: T) => (x as { id?: string }).id;
   const had = new Map(old.map((x) => [idOf(x), x]));
-  const out = next.map((x, i) => { const own = idOf(x) === undefined ? old[i] : had.get(idOf(x)); return own && (own === x || alike(own, x)) ? own : x; });
+  const out = next.map((x, i) => { const own = idOf(x) === undefined ? old[i] : had.get(idOf(x)); return !own ? x : own === x || alike(own, x) ? own : withRevisions(own, x); });
   return out.length === old.length && out.every((x, i) => x === old[i]) ? (old as T[]) : out;
 }
+
+const withRevisions = <T extends object>(own: T, x: T): T => { const [a, b] = [own, x] as { revisions?: object[] }[]; return a.revisions && b.revisions ? { ...x, revisions: sameWhereAlike(a.revisions, b.revisions) } : x; };
 
 /** The project on screen with another design, as an edit of the records gives it. What did not change stays the same object. */
 export function withDesign(p: Project, given: InstanceDesign): Project {
