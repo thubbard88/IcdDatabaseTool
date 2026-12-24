@@ -173,6 +173,8 @@ describe('an edit of a released revision that has one in work after it', () => {
     const p = open(s.d);
     edit(faster);
     expect(screen.getByText(/ADC-R has it already and changes too, after a preview\.$/)).toBeTruthy();
+    // A click with the mouse or a key leaves the focus on the button.
+    screen.getByRole('button', { name: CHANGE }).focus();
     press(CHANGE);
     expect(store.project).toBe(p);
     expect(within(screen.getByRole('dialog', { name: 'Change AirData_Status 1.3 (working)' })).getByText(/^This changes 1 installation, 1 transmission/)).toBeTruthy();
