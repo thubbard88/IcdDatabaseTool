@@ -496,12 +496,12 @@ export class SessionHost {
     if (!draft) return;
     const where = draft.session.label;
     const choice = await this.ui.ask('The ICD Workbench was closed with unsaved changes.',
-      `${where ? `Save writes them to ${where}. ` : ''}Reopen puts them back in the workbench, still unsaved. Cancel discards them.`, ...(where ? ['Save', 'Reopen'] : ['Reopen']));
+      `${where ? `Save writes them to ${where}. ` : ''}Discard gives them up. Cancel goes back to the workbench, with the edits still unsaved.`, ...(where ? ['Save', 'Discard'] : ['Discard']));
     if (choice === 'Save') {
       const failed = await this.saveDraft(draft);
       if (!failed) return this.ui.show(draft.project);
       this.ui.error(`The changes were not saved, so the workbench is being reopened with them. ${failed}`);
-    } else if (choice !== 'Reopen') return;
+    } else if (choice === 'Discard') return;
     this.restoring = draft;
     this.ui.reopen();
   }

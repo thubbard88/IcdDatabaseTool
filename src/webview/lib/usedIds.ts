@@ -61,6 +61,9 @@ function changedIds({ path, before, after }: FieldChange): string[] {
   return [record, inPieces ? piece : undefined, ...(whole ? [...idsOf(before), ...idsOf(after)] : [])].filter((x): x is string => !!x);
 }
 
+/** The IDs of the records in a project now. */
+export const presentIds = (p: Project): Set<string> => new Set([...recordIds(p), ...p.discreteLinks.flatMap((x) => x.discretes.map((y) => y.id))]);
+
 /** Every record, frame and channel ID this project has ever given out, as far as it can tell. */
 export function usedIds(p: Project): Set<string> {
   const designs: Partial<Design>[] = [p, p.committed, ...p.baselines.flatMap((b) => snapshotRead(b) ?? [])];

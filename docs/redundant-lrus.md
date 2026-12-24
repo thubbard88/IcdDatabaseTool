@@ -28,16 +28,18 @@ One LRU that is there once needs none of this. Its message has a definition, but
 You have ADC-L, ADC-C and ADC-R in your project already, entered one by one, each with a message of its own. On **Devices**, open the one that has the most and press **Combine ADC-L with others**, or press **Combine LRUs** in the catalogue. Nothing changes until the last step.
 
 1. **LRUs.** Tick ADC-C and ADC-R. LRUs whose messages carry the same signals are listed first.
-2. **Hardware.** Choose the LRU type that all of them are, or make a new one from the ports of ADC-L, such as ADC-500. Say which port of the type each port is, where that is not clear.
+2. **Hardware.** Choose the LRU type that all of them are, or make a new one from the ports of ADC-L and give it a name, such as ADC-500. Say which port of the type each port is, where that is not clear.
 3. **Messages.** Say which message of ADC-C and ADC-R is the same as `AirData_Status` of ADC-L. What clearly fits is filled in.
 4. **Differences.** Everything that is not the same is listed.
    - A CAN ID, a rate or a layout that differs can stay with the LRU: press **Let each LRU set its frame ID**, or the same for the rate or the layout.
    - Signals, requirements, subsystem and description have to be the same. Correct them in the message, or do not share it.
 5. **Interface.** Give it a name. Tick what each LRU may set for itself, and what every LRU of the kind has to have. Allow the frame ID if two of them may ever share a bus.
 6. **Names.** Messages that share a definition have one name. Names in generated code that change are listed, and can be exported for the software team.
-7. **Review.** What changes and what stays, delays included. Then apply it. It is one step for **Undo**.
+7. **Review.** What changes and what stays, delays and software variables included. Then apply it. It is one step for **Undo**.
 
-Combine the senders before the receivers, because an input names the message definition that it accepts. The receivers can then be combined in the same way: the FCCs, for example.
+Combine the senders before the receivers, because an input names the message definition that it accepts. The receivers can then be combined in the same way: the FCCs, for example. Look at the inputs that are proposed for them. They get names such as **AirData_Status 1**, which you can change afterwards with **Edit** at the interface.
+
+An FCC that reads two of the ADCs keeps its software variables: each source gets the one that was there. Give one of them another name on **Software** if the program keeps the sources apart.
 
 Message IDs, frame IDs, buses, receivers and requirement IDs stay. The way back is on the page of each LRU, under **Shared interface**: **Take the interface off ADC-C**, and then **Separate it** for the message.
 
@@ -47,27 +49,31 @@ Message IDs, frame IDs, buses, receivers and requirement IDs stay. The way back 
 
 On **Devices**, press **Add LRU** and then **Install from an interface**. Several LRUs can be installed at once.
 
-1. **Interface and LRUs.** Choose ADC-500 air data 1.2, and name the LRU ADC-S.
-2. **Wiring.** Wire its port CAN1 to a bus.
-3. **Sends and reads.** Its `AirData_Status` goes out on that bus, with the layout, the rate and the CAN ID of the definition. Tick who receives it. An FCC can be ticked only at an input that is free. Nobody reads a new LRU by itself.
+FCC-1 is to read the new one at **Air data 2**, which is free. The interface takes that input at the port CAN2 only, and CAN2 of FCC-1 is not wired. So first open FCC-1 on **Devices** and wire CAN2 to CAN-B. Then add the LRU:
+
+1. **Interface and LRUs.** Choose ADC-500 air data 1.2, name the LRU ADC-S, and say what it is, such as "Air data computer, standby".
+2. **Wiring.** Wire its port CAN1 to CAN-B.
+3. **Sends and reads.** Its `AirData_Status` goes out on that bus, with the layout, the rate and the CAN ID of the definition. ADC-C sends the CAN ID 0x18F there already, so press **Use 0x190**. Then tick who receives it: FCC-1 at Air data 2. An FCC can be ticked only at an input that is free. Nobody reads a new LRU by itself.
 4. **Review.** Then apply it.
 
-Give the port its pins on **Connectors** afterwards.
+Two warnings are left. Give the new ports their pins on **Connectors**, and give FCC-1 variables for the new source on **Software**: "3 of 6 signals are not mapped to software."
 
-If the bus already has an ADC, both would send the CAN ID 0x18F. Step 3 says so and offers an ID that is free there. It is a warning, so it does not stop you, but Checks reports an error until one of them has another ID. An LRU can have an ID of its own only because the interface allows it. If it did not, you would need a new revision of the interface that does.
+If you keep an ID that is used twice, the review shows the error and asks you to tick **Apply with this error open**. Checks reports it until one of the two has another ID. An LRU can have an ID of its own only because the interface allows it. If it did not, you would need a new revision of the interface that does.
 
-Without a bus or a reader, Checks says so: "ADC-S.AirData_Status is not sent on any bus.", "ADC-S publishes but is on no bus that carries this message." and "Published but no device subscribes."
+Without a bus or a reader, Checks says so: "ADC-S publishes but is on no bus that carries this message." and "Published but no device subscribes."
+
+A source that comes in at the wrong port is not delivered either. With ADC-S on CAN-A and CAN2 of FCC-1 not wired, Checks reports: "FCC-1 takes it for Air data 2 at CAN2 only, and it would arrive at CAN1, on CAN-A. Wire CAN2 of FCC-1 to CAN-A."
 
 ## Change the message for all
 
 In the example, `AirData_Status` 1.2 is released, so it cannot be edited. While a definition is still *working*, step 2 is enough.
 
 1. On **Messages**, open `AirData_Status`. At revision 1.2 press **New revision**, and call it 1.3. Nothing uses it yet.
-2. At 1.3 press **Edit**, make the change, such as 100 Hz instead of 50 Hz, and press **Preview the change**. The preview says how many LRUs, transmissions and receivers it reaches, what it does to the load of each bus, and which findings come or go. Here it reaches none, as nobody sends 1.3 yet.
-3. On **Devices**, press **Interfaces** and open **ADC-500 air data**. Make a new revision there too, press **Edit**, and let it send `AirData_Status` 1.3.
+2. At 1.3 press **Edit**, make the change, such as 100 Hz instead of 50 Hz, press **Preview the change**, and then **Change**. The preview says how many installations, transmissions and subscriptions it reaches, what it does to the load of each bus, and which findings of Checks come or go. Here it reaches none, as nobody sends 1.3 yet.
+3. On **Devices**, open **ADC-500 air data** in the list under **Interfaces**. Make a new revision there too, press **Edit**, and let it send `AirData_Status` 1.3. **Preview changes** and then **Change** puts it in.
 4. Do the same with **FCC-700 air data**. Let both inputs accept 1.3, *besides* 1.2.
-5. Move the receivers first: at the new revision of FCC-700 air data press **Move LRUs to it**, and tick FCC-1 to FCC-4. Then do the same for the ADCs. In this order every receiver can read what it gets at every step. Before you apply it, you see what changes at each LRU and what is open after it.
-6. Look at **Checks**. When all is well, press **Release** at the new revisions of the interfaces. That releases the message definitions they use as well.
+5. Move the receivers first: at the new revision of FCC-700 air data press **Move LRUs to it**. FCC-1 to FCC-4 are ticked already, so press **Upgrade 4 LRUs**. Then do the same for the ADCs. In this order every receiver can read what it gets at every step. Before you apply it, you see what changes at each LRU, and which findings of Checks are open after it.
+6. Look at **Checks**. That the message is now "Sent faster than required" is a note. When all is well, press **Release** at the new revisions of the interfaces. That releases the message definitions they use as well.
 
 You can also begin with the edit. Change a signal, the layout or a rate where you always do. If the definition is released, nothing is changed, and **Make revision 1.3 with this change** puts the edit into a new revision. This is also the way to change signals and layout, which the form in step 2 does not have.
 
@@ -79,7 +85,7 @@ There are two ways, for two different needs.
 
 **One value of one LRU**, such as its CAN ID: open its message and press **Set for ADC-C**, or press **Set values** on the page of ADC-C. The screens then show the value with the words "set here" and what the definition says, and **Use 0x18F** takes it back. Only what the interface allows can be set.
 
-**Another revision for one LRU**, such as a new software version that is tried on ADC-C first: make the new revisions as above, and tick only ADC-C. On the page of ADC-C, **Upgrade…** does the same. The other two stay as they are. If the receivers do not accept the new revision yet, Checks reports:
+**Another revision for one LRU**, such as a new software version that is tried on ADC-C first: make the new revisions as above, press **Move LRUs to it**, and take the ticks off the other two. On the page of ADC-C, **Upgrade…** does the same. The other two stay as they are. If the receivers do not accept the new revision yet, Checks reports:
 
 - "FCC-2 does not accept this revision of ADC-C.AirData_Status at Air data 2."
 - "FCC-3 does not accept this revision of ADC-C.AirData_Status at Air data 1."
@@ -97,14 +103,15 @@ FCC-2 has lost **Air data 2** and still has **Air data 1** from ADC-L. FCC-3 has
 
 Whether an FCC can go on with one source is not for the workbench to say. It reports each source by itself, and "stale" and "value on loss" apply to each source by itself. If an FCC selects one of its sources, describe the selected value as a signal that the FCC publishes.
 
-Another source for an input is chosen on the page of the FCC, under **Needs**, with **Change source**. The software variables of that input go along.
+Another source for an input is chosen on the page of the FCC, under **Needs**, with **Change source**. The software variables of that input go along. The port of the input has to be wired to the bus of the new source, so change its wiring too where it is not. Until then **Needs** says "Not delivered".
 
 ## Where to find it
 
 - **Side bar.** **Message definitions** and **Interfaces** open to their revisions, and each revision to the LRUs and messages that use it. Messages of the same name show who sends them: `AirData_Status  ADC-L · ICD-MSG-0201`. A project with no interface, and with no definition that two LRUs send, has the side bar it always had.
 - **Find Object.** Type `AirData_Status ADC-C` for the message of ADC-C, or the name or ID of an interface, a definition or a revision.
 - **Signals** and **Timing** name the source wherever several LRUs send the same message. Each source has its own delay, and one that does not arrive is listed as not delivered.
-- **Software** has a variable for each source that an LRU reads.
+- **The page of an LRU** begins with a drawing, **Connections**: each port with its bus, and the LRUs it exchanges messages with there. A port without a wire, and a message that does not arrive, are shown in it.
+- **Software** has a variable for each source that an LRU reads. Where one does not say which source it is for, **It is from ADC-L** settles it, and **All are from ADC-L** settles several at once.
 - **Changes** says a change once, with everybody it is for: "1.3 · rate, for ADC-L, ADC-C, ADC-R", or "FCC-2: Air data 2" with the source before and after.
 - **Philosophy** has a drawing of the four words.
 

@@ -312,7 +312,9 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
       if (!done.problems.length) onAdded(done.design.realizations[done.design.realizations.length - 1].id);
       return;
     }
-    edit((q) => transmit(q, emptyRealization(q, message.id, bus, rateHz)), () => onAdded(emptyRealization(p, message.id, bus, rateHz).id));
+    // Before the edit, which uses the ID up.
+    const { id } = emptyRealization(p, message.id, bus, rateHz);
+    edit((q) => transmit(q, emptyRealization(q, message.id, bus, rateHz)), () => onAdded(id));
   };
   return (
     <form
