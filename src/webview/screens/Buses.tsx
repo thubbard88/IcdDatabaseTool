@@ -1,6 +1,10 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { Page, PageHead, Panel } from '../components/ui';
+import {
+  BUS_PROTOCOLS, addBus, attachDevice, busInUse, busNameProblem, detachDevice, isBusProtocol, portProblem, removeBus, setBusDraft, setBusSetting,
+  settingProblem, suggestBusName, type BusProtocol,
+} from '../lib/busEdit';
 import { busLoad } from '../lib/busLoad';
 import { Go } from '../lib/router';
 import { devicesOn, plural, trafficOn } from '../lib/routing';
@@ -28,8 +32,9 @@ export function deviceRoleText(p: Project, d: Device, bus: Bus): string {
 }
 
 export function Buses({ param }: ScreenProps) {
-  const { project } = useProject();
+  const { project, update } = useProject();
   const buses = loadableBuses(project);
+  const [adding, setAdding] = useState(false);
 
   const [picked, setPicked] = useState<string | undefined>(param);
   const [lastParam, setLastParam] = useState(param);
@@ -42,10 +47,22 @@ export function Buses({ param }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Physical layer · buses and links" lede={LEDE}>
-        <button type="button" className="btn" aria-disabled="true" title="Adding buses is not available yet">
+        <button type="button" className="btn" aria-expanded={adding} onClick={() => setAdding(!adding)}>
           Add bus or link
         </button>
       </PageHead>
+
+      {adding && (
+        <AddBus
+          project={project}
+          onCancel={() => setAdding(false)}
+          onCreate={(name, protocol) => {
+            update((p) => addBus(p, name, protocol));
+            setPicked(name.trim());
+            setAdding(false);
+          }}
+        />
+      )}
 
       <div className="cols">
         <div style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }} role="group" aria-label="Buses">
@@ -84,14 +101,75 @@ export function Buses({ param }: ScreenProps) {
         </div>
 
         <div style={{ flex: '999 1 600px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {bus ? <BusDetail project={project} bus={bus} /> : <Panel><p className="secondary">No buses with a bit rate are defined.</p></Panel>}
+          {bus ? <BusDetail key={bus.name} project={project} bus={bus} /> : <Panel><p className="secondary">No buses with a bit rate are defined.</p></Panel>}
         </div>
       </div>
     </Page>
   );
 }
 
+function AddBus({ project, onCreate, onCancel }: { project: Project; onCreate: (name: string, protocol: BusProtocol) => void; onCancel: () => void }) {
+  const [protocol, setProtocol] = useState<BusProtocol>('CAN');
+  const [name, setName] = useState(() => suggestBusName(project, 'CAN'));
+  const [touched, setTouched] = useState(false);
+  const problem = busNameProblem(project, name);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setTouched(true);
+    if (!problem) onCreate(name, protocol);
+  };
+  return (
+    <Panel title="Add a bus or link">
+      <form onSubmit={submit} className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }} noValidate>
+        <label className="field">
+          <span>Protocol</span>
+          <select
+            value={protocol}
+            onChange={(e) => {
+              const next = e.target.value as BusProtocol;
+              // Follow the protocol with the suggested name unless the user has typed their own.
+              if (!touched || name === suggestBusName(project, protocol)) setName(suggestBusName(project, next));
+              setProtocol(next);
+            }}
+          >
+            {Object.keys(BUS_PROTOCOLS).map((x) => <option key={x}>{x}</option>)}
+          </select>
+        </label>
+        <label className="field" style={{ flex: '0 1 220px' }}>
+          <span>Name</span>
+          <input value={name} onChange={(e) => { setName(e.target.value); setTouched(true); }} aria-invalid={touched && !!problem} aria-describedby="add-bus-help" autoFocus />
+        </label>
+        <button type="submit" className="btn primary">Create bus</button>
+        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+      </form>
+      <p id="add-bus-help" className={touched && problem ? 'error' : 'muted'} role={touched && problem ? 'alert' : undefined} style={{ marginTop: 10, fontSize: 13 }}>
+        {touched && problem ? problem : 'It starts as a draft with the usual settings for its protocol, which you can change below. Discrete links are added on the Discretes screen.'}
+      </p>
+    </Panel>
+  );
+}
+
 function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
+  const { update } = useProject();
+  const inUse = busInUse(project, bus.name);
+  const [attaching, setAttaching] = useState(false);
+  const free = project.devices.filter((d) => !d.ports.some((x) => x.bus === bus.name));
+  const [device, setDevice] = useState('');
+  const [port, setPort] = useState('');
+  const [role, setRole] = useState<'Transmitter' | 'Receiver'>('Receiver');
+  const [tried, setTried] = useState(false);
+  const chosen = free.some((d) => d.id === device) ? device : free[0]?.id ?? '';
+  const single = isBusProtocol(bus.protocol) && !!BUS_PROTOCOLS[bus.protocol].singleTransmitter;
+  const portIssue = portProblem(project, chosen, port);
+  const attach = (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (portIssue) return;
+    update((p) => attachDevice(p, bus.name, chosen, port, single ? role : undefined));
+    setPort('');
+    setTried(false);
+    setAttaching(false);
+  };
   const load = busLoad(project, bus);
   const limit = bus.loadLimitPct;
   const tone = load.over ? 'error' : 'ok';
@@ -100,14 +178,39 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
 
   return (
     <>
-      <Panel title={`${bus.name} · settings`} actions={<span className="mono muted">{bus.id} · {bus.protocol}</span>}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px 16px', marginTop: 2 }}>
-          {bus.settings.map(([label, value]) => (
-            <label key={label} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
-              <span className="muted">{label}</span>
-              <input value={value} readOnly style={{ width: '100%', padding: '8px 10px', fontSize: 14 }} />
+      <Panel
+        title={`${bus.name} · settings`}
+        actions={
+          <span className="row">
+            <span className="mono muted">{bus.id} · {bus.protocol}</span>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+              <input type="checkbox" checked={!!bus.draft} onChange={(e) => update((p) => setBusDraft(p, bus.name, e.target.checked))} />
+              Draft
             </label>
-          ))}
+            <button
+              type="button" className="btn danger" style={{ minHeight: 32, padding: '6px 12px' }}
+              disabled={inUse.length > 0} title={inUse.length ? `Cannot delete: ${inUse.join(', ')}.` : 'Delete this bus'}
+              onClick={() => update((p) => removeBus(p, bus.name))}
+            >
+              Delete bus
+            </button>
+          </span>
+        }
+      >
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px 16px', marginTop: 2 }}>
+          {bus.settings.map(([label, value]) => {
+            const problem = settingProblem(bus, label, value);
+            return (
+              <label key={label} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
+                <span className="muted">{label}</span>
+                <input
+                  value={value} aria-label={label} aria-invalid={!!problem} style={{ width: '100%', padding: '8px 10px', fontSize: 14, borderColor: problem ? 'var(--error)' : undefined }}
+                  onChange={(e) => update((p) => setBusSetting(p, bus.name, label, e.target.value))}
+                />
+                {problem && <span className="error" role="alert">{problem}</span>}
+              </label>
+            );
+          })}
         </div>
         <p className="muted" style={{ marginTop: 12, fontSize: 12 }}>
           These fields come from the {bus.protocol} protocol plugin. Other interface types show their own.
@@ -166,11 +269,43 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
       <Panel
         title="Attached devices"
         actions={
-          <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-disabled="true" title="Attaching devices is not available yet">
+          <button
+            type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={attaching}
+            disabled={free.length === 0} title={free.length === 0 ? 'Every device is already attached' : undefined}
+            onClick={() => setAttaching(!attaching)}
+          >
             Attach device
           </button>
         }
       >
+        {attaching && (
+          <form onSubmit={attach} noValidate style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid var(--line)' }}>
+            <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }}>
+              <label className="field">
+                <span>Device</span>
+                <select value={chosen} onChange={(e) => setDevice(e.target.value)}>
+                  {free.map((d) => <option key={d.id} value={d.id}>{d.id}</option>)}
+                </select>
+              </label>
+              <label className="field" style={{ flex: '0 1 180px' }}>
+                <span>Port on the device</span>
+                <input value={port} placeholder="e.g. CAN2" onChange={(e) => setPort(e.target.value)} aria-invalid={tried && !!portIssue} autoFocus />
+              </label>
+              {single && (
+                <label className="field">
+                  <span>Role</span>
+                  <select value={role} onChange={(e) => setRole(e.target.value as 'Transmitter' | 'Receiver')}>
+                    <option>Receiver</option>
+                    <option>Transmitter</option>
+                  </select>
+                </label>
+              )}
+              <button type="submit" className="btn primary">Attach</button>
+              <button type="button" className="btn" onClick={() => { setAttaching(false); setTried(false); }}>Cancel</button>
+            </div>
+            {tried && portIssue && <p className="error" role="alert" style={{ marginTop: 8, fontSize: 13 }}>{portIssue}</p>}
+          </form>
+        )}
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
           {devices.map((d) => (
             <li key={d.id} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', alignItems: 'baseline' }}>
@@ -178,7 +313,10 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
               <span className="mono secondary" style={{ flex: '0 0 110px' }}>
                 {d.ports.filter((x) => x.bus === bus.name).map((x) => x.name).join(', ')}
               </span>
-              <span className="secondary">{deviceRoleText(project, d, bus)}</span>
+              <span className="secondary" style={{ flex: '1 1 160px' }}>{deviceRoleText(project, d, bus)}</span>
+              <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} aria-label={`Detach ${d.id} from ${bus.name}`} onClick={() => update((p) => detachDevice(p, bus.name, d.id))}>
+                Detach
+              </button>
             </li>
           ))}
         </ul>
