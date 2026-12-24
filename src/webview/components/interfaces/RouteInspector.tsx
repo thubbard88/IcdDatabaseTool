@@ -1,9 +1,9 @@
-import { useMemo, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { limitedPaths, type AnalogDelay } from '../../lib/analogDelay';
 import { isAnalogDelay } from '../../lib/delayView';
 import type { ReceiverDelay } from '../../lib/endToEndDelay';
 import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Connection, type RoutePath } from '../../lib/interfaces';
-import { portLabel, rateText } from '../../lib/ports';
+import { portLabel, rateText, type Endpoint } from '../../lib/ports';
 import { Go } from '../../lib/router';
 import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, receiversOn, roleOf, subscribersOf } from '../../lib/routing';
 import { analogOf, pathsOf } from '../../lib/shared';
@@ -24,6 +24,9 @@ export interface Inspected {
 
 const FIRST = 5;
 const small = { fontSize: 13, lineHeight: 1.5 } as const;
+
+/** To where a port is defined and wired. One that only the LRU type lists is found under its device. */
+const PortLink = ({ port }: { port: Endpoint }) => <Go to="devices" param={port.index === undefined ? port.device : portLabel(port)}>Port {portLabel(port)}</Go>;
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -64,7 +67,7 @@ export function RouteInspector({ at, notes, headingRef, onSelect, onClose }: {
         ? <Subscription key={`${message.id}/${at.device}`} messageId={message.id} receiver={at.device!} />
         : (
           <>
-            {at.device && role === '' && <p className="secondary" style={small}>{at.device} has no role in this message. Set one in the matrix.</p>}
+            {at.device && role === '' && <p className="secondary" style={small}>{at.device} has no role in this message. Set one in the matrix, under Edit.</p>}
             <Sending project={project} at={at} onSelect={onSelect} />
           </>
         )}
@@ -190,7 +193,7 @@ function Subscription({ messageId, receiver }: { messageId: string; receiver: st
       )}
       {e.rejected.length > 0 && (
         <Part title="Rejected options">
-          <Lines items={e.rejected.map((x) => <><strong style={{ fontWeight: 500 }}>{x.option}</strong>: {x.reason}</>)} />
+          <Lines items={e.rejected.map((x) => <><strong style={{ fontWeight: 500 }}>{x.option}</strong>: {x.reason} {x.ports.map((port, i) => <Fragment key={portLabel(port)}>{i > 0 && ' · '}<PortLink port={port} /></Fragment>)}</>)} />
         </Part>
       )}
     </>

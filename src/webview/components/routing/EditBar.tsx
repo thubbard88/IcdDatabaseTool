@@ -1,0 +1,91 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { consequences, roleLabel, ROLES, setRoles, type BulkChange, type RoleCellId } from '../../lib/roleEdit';
+import { list, messageById, plural } from '../../lib/routing';
+import type { Project, Role } from '../../model/types';
+import { ChipGroup } from '../ui';
+
+/** Stays at the lower edge of the window while the matrix is in view. */
+function Bar({ label, onEscape, children }: { label: string; onEscape: () => void; children: ReactNode }) {
+  const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onEscape(); } };
+  return <div className="edit-bar" role="group" aria-label={label} onKeyDown={onKeyDown}>{children}</div>;
+}
+
+/** What a role takes away or breaks, asked before it is set. */
+export function ConfirmRole({ project, cell, role, onApply, onCancel }: { project: Project; cell: RoleCellId; role: Role; onApply: () => void; onCancel: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current!.focus({ preventScroll: true }), []);
+  const lines = consequences(project, cell, role);
+  return (
+    <Bar label="Confirm the role" onEscape={onCancel}>
+      <h3 ref={heading} tabIndex={-1} aria-describedby="role-consequences">{role ? `Set ${cell.device} to ${roleLabel(role)}` : `Remove the role of ${cell.device}`} in {messageById(project, cell.messageId)?.name}?</h3>
+      <ul id="role-consequences">{lines.map((x) => <li key={x}>{x}</li>)}</ul>
+      <div className="row">
+        <button type="button" className="btn primary" onClick={onApply}>{role ? `Set to ${roleLabel(role)}` : 'Remove the role'}</button>
+        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+      </div>
+    </Bar>
+  );
+}
+
+const NOW: Record<Role, string> = { '': 'None', P: 'Publish', S: 'Subscribe' };
+
+/** Sets one role on all selected cells, after showing each of them and what becomes of it. */
+export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, onApply, onCancel }: {
+  project: Project;
+  /** Selected and in the matrix as it is filtered. */
+  cells: RoleCellId[];
+  /** Selected, but hidden by a filter. */
+  hidden: RoleCellId[];
+  withHidden: boolean;
+  onWithHidden: (on: boolean) => void;
+  onApply: (change: BulkChange, role: Role) => void;
+  onCancel: () => void;
+}) {
+  const [role, setRole] = useState<Role>();
+  const change = useMemo(() => (role === undefined ? undefined : setRoles(project, withHidden ? [...cells, ...hidden] : cells, role)), [project, cells, hidden, withHidden, role]);
+  const shown = cells.length;
+  return (
+    <Bar label="Change several roles" onEscape={onCancel}>
+      <div className="row" style={{ gap: '8px 16px' }}>
+        <h3 aria-live="polite">{plural(shown + hidden.length, 'cell')} selected</h3>
+        {/* Nothing is pressed until a role is chosen. */}
+        <ChipGroup<Role | 'x'> label="Set them all to" options={ROLES} value={role ?? 'x'} onChange={(r) => setRole(r as Role)} />
+        <button type="button" className="btn" onClick={onCancel}>Clear the selection</button>
+      </div>
+      {hidden.length > 0 && (
+        <label className="row warn" style={{ fontSize: 13 }}>
+          <input type="checkbox" checked={withHidden} onChange={(e) => onWithHidden(e.target.checked)} />
+          The filters hide {hidden.length} of them. {withHidden ? 'They are included and marked below.' : 'They are left out. Include them.'}
+        </label>
+      )}
+      {change && role !== undefined && (
+        <>
+          <p aria-live="polite">
+            {[`${plural(change.changed, 'cell')} ${change.changed === 1 ? 'changes' : 'change'}${change.pending ? `, ${change.pending} of them pending until wiring carries the message` : ''}`, `${change.same} already ${change.same === 1 ? 'has' : 'have'} this role`, `${change.refused} refused`].join(' · ')}
+          </p>
+          <div className="edit-bar-list" role="region" aria-label="Cells and what happens to them" tabIndex={0}>
+            <table className="t">
+              <thead><tr><th scope="col">Message</th><th scope="col">Device</th><th scope="col">Now</th><th scope="col">What happens</th></tr></thead>
+              <tbody>
+                {change.rows.map((r, i) => (
+                  <tr key={`${r.messageId}/${r.device}`}>
+                    <th scope="row">{r.name}{i >= shown && <span className="warn"> (hidden)</span>}</th>
+                    <td>{r.device}</td>
+                    <td>{NOW[r.before]}</td>
+                    <td>{r.same ? <span className="muted">{r.why}</span> : r.why ? <span className="warn">Refused. {r.why}</span> : !role ? 'Role removed' : r.buses.length ? `${NOW[role]}, on ${list(r.buses)}` : `${NOW[role]}, pending`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="row">
+            <button type="button" className="btn primary" disabled={!change.changed} title={change.changed ? undefined : 'None of these cells can change to this role'} onClick={() => onApply(change, role)}>
+              {role ? `Set ${plural(change.changed, 'cell')} to ${roleLabel(role)}` : `Remove ${plural(change.changed, 'role')}`}
+            </button>
+            <span className="muted" style={{ fontSize: 13 }}>One undo step.</span>
+          </div>
+        </>
+      )}
+    </Bar>
+  );
+}

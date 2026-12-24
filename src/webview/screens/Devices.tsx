@@ -58,7 +58,7 @@ export function Devices({ param, target }: ScreenProps) {
   const notice = !holds ? '' : last.was ? `Renamed ${last.was} to ${last.id}.` : last.made ? `Created ${last.id}.` : `Deleted ${last.id}. Undo brings it back until you save.`;
   const said = <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>;
 
-  if (device) return <DeviceDetail key={device.uid ?? device.id} device={device} target={target} said={said} onDone={setLast} />;
+  if (device) return <DeviceDetail key={device.uid ?? device.id} device={device} port={device.ports.find((x) => `${device.id} ${x.name}` === param)?.name} target={target} said={said} onDone={setLast} />;
   if (param !== undefined) {
     return (
       <Page>
@@ -80,7 +80,7 @@ export function Devices({ param, target }: ScreenProps) {
   );
 }
 
-function DeviceDetail({ device, target, said, onDone }: { device: Device; target?: Target; said: ReactNode; onDone: (d: Done | undefined) => void }) {
+function DeviceDetail({ device, port, target, said, onDone }: { device: Device; port?: string; target?: Target; said: ReactNode; onDone: (d: Done | undefined) => void }) {
   const { project, update } = useProject();
   const id = device.id;
   const rate = useRef<HTMLInputElement>(null);
@@ -141,7 +141,7 @@ function DeviceDetail({ device, target, said, onDone }: { device: Device; target
         main={
           <>
             <InterfacePanel
-              key={id} device={device} onDefine={define}
+              key={id} device={device} port={port} onDefine={define}
               onEdit={(typeId) => { const t = project.deviceTypes?.find((x) => x.id === typeId); if (t) setDraft({ type: t }); }}
             />
             <TypePanel draft={draft} onDraft={setDraft} />

@@ -18,7 +18,7 @@ function carries(p: Project, id: string, bus: string): string {
 }
 
 /** The ports of one installation: what its type says they can do, and what this one is wired to. */
-export function InterfacePanel({ device, onDefine, onEdit }: { device: Device; onDefine: () => void; onEdit: (typeId: string) => void }) {
+export function InterfacePanel({ device, port, onDefine, onEdit }: { device: Device; /** Name of the port a link was about. */ port?: string; onDefine: () => void; onEdit: (typeId: string) => void }) {
   const { project, update } = useProject();
   const [refused, setRefused] = useState('');
   const [choosing, setChoosing] = useState<string>();
@@ -81,7 +81,7 @@ export function InterfacePanel({ device, onDefine, onEdit }: { device: Device; o
               // Buses of another protocol are left out, except the one it is on.
               const buses = project.buses.filter((b) => !protocol || portFits(b.protocol, e.type ?? { protocol }) || b.name === e.bus);
               return (
-                <tr key={e.index ?? `type-${e.portId}`}>
+                <tr key={e.index ?? `type-${e.portId}`} className={e.name === port ? 'selected' : undefined}>
                   <th scope="row">{e.name}{e.portId && e.portId !== e.name && <div className="mono muted">{e.portId}</div>}</th>
                   <td>{protocol ?? none}{e.type?.variant && <div className="muted">{e.type.variant}</div>}</td>
                   <td>{direction ?? none}</td>
