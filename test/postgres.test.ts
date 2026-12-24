@@ -327,7 +327,7 @@ describe.skipIf(!hasReal)('what only a real server can show', () => {
     expect((await failure(as(bob, 'choose-another').save(labelled('x'), rev))).message).toBe(`Nothing was written. The account "${bob}" may read this project but not change it.`);
     await as(ann, 'choose-a-password').save(labelled('edited'), rev);
     expect((await server.sql(`select saved_by from ${SCHEMA}.projects where name = 'Demo'`))[0].saved_by).toBe(ann);
-    expect(Object.keys((await server.sql(question))[0])).toEqual(['name', 'bus', 'rate_hz']);
+    expect(Object.keys((await server.sql(question))[0])).toEqual(['name', 'bus_name', 'rate_hz']);
 
     const e = await failure(as(bob, 'Wrong-pw-88').load());
     expect(e).toBeInstanceOf(RefusedError);
