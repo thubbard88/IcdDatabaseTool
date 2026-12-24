@@ -122,10 +122,27 @@ describe('what is not delivered', () => {
     expect(rows).toHaveLength(p.messages[1].signalIds.length);
     for (const x of rows) expect(x).toContain('in AirData_Status from ADC-C: FCC-2 and FCC-3 disconnected');
   });
+  it('names the LRU in the words for the lines on Topology', () => {
+    open(p, 'topology');
+    expect(screen.getByText('ADC-C to FCC-2: ADC-C.AirData_Status, not delivered by any wiring.')).toBeTruthy();
+  });
   it('names the LRU in the findings of a signal', () => {
     const found = findingsOfSignal(p, airspeed).inherited.map((x) => x.message);
     expect(found).toContain('AirData_Status from ADC-C');
     expect(found).not.toContain('AirData_Status');
+  });
+});
+
+describe('a link to a message', () => {
+  // The row names the LRU as well, but a link is also read by itself in a list of links.
+  it.each([
+    ['of a bus', example, 'buses', 'CAN-A', 'th[scope=row] > a', ['ADC-L.AirData_Status']],
+    ['of an LRU without an interface', copies, 'devices', 'FCC-A', 'th[scope=row] > div > a', ['ADC-1.AirData_Status', 'ADC-3.AirData_Status']],
+    ['of a signal', example, 'signals', 'ICD-SIG-0611', '.sig-impl a', ['ADC-C.AirData_Status', 'ADC-L.AirData_Status', 'ADC-R.AirData_Status']],
+  ] as const)('names its LRU on the page %s', (_, p, at, param, links, names) => {
+    open(p, at, param);
+    const read = [...document.querySelectorAll<HTMLElement>(links)].filter((a) => a.getAttribute('href')!.startsWith('#/messages/')).map((a) => a.textContent!).filter((x) => /AirData_Status$/.test(x));
+    expect([...new Set(read)].sort()).toEqual(names);
   });
 });
 

@@ -154,7 +154,7 @@ describe('Delete on the page of an LRU', () => {
     const s = threeAdcs();
     act(() => navigate('messages', s.messages[0]));
     render(<ProjectProvider initial={projectOf(s.d)}><Grab /><Shell /></ProjectProvider>);
-    press('Delete message');
+    press('Delete message of ADC-L');
     const box = screen.getByRole('alertdialog', { name: /cannot be deleted/ });
     fireEvent.click(within(box).getByRole('link', { name: 'delete ADC-L' }));
     await waitFor(() => expect(currentRoute()).toMatchObject({ screen: 'devices', param: s.adcs[0], target: { show: 'delete' } }));

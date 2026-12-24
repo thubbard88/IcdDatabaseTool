@@ -6,7 +6,7 @@ import {
 import { beginMessage } from '../../lib/addMessageSession';
 import { Go, navigate } from '../../lib/router';
 import { list, plural, signalById } from '../../lib/routing';
-import { calledWithSource } from '../../lib/sources';
+import { calledWithSource, publishedBy } from '../../lib/sources';
 import { nextId } from '../../lib/usedIds';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
@@ -16,8 +16,11 @@ import { Ask } from './Ask';
 
 type Open = 'new' | 'edit' | 'signals' | 'delete' | 'subsystems';
 
+/** The revision that a message is an instance of, and the LRUs that send that revision. */
+export interface SharedAs { name: string; lrus: string[]; released: boolean }
+
 /** Creates and edits messages and subsystems. Stands above the message on screen, and works without one. */
-export function MessageTools({ message: m }: { message?: Message }) {
+export function MessageTools({ message: m, shared }: { message?: Message; shared?: SharedAs }) {
   const { project: p, opening, source } = useProject();
   const edit = useEdit();
   const [shown, setShown] = useState<{ what: Open; for?: string }>();
@@ -27,6 +30,8 @@ export function MessageTools({ message: m }: { message?: Message }) {
   // Several LRUs can publish one of this name.
   const called = m && calledWithSource(p, m);
   const sender = m && soleSender(p, m.id);
+  // Name and signals belong to the revision, and so to every LRU that sends it. Only deleting is for one LRU.
+  const edited = shared ? `${shared.name}${forAll(shared)}` : called;
   // A form about one message does not stay open over another.
   const open = shown && (shown.what === 'new' || shown.what === 'subsystems' || shown.for === m?.id) ? shown.what : undefined;
   const toggle = (what: Open, from: HTMLElement) => {
@@ -43,14 +48,15 @@ export function MessageTools({ message: m }: { message?: Message }) {
     setSaid(text);
     line.current?.focus();
   };
-  const button = (what: Open, label: string) => <button type="button" className="btn" aria-expanded={open === what} onClick={(e) => toggle(what, e.currentTarget)}>{label}</button>;
+  const button = (what: Open, label: string, whose = '') => <button type="button" className="btn" data-ask={label} aria-expanded={open === what} onClick={(e) => toggle(what, e.currentTarget)}>{label}{whose}</button>;
 
   return (
     <div className="edit-bar">
       <div className="edit-bar-head">
         <div className="row"><button type="button" className="btn primary" title="Its signals, its route and its frames, step by step" onClick={() => beginMessage(p, { opening, folder: source.folder }, { screen: 'messages', ...(m ? { param: m.id } : {}) })}>Add message step by step</button>{button('new', 'New message')}{button('subsystems', 'Subsystems')}</div>
-        {m && <div className="row" role="group" aria-label={`Change ${called}`}>{button('edit', 'Edit message')}{button('signals', 'Change signals')}{button('delete', 'Delete message')}</div>}
+        {m && <div className="row" role="group" aria-label={`Change ${called}`}>{button('edit', 'Edit message', shared && forAll(shared))}{button('signals', 'Change signals', shared && forAll(shared))}{button('delete', 'Delete message', shared && ` of ${publishedBy(p, m) || m.id}`)}</div>}
       </div>
+      {shared?.released && <p className="muted">{shared.name} is released. A change to it goes into a new revision.</p>}
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>{said}</p>
       {open === 'new' && (
         <MessageFields
@@ -66,13 +72,13 @@ export function MessageTools({ message: m }: { message?: Message }) {
       )}
       {open === 'edit' && m && (
         <MessageFields
-          key={m.id} title={`Edit ${called}`} note={<span className="mono">{m.id}</span>} message={m} submit="Apply" onCancel={close}
+          key={m.id} title={`Edit ${edited}`} note={!shared && <span className="mono">{m.id}</span>} message={m} submit="Apply" onCancel={close}
           onSubmit={(f) => {
             edit((q) => editMessage(q, m.id, f), close);
           }}
         />
       )}
-      {open === 'signals' && m && <MessageSignals key={m.id} message={m} onClose={close} />}
+      {open === 'signals' && m && <MessageSignals key={m.id} message={m} called={edited!} onClose={close} />}
       {open === 'subsystems' && <Subsystems onClose={close} />}
       {open === 'delete' && m && (
         <Ask
@@ -98,6 +104,8 @@ export function MessageTools({ message: m }: { message?: Message }) {
     </div>
   );
 }
+
+const forAll = ({ lrus }: SharedAs) => (lrus.length > 1 ? ` for all ${lrus.length} LRUs` : ` for ${lrus[0]}`);
 
 function MessageFields({ title, note, message, submit, onSubmit, onCancel }: { title: string; note: ReactNode; message?: Message; submit: string; onSubmit: (f: MessageForm) => void; onCancel: () => void }) {
   const { project: p } = useProject();
@@ -151,7 +159,7 @@ function MessageFields({ title, note, message, submit, onSubmit, onCancel }: { t
 }
 
 /** Which signals the message holds. Taking one out also takes it out of the message's frames, so it is asked first. */
-function MessageSignals({ message: m, onClose }: { message: Message; onClose: () => void }) {
+function MessageSignals({ message: m, called, onClose }: { message: Message; called: string; onClose: () => void }) {
   const { project: p } = useProject();
   const edit = useEdit();
   const [find, setFind] = useState('');
@@ -169,12 +177,12 @@ function MessageSignals({ message: m, onClose }: { message: Message; onClose: ()
     line.current?.focus();
   };
   return (
-    <Panel title={`Signals in ${calledWithSource(p, m)}`} note={plural(m.signalIds.length, 'signal')} actions={<button type="button" className="btn" onClick={onClose}>Close</button>}>
+    <Panel title={`Signals in ${called}`} note={plural(m.signalIds.length, 'signal')} actions={<button type="button" className="btn" onClick={onClose}>Close</button>}>
       <div className="edit-fields">
         <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
         {m.signalIds.length === 0 ? <p className="muted">No signals in this message yet.</p> : (
           <div className="scroll-x">
-            <table className="t edit-table" aria-label={`Signals in ${calledWithSource(p, m)}`}>
+            <table className="t edit-table" aria-label={`Signals in ${called}`}>
               <tbody>
                 {m.signalIds.map((id) => (
                   <tr key={id}>
@@ -190,11 +198,11 @@ function MessageSignals({ message: m, onClose }: { message: Message; onClose: ()
         )}
         {removing && out && (
           <Ask
-            title={`Take ${name(removing)} out of ${calledWithSource(p, m)}?`} action="Confirm" onCancel={() => { setRemoving(undefined); asker.current?.focus(); }}
+            title={`Take ${name(removing)} out of ${called}?`} action="Confirm" onCancel={() => { setRemoving(undefined); asker.current?.focus(); }}
             onDo={() => {
               edit((q) => takeOut(q, m.id, removing)?.project ?? q, () => {
                 setRemoving(undefined);
-                tell(`Took ${name(removing)} out of ${calledWithSource(p, m)}. It stays in the catalogue.`);
+                tell(`Took ${name(removing)} out of ${called}. It stays in the catalogue.`);
               });
             }}
           >

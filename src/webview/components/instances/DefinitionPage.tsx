@@ -158,7 +158,8 @@ function Installations({ project, d, revision, installed, selected, open, onInst
                   {i === 0 && (
                     <th scope="row" rowSpan={rows}>
                       {m.publisher ? <Go to="devices" param={nameOf(d, m)}>{nameOf(d, m)}</Go> : <span className="error">{m.publishersToSettle?.length ? 'Several publishers' : 'No publisher'}</span>}
-                      <div>{onInstance ? <button type="button" className="btn mono" title="Its signals and frames, below" onClick={() => onInstance(m.id)}>Open {m.id}</button> : <span className="mono muted">{m.id}</span>}</div>
+                      <div><span className="mono muted">{m.id}</span></div>
+                      {onInstance && <button type="button" className="btn" title="Its receivers, frames and software" onClick={() => onInstance(m.id)}>Show below<span className="sr-only">: {nameOf(d, m)}</span></button>}
                     </th>
                   )}
                   {at ? (
@@ -173,7 +174,7 @@ function Installations({ project, d, revision, installed, selected, open, onInst
                     <>
                       <td rowSpan={rows}>{routes.length ? routes.map((x) => <div key={x.receiver}>{x.receiver}{!x.paths.length && <> <span className="error">not delivered</span></>}</div>) : <span className="muted">Nobody</span>}</td>
                       <td rowSpan={rows}>
-                        {m.publisher && <button type="button" className="btn" aria-expanded={open === m.id} title={configurable(d, m).length ? undefined : 'Its interface does not let it set values of its own'} onClick={() => onSet(m.id)}>Set for {nameOf(d, m)}</button>}
+                        {m.publisher && <button type="button" className="btn" aria-expanded={open === m.id} title={configurable(d, m).length ? undefined : 'Its interface does not let it set values of its own'} onClick={() => onSet(m.id)}>Set ID or rate for {nameOf(d, m)} only</button>}
                       </td>
                     </>
                   )}
