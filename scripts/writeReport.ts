@@ -5,7 +5,7 @@ import { buildReport, reportFileName } from '../src/webview/lib/report/reportMod
 import { reportPdf } from '../src/webview/lib/report/reportPdf';
 import { issueInput } from '../test/reportFixture';
 
-/** Writes the report of issue #23 from the built-in sample, to look at: node dist/writeReport.js <folder> */
+/** Writes the report of issue #23 from the built-in sample, to look at: node build/writeReport.js <folder> */
 const folder = process.argv[2];
 if (!folder) throw new Error('Name the folder to write to.');
 const input = issueInput();
