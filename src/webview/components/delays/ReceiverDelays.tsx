@@ -83,7 +83,7 @@ export function ReceiverDelays({ delays, analog }: { delays: ReceiverDelay[]; an
             search={view.search} placeholder="Signal, message, LRU, bus, frame or sampling method" onSearch={(x) => change((v) => setSearch(v, x))}
             groups={GROUPS} group={group} onGroup={(x) => change((v) => ({ ...v, group: x }))}
           >
-            <ChipGroup label="Show" options={STATUSES.map((s) => ({ value: s.value, label: `${s.label} ${counts[s.value]}` }))} value={status} onChange={(x) => change((v) => ({ ...v, status: x }))} />
+            <ChipGroup label="Show" options={STATUSES.filter((s) => s.value !== 'nolimit' || counts.nolimit > 0 || status === 'nolimit').map((s) => ({ value: s.value, label: `${s.label} ${counts[s.value]}` }))} value={status} onChange={(x) => change((v) => ({ ...v, status: x }))} />
             <Chip pressed={estimated} title="Only paths whose time on the bus is an estimate" onClick={() => change((v) => ({ ...v, estimated: !v.estimated }))}>Estimated {counts.estimated}</Chip>
           </CatalogueToolbar>
           <div className="row dl-actions">

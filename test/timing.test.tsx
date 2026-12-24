@@ -15,15 +15,20 @@ describe('timing lib on the sample', () => {
     expect(paths).toHaveLength(10);
     expect(busCycleMs(p, p.buses.find((b) => b.name === 'CAN-A')!)).toBeCloseTo(1.27, 2);
     expect(busCycleMs(p, p.buses.find((b) => b.name === 'A429-TX3')!)).toBeCloseTo(1.44, 2);
-    expect(paths[0].waitMs + paths[0].busMs!).toBeCloseTo(21.27, 2);
+    expect(paths[0].specifiedMs! + paths[0].busMs!).toBeCloseTo(21.27, 2);
   });
 
   it('what-if recomputes from a changed copy', () => {
     const p = sampleProject();
-    const w = whatIfFaster(p, timingPaths(p)[0])!;
+    // Late against its end-to-end limit, which no frame rate changes.
+    expect(whatIfFaster(p, timingPaths(p)[0])).toBeUndefined();
+    p.signals.find((s) => s.name === '[Calibrated Airspeed]')!.latencyMs = 15;
+    const t = timingPaths(p)[0];
+    expect(t.slow).toBe(true);
+    const w = whatIfFaster(p, t)!;
     expect(w.rateHz).toBe(100);
-    expect(w.totalMs).toBeCloseTo(11.27, 2);
-    expect(w.leftMs).toBeCloseTo(8.73, 2);
+    expect(w.path.slow).toBe(false);
+    expect(w.path.knownDelayMs).toBeCloseTo(15 + 1.27 + 20, 2);
     expect([w.loadBefore, w.loadAfter]).toEqual(['9.8%', '11.2%']);
     // The original is untouched.
     expect(p.realizations[0].frames[0].rateHz).toBe(50);
@@ -36,29 +41,23 @@ describe('Timing screen', () => {
 
   it('shows paths, the breakdown and a rate to try', () => {
     setup();
-    expect(screen.getByText('7 of 12 paths over their limit')).toBeTruthy();
+    expect(screen.getByText('5 of 12 paths over their end-to-end limit')).toBeTruthy();
     expect(screen.getByRole('heading', { name: '[Calibrated Airspeed] to FCC-A' })).toBeTruthy();
-    expect(screen.getAllByText('21.27 ms known, incomplete').length).toBe(2); // current and candidate bars
+    expect(screen.getAllByText('41.27 ms, estimated').length).toBe(2); // current and candidate bars
     expect(screen.getByText('3 of 12 paths incomplete')).toBeTruthy();
-    expect(screen.getByText('1000 × 135 bits / 500000 bit/s = 0.27 ms')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Try 100 Hz' }));
-    expect(screen.getByText('11.27 ms known, incomplete')).toBeTruthy();
+    expect(screen.getByText('135 bits / 500000 bit/s = 0.27 ms')).toBeTruthy();
+    // A faster frame does not shorten a delay that is mostly the publisher's own.
+    expect(screen.queryByRole('button', { name: /^Try / })).toBeNull();
+    expect(screen.getByText('No faster standard rate brings this path within its end-to-end limit.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Frame rate, Hz'), { target: { value: '100' } });
+    expect(screen.getAllByText('41.27 ms, estimated').length).toBe(2);
     expect(screen.getByRole('row', { name: /^Bus load/ }).textContent).toMatch(/9\.83%.*11\.18%/);
-  });
-
-  it('toggles bus transfer only', () => {
-    setup();
-    const chip = screen.getByRole('button', { name: 'Bus transfer only' });
-    fireEvent.click(chip);
-    expect(chip.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getAllByText('not counted')).toHaveLength(20); // send wait and receiver sampling, on 10 paths
-    expect(screen.getByText('10 of 10 paths within their limit by estimate only')).toBeTruthy();
   });
 
   it('selects a path', () => {
     setup();
     fireEvent.click(screen.getAllByRole('button', { name: '[Mach]' })[1]);
     expect(screen.getByRole('heading', { name: '[Mach] to EICAS' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Try 50 Hz' })).toBeTruthy();
+    expect(screen.getAllByText('61.44 ms, estimated')).toHaveLength(2);
   });
 });

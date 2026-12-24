@@ -3,7 +3,9 @@ import type { Device, Project, Realization } from '../src/webview/model/types';
 
 /**
  * The controlled case of issues #17, #20 and #21: airspeed in a 135-bit CAN
- * frame at 50 Hz on a 500 kbit/s bus, 20 ms limit. Five other frames bring one
+ * frame at 50 Hz on a 500 kbit/s bus, with a specified delay of 20 ms. The
+ * end-to-end limit of 20 ms leaves nothing for the bus and the receiver, so
+ * every receiver is late unless a test gives another. Five other frames bring one
  * pass of the bus to 650 bits, 1.30 ms, and add 8.45 points of load at any
  * airspeed rate. None has a frame ID, so the bus time is an estimate.
  */
@@ -17,7 +19,7 @@ export function fixture(receivers: Record<string, Device['sampling']> = { 'RX-1'
   const others = [other(1, 8, 40), other(2, 8, 40), other(3, 8, 37), other(4, 0, 240), other(5, 0, 241)];
   return {
     ...p,
-    signals: p.signals.filter((s) => s.id === CAS),
+    signals: p.signals.filter((s) => s.id === CAS).map((s) => ({ ...s, latencyMs: 20, endToEndMs: 20 })),
     messages: [
       { id: 'M-CAS', name: 'AirData', subsystemId: 'air', signalIds: [CAS], requirements: [] },
       ...others.map((r) => ({ id: r.messageId, name: `Other_${r.messageId}`, subsystemId: 'air', signalIds: [], requirements: [] })),

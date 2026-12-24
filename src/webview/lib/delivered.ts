@@ -64,10 +64,10 @@ export const needsOf = (s: Signal) => NEEDS.filter((n) => isNumeric(s.type) || (
 
 function rateRow(s: Signal, f: Frame): ValueRow {
   const row = { key: 'rate' as const, label: 'Send rate', sent: `${f.rateHz} Hz` };
+  if (!s.onChange && s.rateHz && f.rateHz < s.rateHz) return { ...row, verdict: 'fails', text: `Does not meet the need: slower than ${s.rateHz} Hz.` };
   if (tooSlow(s.latencyMs, f.rateHz)) return { ...row, verdict: 'fails', text: `Does not meet the need: ${slowText(s.latencyMs!, f.rateHz)}` };
   if (s.onChange) return { ...row, verdict: 'meets', text: 'It is needed on change, so there is no rate to compare with.' };
   if (!s.rateHz) return { ...row, verdict: 'unknown', text: 'No needed rate is stated.' };
-  if (f.rateHz < s.rateHz) return { ...row, verdict: 'fails', text: `Does not meet the need: slower than ${s.rateHz} Hz.` };
   return { ...row, verdict: 'meets', text: f.rateHz === s.rateHz ? `Meets the ${s.rateHz} Hz needed.` : `Meets the need: faster than ${s.rateHz} Hz.` };
 }
 

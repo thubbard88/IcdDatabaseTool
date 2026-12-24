@@ -243,7 +243,7 @@ describe('a made-up protocol, added to the registry and nowhere else', () => {
     const { passing, unassessed } = runChecks(q);
     const about = unassessed.map((x) => x.text).filter((x) => x.includes('Made-up bus')).join(' ');
     for (const what of [/load is not judged/, /payload of its frames is not checked/, /IDs of its frames are not checked/, /delay .* is not checked/]) expect(about).toMatch(what);
-    for (const rule of ['Every bus is under its load limit', 'Every frame and field fits its payload', 'Every frame ID set is valid and used once', 'Every signal with a latency limit is proven to arrive in time']) expect(passing).not.toContain(rule);
+    for (const rule of ['Every bus is under its load limit', 'Every frame and field fits its payload', 'Every frame ID set is valid and used once', 'Every signal with an end-to-end limit is proven to arrive in time']) expect(passing).not.toContain(rule);
     everywhere(q);
   });
   // Refused until #80, which asks that such a project still opens and loses nothing.

@@ -17,13 +17,13 @@ describe('end-to-end completeness', () => {
     expect(cas.definition.state).toBe('complete');
     expect(cas.logical.state).toBe('complete');
     expect(cas.physical.state).toBe('partial');
-    expect(cas.physical.gaps).toContain('Misses its latency limit on CAN-A.');
+    expect(cas.physical.gaps).toContain('Misses its end-to-end limit on CAN-A.');
     // One variable per LRU: FCC-A has one, the other three do not.
     expect(cas.software).toMatchObject({ state: 'partial', done: 1, total: 4 });
     expect(cas.software.gaps).toEqual(['No software variable in ADC-1.', 'No software variable in FCC-B.', 'No software variable in EICAS.']);
     expect(cas.simulation).toMatchObject({ done: 1, total: 4 });
     expect(chain(p, 'ICD-SIG-0650').physical.gaps).toContain('EICAS receives FCC_ModeCmd but no bus carries it there.');
-    expect(chain(p, 'ICD-SIG-0621').definition.gaps).toEqual(['No description of what the signal is.', 'No functional range.', 'No required resolution.', 'No latency limit.']);
+    expect(chain(p, 'ICD-SIG-0621').definition.gaps).toEqual(['No description of what the signal is.', 'No functional range.', 'No required resolution.', 'No specified delay.']);
   });
 
   it('two LRUs can hold different variables for the same signal, and both count', () => {
