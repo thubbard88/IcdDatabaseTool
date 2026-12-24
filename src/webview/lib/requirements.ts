@@ -1,7 +1,9 @@
 import type { Project, Signal } from '../model/types';
+import { codeSpan } from './encoding';
+import { position } from './layout';
 import { deviceById, publishersOf, subscribersOf } from './routing';
 import { methodOf } from './sampling';
-import { scaling, signalTrace, type SignalTrace } from './signalCatalogue';
+import { scaling, signalTrace, type Implementation, type SignalTrace } from './signalCatalogue';
 
 /**
  * Requirements for one signal, written from the database in the style used
@@ -70,6 +72,13 @@ function assignIds(n: string, sections: Section[]) {
   }
 }
 
+/** The bits software reads, numbered as in the generated header. Without a code entry, the bits of the field itself. */
+function bitsOf({ layout, field, code }: Implementation): { where: string; count: number } | undefined {
+  if (!layout || !field) return undefined;
+  const { start, width } = codeSpan(layout, field, code ?? { name: '', value: '', raw: '' });
+  return { where: position({ ...layout, unit: 'bit' }, { start, len: width }), count: width };
+}
+
 export function signalRequirements(p: Project, signalId: string, given?: SignalTrace): SignalRequirement[] {
   const trace = given ?? signalTrace(p, signalId);
   if (!trace || trace.status === 'Retired') return [];
@@ -117,7 +126,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     add(hlr('030'), publisher, `${publisher} shall provide ${s.name} over the functional range ${s.range ?? TBD}${s.range ? unit : ''}.`, system, 'Test');
     add(hlr('040'), publisher, `${publisher} shall provide ${s.name} with a resolution of ${s.resolution ?? TBD}${s.resolution ? unit : ''} or finer.`, system, 'Test');
   } else if (s.type === 'enum') {
-    const values = s.enumValues?.length ? s.enumValues.map((e) => `${e.value} = ${e.name}`).join(', ') : TBD;
+    const values = s.enumValues?.filter((e) => !e.reserved).map((e) => `${e.value} = ${e.name}`).join(', ') || TBD;
     add(hlr('030'), publisher, `${publisher} shall set ${s.name} to exactly one of the following values: ${values}.`, system, 'Test');
   }
   add(hlr('050'), publisher,
@@ -138,9 +147,10 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     const llr = section([bus, inMessage, inRealization], [0, i.message.id, i.realization.id, '']);
     const sender = i.publisher?.device ?? TBD;
     const provide = provision(i.message.id);
+    const bits = bitsOf(i);
     const frame = i.frame?.label ? `${i.bus.protocol} label ${i.frame.label}` : `the ${i.message.name} frame (${i.realization.id})`;
     llr('010', sender, `${sender} shall transmit ${s.name} on ${i.bus.name} in ${frame} at a rate of ${i.sentHz ?? TBD} Hz.`, [provide, hlr('050'), hlr('060')], 'Test');
-    llr('020', sender, `${sender} shall place ${s.name} in ${i.where ?? TBD} of ${frame}, occupying ${i.bits ?? TBD} bits.`, [provide], 'Test');
+    llr('020', sender, `${sender} shall place ${s.name} in ${bits?.where ?? TBD} of ${frame}, occupying ${bits?.count ?? TBD} bits.`, [provide], 'Test');
     if (s.type === 'float' || s.type === 'uint') {
       const scale = scaling(i.code, s.unit);
       llr('030', sender,
@@ -225,7 +235,7 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     source: 'Signal: type, unit and description' },
   { level: 'HLR', id: 'HLR-nnnn-030', kind: 'Range', per: 'numeric or enum signal', verification: 'Test',
     template: '<publisher> shall provide <signal> over the functional range <range> <unit>. | <publisher> shall set <signal> to exactly one of the following values: <enum values>.',
-    source: 'Signal: functional range, or enum values' },
+    source: 'Signal: functional range, or enum values that are not reserved' },
   { level: 'HLR', id: 'HLR-nnnn-040', kind: 'Resolution', per: 'numeric signal', verification: 'Test',
     template: '<publisher> shall provide <signal> with a resolution of <resolution> <unit> or finer.',
     source: 'Signal: resolution' },
@@ -253,10 +263,10 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     source: 'Realization: bus, frame or label, and its transmit rate' },
   { level: 'LLR', id: 'LLR-nnnn-BUS-020', kind: 'Position', per: 'message and bus the signal is on', verification: 'Test',
     template: '<publisher> shall place <signal> in <bit position> of <frame>, occupying <length> bits.',
-    source: 'Layout: the field that carries the signal' },
+    source: 'Layout: the bits that generated code reads for the signal, including any sign bit' },
   { level: 'LLR', id: 'LLR-nnnn-BUS-030', kind: 'Encoding', per: 'message and bus, for a numeric signal', verification: 'Test',
     template: '<publisher> shall encode <signal> as a raw value of type <raw type> such that the engineering value equals the raw value multiplied by the scale, plus the offset, where the scaling is <scale and offset>.',
-    source: 'Layout: raw type, scale and offset of the field' },
+    source: 'Layout: raw type, scale and offset in the code entry of the field. No scale means 1 per count' },
   { level: 'LLR', id: 'LLR-nnnn-BUS-LRU-010', kind: 'Reception', per: 'message, bus and receiving LRU', verification: 'Test',
     template: '<receiver> shall receive <signal> from <frame> on <bus> at port <port>, connector <connector>.',
     source: 'Devices and Connectors: the port attached to the bus and its connector' },

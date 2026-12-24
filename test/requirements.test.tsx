@@ -1,13 +1,14 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/webview/App';
+import { generateHeader } from '../src/webview/lib/codegen';
 import { REQUIREMENT_FORMULAS, formulaFor, projectRequirements, repeatedIds, requirementsCsv, signalRequirements } from '../src/webview/lib/requirements';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { fillMappings } from '../src/webview/lib/suggestMappings';
 import { ProjectProvider } from '../src/webview/model/store';
 import { Requirements } from '../src/webview/screens/Requirements';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { CodeField, LayoutField, Project } from '../src/webview/model/types';
 
 const p = sampleProject();
 const cas = signalRequirements(p, 'ICD-SIG-0611');
@@ -93,6 +94,61 @@ describe('requirement IDs', () => {
     const q = sampleProject();
     q.signals.push({ ...q.signals[0], id: '0611', name: '[Other]' });
     expect(repeatedIds(projectRequirements(q))).toContain('HLR-0611-020');
+  });
+});
+
+describe('requirement text agrees with the data', () => {
+  /** The sample with one CAN-A field changed. */
+  const withField = (signalId: string, change: Partial<LayoutField>) => {
+    const q = sampleProject();
+    const layout = q.realizations.find((r) => r.id === 'ICD-PHY-0301')!.frames[0].layout!;
+    layout.fields = layout.fields.map((f) => (f.signalId === signalId ? { ...f, ...change } : f));
+    return q;
+  };
+  const text = (q: Project, signal: string, id: string) => signalRequirements(q, signal).find((r) => r.id === id)!;
+
+  it('gives the bits the generated header reads, sign bit included', () => {
+    expect(byId('LLR-0611-A429-TX3-020').text).toBe('ADC-1 shall place [Calibrated Airspeed] in bits 11–29 of ARINC 429 label 206, occupying 19 bits.');
+    // Every field in every header of the sample, plus a serial frame that packs two signals in one byte.
+    const q = sampleProject();
+    q.realizations = q.realizations.map((r) => (r.id === 'EXAMPLE-SER' ? { ...r, example: false } : r));
+    let compared = 0;
+    for (const bus of ['CAN-A', 'A429-TX3', 'RS422-M1']) {
+      for (const m of generateHeader(q, bus, 'c', 'raw').context.messages) {
+        for (const f of m.fields) {
+          const signal = q.signals.find((s) => !s.retiredBy && s.name.replace(/\W+/g, '_').replace(/^_|_$/g, '').toLowerCase() === f.name);
+          if (!signal) continue;
+          const [a, b] = [f.start_bit, f.start_bit + f.bit_length - 1];
+          expect(text(q, signal.id, `LLR-${signal.id.slice(-4)}-${bus}-020`).text, `${bus} ${f.name}`)
+            .toContain(` in ${a === b ? `bit ${a}` : `bits ${a}–${b}`} of `);
+          expect(text(q, signal.id, `LLR-${signal.id.slice(-4)}-${bus}-020`).text).toContain(`occupying ${f.bit_length} bits.`);
+          compared += 1;
+        }
+      }
+    }
+    expect(compared).toBe(13);
+  });
+
+  it('marks the position [TBD] when no layout places the signal, naming the label once', () => {
+    expect(byId('LLR-0611-A429-TX3-020').tbd).toBe(false);
+    expect(text(p, 'ICD-SIG-0612', 'LLR-0612-A429-TX3-020')).toMatchObject({ tbd: true, text: 'ADC-1 shall place [Baro Altitude] in [TBD] of ARINC 429 label 203, occupying [TBD] bits.' });
+  });
+
+  it('does not permit reserved values', () => {
+    expect(text(p, 'ICD-SIG-0616', 'HLR-0616-030').text).toBe('ADC-1 shall set [Source Select] to exactly one of the following values: 0 = ADC1, 1 = ADC2, 2 = STBY.');
+    const q = sampleProject();
+    q.signals = q.signals.map((s) => (s.id === 'ICD-SIG-0616' ? { ...s, enumValues: s.enumValues!.map((v) => ({ ...v, reserved: true })) } : s));
+    expect(text(q, 'ICD-SIG-0616', 'HLR-0616-030').tbd).toBe(true);
+  });
+
+  it('a code entry with no scale or offset is 1 per count, and no code entry is [TBD]', () => {
+    const code: CodeField = { name: 'mach', value: 'u16', raw: 'u16' };
+    const one = text(withField('ICD-SIG-0613', { code }), 'ICD-SIG-0613', 'LLR-0613-CAN-A-030');
+    expect(one.tbd).toBe(false);
+    expect(one.text).toMatch(/type u16 .* where the scaling is 1 per count\.$/);
+    const none = text(withField('ICD-SIG-0613', { code: undefined }), 'ICD-SIG-0613', 'LLR-0613-CAN-A-030');
+    expect(none.tbd).toBe(true);
+    expect(none.text).toMatch(/type \[TBD\] .* where the scaling is \[TBD\]\.$/);
   });
 });
 

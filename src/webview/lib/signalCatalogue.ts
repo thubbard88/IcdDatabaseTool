@@ -267,9 +267,9 @@ export function groupOrder(p: Project, key: GroupKey): string[] {
   }
 }
 
-/** "0.25 °C per count, offset −100 °C" */
+/** "0.25 °C per count, offset −100 °C". A code entry with no scale means 1 per count; without an entry the scaling is unknown. */
 export function scaling(code: CodeField | undefined, unit: string | undefined): string | undefined {
-  if (!code || (code.scale === undefined && code.offset === undefined)) return undefined;
+  if (!code) return undefined;
   const u = unit ? ' ' + unit : '';
   const offset = code.offset === undefined ? '' : `, offset ${String(code.offset).replace('-', '−')}${u}`;
   return `${code.scale ?? 1}${u} per count${offset}`;

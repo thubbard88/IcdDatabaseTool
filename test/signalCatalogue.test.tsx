@@ -104,6 +104,19 @@ describe('signalTrace', () => {
     expect(real[1].field).toBeUndefined();
   });
 
+  it('a code entry with no scale is 1 per count, and no code entry says nothing about the scaling', () => {
+    expect(scaling({ name: 'a', value: 'u16', raw: 'u16' }, 'ft')).toBe('1 ft per count');
+    expect(scaling({ name: 'a', value: 'u16', raw: 'u16', offset: -5 }, undefined)).toBe('1 per count, offset −5');
+    expect(scaling(undefined, 'ft')).toBeUndefined();
+  });
+
+  it('the signal page gives no scaling for a boolean', () => {
+    window.location.hash = '#/signals/ICD-SIG-0615';
+    render(<ProjectProvider initial={p}><Shell /></ProjectProvider>);
+    expect(screen.getAllByText('None, sent as is').length).toBeGreaterThan(0);
+    expect(screen.queryByText('1 per count')).toBeNull();
+  });
+
   it('gives the bit position on the label that has a layout', () => {
     const a429 = signalTrace(p, 'ICD-SIG-0611')!.implementations.find((i) => i.bus.name === 'A429-TX3')!;
     expect(a429.where).toBe('label 206, bits 11–28');
