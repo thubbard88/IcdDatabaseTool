@@ -5,7 +5,7 @@ import { worstFirst, type ReceiverDelay } from '../../lib/endToEndDelay';
 import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Connection, type RoutePath } from '../../lib/interfaces';
 import { portLabel, rateText, type Endpoint } from '../../lib/ports';
 import type { Inspected } from '../../lib/routeTarget';
-import { Go } from '../../lib/router';
+import { Go, routeNow } from '../../lib/router';
 import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, receiversOn, roleOf, subscribersOf } from '../../lib/routing';
 import { analogOf, pathsOf, untimedOf } from '../../lib/shared';
 import { delayText, marginText } from '../../lib/timing';
@@ -53,7 +53,9 @@ export function RouteInspector({ at, notes, editable, locked, onSelect }: {
       {notes.map((n) => <p key={n} className="callout warn" style={{ marginBottom: 8 }}>{n}</p>)}
       <p className="row" style={{ ...small, marginBottom: 10 }}>
         <Go to="messages" param={message.id}>Open the message</Go>
-        <Go to="topology" param={message.id} target={role === 'S' ? { receiver: at.device } : role === 'P' ? { publisher: at.device } : undefined}>Show on Topology</Go>
+        {routeNow().screen === 'topology'
+          ? <Go to="routing" target={{ message: message.id, ...(at.device ? { device: at.device } : {}) }}>Show on Routing</Go>
+          : <Go to="topology" param={message.id} target={role === 'S' ? { receiver: at.device } : role === 'P' ? { publisher: at.device } : undefined}>Show on Topology</Go>}
         {at.device && <Go to="devices" param={at.device}>Ports of {at.device}</Go>}
       </p>
       {role === 'S'

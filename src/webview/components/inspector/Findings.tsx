@@ -1,7 +1,8 @@
-import { useDeferredValue, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { About, FindingsAbout } from '../../lib/recordFindings';
 import { drawnLate } from '../../lib/returnSpot';
 import { Go, routeNow } from '../../lib/router';
+import { checksOf } from '../../lib/shared';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { TargetLink } from '../review/Inspector';
@@ -10,15 +11,25 @@ import { Mark, Section } from './parts';
 
 /** Listed before the rest is asked for. */
 const FIRST = 10;
+/** Milliseconds without another choice or edit before the checks run. */
+const PAUSE = 400;
 
-/** The checks run over the whole project, which can take a moment in a large one. The rest is shown meanwhile, and findings of an earlier version never are. */
+/**
+ * The checks run over the whole project, which takes a quarter of a second in a large one. They wait for a pause, so that neither going
+ * through a list nor typing is held up. Findings of an earlier version are never shown meanwhile.
+ */
 export function Findings({ id, what, of }: { id: string; /** Such as "signal". */ what: string; of: (p: Project, id: string) => FindingsAbout }) {
   const { project } = useProject();
   const [all, setAll] = useState(false);
   const { screen } = routeNow();
-  const checked = useDeferredValue<Project | undefined>(project, undefined);
-  const ready = checked === project;
-  const found = useMemo(() => (ready && checked ? of(checked, id) : undefined), [ready, checked, id, of]);
+  const [checked, setChecked] = useState<Project>();
+  const ready = checked === project || checksOf.known(project);
+  useEffect(() => {
+    if (ready) return;
+    const timer = setTimeout(() => setChecked(project), PAUSE);
+    return () => clearTimeout(timer);
+  }, [ready, project, id]);
+  const found = useMemo(() => (ready ? of(project, id) : undefined), [ready, project, id, of]);
   useLayoutEffect(() => { if (found) drawnLate(); }, [found]);
   if (!found) return <Section title="Findings"><p className="muted">Checking…</p></Section>;
   const one = ({ finding: f, accepted }: About) => (

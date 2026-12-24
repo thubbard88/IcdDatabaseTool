@@ -9,8 +9,12 @@ import { crumbsOf } from '../src/webview/lib/selection';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
-import type { ScreenId } from '../src/webview/lib/checks';
+import { runChecks, type ScreenId } from '../src/webview/lib/checks';
 
+vi.mock('../src/webview/lib/checks', async (original) => {
+  const real = await original<typeof import('../src/webview/lib/checks')>();
+  return { ...real, runChecks: vi.fn(real.runChecks) };
+});
 vi.mock('../src/webview/lib/interfaces', async (original) => {
   const real = await original<typeof import('../src/webview/lib/interfaces')>();
   return { ...real, evaluateRoute: vi.fn(real.evaluateRoute) };
@@ -143,6 +147,17 @@ describe('Routing', () => {
     vi.mocked(evaluateRoute).mockClear();
     fireEvent.click(cell(/^FCC-A subscribes AirData_Status/));
     expect(vi.mocked(evaluateRoute).mock.calls.length).toBeLessThanOrEqual(1);
+  });
+  it('runs the project checks once, and only after a pause', async () => {
+    open('routing');
+    vi.mocked(runChecks).mockClear();
+    for (const name of [/^FCC-A subscribes AirData_Status/, /^FCC-B subscribes AirData_Status/, /^DCU no role AirData_Status/]) fireEvent.click(cell(name));
+    expect(shown().getByText('Checking…')).toBeTruthy();
+    expect(runChecks).not.toHaveBeenCalled();
+    await waitFor(() => expect(shown().queryByText('Checking…')).toBeNull());
+    fireEvent.click(cell(/^FCC-A subscribes AirData_Status/));
+    expect(shown().queryByText('Checking…')).toBeNull();
+    expect(runChecks).toHaveBeenCalledTimes(1);
   });
 });
 
