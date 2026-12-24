@@ -8,7 +8,7 @@ import type { DefinitionContent, DefinitionRevision, Edited, InstanceDesign, Mes
 /** What an edit made anywhere in the workbench does to definitions that others share. */
 
 /** A message that one LRU sends and no interface names is shown as it always was: it shares nothing. */
-export const isShared = (d: InstanceDesign, x: MessageDefinition): boolean => {
+export const isShared = (d: Pick<InstanceDesign, 'messages' | 'interfaces'>, x: MessageDefinition): boolean => {
   const mine = new Set(x.revisions.map((r) => r.id));
   return x.revisions.length > 1 || x.revisions.some((r) => r.state === 'released') || d.messages.filter((m) => mine.has(m.definition)).length !== 1
     || d.interfaces.some((i) => i.revisions.some((r) => r.outputs.some((o) => mine.has(o.definition)) || r.inputs.some((y) => y.accepts.some((a) => mine.has(a)))));
@@ -32,7 +32,7 @@ const othersKeepAll = (a: DefinitionRevision, b: DefinitionRevision): boolean =>
  * The revisions that an edit changes and that need a word first. A released one cannot be changed at all. A working one
  * can, but whoever made the edit may have meant one LRU and reached several.
  */
-export function definitionChanges(before: InstanceDesign, after: InstanceDesign): { released: DefinitionChange[]; shared: DefinitionChange[] } {
+export function definitionChanges(before: Pick<InstanceDesign, 'definitions' | 'messages' | 'interfaces'>, after: Pick<InstanceDesign, 'definitions'>): { released: DefinitionChange[]; shared: DefinitionChange[] } {
   const [released, shared]: DefinitionChange[][] = [[], []];
   if (before.definitions === after.definitions) return { released, shared };
   const next = new Map(after.definitions.map((x) => [x.id, x]));

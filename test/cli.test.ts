@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COMMANDS, HELP, run } from '../src/cli/run';
 import { EXIT } from '../src/cli/result';
+import { toFiles } from '../src/storage/jsonFiles';
 import { markText, named, namesOf, stored } from '../src/storage/names';
 import { opened } from '../src/storage/records';
 import { loadReadOnly } from '../src/storage/readOnly';
@@ -63,8 +64,8 @@ describe.each(Object.entries(PROJECTS))('the results for the project "%s"', (_na
   it('come in one order whatever the order in the files, under keys that a rename leaves alone', async () => {
     const folder = make();
     const before = (await json('validate', folder)).out;
-    const p = opened((await loadReadOnly(folder))!.project);
-    const turned = folderOf({ ...p, messages: [...p.messages].reverse(), signals: [...p.signals].reverse(), realizations: [...p.realizations].reverse() });
+    const p = (await loadReadOnly(folder))!.project;
+    const turned = put(scratch(), toFiles({ ...p, messages: [...p.messages].reverse(), signals: [...p.signals].reverse(), realizations: [...p.realizations].reverse() }));
     const after = (await json('validate', turned)).out;
     // The history has a finding of its own about files that were changed by hand.
     const keys = (x: any) => x.findings.map((f: any) => f.key).filter((k: string) => !k.startsWith('history:'));
@@ -227,6 +228,14 @@ describe('a baseline', () => {
 });
 
 describe('another folder', () => {
+  it('with LRUs that share a definition differs only in what was changed for one of them', async () => {
+    const [base, head] = [PROJECTS['redundant LRUs'](), PROJECTS['redundant LRUs']()];
+    expect((await json('diff', head, '--against', base)).out.items).toEqual([]);
+    const [name] = readdirSync(join(head, 'messages')).sort();
+    let realization = '';
+    edit(head, `messages/${name}`, (v) => { realization = v.realizations[0].id; v.realizations[0].frames[0].address = '0x7A'; });
+    expect((await json('diff', head, '--against', base)).out).toMatchObject({ items: [{ id: realization, changes: [{ after: '0x7A' }] }] });
+  });
   it('is compared with, as the base branch of a pull request is', async () => {
     const [base, head] = [PROJECTS.released(), PROJECTS.released()];
     expect((await json('diff', head, '--against', base)).out.items).toEqual([]);
