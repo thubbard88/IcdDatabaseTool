@@ -173,8 +173,10 @@ describe('several cells', () => {
     expect(b.queryByRole('table')).toBeNull();
     fireEvent.click(b.getByRole('button', { name: 'Subscribe' }));
     expect(b.getAllByRole('row')).toHaveLength(between + 1);
-    expect(b.getByText(/^Refused. It is the only publisher/)).toBeTruthy();
-    expect(b.getByText(/1 cell changes · 3 already have this role · 1 refused|1 cell changes, 1 of them pending/)).toBeTruthy();
+    // What changes is listed first, and then what is refused.
+    expect(b.getAllByRole('row')[1].textContent).toMatch(/^AirData_StatusDCUNoneSubscribe/);
+    expect(b.getAllByRole('row')[2].textContent).toMatch(/Refused. It is the only publisher/);
+    expect(b.getByText('1 cell changes · 3 already have this role · 1 refused')).toBeTruthy();
     expect(store.dirty).toBe(false);
     fireEvent.click(b.getByRole('button', { name: 'Set 1 cell to Subscribe' }));
     expect([role('ADC-1'), role('DCU')]).toEqual(['P', 'S']);

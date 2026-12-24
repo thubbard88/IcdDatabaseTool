@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { consequences, roleLabel, ROLES, setRoles, type BulkChange, type RoleCellId } from '../../lib/roleEdit';
+import { cellKey, consequences, roleLabel, ROLES, setRoles, type BulkChange, type BulkRow, type RoleCellId } from '../../lib/roleEdit';
 import { list, messageById, plural } from '../../lib/routing';
 import type { Project, Role } from '../../model/types';
 import { ChipGroup } from '../ui';
@@ -27,6 +27,7 @@ export function ConfirmRole({ project, cell, role, onApply, onCancel }: { projec
   );
 }
 
+const rank = (r: BulkRow) => (!r.why ? 0 : r.same ? 2 : 1);
 const NOW: Record<Role, string> = { '': 'None', P: 'Publish', S: 'Subscribe' };
 
 /** Sets one role on all selected cells, after showing each of them and what becomes of it. */
@@ -44,6 +45,9 @@ export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, on
   const [role, setRole] = useState<Role>();
   const change = useMemo(() => (role === undefined ? undefined : setRoles(project, withHidden ? [...cells, ...hidden] : cells, role)), [project, cells, hidden, withHidden, role]);
   const shown = cells.length;
+  const behind = useMemo(() => new Set(hidden.map(cellKey)), [hidden]);
+  // What changes comes first, then what is refused.
+  const rows = useMemo(() => [...(change?.rows ?? [])].sort((a, b) => rank(a) - rank(b)), [change]);
   return (
     <Bar label="Change several roles" onEscape={onCancel}>
       <div className="row" style={{ gap: '8px 16px' }}>
@@ -67,9 +71,9 @@ export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, on
             <table className="t">
               <thead><tr><th scope="col">Message</th><th scope="col">Device</th><th scope="col">Now</th><th scope="col">What happens</th></tr></thead>
               <tbody>
-                {change.rows.map((r, i) => (
-                  <tr key={`${r.messageId}/${r.device}`}>
-                    <th scope="row">{r.name}{i >= shown && <span className="warn"> (hidden)</span>}</th>
+                {rows.map((r) => (
+                  <tr key={cellKey(r)}>
+                    <th scope="row">{r.name}{behind.has(cellKey(r)) && <span className="warn"> (hidden)</span>}</th>
                     <td>{r.device}</td>
                     <td>{NOW[r.before]}</td>
                     <td>{r.same ? <span className="muted">{r.why}</span> : r.why ? <span className="warn">Refused. {r.why}</span> : !role ? 'Role removed' : r.buses.length ? `${NOW[role]}, on ${list(r.buses)}` : `${NOW[role]}, pending`}</td>
