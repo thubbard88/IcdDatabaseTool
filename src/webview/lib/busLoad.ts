@@ -25,6 +25,7 @@ export function frameGap(p: Project, bus: Bus, r: Realization, f: Frame): string
 
 export interface LoadRow {
   message: Message;
+  /** Every device that publishes it, not only the first: with several, the wrong one would be named. "None" without any. */
   publisher: string;
   rate: string;
   wire: string;
@@ -74,7 +75,7 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
     const own = (!unassessed && valueOf(loadOf(bus, sent(r)))) || NO_LOAD;
     return {
       message,
-      publisher: publishersOf(p, message)[0] ?? 'None',
+      publisher: list(publishersOf(p, message)) || 'None',
       rate: lo === hi ? hz(lo) : `${lo} to ${hi} Hz by ${words?.counts ?? 'frame'}`,
       wire: words?.row(r.frames, unassessed ? undefined : frameBits(bus, r.frames[0])) ?? '',
       bitsPerSecond: own.bitsPerSecond,
@@ -83,7 +84,7 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
   });
   const { pct } = load;
   const ceilingPct = Math.min(bus.loadLimitPct ?? 100, 100);
-  const publishers = new Set(rows.map((r) => r.publisher)).size;
+  const publishers = new Set(rows.flatMap((r) => publishersOf(p, r.message))).size;
   const frames = on.reduce((n, r) => n + r.frames.length, 0);
   const basis = !rows.length ? 'No messages'
     : words?.counts ? `${plural(rows.length, 'message')}, ${plural(frames, words.counts)}` : `${plural(rows.length, 'message')} from ${plural(publishers, 'publisher')}`;

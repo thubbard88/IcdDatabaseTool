@@ -122,14 +122,17 @@ describe('Analog I/O screen', () => {
     expect(button('Not stated: enter scaling of ' + c.id)).toBeTruthy();
     fireEvent.click(button('Add FCC-B as an analog load'));
     expect(channelOf(project, c.id).receivers[1]).toMatchObject({ device: 'FCC-B', kind: 'direct' });
-    fireEvent.click(button('Remove channel'));
-    fireEvent.click(button('Remove link'));
+    fireEvent.click(button('Delete channel'));
+    fireEvent.click(button('Delete'));
+    fireEvent.click(button('Delete link ANA-X'));
+    fireEvent.click(button('Delete'));
     expect(project.buses.some((b) => b.name === 'ANA-X')).toBe(false);
   });
 
   it('leaves a removed channel without an error page, even when a link led to it', () => {
     open(p, `#/analog/ANA-SPL?realization=ICD-PHY-0308&channel=${A}`);
-    fireEvent.click(button('Remove channel'));
+    fireEvent.click(button('Delete channel'));
+    fireEvent.click(button('Delete'));
     expect(screen.queryByText('This record cannot be opened')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Channels on ANA-SPL' })).toBeTruthy();
   });

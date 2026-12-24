@@ -14,6 +14,10 @@
 - The drawing of a frame on the signal page has byte numbers, bit numbers and field names, the same as on Messages. Long frames show the rows around the signal first.
 - Suggest names says what it filled, follows names that were just typed, and names the variables of a DCU `dcu_`, not `dc_`.
 - On Buses, the load limit is written under its mark on the load bar.
+- Topology shows what Routing asks for and no wiring delivers yet, as dashed lines with their messages listed below, and lists what each device publishes and subscribes to. Routing and Topology link to each other. Setting a role still wires nothing.
+- The Topology drawing shrinks to fit, and says so when there is more to scroll to.
+- Bus loading names every publisher of a message. It named only the first device, which hid the others.
+- Discretes and Analog I/O lead to each other, and ask before deleting in the same way. An analog link can be deleted with its channels.
 
 ## 0.0.17
 
