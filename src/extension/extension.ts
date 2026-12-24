@@ -5,7 +5,6 @@ import * as vscode from 'vscode';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { JsonRepository } from '../storage/jsonRepository';
 import { checked } from '../storage/checked';
-import { copyProject } from '../storage/copyProject';
 import { labelOf, sameLocation, type DatabaseLocation, type Location } from '../storage/location';
 import type { Encryption } from '../storage/postgresDriver';
 import { PostgresRepository } from '../storage/postgresRepository';
@@ -14,12 +13,17 @@ import { askForDatabase, connectTo, databaseLocation, type Questions, type Surro
 import { dataFolder } from './dataFolder';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
+import { nameProblem } from '../webview/lib/people';
 import { exportFile } from './exportFile';
+import { workbenchPage } from './page';
 import { SessionHost } from './session';
 import { Sidebar } from './sidebar';
+import { gitUserName, UserName } from './userName';
 
 const SETTING = 'dataFolder';
 const settings = () => vscode.workspace.getConfiguration('icdWorkbench');
+const NAME_SETTING = 'userName';
+const SIGNAL_DRAFT = 'signalDraft';
 
 /** The one place that chooses the storage backend. */
 function backend(at: Location, around: Surroundings): ProjectRepository {
@@ -62,13 +66,34 @@ function watchFolder(folder: string, onEvent: () => void): vscode.Disposable {
   return watcher;
 }
 
-function userName(): string | undefined {
+/** Name of the account on this computer. Only ever proposed, never recorded unasked. */
+function computerName(): string | undefined {
   try {
     return os.userInfo().username || undefined;
   } catch {
     return undefined;
   }
 }
+
+/** The Git that the editor uses, which is not always the one on the path. */
+function gitPath(): string | undefined {
+  try {
+    return (vscode.extensions.getExtension('vscode.git')?.exports as { getAPI(version: 1): { git: { path: string } } } | undefined)?.getAPI(1).git.path;
+  } catch {
+    return undefined; // Git is switched off in the editor.
+  }
+}
+
+const names = () => new UserName({
+  setting: () => vscode.workspace.getConfiguration('icdWorkbench').get<string>(NAME_SETTING),
+  git: () => gitUserName([currentFolder(), vscode.workspace.workspaceFolders?.[0]?.uri.fsPath, os.homedir()], gitPath()),
+  computer: computerName,
+  ask: async (proposal) => vscode.window.showInputBox({
+    title: 'ICD Workbench: your name', prompt: 'Recorded with every change you save, and kept in your own settings. Others on the project can see it. It is not checked.',
+    value: proposal, ignoreFocusOut: true, validateInput: (text) => nameProblem(text),
+  }),
+  keep: async (name) => vscode.workspace.getConfiguration('icdWorkbench').update(NAME_SETTING, name, vscode.ConfigurationTarget.Global),
+});
 
 function currentFolder(): string | undefined {
   const setting = settings().get<string>(SETTING, 'icd');
@@ -102,6 +127,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const send = (message: ToWebview) => void panel?.webview.postMessage(message);
 
+  const person = names();
+  const sayName = () => send({ type: 'user', user: person.known });
+
   const sidebar = new Sidebar(async () => {
     if (latest) return latest;
     try {
@@ -123,7 +151,11 @@ export function activate(context: vscode.ExtensionContext): void {
       sidebar.refresh();
     },
     reopen: () => open(),
-  }, userName());
+  }, person, {
+    // Kept with the workspace, not in the data folder: it is one person's unfinished work, and no part of the project.
+    get: () => context.workspaceState.get<string>(SIGNAL_DRAFT),
+    set: (text) => void context.workspaceState.update(SIGNAL_DRAFT, text),
+  });
 
   const open = (screen?: string, param?: string) => {
     const route = typeof screen === 'string' ? { screen, param } : undefined;
@@ -143,9 +175,13 @@ export function activate(context: vscode.ExtensionContext): void {
     view.onDidReceiveMessage(async (message: ToHost) => {
       try {
         if (message.type === 'ready') {
+          await person.refresh();
           await host.start(currentLocation());
           if (pending) send({ type: 'navigate', ...pending });
           pending = undefined;
+        } else if (message.type === 'name') {
+          await (message.name === undefined ? person.change() : person.set(message.name));
+          sayName();
         } else if (message.type === 'export' || message.type === 'exportBytes') {
           const base = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir());
           const answer = await exportFile(message, {
@@ -160,7 +196,7 @@ export function activate(context: vscode.ExtensionContext): void {
         send({ type: 'error', message: (e as Error).message });
       }
     });
-    view.html = html(view, root);
+    view.html = workbenchPage(view.cspSource, (name) => view.asWebviewUri(vscode.Uri.joinPath(root, 'assets', name)).toString());
     panel.onDidDispose(() => {
       panel = undefined;
       void host.closed();
@@ -239,7 +275,7 @@ export function activate(context: vscode.ExtensionContext): void {
         if (!kind) return;
         const to = kind === 'A folder' ? await pickFolder('Copy here', 'Folder for the copy. It must not hold ICD data yet') : await askForDatabase(questions, around, currentDatabase(), 'new');
         if (!to) return;
-        const { unknown } = await copyProject(openRepository(from), openRepository(to));
+        const { unknown } = await host.copy(from, to);
         const more = unknown.length ? ` It includes values this version does not know, which were copied as they are: ${unknown.join(', ')}.` : '';
         const choice = await vscode.window.showInformationMessage(`Copied ${labelOf(from)} to ${labelOf(to)}, and compared the two.${more} The workbench still uses the original.`, 'Use the copy');
         if (choice) await moveTo(to);
@@ -249,6 +285,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
 
     vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('icdWorkbench.' + NAME_SETTING)) void person.refresh().then(sayName);
       if (settling || !e.affectsConfiguration('icdWorkbench')) return;
       latest = undefined;
       sidebar.refresh();
@@ -262,29 +299,3 @@ export function activate(context: vscode.ExtensionContext): void {
 }
 
 export function deactivate(): void {}
-
-function html(webview: vscode.Webview, root: vscode.Uri): string {
-  const asset = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(root, 'assets', name)).toString();
-  const nonce = Array.from({ length: 32 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
-  const csp = [
-    "default-src 'none'",
-    `style-src ${webview.cspSource} 'unsafe-inline'`,
-    `font-src ${webview.cspSource} data:`,
-    `img-src ${webview.cspSource} data:`,
-    `script-src 'nonce-${nonce}'`,
-  ].join('; ');
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${csp}">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ICD Workbench</title>
-<link rel="stylesheet" href="${asset('index.css')}">
-</head>
-<body>
-<div id="root"></div>
-<script type="module" nonce="${nonce}" src="${asset('index.js')}"></script>
-</body>
-</html>`;
-}

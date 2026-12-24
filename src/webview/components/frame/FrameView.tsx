@@ -2,10 +2,13 @@ import { useState, type ReactNode } from 'react';
 import { conventionText, payloadText, undescribedBits } from '../../lib/fieldDetails';
 import { frameAddress, frameLabel } from '../../lib/frames';
 import type { FrameItem } from '../../lib/frameSelection';
+import { HINTS } from '../../lib/hints';
 import { usage } from '../../lib/layout';
+import { addressWords } from '../../lib/protocols';
 import { busByName, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Frame, Layout, Message, Realization } from '../../model/types';
+import { Hint } from '../Hint';
 import { FieldTable } from './FieldTable';
 import { PayloadMap } from './PayloadMap';
 import './frame.css';
@@ -14,11 +17,11 @@ import './frame.css';
 export function FrameHeader({ message, realization: r, frame: f }: { message: Message; realization: Realization; frame: Frame }) {
   const { project: p } = useProject();
   const bus = busByName(p, r.bus);
-  const a429 = bus?.protocol === 'ARINC 429';
+  const id = addressWords(bus);
   const facts: [string, string | undefined][] = [
     ['Message', message.name],
     ['Bus', r.bus],
-    [a429 ? 'Label' : bus?.protocol === 'Ethernet' ? 'Message ID' : 'Frame ID', a429 ? frameLabel(bus, f) : frameAddress(bus, f)],
+    [id.title, id.isName ? frameLabel(bus, f) : frameAddress(bus, f)],
     ['Rate', `${f.rateHz} Hz`],
     ['Payload', payloadText(p, r.bus, f)],
     ['Encoding', conventionText(bus, f.layout)],
@@ -67,9 +70,12 @@ function Graphic({ frame, layout, items, selected, onSelect, note, mapLabel }: {
       <div className="frame-bar">
         <h3>{mapLabel}</h3>
         {layout.unit === 'bit' ? (
-          <div className="chips" role="group" aria-label="Bit display order">
-            <button type="button" className="chip" aria-pressed={!reversed} onClick={() => setFlipped(false)}>LSB first</button>
-            <button type="button" className="chip" aria-pressed={reversed} onClick={() => setFlipped(true)}>MSB first</button>
+          <div className="with-hint">
+            <div className="chips" role="group" aria-label="Bit display order">
+              <button type="button" className="chip" aria-pressed={!reversed} onClick={() => setFlipped(false)}>LSB first</button>
+              <button type="button" className="chip" aria-pressed={reversed} onClick={() => setFlipped(true)}>MSB first</button>
+            </div>
+            <Hint of={HINTS.bitOrder} />
           </div>
         ) : <span className="muted">Drawn in whole bytes</span>}
       </div>

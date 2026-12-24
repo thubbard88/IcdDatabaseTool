@@ -139,6 +139,20 @@ const stepOf = (f: Finding): StepId | undefined => STEP_OF[f.rule] ?? (f.rule.st
 const routeSubject = (f: Finding) => (f.rule.startsWith('routing-') ? f.id.slice(f.rule.length + 1) : undefined);
 const delayKey = (r: ReceiverDelay) => [r.path.realization.id, r.path.frame.id, r.path.signal.id, r.receiver].join('|');
 
+const gapOf = (u: Unassessed) => u.gap ?? `${u.item}|${u.text}`;
+/**
+ * What is not judged now, but was judged or absent before. One that was open already is not new because its text now lists or counts the
+ * signal being added too, or gives another figure. It is when any other signal joins it.
+ */
+export function newlyOpen(was: Unassessed[], now: Unassessed[], adding: string | undefined): Unassessed[] {
+  const had = new Map<string, Set<string>>();
+  for (const u of was) had.set(gapOf(u), new Set([...(had.get(gapOf(u)) ?? []), ...(u.covers ?? [])]));
+  return now.filter((u) => {
+    const before = had.get(gapOf(u));
+    return !before || u.covers?.some((x) => x !== adding && !before.has(x));
+  });
+}
+
 export function reviewOf(base: Project, d: Draft): Review {
   const check = checkRoutes(base, d);
   const problems = problemsByStep(base, d, check);
@@ -155,8 +169,6 @@ export function reviewOf(base: Project, d: Draft): Review {
     target: finding.targets.find((t) => (t.param || t.target) && !missingParts(base, t).length),
     was: routeSubject(finding) ? was.findings.find((f) => f.level === 'Error' && routeSubject(f) === routeSubject(finding)) : undefined,
   }));
-  const gaps = new Set(was.unassessed.map((u) => `${u.item}|${u.text}`));
-
   const [before, after] = [base, candidate].map((p) => timingPaths(p).flatMap((x) => x.results));
   const old = new Map(before.map((r) => [delayKey(r), r]));
   const fresh = new Map(after.map((r) => [delayKey(r), r]));
@@ -183,7 +195,7 @@ export function reviewOf(base: Project, d: Draft): Review {
     blocking: ([1, 2, 3, 4] as const).flatMap((step) => problems[step].map((problem) => ({ step, problem }))),
     resolved: was.findings.filter((f) => !left.has(f.id) && !added.some((x) => x.was === f)),
     existing: now.findings.length - added.length,
-    unassessed: now.unassessed.filter((u) => !gaps.has(`${u.item}|${u.text}`)),
+    unassessed: newlyOpen(was.unassessed, now.unassessed, signal?.name),
     loads: candidate.buses.filter((b) => b.bitRate && check.buses.includes(b.name)).map((b) => {
       const prior = busByName(base, b.name);
       return { bus: b.name, before: prior ? busLoad(base, prior).pct : 0, after: busLoad(candidate, b).pct, ...(b.loadLimitPct !== undefined ? { limit: b.loadLimitPct } : {}) };

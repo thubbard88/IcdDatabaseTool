@@ -15,7 +15,7 @@ The tests run on PostgreSQL 17. Version 12 is the oldest that has everything the
 
 This is done once, by someone who may create databases and accounts on the server.
 
-**1. Create a database and the accounts.** Give each person an account of their own: the database records who saved last.
+**1. Create a database and the accounts.** Give each person an account of their own: the database records which account saved last. The name on each change is another matter: it is the one from `icdWorkbench.userName` or Git, as with files, and is not checked against the account.
 
 ```sql
 create database icd encoding 'UTF8' template template0;
@@ -79,6 +79,7 @@ No connection is made from a workspace you have not marked as trusted.
 
 Run **ICD Workbench: Copy Project** from the command palette, or from the **...** menu of the side bar. It copies the project that is open to a folder or to a database, with all commits, baselines, decisions and approvals.
 
+- Every record keeps the name of who last changed it. Copying changes none of them, so your name is not put on any. Like every save it needs a name all the same, and asks for one if you have not given it. In a database, `saved_by` in `projects` shows the account that made the copy.
 - It copies what is stored, so save first. It does not start while there are unsaved changes.
 - It never writes over a project. The folder must hold no ICD data, and the name in the database must be new.
 - It reads the copy back and compares it with the original before it says that it is done.
@@ -122,9 +123,10 @@ Everything is in the schema `icd_workbench`. Each collection has a table with on
 |---|---|
 | `projects` | Name of each project, and who saved it last, and when |
 | `signals`, `subsystems`, `messages`, `message_signals`, `message_roles`, `routing` | The Logical Layer. `routing` has a row for each message and device |
-| `devices`, `device_types`, `ports`, `buses`, `realizations`, `frames`, `frame_fields`, `discrete_links`, `connectors`, `connector_types` | The Physical Layer |
+| `devices`, `device_types`, `ports`, `buses`, `bus_types`, `realizations`, `frames`, `frame_fields`, `discrete_links`, `connectors`, `connector_types` | The Physical Layer |
 | `software_mappings`, `sampling_methods` | Software variables, and the project's own sampling methods |
 | `history`, `baselines`, `dispositions`, `approval_records` | Commits, releases, accepted warnings, approvals |
+| `last_changed` | Who last changed each record, and when. `record` is the collection and the key, such as `signals/ICD-SIG-0611` |
 | `project_parts` | What is left, one value per row: labels, the design as last committed, and others |
 | `meta` | The form of the tables |
 

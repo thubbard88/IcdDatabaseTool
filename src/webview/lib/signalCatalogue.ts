@@ -6,6 +6,7 @@ import { assess } from './encoding';
 import { completeCount, endToEnd, isComplete, type Stage } from './endToEnd';
 import { frameName, frameSignals, placeOf } from './frames';
 import { position } from './layout';
+import { carriesChannels } from './protocols';
 import { plainText } from './richText';
 import { once } from './once';
 import { connectorFor } from './pins';
@@ -134,7 +135,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
       const field = place?.field;
       const code = place?.code;
       const here = [frame ? frameName(bus, frame) : '', layout && field ? position(layout, field) : ''].filter(Boolean);
-      const channel = bus.protocol === 'Analog' ? channelsOf(p, realization).find((c) => c.signalId === signalId) : undefined;
+      const channel = carriesChannels(bus) ? channelsOf(p, realization).find((c) => c.signalId === signalId) : undefined;
       const timing = channel ? analogOf(p).find((x) => x.channel === channel && !!x.governing && x.limitMs !== undefined) : pathOf(realization.id, signalId);
       const publisher = publishersOf(p, message)[0];
       if (channel) {

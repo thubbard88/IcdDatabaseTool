@@ -24,6 +24,7 @@ export const TABLES: Record<string, { table: string; form: Form }> = {
   devices: { table: 'devices', form: 'list' },
   deviceTypes: { table: 'device_types', form: 'list' },
   buses: { table: 'buses', form: 'list' },
+  busTypes: { table: 'bus_types', form: 'list' },
   realizations: { table: 'realizations', form: 'list' },
   roles: { table: 'message_roles', form: 'map' },
   mappings: { table: 'software_mappings', form: 'list' },
@@ -35,6 +36,7 @@ export const TABLES: Record<string, { table: string; form: Form }> = {
   approvalRecords: { table: 'approval_records', form: 'list' },
   history: { table: 'history', form: 'list' },
   baselines: { table: 'baselines', form: 'list' },
+  lastChanged: { table: 'last_changed', form: 'map' },
 };
 
 type Column = [name: string, field: string, type?: 'double precision' | 'boolean'];
@@ -94,6 +96,7 @@ ${[
   recordTable('devices', [['id', 'id'], ['title', 'title'], ['type_id', 'typeId'], ['supplier', 'supplier'], ['hardware_part', 'hardwarePart'], ['software_part', 'softwarePart'], ['assurance_level', 'assuranceLevel']]),
   recordTable('device_types', [['id', 'id'], ['name', 'name'], ['manufacturer', 'manufacturer'], ['part_number', 'partNumber'], ['revision', 'revision']]),
   recordTable('buses', [['id', 'id'], ['name', 'name'], ['protocol', 'protocol'], ['kind', 'kind'], ['bit_rate', 'bitRate', 'double precision'], ['load_limit_pct', 'loadLimitPct', 'double precision']]),
+  recordTable('bus_types', [['name', 'name'], ['base', 'base'], ['description', 'description']]),
   recordTable('realizations', [['id', 'id'], ['message_id', 'messageId'], ['bus', 'bus'], ['title', 'title'], ['example', 'example', 'boolean']]),
   recordTable('message_roles'),
   recordTable('software_mappings', [['device', 'device'], ['signal_id', 'signalId'], ['variable', 'variable'], ['type', 'type'], ['requirement', 'requirement'], ['simulation', 'simulation']]),
@@ -105,6 +108,7 @@ ${[
   recordTable('approval_records', [['role', 'role'], ['name', 'name'], ['date', 'date'], ['revision', 'revision'], ['checksum', 'checksum']]),
   recordTable('history', [['rev', 'rev'], ['commit_id', 'id'], ['author', 'author'], ['date', 'date'], ['request', 'request'], ['message', 'message']]),
   recordTable('baselines', [['label', 'label'], ['state', 'state'], ['date', 'date'], ['revision', 'revision'], ['actor', 'actor'], ['checksum', 'checksum']]),
+  recordTable('last_changed', [['changed_by', 'by'], ['changed_at', 'at']]),
 ].join('\n\n')}
 
 -- Lists inside records, unfolded for queries.

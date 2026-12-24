@@ -1,3 +1,4 @@
+import { builtInProtocols } from '../model/protocols';
 import type { Project } from '../model/types';
 
 /**
@@ -61,8 +62,6 @@ const layout = obj(
 const frame = obj({ rateHz: num }, { id: key, label: str, address: str, payloadBytes: num, signalIds: list(str), layout, code: obj({}, { name: str, bytes: num, icdId: str }), priority: num, jitterMs: num });
 const span = obj({ nominal: num, worst: num });
 
-const PROTOCOL = oneOf('CAN', 'ARINC 429', 'Ethernet', 'RS-422', 'Discrete', 'Analog');
-
 /** Analog channels: every figure that has a source carries its basis. */
 const BASIS = oneOf('datasheet', 'measured', 'assumed');
 const stated = obj({ value: num, basis: BASIS }, { ref: str });
@@ -93,12 +92,16 @@ const approval = obj({ role: key, name: str, date: str, revision: str, checksum:
 const COLLECTIONS: Record<string, Check> = {
   baselineLabel: str, baseline: str, nextRelease: str, commitDraft: str, approvals: list(str),
   samplingMethods: list(obj({ id: key, label: str, summary: str, delay: span, error: obj({ order: num, nominal: num, worst: num }) })),
-  deviceTypes: list(obj({ id: key, name: str, ports: list(obj({ id: key, protocol: PROTOCOL },
+  deviceTypes: list(obj({ id: key, name: str, ports: list(obj({ id: key, protocol: key },
     { variant: str, direction: oneOf('Transmit', 'Receive', 'Bidirectional'), rates: list(num), electrical: str, connectorPins: str, capacity: num, resource: str })) },
     { manufacturer: str, partNumber: str, revision: str })),
+  busTypes: list(obj({ name: key, base: key, settings: list(obj({ name: key }, { unit: str, value: str, description: str })), color: str, fill: str },
+    { description: str, maxPayloadBytes: num, overheadBits: num, bitsPerByte: num, address: obj({ kind: oneOf('number', 'text', 'none') }, { noun: str, max: num }) })),
   dispositions: list(disposition),
   approvalRecords: list(approval),
   removedIds: record(str),
+  lastChanged: record(obj({ by: str, at: str }, { content: str })),
+  missingApprovals: oneOf('warn', 'block'),
   signals: list(obj({ id: key, name: str, type: oneOf('float', 'bool', 'enum', 'uint') }, {
     description: str, unit: str, range: str, resolution: str, min: num, max: num, rateHz: num, onChange: bool, latencyMs: num, accuracy: num, bandwidthHz: num,
     enumValues: list(obj({ value: num, name: str, meaning: str }, { reserved: bool })), owner: str, validWhen: str, staleAfter: str, valueOnLoss: str,
@@ -109,7 +112,7 @@ const COLLECTIONS: Record<string, Check> = {
   devices: list(obj({ id: key, title: str, ports: list(obj({ name: str, bus: str }, { role: oneOf('Transmitter', 'Receiver'), portId: str })), diagram: obj({ x: num, y: num }) }, {
     typeId: str, supplier: str, hardwarePart: str, softwarePart: str, assuranceLevel: str, power: record(str), sampling: obj({ method: str }, { rateHz: num }),
   })),
-  buses: list(obj({ name: key, id: key, protocol: PROTOCOL, kind: str, settings: list(tuple(2)), color: str, fill: str,
+  buses: list(obj({ name: key, id: key, protocol: key, kind: str, settings: list(tuple(2)), color: str, fill: str,
     diagram: obj({ kind: oneOf('bar', 'link', 'stub') }, { x: num, y: num, w: num, route: oneOf('over', 'straight') }) }, { bitRate: num, loadLimitPct: num, draft: bool })),
   realizations: list(obj({ id: key, messageId: str, bus: str, title: str, frames: list(frame) }, {
     example: bool, rateNote: str, note: str, unassignedLayout: layout, channels: list(analogChannel),
@@ -127,9 +130,12 @@ const COLLECTIONS: Record<string, Check> = {
   changes: list(any), compare: list(any),
 };
 /** The parts of a project that make up the design itself. */
-export const DESIGN_KEYS = ['signals', 'subsystems', 'messages', 'devices', 'buses', 'realizations', 'roles', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes'] as const;
+export const DESIGN_KEYS = ['signals', 'subsystems', 'messages', 'devices', 'buses', 'realizations', 'roles', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes'] as const;
+/** Those a design has only when the project uses them. */
+const OPTIONAL_KEYS = ['samplingMethods', 'deviceTypes', 'busTypes'] as const;
+const isOptional = (k: string) => (OPTIONAL_KEYS as readonly string[]).includes(k);
 const design: Check = (v, path, out) =>
-  obj(Object.fromEntries(DESIGN_KEYS.filter((k) => k !== 'samplingMethods' && k !== 'deviceTypes').map((k) => [k, COLLECTIONS[k]])), { samplingMethods: COLLECTIONS.samplingMethods, deviceTypes: COLLECTIONS.deviceTypes })(v, path, out);
+  obj(Object.fromEntries(DESIGN_KEYS.filter((k) => !isOptional(k)).map((k) => [k, COLLECTIONS[k]])), Object.fromEntries(OPTIONAL_KEYS.map((k) => [k, COLLECTIONS[k]])))(v, path, out);
 COLLECTIONS.committed = design;
 COLLECTIONS.baselines = list(obj({ label: key, state: oneOf('Released', 'Superseded') }, {
   date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation: obj({ errors: num, warnings: num }, { unassessed: num, accepted: num, reopened: num, decisions: list(disposition) }), approvals: obj({ given: list(approval), missing: list(str) }), snapshot: design,
@@ -165,6 +171,13 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
   dupes('devices', 'device', p.devices.map((d) => d.id));
   dupes('buses', 'bus', p.buses.map((b) => b.id));
   dupes('buses', 'bus', p.buses.map((b) => b.name));
+  dupes('buses', 'bus type', (p.busTypes ?? []).map((t) => t.name));
+  const protocols = new Set([...builtInProtocols(), ...(p.busTypes ?? []).map((t) => t.name)]);
+  const typed = (protocol: string, item: string, where: ReferenceProblem['where']) => {
+    if (!protocols.has(protocol)) out.push({ item, text: `Has the bus type ${protocol}, which this project does not define and this version does not know.`, where });
+  };
+  for (const b of p.buses) typed(b.protocol, b.name, 'buses');
+  for (const t of p.deviceTypes ?? []) for (const x of t.ports) typed(x.protocol, `${t.name} ${x.id}`, 'devices');
 
   const signals = new Set(p.signals.map((s) => s.id));
   const messages = new Set(p.messages.map((m) => m.id));

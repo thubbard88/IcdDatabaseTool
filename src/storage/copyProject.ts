@@ -9,8 +9,9 @@ export interface Copied {
 }
 
 const TAKEN = 'There is a project already, and it was left alone. Choose a place that holds none.';
-/** Without the difference between a value that is absent and one that is undefined, which storage does not keep. */
-const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
+/** Without differences that mean nothing: undefined for a value that is absent, and an empty list of who changed what for none. */
+const plain = ({ lastChanged, ...project }: Project, unknown: object = {}): unknown =>
+  JSON.parse(JSON.stringify([{ ...project, lastChanged: lastChanged ?? {} }, unknown]));
 
 /**
  * Copies what is stored in one place to another that holds nothing, history
@@ -28,7 +29,7 @@ export async function copyProject(from: ProjectRepository, to: ProjectRepository
     throw e instanceof ConflictError ? new Error(TAKEN) : e;
   }
   const back = await to.load();
-  if (!back || !isDeepStrictEqual(plain([back.project, back.unknown ?? {}]), plain([stored.project, unknown]))) {
+  if (!back || !isDeepStrictEqual(plain(back.project, back.unknown), plain(stored.project, unknown))) {
     throw new Error('The copy was written, but does not read back the same as the original. Do not use it. The original has not been changed.');
   }
   return { project: stored.project, unknown: Object.keys(unknown) };

@@ -1,6 +1,7 @@
 import type { Bus, CodeField, Layout, LayoutField } from '../model/types';
 import { codeSpan } from './encoding';
 import { codeEntries } from './frames';
+import { wholeWords } from './protocols';
 import { list } from './routing';
 import type { Implementation } from './signalCatalogue';
 
@@ -9,11 +10,6 @@ import type { Implementation } from './signalCatalogue';
  * Only what the layout records is stated: nothing here fills in a usual order
  * for a bus.
  */
-
-type Recorded = Pick<Layout, 'byteOrder' | 'bitNumbering'>;
-
-/** Intel order: bit 0 is the least significant bit of the first byte. */
-export const INTEL: Required<Recorded> = { byteOrder: 'little', bitNumbering: 'lsb0' };
 
 export type ByteOrder =
   | { state: 'known'; order: 'little' | 'big'; /** Set when the place also depends on it. */ numbering?: 'lsb0' | 'msb0'; firstBit: number }
@@ -30,7 +26,7 @@ export type ByteOrder =
  * significant bit, or big-endian from the most significant.
  */
 export function byteOrderOf(bus: Bus | undefined, l: Layout, f: LayoutField, c?: CodeField): ByteOrder | undefined {
-  if (bus?.protocol === 'ARINC 429') return undefined;
+  if (wholeWords(bus)) return undefined;
   const { start, width } = codeSpan(l, f, c ?? { name: '', value: '', raw: '' });
   // Bounds that make no sense are reported by their own rule.
   if (!Number.isInteger(start) || !Number.isInteger(width) || width <= 0) return undefined;

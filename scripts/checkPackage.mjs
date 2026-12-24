@@ -11,7 +11,7 @@ const vsix = process.argv[2] ?? path.join(root, `${manifest.name}-${manifest.ver
 
 const NEEDED = [
   '[Content_Types].xml', 'extension.vsixmanifest',
-  'extension/package.json', 'extension/readme.md', 'extension/dist/extension.js',
+  'extension/package.json', 'extension/readme.md', 'extension/LICENSE.txt', 'extension/THIRD-PARTY-NOTICES.md', 'extension/dist/extension.js',
   'extension/dist/webview/assets/index.js', 'extension/dist/webview/assets/index.css',
   ...manifest.contributes.viewsContainers.activitybar.map((c) => 'extension/' + c.icon),
 ];

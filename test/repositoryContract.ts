@@ -41,6 +41,17 @@ export function repositoryContract(name: string, make: () => AsyncStorage | Prom
       expect(back.revision).toBe(second);
     });
 
+    it('keeps who changed what, and the rule on missing approvals', async () => {
+      const r = open();
+      const marked: Project = { ...next, missingApprovals: 'block', lastChanged: { 'buses/ICD-BUS-0001': { by: 'A. Engineer', at: '2026-01-15T09:30:00.000Z', content: '0123456789ab' }, 'signals/gone "x"': { by: 'B', at: '2026-01-16T09:30:00.000Z' } } };
+      const first = await r.save(old, EMPTY);
+      const second = await r.save(marked, first);
+      expect((await open().load())!.project).toEqual(marked);
+      const later: Project = { ...marked, lastChanged: { ...marked.lastChanged, missingApprovals: { by: 'C', at: '2026-01-17T09:30:00.000Z' } } };
+      expect(await r.save(later, second)).not.toBe(second);
+      expect((await open().load())!.project).toEqual(later);
+    });
+
     it('gives equal content an equal revision, and other content another', async () => {
       const r = open();
       const first = await r.save(old, EMPTY);

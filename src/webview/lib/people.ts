@@ -1,0 +1,110 @@
+import type { LastChange, Project } from '../model/types';
+import { diff, same, valueAt } from './diff';
+import { checksum } from './sha256';
+
+/**
+ * Who changed what, and when. Every save marks each record it changes with the
+ * name of the person saving. One mark for each record, not a log of saves, so
+ * that it does not grow with use. The extension host makes the marks, whatever
+ * the webview sent. A mark is a recorded name in a file that others can edit,
+ * not proof of who someone is.
+ */
+
+/** Collections that are not marked: a commit and a release hold their own name, and a message being written is not part of the ICD. */
+const NOT_MARKED = new Set(['history', 'baselines', 'committed', 'commitDraft', 'lastChanged']);
+const MAX_NAME = 100;
+
+export const cleanName = (name: string): string => name.replace(/[\s\p{Cc}]+/gu, ' ').trim();
+
+/** Why a text cannot be recorded as someone's name. */
+export function nameProblem(name: string): string | undefined {
+  const text = cleanName(name);
+  if (!text) return 'Give a name.';
+  if (/\S@\S/.test(text)) return 'Give a name, not an email address.';
+  return text.length > MAX_NAME ? `Give a name of at most ${MAX_NAME} characters.` : undefined;
+}
+
+const contentOf = (value: unknown): string => checksum(value).slice(0, 12);
+const listsAlike = (from: Project, like: Project): Project =>
+  Object.fromEntries(Object.entries(like).map(([k, v]) => [k, from[k as keyof Project] ?? (Array.isArray(v) ? [] : undefined)])) as unknown as Project;
+
+/** The records that differ, as paths: ['signals', 'ICD-SIG-0611'], or ['nextRelease'] for a single value. */
+export function changedRecords(before: Project, after: Project): string[][] {
+  // A list that is absent holds nothing, so what is added to it is still told record by record.
+  const paths = diff(listsAlike(before, { ...before, ...after }), listsAlike(after, { ...before, ...after })).map((c) => c.path.slice(0, 2)).filter(([k]) => !NOT_MARKED.has(k));
+  const all = [...new Map(paths.map((p) => [p.join('/'), p])).values()];
+  // An ID is only noted as used when its record goes, and that record has a mark of its own.
+  const records = all.filter(([k]) => k !== 'removedIds');
+  return records.length ? records : all;
+}
+
+/** `after` with the marks of `before`, and a new one on every record that differs. Marks that `after` came with are ignored. */
+export function markChanges(before: Project, after: Project, by: string, at: string): Project {
+  const marks: Record<string, LastChange> = { ...before.lastChanged };
+  for (const path of changedRecords(before, after)) {
+    const value = valueAt(after, path);
+    marks[path.join('/')] = { by, at, ...(value === undefined ? {} : { content: contentOf(value) }) };
+  }
+  return withMarks(after, Object.keys(marks).length ? marks : undefined);
+}
+
+export function withMarks(p: Project, lastChanged: Project['lastChanged']): Project {
+  const { lastChanged: _old, ...rest } = p;
+  return lastChanged ? { ...rest, lastChanged } : rest;
+}
+
+export interface Standing {
+  /** Differs from what is stored: no save, and so no name, covers it yet. */
+  unsaved: boolean;
+  /** The mark that describes the stored record. */
+  mark?: LastChange;
+  /** A mark that no longer describes it: a script, a Git merge or an older version changed the record since, without leaving a name. */
+  outdated?: LastChange;
+}
+
+/** Who last saved a record, by its path. */
+export function standingOf(working: Project, saved: Project, path: string[]): Standing {
+  const now = valueAt(saved, path);
+  const unsaved = !same(valueAt(working, path), now);
+  const content = now === undefined ? undefined : contentOf(now);
+  const own = saved.lastChanged?.[path.join('/')];
+  if (own && own.content === content) return { unsaved, mark: own };
+  // A list without unique keys, or put in another order, is marked as a whole.
+  const whole = saved.lastChanged?.[path[0]];
+  if (whole && path.length > 1 && whole.content === contentOf(valueAt(saved, [path[0]]))) return { unsaved, mark: whole };
+  return { unsaved, ...(own ? { outdated: own } : {}) };
+}
+
+export const NOT_RECORDED = 'Not recorded';
+export const moment = (iso: string) => iso.slice(0, 16).replace('T', ' ');
+const signed = (m: LastChange) => `${m.by || NOT_RECORDED}, ${moment(m.at)}`;
+
+/** "Last saved by A. Engineer, 2026-01-15 09:30" */
+export function standingText({ unsaved, mark, outdated }: Standing): string {
+  const stored = mark ? `Last saved by ${signed(mark)}`
+    : outdated ? `Last saved by: ${NOT_RECORDED}. It was changed outside the workbench after ${signed(outdated)}` : `Last saved by: ${NOT_RECORDED}`;
+  return unsaved ? `Your edits are not saved yet. ${stored}` : stored;
+}
+
+/**
+ * Why new records cannot be stored: each commit, release, approval and accepted
+ * warning has to say whose it is. Records from before names were kept have no
+ * ID, and stay as they are.
+ */
+export function unnamedProblem(before: Project, after: Project): string | undefined {
+  const added = <T,>(have: T[] | undefined, now: T[] | undefined, key: (x: T) => string | undefined) => {
+    const known = new Set((have ?? []).map(key));
+    return (now ?? []).filter((x) => key(x) !== undefined && !known.has(key(x)));
+  };
+  const bad: [string, string | undefined][] = [
+    ...added(before.history, after.history, (r) => r.id).map((r): [string, string | undefined] => [`Commit ${r.rev}`, r.author]),
+    ...added(before.baselines, after.baselines, (b) => b.id).map((b): [string, string | undefined] => [`Release ${b.label}`, b.actor]),
+    ...added(before.approvalRecords, after.approvalRecords, (a) => `${a.role}|${a.checksum}`).map((a): [string, string | undefined] => [`The record of ${a.role}`, a.name]),
+    ...added(before.dispositions, after.dispositions, (d) => `${d.finding}|${d.date}`).map((d): [string, string | undefined] => [`The accepted warning on ${d.item}`, d.reviewer]),
+  ];
+  for (const [what, name] of bad) {
+    const problem = nameProblem(name ?? '');
+    if (problem) return `${what} has no usable name. ${problem}`;
+  }
+  return undefined;
+}

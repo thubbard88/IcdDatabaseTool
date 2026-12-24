@@ -1,0 +1,83 @@
+import { useRef, useState } from 'react';
+import { beginDraft } from '../../lib/addSignalSession';
+import { deliveriesOf, summaryOf } from '../../lib/delivered';
+import { useProject } from '../../model/store';
+import type { Message, Signal } from '../../model/types';
+import { ChangeMany } from './ChangeMany';
+import './values.css';
+
+const TONE = { meets: 'ok', fails: 'error', unknown: 'muted' } as const;
+
+/** The signals of a message, each with a way to change what it needs and how it is sent. `open` is held by the caller, so the frame inspector can open one too. */
+export function SignalTable({ message, signals, open, onOpen }: { message: Message; signals: Signal[]; open?: string; onOpen: (id?: string) => void }) {
+  const { project, opening, source } = useProject();
+  const [many, setMany] = useState(false);
+  const [said, setSaid] = useState('');
+  const line = useRef<HTMLParagraphElement>(null);
+  const pick = (id?: string) => {
+    setSaid('');
+    setMany(false);
+    onOpen(id);
+  };
+  const tell = (text: string) => {
+    setSaid(text);
+    line.current?.focus();
+  };
+  return (
+    <section className="panel">
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+        <h2>Logical layer · signal requirements</h2>
+        <div className="row">
+          {signals.length > 1 && <button type="button" className="msg-btn plain" aria-expanded={many} onClick={() => { pick(); setMany(!many); }}>Change several signals</button>}
+          <button type="button" className="msg-btn plain" onClick={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'messages', param: message.id }, { messageId: message.id })}>Add signal from catalogue</button>
+        </div>
+      </div>
+      <p style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5, marginBottom: 10, maxWidth: 760 }}>
+        The table shows what each signal needs, and under As sent whether every bus meets it. Latency is judged apart. <strong>Edit</strong> opens a signal with what it needs beside what each bus sends, and either can be changed there. A signal is shared by every message that holds it. Once it is committed its specification is fixed, and a change makes a new signal with a new ID.
+      </p>
+      <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>{said}</p>
+      <div className="scroll-x">
+        <table className="t" style={{ minWidth: 960 }}>
+          <thead>
+            <tr>
+              <th scope="col" style={{ width: '18%' }}>Signal</th>
+              <th scope="col" style={{ width: '8%' }}>Change</th>
+              <th scope="col" style={{ width: '6%' }}>Type</th>
+              <th scope="col" style={{ width: '6%' }}>Unit</th>
+              <th scope="col" style={{ width: '12%' }}>Functional range</th>
+              <th scope="col" style={{ width: '9%' }}>Resolution</th>
+              <th scope="col" style={{ width: '6%' }}>Update rate</th>
+              <th scope="col" style={{ width: '18%' }}>As sent</th>
+              <th scope="col" style={{ width: '8%' }}>Max latency</th>
+              <th scope="col" style={{ width: '9%' }}>Bandwidth</th>
+            </tr>
+          </thead>
+          <tbody>
+            {signals.length === 0 && <tr><td colSpan={10} className="muted">No signals in this message yet.</td></tr>}
+            {signals.map((s) => {
+              const sum = summaryOf(deliveriesOf(project, message.id, s));
+              return (
+                <tr key={s.id} className={s.id === open ? 'selected' : undefined}>
+                  <th scope="row">
+                    <div>{s.name}</div>
+                    <div className="mono muted" style={{ fontWeight: 400 }}>{s.id}</div>
+                  </th>
+                  <td><button type="button" className="msg-btn accent" data-edit={s.id} aria-label={`Edit ${s.name}`} aria-expanded={s.id === open} onClick={() => pick(s.id === open ? undefined : s.id)}>Edit</button></td>
+                  <td>{s.type}</td>
+                  <td>{s.unit}</td>
+                  <td>{s.range}</td>
+                  <td>{s.resolution}</td>
+                  <td>{s.onChange ? 'On change' : s.rateHz !== undefined ? `${s.rateHz} Hz` : ''}</td>
+                  <td className={TONE[sum.verdict]}>{sum.text}</td>
+                  <td>{s.latencyMs !== undefined ? `${s.latencyMs} ms` : ''}</td>
+                  <td>{s.bandwidthHz !== undefined ? `${s.bandwidthHz} Hz` : ''}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {many && <ChangeMany message={message} signals={signals} onClose={() => setMany(false)} onDone={(text) => { setMany(false); tell(text); }} />}
+    </section>
+  );
+}

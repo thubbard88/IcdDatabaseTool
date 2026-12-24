@@ -170,7 +170,7 @@ describe.each(servers)('on %s', (_name, start) => {
     await repo(name).save(old, EMPTY);
     const someone = () => {
       const posts: ToWebview[] = [];
-      const host = new SessionHost((at) => checked(repo((at as DatabaseLocation).project)), { post: (m) => posts.push(m), ask: async () => undefined, error: () => {}, show: () => {}, reopen: () => {} });
+      const host = new SessionHost((at) => checked(repo((at as DatabaseLocation).project)), { post: (m) => posts.push(m), ask: async () => undefined, error: () => {}, show: () => {}, reopen: () => {} }, { known: 'me', need: async () => 'me' });
       tidy.push(() => host.closed());
       return { host, last: <T extends ToWebview['type']>(type: T) => posts.filter((m): m is Extract<ToWebview, { type: T }> => m.type === type).pop()! };
     };
@@ -200,6 +200,39 @@ describe.each(servers)('on %s', (_name, start) => {
     expect((await copyProject(database, to)).unknown).toEqual(['later']);
     expect(readdirSync(second).sort()).toEqual(Object.keys(files).sort());
     for (const name of Object.keys(files)) expect(readFileSync(join(second, name), 'utf8')).toBe(files[name]);
+  });
+
+  it('keeps bus types, who changed what and the rule on approvals, each in its place', async () => {
+    const name = fresh();
+    const busTypes = [{ name: 'TTP', base: 'time-triggered', settings: [{ name: 'Slot', unit: 'us', value: '100' }], address: { kind: 'none' as const }, color: '#123', fill: '#456' }];
+    const marks = { 'signals/ICD-SIG-0611': { by: 'Ann', at: '2026-01-02T03:04:05.000Z', content: 'abc' }, missingApprovals: { by: 'Bob', at: '2026-01-03T03:04:05.000Z' } };
+    const next: Project = { ...old, busTypes, lastChanged: marks, missingApprovals: 'block', committed: { ...old.committed, busTypes } };
+    const rev = await checked(repo(name)).save(next, EMPTY);
+    expect((await checked(repo(name)).load())!.project).toEqual(next);
+    const ask = (what: string, from: string) => server.sql(`select ${what} from ${SCHEMA}.${from} x where project_id = (select id from ${SCHEMA}.projects where name = $1) order by 1`, [name]);
+    expect(await ask('name, base', 'bus_types')).toEqual([{ name: 'TTP', base: 'time-triggered' }]);
+    expect(await ask('record, changed_by', 'last_changed')).toEqual(expect.arrayContaining([{ record: 'signals/ICD-SIG-0611', changed_by: 'Ann' }, { record: 'missingApprovals', changed_by: 'Bob' }]));
+    const { busTypes: _t, lastChanged: _l, missingApprovals: _m, ...without } = next;
+    await checked(repo(name)).save(without, rev);
+    expect((await checked(repo(name)).load())!.project).toEqual(without);
+  });
+
+  it('copies through the session: with the names of the original, and not at all without a name', async () => {
+    const [first, second, name] = [folder(), folder(), fresh()];
+    const marks = { 'signals/ICD-SIG-0611': { by: 'Ann', at: '2026-01-02T03:04:05.000Z' } };
+    // A release from before the rule, and a commit without an author, belong to the original and do not stand in the way.
+    const from: Project = { ...old, missingApprovals: 'block', lastChanged: marks, history: [{ rev: 'r900', id: 'x', message: 'no author' }, ...old.history], baselines: [{ label: 'Old', id: 'old', state: 'Released' }, ...old.baselines] };
+    await checked(new JsonRepository(first)).save(from, EMPTY);
+    let me: string | undefined;
+    const host = new SessionHost((at) => checked(at.kind === 'folder' ? new JsonRepository(at.path) : repo(at.project)), { post: () => {}, ask: async () => undefined, error: () => {}, show: () => {}, reopen: () => {} }, { get known() { return me; }, need: async () => me });
+    await expect(host.copy({ kind: 'folder', path: first }, server.at(name))).rejects.toThrow(/no name was given/);
+    expect(await repo(name).load()).toBeUndefined();
+    me = 'Copier';
+    await host.copy({ kind: 'folder', path: first }, server.at(name));
+    expect((await checked(repo(name)).load())!.project).toEqual(from);
+    await host.copy(server.at(name), { kind: 'folder', path: second });
+    for (const file of readdirSync(first)) expect(readFileSync(join(second, file), 'utf8')).toBe(readFileSync(join(first, file), 'utf8'));
+    await expect(host.copy(server.at(name), { kind: 'folder', path: second })).rejects.toThrow(/There is a project already/);
   });
 
   it('copies nothing over a project, from nothing, or that does not arrive whole', async () => {

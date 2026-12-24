@@ -1,12 +1,16 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
+import { BusTypes, newType, type TypeForm } from '../components/buses/BusTypes';
+import { Hint } from '../components/Hint';
 import { Page, PageHead, Panel } from '../components/ui';
 import {
-  BUS_PROTOCOLS, addBus, attachDevice, busInUse, busNameProblem, detachDevice, isBusProtocol, portProblem, removeBus, setBusDraft, setBusSetting,
-  settingProblem, suggestBusName, type BusProtocol,
+  addBus, attachDevice, busInUse, busNameProblem, detachDevice, portProblem, removeBus, setBusDraft, setBusSetting,
+  settingProblem, suggestBusName,
 } from '../lib/busEdit';
 import { busLoad, loadAssumption, type BusLoad } from '../lib/busLoad';
-import { carriesFrames } from '../lib/framing';
+import { busTypeOf, draftForUnknown, draftOfType } from '../lib/busTypes';
+import { HINTS, settingHint } from '../lib/hints';
+import { busProtocols, carriesChannels, carriesFrames, isKnownProtocol, singleTransmitter } from '../lib/protocols';
 import { Go } from '../lib/router';
 import { devicesOn, plural, trafficOn } from '../lib/routing';
 import { useProject } from '../model/store';
@@ -39,6 +43,10 @@ export function Buses({ param }: ScreenProps) {
   const { project, update } = useProject();
   const buses = loadableBuses(project);
   const [adding, setAdding] = useState(false);
+  /** Bus types are on show, and perhaps the form for one. */
+  const [types, setTypes] = useState<{ form?: TypeForm }>();
+  /** The type just made, which a new bus then starts with. */
+  const [made, setMade] = useState<string>();
 
   const [picked, setPicked] = useState<string | undefined>(param);
   const [lastParam, setLastParam] = useState(param);
@@ -47,7 +55,7 @@ export function Buses({ param }: ScreenProps) {
     if (param) setPicked(param);
   }
   // An analog link has its own screen, so it is not swapped for the first bus here.
-  const analog = project.buses.find((b) => b.name === picked && b.protocol === 'Analog');
+  const analog = project.buses.find((b) => b.name === picked && carriesChannels(b));
   const bus = analog ? undefined : buses.find((b) => b.name === picked) ?? buses[0];
 
   return (
@@ -56,10 +64,22 @@ export function Buses({ param }: ScreenProps) {
         <button type="button" className="btn" aria-expanded={adding} onClick={() => setAdding(!adding)}>
           Add bus or link
         </button>
+        <button type="button" className="btn" aria-expanded={!!types} onClick={() => setTypes(types ? undefined : {})}>Bus types</button>
       </PageHead>
+
+      {types && (
+        <BusTypes
+          form={types.form} onForm={(form) => setTypes({ form })}
+          onSaved={(name, isNew) => {
+            setTypes({});
+            if (isNew) { setMade(name); setAdding(true); }
+          }}
+        />
+      )}
 
       {adding && (
         <AddBus
+          key={made} first={made} onNewType={() => setTypes({ form: newType() })}
           project={project}
           onCancel={() => setAdding(false)}
           onCreate={(name, protocol) => {
@@ -100,6 +120,7 @@ export function Buses({ param }: ScreenProps) {
                 <span className="secondary" style={{ fontSize: 13 }}>
                   {b.kind}
                   {b.draft ? ' · draft' : ''}
+                  {isKnownProtocol(b.protocol) ? '' : ' · unknown type'}
                 </span>
               </button>
             );
@@ -107,16 +128,16 @@ export function Buses({ param }: ScreenProps) {
         </div>
 
         <div style={{ flex: '999 1 600px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {bus ? <BusDetail key={bus.name} project={project} bus={bus} /> : analog ? <Panel><p>{analog.name} is an analog link. It has no bit rate and no load. <Go to="analog" param={analog.name}>Open it on Analog I/O</Go></p></Panel> : <Panel><p className="secondary">No buses are defined.</p></Panel>}
+          {bus ? <BusDetail key={bus.name} project={project} bus={bus} onType={(form) => setTypes({ form })} /> : analog ? <Panel><p>{analog.name} is an analog link. It has no bit rate and no load. <Go to="analog" param={analog.name}>Open it on Analog I/O</Go></p></Panel> : <Panel><p className="secondary">No buses are defined.</p></Panel>}
         </div>
       </div>
     </Page>
   );
 }
 
-function AddBus({ project, onCreate, onCancel }: { project: Project; onCreate: (name: string, protocol: BusProtocol) => void; onCancel: () => void }) {
-  const [protocol, setProtocol] = useState<BusProtocol>('CAN');
-  const [name, setName] = useState(() => suggestBusName(project, 'CAN'));
+function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Project; first?: string; onNewType: () => void; onCreate: (name: string, protocol: string) => void; onCancel: () => void }) {
+  const [protocol, setProtocol] = useState(first !== undefined && busProtocols().includes(first) ? first : busProtocols()[0]);
+  const [name, setName] = useState(() => suggestBusName(project, protocol));
   const [touched, setTouched] = useState(false);
   const problem = busNameProblem(project, name);
   const submit = (e: FormEvent) => {
@@ -132,19 +153,20 @@ function AddBus({ project, onCreate, onCancel }: { project: Project; onCreate: (
           <select
             value={protocol}
             onChange={(e) => {
-              const next = e.target.value as BusProtocol;
+              const next = e.target.value;
               // Follow the protocol with the suggested name unless the user has typed their own.
               if (!touched || name === suggestBusName(project, protocol)) setName(suggestBusName(project, next));
               setProtocol(next);
             }}
           >
-            {Object.keys(BUS_PROTOCOLS).map((x) => <option key={x}>{x}</option>)}
+            {busProtocols().map((x) => <option key={x}>{x}</option>)}
           </select>
         </label>
         <label className="field" style={{ flex: '0 1 220px' }}>
           <span>Name</span>
           <input value={name} onChange={(e) => { setName(e.target.value); setTouched(true); }} aria-invalid={touched && !!problem} aria-describedby="add-bus-help" autoFocus />
         </label>
+        <button type="button" className="btn" onClick={onNewType}>New bus type</button>
         <button type="submit" className="btn primary">Create bus</button>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </form>
@@ -155,8 +177,28 @@ function AddBus({ project, onCreate, onCancel }: { project: Project; onCreate: (
   );
 }
 
-function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
+/**
+ * The scale under the load bar. The limit is centred under its mark, but kept half its own width (about 2.7em) from
+ * either end so that it never sticks out. Near an end it takes the place of the number there.
+ */
+function LoadScale({ limit }: { limit: number | undefined }) {
+  const at = limit === undefined ? undefined : Math.min(limit, 100);
+  return (
+    <div className="muted" style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, margin: '6px 0 14px' }}>
+      <span style={{ visibility: at !== undefined && at < 20 ? 'hidden' : undefined }}>0%</span>
+      {at === undefined
+        ? <span className="warn">No limit set, so the load is not judged below 100%</span>
+        : <span className="warn" style={{ position: 'absolute', left: `clamp(2.7em, ${at}%, 100% - 2.7em)`, transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>limit {limit}%</span>}
+      <span style={{ visibility: at !== undefined && at > 80 ? 'hidden' : undefined }}>100%</span>
+    </div>
+  );
+}
+
+function BusDetail({ project, bus, onType }: { project: Project; bus: Bus; onType: (form: TypeForm) => void }) {
+  const known = isKnownProtocol(bus.protocol);
+  const own = busTypeOf(project, bus.protocol);
   const { update } = useProject();
+  const uid = useId();
   const inUse = busInUse(project, bus.name);
   const [attaching, setAttaching] = useState(false);
   const free = project.devices.filter((d) => !d.ports.some((x) => x.bus === bus.name));
@@ -165,7 +207,7 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
   const [role, setRole] = useState<'Transmitter' | 'Receiver'>('Receiver');
   const [tried, setTried] = useState(false);
   const chosen = free.some((d) => d.id === device) ? device : free[0]?.id ?? '';
-  const single = isBusProtocol(bus.protocol) && !!BUS_PROTOCOLS[bus.protocol].singleTransmitter;
+  const single = singleTransmitter(bus.protocol);
   const portIssue = portProblem(project, chosen, port);
   const attach = (e: FormEvent) => {
     e.preventDefault();
@@ -190,10 +232,13 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
         actions={
           <span className="row">
             <span className="mono muted">{bus.id} · {bus.protocol}</span>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-              <input type="checkbox" checked={!!bus.draft} onChange={(e) => update((p) => setBusDraft(p, bus.name, e.target.checked))} />
-              Draft
-            </label>
+            <span className="with-hint">
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+                <input type="checkbox" checked={!!bus.draft} onChange={(e) => update((p) => setBusDraft(p, bus.name, e.target.checked))} />
+                Draft
+              </label>
+              <Hint of={HINTS.draft} />
+            </span>
             <button
               type="button" className="btn danger" style={{ minHeight: 32, padding: '6px 12px' }}
               disabled={inUse.length > 0} title={inUse.length ? `Cannot delete: ${inUse.join(', ')}.` : 'Delete this bus'}
@@ -204,27 +249,34 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
           </span>
         }
       >
+        {!known && (
+          <div className="callout warn row" style={{ marginBottom: 12 }}>
+            <span style={{ flex: '1 1 260px' }}>{bus.protocol} is an unknown bus type. It may come from a newer version. Everything about this bus is kept, and its settings can be changed once the type is defined.</span>
+            <button type="button" className="btn" onClick={() => onType({ draft: draftForUnknown(project, bus.protocol) })}>Define {bus.protocol}</button>
+          </div>
+        )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px 16px', marginTop: 2 }}>
-          {bus.settings.map(([label, value]) => {
+          {bus.settings.map(([label, value], i) => {
             const problem = settingProblem(bus, label, value);
             return (
-              <label key={label} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
-                <span className="muted">{label}</span>
+              <div key={label} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, minWidth: 0 }}>
+                <span className="with-hint"><label htmlFor={`${uid}${i}`} className="muted">{label}</label><Hint of={settingHint(bus.protocol, label)} /></span>
                 <input
-                  value={value} aria-label={label} aria-invalid={!!problem} style={{ width: '100%', padding: '8px 10px', fontSize: 14, borderColor: problem ? 'var(--error)' : undefined }}
+                  id={`${uid}${i}`} value={value} disabled={!known} aria-invalid={!!problem} style={{ width: '100%', padding: '8px 10px', fontSize: 14, borderColor: problem ? 'var(--error)' : undefined }}
                   onChange={(e) => update((p) => setBusSetting(p, bus.name, label, e.target.value))}
                 />
                 {problem && <span className="error" role="alert">{problem}</span>}
-              </label>
+              </div>
             );
           })}
         </div>
-        <p className="muted" style={{ marginTop: 12, fontSize: 12 }}>
+        {own && <p style={{ marginTop: 12, fontSize: 13 }}>{own.description ? `${own.description.replace(/\.$/, '')}. ` : ''}These fields come from the bus type {own.name}. <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} onClick={() => onType({ draft: draftOfType(own), was: own.name })}>Edit bus type</button></p>}
+        {known && !own && <p className="muted" style={{ marginTop: 12, fontSize: 12 }}>
           These fields come from the {bus.protocol} protocol plugin. Other interface types show their own.
-        </p>
+        </p>}
       </Panel>
 
-      <Panel title="Bus loading" actions={<span className="secondary" style={{ fontSize: 13 }}>{load.basis}</span>}>
+      <Panel title="Bus loading" hint={HINTS.load} actions={<span className="secondary" style={{ fontSize: 13 }}>{load.basis}</span>}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 8 }}>
           <div className={tone} style={{ fontSize: 30, fontWeight: 600 }}>{load.text}</div>
           <div className="secondary" style={{ fontSize: 13 }}>{load.detail}</div>
@@ -236,15 +288,10 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
         >
           <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${width}%`, background: `var(--${tone})`, borderRadius: 2 }} />
           {limit !== undefined && (
-            <div style={{ position: 'absolute', left: `${limit}%`, top: -4, bottom: -4, width: 2, background: 'var(--warn)' }} />
+            <div style={{ position: 'absolute', left: `${Math.min(limit, 100)}%`, top: -4, bottom: -4, width: 2, background: 'var(--warn)' }} />
           )}
         </div>
-        <div className="muted" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, margin: '6px 0 14px' }}>
-          <span>0%</span>
-          {limit !== undefined && <span className="warn">limit {limit}%</span>}
-          {limit === undefined && <span className="warn">No limit set, so the load is not judged below 100%</span>}
-          <span>100%</span>
-        </div>
+        <LoadScale limit={limit} />
         {load.understated && <p className="warn" style={{ fontSize: 13, marginBottom: 10 }}>{load.understated}, so the load is understated.</p>}
         {assumes && <p className="muted" style={{ fontSize: 12, marginBottom: 10 }}>{assumes}</p>}
         <div className="scroll-x">

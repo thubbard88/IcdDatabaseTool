@@ -6,6 +6,7 @@ import { channelsOf } from './analogPolicy';
 import type { Finding, FindingTarget, Unassessed } from './checks';
 import { contactIds } from './connectorFace';
 import { connectorLibrary, findType } from './connectorTypes';
+import { carriesChannels } from './protocols';
 import { busByName, list, messageById, plural, publishersOf, signalById, subscribersOf } from './routing';
 
 /** The rules for analog links. Each case is a pass, a finding, or not assessed for want of a figure. */
@@ -72,12 +73,12 @@ export function analogChecks(p: Project): AnalogReport {
   for (const r of p.realizations.filter((x) => !x.example)) {
     const bus = busByName(p, r.bus);
     const channels = channelsOf(p, r);
-    if (!bus || (bus.protocol !== 'Analog' && !channels.length)) continue;
+    if (!bus || (!carriesChannels(bus) && !channels.length)) continue;
     const message = messageById(p, r.messageId);
     const item = `${r.id} on ${r.bus}`;
     const target: FindingTarget = { label: r.id, action: 'Open', screen: 'messages', param: r.messageId, target: { realization: r.id } };
     const shape = (about: string, text: string) => judge('analog-shape', `${r.id}/${about}`, { item, level: 'Error', text, devices: [], targets: [target] });
-    if (bus.protocol !== 'Analog') { shape('channels', `It has analog channels, but ${bus.name} is ${bus.protocol}.`); continue; }
+    if (!carriesChannels(bus)) { shape('channels', `It has analog channels, but ${bus.name} is ${bus.protocol}.`); continue; }
     if (r.frames.length) shape('frames', `It has ${plural(r.frames.length, 'frame')}, but an analog link carries no frames.`);
     const seen = new Set<string>();
     for (const c of channels) {

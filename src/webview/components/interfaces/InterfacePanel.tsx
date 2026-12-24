@@ -3,7 +3,8 @@ import { installType, matchPort, ratesText, removePort, routeChanges, wirePort }
 import { connectorFor } from '../../lib/pins';
 import { busVariant, directionOf, endpointsOf, gaps, protocolOf, typeOf, wiringFaults, type Endpoint } from '../../lib/ports';
 import { Go } from '../../lib/router';
-import { busByName, list, plural, trafficOn } from '../../lib/routing';
+import { busByName, busScreen, list, plural, trafficOn } from '../../lib/routing';
+import { carriesFrames, portFits } from '../../lib/protocols';
 import { useProject } from '../../model/store';
 import type { Device, Project } from '../../model/types';
 import { Panel } from '../ui';
@@ -78,20 +79,20 @@ export function InterfacePanel({ device, onDefine, onEdit }: { device: Device; o
               const direction = directionOf(e);
               const none = <span className="muted">Not defined</span>;
               // Buses of another protocol are left out, except the one it is on.
-              const buses = project.buses.filter((b) => !protocol || b.protocol === protocol || b.name === e.bus);
+              const buses = project.buses.filter((b) => !protocol || portFits(b.protocol, e.type ?? { protocol }) || b.name === e.bus);
               return (
                 <tr key={e.index ?? `type-${e.portId}`}>
                   <th scope="row">{e.name}{e.portId && e.portId !== e.name && <div className="mono muted">{e.portId}</div>}</th>
                   <td>{protocol ?? none}{e.type?.variant && <div className="muted">{e.type.variant}</div>}</td>
                   <td>{direction ?? none}</td>
-                  <td>{e.type?.rates?.length ? ratesText(e.type.rates) : protocol === 'Discrete' || protocol === 'Analog' ? 'None' : none}</td>
+                  <td>{e.type?.rates?.length ? ratesText(e.type.rates) : protocol && !carriesFrames({ protocol }) ? 'None' : none}</td>
                   <td>
                     <select aria-label={`Bus for ${e.name}`} value={e.bus} disabled={e.missing && !e.bus} onChange={(ev) => wire(e, ev.target.value)}>
                       <option value="">Not wired</option>
                       {e.bus && !buses.some((b) => b.name === e.bus) && <option value={e.bus}>{e.bus} (does not exist)</option>}
                       {buses.map((b) => <option key={b.name} value={b.name} disabled={e.missing && b.name !== e.bus}>{b.name}{b.name !== e.bus && wiringFaults(project, e, b.name).length ? ' (not possible)' : ''}</option>)}
                     </select>
-                    {e.bus && <div><Go to="buses" param={e.bus} aria-label={`Open ${e.bus}`}>{busByName(project, e.bus)?.kind ?? e.bus}</Go></div>}
+                    {e.bus && <div><Go to={busScreen(project, e.bus)} param={e.bus} aria-label={`Open ${e.bus}`}>{busByName(project, e.bus)?.kind ?? e.bus}</Go></div>}
                   </td>
                   <td>{conn ? <Go to="connectors" param={device.id}>{conn}</Go> : e.bus ? <span className="warn">Not set</span> : <span className="muted">None</span>}</td>
                   <td>{e.bus ? carries(project, device.id, e.bus) : <span className="muted">Nothing</span>}</td>

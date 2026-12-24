@@ -1,9 +1,10 @@
-import type { Design, Project } from '../model/types';
+import type { Bus, Design, Project } from '../model/types';
 import { natureOf, type ChangedItem, type Nature } from './changes';
 import type { Change } from './diff';
 import { busLoad } from './busLoad';
 import { frameName } from './frames';
 import { once } from './once';
+import { carriesChannels, withBusTypes } from './protocols';
 import { carrierBuses, deviceById, publishersOf, subscribersOf } from './routing';
 import { signalTrace } from './signalCatalogue';
 import { marginText } from './timing';
@@ -55,12 +56,15 @@ export interface Impact {
 }
 
 /** A version of the design in the form the other modules read. */
-export const versionOf = (p: Project, d: Design): Project => ({ ...p, ...d, samplingMethods: d.samplingMethods, deviceTypes: d.deviceTypes });
+export const versionOf = (p: Project, d: Design): Project => ({ ...p, ...d, samplingMethods: d.samplingMethods, deviceTypes: d.deviceTypes, busTypes: d.busTypes });
 
 /** Load of each bus, by name. One bus carries many paths. Where two share a name the first counts, as in busByName. */
-const loadTexts = once((p: Project) => new Map([...p.buses].reverse().map((b) => [b.name, b.protocol === 'Analog' ? 'no bus load' : busLoad(p, b).text])));
+const loadTexts = once((p: Project) => new Map([...p.buses].reverse().map((b) => [b.name, carriesChannels(b) ? 'no bus load' : busLoad(p, b).text])));
 
-function pathsOf(p: Project, signalId: string): ImpactPath[] {
+/** Each version is looked at with its own bus types, which can differ under one name. */
+const pathsOf = (p: Project, signalId: string): ImpactPath[] => withBusTypes(p.busTypes, () => pathsIn(p, signalId));
+
+function pathsIn(p: Project, signalId: string): ImpactPath[] {
   const trace = signalTrace(p, signalId);
   if (!trace) return [];
   return trace.messages.flatMap((m) => {
@@ -80,6 +84,9 @@ function pathsOf(p: Project, signalId: string): ImpactPath[] {
     return [...publishersOf(p, m).flatMap((d) => row(d, 'Publisher')), ...subscribersOf(p, m).flatMap((d) => row(d, 'Subscriber'))];
   });
 }
+
+/** Whether a bus has the changed bus type. The first types of a project are one change without an ID. */
+const hasType = (p: Project, b: Bus, id: string) => (id ? b.protocol === id : !!p.busTypes?.some((t) => t.name === b.protocol));
 
 /** Signals a changed record concerns, in either version. */
 function signalsOf(item: ChangedItem, versions: Project[]): string[] {
@@ -103,6 +110,7 @@ function signalsOf(item: ChangedItem, versions: Project[]): string[] {
         p.realizations.filter((r) => r.bus === bus?.name && !r.example).forEach((r) => message(p, r.messageId));
         break;
       }
+      case 'busTypes': p.realizations.filter((r) => !r.example && p.buses.some((b) => b.name === r.bus && hasType(p, b, item.id))).forEach((r) => message(p, r.messageId)); break;
     }
   }
   return [...ids];
@@ -118,6 +126,7 @@ function touches(c: Change, item: ChangedItem, r: ImpactPath, versions: Project[
     case 'mappings': return item.id === `${r.device}|${r.signalId}`;
     case 'devices': return r.device === item.id;
     case 'buses': return versions.some((p) => p.buses.find((b) => b.id === item.id)?.name === r.bus);
+    case 'busTypes': return versions.some((p) => p.buses.some((b) => b.name === r.bus && hasType(p, b, item.id)));
     default: return false;
   }
 }

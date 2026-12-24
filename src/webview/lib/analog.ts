@@ -1,5 +1,6 @@
 import type { AnalogChannel, AnalogEnd, AnalogFilter, AnalogReceiverEnd, AnalogSourceEnd, Basis, Bus, Message, Project, Realization, Signal } from '../model/types';
 import { channelsOf, NOISE_PEAK_TO_PEAK } from './analogPolicy';
+import { carriesChannels } from './protocols';
 import { busByName, messageById, signalById } from './routing';
 
 /**
@@ -21,7 +22,7 @@ export interface AnalogItem {
 /** Every channel on an analog link, in project order. Examples are left out, as they are from routing. */
 export const analogItems = (p: Project): AnalogItem[] => p.realizations.filter((r) => !r.example).flatMap((realization) => {
   const bus = busByName(p, realization.bus);
-  if (bus?.protocol !== 'Analog') return [];
+  if (!bus || !carriesChannels(bus)) return [];
   return channelsOf(p, realization).map((channel) => ({ channel, realization, bus, message: messageById(p, realization.messageId), signal: signalById(p, channel.signalId) }));
 });
 

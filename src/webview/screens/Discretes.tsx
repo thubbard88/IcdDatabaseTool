@@ -1,9 +1,12 @@
 import { useRef, useState, type MouseEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { DeleteDiscrete, DiscreteEditor } from '../components/DiscreteEditor';
+import { IoTabs } from '../components/IoTabs';
 import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
+import { HINTS } from '../lib/hints';
 import { readDiscrete } from '../lib/discretes';
 import { nextDiscreteId, notSet, removeDiscrete, saveDiscrete, without, type DiscreteForm } from '../lib/discreteEdit';
+import { Go } from '../lib/router';
 import { list } from '../lib/routing';
 import { useProject } from '../model/store';
 import type { Project } from '../model/types';
@@ -18,7 +21,10 @@ export function Discretes({ param }: ScreenProps) {
     if (param) setSelId(param);
   }
   // A link to this screen names a discrete, or the bus it is on.
-  const link = links.find((l) => l.discretes.some((d) => d.id === selId)) ?? links.find((l) => l.bus === selId) ?? links[0];
+  const named = links.find((l) => l.discretes.some((d) => d.id === selId)) ?? links.find((l) => l.bus === selId);
+  // What a link names and is not there is said, never replaced by the first one.
+  const lost = param !== undefined && selId === param && !named;
+  const link = named ?? (lost ? undefined : links[0]);
   const sel = link?.discretes.find((d) => d.id === selId) ?? link?.discretes[0];
   /** The form or question that is open, and the button to give the focus back to. */
   const [open, setOpen] = useState<{ kind: 'add' | 'edit' | 'delete'; bus: string; id?: string }>();
@@ -52,6 +58,8 @@ export function Discretes({ param }: ScreenProps) {
       >
         <button ref={addButton} type="button" className="btn primary" aria-expanded={about?.kind === 'add'} onClick={(e) => show(e, { kind: 'add', bus: '' })}>Add discrete</button>
       </PageHead>
+      <IoTabs active="discretes" />
+      {lost && <p role="alert" className="callout warn">{param} is not a discrete or a discrete link in this project. {links.length ? 'Choose one below.' : ''}</p>}
       {about && about.kind !== 'delete' && <DiscreteEditor key={about.id ?? 'new'} project={project} id={about.id} onCancel={close} onSave={save} />}
       {about?.kind === 'delete' && (
         <DeleteDiscrete
@@ -59,6 +67,7 @@ export function Discretes({ param }: ScreenProps) {
           onDelete={() => {
             apply((p) => removeDiscrete(p, about.bus, about.id), `Deleted ${about.id ?? about.bus}. Undo brings it back.`);
             setOpen(undefined);
+            setSelId(about.id ? about.bus : undefined);
             addButton.current?.focus();
           }}
         />
@@ -71,7 +80,7 @@ export function Discretes({ param }: ScreenProps) {
           <>
             {links.map((l) => (
               <Panel key={l.bus} title={`${l.bus} · ${l.from} to ${l.to}`} note={<span className="mono muted">{project.buses.find((b) => b.name === l.bus)?.id}</span>}
-                actions={<button type="button" className="btn danger" aria-expanded={about?.kind === 'delete' && about.bus === l.bus && !about.id} aria-label={`Delete link ${l.bus}`} onClick={(e) => show(e, { kind: 'delete', bus: l.bus })}>Delete link</button>}
+                actions={<span className="row"><Go to="topology" param={l.bus} aria-label={`Show ${l.bus} on Topology`} style={{ fontSize: 13 }}>Show on Topology</Go><button type="button" className="btn danger" aria-expanded={about?.kind === 'delete' && about.bus === l.bus && !about.id} aria-label={`Delete link ${l.bus}`} onClick={(e) => show(e, { kind: 'delete', bus: l.bus })}>Delete link</button></span>}
               >
                 <div className="scroll-x">
                   <table className="t" style={{ minWidth: 640 }}>
@@ -115,7 +124,7 @@ export function Discretes({ param }: ScreenProps) {
             ))}
             {link && sel && (
               <Panel
-                title={`${sel.name} · what the receiver reads`}
+                title={`${sel.name} · what the receiver reads`} hint={HINTS.discreteReads}
                 actions={
                   <span className="row">
                     <button type="button" className="btn" aria-expanded={about?.kind === 'edit' && about.id === sel.id} onClick={(e) => show(e, { kind: 'edit', bus: link.bus, id: sel.id })}>Edit discrete</button>
@@ -152,8 +161,8 @@ export function Discretes({ param }: ScreenProps) {
         aside={
           link && (
             <>
-              <Panel title={`Source · ${link.from}`}><KeyValue rows={link.source} /></Panel>
-              <Panel title={`Receiver · ${link.to}`}><KeyValue rows={link.receiver} /></Panel>
+              <Panel title={<>Source · <Go to="devices" param={link.from}>{link.from}</Go></>}><KeyValue rows={link.source} /></Panel>
+              <Panel title={<>Receiver · <Go to="devices" param={link.to}>{link.to}</Go></>}><KeyValue rows={link.receiver} /></Panel>
               <Panel title="Used by">
                 <KeyValue rows={[[`${link.from} software`, undefined], [`${link.to} software`, undefined]]} />
               </Panel>

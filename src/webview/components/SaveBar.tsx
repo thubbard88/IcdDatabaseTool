@@ -6,7 +6,7 @@ import { useProject } from '../model/store';
 
 /** Undo, Cancel and Save for the whole project. Shown on every screen. */
 export function SaveBar() {
-  const { dirty, edits, undo, cancel, save, notice, source, saving, failed, blocked } = useProject();
+  const { dirty, edits, undo, cancel, save, setName, notice, source, saving, failed, blocked } = useProject();
 
   // Ctrl/Cmd+S saves. Ctrl/Cmd+Z undoes, except inside a text box, where it undoes typing.
   useEffect(() => {
@@ -37,6 +37,11 @@ export function SaveBar() {
       {failed && <span className="error" role="alert">Not saved. {failed}</span>}
       {notice && <span className="warn" role="alert">{notice}</span>}
       <span className="spacer" />
+      {!source.preview && (
+        <button type="button" className="btn name" onClick={() => setName()} title="Recorded with every change you save. Press to change it. It is a recorded name, not proof of identity.">
+          {source.user === undefined ? 'Your name: not set' : `Your name: ${source.user}`}
+        </button>
+      )}
       <button type="button" className="btn" onClick={undo} disabled={edits === 0} title="Undo the last edit (Ctrl/Cmd+Z)">Undo</button>
       <button type="button" className="btn" onClick={cancel} disabled={!dirty || saving} title="Discard every unsaved edit">Cancel</button>
       <button type="button" className="btn primary" onClick={save} disabled={!dirty || saving || blocked} title={blocked ? 'Settle the conflicts first' : `Save${where} (Ctrl/Cmd+S)`}>Save</button>

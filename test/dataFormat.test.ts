@@ -80,7 +80,7 @@ describe('the data format reference', () => {
   it.each(Object.entries(FILES))('describes %s and what it holds', (file, keys) => {
     expect(sections.has(file)).toBe(true);
     if (keys.length === 1) return;
-    const files = toFiles({ ...sampleProject(), samplingMethods: [], deviceTypes: [], dispositions: [] });
+    const files = toFiles({ ...sampleProject(), samplingMethods: [], deviceTypes: [], busTypes: [], dispositions: [] });
     const whole = JSON.parse(files[file]) as Record<string, unknown>;
     const opensWithout = (key: string) => {
       const { [key]: _gone, ...rest } = whole;

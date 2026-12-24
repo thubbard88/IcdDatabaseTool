@@ -11,6 +11,7 @@ Issue #57. The project is kept in JSON files by default, or in a PostgreSQL data
 | A look at the revision every few seconds | A look at which transaction wrote each row (`xmin`) and how many rows there are. The revision is worked out from the rows when that differs, and is not stored | A stored revision would miss a change made with SQL, and the next save would write over it |
 | `committed` as one JSON value beside the row that describes it | One value in `project_parts`. The copy in a baseline is part of the baseline's row | It has no row that describes it |
 | One format version, in a one-row table | That one, for the tables, and one for each project, which is the `formatVersion` of the files | Tables are upgraded once for everybody. Records are brought up to date project by project, as with files |
+| `lastChanged` as one row for each entry | As planned, in `last_changed`. `busTypes` has a table too. `missingApprovals` is a value in `project_parts` | |
 | Position column | Fractional numbers | Each commit goes to the front of `history`. With 1, 2, 3 it would rewrite every row |
 
 Also decided: one database holds any number of projects, by name. The tables have no keys between them, because a project may hold a reference that leads nowhere, which Checks reports; this also leaves room for the new IDs in [stable-references.md](stable-references.md). The tables are made only when a user agrees to it, not by a first save.
@@ -63,6 +64,7 @@ Points to settle when B is built:
 - `committed` and the baselines are complete copies of the design. Keep each as one JSON value beside the row that describes it, as they are only read whole.
 - The order of a list is part of the project, so each table needs a position column.
 - Values the extension does not know must survive a save, so each table needs a column for them.
+- Who last changed each record is part of the project, as `lastChanged`: an object by collection and key. The extension host fills it in before `save`, so a backend only keeps it, for example as one row for each entry. It must not make marks of its own.
 - Read-only users (DB-04) are a matter of rights in the database. The workbench has no read-only mode yet.
 - How commits are recorded is being changed separately. Design the history tables after that.
 

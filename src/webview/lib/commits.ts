@@ -125,7 +125,8 @@ export interface ProjectMerge {
   notes: string[];
 }
 
-const withoutCommits = ({ history: _history, committed: _committed, ...rest }: Project) => rest;
+/** Marks of who changed what are made on saving, so there is never one of our own to combine: the stored ones hold. */
+const withoutCommits = ({ history: _history, committed: _committed, lastChanged: _marks, ...rest }: Project) => rest;
 
 /** The committed design before, between and after the given newest records, oldest first. Undefined when they do not lead there. */
 function statesOf(p: Project, newest: Revision[]): Design[] | undefined {
@@ -165,6 +166,7 @@ function relabel(mine: Revision[], stored: Revision[], cited: Set<string>): stri
  */
 export function mergeProjects(base: Project, local: Project, disk: Project, choose: Record<string, 'local' | 'disk'> = {}): ProjectMerge {
   const work = merge(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose);
+  const marks = disk.lastChanged ? { lastChanged: disk.lastChanged } : {};
   const notes: string[] = [];
   const stored = new Set(disk.history.map(identityOf));
   const known = new Set(base.history.map(identityOf));
@@ -173,7 +175,7 @@ export function mergeProjects(base: Project, local: Project, disk: Project, choo
 
   const mine = local.history.filter((r) => !stored.has(identityOf(r)) && !known.has(identityOf(r)));
   if (!mine.length && same(base.committed, local.committed)) {
-    return { merged: { ...work.merged, history: disk.history, committed: disk.committed }, conflicts: work.conflicts, notes };
+    return { merged: { ...work.merged, ...marks, history: disk.history, committed: disk.committed }, conflicts: work.conflicts, notes };
   }
 
   const released = local.baselines.filter((b) => !disk.baselines.some((x) => x.id === b.id && x.label === b.label));
@@ -188,7 +190,7 @@ export function mergeProjects(base: Project, local: Project, disk: Project, choo
     // The unsaved records do not explain the unsaved design, so there is nothing to work it out from: ask.
     const { merged, conflicts } = merge({ committed: base.committed }, { committed: local.committed }, { committed: disk.committed }, choose);
     const history = [...mine.map((r, i) => ({ ...r, rev: labels[i] })), ...disk.history];
-    return { merged: { ...work.merged, committed: merged.committed, history }, conflicts: [...work.conflicts, ...conflicts], notes };
+    return { merged: { ...work.merged, ...marks, committed: merged.committed, history }, conflicts: [...work.conflicts, ...conflicts], notes };
   }
 
   let committed = disk.committed;
@@ -201,7 +203,7 @@ export function mergeProjects(base: Project, local: Project, disk: Project, choo
     history = [asMade ? mine[i] : { ...mine[i], rev: labels[i], parents, changes: diff(committed, next), design: designSum(next) }, ...history];
     committed = next;
   }
-  const merged: Project = { ...work.merged, history, committed };
+  const merged: Project = { ...work.merged, ...marks, history, committed };
   const overruled = work.conflicts.filter((c) => choose[conflictId(c)] === 'disk' && !same(valueAt(committed, c.path), valueAt(disk.committed, c.path)));
   if (overruled.length) notes.push('You kept a stored value over one you had committed. It is now a pending change, to commit with a message.');
   return { merged, conflicts: work.conflicts, notes };
