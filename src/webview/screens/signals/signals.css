@@ -2,7 +2,7 @@
 .sig-link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 500; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
 .sig-link:hover { color: var(--accent-hover); }
 .sig-link.retired { color: var(--muted); }
-.sig-sort { background: none; border: 0; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; display: inline-flex; align-items: center; gap: 4px; }
+.sig-sort { text-align: inherit; background: none; border: 0; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; display: inline-flex; align-items: center; gap: 4px; }
 .sig-sort:hover { color: var(--text); }
 .sig-sort[aria-pressed='true'] { color: var(--text); }
 .sig-group > th { background: var(--ground); color: var(--text-2); font-size: 12px; font-weight: 600; padding-top: 10px; }
