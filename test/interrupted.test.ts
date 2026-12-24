@@ -60,8 +60,9 @@ vi.setConfig({ testTimeout: 180_000 });
 
 /** A folder for the test that asks for it, and what can be done with it. */
 function place() {
-  // By its real name, as files that are replaced are written there: the folder for temporary files can be a link.
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'icd-killed-')));
+  // By its real name, as files that are replaced are written there: the folder for temporary files can be a link, or on
+  // Windows a short name such as RUNNER~1, which only `native` turns into the long one that the product gets.
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'icd-killed-')));
   const killer: Killer = { left: Infinity, steps: 0, dead: false };
   killers.set(dir, killer);
   onTestFinished(() => { killers.delete(dir); rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); });
