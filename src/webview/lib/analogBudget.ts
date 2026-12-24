@@ -1,5 +1,5 @@
 import type { AnalogChannel, AnalogEnd, AnalogErrors, AnalogReceiverEnd, Basis, DriftTerm, ErrorTerm, Signal } from '../model/types';
-import { codesOf, converterProblem, largest, loading, scalingLine, termSize, unitOf } from './analog';
+import { codesOf, converterProblem, largest, loading, scalingLine, termSize, unitOf, validSpan, type Codes } from './analog';
 import { isLimit, NOISE_SIGMAS, PASS_TOTAL } from './analogPolicy';
 
 /**
@@ -64,7 +64,13 @@ export const temperatureSpan = (e: Pick<AnalogErrors, 'tempC'> | undefined) => (
 const STATIC = ['offset', 'gain', 'linearity', 'reference', 'noise'] as const;
 const DRIFT = ['offsetDrift', 'gainDrift', 'referenceDrift'] as const;
 
-function endTerms(end: 'source' | 'receiver', e: AnalogEnd, elec: string): BudgetTerm[] {
+/**
+ * Half an LSB, for a converter that rounds. The top code stands for one LSB less than the top of the range, so a value
+ * there is off by a whole one. `high` is the highest value the signal reaches; without it the top is not ruled out.
+ */
+const quantization = (codes: Codes, high = Infinity) => Math.min(codes.lsb, Math.max(codes.lsb / 2, high - codes.elec(codes.max)));
+
+function endTerms(end: 'source' | 'receiver', e: AnalogEnd, elec: string, high: number | undefined): BudgetTerm[] {
   const converter = e.kind === 'converter';
   const errors = e.errors ?? {};
   const dt = temperatureSpan(errors);
@@ -78,9 +84,10 @@ function endTerms(end: 'source' | 'receiver', e: AnalogEnd, elec: string): Budge
     return factor === undefined ? [{ ...base, ...entered, missing: 'the operating temperature is not stated' }] : [{ ...base, ...entered, elec: size * factor }];
   };
   const codes = codesOf(e);
+  const rounding = codes && quantization(codes, high);
   return [
     ...STATIC.flatMap((k) => row(k, errors[k], k === 'noise' ? NOISE_SIGMAS : 1)),
-    ...(converter ? [{ end, device: e.device, key: 'quantization' as const, label: ERROR_LABELS.quantization, entered: 'half an LSB', basis: 'derived' as const, ...(codes ? { elec: codes.lsb / 2 } : { missing: converterProblem(e) }) }] : []),
+    ...(converter ? [{ end, device: e.device, key: 'quantization' as const, label: ERROR_LABELS.quantization, entered: codes && rounding! > (codes.lsb / 2) * (1 + 1e-9) ? 'up to one LSB, at the top of the range' : 'half an LSB', basis: 'derived' as const, ...(rounding !== undefined ? { elec: rounding } : { missing: converterProblem(e) }) }] : []),
     ...DRIFT.flatMap((k) => row(k, errors[k], dt)),
   ];
 }
@@ -88,6 +95,7 @@ function endTerms(end: 'source' | 'receiver', e: AnalogEnd, elec: string): Budge
 export function errorBudget(c: AnalogChannel, r: AnalogReceiverEnd, signal: Signal | undefined): Budget {
   const line = scalingLine(c);
   const load = loading(c);
+  const high = validSpan(c, signal)?.high;
   const at = largest(c);
   const loadingTerm: BudgetTerm = {
     end: 'link', device: 'Link', key: 'loading', label: ERROR_LABELS.loading,
@@ -95,9 +103,9 @@ export function errorBudget(c: AnalogChannel, r: AnalogReceiverEnd, signal: Sign
     ...(load.fraction !== undefined && at !== undefined ? { elec: load.fraction * at } : { missing: load.missing.length ? `${load.missing.join(', ')} not stated` : 'the scaling is not stated' }),
   };
   const terms = [
-    ...endTerms('source', c.source, unitOf(c)), loadingTerm,
+    ...endTerms('source', c.source, unitOf(c), high), loadingTerm,
     // A load with no converter is where the value is judged, so it adds nothing of its own.
-    ...(r.kind === 'converter' ? endTerms('receiver', r, unitOf(c)) : []),
+    ...(r.kind === 'converter' ? endTerms('receiver', r, unitOf(c), high) : []),
   ].map((t) => (t.elec !== undefined && line ? { ...t, eng: t.elec / Math.abs(line.slope) } : t));
 
   const known = terms.flatMap((t) => (t.elec === undefined ? [] : [t.elec]));
