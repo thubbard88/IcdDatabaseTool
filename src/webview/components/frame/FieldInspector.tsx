@@ -74,6 +74,7 @@ function Facts({ layout, frame, item, signal: s, missing }: { layout?: Layout; f
   const rows: [string, ReactNode | undefined][] = [...place];
   if (e.bits) rows.push(['Bits read by software', e.bits]);
   if (!several) rows.push(['Raw type', e.rawType], ['Signedness', e.signedness], ['Scale', e.scale], ['Offset', e.offset]);
+  if (e.codes) rows.push(['Codes with no value', e.codes]);
   if (e.holds) rows.push(['Can hold', e.holds]);
   if (s) {
     rows.push(['Functional range', rangeText(s)]);

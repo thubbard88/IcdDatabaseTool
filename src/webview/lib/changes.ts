@@ -204,7 +204,7 @@ export function natureOf(c: Change): Nature {
   if (rest.length === 0) return 'Added or removed';
   if (field) return 'Rate and timing';
   switch (collection) {
-    case 'signals': return rest[0] === 'retiredBy' || rest[0] === 'replaces' ? 'Added or removed' : rest[0] === 'name' ? 'Definition' : 'Encoding';
+    case 'signals': return rest[0] === 'retiredBy' || rest[0] === 'replaces' ? 'Added or removed' : rest[0] === 'name' || rest[0] === 'requirements' ? 'Definition' : 'Encoding';
     case 'messages': return rest[0] === 'signalIds' ? 'Routing' : 'Definition';
     case 'realizations': return rest[0] === 'bus' || rest[0] === 'messageId' ? 'Routing' : 'Encoding';
     case 'devices': return rest[0] === 'ports' ? 'Routing' : 'Definition';
