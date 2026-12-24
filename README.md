@@ -176,7 +176,7 @@ Each commit of the workbench, each release, and each device, message, definition
 What a team does:
 
 1. **Update together.** This form of the folder is new (format 4). Earlier versions do not open it, and leave it alone.
-2. **Merge the open branches first**, with the version you have. Then one person opens the project, saves, and agrees to convert it. A large project takes up to a minute for that, once. Commit that in Git and push it, and let everyone pull before they go on.
+2. **Merge the open branches first**, with the version you have. Then one person opens the project, saves, and agrees to convert it. A very large project takes a minute or more for that, once, and the editor shows how far it is. Commit that in Git and push it, and let everyone pull before they go on.
 3. Work on a branch, and commit in the workbench as well as in Git. Merge often: pull the main branch into yours before you add many records.
 4. **After every merge, open the project and look at Checks.** Git combines lines and knows nothing about the design. Two branches can each be right and together be wrong: both chose one CAN ID, or one removed a signal that the other sends. Checks reports that as an error. Nothing is repaired without you.
 
