@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, normalize } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { replaceFile } from '../src/storage/jsonRepository';
 import { ConflictError, EMPTY } from '../src/storage/repository';
@@ -60,7 +60,7 @@ describe('save', () => {
   it.each(CHANGED.map((n, i) => [i + 1, n]))('puts everything back when write %i, of %s, fails; the same save then works', async (_i, name) => {
     put(old);
     let broken = true;
-    const r = repo({ replace: async (file: string, text: string) => { if (broken && file.endsWith(String(name)) && text === toFiles(next)[name]) throw new Error('disk full'); await replaceFile(file, text); } });
+    const r = repo({ replace: async (file: string, text: string) => { if (broken && file.endsWith(normalize(String(name))) && text === toFiles(next)[name]) throw new Error('disk full'); await replaceFile(file, text); } });
     const { revision } = (await r.load())!;
     await expect(r.save(next, revision)).rejects.toThrow(new RegExp(`${name} could not be written: disk full.*as they were`));
     expect(disk()).toEqual(toFiles(old));
@@ -73,7 +73,7 @@ describe('save', () => {
     put(old);
     // From this file on nothing can be written, not even to undo: as if the program had been killed.
     let dead = false;
-    const r = repo({ replace: async (file: string, text: string) => { if (file.endsWith(String(name))) dead = true; if (dead) throw new Error('killed'); await replaceFile(file, text); } });
+    const r = repo({ replace: async (file: string, text: string) => { if (file.endsWith(normalize(String(name)))) dead = true; if (dead) throw new Error('killed'); await replaceFile(file, text); } });
     const { revision } = (await r.load())!;
     await expect(r.save(next, revision)).rejects.toThrow(/killed/);
     const back = (await repo().load())!.project;
