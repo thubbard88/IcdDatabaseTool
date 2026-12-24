@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { ApprovalsPanel } from '../components/ApprovalsPanel';
 import { ComparedItems } from '../components/ComparedItems';
+import { ImportSheets } from '../components/sheets/ImportSheets';
+import { SheetPanel } from '../components/sheets/SheetPanel';
 import { PrepareRelease } from '../components/prepareRelease/PrepareRelease';
 import { NameField, useYourName } from '../components/YourName';
 import { Hint } from '../components/Hint';
@@ -19,6 +21,7 @@ import { blocksRelease } from '../lib/releaseRule';
 import { Go } from '../lib/router';
 import { list, plural } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
+import { IMPORT_SHEETS } from '../lib/sheets/session';
 import { useProject } from '../model/store';
 
 /** Exports the design calls for that do not exist yet. */
@@ -29,6 +32,7 @@ const NOT_YET = [
 ];
 
 export function Baselines(props: ScreenProps) {
+  if (props.param === IMPORT_SHEETS) return <ImportSheets target={props.target} />;
   return props.param === PREPARE_RELEASE ? <PrepareRelease target={props.target} /> : <BaselinesScreen {...props} />;
 }
 
@@ -75,7 +79,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
 
   return (
     <Page>
-      <PageHead title="Baselines and export" lede="A baseline is a frozen copy of the whole committed ICD. Exports always come from one, so every team builds from the same revision.">
+      <PageHead title="Baselines and export" lede="A baseline is a frozen copy of the whole committed ICD. The files for other teams come from one, so everybody builds from the same revision. A spreadsheet can also hold the working copy.">
         <button type="button" className="btn primary" onClick={() => beginRelease(project, { opening, folder: source.folder }, { screen: 'baselines' })}>Prepare a release</button>
         <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>
       </PageHead>
@@ -213,6 +217,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                 ))}
               </div>
             </Panel>
+            <SheetPanel />
           </>
         }
       />

@@ -382,6 +382,7 @@ export function activate(context: vscode.ExtensionContext): void {
     task('addLru', () => find.addLru()),
     task('addBus', () => find.addBus()),
     task('importDbc', () => find.importDbc()),
+    task('importSpreadsheet', () => find.importSpreadsheet()),
     task('replaceLru', () => find.replaceLru()),
     task('combineLrus', () => find.combineLrus()),
     task('changeSignalRate', () => find.changeRate()),
