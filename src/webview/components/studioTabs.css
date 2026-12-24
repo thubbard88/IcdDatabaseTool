@@ -6,3 +6,4 @@
 .studio-tabs nav > a:hover { color: var(--text); }
 .studio-tabs nav > a[aria-current] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
 .studio-tabs nav > [aria-disabled] { color: var(--muted); cursor: not-allowed; }
+.io-bar { display: flex; justify-content: flex-end; min-height: 32px; }

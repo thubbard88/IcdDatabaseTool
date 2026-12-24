@@ -8,9 +8,8 @@ import { DeleteAnalog } from '../components/analog/DeleteAnalog';
 import { ChannelTable } from '../components/analog/ChannelTable';
 import { FieldForm, FieldGroups, NotStated, type Editing } from '../components/analog/FieldGroups';
 import { Hint } from '../components/Hint';
-import { IoTabs } from '../components/IoTabs';
 import { Rename } from '../components/Rename';
-import { ChipGroup, Level, Page, PageHead, Panel } from '../components/ui';
+import { ChipGroup, Level, Panel } from '../components/ui';
 import { HINTS } from '../lib/hints';
 import { endKind } from '../lib/analog';
 import { analogChains, analogChecks } from '../lib/analogChecks';
@@ -26,8 +25,6 @@ import { Go, navigate } from '../lib/router';
 import { deviceById, messageById, plural, signalById } from '../lib/routing';
 import { useProject } from '../model/store';
 import type { AnalogChannel, Bus, Project, Realization } from '../model/types';
-
-const LEDE = 'Signals carried as a voltage or a current: how each value is scaled and converted, how far it can be wrong, how late it can be, and what a broken wire looks like.';
 
 /** Starts afresh for each link followed and each data folder opened. */
 export function Analog({ param, target }: ScreenProps) {
@@ -109,11 +106,10 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
   };
 
   return (
-    <Page>
-      <PageHead title="Analog I/O" lede={LEDE}>
+    <>
+      <div className="io-bar">
         <button ref={addButton} type="button" className="btn primary" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add analog link</button>
-      </PageHead>
-      <IoTabs active="analog" />
+      </div>
       {adding && <AddAnalogLink project={p} onCancel={() => setAdding(false)} onCreate={(x) => { setAdding(false); pick(x.name.trim()); apply((q) => addAnalogLink(q, x), `Added ${x.name.trim()} as a draft. Its electrical figures are not stated yet.`); }} />}
       <p role="status" className="secondary" style={{ fontSize: 13, margin: 0 }}>{said}</p>
       {found.problem && <p role="alert" className="callout warn">{found.problem} {found.channel ? 'The channel itself is shown.' : links.length ? 'Nothing was opened in its place. Choose a link.' : ''}</p>}
@@ -149,7 +145,7 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
           </div>
         </div>
       )}
-    </Page>
+    </>
   );
 }
 
