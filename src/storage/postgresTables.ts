@@ -235,6 +235,25 @@ create or replace view ${SCHEMA}.frames as
     ) shared on true
   ) f where f.data is not null;
 
+-- Whoever may use the messages may use what is new, so that nobody is shut out until rights are given again.
+do $$
+declare
+  given record;
+  added text;
+begin
+  for given in
+    select a.privilege_type as what, case when a.grantee = 0 then 'public' else quote_ident(pg_get_userbyid(a.grantee)) end as whom
+    from pg_class c cross join lateral aclexplode(c.relacl) a
+    where c.oid = '${SCHEMA}.messages'::regclass and a.grantee <> c.relowner and a.privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
+  loop
+    foreach added in array array['definition_revisions', 'interface_revisions', 'subscriptions', 'published_messages'] loop
+      if added <> 'published_messages' or given.what = 'SELECT' then
+        execute format('grant %s on ${SCHEMA}.%I to %s', given.what, added, given.whom);
+      end if;
+    end loop;
+  end loop;
+end $$;
+
 update ${SCHEMA}.meta set format = 3;
 `;
 
