@@ -3,6 +3,7 @@ import { BNR_DATA_BITS, bnrFields, sizeBnr, type BnrSize } from './bnr';
 import { busLoad, limitText } from './busLoad';
 import { INTEL } from './byteOrder';
 import type { Outcome } from './endToEndDelay';
+import { CLASSIC_CAN_BYTES, payloadLimit } from './framing';
 import { frameLabel } from './frames';
 import { joins } from './ports';
 import { busByName, canTransmit, list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
@@ -92,9 +93,7 @@ export interface Proposal {
 export const SIGNAL_COLORS = ['#6cb0ff', '#f2a654', '#7dd3a8', '#d7a6f5', '#f28b8b', '#e8d46a', '#8fd6e8', '#b8c0cc', '#c9b79c'];
 const PROTOCOL_COLORS = { label: '#8fd6e8', sdi: '#e8d46a', ssm: '#f28b8b', parity: '#7dd3a8' };
 
-const CAN_PAYLOAD_BYTES = 8;
 const RS422_PAYLOAD_BYTES = 64;
-const ETH_PAYLOAD_BYTES = 1472;
 /** Bits 11 to 29 of a discrete word. */
 const A429_DATA_BITS = 19;
 const A429_DATA_START = 10;
@@ -304,7 +303,7 @@ const names = (zs: Sized[]) => list(zs.map((z) => z.signal.name));
 const allOf = (n: number) => (n === 1 ? 'the signal' : n === 2 ? 'both signals' : `all ${n} signals`);
 
 function buildBitPacked(message: Message, bus: Bus, id: string, sized: Sized[], fastest: number, warnings: string[]): Built {
-  const capacity = (bus.protocol === 'CAN' ? CAN_PAYLOAD_BYTES : RS422_PAYLOAD_BYTES) * 8;
+  const capacity = (bus.protocol === 'CAN' ? CLASSIC_CAN_BYTES : RS422_PAYLOAD_BYTES) * 8;
   const packed = packBits(sized, fastest, capacity);
   const frames = packed.map((p, n): ProposedFrame => {
     const used = p.fields.reduce((n, z) => n + z.bits, 0);
@@ -367,7 +366,8 @@ function buildEthernet(bus: Bus, id: string, sized: Sized[], fastest: number, wa
     layout.fields.push(signalField(layout, z, at, bytesOf(z), tags, { bytes: true }));
     at += bytesOf(z);
   }
-  if (total > ETH_PAYLOAD_BYTES) warnings.push(`${bus.name}: the datagram needs ${total} bytes, more than ${ETH_PAYLOAD_BYTES} fit in one UDP payload.`);
+  const limit = payloadLimit(bus)?.bytes;
+  if (limit !== undefined && total > limit) warnings.push(`${bus.name}: the datagram needs ${total} bytes, more than ${limit} fit in one UDP payload.`);
   const frame: Frame = { id: `${id}-F1`, rateHz: fastest, payloadBytes: total, layout, code: { bytes: total } };
   return {
     frames: [{ frame, signalIds: ordered.map((z) => z.signal.id), bitsUsed: total * 8, bitsTotal: total * 8, layout }],
@@ -568,7 +568,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
   }
 
   // Greedy cover: the bus reaching most of what is left, ties to the less loaded bus, then by name.
-  const loadPct = (b: Bus) => busLoad(p, b).pct;
+  const loadPct = (b: Bus) => { const l = busLoad(p, b); return l.unassessed ? Number.MAX_VALUE : l.pct; };
   const chosen: { bus: Bus; reach: string[] }[] = [];
   let left = subs.filter((s) => !covered.has(s));
   const pool = [...open];
@@ -655,6 +655,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
     pr.load = { beforePct: before.pct, afterPct: now.pct, beforeText: before.text, afterText: now.text, over: now.over };
     if (bus.loadLimitPct !== undefined) pr.load.limitPct = bus.loadLimitPct;
     if (now.over) out.warnings.push(`${bus.name} load would be ${now.text}, over ${limitText(bus, now)}.`);
+    else if (now.unassessed ?? now.understated) out.warnings.push(`${now.unassessed ?? now.understated}, so the load of ${bus.name} is not judged.`);
     const worst = new Map<string, SignalMargin>();
     for (const t of paths.filter((x) => x.realization.id === pr.realization.id)) {
       const prev = worst.get(t.signal.id);
