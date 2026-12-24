@@ -1,4 +1,4 @@
-import type { Device, Project } from '../model/types';
+import type { Bus, Device, Frame, Project, Realization } from '../model/types';
 import { analogDelays, analogPaths, timedPaths } from './analogDelay';
 import { busLoad, type BusLoad, limitText } from './busLoad';
 import { isPositive } from './inputFaults';
@@ -131,6 +131,31 @@ function inputChanges(p: Project, next: Project, ref: PathRef): InputChange[] {
   return out;
 }
 
+/** Why a bus cannot take a change, from its load before and after. */
+export function loadBlock(bus: Bus, was: BusLoad, now: BusLoad): string | undefined {
+  if (now.pct >= 100) return `${bus.name} would need ${now.pct.toFixed(2)}% of its capacity.`;
+  return now.over && now.pct > was.pct ? `${bus.name} would be at ${now.pct.toFixed(2)}%, over ${limitText(bus, now)}.` : undefined;
+}
+
+/** Paths that would have no finite delay any more. */
+export function stuckBlock(affected: { label: string; before?: ReceiverDelay; after?: ReceiverDelay }[]): string | undefined {
+  const stuck = affected.filter((a) => a.after?.status === 'overloaded' && a.before?.status !== 'overloaded');
+  if (!stuck.length) return undefined;
+  const { bound } = stuck[0].after!.path;
+  return `${bound.status === 'overload' ? bound.reason : ''} Affects ${list([...new Set(stuck.map((a) => a.label))])}.`.trim();
+}
+
+/** Signals in a frame that had a rate that is enough and would lose it. */
+export function rateBlocks(next: Project, realization: Realization, frame: Frame, wasHz: number): string[] {
+  return frameSignals(next, realization, frame).signalIds.flatMap((id) => {
+    const s = signalById(next, id);
+    return [
+      ...(s && !s.onChange && s.rateHz && frame.rateHz < s.rateHz && wasHz >= s.rateHz ? [`${s.name} needs ${s.rateHz} Hz and would be sent at ${frame.rateHz} Hz.`] : []),
+      ...(s && tooSlow(s.latencyMs, frame.rateHz) && !tooSlow(s.latencyMs, wasHz) ? [`${s.name}: ${slowText(s.latencyMs!, frame.rateHz)}`] : []),
+    ];
+  });
+}
+
 /** The design against a candidate, both from the same calculation. Pure: the project given is never changed. */
 export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPath[]): Comparison | undefined {
   const next = withCandidate(p, ref, c);
@@ -153,21 +178,10 @@ export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPa
   const cautions: string[] = [];
   const bus = busByName(next, candidate.result?.path.bus.name ?? '');
   if (changed && bus) {
-    if (candidate.load.pct >= 100) blocking.push(`${bus.name} would need ${candidate.load.pct.toFixed(2)}% of its capacity.`);
-    else if (candidate.load.over && candidate.load.pct > current.load.pct) blocking.push(`${bus.name} would be at ${candidate.load.pct.toFixed(2)}%, over ${limitText(bus, candidate.load)}.`);
-    if (candidate.load.pct < 100) {
-      const stuck = affected.filter((a) => a.after.status === 'overloaded' && a.before?.status !== 'overloaded');
-      if (stuck.length) blocking.push(`${stuck[0].after.path.bound.status === 'overload' ? stuck[0].after.path.bound.reason : ''} Affects ${list([...new Set(stuck.map((a) => a.label))])}.`.trim());
-    }
-    if (frameChanged) {
-      const { realization, frame } = candidate.result!.path;
-      const wasHz = current.result!.path.frame.rateHz;
-      for (const id of frameSignals(next, realization, frame).signalIds) {
-        const s = signalById(next, id);
-        if (s && !s.onChange && s.rateHz && frame.rateHz < s.rateHz && wasHz >= s.rateHz) blocking.push(`${s.name} needs ${s.rateHz} Hz and would be sent at ${frame.rateHz} Hz.`);
-        if (s && tooSlow(s.latencyMs, frame.rateHz) && !tooSlow(s.latencyMs, wasHz)) blocking.push(`${s.name}: ${slowText(s.latencyMs!, frame.rateHz)}`);
-      }
-    }
+    const full = loadBlock(bus, current.load, candidate.load);
+    const stuck = candidate.load.pct < 100 ? stuckBlock(affected) : undefined;
+    blocking.push(...(full ? [full] : []), ...(stuck ? [stuck] : []));
+    if (frameChanged) blocking.push(...rateBlocks(next, candidate.result!.path.realization, candidate.result!.path.frame, current.result!.path.frame.rateHz));
     for (const a of affected) {
       if (a.after.status !== 'overloaded' && a.after.late && !a.before?.late) cautions.push(`${a.label} would become late: ${marginText(a.after)}.`);
     }
