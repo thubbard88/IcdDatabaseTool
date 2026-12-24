@@ -7,38 +7,31 @@ import { IdentityPanel, PowerPanel } from '../components/devices/DeviceFields';
 import { NewDevice } from '../components/devices/NewDevice';
 import { Rename } from '../components/Rename';
 import { useArrival } from '../components/useArrival';
+import { Installation } from '../components/instances/Installation';
+import { Interfaces } from '../components/instances/Interfaces';
 import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { TypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
 import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
 import { ReplaceLru } from '../components/replaceLru/ReplaceLru';
 import { ADD_LRU, beginLru } from '../lib/addLruSession';
 import { beginReplace, REPLACE_LRU } from '../lib/replaceLruSession';
-import { channelsOf } from '../lib/analogPolicy';
 import { errorCount, warningCount } from '../lib/checks';
 import { currentName } from '../lib/currentName';
 import { coverage, deviceMessages } from '../lib/coverage';
 import { DEFAULT_DEVICE_VIEW } from '../lib/deviceCatalogue';
 import { typeFromDevice } from '../lib/interfaces';
+import type { InstanceView } from '../lib/instances/view';
+import { rateOn } from '../lib/rateOn';
 import { rename } from '../lib/rename';
-import { Go, navigate, type Target } from '../lib/router';
-import { busScreen, deviceById, list, plural, publishersOf, realizationsOf, receiversOn } from '../lib/routing';
+import { Go, navigate, select, type Target } from '../lib/router';
+import { busScreen, deviceById, list, plural, publishersOf, receiversOn } from '../lib/routing';
 import { delayFaults, faultSentence, samplingFaults } from '../lib/inputFaults';
 import { DEFAULT_METHOD, methodChoice, samplingMethods, setDeviceSampling } from '../lib/sampling';
 import { useView } from '../lib/useView';
 import { AnalysisNote, useAnalysis } from '../model/analysis';
+import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
-import type { Device, Project } from '../model/types';
-
-/** Rate of a message on one bus, from its realization frames, or from how often an analog output is updated. */
-function rateOn(p: Project, messageId: string, bus: string): string {
-  const rates = realizationsOf(p, messageId)
-    .filter((r) => r.bus === bus)
-    .flatMap((r) => [
-      ...r.frames.map((f) => `${f.rateHz} Hz`),
-      ...channelsOf(p, r).map(({ source }) => (source.kind === 'direct' ? 'Continuous' : source.updateRateHz === undefined ? 'Not set' : `${source.updateRateHz} Hz`)),
-    ]);
-  return [...new Set(rates)].join(', ') || 'Not set';
-}
+import type { Device } from '../model/types';
 
 /** What was just done to a device, said until it is undone or another page is opened. */
 interface Done { id: string; made: boolean; was?: string }
@@ -46,10 +39,14 @@ interface Done { id: string; made: boolean; was?: string }
 /** The catalogue, or one device in detail when the address names it. */
 export function Devices({ param, target }: ScreenProps) {
   const { project, opening, source } = useProject();
+  const instances = useInstances();
   const [view, setView] = useView('devices', DEFAULT_DEVICE_VIEW);
   const [adding, setAdding] = useState(false);
   const [showTypes, setShowTypes] = useState(false);
   const typesOpen = showTypes || !!target?.type;
+  // Open from the start where there are any, as they are half of the page then.
+  const [showInterfaces, setShowInterfaces] = useState<boolean>();
+  const interfacesOpen = !!target?.interface || (showInterfaces ?? instances.design.interfaces.length > 0);
   const [last, setLast] = useState<Done>();
   const [lastParam, setLastParam] = useState(param);
   // A finding about one port names it as "FCC-A CAN-1".
@@ -67,7 +64,7 @@ export function Devices({ param, target }: ScreenProps) {
 
   if (param === ADD_LRU) return <AddLru target={target} />;
   if (param === REPLACE_LRU) return <ReplaceLru target={target} />;
-  if (device) return <DeviceDetail key={device.uid ?? device.id} device={device} port={device.ports.find((x) => `${device.id} ${x.name}` === param)?.name} target={target} said={said} onDone={setLast} />;
+  if (device) return <DeviceDetail key={device.uid ?? device.id} device={device} instances={instances} port={device.ports.find((x) => `${device.id} ${x.name}` === param)?.name} target={target} said={said} onDone={setLast} />;
   if (param !== undefined) {
     return (
       <Page>
@@ -78,20 +75,23 @@ export function Devices({ param, target }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Device catalogue" lede="Every LRU, with the buses it is on, what it sends and receives, and what is still open. Select a row to see its properties beside the list, or open a device by its name to edit its ports, identity, sampling and power.">
+        <button type="button" className="btn" aria-expanded={interfacesOpen} title="What LRUs of one kind send and need, defined once" onClick={() => { setShowInterfaces(!interfacesOpen); if (target?.interface) navigate('devices'); }}>Interfaces</button>
         <button type="button" className="btn" aria-expanded={typesOpen} title="Hardware, defined once and installed as often as needed" onClick={() => { setShowTypes(!typesOpen); if (target?.type) navigate('devices'); }}>LRU types</button>
         <button type="button" className="btn" aria-expanded={adding} title="Only its name, title and LRU type" onClick={() => { setLast(undefined); setAdding(!adding); }}>New device</button>
         <button type="button" className="btn primary" title="Its hardware, ports, wiring and sampling, step by step" onClick={() => { setAdding(false); beginLru(project, { opening, folder: source.folder }, { screen: 'devices' }); }}>Add LRU</button>
       </PageHead>
       {said}
       {adding && <NewDevice onCancel={() => setAdding(false)} onCreated={(id) => { setLast({ id, made: true }); navigate('devices', id); }} />}
+      {interfacesOpen && <Interfaces view={instances} selected={target?.interface} revision={target?.revision} onSelect={(id, revision) => { setShowInterfaces(true); select(id === undefined ? undefined : { interface: id, revision }); }} />}
       <DeviceCatalogue key={target?.type} view={view} onView={setView} showTypes={typesOpen} typeId={target?.type} selected={target?.device} />
     </Page>
   );
 }
 
-function DeviceDetail({ device, port, target, said, onDone }: { device: Device; port?: string; target?: Target; said: ReactNode; onDone: (d: Done | undefined) => void }) {
+function DeviceDetail({ device, instances, port, target, said, onDone }: { device: Device; instances: InstanceView; port?: string; target?: Target; said: ReactNode; onDone: (d: Done | undefined) => void }) {
   const { project, update, opening, source } = useProject();
   const id = device.id;
+  const pinned = instances.design.devices.find((x) => x.id === device.uid)?.interfaceRevision !== undefined;
   const messages = useArrival<HTMLDivElement>(target, target?.show === 'published');
   const rate = useRef<HTMLInputElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
@@ -163,7 +163,7 @@ function DeviceDetail({ device, port, target, said, onDone }: { device: Device; 
               onEdit={(typeId) => { const t = project.deviceTypes?.find((x) => x.id === typeId); if (t) setDraft({ type: t }); }}
             />
             <TypePanel draft={draft} onDraft={setDraft} />
-            <Panel title={sent ? 'Messages it publishes' : 'Messages'} actions={<Go to="routing" style={{ fontSize: 13 }}>Edit in routing matrix</Go>}>
+            {pinned ? <Installation view={instances} project={project} device={device.uid!} target={target} /> : <Panel title={sent ? 'Messages it publishes' : 'Messages'} actions={<Go to="routing" style={{ fontSize: 13 }}>Edit in routing matrix</Go>}>
               {sent && <p style={{ marginBottom: 10, fontSize: 13 }}><Go to="devices" param={id}>Show those it receives too</Go></p>}
               <div ref={messages} tabIndex={-1} style={{ overflowX: 'auto' }}>
                 <table className="t" style={{ minWidth: 640 }}>
@@ -200,7 +200,7 @@ function DeviceDetail({ device, port, target, said, onDone }: { device: Device; 
                   </tbody>
                 </table>
               </div>
-            </Panel>
+            </Panel>}
           </>
         }
         aside={

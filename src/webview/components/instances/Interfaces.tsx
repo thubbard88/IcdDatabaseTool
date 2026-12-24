@@ -23,18 +23,20 @@ function Lrus({ design, revisions }: { design: InstanceDesign; revisions: string
 }
 
 /** The interfaces of a project, with their revisions and the LRUs that have them. */
-export function Interfaces({ view, selected, onSelect }: {
+export function Interfaces({ view, selected, revision, onSelect }: {
   view: InstanceView;
-  /** InterfaceDefinition.id, or the ID of one of its revisions. */
+  /** InterfaceDefinition.id */
   selected?: string;
-  onSelect: (id: string | undefined) => void;
+  /** Its revision that is shown. Without one, the newest. */
+  revision?: string;
+  onSelect: (id: string | undefined, revision?: string) => void;
 }) {
   const { design } = view;
   const [making, setMaking] = useState(false);
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
   const tell = (text: string) => { setSaid(text); line.current?.focus(); };
-  const open = design.interfaces.find((x) => x.id === selected || x.revisions.some((r) => r.id === selected));
+  const open = design.interfaces.find((x) => x.id === selected);
   return (
     <Panel
       title="Interfaces" note="What an LRU sends and needs, defined once for all LRUs of a kind"
@@ -63,7 +65,8 @@ export function Interfaces({ view, selected, onSelect }: {
             </table>
           </div>
         )}
-        {open && <OneInterface key={open.id} view={view} owner={open} first={selected} onGone={() => { onSelect(undefined); tell('Removed the interface. Undo brings it back.'); }} />}
+        {selected !== undefined && !open && <p className="muted" role="status">There is no interface {selected} in this project.</p>}
+        {open && <OneInterface key={open.id} view={view} owner={open} revision={revision} onRevision={(id) => onSelect(open.id, id)} onGone={() => { onSelect(undefined); tell('Removed the interface. Undo brings it back.'); }} />}
       </div>
     </Panel>
   );
@@ -71,14 +74,13 @@ export function Interfaces({ view, selected, onSelect }: {
 
 const hardware = (d: InstanceDesign, r: InterfaceRevision) => list(r.typeIds.map((id) => d.deviceTypes?.find((t) => t.id === id)?.name ?? id)) || 'None';
 
-function OneInterface({ view, owner, first, onGone }: { view: InstanceView; owner: InterfaceDefinition; first?: string; onGone: () => void }) {
+function OneInterface({ view, owner, revision, onRevision, onGone }: { view: InstanceView; owner: InterfaceDefinition; revision?: string; onRevision: (id: string) => void; onGone: () => void }) {
   const { design } = view;
-  const [chosen, setChosen] = useState(first);
   const [doing, setDoing] = useState<{ what: 'edit' | 'upgrade'; id: string }>();
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
-  const r = owner.revisions.find((x) => x.id === chosen) ?? owner.revisions.at(-1)!;
-  const select = (id: string) => { setChosen(id); setDoing(undefined); setSaid(''); };
+  const r = owner.revisions.find((x) => x.id === revision) ?? owner.revisions.at(-1)!;
+  const select = (id: string) => { onRevision(id); setDoing(undefined); setSaid(''); };
   const done = (text: string) => { setDoing(undefined); setSaid(text); line.current?.focus(); };
   const others = (id: string) => installed(design, owner.revisions.map((x) => x.id)).filter((x) => x.interfaceRevision !== id).length;
   return (
