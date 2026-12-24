@@ -1,6 +1,6 @@
 import type { Project } from '../model/types';
 import { busLoad, limitText } from './busLoad';
-import { editEncoding } from './designEdits';
+import { tryRate } from './frameReach';
 import { busByName } from './routing';
 import { timingPaths, type TimingPath } from './timing';
 
@@ -12,7 +12,11 @@ export const pathKey = (t: TimingPath) => `${t.realization.id}|${t.frame.id}|${t
 
 /** A copy of the project with one frame of one realization sent at another rate. */
 export function withFrameRate(p: Project, realizationId: string, frameIndex: number, rateHz: number): Project {
-  return editEncoding(p, realizationId, 'undecided', (frames) => frames.map((f, i) => (i === frameIndex ? { ...f, rateHz } : f)));
+  return triedRate(p, realizationId, frameIndex, rateHz).project;
+}
+function triedRate(p: Project, realizationId: string, frameIndex: number, rateHz: number): ReturnType<typeof tryRate> {
+  const frame = p.realizations.find((r) => r.id === realizationId)?.frames[frameIndex];
+  return frame ? tryRate(p, frame.id, rateHz) : { project: p };
 }
 
 export interface WhatIf {
@@ -42,13 +46,13 @@ export function whatIfFaster(p: Project, path: TimingPath): WhatIf | undefined {
   let slowOnly: WhatIf | undefined;
   let hypothetical: WhatIf | undefined;
   for (const rateHz of STANDARD_RATES_HZ.filter((r) => r > path.frame.rateHz)) {
-    const changed = withFrameRate(p, path.realization.id, index, rateHz);
+    const { project: changed, fixed } = triedRate(p, path.realization.id, index, rateHz);
     const next = timingPaths(changed).find((t) => pathKey(t) === key);
     const busAfter = busByName(changed, path.bus.name);
     if (!next || !bus || !busAfter) return undefined;
     if (!fits(next, false) || (!path.slow && !fitsNow && next.late)) continue;
     const load = busLoad(changed, busAfter);
-    const conflicts: string[] = [];
+    const conflicts: string[] = fixed ? [fixed] : [];
     if (load.pct >= 100) conflicts.push(`${bus.name} would need ${load.text} of its capacity.`);
     else if (load.over) conflicts.push(`${bus.name} would be at ${load.text}, over ${limitText(bus, load)}.`);
     const result: WhatIf = { rateHz, path: next, loadBefore: busLoad(p, bus).text, loadAfter: load.text, conflicts };

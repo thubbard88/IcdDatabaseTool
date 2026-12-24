@@ -1,6 +1,7 @@
 import type { Project, Signal } from '../model/types';
+import { enumEntries, sameNamedEnum } from './codeEnums';
 import { recordsOf, type CodeRecords } from './codeInstances';
-import { busIdent, comment, enumEntries, frameCodeName, headerWithParts, type CodegenEnum, type CodegenMessage, type CodegenOptions, type Definition, type HeaderPart, type StructMode } from './codegen';
+import { busIdent, comment, frameCodeName, headerWithParts, type CodegenEnum, type CodegenMessage, type CodegenOptions, type Definition, type HeaderPart, type StructMode } from './codegen';
 import type { CodeLanguage } from './codeTemplates';
 import type { DefinitionRevision, Encoding, EncodingFrame, MessageDefinition } from './instances/types';
 import { setHere } from './instances/values';
@@ -135,9 +136,14 @@ export const sharedPayloads = (p: Project, lang: CodeLanguage, mode: StructMode,
       });
     }
     if (signals.size) {
+      const all = [...signals.values()];
       out.types = {
         file: typesFile, definitions: [], problems: [], ready: true,
-        context: { icd: source, title: 'Enumerations of the shared payloads', guard: 'PAYLOAD_TYPES_H', includes: [], enums: [...signals.values()].map((s) => ({ name: payloadEnum(s), values: enumEntries(s), payload: '' })), messages: [] },
+        context: { icd: source, title: 'Enumerations of the shared payloads', guard: 'PAYLOAD_TYPES_H', includes: [], enums: all.map((s) => {
+            // Every signal keeps the name of its own, but one type: what is on a bus under one name has to fit all of them.
+            const first = all.find((x) => sameNamedEnum(x, s))!;
+            return { name: payloadEnum(s), values: enumEntries(s), payload: first === s ? '' : payloadEnum(first) };
+          }), messages: [] },
       };
     }
     return out;

@@ -12,6 +12,7 @@ import { ComparedItems } from '../ComparedItems';
 import { controlId, Pick, problemOf, Text } from '../guided/fields';
 import { KeyValue, Panel } from '../ui';
 import { NameField, type useYourName } from '../YourName';
+import { WorkingRevisions } from './WorkingRevisions';
 
 /** Lines of a list before the rest is only counted. */
 const FIRST = 8;
@@ -93,6 +94,8 @@ export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, 
             </>
           )}
         </Panel>
+
+        <WorkingRevisions base={base} you={you} />
 
         <Panel title="Changes since a baseline" note={compared && plural(compared.length, 'record')}>
           <div className="as-form" style={{ marginBottom: 12 }}>
