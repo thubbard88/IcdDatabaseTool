@@ -95,7 +95,8 @@ export function readCell(c: Column, cell: GridCell | undefined, unit?: string): 
     case 'number': {
       const percent = !!cell!.percent;
       const x = typeof cell!.value === 'number' ? { n: cell!.value, rest: '' } : cell!.kind === 'yesno' ? undefined : numberIn(plain);
-      if (!x) return bad(/\d,\d/.test(plain) ? 'a comma in a number can mean two things. Write it with a point and without commas' : 'it is not a number');
+      if (typeof cell!.value !== 'number' && /\d,\d/.test(plain)) return bad('a comma in a number can mean two things. Write it with a point and without commas');
+      if (!x) return bad('it is not a number');
       if (!c.measure || c.measure === 'address') return percent ? bad('the file holds a percentage there') : x.rest ? bad(`${x.rest} after the number is not expected`) : checked(x.n);
       if (percent) return c.measure === 'percent' ? checked(times(100)(x.n)) : bad('the file holds a percentage there');
       const is = x.rest ? unitNamed(c, x.rest) : unit;

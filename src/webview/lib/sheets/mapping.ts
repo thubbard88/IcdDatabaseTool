@@ -90,6 +90,7 @@ export const readAs = (grid: Grid, from: string, to: SheetKey, heading = guessHe
 /** Sheets that say something about the file and hold no records. */
 const aside = (g: Grid) => [INFO, HELP].some((n) => wordy(n) === wordy(g.name));
 
+const FLAT: (SheetKey | '')[] = ['signals', 'members', 'frames', 'fields'];
 /** A first proposal. A sheet with a name of the workbook is read as that. Any other is read as what its headings fit best, if they say enough. */
 export function propose(files: ReadFile[]): Use[] {
   return sourcesOf(files).flatMap(({ from, grid }): Use[] => {
@@ -104,7 +105,10 @@ export function propose(files: ReadFile[]): Use[] {
       return { use, all: needs.every((c) => has.has(c.key)), hits: keys.length };
     }).filter((x) => x.hits >= 2);
     const best = fits.sort((a, b) => Number(b.all) - Number(a.all) || b.hits - a.hits)[0];
-    return [best?.use ?? none];
+    if (!best) return [none];
+    // One table that holds signals, messages and frames side by side is read once for each of them.
+    const more = best.all ? fits.filter((x) => x !== best && x.all && FLAT.includes(x.use.to) && FLAT.includes(best.use.to) && !missingColumns(x.use).length).map((x) => x.use) : [];
+    return SHEETS.flatMap((s) => [best.use, ...more].filter((u) => u.to === s.key));
   });
 }
 
@@ -163,7 +167,8 @@ export function rowsIn(files: ReadFile[], uses: Use[]): FileRow[] {
     return s.grid.rows.filter((r) => r.n > use.heading).flatMap((r) => {
       const cells = new Map<string, Got>(same);
       const empty: string[] = [];
-      let any = false;
+      // A sheet that is read only for a text given for all rows makes the one record that text is about.
+      let any = !read.length && same.length > 0;
       for (const { i, c, unit } of read) {
         const got = readCell(c, r.cells[i], unit);
         if (got) { cells.set(c.key, got); any = true; } else if (!cells.has(c.key)) empty.push(c.key);

@@ -74,6 +74,10 @@
         "title": "ICD Workbench: Import DBC"
       },
       {
+        "command": "icdWorkbench.importSpreadsheet",
+        "title": "ICD Workbench: Import Spreadsheet"
+      },
+      {
         "command": "icdWorkbench.replaceLru",
         "title": "ICD Workbench: Replace LRU"
       },

@@ -224,7 +224,7 @@ export const SHEETS: readonly Sheet[] = [
       val('code.raw', 'Raw type', 'choice', 'Type of the raw number.', { choices: [['u8', 'u8', 'uint8'], ['u16', 'u16', 'uint16'], ['u32', 'u32', 'uint32'], ['u64', 'u64', 'uint64'], ['i8', 'i8', 'int8'], ['i16', 'i16', 'int16'], ['i32', 'i32', 'int32'], ['i64', 'i64', 'int64'], ['float', 'float', 'float32', 'single'], ['double', 'double', 'float64']] }),
       val('code.scale', 'Scale', 'number', 'Engineering value of one raw count.', { names: ['LSB value', 'Scale factor', 'Factor', 'LSB weight'] }), val('code.offset', 'Offset', 'number', 'Engineering value of raw zero.'), val('code.unit', 'Unit in code', 'text', 'The unit as generated code writes it.'),
       val('code.name', 'Name in code', 'text', 'Name in generated code.'), val('code.value', 'Type in code', 'text', 'Type of the engineering value in generated code.'),
-      val('code.startBit', 'Start bit', 'whole', 'First bit of the value from the start of the payload, when it is not that of the field.', { min: 0 }), val('code.bitLength', 'Bit length', 'whole', 'Bits of the value, when they are not those of the field.', { min: 1 }),
+      val('code.startBit', 'Value start bit', 'whole', 'First bit of the value from the start of the payload, when it is not that of the field.', { min: 0 }), val('code.bitLength', 'Value bit length', 'whole', 'Bits of the value, when they are not those of the field.', { min: 1 }),
       val('code.invalid', 'Invalid counts', 'numbers', 'Raw counts that say the value is not valid, with semicolons between.'), val('code.reserved', 'Reserved counts', 'ranges', 'Raw counts nobody sends, such as 250..255, with semicolons between.'), val('detail', 'Detail', 'text', 'The line under the layout.'),
     ],
   },

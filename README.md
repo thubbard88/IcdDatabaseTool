@@ -28,6 +28,8 @@ Where two layers disagree, there is something to fix. **Checks** and **Timing** 
 7. **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project. **Prepare a release** takes you through it in four steps: what is released, what has been verified, who approved it, and a review. Then it saves the baseline and writes its files to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready. Every file names the same revision.
 8. **Requirements** and **Code.** Export requirement text, and C or C++ headers.
 
+If the ICD is in a workbook already, **Import spreadsheet** on Baselines and export reads it, also when its sheets and headings are your own. **[docs/spreadsheet.md](docs/spreadsheet.md)** describes the format, how to map an older workbook, and what a spreadsheet does not hold.
+
 **[docs/analysis.md](docs/analysis.md)** gives the equation and the limits of every figure for load, delay, encoding and error, and how it is tested. The workbench is not a qualified tool.
 
 To look around first, open an empty folder and press **Load the example project**.
@@ -81,6 +83,7 @@ The side bar shows what is stored: the project as last loaded or saved. Edits yo
 | **ICD Workbench: Add LRU** | The same for a device and its ports |
 | **ICD Workbench: Add Bus** | The same for a bus and the ports on it |
 | **ICD Workbench: Import DBC** | Compares a DBC file with a CAN or CAN FD bus, and takes over what you choose. See [docs/dbc.md](docs/dbc.md) |
+| **ICD Workbench: Import Spreadsheet** | Compares an Excel workbook or CSV files with the project, and takes over what you choose. See [docs/spreadsheet.md](docs/spreadsheet.md) |
 | **ICD Workbench: Replace LRU** | Asks for a device and starts the guided steps to give it other hardware |
 | **ICD Workbench: Change Signal Rate** | Asks for a signal and starts the guided steps to change its rate |
 | **ICD Workbench: Resolve Late or Unassessed Delivery** | Asks for a delivery that is over its end-to-end limit or cannot be judged, and starts the guided steps to correct it |

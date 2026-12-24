@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import type { ScreenId } from '../lib/checks';
 import { carriesChannels } from '../lib/protocols';
 import { Go } from '../lib/router';
+import { beginSheets } from '../lib/sheets/session';
 import { isEmptyDesign, isEmptyProject } from '../model/empty';
 import { exampleProject } from '../model/sample';
 import { useProject } from '../model/store';
@@ -42,7 +43,7 @@ const NEEDS: Partial<Record<ScreenId, (p: Project) => Need | false>> = {
 
 /** Above a screen that has nothing to show yet: what to create first and, while the whole project is empty, the way to the example. */
 export function StartHere({ screen }: { screen: ScreenId }) {
-  const { project, update } = useProject();
+  const { project, update, opening, source } = useProject();
   const empty = isEmptyProject(project);
   const need = NEEDS[screen]?.(project);
   // The button goes away with the panel, so the focus moves to the screen it filled.
@@ -67,8 +68,11 @@ export function StartHere({ screen }: { screen: ScreenId }) {
       {need && <p>{need.text}</p>}
       {empty && (
         <>
-          <p className="secondary">This project is empty. To see how a finished one looks, load the example: an invented air data system with its own history and baselines. Undo removes it, and nothing is stored until you save.</p>
-          <button type="button" className="btn" onClick={load}>Load the example project</button>
+          <p className="secondary">This project is empty. To see how a finished one looks, load the example: an invented air data system with its own history and baselines. Undo removes it, and nothing is stored until you save. If you have an ICD in a workbook or in CSV files, import it.</p>
+          <div className="row">
+            <button type="button" className="btn" onClick={load}>Load the example project</button>
+            <button type="button" className="btn" onClick={() => beginSheets(project, { opening, folder: source.folder }, { screen })}>Import a spreadsheet</button>
+          </div>
         </>
       )}
     </section>

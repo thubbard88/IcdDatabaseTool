@@ -254,6 +254,10 @@ function layoutWith(pl: Planner, r: Realization, f: Frame, rows: { rec: Rec; sta
       if (s && 'problem' in s) cannot(xs[i].rec, s.problem);
       else if (s && !message.signalIds.includes(s.is)) cannot(xs[i].rec, `${signalById(pl.q, s.is)?.name ?? s.is} is not in ${message.name}. Add it on the sheet Message signals.`);
     }
+    const packed = xs.length > 1 && xs.every(({ rec }) => pl.value(rec, 'code.startBit') !== undefined || pl.value(rec, 'code.bitLength') !== undefined);
+    const together = was.fields.some((x) => xs.every((_, i) => { const s = signals[i]; return s && 'is' in s && codeEntries(x).some((c) => c.signalId === s.is); }));
+    // Two rows at one place are two values in one field only when they say which bits each of them has.
+    if (xs.length > 1 && !packed && !together) cannot(xs[1].rec, `${xs.map(({ rec }) => pl.text(rec, 'signal') ?? pl.text(rec, 'name') ?? pl.nameIn(rec)).join(' and ')} are at the same place. If they are packed in one field, give Value start bit and Value bit length for each.`);
     if (faults.length) return undefined;
     const ids = signals.map((s) => (s as { is: string } | undefined)?.is);
     const [{ rec: first, start, len }] = xs;
@@ -295,6 +299,8 @@ function layoutWith(pl: Planner, r: Realization, f: Frame, rows: { rec: Rec; sta
     });
     // Values packed beside those of the file stay.
     const all = [...entries.filter((c) => !taken.has(c)), ...nextEntries];
+    const bits = all.filter((c) => c.startBit !== undefined && c.bitLength !== undefined);
+    for (const [i, a] of bits.entries()) for (const b of bits.slice(i + 1)) if (a.startBit! < b.startBit! + b.bitLength! && b.startBit! < a.startBit! + a.bitLength!) cannot(first, `${a.name} and ${b.name} share bits of the field ${field.name}.`);
     if (!old || differs || all.length !== entries.length) {
       const { code: _was, ...bare } = field;
       field = all.length ? { ...bare, code: all.length === 1 && !Array.isArray(old?.code) ? all[0] : all } : bare;

@@ -1,0 +1,128 @@
+import { useState } from 'react';
+import { unitsOf } from '../../lib/sheets/cells';
+import { SHEETS, sheetOf, type SheetKey } from '../../lib/sheets/columns';
+import { filesOf, useField, withUses } from '../../lib/sheets/draft';
+import { columnName, isBlank, shown, type Grid } from '../../lib/sheets/grid';
+import { headingsOf, infoOf, missingColumns, readAs, sourcesOf, withColumn, type Use } from '../../lib/sheets/mapping';
+import { plural } from '../../lib/routing';
+import { controlId, Pick, problemOf, Text } from '../guided/fields';
+import { Panel } from '../ui';
+import type { StepProps } from './ImportSheets';
+
+/** The columns of a sheet that have something in them, or a heading. */
+function columnsIn(grid: Grid, heading: number): { i: string; title: string; example: string }[] {
+  const headings = headingsOf(grid, heading);
+  const below = grid.rows.filter((r) => r.n > heading).slice(0, 50);
+  const wide = Math.max(headings.length, ...below.map((r) => r.cells.length));
+  return Array.from({ length: wide }, (_, i) => ({ i: String(i), title: headings[i]?.trim() ?? '', example: shown(below.find((r) => !isBlank(r.cells[i]))?.cells[i]) })).filter((c) => c.title || c.example);
+}
+
+export function ColumnsStep({ draft, edit, problems }: StepProps) {
+  const files = filesOf(draft);
+  if (!files) return null;
+  const ours = !!infoOf(files);
+  const sources = new Map(sourcesOf(files).map((s) => [s.from, s]));
+  const change = (i: number, next: (u: Use) => Use) => edit((d) => withUses(d, (us) => us.map((u, j) => (j === i ? next(u) : u))));
+  return (
+    <div className="as-main">
+      {Object.keys(draft.answers).length + draft.without.length > 0 && <p className="callout">A change here makes other rows. What you decided in the next step is then asked again.</p>}
+      {draft.uses.map((use, i) => {
+        const s = sources.get(use.from);
+        if (!s) return null;
+        const again = draft.uses.findIndex((u) => u.from === use.from) < i;
+        return (
+          <OneSheet
+            key={`${i}/${use.from}`} at={i} use={use} place={s.place} grid={s.grid} again={again} folded={ours && !problems.some((p) => p.field?.startsWith(useField(i, '')))} problems={problems}
+            onChange={(next) => change(i, next)}
+            onAgain={() => edit((d) => withUses(d, (us) => [...us.slice(0, i + 1), { ...use, to: '', columns: {}, units: {}, same: {} }, ...us.slice(i + 1)]))}
+            onRemove={again ? () => edit((d) => withUses(d, (us) => us.filter((_, j) => j !== i))) : undefined}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function OneSheet({ at, use, place, grid, again, folded, problems, onChange, onAgain, onRemove }: {
+  at: number; use: Use; place: string; grid: Grid; again: boolean; folded: boolean; problems: StepProps['problems']; onChange: (next: (u: Use) => Use) => void; onAgain: () => void; onRemove?: () => void;
+}) {
+  const [open, setOpen] = useState(!folded);
+  const field = (what: string) => useField(at, what);
+  const to = use.to ? sheetOf(use.to) : undefined;
+  const columns = columnsIn(grid, use.heading);
+  const read = Object.keys(use.columns).length;
+  const missing = missingColumns(use);
+  const texts = to ? to.columns.filter((c) => missing.includes(c) || c.key in use.same) : [];
+  const [more, setMore] = useState('');
+  const wrong = problems.some((p) => p.field?.startsWith(field('')));
+  return (
+    <Panel title={again ? `${place}, read once more` : place} note={to ? `Read as ${to.name}, ${plural(read, 'column')} of ${columns.length}` : 'Not read'}>
+      <div className="as-form">
+        <Pick field={field('to')} label="Read as" value={use.to} problems={problems} hint={to ? `One row is one ${to.row}. ${to.about}` : 'Nothing of this sheet is imported.'} onChange={(v) => onChange((u) => (v ? readAs(grid, u.from, v as SheetKey) : { ...u, to: '', columns: {}, units: {}, same: {} }))}>
+          <option value="">Do not read it</option>
+          {SHEETS.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
+        </Pick>
+        {to && (
+          <Pick field={field('heading')} label="Headings are in" value={String(use.heading)} problems={problems} onChange={(v) => onChange((u) => ({ ...readAs(grid, u.from, u.to as SheetKey, Number(v)), same: u.same }))}>
+            {[...new Set([...grid.rows.slice(0, 20).map((r) => r.n), use.heading])].map((n) => <option key={n} value={n}>Row {n}: {headingsOf(grid, n).filter(Boolean).slice(0, 4).join(', ').slice(0, 60)}</option>)}
+          </Pick>
+        )}
+      </div>
+      {to && (
+        <details open={open || wrong} onToggle={(e) => setOpen(e.currentTarget.open)} className="as-gap">
+          <summary>Columns</summary>
+          <div className="scroll-x as-gap">
+            <table className="t" aria-label={`Columns of ${place}, read as ${to.name}`} style={{ minWidth: 640 }}>
+              <thead><tr><th scope="col">Column</th><th scope="col">Heading</th><th scope="col">First value</th><th scope="col">Read as</th><th scope="col">Numbers are</th></tr></thead>
+              <tbody>
+                {columns.map(({ i, title, example }) => {
+                  const c = to.columns.find((x) => x.key === use.columns[i]);
+                  const units = c ? unitsOf(c) : [];
+                  const bad = c ? problemOf(problems, field(`unit.${c.key}`)) : [];
+                  const name = `${columnName(Number(i))}${title ? `, ${title}` : ''}`;
+                  return (
+                    <tr key={i}>
+                      <td className="mono">{columnName(Number(i))}</td><th scope="row">{title || <span className="muted">None</span>}</th><td style={{ overflowWrap: 'anywhere', maxWidth: 260 }}>{example.length > 80 ? `${example.slice(0, 79)}…` : example}</td>
+                      <td>
+                        <select aria-label={`Column ${name} is`} value={c?.key ?? ''} onChange={(e) => onChange((u) => withColumn(u, grid, i, e.target.value))}>
+                          <option value="">Not read</option>
+                          {to.columns.map((x) => <option key={x.key} value={x.key}>{x.heading}{x.needed ? ' *' : ''}{Object.entries(use.columns).some(([j, k]) => k === x.key && j !== i) ? ' (from another column now)' : ''}</option>)}
+                        </select>
+                        {c && <div className="as-hint">{c.about}</div>}
+                      </td>
+                      <td>
+                        {units.length > 0 && (
+                          <>
+                            <select id={controlId(field(`unit.${c!.key}`))} aria-label={`Numbers of column ${name} are`} aria-invalid={bad.length > 0 || undefined} value={use.units[c!.key] ?? ''} onChange={(e) => onChange((u) => { const { [c!.key]: _was, ...rest } = u.units; return { ...u, units: e.target.value ? { ...rest, [c!.key]: e.target.value } : rest }; })}>
+                              <option value="">As written in each cell</option>
+                              {units.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+                            </select>
+                            {bad.map((x) => <div key={x} className="as-error">{x}</div>)}
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="as-hint">* A new {to.row} needs it.</p>
+          <h3 className="as-gap">The same for every row</h3>
+          <p className="as-hint">For what the file does not say, or says only outside the table.</p>
+          <div className="as-form as-gap">
+            {texts.map((c) => <Text key={c.key} field={field(`same.${c.key}`)} label={c.heading} hint={c.about} value={use.same[c.key] ?? ''} problems={problems} onChange={(v) => onChange((u) => { const { [c.key]: _was, ...rest } = u.same; return { ...u, same: v || !missing.includes(c) ? { ...rest, [c.key]: v } : rest }; })} />)}
+            <Pick field={field('more')} label="Give one for" value={more} problems={[]} onChange={(v) => { if (v) onChange((u) => ({ ...u, same: { ...u.same, [v]: '' } })); setMore(''); }}>
+              <option value="">Another column</option>
+              {to.columns.filter((c) => !texts.includes(c) && !Object.values(use.columns).includes(c.key)).map((c) => <option key={c.key} value={c.key}>{c.heading}</option>)}
+            </Pick>
+          </div>
+        </details>
+      )}
+      <div className="row as-gap">
+        <button type="button" className="btn" onClick={onAgain}>Read this sheet as something else too</button>
+        {onRemove && <button type="button" className="btn" onClick={onRemove}>Remove this reading</button>}
+      </div>
+    </Panel>
+  );
+}

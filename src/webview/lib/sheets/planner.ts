@@ -191,7 +191,7 @@ export class Planner {
     if (id !== undefined) return { is: id };
     const hits = names.get(plainName(text)) ?? [];
     if (hits.length === 1) return { is: hits[0] };
-    return { problem: hits.length ? `More than one ${NOUN[ref]} is called ${text} (${list(hits)}). Give the ID.` : `There is no ${NOUN[ref]} ${text} in the project, or its row in the file is left out.` };
+    return { problem: hits.length ? `More than one ${NOUN[ref]} is called ${text} (${list(hits)}). Give the ID.` : `There is no ${NOUN[ref]} ${text} in the project, or its row in the file is left out or waits for a decision.` };
   }
 
   /** A record given by ID, by name or by both. The two have to agree. */
