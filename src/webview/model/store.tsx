@@ -4,7 +4,8 @@ import { Analyst } from '../lib/analyst';
 import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
 import { releasedChange } from '../lib/instances/edit';
-import { conflictId, diff, type Conflict } from '../lib/diff';
+import { withWords, type ShownConflict } from '../lib/changes';
+import { conflictId, diff } from '../lib/diff';
 import { cleanName, markChanges, withMarks } from '../lib/people';
 import { setBusTypes, withBusTypes } from '../lib/protocols';
 import { ask } from '../lib/askedActions';
@@ -55,8 +56,8 @@ interface Store {
   session: number;
   /** Carries out an edit, as one step that Undo takes back. False when it was refused, with the reason as a notice: it would change a released revision. */
   update: (change: (p: Project) => Project) => boolean;
-  /** The same without anything a component puts before `update`, for an edit that was confirmed already. */
-  take: (change: (p: Project) => Project) => boolean;
+  /** The same without anything a component puts before `update`, for an edit that was confirmed already. `refused` is told the reason when the answer is false. */
+  take: (change: (p: Project) => Project, refused?: (why: string) => void) => boolean;
   /** The working copy at this moment, also between an edit and the next drawing. */
   current: () => Project;
   /** True when the working copy differs from what is saved. */
@@ -78,7 +79,7 @@ interface Store {
   /** Why the last save did not succeed. The edits are still here and still unsaved. */
   failed?: string;
   /** Values changed both here and in the stored files, differently. */
-  conflicts: Conflict[];
+  conflicts: ShownConflict[];
   /** True while a conflict stands between the edits and saving. */
   blocked: boolean;
   /** Settles every conflict, by conflictId. */
@@ -129,6 +130,8 @@ function typingIn(): Element | null {
   const text = el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'file', 'button', 'range'].includes((el as HTMLInputElement).type));
   return text ? el : null;
 }
+
+const clashes = (saved: Project, working: Project, disk: Project): ShownConflict[] => mergeProjects(saved, working, disk).conflicts.map((c) => withWords(saved, c, [working, disk]));
 
 export function ProjectProvider({ children, initial }: { children: ReactNode; initial?: Project }) {
   const link = initial ? undefined : host();
@@ -296,21 +299,22 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirtyNow]);
 
-  const update = useCallback((change: (p: Project) => Project) => {
+  const take = useCallback((change: (p: Project) => Project, refused?: (why: string) => void): boolean => {
     const typed = typingIn();
     const sameBox = typed !== null && typed === lastTyped.current;
     lastTyped.current = typed;
     const s = now.current;
-    if (!s) return false;
+    if (!s) { refused?.('No project is open, so nothing was changed.'); return false; }
     const working = withBusTypes(s.working.busTypes, () => settled(change(s.working)));
     if (working === s.working) return true;
-    const refused = releasedChange(s.saved.records, s.working.records, working.records);
-    if (refused) { setNotice(refused); return false; }
+    const why = releasedChange(s.saved.records, s.working.records, working.records);
+    if (why) { setNotice(why); refused?.(why); return false; }
     // Typing on in the same box extends the current undo step rather than adding one per keystroke.
     const past = sameBox && s.past.length > 0 ? s.past : [...s.past, s.working].slice(-UNDO_LIMIT);
     put({ ...s, working, past, version: s.version + 1 });
     return true;
   }, [put]);
+  const update = useCallback((change: (p: Project) => Project) => take(change), [take]);
 
   const current = useCallback(() => now.current!.working, []);
 
@@ -372,11 +376,11 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
 
   const store = useMemo<Store | null>(
     () => (state ? {
-      project: state.working, saved: state.saved, source, session: state.session, update, take: update, current, undo, save, setName, discard, chooseFolder, notice, resolve, review, setReview, opening, analyst,
+      project: state.working, saved: state.saved, source, session: state.session, update, take, current, undo, save, setName, discard, chooseFolder, notice, resolve, review, setReview, opening, analyst,
       dirty: state.working !== state.saved, edits: state.past.length, saving: !!state.saving, failed: state.failed,
-      conflicts: state.conflict ? mergeProjects(state.saved, state.working, state.conflict.disk).conflicts : [], blocked: !!state.conflict,
+      conflicts: state.conflict ? clashes(state.saved, state.working, state.conflict.disk) : [], blocked: !!state.conflict,
     } : null),
-    [state, source, update, current, undo, save, setName, discard, chooseFolder, notice, resolve, review, opening, analyst],
+    [state, source, update, take, current, undo, save, setName, discard, chooseFolder, notice, resolve, review, opening, analyst],
   );
 
   if (!store) {

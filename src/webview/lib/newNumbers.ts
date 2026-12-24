@@ -33,10 +33,11 @@ export function numbers(random: Random = cryptoRandom): Numbers {
   const poolOf = (prefix: string) => { const p = pool.get(prefix) ?? []; pool.set(prefix, p); return p; };
   const draw = (prefix: string, taken: ReadonlySet<string>): string => {
     const start = random(COUNT);
+    const offered = new Set(poolOf(prefix));
     // On from there while it is taken, which ends even when nearly all are.
     for (let i = 0; i < COUNT; i++) {
       const id = prefix + (LOWEST + ((start + i) % COUNT));
-      if (!taken.has(id) && !given.has(id) && !poolOf(prefix).includes(id)) return id;
+      if (!taken.has(id) && !given.has(id) && !offered.has(id)) return id;
     }
     throw new Error(`There are no free numbers left for ${prefix}.`);
   };

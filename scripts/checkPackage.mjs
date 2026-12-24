@@ -17,14 +17,21 @@ const NEEDED = [
 ];
 const ALLOWED = [/^extension\/changelog\.md$/, /^extension\/media\/[^/]+\.svg$/, /^extension\/dist\/webview\/index\.html$/, /^extension\/dist\/webview\/assets\/[^/]+\.(js|css|woff2)$/];
 
-const files = execFileSync('unzip', ['-Z1', vsix], { encoding: 'utf8' }).split('\n').filter((f) => f && !f.endsWith('/'));
+// Windows has no unzip, but its own tar reads a .zip. The tar of Git, which may come first on the path, does not.
+const unpack = (list, file) => {
+  const [tool, args] = process.platform === 'win32'
+    ? [path.join(process.env.SystemRoot, 'System32/tar.exe'), list ? ['-tf', vsix] : ['-xOf', vsix, file]]
+    : ['unzip', list ? ['-Z1', vsix] : ['-p', vsix, file]];
+  return execFileSync(tool, args, { encoding: 'utf8', maxBuffer: 1e8 });
+};
+const files = unpack(true).split(/\r?\n/).filter((f) => f && !f.endsWith('/'));
 const missing = NEEDED.filter((f) => !files.includes(f));
 const stray = files.filter((f) => !NEEDED.includes(f) && !ALLOWED.some((a) => a.test(f)));
 for (const f of missing) console.error(`Missing from the package: ${f}`);
 for (const f of stray) console.error(`Not meant to be in the package: ${f}`);
 if (stray.length) console.error('If a file is meant to ship, add it to .vscodeignore and to the list in scripts/checkPackage.mjs.');
 // The package holds no node_modules, so a driver that was not bundled would be missed only when it is first used.
-const code = execFileSync('unzip', ['-p', vsix, 'extension/dist/extension.js'], { encoding: 'utf8', maxBuffer: 1e8 });
+const code = unpack(false, 'extension/dist/extension.js');
 const unbundled = [...new Set([...code.matchAll(/\brequire\("([^"]+)"\)/g)].map((m) => m[1]))].filter((n) => n !== 'vscode' && !isBuiltin(n));
 for (const n of unbundled) console.error(`Used by the extension but not in the package: ${n}`);
 if (missing.length || stray.length || unbundled.length) process.exit(1);

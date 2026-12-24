@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { editRecords } from '../../model/instances';
+import { editRecords } from '../../lib/editRecords';
 import { releaseAll } from '../../lib/instances/revisions';
 import { workingRevisions } from '../../lib/prepareRelease';
 import { releaseGuide } from '../../lib/prepareReleaseSession';

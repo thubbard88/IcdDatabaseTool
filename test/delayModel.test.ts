@@ -37,20 +37,21 @@ describe('#21 fixture 1: 100 Hz zero-order hold receiver', () => {
 });
 
 describe('#21 fixture 2: reconstruction delay and the limiting receiver', () => {
-  it('linear interpolation adds one sample', () => {
+  it('linear interpolation adds one sample, at worst a frame period and a receiver period', () => {
     const r = at(fixture({ 'RX-1': { method: 'interp', rateHz: 100 } }));
-    expect(r.sampling.methodMs!.worst).toBe(20);
-    expect(r.worstMs).toBeCloseTo(51.3, 9);
-    expect(r.marginMs).toBeCloseTo(-31.3, 9);
+    expect(r.sampling.methodMs).toEqual({ nominal: 20, worst: 30 });
+    expect(r.worstMs).toBeCloseTo(61.3, 9);
+    expect(r.marginMs).toBeCloseTo(-41.3, 9);
+    expect(step(delaySteps(r), 'Reconstruction')).toBe('1 × (20 + 10) = 30 ms, Linear interpolation (interp)');
   });
   it('names the slowest receiver and never adds the largest parts of different receivers', () => {
     // RX-1 has the largest reconstruction delay, RX-2 the largest wait.
-    const t = path(fixture({ 'RX-1': { method: 'interp', rateHz: 100 }, 'RX-2': { method: 'zoh', rateHz: 25 } }));
+    const t = path(fixture({ 'RX-1': { method: 'interp', rateHz: 100 }, 'RX-2': { method: 'zoh', rateHz: 20 } }));
     const [one, two] = t.results;
-    expect(one.worstMs).toBeCloseTo(51.3, 9);
-    expect(two.worstMs).toBeCloseTo(61.3, 9);
+    expect(one.worstMs).toBeCloseTo(61.3, 9);
+    expect(two.worstMs).toBeCloseTo(71.3, 9);
     expect(t.governing!.receiver).toBe('RX-2');
-    expect(t.marginMs).toBeCloseTo(-41.3, 9);
+    expect(t.marginMs).toBeCloseTo(-51.3, 9);
   });
 });
 
@@ -58,18 +59,18 @@ describe('#21 fixture 3: value error', () => {
   const p = withSignal(fixture({ 'RX-1': { method: 'zoh', rateHz: 100 } }), { min: 0, max: 512, bandwidthHz: 10, maxRate: 10 });
   it('#105: follows how fast the airspeed can change, not its whole range, and shows the substitution', () => {
     const { error } = at(p);
-    expect(error!.nominal).toBeCloseTo(0.1, 9);
-    expect(error!.worst).toBeCloseTo(0.2, 9);
-    expect(error!.worstPct).toBeCloseTo((0.2 / 512) * 100, 9);
+    expect(error!.nominal).toBeCloseTo(0.15, 9);
+    expect(error!.worst).toBeCloseTo(0.3, 9);
+    expect(error!.worstPct).toBeCloseTo((0.3 / 512) * 100, 9);
     expect(step(errorSteps(at(p)), 'Fastest change S')).toBe('10 kt/s');
-    expect(step(errorSteps(at(p)), 'Average value error')).toBe('0.5 × 10 × 0.02 = 0.1 kt, 0.01953% of its range');
-    expect(step(errorSteps(at(p)), 'Largest value error')).toBe('1 × 10 × 0.02 = 0.2 kt, 0.03906% of its range');
-    expect(errorText(errorBasis(at(p))!)).toBe('Between two samples 20 ms apart, [Calibrated Airspeed] can move by up to 0.2 kt at 10 kt/s. With Zero-order hold (ZOH), the value used is off by up to 0.2 kt, and by 0.1 kt on average while it changes that fast.');
+    expect(step(errorSteps(at(p)), 'Average value error')).toBe('0.5 × 10 × 0.03 = 0.15 kt, 0.0293% of its range');
+    expect(step(errorSteps(at(p)), 'Largest value error')).toBe('1 × 10 × 0.03 = 0.3 kt, 0.05859% of its range');
+    expect(errorText(errorBasis(at(p))!)).toBe('Between two samples up to 30 ms apart, [Calibrated Airspeed] can move by up to 0.3 kt at 10 kt/s. With Zero-order hold (ZOH), the value used is off by up to 0.3 kt, and by 0.15 kt on average while it changes that fast.');
   });
   it('works a line through the samples from the sharpest bend', () => {
     const r = at(withSignal(fixture({ 'RX-1': { method: 'interp', rateHz: 100 } }), { min: 0, max: 512, bandwidthHz: 10, maxRate: 10 }));
     expect(step(errorSteps(r), 'Sharpest bend b')).toBe('2π × f × S = 2π × 10 × 10 = 628.3 kt/s in a second');
-    expect(step(errorSteps(r), 'Largest value error')).toBe('0.125 × 628.3 × 0.02² = 0.03142 kt, 0.006136% of its range');
+    expect(step(errorSteps(r), 'Largest value error')).toBe('0.125 × 628.3 × 0.03² = 0.07069 kt, 0.01381% of its range');
   });
   it('bus contention changes the margin and leaves the error alone', () => {
     const extra = { id: 'R-X', messageId: 'M-1', bus: 'CAN-A', title: '', frames: [{ id: 'R-X-F1', payloadBytes: 8, rateHz: 10 }] };
@@ -123,16 +124,16 @@ describe('#21 fixture 4: missing and extreme inputs', () => {
   it('a hold needs neither bandwidth nor range, and a line needs the bandwidth', () => {
     const bare = { bandwidthHz: undefined, min: undefined, max: undefined, maxRate: 10 };
     const hold = at(withSignal(fixture(), bare));
-    expect(hold.error!.worst).toBeCloseTo(0.2, 9);
+    expect(hold.error!.worst).toBeCloseTo(0.25, 9);
     expect(hold.error!.worstPct).toBeUndefined();
-    expect(step(errorSteps(hold), 'Largest value error')).toBe('1 × 10 × 0.02 = 0.2 kt');
+    expect(step(errorSteps(hold), 'Largest value error')).toBe('1 × 10 × 0.025 = 0.25 kt');
     expect(at(withSignal(fixture({ 'RX-1': { method: 'interp', rateHz: 100 } }), bare)).errorGap).toEqual({ text: 'Set the bandwidth of [Calibrated Airspeed] to see this', needs: 'bandwidthHz' });
   });
   it('a line follows a signal that never bends, and a large error is capped and says so', () => {
     expect(at(withSignal(fixture({ 'RX-1': { method: 'interp', rateHz: 100 } }), { bandwidthHz: 0, min: undefined })).error).toMatchObject({ nominal: 0, worst: 0, worstCapped: false });
     const wild = at(withSignal(fixture(), { maxRate: 100_000 }));
     expect(wild.error).toMatchObject({ worst: 512, worstPct: 100, worstCapped: true });
-    expect(step(errorSteps(wild), 'Largest value error')).toBe('1 × 100000 × 0.02 = 2000 kt, but no more than its range, 512 kt');
+    expect(step(errorSteps(wild), 'Largest value error')).toBe('1 × 100000 × 0.025 = 2500 kt, but no more than its range, 512 kt');
     expect(errorText(errorBasis(wild)!)).toContain('can move by up to 512 kt, its whole range, at 100000 kt/s');
   });
   it('exactly at the limit is zero, not late', () => {

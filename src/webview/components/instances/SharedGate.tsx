@@ -4,7 +4,7 @@ import { definitionChanges, intoNewRevisions, labelFor, type DefinitionChange } 
 import type { Edited, InstanceDesign, NewId } from '../../lib/instances/types';
 import { navigate } from '../../lib/router';
 import { list } from '../../lib/routing';
-import { editRecords } from '../../model/instances';
+import { editRecords } from '../../lib/editRecords';
 import { Ctx, useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { Problems } from './Revisions';

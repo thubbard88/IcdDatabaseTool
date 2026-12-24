@@ -4,6 +4,7 @@ import { MessageStep } from '../src/webview/components/addSignal/MessageStep';
 import { draftPublishers, messageProblems, publisherOf } from '../src/webview/lib/addSignal';
 import { applyDraft, newDraft, problemsByStep, reviewOf } from '../src/webview/lib/addSignalReview';
 import { addAnalogLink, addChannel, channelProblem } from '../src/webview/lib/analogEdit';
+import { busBounds } from '../src/webview/lib/busBound';
 import { busLoad } from '../src/webview/lib/busLoad';
 import { runChecks } from '../src/webview/lib/checks';
 import { formulaFor, projectRequirements, requirementsCsv, signalRequirements } from '../src/webview/lib/requirements';
@@ -89,30 +90,29 @@ describe('the pages and the report', () => {
     expect(reportCsv(built.report)).toContain('ADC-1 and DCU');
     const pdf = readPdf(reportPdf(built.report)).texts.map((t) => t.text).join(' ');
     expect(pdf).toContain('ADC-1 and DCU to FCC-A');
-    expect(pdf).toContain('is counted once');
+    expect(pdf).toContain('AirData_Status is sent by ADC-1 and DCU, each with the same');
   });
 });
 
 describe('the load of a message with several publishers', () => {
   const of = (p: Project, bus = 'CAN-A') => busLoad(p, p.buses.find((b) => b.name === bus)!);
-  const ONCE = 'AirData_Status is counted once, although ADC-1 and DCU would each send it';
 
-  it('counts it once and says so', () => {
-    expect(of(two()).pct).toBe(of(sampleProject()).pct);
-    expect(of(two()).understated).toBe(ONCE);
-    expect(of(sampleProject()).understated).toBeUndefined();
+  it('counts it for each of them, and leaves nothing out', () => {
+    // 135 bits, 50 times a second, at 500 kbit/s.
+    expect(of(two()).pct).toBeCloseTo(of(sampleProject()).pct + (135 * 50) / 5000, 9);
+    expect(of(two()).understated).toBeUndefined();
   });
 
-  it('says nothing on a bus where only one of them can send', () => {
-    expect(of(two(), 'A429-TX3').understated).toBeUndefined();
+  it('counts it once on a bus where only one of them can send', () => {
+    expect(of(two(), 'A429-TX3').pct).toBe(of(sampleProject(), 'A429-TX3').pct);
   });
 
-  it('is said on Buses and in Checks, which does not pass the bus', () => {
+  it('is a failure in Checks, and proves no delay on that bus', () => {
     render(<ProjectProvider initial={two()}><Buses param="CAN-A" /></ProjectProvider>);
-    expect(screen.getByText(`${ONCE}, so the load is understated.`)).toBeTruthy();
-    const checks = runChecks(two());
-    expect(checks.unassessed.map((u) => u.text)).toContain(`${ONCE}, so the load is understated.`);
-    expect(checks.passing).not.toContain('Every bus is under its load limit');
+    expect(screen.getAllByText('ADC-1 and DCU').length).toBeGreaterThan(0);
+    expect(runChecks(two()).findings.some((f) => f.level === 'Error' && /2 devices publish this message/.test(f.text))).toBe(true);
+    const bounds = [...busBounds(two(), two().buses.find((b) => b.name === 'CAN-A')!).values()];
+    expect(bounds.every((b) => b.status === 'unknown' && /is sent by ADC-1 and DCU/.test(b.reason))).toBe(true);
   });
 });
 

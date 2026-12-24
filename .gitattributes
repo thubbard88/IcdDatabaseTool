@@ -1,0 +1,4 @@
+# The same line ends on every computer, whatever Git is set to: tests compare files to the letter.
+* text=auto eol=lf
+# Files of a release, held against their checksums to the byte.
+test/fixtures/format2-release/** -text

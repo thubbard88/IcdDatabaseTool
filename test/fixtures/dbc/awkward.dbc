@@ -1,0 +1,51 @@
+VERSION "awkward"
+
+BS_: 500000:1,2
+
+BU_: AHRS_1 PANEL AHRS_1
+
+BO_ 256 Muxed: 8 AHRS_1
+ SG_ Page M : 0|4@1+ (1,0) [0|0] "" PANEL
+ SG_ Rate_A m0 : 8|8@1+ (1,0) [0|0] "" PANEL
+ SG_ Rate_B m1 : 8|8@1+ (1,0) [0|0] "" PANEL
+
+BO_ 257 Both_Orders: 8 AHRS_1
+ SG_ Intel_Word : 0|16@1+ (1,0) [0|0] "" PANEL
+ SG_ Motorola_Word : 23|16@0+ (1,0) [0|0] "" PANEL
+
+BO_ 258 Overlapping: 8 AHRS_1
+ SG_ First : 0|16@1+ (1,0) [0|0] "" PANEL
+ SG_ Second : 8|16@1+ (1,0) [0|0] "" PANEL
+
+BO_ 259 Too_Long: 2 AHRS_1
+ SG_ Past_End : 8|16@1+ (1,0) [0|0] "" PANEL
+
+BO_ 4096 Bad_Id: 8 AHRS_1
+ SG_ Lost : 0|8@1+ (1,0) [0|0] "" PANEL
+
+BO_ 2147483904 Long_Id: 8 AHRS_1
+ SG_ Far : 0|8@1+ (1,0) [0|0] "" PANEL
+
+BO_ 260 Good: 8 AHRS_1
+ SG_ Rate : 0|16@1- (0.01,0) [-300|300] "deg/s" PANEL
+ SG_ Broken : 16|8 (1,0) [0|0] "" PANEL
+ SG_ Mode : 24|8@1+ (0.5,0) [0|0] "" PANEL
+
+BO_ 260 Good_Again: 8 PANEL
+ SG_ Other : 0|8@1+ (1,0) [0|0] "" AHRS_1
+
+BO_ 3221225472 VECTOR__INDEPENDENT_SIG_MSG: 0 Vector__XXX
+ SG_ Loose : 0|8@1+ (1,0) [0|0] "" Vector__XXX
+
+BO_ 261 Zero_Factor: 8 AHRS_1
+ SG_ Nothing : 0|8@1+ (0,0) [0|0] "" PANEL
+
+BO_TX_BU_ 260 : AHRS_1,PANEL;
+EV_ Knob: 0 [0|1] "" 0 1 DUMMY_NODE_VECTOR0 Vector__XXX;
+SIG_GROUP_ 260 Rates 1 : Rate;
+CM_ BO_ 999 "Of nothing";
+CM_ SG_ 260 Missing "Of nothing";
+VAL_ 260 Mode 0 "Half" 1 "Full" ;
+BA_ "NotDefined" BO_ 260 1;
+SG_MUL_VAL_ 256 Rate_A Page 0-0;
+This line is not DBC.

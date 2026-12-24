@@ -21,8 +21,8 @@ const start = (): Project => { const p = sampleProject(); return { ...p, committ
 const frame = (p: Project, id: string) => p.realizations.flatMap((r) => r.frames).find((f) => f.id === id)!;
 const realization = (p: Project, id: string) => p.realizations.find((r) => r.frames.some((f) => f.id === id))!;
 const edit = (p: Project, id: string, change: object) => editFrame(p, id, { ...draftOf(frame(p, id)), ...change });
-const ms = (p: Project, id: string) => { const b = busBounds(p, busByName(p, realization(p, id).bus)!).get(id)!; return b.status === 'bounded' ? b.ms : undefined; };
-/** Every frame on CAN-A has its place, so its delays are proven. */
+const ms = (p: Project, id: string) => { const b = busBounds(p, busByName(p, realization(p, id).bus)!).get(id)!; return b.status === 'overload' ? undefined : b.ms; };
+/** Every frame on CAN-A has a place, by an ID or by a priority that stands in for one, so its delays are estimated by that order. */
 function ranked(): Project {
   let p = start();
   ['ICD-PHY-0303-F1', 'ICD-PHY-0304-F1', 'ICD-PHY-0305-F1', 'ICD-PHY-0306-F1'].forEach((id, i) => { p = edit(p, id, { priority: String(i + 1) }).project; });
@@ -71,7 +71,7 @@ describe('frame settings on the screen', () => {
     const effect = within(settings().getByRole('group', { name: 'Effect of the change' }));
     const row = effect.getByRole('rowheader', { name: /AirData_Rates/ }).closest('tr')!;
     expect(row.textContent).toContain(`${ms(p, F)!.toFixed(2)} ms`);
-    expect(row.textContent).toContain(`${ms(after, F)!.toFixed(2)} ms, longer`);
+    expect(row.textContent).toContain(`${ms(after, F)!.toFixed(2)} ms, estimated, longer`);
     // The frames it used to go before are quicker now.
     expect(effect.getByRole('rowheader', { name: /FCC_ModeCmd/ }).closest('tr')!.textContent).toContain('shorter');
     expect(now.project).toBe(p);

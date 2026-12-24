@@ -2,7 +2,7 @@
   "name": "icd-workbench",
   "displayName": "ICD Workbench",
   "description": "Define, check and review interface control data: signals, messages, buses, routing, connectors and software mapping.",
-  "version": "0.0.22",
+  "version": "0.0.23",
   "private": true,
   "publisher": "local",
   "license": "MIT",
@@ -68,6 +68,10 @@
       {
         "command": "icdWorkbench.addBus",
         "title": "ICD Workbench: Add Bus"
+      },
+      {
+        "command": "icdWorkbench.importDbc",
+        "title": "ICD Workbench: Import DBC"
       },
       {
         "command": "icdWorkbench.replaceLru",
@@ -358,9 +362,11 @@
     "build": "npm run build:webview && npm run build:extension",
     "build:webview": "vite build",
     "build:extension": "esbuild src/extension/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node18 --sourcemap",
+    "build:cli": "node scripts/buildCli.mjs",
+    "package:cli": "npm run build:cli && node -e \"fs.mkdirSync('build',{recursive:true})\" && npm pack ./dist/cli --pack-destination build",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.host.json && tsc -p tsconfig.door.json",
     "test": "vitest run",
-    "package": "npm run build && npm run notices -- --check && npx --yes @vscode/vsce@4.1.1 package --no-dependencies && npm run check:package",
+    "package": "npm run build && npm run notices -- --check && vsce package --no-dependencies --pre-release && npm run check:package",
     "notices": "node scripts/notices.mjs",
     "check:package": "node scripts/checkPackage.mjs",
     "smoke": "node scripts/smokeTest.mjs",
@@ -386,8 +392,10 @@
     "@types/vscode": "^1.85.0",
     "@vitejs/plugin-react": "^6.4.0",
     "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "4.1.1",
     "esbuild": "^0.28.2",
     "jsdom": "^31.3.0",
+    "ovsx": "1.5.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

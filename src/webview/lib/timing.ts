@@ -1,12 +1,12 @@
 import type { Bus, Frame, Message, Project, Realization, Signal } from '../model/types';
 import { busBounds, type BusBound } from './busBound';
-import { frameBits } from './busLoad';
+import { frameBits, framesSent } from './busLoad';
 import { isSent, receiversOf } from './connections';
 import { against, hasDelay, receiverDelay, spare, tooSlow, type Outcome, type ReceiverDelay } from './endToEndDelay';
 import { frameSignals } from './frames';
 import { invalidInput, limitFaults } from './inputFaults';
 import { carriesFrames, delayRule, notAssessed, sendMs, valueOf, wireParts, withBusTypes, type WirePart } from './protocols';
-import { busByName, messageById, realizationsOn, signalById } from './routing';
+import { busByName, messageById, signalById } from './routing';
 import { sourceOf } from './sources';
 
 /**
@@ -52,7 +52,7 @@ export interface TimingPath extends Outcome {
 
 /** Time for every frame on the bus to be sent once. */
 export function busCycleMs(p: Project, bus: Bus): number {
-  return bus.bitRate ? sendMs(bus, realizationsOn(p, bus.name).flatMap((r) => r.frames)) : 0;
+  return bus.bitRate ? sendMs(bus, framesSent(p, bus)) : 0;
 }
 
 /**
@@ -113,14 +113,14 @@ function pathsIn(p: Project): TimingPath[] {
     const receivers = receiversOf(p, realization);
     if (!receivers.length && !isSent(p, realization)) continue;
     let onBus = busOf.get(bus.name);
-    if (!onBus) busOf.set(bus.name, (onBus = { bounds: busBounds(p, bus), estimateMs: busCycleMs(p, bus), alone: realizationsOn(p, bus.name).flatMap((r) => r.frames).length < 2 }));
+    if (!onBus) busOf.set(bus.name, (onBus = { bounds: busBounds(p, bus), estimateMs: busCycleMs(p, bus), alone: framesSent(p, bus).length < 2 }));
     const { bounds, estimateMs } = onBus;
     const source = sourceOf(p, message.id);
     const group: TimingPath[] = [];
     for (const frame of realization.frames) {
       const bound = bounds.get(frame.id) ?? { status: 'unknown', reason: 'Not analysed.' };
       if (!hasFigure(bus, bound)) continue;
-      const busMs = bound.status === 'bounded' ? bound.ms : bound.status === 'unknown' ? estimateMs : undefined;
+      const busMs = bound.status === 'bounded' ? bound.ms : bound.status === 'unknown' ? bound.ms ?? estimateMs : undefined;
       for (const id of frameSignals(p, realization, frame).signalIds) {
         const signal = signalById(p, id);
         if (!signal || !hasDelay(signal) || limitFaults(signal).length) continue;
@@ -215,7 +215,7 @@ export function rateFor(t: TimingPath, rates: number[]): number | undefined {
   const inTime = (hz: number) => t.results.every((r) => {
     if (r.limitMs === undefined || !r.knownMs) return r.limitMs === undefined;
     const k = r.sampling.choice.method?.delay.worst ?? 0;
-    return spare(r.limitMs, r.knownMs.worst - (r.sampling.methodMs?.worst ?? 0) + k * Math.max(1000 / hz, r.sampling.sampleMs?.worst ?? 0)) >= 0;
+    return spare(r.limitMs, r.knownMs.worst - (r.sampling.methodMs?.worst ?? 0) + k * (1000 / hz + (r.sampling.sampleMs?.worst ?? 0))) >= 0;
   });
   return rates.find((hz) => !tooSlow(t.specifiedMs, hz) && inTime(hz));
 }

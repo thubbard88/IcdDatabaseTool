@@ -1,0 +1,106 @@
+VERSION "Working copy"
+
+NS_ :
+
+BS_:
+
+BU_: ENGINE_1 DISPLAY_1 LOGGER
+
+BO_ 256 Engine_Speeds: 8 ENGINE_1
+ SG_ N1_Speed : 0|16@1+ (0.01,0) [0|130] "%" DISPLAY_1,LOGGER
+ SG_ N2_Speed : 16|16@1+ (0.01,0) [0|130] "%" DISPLAY_1,LOGGER
+ SG_ Oil_Temp : 32|12@1- (0.25,-10) [-60|250] "°C" DISPLAY_1,LOGGER
+ SG_ Pump_State : 44|3@1+ (1,0) [0|0] "" DISPLAY_1,LOGGER
+ SG_ Speeds_Valid : 47|1@1+ (1,0) [0|0] "" DISPLAY_1,LOGGER
+
+BO_ 512 Fuel_Data: 8 ENGINE_1
+ SG_ Fuel_Flow : 7|16@0+ (0.5,0) [0|20000] "kg/h" DISPLAY_1
+ SG_ Fuel_Temp : 19|13@0- (0.0625,0) [-60|120] "degC" DISPLAY_1
+ SG_ Pump_State : 38|2@0+ (1,0) [0|0] "" DISPLAY_1
+
+BO_ 768 Cabin_Pressure_Controller_Outf_0: 8 ENGINE_1
+ SG_ Cabin_Pressure_Controller_Outf_0 : 0|32@1- (1,0) [0|0] "mm/s" LOGGER
+ SG_ Cabin_Pressure_Controller_Outf_1 : 32|32@1- (1,0) [0|0] "mm/s" LOGGER
+
+BO_ 1024 Display_Alive: 1 DISPLAY_1
+ SG_ Alive_Count : 0|4@1+ (1,0) [0|15] "" Vector__XXX
+
+BO_ 1025 Orphan: 2 Vector__XXX
+ SG_ Orphan_Value : 3|12@0- (1,0) [-2048|2047] "count" LOGGER
+
+BO_ 1026 Display_Alive_402: 1 DISPLAY_1
+ SG_ Alive_Count : 0|4@1+ (1,0) [0|15] "" Vector__XXX
+
+CM_ BU_ ENGINE_1 "Engine control unit";
+CM_ SG_ 256 N1_Speed "Speed of the \"low\" spool";
+CM_ SG_ 256 Oil_Temp "A \"quoted\" word, 5 µm and 3 ?";
+CM_ BO_ 256 "Speeds and state of the engine.
+On two lines.";
+CM_ BO_ 768 "Ends in a backslash \ ";
+BA_DEF_ "BusType" STRING ;
+BA_DEF_ "DBName" STRING ;
+BA_DEF_ "Baudrate" INT 0 1000000;
+BA_DEF_ "BaudrateCANFD" INT 0 16000000;
+BA_DEF_ BU_ "IcdDevice" STRING ;
+BA_DEF_ BU_ "SystemNodeLongSymbol" STRING ;
+BA_DEF_ BO_ "IcdFrame" STRING ;
+BA_DEF_ BO_ "SystemMessageLongSymbol" STRING ;
+BA_DEF_ BO_ "GenMsgCycleTime" INT 0 65535;
+BA_DEF_ BO_ "VFrameFormat" ENUM "StandardCAN","ExtendedCAN","reserved","reserved","reserved","reserved","reserved","reserved","reserved","reserved","reserved","reserved","reserved","reserved","StandardCAN_FD","ExtendedCAN_FD";
+BA_DEF_ SG_ "IcdSignal" STRING ;
+BA_DEF_ SG_ "SystemSignalLongSymbol" STRING ;
+BA_DEF_DEF_ "BusType" "CAN";
+BA_DEF_DEF_ "DBName" "";
+BA_DEF_DEF_ "IcdDevice" "";
+BA_DEF_DEF_ "SystemNodeLongSymbol" "";
+BA_DEF_DEF_ "IcdFrame" "";
+BA_DEF_DEF_ "SystemMessageLongSymbol" "";
+BA_DEF_DEF_ "IcdSignal" "";
+BA_DEF_DEF_ "SystemSignalLongSymbol" "";
+BA_DEF_DEF_ "Baudrate" 0;
+BA_DEF_DEF_ "BaudrateCANFD" 0;
+BA_DEF_DEF_ "GenMsgCycleTime" 0;
+BA_DEF_DEF_ "VFrameFormat" "StandardCAN";
+BA_ "BusType" "CAN";
+BA_ "DBName" "BUS";
+BA_ "Baudrate" 500000;
+BA_ "IcdDevice" BU_ ENGINE_1 "ICD-DEV-100000";
+BA_ "IcdDevice" BU_ DISPLAY_1 "ICD-DEV-100001";
+BA_ "IcdDevice" BU_ LOGGER "ICD-DEV-100002";
+BA_ "IcdSignal" SG_ 256 N1_Speed "ICD-SIG-100000";
+BA_ "IcdSignal" SG_ 256 N2_Speed "ICD-SIG-100001";
+BA_ "IcdSignal" SG_ 256 Oil_Temp "ICD-SIG-100002";
+BA_ "IcdSignal" SG_ 256 Pump_State "ICD-SIG-100003";
+BA_ "IcdSignal" SG_ 256 Speeds_Valid "ICD-SIG-100004";
+BA_ "IcdFrame" BO_ 256 "ICD-PHY-100000-F1";
+BA_ "GenMsgCycleTime" BO_ 256 20;
+BA_ "VFrameFormat" BO_ 256 0;
+BA_ "IcdSignal" SG_ 512 Fuel_Flow "ICD-SIG-100006";
+BA_ "IcdSignal" SG_ 512 Fuel_Temp "ICD-SIG-100007";
+BA_ "IcdSignal" SG_ 512 Pump_State "ICD-SIG-100008";
+BA_ "IcdFrame" BO_ 512 "ICD-PHY-100001-F1";
+BA_ "GenMsgCycleTime" BO_ 512 100;
+BA_ "VFrameFormat" BO_ 512 0;
+BA_ "IcdSignal" SG_ 768 Cabin_Pressure_Controller_Outf_0 "ICD-SIG-100009";
+BA_ "SystemSignalLongSymbol" SG_ 768 Cabin_Pressure_Controller_Outf_0 "Cabin_Pressure_Controller_Outflow_Valve_Position_0";
+BA_ "IcdSignal" SG_ 768 Cabin_Pressure_Controller_Outf_1 "ICD-SIG-100010";
+BA_ "SystemSignalLongSymbol" SG_ 768 Cabin_Pressure_Controller_Outf_1 "Cabin_Pressure_Controller_Outflow_Valve_Position_1";
+BA_ "IcdFrame" BO_ 768 "ICD-PHY-100002-F1";
+BA_ "SystemMessageLongSymbol" BO_ 768 "Cabin_Pressure_Controller_Outflow_Valve_Position";
+BA_ "GenMsgCycleTime" BO_ 768 100;
+BA_ "VFrameFormat" BO_ 768 0;
+BA_ "IcdSignal" SG_ 1024 Alive_Count "ICD-SIG-100011";
+BA_ "IcdFrame" BO_ 1024 "ICD-PHY-100003-F1";
+BA_ "GenMsgCycleTime" BO_ 1024 100;
+BA_ "VFrameFormat" BO_ 1024 0;
+BA_ "IcdSignal" SG_ 1025 Orphan_Value "ICD-SIG-100012";
+BA_ "IcdFrame" BO_ 1025 "ICD-PHY-100004-F1";
+BA_ "VFrameFormat" BO_ 1025 0;
+BA_ "IcdSignal" SG_ 1026 Alive_Count "ICD-SIG-100011";
+BA_ "IcdFrame" BO_ 1026 "ICD-PHY-9001-F1";
+BA_ "GenMsgCycleTime" BO_ 1026 100;
+BA_ "VFrameFormat" BO_ 1026 0;
+VAL_ 256 Pump_State 0 "Off" 1 "Priming" 2 "On" 7 "Not valid" ;
+VAL_ 512 Pump_State 0 "Off" 1 "On" 2 "Spare" ;
+SIG_VALTYPE_ 768 Cabin_Pressure_Controller_Outf_0 : 1;
+SIG_VALTYPE_ 768 Cabin_Pressure_Controller_Outf_1 : 1;

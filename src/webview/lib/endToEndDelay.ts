@@ -108,7 +108,7 @@ export function receiverDelay(p: Project, path: TimingPath, receiver: string): R
   const missing = [...(specifiedMs === undefined ? [NO_SPECIFIED_DELAY] : []), ...sampling.missing];
   const complete = !!knownMs && !missing.length;
   const byEstimate = path.bound.status === 'unknown';
-  const spacing = valueError(sampling.choice.method, path.signal, sampling.spacingMs);
+  const error = valueError(sampling.choice.method, path.signal, sampling.spacingMs.worst);
   return {
     path, receiver, sampling, specifiedMs, busMs, knownMs, byEstimate, frameMs: path.frameMs,
     ...against(path.limitMs, knownMs?.worst, complete),
@@ -117,7 +117,7 @@ export function receiverDelay(p: Project, path: TimingPath, receiver: string): R
     nominalMs: complete ? knownMs.nominal : undefined,
     worstMs: complete ? knownMs.worst : undefined,
     missing,
-    error: spacing, errorGap: errorGap(sampling.choice.method, path.signal), errorProvisional: !!spacing && !sampling.rateHz,
+    error, errorGap: errorGap(sampling.choice.method, path.signal), errorProvisional: !!error && !sampling.rateHz,
   };
 }
 
