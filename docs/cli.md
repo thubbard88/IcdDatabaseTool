@@ -89,15 +89,50 @@ Holds the files of an exported release against `release-manifest.csv`, and the m
 | `release-link` | Error | A file is a link to another place |
 | `release-omitted-present` | Error | The manifest says a file was skipped or left out, but it is there |
 | `release-listed-twice`, `release-entry` | Error | A line of the manifest contradicts another, or cannot be understood |
-| `release-identity` | Error | The manifest names another revision, checksum, date or generator than the baseline |
+| `release-identity` | Error | The manifest names another revision, checksum, date or generator than the baseline, or its lines do not agree with what it says of the whole package |
 | `release-baseline` | Error | The project does not have the baseline, or it is not the one you named |
 | `release-baseline-altered` | Error | The baseline itself was changed since its release |
-| `release-not-reproduced` | Warning | The file agrees with the manifest, but this version makes another one from the baseline |
-| `release-not-mentioned` | Warning | This version would make a file that the manifest says nothing about |
+| `release-not-reproduced` | Error or warning | The file agrees with the manifest, but this program makes another one from the baseline |
+| `release-not-mentioned` | Error or warning | This program would make a file that the manifest says nothing about |
+| `release-omission` | Error or warning | The manifest says a file was skipped, but this program can make it |
+| `release-generator` | Warning | Another program made the files: another version, commit or template |
+| `release-incomplete` | Warning | Files were skipped because they were not ready |
 
-The manifest does not say yet which version of the workbench wrote the files, or what the structs hold. A file from another version can therefore differ without a fault, and is only a warning. The same warning is all there is when somebody changed a file and its line in the manifest together. Where that matters, verify with the version that exported the release and use `--fail-on error,warning`.
+The files are made again from the baseline, with the options in the manifest, and compared. When the manifest names the very program that verifies, a difference is an error. When it names another one, the difference can come from that and is a warning. So verify with the version that exported the release, or add `--fail-on error,warning`.
 
-Checksums show that files belong together. They do not show who made them.
+Checksums show that files belong together. They do not show who made them. Somebody who changes a file, its line and the commit in the manifest gets warnings and no error.
+
+#### What the manifest says
+
+`release-manifest.csv` begins with the baseline: its ID, revision, checksum, date and the version it was released with. Then come:
+
+| Row | What it is |
+|---|---|
+| `# Manifest version` | 2. A program refuses a manifest that is newer than it knows |
+| `# Files made by` | The version of the workbench or tool that made the files, which can be later than the one that released the baseline |
+| `# Source commit` | The commit it was built from. `+changes` means that the build had changes in no commit, and `not known` that it was built without Git. Such a build is never taken for the same as another |
+| `# Template` | Each template with its SHA-256 |
+| `# Option` | `members`: `values` or `raw` |
+| `# Package` | `complete`, or how many files were skipped |
+
+After that, each file is `included` with its SHA-256, `skipped` because it was not ready, or `left out` by choice. A release has every file that the baseline gives. One that is skipped makes it incomplete. One that is left out does not, but is always listed. Use `--fail-on error,omitted` where no file may be missing for either reason.
+
+The manifest is written last. A folder without one is an export that did not finish: export again to the same place, and only what is missing is written.
+
+Manifests from before version 2 lack these rows. They stay valid, and every difference from what this program makes is a warning.
+
+#### Make the files of an old release again
+
+The same baseline, source commit and options give the same files, to the byte. Take them from the manifest, build the tool from that commit in a checkout of ICD Workbench, and export:
+
+```sh
+git checkout <source commit>
+npm ci
+npm run build:cli
+node dist/cli/icd-workbench.js export path/to/icd --baseline 2.4 --members values --without pins --out again
+```
+
+This works for releases exported with a version that writes the source commit. A build tool or Node of another version can change the program without changing its commit. Compare the result with `release verify`, and keep the exported files themselves as well.
 
 ## Exit codes
 
@@ -120,7 +155,7 @@ Checksums show that files belong together. They do not show who made them.
 | `impact` | `update`: an LRU has to be updated. `unknown`: the effect is not known | `none` |
 | `generate` | `not-ready` | `not-ready` |
 | `export` | `skipped`: a file was not made because it is not ready | `none` |
-| `release verify` | `error`, `warning` | `error` |
+| `release verify` | `error`, `warning`, `omitted`: a file was skipped or left out | `error` |
 
 `unassessed`, `estimated`, `open` and the `unknown` of `impact` lead to 21, everything else to 20. When both apply, it is 20.
 
@@ -189,7 +224,7 @@ Lists are in a fixed order: findings by level and then by key, everything else b
 
 | Field | What it is |
 |---|---|
-| `release` | What the manifest says it is: `baseline`, `revision`, `checksum`, and the `label` in the project, or null |
+| `release` | What the manifest says it is: `baseline`, `revision`, `checksum`, and the `label` in the project, or null. Also `manifestVersion`, `generator`, `commit`, `templates` by name, `options` and `complete`. For an old manifest `manifestVersion` is 1, and `generator`, `commit`, `templates` and `options` are null |
 | `findings` | Each with `key`, `level`, `path`, `text` |
 | `files` | Each line of the manifest: `path`, `listed` (what the manifest says), `state` (`ok`, `changed`, `missing`, `link`, or as listed), `sha256`, `reason` |
 | `summary` | `errors`, `warnings`, `files`, `omitted` |

@@ -261,7 +261,7 @@ describe('files', () => {
     const folder = PROJECTS.released();
     const b = (await projectIn(folder)).baselines[0];
     const wanted = new Map<string, Uint8Array>();
-    await writeRelease(b, releaseFiles(b, 'values'), [], {}, async (path, content) => { wanted.set(path, content); return { outcome: 'saved' }; }, () => {});
+    await writeRelease(b, releaseFiles(b, 'values'), [], {}, async (path, content) => { wanted.set(path, content); return { outcome: 'saved' }; }, () => {}, { mode: 'values' });
     const out = scratch();
     expect((await run(['export', folder, '--baseline', '2.4', '--out', out])).code).toBe(EXIT.ok);
     const files = held(join(out, packageFolder(b)));
@@ -298,7 +298,9 @@ describe('release verify', () => {
   const exported = async () => {
     const folder = PROJECTS.released();
     const out = scratch();
-    await run(['export', folder, '--baseline', '2.4', '--out', out]);
+    // Without the headers that are not ready, so that the release is complete.
+    const skipped = (await json('export', folder, '--baseline', '2.4')).out.files.filter((f: any) => f.state === 'skipped').map((f: any) => f.key);
+    await run(['export', folder, '--baseline', '2.4', '--without', skipped.join(), '--out', out]);
     const release = join(out, readdirSync(out)[0]);
     const manifest = join(release, 'release-manifest.csv');
     const check = async (...more: string[]) => { const r = await json('release', 'verify', release, '--project', folder, ...more); return { ...r, keys: (r.out.findings ?? []).map((f: any) => f.key) }; };
@@ -310,7 +312,7 @@ describe('release verify', () => {
     const out = scratch();
     await run(['export', x.folder, '--baseline', '2.4', '--members', 'raw', '--without', 'pins', '--out', out]);
     const r = await json('release', 'verify', join(out, readdirSync(out)[0]), '--project', x.folder);
-    expect(r).toMatchObject({ code: EXIT.ok, out: { findings: [], summary: { omitted: expect.any(Number) } } });
+    expect(r).toMatchObject({ code: EXIT.ok, out: { findings: [{ key: 'release-incomplete:release', level: 'Warning' }], release: { complete: false, options: { members: 'raw' } } } });
     expect(r.out.files.find((f: any) => f.path === 'icd-pins-2.4.csv')).toMatchObject({ state: 'left out', reason: 'Not selected' });
   });
   it('finds a file that was changed, is gone, or was put there', async () => {
@@ -324,13 +326,12 @@ describe('release verify', () => {
     link(scratch(), x.pins);
     expect((await x.check()).keys).toEqual(['release-link:icd-pins-2.4.csv', 'release-unlisted:headers/extra.h']);
   });
-  it('warns when the file and its line in the manifest were changed together', async () => {
+  it('finds that the file and its line in the manifest were changed together', async () => {
     const x = await exported();
     const old = sha256(readFileSync(x.pins));
     writeFileSync(x.pins, 'other pins');
     writeFileSync(x.manifest, readFileSync(x.manifest, 'utf8').replace(old, sha256('other pins')));
-    expect(await x.check()).toMatchObject({ code: EXIT.ok, keys: ['release-not-reproduced:icd-pins-2.4.csv'] });
-    expect((await x.check('--fail-on', 'error,warning')).code).toBe(EXIT.failing);
+    expect(await x.check()).toMatchObject({ code: EXIT.failing, keys: ['release-not-reproduced:icd-pins-2.4.csv'] });
   });
   it('finds a manifest that was changed, or is of something else', async () => {
     const x = await exported();
@@ -339,7 +340,7 @@ describe('release verify', () => {
     write((t) => t.replace(/# Revision,[^\r]*/, '# Revision,r7'));
     expect((await x.check()).keys).toEqual(['release-identity:Revision']);
     write((t) => t.replace(/icd-pins[^\r]*\r\n/, ''));
-    expect((await x.check()).keys).toEqual(['release-unlisted:icd-pins-2.4.csv', 'release-not-mentioned:icd-pins-2.4.csv'].sort((a, b) => (a.includes('unlisted') ? -1 : b.includes('unlisted') ? 1 : 0)));
+    expect((await x.check()).keys).toEqual(['release-not-mentioned:icd-pins-2.4.csv', 'release-unlisted:icd-pins-2.4.csv']);
     write((t) => t.replace(/# Baseline,[^\r]*/, '# Baseline,9.9'));
     expect((await x.check()).keys).toEqual(['release-baseline:release']);
     write((t) => `${t}../../secret,included,00,\r\n`);
@@ -377,7 +378,7 @@ describe('docs/cli.md', () => {
     put(release, { 'x.txt': 'x' });
     const fields = new Set<string>();
     // What is below a value of the project itself is described in data-format.md, and counts go by verdict.
-    const walk = (v: unknown): void => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (!/^(Verified|Failed|Estimated|Unassessed|N\/A)$/.test(k)) fields.add(k); if (k !== 'before' && k !== 'after') walk(x); } };
+    const walk = (v: unknown): void => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (!/^(Verified|Failed|Estimated|Unassessed|N\/A)$|\.j2$/.test(k)) fields.add(k); if (k !== 'before' && k !== 'after') walk(x); } };
     for (const args of [['validate', PROJECTS.sample()], ['timing', PROJECTS.sample()], ['diff', PROJECTS.sample()], ['impact', PROJECTS.sample()], ['generate', PROJECTS.sample()], ['export', folder, '--baseline', '2.4'], ['release', 'verify', release, '--project', folder], ['validate', 'nowhere']]) walk((await json(...args)).out);
     expect([...fields].filter((f) => !docs.includes(`\`${f}\``))).toEqual([]);
   });
