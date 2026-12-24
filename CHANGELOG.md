@@ -1,0 +1,88 @@
+# Changes
+
+## Not released yet
+
+- Devices can be created, edited and deleted.
+- The priority, jitter and payload size of a frame can be set, with the effect on delays shown first.
+- Approvals can be recorded, each for one exact content of the design. A release says which were given and which were missing.
+- The commit message being written is kept as a draft.
+
+## 0.0.16
+
+- Opens on a Philosophy page that explains what each layer means.
+- New signal: five steps from what a value means to its place in a frame, creating the message, devices and buses it needs.
+- Messages can be searched. Discretes can be added, edited and deleted.
+- System requirements can be linked to a message and removed.
+- A folder without data opens as an empty project, with an example to load.
+- Checks is a review queue: every problem links to the exact record, and a warning can be accepted with a reason.
+- Timing lab: compare the current rate and sampling with a candidate before applying it. Delays are shown for every receiver.
+- Frame layout as a payload map with an inspector, and byte order and bit numbering recorded and checked.
+- LRU types: define a piece of hardware once, and check its ports against the buses they are wired to.
+- Latency report of a message, as PDF and CSV.
+- The stored form carries a version number. Values a version does not know are kept, and data that could not be read back is not written. See [docs/data-format.md](docs/data-format.md).
+- IDs of removed records are never given out again.
+- Commits of two people in one folder are both kept.
+- The package is less than half the size: it no longer holds source maps, development files or fonts that are never loaded.
+
+## 0.0.15
+
+- Bit layouts and frame IDs belong to each frame, and pending changes are worked out from the data. Older folders open, and are written in the new form on the first save. **Versions before 0.0.15 cannot read them after that.**
+- A save is all or nothing, and is finished later if it was interrupted.
+- Baselines are frozen copies with a checksum.
+- Checks cover encoding, rates, payloads, routes and timing.
+
+## 0.0.14
+
+- Shows the formula behind each kind of generated requirement.
+
+## 0.0.13
+
+- Requirements screen, with high-level and low-level requirements for every signal.
+
+## 0.0.12
+
+- Sampling method per LRU, and end-to-end delay with the error in the value.
+
+## 0.0.11
+
+- Suggests software variables and simulation signals. Shows how far each signal is defined.
+
+## 0.0.10
+
+- Buses can be added, edited and deleted, and devices attached to them.
+
+## 0.0.9
+
+- Warns when the workbench is closed with unsaved changes.
+
+## 0.0.8
+
+- Undo, Cancel and Save on every editing screen. Auto-assign and Add realization on the Messages screen.
+
+## 0.0.7
+
+- Software variables and simulation signals on the page of a signal. Signals can be described in words and equations.
+
+## 0.0.6
+
+- Activity bar icon and side bar.
+
+## 0.0.5
+
+- Choose which buses the connectivity diagram shows. Sort, group and search signals.
+
+## 0.0.4
+
+- Links and exports work inside the editor.
+
+## 0.0.3
+
+- Status bar button. The workbench opens after a data folder is chosen.
+
+## 0.0.2
+
+- The header says where the data comes from.
+
+## 0.0.1
+
+- First version.

@@ -2,3 +2,5 @@ node_modules/
 dist/
 *.vsix
 .vscode/settings.json
+build/
+.vscode-test/
