@@ -64,6 +64,8 @@ export interface Deliveries extends Delays {
   discretes: DiscreteDelivery[];
   /** Signals of a message that no frame or channel is known to carry, whether or not anyone subscribes. */
   unsent: { message: Message; signal: Signal }[];
+  /** Each signal of each message, with the frames and channels that hold it. */
+  placed: { message: Message; signal: Signal; carriers: Carrier[] }[];
 }
 
 export const delaysOf = (p: Project): Delays => ({ paths: timingPaths(p), untimed: untimed(p), analog: analogPaths(p) });
@@ -74,14 +76,14 @@ export function requiredDeliveries(p: Project, delays = delaysOf(p)): Deliveries
 
 const worst = (states: DeliveryState[]) => ORDER[Math.min(...states.map((s) => ORDER.indexOf(s)))];
 
-function stateOf(o: Outcome): DeliveryState {
+export function stateOf(o: Pick<Outcome, 'status' | 'late' | 'limitMs'>): DeliveryState {
   if (o.status === 'overloaded') return 'overloaded';
   if (o.limitMs === undefined) return 'no limit';
   return o.late ? 'late' : o.status === 'bounded' ? 'proven' : o.status;
 }
 
 /** A frame or channel, and the signals it holds. `unclear` when a frame does not say which. */
-type Carrier = Pick<DeliveryRoute, 'realization' | 'bus' | 'frame' | 'channel'> & { holds: string[]; unclear?: boolean };
+export type Carrier = Pick<DeliveryRoute, 'realization' | 'bus' | 'frame' | 'channel'> & { holds: string[]; unclear?: boolean };
 
 const keyOf = (...ids: string[]) => ids.join('\n');
 const grouped = <T,>(xs: T[], key: (x: T) => string) => {
@@ -90,7 +92,7 @@ const grouped = <T,>(xs: T[], key: (x: T) => string) => {
   return out;
 };
 
-function signalDeliveries(p: Project, { paths, untimed: skipped, analog }: Delays): Pick<Deliveries, 'signals' | 'unsent'> {
+function signalDeliveries(p: Project, { paths, untimed: skipped, analog }: Delays): Pick<Deliveries, 'signals' | 'unsent' | 'placed'> {
   // Everything is looked up by key: nothing here goes through all paths for one signal.
   const signalOf = new Map(p.signals.map((s) => [s.id, s]));
   const realized = grouped(p.realizations.filter((r) => !r.example), (r) => r.messageId);
@@ -102,6 +104,7 @@ function signalDeliveries(p: Project, { paths, untimed: skipped, analog }: Delay
 
   const signals: SignalDelivery[] = [];
   const unsent: Deliveries['unsent'] = [];
+  const placed: Deliveries['placed'] = [];
   for (const message of p.messages) {
     // What each frame and channel of the message holds.
     const carriers = (realized.get(message.id) ?? []).flatMap((realization): Carrier[] => {
@@ -119,6 +122,7 @@ function signalDeliveries(p: Project, { paths, untimed: skipped, analog }: Delay
       const signal = signalOf.get(id);
       if (!signal) continue;
       const holding = carriers.filter((c) => c.holds.includes(id));
+      placed.push({ message, signal, carriers: holding });
       if (!holding.length) unsent.push({ message, signal });
       const [bad] = signal.endToEndMs === undefined ? [] : limitFaults(signal);
       for (const { receiver, buses } of reached) {
@@ -143,7 +147,7 @@ function signalDeliveries(p: Project, { paths, untimed: skipped, analog }: Delay
       }
     }
   }
-  return { signals, unsent };
+  return { signals, unsent, placed };
 }
 
 function discreteDeliveries(p: Project): DiscreteDelivery[] {

@@ -57,6 +57,7 @@ export const AROUND: { name: string; text: string; screen: ScreenId }[] = [
   { name: 'Software variables', text: 'Where each LRU keeps a signal. Two LRUs that use the same signal each have their own.', screen: 'software' },
   { name: 'Simulation signals', text: 'The name under which a model exchanges the signal with an LRU. It stands in for the real thing and is not a layer of its own.', screen: 'software' },
   { name: 'Changes', text: 'What differs from the last commit, in any layer, and why.', screen: 'changes' },
+  { name: 'Health', text: 'How much of the design has been verified, what fails, and what nobody can tell yet.', screen: 'health' },
   { name: 'Baselines', text: 'A frozen copy of all layers together, so that every team works from the same one.', screen: 'baselines' },
 ];
 

@@ -55,6 +55,9 @@ export interface ProjectRepository {
   save(project: Project, base: string, unknown?: Record<string, unknown>): Promise<string>;
   /** Names of what else is kept in the same place and is no part of a project, to tell people before a first save. Absent where there is no such thing. */
   others?(): Promise<string[]>;
-  /** Calls back when the stored project changes from outside, e.g. a script or a git checkout. */
-  watch?(onChange: (stored: Stored) => void, onError: (error: Error) => void): { dispose(): void };
+  /**
+   * Calls back when the stored project changes from outside, e.g. a script or a git checkout. `onFine`: storage was looked
+   * at and holds nothing new. `read` when its content was read for that, and is sound.
+   */
+  watch?(onChange: (stored: Stored) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void): { dispose(): void };
 }

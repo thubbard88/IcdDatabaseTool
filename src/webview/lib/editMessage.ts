@@ -52,7 +52,7 @@ export function messageProblems(p: Project, f: MessageForm, own?: string): Probl
 export function subsystemId(p: Project, name: string): string {
   const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'subsystem';
   const taken = new Set([
-    ...[p, p.committed, ...p.baselines.flatMap((b) => (b.snapshot ? [b.snapshot] : []))].flatMap((d) => [...d.subsystems.map((s) => s.id), ...d.messages.map((m) => m.subsystemId)]),
+    ...[p, p.committed, ...p.baselines.flatMap((b) => (b.snapshot ? [b.snapshot] : []))].flatMap((d) => [...d.subsystems.map((s) => s.id), ...d.messages.map((m) => m.subsystemId), ...d.devices.flatMap((x) => x.subsystemId ?? [])]),
     ...p.history.flatMap((h) => (h.changes ?? []).flatMap((c) => c.path[1] ?? [])),
     ...usedIds(p),
   ]);
@@ -72,10 +72,13 @@ export function renameSubsystem(p: Project, id: string, name: string): Project {
   return { ...p, subsystems: p.subsystems.map((x) => (x === s ? { ...s, name: name.trim() } : x)) };
 }
 
-/** Only one that groups no message can go. */
+/** What still belongs to a subsystem. It can be deleted only when there is nothing. */
+export const subsystemUses = (p: Project, id: string) => ({ messages: p.messages.filter((m) => m.subsystemId === id).length, devices: p.devices.filter((d) => d.subsystemId === id).length });
+
+/** Only one that groups no message and no device can go. */
 export function deleteSubsystem(p: Project, id: string): Project {
   const s = p.subsystems.find((x) => x.id === id);
-  if (!s || p.messages.some((m) => m.subsystemId === id)) return p;
+  if (!s || Object.values(subsystemUses(p, id)).some(Boolean)) return p;
   return { ...p, subsystems: p.subsystems.filter((x) => x !== s), removedIds: { ...p.removedIds, [id]: s.name } };
 }
 

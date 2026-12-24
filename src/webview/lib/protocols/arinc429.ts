@@ -126,6 +126,7 @@ export const arinc429: CompleteEntry = {
     of: labelOf,
     change: relabel,
     clash: (a, b) => parseLabel(a) !== undefined && parseLabel(a) === parseLabel(b),
+    normal: parseLabel,
   },
   payload: {
     limit: () => known({ bytes: A429_WORD_BYTES, why: 'one ARINC 429 word' }),

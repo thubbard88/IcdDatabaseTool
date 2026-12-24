@@ -86,7 +86,7 @@ describe.each([
     expect(screen.getByRole('heading', { name: 'NEW-1 · settings' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Bit rate'), { target: { value: 'fast' } });
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
-    expect(busLoad(store.project, busOf(store.project)).text).toBe('Not assessed');
+    expect(busLoad(store.project, busOf(store.project)).text).toBe('Unassessed');
   });
   const made = () => settled(assigned(wired(addBus(sampleProject(), 'NEW-1', protocol)), address));
   it('is saved and read again without a change', () => {
@@ -239,7 +239,7 @@ describe('a made-up protocol, added to the registry and nowhere else', () => {
     expect(plan.empty).toMatch(/cannot be proposed for NEW-1.*Made-up bus/);
     const q: Project = { ...p, realizations: [...p.realizations, { id: 'ICD-PHY-9', messageId: M, bus: 'NEW-1', title: 'By hand', frames: [{ id: 'ICD-PHY-9-F1', rateHz: 50, payloadBytes: 8, address: '1' }] }] };
     expect(reload(q)).toEqual({ ...q, committed: reload(q).committed });
-    expect(busLoad(q, busOf(q)).text).toBe('Not assessed');
+    expect(busLoad(q, busOf(q)).text).toBe('Unassessed');
     const { passing, unassessed } = runChecks(q);
     const about = unassessed.map((x) => x.text).filter((x) => x.includes('Made-up bus')).join(' ');
     for (const what of [/load is not judged/, /payload of its frames is not checked/, /IDs of its frames are not checked/, /delay .* is not checked/]) expect(about).toMatch(what);

@@ -98,7 +98,7 @@ describe('delay view', () => {
     for (const status of ['all', 'late', 'overloaded', 'incomplete', 'within'] as const) {
       expect(filterRows(MIXED, view({ status, estimated: true }))).toHaveLength(filterCounts(MIXED, view({ status: 'late', estimated: true }))[status]);
     }
-    expect(MIXED.map(verdict)).toEqual(['Within limit', 'Late', 'Late', 'Within limit', 'Incomplete', 'Late, incomplete', 'Overloaded']);
+    expect(MIXED.map(verdict)).toEqual(['Verified', 'Failed, late', 'Failed, late', 'Estimated', 'Unassessed, incomplete', 'Failed, late, incomplete', 'Failed, overloaded']);
   });
 
   it('sorts on unrounded figures, with overloaded and incomplete paths on top by default', () => {
@@ -292,10 +292,10 @@ describe('receiver delays on Timing', () => {
     expect(header(/^FCC-A · /).textContent).toBe('▾FCC-A · 1 path · 1 incomplete');
     expect(header(/^FCC-B · /).textContent).toMatch(/2 paths · minimum margin \+\d+\.\d\d ms by estimate$/);
     const cell = (name: RegExp) => details().find((b) => name.test(b.getAttribute('aria-label')!))!.closest('tr')!;
-    expect(cell(/FCC-B/).textContent).toMatch(/Within limitEstimated$/);
+    expect(cell(/FCC-B/).textContent).toMatch(/EstimatedEstimated$/);
     expect(cell(/FCC-B/).querySelector('.ok')).toBeNull();
-    expect(cell(/PFD/).textContent).toMatch(/No limit.*No finite margin.*Overloaded/);
-    expect(cell(/FCC-A/).textContent).toMatch(/at least .*Incomplete/);
+    expect(cell(/PFD/).textContent).toMatch(/No limit.*No finite margin.*Failed, overloaded/);
+    expect(cell(/FCC-A/).textContent).toMatch(/at least .*Unassessed, incomplete/);
     fireEvent.click(chip(/^Estimated/));
     expect(details()).toHaveLength(2);
   });

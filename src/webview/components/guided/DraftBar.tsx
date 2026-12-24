@@ -1,0 +1,23 @@
+import { openGuides, useDrafts, waitsFor } from '../../lib/guided';
+import { navigate, useRoute } from '../../lib/router';
+import { useProject } from '../../model/store';
+import './guided.css';
+
+/** On every other screen while something is being added: the way back to it. A draft that waits for another one is reached through that one. */
+export function DraftBar() {
+  useDrafts();
+  const { project } = useProject();
+  const route = useRoute();
+  const open = openGuides(project).filter((g) => !waitsFor(g.rules.key) && !(route.screen === g.rules.at.screen && route.param === g.rules.at.param));
+  return open.map((g) => {
+    const { rules } = g;
+    const s = g.current()!;
+    const name = rules.nameOf(s.base, s.draft);
+    return (
+      <div key={rules.key} className="as-draftbar" role="region" aria-label={`${rules.noun[0].toUpperCase()}${rules.noun.slice(1)} draft`}>
+        <span>{rules.doing}{name ? `: ${name}` : ''}. The draft is kept, at step {s.step} of {rules.steps.length}.</span>
+        <button type="button" className="btn" onClick={() => navigate(rules.at.screen, rules.at.param)}>{open.length > 1 ? `Back to the ${rules.noun} draft` : 'Back to the draft'}</button>
+      </div>
+    );
+  });
+}

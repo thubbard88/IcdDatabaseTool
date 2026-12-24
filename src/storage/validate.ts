@@ -115,7 +115,7 @@ const COLLECTIONS: Record<string, Check> = {
   messages: list(obj({ id: key, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str }, { url: str })) }, { description: str, status: str })),
   oldNames: obj({ devices: record(key), buses: record(key) }),
   devices: list(both(namedDevice, obj({ id: key, title: str, ports: list(obj({ name: str, bus: str }, { role: oneOf('Transmitter', 'Receiver'), portId: str })), diagram: obj({ x: num, y: num }) }, {
-    typeId: str, supplier: str, hardwarePart: str, softwarePart: str, assuranceLevel: str, power: record(str), sampling: obj({ method: str }, { rateHz: num }),
+    subsystemId: str, typeId: str, supplier: str, hardwarePart: str, softwarePart: str, assuranceLevel: str, power: record(str), sampling: obj({ method: str }, { rateHz: num }),
   }))),
   buses: list(obj({ name: key, id: key, protocol: key, kind: str, settings: list(tuple(2)), color: str, fill: str,
     diagram: obj({ kind: oneOf('bar', 'link', 'stub') }, { x: num, y: num, w: num, route: oneOf('over', 'straight') }) }, { bitRate: num, loadLimitPct: num, draft: bool })),
@@ -222,6 +222,7 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
   dupes('devices', 'LRU type', (p.deviceTypes ?? []).map((t) => t.id));
   for (const t of p.deviceTypes ?? []) dupes('devices', `port of ${t.name}`, t.ports.map((x) => x.id));
   for (const d of p.devices) {
+    if (d.subsystemId !== undefined) need(subsystems, d.subsystemId, 'subsystem', d.id, 'devices');
     if (d.typeId !== undefined) need(types, d.typeId, 'LRU type', d.id, 'devices');
     const type = types.get(d.typeId ?? '');
     for (const port of d.ports) {

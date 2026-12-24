@@ -17,6 +17,10 @@ export interface AnalogReport {
   findings: Finding[];
   unassessed: Unassessed[];
   passing: string[];
+  /** Every case the rules for channels looked at. `open` when a figure it needs is missing. */
+  cases: { rule: Rule; about: string; state: 'holds' | 'fails' | 'open' }[];
+  /** What is missing where a case is open. */
+  gaps: { rule: Rule; channel: string; text: string }[];
 }
 
 /** Enough digits to tell two figures apart, and no more. */
@@ -60,12 +64,15 @@ export function analogChecks(p: Project, paths = analogPaths(p)): AnalogReport {
   const findings: Finding[] = [];
   const unassessed: Unassessed[] = [];
   const tally = new Map<Rule, { pass: number; other: number }>();
+  const cases: AnalogReport['cases'] = [];
+  const gaps: AnalogReport['gaps'] = [];
   const count = (rule: Rule, ok: boolean) => { const t = tally.get(rule) ?? { pass: 0, other: 0 }; t[ok ? 'pass' : 'other'] += 1; tally.set(rule, t); };
   const add = (rule: string, about: string, f: Omit<Finding, 'id' | 'rule' | 'evidence' | 'where'> & { evidence?: string }) =>
     void findings.push({ ...f, id: `${rule}:${about}`, rule, where: 'analog', evidence: f.evidence ?? [f.text, f.actual, f.expected].filter(Boolean).join(' | ') });
   /** One case of a rule: undefined when it holds, null when a figure it needs is missing. */
   const judge = (rule: Rule, about: string, found: Parameters<typeof add>[2] | undefined | null) => {
     count(rule, found === undefined);
+    cases.push({ rule, about, state: found === undefined ? 'holds' : found ? 'fails' : 'open' });
     if (found) add(rule, about, found);
   };
 
@@ -92,7 +99,10 @@ export function analogChecks(p: Project, paths = analogPaths(p)): AnalogReport {
     if (lost.length) add('not-carried', r.id, { item, level: 'Warning', text: `No analog channel carries ${list(lost.map((id) => signalById(p, id)?.name ?? id))}.`, evidence: [...lost].sort().join(', '), devices: [], targets: [{ label: r.bus, action: 'Open', screen: 'analog', param: r.bus }] });
   }
 
-  for (const x of analogItems(p)) channelChecks(p, x, judge, (text) => unassessed.push({ item: `${x.signal?.name ?? x.channel.signalId} on ${x.bus.name}`, text, where: 'analog', param: x.channel.id }));
+  for (const x of analogItems(p)) channelChecks(p, x, judge, (text, rule) => {
+    unassessed.push({ item: `${x.signal?.name ?? x.channel.signalId} on ${x.bus.name}`, text, where: 'analog', param: x.channel.id });
+    if (rule) gaps.push({ rule, channel: x.channel.id, text });
+  });
 
   // Delay, worded as for paths on a bus.
   const timed = timedPaths(paths);
@@ -126,7 +136,7 @@ export function analogChecks(p: Project, paths = analogPaths(p)): AnalogReport {
     if (open.length) note(`Its delay is incomplete: ${list([...new Set(open.flatMap((r) => r.missing))])}.`);
   }
 
-  return { findings, unassessed, passing: [...tally].filter(([, t]) => t.pass > 0 && t.other === 0).map(([rule]) => RULES[rule]) };
+  return { findings, unassessed, passing: [...tally].filter(([, t]) => t.pass > 0 && t.other === 0).map(([rule]) => RULES[rule]), cases, gaps };
 }
 
 const toChannel = (p: Project, x: Pick<AnalogItem, 'channel' | 'realization' | 'bus'>, receiver?: string): FindingTarget => ({
@@ -136,7 +146,7 @@ const toChannel = (p: Project, x: Pick<AnalogItem, 'channel' | 'realization' | '
 
 type Judge = (rule: Rule, about: string, found: (Omit<Finding, 'id' | 'rule' | 'evidence' | 'where'> & { evidence?: string }) | undefined | null) => void;
 
-function channelChecks(p: Project, x: AnalogItem, judge: Judge, skip: (text: string) => void) {
+function channelChecks(p: Project, x: AnalogItem, judge: Judge, skip: (text: string, rule?: Rule) => void) {
   const { channel: c, signal, message, bus } = x;
   // A signal that does not exist is already reported as a reference.
   if (!signal) return;
@@ -186,41 +196,41 @@ function channelChecks(p: Project, x: AnalogItem, judge: Judge, skip: (text: str
   }
   for (const { e } of ends) if (e.kind === 'converter' && e.converter && e.range && converterProblem(e)) faults.push(`${e.device}: ${converterProblem(e)}.`);
   judge('analog-scaling', c.id, faults.length ? base('Error', faults.join(' ')) : span ? undefined : null);
-  if (!c.scaling) skip('Its scaling is not stated, so its range, resolution and accuracy are not checked.');
-  else if (line && !span) skip('The signal has no numeric range, so its electrical span is not known.');
+  if (!c.scaling) skip('Its scaling is not stated, so its range, resolution and accuracy are not checked.', 'analog-scaling');
+  else if (line && !span) skip('The signal has no numeric range, so its electrical span is not known.', 'analog-scaling');
 
   const required = requiredResolution(signal.resolution);
-  if (!required) skip('The signal has no required resolution, so the size of a code is not checked.');
+  if (!required) skip('The signal has no required resolution, so the size of a code is not checked.', 'analog-resolution');
   for (const { side, e, kind } of ends) {
     const where = side === 'receiver' ? e.device : undefined;
     const id = about(side, e);
     const { range } = e;
-    if (!range) skip(`The range of ${e.device} is not stated, so saturation there is not checked.`);
+    if (!range) skip(`The range of ${e.device} is not stated, so saturation there is not checked.`, 'analog-saturation');
     const slack = range ? Math.abs(range.high - range.low) * 1e-9 : 0;
     judge('analog-saturation', id, !range || !span ? null : span.low < range.low - slack || span.high > range.high + slack
       ? base('Error', `The signal needs ${digits(span.low)} to ${digits(span.high)} ${elec}, outside the ${kind} range of ${e.device}.`, { actual: `${digits(span.low)} to ${digits(span.high)} ${elec}`, expected: `within ${digits(range.low)} to ${digits(range.high)} ${elec}` }, where) : undefined);
     if (e.kind !== 'converter') continue;
 
-    if (!e.converter) skip(`The bits and coding of ${e.device} are not stated.`);
+    if (!e.converter) skip(`The bits and coding of ${e.device} are not stated.`, 'analog-resolution');
     const step = conversionOf(c, e)?.step;
     judge('analog-resolution', id, step === undefined || !required ? null : step > required * (1 + 1e-9)
       ? base('Error', `One code of ${e.device} is ${digits(step)}${unit}, coarser than the resolution the signal needs.`, { actual: `${digits(step)}${unit}`, expected: `${digits(required)}${unit} or finer` }, where) : undefined);
     const noise = noiseFreeStep(c, e)?.eng;
-    if (!e.errors?.noise) skip(`The noise of ${e.device} is not stated, so its noise-free step is not known.`);
+    if (!e.errors?.noise) skip(`The noise of ${e.device} is not stated, so its noise-free step is not known.`, 'analog-noise');
     judge('analog-noise', id, noise === undefined || !required ? null : noise > required * (1 + 1e-9)
       ? base('Warning', `The smallest change one sample shows above noise at ${e.device} is ${digits(noise)}${unit}, coarser than the resolution the signal needs.`, { actual: `${digits(noise)}${unit}`, expected: `${digits(required)}${unit} or finer` }, where) : undefined);
     const lsb = codesOf(e)?.lsb;
     const dnl = e.errors?.dnl && termSize(e, e.errors.dnl);
-    if (!e.errors?.dnl) skip(`The differential non-linearity of ${e.device} is not stated, so missing codes are not checked.`);
+    if (!e.errors?.dnl) skip(`The differential non-linearity of ${e.device} is not stated, so missing codes are not checked.`, 'analog-dnl');
     judge('analog-dnl', id, typeof dnl !== 'number' || !lsb ? null : dnl / lsb >= 1 - 1e-9
       ? base('Warning', `Differential non-linearity of ${e.device} is ${digits(dnl / lsb)} LSB. At 1 LSB or more, codes can be missing.`, { actual: `${digits(dnl / lsb)} LSB`, expected: 'below 1 LSB' }, where) : undefined);
   }
 
   // Error budget
-  if (signal.accuracy === undefined) skip('The signal has no accuracy, so its error budget is not judged.');
+  if (signal.accuracy === undefined) skip('The signal has no accuracy, so its error budget is not judged.', 'analog-accuracy');
   for (const r of c.receivers) {
     const b = errorBudget(c, r, signal);
-    if (!b.complete) skip(`The error budget to ${r.device} is incomplete: ${list(b.missing)} not stated.`);
+    if (!b.complete) skip(`The error budget to ${r.device} is incomplete: ${list(b.missing)} not stated.`, 'analog-accuracy');
     const total = (t: { eng?: number }) => (t.eng === undefined ? 'not known' : `${digits(t.eng)}${unit}`);
     const more = { actual: `${total(b.worst)} worst case, ${total(b.rss)} RSS${b.complete ? '' : ', known part'}`, expected: `±${digits(b.limit ?? 0)}${unit}` };
     judge('analog-accuracy', `${c.id}/${r.device}`, b.result === 'no-limit' || b.result === 'incomplete' ? null
@@ -255,7 +265,7 @@ function channelChecks(p: Project, x: AnalogItem, judge: Judge, skip: (text: str
 type Base = (level: Finding['level'], text: string, more?: Partial<Finding>, receiver?: string) => Omit<Finding, 'id' | 'rule' | 'evidence' | 'where'> & { evidence?: string };
 
 /** Update and sample rates, filters and schedules. */
-function rates({ channel: c, signal: s }: AnalogItem, judge: Judge, skip: (text: string) => void, base: Base) {
+function rates({ channel: c, signal: s }: AnalogItem, judge: Judge, skip: (text: string, rule?: Rule) => void, base: Base) {
   const signal = s!;
   const B = bandwidthFaults(signal).length ? undefined : signal.bandwidthHz;
   const converters = [

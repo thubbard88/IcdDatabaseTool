@@ -72,7 +72,7 @@ describe('without an end-to-end limit', () => {
     expect(t).toMatchObject({ late: false, limitMs: undefined, marginMs: undefined, knownMarginMs: undefined });
     expect(outcomeTone(t)).toBeUndefined();
     const [row] = delayRows(p, receiverDelays([t]));
-    expect([verdict(row), isWithin(row), row.delayMs]).toEqual(['No limit set', false, 50]);
+    expect([verdict(row), isWithin(row), row.delayMs]).toEqual(['N/A, no limit', false, 50]);
   });
   it('no check calls the missing limit a problem, or the signal proven to be in time', () => {
     const r = runChecks(p);
@@ -174,10 +174,11 @@ describe('the sample', () => {
     window.location.hash = '#/timing';
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     render(<ProjectProvider initial={serial()}><Shell /></ProjectProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Transmission' }));
     expect(screen.getByText('500 bytes × 10 bits / 500000 bit/s = 10 ms')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Bus transfer only' })).toBeNull();
     const table = within(screen.getByRole('region', { name: 'Signal paths' }));
-    expect(table.getByRole('button', { name: '[Calibrated Airspeed]' }).closest('tr')!.textContent).toMatch(/20 ms10\.0 ms20\.0 ms50\.0 msNot set—RX-1Bounded$/);
+    expect(table.getByRole('button', { name: '[Calibrated Airspeed]' }).closest('tr')!.textContent).toMatch(/20 ms10\.0 ms20\.0 ms50\.0 msNot set—RX-1– N\/A, no limit$/);
     fireEvent.click(screen.getByRole('button', { name: /^No limit/ }));
     expect(screen.getAllByRole('button', { name: /^Details of/ })).toHaveLength(1);
     vi.restoreAllMocks();

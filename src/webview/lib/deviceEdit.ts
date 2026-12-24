@@ -4,7 +4,7 @@ import type { ScreenId } from './checks';
 import { nameTextProblem } from './rename';
 import { list, messageById, plural, signalById } from './routing';
 import { BAR_H, CARD_H, CARD_W } from './topology';
-import { keepRemoved, nextId } from './usedIds';
+import { keepRemoved, nextId, usedIds } from './usedIds';
 
 /** Creating, editing and deleting devices. All functions that change something return a new project. */
 
@@ -48,10 +48,10 @@ function freePlace(p: Project): Device['diagram'] {
   return { x: left, y: under };
 }
 
-/** Adds a device. With an LRU type it has the ports of that type, none of them wired yet. */
-export function addDevice(p: Project, name: string, title: string, typeId?: string): Project {
+/** Adds a device. With an LRU type it has the ports of that type, none of them wired yet. A `uid` that is taken is replaced by a free one. */
+export function addDevice(p: Project, name: string, title: string, typeId?: string, { uid, ...more }: Partial<Pick<Device, 'uid' | 'subsystemId' | 'hardwarePart'>> = {}): Project {
   if (deviceNameProblem(p, name) || (typeId && !p.deviceTypes?.some((t) => t.id === typeId))) return p;
-  const device: Device = { id: name.trim(), uid: nextId(p, 'devices'), title: title.trim(), ...(typeId ? { typeId } : {}), ports: [], diagram: freePlace(p) };
+  const device: Device = { id: name.trim(), uid: uid && !usedIds(p).has(uid) ? uid : nextId(p, 'devices'), title: title.trim(), ...more, ...(typeId ? { typeId } : {}), ports: [], diagram: freePlace(p) };
   return settled({ ...p, devices: [...p.devices, device] });
 }
 
@@ -71,6 +71,7 @@ function put<T extends object>(o: T, key: keyof T & string, text: string): T {
 }
 
 export const setDeviceTitle = (p: Project, id: string, title: string): Project => edit(p, id, (d) => (d.title === title ? d : { ...d, title }));
+export const setDeviceSubsystem = (p: Project, id: string, subsystemId: string): Project => edit(p, id, (d) => put(d, 'subsystemId', subsystemId));
 export const setDeviceText = (p: Project, id: string, field: DeviceText, text: string): Project => edit(p, id, (d) => put(d, field, text));
 export const setDevicePower = (p: Project, id: string, field: PowerField, text: string): Project => edit(p, id, (d) => {
   const was = d.power ?? {};

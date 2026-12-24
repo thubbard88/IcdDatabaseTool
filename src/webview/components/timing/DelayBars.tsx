@@ -1,7 +1,7 @@
 import { partOf, TERMS, totalText } from '../../lib/delayModel';
 import type { ReceiverDelay } from '../../lib/endToEndDelay';
 
-/** Current and candidate delay as stacked bars on one axis from zero. Each part has its own letter and pattern as well as a colour. */
+/** One or more delays as stacked bars on one axis from zero. Each part has its own letter and pattern as well as a colour. */
 
 const PARTS = [
   { key: 'specified', letter: 'S', label: TERMS.specified.label },
@@ -16,6 +16,9 @@ export function tickStep(max: number): number {
   const unit = 10 ** Math.floor(Math.log10(rough));
   return [1, 2, 5, 10].map((m) => m * unit).find((s) => s >= rough) ?? 10 * unit;
 }
+
+/** How far the known delay is past the limit. */
+const over = (r: ReceiverDelay) => (r.knownMarginMs !== undefined ? Math.max(0, -r.knownMarginMs) : 0);
 
 export function DelayBars({ rows }: { rows: { label: string; result: ReceiverDelay }[] }) {
   const limit = rows[0].result.limitMs;
@@ -33,7 +36,7 @@ export function DelayBars({ rows }: { rows: { label: string; result: ReceiverDel
         {limit !== undefined && <div className="tl-limit" style={{ left: at(limit) }} />}
         {rows.map(({ label, result }) => (
           <div key={label} className="tl-bar">
-            <div className="tl-bar-head"><strong>{label}</strong> <span className={result.late ? 'error' : undefined}>{totalText(result)}</span></div>
+            <div className="tl-bar-head"><strong>{label}</strong> <span className={result.late ? 'error' : undefined}>{totalText(result)}</span>{over(result) > 0 && <span className="error"> · over the limit by {result.status === 'incomplete' ? 'at least ' : ''}{over(result).toFixed(2)} ms</span>}</div>
             <div className="tl-track">
               {PARTS.map((part) => {
                 const v = partOf(result, part.key);
@@ -49,6 +52,8 @@ export function DelayBars({ rows }: { rows: { label: string; result: ReceiverDel
               {result.status === 'overloaded' && <div className="tl-open error">No limit, the bus is overloaded</div>}
               {result.status === 'incomplete' && <div className="tl-open warn">+ unknown</div>}
             </div>
+            {/* On the axis of the bar, from the limit to the end of the known delay. */}
+            {limit !== undefined && over(result) > 0 && <div className="tl-over" style={{ marginLeft: at(limit), width: at(over(result)) }} />}
           </div>
         ))}
         <div className="tl-axis">{ticks.map((t) => <span key={t} style={{ left: at(t) }}>{t}</span>)}</div>

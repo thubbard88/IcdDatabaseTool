@@ -156,7 +156,7 @@ describe('codegen context and default templates', () => {
 
   it('builds CAN-A fields as the design does', () => {
     const ctx = buildContext(p, 'CAN-A', 'c', 'values');
-    expect(ctx.bus).toEqual({ name: 'CAN-A', ident: 'CAN_A' });
+    expect(ctx.bus).toEqual({ name: 'CAN-A', ident: 'CAN_A', namespace: 'can_a' });
     expect(ctx.icd.source).toBe('working copy on baseline 2.3');
     expect(ctx.messages).toHaveLength(1);
     const m = ctx.messages[0];

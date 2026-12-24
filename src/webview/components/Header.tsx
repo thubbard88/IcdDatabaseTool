@@ -5,9 +5,7 @@ import { pendingOf } from '../lib/shared';
 import { useProject } from '../model/store';
 
 export function Header({ route, search, onSearch }: { route: Route; search: string; onSearch: (text: string) => void }) {
-  const { project, source } = useProject();
-  // Say where the data is, so that what is only on screen is never mistaken for stored data.
-  const origin = source.preview ? 'Sample data, not saved' : !source.folder ? 'No data folder, not saved' : source.stored ? source.folder : `Not stored yet. Save writes to ${source.folder}`;
+  const { project } = useProject();
   const box = useRef<HTMLInputElement>(null);
   const onMessages = route.screen === 'messages';
   // Only counted where it is shown, as it is worked out again after every edit.
@@ -36,10 +34,6 @@ export function Header({ route, search, onSearch }: { route: Route; search: stri
       ) : (
         <div className="spacer" />
       )}
-      <div className="mono muted" style={{ textAlign: 'right' }}>
-        <div>{project.baselineLabel}</div>
-        <div title={source.folder}>{origin}</div>
-      </div>
       {onMessages && pending > 0 && (
         <Go to="changes" className="btn primary">
           Review {plural(pending, 'change')}
