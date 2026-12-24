@@ -161,7 +161,7 @@ describe('the Devices screen', () => {
     expect(heading()).toBe('FCC-A');
   });
 
-  it('has the LRU types on the catalogue and on a device', () => {
+  it('has the LRU types on the catalogue, and defines one from a device', () => {
     open('#/devices');
     expect(screen.queryByRole('table', { name: 'LRU types' })).toBeNull();
     press('LRU types');

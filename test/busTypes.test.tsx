@@ -206,7 +206,7 @@ describe('a bus of a type the project defines', () => {
     const typed: Project = { ...p, deviceTypes: [port('T-TX', 'Transmit'), port('T-RX', 'Receive')], devices: p.devices.map((d) => (d.id === 'TX-9' || d.id === 'RX-9' ? { ...d, typeId: d.id === 'TX-9' ? 'T-TX' : 'T-RX', ports: [{ ...d.ports[0], portId: 'P1' }] } : d)) };
     expect(evaluateRoute(typed, M, 'RX-9').status).toBe('Realized');
     open('#/devices/TX-9', typed);
-    press('Edit T-TX');
+    press('Edit this type');
     const choice = screen.getByLabelText('Protocol of P1') as HTMLSelectElement;
     expect(choice.value).toBe('House bus');
     expect([...choice.options].map((o) => o.value)).toEqual(protocolNames());
