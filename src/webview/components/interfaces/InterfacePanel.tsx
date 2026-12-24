@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react';
 import { installType, matchPort, ratesText, removePort, routeChanges, wirePort } from '../../lib/interfaces';
 import { connectorFor } from '../../lib/pins';
 import { busVariant, directionOf, endpointsOf, gaps, protocolOf, typeOf, wiringFaults, type Endpoint } from '../../lib/ports';
-import { Go } from '../../lib/router';
+import { Go, type Target } from '../../lib/router';
 import { busByName, busScreen, list, plural, trafficOn } from '../../lib/routing';
 import { carriesFrames, portFits } from '../../lib/protocols';
 import { useProject } from '../../model/store';
 import type { Device, Project } from '../../model/types';
 import { Panel } from '../ui';
+import { useArrival } from '../useArrival';
 import { RouteChanges } from './RouteChanges';
 
 function carries(p: Project, id: string, bus: string): string {
@@ -18,9 +19,11 @@ function carries(p: Project, id: string, bus: string): string {
 }
 
 /** The ports of one installation: what its type says they can do, and what this one is wired to. */
-export function InterfacePanel({ device, onDefine, onEdit }: { device: Device; onDefine: () => void; onEdit: (typeId: string) => void }) {
+export function InterfacePanel({ device, target, onDefine, onEdit }: { device: Device; target?: Target; onDefine: () => void; onEdit: (typeId: string) => void }) {
   const { project, update } = useProject();
   const [refused, setRefused] = useState('');
+  const define = useArrival<HTMLButtonElement>(target, target?.show === 'ports');
+  const port = useArrival<HTMLTableRowElement>(target, target?.port !== undefined);
   const [choosing, setChoosing] = useState<string>();
   const type = typeOf(project, device);
   const ends = endpointsOf(project, device);
@@ -45,7 +48,7 @@ export function InterfacePanel({ device, onDefine, onEdit }: { device: Device; o
             {(project.deviceTypes ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}{t.revision ? `, revision ${t.revision}` : ''}</option>)}
           </select>
         </label>
-        {type ? <button type="button" className="btn" onClick={() => onEdit(type.id)}>Edit this type</button> : <button type="button" className="btn" onClick={onDefine}>Define a type from these ports</button>}
+        {type ? <button ref={define} type="button" className="btn" onClick={() => onEdit(type.id)}>Edit this type</button> : <button ref={define} type="button" className="btn" onClick={onDefine}>Define a type from these ports</button>}
       </div>
       {!type && (
         <p className="secondary" style={{ fontSize: 13, marginBottom: 12 }}>
@@ -62,6 +65,7 @@ export function InterfacePanel({ device, onDefine, onEdit }: { device: Device; o
           </div>
         </div>
       )}
+      {target?.port !== undefined && !ends.some((e) => e.name === target.port) && <p className="callout warn" role="status">{device.id} has no port {target.port}.</p>}
       <div className="scroll-x">
         <table className="t" aria-label={`Interfaces of ${device.id}`} style={{ minWidth: 940 }}>
           <thead>
@@ -81,7 +85,7 @@ export function InterfacePanel({ device, onDefine, onEdit }: { device: Device; o
               // Buses of another protocol are left out, except the one it is on.
               const buses = project.buses.filter((b) => !protocol || portFits(b.protocol, e.type ?? { protocol }) || b.name === e.bus);
               return (
-                <tr key={e.index ?? `type-${e.portId}`}>
+                <tr key={e.index ?? `type-${e.portId}`} {...(e.name === target?.port ? { ref: port, className: 'selected', tabIndex: -1 } : {})}>
                   <th scope="row">{e.name}{e.portId && e.portId !== e.name && <div className="mono muted">{e.portId}</div>}</th>
                   <td>{protocol ?? none}{e.type?.variant && <div className="muted">{e.type.variant}</div>}</td>
                   <td>{direction ?? none}</td>

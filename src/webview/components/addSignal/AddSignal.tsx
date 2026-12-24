@@ -3,7 +3,7 @@ import { messageIdOf } from '../../lib/addSignal';
 import { applyDraft, problemsByStep, reviewOf, stepStates, type StepId } from '../../lib/addSignalReview';
 import { checkRoutes } from '../../lib/addSignalRoutes';
 import { editDraft, endDraft, patchSession, signalGuide, type Session } from '../../lib/addSignalSession';
-import { navigate } from '../../lib/router';
+import { navigate, type Target } from '../../lib/router';
 import { deviceById, list, messageById, publishersOf, signalById, subscribersOf } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { Applied, Frame, Guided } from '../guided/Guided';
@@ -24,9 +24,9 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
 };
 
 /** Guided Add signal, at signals/add-signal. */
-export function AddSignal() {
+export function AddSignal({ target }: { target?: Target }) {
   const s = signalGuide.use();
-  return <Guided guide={signalGuide} first={{ origin: { screen: 'signals' } }} done={s && <Done session={s} />}>{s && <Workflow session={s} />}</Guided>;
+  return <Guided guide={signalGuide} target={target} first={{ origin: { screen: 'signals' } }} done={s && <Done session={s} />}>{s && <Workflow session={s} />}</Guided>;
 }
 
 function Workflow({ session: s }: { session: Session }) {

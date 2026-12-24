@@ -3,6 +3,7 @@ import type { ScreenProps } from '../App';
 import { ApprovalsPanel } from '../components/ApprovalsPanel';
 import { NameField, useYourName } from '../components/YourName';
 import { Hint } from '../components/Hint';
+import { useArrival } from '../components/useArrival';
 import { Columns, Id, Page, PageHead, Panel } from '../components/ui';
 import { HINTS } from '../lib/hints';
 import { approvalsAt } from '../lib/approvals';
@@ -27,7 +28,8 @@ const NOT_YET = [
   { title: 'ARINC 429 labels', detail: 'CSV' },
 ];
 
-export function Baselines(_: ScreenProps) {
+export function Baselines({ param, target }: ScreenProps) {
+  const compare = useArrival<HTMLDivElement>(target, target?.show === 'compare');
   const { project, saved, update, dirty } = useProject();
   const report = checksOf(project);
   const { errors, warnings, accepted, reopened } = useMemo(() => tally(sortFindings(report, project.dispositions)), [report, project.dispositions]);
@@ -59,7 +61,10 @@ export function Baselines(_: ScreenProps) {
     setNotice(`Released ${label.trim()} from ${candidate!.revision}. Save to store it.`);
   };
 
-  const before = baselineDesign(project, project.baseline);
+  // A link can name another baseline than the current one.
+  const against = param ?? project.baseline;
+  const lost = param !== undefined && !project.baselines.some((b) => b.label === param);
+  const before = baselineDesign(project, against);
   const compared = useMemo(() => before && compareDesigns(before, project), [before, project]);
   const chosen = project.baselines.find((b) => b.label === exportLabel) ?? project.baselines[0];
   const cannotExport = useMemo(() => exportProblem(chosen), [chosen]);
@@ -130,8 +135,9 @@ export function Baselines(_: ScreenProps) {
 
             <ApprovalsPanel />
 
-            <Panel title={project.baseline ? `Compare · ${project.baseline} to working copy` : 'Compare with the working copy'}>
-              {!project.baseline ? <p className="muted">There is no baseline to compare with yet.</p> : !compared ? <p className="muted">The content of {project.baseline} was not recorded, so it cannot be compared.</p> : (
+            <div ref={compare} tabIndex={-1}>
+            <Panel title={against ? `Compare · ${against} to working copy` : 'Compare with the working copy'} actions={param !== undefined && project.baseline && param !== project.baseline ? <Go to="baselines" target={{ show: 'compare' }}>Compare with {project.baseline}</Go> : undefined}>
+              {lost ? <p className="callout warn" role="status">{param} is not a baseline in this project.</p> : !against ? <p className="muted">There is no baseline to compare with yet.</p> : !compared ? <p className="muted">The content of {against} was not recorded, so it cannot be compared.</p> : (
                 <div style={{ overflowX: 'auto' }}>
                   <table className="t" style={{ minWidth: 560 }}>
                     <thead><tr><th scope="col" style={{ width: '40%' }}>Item</th><th scope="col" style={{ width: '18%' }}>Change</th><th scope="col">Fields</th></tr></thead>
@@ -149,6 +155,7 @@ export function Baselines(_: ScreenProps) {
                 </div>
               )}
             </Panel>
+            </div>
           </>
         }
         aside={

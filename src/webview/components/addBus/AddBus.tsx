@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { applyBus, busStates, editsOf, hardwareOf, nameOfBus, problemsByStep, reviewBus, type BusDraft, type StepId } from '../../lib/addBus';
 import { busGuide, type BusSession } from '../../lib/addBusSession';
 import type { Problem } from '../../lib/guided/steps';
-import { navigate } from '../../lib/router';
+import { navigate, type Target } from '../../lib/router';
 import { devicesOn, list } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
@@ -30,9 +30,9 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
 };
 
 /** Guided Add bus, at buses/add:bus. */
-export function AddBus() {
+export function AddBus({ target }: { target?: Target }) {
   const s = busGuide.use();
-  return <Guided guide={busGuide} first={{ origin: { screen: 'buses' } }} done={<Done />}>{s && <Workflow session={s} />}</Guided>;
+  return <Guided guide={busGuide} target={target} first={{ origin: { screen: 'buses' } }} done={<Done />}>{s && <Workflow session={s} />}</Guided>;
 }
 
 function Workflow({ session: s }: { session: BusSession }) {

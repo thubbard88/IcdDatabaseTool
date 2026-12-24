@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { focusHere } from '../components/useArrival';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
 import { fillNote } from '../lib/fillNote';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
@@ -359,8 +360,7 @@ function PhysicalLayer({ message, target, onChange }: { message: Message; target
     due.current = false;
     const find = (css: string) => box.current?.querySelector<HTMLElement>(css);
     const el = find('.frame-missing') ?? find('.frame-seg[aria-pressed="true"]') ?? find('.frame-name[aria-pressed="true"]') ?? find('.frame-head');
-    // Not when the link came from the side bar: the focus stays where the person is.
-    if (document.hasFocus()) el?.focus();
+    focusHere(el);
     el?.scrollIntoView?.({ block: 'center' });
   });
 

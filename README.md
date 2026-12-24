@@ -52,12 +52,30 @@ Then click the **ICD Workbench** icon in the activity bar on the left. Its side 
 | Command | What it does |
 |---|---|
 | **ICD Workbench: Open** | Opens the workbench, or brings it forward |
+| **ICD Workbench: Find Object** | Finds a signal, message, device, bus, port, frame, discrete or requirement and opens it. See [Find anything](#find-anything) |
 | **ICD Workbench: Choose Data Folder** | Picks the folder that holds the data, and opens it |
 | **ICD Workbench: Connect to Database** | Asks for a PostgreSQL database, the password and a project, and opens it |
 | **ICD Workbench: Copy Project** | Copies the project to an empty folder or to a database, with its history |
 | **ICD Workbench: Refresh** | Reads the project again |
+| **ICD Workbench: Add Signal** | Starts the guided steps, or goes on with a signal that is not finished |
+| **ICD Workbench: Add LRU** | The same for a device and its ports |
+| **ICD Workbench: Add Bus** | The same for a bus and the ports on it |
+| **ICD Workbench: Show Messages Published by Device** | Asks for a device and lists what it sends |
+| **ICD Workbench: Show Overloaded Buses** | Lists the buses over their load limit, and says when the load of others is not fully known |
+| **ICD Workbench: Show Unassigned Signals** | Opens Signals on those that are in no message |
+| **ICD Workbench: Generate Latency Report** | Opens Timing with the report, to choose what it covers and save it |
+| **ICD Workbench: Compare with Baseline** | Asks for a baseline and compares the working copy with it |
+| **ICD Workbench: Define Physical Interface** | Asks for a device and opens its ports, where its LRU type is defined |
 
-All but Copy Project are also buttons at the top of the side bar. Copy Project is in the **...** menu there.
+Open, Choose Data Folder, Connect to Database and Refresh are also buttons at the top of the side bar. Copy Project is in the **...** menu there. All of them can be run while the workbench is closed.
+
+#### Find anything
+
+**Find Object** takes words in any order: `mach`, `ICD-MSG-0142`, `can-a airdata frame`. Each has to be in the name, the ID, the kind or the place of a record. The record itself comes before what only belongs to it. The first 50 are shown; type more to narrow them down.
+
+- It searches the **working copy**: what the open workbench shows, unsaved edits included. While the workbench is closed it reads what is stored. The side bar shows what is stored, so a record that was never saved is opened but has no item there.
+- Generated requirements are found by ID (`HLR-0611-020`), or with `hlr` or `llr` and the name of the signal. A requirement kept elsewhere opens the message or signal it is linked from, and one entered in Software opens that row.
+- When a record was deleted, or another project was opened, while the list was open, nothing is opened and you are told why.
 
 | Setting | What it is |
 |---|---|

@@ -6,6 +6,7 @@ import { DeleteDevice } from '../components/devices/DeleteDevice';
 import { IdentityPanel, PowerPanel } from '../components/devices/DeviceFields';
 import { NewDevice } from '../components/devices/NewDevice';
 import { Rename } from '../components/Rename';
+import { useArrival } from '../components/useArrival';
 import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { TypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
 import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
@@ -62,7 +63,7 @@ export function Devices({ param, target }: ScreenProps) {
   const notice = !holds ? '' : last.was ? `Renamed ${last.was} to ${last.id}.` : last.made ? `Created ${last.id}.` : `Deleted ${last.id}. Undo brings it back until you save.`;
   const said = <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>;
 
-  if (param === ADD_LRU) return <AddLru />;
+  if (param === ADD_LRU) return <AddLru target={target} />;
   if (device) return <DeviceDetail key={device.uid ?? device.id} device={device} target={target} said={said} onDone={setLast} />;
   if (param !== undefined) {
     return (
@@ -89,6 +90,7 @@ export function Devices({ param, target }: ScreenProps) {
 function DeviceDetail({ device, target, said, onDone }: { device: Device; target?: Target; said: ReactNode; onDone: (d: Done | undefined) => void }) {
   const { project, update } = useProject();
   const id = device.id;
+  const messages = useArrival<HTMLDivElement>(target, target?.show === 'published');
   const rate = useRef<HTMLInputElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState<TypeDraft>();
@@ -123,7 +125,9 @@ function DeviceDetail({ device, target, said, onDone }: { device: Device; target
     });
   };
 
-  const rows = deviceMessages(project, id).flatMap((dm) => {
+  // Only what it sends, when a link asked for that.
+  const sent = target?.show === 'published';
+  const rows = deviceMessages(project, id).filter((dm) => !sent || dm.role === 'P').flatMap((dm) => {
     const buses = dm.buses.length ? dm.buses : [''];
     return buses.map((bus) => ({ dm, bus }));
   });
@@ -149,12 +153,13 @@ function DeviceDetail({ device, target, said, onDone }: { device: Device; target
         main={
           <>
             <InterfacePanel
-              key={id} device={device} onDefine={define}
+              key={id} device={device} target={target} onDefine={define}
               onEdit={(typeId) => { const t = project.deviceTypes?.find((x) => x.id === typeId); if (t) setDraft({ type: t }); }}
             />
             <TypePanel draft={draft} onDraft={setDraft} />
-            <Panel title="Messages" actions={<Go to="routing" style={{ fontSize: 13 }}>Edit in routing matrix</Go>}>
-              <div style={{ overflowX: 'auto' }}>
+            <Panel title={sent ? 'Messages it publishes' : 'Messages'} actions={<Go to="routing" style={{ fontSize: 13 }}>Edit in routing matrix</Go>}>
+              {sent && <p style={{ marginBottom: 10, fontSize: 13 }}><Go to="devices" param={id}>Show those it receives too</Go></p>}
+              <div ref={messages} tabIndex={-1} style={{ overflowX: 'auto' }}>
                 <table className="t" style={{ minWidth: 640 }}>
                   <thead>
                     <tr>

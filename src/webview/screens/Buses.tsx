@@ -45,7 +45,7 @@ export function deviceRoleText(p: Project, d: Device, bus: Bus): string {
 }
 
 export function Buses(props: ScreenProps) {
-  return props.param === ADD_BUS ? <AddBusGuided /> : <BusCatalogue {...props} />;
+  return props.param === ADD_BUS ? <AddBusGuided target={props.target} /> : <BusCatalogue {...props} />;
 }
 
 function BusCatalogue({ param }: ScreenProps) {
