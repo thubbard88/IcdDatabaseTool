@@ -1,6 +1,7 @@
 import { ADD_MESSAGE } from '../src/webview/lib/addMessageSession';
 import { ADD_BUS } from '../src/webview/lib/addBusSession';
 import { ADD_LRU } from '../src/webview/lib/addLruSession';
+import { COMBINE_LRUS } from '../src/webview/lib/combineSession';
 import { REPLACE_LRU } from '../src/webview/lib/replaceLruSession';
 import { describe, expect, it } from 'vitest';
 import { Find, type Answers, type Desk, type Row, type Shown } from '../src/extension/find';
@@ -154,6 +155,12 @@ describe('the task commands', () => {
     const none = desk(emptyProject(), { press: 'Open Devices' });
     await none.find.replaceLru();
     expect(none.opened).toEqual([{ screen: 'devices' }]);
+  });
+
+  it('start combining LRUs from the one chosen', async () => {
+    const t = desk(p, { choose: 'ADC-1' });
+    await t.find.combineLrus();
+    expect(t.opened).toEqual([{ screen: 'devices', param: COMBINE_LRUS, target: { show: 'new', device: p.devices.find((d) => d.id === 'ADC-1')!.uid } }]);
   });
 
   it('list the buses over their limit only, and do not call a bus fine whose load is not known', async () => {

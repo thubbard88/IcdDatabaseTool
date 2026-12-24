@@ -7,10 +7,12 @@ import { changeSource, subscribe, unsubscribe } from '../../lib/instances/subscr
 import type { InstalledDevice, Transmission } from '../../lib/instances/types';
 import { configurable, definitionRevision, deviceName, deviceOf, interfaceRevision, messageLabel, messageOf } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
-import { Go } from '../../lib/router';
+import { rateOn } from '../../lib/rateOn';
+import { Go, type Target } from '../../lib/router';
 import { busScreen, list } from '../../lib/routing';
 import type { Project } from '../../model/types';
 import { Panel } from '../ui';
+import { useArrival } from '../useArrival';
 import { Problems } from './Revisions';
 import { InstallationValues } from './InstallationValues';
 import { UpgradeReview } from './UpgradeReview';
@@ -20,7 +22,7 @@ import './installation.css';
 type Run = (edit: Parameters<InstanceView['run']>[0], said: string) => boolean;
 
 /** One installed LRU that has an interface: which revision, what it sends, and what it needs. `project` is what the design comes to, for wiring and deliveries. */
-export function Installation({ view, project, device }: { view: InstanceView; project: Project; /** InstalledDevice.id */ device: string }) {
+export function Installation({ view, project, device, target }: { view: InstanceView; project: Project; /** InstalledDevice.id */ device: string; /** What a link to the LRU was about. */ target?: Target }) {
   const { design } = view;
   const [upgrading, setUpgrading] = useState(false);
   const [labelling, setLabelling] = useState(false);
@@ -61,7 +63,7 @@ export function Installation({ view, project, device }: { view: InstanceView; pr
           {upgrading && owner && <UpgradeReview view={view} interfaceId={owner.id} devices={[device]} onCancel={() => setUpgrading(false)} onDone={(text) => { setUpgrading(false); tell(text); }} />}
         </div>
       </Panel>
-      <Sends view={view} project={project} device={device} run={run} />
+      <Sends view={view} project={project} device={device} run={run} target={target} />
       <Needs view={view} project={project} device={device} run={run} />
     </>
   );
@@ -94,7 +96,8 @@ function Receivers({ project, messageId, transmission }: { project: Project; mes
   return <>{list(reached)}{missed.length > 0 && <div className="error">Not reached: {list(missed)}</div>}{!reached.length && !missed.length && <span className="muted">Nobody on this bus</span>}</>;
 }
 
-function Sends({ view, project, device, run }: PartProps) {
+function Sends({ view, project, device, run, target }: PartProps & { target?: Target }) {
+  const arrival = useArrival<HTMLDivElement>(target, target?.show === 'published');
   const { design } = view;
   const rows = sentOf(design, device);
   const busOf = (r: Transmission | undefined) => design.buses.find((b) => b.id === r?.bus);
@@ -105,7 +108,7 @@ function Sends({ view, project, device, run }: PartProps) {
   const [setting, setSetting] = useState<string>();
   return (
     <Panel title="Sends">
-      <div className="scroll-x">
+      <div ref={arrival} tabIndex={-1} className="scroll-x">
         <table className="t" aria-label="Sends" style={{ minWidth: 720 }}>
           <thead><tr><th scope="col">Message</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">{id}</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
           <tbody>
@@ -145,7 +148,7 @@ function Sends({ view, project, device, run }: PartProps) {
                       <td>{from ?? (wired.length ? list(wired) : <span className="error">Not wired</span>)}{from !== undefined && !wired.includes(from) && <div className="error">Not wired to this bus</div>}</td>
                       <td>{bus ? <Go to={busScreen(project, bus.name)} param={bus.name}>{bus.name}</Go> : <span className="error">{r.bus} (does not exist)</span>}</td>
                       <td><Value view={view} transmission={r} setting="address" run={run} /></td>
-                      <td><Value view={view} transmission={r} setting="rate" run={run} /></td>
+                      <td>{r.frames.length ? <Value view={view} transmission={r} setting="rate" run={run} /> : bus ? rateOn(project, m.id, bus.name) : ''}</td>
                     </>
                   ) : <td colSpan={4} className="warn">On no bus yet. <Go to="messages" param={m.id}>Put it on one</Go></td>}
                   <td><Receivers project={project} messageId={m.id} transmission={r} /></td>

@@ -7,6 +7,9 @@ import { Columns, Id, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { coverage, deviceMessages } from '../lib/coverage';
 import { applyCsv, mappingsToCsv } from '../lib/softwareCsv';
 import { Go } from '../lib/router';
+import { roleOf } from '../lib/routing';
+import { isApart } from '../lib/signalCatalogue';
+import { mappingFor, messageText, subscriptionOf } from '../lib/sources';
 import { useProject } from '../model/store';
 import type { SoftwareMapping } from '../model/types';
 
@@ -20,9 +23,9 @@ const css = `
 .sw-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;}
 `;
 
-export function Software({ param }: ScreenProps) {
+export function Software({ param, target }: ScreenProps) {
   const { project, update } = useProject();
-  // The address is a device, or "device~signal" to arrive at one signal's row.
+  // The address is a device, or "device~signal" to arrive at one signal's row. `target` names the message where the LRU has the signal from several sources.
   const [paramDevice, focusSignal] = (param ?? '').split('~');
   const [picked, setDevice] = useState(paramDevice);
   const [lastParam, setLastParam] = useState(paramDevice);
@@ -34,8 +37,8 @@ export function Software({ param }: ScreenProps) {
   // Without a choice the first device is shown. One that was asked for and is not there is reported instead.
   const device = known ? picked : picked ? '' : project.devices[0]?.id ?? '';
   useEffect(() => {
-    if (focusSignal) document.querySelector(`[data-signal="${focusSignal}"]`)?.scrollIntoView?.({ block: 'center' });
-  }, [paramDevice, focusSignal]);
+    if (focusSignal) (document.querySelector(`[data-message="${target?.message}"] [data-signal="${focusSignal}"]`) ?? document.querySelector(`[data-signal="${focusSignal}"]`))?.scrollIntoView?.({ block: 'center' });
+  }, [paramDevice, focusSignal, target?.message]);
   const [status, setStatus] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -50,9 +53,10 @@ export function Software({ param }: ScreenProps) {
   const total = coverage(view, device);
   const tone = (m: number, t: number) => (m === t ? 'var(--ok)' : 'var(--warn)');
 
-  const edit = (signalId: string, field: Field, value: string) => {
-    const cur = working.find((m) => m.device === device && m.signalId === signalId);
-    const next: SoftwareMapping = { device, signalId, variable: '', type: '', requirement: '', ...cur, [field]: value };
+  const edit = (signalId: string, messageId: string, field: Field, value: string) => {
+    const cur = mappingFor(project, device, signalId, messageId);
+    const subscriptionId = isApart(project, device, messageId) && roleOf(project, messageId, device) === 'S' ? subscriptionOf(project, messageId, device) : undefined;
+    const next: SoftwareMapping = { device, signalId, variable: '', type: '', requirement: '', ...cur, ...(subscriptionId === undefined ? {} : { subscriptionId }), [field]: value };
     if (!next.simulation) delete next.simulation;
     const rest = working.filter((m) => m !== cur);
     const empty = FIELDS.every((f) => !next[f]);
@@ -103,7 +107,7 @@ export function Software({ param }: ScreenProps) {
                     <span className="mono" style={role === 'S' ? { padding: '1px 8px', borderRadius: 3, border: '1px solid var(--warn)', color: 'var(--warn)', marginRight: 8 } : { padding: '2px 8px', borderRadius: 3, background: 'var(--accent)', color: 'var(--on-accent)', marginRight: 8 }}>
                       {role === 'P' ? 'PUB' : 'SUB'}
                     </span>
-                    {message.name}
+                    {messageText(project, message)}
                   </>
                 }
                 note={
@@ -113,7 +117,7 @@ export function Software({ param }: ScreenProps) {
                   </span>
                 }
               >
-                <div style={{ overflowX: 'auto' }}>
+                <div style={{ overflowX: 'auto' }} data-message={message.id}>
                   <table className="t" style={{ minWidth: 880 }}>
                     <thead>
                       <tr>
@@ -127,7 +131,7 @@ export function Software({ param }: ScreenProps) {
                     </thead>
                     <tbody>
                       {signals.map(({ signal, mapping }) => (
-                        <tr key={signal.id} data-signal={signal.id} className={signal.id === focusSignal && device === paramDevice ? 'selected' : undefined}>
+                        <tr key={signal.id} data-signal={signal.id} className={signal.id === focusSignal && device === paramDevice && (!target?.message || target.message === message.id) ? 'selected' : undefined}>
                           <th scope="row">
                             <div><Go to="signals" param={signal.id}>{signal.name}</Go></div>
                             <Id>{signal.id}</Id>
@@ -137,10 +141,10 @@ export function Software({ param }: ScreenProps) {
                             <td key={f}>
                               <input
                                 className={'sw-in' + (f === 'requirement' ? ' req' : '') + (!mapping && f === 'variable' ? ' unmapped' : '')}
-                                aria-label={`${f === 'simulation' ? 'Simulation signal' : 'Software ' + f} for ${signal.name} in ${message.name}`}
+                                aria-label={`${f === 'simulation' ? 'Simulation signal' : 'Software ' + f} for ${signal.name} in ${messageText(project, message)}`}
                                 placeholder={!mapping && f === 'variable' ? 'Not mapped' : ''}
                                 value={mapping?.[f] ?? ''}
-                                onChange={(e) => edit(signal.id, f, e.target.value)}
+                                onChange={(e) => edit(signal.id, message.id, f, e.target.value)}
                               />
                             </td>
                           ))}
@@ -163,8 +167,8 @@ export function Software({ param }: ScreenProps) {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
                 {messages.map((m) => (
                   <div key={m.message.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <span>{m.message.name}</span>
-                    <span className="mono" data-testid={`cov-${m.message.name}`} style={{ color: tone(m.mapped, m.signals.length) }}>
+                    <span>{messageText(project, m.message)}</span>
+                    <span className="mono" data-testid={`cov-${messageText(project, m.message)}`} style={{ color: tone(m.mapped, m.signals.length) }}>
                       {m.mapped} / {m.signals.length}
                     </span>
                   </div>

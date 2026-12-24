@@ -62,7 +62,7 @@ function Clashes({ sent, interfaceName }: { sent: Sent[]; interfaceName: string 
   );
 }
 
-function Output({ at, draft: _draft, editLru, problems, lru: l, name, output: o, sent }: StepProps & { lru: LruForm; name: string; output: InterfaceOutput; sent: Sent[] }) {
+function Output({ at, editLru, problems, lru: l, name, output: o, sent }: Omit<StepProps, 'draft'> & { lru: LruForm; name: string; output: InterfaceOutput; sent: Sent[] }) {
   const form = sendOf(l, o.id);
   const set = (part: Partial<SendForm>) => editLru(l.id, (x) => ({ ...x, sends: { ...x.sends, [o.id]: { ...sendOf(x, o.id), ...part } } }));
   const revision = definitionRevision(at.d, o.definition);
@@ -113,7 +113,7 @@ function Output({ at, draft: _draft, editLru, problems, lru: l, name, output: o,
 }
 
 /** LRUs the message reaches come first. The others are there for wiring that is still to come. */
-function Readers({ choices, chosen, title, name, field, onChange }: { choices: Choice[]; chosen: string[]; title: string; name: string; field: (key: string) => string; onChange: (readers: string[]) => void }) {
+export function Readers({ choices, chosen, title, name, field, onChange }: { choices: Choice[]; chosen: string[]; title: string; name: string; field: (key: string) => string; onChange: (readers: string[]) => void }) {
   const box = (c: Choice) => <Check key={c.key} field={field(c.key)} checked={chosen.includes(c.key)} onChange={(on) => onChange(toggled(chosen, c.key, on))}>{c.label}</Check>;
   const far = choices.filter((c) => !c.reached);
   return (

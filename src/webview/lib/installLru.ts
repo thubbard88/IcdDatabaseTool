@@ -251,13 +251,15 @@ export interface Choice {
 
 /** LRUs that are there and could read an output, those that it reaches first. */
 export function readersFor(at: Setup, sent: Sent[], lru: LruForm, o: InterfaceOutput): Choice[] {
-  const { d } = at;
-  const buses = new Set(sent.filter((s) => s.lru === lru && s.output === o).map((s) => s.bus.id));
+  return readersIn(at.d, o.definition, new Set(sent.filter((s) => s.lru === lru && s.output === o).map((s) => s.bus.id)));
+}
+/** LRUs that could read a definition sent on these buses. */
+export function readersIn(d: InstanceDesign, definition: string, buses: ReadonlySet<string>): Choice[] {
   const out = d.devices.flatMap((dev): Choice[] => {
     const reached = dev.ports.some((q) => buses.has(q.bus));
     const name = deviceName(d, dev.id);
     if (!interfaceRevision(d, dev.interfaceRevision)) return [{ key: readerKey(dev.id), label: name, reached }];
-    return inputsOf(d, dev.id).filter((i) => i.accepts.includes(o.definition) && !inputIsTaken(d.subscriptions.filter((s) => s.device === dev.id && s.input === i.id)))
+    return inputsOf(d, dev.id).filter((i) => i.accepts.includes(definition) && !inputIsTaken(d.subscriptions.filter((s) => s.device === dev.id && s.input === i.id)))
       .map((i) => ({ key: readerKey(dev.id, i.id), label: `${name}, ${i.name}`, reached }));
   });
   return [...out.filter((c) => c.reached), ...out.filter((c) => !c.reached)];

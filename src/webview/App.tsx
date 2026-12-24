@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { DraftBar } from './components/guided/DraftBar';
+import { SharedGate } from './components/instances/SharedGate';
 import { BackToReview, TargetGone, useGone } from './components/review/BackToReview';
 import './components/review/review.css';
 import { Header } from './components/Header';
@@ -65,6 +66,10 @@ function useNamedRoute(project: Project): Route {
 
 /** Header plus the current screen. Needs a ProjectProvider above it. */
 export function Shell() {
+  return <SharedGate><Workbench /></SharedGate>;
+}
+
+function Workbench() {
   const { opening, project } = useProject();
   belongTo(opening);
   const route = useNamedRoute(project);

@@ -78,6 +78,7 @@ The side bar shows what is stored: the project as last loaded or saved. Edits yo
 | **ICD Workbench: Add LRU** | The same for a device and its ports |
 | **ICD Workbench: Add Bus** | The same for a bus and the ports on it |
 | **ICD Workbench: Replace LRU** | Asks for a device and starts the guided steps to give it other hardware |
+| **ICD Workbench: Combine LRUs** | Asks for a device and starts the guided steps to give it and others of its kind one interface |
 | **ICD Workbench: Change Signal Rate** | Asks for a signal and starts the guided steps to change its rate |
 | **ICD Workbench: Resolve Late or Unassessed Delivery** | Asks for a delivery that is over its end-to-end limit or cannot be judged, and starts the guided steps to correct it |
 | **ICD Workbench: Show Messages Published by Device** | Asks for a device and lists what it sends |

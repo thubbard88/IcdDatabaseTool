@@ -29,8 +29,8 @@ function OneLru({ d, device }: { d: InstanceDesign; device: string }) {
 }
 function List({ d }: { d: InstanceDesign }) {
   const v = useCounted(d);
-  const [selected, onSelect] = useState<string>();
-  return <Interfaces view={v} selected={selected} onSelect={onSelect} />;
+  const [[selected, revision], onSelect] = useState<(string | undefined)[]>([]);
+  return <Interfaces view={v} selected={selected} revision={revision} onSelect={(...x) => onSelect(x)} />;
 }
 const openLru = (d: InstanceDesign, device: string) => { runs = 0; return render(<ProjectProvider initial={present(d)}><OneLru d={d} device={device} /></ProjectProvider>); };
 const openList = (d: InstanceDesign) => { runs = 0; return render(<ProjectProvider initial={present(d)}><List d={d} /></ProjectProvider>); };

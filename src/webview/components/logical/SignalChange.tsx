@@ -3,6 +3,7 @@ import { changeProblems, editSignal, fixedFor, fixedIn, formOf, nameIsFixed, ope
 import { same } from '../../lib/diff';
 import { nextSignalId, type SignalForm } from '../../lib/newSignal';
 import { useProject } from '../../model/store';
+import { useEdit } from '../instances/SharedGate';
 import type { Project, Signal } from '../../model/types';
 import { useUnfinished } from '../inspector/unfinished';
 import { SignalDefinition } from '../NewSignal';
@@ -29,7 +30,8 @@ export function SignalChange({ signal: s, carried, onClose, onDone }: {
   /** Called after the edit with the ID that now holds the definition. */
   onDone: (id: string) => void;
 }) {
-  const { project: p, update } = useProject();
+  const { project: p } = useProject();
+  const edit = useEdit();
   // What was typed, kept while the review is open so that Back loses nothing.
   const [form, setForm] = useState<SignalForm>();
   const [reviewing, setReviewing] = useState(false);
@@ -48,8 +50,7 @@ export function SignalChange({ signal: s, carried, onClose, onDone }: {
         intro={<>{moved}Every message, layout and software mapping that uses it keeps pointing at it.{nameIsFixed(p, s) ? '' : ' A new name is also written into layouts and into texts that name it. Names in code and software variables stay as they are.'}</>}
         problemsOf={(f) => changeProblems(p, s, f)} submit="Apply" notYet="Not changed yet. Fix the marked fields first." onCancel={onClose}
         onSubmit={(f) => {
-          update((q) => editSignal(q, s.id, f));
-          onDone(s.id);
+          edit((q) => editSignal(q, s.id, f), () => onDone(s.id));
         }}
       />
     );
@@ -59,8 +60,7 @@ export function SignalChange({ signal: s, carried, onClose, onDone }: {
       <Review
         project={p} signal={s} form={form} onBack={() => setReviewing(false)} onCancel={onClose}
         onReplace={(id) => {
-          update((q) => replaceSignal(q, s.id, form));
-          onDone(id);
+          edit((q) => replaceSignal(q, s.id, form), () => onDone(id));
         }}
       />
     );
@@ -72,8 +72,8 @@ export function SignalChange({ signal: s, carried, onClose, onDone }: {
       problemsOf={(f) => changeProblems(p, s, f)} submit="Review replacement" notYet="Fix the marked fields first." onCancel={onClose}
       onSubmit={(f) => {
         if (!fixedFor(p, s.id, f)) {
-          update((q) => editSignal(q, s.id, f));
-          return onDone(s.id);
+          edit((q) => editSignal(q, s.id, f), () => onDone(s.id));
+          return;
         }
         const no = replaceProblem(p, s.id, f);
         if (no) return no;

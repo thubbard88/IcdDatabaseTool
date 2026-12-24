@@ -7,6 +7,7 @@ import { frameSignals } from './frames';
 import { invalidInput, limitFaults } from './inputFaults';
 import { carriesFrames, delayRule, notAssessed, sendMs, valueOf, wireParts, withBusTypes, type WirePart } from './protocols';
 import { busByName, messageById, realizationsOn, signalById } from './routing';
+import { sourceOf } from './sources';
 
 /**
  * Delay of a signal to its receivers. It starts with the delay specified for
@@ -22,6 +23,8 @@ import { busByName, messageById, realizationsOn, signalById } from './routing';
 export interface TimingPath extends Outcome {
   signal: Signal;
   message: Message;
+  /** Who sends it, where several LRUs send the same message definition. */
+  source?: string;
   realization: Realization;
   bus: Bus;
   frame: Frame;
@@ -112,6 +115,7 @@ function pathsIn(p: Project): TimingPath[] {
     let onBus = busOf.get(bus.name);
     if (!onBus) busOf.set(bus.name, (onBus = { bounds: busBounds(p, bus), estimateMs: busCycleMs(p, bus), alone: realizationsOn(p, bus.name).flatMap((r) => r.frames).length < 2 }));
     const { bounds, estimateMs } = onBus;
+    const source = sourceOf(p, message.id);
     const group: TimingPath[] = [];
     for (const frame of realization.frames) {
       const bound = bounds.get(frame.id) ?? { status: 'unknown', reason: 'Not analysed.' };
@@ -121,7 +125,7 @@ function pathsIn(p: Project): TimingPath[] {
         const signal = signalById(p, id);
         if (!signal || !hasDelay(signal) || limitFaults(signal).length) continue;
         group.push(withResults(p, {
-          signal, message, realization, bus, frame, receivers, busMs, bound,
+          signal, message, ...(source === undefined ? {} : { source }), realization, bus, frame, receivers, busMs, bound,
           periodMs: 1000 / frame.rateHz,
           specifiedMs: signal.latencyMs,
           slow: tooSlow(signal.latencyMs, frame.rateHz),
@@ -163,6 +167,9 @@ function untimedIn(p: Project): { signal: Signal; realization: Realization; reas
     });
   });
 }
+
+/** "[Mach]", or "[Mach] from ADC-L" where it has several sources. */
+export const signalText = (t: Pick<TimingPath, 'signal' | 'source'>) => t.signal.name + (t.source === undefined ? '' : ` from ${t.source}`);
 
 /** "+18.7 ms" or "−1.3 ms" */
 export const signedMs = (ms: number) => (ms < 0 ? '−' : '+') + Math.abs(ms).toFixed(1) + ' ms';

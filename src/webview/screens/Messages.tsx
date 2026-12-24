@@ -24,12 +24,24 @@ import { SignalValues } from '../components/values/SignalValues';
 import { SignalTable } from '../components/values/SignalTable';
 import { AddMessage } from '../components/addMessage/AddMessage';
 import { ADD_MESSAGE } from '../lib/addMessageSession';
+import { SendDefinition } from '../components/sendDefinition/SendDefinition';
+import { SEND_DEFINITION } from '../lib/sendDefinitionSession';
 import { MessageTools } from '../components/logical/MessageTools';
 import { pendingOf } from '../lib/shared';
 import { ChannelTable } from '../components/analog/ChannelTable';
 import { frameLabel, frameSignals, layoutSignals, rateNote, realizationTitle } from '../lib/frames';
 import { addressWords, carriesChannels, payloadRule, screenOf, valueOf } from '../lib/protocols';
+import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
+import { DefinitionPage } from '../components/instances/DefinitionPage';
+import { useEdit } from '../components/instances/SharedGate';
+import { Problems } from '../components/instances/Revisions';
+import { isShared } from '../lib/instances/sharedChange';
+import { transmit as send } from '../lib/instances/installations';
+import { waysToSend } from '../lib/instances/sendAs';
+import { entriesOf, sharedDefinition, type Entry } from '../lib/instances/tree';
+import type { InstanceView } from '../lib/instances/view';
+import { calledWithSource } from '../lib/sharedRecords';
 import type { Message, Project, Realization, Signal } from '../model/types';
 import './messages/messages.css';
 
@@ -52,13 +64,17 @@ function Chevron({ open }: { open: boolean }) {
   );
 }
 
-function Sidebar({ selectedId, onPick, search, onSearch }: { selectedId?: string; onPick: (id: string) => void; search: string; onSearch?: (text: string) => void }) {
+function Sidebar({ view, selected, onPick, search, onSearch }: { view: InstanceView; /** Entry.id */ selected?: string; onPick: (entry: Entry) => void; search: string; onSearch?: (text: string) => void }) {
   const { project: p } = useProject();
   // Folding the tree is a view preference, not an edit: it starts from the project's default and is not saved.
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const toggle = (id: string) => setFolded((f) => ({ ...f, [id]: !(f[id] ?? !!p.subsystems.find((s) => s.id === id)?.collapsed) }));
   const searching = search.trim() !== '';
-  const found = findMessages(p, search);
+  const all = useMemo(() => entriesOf(p.messages, view.design), [p.messages, view.design]);
+  const hits = new Set(searching ? findMessages(p, search).map((m) => m.id) : []);
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  // One that nobody sends is in no message, so it is found by its own name and ID.
+  const found = searching ? all.filter((x) => x.messages.some((id) => hits.has(id)) || (x.definition && words.every((w) => `${x.name} ${x.id}`.toLowerCase().includes(w)))) : all;
   return (
     <nav className="msg-side" aria-label="Project tree">
       <div className="msg-grp">Devices</div>
@@ -71,7 +87,7 @@ function Sidebar({ selectedId, onPick, search, onSearch }: { selectedId?: string
       </div>
       <div className="msg-grp">Logical messages</div>
       <p aria-live="polite" className={searching ? 'msg-found' : 'sr-only'}>
-        {!searching ? '' : found.length ? `${found.length} of ${plural(p.messages.length, 'message')} found` : `No message matches “${search.trim()}”.`}
+        {!searching ? '' : found.length ? `${found.length} of ${plural(all.length, 'message')} found` : `No message matches “${search.trim()}”.`}
       </p>
       {searching && !found.length && <button type="button" className="msg-btn msg-all" onClick={() => onSearch?.('')}>Show all messages</button>}
       {p.subsystems.map((s) => {
@@ -90,8 +106,8 @@ function Sidebar({ selectedId, onPick, search, onSearch }: { selectedId?: string
             )}
             {open &&
               msgs.map((m) => (
-                <button key={m.id} type="button" className="msg-tree leaf" aria-current={m.id === selectedId ? 'true' : undefined} onClick={() => onPick(m.id)}>
-                  {m.name}
+                <button key={m.id} type="button" className="msg-tree leaf" aria-current={m.id === selected ? 'true' : undefined} onClick={() => onPick(m)}>
+                  {m.name}{m.definition && <span className="muted"> · {plural(m.messages.length, 'LRU')}</span>}
                 </button>
               ))}
           </div>
@@ -205,12 +221,12 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
 }
 
 function AutoAssignPanel({ message, onApplied, onClose }: { message: Message; onApplied: (ids: string[]) => void; onClose: () => void }) {
-  const { project: p, update } = useProject();
+  const { project: p } = useProject();
+  const edit = useEdit();
   const [replace, setReplace] = useState(false);
   const proposal: Proposal = useMemo(() => proposeAssignment(p, message.id, { replace }), [p, message.id, replace]);
   const apply = () => {
-    update((q) => applyAssignment(q, proposeAssignment(q, message.id, { replace })));
-    onApplied(proposal.realizations.map((r) => r.realization.id));
+    edit((q) => applyAssignment(q, proposeAssignment(q, message.id, { replace })), () => onApplied(proposal.realizations.map((r) => r.realization.id)));
   };
   const busNames = proposal.realizations.map((r) => r.realization.bus);
   return (
@@ -266,20 +282,36 @@ function AutoAssignPanel({ message, onApplied, onClose }: { message: Message; on
   );
 }
 
+const NEW_WAY = 'new';
+
 function AddRealizationForm({ message, onAdded, onClose }: { message: Message; onAdded: (id: string) => void; onClose: () => void }) {
-  const { project: p, update } = useProject();
-  const buses = openBuses(p, message.id);
+  const { project: p } = useProject();
+  const edit = useEdit();
+  const buses = useMemo(() => openBuses(p, message.id), [p, message.id]);
   const rates = messageSignals(p, message).flatMap((s) => (s.rateHz !== undefined ? [s.rateHz] : []));
   const [bus, setBus] = useState(buses[0]?.name ?? '');
   const [rate, setRate] = useState(String(rates.length ? Math.max(...rates) : 10));
   const rateHz = Number(rate);
-  const valid = buses.some((b) => b.name === bus) && Number.isFinite(rateHz) && rateHz > 0;
+  const view = useInstances();
+  // An LRU that shares the message sends it as the others do, unless another way is asked for.
+  const { encodings, ports, problem } = useMemo(() => waysToSend(view.design, message.id, buses.find((b) => b.name === bus)?.id ?? ''), [view.design, message.id, buses, bus]);
+  const [way, setWay] = useState<string>();
+  const [port, setPort] = useState('');
+  const [failed, setFailed] = useState<string[]>([]);
+  const encodingId = way === NEW_WAY ? undefined : (encodings.find((e) => e.id === way) ?? encodings[0])?.id;
+  const through = (ports.find((x) => x.id === port) ?? ports[0])?.id;
+  const valid = buses.some((b) => b.name === bus) && (encodingId ? !problem : Number.isFinite(rateHz) && rateHz > 0);
   const pubs = publishersOf(p, message);
   const fill = useMemo(() => (bus ? fillNote(p, message.id, bus) : undefined), [p, message.id, bus]);
   const create = () => {
     if (!valid) return;
-    update((q) => transmit(q, emptyRealization(q, message.id, bus, rateHz)));
-    onAdded(emptyRealization(p, message.id, bus, rateHz).id);
+    if (encodingId) {
+      const done = view.run((d, newId) => send(d, message.id, { bus: buses.find((b) => b.name === bus)!.id!, port: through, encodingId }, newId));
+      setFailed(done.problems);
+      if (!done.problems.length) onAdded(done.design.realizations[done.design.realizations.length - 1].id);
+      return;
+    }
+    edit((q) => transmit(q, emptyRealization(q, message.id, bus, rateHz)), () => onAdded(emptyRealization(p, message.id, bus, rateHz).id));
   };
   return (
     <form
@@ -309,16 +341,33 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
               ))}
             </select>
           </label>
-          <label className="field">
+          {encodings.length > 0 && (
+            <label className="field">
+              <span>Sent as</span>
+              <select value={encodingId ?? NEW_WAY} onChange={(e) => setWay(e.target.value)}>
+                {encodings.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+                <option value={NEW_WAY}>Another way, new in the definition</option>
+              </select>
+            </label>
+          )}
+          {encodingId && ports.length > 1 && (
+            <label className="field">
+              <span>Port</span>
+              <select value={through} onChange={(e) => setPort(e.target.value)}>{ports.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+            </label>
+          )}
+          {!encodingId && <label className="field">
             <span>Transmit rate (Hz)</span>
             <input type="number" min="0.1" step="any" value={rate} onChange={(e) => setRate(e.target.value)} style={{ width: 110 }} />
-          </label>
+          </label>}
           <button type="submit" className="btn primary" disabled={!valid}>
             Create
           </button>
         </div>
       )}
-      {fill && <p aria-live="polite" className={fill.fills ? 'secondary' : 'warn'} style={{ fontSize: 13 }}>{fill.text}</p>}
+      {encodingId && problem && <p className="warn" role="status">{problem}</p>}
+      <Problems title="Nothing was changed" problems={failed} />
+      {!encodingId && fill && <p aria-live="polite" className={fill.fills ? 'secondary' : 'warn'} style={{ fontSize: 13 }}>{fill.text}</p>}
       <div className="row">
         <button type="button" className="btn" onClick={onClose}>
           Cancel
@@ -587,7 +636,7 @@ function Traceability({ message }: { message: Message }) {
   );
 }
 
-function Editor({ message, target }: { message: Message; target?: Target }) {
+function Editor({ message, target, called }: { message: Message; target?: Target; /** Its name with the LRU, below the page of its definition. */ called?: string }) {
   const { project: p } = useProject();
   const signals = messageSignals(p, message);
   // Counted, so that asking again from further down the page brings the open signal back into view.
@@ -618,8 +667,8 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
           <div className="mono muted">
             {subsystem?.name ?? message.subsystemId} › {message.name} · {message.id}
           </div>
-          <h1 style={{ margin: '4px 0 6px' }}>{message.name}</h1>
-          {message.description && <p style={{ color: 'var(--text-2)', maxWidth: 620, lineHeight: 1.5 }}>{message.description}</p>}
+          {called ? <h2 data-instance tabIndex={-1} style={{ margin: '4px 0 6px', outline: 'none' }}>{called}</h2> : <h1 style={{ margin: '4px 0 6px' }}>{message.name}</h1>}
+          {!called && message.description && <p style={{ color: 'var(--text-2)', maxWidth: 620, lineHeight: 1.5 }}>{message.description}</p>}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px 28px' }}>
           {stats.map(([label, value, tone]) => (
@@ -657,30 +706,56 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
 }
 
 export function Messages(props: ScreenProps) {
+  if (props.param === SEND_DEFINITION) return <SendDefinition target={props.target} />;
   return props.param === ADD_MESSAGE ? <AddMessage target={props.target} /> : <MessageScreen {...props} />;
 }
 
 function MessageScreen({ param, target, search = '', onSearch }: ScreenProps) {
   const { project } = useProject();
+  const view = useInstances();
   const [picked, setPicked] = useState<{ from?: string; id: string }>();
+  const wanted = param === undefined ? target?.definition : undefined;
+  const owner = wanted === undefined ? undefined : view.design.definitions.find((x) => x.id === wanted);
+  const page = owner && isShared(view.design, owner) ? owner : undefined;
+  // A definition that nothing shares is shown as its only message.
+  const only = owner && !page ? view.design.messages.find((m) => owner.revisions.some((r) => r.id === m.definition))?.id : undefined;
+  const from = only ?? param ?? target?.message;
   // A new param from the URL wins over an earlier click.
-  const chosen = picked && picked.from === param ? picked.id : param ?? target?.message;
+  const chosen = picked && picked.from === param && wanted === undefined ? picked.id : from;
   // A link may name only the realization or frame; it still says which message.
   const asked = !chosen && (target?.realization || target?.frame);
   const named = asked ? project.realizations.find((r) => r.id === target?.realization || r.frames.some((f) => f.id === target?.frame))?.messageId : chosen;
-  const message = named || asked ? project.messages.find((m) => m.id === named) : project.messages[0];
-  const pick = (id: string) => {
+  const message = wanted !== undefined && !only ? undefined : named || asked ? project.messages.find((m) => m.id === named) : project.messages[0];
+  const definition = page ?? sharedDefinition(view.design, message?.id);
+  const open = (id: string) => {
     setPicked({ from: param, id });
     navigate('messages', id);
   };
+  // Opened from the page of its definition, an LRU is further down than the screen reaches.
+  const main = useRef<HTMLElement>(null);
+  const due = useRef(false);
+  useEffect(() => {
+    if (!due.current) return;
+    due.current = false;
+    const head = main.current?.querySelector<HTMLElement>('[data-instance]');
+    focusHere(head);
+    head?.scrollIntoView?.({ block: 'start' });
+  });
   return (
     <div className="msg-shell">
-      <Sidebar selectedId={message?.id} onPick={pick} search={search} onSearch={onSearch} />
-      <main className="msg-main">
+      <Sidebar view={view} selected={definition?.id ?? message?.id} onPick={(x) => (x.definition ? navigate('messages', undefined, { definition: x.definition }) : open(x.id))} search={search} onSearch={onSearch} />
+      <main ref={main} className="msg-main">
         <MessageTools message={message} />
-        {message ? <Editor key={message.id} message={message} target={chosen === (param ?? target?.message) ? target : undefined} />
-          : project.messages.length === 0 ? <p className="muted">No messages in this project yet.</p>
-          : <p className="callout warn" role="alert">{named || asked} is no longer in this project. Choose a message from the project tree.</p>}
+        {definition && (
+          <DefinitionPage
+            key={definition.id} view={view} definition={definition} messageId={message?.id} onInstance={(id) => { due.current = true; open(id); }} onGone={() => navigate('messages')}
+            revisionId={wanted === undefined ? undefined : target?.revision} onRevision={(revision) => navigate('messages', undefined, { definition: definition.id, revision })}
+          />
+        )}
+        {message ? <Editor key={message.id} message={message} target={chosen === from ? target : undefined} called={definition && calledWithSource(project, message)} />
+          : definition ? null
+          : project.messages.length === 0 && wanted === undefined ? <p className="muted">No messages in this project yet.</p>
+          : <p className="callout warn" role="alert">{wanted ?? (named || asked)} is no longer in this project. Choose a message from the project tree.</p>}
       </main>
     </div>
   );

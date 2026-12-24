@@ -20,9 +20,12 @@ import { addSignal, isNumeric, nextSignalId } from '../lib/newSignal';
 import { Go, navigate, select } from '../lib/router';
 import { plural } from '../lib/routing';
 import {
-  DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace,
+  DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace, userOf,
   type CatalogueRow, type GroupKey, type Implementation, type SignalTrace, type SortKey, type StatusFilter, type View,
 } from '../lib/signalCatalogue';
+import { carriedBy } from '../lib/signalPlaces';
+import { messageText, messageTexts } from '../lib/sources';
+import { SignalSources } from '../components/SignalSources';
 import { useView } from '../lib/useView';
 import { shade } from '../lib/shade';
 import { useProject } from '../model/store';
@@ -185,7 +188,7 @@ const SignalRow = memo(function SignalRow({ row: r, place, selected, tab }: { ro
       <td>{num(s.latencyMs, 'ms') ?? <span className="muted">—</span>}</td>
       <td>
         {r.status === 'Retired' ? <span className="warn">Retired, see {s.retiredBy!.replace(/^ICD-SIG-/, '')}</span>
-          : r.messages.length ? r.messages.map((m) => m.name).join(', ') : <span className="muted">Not used</span>}
+          : r.messages.length ? r.usedBy.join(', ') : <span className="muted">Not used</span>}
       </td>
       <td>{r.buses.length ? r.buses.join(', ') : <span className="muted">—</span>}</td>
       <td><ChainMarks stages={r.chain} /></td>
@@ -251,6 +254,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
   const delays = receiverDelays(pathsOf(project).filter((t) => t.signal.id === s.id));
   const analog = analogOf(project).filter((x) => x.signal.id === s.id).flatMap((x) => x.results);
   const reqs = signalRequirements(project, s.id, trace);
+  const sources = useMemo(() => carriedBy(project, s).filter((c) => c.source !== undefined), [project, s]);
   const spec = (x: Signal) => [x.resolution, x.unit].filter(Boolean).join(' ') || x.type;
 
   return (
@@ -263,7 +267,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
             <p className="lede">
               {trace.status === 'Retired' ? <>Retired. Replaced by <Go to="signals" param={s.retiredBy}>{s.retiredBy}</Go>.</>
                 : trace.status === 'Unused' ? 'Defined in the catalogue but not carried by any message yet.'
-                : `Carried by ${plural(trace.messages.length, 'message')} on ${plural(new Set(real.map((i) => i.bus.name)).size, 'bus', 'buses')}.`}
+                : `Carried by ${plural(messageTexts(project, trace.messages).length, 'message')}${sources.length ? ` from ${plural(sources.length, 'source')}` : ''} on ${plural(new Set(real.map((i) => i.bus.name)).size, 'bus', 'buses')}.`}
             </p>
           </div>
           <div className="row" style={{ gap: 28 }}>
@@ -296,6 +300,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
         main={
           <>
             <EndToEnd stages={endToEnd(project, trace)} />
+            {sources.length > 0 && <SignalSources signal={s} sources={sources} />}
             <Description signal={s} />
             <SoftwareVariables trace={trace} />
             {delays.length > 0 && (
@@ -360,7 +365,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
               {trace.messages.length === 0 ? <p className="muted">Not in any message.</p> : (
                 <KeyValue rows={trace.messages.map((m): [string, ReactNode] => [
                   project.subsystems.find((x) => x.id === m.subsystemId)?.name ?? 'No subsystem',
-                  <Go to="messages" param={m.id}>{m.name}</Go>,
+                  <Go to="messages" param={m.id}>{messageText(project, m)}</Go>,
                 ])} />
               )}
               {trace.messages.some((m) => m.requirements.length > 0) && (
@@ -399,22 +404,28 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
   const { update } = useProject();
   const s = trace.signal;
   type Draft = Record<string, Record<MapField, string>>;
+  /** An LRU that has the signal from several sources has a row, and a variable, for each. */
+  const rowOf = (x: Pick<SoftwareMapping, 'device' | 'subscriptionId'>) => JSON.stringify([x.device, x.subscriptionId ?? '']);
+  /** The row a stored mapping is shown in. One that names no source is in the row that has it. */
+  const shownIn = new Map(trace.software.flatMap((u) => (u.mapping ? [[u.mapping, rowOf(u)] as const] : [])));
   const [draft, setDraft] = useState<Draft>();
   /** What Suggest names did, until the boxes change again. */
   const [said, setSaid] = useState('');
   const edit = (next: Draft | undefined) => { setDraft(next); setSaid(''); };
   const start = () =>
-    edit(Object.fromEntries(trace.software.map((u) => [u.device, {
+    edit(Object.fromEntries(trace.software.map((u) => [rowOf(u), {
       variable: u.mapping?.variable ?? '', type: u.mapping?.type ?? '', requirement: u.mapping?.requirement ?? '', simulation: u.mapping?.simulation ?? '',
     }])));
   /** The project as it would be with what is in the boxes. */
   const withBoxes = (p: Project, boxes: Draft): Project => {
-    const others = p.mappings.filter((m) => !(m.signalId === s.id && m.device in boxes));
-    const mine = Object.entries(boxes).flatMap(([device, d]): SoftwareMapping[] => {
+    const others = p.mappings.filter((m) => !(m.signalId === s.id && (shownIn.get(m) ?? rowOf(m)) in boxes));
+    const mine = trace.software.flatMap((u): SoftwareMapping[] => {
+      const d = boxes[rowOf(u)];
+      if (!d) return [];
       const v = { variable: d.variable.trim(), type: d.type.trim(), requirement: d.requirement.trim(), simulation: d.simulation.trim() };
       if (!v.variable && !v.type && !v.requirement && !v.simulation) return [];
       const { simulation, ...rest } = v;
-      return [{ device, signalId: s.id, ...rest, ...(simulation ? { simulation } : {}) }];
+      return [{ device: u.device, signalId: s.id, ...rest, ...(simulation ? { simulation } : {}), ...(u.subscriptionId === undefined ? {} : { subscriptionId: u.subscriptionId }) }];
     });
     return { ...p, mappings: [...others, ...mine] };
   };
@@ -430,11 +441,11 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
     let filled = 0;
     // Asked with the boxes as they are now, so that a name just typed is followed and one just cleared does not come back.
     for (const g of suggestFor(withBoxes(project, draft), s.id)) {
-      const d = next[g.device];
+      const d = next[rowOf(g)];
       if (!d) continue;
       const empty = (['variable', 'type', 'simulation'] as const).filter((k) => !d[k].trim() && g[k]);
       filled += empty.length;
-      next[g.device] = { ...d, ...Object.fromEntries(empty.map((k) => [k, g[k]])) };
+      next[rowOf(g)] = { ...d, ...Object.fromEntries(empty.map((k) => [k, g[k]])) };
     }
     setDraft(next);
     setSaid(filled ? `Filled ${plural(filled, 'box', 'boxes')}. Not stored until you press Apply.`
@@ -446,7 +457,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
   return (
     <Panel
       title="Software variables"
-      note={trace.software.length ? `${mapped} of ${plural(trace.software.length, 'device')} mapped` : undefined}
+      note={trace.software.length ? `${mapped} of ${plural(trace.software.length, trace.software.some((u) => u.source !== undefined) ? 'row' : 'device')} mapped` : undefined}
       actions={trace.software.length > 0 && !draft ? <button type="button" className="btn" onClick={start}>Map variables</button> : undefined}
     >
       {trace.software.length === 0 ? <p className="muted">No device publishes or receives this signal yet. Route its message to a device first.</p> : (
@@ -460,22 +471,22 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
             </thead>
             <tbody>
               {trace.software.map((u) => (
-                <tr key={u.device}>
-                  <th scope="row"><Go to="devices" param={u.device}>{u.device}</Go></th>
+                <tr key={rowOf(u)}>
+                  <th scope="row"><Go to="devices" param={u.device}>{u.device}</Go>{u.source !== undefined && <div className="muted">from {u.source}</div>}</th>
                   <td>{u.roles.join(', ')}<div className="muted">{u.messages.map((m) => m.name).join(', ')}</div></td>
                   {draft ? MAP_FIELDS.map((f) => (
                     <td key={f.key}>
                       <input
                         className="mono" style={{ width: '100%', padding: '4px 6px' }}
-                        aria-label={`${f.label} for ${s.name} in ${u.device}`}
-                        value={draft[u.device]?.[f.key] ?? ''}
-                        onChange={(e) => edit({ ...draft, [u.device]: { ...draft[u.device], [f.key]: e.target.value } })}
+                        aria-label={`${f.label} for ${s.name} in ${userOf(u)}`}
+                        value={draft[rowOf(u)]?.[f.key] ?? ''}
+                        onChange={(e) => edit({ ...draft, [rowOf(u)]: { ...draft[rowOf(u)], [f.key]: e.target.value } })}
                       />
                     </td>
                   )) : (
                     <>
                       <td>
-                        <Go to="software" param={`${u.device}~${s.id}`} title={`Open ${u.device} software mapping at ${s.name}`}>
+                        <Go to="software" param={`${u.device}~${s.id}`} target={u.source === undefined ? undefined : { message: u.messages[0].id }} title={`Open ${u.device} software mapping at ${s.name}`}>
                           {u.mapping?.variable ? <span className="mono">{u.mapping.variable}</span> : 'Not mapped'}
                         </Go>
                       </td>
@@ -575,6 +586,7 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
       <div className="sig-impl-head">
         <span className="dot" style={{ background: shade(bus.color) }} aria-hidden="true" />
         <h3><Go to="buses" param={bus.name}>{bus.name}</Go></h3>
+        {impl.source !== undefined && <span>from {impl.source}</span>}
         <span className="secondary">{bus.kind}</span>
         <span className="mono muted">{r.example ? 'Example layout' : r.id}</span>
       </div>
@@ -637,7 +649,7 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
                   <th scope="row"><Go to="devices" param={e.device}>{e.device}</Go></th>
                   <td>{e.port ?? '—'}</td>
                   <td>{e.connector ? <Go to="connectors" param={e.device}>{e.connector}</Go> : <span className="warn">No pins</span>}</td>
-                  <td><Go to="software" param={`${e.device}~${signal.id}`}>{e.variable ? <span className="mono">{e.variable}</span> : 'Not mapped'}</Go></td>
+                  <td><Go to="software" param={`${e.device}~${signal.id}`} target={impl.source === undefined ? undefined : { message: impl.message.id }}>{e.variable ? <span className="mono">{e.variable}</span> : 'Not mapped'}</Go></td>
                 </tr>
               ))}
             </tbody>
