@@ -51,7 +51,7 @@ describe('sample project', () => {
   it('FCC-A: 11 of 16 signals not mapped', () => {
     expect(find(report, 'FCC-A')[0]).toMatchObject({ level: 'Warning', where: 'software', text: '11 of 16 signals are not mapped to software.' });
   });
-  // Not the rate of every periodic signal: EICAS is only on A429-TX3, where no label carries two of them.
+  // Not the rate of every periodic signal: EICAS is only on A429-TX3, where no label carries [Air Data Valid].
   it('rules pass, for buses and for analog links', () => {
     expect(report.passing).toEqual([
       'Every reference points to a record that exists',
