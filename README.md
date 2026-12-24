@@ -20,7 +20,7 @@ Where two layers disagree, there is something to fix. **Checks** and **Timing** 
 ### From an empty project to a release
 
 1. **Signals.** Press **New signal**. Five steps take you from what the value means, through the message that carries it and the LRUs that send and receive it, to its place in a frame on a bus. Messages, devices and buses that are missing are created on the way.
-2. **Buses, Devices, Discretes, Analog I/O, Connectors.** **Add LRU** on Devices takes you through a new LRU in four steps: what it is, its ports, its sampling and wiring, and a review. Then complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Topology** draws the result.
+2. **Buses, Devices, Discretes, Analog I/O, Connectors.** **Add LRU** on Devices takes you through a new LRU in four steps: what it is, its ports, its sampling and wiring, and a review. **Add bus and connect** on Buses does the same for a bus and the ports on it. Then complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Topology** draws the result.
 3. **Messages** and **Routing.** See each message bit by bit on every bus it is on. **Auto-assign from requirements** proposes a layout from the range, resolution, rate and specified delay of its signals. Routing shows who publishes and subscribes, and whether a bus joins them. It opens in Review, where nothing changes. Switch to Edit to choose roles, for one cell or several.
 4. **Software.** For each LRU, enter the variable and software requirement for every signal it handles, or import them as CSV.
 5. **Checks** and **Timing.** Work through what does not add up. Timing adds up the end-to-end delay of each signal: the delay specified for the publisher, the wait for the bus, the transmission and one period of the receiver. Where the signal has an end-to-end limit, the delay is held against it. Give a signal its fastest change, such as 10 kt/s, and Timing also shows how far its value can be off between two samples. Each term opens to the numbers behind it and a link to change them. Try another rate in the Rate optimization tab before you apply it. **Change rate step by step**, there and on a signal, keeps the rate that a signal needs apart from the rate its frames are sent at, and compares every bus and receiver before anything changes. Fix each problem, or accept a warning with a written reason. **Health** counts what has been verified, what fails and what nobody can tell yet.
@@ -47,6 +47,21 @@ This writes `icd-workbench-<version>.vsix`. Run **Extensions: Install from VSIX.
 
 Then click the **ICD Workbench** icon in the activity bar on the left. Its side bar lists the screens and the project's messages, devices, buses and signals, and selecting one opens it. The button in the status bar opens the workbench too.
 
+### The side bar
+
+The side bar is a tree: the screens, what you pinned and opened lately, the logical architecture (messages and their signals), the physical architecture (devices and buses) and the places to review the design. Clicking an item opens its record and opens it in the tree; the arrow closes it.
+
+- **Devices** open to their ports, then the bus each port is wired to, then the messages the device sends and receives there, then their signals. A port says which way it works, and what is missing about it: no hardware type, not in its LRU type, capabilities not defined, wiring problems. Ports wired to nothing are together under **Unconnected ports**. Messages a device handles that are on no bus are under **No bus**.
+- **Buses** open to their messages, and these to the signals the bus carries; a discrete link shows its discretes. A bus with nothing on it says "empty".
+- **Pinned** and **Recent** are kept for each project, by where it is stored, in this workspace's storage on this computer. They are not part of the project's data and are never shown for another project. They refer to records by their permanent IDs, so a rename keeps them and a deleted record drops out. Right-click an item for **Pin** or **Unpin**; **Clear Recent** is on the Recent heading.
+- **Errors and warnings** from the checks show beside the items they are about, as words ("2 errors, 1 warning") and as a badge, and as a total on the view. The checks run a moment after the tree is shown, once for each saved revision. A finding that is about several records is counted once in the total. A finding you have accepted on Checks is not counted. **Show Findings** opens Checks, for a message on that message's findings.
+- **Add**, **Edit** and **Delete** in the right-click menu open the form or the question the workbench has for that record, with its preview of what depends on it. The side bar changes nothing itself. Duplicate is not offered, because the workbench has no way to duplicate a record, and a bus is not deleted from here, because the workbench deletes a bus at once, without a question.
+
+The magnifying glass at the top of the side bar is **Find Object**: what you choose there is selected in the tree.
+
+The side bar shows what is stored: the project as last loaded or saved. Edits you have not saved are in the workbench only, so a new device, or a rename, appears in the tree after **Save**. Its badges follow the same saved revision.
+
+
 ### Commands and settings
 
 | Command | What it does |
@@ -58,6 +73,8 @@ Then click the **ICD Workbench** icon in the activity bar on the left. Its side 
 | **ICD Workbench: Copy Project** | Copies the project to an empty folder or to a database, with its history |
 | **ICD Workbench: Refresh** | Reads the project again |
 | **ICD Workbench: Add Signal** | Starts the guided steps, or goes on with a signal that is not finished |
+| **ICD Workbench: Add LRU** | The same for a device and its ports |
+| **ICD Workbench: Add Bus** | The same for a bus and the ports on it |
 | **ICD Workbench: Change Signal Rate** | Asks for a signal and starts the guided steps to change its rate |
 | **ICD Workbench: Show Messages Published by Device** | Asks for a device and lists what it sends |
 | **ICD Workbench: Show Overloaded Buses** | Lists the buses over their load limit, and says when the load of others is not fully known |

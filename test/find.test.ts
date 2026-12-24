@@ -1,3 +1,5 @@
+import { ADD_BUS } from '../src/webview/lib/addBusSession';
+import { ADD_LRU } from '../src/webview/lib/addLruSession';
 import { describe, expect, it } from 'vitest';
 import { Find, type Answers, type Desk, type Row, type Shown } from '../src/extension/find';
 import type { Place } from '../src/extension/objectIndex';
@@ -82,6 +84,11 @@ describe('Find Object', () => {
     }
   });
 
+  it('leads to the guided steps for an LRU and a bus', () => {
+    const t = desk(emptyProject());
+    t.find.addLru(); t.find.addBus();
+    expect(t.opened).toEqual([{ screen: 'devices', param: ADD_LRU, target: { show: 'new' } }, { screen: 'buses', param: ADD_BUS, target: { show: 'new' } }]);
+  });
   it('gives an empty project and a search without a result a next step', async () => {
     const t = desk(emptyProject(), { press: 'Add Signal' });
     await t.find.object();

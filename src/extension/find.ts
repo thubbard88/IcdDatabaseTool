@@ -120,6 +120,14 @@ export class Find {
     this.desk.open(ADD_SIGNAL);
   }
 
+  addLru(): void {
+    this.desk.open(ADD_LRU);
+  }
+
+  addBus(): void {
+    this.desk.open(ADD_BUS);
+  }
+
   async unassignedSignals(): Promise<void> {
     const { project } = await this.desk.shown();
     const used = new Set(project.messages.flatMap((m) => m.signalIds));
@@ -220,5 +228,7 @@ export class Find {
 }
 
 const SWITCHED = 'Another project was opened in the meantime, so nothing was opened.';
-/** The guided steps, where the button on Signals leads. One that is not finished is gone on with. */
+/** The guided steps, where the buttons on Signals, Devices and Buses lead. One that is not finished is gone on with. */
 const ADD_SIGNAL: Place = { screen: 'signals', param: 'add-signal', target: { show: 'new' } };
+const ADD_LRU: Place = { screen: 'devices', param: 'add:lru', target: { show: 'new' } };
+const ADD_BUS: Place = { screen: 'buses', param: 'add:bus', target: { show: 'new' } };

@@ -1,7 +1,8 @@
 import type { Project } from '../model/types';
+import type { BusStart } from './addBus';
 import { allReceivers, messageIdOf, publisherOf, withLogical, type Logical, type Problem } from './addSignal';
 import { evaluateRoute, type Connection, type Rejection } from './interfaces';
-import { pinFaults, withStaged, type StagedEdit } from './guided/hardware';
+import { pinFaults, portKey, withStaged, type StagedEdit } from './guided/hardware';
 import { endpointsOf, gaps, joins, portLabel, typeOf, variantAsked, type Endpoint } from './ports';
 import { carriesFrames } from './protocols';
 import { deviceById, list, messageById, realizationsOf, severalPublishers } from './routing';
@@ -156,6 +157,14 @@ export function checkRoutes(base: Project, d: Routed): RouteCheck {
   });
   const wanted = new Set(routes.flatMap((r) => r.chosen));
   return { project, routes, buses: project.buses.map((b) => b.name).filter((b) => wanted.has(b)), staged: problems };
+}
+
+/** What a new bus for a receiver starts with: what the ports at both ends ask for, and the ports of other receivers that need it too. */
+export function busWanted(check: RouteCheck, receiver: string): BusStart | undefined {
+  const c = check.routes.find((r) => r.receiver === receiver)?.connections.find((x) => x.newBus);
+  if (!c?.newBus) return undefined;
+  const others = check.routes.flatMap((r) => (r.receiver === receiver ? [] : r.connections.find((x) => x.newBus?.protocol === c.newBus!.protocol && portKey(x.from) === portKey(c.from)) ?? []));
+  return { ...c.newBus, wires: [c.from, c.to, ...others.map((x) => x.to)].map((e) => ({ device: e.device, port: portKey(e) })) };
 }
 
 export function routeProblems(base: Project, d: Routed, check: RouteCheck = checkRoutes(base, d)): Problem[] {

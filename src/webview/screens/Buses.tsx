@@ -1,9 +1,11 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
+import { AddBus as AddBusGuided } from '../components/addBus/AddBus';
 import { BusTypes, newType, type TypeForm } from '../components/buses/BusTypes';
 import { Hint } from '../components/Hint';
 import { Rename } from '../components/Rename';
 import { Page, PageHead, Panel } from '../components/ui';
+import { ADD_BUS, beginBus } from '../lib/addBusSession';
 import {
   addBus, attachDevice, busInUse, busNameProblem, detachDevice, portProblem, removeBus, setBusDraft, setBusSetting,
   settingProblem, suggestBusName,
@@ -42,8 +44,12 @@ export function deviceRoleText(p: Project, d: Device, bus: Bus): string {
   return 'No messages yet';
 }
 
-export function Buses({ param }: ScreenProps) {
-  const { project, update } = useProject();
+export function Buses(props: ScreenProps) {
+  return props.param === ADD_BUS ? <AddBusGuided target={props.target} /> : <BusCatalogue {...props} />;
+}
+
+function BusCatalogue({ param }: ScreenProps) {
+  const { project, update, opening, source } = useProject();
   const buses = loadableBuses(project);
   const [adding, setAdding] = useState(false);
   /** Bus types are on show, and perhaps the form for one. */
@@ -71,6 +77,7 @@ export function Buses({ param }: ScreenProps) {
           Add bus or link
         </button>
         <button type="button" className="btn" aria-expanded={!!types} onClick={() => setTypes(types ? undefined : {})}>Bus types</button>
+        <button type="button" className="btn primary" title="Its settings and the ports on it, step by step" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'buses' })}>Add bus and connect</button>
       </PageHead>
 
       {types && (
@@ -300,7 +307,7 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
           </table>
         </div>
         {load.rows.length === 0 && (
-          <p className="secondary" style={{ fontSize: 13, padding: '8px 10px' }}>No messages are assigned to this bus yet.</p>
+          <div className="secondary" style={{ fontSize: 13, padding: '8px 10px' }}><p>No messages are assigned to this bus yet.</p><p>Whether its capacity is enough is not known until there are.</p></div>
         )}
       </Panel>
 
