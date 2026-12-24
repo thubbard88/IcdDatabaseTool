@@ -137,6 +137,10 @@ export class Find {
     this.desk.open(ADD_BUS);
   }
 
+  importDbc(): void {
+    this.desk.open(IMPORT_DBC);
+  }
+
   async unassignedSignals(): Promise<void> {
     const { project } = await this.desk.shown();
     const used = new Set(project.messages.flatMap((m) => m.signalIds));
@@ -273,3 +277,4 @@ const ADD_SIGNAL: Place = { screen: 'signals', param: 'add-signal', target: { sh
 const ADD_MESSAGE: Place = { screen: 'messages', param: 'add:message', target: { show: 'new' } };
 const ADD_LRU: Place = { screen: 'devices', param: 'add:lru', target: { show: 'new' } };
 const ADD_BUS: Place = { screen: 'buses', param: 'add:bus', target: { show: 'new' } };
+const IMPORT_DBC: Place = { screen: 'buses', param: 'import:dbc', target: { show: 'new' } };

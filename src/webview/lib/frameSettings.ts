@@ -1,5 +1,5 @@
 import type { Bus, Frame, Layout, Project, Realization } from '../model/types';
-import { busBounds, type BusBound } from './busBound';
+import { busBounds, estimateBasis, type BusBound } from './busBound';
 import { busLoad } from './busLoad';
 import { forReading, setFrame, type Reach } from './designEdits';
 import { boundsProblems, layoutBits } from './encoding';
@@ -35,7 +35,7 @@ export function priorityMeaning(bus: Bus, f: Frame): string {
   const id = frameAddress(bus, f);
   return `On ${bus.protocol} the frame ID is the priority, and the lowest goes first. ${id
     ? `This frame has ID ${id}, so its priority is already set. To change it, change the ID.`
-    : 'Until this frame has an ID, a number here stands in for it, so that delays can be worked out. Choosing an ID clears it.'}`;
+    : 'Until this frame has an ID, a number here stands in for it, so that delays can be estimated. They are not proven until it has one. Choosing an ID clears it.'}`;
 }
 
 /** The layout for a new payload size. One that covered the whole payload goes on doing so, as does one that would no longer fit. */
@@ -131,8 +131,8 @@ export interface FrameEffect {
   rows: DelayRow[];
   /** Why the frame has no proven figure after the change. */
   reason?: string;
-  /** The figure for the frame after the change is an estimate. */
-  estimated?: boolean;
+  /** What the figure for the frame after the change is, when it is an estimate. */
+  estimated?: string;
   /** Bus load, when it changes. */
   load?: { before: string; after: string };
   /** Signals that go over their end-to-end limit because of the change, and those that no longer do. */
@@ -141,7 +141,7 @@ export interface FrameEffect {
 }
 
 const delayText = (b: BusBound | undefined, estimateMs: number) =>
-  (!b ? 'Not counted' : b.status === 'bounded' ? `${b.ms.toFixed(2)} ms` : b.status === 'overload' ? 'No limit' : !b.invalid && Number.isFinite(estimateMs) ? `About ${estimateMs.toFixed(2)} ms, estimated` : 'Not known');
+  (!b ? 'Not counted' : b.status === 'bounded' ? `${b.ms.toFixed(2)} ms` : b.status === 'overload' ? 'No limit' : !b.invalid && Number.isFinite(b.ms ?? estimateMs) ? `About ${(b.ms ?? estimateMs).toFixed(2)} ms, estimated` : 'Not known');
 
 /** The delays on a bus before and after a change to one of its frames. */
 export function effectOf(p: Project, next: Project, r: Realization, frameId: string): FrameEffect | undefined {
@@ -155,7 +155,7 @@ export function effectOf(p: Project, next: Project, r: Realization, frameId: str
   if (r.example || !a || !b) return undefined;
   const ms = (s: NonNullable<typeof a>, id: string) => {
     const x = s.bounds.get(id);
-    return x?.status === 'bounded' ? x.ms : x?.status === 'unknown' && !x.invalid && Number.isFinite(s.estimate) ? s.estimate : undefined;
+    return x?.status === 'bounded' ? x.ms : x?.status === 'unknown' && !x.invalid && Number.isFinite(x.ms ?? s.estimate) ? x.ms ?? s.estimate : undefined;
   };
   const rows = realizationsOn(next, r.bus).flatMap((x) => x.frames.map((f): DelayRow => {
     const [was, is] = [ms(a, f.id), ms(b, f.id)];
@@ -170,7 +170,7 @@ export function effectOf(p: Project, next: Project, r: Realization, frameId: str
   const flips = (from: typeof a, to: typeof a) => [...new Set([...to.paths].filter(([k, t]) => t.late && from.paths.has(k) && !from.paths.get(k)!.late).map(([, t]) => `${t.signal.name} in ${t.message.name}`))];
   return {
     rows: [...rows.filter((x) => x.frameId === frameId), ...rows.filter((x) => x.frameId !== frameId && x.before !== x.after)],
-    ...(bound && bound.status !== 'bounded' ? { reason: bound.reason, estimated: bound.status === 'unknown' && !bound.invalid && Number.isFinite(b.estimate) } : {}),
+    ...(bound && bound.status !== 'bounded' ? { reason: bound.reason, ...(bound.status === 'unknown' && !bound.invalid && Number.isFinite(bound.ms ?? b.estimate) ? { estimated: bound.ms !== undefined ? estimateBasis(bound) : 'An estimate does not count jitter or priority.' } : {}) } : {}),
     ...(a.load !== b.load ? { load: { before: a.load, after: b.load } } : {}),
     late: flips(a, b), cured: flips(b, a),
   };

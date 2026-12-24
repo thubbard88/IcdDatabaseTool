@@ -203,10 +203,7 @@ export function delayWords(impact: DesignImpact, d: RateDraft): string[] {
   const late = own.filter((x) => x.before.late && x.after.late && x.after.status !== 'overloaded');
   if (late.length) out.push(`The delay to ${names(late)} is over the end-to-end limit now, and stays over it.`);
   const errors = known.filter((x) => x.before.error && x.after.error);
-  const steady = errors.filter((x) => x.before.sampling.spacingMs === x.after.sampling.spacingMs);
-  if (steady.length) out.push(`The value error from sampling stays the same at ${names(steady)}, because the receiver reads no more often than the frame is sent.`);
-  const off = errors.filter((x) => !steady.includes(x));
-  if (off.length) out.push(`The time between the values that ${names(off)} ${off.length === 1 ? 'uses' : 'use'} changes, and with it the value error from sampling.`);
+  if (errors.length) out.push(`The time between the values that ${names(errors)} ${errors.length === 1 ? 'uses' : 'use'} changes, and with it the value error from sampling.`);
   return out;
 }
 

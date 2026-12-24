@@ -4,6 +4,8 @@ import type { ScreenProps } from '../App';
 import { AddBus as AddBusGuided } from '../components/addBus/AddBus';
 import { BusTypes, newType, type TypeForm } from '../components/buses/BusTypes';
 import { SharedAddresses } from '../components/buses/SharedAddresses';
+import { ExportDbc } from '../components/dbc/ExportDbc';
+import { ImportDbc } from '../components/dbc/ImportDbc';
 import { Hint } from '../components/Hint';
 import { Rename } from '../components/Rename';
 import { Page, PageHead, Panel } from '../components/ui';
@@ -17,6 +19,8 @@ import { LoadFigure, loadTone } from '../components/LoadFigure';
 import { busLoad } from '../lib/busLoad';
 import { busTypeOf, draftForUnknown, draftOfType } from '../lib/busTypes';
 import { currentName } from '../lib/currentName';
+import { isDbcBus } from '../lib/dbc/export';
+import { beginImport, IMPORT_DBC } from '../lib/dbc/session';
 import { HINTS, settingHint } from '../lib/hints';
 import { membersOf } from '../lib/instances/families';
 import type { InstanceView } from '../lib/instances/view';
@@ -50,6 +54,7 @@ export function deviceRoleText(p: Project, d: Device, bus: Bus): string {
 }
 
 export function Buses(props: ScreenProps & { instances?: InstanceView }) {
+  if (props.param === IMPORT_DBC) return <ImportDbc target={props.target} />;
   return props.param === ADD_BUS ? <AddBusGuided target={props.target} /> : <BusCatalogue {...props} />;
 }
 
@@ -82,6 +87,7 @@ function BusCatalogue({ param, instances }: ScreenProps & { instances?: Instance
           Add bus or link
         </button>
         <button type="button" className="btn" aria-expanded={!!types} onClick={() => setTypes(types ? undefined : {})}>Bus types</button>
+        <button type="button" className="btn" title="Messages and signals of a CAN bus, with a preview" onClick={() => beginImport(project, { opening, folder: source.folder }, { screen: 'buses', param }, bus?.name)}>Import DBC</button>
         <button type="button" className="btn primary" title="Its settings and the ports on it, step by step" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'buses' })}>Add bus and connect</button>
       </PageHead>
 
@@ -202,6 +208,7 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
  */
 function BusDetail({ project, bus, instances, onType, onDeleted, onRenamed }: { project: Project; bus: Bus; instances?: InstanceView; onType: (form: TypeForm) => void; onDeleted: () => void; onRenamed: () => void }) {
   const [renaming, setRenaming] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const renameButton = useRef<HTMLButtonElement>(null);
   const [said, setSaid] = useState<{ was: string; name: string }>();
   const known = isKnownProtocol(bus.protocol);
@@ -246,6 +253,7 @@ function BusDetail({ project, bus, instances, onType, onDeleted, onRenamed }: { 
               <Hint of={HINTS.draft} />
             </span>
             {!carriesChannels(bus) && <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} title={`A new message that goes on ${bus.name}, step by step`} onClick={() => beginMessage(project, { opening, folder: source.folder }, { screen: 'buses', param: bus.name }, { bus: bus.name })}>Add message on this bus</button>}
+            {isDbcBus(bus) && <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={exporting} onClick={() => setExporting(!exporting)}>Export DBC</button>}
             <button ref={renameButton} type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={renaming} onClick={() => { setSaid(undefined); setRenaming(!renaming); }}>Rename bus</button>
             <button
               type="button" className="btn danger" style={{ minHeight: 32, padding: '6px 12px' }}
@@ -286,6 +294,8 @@ function BusDetail({ project, bus, instances, onType, onDeleted, onRenamed }: { 
           These fields come from the {bus.protocol} protocol plugin. Other interface types show their own.
         </p>}
       </Panel>
+
+      {exporting && isDbcBus(bus) && <ExportDbc bus={bus} onClose={() => setExporting(false)} />}
 
       <Panel title="Bus loading" hint={HINTS.load} actions={<span className="secondary" style={{ fontSize: 13 }}>{load.basis}</span>}>
         <LoadFigure bus={bus} load={load} />

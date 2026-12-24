@@ -87,7 +87,7 @@ function TransferPlot({ c, r, signal }: Pick<Props, 'c' | 'r' | 'signal'>) {
 }
 
 const RESULT = {
-  pass: ['ok', 'Within the accuracy at the worst case'], over: ['warn', 'Over the accuracy at the worst case, within it as a root sum of squares'], fails: ['error', 'Over the accuracy, even as a root sum of squares'],
+  pass: ['ok', 'Within the accuracy at the worst case'], estimate: ['warn', 'Within the accuracy at the worst case by estimate, not proven'], over: ['warn', 'Over the accuracy at the worst case, within it as a root sum of squares'], fails: ['error', 'Over the accuracy, even as a root sum of squares'],
   incomplete: ['warn', 'Incomplete. Terms that are not stated can only add to these totals'], 'no-limit': ['', 'Not judged, because the signal has no accuracy'],
 } as const;
 
