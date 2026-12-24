@@ -128,7 +128,7 @@ describe('review queue', () => {
     tabTo('AirData_Status on CAN-A');
     press('Enter');
     expect(focused().getAttribute('aria-pressed')).toBe('true');
-    expect(details().getByText('1.3 ms over')).toBeTruthy();
+    expect(details().getByText('1.3 ms over or more')).toBeTruthy();
     expect(details().getByText('20 ms')).toBeTruthy();
     expect(details().getByText('FCC-A, FCC-B')).toBeTruthy();
     // Several cases fail: each is listed, and nothing opens until one is chosen.

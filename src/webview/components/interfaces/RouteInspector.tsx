@@ -3,7 +3,7 @@ import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Conn
 import { portLabel, rateText } from '../../lib/ports';
 import { Go } from '../../lib/router';
 import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, receiversOn, roleOf, subscribersOf } from '../../lib/routing';
-import { marginMs, timingPaths, verdict } from '../../lib/timing';
+import { marginText, timingPaths } from '../../lib/timing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { KeyValue } from '../ui';
@@ -101,18 +101,18 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
 /** Rate and latency on one path. Kept apart from connectivity: a late message is still delivered. */
 function PathTiming({ project, path }: { project: Project; path: RoutePath }) {
   const rates = [...new Set(project.realizations.filter((r) => path.realizationIds.includes(r.id)).flatMap((r) => r.frames.map((f) => f.rateHz)))];
-  const timed = timingPaths(project).filter((t) => path.realizationIds.includes(t.realization.id) && t.receivers.includes(path.to.device));
-  const worst = timed.reduce<(typeof timed)[number] | undefined>((a, t) => (!a || marginMs(t, true) < marginMs(a, true) ? t : a), undefined);
-  const stuck = timed.find((t) => verdict(t) === 'overload');
-  const margin = worst ? marginMs(worst, true) : 0;
-  const text = stuck ? 'no limit can be put on the delay'
-    : !worst ? 'no latency limit to compare with'
-      : `${margin < 0 ? `up to ${(-margin).toFixed(1)} ms late` : `in time with ${margin.toFixed(1)} ms to spare`}${worst.bound.status === 'bounded' ? '' : ', by estimate'}`;
-  const show = stuck ?? worst;
+  const timed = timingPaths(project).filter((t) => path.realizationIds.includes(t.realization.id)).flatMap((t) => t.results.filter((r) => r.receiver === path.to.device));
+  // An overloaded frame has no figure at all, which is worse than any figure.
+  const slack = (r: (typeof timed)[number]) => r.knownMarginMs ?? -Infinity;
+  const worst = timed.reduce<(typeof timed)[number] | undefined>((a, r) => (!a || slack(r) < slack(a) ? r : a), undefined);
+  const text = !worst ? 'no latency limit to compare with'
+    : worst.status === 'overloaded' ? 'no limit can be put on the delay'
+      : worst.status === 'incomplete' && !worst.late ? `latency not complete: ${worst.missing.join(', ')}`
+        : `tightest latency margin ${marginText(worst)}`;
   return (
     <div className="secondary">
-      Sent at {rates.length ? `${rates.join(', ')} Hz` : 'no rate'}; <span className={stuck || margin < 0 ? 'error' : undefined}>{text}</span>.{' '}
-      {show && <Go to="timing" param={show.signal.id} target={{ realization: show.realization.id, frame: show.frame.id, signal: show.signal.id, receiver: path.to.device }}>Timing</Go>}
+      Sent at {rates.length ? `${rates.join(', ')} Hz` : 'no rate'}; <span className={worst?.late ? 'error' : undefined}>{text}</span>.{' '}
+      {worst && <Go to="timing" param={worst.path.signal.id} target={{ realization: worst.path.realization.id, frame: worst.path.frame.id, signal: worst.path.signal.id, receiver: path.to.device }}>Timing</Go>}
     </div>
   );
 }

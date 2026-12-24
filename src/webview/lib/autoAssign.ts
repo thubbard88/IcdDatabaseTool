@@ -1,8 +1,9 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal } from '../model/types';
 import { busLoad } from './busLoad';
+import type { Outcome } from './endToEndDelay';
 import { joins } from './ports';
 import { busByName, canTransmit, list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
-import { marginMs, timingPaths } from './timing';
+import { timingPaths } from './timing';
 
 /**
  * Proposes realizations for a message from its signal requirements: which
@@ -50,12 +51,11 @@ export interface ProposedFrame {
   layout: Layout;
 }
 
-export interface SignalMargin {
+/** How a signal fares on a proposed realization, from the same result every other view uses. */
+export interface SignalMargin extends Outcome {
   signalId: string;
   name: string;
   limitMs: number;
-  /** Worst case, including the wait for the next frame. */
-  marginMs: number;
 }
 
 export interface ProposedRealization {
@@ -470,11 +470,12 @@ export function proposeAssignment(p: Project, messageId: string, options: Assign
     const next: RateOverrides = JSON.parse(JSON.stringify(overrides));
     let changed = false;
     for (const pr of proposal.realizations) {
-      for (const late of pr.margins.filter((x) => x.marginMs < 0)) {
+      for (const late of pr.margins.filter((x) => x.late)) {
         const sentHz = pr.frames.find((f) => f.signalIds.includes(late.signalId))?.frame.rateHz;
-        if (!sentHz) continue;
+        // With no limit on the wait for the bus, sending more often only makes it worse.
+        if (!sentHz || late.knownMarginMs === undefined) continue;
         // What is left for the wait to send once bus transfer is taken out.
-        const budgetMs = late.marginMs + 1000 / sentHz;
+        const budgetMs = late.knownMarginMs + 1000 / sentHz;
         const rate = budgetMs > 0 ? STANDARD_RATES_HZ.find((r) => r > sentHz && 1000 / r <= budgetMs) : undefined;
         if (!rate) continue;
         (next[pr.realization.bus] ??= {})[late.signalId] = rate;
@@ -638,15 +639,17 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
     if (now.over) out.warnings.push(`${bus.name} load would be ${now.text}, over its ${bus.loadLimitPct}% limit.`);
     const worst = new Map<string, SignalMargin>();
     for (const t of paths.filter((x) => x.realization.id === pr.realization.id)) {
-      const margin = marginMs(t, true);
       const prev = worst.get(t.signal.id);
-      if (!prev || margin < prev.marginMs) worst.set(t.signal.id, { signalId: t.signal.id, name: t.signal.name, limitMs: t.limitMs, marginMs: margin });
+      const { status, byEstimate, late, marginMs, knownMarginMs } = t;
+      if (!prev || (knownMarginMs ?? -Infinity) < (prev.knownMarginMs ?? -Infinity)) worst.set(t.signal.id, { signalId: t.signal.id, name: t.signal.name, limitMs: t.limitMs, status, byEstimate, late, marginMs, knownMarginMs });
     }
     pr.margins = signals.flatMap((s) => (worst.has(s.id) ? [worst.get(s.id)!] : []));
-    const late = pr.margins.filter((x) => x.marginMs < 0);
+    const stuck = pr.margins.filter((x) => x.status === 'overloaded');
+    if (stuck.length) out.warnings.push(`${bus.name}: no limit can be put on the latency of ${list(stuck.map((x) => x.name))}, because the bus is overloaded.`);
+    const late = pr.margins.filter((x) => x.late && x.knownMarginMs !== undefined);
     if (late.length) {
       out.warnings.push(
-        `${bus.name}: ${list(late.map((x) => x.name))} can arrive past ${late.length === 1 ? 'its' : 'their'} latency limit (worst ${(-Math.min(...late.map((x) => x.marginMs))).toFixed(1)} ms late). Send faster or relax the limit.`,
+        `${bus.name}: ${list(late.map((x) => x.name))} can arrive past ${late.length === 1 ? 'its' : 'their'} latency limit (worst ${(-Math.min(...late.map((x) => x.knownMarginMs!))).toFixed(1)} ms late). Send faster or relax the limit.`,
       );
     }
   }

@@ -1,0 +1,69 @@
+/* Timing lab. Bar colours are mixed from the theme tokens; letters and patterns carry the same meaning without colour. */
+.tl-scroll:focus-visible { outline-offset: -2px; }
+.tl-scroll > .t thead th { position: sticky; top: 0; background: var(--panel); }
+.tl-scroll > .t tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); }
+.tl-scroll > .t tr.selected > :first-child { background: var(--selected); }
+.t.tl-delays { min-width: 1580px; }
+.tl-delays td .mono, .tl-delays td.tl-to { white-space: nowrap; }
+.tl-delays td.tl-method { min-width: 180px; }
+.tl-unit { font-weight: 400; letter-spacing: 0; text-transform: none; }
+
+.tl-defs { margin-bottom: 12px; font-size: 13px; }
+.tl-defs summary { cursor: pointer; color: var(--accent); width: fit-content; }
+.tl-defs dl { margin: 10px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px 24px; }
+.tl-defs dt { font-weight: 600; }
+.tl-defs dd { margin: 2px 0 0; color: var(--text-2); }
+.tl-defs p { color: var(--text-2); }
+
+.tl-lab { display: flex; flex-direction: column; gap: 16px; }
+.tl-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text-2); }
+.tl-lab h3, .tl-steps h3, .tl-preview h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.tl-note { font-size: 13px; line-height: 1.5; }
+
+.tl-bars { margin: 0; }
+.tl-plot { position: relative; }
+.tl-limit-label { position: relative; height: 20px; font-size: 12px; font-weight: 600; color: var(--text); }
+.tl-limit-label span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.tl-limit { position: absolute; top: 20px; bottom: 20px; width: 0; border-left: 2px dashed var(--text); z-index: 2; }
+.tl-bar { margin-bottom: 12px; }
+.tl-bar-head { position: relative; z-index: 3; width: fit-content; padding-right: 8px; background: var(--panel); font-size: 13px; }
+.tl-track { display: flex; gap: 0; height: 30px; margin-top: 4px; }
+/* Widths are the axis: a segment never gives way to what follows it. */
+.tl-seg { flex: none; min-width: 1px; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 12px; font-style: normal; border-right: 2px solid var(--panel); color: var(--on-accent); }
+.tl-seg > span { padding: 0 4px; border-radius: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; background: inherit; }
+.tl-seg.send { background-color: var(--accent); }
+.tl-seg.bus { background-color: color-mix(in srgb, var(--violet) 45%, var(--ground)); color: var(--text); background-image: repeating-linear-gradient(45deg, currentColor 0 1px, transparent 1px 7px); }
+.tl-seg.receive { background-color: var(--nav); background-image: radial-gradient(currentColor 1px, transparent 1.4px); background-size: 7px 7px; }
+.tl-seg.method { background-color: color-mix(in srgb, var(--accent) 40%, var(--ground)); color: var(--text); background-image: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 6px); }
+/* The label sits on plain colour so that no pattern runs through it. */
+.tl-seg > span { background-image: none; }
+.tl-open { min-width: 0; overflow: hidden; display: flex; align-items: center; padding: 0 8px; border: 1px dashed currentColor; font-size: 12px; white-space: nowrap; }
+.tl-axis { position: relative; height: 20px; border-top: 1px solid var(--line-strong); font-size: 11px; color: var(--muted); }
+.tl-axis span { position: absolute; top: 3px; transform: translateX(-50%); }
+.tl-axis span:first-child { transform: none; }
+.tl-bars figcaption { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12px; color: var(--text-2); }
+.tl-bars figcaption > span { display: inline-flex; align-items: center; gap: 6px; }
+.tl-bars figcaption .tl-seg { width: 24px; height: 16px; border: 0; font-size: 11px; }
+@media (forced-colors: active) {
+  .tl-seg { color: CanvasText; border: 1px solid CanvasText; }
+  .tl-bars figcaption .tl-seg { border: 1px solid CanvasText; }
+}
+
+.tl-compare td, .tl-compare thead th:not(:first-child) { font-variant-numeric: tabular-nums; }
+.tl-compare .sub th { padding-left: 26px; font-weight: 400; color: var(--text-2); }
+.tl-compare .total > * { font-weight: 600; }
+
+.tl-form { display: flex; flex-direction: column; gap: 12px; }
+.tl-form input, .tl-form select { width: 100%; }
+.tl-form input[type='number'] { background: var(--ground); border: 1px solid var(--line-strong); border-radius: 4px; color: var(--text); padding: 7px 10px; font-size: 13px; }
+.tl-form input[aria-invalid='true'] { border-color: var(--error); }
+.tl-preview { display: flex; flex-direction: column; gap: 14px; }
+.tl-list { margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+.tl-choices { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 10px; }
+.tl-choices .btn { justify-content: flex-start; text-align: left; }
+
+.tl-worked { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px 28px; }
+.tl-steps dl { margin: 8px 0 0; font-size: 13px; }
+.tl-steps dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.tl-steps dt { color: var(--muted); }
+.tl-steps dd { margin: 0; overflow-wrap: anywhere; }

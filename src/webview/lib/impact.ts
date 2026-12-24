@@ -5,6 +5,7 @@ import { busLoad } from './busLoad';
 import { frameName } from './frames';
 import { busByName, carrierBuses, deviceById, publishersOf, subscribersOf } from './routing';
 import { signalTrace } from './signalCatalogue';
+import { marginText } from './timing';
 
 /**
  * Which LRUs a change reaches, worked out from both the committed and the
@@ -25,7 +26,8 @@ export interface ImpactPath {
   frame?: string;
   variable?: string;
   requirement?: string;
-  marginMs?: number;
+  /** Timing margin at this LRU, in words. */
+  margin?: string;
   loadText?: string;
 }
 
@@ -64,10 +66,11 @@ function pathsOf(p: Project, signalId: string): ImpactPath[] {
       const buses = carrierBuses(p, m.id, device);
       const on = trace.implementations.filter((i) => i.message.id === m.id && !i.realization.example && buses.includes(i.bus.name));
       if (!on.length) return [{ ...base, key: [role, device, signalId, m.id].join('|') }];
+      const margin = (i: (typeof on)[number]) => { const r = i.timing?.results.find((x) => x.receiver === device); return r && marginText(r); };
       return on.map((i) => ({
         ...base, key: [role, device, signalId, m.id, i.realization.id].join('|'),
         bus: i.bus.name, realizationId: i.realization.id, frame: i.frame ? frameName(i.bus, i.frame) || undefined : undefined,
-        marginMs: role === 'Subscriber' ? i.marginMs : undefined, loadText: busLoad(p, busByName(p, i.bus.name)!).text,
+        margin: role === 'Subscriber' ? margin(i) : undefined, loadText: busLoad(p, busByName(p, i.bus.name)!).text,
       }));
     };
     return [...publishersOf(p, m).flatMap((d) => row(d, 'Publisher')), ...subscribersOf(p, m).flatMap((d) => row(d, 'Subscriber'))];
@@ -162,8 +165,8 @@ export function impactOf(p: Project, items: ChangedItem[], before: Design = p.co
   return { rows: list, devices, requirements, untraced };
 }
 
-const ms = (n: number | undefined) => (n === undefined ? 'not known' : `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(1)} ms`);
-export const marginChange = (r: ImpactRow) => (r.role === 'Publisher' ? '' : r.before?.marginMs === r.after?.marginMs ? ms(r.after?.marginMs) : `${r.before ? ms(r.before.marginMs) : 'none'} to ${r.after ? ms(r.after.marginMs) : 'none'}`);
+const known = (x: ImpactPath | undefined) => (x ? x.margin ?? 'not known' : 'none');
+export const marginChange = (r: ImpactRow) => (r.role === 'Publisher' ? '' : r.before?.margin === r.after?.margin ? r.after?.margin ?? 'not known' : `${known(r.before)} to ${known(r.after)}`);
 export const loadChange = (r: ImpactRow) => (r.before?.loadText === r.after?.loadText ? r.after?.loadText ?? '' : `${r.before?.loadText ?? 'none'} to ${r.after?.loadText ?? 'none'}`);
 
 /** Plain text for a review record. `candidate` names the exact content reviewed. */

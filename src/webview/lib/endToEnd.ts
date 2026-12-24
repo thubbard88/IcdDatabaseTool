@@ -76,7 +76,7 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
           `No bit position for it in ${m.name} on ${i.bus.name}.`,
         ]),
         ...impls.filter((i) => i.rateOk === false).map((i): [boolean, string] => [false, `Sent at ${i.sentHz} Hz on ${i.bus.name}; it needs ${s.rateHz} Hz.`]),
-        ...impls.filter((i) => i.marginMs !== undefined && i.marginMs < 0).map((i): [boolean, string] => [false, `Misses its latency limit on ${i.bus.name}.`]),
+        ...impls.filter((i) => i.timing?.late).map((i): [boolean, string] => [false, `Misses its latency limit on ${i.bus.name}.`]),
         ...subscribersOf(p, m).map((d): [boolean, string] => [reached.has(d), `${d} receives ${m.name} but no bus carries it there.`]),
       ];
     }), { screen: 'messages', param: messages[0]?.id, label: messages.length ? `Open ${messages[0].name}` : 'Open Messages' });

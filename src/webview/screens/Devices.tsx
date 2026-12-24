@@ -9,7 +9,7 @@ import { typeFromDevice } from '../lib/interfaces';
 import { typeOf } from '../lib/ports';
 import { Go } from '../lib/router';
 import { deviceById, list, plural, publishersOf, realizationsOf, receiversOn } from '../lib/routing';
-import { methodOf, samplingMethods, setDeviceSampling } from '../lib/sampling';
+import { DEFAULT_METHOD, methodChoice, samplingMethods, setDeviceSampling } from '../lib/sampling';
 import { useProject } from '../model/store';
 import type { Project } from '../model/types';
 
@@ -69,7 +69,8 @@ export function Devices({ param }: ScreenProps) {
     return buses.map((bus) => ({ dm, bus }));
   });
 
-  const method = methodOf(project, device);
+  const choice = methodChoice(project, device);
+  const standard = samplingMethods(project).find((m) => m.id === DEFAULT_METHOD)!;
   const placeholder = (v: string | undefined, text: string) => v ?? text;
 
   return (
@@ -141,7 +142,9 @@ export function Devices({ param }: ScreenProps) {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <label className="field">
                   <span>Sampling method</span>
-                  <select value={method.id} onChange={(e) => update((p) => setDeviceSampling(p, id, { method: e.target.value }))}>
+                  <select value={choice.id} aria-invalid={choice.source === 'missing'} onChange={(e) => update((p) => setDeviceSampling(p, id, { method: e.target.value }))}>
+                    <option value="">{`Default: ${standard.label}`}</option>
+                    {choice.source === 'missing' && <option value={choice.id}>{`${choice.id} (no longer exists)`}</option>}
                     {samplingMethods(project).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
                   </select>
                 </label>
@@ -153,12 +156,15 @@ export function Devices({ param }: ScreenProps) {
                   />
                 </label>
               </div>
-              <p className="secondary" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{method.summary}</p>
+              {choice.method
+                ? <p className="secondary" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{choice.source === 'default' ? 'No method is chosen, so the default is used. ' : ''}{choice.method.summary}</p>
+                : <p className="error" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>The method "{choice.id}" no longer exists in this project. Choose another: until then, delay to this LRU is incomplete.</p>}
               <p className={device.sampling?.rateHz ? 'secondary' : 'warn'} style={{ marginTop: 6, fontSize: 13, lineHeight: 1.5 }}>
                 {device.sampling?.rateHz
-                  ? `Received data waits ${(500 / device.sampling.rateHz).toFixed(1)} ms on average and ${(1000 / device.sampling.rateHz).toFixed(1)} ms at worst for the next sample.`
-                  : 'Until a sample rate is set, no quantization delay is counted for this LRU.'}
+                  ? `Received data waits ${(500 / device.sampling.rateHz).toFixed(1)} ms nominally and ${(1000 / device.sampling.rateHz).toFixed(1)} ms at slowest for the next sample.`
+                  : 'Sample rate not configured. Until it is set, delay to this LRU is incomplete and never counted as a pass.'}
               </p>
+              <p className="muted" style={{ marginTop: 6, fontSize: 13, lineHeight: 1.5 }}>One setting covers the whole LRU. If several tasks read received data at different rates, enter the rate of the task that uses the signal of interest: the others are not modelled.</p>
               <div style={{ marginTop: 8, fontSize: 13 }}><Go to="timing">End-to-end delay</Go></div>
             </Panel>
             <Panel title="Power">
