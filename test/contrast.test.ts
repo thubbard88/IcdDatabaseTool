@@ -35,5 +35,7 @@ it.each([['the VS Code class', 'body.vscode-high-contrast,'], ['the system setti
 
 it('keeps what takes the focus clear of the bars at the top, whose height is measured', () => {
   expect(css).toContain('html { scroll-padding-top: calc(var(--bars, 80px) + 8px); }');
+  // And of the bar at the bottom of a workflow.
+  expect(readFileSync('src/webview/components/guided/guided.css', 'utf8')).toMatch(/html:has\(\.as-bar\) { scroll-padding-bottom: \d+px; }/);
   expect(readFileSync('src/webview/components/inspector/PlaceBar.tsx', 'utf8')).toContain("setProperty('--bars'");
 });
