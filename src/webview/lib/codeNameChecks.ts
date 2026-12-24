@@ -1,7 +1,8 @@
 import type { AnalogChannel, Bus, Frame, LayoutField, Message, Project, Realization, Signal } from '../model/types';
 import { codeName } from './analogCode';
 import { channelsOf } from './analogPolicy';
-import { busNameProblem, enumSignal, frameCodeName, isBasicType } from './codegen';
+import { enumClash, namedEnum, sameEnum } from './codeEnums';
+import { busNameProblem, frameCodeName, isBasicType } from './codegen';
 import { faultText, nameFault, type NameUse } from './codeNames';
 import { codeEntries } from './frames';
 import { carriesChannels } from './protocols';
@@ -70,7 +71,7 @@ export function codeNameFaults(p: Project): CodeNameFault[] {
           const signal = signalById(p, entry.signalId ?? field.signalId ?? '');
           look(`field/${signal?.id ?? `${frame.id}/${field.tag}`}/${entry.name}`, entry.name, `Name of the field ${field.name} in code`, here, { signal });
           for (const type of new Set([entry.value, entry.raw])) {
-            const source = isBasicType(type) ? undefined : enumSignal(p, type, field);
+            const source = isBasicType(type) ? undefined : namedEnum(p, type, entry.signalId ?? field.signalId)?.signal;
             if (!source) continue;
             look(`enum/${source.id}/${type}`, type, `Name of the enumeration of ${source.name} in code`, here, { signal: source });
             for (const v of source.enumValues!) if (!v.reserved) look(`value/${source.id}/${v.name}`, v.name, `Value ${v.value}`, here, { use: 'value', signal: source });
@@ -88,6 +89,40 @@ export function codeNameFaults(p: Project): CodeNameFault[] {
       const name = codeName(channel, signal);
       if (channel.code?.name !== undefined) look(`channel/${channel.id}`, name, 'Name of the analog channel in code', here, { signal });
       else look(`field/${signal.id}/${name}`, name, `Name of ${signal.name} in code`, here, { signal });
+    }
+  }
+  return [...out.values()];
+}
+
+export interface EnumClash {
+  /** The bus, the name and the two signals. */
+  about: string;
+  bus: string;
+  type: string;
+  signals: [Signal, Signal];
+  text: string;
+  places: { realization: Realization; frame: Frame; field: LayoutField }[];
+}
+
+/** One for each two signals whose enumerations differ and would have one name in the header of a bus. */
+export function enumClashes(p: Project): EnumClash[] {
+  const out = new Map<string, EnumClash>();
+  const first = new Map<string, { signal: Signal; place: EnumClash['places'][number] }>();
+  for (const realization of p.realizations.filter((r) => !r.example)) for (const frame of realization.frames) {
+    if (!frame.layout || !frame.code) continue;
+    for (const field of frame.layout.fields) for (const entry of codeEntries(field)) for (const type of new Set([entry.value, entry.raw])) {
+      const meant = isBasicType(type) ? undefined : namedEnum(p, type, entry.signalId ?? field.signalId);
+      if (!meant) continue;
+      const place = { realization, frame, field };
+      const key = JSON.stringify([realization.bus, type]);
+      const known = first.get(key) ?? { signal: meant.signal, place };
+      first.set(key, known);
+      const other = meant.rival ?? (sameEnum(known.signal, meant.signal) ? undefined : known.signal);
+      if (!other) continue;
+      const about = [realization.bus, type, ...[other.id, meant.signal.id].sort()].join('/');
+      const clash = out.get(about) ?? { about, bus: realization.bus, type, signals: [other, meant.signal], text: enumClash(type, other, meant.signal), places: meant.rival ? [] : [known.place] };
+      if (!clash.places.some((x) => x.frame === frame && x.field === field)) clash.places.push(place);
+      out.set(about, clash);
     }
   }
   return [...out.values()];
