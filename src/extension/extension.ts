@@ -253,8 +253,12 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('icdWorkbench.open', open),
 
     vscode.commands.registerCommand('icdWorkbench.chooseDataFolder', async () => {
-      const at = await pickFolder('Use for ICD data', 'Folder that holds the ICD data files');
-      if (at) await moveTo(at);
+      try {
+        const at = await pickFolder('Use for ICD data', 'Folder that holds the ICD data files');
+        if (at) await moveTo(at);
+      } catch (e) {
+        complain(e);
+      }
     }),
 
     vscode.commands.registerCommand('icdWorkbench.connectDatabase', async () => {
@@ -269,7 +273,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('icdWorkbench.copyProject', async () => {
       try {
         const from = host.location ?? currentLocation();
-        if (!from) throw new Error('No project is open, so there is nothing to copy.');
+        if (!from) throw new Error('No project is stored yet, so there is nothing to copy. Run "ICD Workbench: Choose Data Folder" to save this one in an empty folder.');
         if (host.unsaved) throw new Error('There are unsaved changes. A copy is made of what is stored, so save or cancel them first.');
         const kind = await questions.pick(`Copy ${labelOf(from)} to`, ['A folder', 'A database']);
         if (!kind) return;

@@ -1,12 +1,12 @@
 // @vitest-environment node
-import { writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { checked } from '../src/storage/checked';
+import { checked, readProject } from '../src/storage/checked';
 import { labelOf, type Location } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
-import { ConflictError, type ProjectRepository } from '../src/storage/repository';
+import { ConflictError, UnreachableError, type ProjectRepository } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { jsonStorage, memoryStorage, type Storage } from './storages';
@@ -20,6 +20,8 @@ let B: string;
 let posts: ToWebview[];
 let errors: string[];
 let asked: string[][];
+let details: string[];
+let need: () => Promise<string | undefined>;
 let answer: (choices: string[]) => string | undefined | Promise<string | undefined>;
 let reopened: number;
 /** What the editor keeps for the workspace. Outlives every host here. */
@@ -27,6 +29,9 @@ let kept: string | undefined;
 let wrap: (path: string, r: ProjectRepository) => ProjectRepository;
 
 const labelled = (baselineLabel: string): Project => ({ ...sampleProject(), baselineLabel });
+/** A repository spread into an object literal, whatever its class keeps on the prototype. */
+const bound = (r: ProjectRepository): ProjectRepository => ({ load: () => r.load(), save: (...given) => r.save(...given), others: r.others && (() => r.others!()) });
+const checkedSample = () => readProject(JSON.parse(JSON.stringify(sampleProject())));
 const store = (path: string) => stores.find((s) => s.path === path)!;
 const create = (p?: Project) => { const s = make(); stores.push(s); if (p) s.put(p); return s.path; };
 const at = (path: string): Location => ({ kind: 'folder', path });
@@ -39,16 +44,16 @@ beforeEach(() => {
   stores = [];
   A = create(labelled('A'));
   B = create(labelled('B'));
-  posts = []; errors = []; asked = []; reopened = 0; kept = undefined;
+  posts = []; errors = []; asked = []; details = []; need = async () => 'me'; reopened = 0; kept = undefined;
   answer = () => undefined;
   wrap = (_f, r) => r;
 });
 afterEach(() => stores.forEach((s) => s.dispose()));
 
 const host = () => new SessionHost((l) => checked(wrap(labelOf(l), store(labelOf(l)).open())), {
-  post: (m) => posts.push(m), ask: async (_m, _d, ...choices) => { asked.push(choices); return answer(choices); },
+  post: (m) => posts.push(m), ask: async (_m, detail, ...choices) => { details.push(detail); asked.push(choices); return answer(choices); },
   error: (m) => errors.push(m), show: () => {}, reopen: () => { reopened += 1; },
-}, { known: 'me', need: async () => 'me' }, { get: () => kept, set: (text) => { kept = text; } });
+}, { known: 'me', need: () => need() }, { get: () => kept, set: (text) => { kept = text; } });
 
 /** Opens A and leaves an unsaved edit in it. */
 async function editing(folder = A) {
@@ -215,6 +220,175 @@ describe('changing folder', () => {
     expect(await h.switchTo(at(A))).toBe(true);
     expect(asked).toEqual([]);
     expect(last('project')).toMatchObject({ reason: 'external', session });
+    expect(h.unsaved).toBe(true);
+  });
+});
+
+/** Starts without a place and leaves an unsaved edit. */
+async function homeless() {
+  const h = host();
+  await h.start(undefined);
+  const { session, revision } = last('project');
+  await h.receive({ type: 'draft', session, version: 1, base: revision, project: labelled('new') });
+  posts = [];
+  return { h, session, base: revision };
+}
+const SAVE = 'Save project here';
+const DISCARD = 'Discard and open';
+
+describe('a project started without a place', () => {
+  it('is saved to an empty one, and only then opened there, in the same session', async () => {
+    const empty = create();
+    const order: string[] = [];
+    wrap = (_f, r) => ({ ...bound(r), save: async (p, b) => { order.push(`save on ${b}, after ${posts.length} messages`); return r.save(p, b); } });
+    const { h, session } = await homeless();
+    answer = () => SAVE;
+    expect(await h.switchTo(at(empty))).toBe(true);
+    expect([asked, order, errors]).toEqual([[[SAVE, DISCARD]], ['save on empty, after 0 messages'], []]);
+    expect(details[0]).toContain(empty);
+    expect(h.location).toEqual(at(empty));
+    expect(h.unsaved).toBe(false);
+    expect(posts.map((m) => m.type)).toEqual(['savedAs']);
+    expect(last('savedAs')).toMatchObject({ session, version: 1, folder: empty });
+    // The next save goes on from there.
+    await h.receive({ type: 'save', session, version: 2, base: last('savedAs').revision, project: labelled('next') });
+    expect(last('saved')).toMatchObject({ session, version: 2 });
+    const again = host();
+    await again.start(at(empty));
+    expect(last('project').project!.baselineLabel).toBe('next');
+    expect(last('project').project!.signals).toEqual(checkedSample().signals);
+    expect(last('project').project!.lastChanged!['baselineLabel'].by).toBe('me');
+  });
+  it('stays as it is, unsaved, when the question is dismissed', async () => {
+    const empty = create();
+    const nothing = read(empty);
+    const { h } = await homeless();
+    expect(await h.switchTo(at(empty))).toBe(false);
+    expect([h.unsaved, h.location, posts, errors]).toEqual([true, undefined, [], []]);
+    expect(read(empty)).toEqual(nothing);
+  });
+  it('stays as it is, unsaved, when the write fails, and can be saved after that', async () => {
+    const empty = create();
+    const nothing = read(empty);
+    let full = true;
+    wrap = (_f, r) => ({ ...bound(r), save: async (p, b) => { if (full) throw new Error('disk full'); return r.save(p, b); } });
+    const { h } = await homeless();
+    answer = () => SAVE;
+    expect(await h.switchTo(at(empty))).toBe(false);
+    expect(errors[0]).toMatch(/was not saved in .*disk full/);
+    expect([h.unsaved, h.location, posts]).toEqual([true, undefined, []]);
+    expect(read(empty)).toEqual(nothing);
+    full = false;
+    expect(await h.switchTo(at(empty))).toBe(true);
+    expect(label(empty)).toBe('new');
+  });
+  it('is not written over a project that another program put there meanwhile', async () => {
+    const empty = create();
+    const { h } = await homeless();
+    answer = () => { fill(empty, labelled('theirs')); return SAVE; };
+    expect(await h.switchTo(at(empty))).toBe(false);
+    expect(errors[0]).toMatch(/Another program put a project there/);
+    expect([h.unsaved, h.location, posts]).toEqual([true, undefined, []]);
+    expect(label(empty)).toBe('theirs');
+  });
+  it('is not offered to a place that holds a project', async () => {
+    const before = read(B);
+    const { h } = await homeless();
+    expect(await h.switchTo(at(B))).toBe(false);
+    expect(asked).toEqual([[DISCARD]]);
+    expect(details[0]).toMatch(/holds a project already/);
+    expect(h.unsaved).toBe(true);
+    answer = () => DISCARD;
+    expect(await h.switchTo(at(B))).toBe(true);
+    expect(last('project')).toMatchObject({ reason: 'load', folder: B });
+    expect(h.unsaved).toBe(false);
+    expect(read(B)).toEqual(before);
+  });
+  it('is not lost when the place chosen cannot be read, not even after Discard', async () => {
+    const empty = create();
+    store(B).spoil('buses', null);
+    const { h } = await homeless();
+    expect(await h.switchTo(at(B))).toBe(false);
+    expect(asked).toEqual([]);
+    expect(errors[0]).toMatch(/was not opened, and has not been changed/);
+    answer = () => { fill(empty, labelled('x')); store(empty).spoil('buses', null); return DISCARD; };
+    expect(await h.switchTo(at(empty))).toBe(false);
+    expect(h.unsaved).toBe(true);
+  });
+  it('needs a name, and is not written when another place was chosen while it was asked for', async () => {
+    const empty = create();
+    const nothing = read(empty);
+    const { h } = await homeless();
+    answer = () => SAVE;
+    need = async () => undefined;
+    expect(await h.switchTo(at(empty))).toBe(false);
+    expect(errors[0]).toMatch(/no name was given/);
+    expect(h.unsaved).toBe(true);
+    let later: Promise<boolean> | undefined;
+    need = async () => { later = h.switchTo(undefined); return 'me'; };
+    expect(await h.switchTo(at(empty))).toBe(false);
+    expect(await later).toBe(true);
+    expect([h.unsaved, h.location, errors.length]).toEqual([true, undefined, 1]);
+    expect(read(empty)).toEqual(nothing);
+  });
+  it('says where it went when another choice came while it was being written, and stays open and unsaved', async () => {
+    const empty = create();
+    const { h } = await homeless();
+    wrap = (f, r) => (f === empty ? { ...bound(r), save: async (p, b) => { const revision = await r.save(p, b); await h.switchTo(undefined); return revision; } } : r);
+    answer = () => SAVE;
+    expect(await h.switchTo(at(empty))).toBe(false);
+    expect(errors).toEqual([expect.stringMatching(/was stored in .*did not move there/)]);
+    expect([h.unsaved, h.location, posts]).toEqual([true, undefined, []]);
+    expect(label(empty)).toBe('new');
+  });
+  it('keeps an edit made while it was being saved, as unsaved', async () => {
+    const empty = create();
+    const { h, session, base } = await homeless();
+    wrap = (_f, r) => ({ ...bound(r), save: async (p, b) => { await h.receive({ type: 'draft', session, version: 2, base, project: labelled('newer') }); return r.save(p, b); } });
+    answer = () => SAVE;
+    expect(await h.switchTo(at(empty))).toBe(true);
+    expect(last('savedAs').version).toBe(1);
+    expect(label(empty)).toBe('new');
+    expect(h.unsaved).toBe(true);
+    wrap = (_f, r) => r;
+    answer = () => 'Save';
+    await h.closed();
+    expect(errors).toEqual([]);
+    expect(label(empty)).toBe('newer');
+  });
+  it('is found again when it was stored although the answer was lost', async () => {
+    const empty = create();
+    wrap = (_f, r) => ({ ...bound(r), save: async (p, b) => { await r.save(p, b); throw new UnreachableError('It is not known whether it was stored.'); } });
+    const { h } = await homeless();
+    answer = () => SAVE;
+    expect(await h.switchTo(at(empty))).toBe(false);
+    expect(h.unsaved).toBe(true);
+    expect(await h.switchTo(at(empty))).toBe(true);
+    expect(asked).toHaveLength(1);
+    expect(last('savedAs').folder).toBe(empty);
+    expect(h.unsaved).toBe(false);
+  });
+  it.runIf(inFiles)('may go beside other files, which are named, and into a folder that has gone since', async () => {
+    const [mixed, gone] = [create(), create()];
+    writeFileSync(join(mixed, 'notes.txt'), 'mine');
+    writeFileSync(join(mixed, '.hidden'), '');
+    answer = () => SAVE;
+    expect(await (await homeless()).h.switchTo(at(mixed))).toBe(true);
+    expect(details[0]).toMatch(/other files.*notes\.txt/);
+    expect(details[0]).not.toMatch(/hidden/);
+    expect(read(mixed)).toMatchObject({ 'notes.txt': 'mine' });
+    answer = () => { rmSync(gone, { recursive: true }); return SAVE; };
+    expect(await (await homeless()).h.switchTo(at(gone))).toBe(true);
+    expect(details[1]).not.toMatch(/other files/);
+    expect(label(gone)).toBe('new');
+  });
+  it.runIf(inFiles)('is not written into a folder that holds part of a project by now', async () => {
+    const empty = create();
+    const { h } = await homeless();
+    answer = () => { writeFileSync(join(empty, 'signals.json'), '[]'); return SAVE; };
+    expect(await h.switchTo(at(empty))).toBe(false);
+    expect(errors[0]).toMatch(/Nothing was written/);
+    expect(read(empty)).toEqual({ 'signals.json': '[]' });
     expect(h.unsaved).toBe(true);
   });
 });

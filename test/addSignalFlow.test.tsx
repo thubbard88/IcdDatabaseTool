@@ -356,7 +356,7 @@ describe('closing the workbench', () => {
   const send = (m: ToWebview) => act(() => void window.dispatchEvent(new MessageEvent('message', { data: m })));
   const drafts = () => posted.filter((m) => m.type === 'signalDraft');
   /** A webview that has just started: nothing in memory is left from the one before. */
-  const start = async (p: Project, folder: string | undefined = '/a') => {
+  const start = async (p: Project, folder = '/a') => {
     cleanup();
     posted = [];
     vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: (m: ToHost) => void posted.push(m) }));
@@ -367,7 +367,7 @@ describe('closing the workbench', () => {
     const Watch = () => { now = store.useProject(); return null; };
     act(() => router.navigate('signals'));
     render(<store.ProjectProvider><Watch /><S /></store.ProjectProvider>);
-    send({ type: 'project', reason: 'load', session: 1, folder, revision: 'r1', project: p, user: 'T' });
+    send({ type: 'project', reason: 'load', session: 1, folder: folder || undefined, revision: 'r1', project: p, user: 'T' });
   };
   const lastText = () => { const m = drafts().at(-1)!; return m.type === 'signalDraft' ? m.text : undefined; };
   const back = (text: string) => send({ type: 'signalDraft', session: 1, text });
@@ -407,6 +407,19 @@ describe('closing the workbench', () => {
     press('Back to the draft');
     expect(screen.getByText(new RegExp(`${id} was taken in the meantime\\. The signal is now ${after}`))).toBeTruthy();
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Probe Heater Current');
+  });
+  it('moves the draft along when the project it was started in gets its first folder', async () => {
+    await start(hardware(), '');
+    defineSignal();
+    expect(JSON.parse(lastText()!).folder).toBeUndefined();
+    send({ type: 'savedAs', session: 1, version: 0, revision: 'r2', project: hardware(), folder: '/new' });
+    expect(screen.queryByText(/It cannot be applied here/)).toBeNull();
+    const text = lastText()!;
+    expect(JSON.parse(text).folder).toBe('/new');
+    await start(hardware(), '/new');
+    back(text);
+    press('Back to the draft');
+    expect(screen.queryByText(/It cannot be applied here/)).toBeNull();
   });
   it('holds a draft of another folder back, and forgets one that is discarded', async () => {
     await start(hardware());
