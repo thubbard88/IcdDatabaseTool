@@ -228,8 +228,8 @@ export function setMessage(d: Records, at: number, m: Message): Records {
   const old = revisionsOf(d).get(d.messages[at].definition);
   if (!old) return refuse(`The definition of ${m.id} is not there, so it cannot be changed.`);
   const { id: _id, ...content } = m;
-  const { id, label, state, released, basedOn, encodings } = old;
-  const next = withRevision(d, { ...setAside(content, NEW.message), id, label, state, ...(released ? { released } : {}), ...(basedOn === undefined ? {} : { basedOn }), encodings } as DefinitionRevision);
+  const { id, label, state, released, basedOn, origin, encodings } = old;
+  const next = withRevision(d, { ...setAside(content, NEW.message), id, label, state, ...(released ? { released } : {}), ...(basedOn === undefined ? {} : { basedOn }), ...(origin ? { origin } : {}), encodings } as DefinitionRevision);
   return messageReadsAs(next, at, m);
 }
 

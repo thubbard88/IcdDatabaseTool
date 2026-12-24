@@ -99,7 +99,7 @@ const COLLECTIONS: Record<string, Check> = {
   samplingMethods: list(obj({ id: key, label: str, summary: str, delay: span, error: obj({ order: num, nominal: num, worst: num }) })),
   deviceTypes: list(obj({ id: key, name: str, ports: list(obj({ id: key, protocol: key },
     { variant: str, direction: oneOf('Transmit', 'Receive', 'Bidirectional'), rates: list(num), electrical: str, connectorPins: str, capacity: num, resource: str })) },
-    { manufacturer: str, partNumber: str, revision: str })),
+    { manufacturer: str, partNumber: str, revision: str, libraryIds: list(key) })),
   busTypes: list(obj({ name: key, base: key, settings: list(obj({ name: key }, { unit: str, value: str, description: str })), color: str, fill: str },
     { description: str, maxPayloadBytes: num, overheadBits: num, bitsPerByte: num, address: obj({ kind: oneOf('number', 'text', 'none') }, { noun: str, max: num }) })),
   // Another scheme would give other IDs. Better not to open than to give out wrong ones.
@@ -113,7 +113,7 @@ const COLLECTIONS: Record<string, Check> = {
   signals: list(obj({ id: key, name: str, type: oneOf('float', 'bool', 'enum', 'uint') }, {
     description: str, unit: str, range: str, resolution: str, min: num, max: num, rateHz: num, onChange: bool, latencyMs: num, endToEndMs: num, accuracy: num, bandwidthHz: num, maxRate: num,
     enumValues: list(obj({ value: num, name: str, meaning: str }, { reserved: bool })), owner: str, validWhen: str, staleAfter: str, valueOnLoss: str,
-    positiveDirection: str, requirements: list(obj({ id: str, title: str })), retiredBy: str, replaces: str,
+    positiveDirection: str, requirements: list(obj({ id: str, title: str })), retiredBy: str, replaces: str, libraryIds: list(key),
   })),
   subsystems: list(obj({ id: key, name: str }, { collapsed: bool })),
   messages: list(obj({ id: key, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str }, { url: str })) }, { description: str, status: str })),
@@ -155,7 +155,7 @@ COLLECTIONS.baselines = list(either((v) => isObj(v) && typeof v.format === 'numb
 /* ---------- Format 4: shared definitions, and an instance for each LRU that publishes one ---------- */
 
 const head = { id: key, label: str, state: oneOf('working', 'released') };
-const headMore = { released: obj({ by: str, date: str, checksum: str }), basedOn: key, aside: record(any) };
+const headMore = { released: obj({ by: str, date: str, checksum: str }), basedOn: key, aside: record(any), origin: obj({ id: key, label: str, supplier: str, hash: str }, { source: str }) };
 /** Without anything beside its ID and revisions, as there is no file to keep it in. */
 const revised = (revision: Check): Check => (v, path, out) => {
   obj({ id: key, revisions: list(revision) })(v, path, out);

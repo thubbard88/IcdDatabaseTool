@@ -70,7 +70,7 @@ export const intoNewRevisions = (changes: DefinitionChange[], from: InstanceDesi
       const known = new Set(owner.revisions.flatMap((r) => r.encodings.flatMap((e) => [e.id, ...e.frames.map((f) => f.id)])));
       const own = (id: string) => (known.has(id) ? id : '');
       return editDefinition(y, owner.revisions[owner.revisions.length - 1].id, (): DefinitionContent => {
-        const { id: _i, label: _l, state: _s, released: _r, basedOn: _b, ...content } = structuredClone(x.after);
+        const { id: _i, label: _l, state: _s, released: _r, basedOn: _b, origin: _from, ...content } = structuredClone(x.after);
         return { ...content, encodings: content.encodings.map((e) => ({ ...e, id: own(e.id), frames: e.frames.map((f) => ({ ...f, id: own(f.id) })) })) };
       }, newId);
     },

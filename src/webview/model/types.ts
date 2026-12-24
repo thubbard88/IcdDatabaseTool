@@ -57,6 +57,8 @@ export interface Signal {
   retiredBy?: string;
   /** Set on a replacement: the ID of the signal it replaced. */
   replaces?: string;
+  /** What library packages call it, so that the next version finds it. Several, as two suppliers can mean one signal. */
+  libraryIds?: string[];
 }
 
 export interface Subsystem {
@@ -143,6 +145,8 @@ export interface DeviceType {
   partNumber?: string;
   revision?: string;
   ports: PortType[];
+  /** What library packages call it. */
+  libraryIds?: string[];
 }
 
 export interface Port {

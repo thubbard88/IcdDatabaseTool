@@ -17,7 +17,7 @@ import { definitionRevision, effectiveFrame, messageOf } from './values';
 
 /** The keys that are new on a record. An old one that has a value under such a name keeps it in `aside`. */
 export const NEW = {
-  message: ['id', 'label', 'state', 'released', 'basedOn', 'encodings', 'aside'],
+  message: ['id', 'label', 'state', 'released', 'basedOn', 'origin', 'encodings', 'aside'],
   port: ['id', 'aside'],
   device: ['interfaceRevision', 'redundancy', 'aside'],
   realization: ['port', 'encodingId', 'aside'],
