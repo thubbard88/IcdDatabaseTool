@@ -25,7 +25,7 @@ const working = () => {
   return s;
 };
 const toMessage = () => {
-  press('New signal');
+  press('Add signal');
   type('Name', 'Probe Heater Current'); type('Unit, optional', 'A');
   type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1');
   type('Minimum update rate, Hz', '20');

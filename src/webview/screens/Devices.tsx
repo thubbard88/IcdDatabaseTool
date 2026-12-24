@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AddButtons } from '../components/AddButtons';
 import type { ScreenProps } from '../App';
 import { AddLru } from '../components/addLru/AddLru';
 import { Combine } from '../components/combine/Combine';
@@ -89,12 +90,18 @@ export function Devices({ param, target }: ScreenProps) {
     <Page>
       <PageHead title="Device catalogue" lede="Every LRU, with the buses it is on, what it sends and receives, and what is still open. Select a row to see its properties beside the list, or open a device by its name to edit its ports, identity, sampling and power.">
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
-        <button type="button" className="btn" aria-expanded={interfacesOpen} title="What LRUs of one kind send and need, defined once" onClick={() => leaving(() => { setShowInterfaces(!interfacesOpen); if (target?.interface || target?.show === 'interfaces') select(undefined); }, NEW_INTERFACE, INTERFACE_EDIT)}>Interfaces</button>
-        <button type="button" className="btn" aria-expanded={typesOpen} title="Hardware, defined once and installed as often as needed" onClick={() => leaving(() => { setShowTypes(!typesOpen); if (target?.type || target?.show === 'types') navigate('devices'); }, 'type')}>LRU types</button>
-        <button type="button" className="btn" aria-expanded={adding} title="Only its name, title and LRU type" onClick={() => { setLast(undefined); setAdding(!adding); }}>New device</button>
-        <button type="button" className="btn" title="Make LRUs that were entered one by one installations of one interface" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices' })}>Combine LRUs</button>
-        <button type="button" className="btn primary" title="Its hardware, ports, wiring and sampling, step by step" onClick={() => leaving(() => { setAdding(false); beginLru(project, { opening, folder: source.folder }, { screen: 'devices' }); })}>Add LRU</button>
+        <AddButtons
+          what="LRU" full="Its hardware, ports, wiring and sampling, step by step" quick="Only its name, title and LRU type, without wiring"
+          open={adding} onQuick={() => { setLast(undefined); setAdding(!adding); }}
+          onFull={() => leaving(() => { setAdding(false); beginLru(project, { opening, folder: source.folder }, { screen: 'devices' }); })}
+        />
       </PageHead>
+      <div className="row" role="group" aria-labelledby="one-kind">
+        <span id="one-kind" className="secondary">LRUs of one kind</span>
+        <button type="button" className="btn fold" aria-expanded={interfacesOpen} title="What LRUs of one kind send and need, defined once" onClick={() => leaving(() => { setShowInterfaces(!interfacesOpen); if (target?.interface || target?.show === 'interfaces') select(undefined); }, NEW_INTERFACE, INTERFACE_EDIT)}>Interfaces</button>
+        <button type="button" className="btn fold" aria-expanded={typesOpen} title="Hardware, defined once and installed as often as needed" onClick={() => leaving(() => { setShowTypes(!typesOpen); if (target?.type || target?.show === 'types') navigate('devices'); }, 'type')}>LRU types</button>
+        <button type="button" className="btn" title="Make LRUs that were entered one by one installations of one interface" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices' })}>Combine LRUs</button>
+      </div>
       {said}
       {adding && <NewDevice onCancel={() => setAdding(false)} onCreated={(id) => { setAdding(false); setLast({ id, made: true }); navigate('devices', id); }} />}
       {interfacesOpen && <div ref={interfaces} tabIndex={-1}><Interfaces view={instances} selected={target?.interface} revision={target?.revision} onSelect={(id, revision) => { setShowInterfaces(true); select(id === undefined ? undefined : { interface: id, revision }); }} /></div>}

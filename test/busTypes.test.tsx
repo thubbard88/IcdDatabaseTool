@@ -65,7 +65,7 @@ function using(t: BusType, frames = true): Project {
 /** As the store does it: the edit runs with the bus types of the project it changes. */
 function addBusOf(p: Project, protocol: string): Project {
   open('#/buses', p);
-  fireEvent.click(screen.getByRole('button', { name: 'Add bus or link' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Quick add: basics only' }));
   type('Protocol', protocol);
   type('Name', 'NEW-1');
   press('Create bus');
@@ -77,7 +77,7 @@ function addBusOf(p: Project, protocol: string): Project {
 describe('defining a bus type', () => {
   it('is done from the panel for a new bus, without a figure being made up', () => {
     open('#/buses', sampleProject());
-    press('Add bus or link');
+    press('Quick add: basics only');
     press('New bus type');
     const form = screen.getByRole('form', { name: 'New bus type' });
     expect(document.activeElement).toBe(within(form).getByLabelText('Bus type name'));

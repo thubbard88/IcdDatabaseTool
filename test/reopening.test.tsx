@@ -143,7 +143,7 @@ describe('the page', () => {
   it('does not keep a guided workflow, which needs its draft', async () => {
     await mount();
     load({ place: { screen: 'signals' } });
-    fireEvent.click(screen.getByRole('button', { name: 'New signal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add signal' }));
     expect(router.currentRoute().param).toBeTruthy();
     expect(told()).toEqual([{ screen: 'signals' }]);
   });

@@ -376,7 +376,7 @@ export function activate(context: vscode.ExtensionContext): void {
       else if (node.finding) open('checks', undefined, { finding: node.finding }, true);
       else open('checks', undefined, undefined, true);
     }),
-    ...(['add', 'edit', 'delete'] as Action[]).map((action) => vscode.commands.registerCommand(`icdWorkbench.${action}Record`, (node?: Node) => {
+    ...(['add', 'quick', 'edit', 'delete'] as Action[]).map((action) => vscode.commands.registerCommand(`icdWorkbench.${action}Record`, (node?: Node) => {
       const to = node && actionFor(action, node);
       if (!to) return;
       // The forms and the previews are the workbench's: it holds the unsaved edits. This only opens the one asked for.

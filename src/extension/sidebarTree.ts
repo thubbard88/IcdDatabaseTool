@@ -295,7 +295,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
   const total = found && (found.total.errors || found.total.warnings) ? found.total : undefined;
 
   return [
-    ...(isEmptyProject(stored) ? [{ id: 'start', label: 'Start with a signal', description: 'nothing stored yet', tooltip: 'Nothing is stored in this project yet. New signal leads through the first signal, its message, its LRUs and its bus.', icon: 'add', open: { screen: 'signals', param: 'add-signal' } }] : []),
+    ...(isEmptyProject(stored) ? [{ id: 'start', label: 'Start with a signal', description: 'nothing stored yet', tooltip: 'Nothing is stored in this project yet. Add signal leads through the first signal, its message, its LRUs and its bus.', icon: 'add', open: { screen: 'signals', param: 'add-signal' } }] : []),
     screens,
     ...listed('pinned', 'Pinned', 'pinned', extras.pinned),
     ...listed('recent', 'Recent', 'history', extras.recent),

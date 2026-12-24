@@ -185,16 +185,20 @@ try {
   }
   done('all 17 screens open');
   await click('header a, nav a', 'Signals');
-  await click('button', 'New signal');
+  await click('button', 'Add signal');
   await until('the workflow', () => ui(`return !!d.querySelector('h1') && d.body.textContent.includes('Logical signal') && d.body.textContent.includes('Frame assignment')`));
   await shot('0-new-signal');
   await click('button', 'Cancel draft');
   await click('header a, nav a', 'Signals');
-  await click('button', 'Definition only');
+  await click('button', 'Quick add: basics only');
   await until('the short form', () => ui(`return type('Name', 'Smoke Test Signal')`));
-  done('New signal and Definition only open their forms');
+  done('Add signal and Quick add open their forms');
   await click('header a, nav a', 'Devices');
-  await click('button', 'New device');
+  await until('the question about what was typed', () => ui(`return d.activeElement.textContent === 'Keep editing'`));
+  await click('button', 'Discard the edits');
+  await has('Device catalogue');
+  done('Leaving a form with something typed in it asks first');
+  await click('button', 'Quick add: basics only');
   await until('the device form', () => ui(`return type('Name', 'SMOKE-1')`));
   await click('button', 'Create device');
   await has('Created SMOKE-1.');
@@ -206,9 +210,9 @@ try {
   await until('the list closed', async () => !(await rows()));
   await click('button', 'Undo');
   await has('No unsaved changes');
-  done('New device creates a device and opens it, Find Object knows it before it is saved, and Undo takes it back');
+  done('Quick add creates a device and opens it, Find Object knows it before it is saved, and Undo takes it back');
   await click('header a, nav a', 'Devices');
-  await click('button', 'New device');
+  await click('button', 'Quick add: basics only');
   await until('the device form', () => ui(`return type('Name', 'SMOKE-2')`));
   await click('button', 'Create device');
   await click('button', 'Discard changes');
@@ -230,7 +234,7 @@ try {
   await has('No unsaved changes');
   done('Add LRU opens its workflow, and cancelling leaves the project as it was');
   await click('header a, nav a', 'Buses');
-  await click('button', 'Add bus and connect');
+  await click('button', 'Add bus');
   await until('the workflow', () => ui(`return d.body.textContent.includes('Connectivity') && type('Name', 'SMOKE-BUS')`));
   await click('button', 'Continue');
   await has('Ports for SMOKE-BUS');
@@ -239,7 +243,7 @@ try {
   await click('button', 'Discard the draft');
   await has('Physical layer');
   await has('No unsaved changes');
-  done('Add bus and connect opens its workflow, and cancelling leaves the project as it was');
+  done('Add bus opens its workflow, and cancelling leaves the project as it was');
   await click('header a, nav a', 'Devices');
   await click('main th a', 'FCC-A');
   await click('button', 'Replace FCC-A');
@@ -358,7 +362,7 @@ try {
   let now = await windowNow();
   let page = await now.page();
   await page.click('header a, nav a', 'Devices');
-  await page.click('button', 'New device');
+  await page.click('button', 'Quick add: basics only');
   await until('the device form', () => page.on(`return type('Name', 'SMOKE-KEPT')`));
   await page.click('button', 'Create device');
   await page.has('Unsaved changes · 1 edit');

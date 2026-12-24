@@ -4,7 +4,7 @@ import { faultText, nameAdvice, nameFault } from './codeNames';
 import { nextId } from './usedIds';
 
 /**
- * The rules behind Signals, New signal: the logical definition alone.
+ * The rules behind Signals, Quick add: the logical definition alone.
  *
  * Only the name has to be given. What is left blank is left out of the signal,
  * so that its page can say it is missing; what is given has to be right.

@@ -7,6 +7,7 @@ import { opened } from '../src/storage/records';
 import type { StoredProject } from '../src/storage/storedProject';
 import { Shell } from '../src/webview/App';
 import { ask } from '../src/webview/lib/askedActions';
+import { QUICK_ADD } from '../src/webview/lib/addWords';
 import type { ScreenId } from '../src/webview/lib/checks';
 import { combineGuide } from '../src/webview/lib/combineSession';
 import { MIN_WIDTH, setPanel } from '../src/webview/lib/panel';
@@ -47,13 +48,13 @@ const slow = () => { const p = sample(); const signals = p.signals.map((s) => { 
 const unsent = () => { const p = sample(); return { ...p, realizations: p.realizations.filter((x) => x.messageId !== p.messages[0].id) }; };
 
 const FORMS: Form[] = [
-  { name: 'Define a signal', at: ['signals'], open: () => press(/^Definition only|^Define/), box: /^Name/ },
+  { name: 'Define a signal', at: ['signals'], open: () => press(QUICK_ADD), box: /^Name/ },
   { name: 'Edit or replace a signal', at: ['signals', 'ICD-SIG-0611'], open: () => press(/^(Edit definition|Replace signal)$/), box: /^Unit/ },
   { name: 'Description', at: ['signals', 'ICD-SIG-0611'], open: () => press(/^(Edit|Add a description)$/), box: /^Description of/ },
   { name: 'Software names', at: ['signals', 'ICD-SIG-0611'], open: () => press('Map variables'), box: /variable/i },
   { name: 'Validity, loss and owner', at: ['signals', 'ICD-SIG-0611'], open: () => press('Edit validity, loss and owner'), box: 'Owner' },
   { name: 'Fastest change', at: ['signals', 'ICD-SIG-0611'], of: slow, open: () => press(/^Set the fastest change$/), box: /^Most it can change/ },
-  { name: 'New message', at: ['messages'], open: () => press('New message'), box: /^Name/ },
+  { name: 'New message', at: ['messages'], open: () => press(QUICK_ADD), box: /^Name/ },
   { name: 'Edit message', at: ['messages'], open: () => press('Edit message'), box: /^Name/ },
   { name: 'Subsystems', at: ['messages'], open: () => press('Subsystems'), box: /New subsystem|Name of the new|Add a subsystem/i },
   { name: 'Link a requirement', at: ['messages'], open: () => press(/^Link a requirement|^Add link|^Add a link/), box: 'Requirement ID' },
@@ -61,7 +62,7 @@ const FORMS: Form[] = [
   { name: 'Add realization', at: ['messages'], of: unsent, open: () => press(/^Add realization|^Add by hand/), box: /^Transmit rate/ , value: '7' },
   { name: 'Change what is sent', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press(/^Change what is sent|^Change (on|here)/); }, box: /^Send rate/, value: '7' },
   { name: 'Change several signals', at: ['messages'], open: () => press(/^Change several/), box: /^(New value|Value)/, value: '7' },
-  { name: 'New device', at: ['devices'], open: () => press('New device'), box: /^Name/ },
+  { name: 'New device', at: ['devices'], open: () => press(QUICK_ADD), box: /^Name/ },
   { name: 'New LRU type', at: ['devices'], open: () => { press('LRU types'); press(/^(New|Define|Add).*type/); }, box: /^Name|^Type name/ },
   { name: 'Edit an interface', at: INTERFACE, of: shared, open: () => press(/^Edit \d/), box: 'Name' },
   { name: 'New revision', at: INTERFACE, of: finished, open: () => press(/^New revision from/), box: /^Label of the new revision/ },
@@ -77,7 +78,7 @@ const FORMS: Form[] = [
   { name: 'New interface', at: ['devices'], of: shared, open: () => press('New interface'), box: 'Name' },
   { name: 'Rename a device', at: ['devices', 'FCC-A'], open: () => press('Rename FCC-A'), box: /^New name for/ },
   { name: 'Bus type', at: ['buses'], open: () => { press('Bus types'); press('Define a bus type'); }, box: 'Bus type name' },
-  { name: 'Add a bus', at: ['buses'], open: () => press('Add bus or link'), box: 'Name' },
+  { name: 'Add a bus', at: ['buses'], open: () => press(QUICK_ADD), box: 'Name' },
   { name: 'Attach device', at: ['buses'], open: () => press('Attach device'), box: /^Port/ },
   { name: 'Rename a bus', at: ['buses'], open: () => press(/^Rename/), box: /^New name for/ },
   { name: 'Add discrete', at: ['discretes'], open: () => press('Add discrete'), box: /^Name/ },
@@ -152,7 +153,7 @@ describe('the rule', () => {
   });
   it('asks no more once the values are applied, also where that opens another page', () => {
     show(sampleProject(), 'devices');
-    press('New device');
+    press(QUICK_ADD);
     type(/^Name/, 'NEW-1');
     press('Create device');
     expect(question()).toBeNull();
@@ -167,7 +168,7 @@ describe('the rule', () => {
     expect(screen.getByRole('heading', { name: /NEW-2/, level: 1 })).toBeTruthy();
     expect(currentRoute().target).toBeUndefined();
     menu('Messages');
-    press('New message');
+    press(QUICK_ADD);
     type(/^Name/, 'Fresh_Status');
     type('Subsystem', store.project.subsystems[0].id);
     press('Create message');
@@ -188,18 +189,18 @@ describe('the rule', () => {
     show(shared(), 'devices');
     press('New interface');
     type('Name', 'Half done');
-    press('New device');
+    press(QUICK_ADD);
     type(/^Name/, 'NEW-1');
     press('Create device');
     expect(store.project.devices.some((d) => d.id === 'NEW-1')).toBe(true);
     expect(question()!.textContent).toContain('New interface');
-    expect(question()!.textContent).not.toContain('New device');
+    expect(question()!.textContent).not.toContain('basics only');
     answer('Keep editing');
     expect(main().getByLabelText<HTMLInputElement>('Name').value).toBe('Half done');
   });
   it('asks before a guided workflow is opened, and starts none when the form is kept', () => {
     show(sampleProject(), 'devices');
-    press('New device');
+    press(QUICK_ADD);
     type(/^Name/, 'NEW-1');
     for (const workflow of ['Add LRU', 'Combine LRUs']) {
       press(workflow);

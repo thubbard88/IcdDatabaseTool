@@ -120,7 +120,7 @@ export function Topology({ param, target }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Device connectivity" lede={LEDE}>
-        <button type="button" className="btn primary" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'topology', ...(param ? { param } : {}) })}>Add bus and connect</button>
+        <button type="button" className="btn primary" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'topology', ...(param ? { param } : {}) })}>Add bus</button>
         <Go to="routing" style={{ fontSize: 14 }}>Set roles on Routing</Go>
         <Go to="messages" style={{ fontSize: 14 }}>Open message editor</Go>
       </PageHead>

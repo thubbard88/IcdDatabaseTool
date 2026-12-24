@@ -81,7 +81,7 @@ describe.each([
 ])('a $protocol bus', ({ protocol, address, id, bytes, shown, load, noun }) => {
   it('is created on Buses, and its settings are checked there', () => {
     open('#/buses', sampleProject());
-    fireEvent.click(screen.getByRole('button', { name: 'Add bus or link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quick add: basics only' }));
     fireEvent.change(screen.getByLabelText('Protocol'), { target: { value: protocol } });
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'NEW-1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create bus' }));
@@ -206,7 +206,7 @@ describe('a made-up protocol, added to the registry and nowhere else', () => {
   it('is offered, loads, and gets load, packing and payload from its entry', () => {
     undo = registerProtocol(madeUp);
     open('#/buses', sampleProject());
-    fireEvent.click(screen.getByRole('button', { name: 'Add bus or link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quick add: basics only' }));
     fireEvent.change(screen.getByLabelText('Protocol'), { target: { value: 'Made-up bus' } });
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'NEW-1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create bus' }));

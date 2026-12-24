@@ -147,6 +147,11 @@
         "category": "ICD Workbench"
       },
       {
+        "command": "icdWorkbench.quickRecord",
+        "title": "Quick add: basics only",
+        "category": "ICD Workbench"
+      },
+      {
         "command": "icdWorkbench.editRecord",
         "title": "Edit",
         "category": "ICD Workbench"
@@ -314,6 +319,10 @@
           "when": "false"
         },
         {
+          "command": "icdWorkbench.quickRecord",
+          "when": "false"
+        },
+        {
           "command": "icdWorkbench.editRecord",
           "when": "false"
         },
@@ -344,14 +353,19 @@
           "group": "3_change@1"
         },
         {
+          "command": "icdWorkbench.quickRecord",
+          "when": "view == icdWorkbench.explorer && viewItem =~ / (heading|record) /",
+          "group": "3_change@2"
+        },
+        {
           "command": "icdWorkbench.editRecord",
           "when": "view == icdWorkbench.explorer && viewItem =~ / record kind-(message|signal) /",
-          "group": "3_change@2"
+          "group": "3_change@3"
         },
         {
           "command": "icdWorkbench.deleteRecord",
           "when": "view == icdWorkbench.explorer && viewItem =~ / record kind-(device|message|signal) /",
-          "group": "3_change@3"
+          "group": "3_change@4"
         },
         {
           "command": "icdWorkbench.clearRecent",
