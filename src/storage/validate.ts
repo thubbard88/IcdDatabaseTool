@@ -79,7 +79,7 @@ const COLLECTIONS: Record<string, Check> = {
     positiveDirection: str, requirements: list(obj({ id: str, title: str })), retiredBy: str, replaces: str,
   })),
   subsystems: list(obj({ id: key, name: str }, { collapsed: bool })),
-  messages: list(obj({ id: key, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str })) }, { description: str, status: str })),
+  messages: list(obj({ id: key, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str }, { url: str })) }, { description: str, status: str })),
   devices: list(obj({ id: key, title: str, ports: list(obj({ name: str, bus: str }, { role: oneOf('Transmitter', 'Receiver'), portId: str })), diagram: obj({ x: num, y: num }) }, {
     typeId: str, supplier: str, hardwarePart: str, softwarePart: str, assuranceLevel: str, power: record(str), sampling: obj({ method: str }, { rateHz: num }),
   })),

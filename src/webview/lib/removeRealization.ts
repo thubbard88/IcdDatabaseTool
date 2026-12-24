@@ -1,6 +1,7 @@
 import type { Frame, Message, Project, Realization } from '../model/types';
 import { frameName, frameSignals } from './frames';
 import { busByName, carrierBuses, messageById, realizationsOf, signalById, subscribersOf } from './routing';
+import { keepRemoved } from './usedIds';
 
 /** Taking a message off a bus, or one frame out of a realization, and what goes with it. */
 
@@ -39,10 +40,7 @@ const find = (p: Project, realizationId: string, frameId?: string) => {
 export function remove(p: Project, realizationId: string, frameId?: string): Project {
   const at = find(p, realizationId, frameId);
   if (!at || (at.frame && frameRemovalProblem(p, at.realization, at.frame))) return p;
-  const { realization: r, frame } = at;
-  const what = `${messageById(p, r.messageId)?.name ?? r.messageId} on ${r.bus}`;
-  const ids = frame ? [frame.id] : [r.id, ...r.frames.map((f) => f.id)];
-  return { ...without(p, r, frame), removedIds: { ...p.removedIds, ...Object.fromEntries(ids.map((id) => [id, what])) } };
+  return keepRemoved(p, without(p, at.realization, at.frame));
 }
 
 export interface Removal {
