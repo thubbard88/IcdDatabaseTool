@@ -53,6 +53,10 @@ export const receiversOn = (p: Project, m: Message, bus: string) =>
 export const nextRole = (r: Role): Role => (r === '' ? 'P' : r === 'P' ? 'S' : '');
 
 export interface RoutingIssue {
+  /** Stable name of the rule and, with the message and `about`, of this issue. */
+  kind: 'no-publisher' | 'publishers' | 'no-subscriber' | 'publisher-off-bus' | 'undelivered' | 'no-sender' | 'no-reach';
+  /** Device or realization ID it is about; '' for the message as a whole. */
+  about: string;
   messageId: string;
   name: string;
   /** Short form, for the routing matrix. */
@@ -68,13 +72,13 @@ export function routingIssues(p: Project): RoutingIssue[] {
   for (const m of p.messages) {
     const pubs = publishersOf(p, m);
     const subs = subscribersOf(p, m);
-    const add = (level: RoutingIssue['level'], text: string, detail: string, devices: string[]) =>
-      out.push({ messageId: m.id, name: m.name, text, detail, level, devices });
-    if (pubs.length === 0) add('Error', 'No publisher.', 'No device publishes this message.', subs);
-    if (pubs.length > 1) add('Error', `${pubs.length} publishers. A logical message needs exactly one.`, `${pubs.length} devices publish this message. It needs exactly one.`, pubs);
+    const add = (kind: RoutingIssue['kind'], about: string, level: RoutingIssue['level'], text: string, detail: string, devices: string[]) =>
+      out.push({ kind, about, messageId: m.id, name: m.name, text, detail, level, devices });
+    if (pubs.length === 0) add('no-publisher', '', 'Error', 'No publisher.', 'No device publishes this message.', subs);
+    if (pubs.length > 1) add('publishers', '', 'Error', `${pubs.length} publishers. A logical message needs exactly one.`, `${pubs.length} devices publish this message. It needs exactly one.`, pubs);
     if (pubs.length > 0 && subs.length === 0) {
       const buses = [...new Set(realizationsOf(p, m.id).map((r) => r.bus))];
-      add('Warning', 'Published but no device subscribes.', `Published${buses.length ? ' on ' + buses.join(' and ') : ''} but no device subscribes.`, pubs);
+      add('no-subscriber', '', 'Warning', 'Published but no device subscribes.', `Published${buses.length ? ' on ' + buses.join(' and ') : ''} but no device subscribes.`, pubs);
     }
     const real = realizationsOf(p, m.id);
     const on = [...new Set(real.map((r) => r.bus))];
@@ -82,17 +86,17 @@ export function routingIssues(p: Project): RoutingIssue[] {
     const near = (d: string) => on.filter((bus) => isAttached(deviceById(p, d)!, bus));
     for (const d of pubs) {
       if (carrierBuses(p, m.id, d).length) continue;
-      if (near(d).length) add('Error', `${d} can only receive on ${list(near(d))}.`, `${d} publishes but its port on ${list(near(d))} can only receive.`, [d]);
-      else add('Error', `${d} is on no bus that carries this message.`, `${d} publishes but is on no bus that carries this message.`, [d]);
+      if (near(d).length) add('publisher-off-bus', d, 'Error', `${d} can only receive on ${list(near(d))}.`, `${d} publishes but its port on ${list(near(d))} can only receive.`, [d]);
+      else add('publisher-off-bus', d, 'Error', `${d} is on no bus that carries this message.`, `${d} publishes but is on no bus that carries this message.`, [d]);
     }
     for (const d of subs) {
       if (carrierBuses(p, m.id, d).length) continue;
       const others = pubs.filter((x) => x !== d);
       const receiving = near(d).filter((bus) => canReceive(deviceById(p, d)!, bus));
-      if (!near(d).length) add('Error', `${d} is on no bus that carries this message.`, `${d} subscribes but is on no bus that carries this message.`, [d, ...others]);
-      else if (!receiving.length) add('Error', `${d} can only transmit on ${list(near(d))}.`, `${d} subscribes but its port on ${list(near(d))} can only transmit.`, [d, ...others]);
+      if (!near(d).length) add('undelivered', d, 'Error', `${d} is on no bus that carries this message.`, `${d} subscribes but is on no bus that carries this message.`, [d, ...others]);
+      else if (!receiving.length) add('undelivered', d, 'Error', `${d} can only transmit on ${list(near(d))}.`, `${d} subscribes but its port on ${list(near(d))} can only transmit.`, [d, ...others]);
       else if (pubs.length) {
-        add('Error', `${d} is not reached by ${list(pubs)}.`,
+        add('undelivered', d, 'Error', `${d} is not reached by ${list(pubs)}.`,
           `${d} subscribes on ${list(receiving)}, but ${list(pubs)} ${sending.length ? `sends it only on ${list(sending)}` : 'cannot send it on any bus'}. No bus joins them.`, [d, ...others]);
       }
     }
@@ -100,8 +104,8 @@ export function routingIssues(p: Project): RoutingIssue[] {
     if (pubs.length) {
       for (const r of real) {
         if (!busByName(p, r.bus)) continue;
-        if (!sending.includes(r.bus)) add('Warning', `${r.id} on ${r.bus} has no sender.`, `${r.id} puts it on ${r.bus}, where ${list(pubs)} cannot transmit.`, pubs);
-        else if (subs.length && !subs.some((d) => carrierBuses(p, m.id, d).includes(r.bus))) add('Warning', `${r.id} on ${r.bus} reaches no subscriber.`, `${r.id} puts it on ${r.bus}, where no subscriber can receive it.`, pubs);
+        if (!sending.includes(r.bus)) add('no-sender', r.id, 'Warning', `${r.id} on ${r.bus} has no sender.`, `${r.id} puts it on ${r.bus}, where ${list(pubs)} cannot transmit.`, pubs);
+        else if (subs.length && !subs.some((d) => carrierBuses(p, m.id, d).includes(r.bus))) add('no-reach', r.id, 'Warning', `${r.id} on ${r.bus} reaches no subscriber.`, `${r.id} puts it on ${r.bus}, where no subscriber can receive it.`, pubs);
       }
     }
   }

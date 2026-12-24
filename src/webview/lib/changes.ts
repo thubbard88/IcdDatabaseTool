@@ -25,7 +25,7 @@ export interface ChangedItem {
 
 const KIND: Record<Collection, string> = {
   signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'Device', buses: 'Bus', realizations: 'Realization', roles: 'Routing',
-  mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method',
+  mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type',
 };
 export const kindLabel = (c: Collection) => KIND[c];
 

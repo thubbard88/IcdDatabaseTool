@@ -61,9 +61,15 @@ const layout = obj(
 const frame = obj({ rateHz: num }, { id: key, label: str, address: str, payloadBytes: num, signalIds: list(str), layout, code: obj({}, { name: str, bytes: num, icdId: str }), priority: num, jitterMs: num });
 const span = obj({ nominal: num, worst: num });
 
+const PROTOCOL = oneOf('CAN', 'ARINC 429', 'Ethernet', 'RS-422', 'Discrete');
+
 const COLLECTIONS: Record<string, Check> = {
   baselineLabel: str, baseline: str, nextRelease: str, commitDraft: str, approvals: list(str),
   samplingMethods: list(obj({ id: key, label: str, summary: str, delay: span, error: obj({ order: num, nominal: num, worst: num }) })),
+  deviceTypes: list(obj({ id: key, name: str, ports: list(obj({ id: key, protocol: PROTOCOL },
+    { variant: str, direction: oneOf('Transmit', 'Receive', 'Bidirectional'), rates: list(num), electrical: str, connectorPins: str, capacity: num, resource: str })) },
+    { manufacturer: str, partNumber: str, revision: str })),
+  dispositions: list(obj({ finding: key, item: str, text: str, evidence: str, reason: str, reviewer: str, date: str })),
   signals: list(obj({ id: key, name: str, type: oneOf('float', 'bool', 'enum', 'uint') }, {
     description: str, unit: str, range: str, resolution: str, min: num, max: num, rateHz: num, onChange: bool, latencyMs: num, bandwidthHz: num,
     enumValues: list(obj({ value: num, name: str, meaning: str }, { reserved: bool })), owner: str, validWhen: str, staleAfter: str, valueOnLoss: str,
@@ -71,10 +77,10 @@ const COLLECTIONS: Record<string, Check> = {
   })),
   subsystems: list(obj({ id: key, name: str }, { collapsed: bool })),
   messages: list(obj({ id: key, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str })) }, { description: str, status: str })),
-  devices: list(obj({ id: key, title: str, ports: list(obj({ name: str, bus: str }, { role: oneOf('Transmitter', 'Receiver') })), diagram: obj({ x: num, y: num }) }, {
-    supplier: str, hardwarePart: str, softwarePart: str, assuranceLevel: str, power: record(str), sampling: obj({ method: str }, { rateHz: num }),
+  devices: list(obj({ id: key, title: str, ports: list(obj({ name: str, bus: str }, { role: oneOf('Transmitter', 'Receiver'), portId: str })), diagram: obj({ x: num, y: num }) }, {
+    typeId: str, supplier: str, hardwarePart: str, softwarePart: str, assuranceLevel: str, power: record(str), sampling: obj({ method: str }, { rateHz: num }),
   })),
-  buses: list(obj({ name: key, id: key, protocol: oneOf('CAN', 'ARINC 429', 'Ethernet', 'RS-422', 'Discrete'), kind: str, settings: list(tuple(2)), color: str, fill: str,
+  buses: list(obj({ name: key, id: key, protocol: PROTOCOL, kind: str, settings: list(tuple(2)), color: str, fill: str,
     diagram: obj({ kind: oneOf('bar', 'link', 'stub') }, { x: num, y: num, w: num, route: oneOf('over', 'straight') }) }, { bitRate: num, loadLimitPct: num, draft: bool })),
   realizations: list(obj({ id: key, messageId: str, bus: str, title: str, frames: list(frame) }, {
     example: bool, rateNote: str, note: str, unassignedLayout: layout,
@@ -92,9 +98,9 @@ const COLLECTIONS: Record<string, Check> = {
   changes: list(any), compare: list(any),
 };
 /** The parts of a project that make up the design itself. */
-export const DESIGN_KEYS = ['signals', 'subsystems', 'messages', 'devices', 'buses', 'realizations', 'roles', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods'] as const;
+export const DESIGN_KEYS = ['signals', 'subsystems', 'messages', 'devices', 'buses', 'realizations', 'roles', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes'] as const;
 const design: Check = (v, path, out) =>
-  obj(Object.fromEntries(DESIGN_KEYS.filter((k) => k !== 'samplingMethods').map((k) => [k, COLLECTIONS[k]])), { samplingMethods: COLLECTIONS.samplingMethods })(v, path, out);
+  obj(Object.fromEntries(DESIGN_KEYS.filter((k) => k !== 'samplingMethods' && k !== 'deviceTypes').map((k) => [k, COLLECTIONS[k]])), { samplingMethods: COLLECTIONS.samplingMethods, deviceTypes: COLLECTIONS.deviceTypes })(v, path, out);
 COLLECTIONS.committed = design;
 COLLECTIONS.baselines = list(obj({ label: key, state: oneOf('Released', 'Superseded') }, {
   date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation: obj({ errors: num, warnings: num }, { unassessed: num }), snapshot: design,
@@ -150,7 +156,16 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
     need(subsystems, m.subsystemId, 'subsystem', m.id, 'messages');
     for (const id of m.signalIds) need(signals, id, 'signal', m.id, 'messages');
   }
-  for (const d of p.devices) for (const port of d.ports) need(buses, port.bus, 'bus', d.id, 'devices');
+  const types = new Map((p.deviceTypes ?? []).map((t) => [t.id, t]));
+  dupes('devices', 'LRU type', (p.deviceTypes ?? []).map((t) => t.id));
+  for (const d of p.devices) {
+    if (d.typeId !== undefined) need(new Set(types.keys()), d.typeId, 'LRU type', d.id, 'devices');
+    const type = types.get(d.typeId ?? '');
+    for (const port of d.ports) {
+      if (port.bus) need(buses, port.bus, 'bus', d.id, 'devices');
+      if (type && port.portId !== undefined) need(new Set(type.ports.map((x) => x.id)), port.portId, `port of ${type.name}`, `${d.id} ${port.name}`, 'devices');
+    }
+  }
   for (const r of p.realizations) {
     need(messages, r.messageId, 'message', r.id, 'messages');
     need(buses, r.bus, 'bus', r.id, 'messages');

@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import { Header } from './components/Header';
 import { SaveBar } from './components/SaveBar';
 import type { ScreenId } from './lib/checks';
-import { useRoute } from './lib/router';
+import { useRoute, type Target } from './lib/router';
 import { ProjectProvider } from './model/store';
 import { Baselines } from './screens/Baselines';
 import { Requirements } from './screens/Requirements';
@@ -23,6 +23,8 @@ import { Topology } from './screens/Topology';
 export interface ScreenProps {
   /** Item to select, from the URL: a message ID, device, bus or signal ID. */
   param?: string;
+  /** The exact record to open, when the link named one. */
+  target?: Target;
 }
 
 const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
@@ -39,7 +41,7 @@ export function Shell() {
     <div className="app">
       <Header route={route} />
       <SaveBar />
-      <Screen param={route.param} />
+      <Screen param={route.param} target={route.target} />
     </div>
   );
 }

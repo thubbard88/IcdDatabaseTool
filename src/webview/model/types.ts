@@ -69,9 +69,40 @@ export interface Message {
   requirements: Requirement[];
 }
 
+/** What one port of an LRU type can do. Anything left out has not been defined, which is different from not possible. */
+export interface PortType {
+  /** Stable within the type: A429-TX2. */
+  id: string;
+  protocol: Protocol;
+  /** "CAN 2.0B" */
+  variant?: string;
+  direction?: 'Transmit' | 'Receive' | 'Bidirectional';
+  /** Bit rates it supports, in bit/s. */
+  rates?: number[];
+  electrical?: string;
+  connectorPins?: string;
+  /** Most messages it can handle, when the hardware sets a limit. */
+  capacity?: number;
+  /** Ports naming the same resource share it, so only one of them can be wired. */
+  resource?: string;
+}
+
+/** A piece of hardware, defined once and installed as many times as needed. */
+export interface DeviceType {
+  id: string;
+  name: string;
+  manufacturer?: string;
+  partNumber?: string;
+  revision?: string;
+  ports: PortType[];
+}
+
 export interface Port {
   name: string;
+  /** Name of the bus it is wired to; '' while it is not wired. */
   bus: string;
+  /** PortType.id in the device's type. */
+  portId?: string;
   /** For single-transmitter links. */
   role?: 'Transmitter' | 'Receiver';
 }
@@ -80,6 +111,8 @@ export interface Device {
   /** Short name, unique: ADC-1, FCC-A. */
   id: string;
   title: string;
+  /** DeviceType.id: the hardware this is an installation of. */
+  typeId?: string;
   ports: Port[];
   supplier?: string;
   hardwarePart?: string;
@@ -300,6 +333,8 @@ export interface Design {
   connectorTypes: ConnectorType[];
   /** Sampling methods this project adds to the standard ones. */
   samplingMethods?: SamplingMethod[];
+  /** Hardware definitions. A device without one has ports whose capabilities are unknown. */
+  deviceTypes?: DeviceType[];
 }
 
 /** A released, frozen copy of the committed design. */
@@ -320,7 +355,23 @@ export interface Baseline {
   snapshot?: Design;
 }
 
+/** A warning someone decided to live with. Applies only while the evidence is what they saw. */
+export interface Disposition {
+  /** Finding.id: the rule and the record it is about. */
+  finding: string;
+  /** As shown when it was accepted. */
+  item: string;
+  text: string;
+  /** Finding.evidence at that moment. */
+  evidence: string;
+  reason: string;
+  reviewer: string;
+  date: string;
+}
+
 export interface Project extends Design {
+  /** Review decisions. Not part of the design, so they are not pending changes. */
+  dispositions?: Disposition[];
   baselineLabel: string;
   baseline: string;
   nextRelease: string;

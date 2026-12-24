@@ -14,7 +14,7 @@ type Key = keyof Project;
 
 /** File name → the project keys it holds. A single key is stored bare; several as an object. */
 export const FILES: Record<string, Key[]> = {
-  'project.json': ['baselineLabel', 'baseline', 'nextRelease', 'approvals', 'commitDraft', 'samplingMethods'],
+  'project.json': ['baselineLabel', 'baseline', 'nextRelease', 'approvals', 'commitDraft', 'samplingMethods', 'deviceTypes', 'dispositions'],
   'signals.json': ['signals'],
   'messages.json': ['subsystems', 'messages'],
   'devices.json': ['devices'],
@@ -39,7 +39,7 @@ export function toFiles(project: Project): FileSet {
 }
 
 /** Added after the first release; a folder written before then does not have them. */
-const OPTIONAL = new Set<string>(['samplingMethods', 'committed']);
+const OPTIONAL = new Set<string>(['samplingMethods', 'committed', 'deviceTypes', 'dispositions']);
 
 export class ProjectFileError extends Error {}
 

@@ -48,3 +48,14 @@ describe('href', () => {
     expect(href('buses', '')).toBe('#/buses');
   });
 });
+
+describe('targets', () => {
+  it('round-trip, keep old addresses working and ignore unknown keys', () => {
+    const target = { realization: 'ICD-PHY-0301', frame: 'F 1&2', field: 'a/b=c', receiver: 'FCC-A' };
+    expect(parseHash(href('messages', 'ICD-MSG-0142', target))).toEqual({ screen: 'messages', param: 'ICD-MSG-0142', target });
+    expect(parseHash(href('timing', undefined, { signal: 'S' }))).toEqual({ screen: 'timing', param: undefined, target: { signal: 'S' } });
+    expect(href('messages', 'x', {})).toBe('#/messages/x');
+    expect(parseHash('#/messages/x?evil=1')).toEqual({ screen: 'messages', param: 'x' });
+    expect(parseHash('#/messages/50%')).toEqual({ screen: 'messages', param: '50%' });
+  });
+});

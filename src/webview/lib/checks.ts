@@ -1,10 +1,11 @@
-import type { Project } from '../model/types';
+import type { Frame, Project, Realization } from '../model/types';
 import { referenceProblems } from '../../storage/validate';
 import { busLoad, LOAD_ASSUMPTIONS } from './busLoad';
-import { coverage } from './coverage';
+import { coverage, deviceMessages } from './coverage';
 import { assess, boundsProblems } from './encoding';
 import { addressProblem, codeEntries, frameAddress, frameName, frameSignals, parseAddress } from './frames';
 import { overlaps } from './layout';
+import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById } from './routing';
 import { marginMs, timingPaths, verdict, type TimingPath } from './timing';
@@ -15,7 +16,27 @@ export type ScreenId =
   | 'signals' | 'messages' | 'devices' | 'buses' | 'discretes' | 'connectors' | 'topology'
   | 'routing' | 'timing' | 'software' | 'code' | 'checks' | 'changes' | 'baselines' | 'requirements';
 
+/** One place to go to look at or fix a finding. */
+export interface FindingTarget {
+  /** Tells several targets of one finding apart: "[Mach] to FCC-A in label 205". */
+  label: string;
+  /** What the link does: "Locate field". */
+  action: 'Locate field' | 'Open frame' | 'Compare rates' | 'Inspect route' | 'Open';
+  screen: ScreenId;
+  param?: string;
+  target?: Target;
+}
+
 export interface Finding {
+  /** The rule and the record it is about. Does not change with wording, order or values. */
+  id: string;
+  rule: string;
+  /** What the finding rests on. When this changes, a decision to accept it no longer holds. */
+  evidence: string;
+  targets: FindingTarget[];
+  /** The failing value and what it should be, where the rule compares two values. */
+  actual?: string;
+  expected?: string;
   item: string;
   /** Info is worth knowing and needs no action. */
   level: 'Error' | 'Warning' | 'Info';
@@ -42,6 +63,12 @@ export interface CheckReport {
 
 const fmt = (ms: number) => ms.toFixed(1);
 
+type Loose = Omit<Finding, 'id' | 'rule' | 'evidence' | 'targets'> & { evidence?: string; targets?: FindingTarget[] };
+/** Completes a finding. `about` is the ID of the record, or several joined, and must be unique within the rule. */
+function finding(rule: string, about: string, f: Loose): Finding {
+  return { ...f, id: `${rule}:${about}`, rule, evidence: f.evidence ?? [f.text, f.actual, f.expected].filter(Boolean).join(' | '), targets: f.targets ?? [{ label: f.item, action: 'Open', screen: f.where }] };
+}
+
 export function runChecks(p: Project): CheckReport {
   const findings: Finding[] = [];
   const passing: string[] = [];
@@ -52,20 +79,28 @@ export function runChecks(p: Project): CheckReport {
   };
 
   // Everything below assumes records refer to records that exist, so say first where they do not.
-  rule('Every reference points to a record that exists', referenceProblems(p).filter((x) => !(x.where === 'signals' && x.text.startsWith('More than one'))).map((x): Finding => ({
+  rule('Every reference points to a record that exists', referenceProblems(p).filter((x) => !(x.where === 'signals' && x.text.startsWith('More than one'))).map((x) => finding('reference', `${x.item}/${x.text}`, {
     item: x.item, level: 'Error', text: x.text, where: x.where, devices: [],
+    targets: [{ label: x.item, action: 'Open', screen: x.where, param: x.where === 'signals' || x.where === 'messages' || x.where === 'devices' || x.where === 'buses' ? x.item : undefined }],
   })));
 
   // Names and IDs
   const active = p.signals.filter((s) => !s.retiredBy);
   const dupe = (xs: string[]) => xs.filter((x, i) => xs.indexOf(x) !== i);
-  rule('Signal names and IDs are unique', [...dupe(active.map((s) => s.name)), ...dupe(p.signals.map((s) => s.id))].map((x): Finding => ({
-    item: x, level: 'Error', text: 'Used by more than one signal.', where: 'signals', devices: [],
-  })));
+  rule('Signal names and IDs are unique', [...dupe(active.map((s) => s.name)), ...dupe(p.signals.map((s) => s.id))].map((x) => finding('unique-signal', x, { item: x, level: 'Error', text: 'Used by more than one signal.', where: 'signals', devices: [] })));
 
   // Routing
   const routing = routingIssues(p);
-  findings.push(...routing.map((i): Finding => ({ item: i.name, level: i.level, text: i.detail, where: 'routing', devices: i.devices })));
+  findings.push(...routing.map((i) => {
+    const byDevice = i.kind === 'undelivered' || i.kind === 'publisher-off-bus';
+    return finding(`routing-${i.kind}`, [i.messageId, i.about].filter(Boolean).join('/'), {
+      item: i.name, level: i.level, text: i.detail, where: 'routing', devices: i.devices,
+      targets: [{
+        label: byDevice ? `${i.name} at ${i.about}` : i.name, action: 'Inspect route', screen: 'routing', param: i.messageId,
+        target: i.kind === 'undelivered' ? { receiver: i.about } : i.kind === 'publisher-off-bus' ? { publisher: i.about } : i.kind === 'no-sender' || i.kind === 'no-reach' ? { realization: i.about } : undefined,
+      }],
+    });
+  }));
   if (p.messages.every((m) => publishersOf(p, m).length === 1)) passing.push('Every message has exactly one publisher');
 
   // Frames and layouts
@@ -74,10 +109,15 @@ export function runChecks(p: Project): CheckReport {
     const name = frameName(bus, f);
     return { r, f, bus, item: `${r.id} on ${r.bus}`, name, at: name ? `${name[0].toUpperCase() + name.slice(1)}: ` : '' };
   }));
-  rule('No fields overlap in any frame or word', frames.flatMap(({ f, item, at }) =>
-    (f.layout ? overlaps(f.layout) : []).map(([a, b]): Finding => ({ item, level: 'Error', text: `${at}${a.name} and ${b.name} overlap.`, where: 'messages', devices: [] }))));
-  rule('Every frame and field fits its payload', frames.flatMap(({ f, bus, item, at }) =>
-    (bus ? boundsProblems(bus, f) : []).map((text): Finding => ({ item, level: 'Error', text: at + text, where: 'messages', devices: [] }))));
+  const toFrame = (r: Realization, f: Frame, field?: string, signal?: string): FindingTarget => ({
+    label: [signal && signalById(p, signal)?.name, frameName(busByName(p, r.bus), f) || f.id].filter(Boolean).join(' in '),
+    action: field ? 'Locate field' : 'Open frame', screen: 'messages', param: r.messageId,
+    target: { realization: r.id, frame: f.id, ...(field ? { field } : {}), ...(signal ? { signal } : {}) },
+  });
+  rule('No fields overlap in any frame or word', frames.flatMap(({ r, f, item, at }) =>
+    (f.layout ? overlaps(f.layout) : []).map(([a, b]) => finding('overlap', `${f.id}/${a.tag}/${b.tag}`, { item, level: 'Error', text: `${at}${a.name} and ${b.name} overlap.`, where: 'messages', devices: [], targets: [a, b].map((x) => ({ ...toFrame(r, f, x.tag, x.signalId), label: x.name })) }))));
+  rule('Every frame and field fits its payload', frames.flatMap(({ r, f, bus, item, at }) =>
+    (bus ? boundsProblems(bus, f) : []).map((text) => finding('payload', `${f.id}/${text}`, { item, level: 'Error', text: at + text, where: 'messages', devices: [], targets: [toFrame(r, f)] }))));
 
   let judged = 0;
   const tooSmall: Finding[] = [];
@@ -96,15 +136,16 @@ export function runChecks(p: Project): CheckReport {
         const got = assess(s, layout, field, c);
         if (got.status === 'unassessed') unassessed.push({ item: `${s.name} on ${r.bus}`, text: `${at}Range and resolution not checked: ${list(got.reasons)}.`, where: 'messages' });
         else judged += 1;
-        if (got.status === 'fails') tooSmall.push({ item: `${s.name} on ${r.bus}`, level: 'Error', text: `${at}The field does not hold it: ${got.reasons.join('; ')}.`, where: 'messages', devices: [] });
+        if (got.status === 'fails') tooSmall.push(finding('encoding', `${f.id}/${field.tag}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `${at}The field does not hold it: ${got.reasons.join('; ')}.`, where: 'messages', devices: [], targets: [toFrame(r, f, field.tag, s.id)] }));
       }
     }
   }
   if (tooSmall.length) findings.push(...tooSmall);
   else if (judged) passing.push('Every field assessed holds its signal’s full range and resolution');
 
-  findings.push(...p.realizations.filter((r) => r.unassignedLayout).map((r): Finding => ({
+  findings.push(...p.realizations.filter((r) => r.unassignedLayout).map((r) => finding('unassigned-layout', r.id, {
     item: `${r.id} on ${r.bus}`, level: 'Warning', text: 'A layout from an earlier version matches none of its frames, so it is not used. Auto-assign the message again.', where: 'messages', devices: [],
+    targets: [{ label: r.id, action: 'Open', screen: 'messages', param: r.messageId, target: { realization: r.id } }],
   })));
 
   // Addresses
@@ -114,9 +155,9 @@ export function runChecks(p: Project): CheckReport {
     const values = here.map((x) => parseAddress(frameAddress(b, x.f)));
     return here.flatMap((x, i): Finding[] => {
       const bad = addressProblem(b, frameAddress(b, x.f));
-      if (bad) return [{ item: x.item, level: 'Error', text: x.at + bad, where: 'messages', devices: [] }];
+      if (bad) return [finding('address', x.f.id, { item: x.item, level: 'Error', text: x.at + bad, where: 'messages', devices: [], targets: [toFrame(x.r, x.f)] })];
       const first = values.indexOf(values[i]);
-      return first < i ? [{ item: x.item, level: 'Error', text: `${x.at}${frameAddress(b, x.f)} is already used by ${here[first].r.id} on this bus.`, where: 'messages', devices: [] }] : [];
+      return first < i ? [finding('address-reused', x.f.id, { item: x.item, level: 'Error', text: `${x.at}${frameAddress(b, x.f)} is already used by ${here[first].r.id} on this bus.`, where: 'messages', devices: [], targets: [x, here[first]].map((y) => toFrame(y.r, y.f)) })] : [];
     });
   }));
   for (const b of p.buses.filter((x) => x.bitRate)) {
@@ -137,7 +178,7 @@ export function runChecks(p: Project): CheckReport {
       const carried = frameSignals(p, r, f);
       if (carried.ambiguous) {
         unclear = true;
-        findings.push({ item, level: 'Warning', text: `${at || `${f.id}: `}Does not say which signals it carries, so their rates cannot be checked.`, where: 'messages', devices: [] });
+        findings.push(finding('membership', f.id, { item, level: 'Warning', text: `${at || `${f.id}: `}Does not say which signals it carries, so their rates cannot be checked.`, where: 'messages', devices: [], targets: [toFrame(r, f)] }));
       }
       for (const id of carried.signalIds) {
         seen.add(id);
@@ -146,13 +187,13 @@ export function runChecks(p: Project): CheckReport {
         if (s.onChange) { onChange.add(s.name); continue; }
         if (!s.rateHz) continue;
         compared += 1;
-        if (f.rateHz < s.rateHz) slow.push({ item: `${s.name} on ${r.bus}`, level: 'Error', text: `Sent at ${f.rateHz} Hz in ${name || r.id}, slower than the ${s.rateHz} Hz it needs.`, where: 'messages', devices: [] });
+        if (f.rateHz < s.rateHz) slow.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `Sent at ${f.rateHz} Hz in ${name || r.id}, slower than the ${s.rateHz} Hz it needs.`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
         else if (f.rateHz > s.rateHz) fast.push(`${s.name}${name ? ` in ${name}` : ''} at ${f.rateHz} Hz, needs ${s.rateHz} Hz`);
       }
     }
-    if (fast.length) findings.push({ item: `${r.id} on ${r.bus}`, level: 'Info', text: `Sent faster than required: ${fast.join('; ')}.`, where: 'messages', devices: [] });
+    if (fast.length) findings.push(finding('rate-faster', r.id, { item: `${r.id} on ${r.bus}`, level: 'Info', text: `Sent faster than required: ${fast.join('; ')}.`, where: 'messages', devices: [], targets: mine.map((x) => toFrame(r, x.f)) }));
     const lost = unclear ? [] : (messageById(p, r.messageId)?.signalIds ?? []).filter((id) => !seen.has(id));
-    if (lost.length && mine.length) findings.push({ item: `${r.id} on ${r.bus}`, level: 'Warning', text: `No frame carries ${list(lost.map((id) => signalById(p, id)?.name ?? id))}.`, where: 'messages', devices: [] });
+    if (lost.length && mine.length) findings.push(finding('not-carried', r.id, { item: `${r.id} on ${r.bus}`, level: 'Warning', text: `No frame carries ${list(lost.map((id) => signalById(p, id)?.name ?? id))}.`, evidence: lost.join(', '), where: 'messages', devices: [], targets: [{ label: r.id, action: 'Open', screen: 'messages', param: r.messageId, target: { realization: r.id } }] }));
   }
   if (slow.length) findings.push(...slow);
   else if (compared) passing.push('Every periodic signal is sent at least as fast as it needs');
@@ -168,18 +209,25 @@ export function runChecks(p: Project): CheckReport {
     const item = `${message.name} on ${bus.name}`;
     const of = (...vs: string[]) => paths.filter((x) => vs.includes(verdict(x, true)));
     const devicesOf = (xs: TimingPath[]) => [...new Set(xs.flatMap((x) => x.receivers))];
+    // One target for each signal and receiver, so a reviewer goes straight to the case that fails.
+    const compare = (xs: TimingPath[]): FindingTarget[] => xs.flatMap((x) => x.receivers.map((receiver) => ({
+      label: [`${x.signal.name} to ${receiver}`, frameName(bus, x.frame)].filter(Boolean).join(' in '), action: 'Compare rates' as const, screen: 'timing' as const, param: x.signal.id,
+      target: { realization: x.realization.id, frame: x.frame.id, signal: x.signal.id, receiver },
+    })));
+    const about = paths[0].realization.id;
     timed += paths.length;
     const stuck = of('overload');
-    if (stuck.length) findings.push({ item, level: 'Error', where: 'timing', text: `No limit can be put on the delay. ${stuck[0].bound.status === 'overload' ? stuck[0].bound.reason : ''}`.trim(), devices: devicesOf(stuck) });
+    if (stuck.length) findings.push(finding('delay-unlimited', about, { item, level: 'Error', where: 'timing', text: `No limit can be put on the delay. ${stuck[0].bound.status === 'overload' ? stuck[0].bound.reason : ''}`.trim(), devices: devicesOf(stuck), targets: compare(stuck) }));
     const late = of('late', 'estimated-late');
     if (late.length) {
       const worst = Math.max(...late.map((x) => -marginMs(x, true)));
       const limits = [...new Set(late.map((x) => x.limitMs))];
-      findings.push({
-        item, level: 'Error', where: 'timing',
+      findings.push(finding('latency', about, {
+        item, level: 'Error', where: 'timing', targets: compare(late),
+        actual: `${fmt(worst)} ms over`, expected: limits.map((x) => `${x} ms`).join(', '),
         text: `${plural(late.length, 'signal')} can arrive ${fmt(worst)} ms past ${limits.length === 1 ? `their ${limits[0]} ms limit` : 'their limits'}${late.some((x) => x.bound.status !== 'bounded') ? ', by estimate' : ''}.`,
         devices: devicesOf(late),
-      });
+      }));
     }
     const guess = of('estimated');
     if (guess.length) unassessed.push({ item, where: 'timing', text: `${plural(guess.length, 'signal')} ${guess.length === 1 ? 'is' : 'are'} within the limit by estimate, not proven: every other frame is taken to go first once. ${guess[0].bound.status === 'unknown' ? guess[0].bound.reason : ''}`.trim() });
@@ -195,28 +243,34 @@ export function runChecks(p: Project): CheckReport {
   }
   rule('Every bus is under its load limit', loaded.flatMap((b): Finding[] => {
     const load = busLoad(p, b);
-    return load.over ? [{ item: b.name, level: 'Error', text: `Load is ${load.text}, over the ${b.loadLimitPct}% limit.`, where: 'buses', devices: devicesOn(p, b.name).map((d) => d.id) }] : [];
+    return load.over ? [finding('bus-load', b.name, { item: b.name, level: 'Error', text: `Load is ${load.text}, over the ${b.loadLimitPct}% limit.`, actual: load.text, expected: `${b.loadLimitPct}% or less`, where: 'buses', devices: devicesOn(p, b.name).map((d) => d.id), targets: [{ label: b.name, action: 'Open', screen: 'buses', param: b.name }] })] : [];
   }));
   for (const b of loaded) {
     const attached = devicesOn(p, b.name);
-    if (attached.length < 2) findings.push({ item: b.name, level: 'Warning', text: 'Only one device is attached. A link needs at least two.', where: 'buses', devices: attached.map((d) => d.id) });
+    if (attached.length < 2) findings.push(finding('lone-device', b.name, { item: b.name, level: 'Warning', text: 'Only one device is attached. A link needs at least two.', evidence: attached.map((d) => d.id).join(', '), actual: plural(attached.length, 'device'), expected: '2 or more', where: 'buses', devices: attached.map((d) => d.id), targets: [{ label: b.name, action: 'Open', screen: 'buses', param: b.name }] }));
   }
 
   // Connectors
-  rule('No pin is used twice', duplicatePinNames(p).map((x): Finding => ({ item: x, level: 'Error', text: 'Signal name is on more than one pin.', where: 'connectors', devices: [] })));
+  rule('No pin is used twice', duplicatePinNames(p).map((x) => finding('pin-reused', x, { item: x, level: 'Error', text: 'Signal name is on more than one pin.', where: 'connectors', devices: [] })));
   const open = p.devices.map((d) => ({ d: d.id, n: portsWithoutPins(p, d.id).length })).filter((x) => x.n > 0);
   if (open.length) {
-    findings.push({
+    findings.push(finding('ports-without-pins', 'all', {
       item: open.map((x) => x.d).join(', '), level: 'Warning', where: 'connectors', devices: open.map((x) => x.d),
       text: `${plural(open.reduce((n, x) => n + x.n, 0), 'port')} have no connector pins yet.`,
-    });
+      evidence: p.devices.flatMap((d) => portsWithoutPins(p, d.id).map((x) => `${d.id} ${x}`)).join(', '),
+      targets: open.map((x) => ({ label: `${x.d}, ${plural(x.n, 'port')}`, action: 'Open' as const, screen: 'connectors' as const, param: x.d })),
+    }));
   }
 
   // Software mapping: flagged once a device has started mapping.
   for (const d of p.devices) {
     const c = coverage(p, d.id);
     if (c.mapped > 0 && c.mapped < c.total) {
-      findings.push({ item: d.id, level: 'Warning', text: `${c.total - c.mapped} of ${c.total} signals are not mapped to software.`, where: 'software', devices: [d.id] });
+      findings.push(finding('unmapped', d.id, {
+        item: d.id, level: 'Warning', text: `${c.total - c.mapped} of ${c.total} signals are not mapped to software.`, where: 'software', devices: [d.id],
+        evidence: deviceMessages(p, d.id).flatMap((m) => m.signals.filter((x) => !x.mapping).map((x) => x.signal.id)).join(', '),
+        targets: [{ label: d.id, action: 'Open', screen: 'software', param: d.id }],
+      }));
     }
   }
 

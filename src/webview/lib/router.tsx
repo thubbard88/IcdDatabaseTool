@@ -1,12 +1,29 @@
 import { useSyncExternalStore, type AnchorHTMLAttributes, type ReactNode } from 'react';
 import type { ScreenId } from './checks';
 
-/** Hash routing: #/screen or #/screen/param. Works in a webview and in a browser. */
+/** Hash routing: #/screen, #/screen/param or #/screen/param?frame=...&signal=.... Works in a webview and in a browser. */
+
+/** The exact record a link points at, by stable ID. Every part is optional; a screen uses those that apply to it. */
+export interface Target {
+  realization?: string;
+  /** Frame.id */
+  frame?: string;
+  /** LayoutField.tag within that frame. */
+  field?: string;
+  signal?: string;
+  /** Device.id of the publisher or the receiving LRU. */
+  publisher?: string;
+  receiver?: string;
+  /** Finding.id the link was followed from, so the screen can offer the way back. */
+  finding?: string;
+}
+const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'publisher', 'receiver', 'finding'] as const;
 
 export interface Route {
   screen: ScreenId;
   /** Selected item on that screen: a message ID, device, bus or signal ID. */
   param?: string;
+  target?: Target;
 }
 
 export const SCREENS: { id: ScreenId; label: string }[] = [
@@ -27,12 +44,33 @@ export const SCREENS: { id: ScreenId; label: string }[] = [
   { id: 'baselines', label: 'Baselines' },
 ];
 
-export const href = (screen: ScreenId, param?: string) => `#/${screen}${param ? '/' + encodeURIComponent(param) : ''}`;
+const query = (t: Target | undefined) => TARGET_KEYS.flatMap((k) => (t?.[k] ? [`${k}=${encodeURIComponent(t[k])}`] : [])).join('&');
+
+export function href(screen: ScreenId, param?: string, target?: Target): string {
+  const q = query(target);
+  return `#/${screen}${param ? '/' + encodeURIComponent(param) : ''}${q ? '?' + q : ''}`;
+}
+
+/** A pasted address can hold a stray %. */
+function decode(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
 
 export function parseHash(hash: string): Route {
-  const [, screen, param] = hash.replace(/^#/, '').split('/');
+  const [path, search = ''] = hash.replace(/^#/, '').split('?');
+  const [, screen, param] = path.split('/');
+  const target: Target = {};
+  for (const part of search.split('&')) {
+    const [k, v = ''] = part.split('=');
+    const key = TARGET_KEYS.find((x) => x === k);
+    if (key && v) target[key] = decode(v);
+  }
   const known = SCREENS.find((s) => s.id === screen);
-  return { screen: known ? known.id : 'messages', param: param ? decodeURIComponent(param) : undefined };
+  return { screen: known ? known.id : 'messages', param: param ? decode(param) : undefined, ...(Object.keys(target).length ? { target } : {}) };
 }
 
 /**
@@ -69,10 +107,10 @@ export function useRoute(): Route {
   return useSyncExternalStore(subscribe, snapshot);
 }
 
-export function navigate(screen: ScreenId, param?: string): void {
-  current = { screen, param };
+export function navigate(screen: ScreenId, param?: string, target?: Target): void {
+  current = { screen, param, ...(query(target) ? { target } : {}) };
   if (!inWebview()) {
-    window.location.hash = href(screen, param);
+    window.location.hash = href(screen, param, target);
     lastHash = window.location.hash;
   }
   listeners.forEach((l) => l());
@@ -80,17 +118,17 @@ export function navigate(screen: ScreenId, param?: string): void {
 }
 
 /** A link to another screen. */
-export function Go({ to, param, children, onClick, ...rest }: { to: ScreenId; param?: string; children: ReactNode } & AnchorHTMLAttributes<HTMLAnchorElement>) {
+export function Go({ to, param, target, children, onClick, ...rest }: { to: ScreenId; param?: string; target?: Target; children: ReactNode } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'target'>) {
   return (
     <a
-      href={href(to, param)}
+      href={href(to, param, target)}
       {...rest}
       onClick={(e) => {
         onClick?.(e);
         // Leave modified clicks to the browser (open in new tab and so on).
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        navigate(to, param);
+        navigate(to, param, target);
       }}
     >
       {children}
