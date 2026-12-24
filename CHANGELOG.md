@@ -2,6 +2,10 @@
 
 ## Not released yet
 
+- **Add bus and connect**, on Buses and Topology, makes a bus step by step: its protocol and settings, the free ports on it, a drawing of what it connects with what is still open, and a review. A port that does not fit is listed with the reason. A port in use is never moved. The bus and its connections are one step for Undo. **Add bus or link** is still there for a bus alone.
+- A setting of the new bus that nobody knows can stay blank. It is stored as not set, and the workflow says which figures cannot be worked out. A bus without messages no longer shows its 0% load in green, because nothing was found to fit.
+- New signal and Add LRU can add a bus that is missing in the same way, and Add bus and connect can add an LRU. You come back to where you were, and everything is applied together.
+- **Add LRU** and **Add Bus** are commands in the Command Palette too.
 - **Change rate step by step**, on a signal, on a path in Timing and as **Change Signal Rate** in the Command Palette, keeps two choices apart: the rate that the signal needs, and the rate that each frame is sent at. Changing the one never changes the other. Frames that are then too slow are named.
 - Before anything changes it compares the load of each bus, and the delay, margin, value error and status of every receiver that is touched, also for the other signals in the frame. It says when a faster frame does not shorten the delay. A schedule that a bus cannot carry is refused, and an estimate is called one. The review lists the exact records, applies them as one step for Undo, and leads back to the same path.
 - **Replace** on a device gives it other hardware, step by step. You say whether it stays the same device, with its name, permanent ID and requirement IDs, or a new device takes its place. Every connection then goes to a port of the new hardware, is taken off its bus, or stays open on purpose. A port is filled in only when it is the one port whose protocol, direction and rates fit; its name and its place in the list are never used. Where two fit equally, you choose.

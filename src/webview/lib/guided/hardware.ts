@@ -26,10 +26,13 @@ export type StagedEdit =
   | { kind: 'device'; id: string; title: string; typeId: string; uid?: string; subsystemId?: string; hardwarePart?: string }
   | { kind: 'install'; device: string; typeId: string }
   | { kind: 'sampling'; device: string; rateHz?: number; method: string }
-  | { kind: 'bus'; name: string; protocol: string; settings: Record<string, string> }
+  /** `uid` is the permanent ID it was promised. A setting that is `NOT_SET` is stored as not known. */
+  | { kind: 'bus'; name: string; protocol: string; settings: Record<string, string>; uid?: string }
   | { kind: 'busSetting'; bus: string; label: string; value: string }
   /** `port` is a PortType.id, or the port's name where the LRU has no type. */
   | { kind: 'wire'; device: string; port: string; bus: string };
+
+export const NOT_SET = 'Not set';
 
 export const portKey = (e: Endpoint) => e.portId ?? e.name;
 export const portOf = (p: Project, device: string, port: string): Endpoint | undefined => {
@@ -115,7 +118,7 @@ export function editProblem(p: Project, e: StagedEdit): string | undefined {
       if (wrong) return wrong;
       if (!isBusProtocol(e.protocol)) return `${e.protocol} is not a protocol a bus can be made with here.`;
       const bus = busByName(addBus(p, e.name, e.protocol), e.name.trim())!;
-      return Object.entries(e.settings).map(([label, value]) => settingProblem(bus, label, value)).find(Boolean);
+      return Object.entries(e.settings).map(([label, value]) => (value === NOT_SET ? undefined : settingProblem(bus, label, value))).find(Boolean);
     }
     case 'busSetting': {
       const bus = busByName(p, e.bus);
@@ -147,7 +150,7 @@ export function applyEdit(p: Project, e: StagedEdit): Project {
       return installType(settled({ ...p, devices: [...p.devices, { id: e.id.trim(), title: e.title.trim(), ports: [], diagram: place(p) }] }), e.id.trim(), e.typeId);
     case 'install': return installType(p, e.device, e.typeId);
     case 'sampling': return setDeviceSampling(p, e.device, { method: e.method, rateHz: e.rateHz ?? null });
-    case 'bus': return Object.entries(e.settings).reduce((q, [label, value]) => setBusSetting(q, e.name.trim(), label, value), addBus(p, e.name, e.protocol));
+    case 'bus': return Object.entries(e.settings).reduce((q, [label, value]) => setBusSetting(q, e.name.trim(), label, value), addBus(p, e.name, e.protocol, e.uid));
     case 'busSetting': {
       const bus = busByName(p, e.bus)!;
       const known = bus.settings.some(([l]) => l === e.label);
