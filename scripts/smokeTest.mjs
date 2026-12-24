@@ -53,11 +53,11 @@ try {
   await has('No unsaved changes');
   if (await ui(`return d.body.textContent.includes('No data folder, not saved')`)) throw new Error('Did not open the data folder');
   done('opens the data folder');
-  for (const s of ['Signals', 'Messages', 'Devices', 'Buses', 'Discretes', 'Connectors', 'Topology', 'Routing', 'Timing', 'Software', 'Requirements', 'Code', 'Checks', 'Changes', 'Baselines']) {
+  for (const s of ['Philosophy', 'Signals', 'Messages', 'Devices', 'Buses', 'Discretes', 'Connectors', 'Topology', 'Routing', 'Timing', 'Software', 'Requirements', 'Code', 'Checks', 'Changes', 'Baselines']) {
     await click('header a, nav a', s);
     await until(s + ' is current', () => ui(`return by('a[aria-current="page"]', ${JSON.stringify(s)}) && !!d.querySelector('h1')`));
   }
-  done('all 15 screens open');
+  done('all 16 screens open');
   await click('header a, nav a', 'Checks');
   await click('button', 'AirData_Status on CAN-A');
   await shot('1-review');

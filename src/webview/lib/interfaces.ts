@@ -1,6 +1,7 @@
 import type { Device, DeviceType, Port, PortType, Project, Protocol } from '../model/types';
 import { applyAssignment, proposeAssignment, type Proposal } from './autoAssign';
 import { addBus, BUS_PROTOCOLS, isBusProtocol, parseBitRate, setBusSetting, suggestBusName } from './busEdit';
+import { A429_RATES } from './framing';
 import { same } from './diff';
 import { connectorFor } from './pins';
 import {
@@ -425,8 +426,6 @@ export function typeProblems(type: DeviceType): string[] {
   for (const id of unique(ids.filter((x, i) => x && ids.indexOf(x) !== i))) out.push(`More than one port is called ${id}.`);
   return out;
 }
-
-const A429_RATES: Record<string, number> = { high: 100_000, low: 12_500 };
 
 /**
  * Reads supported bit rates: "125, 250, 500 kbit/s", "High / low". A number

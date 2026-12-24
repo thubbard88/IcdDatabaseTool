@@ -47,6 +47,8 @@ A save is all or nothing. It goes through a journal (`.icd-journal.json`) and a 
 
 Version 0.0.15 moved bit layouts and frame IDs onto each frame and works out pending changes from the data. It opens older folders and writes the new form on the first save, after which older versions of the extension cannot read them.
 
+The stored form carries a version number. A folder written by a newer form than this version knows is not opened and never written to; the message names both versions. Values this version does not know are kept when it saves, and a file whose content did not change is not rewritten. [docs/data-format.md](docs/data-format.md) has the details.
+
 To get a folder of example data to try: `npm run sample-data -- <folder>`.
 
 Storage sits behind `ProjectRepository` in `src/storage/repository.ts` (`load`, `save` against a base revision, optional `watch`). To use a SQL database instead, implement that interface and return it from `openRepository` in `src/extension/extension.ts`.

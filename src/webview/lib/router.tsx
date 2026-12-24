@@ -27,6 +27,7 @@ export interface Route {
 }
 
 export const SCREENS: { id: ScreenId; label: string }[] = [
+  { id: 'philosophy', label: 'Philosophy' },
   { id: 'signals', label: 'Signals' },
   { id: 'messages', label: 'Messages' },
   { id: 'devices', label: 'Devices' },
@@ -70,7 +71,8 @@ export function parseHash(hash: string): Route {
     if (key && v) target[key] = decode(v);
   }
   const known = SCREENS.find((s) => s.id === screen);
-  return { screen: known ? known.id : 'messages', param: param ? decode(param) : undefined, ...(Object.keys(target).length ? { target } : {}) };
+  // No address yet: open on the page that says what everything means.
+  return { screen: known ? known.id : screen ? 'messages' : 'philosophy', param: param ? decode(param) : undefined, ...(Object.keys(target).length ? { target } : {}) };
 }
 
 /**
