@@ -2,7 +2,7 @@ import type { Frame } from '../model/types';
 import { NEW_TYPE } from './addLru';
 import type { Confirmed as ConfirmedSteps, Problem, Step, StepState } from './guided/steps';
 import { statesOf } from './guided/steps';
-import { compareForConsolidation, consolidate, KEEP_ENCODING, type Comparison, type Difference } from './instances/consolidate';
+import { compareForConsolidation, consolidate, KEEP_ENCODING, ownValues, type Comparison, type Difference } from './instances/consolidate';
 import { edit } from './instances/edit';
 import { instanceFindings } from './instances/findings';
 import { toMessages } from './instances/form';
@@ -11,7 +11,7 @@ import { pinInterface } from './instances/installations';
 import { removeRevision } from './instances/revisions';
 import { nameSources } from './instances/subscriptions';
 import type { Edited, InstalledDevice, InstalledPort, InstanceDesign, InterfaceRevision, NewId, Note, PublishedMessage, Setting, Subscription, Transmission } from './instances/types';
-import { definitionRevision, deviceName, deviceOf, effectiveFrame, fieldsOf, interfaceRevision, messageLabel, messageOf, SETTINGS } from './instances/values';
+import { definitionRevision, deviceName, deviceOf, effectiveFrame, fieldsOf, interfaceRevision, messageLabel, messageOf, setHere, SETTINGS } from './instances/values';
 import { portFits } from './protocols';
 import { list, plural } from './routing';
 import { canonical } from './sha256';
@@ -324,7 +324,7 @@ const fitInterface = (d: InstanceDesign, x: CombineDraft, revision: string, slot
     }
     for (const m of publishedBy(next, id).filter((y) => !found.has(y.id))) {
       m.output = newId('output', owner);
-      pin.outputs.push({ id: m.output, definition: m.definition, required: false, ports: unique(sentThrough(next, device, sentOf(m))), encodings: unique(sentOf(m).flatMap((r) => r.encodingId ?? [])), configurable: [] });
+      pin.outputs.push({ id: m.output, definition: m.definition, required: false, ports: unique(sentThrough(next, device, sentOf(m))), encodings: unique(sentOf(m).flatMap((r) => r.encodingId ?? [])), configurable: unique(sentOf(m).flatMap((r) => r.frames.flatMap(setHere))) });
     }
     const reads = readBy(next, id);
     for (const { key, input } of inputs) {
@@ -422,17 +422,22 @@ export function planOf(start: InstanceDesign, x: CombineDraft, newId: NewId): Pl
   for (const slot of slots) {
     const mine = x.others.flatMap((id) => { const m = messageOf(d, own(x.messages, at(id, slot.key)) ?? NONE); return m && m.publisher === id ? [m] : []; });
     if (mine.length) plan.shared.push(slot.name);
-    const messages = mine.filter((m) => m.definition !== messageOf(d, slot.into.id)!.definition);
-    if (!messages.length) continue;
-    const what = { into: slot.into.id, messages: messages.map((m) => m.id), encodings: x.encodings };
-    const comparison = compareForConsolidation(d, what);
-    plan.compared.push({ slot, comparison });
+    const base = messageOf(d, slot.into.id)!;
+    const messages = mine.filter((m) => m.definition !== base.definition);
+    const permitted = interfaceRevision(d, revision)!.outputs.find((o) => o.id === base.output || o.id === slot.key)?.configurable ?? [];
+    const what = { into: slot.into.id, messages: messages.map((m) => m.id), encodings: x.encodings, permitted };
+    const comparison: Comparison = messages.length ? compareForConsolidation(d, what) : { differences: [], names: [], problems: [] };
+    // Those that follow the definition already, the first among them, can have values that the interface has to permit.
+    const kept = [...(had ? [] : [base]), ...mine.filter((m) => !messages.includes(m))].flatMap((m) => ownValues(d, m, permitted));
+    comparison.differences.unshift(...kept);
+    comparison.problems.unshift(...unique(kept.filter((y) => y.outcome === 'in the way').map((y) => y.text)));
+    if (messages.length || kept.length) plan.compared.push({ slot, comparison });
     problems[4].push(...comparison.problems.map((text) => {
       const about = comparison.differences.find((y) => y.outcome === 'in the way' && y.text === text);
       const r = about && realizationOf(start, about);
       return say(text, r ? encodingField(r.id) : undefined);
     }));
-    if (comparison.problems.length) continue;
+    if (comparison.problems.length || !messages.length) continue;
     const was = d;
     const into = messageOf(d, slot.into.id)!.definition;
     run(4, keepVariables(d, d.messages.filter((m) => m.definition === into || what.messages.includes(m.id)).map((m) => m.id)));
@@ -486,10 +491,12 @@ export function remedyFor(d: InstanceDesign, x: CombineDraft, slot: Slot, y: Dif
   if (y.outcome !== 'in the way') return {};
   if (!realizationOf(d, y)) return { edit: true };
   const to = definitionRevision(d, slot.into.definition);
-  const keep = to?.state === 'working';
+  // One that follows the definition already has no encoding of its own to keep.
+  const keep = to?.state === 'working' && messageOf(d, y.message)?.definition !== to.id;
   if (y.what === 'encoding') return { keep, choose: to?.encodings.map((e) => e.id) ?? [] };
   const setting = SETTINGS.find((s) => (fieldsOf(s) as string[]).includes(y.what));
-  return { keep, ...(setting && !interfaceOf(d, x) && !(own(x.settings, slot.key) ?? []).includes(setting) ? { permit: setting } : {}) };
+  const permit = setting && !interfaceOf(d, x) && !(own(x.settings, slot.key) ?? []).includes(setting);
+  return { keep, ...(permit ? { permit: setting } : {}), ...(permit || keep ? {} : { edit: true }) };
 }
 export const withSetting = (x: CombineDraft, key: string, s: Setting, on: boolean): CombineDraft => {
   const now = (own(x.settings, key) ?? []).filter((y) => y !== s);

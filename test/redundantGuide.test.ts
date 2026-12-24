@@ -1,9 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { designOf } from '../src/storage/migrate';
-import { named, stored } from '../src/storage/names';
+import { stored } from '../src/storage/names';
 import { runChecks } from '../src/webview/lib/checks';
-import { toMessages } from '../src/webview/lib/instances/form';
 import { install, setValue, transmit, upgrade, wire } from '../src/webview/lib/instances/installations';
 import { editDefinition, editInterface, reviseFrom } from '../src/webview/lib/instances/revisions';
 import type { InstanceDesign } from '../src/webview/lib/instances/types';
@@ -11,8 +10,8 @@ import { subscribe } from '../src/webview/lib/instances/subscriptions';
 import { effective } from '../src/webview/lib/instances/values';
 import { recordsOf } from '../src/webview/lib/sharedRecords';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
-import type { Project } from '../src/webview/model/types';
 import { done, giver } from './instances/fixtures';
+import { inStore } from './instances/withView';
 
 /** The steps of docs/redundant-lrus.md, on the example it starts from. What the guide says that the checks report is what they report. */
 
@@ -22,8 +21,7 @@ const start = (): InstanceDesign => {
   const { roles: _roles, records: _records, ...rest } = designOf(stored(p)) as unknown as InstanceDesign & { roles?: unknown; records?: unknown };
   return { ...rest, ...recordsOf(p) } as InstanceDesign;
 };
-const project = (d: InstanceDesign): Project => { const design = toMessages(d); return named({ ...stored(redundantExample()), ...design, committed: design, records: undefined } as Project); };
-const errors = (d: InstanceDesign) => runChecks(project(d)).findings.filter((f) => f.level === 'Error' || f.level === 'Warning').map((f) => f.text);
+const errors = (d: InstanceDesign) => runChecks(inStore(d)).findings.filter((f) => f.level === 'Error' || f.level === 'Warning').map((f) => f.text);
 const idOf = (d: InstanceDesign, name: string) => d.devices.find((x) => x.name === name)!.id;
 const unsaid = (texts: string[]) => texts.filter((t) => !guide.includes(t));
 const ADCS = ['ADC-L', 'ADC-C', 'ADC-R'];
@@ -48,7 +46,7 @@ describe('the guide to redundant LRUs', () => {
     const made: Record<string, string> = {
       'Combine ADC-L with others': 'Combine {id} with others', 'Let each LRU set its frame ID': 'Let each LRU set its {SETTING', 'Take the interface off ADC-C': 'Take the interface off {name}',
       'Set for ADC-C': 'Set for {who}', 'Use 0x18F': 'Use {v.inherited}', 'Make revision 1.3 with this change': 'Make revision ${labelFor(changes[0])} with this change',
-      'Use 0x190': 'Use {', 'Apply with this error open': 'Apply with th', 'Upgrade 4 LRUs': 'Upgrade ', 'It is from ADC-L': 'It is from {from(m)}', 'All are from ADC-L': 'All are from {from(m)}',
+      'Use 0x190': 'Use {', 'Apply with this error open': 'Apply with {errors', 'Upgrade 4 LRUs': 'Upgrade ', 'It is from ADC-L': 'It is from {from(m)}', 'All are from ADC-L': 'All are from {from(m)}',
     };
     const data = ['Air data 1', 'Air data 2', 'AirData_Status 1', 'ADC-500 air data', 'FCC-700 air data'];
     // What a paragraph or a bullet begins with is a heading, and no name.
