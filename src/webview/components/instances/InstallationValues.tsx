@@ -7,6 +7,7 @@ import { configurable, definitionRevision, deviceName, effectiveFrame, messageOf
 import type { InstanceView } from '../../lib/instances/view';
 import { addressWords } from '../../lib/protocols';
 import { list } from '../../lib/routing';
+import '../frame/frameSettings.css';
 import { Problems } from './Revisions';
 import { ValueFrom } from './ValueFrom';
 import './instances.css';

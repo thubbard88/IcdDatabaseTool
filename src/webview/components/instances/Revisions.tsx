@@ -82,8 +82,8 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
           <tbody>
             {revisions.map((r) => {
               const from = revisions.find((x) => x.id === r.basedOn);
-              const button = (what: Open['what'], label: string) => (
-                <button type="button" className="btn" aria-label={`${label} ${r.label}`} aria-expanded={open?.what === what && open.id === r.id} onClick={(e) => ask(what, r.id, e.currentTarget)}>{label}</button>
+              const button = (what: Open['what'], label: string, name = label) => (
+                <button type="button" className="btn" aria-label={`${name} ${r.label}`} aria-expanded={open?.what === what && open.id === r.id} onClick={(e) => ask(what, r.id, e.currentTarget)}>{label}</button>
               );
               const count = uses ? 0 : revisionUses(view.design, r.id).length;
               return (
@@ -102,7 +102,7 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
                           {button('release', 'Release')}
                           {button('remove', 'Remove')}
                         </>
-                      ) : button('revise', 'New revision from')}
+                      ) : button('revise', 'New revision', 'New revision from')}
                       {actions?.(r)}
                     </div>
                   </td>

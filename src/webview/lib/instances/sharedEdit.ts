@@ -16,7 +16,7 @@ import { setValue } from './installations';
 /** Changing what several LRUs share, and what one of them sets for itself: the forms, and what a change does. */
 
 /** The design as the calculations of today read it. */
-export const asProject = (d: InstanceDesign): Project => named({ ...emptyProject(), ...toMessages(d) });
+export const asProject = (d: InstanceDesign): Project => named({ ...emptyProject(), ...toMessages(d) } as Project);
 
 /** IDs for an edit that is only tried. */
 export function trialIds(): NewId {
