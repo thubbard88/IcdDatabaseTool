@@ -13,7 +13,7 @@ import type { Kept } from '../../storage/messages';
 import { numberProblems, refusal } from '../../storage/storable';
 import { host, onHostMessage } from './host';
 import { emptyProject } from './empty';
-import { sampleProject } from './sample';
+import { exampleProject } from './sample';
 import type { Project } from './types';
 
 /**
@@ -128,7 +128,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   // writes the ref, so nothing is ever sent from inside a state updater.
   const now = useRef<State | undefined>(undefined);
   // Without the extension there is nothing to load, so the preview starts from the sample.
-  if (now.current === undefined && (initial || !link)) now.current = fresh(initial ?? sampleProject(), { session: 0, base: '' });
+  if (now.current === undefined && (initial || !link)) now.current = fresh(initial ?? exampleProject(), { session: 0, base: '' });
   const [state, draw] = useState<State | undefined>(now.current);
   // Before any screen below is drawn, so that all of them see the bus types of the project they show.
   setBusTypes(state?.working.busTypes);

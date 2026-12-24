@@ -91,7 +91,7 @@ Open, Choose Data Folder, Connect to Database and Refresh are also buttons at th
 
 #### Find anything
 
-**Find Object** takes words in any order: `mach`, `ICD-MSG-0142`, `can-a airdata frame`. Each has to be in the name, the ID, the kind or the place of a record. The record itself comes before what only belongs to it. The first 50 are shown; type more to narrow them down.
+**Find Object** takes words in any order: `mach`, `ICD-MSG-0142`, `can-a airdata frame`. Each has to be in the name, the ID, the kind or the place of a record. The record itself comes before what only belongs to it. The first 50 are shown; type more to narrow them down. A requirement is also found by an ID it had before the project changed to IDs that keep their meaning, and is shown under the one it has now.
 
 - It searches the **working copy**: what the open workbench shows, unsaved edits included. While the workbench is closed it reads what is stored. The side bar shows what is stored, so a record that was never saved is opened but has no item there.
 - Generated requirements are found by ID (`HLR-0611-020`), or with `hlr` or `llr` and the name of the signal. A requirement kept elsewhere opens the message or signal it is linked from, and one entered in Software opens that row.

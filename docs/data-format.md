@@ -155,8 +155,9 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
 | `samplingMethods` | list of [sampling methods](#sampling-method) | no | Methods this project adds to the built-in ones: `zoh`, `foh`, `interp`, `predictive-foh`, `nearest` |
 | `deviceTypes` | list of [device types](#device-type) | no | Hardware definitions. The screens call them LRU types |
 | `busTypes` | list of [bus types](#bus-type) | no | Kinds of bus this project defines itself |
+| `requirementIds` | [requirement IDs](#requirement-ids) | no | How the IDs of generated requirements are made. Without it, by the order of messages, as up to version 0.0.21 |
 | `dispositions` | list of [dispositions](#disposition) | no | Warnings somebody accepted, with the reason |
-| `removedIds` | object of text by ID | no | IDs of records that were removed, each with what it was. Never remove an entry |
+| `removedIds` | object of text by ID | no | IDs of records that were removed, each with what it was. An entry such as `code/ICD-DEV-0009` holds the `code` of a device or bus that was removed. Never remove an entry |
 | `oldNames` | [old names](#old-names) | yes | What devices and buses were called before references held IDs. Only a folder of format 1 lacks it. Leave it as it is |
 | `releases` | list of [listed releases](#listed-release) | no | The releases in [`baselines/`](#baselines), newest first. Written by the workbench. A release that is not in it is still shown, with a warning |
 
@@ -197,6 +198,26 @@ Commits and releases made in format 1 hold names, and are never rewritten. This 
 |---|---|---|---|
 | `devices` | object of text by name | yes | The ID of each device, by the name it had then |
 | `buses` | object of text by name | yes | The same for buses |
+
+### Requirement IDs
+
+How the IDs of generated requirements are made. With this, an ID is made of permanent IDs and keeps its meaning or disappears. A project from before it has none, and gets it when somebody presses **Change the IDs** on the Requirements screen. Do not add, change or remove it in a script.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `scheme` | number | yes | 2. A folder with another number does not open, because this version would give other IDs |
+| `from` | text | no | The latest commit when the project changed. The IDs that requirements had before are worked out again from it |
+| `codes` | object of text by ID | no | What requirement IDs call a device or bus whose `code` could not be told from that of another one, as `FCC_A` and `FCC-A`: `{ "ICD-DEV-0009": "FCC-A-2" }` |
+
+| Requirement ID | For |
+|---|---|
+| `HLR-0611-050` | Signal `ICD-SIG-0611` |
+| `HLR-0611-M0142-010` | The signal in message `ICD-MSG-0142`. `M` without a number: it is in no message yet |
+| `LLR-0611-CAN-A_P0301-F1-010` | The signal in frame `ICD-PHY-0301-F1`, on the bus whose `code` is `CAN-A`. An analog channel has `A1` in place of `F1` |
+| `LLR-0611-CAN-A_P0301-F1_FCC-B-010` | The same, at the receiver whose `code` is `FCC-B` |
+| `LLR-0611-FCC-A_M0142-020` | The signal from that message, in the software of `FCC-A` |
+
+Numbers have as many digits as they have in the record ID. A record ID of another form is written whole, in round brackets: `HLR-0611-M(my-message)-010`. In a `code`, small letters become capitals, and anything but a letter or digit becomes a hyphen.
 
 ### Sampling method
 
@@ -450,7 +471,7 @@ A list of devices. A device is one unit (LRU) that sends or receives.
 | `id` | text, not empty | yes | `ICD-DEV-0004`. Permanent |
 | `uid` | text | no | Never stored: the name the program itself has for `id` while it runs |
 | `name` | text | no | Short name, unique: `FCC-A`. Always write it. A device without it is one of format 1, whose `id` is its name |
-| `code` | text | no | What IDs of requirements call it: `FCC-A`. Set once and never changed, also when the name is. Unique among devices |
+| `code` | text | no | What IDs of requirements call it: `FCC-A`. Set once and never changed, also when the name is. Unique among devices. Leave it out for a new one, and it is given a code that no other device ever had |
 | `kept` | object | no | Values that an older folder had under `uid`, `name` or `code`, and that meant something else |
 | `title` | text | yes | What it is: "Flight control, ch. A" |
 | `subsystemId` | text | no | ID of the [subsystem](#subsystem) it belongs to |
@@ -510,7 +531,7 @@ A list of buses and point-to-point links.
 |---|---|---|---|
 | `name` | text, not empty | yes | Short name, unique: `CAN-A` |
 | `id` | text, not empty | yes | `ICD-BUS-0001`. Permanent. Ports, realizations and discrete links refer to the bus by it |
-| `code` | text | no | What IDs of requirements call it: `CAN-A`. Set once and never changed, also when the name is. Unique among buses |
+| `code` | text | no | What IDs of requirements call it: `CAN-A`. Set once and never changed, also when the name is. Unique among buses. Leave it out for a new one, and it is given a code that no other bus ever had |
 | `kept` | object | no | A value that an older folder had under `code`, and that meant something else |
 | `protocol` | text, not empty | yes | `CAN`, `CAN FD`, `ARINC 429`, `Ethernet`, `RS-422`, `FlexRay`, `Discrete` or `Analog`, or the `name` of a [bus type](#bus-type) of this project. Any other name is kept, shown as an unknown bus type and listed on the Checks screen. An `Analog` bus is a link that carries voltages or currents: it has no `bitRate`, no `loadLimitPct` and no settings |
 | `kind` | text | yes | One line about it: "CAN, 500 kbit/s" |
@@ -1083,6 +1104,7 @@ What `committed/` holds together, and what `snapshot` of a baseline holds: the c
 | `samplingMethods` | as in [`project.json`](#projectjson) | no | |
 | `deviceTypes` | as in [`project.json`](#projectjson) | no | |
 | `busTypes` | as in [`project.json`](#projectjson) | no | |
+| `requirementIds` | as in [`project.json`](#projectjson) | no | A baseline without it goes on giving the IDs it gave |
 
 ## `people.json`
 

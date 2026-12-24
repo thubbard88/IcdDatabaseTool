@@ -1,3 +1,4 @@
+import { CODE } from '../../storage/requirementCodes';
 import type { AnalogChannel, Design, FieldChange, Frame, Project } from '../model/types';
 import { NUMBERS } from './newNumbers';
 
@@ -52,7 +53,8 @@ export function usedIds(p: Project): Set<string> {
     ...designs.flatMap((d) => [...recordIds(d), ...referredIds(d)]),
     ...p.history.flatMap((h) => h.changes ?? []).flatMap(changedIds),
     // Removed before it was ever committed: nothing else remembers it.
-    ...Object.keys(p.removedIds ?? {}),
+    // The entries with the code of a device or bus that is gone are no IDs.
+    ...Object.keys(p.removedIds ?? {}).filter((id) => !id.startsWith(CODE)),
     ...Object.values(p.oldNames?.devices ?? {}), ...Object.values(p.oldNames?.buses ?? {}),
     // A reference by ID to a device or a bus that is gone.
     ...[...JSON.stringify([p.roles, p.devices, p.buses, p.realizations, p.mappings, p.connectors, p.discreteLinks, p.committed]).matchAll(/ICD-(?:DEV|BUS)-\d+/g)].map((m) => m[0]),
@@ -82,7 +84,10 @@ function labels(p: Project): Map<string, string> {
 export function keepRemoved(before: Project, after: Project): Project {
   const left = new Set(recordIds(after));
   const gone = [...labels(before)].filter(([id]) => !left.has(id));
-  return gone.length ? { ...after, removedIds: { ...after.removedIds, ...Object.fromEntries(gone) } } : after;
+  if (!gone.length) return after;
+  // What requirement IDs called a device or a bus is not for another one either.
+  const codes = before.requirementIds ? [...before.devices.map((d) => ({ id: d.uid, code: d.code })), ...before.buses].flatMap(({ id, code }) => (id && code && !left.has(id) ? [[CODE + id, code]] : [])) : [];
+  return { ...after, removedIds: { ...after.removedIds, ...Object.fromEntries([...gone, ...codes]) } };
 }
 
 /** Gives a realization's new frames their IDs. One it already has may stay; one it had before is passed over. */

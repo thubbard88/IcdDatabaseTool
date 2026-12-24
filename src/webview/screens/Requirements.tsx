@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { RichText } from '../components/RichText';
 import { useArrival } from '../components/useArrival';
+import { calledNow, RequirementIds } from '../components/requirements/RequirementIds';
 import { Page, PageHead, Panel, Stat } from '../components/ui';
-import { REQUIREMENT_FORMULAS, projectRequirements, repeatedIds, requirementsCsv, type RequirementFormula, type SignalRequirement } from '../lib/requirements';
+import { REQUIREMENT_FORMULAS, patternOf, perOf, projectRequirements, repeatedIds, requirementsCsv, type RequirementFormula, type SignalRequirement } from '../lib/requirements';
 import { Go } from '../lib/router';
 import { saveFile } from '../lib/saveFile';
 import { useProject } from '../model/store';
@@ -29,15 +30,16 @@ function Formula({ text }: { text: string }) {
 }
 
 function FormulaRows({ title, rows }: { title: string; rows: RequirementFormula[] }) {
+  const { project } = useProject();
   return (
     <tbody>
       <tr className="sig-group"><th scope="colgroup" colSpan={6}>{title}</th></tr>
       {rows.map((f) => (
         <tr key={f.id}>
-          <th scope="row"><span className="mono" style={{ whiteSpace: 'nowrap' }}>{f.id}</span></th>
+          <th scope="row"><span className="mono" style={{ whiteSpace: 'nowrap' }}>{patternOf(f, project)}</span></th>
           <td>{f.kind}</td>
           <td><Formula text={f.template} /></td>
-          <td>{f.per}</td>
+          <td>{perOf(f, project)}</td>
           <td>{f.source}</td>
           <td>{f.verification}</td>
         </tr>
@@ -48,10 +50,14 @@ function FormulaRows({ title, rows }: { title: string; rows: RequirementFormula[
 
 /** Every generated requirement, filtered by signal, level, completeness and text. */
 export function Requirements({ param, target }: ScreenProps) {
-  const wanted = target?.requirement;
-  const row = useArrival<HTMLTableRowElement>(target, wanted !== undefined);
+  const asked = target?.requirement;
+  const row = useArrival<HTMLTableRowElement>(target, asked !== undefined);
   const { project } = useProject();
+  const fixed = project.requirementIds !== undefined;
   const all = useMemo(() => projectRequirements(project), [project]);
+  // A link, or a search, can hold the ID from before the project changed to IDs that keep their meaning.
+  const old = useMemo(() => (asked === undefined || all.some((r) => r.id === asked) ? undefined : calledNow(project, asked, param)), [project, all, asked, param]);
+  const wanted = old?.now ?? asked;
   const repeated = useMemo(() => repeatedIds(all), [all]);
   const [signal, setSignal] = useState(param && project.signals.some((s) => s.id === param) ? param : 'all');
   const [lastParam, setLastParam] = useState(param);
@@ -67,9 +73,11 @@ export function Requirements({ param, target }: ScreenProps) {
   const [followed, setFollowed] = useState(target);
   if (followed !== target) {
     setFollowed(target);
-    if (wanted !== undefined) { setLevel('all'); setStatus('all'); setSearch(''); setSignal(param && project.signals.some((s) => s.id === param) ? param : 'all'); }
+    if (asked !== undefined) { setLevel('all'); setStatus('all'); setSearch(''); setSignal(param && project.signals.some((s) => s.id === param) ? param : 'all'); }
   }
 
+  const typed = search.trim().toUpperCase();
+  const oldTyped = useMemo(() => (all.some((r) => r.id === typed) ? undefined : calledNow(project, typed)), [project, all, typed]);
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = all.filter((r) =>
     (signal === 'all' || r.signalId === signal) && (level === 'all' || r.level === level)
@@ -100,7 +108,10 @@ export function Requirements({ param, target }: ScreenProps) {
         </p>
       )}
 
-      {wanted !== undefined && !all.some((r) => r.id === wanted) && <p className="callout warn" role="status">{wanted} is not among the generated requirements any more.</p>}
+      <RequirementIds />
+
+      {old && !old.now && <p className="callout warn" role="status">{old.text}</p>}
+      {asked !== undefined && !old && !all.some((r) => r.id === asked) && <p className="callout warn" role="status">{asked} is not among the generated requirements any more.</p>}
 
       <div className="row" style={{ gap: 28 }}>
         <Stat label="Requirements" value={String(all.length)} />
@@ -124,7 +135,8 @@ export function Requirements({ param, target }: ScreenProps) {
           </table>
         </div>
         <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
-          In an ID, nnnn is the signal number and BUS and LRU are their names. If two requirements would get the same ID, the earliest message keeps it and the others name theirs, as in LLR-0611-CAN-A.MSG-0143-010. An optional clause is left out when its value does not apply, and a value the database does not hold is written [TBD].
+          {fixed ? 'In an ID, nnnn is the number of the signal, mmmm of the message, pppp of the realization and Ff of its frame. An analog channel has Aa in place of Ff. BUS and LRU are the names they had first. Where a signal is in several messages, the text names the message as well.'
+            : 'In an ID, nnnn is the signal number and BUS and LRU are their names. If two requirements would get the same ID, the earliest message keeps it and the others name theirs, as in LLR-0611-CAN-A.MSG-0143-010.'} An optional clause is left out when its value does not apply, and a value the database does not hold is written [TBD].
         </p>
       </Panel>
 
@@ -152,6 +164,7 @@ export function Requirements({ param, target }: ScreenProps) {
             {chip<Status>('complete', status, setStatus, 'Complete')}
           </div>
         </div>
+        <div role="status">{oldTyped && <p className="callout warn" style={{ marginBottom: 14 }}>{oldTyped.text}</p>}</div>
         <div className="scroll-x">
           <table className="t" style={{ minWidth: 980 }}>
             <thead>
@@ -172,7 +185,7 @@ export function Requirements({ param, target }: ScreenProps) {
                   <tr key={r.id} {...(r.id === wanted ? { ref: row, className: 'selected', tabIndex: -1 } : {})}>
                     <th scope="row"><span className="mono" style={{ whiteSpace: 'nowrap' }}>{r.id}</span></th>
                     <td>{r.level}</td>
-                    <td>{r.text.includes('$') ? <RichText source={r.text} /> : r.text}{r.tbd && <div className="warn">Incomplete: contains [TBD]</div>}</td>
+                    <td>{old?.now === r.id && <div className="warn">{old.text}</div>}{r.text.includes('$') ? <RichText source={r.text} /> : r.text}{r.tbd && <div className="warn">Incomplete: contains [TBD]</div>}</td>
                     <td>{r.allocatedTo}</td>
                     <td><span className="mono">{r.traces.length ? r.traces.join(', ') : '—'}</span></td>
                     <td>{r.verification}</td>
@@ -188,8 +201,17 @@ export function Requirements({ param, target }: ScreenProps) {
       <Panel title="How they are written">
         <ul className="secondary" style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.6 }}>
           <li>One "shall" per requirement, with a named subject (an LRU, or the signal) and a measurable condition.</li>
-          <li>Identifiers come from the signal, bus and LRU (HLR-0611-050, LLR-0611-CAN-A-010), so they stay the same every time the requirements are generated. Where two would be the same, the others also name their message, realization or LRU.</li>
-          <li>When messages with different publishers carry a signal, HLRs 020 to 070 and 100 are for every one of them and keep their IDs. A stored or exported ID stands for the same statement, but its text can have gained a publisher, so compare both. HLR 010, 011 and so on are one for each message, numbered in the order of the message IDs.</li>
+          {fixed ? (
+            <>
+              <li>An identifier names all that the requirement is about, by permanent IDs: HLR-nnnn-050 the signal, HLR-nnnn-Mmmmm-010 the signal in one message, LLR-nnnn-BUS_Ppppp-Ff-010 in one frame on a bus, LLR-nnnn-LRU_Mmmmm-020 in the software of an LRU. It keeps its meaning or disappears, whatever is added, removed or renamed.</li>
+              <li>When messages with different publishers carry a signal, HLRs 020 to 070 and 100 are for every one of them. Their text can gain a publisher while the ID stays, so compare both.</li>
+            </>
+          ) : (
+            <>
+              <li>Identifiers come from the signal, bus and LRU (HLR-0611-050, LLR-0611-CAN-A-010), so they stay the same every time the requirements are generated. Where two would be the same, the others also name their message, realization or LRU.</li>
+              <li>When messages with different publishers carry a signal, HLRs 020 to 070 and 100 are for every one of them and keep their IDs. A stored or exported ID stands for the same statement, but its text can have gained a publisher, so compare both. HLR 010, 011 and so on are one for each message, numbered in the order of the message IDs.</li>
+            </>
+          )}
           <li>An HLR traces up to the system requirements linked to its message. An LLR traces to the HLRs it satisfies, and to the LRU's own software requirement where one is mapped.</li>
           <li>A value the database does not hold is written [TBD] and the requirement is counted as incomplete. Fill it by completing the signal's definition, layout, software mapping or sampling.</li>
           <li>Verification is the proposed method: test, analysis or inspection.</li>

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { toFiles } from '../src/storage/jsonFiles';
-import { sampleProject } from '../src/webview/model/sample';
+import { exampleProject } from '../src/webview/model/sample';
 
 /** Writes the sample project as JSON files: npm run sample-data -- <folder> */
 const target = process.argv[2];
@@ -14,7 +14,7 @@ if (existsSync(folder) && readdirSync(folder).some((f) => f.endsWith('.json'))) 
   console.error(`${folder} already holds JSON files. Nothing written.`);
   process.exit(1);
 }
-for (const [name, text] of Object.entries(toFiles(sampleProject()))) {
+for (const [name, text] of Object.entries(toFiles(exampleProject()))) {
   mkdirSync(dirname(join(folder, name)), { recursive: true });
   writeFileSync(join(folder, name), text);
 }

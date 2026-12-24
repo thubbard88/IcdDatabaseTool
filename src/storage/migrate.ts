@@ -1,5 +1,6 @@
 import { migrateCanFd } from '../model/protocols';
 import type { Frame, Layout, Project } from '../model/types';
+import { coded } from './names';
 import { convertOld } from './oldNames';
 import { inOrder } from './order';
 import { DESIGN_KEYS } from './validate';
@@ -76,5 +77,5 @@ export function migrate(raw: Record<string, unknown>): Project {
   if (p.committed) p.committed = { ...p.committed, buses: buses(p.committed.buses), realizations: realizations(p.committed.realizations) as Project['realizations'] };
   // Nothing recorded as committed: what is stored becomes the starting point for review.
   else p.committed = designOf(p);
-  return convertOld(p);
+  return convertOld(coded(p));
 }

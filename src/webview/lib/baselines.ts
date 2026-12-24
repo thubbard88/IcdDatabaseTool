@@ -138,7 +138,7 @@ export const pinFileName = (label: string) => `icd-pins-${inFileName(label)}.csv
 
 /** The project as it was released. Parts of a design that may be left out do not leak in from the working copy. */
 export function baselineProject(p: Project, b: Baseline): Project | undefined {
-  const { samplingMethods: _methods, deviceTypes: _types, busTypes: _busTypes, ...rest } = p;
+  const { samplingMethods: _methods, deviceTypes: _types, busTypes: _busTypes, requirementIds: _ids, ...rest } = p;
   const design = namedSnapshot(b);
   return design && { ...rest, ...design };
 }

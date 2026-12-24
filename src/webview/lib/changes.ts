@@ -39,7 +39,7 @@ export interface ChangedItem {
 
 const KIND: Record<Collection, string> = {
   signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'Device', buses: 'Bus', realizations: 'Realization', roles: 'Routing',
-  mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type', busTypes: 'Bus type',
+  mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type', busTypes: 'Bus type', requirementIds: 'Requirement IDs',
 };
 /** A newer version may have recorded changes to a collection that has no name here. */
 export const kindLabel = (c: Collection) => KIND[c] ?? c;
@@ -76,6 +76,11 @@ const shownAs = new WeakMap<Change, Change>();
 export const shownOf = (c: Change): Change => shownAs.get(c) ?? c;
 function showWith(c: Change, was: Names, now: Names): void {
   const [collection, id, ...rest] = c.path;
+  if (collection === 'requirementIds' && id === undefined) {
+    const say = (v: unknown) => (v === undefined ? 'Numbered by the order of messages' : 'Made of permanent IDs');
+    shownAs.set(c, { ...c, before: say(c.before), after: say(c.after) });
+    return;
+  }
   const path = [collection, ...(id === undefined ? [] : [id]), ...rest.map((x) => shownKey(now, 'devices', x))];
   shownAs.set(c, { ...c, path, ...(c.before === undefined ? {} : { before: shownValue(was, c.before) }), ...(c.after === undefined ? {} : { after: shownValue(now, c.after) }) });
 }
@@ -91,7 +96,7 @@ export function groupChanges(before: Design, after: Design, changes: Change[], p
     if (!item) {
       const whole = c.path.length === 2;
       item = {
-        key, collection, id, label: collection === 'devices' ? id : shownKey(now, collection, id), name: (id && (nameOf(after, collection, id) ?? nameOf(before, collection, id))) || id || `All ${kindLabel(collection).toLowerCase()} records`,
+        key, collection, id, label: collection === 'devices' ? id : shownKey(now, collection, id), name: (id && (nameOf(after, collection, id) ?? nameOf(before, collection, id))) || id || (collection === 'requirementIds' ? 'How requirement IDs are made' : `All ${kindLabel(collection).toLowerCase()} records`),
         kind: whole && c.before === undefined ? 'added' : whole && c.after === undefined ? 'removed' : 'modified', changes: [],
       };
       out.set(key, item);
@@ -211,6 +216,7 @@ export function discardChanges(p: Project, ids: string[]): Project {
   if (design.samplingMethods === undefined) delete next.samplingMethods;
   if (design.deviceTypes === undefined) delete next.deviceTypes;
   if (design.busTypes === undefined) delete next.busTypes;
+  if (design.requirementIds === undefined) delete next.requirementIds;
   return keepRemoved(p, named(next));
 }
 
@@ -299,6 +305,7 @@ export function natureOf(c: Change): Nature {
   const field = rest.find((x) => DOCUMENTATION.has(x) || TIMING.has(x));
   if (field && DOCUMENTATION.has(field)) return 'Documentation';
   if (collection === 'roles') return 'Routing';
+  if (collection === 'requirementIds') return 'Definition';
   if (collection === 'mappings') return 'Software';
   if (collection === 'connectors' || collection === 'connectorTypes' || collection === 'discreteLinks') return 'Hardware';
   if (collection === 'samplingMethods' || (collection === 'busTypes' && rest.length)) return 'Rate and timing';

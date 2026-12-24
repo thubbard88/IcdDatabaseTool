@@ -61,7 +61,7 @@ function busDiagram(prefix: string): Record<string, boolean> {
 
 const interfaces = new Map([...types.matchAll(/^export interface (\w+)(?: extends \w+)? \{\n([\s\S]*?)\n\}/gm)].map(([, name, body]) => [name, fieldsOf(body)]));
 /** "PortType" is described under "Port type". */
-const headingOf = (name: string) => name[0] + name.slice(1).replace(/[A-Z]/g, (c) => ' ' + c.toLowerCase());
+const headingOf = (name: string) => name === 'RequirementIds' ? 'Requirement IDs' : name[0] + name.slice(1).replace(/[A-Z]/g, (c) => ' ' + c.toLowerCase());
 
 /** `custom` is set on methods while the program runs, and is not stored. */
 interfaces.set('SamplingMethod', Object.fromEntries(Object.entries(interfaces.get('SamplingMethod')!).filter(([k]) => k !== 'custom')));
@@ -83,7 +83,7 @@ describe('the data format reference', () => {
   it.each(Object.entries(FILES))('describes %s and what it holds', (file, keys) => {
     expect(sections.has(file)).toBe(true);
     if (keys.length === 1) return;
-    const files = toFiles({ ...sampleProject(), samplingMethods: [], deviceTypes: [], busTypes: [], dispositions: [] });
+    const files = toFiles({ ...sampleProject(), samplingMethods: [], deviceTypes: [], busTypes: [], requirementIds: { scheme: 2 }, dispositions: [] });
     const whole = JSON.parse(files[file]) as Record<string, unknown>;
     const opensWithout = (key: string) => {
       const { [key]: _gone, ...rest } = whole;

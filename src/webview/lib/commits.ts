@@ -1,3 +1,4 @@
+import { withFreeCodes } from '../../storage/requirementCodes';
 import { designOf } from '../../storage/migrate';
 import { FORM, stored as inStoredForm } from '../../storage/names';
 import { fromOldForm, toOldForm, type OldForm } from '../../storage/oldNames';
@@ -122,8 +123,13 @@ export class Rewind {
     }
     return (this.old ??= toOldForm(this.now, this.names)).design;
   }
-  /** In the form that the record is in. */
-  sum(r: Revision): string { return designSum(this.form(r)); }
+  /** Whether this is the design that the record left, in the form that the record is in. A version up to 0.0.21 does not know `requirementIds`, and works out the sum without it. */
+  left(r: Revision): boolean {
+    const d = this.form(r);
+    if (designSum(d) === r.design) return true;
+    const { requirementIds, ...rest } = d;
+    return requirementIds !== undefined && designSum(rest) === r.design;
+  }
   /** The first value a record says it left behind that the design does not hold. */
   mismatch(r: Revision, but: (c: Change) => boolean = () => false) { return r.changes?.find((c) => !this.has(r, c) && !but(c)); }
   /** Whether the design holds what a change of this record left. */
@@ -189,7 +195,7 @@ export function rewindTo(p: Pick<Project, 'history' | 'committed' | 'oldNames'>,
   const before = madeOn(history, index, places);
   const again = history.map((r, i) => ({ r, i })).slice(index, last + 1).filter(({ i }) => i === index || before.has(i)).reverse();
   for (const { r } of again) d.redo(r);
-  if (!target.design || d.sum(target) === target.design) return d;
+  if (!target.design || d.left(target)) return d;
 
   /** For each value that commits beside each other changed, all that any of them made of it. */
   const choices = new Map<string, Map<string, Change[]>>();
@@ -211,7 +217,7 @@ export function rewindTo(p: Pick<Project, 'history' | 'committed' | 'oldNames'>,
     let rest = way;
     const chosen = lists.flatMap((l) => { const c = l[rest % l.length]; rest = Math.floor(rest / l.length); return c; });
     const tried = d.with(chosen, target);
-    if (tried.sum(target) === target.design) return tried;
+    if (tried.left(target)) return tried;
   }
   return undefined;
 }
@@ -259,7 +265,7 @@ export function historyProblems(p: Project): HistoryProblem[] {
     if (!r.changes) break;
     if (sums > 0 && r.design && line[i]) {
       sums -= 1;
-      if (d.sum(r) !== r.design) {
+      if (!d.left(r)) {
         say('design', r, `The committed design is not what ${name(r)} left. A change came in without a commit record, or its record was lost.`);
         sums = 0;
       }
@@ -337,6 +343,12 @@ function relabel(mine: Revision[], stored: Revision[], cited: Set<string>): stri
  * gives, projects in stored form, so that a rename meets no edit of the same record.
  */
 export function mergeProjects(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'> = {}): ProjectMerge {
+  const { merged, conflicts, notes } = combined(before, ours, theirs, choose);
+  const codes = withFreeCodes(inStoredForm(before), inStoredForm(theirs), merged);
+  return { merged: codes.project, conflicts, notes: [...notes, ...codes.notes] };
+}
+
+function combined(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'>): ProjectMerge {
   const [base, given, disk] = [before, ours, theirs].map(inStoredForm);
   const { project: local, notes: moved } = withFreeIds(base, given, disk);
   const work = merge(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose);
