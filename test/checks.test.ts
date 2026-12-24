@@ -24,7 +24,7 @@ describe('sample project', () => {
   });
   it('AirData_Status on CAN-A: 3 signals 1.3 ms past their 40 ms end-to-end limit', () => {
     const f = find(report, 'AirData_Status on CAN-A')[0];
-    expect(f).toMatchObject({ level: 'Error', where: 'timing', text: '3 signals can arrive 1.3 ms past their 40 ms end-to-end limit, by estimate.' });
+    expect(f).toMatchObject({ level: 'Error', where: 'timing', text: '3 signals to FCC-A can arrive 1.3 ms past their 40 ms end-to-end limit, by estimate.' });
     // FCC-B has no sampling rate, so it is reported as open, not as late.
     expect(f.devices).toEqual(['FCC-A']);
   });
@@ -51,6 +51,7 @@ describe('sample project', () => {
   it('FCC-A: 11 of 16 signals not mapped', () => {
     expect(find(report, 'FCC-A')[0]).toMatchObject({ level: 'Warning', where: 'software', text: '11 of 16 signals are not mapped to software.' });
   });
+  // Not the rate of every periodic signal: EICAS is only on A429-TX3, where no label carries [Air Data Valid].
   it('rules pass, for buses and for analog links', () => {
     expect(report.passing).toEqual([
       'Every reference points to a record that exists',
@@ -63,7 +64,6 @@ describe('sample project', () => {
       'Every field assessed holds its signal’s full range and resolution',
       'Every name can be used in code',
       'Every frame ID set is valid and used once',
-      'Every periodic signal is sent at least as fast as it needs',
       'Every frame is sent often enough for the specified delay of its signals',
       'Every analog link has one channel for each signal and no frames',
       'Every signal on an analog link is a number',

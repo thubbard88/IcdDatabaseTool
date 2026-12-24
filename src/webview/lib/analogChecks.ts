@@ -16,9 +16,6 @@ export interface AnalogReport {
   findings: Finding[];
   unassessed: Unassessed[];
   passing: string[];
-  /** Paths held against an end-to-end limit, and whether all of them are proven to meet it. */
-  timed: number;
-  proven: boolean;
 }
 
 /** Enough digits to tell two figures apart, and no more. */
@@ -58,7 +55,7 @@ export function figuresWith(node: unknown, basis: Basis, path: string[] = []): s
   return Object.entries(node).flatMap(([k, x]) => figuresWith(x, basis, [...path, k]));
 }
 
-export function analogChecks(p: Project): AnalogReport {
+export function analogChecks(p: Project, paths = analogPaths(p)): AnalogReport {
   const findings: Finding[] = [];
   const unassessed: Unassessed[] = [];
   const tally = new Map<Rule, { pass: number; other: number }>();
@@ -97,13 +94,10 @@ export function analogChecks(p: Project): AnalogReport {
   for (const x of analogItems(p)) channelChecks(p, x, judge, (text) => unassessed.push({ item: `${x.signal?.name ?? x.channel.signalId} on ${x.bus.name}`, text, where: 'analog', param: x.channel.id }));
 
   // Delay, worded as for paths on a bus.
-  const timed = timedPaths(analogPaths(p));
-  const limited = timed.filter((x) => x.limitMs !== undefined);
-  let proven = true;
+  const timed = timedPaths(paths);
   for (const path of timed) {
     const item = `${path.signal.name} on ${path.bus.name}`;
     const note = (text: string) => unassessed.push({ item, text, where: 'analog', param: path.channel.id });
-    if (path.limitMs !== undefined && (path.status !== 'bounded' || path.late)) proven = false;
     const { source } = path.channel;
     const paceField = source.kind === 'converter' ? 'updateRateHz' : 'responseMs';
     const pace = source.kind === 'converter' ? source.updateRateHz : source.responseMs;
@@ -121,17 +115,17 @@ export function analogChecks(p: Project): AnalogReport {
         item, level: 'Error', devices: late.map((r) => r.receiver), targets: late.map((r) => toChannel(p, path, r.receiver)),
         actual: `${over.toFixed(1)} ms over${open ? ' or more' : ''}`, expected: `${path.limitMs} ms`,
         evidence: late.map((r) => `${r.receiver} ${digits(r.knownMs!.worst)} ms of ${r.limitMs} ms ${r.status}`).join(' | '),
-        text: `1 signal can arrive ${over.toFixed(1)} ms past its ${path.limitMs} ms end-to-end limit${late.some((r) => r.byEstimate) ? ', by estimate' : ''}.${open ? ' Some figures are not stated and can only add to this.' : ''}`,
+        text: `1 signal${late.length < path.results.length ? ` to ${list(late.map((r) => r.receiver))}` : ''} can arrive ${over.toFixed(1)} ms past its ${path.limitMs} ms end-to-end limit${late.some((r) => r.byEstimate) ? ', by estimate' : ''}.${open ? ' Some figures are not stated and can only add to this.' : ''}`,
       });
     }
     if (!path.results.length && path.limitMs !== undefined) note('It reaches no receiver on this link, so there is no delay to judge.');
     const guess = path.limitMs === undefined ? [] : path.results.filter((r) => r.status === 'estimated' && !r.late);
-    if (guess.length) note(`Within its end-to-end limit by estimate, not proven: ${list([...new Set(guess.flatMap((r) => r.estimates))])}.`);
+    if (guess.length) note(`${guess.length < path.results.length ? `To ${list(guess.map((r) => r.receiver))}, within` : 'Within'} its end-to-end limit by estimate, not proven: ${list([...new Set(guess.flatMap((r) => r.estimates))])}.`);
     const open = path.results.filter((r: AnalogDelay) => r.status === 'incomplete');
     if (open.length) note(`Its delay is incomplete: ${list([...new Set(open.flatMap((r) => r.missing))])}.`);
   }
 
-  return { findings, unassessed, passing: [...tally].filter(([, t]) => t.pass > 0 && t.other === 0).map(([rule]) => RULES[rule]), timed: limited.length, proven };
+  return { findings, unassessed, passing: [...tally].filter(([, t]) => t.pass > 0 && t.other === 0).map(([rule]) => RULES[rule]) };
 }
 
 const toChannel = (p: Project, x: Pick<AnalogItem, 'channel' | 'realization' | 'bus'>, receiver?: string): FindingTarget => ({
