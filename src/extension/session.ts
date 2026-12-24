@@ -220,9 +220,9 @@ export class SessionHost {
       const s = this.active;
       const answer = { session: m.session, version: m.version };
       if (!s || s.id !== m.session) return this.ui.post({ type: 'saveFailed', ...answer, message: 'The data folder changed before this was saved, so nothing was written.' });
-      if (!s.repository) return this.ui.post({ type: 'saveFailed', ...answer, message: NO_FOLDER });
       // Until the write succeeds these are unsaved edits, whatever becomes of the panel.
       if (!this.draft || this.draft.version <= m.version) this.draft = { session: s, version: m.version, base: m.base, project: m.project };
+      if (!s.repository) return this.ui.post({ type: 'saveFailed', ...answer, message: NO_FOLDER });
       try {
         const revision = await s.repository.save(m.project, m.base);
         this.remember(s, revision, m.project);
