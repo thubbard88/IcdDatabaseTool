@@ -104,14 +104,7 @@ If the database cannot be reached, the last version read stays on screen, you ar
 
 ## Back up
 
-Have the database backed up by whoever runs the server, and try once that a backup can be restored. For one database, with the tools that come with PostgreSQL:
-
-```sh
-pg_dump --format=custom --file=icd.dump --host=db.example.com --username=ann icd
-pg_restore --create --clean --if-exists --dbname=postgres --host=db.example.com --username=postgres icd.dump
-```
-
-The second command replaces the database `icd` by what is in the file.
+Have the database backed up by whoever runs the server, and try once that a backup can be restored. **[Running it](operations.md#back-up)** has the commands, how to bring back one project or the whole database, and what to do after a fault.
 
 For a copy that can be read without a database, copy the project to a folder and commit that folder to Git.
 
