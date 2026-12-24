@@ -10,6 +10,7 @@
 - A file of a commit or a release that was changed or removed outside the workbench is reported, and never written over. So are two versions of a value that a Git merge left side by side in one file, which were read as one before.
 - Converting and saving a large project is several times faster on a Mac, and a save is no longer taken for a change by somebody else.
 - After closing the workbench with unsaved changes, Cancel and Escape go back to them. Only the new button Discard gives them up.
+- **Accepting a warning no longer leaves the whole workbench blank** in a recent VS Code. An error in one screen now stops only that screen: it says so, and Save and the other screens stay within reach.
 
 **LRUs that are there more than once**
 
