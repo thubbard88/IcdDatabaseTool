@@ -41,6 +41,8 @@
 .frame-seg.spare, .frame-swatch.spare { background-color: var(--ground); color: var(--text); background-image: repeating-linear-gradient(135deg, transparent 0 5px, var(--line-strong) 5px 7px); }
 .frame-seg.spare .frame-seg-text { background: var(--ground); padding: 0 4px; }
 .frame-seg.overlap, .frame-swatch.overlap { background-color: var(--error); background-image: repeating-linear-gradient(45deg, transparent 0 4px, color-mix(in srgb, var(--on-accent) 40%, transparent) 4px 5px), repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--on-accent) 40%, transparent) 4px 5px); }
+/* White dots and lines would run through a white name. */
+.vscode-light .frame-seg.protocol .frame-seg-text, .vscode-light .frame-seg.overlap .frame-seg-text, .vscode-high-contrast-light .frame-seg.protocol .frame-seg-text, .vscode-high-contrast-light .frame-seg.overlap .frame-seg-text { background-color: inherit; }
 .frame-usage { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .frame-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-2); }
 .frame-legend li { display: flex; align-items: center; gap: 6px; }
