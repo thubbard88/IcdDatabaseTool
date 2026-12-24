@@ -8,6 +8,7 @@ import { named } from '../src/storage/names';
 import { designRead, keptDesign, withDesign } from '../src/storage/records';
 import { baselineDesign, candidateOf, release } from '../src/webview/lib/baselines';
 import { commitChanges, compareDesigns, countRows, coupled, designAt, discardChanges, pendingChanges, pendingItems, shownConflict, showValue, type ChangedItem } from '../src/webview/lib/changes';
+import { mergeProjects } from '../src/webview/lib/commits';
 import { changeId, diff } from '../src/webview/lib/diff';
 import * as door from '../src/webview/lib/designEdits';
 import { changeSource } from '../src/webview/lib/instances/subscriptions';
@@ -143,7 +144,12 @@ describe('shared records', () => {
     expect(screen.getByRole('rowheader', { name: '1.3 · rate, for ADC-L, ADC-C, ADC-R' }).closest('tr')!.textContent).toContain('50 Hz100 Hz');
     expect(designAt(made, 'r1')).toBeDefined();
     const at = ['definitions', 'ICD-DEF-0001', 'revisions', keptDesign(made).definitions[0].revisions[1].id, 'encodings', 'ICD-DEF-0001-E1', 'frames', 'ICD-DEF-0001-E1-F1', 'rateHz'];
-    expect(shownConflict(made, { path: at, base: 50, local: 100, disk: 25 })).toEqual({ path: ['definitions', 'AirData_Status', '1.3 · rate, for ADC-L, ADC-C, ADC-R'], base: '50 Hz', local: '100 Hz', disk: '25 Hz' });
+    expect(shownConflict(made, { path: at, base: 50, local: 100, disk: 25 })).toEqual({ path: ['Message definition', 'AirData_Status', '1.3 · rate, for ADC-L, ADC-C, ADC-R'], base: '50 Hz', local: '100 Hz', disk: '25 Hz' });
+  });
+  it('say in a clash which input each of two people gave the same source', () => {
+    const [mine, theirs] = ['ICD-SUB-0201-0005', 'ICD-SUB-0202-0005'].map((s) => edited(p, (d) => changeSource(d, s, 'ICD-MSG-0203')));
+    const { conflicts } = mergeProjects(p, mine, theirs);
+    expect(conflicts.map((c) => shownConflict(p, c))).toEqual([{ path: ['Receiver', 'ADC-R.AirData_Status', 'input'], local: 'FCC-2: Air data 1', disk: 'FCC-2: Air data 2' }]);
   });
   it('are on the Changes screen, with the counts of what is shown', () => {
     const { p: q, up } = next(p);
