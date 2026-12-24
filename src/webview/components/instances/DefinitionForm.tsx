@@ -5,6 +5,7 @@ import { addressIsLabel, at, definitionEdit, definitionText, sampleOf, type Defi
 import type { DefinitionRevision } from '../../lib/instances/types';
 import type { InstanceView } from '../../lib/instances/view';
 import { addressWords, payloadRule, valueOf } from '../../lib/protocols';
+import '../frame/frameSettings.css';
 import { SharedEdit } from './SharedEdit';
 
 /** What a working definition says of the message and its frames, for every LRU that sends it. Nothing changes before the preview is confirmed. */
@@ -31,10 +32,8 @@ export function DefinitionForm({ view, revision: r, installations: n, onDone, on
     <form className="callout stack" aria-label={`Edit ${r.name} ${r.label}`} noValidate onSubmit={go} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onClose(); }}>
       <h3>{n > 1 ? `Edit for all ${n}` : `Edit ${r.name} ${r.label}`}</h3>
       {n > 1 && <p className="secondary">Every LRU that sends {r.name} {r.label} gets these values, but for those it has set itself.</p>}
-      <div className="frame-setting-row">
-        {field('name', 'Name', typed.name, (name) => setTyped({ ...typed, name }), true)}
-        {field('description', 'Description', typed.description, (description) => setTyped({ ...typed, description }))}
-      </div>
+      <div className="frame-setting-row">{field('name', 'Name', typed.name, (name) => setTyped({ ...typed, name }), true)}</div>
+      <label className="field"><span>Description</span><textarea rows={3} value={typed.description} onChange={(e) => setTyped({ ...typed, description: e.target.value })} /></label>
       {r.encodings.map((e, i) => {
         const bus = sampleOf(d, e.id)?.bus;
         return (
