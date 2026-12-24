@@ -159,7 +159,7 @@ What has no name reads "Not recorded": data from before names were kept, and rec
 
 ## Where the data lives
 
-The ICD data is separate from the extension. Unless you choose otherwise, it is a folder of JSON files that you pick, and best kept in a Git repository of its own. It can also be kept in a PostgreSQL database: **[docs/database.md](docs/database.md)** tells how to set one up, connect, copy projects in and out, and back up. The rest of this section is about the folder. **[docs/data-format.md](docs/data-format.md)** describes every file and field, for scripts and other tools.
+The ICD data is separate from the extension. Unless you choose otherwise, it is a folder of JSON files that you pick, and best kept in a Git repository of its own. It can also be kept in a PostgreSQL database: **[docs/database.md](docs/database.md)** tells how to set one up, connect, copy projects in and out, and back up. **[docs/operations.md](docs/operations.md)** has the steps for an upgrade, a backup and a recovery. The rest of this section is about the folder. **[docs/data-format.md](docs/data-format.md)** describes every file and field, for scripts and other tools.
 
 - Without a data folder, edits are kept in memory only. Choose an empty folder to save them: the workbench then offers **Save project here**. It never saves over a project that is there already.
 - A folder without data files opens as an empty project, whatever other files are in it. A folder that holds only some of the files, or damaged ones, is reported and left alone.
@@ -236,10 +236,12 @@ Press F5 in VS Code ("Run ICD Workbench extension") to open a window with the ex
 | `npm run package` | Builds the `.vsix`, and fails if it holds a file that is not meant to ship |
 | `npm run notices` | Writes the licence notices of the code and fonts in the package. Build first |
 | `npm run smoke` | Installs that `.vsix` in a downloaded VS Code with a throwaway profile, and works with it. Opens a window. `npm run smoke -- minimum` uses the oldest supported version. On Linux without a display, put `xvfb-run -a` in front |
+| `npm run benchmark` | Times storage and calculations on 10,000 signals, 300 LRUs and 1,000 commits. `-- --check` compares with `scripts/benchmark.limits.json` |
+| `node scripts/oldVersions.mjs` | Writes data folders with the code of released versions, or has those versions open a folder |
 | `npm run build:cli` | Builds the command line tool as one file, `dist/cli/icd-workbench.js`. `npm run package:cli` also packs it for npm, in `build/`. Neither publishes anything |
 | `npm run sample-data -- <folder>` | Writes the example project to a folder |
 
-CI runs all but the last on Linux, with the smoke test on both versions. On Windows and macOS it runs the tests, the package and the smoke test. A job without a database server sets `ICD_TEST_POSTGRES` to `none`.
+CI runs all but the last two on Linux, with the smoke test on both versions. On Windows and macOS it runs the tests, the package and the smoke test. A job without a database server sets `ICD_TEST_POSTGRES` to `none`.
 
 The database tests run on an embedded PostgreSQL, through the real driver. To run them on a real server as well, name one in `ICD_TEST_POSTGRES`, for example `postgres://postgres:secret@localhost:5432/postgres`. The account must be allowed to create databases and roles. Each test file makes a database of its own and removes it. CI has such a server, and fails without it.
 

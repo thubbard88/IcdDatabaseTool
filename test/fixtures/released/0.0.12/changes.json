@@ -1,0 +1,174 @@
+{
+  "changes": [
+    {
+      "item": "AirData_Status",
+      "id": "ICD-MSG-0142",
+      "kind": "modified",
+      "summary": "5 fields",
+      "rows": [
+        {
+          "item": "AirData_Status",
+          "ref": "ICD-MSG-0142 · logical",
+          "field": "Temperature signal",
+          "before": "ICD-SIG-0614, 0.5 °C",
+          "after": "ICD-SIG-0618, 0.25 °C (new signal)"
+        },
+        {
+          "item": "[Static Air Temp] on CAN-A",
+          "ref": "ICD-PHY-0301 · physical",
+          "field": "Bit length",
+          "before": "9",
+          "after": "10"
+        },
+        {
+          "item": "[Static Air Temp] on CAN-A",
+          "ref": "ICD-PHY-0301 · physical",
+          "field": "Scale",
+          "before": "0.5 °C/LSB",
+          "after": "0.25 °C/LSB"
+        },
+        {
+          "item": "[Air Data Valid] on CAN-A",
+          "ref": "ICD-PHY-0301 · physical",
+          "field": "Start bit",
+          "before": "51",
+          "after": "52"
+        },
+        {
+          "item": "[Source Select] on CAN-A",
+          "ref": "ICD-PHY-0301 · physical",
+          "field": "Start bit",
+          "before": "52",
+          "after": "53"
+        }
+      ],
+      "impact": {
+        "update": [
+          "ADC-1 (publisher)",
+          "FCC-A, FCC-B (CAN-A)",
+          "EICAS (A429-TX3), new signal ID only"
+        ],
+        "notAffected": [
+          "DCU",
+          "A429 label 213 encoding"
+        ],
+        "requirements": [
+          "SYS-REQ-2210"
+        ],
+        "warning": "No software requirement: [Static Air Temp] is not mapped in FCC-A"
+      }
+    },
+    {
+      "item": "Crew_Alerts",
+      "id": "ICD-MSG-0170",
+      "kind": "added",
+      "summary": "new message",
+      "rows": [
+        {
+          "item": "Crew_Alerts",
+          "ref": "ICD-MSG-0170 · logical",
+          "field": "Message",
+          "before": "",
+          "after": "Added"
+        },
+        {
+          "item": "Crew_Alerts on ETH-AV1",
+          "ref": "ICD-PHY-0307 · physical",
+          "field": "Realization",
+          "before": "",
+          "after": "64-byte UDP payload at 10 Hz"
+        }
+      ],
+      "impact": {
+        "update": [
+          "EICAS (publisher)"
+        ],
+        "notAffected": [
+          "ADC-1, FCC-A, FCC-B, DCU"
+        ],
+        "requirements": []
+      }
+    },
+    {
+      "item": "FCC_ModeCmd",
+      "id": "ICD-MSG-0150",
+      "kind": "modified",
+      "summary": "subscriber added",
+      "rows": [
+        {
+          "item": "FCC_ModeCmd",
+          "ref": "ICD-MSG-0150 · routing",
+          "field": "Subscribers",
+          "before": "FCC-B",
+          "after": "FCC-B, EICAS"
+        }
+      ],
+      "impact": {
+        "update": [
+          "EICAS (new subscriber)"
+        ],
+        "notAffected": [
+          "FCC-A, FCC-B"
+        ],
+        "requirements": [],
+        "warning": "EICAS is on no bus that carries this message"
+      }
+    }
+  ],
+  "history": [
+    {
+      "rev": "r118",
+      "message": "Baseline 2.3 released"
+    },
+    {
+      "rev": "r117",
+      "message": "Add SurfacePos messages for DCU"
+    },
+    {
+      "rev": "r116",
+      "message": "Move AirData_Rates to 100 Hz"
+    }
+  ],
+  "baselines": [
+    {
+      "label": "2.3 · r118",
+      "state": "Released"
+    },
+    {
+      "label": "2.2",
+      "state": "Superseded"
+    }
+  ],
+  "compare": [
+    {
+      "name": "[Static Air Temp]",
+      "id": "ICD-SIG-0618",
+      "change": "Added",
+      "meaning": "Finer resolution, 0.25 °C"
+    },
+    {
+      "name": "[Static Air Temp]",
+      "id": "ICD-SIG-0614",
+      "change": "Retired",
+      "meaning": "Replaced by ICD-SIG-0618"
+    },
+    {
+      "name": "AirData_Status",
+      "id": "ICD-MSG-0142",
+      "change": "Modified",
+      "meaning": "CAN-A layout changes, so old and new receivers can’t be mixed"
+    },
+    {
+      "name": "FCC_ModeCmd",
+      "id": "ICD-MSG-0150",
+      "change": "Modified",
+      "meaning": "Subscriber added"
+    },
+    {
+      "name": "Crew_Alerts",
+      "id": "ICD-MSG-0170",
+      "change": "Added",
+      "meaning": "New message on ETH-AV1"
+    }
+  ]
+}
