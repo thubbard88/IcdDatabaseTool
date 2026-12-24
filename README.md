@@ -20,10 +20,10 @@ Where two layers disagree, there is something to fix. **Checks** and **Timing** 
 ### From an empty project to a release
 
 1. **Signals.** Press **New signal**. Five steps take you from what the value means, through the message that carries it and the LRUs that send and receive it, to its place in a frame on a bus. Messages, devices and buses that are missing are created on the way.
-2. **Buses, Devices, Discretes, Analog I/O, Connectors.** Complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Topology** draws the result.
+2. **Buses, Devices, Discretes, Analog I/O, Connectors.** **Add LRU** on Devices takes you through a new LRU in four steps: what it is, its ports, its sampling and wiring, and a review. Then complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Topology** draws the result.
 3. **Messages** and **Routing.** See each message bit by bit on every bus it is on. **Auto-assign from requirements** proposes a layout from the range, resolution, rate and specified delay of its signals. Routing shows who publishes and subscribes, and whether a bus joins them. It opens in Review, where nothing changes. Switch to Edit to choose roles, for one cell or several.
 4. **Software.** For each LRU, enter the variable and software requirement for every signal it handles, or import them as CSV.
-5. **Checks** and **Timing.** Work through what does not add up. Timing adds up the end-to-end delay of each signal: the delay specified for the publisher, the wait for the bus, the transmission and one period of the receiver. Where the signal has an end-to-end limit, the delay is held against it. Give a signal its fastest change, such as 10 kt/s, and Timing also shows how far its value can be off between two samples. Try another rate there before you apply it. Fix each problem, or accept a warning with a written reason.
+5. **Checks** and **Timing.** Work through what does not add up. Timing adds up the end-to-end delay of each signal: the delay specified for the publisher, the wait for the bus, the transmission and one period of the receiver. Where the signal has an end-to-end limit, the delay is held against it. Give a signal its fastest change, such as 10 kt/s, and Timing also shows how far its value can be off between two samples. Each term opens to the numbers behind it and a link to change them. Try another rate in the Rate optimization tab before you apply it. Fix each problem, or accept a warning with a written reason. **Health** counts what has been verified, what fails and what nobody can tell yet.
 6. **Changes.** Review every value that differs from the last commit, and commit it with a message.
 7. **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project.
 8. **Requirements** and **Code.** Export requirement text, and C or C++ headers.
@@ -32,7 +32,7 @@ To look around first, open an empty folder and press **Load the example project*
 
 ![Checks: open problems, what each was compared with, and where to fix it](docs/screenshots/studio-review.png)
 
-![Timing: the delay of one signal against its end-to-end limit, with a candidate rate to try](docs/screenshots/studio-timing.png)
+![Timing: the delay of one signal against its end-to-end limit](docs/screenshots/studio-timing.png)
 
 ## Install it
 
@@ -52,12 +52,28 @@ Then click the **ICD Workbench** icon in the activity bar on the left. Its side 
 | Command | What it does |
 |---|---|
 | **ICD Workbench: Open** | Opens the workbench, or brings it forward |
+| **ICD Workbench: Find Object** | Finds a signal, message, device, bus, port, frame, discrete or requirement and opens it. See [Find anything](#find-anything) |
 | **ICD Workbench: Choose Data Folder** | Picks the folder that holds the data, and opens it |
 | **ICD Workbench: Connect to Database** | Asks for a PostgreSQL database, the password and a project, and opens it |
 | **ICD Workbench: Copy Project** | Copies the project to an empty folder or to a database, with its history |
 | **ICD Workbench: Refresh** | Reads the project again |
+| **ICD Workbench: Add Signal** | Starts the guided steps, or goes on with a signal that is not finished |
+| **ICD Workbench: Show Messages Published by Device** | Asks for a device and lists what it sends |
+| **ICD Workbench: Show Overloaded Buses** | Lists the buses over their load limit, and says when the load of others is not fully known |
+| **ICD Workbench: Show Unassigned Signals** | Opens Signals on those that are in no message |
+| **ICD Workbench: Generate Latency Report** | Opens Timing with the report, to choose what it covers and save it |
+| **ICD Workbench: Compare with Baseline** | Asks for a baseline and compares the working copy with it |
+| **ICD Workbench: Define Physical Interface** | Asks for a device and opens its ports, where its LRU type is defined |
 
-All but Copy Project are also buttons at the top of the side bar. Copy Project is in the **...** menu there.
+Open, Choose Data Folder, Connect to Database and Refresh are also buttons at the top of the side bar. Copy Project is in the **...** menu there. All of them can be run while the workbench is closed.
+
+#### Find anything
+
+**Find Object** takes words in any order: `mach`, `ICD-MSG-0142`, `can-a airdata frame`. Each has to be in the name, the ID, the kind or the place of a record. The record itself comes before what only belongs to it. The first 50 are shown; type more to narrow them down.
+
+- It searches the **working copy**: what the open workbench shows, unsaved edits included. While the workbench is closed it reads what is stored. The side bar shows what is stored, so a record that was never saved is opened but has no item there.
+- Generated requirements are found by ID (`HLR-0611-020`), or with `hlr` or `llr` and the name of the signal. A requirement kept elsewhere opens the message or signal it is linked from, and one entered in Software opens that row.
+- When a record was deleted, or another project was opened, while the list was open, nothing is opened and you are told why.
 
 | Setting | What it is |
 |---|---|
@@ -93,7 +109,7 @@ These are three separate steps.
 
 | Step | Where | What it does |
 |---|---|---|
-| **Save** | The bar under the header | Writes your edits to the files. Until then they are only on screen: **Undo** steps back one edit, and **Cancel** drops them all |
+| **Save** | The bar under the header | Writes your edits to the files. Until then they are only on screen: **Undo** steps back one edit, and **Discard changes** drops them all, after asking. The bar also shows the project, where Save writes, and any conflict or problem with the storage; **Details** has the rest |
 | **Commit** | The Changes screen | Records what changed, who changed it and why, as a revision such as r119 **inside the data files**. Baselines are made from committed changes only. It is an edit like any other, so save it |
 | `git commit` | Git, outside the workbench | Records a version of the files themselves, for sharing and backup |
 

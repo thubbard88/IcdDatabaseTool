@@ -238,7 +238,6 @@ describe('guided workflows', () => {
     const labels = (param: string, at: ScreenId) => crumbsOf(p, { screen: at, param }).map((c) => c.label);
     expect(labels('add:lru', 'devices')).toEqual(['Device catalogue', 'New LRU']);
     expect(labels('add-signal', 'signals')).toEqual(['Signal catalogue', 'New signal']);
-    expect(labels('add:bus', 'buses')).toEqual(['Buses', 'New bus']);
     open('devices');
     act(() => navigate('devices', 'add:lru'));
     expect(window.location.hash).toBe('#/devices/add%3Alru');

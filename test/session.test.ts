@@ -64,6 +64,34 @@ async function editing(folder = A) {
   return { h, session, base: revision };
 }
 
+describe('what is shown', () => {
+  it('is the working copy with its unsaved edits, then what was saved, and nothing once closed', async () => {
+    const h = host();
+    expect(h.shown).toBeUndefined();
+    await h.start(at(A));
+    const { session, revision } = last('project');
+    const before = h.shown!;
+    expect(before.at).toEqual(at(A));
+    expect(h.shown!.project).toBe(before.project);
+    const edited = labelled('A edited');
+    await h.receive({ type: 'draft', session, version: 1, base: revision, project: edited });
+    expect(h.shown!.project).toBe(edited);
+    await h.receive({ type: 'draft', session, version: 2, base: revision });
+    expect(h.shown!.project).toBe(before.project);
+    await h.closed();
+    expect(h.shown).toBeUndefined();
+  });
+
+  it('is the other project after a switch', async () => {
+    const h = host();
+    await h.start(at(A));
+    const a = h.shown!.project;
+    await h.switchTo(at(B));
+    expect(h.shown!.at).toEqual(at(B));
+    expect(h.shown!.project).not.toBe(a);
+  });
+});
+
 describe('saving', () => {
   it('confirms the exact version, and keeps a later edit unsaved', async () => {
     const { h, session, base } = await editing();
@@ -97,6 +125,36 @@ describe('saving', () => {
     expect(last('conflict').project!.baselineLabel).toBe('someone else');
     expect(label(A)).toBe('someone else');
     expect(h.unsaved).toBe(true);
+  });
+});
+
+describe('trouble with the storage', () => {
+  it('is told once, and again when it is over', async () => {
+    let fail = (_e: Error) => {};
+    let fine = (_read: boolean) => {};
+    let away = false;
+    wrap = (_f, r) => ({ ...bound(r), save: async (p, b) => { if (away) throw new UnreachableError('no answer'); return r.save(p, b); }, watch: (_on, onError, onFine) => { fail = onError; fine = onFine!; return { dispose() {} }; } });
+    const { h, session, base } = await editing();
+    posts = [];
+    const told = () => posts.flatMap((m) => (m.type === 'storage' ? [m.trouble ?? 'over'] : []));
+    fail(new UnreachableError('no answer'));
+    fail(new UnreachableError('no answer'));
+    expect(told()).toEqual([{ offline: true, message: 'no answer' }]);
+    fine(false);
+    expect(told().slice(1)).toEqual(['over']);
+    // That it answers does not mean that what it holds can be used.
+    fail(new Error('damaged'));
+    fine(false);
+    expect(told().slice(2)).toEqual([{ offline: false, message: 'damaged' }]);
+    fine(true);
+    expect(told().slice(3)).toEqual(['over']);
+    away = true;
+    const save = () => h.receive({ type: 'save', session, version: 1, base, project: labelled('A edited') });
+    await save();
+    expect([told().length, h.unsaved, last('saveFailed').message]).toEqual([5, true, 'no answer']);
+    away = false;
+    await save();
+    expect([told().at(-1), h.unsaved, last('saved').version]).toEqual(['over', false, 1]);
   });
 });
 
@@ -427,6 +485,94 @@ describe('closing', () => {
   });
 });
 
+describe('edits that wait to be put back', () => {
+  /** A was closed with unsaved edits and is opening again; its load takes until it is released. */
+  async function reopening() {
+    const { h } = await editing();
+    answer = () => 'Reopen';
+    await h.closed();
+    asked = []; posts = [];
+    answer = () => undefined;
+    return h;
+  }
+  const slowly = async (h: SessionHost, meanwhile: () => Promise<unknown>) => {
+    let release = () => {};
+    wrap = (f, r) => (f === A ? { ...bound(r), load: async () => { await new Promise<void>((d) => { release = d; }); return r.load(); } } : r);
+    const starting = h.start(at(A));
+    await meanwhile();
+    release();
+    await starting;
+  };
+  it('are not dropped when another folder is chosen while theirs is loading, but put back when that is cancelled', async () => {
+    const h = await reopening();
+    await slowly(h, async () => { expect(await h.switchTo(at(B))).toBe(false); expect(h.unsaved).toBe(true); });
+    expect(asked).toEqual([['Save', 'Discard']]);
+    expect(h.location).toEqual(at(A));
+    expect(posts.map((m) => m.type)).toEqual(['project', 'restore']);
+    expect(last('restore').project.baselineLabel).toBe('A edited');
+    expect(h.unsaved).toBe(true);
+  });
+  it('are saved where they belong, or discarded, before the other folder opens', async () => {
+    for (const [choice, stored] of [['Discard', 'A'], ['Save', 'A edited']]) {
+      const h = await reopening();
+      answer = () => choice;
+      await slowly(h, async () => { expect(await h.switchTo(at(B))).toBe(true); });
+      expect([label(A), label(B)]).toEqual([stored, 'B']);
+      expect(posts.map((m) => m.type)).toEqual(['project']);
+      expect([h.location, h.unsaved]).toEqual([at(B), false]);
+      wrap = (_f, r) => r;
+    }
+  });
+  it('stay when the other folder cannot be read, and when the same one is chosen', async () => {
+    const h = await reopening();
+    store(B).spoil('buses', null);
+    let same: Promise<boolean> | undefined;
+    await slowly(h, async () => { expect(await h.switchTo(at(B))).toBe(false); same = h.switchTo(at(A)); });
+    expect(await same).toBe(true);
+    expect(asked).toEqual([]);
+    expect(posts.map((m) => m.type)).toEqual(['project', 'restore']);
+    expect(h.unsaved).toBe(true);
+  });
+  it('are asked about when the workbench is closed again before they are back', async () => {
+    const h = await reopening();
+    answer = () => 'Save';
+    await slowly(h, () => h.closed());
+    expect(label(A)).toBe('A edited');
+    expect([posts, h.unsaved]).toEqual([[], false]);
+  });
+  it('are put back once data that could not be read is mended, or asked about before another folder opens', async () => {
+    const h = await reopening();
+    store(A).spoil('buses', null);
+    await h.start(at(A));
+    expect(h.unsaved).toBe(true);
+    expect(await h.switchTo(at(B))).toBe(false);
+    expect(asked).toEqual([['Save', 'Discard']]);
+    fill(A, labelled('A'));
+    posts = [];
+    await h.refresh();
+    expect(posts.map((m) => m.type)).toEqual(['project', 'restore']);
+    expect(last('restore').project.baselineLabel).toBe('A edited');
+  });
+  it('are put back when the webview starts again by itself', async () => {
+    const { h } = await editing();
+    posts = [];
+    await h.start(at(A));
+    expect(posts.map((m) => m.type)).toEqual(['project', 'restore']);
+    expect(h.unsaved).toBe(true);
+  });
+  it('can go to a first folder that is chosen before the workbench is back', async () => {
+    const empty = create();
+    const { h } = await homeless();
+    answer = () => 'Reopen';
+    await h.closed();
+    answer = () => SAVE;
+    expect(await h.switchTo(at(empty))).toBe(true);
+    expect(label(empty)).toBe('new');
+    expect(posts.map((m) => m.type)).toEqual(['project']);
+    expect(h.unsaved).toBe(false);
+  });
+});
+
 describe('the signal being added', () => {
   const types = () => posts.map((m) => m.type);
   it('is given back after the panel was closed or the window reloaded, once, and asks nothing', async () => {
@@ -509,7 +655,8 @@ it('posts nothing of a project with the wrong shape, however it came: opened, ch
   change!();
   expect(errors[0]).toMatch(/last good version is still shown.*signals: expected a list/);
   await e.h.receive({ type: 'save', session: e.session, version: 1, base: e.base, project: labelled('mine') });
-  expect(posts.map((m) => m.type)).toEqual(['saveFailed']);
+  // What is wrong with the storage was told when it was seen.
+  expect(posts.map((m) => m.type)).toEqual(['storage', 'saveFailed']);
   expect(last('saveFailed').message).toMatch(/^Nothing was written.*signals: expected a list/);
   expect(e.h.unsaved).toBe(true);
 });

@@ -41,11 +41,14 @@ describe('Timing screen', () => {
 
   it('shows paths, the breakdown and a rate to try', () => {
     setup();
+    expect(screen.getByRole('row', { name: /^Transmission/ }).textContent).toContain('0.27 ms');
+    fireEvent.click(screen.getByRole('button', { name: 'Transmission' }));
+    expect(screen.getByText('135 bits / 500000 bit/s = 0.27 ms')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Rate optimization' }));
     expect(screen.getByText('5 of 12 paths over their end-to-end limit')).toBeTruthy();
     expect(screen.getByRole('heading', { name: '[Calibrated Airspeed] to FCC-A' })).toBeTruthy();
     expect(screen.getAllByText('41.27 ms, estimated').length).toBe(2); // current and candidate bars
     expect(screen.getByText('3 of 12 paths incomplete')).toBeTruthy();
-    expect(screen.getByText('135 bits / 500000 bit/s = 0.27 ms')).toBeTruthy();
     // A faster frame does not shorten a delay that is mostly the publisher's own.
     expect(screen.queryByRole('button', { name: /^Try / })).toBeNull();
     expect(screen.getByText('No faster standard rate brings this path within its end-to-end limit.')).toBeTruthy();
@@ -56,6 +59,7 @@ describe('Timing screen', () => {
 
   it('selects a path', () => {
     setup();
+    fireEvent.click(screen.getByRole('tab', { name: 'Rate optimization' }));
     fireEvent.click(screen.getAllByRole('button', { name: '[Mach]' })[1]);
     expect(screen.getByRole('heading', { name: '[Mach] to EICAS' })).toBeTruthy();
     expect(screen.getAllByText('61.44 ms, estimated')).toHaveLength(2);

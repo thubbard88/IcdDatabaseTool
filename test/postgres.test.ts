@@ -141,6 +141,21 @@ describe.each(servers)('on %s', (_name, start) => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it('says when it can be reached again', async () => {
+    const name = fresh();
+    await repo(name).save(old, EMPTY);
+    let away = false;
+    const r = repo(name, async () => { if (away) throw new UnreachableError('away'); return server.connect(); });
+    await r.load();
+    const seen: string[] = [];
+    away = true;
+    const watching = r.watch(() => seen.push('change'), (e) => seen.push(e.message), (read) => { if (seen.at(-1) !== 'fine') seen.push(read ? 'read' : 'fine'); });
+    tidy.push(() => watching.dispose());
+    await vi.waitFor(() => expect(seen).toEqual(['away']));
+    away = false;
+    await vi.waitFor(() => expect(seen).toEqual(['away', 'fine']));
+  });
+
   it('says when the project is removed, and lets it be stored again', async () => {
     const name = fresh();
     const r = repo(name);

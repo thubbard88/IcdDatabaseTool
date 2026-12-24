@@ -7,23 +7,23 @@ import { marginText, outcomeTone } from '../../lib/timing';
 import { Go } from '../../lib/router';
 import { Status } from './Status';
 
-const ms2 = (n: number) => `${n.toFixed(2)} ms`;
+export const ms2 = (n: number) => `${n.toFixed(2)} ms`;
 
-function part(r: ReceiverDelay | undefined, key: DelayPart | 'bus'): ReactNode {
+export function part(r: ReceiverDelay | undefined, key: DelayPart | 'bus'): ReactNode {
   if (!r) return 'No path';
   const v = partOf(r, key);
   if ('none' in v) return <span className={v.none === 'No limit' ? 'error' : 'warn'}>{v.none}</span>;
   return `${v.atLeast ? 'at least ' : ''}${ms2(v.worst)}`;
 }
 
-function total(r: ReceiverDelay | undefined): ReactNode {
+export function total(r: ReceiverDelay | undefined): ReactNode {
   if (!r) return 'No path';
   if (!r.knownMs) return <span className="error">No finite delay</span>;
   return r.worstMs === undefined ? <span className="warn">{ms2(r.knownMs.worst)} known part</span> : ms2(r.worstMs);
 }
 
 /** Two decimals here, since this table is where exact values are read. */
-function exactMargin(r: ReceiverDelay | undefined): ReactNode {
+export function exactMargin(r: ReceiverDelay | undefined): ReactNode {
   if (!r) return 'No path';
   const m = r.marginMs;
   if (m === undefined || m === 0) return <span className={outcomeTone(r)}>{marginText(r)}</span>;

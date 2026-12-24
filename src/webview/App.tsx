@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
-import { DraftBar } from './components/addSignal/DraftBar';
+import { DraftBar } from './components/guided/DraftBar';
 import { BackToReview, TargetGone, useGone } from './components/review/BackToReview';
 import './components/review/review.css';
 import { Header } from './components/Header';
@@ -22,6 +22,7 @@ import { Checks } from './screens/Checks';
 import { Code } from './screens/Code';
 import { Connectors } from './screens/Connectors';
 import { Devices } from './screens/Devices';
+import { Health } from './screens/Health';
 import { Io } from './screens/Io';
 import { Messages } from './screens/Messages';
 import { Routing } from './screens/Routing';
@@ -45,7 +46,7 @@ export interface ScreenProps {
 const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
   philosophy: Philosophy, signals: Signals, messages: Messages, devices: Devices, buses: Buses, discretes: Io, analog: Io,
   connectors: Connectors, topology: Topology, routing: Routing, timing: Timing, software: Software,
-  code: Code, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
+  code: Code, health: Health, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
 };
 
 /** The address with the names that devices and buses have now, as it may hold an earlier one, or an ID. The same object until either changes. */

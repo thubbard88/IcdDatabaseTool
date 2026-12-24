@@ -1,4 +1,4 @@
-import { Fragment, memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
 import { AddSignal } from '../components/addSignal/AddSignal';
 import { CatalogueToolbar, GroupRows, SortHeader } from '../components/CatalogueControls';
@@ -73,10 +73,12 @@ export function Signals({ param, target }: ScreenProps) {
   const { project } = useProject();
   // A draft put back after the workbench was closed brings the view it was begun from.
   const [view, setView] = useView<View>('signals', currentDraft()?.view ?? DEFAULT_VIEW);
+  // A link to the signals in no message sets the filter, and leaves it to be changed.
+  useEffect(() => { if (target?.show === 'unused') setView({ ...DEFAULT_VIEW, status: 'unused' }); }, [target]);
   const rows = useMemo(() => catalogueRows(project), [project]);
   const trace = param ? signalTrace(project, param) : undefined;
 
-  if (param === ADD_SIGNAL) return <AddSignal />;
+  if (param === ADD_SIGNAL) return <AddSignal target={target} />;
   if (param) {
     return trace ? (
       <SignalDetail key={trace.signal.id} trace={trace} />

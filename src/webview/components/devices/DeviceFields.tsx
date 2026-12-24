@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { IDENTITY_FIELDS, POWER_FIELDS, setDevicePower, setDeviceText, setDeviceTitle, type DeviceText } from '../../lib/deviceEdit';
+import { IDENTITY_FIELDS, POWER_FIELDS, setDevicePower, setDeviceSubsystem, setDeviceText, setDeviceTitle, type DeviceText } from '../../lib/deviceEdit';
 import { typeOf } from '../../lib/ports';
 import { useProject } from '../../model/store';
 import type { Device } from '../../model/types';
@@ -31,6 +31,14 @@ export function IdentityPanel({ device }: { device: Device }) {
           <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>{device.uid && <span className="mono">{device.uid}</span>}{device.uid ? '. ' : ''}{device.code && device.code !== device.id ? `IDs of requirements call it ${device.code}, its first name.` : 'Rename it at the top of its page.'}</p>
         </div>
         <Text label="Title" value={device.title} onChange={(text) => update((p) => setDeviceTitle(p, device.id, text))} />
+        <label className="field">
+          <span>Subsystem</span>
+          <select value={device.subsystemId ?? ''} onChange={(e) => update((p) => setDeviceSubsystem(p, device.id, e.target.value))}>
+            <option value="">Not set</option>
+            {device.subsystemId && !project.subsystems.some((s) => s.id === device.subsystemId) && <option value={device.subsystemId}>{device.subsystemId} (does not exist)</option>}
+            {project.subsystems.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>
         {IDENTITY_FIELDS.map(([field, label]) => {
           const given = fromType[field];
           const own = device[field];

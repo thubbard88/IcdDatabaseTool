@@ -89,7 +89,13 @@ function Probe() {
     </div>
   );
 }
-const open = (p: Project, target?: Target, param?: string) => render(<ProjectProvider initial={settled(p)}><Probe /><Timing param={param} target={target} /></ProjectProvider>);
+const open = (p: Project, target?: Target, param?: string) => {
+  const view = render(<ProjectProvider initial={settled(p)}><Probe /><Timing param={param} target={target} /></ProjectProvider>);
+  // The comparison has a tab of its own since #126. A link that fits no path has none to open.
+  const rates = screen.queryByRole('tab', { name: 'Rate optimization' });
+  if (rates) fireEvent.click(rates);
+  return view;
+};
 const state = () => screen.getByTestId('state').textContent;
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -166,14 +172,14 @@ describe('timing lab', () => {
     expect(cells('Slowest modelled delay')).toEqual(['No finite delay', 'No finite delay']);
     expect(container.textContent).not.toMatch(/[+−]\d+\.\d+ ms/);
     const delays = within(screen.getByRole('region', { name: 'Delay by receiver' })).getAllByRole('row').find((r) => /Calibrated Airspeed/.test(r.textContent!))!;
-    expect(delays.textContent).toMatch(/No limit.*No finite margin.*Overloaded/);
+    expect(delays.textContent).toMatch(/No limit.*No finite margin.*Failed, overloaded/);
     expect(delays.querySelector('.ok')).toBeNull();
     expect(container.querySelectorAll('.tl-track [data-part="bus"]')).toHaveLength(0);
   });
 
   it('says when the margin is proven and when it is not configured', () => {
     const { unmount } = open(prioritised(withSignal(fixture(), { endToEndMs: 500 })), REF);
-    expect(within(exact()).getAllByText('Bounded')).toHaveLength(2);
+    expect(within(exact()).getAllByText('Verified')).toHaveLength(2);
     unmount();
     open(fixture({ 'RX-1': undefined }), REF);
     expect(cells('Receiver sampling wait')).toEqual(['Not configured', 'Not configured']);
@@ -248,6 +254,7 @@ describe('changing data folder', () => {
     const send = (session: number) => act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'project', reason: 'load', session, revision: `r${session}`, folder: '/same', project: fixture() } })); });
     render(<store.ProjectProvider><Screen target={REF} /></store.ProjectProvider>);
     send(1);
+    fireEvent.click(screen.getByRole('tab', { name: 'Rate optimization' }));
     type('Frame rate, Hz', '100');
     press('Preview changes');
     send(2);

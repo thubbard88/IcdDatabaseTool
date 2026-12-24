@@ -22,10 +22,24 @@ export interface Target {
   /** A device or a bus selected on a screen that shows many: its permanent ID, or its name. */
   device?: string;
   bus?: string;
+  /** Port.name on the device the link is about. */
+  port?: string;
+  /** ID of a generated requirement of the signal the link is about. */
+  requirement?: string;
+  /** Part of the screen to open or bring into view. */
+  show?: Show;
+  /** DeviceType.id: the definition to open for editing. */
+  type?: string;
+  /** Result to list on Health, from lib/verdict.ts. */
+  verdict?: string;
   /** Finding.id the link was followed from, so the screen can offer the way back. */
   finding?: string;
+  /** The tab of the Timing screen to open. */
+  tab?: string;
 }
-const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'device', 'bus', 'finding'] as const;
+/** `new` and `unused` on Signals, `published` and `ports` on Devices, `report` on Timing, `compare` on Baselines. */
+export type Show = 'new' | 'unused' | 'published' | 'ports' | 'report' | 'compare';
+const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'device', 'bus', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
 
 export interface Route {
   screen: ScreenId;
@@ -49,6 +63,7 @@ export const SCREENS: { id: ScreenId; label: string }[] = [
   { id: 'software', label: 'Software' },
   { id: 'requirements', label: 'Requirements' },
   { id: 'code', label: 'Code' },
+  { id: 'health', label: 'Health' },
   { id: 'checks', label: 'Checks' },
   { id: 'changes', label: 'Changes' },
   { id: 'baselines', label: 'Baselines' },
@@ -90,7 +105,7 @@ export function parseHash(hash: string): Route {
   for (const part of search.split('&')) {
     const [k, v = ''] = part.split('=');
     const key = TARGET_KEYS.find((x) => x === k);
-    if (key && v) target[key] = decode(v);
+    if (key && v) target[key] = decode(v) as Show;
   }
   const known = SCREENS.find((s) => s.id === screen);
   // No address yet: open on the page that says what everything means.
@@ -278,9 +293,6 @@ export function belongTo(opening: object): void {
   entries = [{ route: current }];
   at = 0;
 }
-
-/** The address of a guided workflow, such as `add-signal` or `add:lru`. It names no record: no name or ID holds a colon. */
-export const isWorkflow = (param: string | undefined) => param === 'add-signal' || !!param?.startsWith('add:');
 
 export const viewOf = <V,>(key: string): V | undefined => views.get(key) as V | undefined;
 export function keepView(key: string, value: unknown): void {

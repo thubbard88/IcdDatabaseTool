@@ -17,16 +17,16 @@ describe('analog paths among the receiver delays', () => {
     expect(rowsOf(p).map((r) => [r.key, r.receiver, r.publishers[0]])).toEqual([[`ICD-PHY-0308/${A}/DCU`, 'DCU', 'SPT-L'], [`ICD-PHY-0309/${B}/PTA`, 'PTA', 'FCC-A']]);
     const [d] = analogDelays(analogPaths(p));
     expect(rowA(p)).toMatchObject({ delayMs: d.worstMs, marginMs: d.marginMs, status: 'bounded', estimated: false });
-    expect([verdict(rowA(p)), basis(rowA(p))]).toEqual(['Within limit', 'Bounded']);
+    expect([verdict(rowA(p)), basis(rowA(p))]).toEqual(['Verified', 'Bounded']);
   });
   it('adds up by column to the whole delay', () => {
     for (const d of analogDelays(analogPaths(p))) expect(Object.values(columnTotals(d)).reduce((n: number, x) => n + x!, 0)).toBeCloseTo(d.worstMs!, 9);
   });
   it('shows a missing term, no finite delay when overloaded, and nothing with neither a specified delay nor a limit', () => {
     const open = rowA(editReceiver(p, A, { convertMs: undefined }));
-    expect([verdict(open), open.delayMs, open.marginMs]).toEqual(['Incomplete', undefined, undefined]);
+    expect([verdict(open), open.delayMs, open.marginMs]).toEqual(['Unassessed, incomplete', undefined, undefined]);
     const over = rowA(editReceiver(p, A, { channelsInScan: 50 }));
-    expect([verdict(over), basis(over), over.delayMs, over.knownDelayMs]).toEqual(['Overloaded', 'A converter cannot keep up', undefined, undefined]);
+    expect([verdict(over), basis(over), over.delayMs, over.knownDelayMs]).toEqual(['Failed, overloaded', 'A converter cannot keep up', undefined, undefined]);
     expect(summarize([over]).overloaded).toBe(1);
     expect(rowA(editSignal(p, surfaceSignal.id, { latencyMs: undefined, endToEndMs: undefined }))).toBeUndefined();
   });
@@ -40,7 +40,7 @@ describe('Timing screen', () => {
     open(p);
     const table = within(screen.getByRole('region', { name: 'Signal paths' }));
     const row = table.getByRole('link', { name: surfaceSignal.name }).closest('tr')!;
-    expect(row.textContent).toMatch(/ANA-SPL to DCU.*Conversion and conditioning.*DCUBounded/);
+    expect(row.textContent).toMatch(/ANA-SPL to DCU.*Conversion and conditioning.*DCU✓ Verified/);
     expect(table.getByRole('link', { name: surfaceSignal.name }).getAttribute('href')).toMatch(/^#\/analog\/ANA-SPL\?/);
   });
   it('shows every term with its basis, a hold as 0, and the link', () => {

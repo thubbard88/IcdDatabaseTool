@@ -101,7 +101,7 @@ describe('defining a bus type', () => {
     const about = (l: string) => document.getElementById(screen.getByRole('button', { name: `About ${l}` }).getAttribute('aria-describedby')!)!.textContent;
     expect(about('Round')).toMatch(/Time for one round.*Nothing\. It is only recorded/);
     expect(about('Bit rate')).toMatch(/not worked out until the bus type gives the overhead of a frame and the bits/);
-    expect(busLoad(store.project, bus)).toMatchObject({ text: 'Not assessed', unassessed: expect.stringMatching(/Bit rate of TTP-A is not set/) });
+    expect(busLoad(store.project, bus)).toMatchObject({ text: 'Unassessed', unassessed: expect.stringMatching(/Bit rate of TTP-A is not set/) });
     fireEvent.change(screen.getByLabelText('Bit rate'), { target: { value: '2 Mbit/s' } });
     expect(busLoad(store.project, busOf(store.project, 'TTP-A')).unassessed).toMatch(/bus type TTP does not give the overhead of a frame or the bits/);
   });
@@ -185,7 +185,7 @@ describe('a bus of a type the project defines', () => {
     const { overheadBits: _o, address: _a, maxPayloadBytes: _m, ...bare } = OWN;
     const p = using(OWN);
     const q = saveBusType(p, bare, OWN.name);
-    expect(busLoad(q, busOf(q))).toMatchObject({ text: 'Not assessed', pct: 0 });
+    expect(busLoad(q, busOf(q))).toMatchObject({ text: 'Unassessed', pct: 0 });
     expect(timingPaths(q).filter((t) => t.message.id === M)).toEqual([]);
     expect(untimed(q).filter((x) => x.realization.messageId === M).map((x) => x.reason)[0]).toMatch(/does not give the overhead of a frame$/);
     const checks = runChecks(q);

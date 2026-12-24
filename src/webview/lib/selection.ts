@@ -1,7 +1,8 @@
 import type { ScreenId } from './checks';
 import { screenLabel } from './dispositions';
 import { frameName } from './frames';
-import { isWorkflow, navigate, routeNow, select, type Route, type Target } from './router';
+import { guideAt } from './guided';
+import { navigate, routeNow, select, type Route, type Target } from './router';
 import { busByName, deviceById, messageById, signalById } from './routing';
 import type { Project } from '../model/types';
 
@@ -69,10 +70,6 @@ export interface Crumb {
   up?: ScreenId;
 }
 
-/** What the guided workflows add, by the end of their address. One that is not known here is named by it. */
-const ADDED: Record<string, string> = { lru: 'LRU' };
-const workflowName = (param: string) => { const what = param.slice(4); return `New ${ADDED[what] ?? what}`; };
-
 /** Where a place is, from the screen down to the receiver. What is gone is named by its ID and never by another record. */
 export function crumbsOf(p: Project, r: Route): Crumb[] {
   const t = r.target ?? {};
@@ -80,8 +77,9 @@ export function crumbsOf(p: Project, r: Route): Crumb[] {
   const out: Crumb[] = [{ label: list ?? screenLabel(r.screen), ...(list && r.param !== undefined ? { up: r.screen } : {}) }];
   const record = (id: string) => signalById(p, id)?.name ?? messageById(p, id)?.name ?? deviceById(p, id)?.id ?? busByName(p, id)?.name;
   const orGone = (name: string | undefined, id: string) => name ?? `${id}, not in the project`;
-  if (r.param !== undefined && isWorkflow(r.param)) return [...out, { label: workflowName(r.param) }];
-  if (r.param !== undefined) {
+  const guide = guideAt(r);
+  if (guide) out.push({ label: `New ${guide.rules.noun}` });
+  else if (r.param !== undefined) {
     const [head, signal] = r.param.split('~');
     out.push({ label: record(head) ?? head });
     if (signal) out.push({ label: record(signal) ?? signal });

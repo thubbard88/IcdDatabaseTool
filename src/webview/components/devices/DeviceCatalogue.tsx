@@ -30,9 +30,15 @@ const COLUMNS: { key: DeviceSort; label: string; width: string }[] = [
 const NAMED = 4;
 
 /** Every device in one table, with the LRU types behind a button of the page. */
-export function DeviceCatalogue({ view, onView, showTypes, selected: name }: { view: DeviceView; onView: (v: DeviceView) => void; showTypes: boolean; /** Name or permanent ID of the one whose properties are shown. */ selected?: string }) {
+export function DeviceCatalogue({ view, onView, showTypes, typeId, selected: name }: {
+  view: DeviceView; onView: (v: DeviceView) => void; showTypes: boolean;
+  /** Type that opens for editing. */
+  typeId?: string;
+  /** Name or permanent ID of the one whose properties are shown. */
+  selected?: string;
+}) {
   const { project } = useProject();
-  const [draft, setDraft] = useState<TypeDraft>();
+  const [draft, setDraft] = useState<TypeDraft | undefined>(() => { const type = project.deviceTypes?.find((t) => t.id === typeId); return type && { type }; });
   const rows = useMemo(() => deviceRows(project, checksOf(project).findings), [project]);
   // Typing stays quick with a long list: the box follows the keys and the list catches up.
   const search = useDeferredValue(view.search);
@@ -51,7 +57,7 @@ export function DeviceCatalogue({ view, onView, showTypes, selected: name }: { v
       {showTypes && <TypePanel draft={draft} onDraft={setDraft} />}
       <Panel title="Devices" note={<span aria-live="polite">{shown === rows.length ? plural(rows.length, 'device') : `${shown} of ${plural(rows.length, 'device')}`}</span>}>
         <CatalogueToolbar
-          search={view.search} placeholder="Name, title, type, part number, bus, message or ID" onSearch={(x) => onView({ ...view, search: x })}
+          search={view.search} placeholder="Name, title, subsystem, type, part number, bus, message or ID" onSearch={(x) => onView({ ...view, search: x })}
           groups={GROUPS} group={group} onGroup={(x) => onView({ ...view, group: x })}
         >
           <ChipGroup label="Show" options={filters} value={filter} onChange={(x) => onView({ ...view, filter: x })} />

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { QUIET_MS } from '../../lib/analyst';
 import type { About, FindingsAbout } from '../../lib/recordFindings';
 import { drawnLate } from '../../lib/returnSpot';
 import { Go, routeNow } from '../../lib/router';
@@ -11,12 +12,11 @@ import { Mark, Section } from './parts';
 
 /** Listed before the rest is asked for. */
 const FIRST = 10;
-/** Milliseconds without another choice or edit before the checks run. */
-const PAUSE = 400;
 
 /**
  * The checks run over the whole project, which takes a quarter of a second in a large one. They wait for a pause, so that neither going
- * through a list nor typing is held up. Findings of an earlier version are never shown meanwhile.
+ * through a list nor typing is held up. Findings of an earlier version are never shown meanwhile. `useAnalysis` is not for here: the first
+ * view that asks it waits for the results, which would hold up the first selection.
  */
 export function Findings({ id, what, of }: { id: string; /** Such as "signal". */ what: string; of: (p: Project, id: string) => FindingsAbout }) {
   const { project } = useProject();
@@ -26,7 +26,7 @@ export function Findings({ id, what, of }: { id: string; /** Such as "signal". *
   const ready = checked === project || checksOf.known(project);
   useEffect(() => {
     if (ready) return;
-    const timer = setTimeout(() => setChecked(project), PAUSE);
+    const timer = setTimeout(() => setChecked(project), QUIET_MS);
     return () => clearTimeout(timer);
   }, [ready, project, id]);
   const found = useMemo(() => (ready ? of(project, id) : undefined), [ready, project, id, of]);

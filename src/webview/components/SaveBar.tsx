@@ -1,12 +1,47 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { labelOf } from '../lib/commits';
 import { conflictId } from '../lib/diff';
 import { shownConflict, showValue } from '../lib/changes';
 import { plural } from '../lib/routing';
-import { useProject } from '../model/store';
+import { pendingOf } from '../lib/shared';
+import { useProject, type Source } from '../model/store';
+import './saveBar.css';
 
-/** Undo, Cancel and Save for the whole project. Shown on every screen. */
+/** One of the three actions. It can be reached while it does nothing, so that the reason is read out too. */
+function Action({ name, why, tip, onDo, primary, children }: { name: string; why?: string; tip: string; onDo: () => void; primary?: boolean; children?: ReactNode }) {
+  const id = useId();
+  return (
+    <>
+      <button type="button" className={'btn' + (primary ? ' primary' : '')} aria-disabled={why ? true : undefined} aria-describedby={id} title={why ?? tip} onClick={() => { if (!why) onDo(); }}>{children ?? name}</button>
+      <span id={id} hidden>{why ?? tip}</span>
+    </>
+  );
+}
+
+/** The whole of it, never cut short: two folders can end in the same name. */
+function Place({ source: { folder, name, preview } }: { source: Source }) {
+  if (preview) return <>Sample data, not saved</>;
+  if (!folder) return <strong>No folder selected</strong>;
+  // A path ends in the name, a database label starts with it.
+  const at = name ? (folder.startsWith(name) ? 0 : folder.lastIndexOf(name)) : -1;
+  return at < 0 ? <>{folder}</> : <>{folder.slice(0, at)}<strong>{name}</strong>{folder.slice(at + name!.length)}</>;
+}
+
+/** Which project this is, where Save writes, what is unsaved, and Undo, Discard changes and Save for all of it. Shown on every screen. */
 export function SaveBar() {
-  const { dirty, edits, undo, cancel, save, setName, notice, source, saving, failed, blocked } = useProject();
+  const { project, dirty, edits, undo, discard, save, chooseFolder, setName, notice, source, saving, failed, blocked, conflicts, opening } = useProject();
+  const [open, setOpen] = useState(false);
+  /** The opening of the project that the question is about. */
+  const [asking, setAsking] = useState<object>();
+  const id = useId();
+  const bar = useRef<HTMLDivElement>(null);
+  const homeless = !source.preview && !source.folder;
+  // The question goes when what it asked about has: saved, undone, or another project opened.
+  const asks = asking === opening && dirty && !saving;
+  useEffect(() => { if (asking && !asks) setAsking(undefined); }, [asking, asks]);
+
+  const unsavable = !dirty ? 'There are no unsaved edits.' : saving ? 'The save is under way.' : blocked ? 'Settle the conflicts first.' : undefined;
+  const store = homeless ? chooseFolder : save;
 
   // Ctrl/Cmd+S saves. Ctrl/Cmd+Z undoes, except inside a text box, where it undoes typing.
   useEffect(() => {
@@ -15,7 +50,7 @@ export function SaveBar() {
       const key = e.key.toLowerCase();
       if (key === 's') {
         e.preventDefault();
-        save();
+        if (!unsavable) store();
       } else if (key === 'z' && !e.shiftKey) {
         const el = document.activeElement;
         if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
@@ -25,29 +60,89 @@ export function SaveBar() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [save, undo]);
+  }, [store, unsavable, undo]);
 
-  const where = source.folder ? ` to ${source.folder}` : '';
+  const revision = project.history.length ? labelOf(project.history, project.history[0]) : 'No commits yet';
+  const who = source.user ?? 'not set';
+  const count = plural(edits, 'unsaved edit');
+  const trouble = source.trouble && (source.trouble.offline ? 'Database cannot be reached' : 'Stored data cannot be read');
+  const name = !source.preview && (
+    <button type="button" className="btn savebar-name" onClick={() => setName()} title="Recorded with every change you save. Press to change it. It is a recorded name, not proof of identity.">
+      Your name on changes: {who}
+    </button>
+  );
+  const closeQuestion = () => {
+    setAsking(undefined);
+    bar.current?.querySelector<HTMLElement>('.savebar-discard button')?.focus();
+  };
+  const toConflicts = () => {
+    const title = document.getElementById('conflict-title');
+    title?.scrollIntoView?.({ block: 'center' });
+    title?.focus({ preventScroll: true });
+  };
+
   return (
     <>
-    <div className={'savebar' + (dirty ? ' dirty' : '')} role="region" aria-label="Unsaved changes">
-      <span role="status" className={dirty ? 'warn' : 'muted'}>
-        {saving ? 'Saving…' : dirty ? `Unsaved changes${edits ? ` · ${plural(edits, 'edit')}` : ''}` : 'No unsaved changes'}
-      </span>
-      {failed && <span className="error" role="alert">Not saved. {failed}</span>}
-      {notice && <span className="warn" role="alert">{notice}</span>}
-      <span className="spacer" />
-      {!source.preview && (
-        <button type="button" className="btn name" onClick={() => setName()} title="Recorded with every change you save. Press to change it. It is a recorded name, not proof of identity.">
-          {source.user === undefined ? 'Your name: not set' : `Your name: ${source.user}`}
-        </button>
-      )}
-      <button type="button" className="btn" onClick={undo} disabled={edits === 0} title="Undo the last edit (Ctrl/Cmd+Z)">Undo</button>
-      <button type="button" className="btn" onClick={cancel} disabled={!dirty || saving} title="Discard every unsaved edit">Cancel</button>
-      <button type="button" className="btn primary" onClick={save} disabled={!dirty || saving || blocked} title={blocked ? 'Settle the conflicts first' : `Save${where} (Ctrl/Cmd+S)`}>Save</button>
+    <div ref={bar} className={'savebar' + (dirty ? ' dirty' : '')} role="region" aria-label="Project and unsaved changes">
+      <div className="savebar-row">
+        <div className="savebar-info">
+          <span role="status" className={dirty ? 'warn' : 'muted'}>
+            {saving ? 'Saving…' : dirty ? `Unsaved changes${edits ? ` · ${plural(edits, 'edit')}` : ''}` : 'No unsaved changes'}
+          </span>
+          {blocked && <button type="button" className="btn savebar-conflicts" onClick={toConflicts}>{plural(conflicts.length, 'conflict')} to settle</button>}
+          {trouble && <span className="error" role="status">{trouble}</span>}
+          <span className="savebar-place" aria-live="polite"><span className="sr-only">Project: </span><Place source={source} />{!source.preview && source.folder && !source.stored && <span className="muted"> (nothing stored yet)</span>}</span>
+          <span className="savebar-more muted">{revision} · {project.baselineLabel}</span>
+        </div>
+        <div className="savebar-do">
+          {name}
+          <button type="button" className="btn" aria-expanded={open} aria-controls={`${id}i`} onClick={() => setOpen(!open)}>Details</button>
+          <Action name="Undo" why={edits === 0 ? 'There is nothing to undo.' : undefined} tip="Takes back the last edit (Ctrl/Cmd+Z)" onDo={undo} />
+          <span className="savebar-discard">
+            <Action name="Discard changes" why={!dirty ? 'There are no unsaved edits.' : saving ? 'The save is under way.' : undefined} tip="Gives up every unsaved edit. Asks first" onDo={() => setAsking(opening)} />
+          </span>
+          {homeless
+            ? <Action name="Save to a folder…" primary why={unsavable} tip="Asks for the folder to save this project in (Ctrl/Cmd+S)" onDo={store} />
+            : <Action name="Save" primary why={unsavable} tip={source.preview ? 'Keeps the edits in this page only (Ctrl/Cmd+S)' : `Saves to ${source.folder} (Ctrl/Cmd+S)`} onDo={store} />}
+        </div>
+      </div>
+      {failed && <p className="error" role="alert">Not saved. {failed}</p>}
+      {notice && <p className="warn" role="alert">{notice}</p>}
+      {asks && <Question name={source.name ?? source.folder ?? 'this project'} count={count} blocked={blocked} onKeep={closeQuestion} onDiscard={() => { discard(); closeQuestion(); }} />}
+      <div id={`${id}i`} hidden={!open}>
+        {open && (
+          <dl className="savebar-details">
+            <dt>Project</dt><dd><Place source={source} /></dd>
+            <dt>Kept in</dt><dd>{source.preview ? 'This page only. Nothing is stored' : homeless ? 'Memory only, until you save it to a folder' : source.kind === 'postgres' ? 'A database' : 'A folder of files'}</dd>
+            {source.trouble && <><dt>Problem</dt><dd className="error">{trouble}. {source.trouble.message} The last version read is shown.</dd></>}
+            <dt>Last commit</dt><dd>{revision}. {plural(pendingOf(project).length, 'change')} not committed</dd>
+            <dt>Baseline</dt><dd>{project.baselineLabel}</dd>
+            <dt>Unsaved edits</dt><dd>{edits}</dd>
+            <dt>Conflicts</dt><dd>{conflicts.length}</dd>
+            {!source.preview && <><dt>Your name on changes</dt><dd>{who}. It is recorded as you gave it, and is not a login. <button type="button" className="btn" onClick={() => setName()}>Change it</button></dd></>}
+          </dl>
+        )}
+      </div>
     </div>
     {blocked && <Conflicts />}
     </>
+  );
+}
+
+/** Keeping the edits has the focus, so Enter pressed once too often loses nothing. */
+function Question({ name, count, blocked, onKeep, onDiscard }: { name: string; count: string; blocked: boolean; onKeep: () => void; onDiscard: () => void }) {
+  const id = useId();
+  const keep = useRef<HTMLButtonElement>(null);
+  useEffect(() => keep.current?.focus(), []);
+  return (
+    <div className="callout warn savebar-ask" role="alertdialog" aria-labelledby={`${id}t`} aria-describedby={`${id}d`} onKeyDown={(e) => { if (e.key === 'Escape') onKeep(); }}>
+      <h2 id={`${id}t`}>Discard {count} in {name}?</h2>
+      <p id={`${id}d`}>This cannot be undone. {blocked ? 'The version stored now is shown instead.' : 'What is saved stays, also where it is not committed yet.'}</p>
+      <div className="row">
+        <button ref={keep} type="button" className="btn" onClick={onKeep}>Keep editing</button>
+        <button type="button" className="btn danger" onClick={onDiscard}>Discard {count}</button>
+      </div>
+    </div>
   );
 }
 
@@ -58,9 +153,9 @@ function Conflicts() {
   const open = conflicts.filter((c) => !choice[conflictId(c)]).length;
   return (
     <section className="panel" role="alertdialog" aria-labelledby="conflict-title" style={{ margin: '12px 28px 0', borderColor: 'var(--warn)' }}>
-      <h2 id="conflict-title">Someone else changed the same {conflicts.length === 1 ? 'value' : 'values'}</h2>
+      <h2 id="conflict-title" tabIndex={-1}>Someone else changed the same {conflicts.length === 1 ? 'value' : 'values'}</h2>
       <p className="secondary" style={{ margin: '6px 0 12px', fontSize: 13 }}>
-        Choose which to keep. Everything else, yours and theirs, is kept. Nothing has been overwritten. Cancel, above, drops all your unsaved edits instead.
+        Choose which to keep. Everything else, yours and theirs, is kept. Nothing has been overwritten. Discard changes, above, drops all your unsaved edits instead.
       </p>
       <div className="scroll-x" style={{ maxHeight: 360, overflowY: 'auto' }}>
         <table className="t" style={{ minWidth: 760 }}>
