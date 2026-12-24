@@ -25,7 +25,7 @@ export function RouteStep({ base, draft, edit, problems, check, onSetup }: StepP
         <Panel title="Publisher and receivers" note="Every receiver gets the whole message">
           <div className="as-form">
             <Pick field="publisher" label="Publisher" value={publisher} problems={problems} onChange={(id) => edit((d) => ({ ...d, publisher: id, receivers: d.receivers.filter((x) => x !== id) }))}>
-              <option value="">Choose an LRU</option>
+              <option value="">{lrus.length ? 'Choose an LRU' : 'None yet, name one below'}</option>
               {lrus.map((id) => <option key={id} value={id}>{[id, note(id)].filter(Boolean).join(', ')}</option>)}
             </Pick>
           </div>
@@ -39,6 +39,7 @@ export function RouteStep({ base, draft, edit, problems, check, onSetup }: StepP
                 </label>
               ))}
             </div>
+            {!lrus.some((id) => id !== publisher) && <p className="muted">None to choose yet. Name one below.</p>}
             {problemOf(problems, 'receivers').map((x) => <p key={x} className="as-error">{x}</p>)}
           </fieldset>
           {missing.length > 0 && (
@@ -47,7 +48,7 @@ export function RouteStep({ base, draft, edit, problems, check, onSetup }: StepP
               <div className="row" style={{ marginTop: 6 }}>{missing.map((id) => <StepByStep key={id} name={id} caller={key} />)}</div>
             </div>
           )}
-          <Provisional canPublish later="next, in this step" problem={(id) => provisionalProblem(hardware, logical, id)} onAdd={(id, role) => edit((d) => (role === 'P' ? { ...d, publisher: id } : { ...d, receivers: [...d.receivers, id] }))} />
+          <Provisional canPublish none={!lrus.length} later="next, in this step" problem={(id) => provisionalProblem(hardware, logical, id)} onAdd={(id, role) => edit((d) => (role === 'P' ? { ...d, publisher: id } : { ...d, receivers: [...d.receivers, id] }))} />
         </Panel>
         {publisher && check.routes.length > 0 && (
           <RoutesPanel publisher={publisher} check={check} hardware={hardware} problems={problems} caller={key} onChoose={(receiver, buses) => edit((d) => ({ ...d, routes: { ...d.routes, [receiver]: buses } }))} onSetup={onSetup}>
