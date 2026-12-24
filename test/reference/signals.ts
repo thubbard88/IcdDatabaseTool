@@ -22,3 +22,10 @@ export const lowPassLag = (corner: number) => 1 / (2 * Math.PI * corner);
 /** Errors that may all be at their limit at once add up; the root of the squares holds only for independent ones. */
 export const worstSum = (errors: number[]) => errors.reduce((sum, error) => sum + Math.abs(error), 0);
 export const rootSum = (errors: number[]) => Math.sqrt(errors.reduce((sum, error) => sum + error * error, 0));
+
+/** An A/D or D/A converter that rounds to the nearest code and has no code for the very top of its range. */
+export function convert(value: number, low: number, high: number, bits: number): number {
+  const step = (high - low) / 2 ** bits;
+  const code = Math.min(2 ** bits - 1, Math.max(0, Math.floor((value - low) / step + 0.5)));
+  return low + code * step;
+}
