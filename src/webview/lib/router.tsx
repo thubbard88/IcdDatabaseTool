@@ -34,7 +34,7 @@ export interface Target {
   /** The tab of the Timing screen to open. */
   tab?: string;
 }
-/** `new` and `unused` on Signals, `published` and `ports` on Devices, `report` on Timing, `compare` on Baselines. */
+/** `new` on a guided workflow, `unused` on Signals, `published` and `ports` on Devices, `report` on Timing, `compare` on Baselines. */
 export type Show = 'new' | 'unused' | 'published' | 'ports' | 'report' | 'compare';
 const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
 
@@ -194,6 +194,9 @@ function subscribe(listener: () => void): () => void {
     window.removeEventListener('hashchange', listener);
   };
 }
+
+/** The route as it is now, for what runs later and must know it has not changed. */
+export const currentRoute = (): Route => snapshot();
 
 export function useRoute(): Route {
   const route = useSyncExternalStore(subscribe, snapshot);

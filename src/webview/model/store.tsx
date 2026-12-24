@@ -6,6 +6,7 @@ import { mergeProjects, missingFrom } from '../lib/commits';
 import { conflictId, diff, type Conflict } from '../lib/diff';
 import { cleanName, markChanges, withMarks } from '../lib/people';
 import { setBusTypes, withBusTypes } from '../lib/protocols';
+import { ask } from '../lib/askedActions';
 import { forgetRecord, href, navigate, parseHash } from '../lib/router';
 import { named, settled, stored as inStoredForm } from '../../storage/names';
 import type { Kept } from '../../storage/messages';
@@ -174,6 +175,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         const to = parseHash(href(m.screen as ScreenId, m.param, m.target));
         navigate(to.screen, m.param, to.target);
       }
+      if (m.type === 'action' && s) ask(m, s.working, setNotice);
       if (m.type === 'project') {
         if (s && m.session < s.session) return;
         if (s && m.reason === 'external' && m.session !== s.session) return;

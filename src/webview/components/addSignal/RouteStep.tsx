@@ -1,17 +1,22 @@
 import { draftPublishers } from '../../lib/addSignal';
-import { RESULT_MEANING, type ReceiverRoute, type RouteCheck, type RouteResult, type SetupTarget } from '../../lib/addSignalRoutes';
-import { editText, unstage, withStaged } from '../../lib/guided/hardware';
+import { defineBusFor } from '../../lib/addBusSession';
+import { busWanted, RESULT_MEANING, type ReceiverRoute, type RouteCheck, type RouteResult, type SetupTarget } from '../../lib/addSignalRoutes';
+import { unstage, withStaged } from '../../lib/guided/hardware';
 import { portLabel } from '../../lib/ports';
 import { deviceById, list } from '../../lib/routing';
+import { ADD_SIGNAL } from '../../lib/addSignalSession';
+import { useProject } from '../../model/store';
 import { StepByStep } from '../addLru/StepByStep';
 import { Panel } from '../ui';
 import { controlId, problemOf } from '../guided/fields';
+import { StagedPanel } from '../guided/StagedPanel';
 import type { StepProps } from './SignalStep';
 
 const TONE: Record<RouteResult, string> = { Compatible: 'ok', 'Definition missing': 'warn', 'Wiring missing': 'warn', Incompatible: 'error' };
 const actionText = (t: SetupTarget) => (t.screen === 'lru' ? `Define ${t.device}` : t.screen === 'connect' ? 'Choose a connection' : t.bus ? `Complete ${t.bus}` : 'Define a bus');
 
 export function RouteStep({ base, draft, edit, problems, check, onSetup }: StepProps & { check: RouteCheck; onSetup: (t: SetupTarget) => void }) {
+  const { project, opening, source } = useProject();
   const publisher = list(draftPublishers(base, draft));
   const choose = (r: ReceiverRoute, bus: string, on: boolean) =>
     edit((d) => ({ ...d, routes: { ...d.routes, [r.receiver]: on ? [...new Set([...r.chosen, bus])] : r.chosen.filter((b) => b !== bus) } }));
@@ -44,6 +49,7 @@ export function RouteStep({ base, draft, edit, problems, check, onSetup }: StepP
                   <div className="row">
                     {r.setup && <button type="button" className="btn primary" onClick={() => onSetup(r.setup!)}>{actionText(r.setup)}</button>}
                     {r.setup?.screen === 'lru' && !deviceById(hardware, r.setup.device) && <StepByStep name={r.setup.device} />}
+                    {(r.result === 'Incompatible' || (r.setup?.screen === 'bus' && !r.setup.bus)) && <button type="button" className="btn" onClick={() => defineBusFor(ADD_SIGNAL, r.receiver, project, { opening, folder: source.folder }, busWanted(check, r.receiver))}>Add a bus step by step</button>}
                     {r.result === 'Incompatible' && <>
                       <button type="button" className="btn" onClick={() => onSetup({ screen: 'lru', device: publisher })}>Review ports of {publisher}</button>
                       <button type="button" className="btn" onClick={() => onSetup({ screen: 'lru', device: r.receiver })}>Review ports of {r.receiver}</button>
@@ -63,21 +69,7 @@ export function RouteStep({ base, draft, edit, problems, check, onSetup }: StepP
         </Panel>
       </div>
       <aside className="as-side" aria-label="About the physical check">
-        <Panel title="Staged definitions" note="Part of this draft only">
-          {draft.staged.length === 0 ? <p className="muted" style={{ fontSize: 13 }}>None. The hardware in the project is used as it is.</p> : (
-            <ul className="as-list">
-              {draft.staged.map((e, i) => {
-                const why = check.staged.find((x) => x.index === i)?.text;
-                return (
-                  <li key={i} id={controlId(`staged-${i}`)} tabIndex={-1} style={{ marginBottom: 8 }}>
-                    {editText(hardware, e)}. <button type="button" className="sig-link" aria-label={`Take back: ${editText(hardware, e)}`} onClick={() => edit((d) => ({ ...d, staged: unstage(base, d.staged, i) }))}>Take back</button>
-                    {why && <p className="as-error">{why}</p>}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Panel>
+        <StagedPanel hardware={hardware} staged={draft.staged} problems={check.staged} onRemove={(i) => edit((d) => ({ ...d, staged: unstage(base, d.staged, i) }))} />
         <Panel title="What the results mean">
           <dl className="kv">{(Object.keys(RESULT_MEANING) as RouteResult[]).map((k) => <div key={k} style={{ display: 'block' }}><dt>{k}</dt><dd style={{ textAlign: 'left' }}>{RESULT_MEANING[k]}</dd></div>)}</dl>
           <p className="as-hint as-gap">A compatible route delivers nothing yet. The signal is delivered once it has a field in step 4.</p>
