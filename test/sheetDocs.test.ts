@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { NOT_IN_IT, SHEETS } from '../src/webview/lib/sheets/columns';
 import { withColumnTables } from '../src/webview/lib/sheets/doc';
 import { readFile } from '../src/webview/lib/sheets/files';
 import { sheetsOf, template, xlsxFile } from '../src/webview/lib/sheets/workbook';
@@ -18,6 +19,9 @@ describe('docs/spreadsheet.md', () => {
   it('lists every sheet and column as the workbench has them', () => {
     const text = readFileSync(docs('spreadsheet.md'), 'utf8').replace(/\r\n/g, '\n');
     expect(withColumnTables(text)).toBe(text);
+  });
+  it('has no marks of the guide in the texts that the screens show', () => {
+    expect([...NOT_IN_IT, ...SHEETS.flatMap((s) => [s.about, ...s.columns.map((c) => c.about)])].filter((x) => /\*\*|`|\]\(/.test(x))).toEqual([]);
   });
   it.each([['icd-example', () => sheetsOf(sampleProject())], ['icd-redundant-example', () => sheetsOf(redundantExample())], ['icd-template', template]] as const)('has a current %s.xlsx', async (name, sheets) => {
     const f = await xlsxFile(name, sheets());

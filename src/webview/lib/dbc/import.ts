@@ -461,6 +461,8 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     if (sg.values?.length && wholeNumber(sg)) see(sg.name, { table: table(sg), m, sg, isNew: !entry && !signal, where: m.name });
   }
   const tablesLeft = new Map<DbcMessage, 'conflict' | 'out'>();
+  /** The new messages that each question about a table is for. */
+  const tableOf = new Map<string, DbcMessage[]>();
   for (const [name, all] of seen) {
     const fresh = all.filter((x) => x.isNew);
     if (!fresh.length || new Set(all.map((x) => x.table)).size < 2) continue;
@@ -469,6 +471,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
       key: `table:${name}`, kind: 'table', line: sg!.valuesLine!, item: sg!.name, text: `${sg!.name} has different named values in ${list([...new Set(all.map((x) => x.where))])}.`,
       options: [{ value: 'apart', label: 'They are different signals, each named after its message' }, { value: 'omit', label: 'Leave the new messages out' }],
     });
+    tableOf.set(`table:${name}`, fresh.map((x) => x.m!));
     if (got !== 'apart') for (const x of fresh) if (tablesLeft.get(x.m!) !== 'conflict') tablesLeft.set(x.m!, got ? 'out' : 'conflict');
     if (got === 'apart') count.set(name, Math.max(2, count.get(name)!));
   }
@@ -488,6 +491,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
 
   for (const work of works) {
     const { m, row, target, message } = work;
+    const asked = plan.conflicts.length;
     const before = q;
     const subsystemBefore = subsystem;
     const details: Detail[] = [];
@@ -639,6 +643,8 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     const arranged = arrange(m, frame?.layout, matches, gone);
     out ??= arranged.why;
     const leave = () => {
+      // No answer would bring it in. One that was given stays, as another one may.
+      if (out) plan.conflicts = plan.conflicts.filter((c, i) => i < asked || c.choice);
       q = before;
       subsystem = subsystemBefore;
       for (const n of names) taken.delete(n);
@@ -753,6 +759,8 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     plan.notes.push(...notes);
   }
 
+  // Nor is a table asked about whose messages are all left out for another reason.
+  plan.conflicts = plan.conflicts.filter((c) => c.choice || !tableOf.get(c.key)?.every((m) => rowOf.get(m)!.state === 'out'));
   plan.project = q;
   plan.notes.sort((a, b) => a.line - b.line);
   plan.kept = frames.filter((x) => !claimed.has(x.f.id)).map((x) => `${messageById(base, x.r.messageId)?.name ?? x.r.messageId}${x.id === undefined ? '' : `, ${hex(x.id)}`}`);

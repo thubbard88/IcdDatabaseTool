@@ -41,12 +41,12 @@ export function CompareStep({ base, draft, edit, problems }: StepProps) {
           </div>
         </Panel>
       )}
+      <LeftOut plan={plan} />
       <PreviewRows
         title="Messages and nodes of the file" rows={rowsOf(plan)} without={draft.without}
         onTake={(key, on) => edit((d) => ({ ...d, without: on ? d.without.filter((k) => k !== key) : [...d.without, key] }))}
       />
       <PreviewKept kept={plan.kept} />
-      <LeftOut plan={plan} />
     </div>
   );
 }

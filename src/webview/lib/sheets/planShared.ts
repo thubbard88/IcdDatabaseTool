@@ -11,7 +11,7 @@ import { revisionName } from './held';
 import type { FileRow } from './mapping';
 import { codeCells, layoutWith, type FieldRow } from './planPhysical';
 import { drawn } from './planInstalled';
-import { formed, type Planner, type Rec } from './planner';
+import { formed, KEPT, type Planner, type Rec } from './planner';
 
 /**
  * What the rows about message definitions and interfaces do. A released revision is never changed: rows that differ from
@@ -83,7 +83,7 @@ class Revisions<R extends (DefinitionRevision | InterfaceRevision)> {
         if (twin) { pl.out(r, shown, `${twin.now.id} is called ${label} already.`, work.now.id); continue; }
         const f = pl.fill(r, work.now, work.now);
         const based = pl.text(r, 'basedOn');
-        if (based !== undefined && based !== work.now.basedOn) r.details.push({ text: `What it is based on is not changed by an import. It stays ${work.now.basedOn ?? 'nothing'}.` });
+        if (based !== undefined && based !== work.now.basedOn) pl.refuse(r, columnOf(sheet, 'basedOn'), KEPT, `An import does not change it. It stays ${work.now.basedOn ?? 'nothing'}.`);
         if (work.now.state === 'released' && f.changed) { pl.out(r, shown, RELEASED(work.now), work.now.id); continue; }
         work.now = f.next;
         work.row = { r, changed: f.changed };
@@ -141,12 +141,11 @@ class Revisions<R extends (DefinitionRevision | InterfaceRevision)> {
       const state = r.cells.get('state');
       if (state && 'bad' in state) pl.unread(r, columnOf(sheet, 'state'), state.text, state.bad, `It is ${w.now.state}.`);
       const says = pl.value<string>(r, 'state');
-      if (w.now.state === 'released' && says === 'working') r.details.push({ text: 'It is released in the project, and stays so.' });
+      if (w.now.state === 'released' && says === 'working') pl.refuse(r, columnOf(sheet, 'state'), KEPT, 'It is released in the project, and stays so.');
       if (w.was?.state === 'working' && says === 'released') {
         // To release is what a person does, in the workbench.
         const text = `stays working: release it on ${sheet === 'definitions' ? 'Messages, at its message definition' : 'Devices, under Interfaces'}, with your name`;
-        r.details.push({ text: `The file has it as released. It ${text}.` });
-        pl.notes.push({ what: 'Revisions that stay working', place: r.place, text: `${name} ${text}.` });
+        pl.refuse(r, columnOf(sheet, 'state'), 'Revisions that stay working', `${name} ${text}.`);
       } else if (w.now.state === 'working' && says === 'released') {
         const [checksum, by, date] = [pl.text(r, 'checksum'), pl.text(r, 'releasedBy') ?? '', pl.text(r, 'releasedOn') ?? ''];
         // A cell cannot tell a text that is empty from one that is not there.

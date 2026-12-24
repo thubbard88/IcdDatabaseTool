@@ -33,7 +33,7 @@ A sheet or a column can be missing, and the order of both does not matter.
 | The column is not there | Nothing. The project keeps its value |
 | The cell is empty | Nothing. The project keeps its value, and the row says so |
 | `(none)` | The value is taken away |
-| Anything else | It becomes the value, or it is listed as unreadable and the value stays |
+| Anything else | It becomes the value. If it cannot be read, the value stays, and the row says **Not taken** |
 
 A new record without a value marked *needed* below is left out.
 

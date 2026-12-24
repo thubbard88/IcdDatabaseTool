@@ -147,6 +147,35 @@ describe('a file of ICD Workbench with redundant LRUs', () => {
     }
     expect(title()).toBe('Review and apply');
   });
+  it('shows a cell that is refused and a signal in conflict, and hides what stays as it is', async () => {
+    const p = sampleProject();
+    const sheets = structuredClone(sheetsOf(p));
+    const s = sheets.find((x) => x.name === 'Signals')!;
+    const put = (name: string, heading: string, v: string | number) => { s.rows.find((r) => r.includes(name))![s.columns.findIndex((c) => c.heading === heading)] = v; };
+    put('[Calibrated Airspeed]', 'Maximum', 600);
+    put('[Baro Altitude]', 'Update rate (Hz)', -5);
+    const f = await xlsxFile('x', sheets);
+    open(p);
+    press('Import spreadsheet');
+    await choose(['x.xlsx', f.bytes as Uint8Array]);
+    press('Continue'); press('Continue');
+    const summary = screen.getByRole('table', { name: 'What the import does' });
+    expect([...summary.querySelectorAll('tr')].map((r) => [...r.children].map((c) => c.textContent))).toEqual([['In the file', 'In conflict', 'Not taken', 'No change'], ['Signals', '1', '1', String(p.signals.length - 2)]]);
+    expect(summary.closest('section')!.textContent).toMatch(/1 in conflict, 1 with a cell that is not taken and \d+ without a change\./);
+    expect(summary.closest('section')!.textContent).toMatch(/No change in \d+ other sheets\./);
+    const rows = screen.getByRole('table', { name: 'Rows of the file' });
+    expect(within(rows).getAllByRole('rowheader').map((x) => x.textContent)).toEqual(['[Calibrated Airspeed]', '[Baro Altitude]']);
+    const baro = within(rows).getByRole('rowheader', { name: '[Baro Altitude]' }).closest('tr')!.textContent;
+    expect(baro).toContain('Not taken: 1 cell');
+    expect(baro).toContain('Update rate (Hz): “-5”');
+    expect(baro).not.toContain('No change');
+    // Above the rows, and open, as it is all there is.
+    const notes = screen.getByRole('heading', { name: 'Not taken over from the file' });
+    expect(notes.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'All but No change 2' }).getAttribute('aria-pressed')).toBe('true');
+    press(/^All \d+$/);
+    expect(within(screen.getByRole('table', { name: 'Rows of the file' })).getAllByRole('rowheader').length).toBeGreaterThan(50);
+  });
   it('says nothing of that where the project has them', async () => {
     await take(redundantExample());
     press('Continue'); press('Continue');

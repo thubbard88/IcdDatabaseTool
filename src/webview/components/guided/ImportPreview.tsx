@@ -9,33 +9,37 @@ import { controlId, problemOf } from './fields';
 
 /** What an import would do, before anything is done. The same for every kind of file. */
 
-const WORD: Record<RowState, string> = { new: 'New', changed: 'Changed', conflict: 'In conflict', out: 'Left out', same: 'No change' };
-const ORDER: RowState[] = ['conflict', 'new', 'changed', 'out', 'same'];
-const TONE: Record<RowState, string> = { new: 'ok', changed: 'warn', conflict: 'error', out: 'muted', same: 'secondary' };
+/** `part`: a row with a cell that the project does not take. It can be new or changed as well. */
+type Shown = RowState | 'part';
+const WORD: Record<Shown, string> = { new: 'New', changed: 'Changed', conflict: 'In conflict', part: 'Not taken', out: 'Left out', same: 'No change' };
+const ORDER: Shown[] = ['conflict', 'new', 'changed', 'part', 'out', 'same'];
+const TONE: Record<Shown, string> = { new: 'ok', changed: 'warn', conflict: 'error', part: 'warn', out: 'muted', same: 'secondary' };
+const isShown = (r: PreviewRow, s: Shown) => (s === 'part' ? !!r.refused : r.state === s && !(s === 'same' && r.refused));
 /** Of a list that can be as long as the file. */
 const MANY = 200;
 
 /** How many rows of each kind are new, changed and so on. */
 export function PreviewCounts({ rows }: { rows: PreviewRow[] }) {
   const kinds = useMemo(() => {
-    const by = new Map<string, Partial<Record<RowState, number>>>();
-    for (const r of rows) { const n = by.get(r.kind) ?? {}; n[r.state] = (n[r.state] ?? 0) + 1; by.set(r.kind, n); }
+    const by = new Map<string, Partial<Record<Shown, number>>>();
+    for (const r of rows) { const n = by.get(r.kind) ?? {}; for (const s of ORDER) if (isShown(r, s)) n[s] = (n[s] ?? 0) + 1; by.set(r.kind, n); }
     return [...by];
   }, [rows]);
-  const total = (s: RowState) => rows.filter((r) => r.state === s).length;
-  const quiet = kinds.filter(([, n]) => ORDER.every((s) => s === 'same' || !n[s]));
-  const busy = kinds.filter((k) => !quiet.includes(k));
+  const total = (s: Shown) => kinds.reduce((sum, [, n]) => sum + (n[s] ?? 0), 0);
+  const busy = kinds.filter(([, n]) => ORDER.some((s) => s !== 'same' && n[s]));
+  const quiet = kinds.filter((k) => !busy.includes(k));
   const shown = ORDER.filter((s) => total(s) > 0);
+  const said: Record<Shown, string> = { conflict: 'in conflict', new: 'new', changed: 'changed', part: 'with a cell that is not taken', out: 'left out', same: 'without a change' };
   return (
     <Panel title="What the import does">
-      <p>{list([total('conflict') && `${total('conflict')} in conflict`, total('new') && `${total('new')} new`, total('changed') && `${total('changed')} changed`, total('out') && `${total('out')} left out`, total('same') && `${total('same')} without a change`].filter((x): x is string => !!x)) || 'No rows'}.</p>
+      <p>{list(shown.map((s) => `${total(s)} ${said[s]}`)) || 'No rows'}.</p>
       {busy.length > 0 && <div className="scroll-x as-gap">
         <table className="t" aria-label="What the import does">
           <thead><tr><th scope="col">In the file</th>{shown.map((s) => <th key={s} scope="col">{WORD[s]}</th>)}</tr></thead>
           <tbody>{busy.map(([kind, n]) => <tr key={kind}><th scope="row">{kind}</th>{shown.map((s) => <td key={s} className={n[s] ? TONE[s] : 'muted'}>{n[s] ?? 0}</td>)}</tr>)}</tbody>
         </table>
       </div>}
-      {quiet.length > 0 && <p className="muted as-gap">No change in {list(quiet.map(([kind]) => kind))}.</p>}
+      {quiet.length > 0 && <p className="muted as-gap">No change in {quiet.length > 4 ? `${quiet.length}${busy.length ? ' other' : ''} sheets` : list(quiet.map(([kind]) => kind))}.</p>}
     </Panel>
   );
 }
@@ -45,7 +49,7 @@ export function PreviewConflicts({ conflicts, kinds, problems, onAnswer }: { con
   if (!conflicts.length) return null;
   const open = conflicts.filter((c) => !c.choice).length;
   return (
-    <Panel title="Conflicts to decide" note={open ? `${open} open` : 'All decided'}>
+    <Panel title="Conflicts to decide" note={open ? `${plural(open, 'decision')} open` : 'All decided'}>
       {[...new Set(conflicts.map((c) => c.kind))].map((kind) => <ConflictKind key={kind} title={kinds[kind] ?? kind} conflicts={conflicts.filter((c) => c.kind === kind)} problems={problems} onAnswer={onAnswer} />)}
     </Panel>
   );
@@ -83,13 +87,16 @@ function ConflictKind({ title, conflicts: cs, problems, onAnswer }: { title: str
 
 /** Every row of the file, with what becomes of it. */
 export function PreviewRows({ title, rows, without, onTake }: { title: string; rows: PreviewRow[]; without: string[]; onTake: (key: string, on: boolean) => void }) {
-  const [show, setShow] = useState<RowState | 'all'>('all');
+  const [chosen, setShow] = useState<Shown | 'all' | 'differ'>();
   const [kind, setKind] = useState('');
   const [page, setPage] = useState(0);
   const kinds = useMemo(() => [...new Set(rows.map((r) => r.kind))], [rows]);
-  // What stays as it is comes last, so that it does not hide the rest.
-  const mine = useMemo(() => { const xs = kinds.includes(kind) ? rows.filter((r) => r.kind === kind) : rows; return [...xs.filter((r) => r.state !== 'same'), ...xs.filter((r) => r.state === 'same')]; }, [rows, kinds, kind]);
-  const shown = useMemo(() => mine.filter((r) => show === 'all' || r.state === show), [mine, show]);
+  const mine = useMemo(() => (kinds.includes(kind) ? rows.filter((r) => r.kind === kind) : rows), [rows, kinds, kind]);
+  // What stays as it is would hide the rest, so it is not shown until it is asked for.
+  const differ = useMemo(() => mine.filter((r) => !isShown(r, 'same')), [mine]);
+  const some = differ.length > 0 && differ.length < mine.length;
+  const show = chosen === undefined || (chosen === 'differ' && !some) ? (some ? 'differ' : 'all') : chosen;
+  const shown = useMemo(() => (show === 'all' ? mine : show === 'differ' ? differ : mine.filter((r) => isShown(r, show))), [mine, differ, show]);
   const pages = useMemo(() => pagesOf([shown.length]), [shown.length]);
   const out = useMemo(() => new Set(without), [without]);
   const at = Math.min(page, pages.length - 1);
@@ -101,7 +108,7 @@ export function PreviewRows({ title, rows, without, onTake }: { title: string; r
             <select value={kinds.includes(kind) ? kind : ''} onChange={(e) => { setKind(e.target.value); setPage(0); }}><option value="">All</option>{kinds.map((k) => <option key={k}>{k}</option>)}</select>
           </label>
         )}
-        <ChipGroup label="Show" options={[{ value: 'all' as const, label: `All ${mine.length}` }, ...ORDER.map((s) => ({ value: s, label: `${WORD[s]} ${mine.filter((r) => r.state === s).length}` }))]} value={show} onChange={(v) => { setShow(v); setPage(0); }} />
+        <ChipGroup label="Show" options={[...(some ? [{ value: 'differ' as const, label: `All but No change ${differ.length}` }] : []), { value: 'all' as const, label: `All ${mine.length}` }, ...ORDER.map((s) => ({ value: s, label: `${WORD[s]} ${mine.filter((r) => isShown(r, s)).length}` }))]} value={show} onChange={(v) => { setShow(v); setPage(0); }} />
       </div>
       <Paged what="rows" pages={pages} page={at} onPage={setPage}>
         <div className="scroll-x as-gap">
@@ -111,7 +118,7 @@ export function PreviewRows({ title, rows, without, onTake }: { title: string; r
               {pages[at].flatMap((s) => shown.slice(s.from, s.to)).map((r) => (
                 <tr key={r.key} role="row">
                   <td role="cell"><input type="checkbox" aria-label={`Take ${r.name}, ${r.place}`} checked={!out.has(r.key)} onChange={(e) => onTake(r.key, e.target.checked)} /></td>
-                  <th scope="row" role="rowheader" style={{ overflowWrap: 'anywhere' }}>{r.name}</th><td role="cell" className="mono">{r.id}</td><td role="cell">{r.place}</td><td role="cell" className={TONE[r.state]} style={{ whiteSpace: 'nowrap' }}>{WORD[r.state]}</td>
+                  <th scope="row" role="rowheader" style={{ overflowWrap: 'anywhere' }}>{r.name}</th><td role="cell" className="mono">{r.id}</td><td role="cell">{r.place}</td><td role="cell" className={TONE[r.refused && r.state === 'same' ? 'part' : r.state]} style={{ whiteSpace: 'nowrap' }}>{r.refused && r.state === 'same' ? '' : WORD[r.state]}{!!r.refused && <div className="warn">Not taken: {plural(r.refused, 'cell')}</div>}</td>
                   <td role="cell"><Details row={r} /></td>
                 </tr>
               ))}
