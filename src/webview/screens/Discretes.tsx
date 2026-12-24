@@ -1,9 +1,8 @@
 import { useRef, useState, type MouseEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { DeleteDiscrete, DiscreteEditor } from '../components/DiscreteEditor';
-import { IoTabs } from '../components/IoTabs';
 import { Rename } from '../components/Rename';
-import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
+import { Columns, Id, KeyValue, Panel } from '../components/ui';
 import { HINTS } from '../lib/hints';
 import { readDiscrete } from '../lib/discretes';
 import { nextDiscreteId, notSet, removeDiscrete, saveDiscrete, without, type DiscreteForm } from '../lib/discreteEdit';
@@ -53,14 +52,10 @@ export function Discretes({ param }: ScreenProps) {
   const said = !about && done?.project === project ? done : undefined;
 
   return (
-    <Page>
-      <PageHead
-        title="Discretes"
-        lede="Single-wire signals that have no message or frame. Each one is defined by its electrical states, and what the receiver concludes from them."
-      >
+    <>
+      <div className="io-bar">
         <button ref={addButton} type="button" className="btn primary" aria-expanded={about?.kind === 'add'} onClick={(e) => show(e, { kind: 'add', bus: '' })}>Add discrete</button>
-      </PageHead>
-      <IoTabs active="discretes" />
+      </div>
       {lost && <p role="alert" className="callout warn">{param} is not a discrete or a discrete link in this project. {links.length ? 'Choose one below.' : ''}</p>}
       {about && about.kind !== 'delete' && about.kind !== 'rename' && <DiscreteEditor key={about.id ?? 'new'} project={project} id={about.id} onCancel={close} onSave={save} />}
       {about?.kind === 'rename' && (
@@ -183,6 +178,6 @@ export function Discretes({ param }: ScreenProps) {
           )
         }
       />
-    </Page>
+    </>
   );
 }

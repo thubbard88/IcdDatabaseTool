@@ -61,6 +61,7 @@ export const errorFaults = (m: Factors): InputFault[] => [
 export const samplingFaults = (d: Device | undefined) => check('sampling.rateHz', `sample rate of ${d?.id}`, d?.sampling?.rateHz, 'above zero', 'Hz');
 export const limitFaults = (s: Signal) => check('latencyMs', `latency limit of ${s.name}`, s.latencyMs, 'above zero', 'ms');
 export const bandwidthFaults = (s: Signal) => check('bandwidthHz', `bandwidth of ${s.name}`, s.bandwidthHz, 'zero or more', 'Hz');
+export const maxRateFaults = (s: Signal) => check('maxRate', `fastest change of ${s.name}`, s.maxRate, 'above zero');
 export const bitRateFaults = (b: Pick<Bus, 'name' | 'bitRate'>) => check('bitRate', `bit rate of ${b.name}`, b.bitRate, 'above zero', 'bit/s');
 export const loadLimitFaults = (b: Pick<Bus, 'name' | 'loadLimitPct'>) => check('loadLimitPct', `load limit of ${b.name}`, b.loadLimitPct, 'above zero', '%');
 /** What the length of a frame rests on. */

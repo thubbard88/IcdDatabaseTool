@@ -2,8 +2,7 @@ import { useId } from 'react';
 import { partOf, TERMS, type DelayPart } from '../lib/delayModel';
 import type { ReceiverDelay } from '../lib/endToEndDelay';
 import { Go } from '../lib/router';
-import type { ValueError } from '../lib/sampling';
-import { methodLabel } from '../lib/sampling';
+import { methodLabel, type ErrorGap } from '../lib/sampling';
 import { marginText, outcomeTone } from '../lib/timing';
 import { Status } from './timing/Status';
 import { useReviewTarget } from './timing/useReviewTarget';
@@ -24,16 +23,23 @@ export function Pair({ row, part }: { row: ReceiverDelay; part: DelayPart }) {
   return <span className="mono">{v.atLeast ? 'at least ' : ''}{ms1(v.nominal)} / {ms1(v.worst)}</span>;
 }
 
+/** Why there is no error figure, as a link to where the missing value is set. Nothing is wrong with the design, so it has no warning colour. */
+export function NoError({ gap, signal }: { gap?: ErrorGap; signal: string }) {
+  const review = useReviewTarget();
+  if (!gap?.needs) return <span className="muted">{gap?.text ?? 'Not available'}</span>;
+  return <Go to="signals" param={signal} target={{ ...review, field: gap.needs }}>{gap.text}</Go>;
+}
+
 export function ErrorCell({ row, which }: { row: ReceiverDelay; which: 'nominal' | 'worst' }) {
-  const error: ValueError | undefined = row.error;
-  if (!error) return <span className="muted">Not available. {row.errorProblem}</span>;
+  const { error } = row;
+  if (!error) return <NoError gap={row.errorGap} signal={row.path.signal.id} />;
   const pct = which === 'nominal' ? error.nominalPct : error.worstPct;
   const capped = which === 'nominal' ? error.nominalCapped : error.worstCapped;
   return (
     <>
-      <span className="mono">{figure(error[which])}{error.unit ? ' ' + error.unit : ''} <span className="muted">({figure(pct)}%)</span></span>
-      {capped && <div className="muted">Capped at the range</div>}
-      {row.errorProvisional && <div className="warn">Provisional, frame rate only</div>}
+      <span className="mono">{figure(error[which])}{error.unit ? ' ' + error.unit : ''}{pct !== undefined && <> <span className="muted">({figure(pct)}%)</span></>}</span>
+      {capped && <div className="muted">Its whole range</div>}
+      {row.errorProvisional && <div className="warn">May be larger, receiver rate not set</div>}
     </>
   );
 }
@@ -101,8 +107,7 @@ export function DelayTable({ rows, showSignal = true }: { rows: ReceiverDelay[];
                 <td className="mono">{r.worstMs !== undefined ? <>{ms1(r.worstMs)} <span className="muted">of {r.limitMs}</span></> : r.knownMs ? <>{ms1(r.knownMs.worst)} <span className="muted">of {r.limitMs}</span><div className="warn">known part</div></> : <span className="error">No limit</span>}</td>
                 <td className="mono"><span className={outcomeTone(r)}>{marginText(r)}</span></td>
                 <td><Status outcome={r} /></td>
-                <td><ErrorCell row={r} which="nominal" /></td>
-                <td><ErrorCell row={r} which="worst" /></td>
+                {r.error ? <><td><ErrorCell row={r} which="nominal" /></td><td><ErrorCell row={r} which="worst" /></td></> : <td colSpan={2}><ErrorCell row={r} which="worst" /></td>}
               </tr>
             ))}
           </tbody>
@@ -127,12 +132,16 @@ $$M = L - (T_f + B + T_r + k_{w}\,T)$$
 
 A path is judged by its slowest receiver as a whole; the largest parts of different receivers are never added together. Bus transfer only compares $L - B$. That is a partial comparison and no evidence of end-to-end compliance. A missing input leaves the result incomplete. If the known part alone is over $L$ the path is late whatever the rest turns out to be.
 
-Value error. For a signal moving as a sine across its whole functional range $R$ at its bandwidth $f$, with $A = R/2$ and $\Delta = \max(T_f, T_r)/1000$ in seconds:
+Value error. A receiver sees a signal only at certain moments, and the signal goes on moving in between. How far depends on how fast it can change. With $S$ the fastest change of the signal, in its unit per second, and $\Delta = \max(T_f, T_r)/1000$ the time between samples in seconds, it moves by at most $S\,\Delta$: at 10 kt/s and 10 ms, by 0.1 kt. A method that holds a value ($n=1$) is off by
 
-$$E = \min\left(R,\; c\,(2\pi f \Delta)^{n}\,A\right)$$
+$$E = c\,S\,\Delta$$
 
-Hold methods ($n=1$) err by slope times spacing. Linear methods ($n=2$) err by curvature. $c$ is the error coefficient of the method, separate from its delay coefficient $k$. The cap at $R$ is a convention of this model and does not prove that an extrapolating method cannot overshoot. A method that waits for a later sample is compared with the signal at the earlier time its value stands for; its age is counted as delay instead.
+A method that draws a line through the samples ($n=2$) follows a steady change exactly, and is off only where the signal bends. How sharply it can bend, $b$, follows from its bandwidth $f$, its fastest change and its range $R$:
+
+$$E = c\,b\,\Delta^{2}, \qquad b = \min\left(2\pi f S,\; (2\pi f)^{2}\,\tfrac{R}{2}\right)$$
+
+$c$ is the error factor of the method, one for the average and one for the largest error, separate from its delay coefficient $k$. Where the range is known, no error is shown as more than $R$. That is a convention, and does not prove that a method which extends a line forward cannot overshoot. A signal whose fastest change is not set has no error figure, because a guess would say nothing about it. A method that waits for a later sample is compared with the signal at the earlier time its value stands for; its age is counted as delay instead.
 
 Assumptions. Publisher and receiver clocks are not synchronised, and their relative phase is uniformly random. That is where the half-period waits come from. The nominal bus time assumes no other frame is ahead. A synchronised schedule needs its own phase model. Sensor acquisition, processing inside either LRU, scheduler jitter and clock alignment are not included. Each LRU has one sampling setting, taken to be the task that uses the signal.
 
-Limits of the error figures. They use the sample spacing, not the total delay, and leave out encoding resolution, sensor noise and the extra age from delivery. They are neither RMS nor a confidence interval, and they overstate quantities that rarely swing across their full range at full bandwidth.`;
+Limits of the error figures. They count only what happens between samples. Rounding in the encoding, sensor noise and the time the value takes to arrive are left out. The average holds while the signal changes at its fastest. It is not an average over a flight, and there is no confidence level behind either figure.`;

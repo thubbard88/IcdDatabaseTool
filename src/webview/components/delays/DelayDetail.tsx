@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { isAnalogDelay, type DelayRow } from '../../lib/delayView';
-import { marginSteps, TERMS, type DelayPart } from '../../lib/delayModel';
+import { errorBasis, errorText, marginSteps, TERMS, type DelayPart } from '../../lib/delayModel';
 import { Go, type Target } from '../../lib/router';
 import { methodLabel } from '../../lib/sampling';
 import { marginText, outcomeTone } from '../../lib/timing';
@@ -17,6 +17,7 @@ export function DelayDetail({ row, review }: { row: DelayRow; review?: Target })
   const r = row.detail;
   if (isAnalogDelay(r)) return <AnalogDelayDetail result={r} review={review} />;
   const { bound } = r.path;
+  const basis = errorBasis(r);
   const total = (of: 'nominal' | 'worst', whole: number | undefined) =>
     (whole !== undefined ? ms1(whole) : r.knownMs ? <>{ms1(r.knownMs[of])} <span className="warn">known part</span></> : <span className="error">{of === 'worst' ? 'No limit' : 'No figure'}</span>);
   return (
@@ -40,8 +41,15 @@ export function DelayDetail({ row, review }: { row: DelayRow; review?: Target })
         <Fact label="Status"><Status outcome={r} /></Fact>
         <Fact label="Time on the bus">{bound.status === 'bounded' ? 'A proven bound: the priority of every frame on the bus is known.' : `${bound.status === 'unknown' ? 'An estimate' : 'No limit'}. ${bound.reason}`}</Fact>
         {r.missing.length > 0 && <Fact label="Missing"><span className="warn">{r.missing.join('. ')}.</span></Fact>}
-        <Fact label={TERMS.nominalError.label}><ErrorCell row={r} which="nominal" /></Fact>
-        <Fact label={TERMS.worstError.label}><ErrorCell row={r} which="worst" /></Fact>
+      </Facts>
+      <Facts title="Value error from sampling">
+        {basis ? (
+          <>
+            <Fact label={TERMS.nominalError.label}><ErrorCell row={r} which="nominal" /></Fact>
+            <Fact label={TERMS.worstError.label}><ErrorCell row={r} which="worst" /></Fact>
+            <Fact label="What it means">{errorText(basis)}</Fact>
+          </>
+        ) : <Fact label={TERMS.worstError.label}><ErrorCell row={r} which="worst" /></Fact>}
       </Facts>
       <Facts title="Worked calculation">
         {marginSteps(r).map(([label, text]) => <Fact key={label} label={label}>{text}</Fact>)}

@@ -19,6 +19,12 @@ const anyVersion = (text: string) => text.replace(/(ICD Workbench) \d+\.\d+\.\d+
 const answers = (file: string) => JSON.parse(anyVersion(mended(readFileSync(file, 'utf8')))) as Record<string, unknown>;
 const answersNow = (p: ReturnType<typeof openFormat1>) => JSON.parse(anyVersion(JSON.stringify(formatAnswers(p)))) as Record<string, unknown>;
 
+/** The error in the value came from an assumption that no real signal meets (#105). No folder in format 1 says how fast a signal can change, so none has an error now. */
+const withoutError = (answers: Record<string, unknown>) => ({
+  ...answers,
+  delays: JSON.parse(JSON.stringify(answers.delays, (k, x: unknown) => (['errorProblem', 'errorGap', 'errorProvisional'].includes(k) || (k === 'error' && 'worstCapped' in (x as object)) ? undefined : x))) as unknown,
+});
+
 /** Another folder and its answers, kept outside the repository, can be compared as well. */
 const own = process.env.FORMAT1_FOLDER;
 const cases: [string, string, string][] = [
@@ -27,8 +33,12 @@ const cases: [string, string, string][] = [
 ];
 
 describe.each(cases)('the %s folder in format 1', (_name, dir, file) => {
-  const before = answers(file);
-  const now = answersNow(openFormat1(folder(dir)));
+  const before = withoutError(answers(file)) as Record<string, unknown>;
+  const raw = answersNow(openFormat1(folder(dir)));
+  const now = withoutError(raw) as Record<string, unknown>;
+  it('gives no error in the value', () => {
+    expect(JSON.stringify(raw.delays)).not.toContain('worstCapped');
+  });
   it('is compared on every kind of answer', () => {
     expect(Object.keys(now)).toEqual(Object.keys(before));
   });
@@ -36,6 +46,6 @@ describe.each(cases)('the %s folder in format 1', (_name, dir, file) => {
     expect(now[kind]).toEqual(before[kind]);
   });
   it('gives the same of everything once it is saved in the present form and opened again', () => {
-    expect(answersNow(openFormat1(toFiles(openFormat1(folder(dir)))))).toEqual(before);
+    expect(withoutError(answersNow(openFormat1(toFiles(openFormat1(folder(dir))))))).toEqual(before);
   });
 });

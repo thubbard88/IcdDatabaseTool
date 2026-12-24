@@ -125,46 +125,72 @@ export function receiverSampling(p: Project, device: Device | undefined, framePe
   };
 }
 
+/** A unit in one second: "kt/s". A unit that is a rate already reads "deg/s per second". */
+export const perSecond = (unit: string | undefined): string => (!unit?.trim() ? 'per second' : unit.includes('/') ? `${unit.trim()} per second` : `${unit.trim()}/s`);
+
+/** Largest error in the value, and the average of it while the signal changes at its fastest. */
 export interface ValueError extends Span {
   unit: string;
-  /** As a percentage of the functional range. */
-  nominalPct: number;
-  worstPct: number;
+  /** As a percentage of the functional range. Absent when the signal has none. */
+  nominalPct?: number;
+  worstPct?: number;
   /** The figure was cut off at the full range. */
   nominalCapped: boolean;
   worstCapped: boolean;
 }
 
-/** Why no sampling error can be given, or undefined when it can. */
-export function errorProblem(method: SamplingMethod | undefined, signal: Signal): string | undefined {
-  if (!method) return 'The sampling method no longer exists.';
+/** Why no error can be given, and which field of the signal would mend it. */
+export interface ErrorGap {
+  text: string;
+  needs?: 'maxRate' | 'bandwidthHz';
+}
+
+/** Undefined when an error can be given. */
+export function errorGap(method: SamplingMethod | undefined, signal: Signal): ErrorGap | undefined {
+  if (!method) return { text: 'The sampling method no longer exists.' };
+  if (signal.type !== 'float' && signal.type !== 'uint') return { text: `Does not apply, because ${signal.name} is not a quantity.` };
   const [bad] = errorFaults(method);
-  if (bad) return `${invalidInput(bad)}.`;
-  if (signal.bandwidthHz === undefined) return 'The signal has no bandwidth.';
-  if (!Number.isFinite(signal.bandwidthHz) || signal.bandwidthHz < 0) return 'The signal bandwidth is not a valid number.';
-  if (signal.min === undefined || signal.max === undefined) return 'The signal has no numeric range.';
-  if (!(signal.max > signal.min)) return 'The signal maximum is not above its minimum.';
+  if (bad) return { text: `${invalidInput(bad)}.` };
+  if (!(signal.maxRate! > 0) || !Number.isFinite(signal.maxRate)) return { text: `Set how fast ${signal.name} can change to see this`, needs: 'maxRate' };
+  if (method.error.order === 2 && (!(signal.bandwidthHz! >= 0) || !Number.isFinite(signal.bandwidthHz))) return { text: `Set the bandwidth of ${signal.name} to see this`, needs: 'bandwidthHz' };
   return undefined;
 }
 
+/** Highest minus lowest value. Undefined when they are not both given, or not in order. */
+export const spanOf = (s: Signal): number | undefined => (s.max! > s.min! ? s.max! - s.min! : undefined);
+
 /**
- * Error in the value from sampling, for a signal moving as fast as its
- * bandwidth allows: a sine of the full functional range at the bandwidth
- * frequency. With w = 2·pi·bandwidth·spacing and A = half the range, the error
- * is factor · w^order · A, capped at the range. The cap is a convention of this
- * model: it does not show that an extrapolating method cannot overshoot.
- * Undefined when errorProblem names a reason.
+ * How sharply the signal can bend: the most its rate of change can change in a
+ * second. Holds for any signal with nothing above its bandwidth f, by
+ * Bernstein's inequality: 2·pi·f times its fastest change, and no more than
+ * (2·pi·f)² times half its range.
+ */
+export function sharpestBend(s: Signal): { value: number; by: 'rate' | 'range' } {
+  const w = 2 * Math.PI * s.bandwidthHz!;
+  const range = spanOf(s);
+  const [byRate, byRange] = [w * s.maxRate!, range === undefined ? Infinity : (w * w * range) / 2];
+  return byRange < byRate ? { value: byRange, by: 'range' } : { value: byRate, by: 'rate' };
+}
+
+/**
+ * Error in the value from sampling, for a signal that changes by at most
+ * `maxRate` a second. With D the time between samples: factor · maxRate · D
+ * for a method that holds a value, factor · bend · D² for one that draws a line
+ * between values. Capped at the range, where there is one. The cap is a
+ * convention: it does not show that an extrapolating method cannot overshoot.
+ * Undefined when errorGap names a reason. No fastest change is ever assumed.
  */
 export function valueError(method: SamplingMethod | undefined, signal: Signal, spacingMs: number): ValueError | undefined {
-  if (!method || errorProblem(method, signal)) return undefined;
-  const range = signal.max! - signal.min!;
-  const w = 2 * Math.PI * signal.bandwidthHz! * (spacingMs / 1000);
-  const raw = (factor: number) => factor * Math.pow(w, method.error.order) * (range / 2);
-  const nominal = Math.min(range, raw(method.error.nominal));
-  const worst = Math.min(range, raw(method.error.worst));
+  if (!method || errorGap(method, signal)) return undefined;
+  const range = spanOf(signal);
+  const d = spacingMs / 1000;
+  const unitError = method.error.order === 1 ? signal.maxRate! * d : sharpestBend(signal).value * d * d;
+  const at = (factor: number) => Math.min(range ?? Infinity, factor * unitError);
+  const pct = (x: number) => (range === undefined ? undefined : (x / range) * 100);
+  const [nominal, worst] = [at(method.error.nominal), at(method.error.worst)];
   return {
-    nominal, worst, unit: signal.unit ?? '', nominalPct: (nominal / range) * 100, worstPct: (worst / range) * 100,
-    nominalCapped: raw(method.error.nominal) > range, worstCapped: raw(method.error.worst) > range,
+    nominal, worst, unit: signal.unit ?? '', nominalPct: pct(nominal), worstPct: pct(worst),
+    nominalCapped: nominal < method.error.nominal * unitError, worstCapped: worst < method.error.worst * unitError,
   };
 }
 

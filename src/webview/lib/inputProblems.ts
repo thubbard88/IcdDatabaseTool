@@ -1,6 +1,6 @@
 import type { Project } from '../model/types';
 import type { ScreenId } from './checks';
-import { analogEndFaults, bandwidthFaults, bitRateFaults, delayFaults, errorFaults, faultSentence, frameFaults, framingFaults, limitFaults, loadLimitFaults, payloadLimitFaults, samplingFaults, type InputFault } from './inputFaults';
+import { analogEndFaults, bandwidthFaults, bitRateFaults, delayFaults, errorFaults, faultSentence, frameFaults, framingFaults, limitFaults, loadLimitFaults, maxRateFaults, payloadLimitFaults, samplingFaults, type InputFault } from './inputFaults';
 import { frameName } from './frames';
 import { stereotypeOf } from './protocols/custom';
 import type { Target } from './router';
@@ -40,7 +40,7 @@ export function inputProblems(p: Project): InputProblem[] {
   for (const m of p.samplingMethods ?? []) add(m.id, [...delayFaults(m), ...errorFaults(m)], { item: `Sampling method ${m.label}`, where: 'timing', devices: p.devices.filter((d) => d.sampling?.method === m.id).map((d) => d.id) });
   for (const d of p.devices) add(d.id, samplingFaults(d), { item: d.id, where: 'devices', param: d.id, devices: [d.id] });
   // A retired signal cannot be changed any more.
-  for (const s of p.signals.filter((x) => !x.retiredBy)) add(s.id, [...limitFaults(s), ...bandwidthFaults(s)], { item: s.name, where: 'signals', param: s.id });
+  for (const s of p.signals.filter((x) => !x.retiredBy)) add(s.id, [...limitFaults(s), ...bandwidthFaults(s), ...maxRateFaults(s)], { item: s.name, where: 'signals', param: s.id });
   for (const b of p.buses) add(b.name, [...bitRateFaults(b), ...loadLimitFaults(b)], { item: b.name, where: 'buses', param: b.name });
   // A type that follows a protocol takes its framing from there.
   for (const t of (p.busTypes ?? []).filter((x) => stereotypeOf(x.base))) add(`type ${t.name}`, [...framingFaults(t), ...payloadLimitFaults(t)], { item: `Bus type ${t.name}`, where: 'buses' });

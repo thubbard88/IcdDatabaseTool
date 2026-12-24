@@ -142,7 +142,7 @@ describe('other inputs with the same hole', () => {
   });
   it.each<[SamplingMethod['error'], RegExp]>([[{ order: 1, nominal: -1, worst: 1 }, /nominal error factor/], [{ order: 1, nominal: 1, worst: 0.5 }, /below the nominal/], [{ order: 3 as 1, nominal: 0, worst: 1 }, /error order .* must be 1 or 2/]])('error factors %o give no sampling error, and leave the delay', (error, why) => {
     const p = sampled(method({ nominal: 0, worst: 0 }, error));
-    expect(result(p)).toMatchObject({ status: 'bounded', error: undefined, errorProblem: expect.stringMatching(why) });
+    expect(result(p)).toMatchObject({ status: 'bounded', error: undefined, errorGap: { text: expect.stringMatching(why) } });
     expect(invalid(p)).toHaveLength(1);
   });
   it('a frame on FlexRay has no bound of its own, and leaves those of the others', () => {

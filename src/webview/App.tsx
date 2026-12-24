@@ -10,7 +10,6 @@ import { currentRoute } from './lib/currentName';
 import { navigate, useRoute, type Route, type Target } from './lib/router';
 import { ProjectProvider, useProject } from './model/store';
 import type { Project } from './model/types';
-import { Analog } from './screens/Analog';
 import { Baselines } from './screens/Baselines';
 import { Philosophy } from './screens/Philosophy';
 import { Requirements } from './screens/Requirements';
@@ -20,7 +19,7 @@ import { Checks } from './screens/Checks';
 import { Code } from './screens/Code';
 import { Connectors } from './screens/Connectors';
 import { Devices } from './screens/Devices';
-import { Discretes } from './screens/Discretes';
+import { Io } from './screens/Io';
 import { Messages } from './screens/Messages';
 import { Routing } from './screens/Routing';
 import { Signals } from './screens/Signals';
@@ -33,13 +32,15 @@ export interface ScreenProps {
   param?: string;
   /** The exact record to open, when the link named one. */
   target?: Target;
+  /** Which of the routes a screen serves was asked for, when it serves more than one. */
+  screen?: ScreenId;
   /** What is typed in the header's search box, which only Messages has. */
   search?: string;
   onSearch?: (text: string) => void;
 }
 
 const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
-  philosophy: Philosophy, signals: Signals, messages: Messages, devices: Devices, buses: Buses, discretes: Discretes, analog: Analog,
+  philosophy: Philosophy, signals: Signals, messages: Messages, devices: Devices, buses: Buses, discretes: Io, analog: Io,
   connectors: Connectors, topology: Topology, routing: Routing, timing: Timing, software: Software,
   code: Code, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
 };
@@ -83,7 +84,7 @@ export function Shell() {
       <DraftBar />
       <StartHere screen={route.screen} />
       {finding && <BackToReview route={route} finding={finding} />}
-      {finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen param={route.param} target={route.target} search={search} onSearch={setSearch} />}
+      {finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen screen={route.screen} param={route.param} target={route.target} search={search} onSearch={setSearch} />}
     </div>
   );
 }

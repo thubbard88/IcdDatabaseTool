@@ -4,6 +4,7 @@ import { AddSignal } from '../components/addSignal/AddSignal';
 import { CatalogueToolbar, SortHeader } from '../components/CatalogueControls';
 import { NewSignal } from '../components/NewSignal';
 import { SignalEditor } from '../components/logical/SignalEditor';
+import { FastestChange } from '../components/logical/FastestChange';
 import { ValidityPanel } from '../components/logical/ValidityPanel';
 import { FramePlace } from '../components/frame/FramePlace';
 import { Hint } from '../components/Hint';
@@ -11,7 +12,7 @@ import { RichText } from '../components/RichText';
 import { ChipGroup, Columns, Id, KeyValue, Page, Panel, Stat } from '../components/ui';
 import { HINTS } from '../lib/hints';
 import { ADD_SIGNAL, beginDraft, currentDraft } from '../lib/addSignalSession';
-import { addSignal, nextSignalId } from '../lib/newSignal';
+import { addSignal, isNumeric, nextSignalId } from '../lib/newSignal';
 import { Go, navigate } from '../lib/router';
 import { plural } from '../lib/routing';
 import {
@@ -341,6 +342,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 ['Update rate', rate(s) ?? '—'],
                 ['Max latency', num(s.latencyMs, 'ms') ?? '—'],
                 ['Bandwidth', num(s.bandwidthHz, 'Hz') ?? '—'],
+                ...(isNumeric(s.type) ? [['Fastest change', <FastestChange signal={s} />] as [string, ReactNode]] : []),
                 ...(s.requirements?.length ? [['Requirements', s.requirements.map((r) => [r.id, r.title].filter(Boolean).join(' ')).join(', ')] as [string, ReactNode]] : []),
               ]} />
             </Panel>
