@@ -293,7 +293,7 @@ export function layoutWith(pl: Planner, f: Frame, message: Carrier, rows: FieldR
     const signals = xs.map(({ rec }) => pl.pick(rec, 'signal', 'signalId', 'signal'));
     for (const [i, s] of signals.entries()) {
       if (s && 'problem' in s) cannot(xs[i].rec, s.problem);
-      else if (s && !message.signalIds.includes(s.is)) cannot(xs[i].rec, `${signalById(pl.q, s.is)?.name ?? s.is} is not in ${message.name}. Add it on the sheet ${message.sheet}.`);
+      else if (s && !message.signalIds.includes(s.is) && !was.fields.some((x) => x.signalId === s.is || codeEntries(x).some((c) => c.signalId === s.is))) cannot(xs[i].rec, `${signalById(pl.q, s.is)?.name ?? s.is} is not in ${message.name}. Add it on the sheet ${message.sheet}.`);
     }
     const packed = xs.length > 1 && xs.every(({ rec }) => pl.value(rec, 'code.startBit') !== undefined || pl.value(rec, 'code.bitLength') !== undefined);
     const together = was.fields.some((x) => xs.every((_, i) => { const s = signals[i]; return s && 'is' in s && codeEntries(x).some((c) => c.signalId === s.is); }));

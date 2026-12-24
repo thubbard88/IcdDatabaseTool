@@ -47,9 +47,12 @@ export class Published {
   private readonly to = new Map<string, Partial<Pick<PublishedMessage, 'definition' | 'code'>>>();
   constructor(private readonly pl: Planner) { this.held = heldOf(pl.q); }
 
-  /** Which message a row is about. Those of several LRUs have one name, so an ID says it alone. */
+  /** Which message a row is about. Those of several LRUs have one name, so an ID says it alone, and so it does beside others that are new in the file. */
   identify(r: Rec, t: Table<Message>) {
-    return this.pl.identify(r, 'message', r.cells.has('definition') && formed('message', this.pl.text(r, 'id')) ? { all: t.all, named: new Map() } : t);
+    const { pl, held } = this;
+    const twins = t.named.get(plainName(pl.text(r, 'name') ?? '')) ?? [];
+    const alone = formed('message', pl.text(r, 'id')) && (r.cells.has('definition') || (twins.length > 0 && twins.every((x) => !held.message.has(x))));
+    return pl.identify(r, 'message', alone ? { all: t.all, named: new Map() } : t);
   }
   /** Whether the row is for here. */
   has(r: Rec, id: string) { return r.cells.has('definition') || this.held.why.has(id); }
@@ -147,7 +150,9 @@ export class Inputs {
       const was = this.subscriptions.get(`${messageId}|${device}`)?.input;
       const got = named(this.pl, r, 'input', was, (text) => {
         const known = this.pl.find('input', text);
-        const hits = inputs.filter((i) => ('is' in known && i.id === known.is) || i.name.toLowerCase() === text.toLowerCase());
+        // One by ID can be of another revision, as after an upgrade that was not finished. Checks says so.
+        if ('is' in known) return known;
+        const hits = inputs.filter((i) => i.name.toLowerCase() === text.toLowerCase());
         return hits.length === 1 ? { is: hits[0].id } : { problem: inputs.length ? `the interface of ${name} has ${hits.length ? 'several inputs' : 'no input'} of this name` : `${name} has no interface, so it has no inputs` };
       }, inputs.find((i) => i.id === was)?.name);
       return got ? [{ messageId, device, input: got.to }] : [];
@@ -180,13 +185,12 @@ export interface Way { port?: { to: string | undefined }; encoding?: { to: strin
 
 export function wayOf(pl: Planner, r: Rec, messageId: string, id: string, was: Realization | undefined): Way {
   if (!r.cells.has('port') && !r.cells.has('encoding')) return {};
-  const { message, revision } = heldOf(pl.q);
+  const { message } = heldOf(pl.q);
   const now = was && recordsBehind(pl.q).realizations.find((x) => x.id === id);
   const m = message.get(messageId);
   const device = pl.q.devices.find((d) => (d.uid ?? d.id) === m?.publisher);
-  const defined = revision.get(m?.definition ?? '');
   const port = named(pl, r, 'port', now?.port, (x) => portOf(device, x), device?.ports.find((x) => x.id === now?.port)?.name);
-  const encoding = named(pl, r, 'encoding', now?.encodingId, (x) => { const hit = pl.find('encoding', x); return 'is' in hit && !defined?.encodings.some((e) => e.id === hit.is) ? { problem: `${revisionName(defined)} has no such encoding` } : hit; });
+  const encoding = named(pl, r, 'encoding', now?.encodingId, (x) => pl.find('encoding', x));
   return { ...(port ? { port } : {}), ...(encoding ? { encoding } : {}) };
 }
 function portOf(device: { id: string; ports: { id?: string; name: string }[] } | undefined, text: string): { is: string } | { problem: string } {
@@ -242,12 +246,13 @@ export class OwnFrames {
       pl.tell(r, 'same', name, was.id);
       return was.id;
     }
-    const encoding = held.revision.get(held.message.get(real.messageId)?.definition ?? '')?.encodings.find((e) => e.id === this.transmissions.get(real.id)?.encodingId);
+    // A transmission can still be in an encoding that its revision has no more. Checks says so.
+    const encodings = [...held.revision.values()].flatMap((x) => x.encodings).filter((e) => e.id === this.transmissions.get(real.id)?.encodingId);
     const said = pl.text(r, 'of');
-    const hit = said === undefined ? { problem: 'Definition frame ID cannot be read.' } : pl.find('sharedFrame', said);
     const all = this.of(real.id);
+    const hit = said === undefined ? { problem: 'Definition frame ID cannot be read.' } : all.some((f) => f.id === given && f.of === said) ? { is: said } : pl.find('sharedFrame', said);
     if ('problem' in hit) { pl.out(r, name, hit.problem, given); return undefined; }
-    if (!encoding?.frames.some((f) => f.id === hit.is)) { pl.out(r, name, `The encoding that ${real.id} is sent in has no frame ${hit.is}.`, given); return undefined; }
+    if (!all.some((f) => f.of === hit.is) && !encodings.some((e) => e.frames.some((f) => f.id === hit.is))) { pl.out(r, name, `The encoding that ${real.id} is sent in has no frame ${hit.is}.`, given); return undefined; }
     const twin = all.find((f) => f.of === hit.is);
     const was = all.find((f) => f.id === given) ?? twin;
     if (twin && was !== twin) { pl.out(r, name, `${twin.id} is this frame of the definition already.`, given); return undefined; }
@@ -321,7 +326,7 @@ export function paths(pl: Planner) {
     const now = add.get(s!.id) ?? s!.bindings ?? [];
     const path = { realizationId, port: (port as { is: string }).is };
     if (now.some((b) => same(b, path))) { pl.tell(r, 'same', shown); continue; }
-    if (real.messageId !== message || device.ports.find((x) => x.id === path.port)?.bus !== real.bus) { pl.out(r, shown, real.messageId !== message ? `${realizationId} does not carry this message.` : `That port of ${name} is not wired to the bus of ${realizationId}.`); continue; }
+    if (real.messageId !== message) { pl.out(r, shown, `${realizationId} does not carry this message.`); continue; }
     add.set(s!.id, [...now, path]);
     pl.tell(r, 'new', shown);
   }

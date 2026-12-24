@@ -125,7 +125,7 @@ class Revisions<R extends (DefinitionRevision | InterfaceRevision)> {
     const own = [...this.all.values()].filter((x) => x.owner === w.owner).flatMap((x) => has(x.now));
     const known = given === undefined ? undefined : this.alias.get(`${w.owner} ${given}`) ?? (own.includes(given) ? given : undefined);
     if (known) return known;
-    const id = given !== undefined && given.startsWith(start) && /^\d{1,9}(-F\d{1,9})?$/.test(given.slice(start.length)) && !pl.used.has(given) ? given : pl.counted((n) => `${start}${n}`);
+    const id = given !== undefined && given.startsWith(start) && /^[\w.-]+$/.test(given.slice(start.length)) && !pl.used.has(given) ? given : pl.counted((n) => `${start}${n}`);
     pl.used.add(id);
     if (given !== undefined && given !== id) { this.alias.set(`${w.owner} ${given}`, id); pl.call(ref, given, id); r.details.push({ text: `${given} is ${id} in the project.` }); }
     return id;
