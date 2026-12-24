@@ -14,6 +14,8 @@ import { carriesChannels } from './protocols';
 import type { Target } from './router';
 import { busByName, list, messageById, plural } from './routing';
 import { delayText, marginText } from './timing';
+import type { PathRef } from './timingSelection';
+import { unresolvedRoute } from './unresolved';
 import { DELIVERY_VERDICT, VERDICTS, worstVerdict, type Verdict } from './verdict';
 
 /**
@@ -36,6 +38,8 @@ export interface HealthItem {
   /** What the verdict rests on. */
   evidence: string;
   link: HealthLink;
+  /** The way over a bus that the verdict is of, when it fails its limit or cannot be judged. */
+  unresolved?: PathRef;
 }
 export type RowId = 'definition' | 'assignment' | 'encoding' | 'latency' | 'load' | 'headers';
 export interface HealthRow {
@@ -50,7 +54,7 @@ export interface HealthRow {
 }
 export interface Health { rows: HealthRow[]; /** Deliveries of signals that have no end-to-end limit. */ unlimited: number }
 
-type Known = Pick<HealthItem, 'key' | 'name' | 'detail' | 'evidence' | 'link'>;
+type Known = Pick<HealthItem, 'key' | 'name' | 'detail' | 'evidence' | 'link' | 'unresolved'>;
 /** With nothing against it an item has passed, unless `otherwise` says why not. */
 const itemOf = (known: Known, reasons: Reason[], otherwise: Reason = { verdict: 'Verified', text: 'Nothing is missing and no check found a problem.' }): HealthItem => {
   const all = reasons.length ? reasons : [otherwise];
@@ -256,8 +260,9 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
     const signals = deliveries.signals.map((d): HealthItem => {
       const { signal: s, message: m, receiver } = d;
       const way = d.routes.find((r) => r.state === d.state) ?? d.routes[0];
+      const unresolved = unresolvedRoute(d);
       const known: Known = {
-        key: `${m.id}/${s.id}/${receiver}`, name: s.name, detail: `in ${m.name}, to ${receiver}`,
+        ...(unresolved ? { unresolved } : {}), key: `${m.id}/${s.id}/${receiver}`, name: s.name, detail: `in ${m.name}, to ${receiver}`,
         evidence: d.routes.length ? d.routes.map((r) => `${r.bus.name}: ${r.result ? delayText(r.result) : 'no delay worked out'}`).join('; ') : 'No route',
         link: d.state === 'disconnected' ? { label: 'Open route', screen: 'routing', param: m.id, target: { receiver } }
           : d.state === 'not carried' || !way?.result ? { label: 'Open message', screen: 'messages', param: m.id }

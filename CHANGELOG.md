@@ -2,6 +2,8 @@
 
 ## Not released yet
 
+- **Resolve step by step**, for a delivery on Health, a finding on Checks or a path on Timing that is over its end-to-end limit or cannot be judged, and as **Resolve Late or Unassessed Delivery** in the Command Palette. It shows what takes the time and where each figure is set, compares what could mend it (how the receiver reads, the frame ID where that is the priority, and the frame rate), and shows what that does to every other receiver and the bus. Where nothing can mend it, it says which part is in the way.
+- What is missing is named with a link to where it is set, and the way back leads to the same path. A limit is never changed, and a delay by estimate stays estimated. After applying, it goes back to where you came from or on to the next open delivery.
 - **Prepare a release**, on Baselines and in the Command Palette, takes you from the committed design to a stored baseline and its files in four steps: the candidate, its assessment, its approvals, and a review.
 - The candidate is one exact revision from the first step to the last. If the design changes during the review, the results no longer hold and the workflow says so. It goes on with another revision only when you tell it to.
 - Confirming saves the baseline first. Pin lists, requirements, the latency report and the C and C++ headers are then made from what was stored, and each names the same revision and checksum. A header that is not ready is skipped, with the reason.
