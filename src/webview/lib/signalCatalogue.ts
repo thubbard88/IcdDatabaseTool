@@ -9,6 +9,7 @@ import { frameName, frameSignals, placeOf } from './frames';
 import { position } from './layout';
 import { carriesChannels } from './protocols';
 import { plainText } from './richText';
+import { mappingOf, messagesWith, realizationsOf, signalById } from './lookup';
 import { once } from './once';
 import { connectorFor } from './pins';
 import { busByName, deviceById, publishersOf, receiversOn, subscribersOf } from './routing';
@@ -78,10 +79,10 @@ export interface SoftwareUse {
 /** Every device that publishes or receives the signal, with its software variable if it has one. */
 export function softwareFor(p: Project, signalId: string): SoftwareUse[] {
   const out: SoftwareUse[] = [];
-  for (const message of p.messages.filter((m) => m.signalIds.includes(signalId))) {
+  for (const message of messagesWith(p, signalId)) {
     const add = (device: string, role: SoftwareUse['roles'][number]) => {
       let use = out.find((u) => u.device === device);
-      if (!use) out.push((use = { device, roles: [], messages: [], mapping: p.mappings.find((m) => m.device === device && m.signalId === signalId) }));
+      if (!use) out.push((use = { device, roles: [], messages: [], mapping: mappingOf(p, device, signalId) }));
       if (!use.roles.includes(role)) use.roles.push(role);
       if (!use.messages.includes(message)) use.messages.push(message);
     };
@@ -104,7 +105,7 @@ const endpoint = (p: Project, device: string, bus: string, signalId: string): En
   device,
   port: deviceById(p, device)?.ports.find((port) => port.bus === bus)?.name,
   connector: connectorFor(p, device, bus),
-  variable: p.mappings.find((m) => m.device === device && m.signalId === signalId)?.variable,
+  variable: mappingOf(p, device, signalId)?.variable,
 });
 
 /** What the trace of every signal needs from the project as a whole. Worked out per signal, it made the catalogue take seconds at a few hundred signals. */
@@ -122,14 +123,14 @@ const wholeProject = once((p: Project) => {
 });
 
 export function signalTrace(p: Project, signalId: string): SignalTrace | undefined {
-  const signal = p.signals.find((s) => s.id === signalId);
+  const signal = signalById(p, signalId);
   if (!signal) return undefined;
-  const messages = p.messages.filter((m) => m.signalIds.includes(signalId));
+  const messages = messagesWith(p, signalId);
   const { mapping, pathOf } = wholeProject(p);
   const implementations: Implementation[] = [];
 
   for (const message of messages) {
-    for (const realization of p.realizations.filter((r) => r.messageId === message.id)) {
+    for (const realization of realizationsOf(p, message.id, true)) {
       const bus = busByName(p, realization.bus);
       if (!bus) continue;
       const frame = realization.frames.find((f) => frameSignals(p, realization, f).signalIds.includes(signalId));
@@ -181,7 +182,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
     }
     const devices = new Set(messages.flatMap((m) => [...publishersOf(p, m), ...subscribersOf(p, m)]));
     for (const d of devices) {
-      if (mapping.has(d) && !p.mappings.some((m) => m.device === d && m.signalId === signalId)) problems.push(`Not mapped to software in ${d}.`);
+      if (mapping.has(d) && !mappingOf(p, d, signalId)) problems.push(`Not mapped to software in ${d}.`);
     }
   }
   return { signal, status, messages, implementations, software: softwareFor(p, signalId), problems };

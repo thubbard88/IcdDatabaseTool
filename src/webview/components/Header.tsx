@@ -8,7 +8,8 @@ export function Header({ route, search, onSearch }: { route: Route; search: stri
   const { project } = useProject();
   const box = useRef<HTMLInputElement>(null);
   const onMessages = route.screen === 'messages';
-  const pending = pendingOf(project).length;
+  // Only counted where it is shown, as it is worked out again after every edit.
+  const pending = onMessages ? pendingOf(project).length : 0;
   return (
     <header className="header">
       <div className="brand">ICD Workbench</div>

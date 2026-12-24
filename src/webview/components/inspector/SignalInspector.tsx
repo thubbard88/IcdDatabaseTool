@@ -14,6 +14,7 @@ import { Go, select } from '../../lib/router';
 import { busByName, busScreen, list, plural, signalById } from '../../lib/routing';
 import { carriedBy, chosenPlace, pathTo, reachOf, type Carried, type Chosen, type Reach } from '../../lib/signalPlaces';
 import { missingParts } from '../../lib/targets';
+import { AnalysisNote, useAnalysis } from '../../model/analysis';
 import { useProject } from '../../model/store';
 import type { Project, Requirement, Signal } from '../../model/types';
 import { FastestChange } from '../logical/FastestChange';
@@ -292,14 +293,21 @@ function Requirements({ project: p, signal: s, carried }: { project: Project; si
   );
 }
 
-/** The checks run over the whole project, which can take a moment in a large one. The rest is shown meanwhile, and findings of an earlier version never are. */
+const CHECKING = <Section title="Findings"><p className="muted">Checking…</p></Section>;
+
+/** The first run of the checks can take a moment in a large project. The rest is shown meanwhile. */
 function Findings({ id }: { id: string }) {
+  return useDeferredValue(true, false) ? <Found id={id} /> : CHECKING;
+}
+
+/** Findings of an earlier version are never shown here. */
+function Found({ id }: { id: string }) {
   const { project } = useProject();
-  const checked = useDeferredValue<Project | undefined>(project, undefined);
-  const ready = checked === project;
-  const found = useMemo(() => (ready && checked ? findingsOfSignal(checked, id) : undefined), [ready, checked, id]);
+  const { state } = useAnalysis();
+  const found = useMemo(() => (state === 'current' ? findingsOfSignal(project, id) : undefined), [state, project, id]);
   useLayoutEffect(() => { if (found) drawnLate(); }, [found]);
-  if (!found) return <Section title="Findings"><p className="muted">Checking…</p></Section>;
+  if (state === 'failed') return <Section title="Findings"><AnalysisNote /></Section>;
+  if (!found) return CHECKING;
   const one = ({ finding: f, accepted }: About) => (
     <li key={f.id}>
       <Level level={f.level} />{accepted && <span className="muted"> Accepted</span>} {f.text}

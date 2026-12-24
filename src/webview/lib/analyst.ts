@@ -2,13 +2,13 @@ import type { Project } from '../model/types';
 import type { CheckReport } from './checks';
 import type { Deliveries } from './deliveries';
 import { withBusTypes } from './protocols';
-import { checksOf, deliveriesOf } from './shared';
+import { analogOf, checksOf, deliveriesOf, pathsOf, untimedOf } from './shared';
 
 /**
  * The one place that says whether the results on screen belong to the project on screen.
  *
  * In a large project working them out takes too long to do between two key presses. It is then done once typing has
- * stopped for a moment, and until then a view has the results of an earlier version and says so. In any other project,
+ * stopped for a moment, in steps so that a key pressed meanwhile is not held up, and until then a view has the results of an earlier version and says so. In any other project,
  * and when the first view that shows results opens, they are worked out on the spot.
  *
  * Only for showing. What a save, commit, release or export relies on asks `checksOf` and the like for the project it is
@@ -37,6 +37,9 @@ const LARGE = 1000;
 const waits = (p: Project) => p.signals.length + p.messages.length + p.realizations.length >= LARGE;
 /** How long nothing may change before the work starts, in milliseconds. */
 export const QUIET_MS = 300;
+
+/** The parts of the work, in the order they build on each other. Each result is kept, so together they are all of it. */
+const STEPS: ((p: Project) => unknown)[] = [(p) => pathsOf(p), (p) => untimedOf(p), (p) => analogOf(p), (p) => deliveriesOf(p)];
 
 /** Holds the results for one ProjectProvider. Views use `useAnalysis`. */
 export class Analyst {
@@ -88,7 +91,20 @@ export class Analyst {
     this.stop();
     if (this.tried?.project === project) return;
     this.wanted = project;
-    this.timer = setTimeout(() => { this.work(project); this.tell(); }, QUIET_MS);
+    this.timer = setTimeout(() => this.step(project, 0), QUIET_MS);
+  }
+
+  /** One part, then a pause in which a key can be taken. An edit stops the rest. */
+  private step(project: Project, at: number) {
+    try {
+      if (at < STEPS.length) {
+        withBusTypes(project.busTypes, () => STEPS[at](project));
+        this.timer = setTimeout(() => this.step(project, at + 1));
+        return;
+      }
+    } catch { /* `work` meets the same error and keeps it. */ }
+    this.work(project);
+    this.tell();
   }
 
   retry(project: Project) {
