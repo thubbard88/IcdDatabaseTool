@@ -13,7 +13,18 @@ import { marginMs, timingPaths } from './timing';
 export interface AssignOptions {
   /** Redo buses that already carry this message, replacing what is there. */
   replace?: boolean;
+  /**
+   * Send a signal faster than its update rate when that is what it takes to
+   * meet its latency limit. On unless set to false.
+   */
+  meetLatency?: boolean;
 }
+
+/** bus name → signal ID → the rate to send that signal at. */
+type RateOverrides = Record<string, Record<string, number>>;
+
+/** Rates a frame may be sent at when one has to be chosen. */
+const STANDARD_RATES_HZ = [1, 2, 5, 10, 20, 25, 40, 50, 100, 200, 250, 400, 500, 1000];
 
 /** One field in a proposed frame, before it is placed. */
 interface Sized {
@@ -66,6 +77,8 @@ export interface Proposal {
   warnings: string[];
   /** Set when there is nothing to assign: says why. */
   empty?: string;
+  /** Signals sent faster than their update rate so they meet their latency limit. */
+  raised: { bus: string; signalId: string; name: string; neededHz?: number; sentHz: number; limitMs: number }[];
 }
 
 /** The nine signal colours of the sample, in order. */
@@ -450,9 +463,52 @@ function nextIds(p: Project): () => string {
 
 const canCarry = (b: Bus) => b.protocol !== 'Discrete' && !!b.bitRate;
 
+/**
+ * Proposes realizations for a message. The first pass sends every frame at the
+ * fastest update rate its signals need. A signal whose worst-case latency
+ * (a full frame period plus bus transfer) then exceeds its limit is given the
+ * slowest standard rate that meets the limit, and the frames are packed again.
+ */
 export function proposeAssignment(p: Project, messageId: string, options: AssignOptions = {}): Proposal {
+  let overrides: RateOverrides = {};
+  let proposal = propose(p, messageId, options, overrides);
+  if (options.meetLatency === false) return proposal;
+  for (let pass = 0; pass < 3; pass++) {
+    const next: RateOverrides = JSON.parse(JSON.stringify(overrides));
+    let changed = false;
+    for (const pr of proposal.realizations) {
+      for (const late of pr.margins.filter((x) => x.marginMs < 0)) {
+        const sentHz = pr.frames.find((f) => f.signalIds.includes(late.signalId))?.frame.rateHz;
+        if (!sentHz) continue;
+        // What is left for the wait to send once bus transfer is taken out.
+        const budgetMs = late.marginMs + 1000 / sentHz;
+        const rate = budgetMs > 0 ? STANDARD_RATES_HZ.find((r) => r > sentHz && 1000 / r <= budgetMs) : undefined;
+        if (!rate) continue;
+        (next[pr.realization.bus] ??= {})[late.signalId] = rate;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+    overrides = next;
+    proposal = propose(p, messageId, options, overrides);
+  }
+  for (const pr of proposal.realizations) {
+    const bus = pr.realization.bus;
+    const raised = Object.entries(overrides[bus] ?? {}).flatMap(([signalId, sentHz]) => {
+      const signal = signalById(p, signalId);
+      return signal && signal.latencyMs !== undefined ? [{ bus, signalId, name: signal.name, neededHz: signal.onChange ? undefined : signal.rateHz, sentHz, limitMs: signal.latencyMs }] : [];
+    });
+    if (!raised.length) continue;
+    proposal.raised.push(...raised);
+    const note = ' ' + raised.map((r) => `${r.name} is sent at ${hz(r.sentHz)}${r.neededHz ? `, faster than the ${hz(r.neededHz)} it needs,` : ''} to arrive within its ${r.limitMs} ms limit.`).join(' ');
+    pr.realization.rateNote = (pr.realization.rateNote ?? '').replace(/, the fastest rate any of its signals needs,/, '') + note;
+  }
+  return proposal;
+}
+
+function propose(p: Project, messageId: string, options: AssignOptions, overrides: RateOverrides): Proposal {
   const replace = !!options.replace;
-  const out: Proposal = { messageId, replace, realizations: [], skipped: [], warnings: [] };
+  const out: Proposal = { messageId, replace, realizations: [], skipped: [], warnings: [], raised: [] };
   const m: Message | undefined = messageById(p, messageId);
   if (!m) return { ...out, empty: `No message ${messageId} in the project.` };
   const signals = m.signalIds.flatMap((sid) => {
@@ -537,12 +593,16 @@ export function proposeAssignment(p: Project, messageId: string, options: Assign
     const replaces = replace ? existingOn(bus.name) : [];
     const id = replaces[0] ?? newId();
     const warnings: string[] = [];
+    // On this bus, a signal that must be sent faster to meet its latency limit packs as if it needed that rate.
+    const faster = overrides[bus.name] ?? {};
+    const sizedHere = sized.map((z) => (faster[z.signal.id] ? { ...z, signal: { ...z.signal, rateHz: faster[z.signal.id], onChange: false } } : z));
+    const fastestHere = Math.max(fastest, ...Object.values(faster));
     const built =
       bus.protocol === 'ARINC 429'
-        ? buildA429(p, bus, id, sized, fastest, replaces, warnings)
+        ? buildA429(p, bus, id, sizedHere, fastestHere, replaces, warnings)
         : bus.protocol === 'Ethernet'
-          ? buildEthernet(bus, id, sized, fastest, warnings)
-          : buildBitPacked(bus, id, sized, fastest, warnings);
+          ? buildEthernet(bus, id, sizedHere, fastestHere, warnings)
+          : buildBitPacked(bus, id, sizedHere, fastestHere, warnings);
     out.warnings.push(...warnings);
     const index = chosen.findIndex((c) => c.bus === bus);
     const reason =

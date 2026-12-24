@@ -51,7 +51,7 @@ describe('proposeAssignment', () => {
 
   it('AirData_Status with replace: CAN-A split by rate, A429-TX3 for EICAS', () => {
     const p = sampleProject();
-    const pr = proposeAssignment(p, AIR, { replace: true });
+    const pr = proposeAssignment(p, AIR, { replace: true, meetLatency: false });
     expect(pr.realizations.map((r) => r.realization.bus)).toEqual(['CAN-A', 'A429-TX3']);
     const can = pr.realizations[0];
     expect(can.replaces).toEqual(['ICD-PHY-0301']);
@@ -180,5 +180,39 @@ describe('add realization helpers', () => {
     const r = emptyRealization(p, 'ICD-MSG-0161', 'ETH-AV1', 50);
     expect(r).toMatchObject({ id: 'ICD-PHY-0308', bus: 'ETH-AV1', frames: [{ rateHz: 50, payloadBytes: 0 }] });
     expect(r.layout).toBeUndefined();
+  });
+
+  it('sends signals faster when that is what it takes to meet their latency limits', () => {
+    const p = sampleProject();
+    const plain = proposeAssignment(p, AIR, { replace: true, meetLatency: false });
+    expect(plain.realizations.some((r) => r.margins.some((m) => m.marginMs < 0))).toBe(true);
+    expect(plain.raised).toEqual([]);
+
+    const pr = proposeAssignment(p, AIR, { replace: true });
+    for (const r of pr.realizations) expect(r.margins.every((m) => m.marginMs >= 0)).toBe(true);
+    expect(pr.warnings.filter((w) => /latency/.test(w))).toEqual([]);
+    const can = pr.realizations.find((r) => r.realization.bus === 'CAN-A')!;
+    // 50 Hz signals with a 20 ms limit go to 100 Hz, 25 Hz / 40 ms to 40 Hz, 5 Hz / 200 ms to 10 Hz.
+    expect(can.frames.map((f) => f.frame.rateHz)).toEqual([100, 40, 10]);
+    expect(pr.raised.find((x) => x.bus === 'CAN-A' && x.signalId === 'ICD-SIG-0611')).toMatchObject({ neededHz: 50, sentHz: 100, limitMs: 20 });
+    expect(can.realization.rateNote).toContain('[Calibrated Airspeed] is sent at 100 Hz, faster than the 50 Hz it needs, to arrive within its 20 ms limit.');
+    // The slowest rate that works is chosen, not simply the fastest.
+    expect(pr.raised.find((x) => x.bus === 'CAN-A' && x.signalId === 'ICD-SIG-0618')!.sentHz).toBe(10);
+    // The cost shows up as bus load, still under the limit.
+    expect(can.load.afterPct).toBeGreaterThan(plain.realizations.find((r) => r.realization.bus === 'CAN-A')!.load.afterPct);
+    expect(can.load.over).toBe(false);
+  });
+
+  it('leaves rates alone when no signal has a latency limit', () => {
+    const pr = proposeAssignment(sampleProject(), 'ICD-MSG-0150', { replace: true });
+    expect(pr.raised).toEqual([]);
+    expect(pr.realizations[0].frames[0].frame.rateHz).toBe(20);
+  });
+
+  it('says so when no rate can meet a limit shorter than the bus transfer itself', () => {
+    const p = sampleProject();
+    const tight = { ...p, signals: p.signals.map((s) => (s.id === 'ICD-SIG-0611' ? { ...s, latencyMs: 1 } : s)) };
+    const pr = proposeAssignment(tight, AIR, { replace: true });
+    expect(pr.warnings.some((w) => /\[Calibrated Airspeed\].*latency limit/.test(w))).toBe(true);
   });
 });
