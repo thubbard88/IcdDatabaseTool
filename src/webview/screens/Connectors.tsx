@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent, type CSSProperties } from 'react';
 import type { ScreenProps } from '../App';
-import { Chip, ChipGroup, Columns, KeyValue, Page, PageHead, Panel } from '../components/ui';
+import { Chip, ChipGroup, Columns, KeyValue, Page, PageHead, Panel, PickOne } from '../components/ui';
 import {
   clearPin, contactIds, duplicateNames, EMPTY_PIN, idRange, importPinsCsv, interfacesOn, lostPins, MAX_CSV_BYTES, place, setPinField, shapeLabel, totalContacts,
 } from '../lib/connectorFace';
@@ -144,7 +144,7 @@ export function Connectors({ param }: ScreenProps) {
       <PageHead title="Connectors and pinout" lede="Give each device its connectors, choose a type from the library, then select a pin on the face to define it." />
 
       {lost && !project.devices.some((d) => d.id === lost) && <p className="callout warn" role="status">{lost} is not a device in this project.{dev && ` ${dev} is shown.`}</p>}
-      <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={dev} onChange={pickDevice} />
+      <PickOne label="Device" options={project.devices.map((d) => d.id)} value={dev} onChange={pickDevice} />
 
       <Columns
         main={

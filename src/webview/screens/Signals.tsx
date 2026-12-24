@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
 import { AddSignal } from '../components/addSignal/AddSignal';
-import { CatalogueToolbar, SortHeader } from '../components/CatalogueControls';
+import { CatalogueToolbar, GroupRows, SortHeader } from '../components/CatalogueControls';
 import { NewSignal } from '../components/NewSignal';
 import { SignalEditor } from '../components/logical/SignalEditor';
 import { FastestChange } from '../components/logical/FastestChange';
@@ -145,7 +145,7 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
                 <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No signals yet.' : <>No signals match. <button type="button" className="sig-link" onClick={() => setView({ ...view, search: '', status: 'all' })}>Clear the search and filter</button></>}</td></tr>
               )}
               {groups.map((g) => (
-                <GroupRows key={g.title || 'all'} title={g.title} rows={g.rows} />
+                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => <SignalRow key={r.signal.id} row={r} />)}</GroupRows>
               ))}
             </tbody>
           </table>
@@ -155,36 +155,25 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
   );
 }
 
-function GroupRows({ title, rows }: { title: string; rows: CatalogueRow[] }) {
+function SignalRow({ row: r }: { row: CatalogueRow }) {
+  const s = r.signal;
   return (
-    <>
-      {title && (
-        <tr className="sig-group">
-          <th scope="colgroup" colSpan={COLUMNS.length}>{title} · {rows.length}</th>
-        </tr>
-      )}
-      {rows.map((r) => {
-        const s = r.signal;
-        return (
-          <tr key={s.id}>
-            <th scope="row">
-              <button type="button" className={'sig-link' + (r.status === 'Retired' ? ' retired' : '')} onClick={() => navigate('signals', s.id)}>{s.name}</button>
-              <div><Id>{s.id}</Id></div>
-            </th>
-            <td>{s.type}{s.unit ? <span className="muted"> · {s.unit}</span> : null}</td>
-            <td>{rate(s) ?? <span className="muted">—</span>}</td>
-            <td>{num(s.latencyMs, 'ms') ?? <span className="muted">—</span>}</td>
-            <td>
-              {r.status === 'Retired' ? <span className="warn">Retired, see {s.retiredBy!.replace(/^ICD-SIG-/, '')}</span>
-                : r.messages.length ? r.messages.map((m) => m.name).join(', ') : <span className="muted">Not used</span>}
-            </td>
-            <td>{r.buses.length ? r.buses.join(', ') : <span className="muted">—</span>}</td>
-            <td><ChainMarks stages={r.chain} /></td>
-            <td>{r.problems.length ? <span className="error" title={r.problems.join('\n')}>{plural(r.problems.length, 'problem')}</span> : r.status === 'Current' ? <span className="ok">None</span> : <span className="muted">—</span>}</td>
-          </tr>
-        );
-      })}
-    </>
+    <tr>
+      <th scope="row">
+        <button type="button" className={'sig-link' + (r.status === 'Retired' ? ' retired' : '')} onClick={() => navigate('signals', s.id)}>{s.name}</button>
+        <div><Id>{s.id}</Id></div>
+      </th>
+      <td>{s.type}{s.unit ? <span className="muted"> · {s.unit}</span> : null}</td>
+      <td>{rate(s) ?? <span className="muted">—</span>}</td>
+      <td>{num(s.latencyMs, 'ms') ?? <span className="muted">—</span>}</td>
+      <td>
+        {r.status === 'Retired' ? <span className="warn">Retired, see {s.retiredBy!.replace(/^ICD-SIG-/, '')}</span>
+          : r.messages.length ? r.messages.map((m) => m.name).join(', ') : <span className="muted">Not used</span>}
+      </td>
+      <td>{r.buses.length ? r.buses.join(', ') : <span className="muted">—</span>}</td>
+      <td><ChainMarks stages={r.chain} /></td>
+      <td>{r.problems.length ? <span className="error" title={r.problems.join('\n')}>{plural(r.problems.length, 'problem')}</span> : r.status === 'Current' ? <span className="ok">None</span> : <span className="muted">—</span>}</td>
+    </tr>
   );
 }
 
