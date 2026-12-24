@@ -1,5 +1,6 @@
 import { Go } from '../lib/router';
 import { channelsOf } from '../lib/analogPolicy';
+import { carriesChannels } from '../lib/protocols';
 import { useProject } from '../model/store';
 import './studioTabs.css';
 
@@ -10,7 +11,7 @@ import './studioTabs.css';
  */
 export function IoTabs({ active }: { active: 'discretes' | 'analog' }) {
   const { project: p } = useProject();
-  const analog = new Set(p.buses.filter((b) => b.protocol === 'Analog').map((b) => b.name));
+  const analog = new Set(p.buses.filter(carriesChannels).map((b) => b.name));
   const count = {
     discretes: p.discreteLinks.reduce((n, l) => n + l.discretes.length, 0),
     analog: p.realizations.filter((r) => analog.has(r.bus)).reduce((n, r) => n + channelsOf(p, r).length, 0),

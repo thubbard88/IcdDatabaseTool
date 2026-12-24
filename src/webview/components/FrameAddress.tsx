@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { addressProblem, frameAddress, frameLabel, labelDoubt, parseLabel, setFrameAddress } from '../lib/frames';
+import { addressProblem, frameAddress, frameLabel, labelDoubt, setFrameAddress } from '../lib/frames';
+import { addressChange, addressWords } from '../lib/protocols';
 import { busByName } from '../lib/routing';
 import { useProject } from '../model/store';
 
@@ -13,7 +14,6 @@ export function FrameAddress({ frameId }: { frameId: string }) {
   const [text, setText] = useState(saved);
   useEffect(() => setText(saved), [saved]);
   if (!r || !f) return null;
-  const a429 = bus?.protocol === 'ARINC 429';
   const label = frameLabel(bus, f);
   const problem = text.trim() ? addressProblem(bus, text) : undefined;
   // A stored label in doubt leaves the box empty, so it is only settled by typing one.
@@ -21,14 +21,14 @@ export function FrameAddress({ frameId }: { frameId: string }) {
   const apply = () => {
     if (problem || text.trim() === saved) return;
     // 206 typed over 0206 is the same label, so there is nothing to change.
-    if (a429 && text.trim() && parseLabel(text) === label) { setText(saved); return; }
+    if (saved && addressChange(bus, f, text).address === saved) { setText(saved); return; }
     update((p) => setFrameAddress(p, frameId, text));
   };
   return (
     <>
       <input
-        className="mono" value={text} placeholder={a429 ? '206' : bus?.protocol === 'CAN' ? '0x18F' : '0x0001'} aria-label={`ID on the bus of ${label ? `${label}, ` : ''}${frameId}`}
-        aria-invalid={!!shown} style={{ width: 110 }}
+        className="mono" value={text} placeholder={addressWords(bus).placeholder} aria-label={`ID on the bus of ${label ? `${label}, ` : ''}${frameId}`}
+        aria-invalid={!!shown} style={{ width: addressWords(bus).placeholder.length > 6 ? 140 : 110 }}
         onChange={(e) => setText(e.target.value)} onBlur={apply} onKeyDown={(e) => e.key === 'Enter' && apply()}
       />
       {shown && <div className="error" role="alert" style={{ fontSize: 12, marginTop: 4 }}>{shown}</div>}

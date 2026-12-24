@@ -1,10 +1,12 @@
 import { analogCode, type AnalogCodeMessage } from './analogCode';
-import type { Bus, LayoutField, Project, Signal } from '../model/types';
+import type { Bus, Frame, LayoutField, Project, Realization, Signal } from '../model/types';
 import { byteOrderOf, orderComment } from './byteOrder';
+import { refusedName } from './codeNames';
 import { boundsProblems } from './encoding';
 import { codeEntries, frameAddress, frameName, frameProblem, frameSignals } from './frames';
 import { FILTERS } from './jinja';
 import { overlaps } from './layout';
+import { addressCode, addressProblem, addressWords, carriesChannels } from './protocols';
 import { busByName } from './routing';
 import type { CodeLanguage } from './codeTemplates';
 
@@ -56,9 +58,13 @@ const INTS: Record<string, string> = {
   i8: 'int8_t', i16: 'int16_t', i32: 'int32_t', i64: 'int64_t',
 };
 const PRIMITIVE = new Set(['float', 'double', 'bool', ...Object.keys(INTS)]);
+export const isBasicType = (type: string) => PRIMITIVE.has(type);
 
 /** Identifier for code: CAN-A becomes CAN_A. */
 export const busIdent = (name: string) => name.replace(/[^A-Za-z0-9_]/g, '_');
+
+/** What a frame is called in code: by its own name, or by that of its message, told apart when there are several. */
+export const frameCodeName = (r: Realization, f: Frame, message: string) => f.code?.name ?? (r.frames.length > 1 ? `${message}_${busIdent(f.label ?? f.id)}` : message);
 
 export const headerFileName = (busName: string, lang: CodeLanguage) =>
   'icd_' + busIdent(busName).toLowerCase() + (lang === 'c' ? '.h' : '.hpp');
@@ -71,7 +77,7 @@ export function codegenBuses(project: Project): Bus[] {
 const squash = (name: string) => name.replace(/[^A-Za-z0-9]/g, '').toLowerCase();
 
 /** The catalogue signal whose enumeration a field type names. */
-function enumSignal(project: Project, type: string, field: LayoutField): Signal | undefined {
+export function enumSignal(project: Project, type: string, field: LayoutField): Signal | undefined {
   const bySignal = project.signals.find((s) => s.id === field.signalId && s.enumValues?.length && squash(s.name) === squash(type));
   return bySignal ?? project.signals.find((s) => s.enumValues?.length && !s.retiredBy && squash(s.name) === squash(type));
 }
@@ -109,9 +115,7 @@ export interface CodegenOptions {
   examples?: boolean;
 }
 
-const C_KEYWORDS = ['auto', 'break', 'case', 'char', 'const', 'continue', 'default', 'do', 'double', 'else', 'enum', 'extern', 'float', 'for', 'goto', 'if', 'inline', 'int', 'long', 'register', 'restrict', 'return', 'short', 'signed', 'sizeof', 'static', 'struct', 'switch', 'typedef', 'union', 'unsigned', 'void', 'volatile', 'while', 'bool', 'true', 'false'];
-const CPP_KEYWORDS = ['alignas', 'alignof', 'and', 'asm', 'catch', 'class', 'compl', 'concept', 'constexpr', 'decltype', 'delete', 'explicit', 'export', 'friend', 'mutable', 'namespace', 'new', 'noexcept', 'not', 'nullptr', 'operator', 'or', 'private', 'protected', 'public', 'requires', 'template', 'this', 'throw', 'try', 'typeid', 'typename', 'using', 'virtual', 'xor', 'static_assert', 'thread_local', 'kId'];
-const isIdentifier = (s: string, cpp: boolean) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(s) && !C_KEYWORDS.includes(s) && !(cpp && CPP_KEYWORDS.includes(s));
+const isIdentifier = (s: string, cpp: boolean) => !refusedName(s, cpp);
 
 /** Text that goes in a comment must not be able to end it. */
 export const comment = (s: string) => s.replace(/[\r\n]+/g, ' ').replace(/\*\//g, '* /').replace(/\\/g, '/');
@@ -149,7 +153,7 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
         continue;
       }
       const { layout } = f;
-      const name = f.code.name ?? (r.frames.length > 1 ? `${msgName}_${busIdent(f.label ?? f.id)}` : msgName);
+      const name = frameCodeName(r, f, msgName);
       const newEnums: CodegenEnum[] = [];
       const typeName = (t: string, lf: LayoutField, field: string): string => {
         if (INTS[t]) return (cpp ? 'std::' : '') + INTS[t];
@@ -162,6 +166,9 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
 
       const bad = frameProblem(bus, f);
       if (bad) notes.push(bad);
+      // A header must not declare a number nobody has checked.
+      const readable = bus && addressProblem(bus, '0');
+      if (readable?.status === 'unassessed') notes.push(readable.reason);
       if (bus) notes.push(...boundsProblems(bus, f));
       notes.push(...overlaps(layout).map(([a, b]) => `${a.name} and ${b.name} overlap.`));
       if (!isIdentifier(name, cpp)) notes.push(`${name} cannot be used as a name in code.`);
@@ -197,7 +204,7 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
       for (const e of newEnums) {
         if (!isIdentifier(e.name, cpp)) notes.push(`Enumeration ${e.name} cannot be used as a name in code.`);
         for (const v of e.values) {
-          if (cpp ? !isIdentifier(v.name, cpp) : !/^[A-Za-z0-9_]+$/.test(v.name)) notes.push(`${e.name}: value ${v.name || '(blank)'} cannot be used as a name in code.`);
+          if (refusedName(v.name, cpp, 'value')) notes.push(`${e.name}: value ${v.name || '(blank)'} cannot be used as a name in code.`);
           if (!Number.isInteger(v.value) || v.value < 0 || v.value > (cpp ? 255 : 0x7fffffff)) notes.push(`${e.name}: ${v.name} = ${v.value} does not fit the enumeration's type.`);
         }
         if (!e.values.length) notes.push(`${e.name} has no values.`);
@@ -217,10 +224,12 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
       own.forEach(([x, by]) => symbols.set(x, by));
       newEnums.forEach((e) => enums.set(e.name, e));
       definition('included');
+      const address = frameAddress(bus, f)!;
       messages.push({
         name,
-        icd_id: comment(f.code.icdId ?? (r.frames.length > 1 ? f.id : r.id)),
-        id: frameAddress(bus, f)!,
+        // What the number leaves out, such as the cycles a slot is used in, is still said in the comment.
+        icd_id: comment((f.code.icdId ?? (r.frames.length > 1 ? f.id : r.id)) + (addressCode(bus, address) === address ? '' : `, ${addressWords(bus).noun} ${address}`)),
+        id: addressCode(bus, address),
         rate_hz: f.rateHz,
         bytes: f.code.bytes,
         fields,
@@ -228,7 +237,7 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
     }
   }
 
-  const analog = bus?.protocol === 'Analog' ? analogCode(project, busName, lang, mode, (s) => isIdentifier(s, cpp)) : undefined;
+  const analog = bus && carriesChannels(bus) ? analogCode(project, busName, lang, mode, (s) => isIdentifier(s, cpp)) : undefined;
   if (analog) definitions.push(...analog.definitions);
 
   const active = definitions.filter((d) => !d.example);

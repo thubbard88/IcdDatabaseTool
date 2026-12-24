@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { messageIdOf, signalIdOf } from '../../lib/addSignal';
-import { asksOrder, assignmentProblems, buildAssignment, frameChoices, isBnr, proposeField, RAW_LABEL, RAW_TYPES, sharedEffect, spareCodes, type Assignment } from '../../lib/addSignalFrames';
+import { asksOrder, assignmentProblems, buildAssignment, fixedBytes, frameChoices, isBnr, newLayout, proposeField, RAW_LABEL, RAW_TYPES, sendsWords, sharedEffect, spareCodes, type Assignment } from '../../lib/addSignalFrames';
 import { loadText } from '../../lib/addSignalReview';
 import { leftOut, type RouteCheck } from '../../lib/addSignalRoutes';
 import { busLoad } from '../../lib/busLoad';
+import { addressWords } from '../../lib/protocols';
 import { decodeRaw, rangeOfCodes, validCounts } from '../../lib/encoding';
 import { conventionText, rangeText } from '../../lib/fieldDetails';
 import { frameItems, isPlaced } from '../../lib/frameSelection';
@@ -49,10 +50,10 @@ function BusAssignment({ draft, edit, check, a }: Props & { a: Assignment }) {
   const choices = frameChoices(p, messageIdOf(draft), a.bus, s);
   const built = buildAssignment(p, draft, a);
   const layout = built?.frame.layout;
-  const can = bus.protocol === 'CAN';
-  const a429 = bus.protocol === 'ARINC 429';
+  const words = sendsWords(bus);
+  const id = addressWords(bus);
   const bnr = isBnr(bus, s);
-  const unit = layout?.unit ?? (bus.protocol === 'Ethernet' ? 'byte' : 'bit');
+  const unit = layout?.unit ?? newLayout(bus, 1, '', false).unit;
   const float = a.raw === 'float' || a.raw === 'double';
   const scaled = s.type === 'float' || s.type === 'uint';
   const code = built?.field.code as CodeField | undefined;
@@ -68,7 +69,7 @@ function BusAssignment({ draft, edit, check, a }: Props & { a: Assignment }) {
   const ident = bus.settings.find(([l]) => l === 'Identifier length')?.[1];
   const existing = a.newFrame ? undefined : choices.find((c) => c.id === a.frameId)?.frame;
   // A new frame in bits is Intel. A stored order is never changed here, only one that is missing is asked for.
-  const open = existing?.layout ? asksOrder(bus, existing.layout) : bus.protocol === 'Ethernet';
+  const open = existing?.layout ? asksOrder(bus, existing.layout) : asksOrder(bus, newLayout(bus, 1, '', false));
 
   return (
     <section aria-label={`Field on ${a.bus}`} className="as-body two">
@@ -79,10 +80,10 @@ function BusAssignment({ draft, edit, check, a }: Props & { a: Assignment }) {
               <option value="">New frame for this message</option>
               {choices.map((c) => <option key={c.id} value={c.id} disabled={!!c.blocked}>{c.label}{c.free !== undefined ? `, ${c.free} bits free` : c.blocked ? ', cannot be used' : ''}</option>)}
             </Pick>
-            {a429 ? text('label', 'Label, octal', { disabled: !a.newFrame })
-              : text('address', can ? `Frame ID${ident ? `, ${ident}` : ''}` : 'Address', { disabled: !!existing?.address, placeholder: can ? 'For example 0x123' : undefined })}
+            {id.isName ? text('label', words ? 'Label, octal' : id.title, { disabled: !a.newFrame })
+              : text('address', `${id.title}${ident ? `, ${ident}` : ''}`, { disabled: !!existing?.address, placeholder: id.placeholder && `For example ${id.placeholder}` })}
             {text('rateHz', 'Transmit rate, Hz', { numeric: true })}
-            {!a429 && text('payloadBytes', 'Payload, bytes', { numeric: true })}
+            {fixedBytes(bus) === undefined && text('payloadBytes', 'Payload, bytes', { numeric: true })}
           </div>
           {choices.filter((c) => c.blocked).map((c) => <p key={c.id} className="as-hint as-gap">{c.label}: {c.blocked}</p>)}
           <h3 style={{ margin: '18px 0 10px' }}>Field</h3>
@@ -92,7 +93,7 @@ function BusAssignment({ draft, edit, check, a }: Props & { a: Assignment }) {
                 {RAW_TYPES.filter((t) => s.type !== 'enum' || (t !== 'float' && t !== 'double')).map((t) => <option key={t} value={t}>{RAW_LABEL[t]}</option>)}
               </Pick>
             )}
-            {!bnr && text('start', `First ${unit}`, { numeric: true, hint: a429 ? 'Counted from 0, so 10 is bit 11 of the word' : undefined })}
+            {!bnr && text('start', `First ${unit}`, { numeric: true, hint: words ? 'Counted from 0, so 10 is bit 11 of the word' : undefined })}
             {text('width', bnr ? 'Width with the sign, bits' : `Width, ${unit}s`, { numeric: true, hint: bnr ? 'Data ends at bit 28, the sign is bit 29' : undefined })}
             {scaled && text('scale', `Scale${s.unit ? `, ${s.unit}` : ''} per count`, { numeric: true })}
             {scaled && !bnr && text('offset', `Offset${s.unit ? `, ${s.unit}` : ''}`, { numeric: true })}
@@ -125,7 +126,7 @@ function BusAssignment({ draft, edit, check, a }: Props & { a: Assignment }) {
           {layout && layout.total > 0 && layout.total <= 4096 ? (
             <div className="frame"><PayloadMap layout={layout} items={items} selected={item ?? mine?.key} onSelect={(x) => setItem(x.key)} reversed={layout.reversed} label={`Payload of the frame on ${a.bus}`} /></div>
           ) : <p className="muted" style={{ fontSize: 13 }}>Complete the numbers above to see the payload.</p>}
-          {convention && <p className="as-hint as-gap">{convention}.{can && a.newFrame ? ' New Motorola frames are not supported here.' : bnr ? ' Validity is sent in the status bits, 30 and 31, so no codes are set aside. BCD words are not supported here.' : ''}</p>}
+          {convention && <p className="as-hint as-gap">{convention}.{unit === 'bit' && !words && a.newFrame ? ' New Motorola frames are not supported here.' : bnr ? ' Validity is sent in the status bits, 30 and 31, so no codes are set aside. BCD words are not supported here.' : ''}</p>}
           {valid && !float && !has('width', 'invalid', 'reserved') && <div className="as-counts as-gap"><span className="ok">Valid: {rangeOfCodes(valid)}</span>{a.reserved.trim() && <span>Reserved: {a.reserved.trim()}</span>}{a.invalid.trim() && <span className="warn">Invalid: {a.invalid.trim()}</span>}</div>}
           {code && !float && (
             <div className="row as-gap" style={{ alignItems: 'flex-end' }}>
@@ -140,7 +141,7 @@ function BusAssignment({ draft, edit, check, a }: Props & { a: Assignment }) {
           <KeyValue rows={[
             ['Needs', [rangeText(s), scaled && s.resolution && `steps of ${s.resolution}${s.unit ? ' ' + s.unit : ''}`].filter(Boolean).join(', ') || undefined],
             ['Value fits', state(!built || has('scale', 'width', 'raw', 'offset', 'invalid', 'reserved'), 'Yes')],
-            [a429 ? 'Label' : 'Address', state(has('address', 'label'), 'Free on this bus')],
+            [id.isName ? 'Label' : 'Address', state(has('address', 'label'), 'Free on this bus')],
             ['Position', state(!built || has('start', 'width'), 'Free')],
             ['Rate', state(has('rateHz'), s.onChange || s.rateHz === undefined ? `${a.rateHz} Hz` : `${a.rateHz} Hz, ${s.rateHz} Hz needed`)],
             ['Used', layout ? `${usage(layout).assigned} of ${layout.total} ${unit}s` : undefined],

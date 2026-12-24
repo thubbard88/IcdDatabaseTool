@@ -80,7 +80,7 @@ describe('a new message', () => {
     const f = { ...messageForm(p), subsystem: 'air' };
     expect(messageProblems(p, f).name).toMatch(/Give/);
     expect(messageProblems(p, { ...f, name: 'airdata status' }).name).toContain(AIR);
-    expect(messageProblems(p, { ...f, name: 'airdata status' }, AIR)).toEqual({});
+    expect(messageProblems(p, { ...f, name: 'Airdata_status' }, AIR)).toEqual({});
     expect(addMessage(p, { ...f, name: 'AirData_Status' })).toBe(p);
   });
 });

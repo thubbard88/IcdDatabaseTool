@@ -1,20 +1,20 @@
 import type { Bus, Frame, Project } from '../model/types';
-import { frameBits, frameGap } from './busLoad';
+import { frameGap } from './busLoad';
 import { addressProblem, frameAddress, parseAddress } from './frames';
-import { isCanFd, notAssessed } from './framing';
+import { delayRule, notAssessed, sendMs, wireParts } from './protocols';
 import { realizationsOn } from './routing';
 
 /**
  * The longest a frame can take from being queued to being fully received.
  *
- * On CAN, when every frame's priority is known, this is the response-time
+ * On CAN and CAN FD, when every frame's priority is known, this is the response-time
  * analysis of Davis, Burns, Bril and Lukkien (2007): one lower-priority frame
  * already on the bus, plus every higher-priority frame as often as it can
- * recur while this one waits, with release jitter. Elsewhere the order of
- * frames is not in the data, so there is no bound unless the frame is alone.
- * A bound also needs the true frame length, so there is none for CAN FD, which
- * is not modelled, where a frame ID contradicts the bus settings, or where a
- * setting or a payload size is not known.
+ * recur while this one waits, with release jitter. On FlexRay the schedule
+ * gives it: see protocols/flexray.ts. Elsewhere the order of frames is not in
+ * the data, so there is no bound unless the frame is alone. A bound also needs
+ * the true frame length, so there is none where a frame ID contradicts the bus
+ * settings, or where a setting or a payload size is not known.
  */
 export type BusBound =
   | { status: 'bounded'; ms: number }
@@ -69,28 +69,37 @@ export function responseTime(frames: PeriodicFrame[], id: string, bitMs: number)
 
 /** Bounds for every frame on a bus, by frame ID. */
 export function busBounds(p: Project, bus: Bus): Map<string, BusBound> {
-  const out = new Map<string, BusBound>();
   const on = realizationsOn(p, bus.name);
   const frames: Frame[] = on.flatMap((r) => r.frames);
-  const all = (b: BusBound) => { frames.forEach((f) => out.set(f.id, b)); return out; };
+  const all = (b: BusBound) => new Map(frames.map((f) => [f.id, b]));
+  const unknown = (reason: string) => all({ status: 'unknown', reason });
   const why = notAssessed(bus);
-  if (why) return all({ status: 'unknown', reason: `${why}.` });
-  if (frames.some((f) => !(f.rateHz > 0))) return all({ status: 'unknown', reason: 'A frame on this bus has no valid rate.' });
-  const sendMs = (f: Frame) => (frameBits(bus, f) / bus.bitRate!) * 1000;
-  const load = frames.reduce((sum, f) => sum + (sendMs(f) * f.rateHz) / 1000, 0);
+  if (why) return unknown(`${why}.`);
+  const delay = delayRule(bus.protocol);
+  if (delay.status !== 'known') return unknown(delay.reason);
+  if (frames.some((f) => !(f.rateHz > 0))) return unknown('A frame on this bus has no valid rate.');
+  if (delay.value.kind === 'schedule') return delay.value.bounds(bus, frames);
+
+  const ms = new Map(frames.map((f) => [f.id, sendMs(bus, [f])]));
+  const unsized = frames.find((f) => Number.isNaN(ms.get(f.id)));
+  if (unsized) { const a = wireParts(bus, unsized); return unknown(a.status === 'known' ? `${bus.name} has no bit rate.` : a.reason); }
+  const load = frames.reduce((sum, f) => sum + (ms.get(f.id)! * f.rateHz) / 1000, 0);
   if (load >= 1) return all({ status: 'overload', reason: `The bus is asked to carry ${(load * 100).toFixed(0)}% of its capacity.` });
   // After the overload, which the frames that are known are enough to show.
-  if (on.some((r) => r.frames.some((f) => frameGap(p, bus, r, f)))) return all({ status: 'unknown', reason: `A frame on ${bus.name} has no payload size, so the time it takes is not known.` });
-  if (isCanFd(bus)) return all({ status: 'unknown', reason: `${bus.name} is CAN FD, whose frames are not modelled. They are sized as classic CAN.` });
-  const misfit = bus.protocol === 'CAN' ? frames.map((f) => frameAddress(bus, f)).find((a) => parseAddress(a) !== undefined && addressProblem(bus, a)) : undefined;
-  if (misfit) return all({ status: 'unknown', reason: `The frame lengths on ${bus.name} are not certain. ${addressProblem(bus, misfit)}` });
-  if (frames.length === 1) return all({ status: 'bounded', ms: sendMs(frames[0]) + (frames[0].jitterMs ?? 0) });
-  if (bus.protocol !== 'CAN') return all({ status: 'unknown', reason: `The order in which ${bus.name} sends its frames is not recorded.` });
-  const priority = (f: Frame) => f.priority ?? parseAddress(frameAddress(bus, f));
+  if (on.some((r) => r.frames.some((f) => frameGap(p, bus, r, f)))) return unknown(`A frame on ${bus.name} has no payload size, so the time it takes is not known.`);
+  const idOf = (f: Frame) => frameAddress(bus, f);
+  if (delay.value.kind === 'priority') {
+    // An ID the settings do not allow puts the length of the frame in doubt.
+    const misfit = frames.map(idOf).find((id) => parseAddress(id) !== undefined && addressProblem(bus, id));
+    if (misfit) return unknown(`The frame lengths on ${bus.name} are not certain. ${addressProblem(bus, misfit)}`);
+  }
+  if (frames.length === 1) return all({ status: 'bounded', ms: ms.get(frames[0].id)! + (frames[0].jitterMs ?? 0) });
+  if (delay.value.kind === 'unknown') return unknown(delay.value.reason(bus));
+  const priority = (f: Frame) => f.priority ?? parseAddress(idOf(f));
   const missing = frames.filter((f) => priority(f) === undefined);
-  if (missing.length) return all({ status: 'unknown', reason: `${missing.length} of ${frames.length} frames on ${bus.name} have no frame ID, so their priority is unknown.` });
-  if (new Set(frames.map(priority)).size < frames.length) return all({ status: 'unknown', reason: `Two frames on ${bus.name} have the same priority.` });
-  const set = frames.map((f): PeriodicFrame => ({ id: f.id, priority: priority(f)!, sendMs: sendMs(f), periodMs: 1000 / f.rateHz, jitterMs: f.jitterMs }));
-  for (const f of frames) out.set(f.id, responseTime(set, f.id, 1000 / bus.bitRate!));
-  return out;
+  if (missing.length) return unknown(`${missing.length} of ${frames.length} frames on ${bus.name} have no frame ID, so their priority is unknown.`);
+  if (new Set(frames.map(priority)).size < frames.length) return unknown(`Two frames on ${bus.name} have the same priority.`);
+  const set = frames.map((f): PeriodicFrame => ({ id: f.id, priority: priority(f)!, sendMs: ms.get(f.id)!, periodMs: 1000 / f.rateHz, jitterMs: f.jitterMs }));
+  // Frames compete for the bus at its bit rate, also where their data goes faster.
+  return new Map(frames.map((f) => [f.id, responseTime(set, f.id, 1000 / bus.bitRate!)]));
 }

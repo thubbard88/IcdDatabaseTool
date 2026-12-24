@@ -1,4 +1,5 @@
 import type { Bus, Design, Device, Message, Project, Realization, Role, Signal } from '../model/types';
+import { screenOf } from './protocols';
 import { endpointsOf, joins, listenersOn, sendersOn, wiringFaults } from './ports';
 
 /** Lookups and publish/subscribe logic shared by most screens. */
@@ -14,10 +15,7 @@ export const busByName = (p: Project, name: string) => p.buses.find((b) => b.nam
 export const deviceById = (p: Project, id: string) => p.devices.find((d) => d.id === id);
 
 /** The screen a bus or link is described on. Buses shows only those that carry frames. */
-export const busScreen = (p: Project, name: string): 'discretes' | 'analog' | 'buses' => {
-  const protocol = busByName(p, name)?.protocol;
-  return protocol === 'Discrete' ? 'discretes' : protocol === 'Analog' ? 'analog' : 'buses';
-};
+export const busScreen = (p: Project, name: string) => screenOf(busByName(p, name)?.protocol ?? '');
 
 export const roleOf = (p: Project, messageId: string, device: string): Role => p.roles[messageId]?.[device] ?? '';
 
