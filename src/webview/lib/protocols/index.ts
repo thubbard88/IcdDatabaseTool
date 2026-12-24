@@ -1,17 +1,15 @@
-import type { Frame, Layout } from '../../model/types';
-import { responseTime, type BusBound, type PeriodicFrame } from '../busBound';
-import { parseBitRate, parsePercent } from '../busEdit';
-import { parseAddress } from '../frames';
+import type { Bus, Frame, Layout } from '../../model/types';
 import { arinc429 } from './arinc429';
 import { can } from './can';
 import { canFd } from './canFd';
 import { discrete } from './discrete';
 import { ethernet } from './ethernet';
 import { flexray } from './flexray';
+import { parsePercent } from './read';
 import { rs422 } from './rs422';
 import {
-  known, none, unassessed, type AddressRule, type Answer, type BusView, type CompleteEntry, type Defaults, type Drawing, type FrameId, type Load, type LoadText,
-  type Packing, type PayloadRule, type PortRule, type ProtocolEntry, type Rules, type WireTime,
+  known, none, unassessed, type AddressRule, type Answer, type BusView, type CompleteEntry, type Defaults, type DelayRule, type Drawing, type FrameId, type FrameView, type Load,
+  type LoadText, type PackingRule, type PayloadRule, type PortRule, type ProtocolEntry, type Rules, type WirePart,
 } from './types';
 
 export * from './types';
@@ -37,180 +35,221 @@ export const protocolNames = (): string[] => [...entries.keys()];
 /** Protocols a bus can be created with on Buses. */
 export const busProtocols = (): string[] => [...entries.values()].filter((e) => e.defaults).map((e) => e.name);
 
+/** What each rule tells, for the reason shown when an entry does not have it. */
+const TELLS: Record<keyof Rules, string> = {
+  screen: 'where its buses are edited', carries: 'what it carries', defaults: 'what a new bus starts with', kind: 'how a bus is described', conflict: 'which settings contradict each other',
+  address: 'how frames are addressed', payload: 'how much a frame carries', wire: 'how long a frame takes', load: 'how load is counted', loadText: 'how load is described', delay: 'in which order frames are sent',
+  assumption: 'what its figures assume', singleTransmitter: 'how many LRUs may transmit', packing: 'how signals are packed', drawing: 'how a frame is drawn', ports: 'which ports fit',
+};
+
 /** One rule of a protocol. A key that is missing is unassessed; one set to undefined has nothing to say. */
-function rule<K extends keyof Rules>(protocol: string, key: K, what: string): Answer<NonNullable<Rules[K]>> {
+function rule<K extends keyof Rules>(protocol: string, key: K): Answer<NonNullable<Rules[K]>> {
   const e = entries.get(protocol);
-  if (!e) return unassessed(`${protocol} is not a protocol this version knows, so ${what} is not assessed.`);
-  if (!(key in e)) return unassessed(`${protocol} does not say, so ${what} is not assessed.`);
-  const value = (e as ProtocolEntry & Partial<Rules>)[key];
+  if (!e) return unassessed(`${protocol} is not a protocol this version knows.`);
+  if (!(key in e)) return unassessed(`This version does not know ${TELLS[key]} on ${protocol}.`);
+  const value = (e as Partial<Rules>)[key];
   return value === undefined ? none(`This does not apply to ${protocol}.`) : known(value as NonNullable<Rules[K]>);
 }
 const then = <T, U>(a: Answer<T>, next: (value: T) => Answer<U>): Answer<U> => (a.status === 'known' ? next(a.value) : a);
-
-/** Why nothing that depends on the settings can be worked out. */
-export function unreadableSettings(bus: BusView): string | undefined {
-  const r = rule(bus.protocol, 'unreadable', 'whether the settings can be read');
-  return r.status === 'known' ? r.value(bus) : undefined;
-}
-function readable<T>(bus: BusView, next: () => Answer<T>): Answer<T> {
-  const why = unreadableSettings(bus);
-  return why ? unassessed(why) : next();
-}
+/** The value of an answer, or undefined when there is none or nobody knows. Only where the two need not be told apart. */
+export const valueOf = <T>(a: Answer<T>): T | undefined => (a.status === 'known' ? a.value : undefined);
 
 // ---------------------------------------------------------------------------
 // Buses and their settings
 
-export const screenOf = (protocol: string): Answer<Rules['screen']> => rule(protocol, 'screen', 'where it is edited');
-export const defaultsOf = (protocol: string): Answer<Defaults> => rule(protocol, 'defaults', 'what a new bus starts with');
-export const singleTransmitter = (protocol: string): Answer<boolean> => rule(protocol, 'singleTransmitter', 'how many devices may transmit');
+export const screenOf = (protocol: string): Rules['screen'] => valueOf(rule(protocol, 'screen')) ?? 'buses';
+export const defaultsOf = (protocol: string): Answer<Defaults> => rule(protocol, 'defaults');
+export const singleTransmitter = (protocol: string): boolean => valueOf(rule(protocol, 'singleTransmitter')) ?? false;
+
+/** Taken to be frames when nobody has said, so that what it carries is reported as not assessed and not left out. */
+const carried = (protocol: string) => valueOf(rule(protocol, 'carries')) ?? 'frames';
+export const carriesFrames = (bus: Pick<Bus, 'protocol'>) => carried(bus.protocol) === 'frames';
+export const carriesChannels = (bus: Pick<Bus, 'protocol'>) => carried(bus.protocol) === 'channels';
+export const carriesLevels = (bus: Pick<Bus, 'protocol'>) => carried(bus.protocol) === 'levels';
 
 /** The name alone is always true, so this needs no other answer. */
-export function kindText(bus: Pick<BusView, 'protocol' | 'settings' | 'bitRate'>): string {
-  const r = rule(bus.protocol, 'kind', 'its description');
-  return r.status === 'known' ? r.value(bus) : bus.protocol;
-}
+export const kindText = (bus: Pick<BusView, 'protocol' | 'settings' | 'bitRate'>): string => valueOf(rule(bus.protocol, 'kind'))?.(bus) ?? bus.protocol;
+
+const settingsOf = (protocol: string) => valueOf(defaultsOf(protocol))?.settings ?? [];
 
 /** Why a setting's text is not usable, or undefined when it is, or is only kept as text. */
 export function settingProblem(bus: BusView, label: string, text: string): string | undefined {
   if (label === 'Load limit') return parsePercent(text) === undefined ? 'Enter a percentage from 1 to 100.' : undefined;
-  const d = defaultsOf(bus.protocol);
-  return d.status === 'known' ? d.value.settings.find((s) => s.label === label)?.problem?.(text) : undefined;
+  const s = settingsOf(bus.protocol).find((x) => x.label === label);
+  if (s?.reader && s.reader.read(text) === undefined) return s.reader.hint;
+  return text === bus.settings.find(([l]) => l === label)?.[1] ? s?.stored?.(bus) : undefined;
 }
 
-/** A bus with one setting changed. The text is kept as typed; the speed and load limit follow it only when it can be read. */
+/**
+ * A bus with one setting changed. The text is always kept as typed. A speed or load limit that cannot be read is no
+ * longer known, so nothing goes on using the last one that could.
+ */
 export function withSetting<B extends BusView & { kind: string }>(bus: B, label: string, text: string): B {
-  const settings = bus.settings.map(([l, v]): [string, string] => [l, l === label ? text : v]);
-  const next = { ...bus, settings };
-  const d = defaultsOf(bus.protocol);
-  if (d.status === 'known' && label === d.value.rateLabel) next.bitRate = parseBitRate(text) ?? next.bitRate;
-  if (label === 'Load limit') next.loadLimitPct = parsePercent(text) ?? next.loadLimitPct;
+  const next = { ...bus, settings: bus.settings.map(([l, v]): [string, string] => [l, l === label ? text : v]) };
+  if (label === valueOf(defaultsOf(bus.protocol))?.rateLabel) {
+    next.bitRate = settingsOf(bus.protocol).find((s) => s.label === label)?.reader?.read(text) as number | undefined;
+  }
+  if (label === 'Load limit') next.loadLimitPct = parsePercent(text);
   return { ...next, kind: kindText(next) };
 }
+
+/** "A", "A and B", "A, B and C". */
+const joined = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/** Settings the calculations need and cannot read. */
+const unread = (bus: BusView): [label: string, text: string][] =>
+  bus.settings.filter(([label, text]) => { const r = settingsOf(bus.protocol).find((s) => s.label === label)?.reader; return r && r.read(text) === undefined; });
+/** Settings the calculations need that are not there. The speed is stored as a number too, so it is not one of them. */
+function absent(bus: BusView): string[] {
+  const rate = valueOf(defaultsOf(bus.protocol))?.rateLabel;
+  return settingsOf(bus.protocol).filter((s) => s.reader && s.reader.usual === undefined && s.label !== rate && !bus.settings.some(([l]) => l === s.label)).map((s) => s.label);
+}
+
+function settingsFault(bus: BusView): string | undefined {
+  const cannot = unread(bus);
+  const blank = [...cannot.filter(([, text]) => /^\s*not set\s*$/i.test(text)).map(([l]) => l), ...absent(bus)];
+  const garbled = cannot.map(([l]) => l).filter((l) => !blank.includes(l));
+  if (garbled.length) return `${joined(garbled)} of ${bus.name} cannot be read`;
+  return blank.length ? `${joined(blank)} of ${bus.name} ${blank.length === 1 ? 'is' : 'are'} not set` : undefined;
+}
+
+/** Why load and timing cannot be worked out for a bus, or undefined when they can. Reads on as "..., so its load is not judged". */
+export function notAssessed(bus: BusView): string | undefined {
+  const wire = rule(bus.protocol, 'wire');
+  if (wire.status === 'unassessed') return wire.reason.replace(/\.$/, '');
+  return settingsFault(bus) ?? (bus.bitRate ? valueOf(rule(bus.protocol, 'conflict'))?.(bus) : `${bus.name} has no bit rate`);
+}
+const assessed = <T>(bus: BusView, next: () => Answer<T>): Answer<T> => { const why = notAssessed(bus); return why ? unassessed(`${why}.`) : next(); };
 
 // ---------------------------------------------------------------------------
 // Addresses
 
-export const addressRule = (protocol: string): Answer<AddressRule> => rule(protocol, 'address', 'the ID of a frame');
+const plainAddress = { noun: 'frame ID', title: 'Frame ID', placeholder: '' };
+/** The words for the ID of a frame. A protocol that says nothing about IDs gets the usual ones. */
+export const addressWords = (bus: Pick<Bus, 'protocol'> | undefined): Pick<AddressRule, 'noun' | 'title' | 'placeholder' | 'isName'> =>
+  (bus && valueOf(rule(bus.protocol, 'address'))) ?? plainAddress;
 
 /** The ID of a frame as stored. A protocol with no rule still shows what is there. */
-export function frameId(bus: BusView, f: Frame): FrameId {
-  const r = addressRule(bus.protocol);
-  return r.status === 'known' ? r.value.of(f) : { text: f.address?.trim() || undefined, name: f.label };
+export function frameId(bus: Pick<Bus, 'protocol'> | undefined, f: Frame): FrameId {
+  const r = bus && valueOf(rule(bus.protocol, 'address'));
+  return r ? r.of(f) : { text: f.address?.trim() || undefined, name: f.label };
 }
+
+/** What a frame changes when it is given an ID, or with empty text loses it. */
+export const addressChange = (bus: Pick<Bus, 'protocol'> | undefined, f: Frame, text: string): Partial<Frame> =>
+  (bus && valueOf(rule(bus.protocol, 'address'))?.change?.(f, text)) ?? { address: text.trim() || undefined };
 
 /** Known, with the problem or undefined for none. */
 export const addressProblem = (bus: BusView, text: string | undefined): Answer<string | undefined> =>
-  then(addressRule(bus.protocol), (r) => known(text?.trim() ? r.problem(bus, text) : `No ${r.noun} has been chosen.`));
+  then(rule(bus.protocol, 'address'), (r) => known(text?.trim() ? r.problem(bus, text) : `No ${r.noun} has been chosen.`));
 
-export const addressesClash = (bus: BusView, a: string, b: string): Answer<boolean> => then(addressRule(bus.protocol), (r) => known(r.clash(a, b)));
+export const addressesClash = (bus: Pick<Bus, 'protocol'>, a: string, b: string): boolean => valueOf(rule(bus.protocol, 'address'))?.clash(a, b) ?? a.trim() === b.trim();
+/** The integer a generated header declares for an address. */
+export const addressCode = (bus: Pick<Bus, 'protocol'> | undefined, text: string): string => (bus && valueOf(rule(bus.protocol, 'address'))?.code?.(text)) ?? text;
 
 // ---------------------------------------------------------------------------
 // Payload
 
-export const payloadRule = (protocol: string): Answer<PayloadRule> => rule(protocol, 'payload', 'the payload of a frame');
-export const payloadLimit = (bus: BusView): Answer<{ bytes: number; why: string }> => then(payloadRule(bus.protocol), (r) => readable(bus, () => r.limit(bus)));
+export const payloadRule = (protocol: string): Answer<PayloadRule> => rule(protocol, 'payload');
 
-/** Known, with the problem or undefined for none. A size that is not set is not a problem here. */
-export function payloadProblem(bus: BusView, payloadBytes: number | undefined): Answer<string | undefined> {
-  return then(payloadRule(bus.protocol), (r) => {
-    const bytes = payloadBytes ?? r.fixed?.bytes;
-    if (bytes === undefined) return known(undefined);
-    if (!Number.isInteger(bytes) || bytes < 0) return known(`Payload is ${bytes} bytes. It must be a whole number, zero or more.`);
-    if (r.fixed) return known(bytes === r.fixed.bytes ? undefined : `Payload is ${bytes} bytes, but ${r.fixed.what} is always ${r.fixed.bytes}.`);
-    const limit = payloadLimit(bus);
-    if (limit.status === 'unassessed') return limit;
-    if (limit.status === 'known' && bytes > limit.value.bytes) return known(`Payload is ${bytes} bytes, but ${limit.value.why} carries at most ${limit.value.bytes}.`);
-    return known(r.sizes && r.sizes.next(bytes) !== bytes ? `Payload is ${bytes} bytes, which is not ${r.sizes.what}.` : undefined);
-  });
+/** Settings of this bus that its payload limit rests on and that cannot be read. */
+export function limitUnread(bus: BusView): string[] {
+  const rests = valueOf(payloadRule(bus.protocol))?.rests ?? [];
+  return [...unread(bus).map(([l]) => l), ...absent(bus)].filter((l) => rests.includes(l));
+}
+
+/** The largest payload of one frame. This is the only place it comes from. */
+export const payloadLimit = (bus: BusView): Answer<{ bytes: number; why: string }> => then(payloadRule(bus.protocol), (r) => {
+  const open = limitUnread(bus);
+  return open.length ? unassessed(`${joined(open)} of ${bus.name} cannot be read.`) : r.limit(bus);
+});
+
+/** What is wrong with a payload size. One that is not set, or that nothing is known to limit, is not a problem here. */
+export function payloadProblem(bus: BusView, payloadBytes: number | undefined): string | undefined {
+  const r = valueOf(payloadRule(bus.protocol));
+  const bytes = payloadBytes ?? r?.fixed?.bytes;
+  if (bytes === undefined) return undefined;
+  if (!Number.isInteger(bytes) || bytes < 0) return `Payload is ${bytes} bytes. It must be a whole number, zero or more.`;
+  if (r?.fixed) return bytes === r.fixed.bytes ? undefined : `Payload is ${bytes} bytes, but ${r.fixed.what} is always ${r.fixed.bytes}.`;
+  const limit = valueOf(payloadLimit(bus));
+  if (limit && bytes > limit.bytes) return `Payload is ${bytes} bytes, but ${limit.why} carries at most ${limit.bytes}.`;
+  return r?.sizes && r.sizes.next(bytes) !== bytes ? `Payload is ${bytes} bytes, which is not ${r.sizes.what}.` : undefined;
 }
 
 // ---------------------------------------------------------------------------
 // Load and delay
 
-export const wireTime = (bus: BusView, f: Frame): Answer<WireTime> => then(rule(bus.protocol, 'wire', 'the length of a frame'), (r) => readable(bus, () => r(bus, f)));
+/** Bits of one frame by the rate they are sent at. It needs only the settings the length itself rests on. */
+export const wireParts = (bus: BusView, f: FrameView): Answer<WirePart[]> => then(rule(bus.protocol, 'wire'), (r) => r(bus, f));
+
+const bitsOf = (parts: WirePart[]) => parts.reduce((n, p) => n + p.bits, 0);
+/** Seconds for bits at one or more rates, added up rate by rate so that a figure at one rate is a single division. */
+function secondsOf(parts: { bits: number; bitRate?: number }[]): number {
+  const byRate = new Map<number, number>();
+  for (const p of parts) byRate.set(p.bitRate ?? NaN, (byRate.get(p.bitRate ?? NaN) ?? 0) + p.bits);
+  return [...byRate].reduce((sum, [rate, bits]) => sum + bits / rate, 0);
+}
+
+/** All bits of a frame, whatever their rate. NaN when a setting it rests on cannot be read, and 0 where there are no frames. */
+export function wireBits(bus: BusView, f: FrameView): number {
+  const a = wireParts(bus, f);
+  return a.status === 'known' ? bitsOf(a.value) : a.status === 'none' ? 0 : NaN;
+}
+/** Time these frames take, each sent once. NaN when one of them has no known length or rate. */
+export const sendMs = (bus: BusView, frames: FrameView[]): number =>
+  secondsOf(frames.flatMap((f) => valueOf(wireParts(bus, f)) ?? [{ bits: NaN }])) * 1000;
 
 /** Share of the bus these frames use. One frame that cannot be sized leaves the whole figure open. */
-export function loadOf(bus: BusView, frames: Frame[]): Answer<Load> {
-  return then(rule(bus.protocol, 'wire', 'load'), () => readable(bus, () => {
-    if (!bus.bitRate) return unassessed(`${bus.name} has no bit rate.`);
-    const own = entries.get(bus.protocol)?.load;
-    if (own) return own(bus, frames);
-    const sum: Load = { pct: 0, bitsPerSecond: 0, framesPerSecond: 0 };
-    let busyMs = 0;
-    for (const f of frames) {
-      const t = wireTime(bus, f);
-      if (t.status !== 'known') return t;
-      if (t.value.ms === undefined) return unassessed(`${bus.name} has no bit rate.`);
-      const rate = Math.max(0, f.rateHz);
-      busyMs += t.value.ms * rate;
-      sum.bitsPerSecond += t.value.bits * rate;
-      sum.framesPerSecond += rate;
-    }
-    return known({ ...sum, pct: busyMs / 10 });
-  }));
-}
-export const loadText = (protocol: string): Answer<LoadText> => rule(protocol, 'loadText', 'load');
+export const loadOf = (bus: BusView, frames: Frame[]): Answer<Load> => then(rule(bus.protocol, 'wire'), () => assessed(bus, () => {
+  const own = valueOf(rule(bus.protocol, 'load'));
+  if (own) return known(own(bus, frames));
+  const parts: WirePart[] = [];
+  let framesPerSecond = 0;
+  for (const f of frames) {
+    const a = wireParts(bus, f);
+    if (a.status !== 'known') return a;
+    parts.push(...a.value.map((p) => ({ ...p, bits: p.bits * f.rateHz })));
+    framesPerSecond += f.rateHz;
+  }
+  return known({ pct: secondsOf(parts) * 100, bitsPerSecond: bitsOf(parts), framesPerSecond });
+}));
+export const loadText = (protocol: string): LoadText | undefined => valueOf(rule(protocol, 'loadText'));
 
 /** What the load and delay figures take for granted. */
-export const assumption = (bus: BusView): Answer<string> => then(rule(bus.protocol, 'assumption', 'what its figures assume'), (r) => readable(bus, () => r(bus)));
+export const assumption = (bus: BusView): Answer<string> => then(rule(bus.protocol, 'assumption'), (r) => assessed(bus, () => known(r(bus))));
 
-/** The longest each frame can take from being queued to being received, by frame ID. `unknown` is this result's word for unassessed. */
-export function delayBounds(bus: BusView, frames: Frame[]): Map<string, BusBound> {
-  const all = (b: BusBound) => new Map(frames.map((f) => [f.id, b]));
-  const unknown = (reason: string) => all({ status: 'unknown', reason });
-  const delay = rule(bus.protocol, 'delay', 'delay');
-  if (delay.status !== 'known') return unknown(delay.reason);
-  if (!bus.bitRate) return unknown('The bus has no bit rate.');
-  if (frames.some((f) => !(f.rateHz > 0))) return unknown('A frame on this bus has no valid rate.');
-  const why = unreadableSettings(bus);
-  if (why) return unknown(why);
-  if (delay.value.kind === 'schedule') return delay.value.bounds(bus, frames);
-
-  const sendMs = new Map<string, number>();
-  for (const f of frames) {
-    const t = wireTime(bus, f);
-    if (t.status !== 'known' || t.value.ms === undefined) return unknown(t.status === 'known' ? 'The bus has no bit rate.' : t.reason);
-    sendMs.set(f.id, t.value.ms);
-  }
-  const load = frames.reduce((sum, f) => sum + (sendMs.get(f.id)! * f.rateHz) / 1000, 0);
-  if (load >= 1) return all({ status: 'overload', reason: `The bus is asked to carry ${(load * 100).toFixed(0)}% of its capacity.` });
-  const idOf = (f: Frame) => frameId(bus, f).text;
-  if (delay.value.kind === 'priority') {
-    // An ID the settings do not allow puts the length of the frame in doubt.
-    for (const id of frames.map(idOf)) {
-      const bad = id && parseAddress(id) !== undefined ? addressProblem(bus, id) : undefined;
-      if (bad?.status === 'known' && bad.value) return unknown(`The frame lengths on ${bus.name} are not certain. ${bad.value}`);
-    }
-  }
-  if (frames.length === 1) return all({ status: 'bounded', ms: sendMs.get(frames[0].id)! + (frames[0].jitterMs ?? 0) });
-  if (delay.value.kind === 'unknown') return unknown(delay.value.reason(bus));
-
-  const priority = (f: Frame) => f.priority ?? parseAddress(idOf(f));
-  const missing = frames.filter((f) => priority(f) === undefined);
-  if (missing.length) return unknown(`${missing.length} of ${frames.length} frames on ${bus.name} have no frame ID, so their priority is unknown.`);
-  if (new Set(frames.map(priority)).size < frames.length) return unknown(`Two frames on ${bus.name} have the same priority.`);
-  const set = frames.map((f): PeriodicFrame => ({ id: f.id, priority: priority(f)!, sendMs: sendMs.get(f.id)!, periodMs: 1000 / f.rateHz, jitterMs: f.jitterMs }));
-  // Arbitration runs at the bit rate, also where the data goes faster.
-  return new Map(frames.map((f) => [f.id, responseTime(set, f.id, 1000 / bus.bitRate!)]));
-}
+export const delayRule = (protocol: string): Answer<DelayRule> => rule(protocol, 'delay');
 
 // ---------------------------------------------------------------------------
 // Auto-assign, drawing and ports
 
-export const packing = (bus: BusView): Answer<Packing> => then(rule(bus.protocol, 'packing', 'how signals are packed'), (r) => readable(bus, () => r(bus)));
-
-const drawing = (protocol: string): Answer<Drawing> => rule(protocol, 'drawing', 'a frame layout');
-export const emptyLayout = (bus: BusView, payloadBytes: number, address?: string): Answer<Layout> => then(drawing(bus.protocol), (d) => known(d.layout(payloadBytes, address)));
-
-/** How positions in a layout are counted. Read from the layout itself unless the protocol has its own way. */
-export function conventionText(protocol: string, l: Layout): string {
-  const d = drawing(protocol);
-  if (d.status === 'known' && d.value.convention) return d.value.convention(l);
-  return l.unit === 'byte' ? `Bytes counted from ${l.origin}. Byte order: Unknown` : `Intel byte order, bit ${l.origin} is the lowest bit of byte 0`;
+export interface Packing extends Omit<PackingRule, 'capacityBits'> {
+  /** Bits for signals in one frame. */
+  capacityBits: number;
+  /** Payload to send for this many bytes of fields. Undefined when no frame holds them. */
+  payloadFor: (bytes: number) => number | undefined;
 }
+/** How auto-assign fills a frame: up to the payload limit, in a size that can be sent. */
+export const packing = (bus: BusView): Answer<Packing> => then(rule(bus.protocol, 'packing'), (r) => {
+  const limit = payloadLimit(bus);
+  if (limit.status !== 'known' && r.capacityBits === undefined) return unassessed(limit.reason);
+  const capacityBits = r.capacityBits ?? valueOf(limit)!.bytes * 8;
+  const most = valueOf(limit)?.bytes ?? capacityBits / 8;
+  const size = valueOf(payloadRule(bus.protocol));
+  const next = (n: number) => size?.fixed?.bytes ?? (size?.sizes ? size.sizes.next(n) : n);
+  return known({ ...r, capacityBits, payloadFor: (bytes: number) => { const n = next(Math.max(1, bytes)); return n !== undefined && n <= most && bytes <= n ? n : undefined; } });
+});
+export const packingStyle = (bus: Pick<Bus, 'protocol'> | undefined) => bus && valueOf(rule(bus.protocol, 'packing'))?.style;
 
-export const portRule = (protocol: string): Answer<PortRule> => rule(protocol, 'ports', 'which ports fit');
+const drawing = (bus: Pick<Bus, 'protocol'>): Answer<Drawing> => rule(bus.protocol, 'drawing');
+export const emptyLayout = (bus: BusView, payloadBytes: number, more?: { address?: string; numeric?: boolean }): Answer<Layout> => then(drawing(bus), (d) => known(d.layout(payloadBytes, more)));
+/** Whether the bus sends whole words, so that no value has a byte order of its own. */
+export const wholeWords = (bus: Pick<Bus, 'protocol'> | undefined): boolean => !!bus && !!valueOf(drawing(bus))?.wholeWords;
+/** The protocol's own way of counting positions, where it has one. */
+export const ownConvention = (bus: Pick<Bus, 'protocol'> | undefined, l: Layout): string | undefined => (bus && valueOf(drawing(bus))?.convention?.(l));
+
+export const portRule = (protocol: string): Answer<PortRule> => rule(protocol, 'ports');
 
 /** Whether a port can be wired to a bus of this protocol. The same protocol always fits. */
-export const portFits = (busProtocol: string, port: { protocol: string; variant?: string }): Answer<boolean> =>
-  (port.protocol === busProtocol && entries.has(busProtocol) ? known(true) : then(portRule(busProtocol), (r) => known(r.accepts?.(port.protocol, port.variant) ?? false)));
+export const portFits = (busProtocol: string, port: { protocol: string; variant?: string }): boolean =>
+  port.protocol === busProtocol || (valueOf(portRule(busProtocol))?.accepts?.(port.protocol, port.variant) ?? false);

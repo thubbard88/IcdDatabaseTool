@@ -1,16 +1,22 @@
-import type { Frame } from '../../model/types';
-import { parseBitRate } from '../busEdit';
-import { MAX_STANDARD_ID, parseAddress } from '../frames';
-import { rateText } from '../ports';
-import { bitLayout, bytesText, kbit, numberAddress, setting } from './read';
-import { known, type BusView, type CompleteEntry } from './types';
+import { bitLayout, kbit, numberAddress, oneRate, parseAddress, rateText, sizeText, speed, take, textOf } from './read';
+import { known, unassessed, type BusView, type CompleteEntry, type FrameView, type Reader } from './types';
 
 export const CLASSIC_PAYLOAD_BYTES = 8;
+/** Largest 11-bit identifier. A larger one can only be sent in an extended frame. */
+export const MAX_STANDARD_ID = 0x7ff;
 
-/** Whether a bus, or one frame on it, uses 29-bit identifiers. An ID too large for 11 bits can only be sent as one. */
-export const extendedBus = (bus: Pick<BusView, 'settings'>) => /29/.test(setting(bus, 'Identifier length'));
-export const extendedFrame = (bus: BusView, f: Frame) => extendedBus(bus) || (parseAddress(f.address) ?? 0) > MAX_STANDARD_ID;
-export const idText = (bus: BusView) => `${extendedBus(bus) ? '29' : '11'}-bit identifiers`;
+/** The number of bits. */
+export const identifierLength: Reader<number> = { read: (t) => (/(^|\D)29(\D|$)/.test(t) ? 29 : /(^|\D)11(\D|$)/.test(t) ? 11 : undefined), hint: 'Enter 11-bit or 29-bit.', usual: 11 };
+const idBits = (bus: Pick<BusView, 'settings'>) => take(bus, 'Identifier length', identifierLength);
+
+/** Whether a bus, or one frame on it, uses 29-bit identifiers. Undefined when the setting cannot be read. */
+export const extendedBus = (bus: Pick<BusView, 'settings'>) => idBits(bus) === 29;
+export function extendedFrame(bus: BusView, f: FrameView): boolean | undefined {
+  // An ID too large for 11 bits is an error on an 11-bit bus, but it can only be sent as an extended frame.
+  return idBits(bus) === undefined ? undefined : extendedBus(bus) || (parseAddress(f.address) ?? 0) > MAX_STANDARD_ID;
+}
+export const idText = (bus: BusView) => `${idBits(bus)}-bit identifiers`;
+export const idUnread = (bus: BusView) => unassessed(`Identifier length of ${bus.name} cannot be read.`);
 
 export const canAddress = numberAddress('frame ID', '0x18F', (bus) => (extendedBus(bus) ? 0x1fffffff : MAX_STANDARD_ID));
 
@@ -32,41 +38,42 @@ export function classicBits(bytes: number, extended: boolean): number {
 
 export const namesFd = (variant: string | undefined) => /\bFD\b/i.test(variant ?? '');
 
+const variant: Reader<string> = {
+  read: (t) => (!namesFd(t) && /2\.0|classic/i.test(t) ? 'classic' : undefined),
+  hint: 'Enter Classic CAN 2.0. CAN FD is a protocol of its own, so add a CAN FD bus for it.', usual: 'classic',
+};
+
 export const can: CompleteEntry = {
   name: 'CAN',
   screen: 'buses',
+  carries: 'frames',
   defaults: {
     prefix: 'CAN-', bitRate: 500_000, loadLimitPct: 50, color: '#6cb0ff', fill: '#243a55', rateLabel: 'Bit rate',
     settings: [
-      { label: 'Bit rate', initial: '500 kbit/s', problem: (t) => (parseBitRate(t) === undefined ? 'Enter a speed, for example 250 kbit/s.' : undefined) },
-      { label: 'Identifier length', initial: '11-bit' },
-      { label: 'Variant', initial: 'Classic CAN 2.0' },
+      { label: 'Bit rate', initial: '500 kbit/s', reader: speed('Enter a speed, for example 250 kbit/s.') },
+      { label: 'Identifier length', initial: '11-bit', reader: identifierLength },
+      { label: 'Variant', initial: 'Classic CAN 2.0', reader: variant },
       { label: 'Sample point', initial: '87.5%' },
       { label: 'Termination', initial: '120 Ω, both ends' },
       { label: 'Load limit', initial: '50%' },
     ],
   },
   kind: (bus) => (bus.bitRate ? `CAN, ${rateText(bus.bitRate)}` : 'CAN'),
-  // Buses saved before CAN FD had an entry are moved to it by migrateCanFd. This catches one typed in since.
-  unreadable: (bus) => (namesFd(setting(bus, 'Variant')) ? `Variant of ${bus.name} says CAN FD, which is a protocol of its own.` : undefined),
+  conflict: undefined,
   address: canAddress,
-  payload: {
-    limit: () => known({ bytes: CLASSIC_PAYLOAD_BYTES, why: 'Classic CAN' }),
-    text: (n) => (n === undefined ? undefined : `DLC ${n}`),
-  },
+  payload: { limit: () => known({ bytes: CLASSIC_PAYLOAD_BYTES, why: 'Classic CAN' }), rests: ['Variant'], mayBeEmpty: true, dlc: true },
   wire: (bus, f) => {
-    const bits = classicBits(f.payloadBytes ?? 0, extendedFrame(bus, f));
-    return known({ bits, ms: bus.bitRate && (bits / bus.bitRate) * 1000, parts: [{ what: 'Frame', bits, bitRate: bus.bitRate }] });
+    const extended = extendedFrame(bus, f);
+    if (extended === undefined) return idUnread(bus);
+    if (take(bus, 'Variant', variant) === undefined) return unassessed(`Variant of ${bus.name}, ${textOf(bus, 'Variant')}, is not classic CAN.`);
+    return known(oneRate(bus, 'Frame', classicBits(f.payloadBytes ?? 0, extended)));
   },
   load: undefined,
-  loadText: {
-    row: ([first], bits) => `${bytesText(first.payloadBytes ?? 0)}, ${bits} bits`,
-    total: (bus, l) => `${kbit(l.bitsPerSecond)} of ${kbit(bus.bitRate ?? 0)} kbit/s, worst-case bit stuffing`,
-  },
+  loadText: { row: sizeText, total: (bus, l) => `${kbit(l.bitsPerSecond)} of ${kbit(bus.bitRate!)} kbit/s, worst-case bit stuffing` },
   delay: { kind: 'priority' },
-  assumption: (bus) => known(`Assumes ${idText(bus)} and the most stuff bits a frame can need.`),
+  assumption: (bus) => `Assumes ${idText(bus)} and the most stuff bits a frame can need.`,
   singleTransmitter: false,
-  packing: () => known({ style: 'bits', capacityBits: CLASSIC_PAYLOAD_BYTES * 8, payloadFor: (n) => (n <= CLASSIC_PAYLOAD_BYTES ? Math.max(1, n) : undefined) }),
+  packing: { style: 'bits', note: 'Intel byte order; bit 0 is the least significant bit of byte 0.' },
   drawing: { layout: bitLayout },
   // A CAN FD controller can send classic frames too.
   ports: { accepts: (protocol) => protocol === 'CAN FD' },

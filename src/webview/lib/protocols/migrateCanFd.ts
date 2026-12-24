@@ -1,7 +1,6 @@
-import { parseBitRate } from '../busEdit';
 import { namesFd } from './can';
 import { canFd } from './canFd';
-import { setting } from './read';
+import { parseBitRate, textOf } from './read';
 import type { BusView } from './types';
 
 /**
@@ -10,8 +9,8 @@ import type { BusView } from './types';
  * keeps load and delay unassessed until it is filled in. Anything else on the bus is kept.
  */
 export function migrateCanFd<B extends BusView & { kind: string }>(bus: B): B {
-  if (bus.protocol !== 'CAN' || !namesFd(setting(bus, 'Variant'))) return bus;
-  const variant = setting(bus, 'Variant');
+  if (bus.protocol !== 'CAN' || !namesFd(textOf(bus, 'Variant'))) return bus;
+  const variant = textOf(bus, 'Variant')!;
   const own = bus.settings.find(([l]) => /\bdata\b.*\b(rate|speed|phase)\b/i.test(l));
   // "CAN FD, 2 Mbit/s" can only mean the data. With two such rates there is no telling.
   const faster = (variant.match(/\d+(?:\.\d+)?\s*[kM](?:bit\/s|bps)/gi) ?? []).filter((t) => parseBitRate(t)! > (bus.bitRate ?? Infinity));

@@ -1,18 +1,21 @@
 import type { Frame, Layout, LayoutField } from '../../model/types';
-import { parseBitRate } from '../busEdit';
-import { parseAddress, parseLabel } from '../frames';
-import { rateText } from '../ports';
-import { kbit, setting } from './read';
-import { known, type CompleteEntry, type FrameId } from './types';
+import { kbit, oneRate, orderNotRecorded, parseAddress, parseBitRate, quantity, rateText, take, within } from './read';
+import { known, unassessed, type BusView, type CompleteEntry, type FrameId, type Reader } from './types';
 
-const WORD_BYTES = 4;
-/** 32 bits and the smallest gap of 4 bit times. */
-const WORD_TIME_BITS = 36;
-/** Bits 11 to 29 of a discrete word. A number has a sign and 18 data bits in the same place: see bnr.ts. */
-const DATA_BITS = 19;
+export const A429_WORD_BYTES = 4;
+/** Speeds by name. */
+const RATES: Record<string, number> = { high: 100_000, low: 12_500 };
+/** Bits 11 to 29 of a discrete word, counted from zero. A number has a sign and 18 data bits in the same place: see bnr.ts. */
+export const A429_DATA = { start: 10, bits: 19 };
 
 const octal = (n: number) => n.toString(8).padStart(3, '0');
 const notLabel = (text: string) => `${text} is not a label. Labels are octal, from 0 to 377, such as 206.`;
+
+/** An ARINC 429 label as three octal digits. "206" and "0206" are the same label: labels are octal with or without a leading zero. */
+export function parseLabel(text: string | undefined): string | undefined {
+  const t = text?.trim() ?? '';
+  return /^0?[0-7]{1,3}$/.test(t) && parseInt(t, 8) <= 0o377 ? octal(parseInt(t, 8)) : undefined;
+}
 
 /**
  * Label and address are one thing, but earlier versions stored them apart and read an address without a leading
@@ -38,60 +41,99 @@ function labelOf(f: Frame): FrameId {
   return is(octal(n));
 }
 
+/** The label and the address change together, and so do the names auto-assign made from the old label, or the header would still say Label_206. */
+function relabel(f: Frame, text: string): Partial<Frame> {
+  const label = parseLabel(text);
+  const change: Partial<Frame> = { label, address: label && `0${label}` };
+  const old = f.label?.trim();
+  if (label && old) {
+    if (f.code?.name === `Label_${old}`) change.code = { ...f.code, name: `Label_${label}` };
+    if (f.layout) change.layout = { ...f.layout, fields: f.layout.fields.map((x) => (x.tag === 'LBL' && x.detail?.endsWith(`octal ${old}`) ? { ...x, detail: x.detail.slice(0, -old.length) + label } : x)) };
+  }
+  return change;
+}
+
 const COLORS = { label: '#8fd6e8', sdi: '#e8d46a', ssm: '#f28b8b', parity: '#7dd3a8' };
 
 /** The parts of a word that are not data, in bit order. */
-export const wordFields = (label: string, ssm: string): LayoutField[] => [
+const wordFields = (label: string, ssm: string): LayoutField[] => [
   { tag: 'LBL', name: 'Label', start: 0, len: 8, color: COLORS.label, detail: `bits 1–8 · octal ${label}` },
   { tag: 'SDI', name: 'Source / destination', start: 8, len: 2, color: COLORS.sdi, detail: 'bits 9–10 · 00 = all receivers', code: { name: 'sdi', value: 'u8', raw: 'u8' } },
   { tag: 'SSM', name: 'Sign / status matrix', start: 29, len: 2, color: COLORS.ssm, detail: `bits 30–31 · ${ssm}`, code: { name: 'ssm', value: 'u8', raw: 'u8' } },
   { tag: 'PAR', name: 'Parity', start: 31, len: 1, color: COLORS.parity, detail: 'bit 32 · odd' },
 ];
 
-const wordLayout = (address?: string): Layout => ({
+/** A word with its own fields in place. The status matrix means one thing beside a number and another beside flags. */
+const wordLayout = (label: string, numeric: boolean): Layout => ({
   unit: 'bit', total: 32, perRow: 32, major: 8, reversed: true, origin: 1, colLeft: 'bit 32', colRight: 'bit 1',
-  tickNote: 'One 32-bit word, thin lines between bits, heavy lines every 8.', fields: wordFields(parseLabel(address) ?? 'not set', 'status of the word'),
+  tickNote: 'One 32-bit word, thin lines between bits, heavy lines every 8.', fields: wordFields(label, numeric ? '11 = normal operation' : '00 = normal operation'),
 });
 
-const low = (bps: number) => bps < 50_000;
+const isLowSpeed = (bitRate: number) => bitRate < 50_000;
+
+/** "Low", "High, 100 kbit/s", "12.5 kbit/s". Undefined when the name and the number disagree, or the number has lost its unit. */
+function parseSpeed(text: string): number | undefined {
+  const low = /\blow\b/i.test(text);
+  const high = /\bhigh\b/i.test(text);
+  if (low && high) return undefined;
+  if (!/\d/.test(text)) return low ? RATES.low : high ? RATES.high : undefined;
+  const rate = parseBitRate(text);
+  if (rate === undefined || rate < 10_000) return undefined;
+  return (low || high) && isLowSpeed(rate) !== low ? undefined : rate;
+}
+const speedReader: Reader<number> = { read: parseSpeed, hint: 'Enter a speed: High, Low, or a rate such as 100 kbit/s.' };
+
+/** Stored at one speed and described as the other, as older versions did with "Low". */
+const mislabelled = (bus: BusView) => {
+  const named = take(bus, 'Speed', speedReader);
+  return named !== undefined && !!bus.bitRate && isLowSpeed(named) !== isLowSpeed(bus.bitRate);
+};
+
+const gapReader: Reader<number> = { read: (t) => within(quantity(t, /^bits?(\s+times?)?$/i), (n) => n >= 4), hint: 'Enter the gap in bit times, 4 or more.', usual: 4 };
+const gap = (bus: BusView) => take(bus, 'Minimum word gap', gapReader);
+/** Bit times of one word with its gap. */
+const wordTime = (bus: BusView) => 8 * A429_WORD_BYTES + gap(bus)!;
 
 export const arinc429: CompleteEntry = {
   name: 'ARINC 429',
   screen: 'buses',
+  carries: 'frames',
   defaults: {
     prefix: 'A429-', bitRate: 100_000, loadLimitPct: 80, color: '#f2a654', fill: '#3a2f20', rateLabel: 'Speed',
     settings: [
-      { label: 'Speed', initial: 'High, 100 kbit/s', problem: (t) => (parseBitRate(t) === undefined ? 'Enter a speed, for example 250 kbit/s.' : undefined) },
+      { label: 'Speed', initial: 'High, 100 kbit/s', reader: speedReader, stored: (bus) => (mislabelled(bus) ? 'This does not match the rate stored for the bus. Type the speed again.' : undefined) },
       { label: 'Parity', initial: 'Odd' },
-      { label: 'Minimum word gap', initial: '4 bit times' },
+      { label: 'Minimum word gap', initial: '4 bit times', reader: gapReader },
       { label: 'Load limit', initial: '80%' },
     ],
   },
-  kind: (bus) => `ARINC 429, ${/low/i.test(setting(bus, 'Speed')) || (bus.bitRate !== undefined && low(bus.bitRate)) ? 'low' : 'high'} speed`,
-  unreadable: () => undefined,
+  kind: (bus) => (bus.bitRate ? `ARINC 429, ${isLowSpeed(bus.bitRate) ? 'low' : 'high'} speed` : 'ARINC 429'),
+  conflict: (bus) => (mislabelled(bus) ? `Speed of ${bus.name} does not match its stored rate` : undefined),
   address: {
-    noun: 'label', title: 'Label', placeholder: '206',
+    noun: 'label', title: 'Label', placeholder: '206', isName: true,
     problem: (_bus, text) => (parseLabel(text) ? undefined : notLabel(text.trim())),
     of: labelOf,
+    change: relabel,
     clash: (a, b) => parseLabel(a) !== undefined && parseLabel(a) === parseLabel(b),
-    code: (text) => { const l = parseLabel(text); return l === undefined ? undefined : parseInt(l, 8); },
   },
   payload: {
-    limit: () => known({ bytes: WORD_BYTES, why: 'one ARINC 429 word' }),
-    fixed: { bytes: WORD_BYTES, what: 'an ARINC 429 word' },
-    text: () => '32-bit word',
+    limit: () => known({ bytes: A429_WORD_BYTES, why: 'one ARINC 429 word' }),
+    fixed: { bytes: A429_WORD_BYTES, what: 'an ARINC 429 word', text: '32-bit word' },
   },
-  wire: (bus) => known({ bits: WORD_TIME_BITS, ms: bus.bitRate && (WORD_TIME_BITS / bus.bitRate) * 1000, parts: [{ what: 'Word and gap', bits: WORD_TIME_BITS, bitRate: bus.bitRate }] }),
+  wire: (bus) => (gap(bus) === undefined ? unassessed(`Minimum word gap of ${bus.name} cannot be read.`) : known(oneRate(bus, 'Word and gap', wordTime(bus)))),
   load: undefined,
   loadText: {
     row: (frames) => `${frames.length} ${frames.length === 1 ? 'label' : 'labels'}, 32 bits each`,
-    total: (bus, l) => `${l.framesPerSecond} words/s × ${WORD_TIME_BITS} bit times of ${kbit(bus.bitRate ?? 0)} kbit/s`,
+    total: (bus, l) => `${l.framesPerSecond} words/s × ${wordTime(bus)} bit times of ${kbit(bus.bitRate!)} kbit/s`,
     counts: 'label',
   },
-  delay: { kind: 'unknown', reason: (bus) => `The order in which ${bus.name} sends its frames is not recorded.` },
-  assumption: () => known('Assumes the minimum gap of 4 bit times between words.'),
+  delay: orderNotRecorded,
+  assumption: (bus) => `Assumes the minimum gap of ${gap(bus)} bit times between words.`,
   singleTransmitter: true,
-  packing: () => known({ style: 'words', capacityBits: DATA_BITS, payloadFor: (n) => (n <= WORD_BYTES ? WORD_BYTES : undefined) }),
-  drawing: { layout: (_bytes, address) => wordLayout(address), convention: (l) => `Bits ${l.origin} to ${l.total - 1 + l.origin} of one word` },
-  ports: { namedRates: { high: 100_000, low: 12_500 }, rateSetting: (bps) => (low(bps) ? `Low, ${rateText(bps)}` : undefined) },
+  packing: { style: 'words', capacityBits: A429_DATA.bits },
+  drawing: {
+    layout: (_bytes, more) => wordLayout(parseLabel(more?.address) ?? more?.address ?? '', !!more?.numeric), wholeWords: true,
+    convention: (l) => `Bits ${l.origin} to ${l.total - 1 + l.origin} of one word`,
+  },
+  ports: { namedRates: RATES, rateSetting: (bps) => (isLowSpeed(bps) ? `Low, ${rateText(bps)}` : undefined) },
 };

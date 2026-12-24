@@ -19,15 +19,31 @@ export const known = <T>(value: T): Answer<T> => ({ status: 'known', value });
 export const none = (reason: string): Answer<never> => ({ status: 'none', reason });
 export const unassessed = (reason: string): Answer<never> => ({ status: 'unassessed', reason });
 
-/** The parts of a bus the rules read. The protocol is any text, so that one with no entry can be reported. */
-export type BusView = Pick<Bus, 'name' | 'settings' | 'bitRate' | 'loadLimitPct'> & { protocol: string };
+/** The parts of a bus the rules read. */
+export type BusView = Pick<Bus, 'name' | 'protocol' | 'settings' | 'bitRate' | 'loadLimitPct'>;
+/** The parts of a frame that its length rests on. */
+export type FrameView = Pick<Frame, 'payloadBytes' | 'address'>;
+
+/**
+ * How the text of a setting is read. One that cannot be read makes everything that rests on it unknown: it is never
+ * replaced by a guess, or by the last value that could be read.
+ */
+export interface Reader<T = unknown> {
+  read: (text: string) => T | undefined;
+  /** What to type instead. */
+  hint: string;
+  /** Used when the bus does not list the setting. Without one it has to be set. */
+  usual?: T;
+}
 
 export interface Setting {
   label: string;
   /** Text a new bus starts with. */
   initial: string;
-  /** Why the text cannot be used. Left out where the text is only kept, not calculated with. */
-  problem?: (text: string) => string | undefined;
+  /** Left out where the text is only kept, not calculated with. */
+  reader?: Reader;
+  /** What is wrong with the text as it is stored, although it can be read. */
+  stored?: (bus: BusView) => string | undefined;
 }
 
 /** What a new bus starts with. */
@@ -38,7 +54,7 @@ export interface Defaults {
   loadLimitPct: number;
   color: string;
   fill: string;
-  /** The setting that holds the speed stored as the bus's bit rate. */
+  /** The setting that holds the speed stored as the bus's bit rate. Its reader gives bits per second. */
   rateLabel: string;
   settings: Setting[];
 }
@@ -49,14 +65,6 @@ export interface WirePart {
   bits: number;
   /** Missing when the bus has no bit rate. */
   bitRate?: number;
-}
-
-export interface WireTime {
-  /** All bits, at whatever rate. Dividing this by one bit rate is wrong where there are two: use `ms`. */
-  bits: number;
-  /** Missing when the bus has no bit rate. */
-  ms?: number;
-  parts: WirePart[];
 }
 
 export interface Load {
@@ -83,46 +91,54 @@ export interface AddressRule {
   title: string;
   /** An example, shown in an empty box. */
   placeholder: string;
+  /** Set when the address is also what the frame is called, as an ARINC 429 label is. */
+  isName?: boolean;
   /** Why text that is not empty cannot be used. */
   problem: (bus: BusView, text: string) => string | undefined;
   of: (f: Frame) => FrameId;
+  /** What else changes in a frame with its address. Left out where nothing does. */
+  change?: (f: Frame, text: string) => Partial<Frame>;
   /** Whether two usable addresses would collide on the bus. */
   clash: (a: string, b: string) => boolean;
-  /** The integer the generated header declares. */
-  code: (text: string) => number | undefined;
+  /** The integer the generated header declares, when that is not the address itself. */
+  code?: (text: string) => string | undefined;
 }
 
 export interface PayloadRule {
   limit: (bus: BusView) => Answer<{ bytes: number; why: string }>;
+  /** Settings the limit rests on. */
+  rests?: string[];
   /** Set when every frame is the same size. */
-  fixed?: { bytes: number; what: string };
+  fixed?: { bytes: number; what: string; text: string };
   /** Set when only some sizes can be sent. `next` is the smallest that holds this many bytes. */
   sizes?: { next: (bytes: number) => number | undefined; what: string };
-  /** How a size is shown: "DLC 8", "8 bytes". */
-  text: (bytes: number | undefined) => string | undefined;
+  /** A frame that carries no data can be meant. Otherwise a size of zero is one nobody has set. */
+  mayBeEmpty?: boolean;
+  /** Set when a size is written as a length code that equals it: "DLC 8". */
+  dlc?: boolean;
 }
 
 export type DelayRule =
   /** Frames wait for each other in the order of their addresses, lowest first, and are never interrupted. */
   | { kind: 'priority' }
-  /** Frames are sent when a schedule says so. */
+  /** Frames are sent when a schedule says so, whatever their size. */
   | { kind: 'schedule'; bounds: (bus: BusView, frames: Frame[]) => Map<string, BusBound> }
   /** The order is not known. A frame alone on the bus still has a bound. */
   | { kind: 'unknown'; reason: (bus: BusView) => string };
 
-/** How auto-assign fills frames. */
-export interface Packing {
+/** How auto-assign fills frames. They are never larger than the payload limit, which has only one source. */
+export interface PackingRule {
   /** Fields side by side in bits, whole-byte fields in one datagram, or one word a number with flags sharing words. */
   style: 'bits' | 'bytes' | 'words';
-  /** Bits for signals in one frame. */
-  capacityBits: number;
-  /** Payload to send for this many bytes of fields. Undefined when it does not fit. */
-  payloadFor: (bytes: number) => number | undefined;
+  /** Bits for signals in one frame, where the payload limit does not say. */
+  capacityBits?: number;
+  /** What the engineer should know about the frames proposed. */
+  note?: string;
 }
 
 export interface LoadText {
-  /** What one message puts on the wire. `bits` is the size of its first frame. */
-  row: (frames: Frame[], bits: number) => string;
+  /** What one message puts on the wire. `bits` is the size of its first frame, missing when that is not known. */
+  row: (frames: Frame[], bits: number | undefined) => string;
   /** Behind the percentage. */
   total: (bus: BusView, load: Load) => string;
   /** Count frames under this name, instead of publishers. */
@@ -131,7 +147,9 @@ export interface LoadText {
 
 export interface Drawing {
   /** An empty layout for a payload, holding only the fields the protocol itself puts there. */
-  layout: (payloadBytes: number, address?: string) => Layout;
+  layout: (payloadBytes: number, more?: { address?: string; numeric?: boolean }) => Layout;
+  /** The bus sends whole words, so a value has no byte order to state. */
+  wholeWords?: boolean;
   /** How positions are counted, when that differs from what the layout says. */
   convention?: (l: Layout) => string;
 }
@@ -148,26 +166,29 @@ export interface PortRule {
 /** Everything a protocol answers. An entry of our own fills in all of it, which the compiler checks. */
 export interface Rules {
   /** Where its links are edited. */
-  screen: 'buses' | 'discretes';
+  screen: 'buses' | 'discretes' | 'analog';
+  /** Frames, one wire pair for each analog signal, or the level of a single wire. */
+  carries: 'frames' | 'channels' | 'levels';
   /** Undefined when it is not created on Buses. */
   defaults: Defaults | undefined;
   /** One line shown next to the bus name. */
   kind: (bus: Pick<BusView, 'settings' | 'bitRate'>) => string;
-  /** Why the settings cannot be calculated with. Load, payload and delay are then not assessed. */
-  unreadable: (bus: BusView) => string | undefined;
+  /** Why settings that can each be read still cannot be calculated with. Reads on as "..., so its load is not judged". */
+  conflict: ((bus: BusView) => string | undefined) | undefined;
   /** Undefined when it carries no frames, so nothing is addressed, sized, timed, packed or drawn. */
   address: AddressRule | undefined;
   payload: PayloadRule | undefined;
   /** Longest the frame can take, with everything that keeps the next one waiting. */
-  wire: ((bus: BusView, f: Frame) => Answer<WireTime>) | undefined;
+  wire: ((bus: BusView, f: FrameView) => Answer<WirePart[]>) | undefined;
   /** Share of the bus in use. Undefined means the time of each frame at the rate it is sent. */
-  load: ((bus: BusView, frames: Frame[]) => Answer<Load>) | undefined;
+  load: ((bus: BusView, frames: Frame[]) => Load) | undefined;
   loadText: LoadText | undefined;
   delay: DelayRule | undefined;
-  assumption: (bus: BusView) => Answer<string>;
+  /** What the load and delay figures take for granted. */
+  assumption: ((bus: BusView) => string) | undefined;
   /** True when one device transmits and the rest receive. */
   singleTransmitter: boolean;
-  packing: ((bus: BusView) => Answer<Packing>) | undefined;
+  packing: PackingRule | undefined;
   drawing: Drawing | undefined;
   ports: PortRule;
 }

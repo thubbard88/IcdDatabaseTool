@@ -1,29 +1,22 @@
 import type { Bus, CodeField, CodeRange, Frame, Layout, LayoutField, Signal } from '../model/types';
 import { codeEntries } from './frames';
-import { A429_WORD_BYTES, isCanFd, payloadLimit } from './framing';
+import { payloadLimit } from './framing';
+import { payloadProblem, payloadRule, valueOf } from './protocols';
 
-export { A429_WORD_BYTES, isCanFd, payloadLimit };
+export { payloadLimit };
 
 /** Whether frames, layouts and encodings can hold what they are said to. */
 
 const UNIT: Record<Layout['unit'], number> = { bit: 1, byte: 8 };
 export const layoutBits = (l: Layout) => l.total * UNIT[l.unit];
 
-const CAN_FD_SIZES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64];
-
 /** What is wrong with a frame's size and the bounds of its fields. */
 export function boundsProblems(bus: Bus, f: Frame): string[] {
   const out: string[] = [];
-  const a429 = bus.protocol === 'ARINC 429';
-  const bytes = f.payloadBytes ?? (a429 ? A429_WORD_BYTES : undefined);
-  const limit = payloadLimit(bus);
-  if (bytes !== undefined) {
-    if (!Number.isInteger(bytes) || bytes < 0) out.push(`Payload is ${bytes} bytes. It must be a whole number, zero or more.`);
-    else if (a429 && bytes !== A429_WORD_BYTES) out.push(`Payload is ${bytes} bytes, but an ARINC 429 word is always ${A429_WORD_BYTES}.`);
-    else if (limit && bytes > limit.bytes) out.push(`Payload is ${bytes} bytes, but ${limit.why} carries at most ${limit.bytes}.`);
-    else if (isCanFd(bus) && !CAN_FD_SIZES.includes(bytes)) out.push(`Payload is ${bytes} bytes, which is not a CAN FD length.`);
-    if (f.code && f.code.bytes !== bytes) out.push(`Generated code declares ${f.code.bytes} bytes, but the frame carries ${bytes}.`);
-  }
+  const bytes = f.payloadBytes ?? valueOf(payloadRule(bus.protocol))?.fixed?.bytes;
+  const size = payloadProblem(bus, f.payloadBytes);
+  if (size) out.push(size);
+  if (bytes !== undefined && f.code && f.code.bytes !== bytes) out.push(`Generated code declares ${f.code.bytes} bytes, but the frame carries ${bytes}.`);
   const l = f.layout;
   if (!l) return out;
   const total = layoutBits(l);

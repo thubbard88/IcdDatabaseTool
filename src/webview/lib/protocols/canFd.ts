@@ -1,8 +1,6 @@
-import { parseBitRate } from '../busEdit';
-import { rateText } from '../ports';
-import { canAddress, extendedFrame, idText, namesFd } from './can';
-import { bitLayout, bytesText, setting, total } from './read';
-import { known, unassessed, type BusView, type CompleteEntry, type WirePart } from './types';
+import { canAddress, extendedFrame, identifierLength, idText, idUnread, namesFd } from './can';
+import { bitLayout, rateText, sizeText, speed, take } from './read';
+import { known, unassessed, type BusView, type CompleteEntry, type Reader } from './types';
 
 /** Payloads the 4-bit length code can name: ISO 11898-1:2015, as tabulated by Bosch, "CAN with Flexible Data-Rate" 1.0. */
 export const FD_SIZES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64];
@@ -44,29 +42,26 @@ export function fdBits(bytes: number, extended: boolean): { nominal: number; dat
   return { nominal: head + headStuff + 13, data: body + bodyStuff + 4 + crc + fixed + 1 };
 }
 
-export const dataBitRate = (bus: Pick<BusView, 'settings'>) => parseBitRate(setting(bus, 'Data bit rate'));
+/** No usual value: a bus whose data bit rate nobody has given is not assessed. */
+const dataRate = speed('Enter the speed of the data part, for example 2 Mbit/s. Without bit rate switching it is the same as the bit rate.');
+export const dataBitRate = (bus: Pick<BusView, 'settings'>) => take(bus, 'Data bit rate', dataRate);
 
-const notIso = (text: string) => /non|not|bosch/i.test(text) || !/iso/i.test(text);
-
-function unreadable(bus: BusView): string | undefined {
-  const data = dataBitRate(bus);
-  if (parseBitRate(setting(bus, 'Bit rate')) === undefined) return `Bit rate of ${bus.name} cannot be read.`;
-  if (data === undefined) return `Data bit rate of ${bus.name} is not set.`;
-  if (bus.bitRate && data < bus.bitRate) return `Data bit rate of ${bus.name} is below its bit rate.`;
-  if (notIso(setting(bus, 'Frame format'))) return `Frame format of ${bus.name} is not ISO 11898-1, the only one modelled.`;
-  return undefined;
-}
+const format: Reader<string> = {
+  read: (t) => (/iso/i.test(t) && !/non|not|bosch/i.test(t) ? 'iso' : undefined),
+  hint: 'Enter ISO 11898-1. The format before it is not modelled, so load and timing are then not assessed.', usual: 'iso',
+};
 
 export const canFd: CompleteEntry = {
   name: 'CAN FD',
   screen: 'buses',
+  carries: 'frames',
   defaults: {
     prefix: 'CANFD-', bitRate: 500_000, loadLimitPct: 50, color: '#8fd6e8', fill: '#1f3a42', rateLabel: 'Bit rate',
     settings: [
-      { label: 'Bit rate', initial: '500 kbit/s', problem: (t) => (parseBitRate(t) === undefined ? 'Enter a speed, for example 500 kbit/s.' : undefined) },
-      { label: 'Data bit rate', initial: '2 Mbit/s', problem: (t) => (parseBitRate(t) === undefined ? 'Enter the speed of the data part, for example 2 Mbit/s. Without bit rate switching it is the same as the bit rate.' : undefined) },
-      { label: 'Identifier length', initial: '11-bit' },
-      { label: 'Frame format', initial: 'ISO 11898-1', problem: (t) => (notIso(t) ? 'Only ISO 11898-1 frames are modelled, so load and timing would not be assessed.' : undefined) },
+      { label: 'Bit rate', initial: '500 kbit/s', reader: speed('Enter a speed, for example 500 kbit/s.') },
+      { label: 'Data bit rate', initial: '2 Mbit/s', reader: dataRate },
+      { label: 'Identifier length', initial: '11-bit', reader: identifierLength },
+      { label: 'Frame format', initial: 'ISO 11898-1', reader: format },
       { label: 'Sample point', initial: '80%' },
       { label: 'Data sample point', initial: '80%' },
       { label: 'Termination', initial: '120 Ω, both ends' },
@@ -75,34 +70,29 @@ export const canFd: CompleteEntry = {
   },
   kind: (bus) => {
     const data = dataBitRate(bus);
-    return ['CAN FD', bus.bitRate && `${rateText(bus.bitRate)}${data ? `, data at ${rateText(data)}` : ''}`].filter(Boolean).join(', ');
+    return bus.bitRate ? `CAN FD, ${rateText(bus.bitRate)}${data ? `, data at ${rateText(data)}` : ''}` : 'CAN FD';
   },
-  unreadable,
+  conflict: (bus) => (bus.bitRate && dataBitRate(bus)! < bus.bitRate ? `Data bit rate of ${bus.name} is below its bit rate` : undefined),
   address: canAddress,
-  payload: {
-    limit: () => known({ bytes: FD_PAYLOAD_BYTES, why: 'CAN FD' }),
-    sizes: { next: nextSize, what: 'a CAN FD length' },
-    text: (n) => (n === undefined ? undefined : bytesText(n)),
-  },
+  payload: { limit: () => known({ bytes: FD_PAYLOAD_BYTES, why: 'CAN FD' }), sizes: { next: nextSize, what: 'a CAN FD length' }, mayBeEmpty: true },
   wire: (bus, f) => {
-    if (f.payloadBytes === undefined) return unassessed(`${f.id} has no payload size.`);
+    const extended = extendedFrame(bus, f);
+    if (extended === undefined) return idUnread(bus);
     // Fewer bytes than a legal length are sent as the next one, padded.
-    const bytes = nextSize(f.payloadBytes);
-    if (bytes === undefined || f.payloadBytes < 0) return unassessed(`${f.id} has ${f.payloadBytes} bytes, which CAN FD cannot carry.`);
-    const { nominal, data } = fdBits(bytes, extendedFrame(bus, f));
-    const parts: WirePart[] = [{ what: 'Arbitration and end of frame', bits: nominal, bitRate: bus.bitRate }, { what: 'Data and CRC', bits: data, bitRate: dataBitRate(bus) }];
-    const ms = parts.every((p) => p.bitRate) ? parts.reduce((t, p) => t + (p.bits / p.bitRate!) * 1000, 0) : undefined;
-    return known({ bits: total(parts), ms, parts });
+    const bytes = nextSize(Math.max(0, f.payloadBytes ?? 0));
+    if (bytes === undefined) return unassessed(`A frame on ${bus.name} has ${f.payloadBytes} bytes, more than CAN FD can carry.`);
+    const { nominal, data } = fdBits(bytes, extended);
+    return known([{ what: 'Arbitration and end of frame', bits: nominal, bitRate: bus.bitRate }, { what: 'Data and CRC', bits: data, bitRate: dataBitRate(bus) }]);
   },
   load: undefined,
   loadText: {
-    row: ([first], bits) => `${bytesText(first.payloadBytes ?? 0)}, ${bits} bits at two rates`,
-    total: (bus, l) => `${Number(l.framesPerSecond.toFixed(1))} frames/s at ${rateText(bus.bitRate ?? 0)} and ${rateText(dataBitRate(bus) ?? 0)}, worst-case bit stuffing`,
+    row: (frames, bits) => sizeText(frames, bits) + (bits === undefined ? '' : ' at two rates'),
+    total: (bus, l) => `${Number(l.framesPerSecond.toFixed(1))} frames/s at ${rateText(bus.bitRate!)} and ${rateText(dataBitRate(bus)!)}, worst-case bit stuffing`,
   },
   delay: { kind: 'priority' },
-  assumption: (bus) => known(`Assumes ISO CAN FD frames with ${idText(bus)}, the most stuff bits a frame can need, and every frame switching to the data bit rate.`),
+  assumption: (bus) => `Assumes ISO CAN FD frames with ${idText(bus)}, the most stuff bits a frame can need, and every frame switching to the data bit rate.`,
   singleTransmitter: false,
-  packing: () => known({ style: 'bits', capacityBits: FD_PAYLOAD_BYTES * 8, payloadFor: (n) => nextSize(Math.max(1, n)) }),
+  packing: { style: 'bits', note: 'Intel byte order; bit 0 is the least significant bit of byte 0. CAN FD has only some payload lengths, so the end of a frame can be spare.' },
   drawing: { layout: bitLayout },
   ports: { accepts: (protocol, variant) => protocol === 'CAN' && namesFd(variant) },
 };
