@@ -41,7 +41,7 @@ describe('comparison', () => {
   it('explores a rate the bus cannot carry, and says why', () => {
     const over = compare(fixture(), REF, { frameHz: 2000 })!;
     expect(over.candidate.load.pct).toBeCloseTo(62.45, 9);
-    expect(over.blocking).toEqual(['CAN-A would be at 62.45%, over its 50% load ceiling.']);
+    expect(over.blocking).toEqual(['CAN-A would be at 62.45%, over its 50% load limit.']);
     const full = compare(fixture(), REF, { frameHz: 5000 })!;
     expect(full.blocking[0]).toMatch(/143\.45% of its capacity/);
     expect(full.candidate.result!.marginMs).toBeUndefined();

@@ -1,5 +1,5 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal } from '../model/types';
-import { busLoad } from './busLoad';
+import { busLoad, limitText } from './busLoad';
 import type { Outcome } from './endToEndDelay';
 import { joins } from './ports';
 import { busByName, canTransmit, list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
@@ -636,7 +636,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
     const now = busLoad(after, busByName(after, bus.name)!);
     pr.load = { beforePct: before.pct, afterPct: now.pct, beforeText: before.text, afterText: now.text, over: now.over };
     if (bus.loadLimitPct !== undefined) pr.load.limitPct = bus.loadLimitPct;
-    if (now.over) out.warnings.push(`${bus.name} load would be ${now.text}, over its ${now.ceilingPct}% limit.`);
+    if (now.over) out.warnings.push(`${bus.name} load would be ${now.text}, over ${limitText(bus, now)}.`);
     const worst = new Map<string, SignalMargin>();
     for (const t of paths.filter((x) => x.realization.id === pr.realization.id)) {
       const prev = worst.get(t.signal.id);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { busBounds } from '../src/webview/lib/busBound';
-import { busLoad, frameBits } from '../src/webview/lib/busLoad';
+import { busLoad, frameBits, limitText } from '../src/webview/lib/busLoad';
 import { setBusSetting } from '../src/webview/lib/busEdit';
 import { assumptions, runChecks } from '../src/webview/lib/checks';
 import { timingPaths } from '../src/webview/lib/timing';
@@ -146,5 +146,13 @@ describe('load that cannot be judged (#36)', () => {
     const r = runChecks(p);
     expect(r.passing).toContain(RULE);
     expect(r.unassessed.filter((u) => /not judged/.test(u.text))).toEqual([]);
+  });
+});
+
+describe('messages about a bus without a load limit', () => {
+  it('never name a limit that is not there', () => {
+    expect(limitText({}, { ceilingPct: 100 })).toBe('what the bus can carry');
+    expect(limitText({ loadLimitPct: 300 }, { ceilingPct: 100 })).toBe('what the bus can carry');
+    expect(limitText({ loadLimitPct: 50 }, { ceilingPct: 50 })).toBe('its 50% load limit');
   });
 });

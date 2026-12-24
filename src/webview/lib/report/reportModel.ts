@@ -1,7 +1,7 @@
 import { designOf } from '../../../storage/migrate';
 import type { Project } from '../../model/types';
 import { exportProblem, GENERATOR } from '../baselines';
-import { busLoad, LOAD_ASSUMPTIONS } from '../busLoad';
+import { busLoad, loadAssumption } from '../busLoad';
 import { pendingItems } from '../changes';
 import { partOf, type DelayPart } from '../delayModel';
 import { arrange, delayRows, filterRows, groupOrder, isFiltered, searchRows, type DelayRow } from '../delayView';
@@ -414,7 +414,7 @@ export function buildReport(input: ReportInput): { report: Report } | { problem:
     const bus = busByName(p, name)!;
     const load = busLoad(p, bus);
     return {
-      bus: name, protocol: bus.protocol, loadPct: load.pct, ceilingPct: bus.loadLimitPct, over: load.over || load.pct >= 100, assumption: LOAD_ASSUMPTIONS[bus.protocol],
+      bus: name, protocol: bus.protocol, loadPct: load.pct, ceilingPct: bus.loadLimitPct, over: load.over || load.pct >= 100, assumption: loadAssumption(bus),
       basis: [...new Set(everyRow.filter((r) => r.bus === name).map((r) => r.busBasis))].join(' ') || 'No timed path.',
       ...(cmp && preview ? { candidatePct: busLoad(cmp.next, busByName(cmp.next, name)!).pct } : {}),
     };

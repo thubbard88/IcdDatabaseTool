@@ -69,6 +69,10 @@ export interface LoadRow {
   pct: number;
 }
 
+/** "its 50% load limit", or what the bus can carry when it has no lower limit. */
+export const limitText = (bus: Pick<Bus, 'loadLimitPct'>, l: Pick<BusLoad, 'ceilingPct'>) =>
+  (bus.loadLimitPct === l.ceilingPct ? `its ${l.ceilingPct}% load limit` : 'what the bus can carry');
+
 export interface BusLoad {
   bitsPerSecond: number;
   pct: number;
