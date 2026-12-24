@@ -64,6 +64,8 @@ const KIND: Record<Collection, string> = {
 };
 /** A newer version may have recorded changes to a collection that has no name here. */
 export const kindLabel = (c: Collection) => KIND[c] ?? c;
+/** The ID to show beside the name of an item. A software mapping has none, only a key made of three others. */
+export const shownId = (i: Pick<ChangedItem, 'collection' | 'label'>): string => (i.collection === 'mappings' ? '' : i.label);
 
 /** A list by ID, of which the first record with an ID is the one it names. */
 const byId = <T extends { id: string }>(xs: readonly T[], also: (x: T) => string | undefined = () => undefined): Map<string, T> => {
@@ -221,7 +223,8 @@ export function shownConflict(p: Project, c: Conflict): Conflict {
   const names = namesOf(p, stored(p));
   const [collection, id, ...rest] = c.path;
   const say = (v: unknown) => shownValue(names, v);
-  return { path: [collection, ...(id === undefined ? [] : [shownKey(names, collection, id)]), ...rest.map((x) => shownKey(names, 'devices', x))], base: say(c.base), local: say(c.local), disk: say(c.disk) };
+  const called = id === undefined ? [] : [(collection === 'mappings' ? callerOf(keptDesign(p))(collection, id) : undefined) ?? shownKey(names, collection, id)];
+  return { path: [collection, ...called, ...rest.map((x) => shownKey(names, 'devices', x))], base: say(c.base), local: say(c.local), disk: say(c.disk) };
 }
 
 export function showValue(v: unknown): string {
