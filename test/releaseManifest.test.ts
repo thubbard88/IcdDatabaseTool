@@ -125,7 +125,7 @@ it('a release that the version for format 2 made still holds, before and after t
   const at = fixture('format2-release');
   const [project, pack] = [join(at, 'project'), join(at, 'icd-release-2.4-r118')];
   const verified = async () => { const x = await json('release', 'verify', pack, '--project', project); return { code: x.code, keys: x.out.findings.map((f: any) => `${f.level} ${f.key}`), included: x.out.summary.files }; };
-  // All is the same to the byte. Only the templates of the shared payloads are new.
+  // All is the same to the byte, but for the version that a file says made it. Only the templates of the shared payloads are new.
   const holds = { code: EXIT.ok, keys: ['Warning release-generator:release'], included: 7 };
   expect(await verified()).toEqual(holds);
   const r = jsonRepository(project);
