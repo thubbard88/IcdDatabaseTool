@@ -15,9 +15,5 @@ export const UDP_IPV4_BYTES = 20 + 8;
 export const serialBits = (bytes: number, data: number, parity: boolean, stop: number) =>
   bytes * (1 + data + (parity ? 1 : 0) + stop);
 
-/** MIL-STD-1553B: 20 bit words at 1 Mbit/s; a remote terminal answers within 12 us; at least 4 us between messages. */
-export const MIL1553 = { word: 20, answer: 12, gap: 4 };
-/** Bus controller to terminal, or back: command, data and status, one answer time and the gap. */
-export const mil1553Transfer = (words: number) => (1 + words + 1) * MIL1553.word + MIL1553.answer + MIL1553.gap;
-/** Terminal to terminal: two commands, two answer times, two status words. */
-export const mil1553Between = (words: number) => (2 + words + 2) * MIL1553.word + 2 * MIL1553.answer + MIL1553.gap;
+/** A frame of a static schedule that is queued at `queued`: when its slot ends, for a slot that starts at `offset` in every `every`. */
+export const slotEnd = (queued: number, offset: number, every: number, slot: number) => offset + Math.ceil((queued - offset) / every) * every + slot;

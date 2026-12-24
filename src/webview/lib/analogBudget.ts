@@ -49,13 +49,14 @@ export interface Budget {
   estimates: string[];
   limit?: number;
   /**
-   *   pass          complete, and the pass total is within the accuracy
+   *   pass          complete, from datasheet limits alone, and the pass total is within the accuracy
+   *   estimate      the same, but a figure in it is not a datasheet limit
    *   over          the pass total is over and the other is not
    *   fails         even the RSS total is over
    *   incomplete    a term is missing, and the known part alone is within
    *   no-limit      the signal has no accuracy to hold it against
    */
-  result: 'pass' | 'over' | 'fails' | 'incomplete' | 'no-limit';
+  result: 'pass' | 'estimate' | 'over' | 'fails' | 'incomplete' | 'no-limit';
 }
 
 /** Largest distance from the temperature the figures are stated at. */
@@ -121,8 +122,8 @@ export function errorBudget(c: AnalogChannel, r: AnalogReceiverEnd, signal: Sign
   const limit = signal?.accuracy;
   const complete = !missing.length;
   const over = (t: Total) => t.eng !== undefined && limit !== undefined && t.eng > limit * (1 + 1e-9);
-  // Both totals only grow as terms are added, so a known part that is over stays over.
-  const result: Budget['result'] = limit === undefined ? 'no-limit' : over(rss) ? 'fails' : over(PASS_TOTAL === 'worst' ? worst : rss) ? 'over' : complete ? 'pass' : 'incomplete';
   const estimates = terms.filter((t) => t.basis && t.basis !== 'derived' && !isLimit(t.basis)).map((t) => `${name(t)} (${t.basis})`);
+  // Both totals only grow as terms are added, so a known part that is over stays over.
+  const result: Budget['result'] = limit === undefined ? 'no-limit' : over(rss) ? 'fails' : over(PASS_TOTAL === 'worst' ? worst : rss) ? 'over' : !complete ? 'incomplete' : estimates.length ? 'estimate' : 'pass';
   return { terms, worst, rss, complete, missing, estimates, limit, result };
 }
