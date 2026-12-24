@@ -185,10 +185,10 @@ A way for a device to turn received samples into the value it uses.
 | `delay` | object | yes | Delay it adds, in sample periods |
 | `delay.nominal` | number | yes | Usual delay |
 | `delay.worst` | number | yes | Largest delay |
-| `error` | object | yes | Error in the value: factor × w^order × A. w is 2π × bandwidth × sample period, and A is half the range of the signal |
-| `error.order` | 1 or 2 | yes | Power of w |
-| `error.nominal` | number | yes | Usual factor |
-| `error.worst` | number | yes | Largest factor |
+| `error` | object | yes | Error in the value. For order 1 it is factor × `maxRate` of the signal × sample period in seconds. For order 2 it is factor × b × sample period², where b is how sharply the signal can bend: 2π × bandwidth × `maxRate`, or (2π × bandwidth)² × half the range if that is less |
+| `error.order` | 1 or 2 | yes | 1 for a method that holds a value, 2 for one that draws a line through the samples |
+| `error.nominal` | number | yes | Factor for the average error while the signal changes at its fastest |
+| `error.worst` | number | yes | Factor for the largest error |
 
 ### Device type
 
@@ -294,7 +294,7 @@ A list of signals. A signal is what a value means, whatever carries it.
 
 ```json
 [
-  { "id": "ICD-SIG-0612", "name": "[Baro Altitude]", "type": "float", "unit": "ft", "range": "−2000 to 60000", "resolution": "1", "min": -2000, "max": 60000, "rateHz": 50, "latencyMs": 20, "bandwidthHz": 5 },
+  { "id": "ICD-SIG-0612", "name": "[Baro Altitude]", "type": "float", "unit": "ft", "range": "−2000 to 60000", "resolution": "1", "min": -2000, "max": 60000, "rateHz": 50, "latencyMs": 20, "bandwidthHz": 5, "maxRate": 200 },
   { "id": "ICD-SIG-0616", "name": "[Source Select]", "type": "enum", "range": "ADC1, ADC2, STBY", "onChange": true, "latencyMs": 100,
     "enumValues": [
       { "value": 0, "name": "ADC1", "meaning": "Data comes from air data computer 1" },
@@ -320,7 +320,8 @@ A list of signals. A signal is what a value means, whatever carries it.
 | `onChange` | true or false | no | Sent when it changes, not at a rate |
 | `latencyMs` | number | no | Longest acceptable time from publisher to use by a receiver |
 | `accuracy` | number | no | Largest error allowed at a receiver, plus or minus, in the unit of the signal. Compared with the error budget of an analog channel |
-| `bandwidthHz` | number | no | Highest frequency in the signal that matters. Used for the error that sampling adds |
+| `bandwidthHz` | number | no | Highest frequency in the signal that matters. Used to check for aliasing, and for the error that sampling adds where the receiver draws a line through the samples |
+| `maxRate` | number | no | Fastest change: the most the value can change in one second, in the unit of the signal. Above zero. Used for the error that sampling adds. Without it no such error is shown |
 | `enumValues` | list of [enum values](#enum-value) | no | For type `enum` |
 | `owner` | text | no | Who decides about it |
 | `validWhen` | text | no | Condition under which it can be used |
@@ -331,7 +332,7 @@ A list of signals. A signal is what a value means, whatever carries it.
 | `retiredBy` | text | no | On a retired signal: ID of the signal that replaced it |
 | `replaces` | text | no | On a replacement: ID of the signal it replaced |
 
-Once a signal is in a baseline, its type, unit, range, resolution, rate, latency and bandwidth should not change. Make a new signal with `replaces`, and set `retiredBy` on the old one, which stays in the file.
+Once a signal is in a baseline, its type, unit, range, resolution, rate, latency, bandwidth and fastest change should not change. A `maxRate` that was never given can still be added. Make a new signal with `replaces`, and set `retiredBy` on the old one, which stays in the file.
 
 ### Enum value
 

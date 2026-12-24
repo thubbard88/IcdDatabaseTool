@@ -16,7 +16,7 @@ import type { Bus, Device, Frame, Message, Project, Realization, Signal } from '
 
 /** A project with nothing in it but what the test names. */
 const empty = (): Project => ({ ...sampleProject(), signals: [], subsystems: [{ id: 'SUB-1', name: 'Air data' }], messages: [], devices: [], buses: [], realizations: [], roles: {}, mappings: [], discreteLinks: [], connectors: [] });
-const signal = (id: string, name: string, latencyMs: number): Signal => ({ id, name, type: 'float', unit: 'kt', min: 0, max: 512, bandwidthHz: 10, latencyMs });
+const signal = (id: string, name: string, latencyMs: number): Signal => ({ id, name, type: 'float', unit: 'kt', min: 0, max: 512, bandwidthHz: 10, maxRate: 10, latencyMs });
 const bus = (name: string, bitRate = 500_000): Bus => ({ ...sampleProject().buses.find((b) => b.name === 'CAN-A')!, name, id: `BUS-${name}`, bitRate });
 const device = (id: string, buses: string[], rateHz?: number): Device => ({ id, title: id, ports: buses.map((b) => ({ name: `P-${b}`, bus: b })), diagram: { x: 0, y: 0 }, ...(rateHz ? { sampling: { method: 'zoh', rateHz } } : {}) });
 const message = (id: string, signalIds: string[]): Message => ({ id, name: `Msg ${id}`, subsystemId: 'SUB-1', signalIds, requirements: [] });
@@ -225,7 +225,7 @@ describe('receiver delays on Timing', () => {
     expect(slowest).toBe(`${fact('Slowest modelled delay')} of 20`);
     expect(fact('Remaining latency budget')).toBe(margin);
     expect(fact('Status').startsWith(status)).toBe(true);
-    expect([fact('Nominal sampling-error estimate'), fact('Worst-model sampling-error estimate')]).toEqual([nominalError, worstError]);
+    expect([fact('Average value error'), fact('Largest value error')]).toEqual([nominalError, worstError]);
   });
 
   it('comes back from a device to the same rows, scroll and focus, with nothing to undo or save', () => {
