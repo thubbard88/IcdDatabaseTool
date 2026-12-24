@@ -1,6 +1,7 @@
 import type { Project } from '../model/types';
 import { analogPaths, type AnalogPath } from './analogDelay';
-import { pendingItems, type ChangedItem } from './changes';
+import { eachNamed } from './changeLines';
+import { countRows, pendingChanges, pendingItems, type ChangedItem } from './changes';
 import { runChecks, type CheckReport } from './checks';
 import { requiredDeliveries, type Deliveries } from './deliveries';
 import { once } from './once';
@@ -15,4 +16,6 @@ export const analogOf = once((p: Project): AnalogPath[] => analogPaths(p));
 export const deliveriesOf = once((p: Project): Deliveries => requiredDeliveries(p, { paths: pathsOf(p), untimed: untimedOf(p), analog: analogOf(p) }));
 export const checksOf = once((p: Project): CheckReport => runChecks(p, deliveriesOf(p)));
 export const requirementsOf = once((p: Project): SignalRequirement[] => projectRequirements(p));
-export const pendingOf = once((p: Project): ChangedItem[] => pendingItems(p));
+/** What waits to be committed, as Changes shows it. */
+export const pendingOf = once((p: Project): ChangedItem[] => (pendingChanges(p).length ? eachNamed(pendingItems(p)) : []));
+export const pendingCount = (p: Project): number => countRows(pendingOf(p));

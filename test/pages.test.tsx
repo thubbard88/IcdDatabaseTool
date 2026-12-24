@@ -188,6 +188,6 @@ describe('Changes', () => {
     fireEvent.click(bar('changed items').getByRole('button', { name: 'First page of changed items' }));
     fireEvent.change(box('Find a changed item'), { target: { value: name.split(' ').at(-1) } });
     expect(boxes().map((b) => b.getAttribute('aria-label'))).toContain(name);
-    expect(screen.getByText(new RegExp(`^\\d+ values selected in ${count - 1} items, of \\d+ in ${count}\\.`))).toBeTruthy();
+    expect(screen.getByText(/^\d+ of \d+ changes selected\./)).toBeTruthy();
   });
 });

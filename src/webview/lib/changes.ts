@@ -56,6 +56,8 @@ export interface ChangedRow {
   ids: string[];
   /** Said for a shared record, in words that hold its values as well. */
   shared?: boolean;
+  /** The path with names in place of the IDs that `path` has. */
+  at?: string[];
 }
 
 const KIND: Record<Collection, string> = {
@@ -156,7 +158,7 @@ export function groupChanges(before: AnyDesign, after: AnyDesign, changes: Chang
     }
     showWith(c, was, now);
     const { path, before: had, after: has } = shownOf(c);
-    item.rows.push({ key: `${item.rows.length}/${changeId(c)}`, path, field: x.field ?? fieldOf(c), nature: natureOf(c), ...(had === undefined ? {} : { before: had }), ...(has === undefined ? {} : { after: has }), ids: x.from.map(changeId), ...(x.shared ? { shared: true } : {}) });
+    item.rows.push({ key: `${item.rows.length}/${changeId(c)}`, path, field: x.field ?? fieldOf(c), nature: natureOf(c), ...(had === undefined ? {} : { before: had }), ...(has === undefined ? {} : { after: has }), ids: x.from.map(changeId), ...(x.shared ? { shared: true } : {}), ...(x.at ? { at: x.at } : {}) });
     for (const f of x.from) if (!item.changes.includes(f)) { item.changes.push(f); showWith(f, was, now); }
   }
   return [...out.values()];
@@ -169,8 +171,6 @@ export const countRows = (items: ChangedItem[]): number => items.reduce((n, i) =
  * version; the working copy never does, and that is not a removal.
  */
 export const pendingChanges = (p: Project): Change[] => { const s = keptToShow(p); return diff(knownHere(s.committed), designOfStored(s)); };
-/** How many values wait to be committed, as Changes shows them. */
-export const pendingCount = (p: Project): number => (pendingChanges(p).length ? countRows(pendingItems(p)) : 0);
 export const pendingItems = (p: Project): ChangedItem[] => { const s = keptToShow(p); return groupChanges(s.committed, designOfStored(s), pendingChanges(p), stored(p)); };
 /** In one order, which is that of the changes. A committed design can hold more than is known here, from a newer version. */
 const knownHere = (d: InstanceDesign): InstanceDesign => { const had = ordered.get(d) ?? (Object.fromEntries(INSTANCE_KEYS.flatMap((k) => (d[k] === undefined ? [] : [[k, d[k]]]))) as unknown as InstanceDesign); ordered.set(d, had); return had; };

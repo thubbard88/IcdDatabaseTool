@@ -1,6 +1,7 @@
 import { designRead } from '../../storage/records';
 import type { Design } from '../model/types';
 import { diff, type Change } from './diff';
+import { FIELDS, wordsAlong, type Table } from './fieldWords';
 import type { DefinitionRevision, InstanceDesign, InterfaceRevision, PublishedMessage, Subscription, Transmission } from './instances/types';
 import { inputsOf } from './instances/values';
 
@@ -9,7 +10,7 @@ import { inputsOf } from './instances/values';
  * it, and those are what is committed or discarded.
  *
  * A message that one LRU sends, with one revision, reads as it did before there were definitions: what is compared is
- * what is read of it. Anything shared is said by name, revision and LRU: "1.2 · rateHz, for ADC-L, ADC-C, ADC-R".
+ * what is read of it. Anything shared is said by name, revision and LRU: "1.2 · Rate, for ADC-L, ADC-C, ADC-R".
  */
 export interface Told {
   /** The record that the row is listed under. */
@@ -21,6 +22,8 @@ export interface Told {
   change: Change;
   /** Set where the path would show IDs. */
   field?: string;
+  /** The path with names in place of IDs, where that is not what `change` has. */
+  at?: string[];
   /** Its words are those for shared records, with the values in them. */
   shared?: boolean;
   /** The whole record came or went. */
@@ -36,12 +39,10 @@ const both = <T,>(sides: Sides, of: (d: InstanceDesign) => T): [T, T] => [of(sid
 const valued = (path: string[], before: unknown, after: unknown): Change => ({ path, ...(before === undefined ? {} : { before }), ...(after === undefined ? {} : { after }) });
 const publishers = (m: PublishedMessage | undefined) => m?.publishersToSettle ?? (m?.publisher === undefined ? [] : [m.publisher]);
 
-/** What a value of a shared record is called, and its unit. */
-const WORDS: Record<string, [string, string?]> = {
-  rateHz: ['rate', 'Hz'], jitterMs: ['jitter', 'ms'], payloadBytes: ['size', 'bytes'], address: ['address'], signalIds: ['signals'], subsystemId: ['subsystem'], typeIds: ['LRU types'], definition: [''],
-};
-const called = (path: string[]) => path.map((x) => WORDS[x]?.[0] ?? x).filter(Boolean);
-const inUnit = (path: string[], v: unknown) => { const unit = WORDS[path.at(-1) ?? '']?.[1]; return unit && typeof v === 'number' ? `${v} ${unit}` : v; };
+const inUnit = (table: Table, path: string[], v: unknown) => { const unit = wordsAlong(table, path).word?.unit; return unit && typeof v === 'number' ? `${v} ${unit}` : v; };
+/** What a definition and an interface say, in one table for whichever of the two a revision is of. */
+const REVISION: Table = { ...FIELDS.definitions.revisions.parts, ...FIELDS.interfaces.revisions.parts };
+const FRAME: Table = FIELDS.realizations.frames.parts;
 
 /** One version of the design, by ID. */
 class Side {
@@ -126,7 +127,9 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
     if (Array.isArray(v)) return v.map(say);
     return v !== null && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'id' ? x : say(x)])) : v;
   };
-  const words = (path: string[]) => called(path.map((x) => { known ??= namesIn([...also.map((d) => new Side(d)), ...pair]); return known.get(x) ?? x; }));
+  /** An empty one says that the name adds nothing, as of the only frame. */
+  const nameOf = (id: string): string => { say(id); return known!.get(id) ?? id; };
+  const words = (table: Table, path: string[]) => wordsAlong(table, path, nameOf).labels;
 
   const messageOf = (id: string) => is.messages.get(id) ?? was.messages.get(id);
   /** The one message that a definition is for, on both sides, where there is nothing that a version before format 4 could not say. */
@@ -191,14 +194,16 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
     };
     const revisionField = (path: string[]) => {
       const [first, , list, frame, ...value] = path;
-      if (first === 'encodings' && list === 'frames' && frame !== undefined) return words([frame, ...(value.length ? value : ['frame'])]);
-      return words(first === 'outputs' ? ['sends', ...path.slice(1)] : first === 'inputs' ? ['needs', ...path.slice(1)] : path);
+      if (first === 'encodings' && list === 'frames' && frame !== undefined) return [nameOf(frame), ...(value.length ? words(FRAME, value) : ['frame'])].filter(Boolean);
+      // Which message an output is of, its name says.
+      if (first === 'outputs' || first === 'inputs') return [first === 'outputs' ? 'sends' : 'needs', ...words(REVISION, path.at(-1) === 'definition' ? path.slice(0, -1) : path)];
+      return words(REVISION, path);
     };
     const reach = (id: string) => { const xs = [...new Set([...is.usedBy(id), ...was.usedBy(id)])]; return xs.length ? `, for ${xs.join(', ')}` : ', not used yet'; };
     const revisionRows = (collection: string, owner: string, r: AnyRevision, cs: Change[], differences: Change[]) => {
       for (const x of differences) {
         const path = [collection, owner, 'revisions', r.id, ...x.path];
-        take(cs, { collection, id: owner, shared: true, change: valued(path, inUnit(x.path, say(x.before)), inUnit(x.path, say(x.after))), field: `${[r.label, ...revisionField(x.path)].join(' · ')}${reach(r.id)}` });
+        take(cs, { collection, id: owner, shared: true, change: valued(path, inUnit(REVISION, x.path, say(x.before)), inUnit(REVISION, x.path, say(x.after))), field: `${[r.label, ...revisionField(x.path)].join(' · ')}${reach(r.id)}` });
       }
     };
 
@@ -217,7 +222,7 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
       take([c], { ...on, shared: true, field: on.collection === 'devices' ? 'sends' : 'definition', change: valued(c.path, say(c.before), say(c.after)) });
       // What a revision that was there before says is news to this LRU. A new one says it itself.
       if (a && b && was.revisions.has(b.id)) for (const x of contrast(a, b)) {
-        take([c], { ...on, shared: true, field: [b.name, ...revisionField(x.path)].join(' · '), change: valued(['definitions', '', 'revisions', b.id, ...x.path], inUnit(x.path, say(x.before)), inUnit(x.path, say(x.after))) });
+        take([c], { ...on, shared: true, field: [b.name, ...revisionField(x.path)].join(' · '), change: valued(['definitions', '', 'revisions', b.id, ...x.path], inUnit(REVISION, x.path, say(x.before)), inUnit(REVISION, x.path, say(x.after))) });
       }
     }
 
@@ -257,11 +262,11 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
 
     for (const v of moved) {
       const path = v.pair[1].path;
-      const row = (field: string, before: unknown, after: unknown) => take(v.pair, { collection: 'mappings', id: path[1], shared: true, field, change: valued([...path, field], before, after) });
+      const row = (field: string, before: unknown, after: unknown, at?: string[]) => take(v.pair, { collection: 'mappings', id: path[1], shared: true, field, ...(at ? { at: [...path, ...at] } : {}), change: valued([...path, field], before, after) });
       if (!done.has(v.pair[0])) row('source', sourceOfVariable(was, v.was), sourceOfVariable(is, v.is));
       const { subscriptionId: _a, ...a } = v.was;
       const { subscriptionId: _b, ...b } = v.is;
-      for (const c of diff(a, b)) row(c.path.join('.'), c.before, c.after);
+      for (const c of diff(a, b)) row(c.path.join('.'), c.before, c.after, c.path);
     }
 
     for (const c of rest) {
@@ -291,7 +296,7 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
         const mine = (m: PublishedMessage | undefined, s: Side) => m && [say(m.definition), m.publisher === undefined ? 'nobody sends it' : `sent by ${s.device(m.publisher)}`].join(', ');
         const name = label(id);
         if (!path.length) take([c], { collection, id, name, shared: true, whole: true, change: valued(c.path, mine(c.before as PublishedMessage, was), mine(c.after as PublishedMessage, is)) });
-        else take([c], { collection, id, name, shared: true, field: { output: 'output of the interface', code: 'ending of names in code', publishersToSettle: 'publishers to settle' }[path[0]] ?? path.join(' › '), change: valued(c.path, say(c.before), say(c.after)) });
+        else take([c], { collection, id, name, shared: true, field: words(FIELDS.messages, path).join(' › '), change: valued(c.path, say(c.before), say(c.after)) });
         continue;
       }
       const r = collection === 'realizations' && id !== undefined ? is.realizations.get(id) ?? was.realizations.get(id) : undefined;
@@ -304,15 +309,15 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
         } else if (path[0] === 'frames' && path[2] !== undefined && path[2] !== 'of') {
           // A value set for one LRU stands over that of the definition, so both sides say what is sent.
           const own = (s: Side) => { const f = s.realizations.get(id)?.frames.find((x) => x.id === path[1]); return f && (f as unknown as Record<string, unknown>)[path[2]] !== undefined; };
-          const value = (s: Side) => { const v = (frames(s)?.find((x) => x.id === path[1]) as Record<string, unknown> | undefined)?.[path[2]]; return own(s) || v === undefined || typeof v === 'object' ? inUnit(path, v) : `${String(inUnit(path, v))}, from the definition`; };
+          const value = (s: Side) => { const v = (frames(s)?.find((x) => x.id === path[1]) as Record<string, unknown> | undefined)?.[path[2]]; return own(s) || v === undefined || typeof v === 'object' ? inUnit(FIELDS.realizations, path, v) : `${String(inUnit(FIELDS.realizations, path, v))}, from the definition`; };
           const several = r.frames.length > 1 ? [String((frames(is) ?? frames(was))?.find((x) => x.id === path[1])?.label ?? path[1])] : [];
-          take([c], { collection, id, name, shared: true, field: [...several, ...called(path.slice(2))].join(' · ') + ', set here', change: path.length > 3 ? { ...c } : valued(c.path, value(was), value(is)) });
-        } else take([c], { collection, id, name, shared: true, field: words(path.map((x) => ({ encodingId: 'encoding', of: 'shared frame' })[x] ?? x)).join(' › '), change: valued(c.path, say(c.before), say(c.after)) });
+          take([c], { collection, id, name, shared: true, field: [...several, ...words(FRAME, path.slice(2))].join(' · ') + ', set here', change: path.length > 3 ? { ...c } : valued(c.path, value(was), value(is)) });
+        } else take([c], { collection, id, name, shared: true, field: words(FIELDS.realizations, path).join(' › '), change: valued(c.path, say(c.before), say(c.after)) });
         continue;
       }
       if (collection === 'devices' && path[0] === 'ports' && path[1] !== undefined) {
         const port = pair.flatMap((s) => s.d.devices.filter((x) => x.id === id)).flatMap((x) => x.ports).find((x) => x.id === path[1]);
-        take([c], { ...asIs(c), field: ['ports', port?.name ?? path[1], ...path.slice(2)].join(' › '), change: path.length > 2 ? c : { ...c, ...valued(c.path, portSaid(c.before), portSaid(c.after)) } });
+        take([c], { ...asIs(c), field: ['ports', port?.name ?? path[1], ...path.slice(2)].join(' › '), at: [collection, id, 'ports', port?.name ?? path[1], ...path.slice(2)], change: path.length > 2 ? c : { ...c, ...valued(c.path, portSaid(c.before), portSaid(c.after)) } });
         continue;
       }
       if (collection === 'devices' && path[0] === 'redundancy' && path.length === 1) {
@@ -320,7 +325,7 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
         take([c], { ...asIs(c), change: valued(c.path, mine(c.before), mine(c.after)) });
         continue;
       }
-      if (collection === 'devices' && !path.length) {
+      if (collection === 'devices' && id !== undefined && !path.length) {
         const mine = (v: unknown) => {
           const x = v as InstanceDesign['devices'][number] | undefined;
           return x && { ...x, ports: x.ports.map(portSaid), ...(x.interfaceRevision === undefined ? {} : { interfaceRevision: say(x.interfaceRevision) }) };

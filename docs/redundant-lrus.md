@@ -112,7 +112,7 @@ Another source for an input is chosen on the page of the FCC, under **Needs**, w
 - **Signals** and **Timing** name the source wherever several LRUs send the same message. Each source has its own delay, and one that does not arrive is listed as not delivered.
 - **The page of an LRU** begins with a drawing, **Connections**: each port with its bus, and the LRUs it exchanges messages with there. A port without a wire, and a message that does not arrive, are shown in it.
 - **Software** has a variable for each source that an LRU reads. Where one does not say which source it is for, **It is from ADC-L** settles it, and **All are from ADC-L** settles several at once.
-- **Changes** says a change once, with everybody it is for: "1.3 · rate, for ADC-L, ADC-C, ADC-R", or "FCC-2: Air data 2" with the source before and after.
+- **Changes** says a change once, with everybody it is for: "1.3 · Rate, for ADC-L, ADC-C, ADC-R", or "FCC-2: Air data 2" with the source before and after.
 - **Philosophy** has a drawing of the four words.
 
 ## What is not possible yet

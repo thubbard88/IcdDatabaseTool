@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ChangedItem } from '../lib/changes';
-import { contentOf, impactOf, impactSummary, loadChange, marginChange, type ImpactRow } from '../lib/impact';
+import { contentOf, impactOf, impactSummary, loadChange, marginChange, reasonOf, type ImpactRow } from '../lib/impact';
+import { latestLabel } from '../lib/commits';
 import { Go } from '../lib/router';
 import { plural } from '../lib/routing';
 import type { Project } from '../model/types';
@@ -27,7 +28,10 @@ export function ImpactPanel({ project, items, title }: { project: Project; items
   const groups = (['Publisher', 'Subscriber'] as const).map((role) => ({ role, rows: impact.rows.filter((r) => r.role === role) })).filter((g) => g.rows.length);
   return (
     <Panel title={title} actions={<button type="button" className="btn" onClick={copy}>Copy review summary</button>}>
-      <p className="muted" style={{ fontSize: 13 }}>Candidate <span className="mono">{candidate}</span></p>
+      <div className="muted" style={{ fontSize: 13 }}>
+        {project.history[0] ? `Changes since ${latestLabel(project.history)}.` : 'Not committed yet.'}
+        <details><summary>Checksum of what is reviewed</summary><p>It names the exact content of the working copy: <span className="mono">{candidate}</span></p></details>
+      </div>
       <p role="status" className="secondary" style={{ fontSize: 13 }}>{copied}</p>
       {text && <textarea readOnly aria-label="Review summary" className="mono" rows={10} value={text} style={{ width: '100%', marginBottom: 12 }} onFocus={(e) => e.target.select()} />}
       <p style={{ margin: '8px 0 12px' }}>
@@ -60,7 +64,7 @@ export function ImpactPanel({ project, items, title }: { project: Project; items
                   </td>
                   {g.role === 'Subscriber' && <td className="mono">{marginChange(r)}</td>}
                   <td className="mono">{loadChange(r)}</td>
-                  <td>{r.why}{r.unknown && <div className="warn">Unknown: {r.unknown}</div>}</td>
+                  <td>{reasonOf(r)}{r.unknown && <div className="warn">Unknown: {r.unknown}</div>}</td>
                 </tr>
               ))}
             </tbody>

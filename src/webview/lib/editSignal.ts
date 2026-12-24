@@ -3,6 +3,7 @@ import { runChecks } from './checks';
 import { editDefinition, editEncoding, editTransmission, type OwnPart } from './designEdits';
 import { same } from './diff';
 import { sortFindings } from './dispositions';
+import { labelWithUnit } from './fieldWords';
 import { codeEntries, frameName, placeOf } from './frames';
 import { bracketed, formProblems, isNumeric, nextSignalId, signalOf, type Problems, type SignalForm } from './newSignal';
 import { signalRequirements } from './requirements';
@@ -20,10 +21,6 @@ import { keepRemoved } from './usedIds';
 
 export const SPEC = ['type', 'unit', 'range', 'resolution', 'min', 'max', 'accuracy', 'rateHz', 'onChange', 'latencyMs', 'endToEndMs', 'bandwidthHz', 'maxRate', 'enumValues'] as const;
 type SpecKey = (typeof SPEC)[number];
-const SPEC_LABEL: Record<SpecKey, string> = {
-  type: 'Type', unit: 'Unit', range: 'Functional range', resolution: 'Resolution', min: 'Minimum', max: 'Maximum', accuracy: 'Accuracy, plus or minus', rateHz: 'Update rate (Hz)', onChange: 'Sent on change',
-  latencyMs: 'Specified delay (ms)', endToEndMs: 'End-to-end limit (ms)', bandwidthHz: 'Bandwidth (Hz)', maxRate: 'Fastest change, per second', enumValues: 'Enumeration values',
-};
 
 /** Where the specification is already fixed: "the committed design", "baseline 2.3". Undefined while it can be edited in place. */
 export function fixedIn(p: Project, id: string): string | undefined {
@@ -264,7 +261,7 @@ export function replacementOf(p: Project, id: string, form: SignalForm): Replace
 
   return {
     id: now.id, follows, attention: [...new Set(attention)],
-    spec: [...differ.map((k) => ({ label: SPEC_LABEL[k], before: show(old[k]), after: show(now[k]) })), ...(old.description === now.description ? [] : [{ label: 'Description', before: show(old.description), after: show(now.description) }])],
+    spec: [...differ.map((k) => ({ label: labelWithUnit('signals', k), before: show(old[k]), after: show(now[k]) })), ...(old.description === now.description ? [] : [{ label: 'Description', before: show(old.description), after: show(now.description) }])],
   };
 }
 

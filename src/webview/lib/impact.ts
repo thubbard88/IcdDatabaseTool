@@ -215,7 +215,14 @@ export const marginChange = (r: ImpactRow) => (r.role === 'Publisher' ? '' : r.b
 export const loadChange = (r: ImpactRow) => (r.before?.loadText === r.after?.loadText ? r.after?.loadText ?? '' : `${r.before?.loadText ?? 'none'} to ${r.after?.loadText ?? 'none'}`);
 
 /** The exact content of a project, in short, with the commit it is on. */
-export const contentOf = (p: Project) => `${checksum(keptDesign(p)).slice(0, 12)}, on ${p.history[0]?.rev ?? 'no revision'}`;
+export const contentOf = (p: Project) => `${checksum(keptDesign(p)).slice(0, 12)}, ${p.history[0] ? `on ${p.history[0].rev}` : 'nothing committed yet'}`;
+
+/** Why a path is listed, for the screen. That a path came or went is said by the route, so it is not said again as a kind of change. */
+export function reasonOf(r: ImpactRow): string {
+  const kinds = r.natures.filter((n) => n !== 'Added or removed');
+  if (kinds.length === r.natures.length) return r.why;
+  return r.why.replace(`${r.natures.join(', ')} changed.`, kinds.length ? `${kinds.join(', ')} changed.` : r.route === 'Retained' ? 'Something on this path was added or removed.' : '').replace(/\s+/g, ' ').trim();
+}
 
 /** Plain text for a review record. `candidate` names the exact content reviewed. */
 export function impactSummary(p: Project, items: ChangedItem[], impact: Impact, candidate: string): string {

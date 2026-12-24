@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { baselineDesign, candidateOf } from '../../lib/baselines';
-import { compareDesigns, kindLabel, pendingCount, type Collection, type ShownConflict } from '../../lib/changes';
+import { pendingCount } from '../../lib/shared';
+import { compareDesigns, kindLabel, type Collection, type ShownConflict } from '../../lib/changes';
 import type { Problem } from '../../lib/guided/steps';
 import { moment } from '../../lib/people';
 import { movedText, unsavedEdits, type ReleaseDraft } from '../../lib/prepareRelease';
