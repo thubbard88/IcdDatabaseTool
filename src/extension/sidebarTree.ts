@@ -30,7 +30,6 @@ const SCREENS: [id: string, label: string, icon: string][] = [
   ['changes', 'Changes', 'diff'], ['baselines', 'Baselines', 'tag'],
 ];
 
-
 const count = (n: number) => String(n);
 function groupBy<T>(xs: T[], key: (x: T) => string): Map<string, T[]> {
   const out = new Map<string, T[]>();

@@ -357,7 +357,8 @@ function PhysicalLayer({ message, target, onChange }: { message: Message; target
     due.current = false;
     const find = (css: string) => box.current?.querySelector<HTMLElement>(css);
     const el = find('.frame-missing') ?? find('.frame-seg[aria-pressed="true"]') ?? find('.frame-name[aria-pressed="true"]') ?? find('.frame-head');
-    el?.focus();
+    // Not when the link came from the side bar: the focus stays where the person is.
+    if (document.hasFocus()) el?.focus();
     el?.scrollIntoView?.({ block: 'center' });
   });
 
