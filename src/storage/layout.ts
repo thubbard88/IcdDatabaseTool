@@ -74,7 +74,7 @@ export interface Layout {
 }
 
 export const PROJECT_FILE = 'project.json';
-const PROJECT_KEYS_HELD = ['baselineLabel', 'baseline', 'nextRelease', 'approvals', 'approvalRecords', 'missingApprovals', 'commitDraft', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'dispositions', 'removedIds', 'oldNames'];
+const PROJECT_KEYS_HELD = ['baselineLabel', 'baseline', 'nextRelease', 'approvals', 'approvalRecords', 'missingApprovals', 'library', 'commitDraft', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'dispositions', 'removedIds', 'oldNames'];
 
 /** The project as it is worked on, up to form 3. */
 const WORKING: FilePlace[] = [
