@@ -3,10 +3,11 @@ on:
   push:
     branches: [main]
   pull_request:
-# A newer commit of a pull request takes the place of the one before.
+# A newer commit of a pull request takes the place of the one before. Any other run has a group of its own, so it is never stopped:
+# neither on main, nor for a release, which calls this file for a commit that has a run already.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 # Actions are pinned to a commit, because a tag can be moved to other code.
