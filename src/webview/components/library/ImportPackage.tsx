@@ -14,6 +14,7 @@ import { Problems } from '../instances/Revisions';
 import { AffectedBy } from './AffectedBy';
 import '../guided/guided.css';
 import '../instances/installation.css';
+import '../narrowRows.css';
 
 const WORD: Record<RowState, string> = { new: 'New', same: 'No change', used: 'Already here', conflict: 'In conflict', missing: 'Missing', incompatible: 'Does not fit' };
 const TONE: Record<RowState, string> = { new: 'ok', same: 'muted', used: 'secondary', conflict: 'error', missing: 'error', incompatible: 'error' };
@@ -92,16 +93,16 @@ export function ImportPackage({ view, onDone, onCancel }: { view: InstanceView; 
 function Rows({ rows }: { rows: Row[] }) {
   const sorted = ORDER.flatMap((s) => rows.filter((r) => r.state === s));
   return (
-    <div className="scroll-x">
-      <table className="t" aria-label="What the package holds" style={{ minWidth: 560 }}>
-        <thead><tr><th scope="col">State</th><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">In the project</th></tr></thead>
-        <tbody>
+    <div className="nr">
+      <table className="t" role="table" aria-label="What the package holds">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">State</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Kind</th><th scope="col" role="columnheader">In the project</th></tr></thead>
+        <tbody role="rowgroup">
           {sorted.slice(0, MOST).map((r, i) => (
-            <tr key={i}>
-              <td className={TONE[r.state]}>{WORD[r.state]}</td>
-              <th scope="row">{r.name}{r.text && <div className={STOPS.includes(r.state) ? undefined : 'muted'} style={{ fontWeight: 400, whiteSpace: 'normal' }}>{r.text}</div>}</th>
-              <td>{r.kind === 'Package' ? '' : r.kind}</td>
-              <td className="mono" title={r.id}>{r.is ?? ''}</td>
+            <tr role="row" key={i}>
+              <td role="cell" className={`nr-state ${TONE[r.state]}`}>{WORD[r.state]}</td>
+              <th scope="row" role="rowheader" className="nr-name">{r.name}{r.text && <div className={STOPS.includes(r.state) ? undefined : 'muted'} style={{ fontWeight: 400, whiteSpace: 'normal' }}>{r.text}</div>}</th>
+              <td role="cell">{r.kind === 'Package' ? '' : r.kind}</td>
+              <td role="cell" className="mono" title={r.id}>{r.is ?? ''}</td>
             </tr>
           ))}
         </tbody>
