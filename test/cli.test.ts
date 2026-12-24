@@ -233,7 +233,7 @@ describe('another folder', () => {
     expect((await json('diff', head, '--against', base)).out.items).toEqual([]);
     const [name] = readdirSync(join(head, 'messages')).sort();
     let realization = '';
-    edit(head, `messages/${name}`, (v) => { realization = v.realizations[0].id; v.realizations[0].frames[0].address = '0x7A'; });
+    edit(head, `messages/${name}`, (v) => { const r = v.realizations[0].realization; realization = r.id; r.frames[0].address = '0x7A'; });
     expect((await json('diff', head, '--against', base)).out).toMatchObject({ items: [{ id: realization, changes: [{ after: '0x7A' }] }] });
   });
   it('is compared with, as the base branch of a pull request is', async () => {
