@@ -5,6 +5,7 @@ import type { DefinitionRevision } from '../../lib/instances/types';
 import type { InstanceView } from '../../lib/instances/view';
 import '../frame/frameSettings.css';
 import { SharedEdit } from './SharedEdit';
+import { useChanged, useUnapplied } from '../Unapplied';
 
 /** What a working definition says of the message and its frames, for every LRU that sends it. Nothing changes before the preview is confirmed. */
 export function DefinitionForm({ view, revision: r, installations: n, onDone, onClose }: { view: InstanceView; revision: DefinitionRevision; installations: number; onDone: (text: string) => void; onClose: () => void }) {
@@ -12,6 +13,7 @@ export function DefinitionForm({ view, revision: r, installations: n, onDone, on
   const uid = useId();
   const [typed, setTyped] = useState<DefinitionText>(() => definitionText(d, r));
   const [previewing, setPreviewing] = useState(false);
+  useUnapplied('definition', `Edit ${r.name} ${r.label}`, useChanged(typed));
   const plan = useMemo(() => definitionEdit(d, r, typed), [d, r, typed]);
   const wrong = Object.keys(plan.problems).length > 0;
   const go = (e: FormEvent) => { e.preventDefault(); if (plan.differs && !wrong) setPreviewing(true); };

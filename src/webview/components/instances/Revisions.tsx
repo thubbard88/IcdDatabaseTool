@@ -9,6 +9,7 @@ import { plural } from '../../lib/routing';
 import { Ask } from '../logical/Ask';
 import { NameField, useYourName } from '../YourName';
 import './instances.css';
+import { useUnapplied } from '../Unapplied';
 
 /** Working or released, by whom and when. */
 export function RevisionState({ revision: r }: { revision: AnyRevision }) {
@@ -158,6 +159,7 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
 function ReleaseForm({ revision: r, problems, note, onRelease, onCancel }: { revision: AnyRevision; problems: string[]; note?: ReactNode; onRelease: (by: string) => void; onCancel: () => void }) {
   const you = useYourName();
   const [tried, setTried] = useState(false);
+  useUnapplied('release', `Release ${r.name} ${r.label}`, !you.known && you.typed !== '');
   const box = useRef<HTMLFormElement>(null);
   useEffect(() => { box.current?.querySelector<HTMLElement>('input:not([readonly]), button')?.focus(); }, []);
   const go = (e: FormEvent) => {
@@ -188,6 +190,7 @@ function ReleaseForm({ revision: r, problems, note, onRelease, onCancel }: { rev
 
 function ReviseForm({ from, first, onMake, onCancel }: { from: AnyRevision; first: string; onMake: (label: string) => void; onCancel: () => void }) {
   const [label, setLabel] = useState(first);
+  useUnapplied('revision', `New revision from ${from.label}`, label !== first);
   return (
     <form
       className="callout edit-ask" aria-label={`New revision from ${from.label}`} onSubmit={(e) => { e.preventDefault(); if (label.trim()) onMake(label.trim()); }}

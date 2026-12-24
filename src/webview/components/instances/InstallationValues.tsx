@@ -11,6 +11,7 @@ import '../frame/frameSettings.css';
 import { Problems } from './Revisions';
 import { ValueFrom } from './ValueFrom';
 import './instances.css';
+import { useUnapplied } from '../Unapplied';
 
 const WORD: Record<Setting, string> = { address: 'ID on the bus', rate: 'rate', layout: 'layout' };
 
@@ -22,6 +23,7 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
   const [failed, setFailed] = useState<string[]>([]);
   const [said, setSaid] = useState('');
   const plan = useMemo(() => ownEdit(d, typed), [d, typed]);
+  useUnapplied('installation', 'Values of this LRU', plan.differs || Object.keys(plan.problems).length > 0);
   const ready = plan.differs && !Object.keys(plan.problems).length;
   const effect = useMemo(() => {
     const tried = ready ? plan.edit(d, trialIds()) : undefined;

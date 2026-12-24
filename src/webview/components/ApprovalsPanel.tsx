@@ -8,6 +8,7 @@ import { useProject } from '../model/store';
 import type { ApprovalRecord, Project } from '../model/types';
 import { ReleaseRule } from './ReleaseRule';
 import { Panel } from './ui';
+import { useChanged, useUnapplied } from './Unapplied';
 
 const small = { minHeight: 28, padding: '2px 10px' } as const;
 /** Who put the record in, where that was someone else than who approved. */
@@ -28,6 +29,7 @@ export function ApprovalsPanel() {
   const [problem, setProblem] = useState('');
   const [role, setRole] = useState('');
   const [roleError, setRoleError] = useState('');
+  useUnapplied('approval', 'Approvals', [useChanged(open && name, open?.role), role !== ''].includes(true));
   const asked = states.filter((s) => s.asked);
   const given = asked.filter((s) => s.current).length;
 

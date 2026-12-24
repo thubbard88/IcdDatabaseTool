@@ -1,6 +1,7 @@
 import type { ScreenId } from './checks';
 import type { Project } from '../model/types';
 import { currentRoute, navigate } from './router';
+import { leaving } from './openEdits';
 
 /** What the side bar's menu asks for: the workbench opens the form or the question it already has for it, and the person goes on from there. */
 export interface AskedAction {
@@ -59,7 +60,6 @@ export function ask(a: AskedAction, project: Project, say: (text: string) => voi
     return;
   }
   const screen = SCREEN[a.kind];
-  navigate(screen, param);
   const same = () => { const r = currentRoute(); return r.screen === screen && r.param === param; };
   let tries = 0;
   const press = () => {
@@ -73,5 +73,8 @@ export function ask(a: AskedAction, project: Project, say: (text: string) => voi
     else if (++tries < TRIES) setTimeout(press, 50);
     else say(`The button "${names[0]}" was not found on the page of ${a.param ?? LABEL[a.kind]}.`);
   };
-  setTimeout(press, 0);
+  const go = () => { navigate(screen, param); setTimeout(press, 0); };
+  // On the page itself nothing is left.
+  if (same()) go();
+  else leaving(go);
 }

@@ -1,5 +1,12 @@
 # Changes
 
+## Not released yet
+
+- **A form with values that are not applied asks before you leave it**, by the menu, a link, Back and Forward or the side bar: Discard the edits, or Keep editing. Before, what was typed was lost without a word. The steps of a guided workflow keep their draft as before.
+- **An empty project offers to start with a signal**, on the first page and in the side bar. The ways to start can be hidden, and keep out of the way of a workflow that is open. New signal lets you name the first LRU where it asks for a publisher.
+- **Ports are added, renamed and removed on the page of an LRU.** Before a port that is wired is removed, you see which messages no longer arrive. Where the ports come from an LRU type, the page says so and opens that type.
+- **The panel of a route in Routing says first why the message does not arrive**, and offers only what mends it, such as attaching the LRU to the bus that carries the message, with the form filled in.
+
 ## 0.0.24
 
 - **Two people can both commit when each works in a Git clone.** Each commit and each release now has a file of its own, and the committed design is split like the other files. Two branches that each hold commits merge with nothing to settle, also with GitHub's merge button. The workbench then shows the commits of both in one order, the same on every computer, and every version is what its author left. See [the README](README.md#working-on-git-branches) for how a team works, and for what still makes Git stop: above all, two branches that each add a signal or a bus at the end of the list.

@@ -18,6 +18,7 @@ import { InstallationValues } from './InstallationValues';
 import { UpgradeReview } from './UpgradeReview';
 import { ValueFrom } from './ValueFrom';
 import './installation.css';
+import { useChanged, useUnapplied } from '../Unapplied';
 
 type Run = (edit: Parameters<InstanceView['run']>[0], said: string) => boolean;
 
@@ -72,6 +73,7 @@ export function Installation({ view, project, device, target }: { view: Instance
 function GroupForm({ device, onSet, onCancel }: { device: InstalledDevice; onSet: (x: InstalledDevice['redundancy']) => void; onCancel: () => void }) {
   const [group, setGroup] = useState(device.redundancy?.group ?? '');
   const [channel, setChannel] = useState(device.redundancy?.channel ?? '');
+  useUnapplied('group', 'Redundancy group', useChanged([group, channel]));
   const go = (e: FormEvent) => { e.preventDefault(); onSet({ group, channel }); };
   return (
     <form className="callout stack" aria-label="Redundancy group" onSubmit={go} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}>
@@ -214,6 +216,7 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
   const button = useRef<HTMLButtonElement>(null);
   const name = deviceName(design, device);
   const label = input?.name ?? 'No input';
+  useUnapplied('source', `Source of ${label}`, choosing !== undefined && picked !== '');
   const options = input && choosing !== undefined ? sourcesFor(design, device, input.id, choosing || undefined) : [];
   const near = options.filter((m) => isReached(design, device, input!.id, m.id));
   const far = options.filter((m) => !near.includes(m));

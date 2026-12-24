@@ -10,6 +10,7 @@ import { busByName } from '../lib/routing';
 import { shade } from '../lib/shade';
 import { useProject } from '../model/store';
 import type { Connector, ConnectorType, PinDef, Project } from '../model/types';
+import { differs, useUnapplied } from '../components/Unapplied';
 
 /** Interfaces that are not buses, with their face colours. */
 const EXTRA_IFACES: Record<string, string> = { Power: '#f28b8b', Shield: 'var(--nav)' };
@@ -50,6 +51,7 @@ export function Connectors({ param }: ScreenProps) {
   const [msg, setMsg] = useState<Msg>(null);
   const [fam, setFam] = useState<Family>('All');
   const [form, setForm] = useState<TypeForm>(EMPTY_TYPE_FORM);
+  useUnapplied('connectorType', 'New connector type', differs(form, EMPTY_TYPE_FORM));
   const [formMsg, setFormMsg] = useState<Msg>(null);
 
   const mine = project.connectors.filter((c) => c.dev === dev);

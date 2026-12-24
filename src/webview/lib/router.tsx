@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type AnchorHTMLAttributes, type ReactNode, type Ref } from 'react';
 import type { ScreenId } from './checks';
+import { hasOpenEdits, leaving } from './openEdits';
 import { capture, type Spot } from './returnSpot';
 import { SCREENS } from './screens';
 
@@ -171,9 +172,19 @@ function add(route: Route) {
 function snapshot(): Route {
   // A hash that changed underneath us (back button, typed address) wins.
   if (window.location.hash !== lastHash) {
-    lastHash = window.location.hash;
-    leave();
+    const wanted = window.location.hash;
     const known = (window.history.state as { at?: number } | null)?.at;
+    if (hasOpenEdits()) {
+      writeHash('replaceState');
+      lastHash = window.location.hash;
+      const back = known !== undefined && entries[known] && addressOf(entries[known].route) === wanted;
+      const { screen, param, target } = parseHash(wanted);
+      // Not from here, as a page may be being drawn.
+      queueMicrotask(() => (back ? travel(known) : navigate(screen, param, target)));
+      return current;
+    }
+    lastHash = wanted;
+    leave();
     if (known !== undefined && entries[known] && addressOf(entries[known].route) === lastHash) arrive(known);
     else add(parseHash(lastHash));
   }
@@ -200,6 +211,7 @@ export function useRoute(): Route {
 
 const routeOf = (screen: ScreenId, param?: string, target?: Target): Route => ({ screen, param, ...(query(target) ? { target } : {}) });
 
+/** Opens a page. Where that would lose what is typed in a form, it asks first. */
 export function navigate(screen: ScreenId, param?: string, target?: Target): void {
   // First takes in a hash that was changed by hand and not drawn yet.
   snapshot();
@@ -208,33 +220,46 @@ export function navigate(screen: ScreenId, param?: string, target?: Target): voi
   if ([current, entries[at].route].some((r) => addressOf(r) === addressOf(next))) {
     current = next;
     entries[at] = { ...entries[at], route: next };
-  } else {
+    tell();
+    window.scrollTo?.(0, 0);
+    return;
+  }
+  leaving(() => {
     leave();
     add(next);
     writeHash('pushState');
-  }
-  tell();
-  window.scrollTo?.(0, 0);
+    tell();
+    window.scrollTo?.(0, 0);
+  });
 }
 
 /** Changes which record of the open screen is meant, without adding a step or moving the page. A finding that led here stays. Without `keepParam`, the address then names no other record. */
 export function select(target: Target | undefined, keepParam = true): void {
-  const { finding } = snapshot().target ?? {};
-  current = selected = routeOf(current.screen, keepParam ? current.param : undefined, { ...target, ...(finding ? { finding } : {}) });
-  entries[at] = { ...entries[at], route: current };
-  writeHash('replaceState');
-  tell();
+  const { finding, interface: shown } = snapshot().target ?? {};
+  const go = () => {
+    current = selected = routeOf(current.screen, keepParam ? current.param : undefined, { ...target, ...(finding ? { finding } : {}) });
+    entries[at] = { ...entries[at], route: current };
+    writeHash('replaceState');
+    tell();
+  };
+  // The only form that stands in what is selected. The others stay as they are.
+  if (shown && target?.interface !== shown) leaving(go, INTERFACE_EDIT);
+  else go();
 }
+/** The key of the form that edits the interface which `target.interface` names. */
+export const INTERFACE_EDIT = 'interface';
 
 /** Goes to a place in the history by its number, which useHistory gives. */
 export function travel(to: number): void {
   snapshot();
   if (to === at || !entries[to]) return;
-  leave();
-  arrive(to);
-  writeHash('replaceState');
-  tell();
-  if (!arriving) window.scrollTo?.(0, 0);
+  leaving(() => {
+    leave();
+    arrive(to);
+    writeHash('replaceState');
+    tell();
+    if (!arriving) window.scrollTo?.(0, 0);
+  });
 }
 
 /** The way up from a record to the list it is in: back to the list as it was left, or a fresh look at it. */

@@ -7,6 +7,7 @@ import { Go } from '../../lib/router';
 import { Panel } from '../ui';
 import { PortTable, readType, rowOf } from './PortTable';
 import { RouteChanges } from './RouteChanges';
+import { useChanged, useUnapplied } from '../Unapplied';
 
 /** A type being edited. Kept on screen only, until it is applied. */
 export interface TypeDraft {
@@ -79,6 +80,7 @@ function TypeEditor({ draft, onClose }: { draft: TypeDraft; onClose: () => void 
   const before = project.deviceTypes?.find((t) => t.id === draft.type.id);
   const [head, setHead] = useState(draft.type);
   const [rows, setRows] = useState(() => draft.type.ports.map((x) => rowOf(x, !!before)));
+  useUnapplied('type', before ? `Edit ${before.name}` : 'New LRU type', useChanged([head, rows]));
   const [reviewing, setReviewing] = useState(false);
   const [tried, setTried] = useState(false);
   // The form opens below what was pressed, so take the focus, and with it the view, there.

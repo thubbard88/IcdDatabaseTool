@@ -6,6 +6,7 @@ import { pendingItems } from '../src/webview/lib/changes';
 import { addLink, linkProblems, removeLink, webAddress } from '../src/webview/lib/requirementLinks';
 import { signalRequirements } from '../src/webview/lib/requirements';
 import { sampleProject } from '../src/webview/model/sample';
+import { AskLeave } from '../src/webview/components/Unapplied';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Changes } from '../src/webview/screens/Changes';
@@ -21,7 +22,7 @@ const form = { id: 'SYS-REQ-3001', title: 'Air data rates', url: 'https://reqs.e
 
 let store: ReturnType<typeof useProject>;
 function Probe() { store = useProject(); return null; }
-const show = (p = clean(), param = RATES) => render(<ProjectProvider initial={p}><Probe /><Messages param={param} /></ProjectProvider>);
+const show = (p = clean(), param = RATES) => render(<ProjectProvider initial={p}><Probe /><Messages param={param} /><AskLeave /></ProjectProvider>);
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const submit = () => fireEvent.click(button('Add link'));
@@ -100,6 +101,7 @@ describe('a requirement link on a message', () => {
     fireEvent.click(open);
     type('Requirement ID', 'SYS-1');
     fireEvent.click(button('FCC_ModeCmd'));
+    fireEvent.click(button('Discard the edits'));
     expect(screen.queryByLabelText('Requirement ID')).toBeNull();
     expect(store.edits).toBe(0);
   });

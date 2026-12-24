@@ -1,8 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { ScreenId } from '../lib/checks';
 import { carriesChannels } from '../lib/protocols';
-import { Go } from '../lib/router';
+import { beginDraft } from '../lib/addSignalSession';
+import { guideAt, openGuides, useDrafts } from '../lib/guided';
+import { Go, type Route } from '../lib/router';
 import { beginSheets } from '../lib/sheets/session';
+import { useView } from '../lib/useView';
 import { isEmptyDesign, isEmptyProject } from '../model/empty';
 import { exampleProject } from '../model/sample';
 import { redundantExample } from '../model/sampleRedundant';
@@ -42,9 +45,12 @@ const NEEDS: Partial<Record<ScreenId, (p: Project) => Need | false>> = {
   baselines: (p) => !p.baselines.length && isEmptyDesign(p.committed) && { title: 'Nothing to release yet', text: <>A baseline freezes what has been committed. Create the first records, then commit them on <Go to="changes">Changes</Go>.</> },
 };
 
-/** Above a screen that has nothing to show yet: what to create first and, while the whole project is empty, the way to the example. */
-export function StartHere({ screen }: { screen: ScreenId }) {
+/** Above a screen that has nothing to show yet: what to create first and, while the whole project is empty, the ways to begin. Not where something is being added: that says itself what comes next. */
+export function StartHere({ route }: { route: Route }) {
+  const { screen } = route;
   const { project, update, opening, source } = useProject();
+  const [closed, setClosed] = useView('start-here/closed', false);
+  useDrafts();
   const empty = isEmptyProject(project);
   const need = NEEDS[screen]?.(project);
   // The button goes away with the panel, so the focus moves to the screen it filled.
@@ -62,22 +68,25 @@ export function StartHere({ screen }: { screen: ScreenId }) {
     loaded.current = true;
     update((p) => (isEmptyProject(p) ? example() : p));
   };
-  if (!need && !empty) return null;
+  if ((!need && !empty) || guideAt(route) || (empty && openGuides(project).length)) return null;
+  const at = { opening, folder: source.folder };
   return (
     <section className="panel start-here" aria-labelledby="start-here">
       <h2 id="start-here">{need ? need.title : 'This project is empty'}</h2>
       {need && <p>{need.text}</p>}
-      {empty && (
+      {empty && !closed && (
         <>
-          <p className="secondary">This project is empty. To see how a finished one looks, load the example: an invented air data system with its own history and baselines. Undo removes it, and nothing is stored until you save. If you have an ICD in a workbook or in CSV files, import it.</p>
+          <p className="secondary">Start with a signal: five steps lead from what the value means to its place on a bus, and make the message, the LRUs and the bus on the way.</p>
           <div className="row">
+            <button type="button" className="btn primary" onClick={() => beginDraft(project, at, { screen })}>Start with a signal</button>
+            <button type="button" className="btn" onClick={() => beginSheets(project, at, { screen })}>Import a spreadsheet</button>
             <button type="button" className="btn" onClick={load(exampleProject)}>Load the example project</button>
-            <button type="button" className="btn" onClick={() => beginSheets(project, { opening, folder: source.folder }, { screen })}>Import a spreadsheet</button>
+            <button type="button" className="btn" onClick={load(redundantExample)}>Load the example with redundant LRUs</button>
           </div>
-          <p className="secondary">A second, smaller one shows LRUs of one kind: three air data computers share one interface and one message, and four flight control computers each take their air data from one or two of them. FCC-1 and FCC-4 leave their second input unused, on purpose.</p>
-          <button type="button" className="btn" onClick={load(redundantExample)}>Load the example with redundant LRUs</button>
+          <p className="secondary">The example is an invented air data system with its own history and baselines. The one with redundant LRUs is smaller: three air data computers share one interface and one message, and four flight control computers each take their air data from one or two of them. FCC-1 and FCC-4 leave their second input unused, on purpose. Undo removes an example, and nothing is stored until you save.</p>
         </>
       )}
+      {empty && <button type="button" className="btn" aria-expanded={!closed} onClick={() => setClosed(!closed)}>{closed ? 'Ways to start' : 'Hide the ways to start'}</button>}
     </section>
   );
 }

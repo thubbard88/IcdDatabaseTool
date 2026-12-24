@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { renameProblem, type Renamable } from '../lib/rename';
 import { useProject } from '../model/store';
+import { useUnapplied } from './Unapplied';
+import { applied } from '../lib/openEdits';
 
 /** Asks for another name for a device or a bus, and says what the rename does not reach. Whoever shows it makes the change. */
 export function Rename({ kind, name, onRename, onCancel }: { kind: Renamable; name: string; onRename: (to: string) => void; onCancel: () => void }) {
@@ -11,6 +13,7 @@ export function Rename({ kind, name, onRename, onCancel }: { kind: Renamable; na
   const uid = useId();
   useEffect(() => { box.current?.focus(); box.current?.select(); }, []);
   const to = text.trim();
+  useUnapplied('rename', `Rename ${name}`, to !== name);
   const problem = renameProblem(project, kind, name, text);
   const shown = tried || to !== name ? problem : undefined;
   return (
@@ -24,6 +27,7 @@ export function Rename({ kind, name, onRename, onCancel }: { kind: Renamable; na
           return;
         }
         if (to === name) return onCancel();
+        applied('rename');
         onRename(to);
       }}
       onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}
