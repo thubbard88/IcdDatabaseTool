@@ -1,4 +1,5 @@
 import type { Bus, CodeField, Frame, Layout, Project, Signal } from '../model/types';
+import { byteOrderOf, orderDetail } from './byteOrder';
 import { assess, codeSpan, layoutBits, rangeOfCodes, representable } from './encoding';
 import { codeEntries, placeOf } from './frames';
 import type { FrameItem } from './frameSelection';
@@ -58,6 +59,8 @@ export interface Encoding {
   offset?: string;
   /** Bits read by the software, when they are not simply the field's own. */
   bits?: string;
+  /** Byte order, for a value that spans bytes. Its text is undefined when none is recorded. */
+  order?: { text?: string };
   /** Raw counts that stand for no value. */
   codes?: string;
   /** Values the encoding can hold. */
@@ -65,7 +68,7 @@ export interface Encoding {
   fit?: { status: 'fits' | 'fails' | 'unassessed'; text: string };
 }
 
-export function encodingOf(layout: Layout, item: Extract<FrameItem, { field: unknown }>, s: Signal | undefined): Encoding {
+export function encodingOf(layout: Layout, item: Extract<FrameItem, { field: unknown }>, s: Signal | undefined, bus: Bus | undefined): Encoding {
   const c = entryOf(layout, item, s?.id);
   const span = c && codeSpan(layout, item.field, c);
   const own = codeSpan(layout, item.field, { name: '', value: '', raw: '' });
@@ -79,6 +82,7 @@ export function encodingOf(layout: Layout, item: Extract<FrameItem, { field: unk
     offset: offsetText(c, s),
     bits: span && (span.start !== own.start || span.width !== own.width)
       ? position({ ...layout, unit: 'bit', origin: layout.unit === 'bit' ? layout.origin : 0 }, { start: span.start, len: span.width }) : undefined,
+    order: orderDetail(byteOrderOf(bus, layout, item.field, c)),
     codes: c && [...(c.invalid?.length ? [`${c.invalid.join(', ')} invalid`] : []), ...(c.reserved?.length ? [`${c.reserved.map(rangeOfCodes).join(', ')} reserved`] : [])].join('; ') || undefined,
     holds: range && `${num(range.min)} to ${withUnit(range.max, unit)}`,
     fit: got && {
@@ -95,12 +99,13 @@ export function unlistedValues(s: Signal, bits: number): number[] {
   return Array.from({ length: 2 ** bits }, (_, i) => i).filter((v) => !known.has(v));
 }
 
-/** How positions in this frame are counted. Byte order is not a stored value, so it is only stated where the numbering fixes it. */
+/** How positions in this frame are counted. Byte order is stated only where it is recorded. */
 export function conventionText(bus: Bus | undefined, l: Layout | undefined): string | undefined {
   if (!l) return undefined;
   if (bus?.protocol === 'ARINC 429') return `Bits ${l.origin} to ${l.total - 1 + l.origin} of one word`;
-  if (l.unit === 'byte') return `Bytes counted from ${l.origin}. Byte order: ${l.byteOrder ? `${l.byteOrder}-endian` : 'Unknown'}`;
-  return `Intel byte order, bit ${l.origin} is the lowest bit of byte 0`;
+  if (l.unit === 'byte' || !l.byteOrder) return `${l.unit === 'byte' ? 'Bytes' : 'Bits'} counted from ${l.origin}. Byte order: ${l.byteOrder ? `${l.byteOrder}-endian` : 'Unknown'}`;
+  const name = l.byteOrder === 'big' ? 'Big-endian' : l.bitNumbering === 'lsb0' ? 'Intel byte order' : 'Little-endian';
+  return `${name}, ${l.bitNumbering ? `bit ${l.origin} is the ${l.bitNumbering === 'lsb0' ? 'lowest' : 'highest'} bit of byte 0` : `bits counted from ${l.origin}. Which end of a byte they start at: Unknown`}`;
 }
 
 export function payloadText(p: Project, busName: string, f: Frame): string | undefined {

@@ -1,6 +1,7 @@
 import type { Frame, Project, Realization } from '../model/types';
 import { referenceProblems } from '../../storage/validate';
 import { busLoad, loadAssumption } from './busLoad';
+import { orderGaps } from './byteOrder';
 import { coverage, deviceMessages } from './coverage';
 import { assess, boundsProblems, isCanFd } from './encoding';
 import { addressProblem, codeEntries, frameAddress, frameName, frameSignals, parseAddress } from './frames';
@@ -134,12 +135,13 @@ export function runChecks(p: Project): CheckReport {
 
   let judged = 0;
   const tooSmall: Finding[] = [];
-  for (const { r, f, item, at } of frames) {
+  for (const { r, f, bus, item, at } of frames) {
     const { layout } = f;
     if (!layout) {
       if (!r.example) unassessed.push({ item, text: `${at}No bit layout yet, so its fields are not checked.`, where: 'messages' });
       continue;
     }
+    if (!r.example) unassessed.push(...orderGaps(bus, layout).map((text) => ({ item, text: at + text, where: 'messages' as const, param: r.messageId })));
     for (const field of layout.fields) {
       const entries = codeEntries(field);
       const pairs = entries.length ? entries.map((c) => ({ c, id: c.signalId ?? field.signalId })) : [{ c: undefined, id: field.signalId }];

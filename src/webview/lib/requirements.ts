@@ -1,4 +1,5 @@
 import type { Project, Signal } from '../model/types';
+import { orderClause } from './byteOrder';
 import { deviceById, publishersOf, subscribersOf } from './routing';
 import { methodOf } from './sampling';
 import { scaling, signalTrace, type SignalTrace } from './signalCatalogue';
@@ -91,7 +92,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     const provide = hlr(`01${Math.max(0, trace.messages.indexOf(i.message))}`);
     const frame = i.frame?.label ? `${i.bus.protocol} label ${i.frame.label}` : `the ${i.message.name} frame (${i.realization.id})`;
     add('LLR', llr('010'), sender, `${sender} shall transmit ${s.name} on ${i.bus.name} in ${frame} at a rate of ${i.sentHz ?? TBD} Hz.`, [provide, hlr('050'), hlr('060')], 'Test');
-    add('LLR', llr('020'), sender, `${sender} shall place ${s.name} in ${i.where ?? TBD} of ${frame}, occupying ${i.bits ?? TBD} bits.`, [provide], 'Test');
+    add('LLR', llr('020'), sender, `${sender} shall place ${s.name} in ${i.where ?? TBD} of ${frame}${orderClause(i)}, occupying ${i.bits ?? TBD} bits.`, [provide], 'Test');
     if (s.type === 'float' || s.type === 'uint') {
       const scale = scaling(i.code, s.unit);
       add('LLR', llr('030'), sender,
@@ -194,7 +195,7 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     template: '<publisher> shall transmit <signal> on <bus> in <frame> at a rate of <frame rate> Hz.',
     source: 'Realization: bus, frame or label, and its transmit rate' },
   { level: 'LLR', id: 'LLR-nnnn-BUS-020', kind: 'Position', per: 'bus the signal is on', verification: 'Test',
-    template: '<publisher> shall place <signal> in <bit position> of <frame>, occupying <length> bits.',
+    template: '<publisher> shall place <signal> in <bit position> of <frame>, occupying <length> bits. | <publisher> shall place <signal> in <bit position> of <frame>, <byte order>, occupying <length> bits.',
     source: 'Layout: the field that carries the signal' },
   { level: 'LLR', id: 'LLR-nnnn-BUS-030', kind: 'Encoding', per: 'bus, for a numeric signal', verification: 'Test',
     template: '<publisher> shall encode <signal> as a raw value of type <raw type> such that the engineering value equals the raw value multiplied by the scale, plus the offset, where the scaling is <scale and offset>.',

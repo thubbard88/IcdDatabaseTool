@@ -56,7 +56,7 @@ const codeField = obj({ name: str, value: str, raw: str }, { unit: str, scale: n
 const layout = obj(
   { unit: oneOf('bit', 'byte'), total: num, perRow: num, major: num, reversed: bool, origin: num, colLeft: str, colRight: str, tickNote: str,
     fields: list(obj({ tag: str, name: str, start: num, len: num, color: str, detail: str }, { signalId: str, code: either(Array.isArray, list(codeField), codeField) })) },
-  { frame: str, byteOrder: oneOf('little', 'big') },
+  { frame: str, byteOrder: oneOf('little', 'big'), bitNumbering: oneOf('lsb0', 'msb0') },
 );
 const frame = obj({ rateHz: num }, { id: key, label: str, address: str, payloadBytes: num, signalIds: list(str), layout, code: obj({}, { name: str, bytes: num, icdId: str }), priority: num, jitterMs: num });
 const span = obj({ nominal: num, worst: num });

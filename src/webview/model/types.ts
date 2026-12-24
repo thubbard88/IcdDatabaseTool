@@ -214,8 +214,15 @@ export interface Layout {
   reversed: boolean;
   /** Number shown for the first unit: 0 or 1. */
   origin: number;
-  /** Order of the bytes in a value longer than one. Absent when it is not recorded. A layout in bits is always little-endian. */
+  /** Order of the bytes in a value that spans more than one, whether the layout is in bits or bytes. Absent when it is not recorded. */
   byteOrder?: 'little' | 'big';
+  /**
+   * Which end of its byte the first bit is at: the least significant (lsb0,
+   * as in Intel order) or the most significant (msb0). Absent when it is not
+   * recorded. Bit n is always in byte n / 8. Needed for a value that spans
+   * bytes without filling them; it must then go with little and big in turn.
+   */
+  bitNumbering?: 'lsb0' | 'msb0';
   colLeft: string;
   colRight: string;
   tickNote: string;
