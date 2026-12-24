@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { toFiles } from '../src/storage/jsonFiles';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import { stored } from '../src/storage/names';
+import { patiently } from '../src/storage/patiently';
 import { ConflictError } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 
@@ -69,4 +70,12 @@ it('opens and saves files whose lines end as on Windows, and leaves those it doe
   expect(project).toEqual(old);
   await r.save({ ...project, nextRelease: 'x' }, revision);
   for (const [n, t] of Object.entries(files)) if (n !== 'project.json') expect(readFileSync(join(dir, n), 'utf8')).toBe(crlf(t));
+});
+
+describe('a file that another program has open', () => {
+  const refused = (times: number, code = 'EPERM') => { let n = 0; return async () => { if (n++ < times) throw Object.assign(new Error(code), { code }); return n; }; };
+  it('is tried again on Windows until the other is done', async () => expect(await patiently(refused(3), true)).toBe(4));
+  it('is not waited for when the reason is another', async () => expect(patiently(refused(1, 'ENOSPC'), true)).rejects.toThrow('ENOSPC'));
+  it('is not waited for on other systems, where it means that access is denied', async () => expect(patiently(refused(1), false)).rejects.toThrow('EPERM'));
+  it('fails in the end', async () => expect(patiently(refused(Infinity), true)).rejects.toThrow('EPERM'));
 });
