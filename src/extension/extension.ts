@@ -7,6 +7,7 @@ import type { ProjectRepository } from '../storage/repository';
 import { dataFolder } from './dataFolder';
 import { sampleProject } from '../webview/model/sample';
 import type { Project } from '../webview/model/types';
+import { exportFile } from './exportFile';
 import { SessionHost } from './session';
 import { Sidebar } from './sidebar';
 
@@ -93,10 +94,13 @@ export function activate(context: vscode.ExtensionContext): void {
           await host.start(currentFolder());
           if (pending) send({ type: 'navigate', ...pending });
           pending = undefined;
-        } else if (message.type === 'export') {
+        } else if (message.type === 'export' || message.type === 'exportBytes') {
           const base = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir());
-          const target = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.joinPath(base, message.name), title: 'Save ' + message.name });
-          if (target) await vscode.workspace.fs.writeFile(target, new TextEncoder().encode(message.text));
+          const answer = await exportFile(message, {
+            choose: async (name) => vscode.window.showSaveDialog({ defaultUri: vscode.Uri.joinPath(base, name), title: 'Save ' + name }),
+            write: async (target, bytes) => vscode.workspace.fs.writeFile(target, bytes),
+          });
+          if (answer) send(answer);
         } else {
           await host.receive(message);
         }
