@@ -76,8 +76,7 @@ describe.each(servers)('on %s', (_name, start) => {
     expect(onChange.mock.calls[0][0].project.signals[0].rateHz).toBe(7);
   });
 
-  // The views read the tables of the records of format 4, which come with the step for the database after this one.
-  it.skip('can be asked with SQL', async () => {
+  it('can be asked with SQL', async () => {
     const name = fresh();
     await repo(name).save(old, EMPTY);
     const ask = (what: string, from: string) => server.sql(`select ${what} from ${SCHEMA}.${from} x join ${SCHEMA}.projects p on p.id = x.project_id where p.name = $1`, [name]);
@@ -309,7 +308,7 @@ describe.each(servers)('the tables, on %s', (_name, start) => {
 
     await c.query(`update ${SCHEMA}.meta set format = 99`);
     for (const work of [() => repo().load(), () => repo().save(labelled('x'), rev), () => setUpTables(c), () => tablesReady(c)]) expect((await failure(work())).message).toMatch(/tables are in format 99, made by a newer version/);
-    await c.query(`update ${SCHEMA}.meta set format = 2`);
+    await c.query(`update ${SCHEMA}.meta set format = 3`);
     expect((await repo().load())!.revision).toBe(rev);
   });
 });
