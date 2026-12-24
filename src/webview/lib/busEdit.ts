@@ -101,7 +101,7 @@ function nextBusId(p: Project): string {
 }
 
 /** New buses are drawn as a bar under everything already on the connectivity diagram. */
-function diagramFor(p: Project): Bus['diagram'] {
+export function diagramFor(p: Project): Bus['diagram'] {
   const xs = p.devices.map((d) => d.diagram.x);
   const bottoms = [
     ...p.devices.map((d) => d.diagram.y + CARD_H),

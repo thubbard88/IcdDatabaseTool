@@ -1,15 +1,29 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { DiscreteEditor } from '../components/DiscreteEditor';
 import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
 import { readDiscrete } from '../lib/discretes';
+import { addDiscrete, nextDiscreteId, notSet } from '../lib/discreteEdit';
+import { list } from '../lib/routing';
 import { useProject } from '../model/store';
 
 export function Discretes({ param }: ScreenProps) {
-  const { project } = useProject();
+  const { project, update } = useProject();
   const links = project.discreteLinks;
   const [selId, setSelId] = useState<string | undefined>(param);
-  const link = links.find((l) => l.discretes.some((d) => d.id === selId)) ?? links[0];
+  const [lastParam, setLastParam] = useState(param);
+  if (param !== lastParam) {
+    setLastParam(param);
+    if (param) setSelId(param);
+  }
+  // A link to this screen names a discrete, or the bus it is on.
+  const link = links.find((l) => l.discretes.some((d) => d.id === selId)) ?? links.find((l) => l.bus === selId) ?? links[0];
   const sel = link?.discretes.find((d) => d.id === selId) ?? link?.discretes[0];
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState<{ id: string; missing: string[] }>();
+  const addButton = useRef<HTMLButtonElement>(null);
+  const close = () => { setAdding(false); addButton.current?.focus(); };
+  const news = links.flatMap((l) => l.discretes).find((d) => d.id === added?.id);
 
   return (
     <Page>
@@ -17,8 +31,23 @@ export function Discretes({ param }: ScreenProps) {
         title="Discretes and analog"
         lede="Single-wire signals that have no message or frame. Each one is defined by its electrical states, and what the receiver concludes from them."
       >
-        <button type="button" className="btn primary">Add discrete</button>
+        <button ref={addButton} type="button" className="btn primary" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add discrete</button>
       </PageHead>
+      {adding && (
+        <DiscreteEditor
+          project={project} onCancel={close}
+          onCreate={(form) => {
+            const id = nextDiscreteId(project);
+            setAdded({ id, missing: notSet(project, form) });
+            update((p) => addDiscrete(p, form));
+            setSelId(id);
+            close();
+          }}
+        />
+      )}
+      <p role="status" className={news ? `callout ${added!.missing.length ? 'warn' : ''}` : 'sr-only'}>
+        {news && `Added ${news.name} as ${news.id}. ${added!.missing.length ? `Not set: ${list(added!.missing)}.` : 'Nothing is left to set.'}`}
+      </p>
       <Columns
         main={
           <>
@@ -55,7 +84,7 @@ export function Discretes({ param }: ScreenProps) {
                             <td>{d.type}</td>
                             <td>{d.activeState}</td>
                             <td>{d.unpoweredSource}</td>
-                            <td>{d.pins}</td>
+                            <td>{d.pins || <span className="warn">Not set</span>}</td>
                           </tr>
                         );
                       })}
