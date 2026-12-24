@@ -1,9 +1,11 @@
-src/
-test/
-node_modules/
-*.config.ts
-tsconfig.json
-*.md
-scripts/
-docs/
-.github/
+# Everything stays out unless it is named here. scripts/checkPackage.mjs holds the same list and fails on anything else.
+**
+!package.json
+!README.md
+!CHANGELOG.md
+!media/**
+!dist/extension.js
+!dist/webview/index.html
+!dist/webview/assets/*.js
+!dist/webview/assets/*.css
+!dist/webview/assets/*.woff2

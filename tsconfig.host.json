@@ -1,0 +1,7 @@
+{
+  // The extension host again, against the Node that the oldest supported editor runs (engines.vscode 1.85: Node 18).
+  // The rest of the repository runs on the current Node and is checked by tsconfig.json.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"], "typeRoots": ["./types", "./node_modules/@types"] },
+  "include": ["src/extension"]
+}

@@ -274,8 +274,12 @@ export interface StatedSpan {
 }
 
 /** abs is in the channel's electrical unit: V for voltage, mA for current. FS is the end's own range. */
-export interface ErrorTerm extends Stated { unit: 'LSB' | '%FS' | 'ppmFS' | 'abs' }
-export interface DriftTerm extends Stated { unit: 'LSB/°C' | 'ppmFS/°C' | 'abs/°C' }
+export interface ErrorTerm extends Stated {
+  unit: 'LSB' | '%FS' | 'ppmFS' | 'abs';
+}
+export interface DriftTerm extends Stated {
+  unit: 'LSB/°C' | 'ppmFS/°C' | 'abs/°C';
+}
 
 /** Static errors of one end. Enter 0 with a note in `ref` for a term that does not apply. */
 export interface AnalogErrors {

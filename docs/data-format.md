@@ -1,17 +1,923 @@
-# Stored form of the ICD data
+# The data folder
 
-A project is a folder of JSON files, in UTF-8. The list of files and what each holds is `FILES` in `src/storage/jsonFiles.ts`; the shape of the records is `src/webview/model/types.ts`.
+A project is a folder of eleven JSON files, in UTF-8. This page is the reference for scripts and other tools that read or write them. The workbench needs all eleven files. A folder with none of them opens as an empty project, and one with only some of them is reported and left alone.
 
 | File | Holds |
 |---|---|
-| `project.json` | `formatVersion`, labels of the release and working copy, approvals, commit draft, sampling methods, LRU types, accepted warnings |
-| `signals.json` | list of signals |
-| `messages.json` | `subsystems` and `messages` |
-| `devices.json`, `buses.json`, `realizations.json` | one list each |
-| `routing.json` | roles by message, then device |
-| `software.json`, `discretes.json` | software mappings; discrete links |
-| `connectors.json` | `connectors` and `connectorTypes` |
-| `changes.json` | `history`, `baselines`, and `committed`, the design as last committed |
+| [`project.json`](#projectjson) | an object: format version, labels, review decisions, and definitions that apply to the whole project |
+| [`signals.json`](#signalsjson) | a list of signals |
+| [`messages.json`](#messagesjson) | an object: the subsystems, and the messages that group signals |
+| [`devices.json`](#devicesjson) | a list of devices (LRUs) and their ports |
+| [`buses.json`](#busesjson) | a list of buses and links |
+| [`realizations.json`](#realizationsjson) | a list: which message is on which bus, in which frames, at which bits |
+| [`routing.json`](#routingjson) | an object: who publishes and who subscribes to each message |
+| [`software.json`](#softwarejson) | a list: the variable and requirement for a signal in one device |
+| [`discretes.json`](#discretesjson) | a list of discrete links |
+| [`connectors.json`](#connectorsjson) | an object: the connectors with their pins, and the connector types the project adds |
+| [`changes.json`](#changesjson) | an object: commits, baselines, and the design as last committed |
+
+In terms of the layers on the Philosophy page: the **Logical Layer**, what must be true, is in `signals.json`, `messages.json` and `routing.json`. The **Physical Layer**, what is true, is in `devices.json`, `buses.json`, `realizations.json`, `discretes.json` and `connectors.json`. What the software team thinks is needed, its **Requirements**, is known here only by the IDs in `software.json`, next to the variable of each signal. **Code** is generated and not stored.
+
+To get a folder to look at, run `npm run sample-data -- <folder>` in this repository, or press **Load the example project** in an empty project and save. The examples below come from it.
+
+## Reading the tables
+
+- Always write a **required** field. The workbench refuses a folder in which one is missing. The only exceptions are `id` and `code.bytes` of a frame, which older folders may lack. Leave out an optional field that has no value. `null` is not accepted.
+- "text" may be empty unless the table says otherwise. IDs and other keys must not be empty.
+- A number is an ordinary JSON number, never text. Rates are in Hz, delays in ms and bit rates in bit/s.
+- Lists keep their order, and the screens show it.
+- A field of the wrong type stops the folder from opening. So does a file in which Git left a merge unfinished. The message names the file, the record and the field, and nothing is overwritten.
+- A reference to a record that does not exist does not stop the folder from opening. It is listed on the Checks screen as an error, as are two records with the same ID.
+
+## IDs
+
+| Record | ID | Others refer to it by |
+|---|---|---|
+| Signal | `ICD-SIG-0611` | `id` |
+| Message | `ICD-MSG-0142` | `id` |
+| Bus | `ICD-BUS-0001` | **`name`**, such as `CAN-A` |
+| Realization | `ICD-PHY-0301` | `id` |
+| Frame | `ICD-PHY-0301-F1` | `id` |
+| Analog channel | `ICD-PHY-0308-A1` | `id` |
+| Device type | `ICD-LRU-0001` | `id` |
+| Device | its short name, such as `FCC-A` | `id` |
+| Subsystem | any text, such as `air` | `id` |
+
+An ID is never given out twice, also after its record is gone, because a requirements database or released code may still name it. When a script adds a record, take a number above every one found **anywhere in the eleven files**: `changes.json` and `removedIds` hold IDs that are no longer in use.
+
+## Changing the files from a script
+
+1. Read the file, change the records you mean to change, and keep everything else, also fields this page does not list.
+2. Write it back with two spaces of indentation and a newline at the end, so that Git shows only what changed.
+3. Write to a temporary file in the same folder and rename it over the original, so that the workbench never sees half a file.
+
+This script adds a signal:
+
+```js
+// add-signal.mjs
+// Run it with: node add-signal.mjs <data folder>
+import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const folder = process.argv[2];
+const file = join(folder, 'signals.json');
+const signals = JSON.parse(readFileSync(file, 'utf8'));
+
+// The first free number, counting IDs of signals that are gone.
+const everything = readdirSync(folder).filter((name) => name.endsWith('.json')).map((name) => readFileSync(join(folder, name), 'utf8')).join();
+const highest = Math.max(0, ...[...everything.matchAll(/ICD-SIG-(\d+)/g)].map((match) => Number(match[1])));
+
+signals.push({
+  id: 'ICD-SIG-' + String(highest + 1).padStart(4, '0'),
+  name: '[Total Air Temp]',
+  type: 'float',
+  unit: '°C',
+  range: '−100 to 100',
+  min: -100,
+  max: 100,
+  resolution: '0.25',
+  rateHz: 5,
+  latencyMs: 200,
+});
+
+writeFileSync(file + '.tmp', JSON.stringify(signals, null, 2) + '\n');
+renameSync(file + '.tmp', file);
+```
+
+An open workbench loads the result by itself. If it has unsaved edits, changes to other values are combined with them, and the user chooses where both changed the same value. The new signal then shows on the Changes screen as not committed.
+
+A script that writes more than one file should hold the lock while it does: create `.icd-lock` in the folder, failing if it exists (`flag: 'wx'` in Node), and delete it afterwards. The workbench waits up to two seconds for it before it says that another program is saving. A lock older than 30 seconds counts as left behind and is removed.
+
+Do not change `committed`, `history` or `baselines` in `changes.json`. The workbench works out what is not committed by comparing the other files with `committed`, and refuses to export from a baseline that no longer matches its checksum.
+
+## Other files in the folder
+
+| File | What it is |
+|---|---|
+| `.icd-lock` | There while something is being saved |
+| `.icd-journal.json` | The old and new text of the files being saved, and the format version of the new text. If a save is interrupted, it is finished from this the next time the folder is opened |
+| `.icd-tmp-<uuid>` | A file on its way to being renamed into place |
+| `.icd-lock-<uuid>` | A lock that was left behind, on its way out |
+| `.icd-journal-unused-<time>.txt` | What an interrupted save held, when it could not be finished because the files had changed since. The workbench names it in a warning. Delete it when nothing in it is needed |
+
+All but the last are gone when a save ends. None of them belong in Git. A `.gitignore` for the data repository:
+
+```gitignore
+.icd-*
+```
+
+## `project.json`
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `formatVersion` | number | no | Version of the stored form. See [Format version](#format-version). Without it, 1 |
+| `baselineLabel` | text | yes | Shown in the header: "Baseline 2.3 + working copy" |
+| `baseline` | text | yes | Label of the latest baseline |
+| `nextRelease` | text | yes | Label proposed for the next one |
+| `approvals` | list of text | yes | Approvals to get before a release. The workbench lists them and does not record whether they were given |
+| `commitDraft` | text | yes | Change message being written on the Changes screen |
+| `samplingMethods` | list of [sampling methods](#sampling-method) | no | Methods this project adds to the built-in ones: `zoh`, `foh`, `interp`, `predictive-foh`, `nearest` |
+| `deviceTypes` | list of [device types](#device-type) | no | Hardware definitions. The screens call them LRU types |
+| `dispositions` | list of [dispositions](#disposition) | no | Warnings somebody accepted, with the reason |
+| `removedIds` | object of text by ID | no | IDs of records that were removed, each with what it was. Never remove an entry |
+
+```json
+{
+  "formatVersion": 1,
+  "baselineLabel": "Baseline 2.3 + working copy",
+  "baseline": "2.3",
+  "nextRelease": "2.4",
+  "approvals": ["Systems approval"],
+  "commitDraft": "",
+  "removedIds": { "ICD-PHY-0308": "AirData_Rates on A429-TX3" }
+}
+```
+
+### Sampling method
+
+A way for a device to turn received samples into the value it uses.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | What `sampling.method` of a device refers to |
+| `label` | text | yes | Name on screen |
+| `summary` | text | yes | What it does, in a sentence |
+| `delay` | object | yes | Delay it adds, in sample periods |
+| `delay.nominal` | number | yes | Usual delay |
+| `delay.worst` | number | yes | Largest delay |
+| `error` | object | yes | Error in the value: factor × w^order × A. w is 2π × bandwidth × sample period, and A is half the range of the signal |
+| `error.order` | 1 or 2 | yes | Power of w |
+| `error.nominal` | number | yes | Usual factor |
+| `error.worst` | number | yes | Largest factor |
+
+### Device type
+
+A piece of hardware, defined once and installed as many times as needed.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-LRU-0001` |
+| `name` | text | yes | Name on screen |
+| `manufacturer` | text | no | Who makes it |
+| `partNumber` | text | no | Part number |
+| `revision` | text | no | Hardware revision |
+| `ports` | list of [port types](#port-type) | yes | What its ports can do |
+
+### Port type
+
+A field that is left out has not been defined. That is not the same as "not possible".
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | Unique within the device type: `A429-TX2` |
+| `protocol` | `CAN`, `ARINC 429`, `Ethernet`, `RS-422`, `Discrete` or `Analog` | yes | What it can be wired to |
+| `variant` | text | no | "CAN 2.0B" |
+| `direction` | `Transmit`, `Receive` or `Bidirectional` | no | Which way data can go |
+| `rates` | list of numbers | no | Bit rates it supports, in bit/s |
+| `electrical` | text | no | Electrical characteristics |
+| `connectorPins` | text | no | Connector and pins it comes out at |
+| `capacity` | number | no | Most messages it can handle, when the hardware sets a limit |
+| `resource` | text | no | Ports that name the same resource share it, so only one of them can be wired |
+
+### Disposition
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `finding` | text, not empty | yes | ID of the finding: the rule, a colon, and the record it is about |
+| `item` | text | yes | What it was about, as shown when it was accepted |
+| `text` | text | yes | The problem, as shown when it was accepted |
+| `evidence` | text | yes | What the finding rested on. When that changes, the warning is open again |
+| `reason` | text | yes | Why it is acceptable |
+| `reviewer` | text | yes | Who decided |
+| `date` | text | yes | ISO 8601 date and time |
+
+## `signals.json`
+
+A list of signals. A signal is what a value means, whatever carries it.
+
+```json
+[
+  { "id": "ICD-SIG-0612", "name": "[Baro Altitude]", "type": "float", "unit": "ft", "range": "−2000 to 60000", "resolution": "1", "min": -2000, "max": 60000, "rateHz": 50, "latencyMs": 20, "bandwidthHz": 5 },
+  { "id": "ICD-SIG-0616", "name": "[Source Select]", "type": "enum", "range": "ADC1, ADC2, STBY", "onChange": true, "latencyMs": 100,
+    "enumValues": [
+      { "value": 0, "name": "ADC1", "meaning": "Data comes from air data computer 1" },
+      { "value": 3, "name": "Reserved", "meaning": "Receiver treats it as invalid", "reserved": true }
+    ] }
+]
+```
+
+### Signal
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-SIG-0611` |
+| `name` | text | yes | In square brackets by convention: `[Calibrated Airspeed]`. Unique among signals that are not retired |
+| `description` | text | no | Plain text. Maths is LaTeX between `$` signs, or `$$` for a line of its own |
+| `type` | `float`, `bool`, `enum` or `uint` | yes | Kind of value |
+| `unit` | text | no | Engineering unit |
+| `range` | text | no | Functional range, for people to read |
+| `resolution` | text | no | Smallest step that is needed: a number written as text, without the unit |
+| `min` | number | no | Lower end of the range. With `max`, used to check that the bits can hold it |
+| `max` | number | no | Upper end of the range |
+| `rateHz` | number | no | Slowest update rate that is acceptable. Above zero |
+| `onChange` | true or false | no | Sent when it changes, not at a rate |
+| `latencyMs` | number | no | Longest acceptable time from publisher to use by a receiver |
+| `accuracy` | number | no | Largest error allowed at a receiver, plus or minus, in the unit of the signal. Compared with the error budget of an analog channel |
+| `bandwidthHz` | number | no | Highest frequency in the signal that matters. Used for the error that sampling adds |
+| `enumValues` | list of [enum values](#enum-value) | no | For type `enum` |
+| `owner` | text | no | Who decides about it |
+| `validWhen` | text | no | Condition under which it can be used |
+| `staleAfter` | text | no | How long after the last update it stops being usable |
+| `valueOnLoss` | text | no | What a receiver uses when it is stale or invalid |
+| `positiveDirection` | text | no | What a rising value means: "Warmer" |
+| `requirements` | list of [requirements](#requirement) | no | Requirements it answers itself, besides those of its message |
+| `retiredBy` | text | no | On a retired signal: ID of the signal that replaced it |
+| `replaces` | text | no | On a replacement: ID of the signal it replaced |
+
+Once a signal is in a baseline, its type, unit, range, resolution, rate, latency and bandwidth should not change. Make a new signal with `replaces`, and set `retiredBy` on the old one, which stays in the file.
+
+### Enum value
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `value` | number | yes | Count sent on the wire |
+| `name` | text | yes | Name, also used in generated code |
+| `meaning` | text | yes | What it says |
+| `reserved` | true or false | no | Set aside: never sent, and invalid when received |
+
+### Requirement
+
+A requirement kept in another database.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text | yes | Its ID there: `SYS-REQ-2210` |
+| `title` | text | yes | Its title |
+| `url` | text | no | Where to read it |
+
+## `messages.json`
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `subsystems` | list of [subsystems](#subsystem) | yes | Folders that messages are sorted into |
+| `messages` | list of [messages](#message) | yes | Groups of signals |
+
+```json
+{
+  "subsystems": [{ "id": "air", "name": "Air data" }],
+  "messages": [
+    {
+      "id": "ICD-MSG-0143",
+      "name": "AirData_Rates",
+      "subsystemId": "air",
+      "description": "Rates of change of the primary air data.",
+      "signalIds": ["ICD-SIG-0621", "ICD-SIG-0622", "ICD-SIG-0623"],
+      "requirements": []
+    }
+  ]
+}
+```
+
+### Subsystem
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | What `subsystemId` of a message refers to |
+| `name` | text | yes | Name on screen |
+| `collapsed` | true or false | no | Starts closed in the lists |
+
+### Message
+
+A named group of signals. It has no rate or latency of its own: those belong to its signals and to the frames that carry it.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-MSG-0142` |
+| `name` | text | yes | `AirData_Status`. Also used in generated code |
+| `subsystemId` | text | yes | ID of a subsystem |
+| `description` | text | no | What it is for |
+| `signalIds` | list of text | yes | IDs of its signals. A signal may be in several messages |
+| `requirements` | list of [requirements](#requirement) | yes | May be empty |
+
+## `devices.json`
+
+A list of devices. A device is one unit (LRU) that sends or receives.
+
+```json
+[
+  {
+    "id": "ADC-1",
+    "title": "Air data computer",
+    "diagram": { "x": 160, "y": 216 },
+    "ports": [
+      { "name": "CAN1", "bus": "CAN-A" },
+      { "name": "A429 TX3", "bus": "A429-TX3", "role": "Transmitter" }
+    ]
+  }
+]
+```
+
+### Device
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | Short name, unique: `FCC-A` |
+| `title` | text | yes | What it is: "Flight control, ch. A" |
+| `typeId` | text | no | ID of the device type it is one of |
+| `ports` | list of [ports](#port) | yes | May be empty |
+| `supplier` | text | no | Who supplies it |
+| `hardwarePart` | text | no | Hardware part number |
+| `softwarePart` | text | no | Software part number |
+| `assuranceLevel` | text | no | Design assurance level |
+| `power` | object of text | no | Power data, each with its unit |
+| `power.supply` | text | no | Supply voltage |
+| `power.typical` | text | no | Typical power |
+| `power.maximum` | text | no | Maximum power |
+| `power.holdUp` | text | no | How long it runs after power is lost |
+| `power.powerUp` | text | no | Time from power on to its first message |
+| `sampling` | object | no | How it samples what it receives |
+| `sampling.method` | text | yes | ID of a sampling method, built in or from `project.json`. Required inside `sampling` |
+| `sampling.rateHz` | number | no | How often it samples. Until it is set, timing results for this device are incomplete |
+| `diagram` | object | yes | Where it is on the Topology diagram |
+| `diagram.x` | number | yes | Left edge |
+| `diagram.y` | number | yes | Top edge |
+
+### Port
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text | yes | Name on the device: `CAN1` |
+| `bus` | text | yes | **Name** of the bus it is wired to. Empty while it is not wired |
+| `portId` | text | no | ID of the port in the device type |
+| `role` | `Transmitter` or `Receiver` | no | On a link with one transmitter, such as ARINC 429 |
+
+## `buses.json`
+
+A list of buses and point-to-point links.
+
+```json
+[
+  {
+    "name": "CAN-A",
+    "id": "ICD-BUS-0001",
+    "protocol": "CAN",
+    "kind": "CAN, 500 kbit/s",
+    "bitRate": 500000,
+    "loadLimitPct": 50,
+    "color": "#6cb0ff",
+    "fill": "#243a55",
+    "diagram": { "kind": "bar", "x": 128, "y": 376, "w": 912 },
+    "settings": [["Bit rate", "500 kbit/s"], ["Identifier length", "11-bit"], ["Variant", "Classic CAN 2.0"], ["Load limit", "50%"]]
+  }
+]
+```
+
+### Bus
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text, not empty | yes | Short name, unique. Ports, realizations and discrete links refer to the bus by it |
+| `id` | text, not empty | yes | `ICD-BUS-0001` |
+| `protocol` | `CAN`, `ARINC 429`, `Ethernet`, `RS-422`, `Discrete` or `Analog` | yes | CAN FD is `CAN` with the setting Variant. An `Analog` bus is a link that carries voltages or currents: it has no `bitRate`, no `loadLimitPct` and no settings |
+| `kind` | text | yes | One line about it: "CAN, 500 kbit/s" |
+| `bitRate` | number | no | In bit/s. Load and timing use this one, not the text in `settings`. Keep the two in step |
+| `loadLimitPct` | number | no | Highest acceptable load, in percent |
+| `settings` | list of pairs of text | yes | Label and value, in the order shown. See below |
+| `draft` | true or false | no | Not settled yet |
+| `color` | text | yes | CSS colour of its lines and text |
+| `fill` | text | yes | CSS colour of its background |
+| `diagram` | object | yes | How the Topology diagram draws it |
+| `diagram.kind` | `bar`, `link` or `stub` | yes | A shared bus, a line between two devices, or a bus with nothing on it yet |
+| `diagram.x` | number | no | Left edge, for `bar` and `stub` |
+| `diagram.y` | number | no | Top edge, for `bar` and `stub` |
+| `diagram.w` | number | no | Width, for `bar` and `stub` |
+| `diagram.route` | `over` or `straight` | no | Path of the line, for `link` |
+
+A bus may have any settings. These are read, because the length of a frame on the wire depends on them. One that is absent has its usual value. One that cannot be read stops load and timing from being worked out for that bus.
+
+| Protocol | Setting | Read as | When absent |
+|---|---|---|---|
+| CAN | `Identifier length` | `11-bit` or `29-bit` | 11-bit |
+| CAN | `Variant` | `Classic CAN 2.0` or `CAN FD` | Classic |
+| ARINC 429 | `Minimum word gap` | bit times, 4 or more | 4 |
+| Ethernet | `Transport` | `UDP over IPv4` or `UDP over IPv6` | IPv4 |
+| Ethernet | `VLAN` | `None`, `802.1Q` or `802.1ad` | None |
+| Ethernet | `MTU` | bytes | 1500 |
+| RS-422 | `Data bits` | 5 to 9 | 8 |
+| RS-422 | `Parity` | `None`, `Even`, `Odd`, `Mark` or `Space` | None |
+| RS-422 | `Stop bits` | 1, 1.5 or 2 | 1 |
+
+The speed is `Bit rate` on CAN, `Speed` on ARINC 429 and Ethernet, and `Baud rate` on RS-422.
+
+## `realizations.json`
+
+A list. A realization puts one message on one bus, in one or more frames.
+
+```json
+[
+  {
+    "id": "ICD-PHY-0301",
+    "messageId": "ICD-MSG-0142",
+    "bus": "CAN-A",
+    "title": "CAN-A · frame ID 0x18F · DLC 8 · transmitted at 50 Hz · ICD-PHY-0301",
+    "frames": [
+      {
+        "id": "ICD-PHY-0301-F1",
+        "address": "0x18F",
+        "rateHz": 50,
+        "payloadBytes": 8,
+        "layout": {
+          "unit": "bit", "total": 64, "perRow": 8, "major": 8, "reversed": true, "origin": 0,
+          "byteOrder": "little", "bitNumbering": "lsb0",
+          "colLeft": "bit 7", "colRight": "bit 0", "tickNote": "One row per byte, thin lines between bits.",
+          "fields": [
+            {
+              "tag": "CAS", "name": "[Calibrated Airspeed]", "start": 0, "len": 16, "color": "#6cb0ff",
+              "detail": "bits 0–15 · unsigned · 0.0625 kt/LSB · offset 0", "signalId": "ICD-SIG-0611",
+              "code": { "name": "calibrated_airspeed", "unit": "kt", "value": "float", "raw": "u16", "scale": 0.0625 }
+            }
+          ]
+        },
+        "code": { "bytes": 8 }
+      }
+    ]
+  }
+]
+```
+
+### Realization
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-PHY-0301` |
+| `messageId` | text | yes | ID of the message |
+| `bus` | text | yes | **Name** of the bus |
+| `example` | true or false | no | For illustration only: left out of load, timing and routing |
+| `title` | text | yes | One line about it |
+| `rateNote` | text | no | Remark about the rate |
+| `note` | text | no | Any other remark |
+| `frames` | list of [frames](#frame) | yes | What is sent. Empty on an analog link |
+| `channels` | list of [analog channels](#analog-channel) | no | On an analog link, in place of frames: one for each signal of the message |
+| `unassignedLayout` | a [layout](#layout) | no | A layout from an older folder that could not be matched to a frame |
+
+### Frame
+
+One frame, word or datagram as sent on the wire.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-PHY-0301-F1`. A frame in an older folder without one is given one on opening |
+| `label` | text | no | ARINC 429 label, or a short name when there are several frames |
+| `address` | text | no | Identifier on the wire, as a C integer: `0x18F`, or `0206` in octal. Absent until one is chosen |
+| `rateHz` | number | yes | How often it is sent. Above zero |
+| `payloadBytes` | number | no | Length of the payload |
+| `signalIds` | list of text | no | IDs of the signals it carries. May be left out when it is the only frame, which then carries the whole message |
+| `layout` | a [layout](#layout) | no | Where each field is |
+| `code` | object | no | How the frame appears in generated code |
+| `code.name` | text | no | Name of the struct, when it is not the name of the message |
+| `code.bytes` | number | yes | Size in bytes. Required inside `code` |
+| `code.icdId` | text | no | ID to put in the comment, when it is not that of the realization |
+| `priority` | number | no | Order in which frames get the bus, lowest first. On CAN the address is used when this is absent |
+| `jitterMs` | number | no | How late it can be queued after its period starts |
+
+### Layout
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `unit` | `bit` or `byte` | yes | What `total`, `start` and `len` count |
+| `total` | number | yes | Length of the frame, in units |
+| `perRow` | number | yes | Units in a row of the drawing |
+| `major` | number | yes | A heavier line every this many units. 0 for none |
+| `reversed` | true or false | yes | Highest unit on the left of a row |
+| `origin` | number | yes | Number shown for the first unit: 0 or 1. It does not affect `start` |
+| `byteOrder` | `little` or `big` | no | Order of the bytes in a value that spans more than one. Absent when it is not recorded |
+| `bitNumbering` | `lsb0` or `msb0` | no | Whether the first bit is the least or the most significant one of its byte. A value that spans bytes without filling them needs it, as `lsb0` with `little` or `msb0` with `big` |
+| `colLeft` | text | yes | Heading over the left of the drawing |
+| `colRight` | text | yes | Heading over the right of the drawing |
+| `tickNote` | text | yes | Remark under the drawing |
+| `fields` | list of [layout fields](#layout-field) | yes | Units that no field covers are spare |
+
+### Layout field
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `tag` | text | yes | Short name, unique in the layout |
+| `name` | text | yes | Name of the signal, or of the protocol field |
+| `start` | number | yes | First unit, **counted from 0** whatever `origin` is |
+| `len` | number | yes | Length in units |
+| `color` | text | yes | CSS colour |
+| `detail` | text | yes | Remark about the encoding, for people to read. Nothing is calculated from it |
+| `signalId` | text | no | ID of the signal. Absent on a field that exists only on the wire, such as a counter or checksum |
+| `code` | a [code field](#code-field), or a list of them | no | The encoding. A list when one field packs several values |
+
+### Code field
+
+The engineering value is the raw count × `scale` + `offset`.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text | yes | Name of the member in the struct |
+| `unit` | text | no | Engineering unit, for the comment |
+| `value` | text | yes | Type as an engineering value: `float`, `double`, `bool`, `u8` to `u64`, `i8` to `i64`, or a name for the enumeration of the signal |
+| `raw` | text | yes | Type as a raw count: `u8` to `u64`, `i8` to `i64`, `float` or `double`. An `i` type is signed |
+| `scale` | number | no | Engineering units per count. Without it, 1 |
+| `offset` | number | no | Without it, 0 |
+| `startBit` | number | no | First **bit**, counted from 0, when it differs from that of the layout field |
+| `bitLength` | number | no | Length in **bits**, when it differs from that of the layout field |
+| `signalId` | text | no | ID of the signal, when one layout field packs several |
+| `invalid` | list of numbers | no | Raw counts that mean the value is not valid |
+| `reserved` | list of [code ranges](#code-range) | no | Raw counts that are set aside. Never sent, and invalid when received |
+
+### Code range
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `from` | number | yes | First raw count |
+| `to` | number | yes | Last raw count, included |
+
+### Analog channel
+
+One signal on one pair of wires, from one source to one or more receivers. Electrical values are in V for a voltage and in mA for a current. A figure that is left out is not known, and whatever depends on it is reported as incomplete. It never counts as zero.
+
+```json
+{
+  "id": "ICD-PHY-0308-A1", "signalId": "ICD-SIG-0670", "quantity": "voltage",
+  "scaling": { "engLow": -30, "engHigh": 30, "elecLow": 0.5, "elecHigh": 4.5 },
+  "source": { "device": "SPT-L", "kind": "direct", "wiring": "differential", "impedanceOhm": { "value": 100, "basis": "datasheet" } },
+  "receivers": [
+    { "device": "DCU", "kind": "converter", "wiring": "differential", "converter": { "bits": 12, "coding": "unsigned" }, "range": { "low": 0, "high": 5 }, "sampleRateHz": 200 }
+  ]
+}
+```
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-PHY-0308-A1`. Never used again after the channel is removed |
+| `signalId` | text | yes | ID of the signal. One channel carries one signal, of type `float` or `uint` |
+| `description` | text | no | Plain text, with maths as in a signal |
+| `quantity` | `voltage` or `current` | yes | What carries the value, and so the unit of every electrical figure: V or mA |
+| `scaling` | object | no | Two points of the straight line between the value and the wire |
+| `scaling.engLow` | number | yes | First value, in the unit of the signal. Required inside `scaling`, as are the other three |
+| `scaling.engHigh` | number | yes | Second value |
+| `scaling.elecLow` | number | yes | What is on the wire at `engLow` |
+| `scaling.elecHigh` | number | yes | What is on the wire at `engHigh` |
+| `source` | an [analog source end](#analog-source-end) | yes | The end that drives the wires |
+| `receivers` | list of [analog receiver ends](#analog-receiver-end) | yes | The ends that read them |
+| `cable` | object | no | The cable between them |
+| `cable.description` | text | no | Type of cable |
+| `cable.resistanceOhm` | a [stated figure](#stated) | no | Resistance there and back |
+| `code` | object | no | How it appears in generated code |
+| `code.name` | text | no | Name to use in place of the one made from the signal |
+
+### Analog end
+
+What a source and a receiver have in common.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `device` | text | yes | ID of the device |
+| `port` | text | no | Name of its port on the link |
+| `description` | text | no | Plain text |
+| `kind` | `converter` or `direct` | yes | `converter` is a D/A output on a source and an A/D input on a receiver. `direct` has none: a transducer, or an analog load |
+| `converter` | an [analog converter](#analog-converter) | no | Bits and coding, for a `converter` |
+| `wiring` | `single-ended` or `differential` | yes | How it is wired. The same at every end |
+| `range` | object | no | Range at the connector pins |
+| `range.low` | number | yes | Low end. Required inside `range` |
+| `range.high` | number | yes | High end, above `low` |
+| `impedanceOhm` | a [stated figure](#stated) | no | Output impedance of a source, input impedance of a receiver |
+| `errors` | [analog errors](#analog-errors) | no | Terms of the error budget |
+| `filter` | an [analog filter](#analog-filter) | no | Reconstruction filter of a source, anti-alias filter of a receiver |
+| `pins` | object | no | Where it is wired |
+| `pins.connector` | text | yes | Reference of the connector on the device: `J4`. Required inside `pins` |
+| `pins.high` | text | yes | Pin of the signal wire. Required inside `pins` |
+| `pins.low` | text | no | Pin of the return wire |
+| `pins.shield` | text | no | Pin of the shield |
+| `responseMs` | a [delay](#stated-span) | no | Response of a `direct` end |
+
+### Analog source end
+
+The fields of an [analog end](#analog-end), and these.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `updateRateHz` | number | no | How often a D/A output is updated |
+| `transferMs` | a [delay](#stated-span) | no | From software to the converter |
+| `convertMs` | a [delay](#stated-span) | no | Conversion |
+| `settleMs` | a [delay](#stated-span) | no | Settling of the output |
+| `clamp` | true or false | no | The output is limited to the range of the signal |
+| `unpowered` | `zero` or `open` | no | What the pins do with the source unpowered |
+| `complianceV` | a [stated figure](#stated) | no | Largest voltage a current output can drive, in V |
+
+### Analog receiver end
+
+The fields of an [analog end](#analog-end), and these.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `sampleRateHz` | number | no | How often an A/D input samples |
+| `trigger` | `free-running` or `software` | no | `free-running` converts on its own schedule and is read later. `software` converts inside the cycle that uses the value |
+| `channelsInScan` | number | no | Channels that share the converter in one scan. 1 when it is not multiplexed |
+| `muxMs` | a [delay](#stated-span) | no | Settling of the multiplexer |
+| `acquireMs` | a [delay](#stated-span) | no | Acquisition |
+| `convertMs` | a [delay](#stated-span) | no | Conversion |
+| `transferMs` | a [delay](#stated-span) | no | From the converter to software |
+| `senseOhm` | a [stated figure](#stated) | no | Sense resistor of a current input |
+| `openInput` | `low`, `high` or `floating` | no | What the input reads with the wire open |
+| `invalidBelow` | number | no | The receiver declares the signal invalid below this |
+| `invalidAbove` | number | no | The same, above this |
+| `onInvalid` | text | no | What it does then |
+
+### Analog converter
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `bits` | number | yes | Whole number from 1 to 32 |
+| `coding` | `unsigned` or `twos-complement` | yes | What the codes mean |
+| `description` | text | no | Part number, or another remark |
+
+### Analog errors
+
+Static errors of one end. For a term that does not apply, enter 0 and say why in `ref`.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `offset` | an [error term](#error-term) | no | Offset |
+| `gain` | an [error term](#error-term) | no | Gain, at full scale |
+| `linearity` | an [error term](#error-term) | no | Integral non-linearity of a converter, linearity of a transducer |
+| `dnl` | an [error term](#error-term) | no | Differential non-linearity. Compared with 1 LSB, and not added up |
+| `reference` | an [error term](#error-term) | no | Reference, at full scale |
+| `noise` | an [error term](#error-term) | no | RMS |
+| `offsetDrift` | a [drift term](#drift-term) | no | Drift of the offset |
+| `gainDrift` | a [drift term](#drift-term) | no | Drift of the gain |
+| `referenceDrift` | a [drift term](#drift-term) | no | Drift of the reference |
+| `tempC` | object | no | Temperatures, in °C, that the drifts are worked out over |
+| `tempC.min` | number | yes | Lowest in use. Required inside `tempC`, as are the other two |
+| `tempC.max` | number | yes | Highest in use |
+| `tempC.statedAt` | number | yes | Temperature the other terms are stated at |
+| `enob` | a [stated figure](#stated) | no | Effective number of bits. Shown, and used in no check |
+
+### Analog filter
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `response` | `none`, `butterworth` or `other` | yes | A `butterworth` of order 1 is a single RC |
+| `order` | number | no | Order of the filter |
+| `cutoffHz` | a [stated figure](#stated) | no | Frequency at −3 dB, in Hz |
+| `delayMs` | a [delay](#stated-span) | no | Needed for every filter except `none` and a `butterworth` of order 1 |
+| `requiredRejectionDb` | a [stated figure](#stated) | no | Attenuation the project requires at the lowest frequency that aliases, in dB. The reason goes in `ref` |
+
+### Stated
+
+A figure and how it is known.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `value` | number | yes | The figure, in the unit of its field |
+| `basis` | `datasheet`, `measured` or `assumed` | yes | Only a `datasheet` figure can prove a limit. The others give an estimate |
+| `ref` | text | no | Document, test report or reason |
+
+### Stated span
+
+A delay in ms.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `nominal` | number | no | Usual delay. Taken to equal `worst` when it is left out |
+| `worst` | number | yes | Longest delay |
+| `basis` | `datasheet`, `measured` or `assumed` | yes | As in a [stated figure](#stated) |
+| `ref` | text | no | Document, test report or reason |
+
+### Error term
+
+A [stated figure](#stated) with a unit.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `unit` | `LSB`, `%FS`, `ppmFS` or `abs` | yes | FS is the range of the same end. `abs` is V or mA |
+
+### Drift term
+
+A [stated figure](#stated) with a unit per degree.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `unit` | `LSB/°C`, `ppmFS/°C` or `abs/°C` | yes | As in an error term, for each °C |
+
+## `routing.json`
+
+An object with an entry per message ID. Each holds an entry per device ID: `"P"` when the device publishes the message, and `"S"` when it subscribes. `""` is the same as no entry. A message has exactly one publisher.
+
+```json
+{
+  "ICD-MSG-0142": { "ADC-1": "P", "FCC-A": "S", "FCC-B": "S", "EICAS": "S" }
+}
+```
+
+## `software.json`
+
+A list. Each entry says where one device keeps one signal, and which of its software requirements covers it. There is at most one for a device and signal.
+
+```json
+[
+  { "device": "FCC-A", "signalId": "ICD-SIG-0611", "variable": "adc_in.cas_kt", "type": "float32", "requirement": "SRS-FCC-0457", "simulation": "sim/adc1/cas_kt" }
+]
+```
+
+### Software mapping
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `device` | text, not empty | yes | ID of the device |
+| `signalId` | text, not empty | yes | ID of the signal |
+| `variable` | text | yes | Name of the variable. Empty while there is none |
+| `type` | text | yes | Its type in that software. Free text |
+| `requirement` | text | yes | ID of the software requirement. Empty while there is none |
+| `simulation` | text | no | Name of the signal in the simulation that stands in for the variable |
+
+## `discretes.json`
+
+A list with an entry per link of single wires between two devices.
+
+```json
+[
+  {
+    "bus": "DISC-J4",
+    "from": "FCC-A",
+    "to": "FCC-B",
+    "discretes": [
+      { "id": "ICD-DSC-0001", "name": "[Channel A Healthy]", "type": "Open / ground", "activeState": "Ground", "unpoweredSource": "Open", "pins": "J4-1 to J4-1", "trueLabel": "Healthy", "falseLabel": "Not healthy" }
+    ],
+    "source": [["Output", "Switch to ground"], ["Maximum sink current", ""]],
+    "receiver": [["Input", "Pulled up internally"], ["Debounce", ""]]
+  }
+]
+```
+
+### Discrete link
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `bus` | text, not empty | yes | **Name** of a bus with protocol `Discrete` |
+| `from` | text | yes | ID of the device that drives it |
+| `to` | text | yes | ID of the device that reads it |
+| `discretes` | list of [discretes](#discrete) | yes | One for each wire |
+| `source` | list of pairs of text | yes | Label and value for the driving end. An empty value is not set yet |
+| `receiver` | list of pairs of text | yes | The same for the reading end |
+
+### Discrete
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-DSC-0001` |
+| `name` | text | yes | In square brackets, as for a signal |
+| `type` | text | yes | "Open / ground" |
+| `activeState` | `Ground` or `Open` | yes | State that means true |
+| `unpoweredSource` | `Ground` or `Open` | yes | State when the driving device has no power |
+| `pins` | text | yes | "J4-1 to J4-1" |
+| `trueLabel` | text | yes | What true means |
+| `falseLabel` | text | yes | What false means |
+
+## `connectors.json`
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `connectors` | list of [connectors](#connector) | yes | Connectors on the devices |
+| `connectorTypes` | list of [connector types](#connector-type) | yes | Types this project adds to the built-in library of D-sub and D38999 connectors |
+
+```json
+{
+  "connectors": [
+    {
+      "dev": "FCC-A",
+      "ref": "J1",
+      "type": "DE-9",
+      "gender": "pin",
+      "pins": {
+        "1": ["CAN1_H", "CAN-A", "In / out", "Twisted pair, 120 Ω", "CAN-A stub, high"],
+        "6": ["PWR_IN", "Power", "In", "", ""]
+      }
+    }
+  ],
+  "connectorTypes": []
+}
+```
+
+### Connector
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `dev` | text, not empty | yes | ID of the device |
+| `ref` | text, not empty | yes | Reference on the device: `J1`. Unique within the device |
+| `type` | text | yes | ID of a connector type, built in or from `connectorTypes` |
+| `gender` | `pin` or `socket` | yes | Contacts on the device side |
+| `pins` | object by pin label | yes | Each pin is a list of exactly five texts: signal name, interface (the name of a bus, or a word such as Power), direction, wire, where it goes |
+
+### Connector type
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | What `type` of a connector refers to |
+| `label` | text | yes | Name on screen |
+| `family` | `D-sub`, `D38999` or `Custom` | yes | Group in the list |
+| `standard` | text | yes | Standard it follows |
+| `shape` | `D`, `round` or `rect` | yes | Outline of the face |
+| `rows` | list of numbers | yes | Contacts in each row. For `round`, in each ring from the outside in |
+| `labels` | `numbers`, `letters` or `list` | yes | How contacts are labelled |
+| `list` | list of text | no | The labels, when `labels` is `list` |
+
+## `changes.json`
+
+Written by the workbench. Read it as you like, and leave the writing to the Changes and Baselines screens.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `history` | list of [revisions](#revision) | yes | Commits, newest first |
+| `baselines` | list of [baselines](#baseline) | yes | Releases, newest first |
+| `committed` | a [design](#design) | no | The design as last committed. Without it, what is stored counts as committed |
+
+In this example `committed` is left out, because it is as long as the other files together.
+
+```json
+{
+  "history": [
+    {
+      "rev": "r119",
+      "id": "5f0c2a9d41e7b83c6d1f0e92",
+      "message": "Send AirData_Status at 100 Hz, to meet its latency limit",
+      "author": "A. Engineer",
+      "date": "2026-01-15T09:30:00.000Z",
+      "request": "CR-204",
+      "changes": [{ "path": ["realizations", "ICD-PHY-0301", "frames", "ICD-PHY-0301-F1", "rateHz"], "before": 50, "after": 100 }]
+    },
+    { "rev": "r118", "message": "Baseline 2.3 released" }
+  ],
+  "baselines": [{ "label": "2.3", "state": "Released", "revision": "r118" }]
+}
+```
+
+### Revision
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `rev` | text, not empty | yes | Label for people: `r` and a number, one higher than the last. Two people can both make an `r120`, so it does not identify the commit |
+| `id` | text, not empty | no | What identifies the commit. Absent on commits from before this was kept |
+| `parents` | list of text | no | IDs of the commits it was made on. Several when it is the first after two lines were combined |
+| `design` | text | no | SHA-256 of the committed design it left behind |
+| `message` | text | yes | What changed and why |
+| `author` | text | no | Who committed it |
+| `date` | text | no | ISO 8601 date and time |
+| `request` | text | no | Change request it answers |
+| `changes` | list of [field changes](#field-change) | no | Exactly what it changed. Absent on commits from before this was kept |
+
+### Field change
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `path` | list of text | yes | The way to the value: collection, then the key of the record, then field names. Records in a list go by their ID, or by what makes them unique (`FCC-A|ICD-SIG-0611` for a software mapping) |
+| `before` | any value | no | Absent when it was added |
+| `after` | any value | no | Absent when it was removed |
+| `prev` | text | no | For a record that was added or removed: the key of the one before it in the list, or empty for the first |
+
+### Baseline
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `label` | text, not empty | yes | `2.3`. Never reused |
+| `state` | `Released` or `Superseded` | yes | Only the latest is `Released` |
+| `date` | text | no | ISO 8601 date and time |
+| `id` | text | no | Label, revision and the start of the checksum |
+| `revision` | text | no | `rev` of the commit it was made from |
+| `actor` | text | no | Who released it |
+| `checksum` | text | no | SHA-256 of `snapshot`. Exports are refused when it does not match |
+| `generator` | text | no | Version of the workbench that made it |
+| `validation` | object | no | How the checks stood |
+| `validation.errors` | number | yes | Always 0 on a release. Required inside `validation` |
+| `validation.warnings` | number | yes | Open warnings. Required inside `validation` |
+| `validation.unassessed` | number | no | What could not be judged |
+| `validation.accepted` | number | no | Accepted warnings. When absent, `warnings` counts every warning |
+| `validation.reopened` | number | no | Open warnings that had been accepted on other evidence |
+| `validation.decisions` | list of [dispositions](#disposition) | no | The accepted warnings, copied |
+| `snapshot` | a [design](#design) | no | The released design. Without it, nothing can be exported |
+
+### Design
+
+What `committed` and `snapshot` hold: the content of the other files, by collection.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `signals` | as [`signals.json`](#signalsjson) | yes | |
+| `subsystems` | as in [`messages.json`](#messagesjson) | yes | |
+| `messages` | as in [`messages.json`](#messagesjson) | yes | |
+| `devices` | as [`devices.json`](#devicesjson) | yes | |
+| `buses` | as [`buses.json`](#busesjson) | yes | |
+| `realizations` | as [`realizations.json`](#realizationsjson) | yes | |
+| `roles` | as [`routing.json`](#routingjson) | yes | |
+| `mappings` | as [`software.json`](#softwarejson) | yes | |
+| `discreteLinks` | as [`discretes.json`](#discretesjson) | yes | |
+| `connectors` | as in [`connectors.json`](#connectorsjson) | yes | |
+| `connectorTypes` | as in [`connectors.json`](#connectorsjson) | yes | |
+| `samplingMethods` | as in [`project.json`](#projectjson) | no | |
+| `deviceTypes` | as in [`project.json`](#projectjson) | no | |
 
 ## Format version
 
@@ -28,11 +934,18 @@ It stays the same for an added value that can be ignored. It also stays the same
 
 Version 0.0.15 and earlier do not look at the number. They open the folder if its shape suits them, and drop `formatVersion` and every other top-level value they do not know when they save. A later form that must keep them out has to make a file they cannot read, for example by leaving out a value they require.
 
+### Older folders
+
+These are still read, and written in the present form when that file is next saved. Do not write them.
+
+- `layout` and `code` on a realization, from before each frame had its own. They move to the frame that `layout.frame` names, or to the only frame.
+- Frames without an `id`.
+- `status` on a message and `items` on a revision. They are kept and not used.
+- `changes` and `compare` in a design. They are dropped.
+
 ## What a save keeps
 
 - Values the extension does not know stay: at the top of a file that holds an object, inside a record, and inside `committed` and the baselines. They are taken from the files at the moment of saving, so a change someone else made to them is kept too. They are not shown as pending changes.
 - Other files in the folder are not touched.
 - A file whose content did not change keeps its exact text, with its layout and any byte order mark. A leading byte order mark is ignored when reading.
 - A project that could not be read back is refused, with the name of the record, and nothing is written. This covers NaN and Infinity, which JSON would turn into `null`.
-
-A save goes through a journal, `.icd-journal.json`, which records the format version of what it holds, and a lock, `.icd-lock`.
