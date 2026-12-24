@@ -81,7 +81,7 @@ try {
     if (!(await view.run(`document.getElementById('active-frame').contentDocument.fonts.load(${JSON.stringify(font)}).then((f) => f.length > 0)`))) throw new Error('Font not loaded: ' + font);
   }
   done('style sheet and fonts load');
-  for (const s of ['Philosophy', 'Signals', 'Messages', 'Devices', 'Buses', 'Discretes', 'Connectors', 'Topology', 'Routing', 'Timing', 'Software', 'Requirements', 'Code', 'Checks', 'Changes', 'Baselines']) {
+  for (const s of ['Philosophy', 'Signals', 'Messages', 'Devices', 'Buses', 'Discretes and analog I/O', 'Connectors', 'Topology', 'Routing', 'Timing', 'Software', 'Requirements', 'Code', 'Checks', 'Changes', 'Baselines']) {
     await click('header a, nav a', s);
     await until(s + ' is current', () => ui(`return by('a[aria-current="page"]', ${JSON.stringify(s)}) && !!d.querySelector('h1')`));
   }

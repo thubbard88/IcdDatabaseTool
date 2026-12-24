@@ -13,7 +13,7 @@ import { changeId } from '../src/webview/lib/diff';
 import { runChecks } from '../src/webview/lib/checks';
 import { acceptWarning } from '../src/webview/lib/dispositions';
 import {
-  changeProblems, deleteSignal, editSignal, fixedIn, formOf, replaceProblem, replaceSignal, replacementOf, setValidity, signalReferences,
+  canSetMaxRate, changeProblems, deleteSignal, editSignal, fixedIn, formOf, replaceProblem, replaceSignal, replacementOf, setMaxRate, setValidity, signalReferences,
 } from '../src/webview/lib/editSignal';
 import { nextSignalId } from '../src/webview/lib/newSignal';
 import { signalRequirements } from '../src/webview/lib/requirements';
@@ -101,10 +101,10 @@ describe('editing in place', () => {
     const p = { ...base, signals: [...base.signals, { id: NEW, name: '[Probe Heat]', type: 'float' as const }] };
     open(p, NEW);
     press('Edit definition');
-    const values: [string, string][] = [['Name', 'Probe Temp'], ['Unit', '°C'], ['Minimum', '-55'], ['Maximum', '300'], ['Resolution', '0.5'], ['Update rate (Hz)', '10'], ['Latency limit (ms)', '80'], ['Bandwidth (Hz)', '2'], ['Description', 'Heater temperature.']];
+    const values: [string, string][] = [['Name', 'Probe Temp'], ['Unit', '°C'], ['Minimum', '-55'], ['Maximum', '300'], ['Resolution', '0.5'], ['Update rate (Hz)', '10'], ['Latency limit (ms)', '80'], ['Bandwidth (Hz)', '2'], ['Fastest change (°C/s)', '1.5'], ['Description', 'Heater temperature.']];
     values.forEach(([l, v]) => type(l, v));
     press('Apply');
-    const want = { id: NEW, name: '[Probe Temp]', type: 'float', unit: '°C', range: '−55 to 300', min: -55, max: 300, resolution: '0.5', rateHz: 10, latencyMs: 80, bandwidthHz: 2, description: 'Heater temperature.' };
+    const want = { id: NEW, name: '[Probe Temp]', type: 'float', unit: '°C', range: '−55 to 300', min: -55, max: 300, resolution: '0.5', rateHz: 10, latencyMs: 80, bandwidthHz: 2, maxRate: 1.5, description: 'Heater temperature.' };
     expect(sig(store.project, NEW)).toEqual(want);
     expect(store.edits).toBe(1);
     const back = await reload(store.project);
@@ -234,6 +234,76 @@ it('takes a bandwidth of zero, and none for a signal that is not a number', () =
   expect(changeProblems(p, sig(p, SAT), form(p, SAT, { bandwidthHz: '0' }))).toEqual({});
   expect(Object.keys(changeProblems(p, sig(p, SAT), form(p, SAT, { bandwidthHz: '-1' })))).toEqual(['bandwidthHz']);
   expect(changeProblems(p, sig(p, SAT), form(p, SAT, { type: 'bool', bandwidthHz: 'x' }))).toEqual({});
+});
+
+describe('#105: the fastest change', () => {
+  /** Committed and released before the field existed. */
+  const before = (): Project => {
+    const p = sampleProject();
+    const q = { ...p, signals: p.signals.map(({ maxRate: _none, ...s }) => s) };
+    const committed = designOf(stored(q));
+    return { ...q, committed, baselines: [{ label: '9', state: 'Released', snapshot: committed }] };
+  };
+  const link = 'Set how fast [Calibrated Airspeed] can change to see this';
+
+  it('can be filled in on a signal that is fixed without one, and is fixed itself once held', () => {
+    const p = before();
+    expect(fixedIn(p, CAS)).toBeDefined();
+    const q = setMaxRate(p, CAS, 10);
+    expect(sig(q, CAS)).toEqual({ ...sig(p, CAS), maxRate: 10 });
+    expect(q.signals).toHaveLength(p.signals.length);
+    // Not committed yet, so it can still be put right or taken back.
+    expect(setMaxRate(setMaxRate(q, CAS, 12), CAS, undefined)).toEqual(p);
+    for (const held of [{ ...q, committed: designOf(stored(q)) }, { ...q, baselines: [{ label: '10', state: 'Released' as const, snapshot: designOf(stored(q)) }] }]) {
+      expect(canSetMaxRate(held, sig(held, CAS))).toBe(false);
+      expect(setMaxRate(held, CAS, 12)).toBe(held);
+      expect(sig(replaceSignal(held, CAS, form(held, CAS, { maxRate: '12' })), NEW)).toMatchObject({ maxRate: 12, replaces: CAS });
+    }
+    for (const bad of [0, -1, NaN, Infinity]) expect(setMaxRate(p, CAS, bad)).toBe(p);
+    expect(setMaxRate(p, 'ICD-SIG-0615', 1)).toBe(p);
+    expect(setMaxRate(p, 'ICD-SIG-0614', 1)).toBe(p);
+  });
+
+  it('leaves the generated requirements alone', () => {
+    const p = before();
+    expect(signalRequirements(setMaxRate(p, CAS, 10), CAS)).toEqual(signalRequirements(p, CAS));
+  });
+
+  it('has to be a number above zero', () => {
+    const p = before();
+    for (const maxRate of ['0', '-1', 'x']) expect(Object.keys(changeProblems(p, sig(p, CAS), form(p, CAS, { maxRate })))).toEqual(['maxRate']);
+    expect(changeProblems(p, sig(p, CAS), form(p, CAS, { maxRate: '' }))).toEqual({});
+  });
+
+  it('is set from the link where the error would be, saved, and then the error is there', async () => {
+    open(before(), CAS);
+    const delays = () => within(screen.getByRole('region', { name: 'Delay by receiver' }));
+    expect(delays().queryByRole('textbox')).toBeNull();
+    fireEvent.click(delays().getAllByRole('link', { name: link })[0]);
+    const box = within(screen.getByRole('form', { name: 'Fastest change' })).getByLabelText('Most it can change, kt/s');
+    expect(document.activeElement).toBe(box);
+    fireEvent.change(box, { target: { value: '0' } });
+    press('Apply');
+    expect(screen.getByText(/It must be above zero/)).toBeTruthy();
+    fireEvent.change(box, { target: { value: '10' } });
+    press('Apply');
+    expect(store.edits).toBe(1);
+    expect(screen.queryByRole('form', { name: 'Fastest change' })).toBeNull();
+    expect(delays().queryByRole('link', { name: link })).toBeNull();
+    expect(delays().getAllByText('0.2 kt', { exact: false }).length).toBeGreaterThan(0);
+    const back = await reload(store.project);
+    expect(sig(back, CAS).maxRate).toBe(10);
+    expect(pendingItems(back).map((i) => [i.id, i.kind])).toEqual([[CAS, 'modified']]);
+  });
+
+  it('goes on the signal itself when it is all that was filled in to replace it', () => {
+    open(before(), CAS);
+    press('Replace signal');
+    type('Fastest change (kt/s)', '10');
+    press('Review replacement');
+    expect(sig(store.project, CAS)).toMatchObject({ maxRate: 10 });
+    expect(store.project.signals.some((s) => s.replaces === CAS)).toBe(false);
+  });
 });
 
 describe('validity, loss and owner', () => {

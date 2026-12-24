@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { busOnlySteps, errorSteps, marginSteps } from '../../lib/delayModel';
+import { busOnlySteps, errorBasis, errorSteps, errorText, marginSteps } from '../../lib/delayModel';
 import type { ReceiverDelay } from '../../lib/endToEndDelay';
 import { frameAddress, frameName, placeOf } from '../../lib/frames';
 import { Go } from '../../lib/router';
@@ -11,6 +11,7 @@ import { refOf, type PathRef } from '../../lib/timingSelection';
 import { STANDARD_RATES_HZ, whatIfFaster } from '../../lib/timingWhatIf';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
+import { NoError } from '../DelayTable';
 import { ChipGroup, Columns, Panel } from '../ui';
 import { AffectedTable, CompareTable } from './CompareTable';
 import { DelayBars } from './DelayBars';
@@ -92,6 +93,7 @@ export function TimingLab({ result: r, note, finding, paths, onPick, onTrial }: 
   const subsystem = project.subsystems.find((s) => s.id === message.subsystemId)?.name;
   const where = [frameName(bus, frame), frameAddress(bus, frame)].filter(Boolean).join(' ') || 'no frame ID';
   const next = cmp.candidate.result ?? r;
+  const basis = errorBasis(r);
 
   return (
     <>
@@ -177,7 +179,9 @@ export function TimingLab({ result: r, note, finding, paths, onPick, onTrial }: 
             <Steps title="Remaining latency budget, full path" steps={marginSteps(r)} />
             <Steps title="Bus transfer only" steps={busOnlySteps(r)} />
           </div>
-          <Steps title="Value error from sampling" steps={errorSteps(r)} />
+          <Steps title="Value error from sampling" steps={basis ? errorSteps(r) : []}>
+            <p className="tl-note secondary">{basis ? errorText(basis) : <NoError gap={r.errorGap} signal={signal.id} />}</p>
+          </Steps>
         </div>
       </Panel>
     </>

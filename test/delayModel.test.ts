@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { runChecks } from '../src/webview/lib/checks';
-import { errorSteps, marginSteps } from '../src/webview/lib/delayModel';
+import { errorBasis, errorSteps, errorText, marginSteps } from '../src/webview/lib/delayModel';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { busCycleMs, busOnly, marginText, outcomeTone, timingPaths } from '../src/webview/lib/timing';
 import type { Project } from '../src/webview/model/types';
@@ -46,14 +46,21 @@ describe('#21 fixture 2: reconstruction delay and the limiting receiver', () => 
 });
 
 describe('#21 fixture 3: value error', () => {
-  const p = withSignal(fixture({ 'RX-1': { method: 'zoh', rateHz: 100 } }), { min: 0, max: 512, bandwidthHz: 10 });
-  it('matches the published figures and shows the substitution', () => {
+  const p = withSignal(fixture({ 'RX-1': { method: 'zoh', rateHz: 100 } }), { min: 0, max: 512, bandwidthHz: 10, maxRate: 10 });
+  it('#105: follows how fast the airspeed can change, not its whole range, and shows the substitution', () => {
     const { error } = at(p);
-    expect(error!.nominal).toBeCloseTo(160.85, 2);
-    expect(error!.nominalPct).toBeCloseTo(31.42, 2);
-    expect(error!.worst).toBeCloseTo(321.7, 2);
-    expect(error!.worstPct).toBeCloseTo(62.83, 2);
-    expect(step(errorSteps(at(p)), 'Nominal')).toBe('min(512, 0.5 × (2π × 10 × 0.02) × 256) = 160.85 kt, 31.42% of span');
+    expect(error!.nominal).toBeCloseTo(0.1, 9);
+    expect(error!.worst).toBeCloseTo(0.2, 9);
+    expect(error!.worstPct).toBeCloseTo((0.2 / 512) * 100, 9);
+    expect(step(errorSteps(at(p)), 'Fastest change S')).toBe('10 kt/s');
+    expect(step(errorSteps(at(p)), 'Average value error')).toBe('0.5 × 10 × 0.02 = 0.1 kt, 0.01953% of its range');
+    expect(step(errorSteps(at(p)), 'Largest value error')).toBe('1 × 10 × 0.02 = 0.2 kt, 0.03906% of its range');
+    expect(errorText(errorBasis(at(p))!)).toBe('Between two samples 20 ms apart, [Calibrated Airspeed] can move by up to 0.2 kt at 10 kt/s. With Zero-order hold (ZOH), the value used is off by up to 0.2 kt, and by 0.1 kt on average while it changes that fast.');
+  });
+  it('works a line through the samples from the sharpest bend', () => {
+    const r = at(withSignal(fixture({ 'RX-1': { method: 'interp', rateHz: 100 } }), { min: 0, max: 512, bandwidthHz: 10, maxRate: 10 }));
+    expect(step(errorSteps(r), 'Sharpest bend b')).toBe('2π × f × S = 2π × 10 × 10 = 628.3 kt/s in a second');
+    expect(step(errorSteps(r), 'Largest value error')).toBe('0.125 × 628.3 × 0.02² = 0.03142 kt, 0.006136% of its range');
   });
   it('bus contention changes the margin and leaves the error alone', () => {
     const extra = { id: 'R-X', messageId: 'M-1', bus: 'CAN-A', title: '', frames: [{ id: 'R-X-F1', payloadBytes: 8, rateHz: 10 }] };
@@ -86,7 +93,7 @@ describe('#21 fixture 4: missing and extreme inputs', () => {
     expect(r.status).toBe('incomplete');
     expect(r.missing).toEqual(['RX-1 uses sampling method "gone", which no longer exists']);
     expect(r.error).toBeUndefined();
-    expect(r.errorProblem).toMatch(/no longer exists/);
+    expect(r.errorGap!.text).toMatch(/no longer exists/);
   });
   it('setting only the rate leaves the method as the labelled default', () => {
     const p = setDeviceSampling(fixture({ 'RX-1': undefined }), 'RX-1', { rateHz: 100 });
@@ -94,17 +101,30 @@ describe('#21 fixture 4: missing and extreme inputs', () => {
     expect(step(marginSteps(at(p)), 'Delay coefficient k_w')).toBe('0 samples, Zero-order hold (ZOH), the default');
     expect(setDeviceSampling(p, 'RX-1', { rateHz: null }).devices.find((d) => d.id === 'RX-1')!.sampling).toBeUndefined();
   });
-  it('no bandwidth or range takes away the error only', () => {
-    const none = at(withSignal(fixture(), { bandwidthHz: undefined }));
-    expect(none.errorProblem).toBe('The signal has no bandwidth.');
-    expect(none.status).toBe('estimated');
-    expect(at(withSignal(fixture(), { min: 5, max: 5 })).errorProblem).toMatch(/not above its minimum/);
+  it('no fastest change takes away the error only, and says where to set it', () => {
+    const none = at(withSignal(fixture(), { maxRate: undefined }));
+    expect(none.error).toBeUndefined();
+    expect(none.errorGap).toEqual({ text: 'Set how fast [Calibrated Airspeed] can change to see this', needs: 'maxRate' });
+    expect(none).toMatchObject({ status: 'estimated', missing: [] });
+    expect(none.worstMs).toBe(at(fixture()).worstMs);
+    // It is no finding either.
+    const [without, given] = [withSignal(fixture(), { maxRate: undefined }), fixture()].map((p) => runChecks(p));
+    expect([without.findings, without.unassessed]).toEqual([given.findings, given.unassessed]);
   });
-  it('zero bandwidth is a known zero error, and a large error is capped and says so', () => {
-    expect(at(withSignal(fixture(), { bandwidthHz: 0 })).error).toMatchObject({ nominal: 0, worst: 0, worstCapped: false });
-    const wild = at(withSignal(fixture(), { bandwidthHz: 1000 }));
+  it('a hold needs neither bandwidth nor range, and a line needs the bandwidth', () => {
+    const bare = { bandwidthHz: undefined, min: undefined, max: undefined, maxRate: 10 };
+    const hold = at(withSignal(fixture(), bare));
+    expect(hold.error!.worst).toBeCloseTo(0.2, 9);
+    expect(hold.error!.worstPct).toBeUndefined();
+    expect(step(errorSteps(hold), 'Largest value error')).toBe('1 × 10 × 0.02 = 0.2 kt');
+    expect(at(withSignal(fixture({ 'RX-1': { method: 'interp', rateHz: 100 } }), bare)).errorGap).toEqual({ text: 'Set the bandwidth of [Calibrated Airspeed] to see this', needs: 'bandwidthHz' });
+  });
+  it('a line follows a signal that never bends, and a large error is capped and says so', () => {
+    expect(at(withSignal(fixture({ 'RX-1': { method: 'interp', rateHz: 100 } }), { bandwidthHz: 0, min: undefined })).error).toMatchObject({ nominal: 0, worst: 0, worstCapped: false });
+    const wild = at(withSignal(fixture(), { maxRate: 100_000 }));
     expect(wild.error).toMatchObject({ worst: 512, worstPct: 100, worstCapped: true });
-    expect(step(errorSteps(wild), 'Worst model')).toMatch(/capped at the full range$/);
+    expect(step(errorSteps(wild), 'Largest value error')).toBe('1 × 100000 × 0.02 = 2000 kt, but no more than its range, 512 kt');
+    expect(errorText(errorBasis(wild)!)).toContain('can move by up to 512 kt, its whole range, at 100000 kt/s');
   });
   it('exactly at the limit is zero, not late', () => {
     const r = at(withSignal(fixture({ 'RX-1': { method: 'zoh', rateHz: 100 } }), { latencyMs: 31.3 }));

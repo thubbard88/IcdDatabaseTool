@@ -3,7 +3,9 @@ import { lookalikes, signalNotes, signalOf, valueCount, type EnumRow, type Probl
 import type { Draft } from '../../lib/addSignalFrames';
 import { rangeText } from '../../lib/fieldDetails';
 import { nextRow } from '../../lib/newSignal';
+import { MAX_RATE_HELP } from '../../lib/hints';
 import { signalById } from '../../lib/routing';
+import { perSecond } from '../../lib/sampling';
 import type { Project, Signal } from '../../model/types';
 import { ChipGroup, KeyValue, Panel } from '../ui';
 import { controlId, problemOf, Text } from './fields';
@@ -80,6 +82,7 @@ export function SignalStep({ base, draft, edit, problems }: StepProps) {
                   {text('resolution', `Resolution${unit}`, { numeric: true, hint: 'Smallest step that matters' })}
                   {text('accuracy', `Accuracy, plus or minus${unit}, optional`, { numeric: true, hint: 'Largest error allowed at a receiver' })}
                   {text('bandwidthHz', 'Bandwidth, Hz, optional', { numeric: true, hint: 'Blank means not stated, which is not the same as 0' })}
+                  {text('maxRate', `Fastest change, ${perSecond(f.unit)}, optional`, { numeric: true, hint: MAX_RATE_HELP })}
                   {text('positiveDirection', 'Positive direction, optional')}
                 </div>
               )}

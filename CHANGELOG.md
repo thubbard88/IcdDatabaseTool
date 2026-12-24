@@ -3,7 +3,12 @@
 ## Not released yet
 
 - **The side bar shows what is on each bus and device.** Open a bus to see its messages, and a message to see its signals; a discrete link shows its discretes, and a bus with nothing on it says "empty" and has no arrow. Under a bus a message lists the signals its frames or channels carry there, not always the whole message. Open a device to see its buses, then the messages it sends or receives on each (marked with an arrow), then their signals. Messages a device handles that are on no bus are under "No bus". Messages open to their subsystem and signals too. Clicking an item opens its record, and for a message under a bus, on its frame; the arrow beside it opens and closes it. What you have opened stays open when the project is saved. Items are made when opened, so large projects load as fast as before.
+<<<<<<< HEAD
+- **The value error in Timing now rests on how fast a signal can really change.** It used to assume a swing over the whole range at the full bandwidth, which gave 160 kt for an airspeed. A signal has a new field, **Fastest change**, such as 10 kt/s. Between two samples 10 ms apart that airspeed moves by at most 0.1 kt, and the error follows from that. Timing, the signal page and Analog I/O say so in words. The names "Nominal sampling-error estimate" and "Worst-model sampling-error estimate" are now "Average value error" and "Largest value error".
+- A signal without a fastest change shows no value error, only a link to where it is set. Its delay, checks and requirements are as before. It can be filled in on a signal that is already committed or released, without making a new one. After that it is part of the fixed specification.
+=======
 - **Discretes and Analog I/O are one page with two tabs.** The heading and the text under it are the same on both and stay in place when you change tab. The tabs are the only place that names Discretes and Analog I/O, and the add button is at the same spot on both. The navigation and the side bar have one entry, which is marked on either tab and opens the tab you used last. Every link and address that opened either screen works as before.
+>>>>>>> origin/main
 
 ## 0.0.19
 
