@@ -134,11 +134,11 @@ function showWith(c: Change, was: Names, now: Names): void {
 }
 
 /** `recorded` in a form from before format 4, the changes are shown as they were made then. */
-export function groupChanges(before: AnyDesign, after: AnyDesign, changes: Change[], p?: Project, recorded = 4): ChangedItem[] {
+export function groupChanges(before: AnyDesign, after: AnyDesign, changes: Change[], p?: Project, recorded = 4, also: InstanceDesign[] = []): ChangedItem[] {
   const [was, now] = [namesAcross(readDesign(before), readDesign(after), p), namesAcross(readDesign(after), readDesign(before), p)];
   const [nameAfter, nameBefore] = [callerOf(after), callerOf(before)];
   const out = new Map<string, ChangedItem>();
-  const rows = recorded < 4 ? changes.map(asIs) : told(keptDesign(before), keptDesign(after), changes);
+  const rows = recorded < 4 ? changes.map(asIs) : told(keptDesign(before), keptDesign(after), changes, also);
   for (const x of rows) {
     const { change: c, id } = x;
     const collection = x.collection as Collection;
@@ -214,6 +214,37 @@ export function shownConflict(p: Project, c: Conflict): Conflict {
   const [collection, id, ...rest] = c.path;
   const say = (v: unknown) => shownValue(names, v);
   return { path: [collection, ...(id === undefined ? [] : [shownKey(names, collection, id)]), ...rest.map((x) => shownKey(names, 'devices', x))], base: say(c.base), local: say(c.local), disk: say(c.disk) };
+}
+
+/** A clash with what is shown of it. One choice can be about several values, as of a revision that one side released. */
+export type ShownConflict = Conflict & { said: Conflict[] };
+export function withWords(base: Project, c: Conflict, others: Project[]): ShownConflict {
+  const { path, ...values } = c;
+  const early = path[0] === 'committed' && path.length > 2;
+  const [kind, record] = early ? path.slice(1) : path;
+  const whole = shownConflict(base, c);
+  const plain = { ...c, said: [{ ...whole, path: [['definitions', 'interfaces', 'subscriptions'].includes(whole.path[0]) ? kindLabel(whole.path[0] as Collection) : whole.path[0], ...whole.path.slice(1)] }] };
+  if (record === undefined || !(INSTANCE_KEYS as readonly string[]).includes(kind)) return plain;
+  const s = keptToShow(base);
+  const d = early ? knownHere(s.committed) : designOfStored(s);
+  const also = others.map((p) => designOfStored(keptToShow(p)));
+  const at = early ? path.slice(1) : path;
+  type Row = { path: string[]; before: unknown; after: unknown };
+  const rows = (after: unknown) => {
+    const made = diff(values.base, after, at);
+    return new Map<string, Row>(groupChanges(d, applyChanges(d, made), made, base, 4, also).flatMap((i) => i.rows.map((r) => [`${i.key}/${r.field}`, { path: [kindLabel(i.collection), i.name, r.field], before: r.before, after: r.after }])));
+  };
+  const [local, disk] = [rows(values.local), rows(values.disk)];
+  // Where one side took it out, what the other changed in it says more than the record as a whole.
+  const [gone, kept] = values.local === undefined ? [local, disk] : values.disk === undefined ? [disk, local] : [undefined, undefined];
+  const keys = [...new Set(kept?.size ? kept.keys() : [...local.keys(), ...disk.keys()])];
+  if (keys.length < 2 && !gone && whole.path[0] !== kind) return plain;
+  const said = keys.map((k): Conflict => {
+    const [l, o] = [local.get(k), disk.get(k)];
+    const { path: name, before } = (l ?? o)!;
+    return { path: early ? ['Committed', ...name] : name, base: before, local: l ? l.after : local === gone ? undefined : before, disk: o ? o.after : disk === gone ? undefined : before };
+  });
+  return said.length ? { ...c, said } : plain;
 }
 
 export function showValue(v: unknown): string {
