@@ -4,6 +4,7 @@ import { beginDraft } from '../lib/addSignalSession';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
 import { fillNote } from '../lib/fillNote';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
+import { findMessages } from '../lib/messageSearch';
 import { useForgetOther } from '../lib/review';
 import { Go, navigate, type Target } from '../lib/router';
 import { busByName, carrierBuses, list, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
@@ -42,11 +43,13 @@ function Chevron({ open }: { open: boolean }) {
   );
 }
 
-function Sidebar({ selectedId, onPick }: { selectedId?: string; onPick: (id: string) => void }) {
+function Sidebar({ selectedId, onPick, search, onSearch }: { selectedId?: string; onPick: (id: string) => void; search: string; onSearch?: (text: string) => void }) {
   const { project: p } = useProject();
   // Folding the tree is a view preference, not an edit: it starts from the project's default and is not saved.
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const toggle = (id: string) => setFolded((f) => ({ ...f, [id]: !(f[id] ?? !!p.subsystems.find((s) => s.id === id)?.collapsed) }));
+  const searching = search.trim() !== '';
+  const found = findMessages(p, search);
   return (
     <nav className="msg-side" aria-label="Project tree">
       <div className="msg-grp">Devices</div>
@@ -56,16 +59,24 @@ function Sidebar({ selectedId, onPick }: { selectedId?: string; onPick: (id: str
         </Go>
       ))}
       <div className="msg-grp">Logical messages</div>
+      <p aria-live="polite" className={searching ? 'msg-found' : 'sr-only'}>
+        {!searching ? '' : found.length ? `${found.length} of ${plural(p.messages.length, 'message')} found` : `No message matches “${search.trim()}”.`}
+      </p>
+      {searching && !found.length && <button type="button" className="msg-btn msg-all" onClick={() => onSearch?.('')}>Show all messages</button>}
       {p.subsystems.map((s) => {
-        const msgs = p.messages.filter((m) => m.subsystemId === s.id);
-        const open = !(folded[s.id] ?? !!s.collapsed);
+        const msgs = found.filter((m) => m.subsystemId === s.id);
+        if (searching && !msgs.length) return null;
+        // A folded group would hide what was found, so a search shows every group open.
+        const open = searching || !(folded[s.id] ?? !!s.collapsed);
         return (
           <div key={s.id}>
-            <button type="button" className="msg-tree sub" aria-expanded={open} onClick={() => toggle(s.id)}>
-              <Chevron open={open} />
-              <span style={{ flex: 1 }}>{s.name}</span>
-              <span className="muted" style={{ fontWeight: 400 }}>{msgs.length}</span>
-            </button>
+            {searching ? <div className="msg-tree sub">{s.name}</div> : (
+              <button type="button" className="msg-tree sub" aria-expanded={open} onClick={() => toggle(s.id)}>
+                <Chevron open={open} />
+                <span style={{ flex: 1 }}>{s.name}</span>
+                <span className="muted" style={{ fontWeight: 400 }}>{msgs.length}</span>
+              </button>
+            )}
             {open &&
               msgs.map((m) => (
                 <button key={m.id} type="button" className="msg-tree leaf" aria-current={m.id === selectedId ? 'true' : undefined} onClick={() => onPick(m.id)}>
@@ -637,7 +648,7 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
   );
 }
 
-export function Messages({ param, target }: ScreenProps) {
+export function Messages({ param, target, search = '', onSearch }: ScreenProps) {
   const { project } = useProject();
   const [picked, setPicked] = useState<{ from?: string; id: string }>();
   // A new param from the URL wins over an earlier click.
@@ -652,7 +663,7 @@ export function Messages({ param, target }: ScreenProps) {
   };
   return (
     <div className="msg-shell">
-      <Sidebar selectedId={message?.id} onPick={pick} />
+      <Sidebar selectedId={message?.id} onPick={pick} search={search} onSearch={onSearch} />
       <main className="msg-main">
         {message ? <Editor message={message} target={chosen === param ? target : undefined} />
           : project.messages.length === 0 ? <p className="muted">No messages in this project yet.</p>
