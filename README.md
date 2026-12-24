@@ -20,7 +20,7 @@ Where two layers disagree, there is something to fix. **Checks** and **Timing** 
 ### From an empty project to a release
 
 1. **Signals.** Press **New signal**. Five steps take you from what the value means, through the message that carries it and the LRUs that send and receive it, to its place in a frame on a bus. Messages, devices and buses that are missing are created on the way.
-2. **Buses, Devices, Discretes, Analog I/O, Connectors.** **Add LRU** on Devices takes you through a new LRU in four steps: what it is, its ports, its sampling and wiring, and a review. **Replace** on a device puts other hardware in its place and shows what that does to every connection first. **Add bus and connect** on Buses does the same as Add LRU for a bus and the ports on it. Then complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Topology** draws the result.
+2. **Buses, Devices, Discretes, Analog I/O, Connectors.** **Add LRU** on Devices takes you through a new LRU in four steps: what it is, its ports, its sampling and wiring, and a review. **Replace** on a device puts other hardware in its place and shows what that does to every connection first. **Add bus and connect** on Buses does the same as Add LRU for a bus and the ports on it. Then complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Import DBC** on Buses compares a DBC file with a CAN or CAN FD bus and takes over what you choose, and **Export DBC** on a bus writes one: [docs/dbc.md](docs/dbc.md) says what such a file can hold. **Topology** draws the result.
 3. **Messages** and **Routing.** See each message bit by bit on every bus it is on. **Auto-assign from requirements** proposes a layout from the range, resolution, rate and specified delay of its signals. Routing shows who publishes and subscribes, and whether a bus joins them. It opens in Review, where nothing changes. Switch to Edit to choose roles, for one cell or several.
 4. **Software.** For each LRU, enter the variable and software requirement for every signal it handles, or import them as CSV.
 5. **Checks** and **Timing.** Work through what does not add up. Timing adds up the end-to-end delay of each signal: the delay specified for the publisher, the wait for the bus, the transmission and one period of the receiver. Where the signal has an end-to-end limit, the delay is held against it. Give a signal its fastest change, such as 10 kt/s, and Timing also shows how far its value can be off between two samples. Each term opens to the numbers behind it and a link to change them. Try another rate in the Rate optimization tab before you apply it. **Change rate step by step**, there and on a signal, keeps the rate that a signal needs apart from the rate its frames are sent at, and compares every bus and receiver before anything changes. **Resolve step by step**, on Health, Checks and Timing, says what makes a delivery late or what is missing from it, compares what could mend it, and goes on to the next one. Fix each problem, or accept a warning with a written reason. **Health** counts what has been verified, what fails and what nobody can tell yet.
@@ -80,6 +80,7 @@ The side bar shows what is stored: the project as last loaded or saved. Edits yo
 | **ICD Workbench: Add Message** | The same for a message and the frames that carry it |
 | **ICD Workbench: Add LRU** | The same for a device and its ports |
 | **ICD Workbench: Add Bus** | The same for a bus and the ports on it |
+| **ICD Workbench: Import DBC** | Compares a DBC file with a CAN or CAN FD bus, and takes over what you choose. See [docs/dbc.md](docs/dbc.md) |
 | **ICD Workbench: Replace LRU** | Asks for a device and starts the guided steps to give it other hardware |
 | **ICD Workbench: Change Signal Rate** | Asks for a signal and starts the guided steps to change its rate |
 | **ICD Workbench: Resolve Late or Unassessed Delivery** | Asks for a delivery that is over its end-to-end limit or cannot be judged, and starts the guided steps to correct it |
@@ -181,6 +182,15 @@ Git may also stop at `people.json`, which holds who last changed each record. Th
 people.json merge=union
 ```
 
+## On a build server
+
+The command line tool runs the same checks, delays, comparisons, headers and release files without an editor, with Node alone. It only reads the data folder, and its exit code tells a failing check from a critical path that nobody can judge. **[docs/cli.md](docs/cli.md)** has the commands, the JSON and examples for GitHub Actions and TeamCity.
+
+```sh
+npm run build:cli
+node dist/cli/icd-workbench.js validate path/to/icd
+```
+
 ## Develop it
 
 Press F5 in VS Code ("Run ICD Workbench extension") to open a window with the extension loaded. To work on the UI alone in a browser, with the sample project held in memory, run `npm run dev`.
@@ -192,6 +202,7 @@ Press F5 in VS Code ("Run ICD Workbench extension") to open a window with the ex
 | `npm run package` | Builds the `.vsix`, and fails if it holds a file that is not meant to ship |
 | `npm run notices` | Writes the licence notices of the code and fonts in the package. Build first |
 | `npm run smoke` | Installs that `.vsix` in a downloaded VS Code with a throwaway profile, and works with it. Opens a window. `npm run smoke -- minimum` uses the oldest supported version. On Linux without a display, put `xvfb-run -a` in front |
+| `npm run build:cli` | Builds the command line tool as one file, `dist/cli/icd-workbench.js`. `npm run package:cli` also packs it for npm, in `build/`. Neither publishes anything |
 | `npm run sample-data -- <folder>` | Writes the example project to a folder |
 
 CI runs all but the last on Linux, with the smoke test on both versions. On Windows and macOS it runs the tests, the package and the smoke test. A job without a database server sets `ICD_TEST_POSTGRES` to `none`.
@@ -201,6 +212,7 @@ The database tests run on an embedded PostgreSQL, through the real driver. To ru
 | Path | What it holds |
 |---|---|
 | `src/extension/` | Extension host: opens the webview, loads and saves the project |
+| `src/cli/` | Command line tool. It adds no rules of its own: results come from `src/webview/lib/`, projects through `src/storage/` |
 | `src/storage/` | Storage interface, checks shared by every backend, JSON file format, host/webview messages |
 | `src/model/` | Where storage imports the data model from; points to `src/webview/model/` for now |
 | `src/webview/model/` | Data model types, sample project, the store screens read and write |
@@ -209,7 +221,7 @@ The database tests run on an embedded PostgreSQL, through the real driver. To ru
 | `src/webview/components/`, `theme.css` | Shared components and design tokens |
 | `test/` | Vitest tests |
 | `scripts/` | Sample data, package check, smoke test, release check |
-| `docs/` | Installation, making a release, the data format, the database, the wire codecs, design notes and screenshots |
+| `docs/` | Installation, making a release, the data format, the database, the command line tool, the wire codecs, design notes and screenshots |
 
 [docs/releasing.md](docs/releasing.md) tells how to make a release.
 
