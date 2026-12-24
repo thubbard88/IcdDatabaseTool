@@ -5,6 +5,7 @@ import { designSum, findRevision, heads, newIdentity, nextRevision } from './com
 import { applyChanges, changeId, diff, revertChanges, valueAt, type Change } from './diff';
 import { boundsProblems } from './encoding';
 import { overlaps } from './layout';
+import { retiredInUse } from './routing';
 import { keepRemoved } from './usedIds';
 
 /**
@@ -97,9 +98,10 @@ export function showValue(v: unknown): string {
   return JSON.stringify(v, null, 1);
 }
 
-/** Problems a version of the design has in itself: dangling references, and fields that collide. */
+/** Problems a version of the design has in itself: dangling references, retired signals still in a message, and fields that collide. */
 const problemsOf = (d: Design): Set<string> => new Set([
   ...referenceProblems(d).map((x) => `${x.item}: ${x.text}`),
+  ...retiredInUse(d).map((x) => `${x.message.id}: Holds ${x.signal.name} (${x.signal.id}), which is retired.`),
   ...d.realizations.flatMap((r) => r.frames.flatMap((f) => {
     const bus = d.buses.find((b) => b.name === r.bus);
     return [...(f.layout ? overlaps(f.layout).map(([a, b]) => `${f.id}: ${a.name} and ${b.name} overlap.`) : []), ...(bus ? boundsProblems(bus, f).map((t) => `${f.id}: ${t}`) : [])];

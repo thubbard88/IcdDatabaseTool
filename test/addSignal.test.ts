@@ -31,6 +31,8 @@ describe('the signal', () => {
     expect(s).toMatchObject({ id: 'ICD-SIG-0672', min: 0, max: 25, rateHz: 20, latencyMs: 80, staleAfter: '150 ms', requirements: [{ id: 'AD-REQ-018', title: '' }] });
     expect(signalOf(p, signal(d, { bandwidthHz: '' }))).not.toHaveProperty('bandwidthHz');
     expect(signalOf(p, signal(d, { bandwidthHz: '0' }))!.bandwidthHz).toBe(0);
+    expect(signalProblems(p, signal(d, { bandwidthHz: '0' }))).toEqual([]);
+    expect(fields(p, signal(d, { bandwidthHz: '-1' }))).toEqual(['bandwidthHz']);
   });
   it.each<[string, Partial<SignalForm>, string]>([
     ['bounds in the wrong order', { min: '30' }, 'max'], ['no resolution', { resolution: '' }, 'resolution'], ['zero resolution', { resolution: '0' }, 'resolution'],

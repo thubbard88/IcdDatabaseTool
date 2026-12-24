@@ -10,12 +10,14 @@ import { Go, navigate, type Target } from '../lib/router';
 import { busByName, carrierBuses, list, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
 import { marginText, outcomeTone } from '../lib/timing';
 import { FieldInspector } from '../components/frame/FieldInspector';
+import { FrameSettings } from '../components/frame/FrameSettings';
 import { FrameHeader, FrameView } from '../components/frame/FrameView';
 import { FrameAddress } from '../components/FrameAddress';
 import { RequirementLinks } from '../components/RequirementLinks';
 import { RemoveRealization, type Removing } from '../components/RemoveRealization';
 import { SoftwareTrace } from '../components/SoftwareTrace';
 import { StudioTabs } from '../components/StudioTabs';
+import { MessageTools } from '../components/logical/MessageTools';
 import { pendingItems } from '../lib/changes';
 import { ChannelTable } from '../components/analog/ChannelTable';
 import { frameLabel, frameSignals, rateNote, realizationTitle } from '../lib/frames';
@@ -24,7 +26,7 @@ import type { Message, Project, Signal } from '../model/types';
 import './messages/messages.css';
 
 const SIGNALS_NOTE =
-  "Signals are global definitions with unique names, shared by every message and bus that carries them. A signal's specification is fixed: changing its range, resolution, rate, latency or bandwidth creates a new signal with a new ID.";
+  "Signals are global definitions with unique names, shared by every message and bus that carries them. Once a signal is committed its specification is fixed: changing its range, resolution, rate, latency or bandwidth creates a new signal with a new ID.";
 
 const hz = (n: number) => `${n} Hz`;
 const ms = (n: number) => `${n} ms`;
@@ -547,6 +549,7 @@ function PhysicalLayer({ message, target }: { message: Message; target?: Target 
           {frame && (
             <>
               <FrameHeader message={message} realization={real} frame={frame} />
+              <FrameSettings key={frame.id} realization={real} frame={frame} />
               {carried?.ambiguous && <p className="warn" style={{ fontSize: 13 }}>The data does not say which signals this frame carries.</p>}
               <FrameView
                 frame={frame} items={items} selected={item?.key} onSelect={(x) => want(wantItem(x))} note={real.note}
@@ -666,6 +669,7 @@ export function Messages({ param, target, search = '', onSearch }: ScreenProps) 
     <div className="msg-shell">
       <Sidebar selectedId={message?.id} onPick={pick} search={search} onSearch={onSearch} />
       <main className="msg-main">
+        <MessageTools message={message} />
         {message ? <Editor message={message} target={chosen === param ? target : undefined} />
           : project.messages.length === 0 ? <p className="muted">No messages in this project yet.</p>
           : <p className="callout warn" role="alert">{named || asked} is no longer in this project. Choose a message from the project tree.</p>}

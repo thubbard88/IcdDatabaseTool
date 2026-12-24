@@ -4,6 +4,15 @@
 
 - Analog I/O: signals carried as a voltage or a current. Scaling, converters, an error budget, end-to-end delay, filters and wiring faults are worked out from what each end states, and what is not stated is said to be missing. Analog paths are in Timing, Checks, Requirements, Code and the latency report. **Earlier versions do not open a folder that holds an analog link.**
 
+## 0.0.17
+
+- Signals can be edited until they are committed, and replaced after that. Validity, loss behaviour and owner can be edited at any time.
+- Messages and subsystems can be created, edited and deleted.
+- **New device** on the Devices page: devices can be created, edited and deleted.
+- The priority, jitter and payload size of a frame can be set, with the effect on delays shown first.
+- Approvals can be recorded, each for one exact content of the design. A release says which were given and which were missing.
+- The commit message being written is kept as a draft.
+
 ## 0.0.16
 
 - Opens on a Philosophy page that explains what each layer means.

@@ -77,7 +77,7 @@ CI is set up to run the same test on Linux, on 1.85.0 and on the current VS Code
 
 - One data folder per window. In a workspace with several folders, a relative path counts from the first.
 - There is no shared database yet. People share data through a common folder or through Git.
-- The workbench lists the approvals a release needs, and does not record whether they were given.
+- An approval recorded in the workbench is a note in a shared file, not a signature. A missing one does not block a release, but the release says which were missing.
 
 ## Save, Commit and Git
 
