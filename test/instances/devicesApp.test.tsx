@@ -103,6 +103,17 @@ describe('an interface has an address', () => {
     expect(table('Outputs of 1.3')).toBeTruthy();
     expect(currentRoute()).toMatchObject({ screen: 'devices', target: { interface: id, revision: to } });
   });
+  it('that opens it also after the list was closed', () => {
+    const s = threeAdcs();
+    open(project(s.d));
+    press('Interfaces');
+    expect(screen.queryByRole('table', { name: 'Interfaces' })).toBeNull();
+    act(() => navigate('devices', undefined, { interface: s.d.interfaces[0].id }));
+    expect(table('Outputs of 1.2')).toBeTruthy();
+    press('Interfaces');
+    expect(currentRoute().target?.interface).toBeUndefined();
+    expect(screen.queryByRole('table', { name: 'Interfaces' })).toBeNull();
+  });
   it('that says so when the interface is gone', () => {
     open(project(threeAdcs().d), undefined, { interface: 'ICD-IFC-1' });
     expect(screen.getByText('There is no interface ICD-IFC-1 in this project.')).toBeTruthy();
