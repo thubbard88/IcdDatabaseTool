@@ -4,6 +4,7 @@ import { DeleteDevice } from '../components/devices/DeleteDevice';
 import { IdentityPanel, PowerPanel } from '../components/devices/DeviceFields';
 import { NewDevice } from '../components/devices/NewDevice';
 import { Rename } from '../components/Rename';
+import { useArrival } from '../components/useArrival';
 import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { TypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
 import { Columns, ChipGroup, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
@@ -39,6 +40,7 @@ export function Devices({ param, target }: ScreenProps) {
     rate.current?.focus();
     rate.current?.scrollIntoView?.({ block: 'center' });
   }, [param, target]);
+  const messages = useArrival<HTMLDivElement>(target, target?.show === 'published');
   const { project, update } = useProject();
   const renameButton = useRef<HTMLButtonElement>(null);
   const [picked, setPicked] = useState<string | undefined>(param);
@@ -94,7 +96,9 @@ export function Devices({ param, target }: ScreenProps) {
     });
   };
 
-  const rows = deviceMessages(project, id).flatMap((dm) => {
+  // Only what it sends, when a link asked for that.
+  const sent = target?.show === 'published' && id === param;
+  const rows = deviceMessages(project, id).filter((dm) => !sent || dm.role === 'P').flatMap((dm) => {
     const buses = dm.buses.length ? dm.buses : [''];
     return buses.map((bus) => ({ dm, bus }));
   });
@@ -117,12 +121,13 @@ export function Devices({ param, target }: ScreenProps) {
         main={
           <>
             <InterfacePanel
-              key={id} device={device} onDefine={define}
+              key={id} device={device} target={device.id === param ? target : undefined} onDefine={define}
               onEdit={(typeId) => { const t = project.deviceTypes?.find((x) => x.id === typeId); if (t) setDraft({ type: t }); }}
             />
             <TypePanel draft={draft} onDraft={setDraft} />
-            <Panel title="Messages" actions={<Go to="routing" style={{ fontSize: 13 }}>Edit in routing matrix</Go>}>
-              <div style={{ overflowX: 'auto' }}>
+            <Panel title={sent ? 'Messages it publishes' : 'Messages'} actions={<Go to="routing" style={{ fontSize: 13 }}>Edit in routing matrix</Go>}>
+              {sent && <p style={{ marginBottom: 10, fontSize: 13 }}><Go to="devices" param={id}>Show those it receives too</Go></p>}
+              <div ref={messages} tabIndex={-1} style={{ overflowX: 'auto' }}>
                 <table className="t" style={{ minWidth: 640 }}>
                   <thead>
                     <tr>

@@ -1,0 +1,208 @@
+import { named } from '../storage/names';
+import { frameAddress, frameName } from '../webview/lib/frames';
+import { endpointsOf } from '../webview/lib/ports';
+import { screenOf, withBusTypes } from '../webview/lib/protocols';
+import { signalRequirements } from '../webview/lib/requirements';
+import type { Target } from '../webview/lib/router';
+import type { Bus, Message, Project, Requirement, Signal } from '../webview/model/types';
+
+/** Everything in a project that has a place in the workbench, for Find Object. Pure: knows nothing of the editor. */
+
+export type Kind = 'Device' | 'Bus' | 'Message' | 'Signal' | 'Port' | 'Frame' | 'Discrete' | 'Requirement';
+
+/** Where the workbench shows a record. */
+export interface Place {
+  screen: string;
+  param?: string;
+  target?: Target;
+}
+
+export interface Entry {
+  /** Made from permanent IDs, so that it finds the same record after a rename, and none after a deletion. */
+  key: string;
+  kind: Kind;
+  name: string;
+  id: string;
+  /** Where it is in the project: "CAN-A › AirData_Status". Tells records of one name apart. */
+  parent: string;
+  place: Place;
+  /** The item in the side bar that stands for it, or for what holds it. */
+  node?: string;
+}
+
+export interface Found {
+  /** The best matches, best first. */
+  shown: Entry[];
+  /** How many there are in all. */
+  total: number;
+  /** Set when the generated requirements of only some of the signals were looked through. */
+  partial?: boolean;
+}
+
+export interface ObjectIndex {
+  size: number;
+  search(text: string, limit?: number): Found;
+  /** `shared`: more than one record has this ID, which a Git merge can bring about. No address tells them apart. */
+  get(key: string): Entry | 'shared' | undefined;
+}
+
+export const FIRST = 50;
+/** Generated requirements are written when asked for, as every signal has some twenty. This many signals at a time. */
+const WRITTEN = 25;
+
+const some = (xs: string[], none: string) => (xs.length ? xs.slice(0, 2).join(', ') + (xs.length > 2 ? ` and ${xs.length - 2} more` : '') : none);
+const wordsIn = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean);
+const numberOf = (signalId: string) => signalId.replace(/^ICD-SIG-/, '').toLowerCase();
+
+interface Row {
+  entry: Entry;
+  name: string;
+  /** Name and ID, and then with everything else, in lower case. */
+  own: string;
+  all: string;
+}
+
+const rowOf = (entry: Entry, more = ''): Row => {
+  const name = entry.name.toLowerCase();
+  const own = `${name}\n${entry.id.toLowerCase()}`;
+  return { entry, name, own, all: `${own}\n${entry.kind.toLowerCase()}\n${entry.parent.toLowerCase()}\n${more.toLowerCase()}` };
+};
+
+const LEVELS = 6;
+/** How well a row that holds every word fits: 0 is the very record, 5 one that only belongs to what was typed. */
+function level({ entry, name, own }: Row, whole: string, words: string[]): number {
+  const id = entry.id.toLowerCase();
+  const bare = name.replace(/^\[|\]$/g, '');
+  if (name === whole || bare === whole || id === whole) return 0;
+  if (name.startsWith(whole) || bare.startsWith(whole) || id.startsWith(whole)) return 1;
+  const at = own.indexOf(whole);
+  if (at > 0) return /[a-z0-9]/.test(own[at - 1]) ? 3 : 2;
+  return words.every((w) => own.includes(w)) ? 4 : 5;
+}
+
+/** The best of the rows, in the order they were given where they are as good. */
+function best(rows: Row[], text: string, words: string[], limit: number): Found {
+  if (!words.length) return { shown: rows.slice(0, limit).map((r) => r.entry), total: rows.length };
+  const whole = text.trim().toLowerCase();
+  const levels: Row[][] = Array.from({ length: LEVELS }, () => []);
+  let total = 0;
+  for (const row of rows) {
+    if (!words.every((w) => row.all.includes(w))) continue;
+    total += 1;
+    const into = levels[level(row, whole, words)];
+    if (into.length < limit) into.push(row);
+  }
+  return { shown: levels.flat().slice(0, limit).map((r) => r.entry), total };
+}
+
+export function objectIndex(stored: Project): ObjectIndex {
+  const p = named(stored);
+  return withBusTypes(p.busTypes, () => build(p));
+}
+
+function build(p: Project): ObjectIndex {
+  const buses = new Map(p.buses.map((b) => [b.name, b]));
+  const messages = new Map(p.messages.map((m) => [m.id, m]));
+  const signals = new Map(p.signals.map((s) => [s.id, s]));
+  const subsystems = new Map(p.subsystems.map((s) => [s.id, s.name]));
+  const uids = new Map(p.devices.map((d) => [d.id, d.uid ?? d.id]));
+  const carriedBy = new Map<string, Message[]>();
+  for (const m of p.messages) for (const id of new Set(m.signalIds)) carriedBy.set(id, [...(carriedBy.get(id) ?? []), m]);
+
+  const messageNode = (m: Message) => (subsystems.has(m.subsystemId) ? `messages/sub:${m.subsystemId}/msg:${m.id}` : undefined);
+  const signalNode = (id: string) => `signals/sig:${id}`;
+  const deviceNode = (name: string) => `devices/dev:${uids.get(name) ?? name}`;
+  const busPlace = (b: Bus): Place => ({ screen: screenOf(b.protocol), param: b.name });
+
+  const rows: Row[] = [];
+  const add = (entry: Entry, more?: string) => void rows.push(rowOf(entry, more));
+
+  for (const d of p.devices) add({ key: `device:${d.uid ?? d.id}`, kind: 'Device', name: d.id, id: d.uid ?? d.id, parent: d.title, place: { screen: 'devices', param: d.id }, node: deviceNode(d.id) });
+  for (const b of p.buses) add({ key: `bus:${b.id}`, kind: 'Bus', name: b.name, id: b.id, parent: b.kind, place: busPlace(b), node: `buses/bus:${b.id}` });
+  for (const m of p.messages) add({ key: `message:${m.id}`, kind: 'Message', name: m.name, id: m.id, parent: subsystems.get(m.subsystemId) ?? 'No subsystem', place: { screen: 'messages', param: m.id }, node: messageNode(m) });
+  for (const s of p.signals) {
+    const on = (carriedBy.get(s.id) ?? []).map((m) => m.name);
+    add({ key: `signal:${s.id}`, kind: 'Signal', name: s.name, id: s.id, parent: some(on, 'In no message') + (s.retiredBy ? ' · retired' : ''), place: { screen: 'signals', param: s.id }, node: signalNode(s.id) }, on.join('\n'));
+  }
+  for (const l of p.discreteLinks) {
+    const bus = buses.get(l.bus);
+    for (const d of l.discretes) add({ key: `discrete:${d.id}`, kind: 'Discrete', name: d.name, id: d.id, parent: `${l.bus} · ${l.from} → ${l.to}`, place: { screen: 'discretes', param: d.id }, node: bus && `buses/bus:${bus.id}/dis:${d.id}` });
+  }
+  for (const d of p.devices) {
+    for (const e of endpointsOf(p, d)) {
+      const bus = buses.get(e.bus);
+      // Told apart by the port of the LRU type where there is one, as that stays when the port is renamed.
+      add({
+        key: `port:${uids.get(d.id)}:${e.portId !== undefined ? `id:${e.portId}` : `name:${e.name}`}`, kind: 'Port', name: e.name, id: `${d.id} ${e.name}`, parent: `${d.id} › ${e.bus || 'not wired'}`,
+        place: { screen: 'devices', param: d.id, target: { port: e.name } }, node: bus ? `${deviceNode(d.id)}/bus:${bus.id}` : deviceNode(d.id),
+      }, e.portId);
+    }
+  }
+  for (const r of p.realizations) {
+    const bus = buses.get(r.bus);
+    const m = messages.get(r.messageId);
+    if (!m) continue;
+    for (const f of r.frames) {
+      const address = frameAddress(bus, f);
+      add({
+        key: `frame:${f.id}`, kind: 'Frame', name: frameName(bus, f) || (address ? `Frame ${address}` : `Frame of ${m.name}`), id: f.id, parent: `${r.bus} › ${m.name}${r.example ? ' · example' : ''}`,
+        place: { screen: 'messages', param: m.id, target: { realization: r.id, frame: f.id } }, node: bus && !r.example ? `buses/bus:${bus.id}/msg:${m.id}` : messageNode(m),
+      }, address);
+    }
+  }
+  const link = (r: Requirement, of: string, name: string, place: Place, node: string | undefined) => add({ key: `link:${of}:${r.id}`, kind: 'Requirement', name: r.title || r.id, id: r.id, parent: `Linked from ${name}`, place, node });
+  for (const m of p.messages) for (const r of m.requirements) link(r, m.id, m.name, { screen: 'messages', param: m.id }, messageNode(m));
+  for (const s of p.signals) for (const r of s.requirements ?? []) link(r, s.id, s.name, { screen: 'signals', param: s.id }, signalNode(s.id));
+  for (const x of p.mappings) {
+    const id = x.requirement?.trim();
+    const s = signals.get(x.signalId);
+    if (id && s && uids.has(x.device)) add({ key: `software:${uids.get(x.device)}:${x.signalId}:${id}`, kind: 'Requirement', name: id, id, parent: `Software of ${x.device} › ${s.name}`, place: { screen: 'software', param: `${x.device}~${x.signalId}` }, node: deviceNode(x.device) });
+  }
+
+  const byKey = new Map<string, Entry | 'shared'>();
+  // The place of a port or a linked requirement shows all that have its name.
+  for (const { entry } of rows) byKey.set(entry.key, byKey.has(entry.key) && entry.kind !== 'Port' && entry.kind !== 'Requirement' ? 'shared' : entry);
+
+  const written = new Map<string, Row[]>();
+  const writtenFor = (s: Signal): Row[] => {
+    let made = written.get(s.id);
+    if (!made) {
+      // The IDs rest on the messages that carry the signal only. With all of them, the delays of the whole project would be worked out first.
+      const mine = new Set((carriedBy.get(s.id) ?? []).map((m) => m.id));
+      const about: Project = { ...p, messages: p.messages.filter((m) => mine.has(m.id)), realizations: p.realizations.filter((r) => mine.has(r.messageId)) };
+      made = withBusTypes(p.busTypes, () => signalRequirements(about, s.id)).map((r) => rowOf({
+        key: `written:${s.id}:${r.id}`, kind: 'Requirement', name: r.id, id: r.id, parent: `Generated for ${s.name} · ${r.allocatedTo}`,
+        place: { screen: 'requirements', param: s.id, target: { requirement: r.id } }, node: signalNode(s.id),
+      }));
+      written.set(s.id, made);
+    }
+    return made;
+  };
+  const signalRows = rows.filter((r) => r.entry.kind === 'Signal');
+
+  return {
+    size: rows.length,
+    search(text, limit = FIRST) {
+      const words = wordsIn(text);
+      const stored = best(rows, text, words, limit);
+      const asked = words.find((w) => /^(hlr|llr)(-|$)/.test(w));
+      if (!asked) return stored;
+      // "HLR-0611-020" says which signal. With "hlr" alone the other words do: "hlr airspeed".
+      const number = asked.slice(4);
+      const others = words.filter((w) => w !== asked);
+      const about = signalRows.filter(({ entry, all }) => {
+        const n = numberOf(entry.id);
+        // The rest may belong to the requirement and not to the signal, but only once the number is there to go by.
+        return (number ? n.startsWith(number) || number.startsWith(`${n}-`) || number === n : others.length > 0) && (!!number || others.every((w) => all.includes(w)));
+      });
+      const pool = about.slice(0, WRITTEN).flatMap((r) => writtenFor(signals.get(r.entry.id)!).map((made) => ({ ...made, all: `${made.all}\n${r.all}` })));
+      const more = best(pool, text, words, limit);
+      return { shown: [...more.shown, ...stored.shown].slice(0, limit), total: more.total + stored.total, ...(about.length > WRITTEN || (!number && !others.length) ? { partial: true } : {}) };
+    },
+    get(key) {
+      const [kind, id] = key.split(':');
+      const s = kind === 'written' ? signals.get(id) : undefined;
+      return s ? writtenFor(s).find((r) => r.entry.key === key)?.entry : byKey.get(key);
+    },
+  };
+}

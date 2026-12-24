@@ -13,7 +13,7 @@ import { ChipGroup, Columns, Id, KeyValue, Page, Panel, Stat } from '../componen
 import { HINTS } from '../lib/hints';
 import { ADD_SIGNAL, beginDraft, currentDraft } from '../lib/addSignalSession';
 import { addSignal, isNumeric, nextSignalId } from '../lib/newSignal';
-import { Go, navigate } from '../lib/router';
+import { Go, navigate, type Target } from '../lib/router';
 import { plural } from '../lib/routing';
 import {
   DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace,
@@ -56,14 +56,20 @@ const COLUMNS: { key: SortKey; label: string; width: string }[] = [
 ];
 
 /** The catalogue, or one signal in detail when the address names it. */
-export function Signals({ param }: ScreenProps) {
+export function Signals({ param, target }: ScreenProps) {
   const { project } = useProject();
   // Kept here so the sort, grouping and search survive a visit to a signal and back.
   const [view, setView] = useState<View>(() => currentDraft()?.view ?? DEFAULT_VIEW);
+  // A link to the signals in no message sets the filter, and leaves it to be changed.
+  const [followed, setFollowed] = useState<Target>();
+  if (followed !== target) {
+    setFollowed(target);
+    if (target?.show === 'unused') setView({ ...DEFAULT_VIEW, status: 'unused' });
+  }
   const rows = useMemo(() => catalogueRows(project), [project]);
   const trace = param ? signalTrace(project, param) : undefined;
 
-  if (param === ADD_SIGNAL) return <AddSignal />;
+  if (param === ADD_SIGNAL) return <AddSignal target={target} />;
   if (param) {
     return trace ? (
       <SignalDetail key={trace.signal.id} trace={trace} />
