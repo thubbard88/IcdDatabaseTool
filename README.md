@@ -171,12 +171,12 @@ If a `.icd-journal-unused-<time>.txt` stays behind, a save was interrupted and t
 
 ### Working on Git branches
 
-Each commit of the workbench and each release has a file of its own, so two branches that each hold commits merge with nothing to settle, also with the merge button of GitHub. The workbench then shows the commits of both, each version as its author left it. Two commits may have the same label; part of their ID tells them apart.
+Each commit of the workbench, each release, and each device, message, definition and receiver has a file of its own, so two branches that each hold commits, or each add an LRU, merge with nothing to settle, also with the merge button of GitHub. The workbench then shows the commits of both, each version as its author left it. Two commits may have the same label; part of their ID tells them apart.
 
 What a team does:
 
-1. **Update together.** This form of the folder is new (format 3). Earlier versions do not open it, and leave it alone.
-2. **Merge the open branches first**, with the version you have. Then one person opens the project, saves, and agrees to convert it. Commit that in Git and push it, and let everyone pull before they go on.
+1. **Update together.** This form of the folder is new (format 4). Earlier versions do not open it, and leave it alone.
+2. **Merge the open branches first**, with the version you have. Then one person opens the project, saves, and agrees to convert it. A large project takes up to a minute for that, once. Commit that in Git and push it, and let everyone pull before they go on.
 3. Work on a branch, and commit in the workbench as well as in Git. Merge often: pull the main branch into yours before you add many records.
 4. **After every merge, open the project and look at Checks.** Git combines lines and knows nothing about the design. Two branches can each be right and together be wrong: both chose one CAN ID, or one removed a signal that the other sends. Checks reports that as an error. Nothing is repaired without you.
 
@@ -185,18 +185,20 @@ What still makes Git stop:
 | Both branches | Git stops at | What to do |
 |---|---|---|
 | changed the same field, or fields next to each other in one record | the file with the record, and the same file in `committed/` | Choose, and settle both files the same way |
-| **added a record at the end of the same list** (two signals, two devices) | that file, and the same file in `committed/` | Keep both records, each one whole, with a comma between them |
+| **added a record at the end of the same list** (two signals, two buses) | that file, and the same file in `committed/` | Keep both records, each one whole, with a comma between them |
 | removed records | `project.json`, at `removedIds` | Keep the entries of both |
 | made a release | `project.json`, at `releases` and the labels above it | Keep both entries, and let one of them be `Released` |
-| changed or added the same or neighbouring records | `people.json` | Nothing to choose: `git add people.json`. The workbench reads it as it is |
+| added the same receiver to a message | the file in `subscriptions/`, at who did it | Take either side whole |
+| made the next revision of one definition or interface | the file of that revision, and the same file in `committed/` | Keep one, and make the other again as a further revision |
+| changed or added the same or neighbouring records of a list | `people.json` | Nothing to choose: `git add people.json`. The workbench reads it as it is |
 
 The workbench does not open a folder with an unfinished merge, and names the files. Do not use `merge=union` for any file but `people.json`: it can run two records into one. The workbench notices that, and refuses the file.
 
 New records get a random number of six digits, such as `ICD-DEV-482137`, so that two people do not draw the same one. Existing IDs stay as they are.
 
-The files of commits and releases never change. If one is edited or gone, the workbench says so when it opens the project; put it back from Git. A clone on Windows may have other line ends: that makes no difference.
+The files of commits, releases and released revisions never change. If one is edited or gone, the workbench says so when it opens the project; put it back from Git. A clone on Windows may have other line ends: that makes no difference.
 
-To spare yourself the stops at `people.json`, which holds who last changed each record, put this in the `.gitattributes` of the data repository. Git then keeps both sides by itself, though not when GitHub merges.
+To spare yourself the stops at `people.json`, which holds who last changed each record of a list, put this in the `.gitattributes` of the data repository. Git then keeps both sides by itself, though not when GitHub merges.
 
 ```gitattributes
 people.json merge=union

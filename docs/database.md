@@ -122,7 +122,7 @@ Everything is in the schema `icd_workbench`. Each collection has a table with on
 | Table or view | Holds |
 |---|---|
 | `projects` | Name of each project, and who saved it last, and when |
-| `signals`, `subsystems`, `definition_revisions`, `interface_revisions`, `messages`, `subscriptions`, `published_messages`, `message_signals`, `routing` | The Logical Layer. `messages` has a row for each message of each LRU that publishes it, and `published_messages` adds its name and content. `subscriptions` has a row for each receiver, and `routing` one for each message and device, publishers too |
+| `signals`, `subsystems`, `messages`, `message_signals`, `message_roles`, `routing` | The Logical Layer. `routing` has a row for each message and device |
 | `devices`, `device_types`, `ports`, `buses`, `bus_types`, `realizations`, `frames`, `frame_fields`, `discrete_links`, `connectors`, `connector_types` | The Physical Layer |
 | `software_mappings`, `sampling_methods` | Software variables, and the project's own sampling methods |
 | `history`, `baselines`, `dispositions`, `approval_records` | Commits, releases, accepted warnings, approvals |
@@ -130,9 +130,7 @@ Everything is in the schema `icd_workbench`. Each collection has a table with on
 | `project_parts` | What is left, one value per row: labels, the design as last committed, and others |
 | `meta` | The form of the tables |
 
-`published_messages`, `message_signals`, `routing`, `ports`, `frames` and `frame_fields` are views that unfold lists inside records and put together what belongs together. `frames` has each frame as it is sent: what the LRU sets for itself, and otherwise what the definition says. For most questions the views are the better choice.
-
-In `definition_revisions` and `interface_revisions`, `data` holds the revision under `revision`, and in `of` the ID of the definition or interface it belongs to. `message_roles` holds the roles of projects that nobody has saved since format 4, and is empty after that. The views read both.
+`message_signals`, `routing`, `ports`, `frames` and `frame_fields` are views that unfold lists inside records.
 
 In each table, `data` is the whole record, in the form that [the data format](data-format.md) describes. The columns after it are read out of `data` by the database, for the fields that are asked for most. Any other field can be read with `data ->> 'fieldName'`.
 
@@ -168,6 +166,5 @@ The tables carry a version number in `meta`, and each project one in `projects`.
 |---|---|---|
 | 1 | 0.0.18 | |
 | 2 | The version after 0.0.18 | Adds the columns `name` and `code`, and the names in `routing`, `ports` and `frames`. No stored record is changed, and the rights that were given stay |
-| 3 | The version after 0.0.22 | Adds the tables `definition_revisions`, `interface_revisions` and `subscriptions`, with the rights that `messages` has, the view `published_messages`, and the columns `definition_revision` and `publisher` of `messages`. `routing`, `message_signals` and `frames` keep their columns. No stored record is changed. **From then on, older versions are shut out of every project in the database** |
 
-After the update, each project is brought to format 4 by its next save. There is no format 3 in a database: that one is about the files of a folder, and a commit and a release had a row each here before. Queries of your own that compare `device` or `bus` with a name have to use `device_name` or `bus_name` from then on.
+After the update, each project is brought to format 2 by the next save. The database stays in that form: format 3 is about the files of a folder, and a commit and a release had a row each here before. Queries of your own that compare `device` or `bus` with a name have to use `device_name` or `bus_name` from then on.

@@ -142,8 +142,9 @@ export function groupChanges(before: AnyDesign, after: AnyDesign, changes: Chang
  */
 export const pendingChanges = (p: Project): Change[] => { const s = keptToShow(p); return diff(knownHere(s.committed), designOfStored(s)); };
 export const pendingItems = (p: Project): ChangedItem[] => { const s = keptToShow(p); return groupChanges(s.committed, designOfStored(s), pendingChanges(p), stored(p)); };
-const isKnown = (k: string) => (INSTANCE_KEYS as readonly string[]).includes(k);
-const knownHere = (d: InstanceDesign): InstanceDesign => (Object.keys(d).every(isKnown) ? d : Object.fromEntries(Object.entries(d).filter(([k]) => isKnown(k))) as unknown as InstanceDesign);
+/** In one order, which is that of the changes. A committed design can hold more than is known here, from a newer version. */
+const knownHere = (d: InstanceDesign): InstanceDesign => { const had = ordered.get(d) ?? (Object.fromEntries(INSTANCE_KEYS.flatMap((k) => (d[k] === undefined ? [] : [[k, d[k]]]))) as unknown as InstanceDesign); ordered.set(d, had); return had; };
+const ordered = new WeakMap<InstanceDesign, InstanceDesign>();
 
 /** Field path within the record: "frames › ICD-PHY-0301-F1 › rateHz". */
 export const fieldOf = (c: Change) => { const { path } = shownOf(c); return channelField(path) ?? (inRevision(path).join(' › ') || 'Whole record'); };
