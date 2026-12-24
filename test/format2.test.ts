@@ -4,9 +4,11 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ProjectFileError } from '../src/storage/checked';
+import { SessionHost } from '../src/extension/session';
+import { checked, ProjectFileError } from '../src/storage/checked';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { JsonRepository } from '../src/storage/jsonRepository';
+import type { ToWebview } from '../src/storage/messages';
 import { named, stored } from '../src/storage/names';
 import { approvalStates } from '../src/webview/lib/approvals';
 import { exportProblem } from '../src/webview/lib/baselines';
@@ -14,7 +16,6 @@ import { commitChanges, compareDesigns, designAt, pendingChanges, pendingItems }
 import { runChecks } from '../src/webview/lib/checks';
 import { historyProblems, identityOf } from '../src/webview/lib/commits';
 import { changeId } from '../src/webview/lib/diff';
-import { markChanges } from '../src/webview/lib/people';
 import { rename } from '../src/webview/lib/rename';
 import { projectRequirements } from '../src/webview/lib/requirements';
 import type { Project } from '../src/webview/model/types';
@@ -53,9 +54,14 @@ describe.each(NAMES)('the %s folder', (name) => {
     const view = named(st.project);
     const pending = pendingChanges(view).map(changeId);
     const edited = editSignal(view);
-    // As the extension host does it.
-    const marked = markChanges(st.project, stored(edited), 'Zoe', '2026-05-05T05:05:05.000Z');
-    await repo().save({ ...stored(edited), lastChanged: marked.lastChanged }, st.revision);
+    const posts: ToWebview[] = [];
+    const host = new SessionHost(() => checked(repo()), { post: (m) => posts.push(m), ask: async () => 'Save', error: () => {}, show: () => {}, reopen: () => {} }, { known: 'Zoe', need: async () => 'Zoe' });
+    try {
+      await host.start({ kind: 'folder', path: dir });
+      const opened = posts.find((m): m is Extract<ToWebview, { type: 'project' }> => m.type === 'project')!;
+      await host.receive({ type: 'save', session: opened.session, version: 1, base: st.revision, project: edited });
+      expect(posts.filter((m) => m.type === 'saveFailed')).toEqual([]);
+    } finally { await host.start(undefined); }
 
     expect(json('project.json').formatVersion).toBe(2);
     expect(json('changes.json').history).toEqual(old.changes.history);

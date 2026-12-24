@@ -4,7 +4,8 @@ import manifest from '../package.json';
 import { askForDatabase, connectTo, databaseLocation, secretKey, type Questions, type Surroundings } from '../src/extension/database';
 import { labelOf, sameLocation, type DatabaseLocation } from '../src/storage/location';
 import { connect } from '../src/storage/postgresDriver';
-import { PostgresRepository, RefusedError, type Connection } from '../src/storage/postgresRepository';
+import { PostgresRepository, RefusedError, tablesReady, type Connection } from '../src/storage/postgresRepository';
+import { setUpScript, STEPS } from '../src/storage/postgresTables';
 import { EMPTY } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import { embedded, type Server } from './postgresServer';
@@ -110,3 +111,29 @@ it('goes from nothing to a project: asks, makes the tables only when told to, an
   answers = { ...answers, Password: undefined };
   expect(await askForDatabase(ui, around, at)).toBeUndefined();
 });
+
+it('offers to update tables of an older version, and shows only the SQL that they need', async () => {
+  const older = await embedded();
+  try {
+    const { host, port, database, user } = older.at('');
+    const c = await older.connect();
+    await c.query(STEPS[0]);
+    const answers: Record<string, string> = { Server: host, Port: String(port), Database: database, 'User name': user, Password: 'pw', 'Name of the new project': 'First' };
+    const shown: string[] = [];
+    let button = 'Show the SQL';
+    const ui: Questions = {
+      input: async ({ prompt }) => answers[Object.keys(answers).find((k) => prompt.startsWith(k))!],
+      pick: async (_title, choices) => choices[0],
+      ask: async (_m, detail, ...choices) => { expect(detail).toMatch(/Everybody who uses this database has to update/); expect(choices).toEqual(['Update the tables', 'Show the SQL']); return button; },
+      showSql: async (sql) => shown.push(sql),
+    };
+    dial.mockImplementation(() => older.connect());
+    expect(await askForDatabase(ui, around, databaseLocation(undefined))).toBeUndefined();
+    expect(shown).toEqual([setUpScript(1)]);
+    expect(await tablesReady(c)).toBe(false);
+    button = 'Update the tables';
+    expect((await askForDatabase(ui, around, databaseLocation(undefined)))!.project).toBe('First');
+    expect(await tablesReady(c)).toBe(true);
+    c.close();
+  } finally { await older.stop(); }
+}, 60_000);

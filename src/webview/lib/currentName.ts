@@ -1,4 +1,3 @@
-import { stored } from '../../storage/names';
 import type { Project } from '../model/types';
 import { everCalled } from './changes';
 import type { Renamable } from './rename';
@@ -40,7 +39,3 @@ export function currentRoute(p: Project, route: Route): Route {
   const same = param === route.param && target?.publisher === route.target?.publisher && target?.receiver === route.target?.receiver;
   return same ? route : { ...route, param, ...(target ? { target } : {}) };
 }
-
-/** The permanent ID of a device or bus, by its name. */
-export const permanentId = (p: Project, kind: Renamable, name: string): string | undefined =>
-  (kind === 'devices' ? p.devices.find((d) => d.id === name)?.uid : stored(p).buses.find((b) => b.name === name)?.id);

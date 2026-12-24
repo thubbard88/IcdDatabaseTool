@@ -1,5 +1,16 @@
 # Changes
 
+## Not released yet
+
+- **Devices and buses can be renamed**, at the top of the device or bus, and for discrete and analog links on their screens. The new name shows on every screen, in reports, generated headers and CSV files. It is one change in Changes. Requirement IDs that hold the earlier name stay as they are, so what refers to them from outside does not break. File names, types and functions in generated code follow the new name, and Changes says so. Links that hold an earlier name still open the device or bus.
+- **Everybody who shares a project has to update at the same time.** Devices and buses are now referred to by a permanent ID, so the data has a new form, format 2. The first save with this version writes it. Versions 0.0.16 to 0.0.18 then refuse to open the project and leave it as it is. Do not use version 0.0.15 or earlier on it, as they do not check. Before you update, save and combine what is still open in other branches: files of both forms can be combined in most cases, and are refused with the reason where that is not certain.
+- Opening an older project writes nothing, and gives the same design, checks, loads, delays, requirements and generated code as before. The move to the new form is not shown as a change and puts nobody's name on a record. Commits and released baselines stay exactly as they were stored, with their checksums.
+- A PostgreSQL database needs its tables updated once, by the account that created them: run **ICD Workbench: Connect to Database**. Versions before this one do not open the database afterwards. Queries of your own that compare a device or a bus with a name need the new columns `device_name` and `bus_name`. See [docs/database.md](docs/database.md#versions).
+- Scripts that read or write the data files have to refer to devices and buses by ID. See [docs/data-format.md](docs/data-format.md).
+- The checksum that a report gives for the working copy differs from the one an earlier version gave for the same design. Checksums of baselines do not change, and approvals still count.
+- One person can rename a device while another edits it: the two are combined without a question.
+- An address that names a bus, connector or header that does not exist says so and offers the ones there are.
+
 ## 0.0.18
 
 - A project can be kept in a PostgreSQL database instead of a folder, for several people at once and for queries with SQL. JSON files stay the default. **Copy Project** takes a project from one to the other, with its history. See [docs/database.md](docs/database.md).

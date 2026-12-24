@@ -1085,13 +1085,13 @@ Version 0.0.15 and earlier do not look at the number. They open the folder if it
 
 ### Version 2
 
-In version 1 a device had its short name as its `id`, and everything referred to devices and buses by name. When a folder of version 1 is opened, every device gets a permanent ID, in the order of `devices.json`, and every reference becomes an ID. The result is the same on every computer, so two people who open the same folder get the same IDs.
+In version 1 a device had its short name as its `id`, and everything referred to devices and buses by name. When a folder of version 1 is opened, every device gets a permanent ID, and every reference becomes an ID. The numbers go by name, first the devices that commits and releases know, and not by the order of any file. The result is the same on every computer, so two people who open the same folder get the same IDs. When each of them has added a device of their own, those two can get the same ID. If the files are then combined outside the workbench, the folder is refused with both names.
 
 - **Everybody who works on a project has to update at the same time.** Versions 0.0.16 to 0.0.18 refuse a folder of version 2 and leave it alone. Version 0.0.15 and earlier open it and show IDs in place of names: do not use them on it. If one saves the folder, it drops `oldNames`, and this version then says so and does not open the folder until `project.json` is put back.
 - The next save writes the new form. It is not a change to the design: the Changes screen does not list it, and `people.json` does not name the person who saved.
 - Commits and releases stay exactly as they were, with their checksums. They are translated when they are read, with the help of `oldNames`.
 - A reference to a name that nothing has stays as it is, and is reported as before. So are names that are used twice: a reference goes to the first one, as it did.
-- When a Git merge puts files of the two versions together, the references that still are names are brought to IDs on opening, as long as it is certain what each one means. Otherwise the folder is refused, with the name of the record.
+- When a Git merge puts files of the two versions together, the references that still are names are brought to IDs on opening, as long as it is certain what each one means. Otherwise the folder is refused, with the name of the record. So is a folder with files of version 2 and a `project.json` of version 1: take `project.json` and `devices.json` from the newer side.
 
 ### Older folders
 

@@ -18,6 +18,7 @@ import { SCREENS } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
+import { formatAnswers } from './formatAnswers';
 
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)), commitDraft: '' }; };
 const commit = (p: Project, author = 'me') => commitChanges(p, pendingChanges(p).map(changeId), { message: 'Why', author, date: '2026-01-02T03:04:05Z' });
@@ -60,6 +61,17 @@ describe('renaming', () => {
     const strip = (xs: { code?: string }[]) => xs.map(({ code: _code, ...x }) => x);
     const all = JSON.stringify({ ...seen, devices: strip(seen.devices), buses: strip(seen.buses) });
     expect([...new Set(all.match(/[^"]*(FCC-A|CAN-A)[^"]*/g) ?? [])]).toEqual([]);
+  });
+
+  it('reaches every report, header and CSV, and renaming back gives back every one of them', () => {
+    const [before, after] = [reload(clean()), reload(both(clean()))];
+    const { baselines: _b, history: _h, names: _n, design: _d, pending: _p, ...outputs } = formatAnswers(after);
+    // Requirement IDs keep the code.
+    const text = JSON.stringify(outputs).replace(/(HLR|LLR)-\d+-[A-Z0-9.-]+/g, '');
+    expect(text.match(/.{0,60}\b(FCC-A|CAN-A)\b.{0,40}/)?.[0]).toBeUndefined();
+    expect(text.match(/.{0,60}ICD-DEV-\d+.{0,40}/)?.[0]).toBeUndefined();
+    expect(text.split('FLIGHT-1').length).toBeGreaterThan(50);
+    expect(formatAnswers(reload(rename(rename(after, 'devices', 'FLIGHT-1', 'FCC-A'), 'buses', 'BUS-ONE', 'CAN-A')))).toEqual(formatAnswers(before));
   });
 
   it('gives a new record of the old name a code of its own, so that no requirement ID is used twice', () => {

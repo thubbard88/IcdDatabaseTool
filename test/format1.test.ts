@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { toFiles } from '../src/storage/jsonFiles';
 import { formatAnswers, openFormat1 } from './formatAnswers';
 
 /**
@@ -30,5 +31,8 @@ describe.each(cases)('the %s folder in format 1', (_name, dir, file) => {
   });
   it.each(Object.keys(before))('gives the same %s', (kind) => {
     expect(now[kind]).toEqual(before[kind]);
+  });
+  it('gives the same of everything once it is saved in the present form and opened again', () => {
+    expect(formatAnswers(openFormat1(toFiles(openFormat1(folder(dir)))))).toEqual(before);
   });
 });
