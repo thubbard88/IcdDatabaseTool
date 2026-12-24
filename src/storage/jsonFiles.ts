@@ -8,8 +8,7 @@ export { ProjectFileError };
  * Maps a project to a set of JSON files and back. Pure: no file access here,
  * so it is shared by the extension, tests and any script that reads the files.
  *
- * One file per collection keeps git diffs small and lets a table-per-file SQL
- * connector mirror the same split.
+ * One file per collection keeps git diffs small.
  */
 
 type Key = keyof Project;

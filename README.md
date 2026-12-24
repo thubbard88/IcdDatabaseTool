@@ -27,7 +27,8 @@ npm test
 | Path | What it holds |
 |---|---|
 | `src/extension/` | Extension host: opens the webview, loads and saves the project |
-| `src/storage/` | Storage interface, JSON file format, host/webview messages |
+| `src/storage/` | Storage interface, checks shared by every backend, JSON file format, host/webview messages |
+| `src/model/` | Where storage imports the data model from; points to `src/webview/model/` for now |
 | `src/webview/model/` | Data model types, sample project, the store screens read and write |
 | `src/webview/lib/` | Pure logic: routing, bus load, timing, checks, layouts, connectors, code generation |
 | `src/webview/screens/` | One component per screen |
@@ -51,4 +52,6 @@ The stored form carries a version number. A folder written by a newer form than 
 
 To get a folder of example data to try: `npm run sample-data -- <folder>`.
 
-Storage sits behind `ProjectRepository` in `src/storage/repository.ts` (`load`, `save` against a base revision, optional `watch`). To use a SQL database instead, implement that interface and return it from `openRepository` in `src/extension/extension.ts`.
+Storage sits behind `ProjectRepository` in `src/storage/repository.ts` (`load`, `save` against a base revision, optional `watch`). JSON files are the only backend so far; there is no SQL backend yet. To add one: write a class that implements the interface, add its kind to `src/storage/location.ts`, a case to `backend` in `src/extension/extension.ts` and a setting to choose it, and package its driver. The checks on what is read and written are put around every backend, and `test/repositoryContract.ts` tests the rules it has to keep.
+
+The proposed SQL design, not yet decided, stores rows that can be queried and keeps this interface: the backend works out which rows a save changes. [docs/design/storage-backends.md](docs/design/storage-backends.md) compares it with storing the project as one value, covers the choice of driver, and lists what is still to do.
