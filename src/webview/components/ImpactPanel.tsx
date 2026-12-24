@@ -38,7 +38,7 @@ export function ImpactPanel({ project, items, title }: { project: Project; items
       {impact.untraced.map((u) => <p key={u} className="warn" style={{ marginBottom: 8 }}>Unknown: {u}</p>)}
       {groups.map((g) => (
         <div key={g.role} className="scroll-x" style={{ marginTop: 12 }}>
-          <table className="t" style={{ minWidth: 920 }}>
+          <table className="t" style={{ minWidth: 840 }}>
             <caption style={{ textAlign: 'left', fontWeight: 600, marginBottom: 6 }}>{g.role}s</caption>
             <thead>
               <tr>

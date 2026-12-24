@@ -71,7 +71,7 @@ $$t_{nominal} = \tfrac{1}{2}T_f + t_{frame} + \tfrac{1}{2}T_s + k_{nom}\,T$$
 
 $$t_{worst} = T_f + t_{frame} + t_{others} + T_s + k_{worst}\,T$$
 
-$t_{frame}$ is this frame's bits divided by the bit rate, and $t_{others}$ is every other frame on the bus sent once ahead of it. $\tfrac{1}{2}T_s$ and $T_s$ are the quantization delay: data arrives at a random point in the LRU's cycle and waits for the next sample. $k$ is the delay of the sampling method in samples.
+$t_{frame}$ is this frame's bits divided by the bit rate, and $t_{others}$ is the wait for other frames. Where the priority of every frame on a CAN bus is known it is a proven bound: one lower-priority frame already sending, plus every higher-priority frame as often as it recurs during the wait, with jitter. Elsewhere it is an estimate, every other frame sent once ahead of this one, and the true worst case can be longer. $\tfrac{1}{2}T_s$ and $T_s$ are the quantization delay: data arrives at a random point in the LRU's cycle and waits for the next sample. $k$ is the delay of the sampling method in samples.
 
 Value error. For a signal moving as fast as its bandwidth $f_{bw}$ allows across its whole functional range, with $A$ half the range and $\omega = 2\pi f_{bw}$:
 

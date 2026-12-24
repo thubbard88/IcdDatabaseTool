@@ -168,6 +168,21 @@ describe('impact', () => {
 });
 
 describe('Changes screen', () => {
+  it('keeps the item and the selection while another screen is open', async () => {
+    const { Shell } = await import('../src/webview/App');
+    window.location.hash = '#/changes';
+    render(<ProjectProvider><Shell /></ProjectProvider>);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include Routing Crew_Alerts' }));
+    const list = () => screen.getByRole('group', { name: 'Changed items' });
+    fireEvent.click(within(list()).getByRole('button', { name: /FCC_ModeCmd/ }));
+    fireEvent.click(screen.getAllByRole('link', { name: 'EICAS' })[0]);
+    expect(screen.queryByRole('group', { name: 'Changed items' })).toBeNull();
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: 'Changes' }));
+    expect(within(list()).getByRole('button', { name: /FCC_ModeCmd/ }).getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByRole('checkbox', { name: 'Include Routing Crew_Alerts' }) as HTMLInputElement).checked).toBe(false);
+  });
+
+
   const setup = (initial?: Project) => render(<ProjectProvider initial={initial}><Changes /></ProjectProvider>);
   const message = (text: string) => fireEvent.change(screen.getByLabelText(/Change message/), { target: { value: text } });
   const author = () => fireEvent.change(screen.getByLabelText(/Author/), { target: { value: 'me' } });

@@ -11,7 +11,7 @@ npm install
 npm run package
 ```
 
-This writes `icd-workbench-0.0.14.vsix`. In VS Code or Positron, run **Extensions: Install from VSIX...** and pick that file, then click the **ICD Workbench** icon in the activity bar on the left. Its side bar lists the screens and the project's messages, devices, buses and signals; selecting one opens it. The status bar button and **ICD Workbench: Open** in the Command Palette open the workbench too.
+This writes `icd-workbench-0.0.15.vsix`. In VS Code or Positron, run **Extensions: Install from VSIX...** and pick that file, then click the **ICD Workbench** icon in the activity bar on the left. Its side bar lists the screens and the project's messages, devices, buses and signals; selecting one opens it. The status bar button and **ICD Workbench: Open** in the Command Palette open the workbench too.
 
 ## Develop it
 
@@ -41,8 +41,12 @@ The ICD data is separate from this extension and does not belong in this reposit
 - Setting `icdWorkbench.dataFolder`: an absolute path (`~` is your home folder), or a path relative to the open workspace folder. The default is `icd` in the workspace.
 - Command **ICD Workbench: Choose Data Folder** sets it with a folder picker.
 
-The data is stored as JSON files, one per collection (`signals.json`, `messages.json`, `buses.json`, ...), so Git tracks history and diffs. Edits on every screen go into a working copy and are written only when you press **Save** in the bar under the header; **Undo** steps back one edit and **Cancel** returns to what was last saved. Until the first save the built-in sample project is shown. Files changed on disk, by a script or a checkout, are reloaded.
+The data is stored as JSON files, one per collection (`signals.json`, `messages.json`, `buses.json`, ...), so Git tracks history and diffs. Edits on every screen go into a working copy and are written only when you press **Save** in the bar under the header; **Undo** steps back one edit and **Cancel** returns to what was last saved. Until the first save the built-in sample project is shown. Files changed on disk, by a script or a checkout, are reloaded; with unsaved edits open, changes that do not overlap are combined and the rest are shown side by side to choose from.
+
+A save is all or nothing. It goes through a journal (`.icd-journal.json`) and a lock (`.icd-lock`) in the data folder, both removed when it finishes; one that was interrupted is completed the next time the folder is opened. Files that cannot be read are reported with the file and field, and are never overwritten.
+
+Version 0.0.15 moved bit layouts and frame IDs onto each frame and works out pending changes from the data. It opens older folders and writes the new form on the first save, after which older versions of the extension cannot read them.
 
 To get a folder of example data to try: `npm run sample-data -- <folder>`.
 
-Storage sits behind `ProjectRepository` in `src/storage/repository.ts` (`load`, `save`, optional `watch`). To use a SQL database instead, implement that interface and return it from `openRepository` in `src/extension/extension.ts`.
+Storage sits behind `ProjectRepository` in `src/storage/repository.ts` (`load`, `save` against a base revision, optional `watch`). To use a SQL database instead, implement that interface and return it from `openRepository` in `src/extension/extension.ts`.
