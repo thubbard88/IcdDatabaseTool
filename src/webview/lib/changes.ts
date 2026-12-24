@@ -2,6 +2,7 @@ import { FORM, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, 
 import { designOfStored, designRead, INSTANCE_KEYS, isKept, keptDesign, keptToShow, namesFor, readDesign, withDesign, type AnyDesign } from '../../storage/records';
 import { referenceProblems } from '../../storage/validate';
 import type { Design, Project, Revision } from '../model/types';
+import { asIs, told } from './changeWords';
 import { designSum, findRevision, heads, newIdentity, nextRevision, rewindTo } from './commits';
 import { applyChanges, changeId, diff, keyOf, valueAt, type Change, type Conflict } from './diff';
 import { boundsProblems } from './encoding';
@@ -36,7 +37,24 @@ export interface ChangedItem {
   label: string;
   name: string;
   kind: 'added' | 'modified' | 'removed';
+  /** The stored changes behind it. One can be behind two items, as a message that goes takes its routing with it. */
   changes: Change[];
+  /** What is shown of them. */
+  rows: ChangedRow[];
+}
+/** One value, in the words people know. */
+export interface ChangedRow {
+  key: string;
+  /** What is shown, by collection, record and field. */
+  path: string[];
+  field: string;
+  nature: Nature;
+  before?: unknown;
+  after?: unknown;
+  /** Of the stored changes behind it: see `changeId`. */
+  ids: string[];
+  /** Said for a shared record, in words that hold its values as well. */
+  shared?: boolean;
 }
 
 const KIND: Record<Collection, string> = {
@@ -90,10 +108,12 @@ function callerOf(of: AnyDesign): (collection: Collection, id: string) => string
         return r && `${messages().get(r.messageId)?.name ?? r.messageId} on ${busName(r.bus)}`;
       }
       case 'mappings': {
-        const [device, signalId] = id.split('|');
-        return `${signals().get(signalId)?.name ?? signalId} in ${deviceName(device)}`;
+        const [device, signalId, subscription] = id.split('|');
+        const source = subscriptions().get(subscription ?? '')?.messageId;
+        const from = messages().has(source ?? '') ? own?.messages.find((m) => m.id === source)?.publisher : undefined;
+        return devices().has(device) ? `${signals().get(signalId)?.name ?? signalId} in ${deviceName(device)}${from === undefined ? '' : `, from ${deviceName(from)}`}` : undefined;
       }
-      case 'connectors': { const at = id.indexOf('|'); return `${deviceName(id.slice(0, at))} ${id.slice(at + 1)}`; }
+      case 'connectors': { const at = id.indexOf('|'); return devices().has(id.slice(0, at)) ? `${deviceName(id.slice(0, at))} ${id.slice(at + 1)}` : undefined; }
       default: return undefined;
     }
   };
@@ -113,34 +133,41 @@ function showWith(c: Change, was: Names, now: Names): void {
   shownAs.set(c, { ...c, path, ...(c.before === undefined ? {} : { before: shownValue(was, c.before) }), ...(c.after === undefined ? {} : { after: shownValue(now, c.after) }) });
 }
 
-export function groupChanges(before: AnyDesign, after: AnyDesign, changes: Change[], p?: Project): ChangedItem[] {
+/** `recorded` in a form from before format 4, the changes are shown as they were made then. */
+export function groupChanges(before: AnyDesign, after: AnyDesign, changes: Change[], p?: Project, recorded = 4): ChangedItem[] {
   const [was, now] = [namesAcross(readDesign(before), readDesign(after), p), namesAcross(readDesign(after), readDesign(before), p)];
   const [nameAfter, nameBefore] = [callerOf(after), callerOf(before)];
   const out = new Map<string, ChangedItem>();
-  for (const c of changes) {
-    const collection = c.path[0] as Collection;
-    const id = c.path[1] ?? '';
+  const rows = recorded < 4 ? changes.map(asIs) : told(keptDesign(before), keptDesign(after), changes);
+  for (const x of rows) {
+    const { change: c, id } = x;
+    const collection = x.collection as Collection;
     const key = id ? `${collection}/${id}` : collection;
     let item = out.get(key);
     if (!item) {
-      const whole = c.path.length === 2;
       item = {
-        key, collection, id, label: collection === 'devices' ? id : shownKey(now, collection, id), name: (id && (nameAfter(collection, id) ?? nameBefore(collection, id))) || id || (collection === 'requirementIds' ? 'How requirement IDs are made' : `All ${kindLabel(collection).toLowerCase()} records`),
-        kind: whole && c.before === undefined ? 'added' : whole && c.after === undefined ? 'removed' : 'modified', changes: [],
+        key, collection, id, label: collection === 'devices' ? id : shownKey(now, collection, id), name: x.name ?? ((id && (nameAfter(collection, id) ?? nameBefore(collection, id))) || id || (collection === 'requirementIds' ? 'How requirement IDs are made' : `All ${kindLabel(collection).toLowerCase()} records`)),
+        kind: x.whole && c.before === undefined ? 'added' : x.whole && c.after === undefined ? 'removed' : 'modified', changes: [], rows: [],
       };
       out.set(key, item);
     }
     showWith(c, was, now);
-    item.changes.push(c);
+    const { path, before: had, after: has } = shownOf(c);
+    item.rows.push({ key: `${item.rows.length}/${changeId(c)}`, path, field: x.field ?? fieldOf(c), nature: natureOf(c), ...(had === undefined ? {} : { before: had }), ...(has === undefined ? {} : { after: has }), ids: x.from.map(changeId), ...(x.shared ? { shared: true } : {}) });
+    for (const f of x.from) if (!item.changes.includes(f)) { item.changes.push(f); showWith(f, was, now); }
   }
   return [...out.values()];
 }
+/** How many values differ, as they are shown. */
+export const countRows = (items: ChangedItem[]): number => items.reduce((n, i) => n + i.rows.length, 0);
 
 /**
  * Only of what is known here. The committed design may hold more, from a newer
  * version; the working copy never does, and that is not a removal.
  */
 export const pendingChanges = (p: Project): Change[] => { const s = keptToShow(p); return diff(knownHere(s.committed), designOfStored(s)); };
+/** How many values wait to be committed, as Changes shows them. */
+export const pendingCount = (p: Project): number => (pendingChanges(p).length ? countRows(pendingItems(p)) : 0);
 export const pendingItems = (p: Project): ChangedItem[] => { const s = keptToShow(p); return groupChanges(s.committed, designOfStored(s), pendingChanges(p), stored(p)); };
 /** In one order, which is that of the changes. A committed design can hold more than is known here, from a newer version. */
 const knownHere = (d: InstanceDesign): InstanceDesign => { const had = ordered.get(d) ?? (Object.fromEntries(INSTANCE_KEYS.flatMap((k) => (d[k] === undefined ? [] : [[k, d[k]]]))) as unknown as InstanceDesign); ordered.set(d, had); return had; };
@@ -168,6 +195,21 @@ function channelField([collection, , list, id, ...rest]: string[]): string | und
 
 /** A clash between two people's edits, in the words people know. */
 export function shownConflict(p: Project, c: Conflict): Conflict {
+  const [kind, record] = c.path;
+  if (record !== undefined && (INSTANCE_KEYS as readonly string[]).includes(kind)) {
+    // Both edits as changes of what they were made on. Its rows say them in the words of the Changes screen.
+    const d = designOfStored(keptToShow(p));
+    const old = applyChanges(d, [{ path: c.path, after: c.base }]);
+    const said = (after: unknown) => {
+      const change: Change = { path: c.path, ...(c.base === undefined ? {} : { before: c.base }), ...(after === undefined ? {} : { after }) };
+      const [item] = groupChanges(old, applyChanges(d, [change]), [change], p);
+      return item?.rows.length === 1 ? { item, row: item.rows[0] } : undefined;
+    };
+    const [local, disk] = [said(c.local), said(c.disk)];
+    const one = local ?? disk;
+    if (local && disk && one?.row.shared) return { path: [one.item.collection, one.item.name, one.row.field], base: one.row.before, local: local.row.after, disk: disk.row.after };
+    if (one && one.item.collection !== kind) return { path: one.row.path, base: one.row.before, local: local ? local.row.after : one.row.before, disk: disk ? disk.row.after : one.row.before };
+  }
   const names = namesOf(p, stored(p));
   const [collection, id, ...rest] = c.path;
   const say = (v: unknown) => shownValue(names, v);

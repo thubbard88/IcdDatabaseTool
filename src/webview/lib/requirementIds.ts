@@ -3,7 +3,7 @@ import { codesToTellApart } from '../../storage/requirementCodes';
 import { namedDesign, stored } from '../../storage/names';
 import type { Design, Project } from '../model/types';
 import { baselineDesign } from './baselines';
-import { designAt, pendingChanges } from './changes';
+import { designAt, pendingCount } from './changes';
 import { designBefore, heads, identityOf, labelOf, latestLabel, Rewind } from './commits';
 import { toCsv, type Cell } from './csv';
 import { versionOf } from './impact';
@@ -22,7 +22,7 @@ export const isFixed = (p: Pick<Project, 'requirementIds'>): boolean => p.requir
 
 /** Why the IDs cannot be changed now, or undefined when they can. The old ones are found again from a commit, so everything has to be in one. */
 export function fixProblem(p: Project): string | undefined {
-  const pending = pendingChanges(p).length;
+  const pending = pendingCount(p);
   return pending ? `There ${pending === 1 ? 'is' : 'are'} ${plural(pending, 'uncommitted change')}. Commit or discard first: the old IDs are found again later from the last commit, so it has to hold everything they were made from.` : undefined;
 }
 

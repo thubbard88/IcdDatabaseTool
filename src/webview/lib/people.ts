@@ -119,6 +119,12 @@ export const moment = (iso: string) => iso.slice(0, 16).replace('T', ' ');
 const signed = (m: LastChange) => `${m.by || NOT_RECORDED}, ${moment(m.at)}`;
 
 /** "Last saved by A. Engineer, 2026-01-15 09:30" */
+/** Of the records that are shown as one: unsaved if any is, with the mark made last. */
+export function latest(all: Standing[]): Standing {
+  const [mark, outdated] = (['mark', 'outdated'] as const).map((k) => all.flatMap((x) => x[k] ?? []).sort((a, b) => b.at.localeCompare(a.at))[0]);
+  return { unsaved: all.some((x) => x.unsaved), ...(mark ? { mark } : outdated ? { outdated } : {}) };
+}
+
 export function standingText({ unsaved, mark, outdated }: Standing): string {
   const stored = mark ? `Last saved by ${signed(mark)}`
     : outdated ? `Last saved by: ${NOT_RECORDED}. It was changed outside the workbench after ${signed(outdated)}` : `Last saved by: ${NOT_RECORDED}`;

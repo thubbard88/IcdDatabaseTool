@@ -63,7 +63,7 @@ describe('the two questions of the user, on AirData_Rates', () => {
     const back = named(fromFiles(toFiles(store.project)));
     expect(frame(back, RATES_FRAME).rateHz).toBe(200);
     expect(code(back, RATES_FRAME, RATE)).toMatchObject({ raw: 'i16', scale: 0.01 });
-    expect(pendingItems(back).map((i) => [i.collection, i.id])).toEqual([['definitions', 'ICD-DEF-0143']]);
+    expect(pendingItems(back).map((i) => [i.collection, i.id])).toEqual([['realizations', 'ICD-PHY-0303']]);
     expect(sent('CAN-A').getByText('200 Hz')).toBeTruthy();
   });
 

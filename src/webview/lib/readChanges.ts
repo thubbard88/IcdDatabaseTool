@@ -1,5 +1,6 @@
 import { designRead, keptDesign, type AnyDesign } from '../../storage/records';
 import type { Design, Project } from '../model/types';
+import { asIs, inOrder } from './changeWords';
 import { groupChanges, type ChangedItem } from './changes';
 import type { Change } from './diff';
 import type { InstanceDesign, PublishedMessage, Subscription, UnplacedRole } from './instances/types';
@@ -15,7 +16,8 @@ export function readChanges(p: Project, items: ChangedItem[], before: AnyDesign 
   const changes = items.flatMap((i) => i.changes).flatMap((c) => translated(c, sides)).filter((c) => { const key = c.path.join('/'); return !seen.has(key) && !!seen.add(key); });
   // A record that came or went says everything about itself.
   const whole = new Set(changes.filter((c) => c.path.length === 2).map((c) => c.path.join('/')));
-  return groupChanges(sides[0], sides[1], changes.filter((c) => c.path.length === 2 || !whole.has(c.path.slice(0, 2).join('/'))), p);
+  const left = changes.filter((c) => c.path.length === 2 || !whole.has(c.path.slice(0, 2).join('/')));
+  return groupChanges(sides[0], sides[1], inOrder(sides, left.map(asIs), left).map((x) => x.change), p, 0);
 }
 
 type Sides = readonly [InstanceDesign, InstanceDesign];
