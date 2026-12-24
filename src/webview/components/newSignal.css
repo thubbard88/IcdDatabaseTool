@@ -1,0 +1,11 @@
+/* The form behind Signals, New signal. */
+.new-signal { display: flex; flex-direction: column; gap: 16px; }
+.new-signal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 16px; align-items: start; }
+.new-signal .field { min-width: 0; }
+.new-signal .field input, .new-signal .field select { width: 100%; min-height: 36px; }
+.new-signal [aria-invalid='true'] { border-color: var(--error); }
+.new-signal-note { font-size: 13px; }
+.new-signal fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.new-signal legend { padding: 0; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+.new-signal fieldset .scroll-x { width: 100%; }
+.new-signal td input:not([type='checkbox']) { width: 100%; }
