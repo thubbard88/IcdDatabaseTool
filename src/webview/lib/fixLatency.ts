@@ -364,7 +364,17 @@ export interface FixReview extends Effect<StepId>, Verdict<StepId> {
 
 const STEP_OF: Record<string, StepId> = { latency: 2, 'delay-unlimited': 2, address: 2, 'address-reused': 2, 'bus-load': 2 };
 
+/** One review for each draft: Comparison, Review and Apply all ask for it. */
+const reviews = new WeakMap<FixDraft, { p: Project; review: FixReview }>();
 export function reviewFix(p: Project, d: FixDraft): FixReview {
+  const had = reviews.get(d);
+  if (had?.p === p) return had.review;
+  const review = reviewed(p, d);
+  reviews.set(d, { p, review });
+  return review;
+}
+
+function reviewed(p: Project, d: FixDraft): FixReview {
   const problems = problemsByStep(p, d);
   const wrong = ([1, 2] as const).flatMap((step) => problems[step].map((problem) => ({ step: step as StepId, problem })));
   const { next, impact } = answerOf(p, d);

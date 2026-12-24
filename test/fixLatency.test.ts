@@ -179,6 +179,14 @@ describe('an overloaded bus', () => {
 });
 
 describe('the draft', () => {
+  it('is reviewed once for each version of the project', () => {
+    const [p, d] = [two(), draft({ receiverHz: '100' })];
+    expect(reviewFix(p, d)).toBe(reviewFix(p, d));
+    const later = withSignal(p, { endToEndMs: 30 });
+    expect(reviewFix(later, d).after!.limitMs).toBe(30);
+    expect(reviewFix(later, { ...d, receiverHz: '200' }).changes[0].after).toBe('200 Hz');
+  });
+
   it('asks for a delivery, for a change, and for one that is a change', () => {
     const p = two();
     expect(problemsByStep(p, newFix(p))[1][0].text).toBe('Choose a delivery.');

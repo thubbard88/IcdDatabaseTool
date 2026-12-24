@@ -2,6 +2,7 @@ import type { Bus, Frame, Project, Realization } from '../model/types';
 import { busLoad, type BusLoad } from './busLoad';
 import { partOf, TERMS, type DelayPart } from './delayModel';
 import { receiverDelays, type ReceiverDelay } from './endToEndDelay';
+import { once } from './once';
 import { busByName, list } from './routing';
 import { pathsOf } from './shared';
 import { marginText, timingPaths, type TimingPath } from './timing';
@@ -33,13 +34,16 @@ export interface DesignImpact {
 
 const framesOf = (p: Project) => new Map(p.realizations.filter((r) => !r.example).flatMap((r) => r.frames.map((f): [string, { r: Realization; f: Frame }] => [f.id, { r, f }])));
 
+/** Every delay of the design as it is, which each change tried on it is held against. */
+const delaysOf = once((p: Project) => new Map(receiverDelays(pathsOf(p)).map((r) => [refKey(refOf(r)), r])));
+
 /** `keep` names paths to show even where nothing about them changes, and `buses` such buses. */
 export function designImpact(p: Project, next: Project, keep: (r: ReceiverDelay) => boolean = () => false, buses: string[] = []): DesignImpact {
   const [had, has] = [framesOf(p), framesOf(next)];
   const changed = [...has].filter(([id, x]) => had.get(id)?.f !== x.f);
   const frames = new Set(changed.map(([id]) => id));
   const after = timingPaths(next);
-  const was = new Map(receiverDelays(pathsOf(p)).map((r) => [refKey(refOf(r)), r]));
+  const was = delaysOf(p);
   const now = new Map(receiverDelays(after).map((r) => [refKey(refOf(r)), r]));
   const paths = [...new Set([...was.keys(), ...now.keys()])].flatMap((key): PathChange[] => {
     const [a, b] = [was.get(key), now.get(key)];
