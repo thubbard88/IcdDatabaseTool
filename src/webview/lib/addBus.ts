@@ -1,0 +1,285 @@
+import type { Bus, Device, Project } from '../model/types';
+import { freshId } from './addSignal';
+import { busNameProblem, isBusProtocol, settingProblem, suggestBusName } from './busEdit';
+import { isNotSet } from './busTypes';
+import type { Finding } from './checks';
+import { NOT_SET, portKey, unstage, wireProblem, withStaged, type StagedEdit } from './guided/hardware';
+import { effectOf, type Effect } from './guided/review';
+import { applyReviewed, statesOf, type Applied, type Confirmed, type Problem, type Step, type StepState } from './guided/steps';
+import { rateSetting } from './interfaces';
+import { busVariant, directionOf, endpointsOf, gaps, portLabel, receives, sends, typeOf, type Endpoint } from './ports';
+import { busProtocols, defaultsOf, delayRule, notAssessed, payloadLimit, portFits, valueOf, withBusTypes } from './protocols';
+import { busByName, deviceById, list } from './routing';
+import { usedIds } from './usedIds';
+
+/**
+ * The draft behind Buses, Add bus and connect: a new bus with its settings,
+ * and the free ports that are wired to it. A port in use is never moved, and a
+ * port that does not exist is never made up.
+ */
+
+export type StepId = 1 | 2 | 3 | 4;
+export const STEPS: Step<StepId>[] = [{ id: 1, label: 'Protocol and settings' }, { id: 2, label: 'Ports' }, { id: 3, label: 'Connectivity' }, { id: 4, label: 'Review' }];
+
+export interface Wire {
+  device: string;
+  /** See `portKey`. */
+  port: string;
+}
+
+export interface BusDraft {
+  /** Bus.id, chosen once when the draft is started. */
+  id: string;
+  name: string;
+  /** Somebody typed the name, so it does not follow the protocol. */
+  named: boolean;
+  protocol: string;
+  /** Text by label. Blank means not known. */
+  settings: Record<string, string>;
+  wires: Wire[];
+  /** Hardware that was missing. */
+  staged: StagedEdit[];
+}
+
+/** What a draft can start with, for a caller that knows what the bus is for. */
+export interface BusStart {
+  protocol?: string;
+  bitRate?: number;
+  variant?: string;
+  /** Ports that are proposed. They can be left out again. */
+  wires?: Wire[];
+}
+
+const usual = (protocol: string) => valueOf(defaultsOf(protocol));
+export const usualSettings = (protocol: string): Record<string, string> => Object.fromEntries((usual(protocol)?.settings ?? []).map((s) => [s.label, isNotSet(s.initial) ? '' : s.initial]));
+
+export function newBus(p: Project, { protocol: wanted, bitRate, variant, wires = [] }: BusStart = {}): BusDraft {
+  const fits = wanted !== undefined && isBusProtocol(wanted);
+  const protocol = fits ? wanted : busProtocols()[0];
+  const settings = usualSettings(protocol);
+  const rate = usual(protocol)?.rateLabel;
+  if (fits && rate && bitRate) settings[rate] = rateSetting(protocol, bitRate);
+  if (fits && variant && 'Variant' in settings) settings.Variant = variant;
+  return { id: freshId(p, 'buses'), name: suggestBusName(p, protocol), named: false, protocol, settings, wires, staged: [] };
+}
+
+/** Another protocol has its own settings. The ports chosen stay, and one that does not fit is said so. */
+export const withProtocol = (p: Project, d: BusDraft, protocol: string): BusDraft => ({ ...d, protocol, settings: usualSettings(protocol), ...(d.named ? {} : { name: suggestBusName(p, protocol) }) });
+
+export const nameOfBus = (d: BusDraft) => d.name.trim();
+export const sameWire = (a: Wire, b: Wire) => a.device === b.device && a.port === b.port;
+const busEdit = (d: BusDraft): StagedEdit => ({ kind: 'bus', name: nameOfBus(d), protocol: d.protocol, uid: d.id, settings: Object.fromEntries(Object.entries(d.settings).map(([k, v]) => [k, isNotSet(v) ? NOT_SET : v.trim()])) });
+const wireEdit = (d: BusDraft, w: Wire): StagedEdit => ({ kind: 'wire', ...w, bus: nameOfBus(d) });
+
+/** The edits that make the bus and its connections, in order. The wires among them say which ports are on it. */
+export const editsOf = (d: BusDraft): StagedEdit[] => [...d.staged, busEdit(d), ...d.wires.map((w) => wireEdit(d, w))];
+/** The project with the hardware the draft has staged, but without the bus. */
+export const hardwareOf = (p: Project, d: BusDraft): Project => withStaged(p, d.staged).project;
+
+// ---------------------------------------------------------------------------
+// Checking
+
+export const settingField = (label: string) => `setting-${label}`;
+export const wireField = (w: Wire) => `wire-${w.device}-${w.port}`;
+
+export function settingProblems(p: Project, d: BusDraft): Problem[] {
+  return withBusTypes(p.busTypes, () => {
+    const name = busNameProblem(p, d.name);
+    const out: Problem[] = name ? [{ field: 'name', text: name }] : [];
+    if (!isBusProtocol(d.protocol)) return [...out, { field: 'protocol', text: `${d.protocol} is not a protocol a bus can be made with here. Choose another.` }];
+    const bus = { name: nameOfBus(d), protocol: d.protocol, settings: Object.entries(d.settings) };
+    for (const [label, text] of Object.entries(d.settings)) {
+      const why = isNotSet(text) ? undefined : settingProblem(bus, label, text);
+      if (why) out.push({ field: settingField(label), text: `${label}: ${why}` });
+    }
+    return out;
+  });
+}
+
+export function wireProblems(p: Project, d: BusDraft): Problem[] {
+  const edits = editsOf(d);
+  return withStaged(p, edits).problems.flatMap(({ index, text }): Problem[] => {
+    const e = edits[index];
+    if (index < d.staged.length) return [{ field: `staged-${index}`, text: `A staged definition no longer fits: ${text}` }];
+    return e.kind === 'wire' ? [{ field: wireField(e), text }] : [];
+  });
+}
+
+export function problemsByStep(p: Project, d: BusDraft): Record<1 | 2 | 3, Problem[]> {
+  const one = settingProblems(p, d);
+  // Without a bus every wire would fail for that reason, and not for its own.
+  return { 1: one, 2: one.length ? [] : wireProblems(p, d), 3: [] };
+}
+
+function inputs(d: BusDraft, step: StepId): Record<string, string> {
+  return {
+    ...(step >= 2 ? { 'the protocol': d.protocol, 'the settings': JSON.stringify(d.settings) } : {}),
+    ...(step >= 3 ? { 'the connections': JSON.stringify([d.wires, d.staged]) } : {}),
+  };
+}
+export const confirmBus = (_p: Project, d: BusDraft, step: StepId, so: Confirmed<StepId>): Confirmed<StepId> => ({ ...so, [step]: inputs(d, step) });
+export const busStates = (p: Project, d: BusDraft, so: Confirmed<StepId>, problems = problemsByStep(p, d)): Record<StepId, StepState> => statesOf(STEPS, so, (step) => inputs(d, step), problems);
+
+// ---------------------------------------------------------------------------
+// Ports
+
+export interface PortOption {
+  end: Endpoint;
+  wire: Wire;
+  chosen: boolean;
+  /** Why it cannot be wired to this bus. */
+  why?: string;
+  /** Capabilities nobody has defined. The connection then rests on something not confirmed. */
+  open: string[];
+}
+
+export interface DeviceOption {
+  device: Device;
+  /** Ports that are chosen or can be. */
+  ports: PortOption[];
+  /** Ports that cannot be. */
+  ruledOut: PortOption[];
+  /** Why nothing is known about other ports. */
+  unknown?: string;
+}
+
+/** Every device with its ports, each judged with the bus and the other connections in place. */
+export function deviceOptions(p: Project, d: BusDraft): DeviceOption[] {
+  return withBusTypes(p.busTypes, () => {
+    const edits = editsOf(d);
+    const { project, problems } = withStaged(p, edits);
+    const failed = new Map(problems.flatMap(({ index, text }) => { const e = edits[index]; return e.kind === 'wire' && index > d.staged.length ? [[wireField(e), text] as const] : []; }));
+    const chosen = new Set(d.wires.map(wireField));
+    const bus = nameOfBus(d);
+    const variant = busVariant(busByName(project, bus));
+    return project.devices.map((device): DeviceOption => {
+      const all = endpointsOf(project, device).map((end): PortOption => {
+        const wire = { device: device.id, port: portKey(end) };
+        const on = chosen.has(wireField(wire));
+        const why = on ? failed.get(wireField(wire)) : wireProblem(project, end, bus);
+        return { end, wire, chosen: on, ...(why ? { why } : {}), open: gaps(end, variant) };
+      });
+      const type = typeOf(project, device);
+      const unknown = !type ? `${device.id} has no LRU type, so which other ports it has is not known.` : type.ports.length ? undefined : `${type.name}, the LRU type of ${device.id}, lists no ports.`;
+      return { device, ports: all.filter((x) => x.chosen || !x.why), ruledOut: all.filter((x) => !x.chosen && x.why), ...(unknown ? { unknown } : {}) };
+    });
+  });
+}
+
+/**
+ * Why the ports of a device cannot be changed in this draft. `seen` is the project without what a calling draft has
+ * staged: hardware that is still being defined there is changed there, so that the two do not disagree.
+ */
+export function definedElsewhere(base: Project, seen: Project, device: Device): string | undefined {
+  const waiting = base.devices.filter((x) => !deviceById(seen, x.id));
+  if (waiting.some((x) => x.id === device.id)) return `${device.id} is being defined in the draft this bus is for. Change its ports there.`;
+  const twin = device.typeId === undefined ? undefined : waiting.find((x) => x.typeId === device.typeId);
+  return twin && `${twin.id}, which is being defined in the draft this bus is for, is the same LRU type. Finish that first.`;
+}
+
+/** Takes wires away whose port is no longer there, and says which. */
+function withoutLost(p: Project, d: BusDraft): { draft: BusDraft; lost: Wire[] } {
+  const hardware = hardwareOf(p, d);
+  const there = (w: Wire) => { const x = deviceById(hardware, w.device); return !!x && endpointsOf(hardware, x).some((e) => portKey(e) === w.port); };
+  const lost = d.wires.filter((w) => !there(w));
+  return { draft: lost.length ? { ...d, wires: d.wires.filter(there) } : d, lost };
+}
+/** Takes a staged definition back, and with it the connections that rest on it. */
+export const takeBack = (p: Project, d: BusDraft, index: number): BusDraft => withoutLost(p, { ...d, staged: unstage(p, d.staged, index) }).draft;
+
+/** Takes what another workflow made for this one. A port that it wired to this bus is one of its connections. */
+export function takeMade(d: BusDraft, edits: StagedEdit[]): BusDraft {
+  const mine = (e: StagedEdit): e is Extract<StagedEdit, { kind: 'wire' }> => e.kind === 'wire' && e.bus === nameOfBus(d);
+  const wires = edits.filter(mine).map(({ device, port }): Wire => ({ device, port }));
+  return { ...d, staged: [...d.staged, ...edits.filter((e) => !mine(e))], wires: [...d.wires, ...wires.filter((w) => !d.wires.some((x) => sameWire(x, w)))] };
+}
+
+// ---------------------------------------------------------------------------
+// What it comes to
+
+export interface Connected {
+  project: Project;
+  bus?: Bus;
+  ends: Endpoint[];
+}
+/** The project with the bus, and the ports on it. */
+export function connected(p: Project, d: BusDraft): Connected {
+  const { project } = withStaged(p, editsOf(d));
+  const bus = project.buses.find((b) => b.id === d.id) ?? busByName(project, nameOfBus(d));
+  return { project, bus, ends: bus ? project.devices.flatMap((x) => endpointsOf(project, x)).filter((e) => e.bus === bus.name) : [] };
+}
+
+/** What keeps the bus from passing anything as it is wired. */
+export function looseEnds({ bus, ends }: Connected): string[] {
+  if (!bus) return [];
+  const n = new Set(ends.map((e) => e.device)).size;
+  if (n < 2) return [n ? `Only ${ends[0].device} is connected. A link needs at least two devices.` : 'Nothing is connected. A link needs at least two devices.'];
+  const silent = ends.filter((e) => directionOf(e) === undefined).map(portLabel);
+  return [
+    ...(ends.some(sends) ? [] : ['Every connected port can only receive, so nothing can be sent.']),
+    ...(ends.some(receives) ? [] : ['Every connected port can only transmit, so nothing is received.']),
+    ...(silent.length ? [`Whether ${list(silent)} ${silent.length === 1 ? 'sends or receives' : 'send or receive'} is not defined.`] : []),
+  ];
+}
+
+/** Free ports of the bus's protocol that stay as they are. */
+export const freePorts = (p: Project, d: BusDraft): string[] => {
+  const { project } = connected(p, d);
+  return withBusTypes(p.busTypes, () => project.devices.flatMap((x) => endpointsOf(project, x)).filter((e) => !e.bus && e.type && portFits(d.protocol, e.type)).map(portLabel));
+};
+
+/** What the workbench cannot work out for the bus as it is, and why. A new bus has no traffic, so its capacity is never among what is known. */
+export function unavailable({ project, bus, ends }: Connected): { what: string; why: string }[] {
+  if (!bus) return [];
+  return withBusTypes(project.busTypes, () => {
+    const out: { what: string; why: string }[] = [];
+    const settings = notAssessed(bus);
+    const order = delayRule(bus.protocol);
+    const why = (more: string) => (settings ? `${settings}. ${more}` : more);
+    out.push({ what: 'Bus load', why: why('No message is assigned to it yet, so whether its capacity is enough is not known.') });
+    if (bus.loadLimitPct === undefined) out.push({ what: 'Load limit', why: 'None is set, so a load is not judged until it is over 100%.' });
+    out.push({ what: 'Message delay', why: why(order.status !== 'known' ? order.reason : order.value.kind === 'unknown' ? order.value.reason(bus) : 'No message is assigned to it yet.') });
+    const most = payloadLimit(bus);
+    if (most.status === 'unassessed') out.push({ what: 'Largest payload', why: most.reason });
+    const unread = [...new Set(ends.filter(receives).map((e) => e.device))].filter((id) => !deviceById(project, id)?.sampling?.rateHz);
+    if (unread.length) out.push({ what: `Delay at ${list(unread)}`, why: `How often ${unread.length === 1 ? 'it reads its' : 'they read their'} inputs is not known.` });
+    for (const e of ends) { const open = gaps(e, busVariant(bus)); if (open.length) out.push({ what: `Whether ${portLabel(e)} fits`, why: `Not defined: ${list(open)}.` }); }
+    return out;
+  });
+}
+
+export interface BusReview extends Effect<StepId>, Connected {
+  candidate: Project;
+  blocking: { step: StepId; problem: Problem }[];
+}
+
+const STEP_OF: Record<string, StepId> = { interface: 2, transmitters: 2, 'lone-device': 2 };
+
+export function reviewBus(p: Project, d: BusDraft): BusReview {
+  const problems = problemsByStep(p, d);
+  const got = connected(p, d);
+  const own = new Set(d.wires.map((w) => w.device));
+  const stepOf = (f: Finding) => (f.item === got.bus?.name ? STEP_OF[f.rule] ?? 1 : f.devices.some((x) => own.has(x)) ? STEP_OF[f.rule] : undefined);
+  return { ...effectOf(p, got.project, stepOf), ...got, candidate: got.project, blocking: ([1, 2, 3] as const).flatMap((step) => problems[step].map((problem) => ({ step, problem }))) };
+}
+
+/** The changed project, or why the draft cannot be applied to the project as it is now. */
+export const applyBus = (same: boolean, p: Project, d: BusDraft, accepted?: string): Applied => applyReviewed(same, () => reviewBus(p, d), accepted);
+
+/** Moves a draft to another version of the same project. */
+export function rebaseBus(p: Project, d: BusDraft): { draft: BusDraft; notes: string[] } {
+  const notes: string[] = [];
+  let id = d.id;
+  if (usedIds(p).has(id)) {
+    id = freshId(p, 'buses');
+    notes.push(`${d.id} was taken in the meantime. The bus is now ${id}.`);
+  }
+  let { name } = d;
+  if (!d.named && busNameProblem(p, name)) {
+    name = suggestBusName(p, d.protocol);
+    notes.push(`The name ${d.name} was taken in the meantime. The bus is now called ${name}.`);
+  }
+  const { draft, lost } = withoutLost(p, { ...d, id, name });
+  if (lost.length) notes.push(`${list(lost.map((w) => `${w.device} ${w.port}`))} ${lost.length === 1 ? 'is' : 'are'} no longer in the project, and left out.`);
+  return { draft, notes };
+}

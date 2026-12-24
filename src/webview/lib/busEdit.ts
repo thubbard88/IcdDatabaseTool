@@ -4,7 +4,7 @@ import { busProtocols, defaultsOf, kindText, valueOf, withSetting } from './prot
 import { transmitterFault, transmittersOn } from './ports';
 import { nameTextProblem } from './rename';
 import { CARD_H, CARD_W } from './topology';
-import { keepRemoved, nextId } from './usedIds';
+import { keepRemoved, nextId, usedIds } from './usedIds';
 
 export { settingProblem } from './protocols';
 export { parseBitRate, parsePercent } from './protocols/read';
@@ -43,12 +43,13 @@ export function diagramFor(p: Project): Bus['diagram'] {
   return { kind: 'bar', x: left, y: (bottoms.length ? Math.max(...bottoms) : 300) + 72, w: right - left };
 }
 
-export function addBus(p: Project, name: string, protocol: string): Project {
+/** An `id` that is taken is replaced by a free one. */
+export function addBus(p: Project, name: string, protocol: string, id?: string): Project {
   const d = valueOf(defaultsOf(protocol));
   if (!d || busNameProblem(p, name)) return p;
   const settings = d.settings.map((s): [string, string] => [s.label, s.initial]);
   const bus: Bus = {
-    name: name.trim(), id: nextId(p, 'buses'), protocol, kind: kindText({ protocol, settings, bitRate: d.bitRate }), bitRate: d.bitRate, loadLimitPct: d.loadLimitPct,
+    name: name.trim(), id: id && !usedIds(p).has(id) ? id : nextId(p, 'buses'), protocol, kind: kindText({ protocol, settings, bitRate: d.bitRate }), bitRate: d.bitRate, loadLimitPct: d.loadLimitPct,
     settings, draft: true, color: d.color, fill: d.fill, diagram: diagramFor(p),
   };
   return settled({ ...p, buses: [...p.buses, bus] });

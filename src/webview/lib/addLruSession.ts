@@ -1,4 +1,4 @@
-import { confirmLru, editsOf, lruStates, nameOfLru, newLru, rebaseLru, reviewLru, STEPS, type LruDraft, type LruStart, type StepId } from './addLru';
+import { confirmLru, editsOf, lruStates, nameOfLru, newLru, rebaseLru, reviewLru, STEPS, takeBus, type LruDraft, type LruStart, type StepId } from './addLru';
 import type { Project } from '../model/types';
 import { withStaged } from './guided/hardware';
 import { createGuide, type Origin, type Place } from './guided/session';
@@ -13,6 +13,8 @@ export const lruGuide = createGuide<LruDraft, StepId, LruStart>({
   start: newLru, idOf: (d) => d.ids.device, nameOf: (_base, d) => nameOfLru(d) || undefined,
   isIn: (live, d) => live.devices.some((x) => x.uid === d.ids.device),
   confirm: confirmLru, rebase: rebaseLru, staged: (base, d) => withStaged(base, editsOf(base, d)).project,
+  take: (d, _ask, { edits }) => takeBus(d, edits),
+  mend: (d) => { d.staged ??= []; },
   probe: (base, d, so) => { reviewLru(base, d); lruStates(base, d, so); },
 });
 

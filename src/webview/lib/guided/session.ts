@@ -134,6 +134,7 @@ export function createGuide<D, S extends number, H = undefined, X extends object
 
   const extras = (from: object): Partial<X> => Object.fromEntries(keep.map((k) => [k, (from as Record<string, unknown>)[k]])) as Partial<X>;
   const begin = (live: Project, at: Place, { origin, how, caller }: Start<H>, extra: Partial<X> = {}) => {
+    waitsFor(key)?.end();
     const base = baseFor(caller, live);
     const draft = rules.start(base, how);
     set({ opening: at.opening, folder: at.folder, draft, initial: draft, base, seen: live, step: rules.steps[0].id, confirmed: {}, origin, ...(caller ? { caller } : {}), notes: [], ...extra } as unknown as Mine);
@@ -150,7 +151,8 @@ export function createGuide<D, S extends number, H = undefined, X extends object
       navigate(rules.at.screen, rules.at.param);
     },
     edit: (change: (d: D) => D) => { const s = current(); if (s) set({ ...s, draft: change(s.draft) }); },
-    end: () => set(undefined),
+    /** What was being made for this draft goes with it: it rests on what the draft had staged. */
+    end(): void { waitsFor(key)?.end(); set(undefined); },
     /** Marks a step as finished and opens another. */
     finish(step: S, next: S): void {
       const s = current();
@@ -230,6 +232,13 @@ export const callerOf = (s: { caller?: Caller }): AnyGuide | undefined => {
 };
 /** The workflow that a draft waits for, because it asked for something there. */
 export const waitsFor = (key: string): AnyGuide | undefined => [...guides.values()].find((g) => g.current()?.caller?.key === key);
+
+/** Whether a draft is being made, directly or not, for one of another workflow. That one cannot be asked again: it has a draft open. */
+export function isFor(key: string, other: string): boolean {
+  const s = guides.get(key)?.current();
+  const caller = s && callerOf(s);
+  return !!caller && (caller.rules.key === other || isFor(caller.rules.key, other));
+}
 
 /** Stages what was made in the draft that asked for it, and goes back there. */
 export function handBack(from: AnyGuide, made: Made): void {

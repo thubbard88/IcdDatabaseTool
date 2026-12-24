@@ -3,7 +3,7 @@ import { freshId, readNumber } from './addSignal';
 import type { Finding } from './checks';
 import { deviceNameProblem } from './deviceEdit';
 import { NEW_SUBSYSTEM, subsystemId, subsystemProblem } from './editMessage';
-import { editProblem, wireProblem, withStaged, type StagedEdit } from './guided/hardware';
+import { editProblem, unstage, wireProblem, withStaged, type StagedEdit } from './guided/hardware';
 import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState } from './guided/steps';
 import { delayFaults, faultSentence, isPositive } from './inputFaults';
@@ -53,6 +53,8 @@ export interface LruDraft {
   sampling: { rateHz: string; method: string };
   /** Bus of each port that is wired, by PortForm.key, or by PortType.id where the type exists already. */
   wires: Record<string, string>;
+  /** Buses that were missing, with the wires of other devices on them. */
+  staged: StagedEdit[];
 }
 
 /** What a draft can start with. */
@@ -64,7 +66,7 @@ export interface LruStart {
 export const newLru = (p: Project, { name = '', typeId = '' }: LruStart = {}): LruDraft => ({
   ids: { device: freshId(p, 'devices'), type: freshId(p, 'deviceTypes') },
   device: { name, title: '', subsystem: '', newSubsystem: '', hardwarePart: '' },
-  typeId, type: { name: '', manufacturer: '', partNumber: '', revision: '' }, ports: [], sampling: { rateHz: '', method: '' }, wires: {},
+  typeId, type: { name: '', manufacturer: '', partNumber: '', revision: '' }, ports: [], sampling: { rateHz: '', method: '' }, wires: {}, staged: [],
 });
 
 const nextKey = (ports: PortForm[]) => `#${Math.max(0, ...ports.map((x) => Number(x.key.slice(1)))) + 1}`;
@@ -126,6 +128,7 @@ export function editsOf(p: Project, d: LruDraft): StagedEdit[] {
     ...(d.typeId === NEW_TYPE && type ? [{ kind: 'type' as const, type, fresh: true as const }] : []),
     { kind: 'device', id: f.name, title: f.title, typeId: type?.id ?? '', uid: d.ids.device, ...(subsystem ? { subsystemId: subsystem } : {}), ...(f.hardwarePart && !type?.partNumber ? { hardwarePart: f.hardwarePart } : {}) },
     ...(hz !== undefined || d.sampling.method ? [{ kind: 'sampling' as const, device: f.name, ...(hz === undefined ? {} : { rateHz: hz }), method: d.sampling.method }] : []),
+    ...d.staged,
     ...keyed(p, d).flatMap(({ key, port }): StagedEdit[] => (d.wires[key] ? [{ kind: 'wire', device: f.name, port: port.id, bus: d.wires[key] }] : [])),
   ];
 }
@@ -181,7 +184,9 @@ export function wiringProblems(p: Project, d: LruDraft): Problem[] {
   const keys = keyed(p, d);
   for (const { index, text } of withStaged(p, edits).problems) {
     const e = edits[index];
-    if (e.kind === 'wire') out.push({ field: wireField(keys.find((x) => x.port.id === e.port)!.key), text });
+    const at = d.staged.indexOf(e);
+    if (at >= 0) out.push({ field: `staged-${at}`, text: `A staged definition no longer fits: ${text}` });
+    else if (e.kind === 'wire') out.push({ field: wireField(keys.find((x) => x.port.id === e.port)!.key), text });
   }
   return out;
 }
@@ -209,6 +214,22 @@ export const lruStates = (p: Project, d: LruDraft, so: Confirmed, problems = pro
 
 // ---------------------------------------------------------------------------
 // Wiring
+
+/** Takes a bus that was made for this LRU. Its own ports are wired as if they had been chosen here. */
+export function takeBus(d: LruDraft, edits: StagedEdit[]): LruDraft {
+  const own = (e: StagedEdit) => e.kind === 'wire' && e.device === nameOfLru(d);
+  const keyOf = (port: string) => (d.typeId === NEW_TYPE ? d.ports.find((x) => x.id.trim() === port)?.key : port);
+  const wires = Object.fromEntries(edits.flatMap((e) => { const key = e.kind === 'wire' && own(e) ? keyOf(e.port) : undefined; return key && e.kind === 'wire' ? [[key, e.bus]] : []; }));
+  return { ...d, staged: [...d.staged, ...edits.filter((e) => !own(e))], wires: { ...d.wires, ...wires } };
+}
+
+/** Takes a staged definition back. A port wired to a bus that goes with it is free again. */
+export function takeBack(p: Project, d: LruDraft, index: number): LruDraft {
+  const own = editsOf(p, { ...d, staged: [], wires: {} });
+  const staged = unstage(withStaged(p, own).project, d.staged, index);
+  const gone = new Set(d.staged.flatMap((e) => (e.kind === 'bus' && !staged.includes(e) ? [e.name] : [])));
+  return { ...d, staged, wires: Object.fromEntries(Object.entries(d.wires).filter(([, bus]) => !gone.has(bus))) };
+}
 
 export interface BusChoice {
   bus: string;
@@ -265,7 +286,7 @@ export interface LruReview extends Effect<StepId> {
   others: string[];
   ports: ReviewedPort[];
   /** Buses that a port is wired to, and who is on them already. */
-  buses: { bus: string; with: string[]; ports: string[] }[];
+  buses: { bus: string; with: string[]; ports: string[]; /** Devices that this draft wires to it too. */ also: string[] }[];
   routes: RouteChange[];
 }
 
@@ -283,7 +304,7 @@ export function reviewLru(p: Project, d: LruDraft): LruReview {
     blocking: ([1, 2, 3] as const).flatMap((step) => problems[step].map((problem) => ({ step, problem }))),
     others: p.devices.filter((x) => x.typeId === type?.id).map((x) => x.id),
     ports: ends.flatMap((e) => (e.type ? [{ port: e.type, ...(e.bus ? { bus: e.bus } : {}), open: gaps(e, busVariant(busByName(candidate, e.bus))) }] : [])),
-    buses: wired.map((bus) => ({ bus, with: devicesOn(p, bus).map((x) => x.id), ports: ends.filter((e) => e.bus === bus).map((e) => e.name) })),
+    buses: wired.map((bus) => ({ bus, with: devicesOn(p, bus).map((x) => x.id), ports: ends.filter((e) => e.bus === bus).map((e) => e.name), also: devicesOn(candidate, bus).filter((x) => x !== device && !devicesOn(p, bus).some((y) => y.id === x.id)).map((x) => x.id) })),
     routes: routeChanges(p, candidate),
   };
 }

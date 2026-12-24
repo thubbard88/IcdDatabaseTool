@@ -104,7 +104,7 @@ try {
     ['Find Object', 'ICD-PHY-0301-F1', 'Payload map'], ['Find Object', 'HLR-0611-020', 'Generated requirements', 'HLR-0611-020'], ['Find Object', 'FCC-A CAN1', 'FCC-A · ports', 'CAN1'],
     ['Show Messages Published by Device', 'ADC-1', 'Messages it publishes', 'AirData_Rates'], ['Define Physical Interface', 'FCC-A', 'FCC-A · ports', 'Define a type from these ports'],
     ['Compare with Baseline', '2.2', 'Compare · 2.2 to working copy', 'Compare · 2.2'], ['Generate Latency Report', undefined, 'Whole project'], ['Change Signal Rate', 'ICD-SIG-0611', 'Propose a rate'], ['Resolve Late or Unassessed Delivery', '[Calibrated Airspeed] to FCC-A', 'Find out why'],
-    ['Add Signal', undefined, 'Define the signal'],
+    ['Add Signal', undefined, 'Define the signal'], ['Add LRU', undefined, 'Name the LRU and its hardware'], ['Add Bus', undefined, 'Choose the protocol and its settings'],
   ]) {
     await command(title);
     if (choice) {
@@ -192,6 +192,17 @@ try {
   await has('Device catalogue');
   await has('No unsaved changes');
   done('Add LRU opens its workflow, and cancelling leaves the project as it was');
+  await click('header a, nav a', 'Buses');
+  await click('button', 'Add bus and connect');
+  await until('the workflow', () => ui(`return d.body.textContent.includes('Connectivity') && type('Name', 'SMOKE-BUS')`));
+  await click('button', 'Continue');
+  await has('Ports for SMOKE-BUS');
+  await shot('0-add-bus');
+  await click('button', 'Cancel draft');
+  await click('button', 'Discard the draft');
+  await has('Physical layer');
+  await has('No unsaved changes');
+  done('Add bus and connect opens its workflow, and cancelling leaves the project as it was');
   await click('header a, nav a', 'Devices');
   await until('the search box', () => ui(`return type('Search', 'air data')`));
   await until('fewer devices', () => ui(`return !!by('main th a', 'ADC-1') && !by('main th a', 'DCU')`));
