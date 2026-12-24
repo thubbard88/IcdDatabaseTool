@@ -6,6 +6,7 @@ import { Hint } from '../components/Hint';
 import { Rename } from '../components/Rename';
 import { Page, PageHead, Panel } from '../components/ui';
 import { ADD_BUS, beginBus } from '../lib/addBusSession';
+import { beginMessage } from '../lib/addMessageSession';
 import {
   addBus, attachDevice, busInUse, busNameProblem, detachDevice, portProblem, removeBus, setBusDraft, setBusSetting,
   settingProblem, suggestBusName,
@@ -201,7 +202,7 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
   const [said, setSaid] = useState<{ was: string; name: string }>();
   const known = isKnownProtocol(bus.protocol);
   const own = busTypeOf(project, bus.protocol);
-  const { update } = useProject();
+  const { update, opening, source } = useProject();
   const uid = useId();
   const inUse = busInUse(project, bus.name);
   const [attaching, setAttaching] = useState(false);
@@ -239,6 +240,7 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
               </label>
               <Hint of={HINTS.draft} />
             </span>
+            {!carriesChannels(bus) && <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} title={`A new message that goes on ${bus.name}, step by step`} onClick={() => beginMessage(project, { opening, folder: source.folder }, { screen: 'buses', param: bus.name }, { bus: bus.name })}>Add message on this bus</button>}
             <button ref={renameButton} type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={renaming} onClick={() => { setSaid(undefined); setRenaming(!renaming); }}>Rename bus</button>
             <button
               type="button" className="btn danger" style={{ minHeight: 32, padding: '6px 12px' }}

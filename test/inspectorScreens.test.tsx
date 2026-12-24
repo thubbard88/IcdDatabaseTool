@@ -7,7 +7,8 @@ import { currentRoute, pinnedRoute } from '../src/webview/lib/currentName';
 import { missingParts } from '../src/webview/lib/targets';
 import { rename } from '../src/webview/lib/rename';
 import { navigate, parseHash, type Target } from '../src/webview/lib/router';
-import { crumbsOf } from '../src/webview/lib/selection';
+import { ADD_MESSAGE, messageGuide } from '../src/webview/lib/addMessageSession';
+import { crumbsOf, selectedOn } from '../src/webview/lib/selection';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
@@ -153,6 +154,16 @@ describe('Routing', () => {
     act(() => navigate('routing', AIR, { receiver: 'FCC-A' }));
     expect(document.activeElement).toBe(at);
   });
+  it('starts a message from the device of the chosen cell, also after a rename', () => {
+    open('routing');
+    fireEvent.click(cell(/^ADC-1 publishes AirData_Status/));
+    act(() => store.update((p) => rename(p, 'devices', 'ADC-1', 'ADC-X')));
+    press('Add message from ADC-X');
+    expect(address()).toMatchObject({ screen: 'messages', param: ADD_MESSAGE });
+    expect(messageGuide.current()!.draft.publisher).toBe('ADC-X');
+    expect(title()).toBeUndefined();
+    act(() => messageGuide.end());
+  });
   it('works out one route for a cell that is chosen, and not the matrix again', () => {
     open('routing');
     vi.mocked(evaluateRoute).mockClear();
@@ -266,6 +277,11 @@ describe('a device or bus in an address', () => {
 });
 
 describe('guided workflows', () => {
+  it('select nothing in the panel, whatever their address names', () => {
+    const p = sampleProject();
+    expect(selectedOn({ screen: 'messages', param: ADD_MESSAGE, target: { signal: MACH } }, p)).toBeUndefined();
+    expect(selectedOn({ screen: 'messages', param: AIR, target: { signal: MACH } }, p)).toMatchObject({ id: MACH });
+  });
   it('have a name in the path, and a step back to the list', () => {
     const p = sampleProject();
     const labels = (param: string, at: ScreenId) => crumbsOf(p, { screen: at, param }).map((c) => c.label);

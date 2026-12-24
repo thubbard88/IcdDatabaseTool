@@ -16,6 +16,8 @@ export interface Routed extends Logical {
   staged: StagedEdit[];
   /** Buses chosen for each receiver. One left out follows the proposal. */
   routes: Record<string, string[]>;
+  /** The bus this was started from, proposed before others. */
+  prefer?: string;
 }
 
 export type RouteResult = 'Compatible' | 'Definition missing' | 'Wiring missing' | 'Incompatible';
@@ -120,14 +122,14 @@ function evaluate(p: Project, d: Routed, receiver: string): Omit<ReceiverRoute, 
 }
 
 /** Fewest buses that reach everyone, starting with those the message is on. A proposal: any choice made replaces it. */
-function propose(routes: Omit<ReceiverRoute, 'chosen'>[]): Record<string, string> {
+function propose(routes: Omit<ReceiverRoute, 'chosen'>[], prefer?: string): Record<string, string> {
   const out: Record<string, string> = {};
   let left = routes.filter((r) => r.options.length);
   while (left.length) {
     const buses = [...new Set(left.flatMap((r) => r.options.map((o) => o.bus)))];
     const score = (bus: string) => {
       const hits = left.flatMap((r) => r.options.filter((o) => o.bus === bus));
-      return (hits.some((o) => o.carries) ? 1000 : 0) + hits.length;
+      return (hits.some((o) => o.carries) ? 10_000 : 0) + (bus === prefer ? 5000 : 0) + hits.length;
     };
     const best = buses.reduce((a, b) => (score(b) > score(a) ? b : a));
     for (const r of left) if (r.options.some((o) => o.bus === best)) out[r.receiver] = best;
@@ -149,7 +151,7 @@ export function checkRoutes(base: Project, d: Routed): RouteCheck {
   const { project: hardware, problems } = withStaged(base, d.staged);
   const project = withLogical(hardware, d);
   const found = allReceivers(base, d).map((r) => evaluate(project, d, r));
-  const proposal = propose(found);
+  const proposal = propose(found, d.prefer);
   const routes = found.map((r): ReceiverRoute => {
     const own = d.routes[r.receiver];
     const chosen = own ? own.filter((b) => r.options.some((o) => o.bus === b)) : proposal[r.receiver] ? [proposal[r.receiver]] : [];

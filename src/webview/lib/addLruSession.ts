@@ -20,5 +20,5 @@ export const lruGuide = createGuide<LruDraft, StepId, LruStart>({
 
 /** From a button that starts the workflow. */
 export const beginLru = (p: Project, at: Place, origin: Origin, how?: LruStart): void => lruGuide.start(p, at, { origin, how });
-/** For a draft that names an LRU nobody has defined. It gets the LRU back, and stays as it is meanwhile. */
-export const defineLruFor = (key: string, p: Project, at: Place, name: string): void => lruGuide.start(p, at, { origin: { screen: 'devices' }, how: { name }, caller: { key, ask: name } });
+/** For a draft that names an LRU nobody has defined. It gets the LRU back, and stays as it is meanwhile. `ask` says there what it is for, where a name does not. */
+export const defineLruFor = (key: string, p: Project, at: Place, name: string, ask = name): void => lruGuide.start(p, at, { origin: { screen: 'devices' }, how: { name }, caller: { key, ask } });

@@ -19,13 +19,18 @@ export const STEPS: Step<StepId>[] = [
   { id: 1, label: 'Logical signal' }, { id: 2, label: 'Message and LRUs' }, { id: 3, label: 'Physical check' }, { id: 4, label: 'Frame assignment' }, { id: 5, label: 'Review' },
 ];
 
-export function newDraft(p: Project, messageId?: string): Draft {
+/** The message to start from, by its ID, or `alone` for the definition and nothing else. */
+export type SignalStart = string | { alone: true };
+export const stepsOf = (d: Draft) => (d.alone ? STEPS.filter((x) => x.id === 1 || x.id === 5) : STEPS);
+
+export function newDraft(p: Project, how?: SignalStart): Draft {
+  const messageId = typeof how === 'string' ? how : undefined;
   const m = messageId ? messageById(p, messageId) : undefined;
   return {
     ids: { signal: freshId(p, 'signals'), message: freshId(p, 'messages') },
     signal: emptySignal(),
     message: m ? { ...emptyMessage(), ...existingMessage(p, m.id) } : emptyMessage(),
-    staged: [], routes: {}, assignments: {},
+    staged: [], routes: {}, assignments: {}, ...(typeof how === 'object' ? { alone: true as const } : {}),
   };
 }
 
@@ -44,6 +49,7 @@ export const withSubsystems = (base: Project, d: Draft): Project => (d.staged.so
 
 /** Problems of each step, against the project given. */
 export function problemsByStep(base: Project, d: Draft, check: RouteCheck = checkRoutes(base, d)): Record<1 | 2 | 3 | 4, Problem[]> {
+  if (d.alone) return { 1: signalProblems(base, d), 2: [], 3: [], 4: [] };
   return { 1: signalProblems(base, d), 2: messageProblems(withSubsystems(base, d), d), 3: routeProblems(base, d, check), 4: framesProblems(base, d, check) };
 }
 
@@ -72,7 +78,7 @@ export type Confirmed = ConfirmedSteps<StepId>;
 export const confirm = (base: Project, d: Draft, step: StepId, so: Confirmed): Confirmed => ({ ...so, [step]: inputs(base, d, step, checkRoutes(base, d)) });
 
 export const stepStates = (base: Project, d: Draft, so: Confirmed, check: RouteCheck = checkRoutes(base, d), problems = problemsByStep(base, d, check)): Record<StepId, StepState> =>
-  statesOf(STEPS, so, (step) => inputs(base, d, step, check), problems);
+  statesOf(stepsOf(d), so, (step) => inputs(base, d, step, check), problems);
 
 // ---------------------------------------------------------------------------
 // Review

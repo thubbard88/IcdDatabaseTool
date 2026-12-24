@@ -41,7 +41,8 @@ const SELECTS: Partial<Record<ScreenId, (r: Route, p: Project) => Selected | und
     ?? (param === undefined ? undefined : deviceById(p, param) ? device(p, param) : busByName(p, param) ? bus(p, param) : undefined),
 };
 
-export const selectedOn = (r: Route, p: Project): Selected | undefined => SELECTS[r.screen]?.(r, p);
+/** A guided workflow is a page of its own: what its address names is what it starts from. */
+export const selectedOn = (r: Route, p: Project): Selected | undefined => (guideAt(r) ? undefined : SELECTS[r.screen]?.(r, p));
 export const keyOf = (s: Pick<Selected, 'kind' | 'id'>) => `${s.kind}:${s.id}`;
 
 /** What a record is called, or its ID once it is gone. */
