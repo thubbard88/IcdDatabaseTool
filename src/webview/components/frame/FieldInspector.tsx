@@ -4,8 +4,8 @@ import { encodingOf, entryOf, rangeText, rateText, unlistedValues } from '../../
 import { itemName, itemSignals, timingChoice, type FrameItem } from '../../lib/frameSelection';
 import { position } from '../../lib/layout';
 import { Go, navigate } from '../../lib/router';
-import { receiversOf } from '../../lib/connections';
-import { busByName, list, messageById, plural, publishersOf, signalById, subscribersOf } from '../../lib/routing';
+import { receiversOf, sendersOf } from '../../lib/connections';
+import { busByName, list, messageById, plural, signalById, subscribersOf } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Frame, Layout, Realization, Signal } from '../../model/types';
 import { KeyValue } from '../ui';
@@ -136,7 +136,7 @@ function Reach({ realization: r }: { realization: Realization }) {
   return (
     <div>
       <div className="msg-label">Affected receivers</div>
-      <p>{list(publishersOf(p, m)) || <Unknown />} → {r.bus} → {reached.length ? list(reached) : <span className="warn">no receiver</span>}</p>
+      <p>{list(sendersOf(p, r)) || <Unknown />} → {r.bus} → {reached.length ? list(reached) : <span className="warn">no receiver</span>}</p>
       {lost.length > 0 && <p className="secondary">Not reached on {r.bus}: {list(lost)}.</p>}
     </div>
   );
