@@ -9,6 +9,7 @@ import { SaveBar } from './components/SaveBar';
 import { StartHere } from './components/StartHere';
 import type { ScreenId } from './lib/checks';
 import { currentRoute, pinnedRoute } from './lib/currentName';
+import { keepFocusInView } from './lib/focusInView';
 import { arrived } from './lib/returnSpot';
 import { belongTo, pinEntry, takeArrival, useRoute, type Route, type Target } from './lib/router';
 import { ProjectProvider, useProject } from './model/store';
@@ -74,6 +75,7 @@ export function Shell() {
   const [search, setSearch] = useState('');
 
   useEffect(() => setSearch(''), [opening]);
+  useEffect(keepFocusInView, []);
   useEffect(() => pinEntry((r) => pinnedRoute(project, currentRoute(project, r))), [project, route]);
   // After the screen has drawn itself, and before what it does on arrival, which knows better.
   useLayoutEffect(() => { const spot = takeArrival(); if (spot) arrived(spot); }, [route]);

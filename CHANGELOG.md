@@ -1,5 +1,13 @@
 # Changes
 
+## Not released yet
+
+- **Easier to use with the keyboard.** Tab no longer ends on something hidden behind the bars at the top and bottom, behind a heading that stays in place, or outside a table or drawing that is wider than the editor. On Topology it no longer visits links that cannot be seen.
+- In a narrow editor, the properties panel closes when the keyboard goes on to a part of the page that the panel covers. An open editor in it is kept.
+- The ring around what has the focus is whole in the lists of buses and messages, and the list on Changes has the same ring as the other screens, also in high contrast.
+- The hints inside empty boxes are easier to read, and links in a paragraph are underlined.
+- With a light editor theme, tick boxes, drop-down lists and scroll bars are dark like the rest of the page.
+
 ## 0.0.21
 
 - **Find Object** selects what you chose in the side bar also on a slow or busy computer. When the side bar was drawn again at that moment, the page opened and nothing was selected.

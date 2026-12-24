@@ -45,7 +45,7 @@
 .frame-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-2); }
 .frame-legend li { display: flex; align-items: center; gap: 6px; }
 
-.frame-table { position: relative; max-height: 460px; overflow-y: auto; min-width: 0; }
+.frame-table { position: relative; max-height: 460px; overflow-y: auto; scroll-padding-block: 48px 8px; min-width: 0; }
 .frame-table .t { min-width: 620px; overflow: visible; font-variant-numeric: tabular-nums; }
 .frame-table .t thead th { position: sticky; top: 0; z-index: 2; background: var(--panel); }
 .frame-table .t tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); }

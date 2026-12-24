@@ -105,7 +105,7 @@ function BusCatalogue({ param }: ScreenProps) {
       )}
 
       <div className="cols">
-        <div style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 'max(640px, 80vh)', overflowY: 'auto' }} role="group" aria-label="Buses">
+        <div className="fills" style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 'max(640px, 80vh)', overflowY: 'auto' }} role="group" aria-label="Buses">
           {buses.map((b) => {
             const load = busLoad(project, b);
             const on = b.name === bus?.name;

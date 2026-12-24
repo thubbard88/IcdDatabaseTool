@@ -82,6 +82,16 @@ function Side({ route }: { route: Route }) {
     else focusRow(route.screen, selected.id, place);
   };
 
+  // Over a narrow page it would hide what the keyboard goes on to. An open editor is kept, out of sight.
+  useEffect(() => {
+    if (!narrow || !open) return;
+    const onFocus = ({ target }: globalThis.FocusEvent) => {
+      if (target instanceof Element && target.closest('.work-main') && target.getBoundingClientRect().right >= box.current!.getBoundingClientRect().left) setDrawer(false);
+    };
+    document.addEventListener('focusin', onFocus);
+    return () => document.removeEventListener('focusin', onFocus);
+  }, [narrow, open, setDrawer]);
+
   const drawn = [...held.values()].map((h) => h.of);
   if (selected && open && !held.has(key!)) drawn.push(selected);
 
