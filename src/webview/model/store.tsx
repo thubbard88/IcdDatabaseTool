@@ -1,10 +1,12 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { host, onHostMessage } from './host';
 import { sampleProject } from './sample';
 import type { Project } from './types';
 
 /**
- * Holds the working copy in memory. Screens read `project` and change it with
- * `update`. A storage backend would replace the seed and persist updates.
+ * Holds the working copy. Screens read `project` and change it with `update`.
+ * Inside the extension the project is loaded from, and saved back to, the
+ * host's repository. In a browser or a test it is the sample, in memory only.
  */
 interface Store {
   project: Project;
@@ -12,11 +14,64 @@ interface Store {
 }
 
 const Ctx = createContext<Store | null>(null);
+const SAVE_DELAY_MS = 400;
 
 export function ProjectProvider({ children, initial }: { children: ReactNode; initial?: Project }) {
-  const [project, setProject] = useState<Project>(() => initial ?? sampleProject());
-  const store = useMemo<Store>(() => ({ project, update: (change) => setProject((p) => change(p)) }), [project]);
-  return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
+  const link = initial ? undefined : host();
+  const [project, setProject] = useState<Project | undefined>(() => initial ?? (link ? undefined : sampleProject()));
+  const [error, setError] = useState<string>();
+  /** The project as the host last had it, so loading does not trigger a save. */
+  const stored = useRef<Project | undefined>(undefined);
+
+  useEffect(() => {
+    if (!link) return;
+    const stop = onHostMessage((m) => {
+      if (m.type === 'error') setError(m.message);
+      if (m.type === 'project') {
+        setError(undefined);
+        // Nothing stored yet: start from the sample and save it on the first edit.
+        const loaded = m.project ?? sampleProject();
+        stored.current = loaded;
+        setProject(loaded);
+      }
+    });
+    link.postMessage({ type: 'ready' });
+    return stop;
+  }, [link]);
+
+  useEffect(() => {
+    if (!link || !project || project === stored.current) return;
+    const timer = setTimeout(() => {
+      stored.current = project;
+      link.postMessage({ type: 'save', project });
+    }, SAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [link, project]);
+
+  const store = useMemo<Store | null>(
+    () => (project ? { project, update: (change) => setProject((p) => (p ? change(p) : p)) } : null),
+    [project],
+  );
+
+  if (!store) {
+    return (
+      <main className="page">
+        <p className={error ? 'callout error' : 'muted'} role="status">
+          {error ? `The project could not be loaded. ${error}` : 'Loading project…'}
+        </p>
+      </main>
+    );
+  }
+  return (
+    <Ctx.Provider value={store}>
+      {error && (
+        <p className="callout error" role="alert" style={{ margin: '12px 28px 0' }}>
+          {error}
+        </p>
+      )}
+      {children}
+    </Ctx.Provider>
+  );
 }
 
 export function useProject(): Store {

@@ -202,8 +202,9 @@ export interface DiscreteLink {
   from: string;
   to: string;
   discretes: Discrete[];
-  source: [string, string | undefined][];
-  receiver: [string, string | undefined][];
+  /** Label and value; an empty value is not set yet. JSON has no undefined, so unset is ''. */
+  source: [string, string][];
+  receiver: [string, string][];
 }
 
 /** signal name, interface, direction, wire, goes to */

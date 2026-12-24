@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { FILES, ProjectFileError, fromFiles, sameFiles, toFiles } from '../src/storage/jsonFiles';
+import { sampleProject } from '../src/webview/model/sample';
+import type { Project } from '../src/webview/model/types';
+
+describe('JSON file storage', () => {
+  it('round-trips the whole project', () => {
+    const project = sampleProject();
+    expect(fromFiles(toFiles(project))).toEqual(project);
+  });
+
+  it('stores every project key in exactly one file', () => {
+    const stored = Object.values(FILES).flat().sort();
+    expect(stored).toEqual(Object.keys(sampleProject()).sort());
+    expect(new Set(stored).size).toBe(stored.length);
+  });
+
+  it('writes stable, indented text so diffs stay small', () => {
+    const a = toFiles(sampleProject());
+    const b = toFiles(sampleProject());
+    expect(sameFiles(a, b)).toBe(true);
+    expect(a['signals.json'].startsWith('[\n  {\n    "id": "ICD-SIG-0611"')).toBe(true);
+    expect(a['signals.json'].endsWith('\n')).toBe(true);
+  });
+
+  it('changes only the file that holds what was edited', () => {
+    const before = sampleProject();
+    const after: Project = { ...before, roles: { ...before.roles, 'ICD-MSG-0170': { EICAS: 'P', DCU: 'S' } } };
+    const a = toFiles(before);
+    const b = toFiles(after);
+    const changed = Object.keys(FILES).filter((name) => a[name] !== b[name]);
+    expect(changed).toEqual(['routing.json']);
+  });
+
+  it('names the file when one is missing or broken', () => {
+    const files = toFiles(sampleProject());
+    const { ['buses.json']: _gone, ...rest } = files;
+    expect(() => fromFiles(rest)).toThrow(new ProjectFileError('buses.json is missing.'));
+    expect(() => fromFiles({ ...files, 'signals.json': '[{' })).toThrow(/signals\.json is not valid JSON/);
+    expect(() => fromFiles({ ...files, 'messages.json': '{"messages": []}' })).toThrow('messages.json has no "subsystems".');
+    expect(() => fromFiles({ ...files, 'project.json': '[]' })).toThrow('project.json must hold an object.');
+  });
+});

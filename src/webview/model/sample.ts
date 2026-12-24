@@ -254,8 +254,8 @@ export function sampleProject(): Project {
           { id: 'ICD-DSC-0001', name: '[Channel A Healthy]', type: 'Open / ground', activeState: 'Ground', unpoweredSource: 'Open', pins: 'J4-1 to J4-1', trueLabel: 'Healthy', falseLabel: 'Not healthy' },
           { id: 'ICD-DSC-0002', name: '[Channel A In Control]', type: 'Open / ground', activeState: 'Ground', unpoweredSource: 'Open', pins: 'J4-2 to J4-2', trueLabel: 'In control', falseLabel: 'Not in control' },
         ],
-        source: [['Output', 'Switch to ground'], ['Maximum sink current', undefined], ['Voltage when closed', undefined], ['Leakage when open', undefined]],
-        receiver: [['Input', 'Pulled up internally'], ['Reads ground below', undefined], ['Reads open above', undefined], ['Debounce', undefined], ['Max latency', undefined]] },
+        source: [['Output', 'Switch to ground'], ['Maximum sink current', ''], ['Voltage when closed', ''], ['Leakage when open', '']],
+        receiver: [['Input', 'Pulled up internally'], ['Reads ground below', ''], ['Reads open above', ''], ['Debounce', ''], ['Max latency', '']] },
     ],
 
     connectors: [

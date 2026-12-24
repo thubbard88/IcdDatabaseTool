@@ -1,4 +1,15 @@
 import * as vscode from 'vscode';
+import type { ToHost, ToWebview } from '../storage/messages';
+import type { ProjectRepository } from '../storage/repository';
+import { JsonRepository } from './jsonRepository';
+
+/** Folder in the workspace that holds the project files. */
+const FOLDER = 'icd';
+
+/** The one place that chooses the storage backend. */
+function openRepository(workspace: vscode.Uri): ProjectRepository {
+  return new JsonRepository(vscode.Uri.joinPath(workspace, FOLDER));
+}
 
 /** Opens the ICD Workbench webview. The UI itself is the React app in src/webview. */
 export function activate(context: vscode.ExtensionContext): void {
@@ -16,8 +27,26 @@ export function activate(context: vscode.ExtensionContext): void {
         retainContextWhenHidden: true,
         localResourceRoots: [root],
       });
-      panel.webview.html = html(panel.webview, root);
-      panel.onDidDispose(() => (panel = undefined), null, context.subscriptions);
+      const view = panel.webview;
+      const send = (message: ToWebview) => void view.postMessage(message);
+      const workspace = vscode.workspace.workspaceFolders?.[0]?.uri;
+      const repository = workspace ? openRepository(workspace) : undefined;
+      const watching = repository?.watch?.((project) => send({ type: 'project', project, folder: FOLDER }));
+
+      view.onDidReceiveMessage(async (message: ToHost) => {
+        try {
+          if (message.type === 'ready') {
+            if (!repository) send({ type: 'error', message: 'Open a folder to save changes. Edits are kept in memory only.' });
+            send({ type: 'project', project: await repository?.load(), folder: FOLDER });
+          } else if (message.type === 'save') {
+            await repository?.save(message.project);
+          }
+        } catch (e) {
+          send({ type: 'error', message: (e as Error).message });
+        }
+      });
+      view.html = html(view, root);
+      panel.onDidDispose(() => { watching?.dispose(); panel = undefined; }, null, context.subscriptions);
     }),
   );
 }
