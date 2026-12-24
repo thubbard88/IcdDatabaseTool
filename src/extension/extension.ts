@@ -369,6 +369,7 @@ export function activate(context: vscode.ExtensionContext): void {
     task('addMessage', () => find.addMessage()),
     task('addLru', () => find.addLru()),
     task('addBus', () => find.addBus()),
+    task('importDbc', () => find.importDbc()),
     task('replaceLru', () => find.replaceLru()),
     task('changeSignalRate', () => find.changeRate()),
     task('resolveDelivery', () => find.resolveDelivery()),
