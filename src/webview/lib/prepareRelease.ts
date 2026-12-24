@@ -1,4 +1,5 @@
 import { stored as inStoredForm } from '../../storage/names';
+import { keptDesign } from '../../storage/records';
 import type { Baseline, Project } from '../model/types';
 import { approvalStates } from './approvals';
 import { baselineDesign, blockersOf, candidateOf, labelProblem, release, type Blocker, type Candidate } from './baselines';
@@ -7,6 +8,10 @@ import type { StructMode } from './codegen';
 import { diff } from './diff';
 import { sortFindings } from './dispositions';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState, type Verdict } from './guided/steps';
+import { workingRevisionsInUse } from './instances/decisions';
+import { reachOf } from './instances/preview';
+import { usesInstances } from './instances/shown';
+import { definitionRevision, interfaceRevision } from './instances/values';
 import { nameProblem } from './people';
 import { plural } from './routing';
 import { checksum } from './sha256';
@@ -113,6 +118,32 @@ export function rebaseRelease(p: Project, d: ReleaseDraft): { draft: ReleaseDraf
   const gone = d.against !== '' && !p.baselines.some((b) => b.label === d.against);
   if (gone) notes.push(`Baseline ${d.against} is not in the project any more, so nothing is compared with it.`);
   return { draft: gone ? { ...d, against: '' } : d, notes };
+}
+
+export interface WorkingRevision {
+  id: string;
+  /** "AirData_Status 1.3" */
+  name: string;
+  kind: 'Interface' | 'Message definition';
+  installations: number;
+  /** Working revisions that this one names, which have to be released before it or with it. */
+  needs: string[];
+}
+/**
+ * Revisions that LRUs use and that can still change. They only warn: a baseline holds an exact copy of them. None for a
+ * project where every message has a definition of its own and there is no interface, as nobody there works with revisions.
+ */
+export function workingRevisions(p: Project): WorkingRevision[] {
+  const d = keptDesign(p);
+  if (!usesInstances(d)) return [];
+  const used = workingRevisionsInUse(d).revisions;
+  const working = (ids: string[]) => [...new Set(ids)].filter((id) => definitionRevision(d, id)?.state === 'working');
+  const all = used.map((id): WorkingRevision => {
+    const own = interfaceRevision(d, id);
+    const r = own ?? definitionRevision(d, id)!;
+    return { id, name: `${r.name} ${r.label}`, kind: own ? 'Interface' : 'Message definition', installations: reachOf(d, id).installations.length, needs: own ? working([...own.outputs.map((o) => o.definition), ...own.inputs.flatMap((i) => i.accepts)]) : [] };
+  });
+  return [...all.filter((x) => x.kind === 'Interface'), ...all.filter((x) => x.kind !== 'Interface').sort((a, b) => b.installations - a.installations)];
 }
 
 const STEP_OF: Record<Blocker['kind'], StepId> = { errors: 2, pending: 1, empty: 1, approvals: 3 };
