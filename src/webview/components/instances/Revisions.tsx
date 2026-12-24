@@ -78,7 +78,7 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
     <div className="stack">
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       <div className="scroll-x">
-        <table className="t" aria-label="Revisions">
+        <table className="t" aria-label="Revisions" style={{ minWidth: 560 }}>
           <thead><tr><th scope="col">Revision</th><th scope="col">State</th><th scope="col">Used by</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
           <tbody>
             {revisions.map((r) => {

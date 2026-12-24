@@ -95,7 +95,7 @@ function Content({ d, revision: r }: { d: InstanceDesign; revision: DefinitionRe
   return (
     <div className="stack">
       <div className="scroll-x">
-        <table className="t" aria-label="Signals">
+        <table className="t" aria-label="Signals" style={{ minWidth: 480 }}>
           <thead><tr><th scope="col">Signal</th><th scope="col">Unit</th><th scope="col">Range</th><th scope="col">Rate needed</th></tr></thead>
           <tbody>
             {r.signalIds.map((id) => {
@@ -115,7 +115,7 @@ function Content({ d, revision: r }: { d: InstanceDesign; revision: DefinitionRe
       {r.requirements.length > 0 && <p className="secondary">System requirements: {list(r.requirements.map((x) => x.id))}</p>}
       {r.encodings.length === 0 ? <p className="muted">No frames yet. They are made when it is put on a bus.</p> : (
         <div className="scroll-x">
-          <table className="t" aria-label="Frames">
+          <table className="t" aria-label="Frames" style={{ minWidth: 480 }}>
             <thead><tr><th scope="col">Sent as</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Layout</th></tr></thead>
             <tbody>
               {r.encodings.flatMap((e) => {
