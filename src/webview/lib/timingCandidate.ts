@@ -180,7 +180,7 @@ export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPa
 /** What decides a result: a missing input, the bus, or the largest part of its delay. */
 export function governs(r: ReceiverDelay): string {
   if (!r.busMs) return 'Bus capacity';
-  if (r.missing.length) return `Missing input: ${r.missing.join('; ')}`;
+  if (r.missing.length) return `${r.missing[0].startsWith('Invalid input') ? '' : 'Missing input: '}${r.missing.join('; ')}`;
   const parts: [DelayPart, number][] = [['send', r.sendMs.worst], ['access', r.accessMs!.worst], ['frame', r.frameMs], ['receive', r.sampling.sampleMs!.worst], ['method', r.sampling.methodMs!.worst]];
   const [part, ms] = parts.reduce((a, b) => (b[1] > a[1] ? b : a));
   return `${TERMS[part].label}, ${ms.toFixed(2)} ms`;

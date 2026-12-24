@@ -6,6 +6,7 @@ import { channelsOf } from './analogPolicy';
 import type { Finding, FindingTarget, Unassessed } from './checks';
 import { contactIds } from './connectorFace';
 import { connectorLibrary, findType } from './connectorTypes';
+import { analogEndFaults, bandwidthFaults, isPositive } from './inputFaults';
 import { carriesChannels } from './protocols';
 import { busByName, list, messageById, plural, publishersOf, signalById, subscribersOf } from './routing';
 
@@ -250,26 +251,28 @@ type Base = (level: Finding['level'], text: string, more?: Partial<Finding>, rec
 /** Update and sample rates, filters and schedules. */
 function rates({ channel: c, signal: s }: AnalogItem, judge: Judge, skip: (text: string) => void, base: Base) {
   const signal = s!;
-  const B = signal.bandwidthHz;
+  const B = bandwidthFaults(signal).length ? undefined : signal.bandwidthHz;
   const converters = [
     ...(c.source.kind === 'converter' ? [{ side: 'source', e: c.source as AnalogEnd, hz: c.source.updateRateHz, what: 'updates' }] : []),
     ...c.receivers.filter((r) => r.kind === 'converter').map((r) => ({ side: 'receiver', e: r as AnalogEnd, hz: r.sampleRateHz, what: 'samples' })),
   ];
   for (const { side, e, hz, what } of converters) {
     const where = side === 'receiver' ? e.device : undefined;
-    if (!(hz! > 0)) skip(`How often ${e.device} ${what} it is not stated.`);
+    if (!isPositive(hz)) skip(`How often ${e.device} ${what} it is not stated.`);
     else if (signal.rateHz === undefined && !signal.onChange) skip('The signal has no update rate to compare with.');
-    judge('analog-rate', `${c.id}/${side}/${e.device}`, !(hz! > 0) || signal.rateHz === undefined || signal.onChange ? null
-      : hz! < signal.rateHz ? base('Error', `${e.device} ${what} at ${hz} Hz, slower than the ${signal.rateHz} Hz it needs.`, { actual: `${hz} Hz`, expected: `${signal.rateHz} Hz or faster` }, where) : undefined);
+    judge('analog-rate', `${c.id}/${side}/${e.device}`, !isPositive(hz) || !isPositive(signal.rateHz) || signal.onChange ? null
+      : hz < signal.rateHz ? base('Error', `${e.device} ${what} at ${hz} Hz, slower than the ${signal.rateHz} Hz it needs.`, { actual: `${hz} Hz`, expected: `${signal.rateHz} Hz or faster` }, where) : undefined);
   }
   if (B === undefined && c.receivers.some((r) => r.kind === 'converter')) skip('The signal has no bandwidth, so aliasing is not checked.');
 
-  const worst = (...xs: (AnalogSourceEnd['convertMs'])[]) => (xs.every((x) => !!x) ? xs.reduce((n, x) => n + x!.worst, 0) : undefined);
+  // A schedule with a figure that cannot be used is not judged: a negative time would make room in it.
+  const invalid = (e: AnalogEnd, ...fields: string[]) => analogEndFaults(e).some((x) => fields.includes(x.field.split('.')[0]));
+  const worst = (e: AnalogEnd, ...xs: (AnalogSourceEnd['convertMs'])[]) => (!invalid(e, 'transferMs', 'convertMs', 'settleMs', 'muxMs', 'acquireMs', 'channelsInScan') && xs.every((x) => !!x) ? xs.reduce((n, x) => n + x!.worst, 0) : undefined);
   const src = c.source;
   if (src.kind === 'converter') {
-    const Tu = src.updateRateHz! > 0 ? 1000 / src.updateRateHz! : undefined;
-    const need = worst(src.transferMs, src.convertMs);
-    const settled = worst(src.transferMs, src.convertMs, src.settleMs);
+    const Tu = isPositive(src.updateRateHz) ? 1000 / src.updateRateHz : undefined;
+    const need = worst(src, src.transferMs, src.convertMs);
+    const settled = worst(src, src.transferMs, src.convertMs, src.settleMs);
     judge('analog-schedule', `${c.id}/source/${src.device}`, Tu === undefined || need === undefined ? null : need > Tu * (1 + 1e-9)
       ? base('Error', `${src.device} needs ${digits(need)} ms to send and convert each value but updates every ${digits(Tu)} ms, so no limit can be put on the delay.`, { actual: `${digits(need)} ms`, expected: `${digits(Tu)} ms or less` }) : undefined);
     judge('analog-settling', c.id, Tu === undefined || settled === undefined ? null : settled > Tu * (1 + 1e-9)
@@ -278,12 +281,12 @@ function rates({ channel: c, signal: s }: AnalogItem, judge: Judge, skip: (text:
 
   for (const r of c.receivers.filter((y): y is AnalogReceiverEnd => y.kind === 'converter')) {
     const id = `${c.id}/${r.device}`;
-    const fs = r.sampleRateHz! > 0 ? r.sampleRateHz! : undefined;
+    const fs = isPositive(r.sampleRateHz) ? r.sampleRateHz : undefined;
     const Ts = fs && 1000 / fs;
     judge('analog-nyquist', id, !fs || B === undefined ? null : fs <= 2 * B
       ? base('Error', `${r.device} samples at ${fs} Hz, which is not above twice the ${digits(B)} Hz bandwidth of the signal.`, { actual: `${fs} Hz`, expected: `above ${digits(2 * B)} Hz` }, r.device) : undefined);
 
-    const one = worst(r.channelsInScan === 1 ? { worst: 0, basis: 'datasheet' } : r.muxMs, r.acquireMs, r.convertMs);
+    const one = worst(r, r.channelsInScan === 1 ? { worst: 0, basis: 'datasheet' } : r.muxMs, r.acquireMs, r.convertMs);
     const need = one !== undefined && r.channelsInScan ? one * r.channelsInScan : undefined;
     judge('analog-schedule', `${c.id}/receiver/${r.device}`, Ts === undefined || need === undefined ? null : need > Ts * (1 + 1e-9)
       ? base('Error', `${r.device} needs ${digits(need)} ms to scan ${plural(r.channelsInScan!, 'channel')} but samples every ${digits(Ts)} ms, so no limit can be put on the delay.`, { actual: `${digits(need)} ms`, expected: `${digits(Ts)} ms or less` }, r.device) : undefined);

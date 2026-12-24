@@ -162,8 +162,8 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
         </div>
         <div>
           <div className="msg-label">Latency</div>
-          <div className={late.length ? 'warn' : undefined}>
-            {pr.margins.length === 0 ? 'No signal states a latency limit' : late.length ? `${plural(late.length, 'signal')} late` : pr.margins.every((m) => m.status === 'bounded') ? 'All within limits' : 'None late so far, not proven'}
+          <div className={late.length || pr.untimed ? 'warn' : undefined}>
+            {pr.untimed ? `Not worked out: ${pr.untimed}${late.length ? `. ${plural(late.length, 'signal')} late` : ''}` : pr.margins.length === 0 ? 'No signal states a latency limit' : late.length ? `${plural(late.length, 'signal')} late` : pr.margins.every((m) => m.status === 'bounded') ? 'All within limits' : 'None late so far, not proven'}
           </div>
         </div>
       </div>
@@ -359,7 +359,8 @@ function PhysicalLayer({ message, target, onChange }: { message: Message; target
     due.current = false;
     const find = (css: string) => box.current?.querySelector<HTMLElement>(css);
     const el = find('.frame-missing') ?? find('.frame-seg[aria-pressed="true"]') ?? find('.frame-name[aria-pressed="true"]') ?? find('.frame-head');
-    el?.focus();
+    // Not when the link came from the side bar: the focus stays where the person is.
+    if (document.hasFocus()) el?.focus();
     el?.scrollIntoView?.({ block: 'center' });
   });
 

@@ -2,7 +2,8 @@ import type { Bus, Frame, Message, Project, Realization, Signal } from '../model
 import { busBounds, type BusBound } from './busBound';
 import { frameBits } from './busLoad';
 import { receiverDelay, spare, type Outcome, type ReceiverDelay } from './endToEndDelay';
-import { frameName, frameSignals } from './frames';
+import { frameSignals } from './frames';
+import { invalidInput, limitFaults } from './inputFaults';
 import { carriesFrames, delayRule, notAssessed, sendMs, valueOf, wireParts, withBusTypes, type WirePart } from './protocols';
 import { busByName, messageById, realizationsOn, receiversOn, sendingBuses, signalById } from './routing';
 
@@ -53,18 +54,21 @@ function canEstimate(bus: Bus): boolean {
   return kind !== undefined && kind !== 'schedule';
 }
 
+/** Whether a frame has a time on the bus: a bound, no limit, or an estimate where one can stand in. */
+const hasFigure = (bus: Bus, bound: BusBound) => bound.status !== 'unknown' || (!bound.invalid && canEstimate(bus));
+
 /** How the time of a frame is worked out: "1000 × 135 bits / 500000 bit/s", with a term for each rate. */
 export const transmissionText = (t: Pick<TimingPath, 'wire'>) => t.wire.map((w) => `1000 × ${w.bits} bits / ${w.bitRate} bit/s`).join(' + ');
 
 /** Time every frame of a bus takes once, for a first guess at the wait. NaN where that says nothing about it. */
-export const estimateMs = (p: Project, bus: Bus): number => (canEstimate(bus) ? busCycleMs(p, bus) : NaN);
+export const estimateMs = (p: Project, bus: Bus): number => (canEstimate(bus) && !notAssessed(bus) ? busCycleMs(p, bus) : NaN);
 
 /** Why a frame has no time on the bus, not even an estimate. Reads on as "..., so the delay is not checked". */
-export function untimedReason(p: Project, bus: Bus, f: Frame, bounds = canEstimate(bus) ? undefined : busBounds(p, bus)): string | undefined {
-  const why = notAssessed(bus) ?? (f.rateHz > 0 ? undefined : `${frameName(bus, f) || f.id} has no valid rate`);
-  if (why || canEstimate(bus)) return why;
-  const bound = bounds?.get(f.id);
-  return bound?.status === 'unknown' ? bound.reason.replace(/\.$/, '') : undefined;
+export function untimedReason(p: Project, bus: Bus, f: Frame, bounds = busBounds(p, bus)): string | undefined {
+  const why = notAssessed(bus);
+  if (why) return why;
+  const bound = bounds.get(f.id);
+  return bound?.status === 'unknown' && !hasFigure(bus, bound) ? bound.reason.replace(/\.$/, '') : undefined;
 }
 
 type Parts = Omit<TimingPath, keyof Outcome | 'results' | 'governing'>;
@@ -104,13 +108,12 @@ function pathsIn(p: Project): TimingPath[] {
     const { bounds, estimateMs } = onBus;
     const group: TimingPath[] = [];
     for (const frame of realization.frames) {
-      if (!(frame.rateHz > 0)) continue;
       const bound = bounds.get(frame.id) ?? { status: 'unknown', reason: 'Not analysed.' };
-      if (bound.status === 'unknown' && !canEstimate(bus)) continue;
+      if (!hasFigure(bus, bound)) continue;
       const busMs = bound.status === 'bounded' ? bound.ms : bound.status === 'unknown' ? estimateMs : undefined;
       for (const id of frameSignals(p, realization, frame).signalIds) {
         const signal = signalById(p, id);
-        if (!signal || signal.latencyMs === undefined) continue;
+        if (!signal || signal.latencyMs === undefined || limitFaults(signal).length) continue;
         group.push(withResults(p, {
           signal, message, realization, bus, frame, receivers, busMs, bound,
           waitMs: 1000 / frame.rateHz,
@@ -133,16 +136,20 @@ export function untimed(p: Project): { signal: Signal; realization: Realization;
 }
 
 function untimedIn(p: Project): { signal: Signal; realization: Realization; reason: string; frame: Frame }[] {
+  const boundsOf = new Map<string, Map<string, BusBound>>();
   return p.realizations.filter((r) => !r.example).flatMap((realization) => {
     const bus = busByName(p, realization.bus);
     if (!bus || !carriesFrames(bus)) return [];
-    const bounds = canEstimate(bus) ? undefined : busBounds(p, bus);
+    const bounds = boundsOf.get(bus.name) ?? busBounds(p, bus);
+    boundsOf.set(bus.name, bounds);
     return realization.frames.flatMap((f) => {
-      const reason = untimedReason(p, bus, f, bounds);
-      if (!reason) return [];
+      const why = untimedReason(p, bus, f, bounds);
       return frameSignals(p, realization, f).signalIds.flatMap((id) => {
         const signal = signalById(p, id);
-        return signal?.latencyMs === undefined ? [] : [{ signal, realization, frame: f, reason }];
+        if (signal?.latencyMs === undefined) return [];
+        const [limit] = limitFaults(signal);
+        const reason = why ?? (limit && invalidInput(limit));
+        return reason ? [{ signal, realization, frame: f, reason }] : [];
       });
     });
   });

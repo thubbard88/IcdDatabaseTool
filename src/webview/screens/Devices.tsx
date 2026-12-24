@@ -18,6 +18,7 @@ import { typeFromDevice } from '../lib/interfaces';
 import { rename } from '../lib/rename';
 import { Go, navigate, type Target } from '../lib/router';
 import { busScreen, deviceById, list, plural, publishersOf, realizationsOf, receiversOn } from '../lib/routing';
+import { delayFaults, faultSentence, samplingFaults } from '../lib/inputFaults';
 import { DEFAULT_METHOD, methodChoice, samplingMethods, setDeviceSampling } from '../lib/sampling';
 import { useProject } from '../model/store';
 import type { Device, Project } from '../model/types';
@@ -123,6 +124,8 @@ function DeviceDetail({ device, port, target, said, onDone }: { device: Device; 
   });
 
   const choice = methodChoice(project, device);
+  const [badDelay] = choice.method ? delayFaults(choice.method) : [];
+  const [badRate] = samplingFaults(device);
   const standard = samplingMethods(project).find((m) => m.id === DEFAULT_METHOD)!;
 
   return (
@@ -205,11 +208,12 @@ function DeviceDetail({ device, port, target, said, onDone }: { device: Device; 
                   />
                 </label>
               </div>
+              {badDelay && <p className="error" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{faultSentence(badDelay)} Until it is corrected on <Go to="timing">Timing</Go>, delay to this LRU is incomplete.</p>}
               {choice.method
                 ? <p className="secondary" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{choice.source === 'default' ? 'No method is chosen, so the default is used. ' : ''}{choice.method.summary}</p>
                 : <p className="error" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>The method "{choice.id}" no longer exists in this project. Choose another: until then, delay to this LRU is incomplete.</p>}
-              <p className={device.sampling?.rateHz ? 'secondary' : 'warn'} style={{ marginTop: 6, fontSize: 13, lineHeight: 1.5 }}>
-                {device.sampling?.rateHz
+              <p className={badRate ? 'error' : device.sampling?.rateHz ? 'secondary' : 'warn'} style={{ marginTop: 6, fontSize: 13, lineHeight: 1.5 }}>
+                {badRate ? `${faultSentence(badRate)} Until it is, delay to this LRU is incomplete and never counted as a pass.` : device.sampling?.rateHz
                   ? `Received data waits ${(500 / device.sampling.rateHz).toFixed(1)} ms nominally and ${(1000 / device.sampling.rateHz).toFixed(1)} ms at slowest for the next sample.`
                   : 'Sample rate not configured. Until it is set, delay to this LRU is incomplete and never counted as a pass.'}
               </p>

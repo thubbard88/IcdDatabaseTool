@@ -9,6 +9,8 @@ import { coverage, deviceMessages } from './coverage';
 import { assess, boundsProblems } from './encoding';
 import { codeEntries, frameAddress, frameName, frameProblem, frameSignals, labelDoubt } from './frames';
 import { carriesFrames, limitUnread } from './framing';
+import { isPositive } from './inputFaults';
+import { inputProblems } from './inputProblems';
 import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
 import { portLabel, transmitterConflicts } from './ports';
@@ -112,6 +114,11 @@ function checksIn(p: Project): CheckReport {
   rule('Every reference points to a record that exists', referenceProblems(p).filter((x) => !(x.where === 'signals' && x.text.startsWith('More than one'))).map((x) => finding('reference', `${x.item}/${x.text}`, {
     item: x.item, level: 'Error', text: x.text, where: x.where, devices: [],
     targets: [{ label: x.item, action: 'Open', screen: x.where, ...addressOf(p, x.where, x.item) }],
+  })));
+
+  // The forms refuse these too. A project that holds one still opens, so that it can be put right.
+  findings.push(...inputProblems(p).map((x) => finding('invalid-input', x.about, {
+    item: x.item, level: 'Error', text: x.text, where: x.where, devices: x.devices, targets: [{ label: x.item, action: x.where === 'messages' ? 'Open frame' : 'Open', screen: x.where, param: x.param, target: x.target }],
   })));
 
   // Names and IDs
@@ -259,9 +266,9 @@ function checksIn(p: Project): CheckReport {
         const s = signalById(p, id);
         if (!s) continue;
         if (s.onChange) { onChange.add(s.name); continue; }
-        if (!s.rateHz) continue;
+        if (!isPositive(s.rateHz)) continue;
         compared += 1;
-        if (f.rateHz < s.rateHz) slow.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `Sent at ${f.rateHz} Hz in ${name || r.id}, slower than the ${s.rateHz} Hz it needs.`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
+        if (!(f.rateHz >= s.rateHz)) slow.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `Sent at ${f.rateHz} Hz in ${name || r.id}, slower than the ${s.rateHz} Hz it needs.`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
         else if (f.rateHz > s.rateHz) fast.push(`${s.name}${name ? ` in ${name}` : ''} at ${f.rateHz} Hz, needs ${s.rateHz} Hz`);
       }
     }
