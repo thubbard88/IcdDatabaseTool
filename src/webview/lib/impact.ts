@@ -3,7 +3,8 @@ import { natureOf, type ChangedItem, type Nature } from './changes';
 import type { Change } from './diff';
 import { busLoad } from './busLoad';
 import { frameName } from './frames';
-import { busByName, carrierBuses, deviceById, publishersOf, subscribersOf } from './routing';
+import { once } from './once';
+import { carrierBuses, deviceById, publishersOf, subscribersOf } from './routing';
 import { signalTrace } from './signalCatalogue';
 import { marginText } from './timing';
 
@@ -56,6 +57,9 @@ export interface Impact {
 /** A version of the design in the form the other modules read. */
 export const versionOf = (p: Project, d: Design): Project => ({ ...p, ...d, samplingMethods: d.samplingMethods, deviceTypes: d.deviceTypes });
 
+/** Load of each bus, by name. One bus carries many paths. Where two share a name the first counts, as in busByName. */
+const loadTexts = once((p: Project) => new Map([...p.buses].reverse().map((b) => [b.name, busLoad(p, b).text])));
+
 function pathsOf(p: Project, signalId: string): ImpactPath[] {
   const trace = signalTrace(p, signalId);
   if (!trace) return [];
@@ -70,7 +74,7 @@ function pathsOf(p: Project, signalId: string): ImpactPath[] {
       return on.map((i) => ({
         ...base, key: [role, device, signalId, m.id, i.realization.id].join('|'),
         bus: i.bus.name, realizationId: i.realization.id, frame: i.frame ? frameName(i.bus, i.frame) || undefined : undefined,
-        margin: role === 'Subscriber' ? margin(i) : undefined, loadText: busLoad(p, busByName(p, i.bus.name)!).text,
+        margin: role === 'Subscriber' ? margin(i) : undefined, loadText: loadTexts(p).get(i.bus.name),
       }));
     };
     return [...publishersOf(p, m).flatMap((d) => row(d, 'Publisher')), ...subscribersOf(p, m).flatMap((d) => row(d, 'Subscriber'))];

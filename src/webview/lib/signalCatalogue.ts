@@ -5,9 +5,11 @@ import { completeCount, endToEnd, isComplete, type Stage } from './endToEnd';
 import { frameName, frameSignals, placeOf } from './frames';
 import { position } from './layout';
 import { plainText } from './richText';
+import { once } from './once';
 import { connectorFor } from './pins';
 import { busByName, deviceById, publishersOf, receiversOn, subscribersOf } from './routing';
-import { timingPaths, type TimingPath } from './timing';
+import { pathsOf } from './shared';
+import type { TimingPath } from './timing';
 
 /** Sorting, grouping and filtering for the signal catalogue, and the trace of one signal down to the wire. */
 
@@ -95,11 +97,25 @@ const endpoint = (p: Project, device: string, bus: string, signalId: string): En
   variable: p.mappings.find((m) => m.device === device && m.signalId === signalId)?.variable,
 });
 
+/** What the trace of every signal needs from the project as a whole. Worked out per signal, it made the catalogue take seconds at a few hundred signals. */
+const wholeProject = once((p: Project) => {
+  const paths = new Map<string, TimingPath>();
+  const key = (realizationId: string, signalId: string) => JSON.stringify([realizationId, signalId]);
+  for (const x of pathsOf(p)) {
+    const k = key(x.realization.id, x.signal.id);
+    // A signal sent in two frames of a realization is shown by the first.
+    if (!paths.has(k)) paths.set(k, x);
+  }
+  // As in the project checks, software is expected of a device once it has started mapping.
+  const mapping = new Set(p.devices.filter((d) => coverage(p, d.id).mapped > 0).map((d) => d.id));
+  return { mapping, pathOf: (realizationId: string, signalId: string) => paths.get(key(realizationId, signalId)) };
+});
+
 export function signalTrace(p: Project, signalId: string): SignalTrace | undefined {
   const signal = p.signals.find((s) => s.id === signalId);
   if (!signal) return undefined;
   const messages = p.messages.filter((m) => m.signalIds.includes(signalId));
-  const paths = timingPaths(p);
+  const { mapping, pathOf } = wholeProject(p);
   const implementations: Implementation[] = [];
 
   for (const message of messages) {
@@ -112,7 +128,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
       const field = place?.field;
       const code = place?.code;
       const here = [frame ? frameName(bus, frame) : '', layout && field ? position(layout, field) : ''].filter(Boolean);
-      const timing = paths.find((x) => x.realization.id === realization.id && x.signal.id === signalId);
+      const timing = pathOf(realization.id, signalId);
       const publisher = publishersOf(p, message)[0];
       implementations.push({
         message, realization, bus, frame, layout, field, code,
@@ -137,10 +153,9 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
       else if (i.timing?.late) problems.push(`Can arrive ${(-i.timing.knownMarginMs!).toFixed(1)} ms past its ${signal.latencyMs} ms limit on ${i.bus.name}.`);
       if (i.rateOk === false) problems.push(`Sent at ${i.sentHz} Hz on ${i.bus.name}, slower than the ${signal.rateHz} Hz it needs.`);
     }
-    // Software mapping is flagged for devices that have started mapping, as in the project checks.
     const devices = new Set(messages.flatMap((m) => [...publishersOf(p, m), ...subscribersOf(p, m)]));
     for (const d of devices) {
-      if (coverage(p, d).mapped > 0 && !p.mappings.some((m) => m.device === d && m.signalId === signalId)) problems.push(`Not mapped to software in ${d}.`);
+      if (mapping.has(d) && !p.mappings.some((m) => m.device === d && m.signalId === signalId)) problems.push(`Not mapped to software in ${d}.`);
     }
   }
   return { signal, status, messages, implementations, software: softwareFor(p, signalId), problems };

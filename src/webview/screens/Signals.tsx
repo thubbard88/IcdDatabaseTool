@@ -18,7 +18,8 @@ import { useProject } from '../model/store';
 import { fillMappings, missingMappings, suggestFor } from '../lib/suggestMappings';
 import { DelayTable } from '../components/DelayTable';
 import { receiverDelays } from '../lib/endToEndDelay';
-import { marginText, outcomeTone, timingPaths } from '../lib/timing';
+import { pathsOf } from '../lib/shared';
+import { marginText, outcomeTone } from '../lib/timing';
 import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
 import type { Signal, SoftwareMapping } from '../model/types';
@@ -233,7 +234,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
   const tone = trace.status === 'Current' ? 'ok' : 'warn';
   const prev = s.replaces ? project.signals.find((x) => x.id === s.replaces) : undefined;
   const next = s.retiredBy ? project.signals.find((x) => x.id === s.retiredBy) : undefined;
-  const delays = receiverDelays(timingPaths(project).filter((t) => t.signal.id === s.id));
+  const delays = receiverDelays(pathsOf(project).filter((t) => t.signal.id === s.id));
   const reqs = signalRequirements(project, s.id, trace);
   const spec = (x: Signal) => [x.resolution, x.unit].filter(Boolean).join(' ') || x.type;
 

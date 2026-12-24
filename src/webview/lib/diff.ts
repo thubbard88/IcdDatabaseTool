@@ -64,14 +64,15 @@ export function diff(before: unknown, after: unknown, path: string[] = []): Chan
     const a = keys(list, before);
     const b = keys(list, after);
     if (a && b && (a.length || b.length)) {
-      const shared = a.filter((k) => b.includes(k));
-      if (same(shared, b.filter((k) => a.includes(k)))) {
+      const inA = new Set(a);
+      const inB = new Map(b.map((k, j) => [k, j]));
+      if (same(a.filter((k) => inB.has(k)), b.filter((k) => inA.has(k)))) {
         return [
           ...a.flatMap((k, i): Change[] => {
-            const j = b.indexOf(k);
-            return j < 0 ? [{ path: [...path, k], before: before[i], prev: a[i - 1] ?? '' }] : diff(before[i], after[j], [...path, k]);
+            const j = inB.get(k);
+            return j === undefined ? [{ path: [...path, k], before: before[i], prev: a[i - 1] ?? '' }] : diff(before[i], after[j], [...path, k]);
           }),
-          ...b.flatMap((k, j): Change[] => (a.includes(k) ? [] : [{ path: [...path, k], after: after[j], prev: b[j - 1] ?? '' }])),
+          ...b.flatMap((k, j): Change[] => (inA.has(k) ? [] : [{ path: [...path, k], after: after[j], prev: b[j - 1] ?? '' }])),
         ];
       }
     }
