@@ -5,6 +5,7 @@ import { NEW_SUBSYSTEM, explicitMembership, subsystemId } from './editMessage';
 import type { Problem } from './guided/steps';
 import { formProblems, isNumeric, plainName, readNumber, signalOf as definitionOf, type SignalForm as DefinitionForm } from './newSignal';
 import { idSource, type NumberedKind } from './usedIds';
+import { sharedIn, type SharedMessage } from './sharedMessage';
 import { deviceById, messageById, publishersOf, severalPublishers, signalById, subscribersOf } from './routing';
 
 /**
@@ -230,6 +231,8 @@ export interface Impact {
   /** Names of the signals already in it. */
   carried: string[];
   evidence: string;
+  /** Set where other LRUs send the same definition, so that the signal is added to their messages too. */
+  shared?: SharedMessage;
 }
 
 /** What adding the signal to an existing message does to others. Undefined when it does nothing. */
@@ -239,8 +242,10 @@ export function audienceImpact(p: Project, d: Logical): Impact | undefined {
   const subs = subscribersOf(p, m);
   const extra = subs.filter((x) => !d.message.receivers.includes(x));
   const added = m.signalIds.length ? d.message.receivers.filter((x) => !subs.includes(x)) : [];
-  if (!extra.length && !added.length) return undefined;
-  return { extra, added, carried: m.signalIds.map((id) => signalById(p, id)?.name ?? id), evidence: JSON.stringify([m.id, extra, added, m.signalIds]) };
+  const shared = sharedIn(p, m.id);
+  const others = shared && shared.senders.length > 1 ? shared : undefined;
+  if (!extra.length && !added.length && !others) return undefined;
+  return { ...(others ? { shared: others } : {}), extra, added, carried: m.signalIds.map((id) => signalById(p, id)?.name ?? id), evidence: JSON.stringify([m.id, extra, added, m.signalIds, ...(others ? [others.uses] : [])]) };
 }
 
 /** What is wrong with the name and the subsystem of a new message. */
@@ -271,6 +276,8 @@ export function messageProblems(p: Project, d: Logical): Problem[] {
   if (f.mode === 'existing') {
     if (!m) return [{ field: 'existing', text: f.existing ? `${f.existing} is no longer in this project. Choose another message.` : 'Choose a message.' }];
     if (m.signalIds.includes(signalIdOf(d))) add('existing', `${m.name} already contains this signal. Assign its frames from Messages, or choose another message.`);
+    const fixed = sharedIn(p, m.id);
+    if (fixed?.released) add('existing', `${fixed.name} is released, so no signal can be added to it. Make a new revision of the definition first, or create a separate message.`);
     const several = severalPublishers(p, m);
     if (several) add('existing', several);
   } else {

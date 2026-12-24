@@ -3,6 +3,9 @@ import { allReceivers, audienceImpact, draftPublishers, messageIdOf, provisional
 import { existingMessage, withSubsystems } from '../../lib/addSignalReview';
 import { unmade } from '../../lib/addSignalSession';
 import { list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from '../../lib/routing';
+import { keptDesign } from '../../../storage/records';
+import { reachText } from '../../lib/frameReach';
+import { usesInstances } from '../../lib/instances/shown';
 import { StepByStep } from '../addLru/StepByStep';
 import { ChipGroup, KeyValue, Panel } from '../ui';
 import { MessageFields } from './MessageFields';
@@ -21,6 +24,8 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
   const publishers = draftPublishers(base, draft);
   const fixed = !!m && publishersOf(base, m).length > 0;
   const impact = audienceImpact(base, draft);
+  const instances = usesInstances(keptDesign(base));
+  const senders = (x: (typeof base.messages)[number]) => (instances && publishersOf(base, x).length ? `${list(publishersOf(base, x))}, ` : '');
   const separate = () => set({ mode: 'new', publisher: publisherOf(base, draft), accepted: undefined, subsystem: f.subsystem || m?.subsystemId || '' });
   const modeErrors = problemOf(problems, 'mode');
 
@@ -37,7 +42,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
               <Pick wide field="existing" label="Existing message" value={f.existing} problems={problems} onChange={(id) => set(existingMessage(base, id))}>
                 <option value="">Choose a message</option>
                 {base.subsystems.map((s) => (
-                  <optgroup key={s.id} label={s.name}>{base.messages.filter((x) => x.subsystemId === s.id).map((x) => <option key={x.id} value={x.id}>{x.name}, {x.id}</option>)}</optgroup>
+                  <optgroup key={s.id} label={s.name}>{base.messages.filter((x) => x.subsystemId === s.id).map((x) => <option key={x.id} value={x.id}>{senders(x)}{x.name}, {x.id}</option>)}</optgroup>
                 ))}
               </Pick>
             </div>
@@ -84,6 +89,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
         {impact && m && (
           <Panel title="Effect on this message">
             <div className="stack" style={{ fontSize: 13 }}>
+              {impact.shared && <p><strong>{list(impact.shared.senders)}</strong> send {impact.shared.name}. The signal is added to the definition, so it reaches {reachText(impact.shared.uses)}.</p>}
               {impact.extra.length > 0 && <p><strong>{list(impact.extra)}</strong> {impact.extra.length === 1 ? 'receives' : 'receive'} {m.name} already and will receive this signal too. Nobody is removed from the message.</p>}
               {impact.added.length > 0 && <p><strong>{list(impact.added)}</strong> will start to receive the whole message, which also carries {list(impact.carried)}.</p>}
               <Check field="accepted" problems={problems} checked={f.accepted === impact.evidence} onChange={(on) => set({ accepted: on ? impact.evidence : undefined })}>I have reviewed this effect</Check>

@@ -1,3 +1,4 @@
+import { isShared } from './sharedChange';
 import type { InstanceDesign, RevisionHead, Subscription } from './types';
 
 /**
@@ -15,7 +16,8 @@ export function workingRevisionsInUse(d: InstanceDesign): { level: typeof WORKIN
     ...d.messages.map((m) => m.definition),
     ...d.devices.flatMap((x) => (x.interfaceRevision === undefined ? [] : [x.interfaceRevision])),
   ]);
-  const all: RevisionHead[] = [...d.definitions.flatMap((x) => x.revisions), ...d.interfaces.flatMap((x) => x.revisions)];
+  // Every message of an older project has a working definition of its own, and that says nothing.
+  const all: RevisionHead[] = [...d.definitions.filter((x) => isShared(d, x)).flatMap((x) => x.revisions), ...d.interfaces.flatMap((x) => x.revisions)];
   const revisions = all.filter((r) => r.state === 'working' && used.has(r.id)).map((r) => r.id);
   return { level: WORKING_IN_BASELINE, revisions };
 }

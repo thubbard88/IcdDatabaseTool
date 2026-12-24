@@ -6,6 +6,7 @@ import { list } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { Page, Panel } from '../ui';
 import { focusFirst } from './fields';
+import { useSharedChange } from './SharedChange';
 import './guided.css';
 
 /** The frame around every guided workflow: its steps, its messages and the bar at the bottom. What a step asks is up to the workflow. */
@@ -92,7 +93,8 @@ interface FrameProps<D, S extends number, H, X extends object> {
 }
 
 export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', promise, besides, children }: FrameProps<D, S, H, X>) {
-  const { project, update, opening, source } = useProject();
+  const store = useProject();
+  const { project, opening, source } = store;
   const any = guide as unknown as AnyGuide;
   const { rules } = guide;
   const s = guide.use() as Session<D, S, H>;
@@ -144,8 +146,11 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
     // Otherwise a text box that still has the focus could merge this into its own Undo step.
     (document.activeElement as HTMLElement | null)?.blur?.();
     let done = false;
-    update((live) => { done = live === s.seen; return done ? got.project : live; });
-    if (done) guide.markApplied(got.project);
+    // The review showed what a shared definition does to others, so nobody is asked again.
+    const take = (store as { take?: typeof store.update }).take ?? store.update;
+    const taken = take((live) => { done = live === s.seen; return done ? got.project : live; });
+    if (done && taken) guide.markApplied(got.project);
+    else if (done) { applying.current = false; setRefused('Nothing was applied. It would change a definition that is released. Make a new revision first.'); }
     else { applying.current = false; setRefused('The project changed just now. Nothing was applied. Check the draft against the project as it is.'); }
   };
   const cancel = () => (modified ? setLeaving(true) : leave(any));
@@ -153,7 +158,8 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
   const [title, lede] = setup ?? heads[step];
   const { changed } = states[step];
   const blockedAt = step === last ? steps.find((x) => x.id !== last && !states[x.id].done) : undefined;
-  const ready = !stale && !!review && !review.blocking.length && !blockedAt && (!review.evidence || review.evidence === s.accepted);
+  const change = useSharedChange(base, review?.candidate);
+  const ready = !stale && !change?.refused && !!review && !review.blocking.length && !blockedAt && (!review.evidence || review.evidence === s.accepted);
 
   return (
     <>
@@ -205,7 +211,9 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
         </div>
       )}
 
+      {change?.refused && <p className="callout error" role="alert">{change.refused}</p>}
       {children(shown, go, tries)}
+      {change?.panel}
 
       {shown.length > 0 && !setup && (
         <div className="callout error" role="alert"><strong>{shown.length === 1 ? 'One thing to mend' : `${shown.length} things to mend`}</strong><ul className="as-list">{shown.map((x) => <li key={(x.field ?? '') + x.text}>{x.text}</li>)}</ul></div>

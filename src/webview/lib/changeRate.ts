@@ -4,7 +4,7 @@ import type { Finding } from './checks';
 import { designImpact, movedTerms, type DesignImpact, type PathChange } from './designImpact';
 import { fixedFor, formOf, replacementOf } from './editSignal';
 import { changeMany } from './editSignals';
-import { frameReach, meantFor, reachProblem, reachText, setFrameFor, type FrameReach } from './frameReach';
+import { frameReach, meantFor, reachProblem, setFrameFor, type FrameReach } from './frameReach';
 import { frameAddress, frameName, frameSignals } from './frames';
 import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState, type Verdict } from './guided/steps';
@@ -217,8 +217,6 @@ export interface RateReview extends Effect<StepId>, Verdict<StepId> {
   changes: InputChange[];
   /** The signal that takes over, where the definition is fixed. */
   newId?: string;
-  /** Definitions that change for several LRUs, with how many that reaches. */
-  shared: string[];
   /** What follows a replaced signal and someone has to look at. */
   attention: string[];
 }
@@ -241,7 +239,6 @@ export function reviewRate(p: Project, d: RateDraft): RateReview {
     ...effect, items: compareDesigns(p, candidate), candidate, next, impact,
     blocking: [...wrong, ...problems[3].map((problem) => ({ step: 2 as StepId, problem }))],
     ...(swap ? { newId: swap.id } : {}),
-    shared: [...new Set(placesOf(p, d.signalId).places.flatMap((x) => (d.frames[x.frame.id] !== undefined && x.reach && x.reach.uses.transmissions.length > 1 && meantFor(x.reach, isOnly(d, x.frame.id)) === 'definition' ? [`${x.reach.definition}: ${reachText(x.reach.uses)}`] : [])))],
     attention: swap?.attention.filter((x) => !said.has(x)) ?? [],
     changes: [
       ...(d.requirement && s ? [{ record: `${s.name} (${s.id})`, field: 'Rate it needs', before: s.rateHz === undefined ? 'Not set' : `${s.rateHz} Hz`, after: `${hz} Hz${swap ? `, in the new signal ${swap.id}` : ''}` }] : []),
