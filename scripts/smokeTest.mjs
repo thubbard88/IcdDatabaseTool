@@ -201,6 +201,8 @@ try {
   await has('Opened from review');
   done('finding opens the timing of that signal and receiver');
   await until('rate box', () => ui(`return type('Frame rate', '100')`));
+  // Sending more often does not shorten the delay by itself: the receiver has to look more often too.
+  await until('sample rate box', () => ui(`return type('FCC-A sample rate', '100')`));
   await click('button', 'Preview changes');
   await shot('2-timing');
   await click('button', 'Apply');
