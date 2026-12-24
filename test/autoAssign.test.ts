@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment } from '../src/webview/lib/autoAssign';
 import { overlaps } from '../src/webview/lib/layout';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { sampleProject } from '../src/webview/model/sample';
 import type { CodeField, Layout, Project, Signal } from '../src/webview/model/types';
+import { fromFiles, toFiles } from './present';
 
 const FCC = 'ICD-MSG-0150';
 const AIR = 'ICD-MSG-0142';

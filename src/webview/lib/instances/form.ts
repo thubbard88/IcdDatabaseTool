@@ -49,6 +49,13 @@ function unique(): (id: string) => string {
   };
 }
 
+/** The IDs of the shared frames of an encoding. Each keeps the number of the frame it is made from, which was never used for another. */
+export function sharedFrameIds(encodingId: string, frames: { id: string }[]): string[] {
+  const numbers = frames.map((f) => /-F(\d+)$/.exec(f.id)?.[1]);
+  const clear = numbers.every((n) => n !== undefined) && new Set(numbers).size === numbers.length;
+  return frames.map((_, i) => `${encodingId}-F${clear ? numbers[i] : i + 1}`);
+}
+
 /** One receiver of one instance is the same subscription wherever it is made, so its ID needs no number of its own. */
 export const subscriptionId = (messageId: string, device: string) => `ICD-SUB-${numberOf(messageId, 'ICD-MSG-')}-${numberOf(device, 'ICD-DEV-')}`;
 
@@ -100,8 +107,9 @@ export function toInstances(old: Design): InstanceDesign {
       // Nothing to share: its message is gone, or it has no frames.
       if (!definition || !r.frames.length) return own;
       const encodingId = encodingIds.get(definition.id)!(`${definition.id}-E${numberOf(r.id, 'ICD-PHY-')}`);
-      definition.revisions[0].encodings.push({ id: encodingId, frames: r.frames.map((f, i) => ({ ...f, id: `${encodingId}-F${i + 1}` })) });
-      return { ...own, encodingId, frames: r.frames.map((f, i): FrameAssignment => ({ id: f.id, of: `${encodingId}-F${i + 1}` })) };
+      const ids = sharedFrameIds(encodingId, r.frames);
+      definition.revisions[0].encodings.push({ id: encodingId, frames: r.frames.map((f, i) => ({ ...f, id: ids[i] })) });
+      return { ...own, encodingId, frames: r.frames.map((f, i): FrameAssignment => ({ id: f.id, of: ids[i] })) };
     }),
     ...(unplaced.length ? { unplaced } : {}),
   };

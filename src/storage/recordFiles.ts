@@ -14,8 +14,8 @@ const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 /** As it was written: Git may have changed the line ends, and an editor may have put a mark in front. Neither means anything. */
 export const plainText = (text: string) => (text.startsWith('\uFEFF') ? text.slice(1) : text).replace(/\r\n/g, '\n');
 
-export function sealed(what: string, value: unknown): string {
-  const rest = JSON.stringify({ [what]: value }, null, 2).slice(2) + '\n';
+export function sealed(body: Obj): string {
+  const rest = JSON.stringify(body, null, 2).slice(2) + '\n';
   return `{\n  "sum": "${sha(rest)}",\n${rest}`;
 }
 
@@ -43,7 +43,7 @@ export const HISTORY: FolderPlace = {
   write(records) {
     const history = records as Revision[];
     const end = ownFiles(history);
-    return { files: { ...Object.fromEntries(history.slice(0, end).map((r) => [commitFile(r.id!), sealed('commit', r)])), [EARLIER]: sealed('commits', history.slice(end)) } };
+    return { files: { ...Object.fromEntries(history.slice(0, end).map((r) => [commitFile(r.id!), sealed({ commit: r })])), [EARLIER]: sealed({ commits: history.slice(end) }) } };
   },
   // In no order that means anything: `inOrder` finds it from what each commit was made on.
   read(held) {
@@ -105,7 +105,7 @@ export const BASELINES: FolderPlace = {
       const copy = seen.get(b.label) ?? 0;
       seen.set(b.label, copy + 1);
       const file = releaseFile(b.label, copy);
-      files[file] = sealed('release', b);
+      files[file] = sealed({ release: b });
       return { file, state };
     });
     return { files, index: releases.reverse() };

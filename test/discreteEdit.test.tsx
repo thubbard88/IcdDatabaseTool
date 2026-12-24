@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import { EMPTY } from '../src/storage/repository';
 import { Shell } from '../src/webview/App';
 import { pendingItems } from '../src/webview/lib/changes';
@@ -16,6 +15,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { beforeAnalog } from './analogFixture';
 import { named } from '../src/storage/names';
+import { jsonRepository } from './present';
 
 /** The sample without its analog links, which use the last pins of J4 on FCC-A. */
 const p = beforeAnalog();
@@ -316,8 +316,8 @@ describe('the form on Discretes', () => {
 
     const dir = mkdtempSync(join(tmpdir(), 'discrete-'));
     try {
-      await new JsonRepository(dir).save(now.project, EMPTY);
-      const back = named((await new JsonRepository(dir).load())!.project!);
+      await jsonRepository(dir).save(now.project, EMPTY);
+      const back = named((await jsonRepository(dir).load())!.project!);
       expect(back.discreteLinks).toEqual(now.project.discreteLinks);
       expect(back.connectors).toEqual(now.project.connectors);
     } finally {
@@ -375,8 +375,8 @@ describe('the form on Discretes', () => {
 
     const dir = mkdtempSync(join(tmpdir(), 'discrete-'));
     try {
-      await new JsonRepository(dir).save(now.project, EMPTY);
-      const [link] = (await new JsonRepository(dir).load())!.project!.discreteLinks;
+      await jsonRepository(dir).save(now.project, EMPTY);
+      const [link] = (await jsonRepository(dir).load())!.project!.discreteLinks;
       expect(link.discretes[1]).toMatchObject({ trueLabel: 'Commanding', unpoweredSource: 'Ground', pins: 'J4-6 to J4-2' });
       expect(link.receiver).toEqual([['Input', 'Pulled up, 10 kΩ'], ['Reads ground below', ''], ['Reads open above', ''], ['Debounce', ''], ['Max latency', '50 ms']]);
     } finally {

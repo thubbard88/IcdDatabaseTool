@@ -1,5 +1,4 @@
-import { FORM } from '../../storage/names';
-import type { Project } from '../model/types';
+import type { StoredProject } from '../../storage/storedProject';
 import { NUMBERS } from './newNumbers';
 import { checksum } from './sha256';
 
@@ -13,12 +12,14 @@ import { checksum } from './sha256';
 
 /** Not inside a longer ID, and not in a text that only looks like one. */
 const ID = /(?<!name:|[\w-])ICD-(DEV|BUS)-(\d{1,15})(?![\w-])/g;
+/** A subscription is numbered by its message and its device, so it moves with that. */
+const SUBSCRIPTION = /(?<![\w-])(ICD-SUB-[\w.]+?-)(\d{1,15})(?![\w-])/g;
 const idsIn = (text: string) => new Set([...text.matchAll(ID)].map((m) => m[0]));
 
-const namesIn = (p: Project) => new Map([...p.committed.devices, ...p.committed.buses, ...p.devices, ...p.buses].map((x) => [x.id, x.name?.toLowerCase()]));
+const namesIn = (p: StoredProject) => new Map([...p.committed.devices, ...p.committed.buses, ...p.devices, ...p.buses].map((x) => [x.id, x.name?.toLowerCase()]));
 
 /** `local`, with other IDs for what it added where `disk` gave the same ones to something else. The same project when there is nothing to change. */
-export function withFreeIds(base: Project, local: Project, disk: Project, from = NUMBERS): { project: Project; notes: string[] } {
+export function withFreeIds(base: StoredProject, local: StoredProject, disk: StoredProject, from = NUMBERS): { project: StoredProject; notes: string[] } {
   const kept = { project: local, notes: [] };
   const known = new Set([base, base.committed].flatMap((d) => [...d.devices, ...d.buses]).map((x) => x.id));
   const [ours, theirs] = [namesIn(local), namesIn(disk)];
@@ -40,10 +41,10 @@ export function withFreeIds(base: Project, local: Project, disk: Project, from =
   // An ID that another one of ours has moved to has to move as well.
   for (const id of added) if (!next.has(id) && [...next.values()].includes(id) && ours.get(id) !== theirs.get(id)) next.set(id, fresh(id));
   if (!next.size) return kept;
-  const project = JSON.parse(mine.replace(ID, (id) => next.get(id) ?? id)) as Project;
+  const project = JSON.parse(mine.replace(ID, (id) => next.get(id) ?? id).replace(SUBSCRIPTION, (id, start: string, n: string) => { const to = next.get(`ICD-DEV-${n}`); return to ? start + to.slice('ICD-DEV-'.length) : id; })) as StoredProject;
   const notes: string[] = [];
   const baselines = project.baselines.map((b, i) => {
-    if (JSON.stringify(b) === JSON.stringify(local.baselines[i]) || b.format !== FORM || !b.snapshot) return local.baselines[i];
+    if (JSON.stringify(b) === JSON.stringify(local.baselines[i]) || !b.format || !b.snapshot) return local.baselines[i];
     const sum = checksum(b.snapshot);
     notes.push(`Your release ${b.label}, which is not stored yet, has a new checksum, because a device or bus in it has another ID now.`);
     return { ...b, checksum: sum, ...(b.id && b.checksum ? { id: b.id.replace(b.checksum.slice(0, 12), sum.slice(0, 12)) } : {}) };

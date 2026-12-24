@@ -5,8 +5,8 @@ import type { Project } from '../model/types';
  * that content: the same content has the same revision, whoever reads it and
  * however often it was changed in between.
  */
-export interface Stored {
-  project: Project;
+export interface Stored<P = Project> {
+  project: P;
   revision: string;
   /** Something the user should know about how it was read. */
   warning?: string;
@@ -18,8 +18,8 @@ export interface Stored {
 export const EMPTY = 'empty';
 
 /** Someone else changed the stored project since the revision an edit was based on. Nothing was written. */
-export class ConflictError extends Error {
-  constructor(readonly stored: Stored | undefined) {
+export class ConflictError<P = Project> extends Error {
+  constructor(readonly stored: Stored<P> | undefined) {
     super(stored ? 'The stored project changed since it was loaded.' : 'The stored project is no longer there.');
   }
 }
@@ -34,9 +34,9 @@ export class UnreachableError extends Error {}
  * migrate what it holds: `checked` (checked.ts) does that for every backend.
  * test/repositoryContract.ts holds the rules below as tests to run against it.
  */
-export interface ProjectRepository {
+export interface ProjectRepository<P = Project> {
   /** The stored project, or undefined when nothing at all has been saved yet. Rejects when it is there but cannot be read, or was stored in a newer form than this version knows. */
-  load(): Promise<Stored | undefined>;
+  load(): Promise<Stored<P> | undefined>;
   /**
    * Stores all of the project or none of it, and gives the new revision.
    * Rejects with ConflictError, holding what is stored now, when storage no
@@ -52,7 +52,7 @@ export interface ProjectRepository {
    * `unknown` is for a copy into storage that holds nothing: values from
    * elsewhere to keep beside the project, as `load` gave them.
    */
-  save(project: Project, base: string, unknown?: Record<string, unknown>): Promise<string>;
+  save(project: P, base: string, unknown?: Record<string, unknown>): Promise<string>;
   /** What the next save does to what is stored beside storing the project, such as bringing it to a newer form, to tell people before it. Undefined when nothing. Absent where there is no such thing. */
   conversion?(): Promise<string | undefined>;
   /** Names of what else is kept in the same place and is no part of a project, to tell people before a first save. Absent where there is no such thing. */
@@ -61,5 +61,5 @@ export interface ProjectRepository {
    * Calls back when the stored project changes from outside, e.g. a script or a git checkout. `onFine`: storage was looked
    * at and holds nothing new. `read` when its content was read for that, and is sound.
    */
-  watch?(onChange: (stored: Stored) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void): { dispose(): void };
+  watch?(onChange: (stored: Stored<P>) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void): { dispose(): void };
 }

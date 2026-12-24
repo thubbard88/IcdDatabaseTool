@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { pendingItems } from '../src/webview/lib/changes';
@@ -11,6 +10,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Changes } from '../src/webview/screens/Changes';
 import { Messages } from '../src/webview/screens/Messages';
+import { fromFiles, toFiles } from './present';
 
 const RATES = 'ICD-MSG-0143';
 const SIGNAL = 'ICD-SIG-0621';
@@ -124,9 +124,10 @@ describe('the address of a link', () => {
 
   it('must be text in the stored files', () => {
     const files = toFiles(clean());
-    const bad = JSON.parse(files['messages.json']) as Pick<Project, 'messages'>;
-    bad.messages[0].requirements = [{ id: 'SYS-1', title: 'One', url: 5 as unknown as string }];
-    expect(() => fromFiles({ ...files, 'messages.json': JSON.stringify(bad) })).toThrow(/requirements\[0\]\.url: expected text/);
+    const name = Object.keys(files).find((n) => n.startsWith('definitions/'))!;
+    const bad = JSON.parse(files[name]) as { revision: Project['messages'][number] };
+    bad.revision.requirements = [{ id: 'SYS-1', title: 'One', url: 5 as unknown as string }];
+    expect(() => fromFiles({ ...files, [name]: JSON.stringify(bad) })).toThrow(/requirements\[0\]\.url: expected text/);
   });
 });
 

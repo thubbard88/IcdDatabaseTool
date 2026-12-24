@@ -6,8 +6,6 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost, type Names } from '../src/extension/session';
 import { gitUserName, UserName, type NameSources } from '../src/extension/userName';
-import { checked } from '../src/storage/checked';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { readFolder, writeFolder } from './folder';
 import { named, stored } from '../src/storage/names';
 import type { ToWebview } from '../src/storage/messages';
@@ -22,6 +20,7 @@ import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { jsonStorage, memoryStorage, type Storage } from './storages';
+import { checked, fromFiles, toFiles } from './present';
 
 const NOW = '2026-05-06T07:08:09.000Z';
 const [S1, S2] = sampleProject().signals.map((s) => s.id);

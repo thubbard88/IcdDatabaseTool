@@ -1,8 +1,10 @@
 import { convertedFrom, messagesRead, realizationsRead, rowsOf, subscriptionId, toInstances } from '../model/instances';
+import { toMessages } from '../model/instances';
 import type { InstanceDesign, Records, Subscription } from '../model/instances';
-import type { Design, LastChange, Project } from '../model/types';
+import type { Baseline, Design, LastChange, Project } from '../model/types';
 import { designOf } from './migrate';
-import { again, alike, isStoredDevice, namesOf, settled, stored, type Names } from './names';
+import { again, alike, isStoredDevice, namedDesign, namesOf, settled, stored, type Names, named } from './names';
+import { toOldForm } from './oldNames';
 import type { StoredProject } from './storedProject';
 import { checksum } from '../model/keys';
 
@@ -99,10 +101,13 @@ const designs = new WeakMap<Design, InstanceDesign>();
 export function instancesOf(d: Design, names?: () => Names): InstanceDesign {
   const had = designs.get(d);
   if (had) return had;
-  const plain = designOf(d as Project);
+  // A committed design can hold more than is known here, from a newer version. That stays.
+  const { records: _own, ...held } = d;
+  const plain: Design = 'history' in d ? designOf(d as Project) : held;
   const records = settledRecords(d, names);
   let next: InstanceDesign;
-  if (records) next = { ...plain, devices: installed(d.devices), ...records } as InstanceDesign;
+  const { roles: _roles, ...rest } = plain;
+  if (records) next = { ...rest, devices: installed(d.devices), ...records } as InstanceDesign;
   else { next = toInstances(plain); convertedFrom(next, d); }
   designs.set(d, next);
   return next;
@@ -121,6 +126,24 @@ export function designRead(d: InstanceDesign): Design {
   return next;
 }
 
+/** Any version of a design as it is kept: a project, its committed design, a release, or one from the history. */
+export type AnyDesign = Design | InstanceDesign | Project;
+export const isKept = (d: AnyDesign): d is InstanceDesign => 'definitions' in d;
+export const keptDesign = (d: AnyDesign): InstanceDesign => (isKept(d) ? d : 'committed' in d ? designOfStored(keptToShow(d)) : instancesOf(d));
+/** The same in stored form with what is read of it. */
+export const readDesign = (d: AnyDesign): Design => (isKept(d) ? designRead(d) : 'committed' in d ? stored(d) : d);
+
+/** What a release froze, by the form it was released in. The release itself is not touched. */
+export const snapshotRead = (b: Baseline): Design | undefined => b.snapshot && readDesign(b.snapshot);
+/** The design a release froze, with the names it had then. */
+export const namedSnapshot = (b: Baseline): Design | undefined => { const d = snapshotRead(b); return d && (b.format ? namedDesign(d) : d); };
+
+/** The checksums that one design had in the forms of before, so that what was said of it then is found: format 2, and before devices had IDs. */
+export function sumsBefore(d: InstanceDesign): string[] {
+  const read = toMessages(d);
+  return [checksum(read), checksum(toOldForm(read, undefined, true).design)];
+}
+
 const kepts = new WeakMap<Project, StoredProject>();
 /** The project as it is kept. Throws when something that is worked out was changed directly. */
 export function kept(given: Project): StoredProject {
@@ -132,6 +155,34 @@ export function kept(given: Project): StoredProject {
   kepts.set(p, next);
   return next;
 }
+
+/**
+ * A project on its way between the workbench and the extension: as it is kept. One with the fault that `kept` refuses goes
+ * as it is, so that the host holds the unsaved edits all the same, and refuses to store them with that message.
+ */
+export type Sent = StoredProject | Project;
+export function toSend(p: Project): Sent {
+  try { return kept(p); } catch (e) { if (e instanceof ChangedDirectlyError) return stored(p); throw e; }
+}
+export const received = (s: Sent): Project => ('definitions' in s ? opened(s) : s);
+
+/**
+ * The same for showing what is pending, who changed what and what a release would hold. With a fault such as the one that
+ * `kept` refuses, it goes by what is on screen, so that the screens stay up and the edits can be seen. Never to be stored.
+ */
+export function keptToShow(p: Project): StoredProject {
+  try { return kept(p); } catch (e) {
+    if (!(e instanceof ChangedDirectlyError)) throw e;
+    const s = stored(p);
+    const had = shownInstead.get(s);
+    if (had) return had;
+    const { records: _wrong, ...rest } = s;
+    const next = kept(rest);
+    shownInstead.set(s, next);
+    return next;
+  }
+}
+const shownInstead = new WeakMap<Project, StoredProject>();
 
 /** The project in memory, by ID. `named` goes on top of it for the screens. */
 export function opened(s: StoredProject): Project {
@@ -180,6 +231,14 @@ export function carriedOver<T extends object>(held: T[], from: readonly T[], to:
   const own = new Map(from.map((x, i) => [x, held[i]]));
   const next = to.map((x) => own.get(x) ?? x);
   return next.length === held.length && next.every((x, i) => x === held[i]) ? held : next;
+}
+
+/** The project on screen with another design, as an edit of the records gives it. What did not change stays the same object. */
+export function withDesign(p: Project, design: InstanceDesign): Project {
+  const rest = Object.fromEntries(Object.entries(keptToShow(p)).filter(([k]) => !(INSTANCE_KEYS as readonly string[]).includes(k)));
+  const next = named(opened({ ...rest, ...design } as StoredProject));
+  // The rest is as it was, so what is remembered for it still counts.
+  return { ...next, committed: p.committed, history: p.history, baselines: p.baselines };
 }
 
 // ---------------------------------------------------------------------------

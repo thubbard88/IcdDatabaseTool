@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { checked, ProjectFileError } from '../src/storage/checked';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
-import { JsonRepository } from '../src/storage/jsonRepository';
+import { ProjectFileError } from '../src/storage/checked';
 import type { ToWebview } from '../src/storage/messages';
+import { layoutOf, type FilePlace } from '../src/storage/layout';
+import { migrate } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
 import { format2, readFolder, writeFolder } from './folder';
 import { approvalStates } from '../src/webview/lib/approvals';
@@ -20,6 +20,7 @@ import { changeId } from '../src/webview/lib/diff';
 import { rename } from '../src/webview/lib/rename';
 import { projectRequirements } from '../src/webview/lib/requirements';
 import type { Project } from '../src/webview/model/types';
+import { checked, fromFiles, jsonRepository, toFiles } from './present';
 
 /** What happens to a folder of format 1 on its way to the present one: references by ID come from format 2, files for commits and releases from format 3. That it says the same as before is in format1.test.ts. */
 
@@ -34,7 +35,9 @@ const readAll = (from: string) => Object.fromEntries(Object.entries(readFolder(f
 const put = (name: string) => cpSync(source(name), dir, { recursive: true });
 const json = (n: string): Json => JSON.parse(readFileSync(join(dir, n), 'utf8'));
 const write = (n: string, v: unknown) => writeFileSync(join(dir, n), JSON.stringify(v, null, 2) + '\n');
-const repo = () => new JsonRepository(dir, { settleMs: 5 });
+const repo = () => jsonRepository(dir, { settleMs: 5 });
+/** A folder of format 1 or 2 as one object, as it is before any step. */
+const rawOf = (files: Record<string, string>) => Object.assign({}, ...layoutOf(2).places.map((p) => { const { file, keys } = p as FilePlace; const v = JSON.parse(files[file] ?? 'null'); return v === null ? {} : keys.length === 1 ? { [keys[0]]: v } : v; }));
 const editSignal = (p: Project, description = 'edited', i = 1): Project => ({ ...p, signals: p.signals.map((s, k) => (k === i ? { ...s, description } : s)) });
 /** All that a person sees of a design, by which two readings of it are the same. */
 const seen = (p: Project) => { const v = named(p); return { ...v, committed: undefined, history: v.history.length, baselines: v.baselines.length }; };
@@ -50,7 +53,9 @@ describe.each(NAMES)('the %s folder', (name) => {
 
   it('gets the new form with the next save, which is nobody\'s edit, and keeps commits and releases to the letter', async () => {
     put(name);
-    const old = { changes: json('changes.json'), people: name === 'worked' ? json('people.json') : {} };
+    const old = { changes: json('changes.json'), people: name === 'worked' };
+    // The marks with devices and buses by ID, before the step to format 4.
+    const was = old.people ? migrate(rawOf(readAll(dir))).lastChanged! : {};
     const st = (await repo().load())!;
     const view = named(st.project);
     const pending = pendingChanges(view).map(changeId);
@@ -64,15 +69,22 @@ describe.each(NAMES)('the %s folder', (name) => {
       expect(posts.filter((m) => m.type === 'saveFailed')).toEqual([]);
     } finally { await host.start(undefined); }
 
-    expect(json('project.json').formatVersion).toBe(3);
+    expect(json('project.json').formatVersion).toBe(4);
     const written = fromFiles(readAll(dir));
     expect(written.history).toEqual(old.changes.history);
     expect(written.baselines).toEqual(old.changes.baselines);
     // To the letter: the order of the fields too.
     expect(JSON.stringify(written.baselines)).toBe(JSON.stringify(old.changes.baselines));
-    const people = json('people.json') as Record<string, { by: string }>;
-    expect(Object.entries(people).filter(([, m]) => m?.by === 'Zoe').map(([k]) => k)).toEqual([`signals/${view.signals[1].id}`]);
-    expect(Object.values(people).filter((m) => m && m.by !== 'Zoe').map((m) => m.by).sort()).toEqual(Object.entries(old.people as typeof people).filter(([k]) => k !== `signals/${view.signals[1].id}`).map(([, m]) => m.by).sort());
+    const people = written.lastChanged ?? {};
+    expect(Object.entries(people).filter(([, m]) => m.by === 'Zoe').map(([k]) => k)).toEqual([`signals/${view.signals[1].id}`]);
+    // The rest keep their names. Where a message and its roles are one record now, the later of the two counts.
+    for (const [k, m] of Object.entries(was)) {
+      const now = people[k.replace(/^roles\//, 'messages/')];
+      expect(now, k).toBeDefined();
+      if (now.by !== 'Zoe') expect(now.at >= m.at, k).toBe(true);
+    }
+    const said = (marks: object) => new Set(Object.values(marks as Record<string, { by: string; at: string }>).map((m) => `${m.by} ${m.at}`));
+    expect([...said(people)].filter((x) => !x.startsWith('Zoe ') && !said(was).has(x))).toEqual([]);
 
     const back = named((await repo().load())!.project);
     expect(pendingChanges(back).map(changeId).filter((x) => !pending.includes(x))).toEqual([`signals/${view.signals[1].id}/description`]);
@@ -167,7 +179,9 @@ describe('names that are hard to refer to', () => {
 });
 
 describe('files of format 1 and 2 together', () => {
-  const [old, now] = [readAll(source('worked')), format2(fromFiles(readAll(source('worked'))))];
+  const old = readAll(source('worked'));
+  // With the marks as format 2 has them, for messages and roles. Reading moves them to the records of format 4.
+  const now = format2({ ...fromFiles(old), lastChanged: migrate(rawOf(old)).lastChanged });
   const whole = seen(fromFiles(old));
   /** Reads it right, or says in plain words why not. Never anything else. */
   const outcome = (files: Record<string, string>): 'right' | string => {

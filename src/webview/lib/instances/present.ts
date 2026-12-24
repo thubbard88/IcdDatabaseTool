@@ -1,7 +1,7 @@
 import type { Frame, Message, Realization, Role } from '../../model/types';
 import { frameCodeName } from '../codegen';
 import { same } from '../diff';
-import { NEW, bringBack, numberOf, setAside, subscriptionId } from './form';
+import { NEW, bringBack, numberOf, setAside, sharedFrameIds, subscriptionId } from './form';
 import { moveFrames } from './settle';
 import type { DefinitionRevision, Encoding, FrameAssignment, InstanceDesign, MessageDefinition, NewId, PublishedMessage, Records, Subscription, Transmission, UnplacedRole } from './types';
 import { frameOver } from './values';
@@ -169,43 +169,47 @@ function withRevision(d: Records, next: DefinitionRevision): Records {
   return { ...d, definitions: replaced(d.definitions, at, { ...owner, revisions: owner.revisions.map((r) => (r === old ? next : r)) }) };
 }
 
-/** Who publishes a message and who receives it. Whoever keeps a role keeps its record. Without a row nothing is written down. */
-export function setRow(d: Records, messageId: string, row: Record<string, Role> | undefined): Records {
-  const known = messagesOf(d).has(messageId);
-  const entries = Object.entries(row ?? {});
-  const by = known ? entries.flatMap(([x, role]) => (role === 'P' ? [x] : [])) : [];
-  const heard = known ? entries.flatMap(([x, role]) => (role === 'S' ? [x] : [])) : [];
-  const others = entries.filter(([, role]) => !known || (role !== 'P' && role !== 'S')).map(([device, role]): UnplacedRole => ({ messageId, device, role }));
-  const mine: UnplacedRole[] = row && !entries.length ? [{ messageId }] : others;
-
-  const had = subscribersOf(d).get(messageId) ?? [];
-  const wanted = new Set(heard);
-  const stay = new Set(had.map((s) => s.device));
-  let { subscriptions } = d;
-  if (had.some((s) => !wanted.has(s.device)) || heard.some((x) => !stay.has(x))) {
-    const left = subscriptions.filter((s) => s.messageId !== messageId || wanted.has(s.device));
-    const more = heard.filter((x) => !stay.has(x));
-    const taken = more.length ? new Set(left.map((s) => s.id)) : new Set<string>();
-    subscriptions = [...left, ...more.map((device) => { const id = free(subscriptionId(messageId, device), taken); taken.add(id); return { id, messageId, device }; })];
+type Row = Record<string, Role> | undefined;
+/** Who publishes each of these messages and who receives it. Whoever keeps a role keeps its record. Without a row nothing is written down. */
+export function setRows(d: Records, rows: ReadonlyMap<string, Row>): Records {
+  const gone = new Set<Subscription>();
+  const more: Subscription[] = [];
+  const publishers = new Map<string, string[]>();
+  const unplaced: UnplacedRole[] = [];
+  for (const [messageId, row] of rows) {
+    const known = messagesOf(d).has(messageId);
+    const entries = Object.entries(row ?? {});
+    const heard = known ? entries.flatMap(([x, role]) => (role === 'S' ? [x] : [])) : [];
+    if (known) publishers.set(messageId, entries.flatMap(([x, role]) => (role === 'P' ? [x] : [])));
+    if (row && !entries.length) unplaced.push({ messageId });
+    else for (const [device, role] of entries) if (!known || (role !== 'P' && role !== 'S')) unplaced.push({ messageId, device, role });
+    const had = subscribersOf(d).get(messageId) ?? [];
+    for (const s of had) if (!heard.includes(s.device)) gone.add(s);
+    for (const device of heard) if (!had.some((s) => s.device === device)) more.push({ id: subscriptionId(messageId, device), messageId, device });
   }
 
-  const messages = d.messages.some((m) => m.id === messageId && !same(publishersOf(m), by))
-    ? d.messages.map((m) => {
-      if (m.id !== messageId || same(publishersOf(m), by)) return m;
-      const { publisher: _p, publishersToSettle: _s, output, ...rest } = m;
+  let { subscriptions, messages } = d;
+  if (gone.size) subscriptions = subscriptions.filter((s) => !gone.has(s));
+  if (more.length) {
+    const taken = new Set(subscriptions.map((s) => s.id));
+    subscriptions = [...subscriptions, ...more.map((s) => { const id = free(s.id, taken); taken.add(id); return id === s.id ? s : { ...s, id }; })];
+  }
+  const other = (m: PublishedMessage) => { const by = publishers.get(m.id); return by && !same(publishersOf(m), by) ? by : undefined; };
+  if (messages.some(other)) {
+    messages = messages.map((m) => {
+      const by = other(m);
+      if (!by) return m;
       // An output belongs to the interface of the one who published it.
-      return { ...rest, ...(by.length === 1 ? { publisher: by[0] } : by.length ? { publishersToSettle: by } : {}), ...(output !== undefined && by.length === 1 && by[0] === m.publisher ? { output } : {}) };
-    })
-    : d.messages;
-
-  const before = d.unplaced?.filter((u) => u.messageId === messageId) ?? [];
-  const next: Records = { ...d, messages, subscriptions };
-  if (!same(before, mine)) {
-    const all = [...(d.unplaced ?? []).filter((u) => u.messageId !== messageId), ...mine];
-    if (all.length) next.unplaced = all; else delete next.unplaced;
+      const { publisher: _p, publishersToSettle: _s, output: _o, ...rest } = m;
+      return { ...rest, ...(by.length === 1 ? { publisher: by[0] } : by.length ? { publishersToSettle: by } : {}) };
+    });
   }
+  const next: Records = { ...d, messages, subscriptions };
+  const all = [...(d.unplaced ?? []).filter((u) => !rows.has(u.messageId)), ...unplaced];
+  if (!same(all, d.unplaced ?? [])) { if (all.length) next.unplaced = all; else delete next.unplaced; }
   return next;
 }
+const setRow = (d: Records, messageId: string, row: Row): Records => setRows(d, new Map([[messageId, row]]));
 
 const definitionIds = (d: Records) => new Set(d.definitions.map((x) => x.id));
 
@@ -280,7 +284,7 @@ function made(d: Records, r: Realization, extra: Pick<Transmission, 'port'> = {}
   const owner = d.definitions.find((x) => x.revisions.some((y) => y.id === revision.id))!;
   const taken = encodingParts(d, revision);
   const id = free(`${owner.id}-E${numberOf(r.id, 'ICD-PHY-')}`, taken);
-  const names = r.frames.map((_, i) => `${id}-F${i + 1}`);
+  const names = sharedFrameIds(id, r.frames);
   const encoding = { id, frames: r.frames.map((f, i) => ({ ...withoutEnd(f, message.code), id: names[i] })) };
   return { d: withRevision(d, { ...revision, encodings: [...revision.encodings, encoding] }), own: { ...own, encodingId: id, frames: r.frames.map((f, i) => ({ id: f.id, of: names[i] })) } };
 }

@@ -1,6 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
@@ -19,6 +18,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { formatAnswers } from './formatAnswers';
+import { fromFiles, toFiles } from './present';
 
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)), commitDraft: '' }; };
 const commit = (p: Project, author = 'me') => commitChanges(p, pendingChanges(p).map(changeId), { message: 'Why', author, date: '2026-01-02T03:04:05Z' });

@@ -8,6 +8,7 @@ import { changeId } from '../src/webview/lib/diff';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { stored as inStoredForm } from '../src/storage/names';
+import { received } from '../src/storage/records';
 
 /** Two people commit; the second one sees it happen on screen. */
 
@@ -58,7 +59,7 @@ describe('saving a commit after someone else saved theirs', () => {
     const second = save();
     expect(second.base).toBe('d1');
     expect(second.project.history.slice(0, 2).map((h) => [h.rev, h.author])).toEqual([['r120', 'B'], ['r119', 'A']]);
-    expect(historyProblems(second.project)).toEqual([]);
+    expect(historyProblems(received(second.project))).toEqual([]);
   });
 
   it('asks about the value both changed, not about the records', async () => {

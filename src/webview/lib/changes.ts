@@ -1,10 +1,11 @@
-import { designOf } from '../../storage/migrate';
-import { asStored, FORM, named, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from '../../storage/names';
-import { DESIGN_KEYS, referenceProblems } from '../../storage/validate';
+import { FORM, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from '../../storage/names';
+import { designOfStored, designRead, INSTANCE_KEYS, isKept, keptDesign, keptToShow, namesFor, readDesign, withDesign, type AnyDesign } from '../../storage/records';
+import { referenceProblems } from '../../storage/validate';
 import type { Design, Project, Revision } from '../model/types';
 import { designSum, findRevision, heads, newIdentity, nextRevision, rewindTo } from './commits';
 import { applyChanges, changeId, diff, keyOf, valueAt, type Change, type Conflict } from './diff';
 import { boundsProblems } from './encoding';
+import type { InstanceDesign } from './instances/types';
 import { standingsIn, type Standing } from './people';
 import { overlaps } from './layout';
 import { retiredInUse } from './routing';
@@ -18,10 +19,11 @@ import { migrateCanFd } from './protocols/migrateCanFd';
  *
  * Changes are between stored forms, where a device or a bus is referred to by
  * its permanent ID, so that a rename is one changed value. What is shown of
- * them has the names: see `shownOf`.
+ * them has the names: see `shownOf`. They are changes of the records as they are kept: see lib/instances/types.ts.
  */
 
-export type Collection = Exclude<keyof Design, 'records'>;
+/** Those of a design as it is kept, and `roles`, which commits from before format 4 have. */
+export type Collection = Exclude<keyof Design, 'records'> | keyof InstanceDesign;
 
 /** The changes to one record: a signal, a message's routing, one mapping. */
 export interface ChangedItem {
@@ -40,6 +42,7 @@ export interface ChangedItem {
 const KIND: Record<Collection, string> = {
   signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'Device', buses: 'Bus', realizations: 'Realization', roles: 'Routing',
   mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type', busTypes: 'Bus type', requirementIds: 'Requirement IDs',
+  definitions: 'Message definition', interfaces: 'LRU interface', subscriptions: 'Receiver', unplaced: 'Roles without a message',
 };
 /** A newer version may have recorded changes to a collection that has no name here. */
 export const kindLabel = (c: Collection) => KIND[c] ?? c;
@@ -54,7 +57,13 @@ const byId = <T extends { id: string }>(xs: readonly T[], also: (x: T) => string
 const later = <T,>(make: () => T): (() => T) => { let made: { it: T } | undefined; return () => (made ??= { it: make() }).it; };
 
 /** What each record of a version of the design is called. Made once for a list of records, as each of them can be one of thousands. */
-function callerOf(d: Design): (collection: Collection, id: string) => string | undefined {
+function callerOf(of: AnyDesign): (collection: Collection, id: string) => string | undefined {
+  // A project with names is asked in names.
+  const d: Design = isKept(of) ? designRead(of) : of;
+  const own = isKept(of) ? of : d.records;
+  const definitions = later(() => byId(own?.definitions ?? []));
+  const interfaces = later(() => byId(own?.interfaces ?? []));
+  const subscriptions = later(() => byId(own?.subscriptions ?? []));
   const signals = later(() => byId(d.signals));
   const messages = later(() => byId(d.messages));
   const buses = later(() => byId(d.buses));
@@ -70,6 +79,9 @@ function callerOf(d: Design): (collection: Collection, id: string) => string | u
       case 'signals': return signals().get(id)?.name;
       case 'messages': return messages().get(id)?.name;
       case 'roles': return messages().get(id)?.name;
+      case 'definitions': return definitions().get(id)?.revisions.at(-1)?.name;
+      case 'interfaces': return interfaces().get(id)?.revisions.at(-1)?.name;
+      case 'subscriptions': { const s = subscriptions().get(id); return s && `${messages().get(s.messageId)?.name ?? s.messageId} to ${deviceName(s.device)}`; }
       case 'subsystems': return d.subsystems.find((s) => s.id === id)?.name;
       case 'buses': return buses().get(id)?.name;
       case 'deviceTypes': return d.deviceTypes?.find((t) => t.id === id)?.name || undefined;
@@ -101,8 +113,8 @@ function showWith(c: Change, was: Names, now: Names): void {
   shownAs.set(c, { ...c, path, ...(c.before === undefined ? {} : { before: shownValue(was, c.before) }), ...(c.after === undefined ? {} : { after: shownValue(now, c.after) }) });
 }
 
-export function groupChanges(before: Design, after: Design, changes: Change[], p?: Project): ChangedItem[] {
-  const [was, now] = [namesAcross(before, after, p), namesAcross(after, before, p)];
+export function groupChanges(before: AnyDesign, after: AnyDesign, changes: Change[], p?: Project): ChangedItem[] {
+  const [was, now] = [namesAcross(readDesign(before), readDesign(after), p), namesAcross(readDesign(after), readDesign(before), p)];
   const [nameAfter, nameBefore] = [callerOf(after), callerOf(before)];
   const out = new Map<string, ChangedItem>();
   for (const c of changes) {
@@ -128,11 +140,23 @@ export function groupChanges(before: Design, after: Design, changes: Change[], p
  * Only of what is known here. The committed design may hold more, from a newer
  * version; the working copy never does, and that is not a removal.
  */
-export const pendingChanges = (p: Project): Change[] => { const s = stored(p); return diff(designOf(s.committed as Project), designOf(s)); };
-export const pendingItems = (p: Project): ChangedItem[] => { const s = stored(p); return groupChanges(s.committed, designOf(s), pendingChanges(p), s); };
+export const pendingChanges = (p: Project): Change[] => { const s = keptToShow(p); return diff(knownHere(s.committed), designOfStored(s)); };
+export const pendingItems = (p: Project): ChangedItem[] => { const s = keptToShow(p); return groupChanges(s.committed, designOfStored(s), pendingChanges(p), stored(p)); };
+const isKnown = (k: string) => (INSTANCE_KEYS as readonly string[]).includes(k);
+const knownHere = (d: InstanceDesign): InstanceDesign => (Object.keys(d).every(isKnown) ? d : Object.fromEntries(Object.entries(d).filter(([k]) => isKnown(k))) as unknown as InstanceDesign);
 
 /** Field path within the record: "frames › ICD-PHY-0301-F1 › rateHz". */
-export const fieldOf = (c: Change) => { const { path } = shownOf(c); return channelField(path) ?? (path.slice(2).join(' › ') || 'Whole record'); };
+export const fieldOf = (c: Change) => { const { path } = shownOf(c); return channelField(path) ?? (inRevision(path).join(' › ') || 'Whole record'); };
+
+/** Within the first revision of a definition the revision goes without saying, as does the encoding that a frame belongs to. */
+function inRevision(path: string[]): string[] {
+  const [collection, , list, revision, ...rest] = path;
+  if ((collection !== 'definitions' && collection !== 'interfaces') || list !== 'revisions' || revision === undefined) return path.slice(2);
+  const [encodings, , frames, ...frame] = rest;
+  const inside = encodings === 'encodings' && frames === 'frames' && frame.length ? ['frames', ...frame] : rest;
+  const label = /-R(\d+)$/.exec(revision)?.[1];
+  return label === '1' ? inside : [`revision ${label ?? revision}`, ...inside];
+}
 
 /** A figure of an analog channel, by the end it belongs to: "ICD-PHY-0308-A1 · DCU · converter.bits". */
 function channelField([collection, , list, id, ...rest]: string[]): string | undefined {
@@ -158,7 +182,25 @@ export function showValue(v: unknown): string {
 }
 
 /** Problems a version of the design has in itself: dangling references, retired signals still in a message, and fields that collide. */
-const problemsOf = (of: Design, names: Names): Set<string> => problemsIn(namedDesign(of, names));
+const problemsOf = (of: InstanceDesign, names: Names): Set<string> => new Set([...problemsIn(namedDesign(designRead(of), names)), ...apartProblems(of)]);
+/** Records that say something only together: a message and its definition, a transmission and the frames it sends. */
+function apartProblems(d: InstanceDesign): string[] {
+  const revisions = new Map(d.definitions.flatMap((x) => x.revisions.map((r) => [r.id, r] as const)));
+  const messages = new Map(d.messages.map((m) => [m.id, m]).reverse() as [string, InstanceDesign['messages'][number]][]);
+  const used = new Set(d.messages.map((m) => m.definition));
+  const list = (xs: (string | undefined)[]) => xs.join(' ');
+  return [
+    ...d.messages.filter((m) => !revisions.has(m.definition)).map((m) => `${m.id}: Its definition ${m.definition} is not there.`),
+    ...d.definitions.filter((x) => x.revisions.every((r) => r.state === 'working' && !used.has(r.id))).map((x) => `${x.id}: No message uses this definition.`),
+    ...d.subscriptions.filter((s) => !messages.has(s.messageId)).map((s) => `${s.id}: The message ${s.messageId} is not there.`),
+    ...d.realizations.flatMap((r) => {
+      if (r.encodingId === undefined) return r.frames.some((f) => f.of !== undefined) ? [`${r.id}: It does not say in which encoding it is sent.`] : [];
+      const encoding = revisions.get(messages.get(r.messageId)?.definition ?? '')?.encodings.find((e) => e.id === r.encodingId);
+      if (!encoding) return [`${r.id}: Its encoding ${r.encodingId} is not there.`];
+      return list(encoding.frames.map((f) => f.id)) === list(r.frames.map((f) => f.of)) ? [] : [`${r.id}: Its frames are not those of its definition.`];
+    }),
+  ];
+}
 const problemsIn = (d: Design): Set<string> => withBusTypes(d.busTypes, () => new Set([
   ...referenceProblems(d).map((x) => `${x.item}: ${x.text}`),
   ...retiredInUse(d).map((x) => `${x.message.id}: Holds ${x.signal.name} (${x.signal.id}), which is retired.`),
@@ -176,13 +218,14 @@ export interface Coupling {
 }
 
 /** The version that results from committing (or discarding) some of the pending changes. */
-function outcome(shown: Project, ids: Set<string>, how: 'commit' | 'discard'): Design {
-  const p = stored(shown);
-  const all = pendingChanges(p);
+function outcome(shown: Project, ids: Set<string>, how: 'commit' | 'discard'): InstanceDesign {
+  const p = keptToShow(shown);
+  const working = designOfStored(p);
+  const all = pendingChanges(shown);
   const chosen = all.filter((c) => ids.has(changeId(c)));
-  if (how === 'commit') return applyChanges(p.committed, chosen, designOf(p));
+  if (how === 'commit') return applyChanges(p.committed, chosen, working);
   // Discarding a change leaves the committed version plus the changes that were kept.
-  return applyChanges(designOf(p.committed as Project), all.filter((c) => !ids.has(changeId(c))), designOf(p));
+  return applyChanges(knownHere(p.committed), all.filter((c) => !ids.has(changeId(c))), working);
 }
 
 /** Finds which other pending changes the selected ones cannot be separated from. */
@@ -190,7 +233,7 @@ export function coupled(p: Project, selected: string[], how: 'commit' | 'discard
   const s = stored(p);
   // Every version in the same names, so that a rename is not taken for a new problem.
   const names = namesOf(s, s);
-  const allowed = new Set([...problemsOf(s.committed, names), ...problemsOf(s, names)]);
+  const allowed = new Set([...problemsOf(keptToShow(p).committed, names), ...problemsOf(designOfStored(keptToShow(p)), names)]);
   const broken = (ids: Set<string>) => [...problemsOf(outcome(p, ids, how), names)].filter((x) => !allowed.has(x));
   const ids = new Set(selected);
   let left = broken(ids);
@@ -223,18 +266,13 @@ export function commitChanges(p: Project, ids: string[], info: CommitInfo): Proj
   const made = { format: FORM, parents: heads(p.history), message: info.message.trim(), author: info.author.trim(), date: info.date, ...(request ? { request } : {}), changes };
   const committed = outcome(p, chosen, 'commit');
   const revision: Revision = { rev: nextRevision(p.history), id: newIdentity(made), ...made, design: designSum(committed) };
-  return { ...p, committed, history: [revision, ...p.history], commitDraft: '' };
+  return { ...p, committed: designRead(committed), history: [revision, ...p.history], commitDraft: '' };
 }
 
 /** Puts the selected values back to what was last committed. */
 export function discardChanges(p: Project, ids: string[]): Project {
   const design = outcome(p, new Set(ids), 'discard');
-  const next = { ...stored(p), ...design } as Project;
-  if (design.samplingMethods === undefined) delete next.samplingMethods;
-  if (design.deviceTypes === undefined) delete next.deviceTypes;
-  if (design.busTypes === undefined) delete next.busTypes;
-  if (design.requirementIds === undefined) delete next.requirementIds;
-  return keepRemoved(p, named(next));
+  return keepRemoved(p, withDesign(p, design));
 }
 
 /**
@@ -244,7 +282,8 @@ export function discardChanges(p: Project, ids: string[]): Project {
  */
 export function designAt(p: Project, ref: string): Design | undefined {
   const at = findRevision(p.history, ref);
-  return at < 0 ? undefined : rewindTo({ ...stored(p), history: p.history }, at)?.design;
+  const d = at < 0 ? undefined : rewindTo({ ...keptToShow(p), history: p.history }, at)?.design;
+  return d && designRead(d);
 }
 
 /** Everything a device or bus was ever called, by its ID. */
@@ -267,7 +306,9 @@ export function historyOf(p: Project, query: string): Revision[] {
   if (!q) return p.history;
   const names = everCalled(p);
   const known = stored(p).oldNames?.devices ?? {};
-  const [nameNow, nameThen] = [callerOf(p), callerOf(p.committed)];
+  const s = keptToShow(p);
+  const [nameNow, nameThen] = [callerOf(designOfStored(s)), callerOf(s.committed)];
+  const also = messagesBehind(designOfStored(s), s.committed);
   return p.history.filter((h) => h.changes?.some((c) => {
     const [collection, id = ''] = c.path;
     const value = (c.after ?? c.before) as { name?: unknown } | undefined;
@@ -275,19 +316,37 @@ export function historyOf(p: Project, query: string): Revision[] {
     const first = collection === 'devices' ? id : collection === 'mappings' || collection === 'connectors' ? id.slice(0, id.indexOf('|')) : collection === 'buses' || collection === 'discreteLinks' ? id : undefined;
     // A commit from before devices had IDs goes by what the device was called then.
     const own = first === undefined ? undefined : !h.format && collection !== 'buses' && Object.hasOwn(known, first) ? known[first] : first;
-    return [id, name, ...(own === undefined ? [] : [own, ...(names.get(own) ?? [])])].some((x) => x.toLowerCase().includes(q));
+    return [id, name, ...also(collection, id, value), ...(own === undefined ? [] : [own, ...(names.get(own) ?? [])])].some((x) => x.toLowerCase().includes(q));
   }));
+}
+
+/** The messages that a record says something about, so that whoever looks for one finds the changes of its definition and its receivers. */
+function messagesBehind(...designs: InstanceDesign[]): (collection: string, id: string, value: unknown) => string[] {
+  const of = new Map<string, Set<string>>();
+  const heard = new Map<string, string>();
+  for (const d of designs) {
+    const owner = new Map(d.definitions.flatMap((x) => x.revisions.map((r) => [r.id, x.id] as const)));
+    for (const m of d.messages) { const x = owner.get(m.definition); if (x !== undefined) of.set(x, (of.get(x) ?? new Set()).add(m.id)); }
+    for (const s of d.subscriptions) heard.set(s.id, s.messageId);
+  }
+  return (collection, id, value) => {
+    const said = (value as { messageId?: unknown } | undefined)?.messageId;
+    // The definition of a message that is gone had its number.
+    if (collection === 'definitions') return [...(of.get(id) ?? [id.replace('ICD-DEF-', 'ICD-MSG-')])];
+    if (collection === 'subscriptions') return [typeof said === 'string' ? said : heard.get(id) ?? ''];
+    return [];
+  };
 }
 
 /** Items found by ID or name, removed ones included, with who last saved each. */
 export function markedItems(shown: Project, savedAs: Project, query: string): { key: string; collection: Collection; name: string; standing: Standing }[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
-  const [p, saved] = [stored(shown), stored(savedAs)];
-  const names = namesOf(p, p);
-  const [nameNow, nameThen] = [callerOf(p), callerOf(p.committed)];
-  const standing = standingsIn(p, saved);
-  const ids = DESIGN_KEYS.flatMap((c): [Collection, string][] => {
+  const [p, saved] = [keptToShow(shown), keptToShow(savedAs)];
+  const names = namesFor(shown);
+  const [nameNow, nameThen] = [callerOf(designOfStored(p)), callerOf(p.committed)];
+  const standing = standingsIn(shown, savedAs);
+  const ids = INSTANCE_KEYS.flatMap((c): [Collection, string][] => {
     const held: unknown = p[c];
     return Array.isArray(held) ? held.flatMap((x) => { const k = keyOf(c, x); return k === undefined ? [] : [[c, k] as [Collection, string]]; }) : Object.keys(held ?? {}).map((k) => [c, k]);
   });
@@ -298,10 +357,10 @@ export function markedItems(shown: Project, savedAs: Project, query: string): { 
     .map(({ id, ...x }) => ({ ...x, standing: standing([x.collection, id]) }));
 }
 
-export function compareDesigns(before: Design, after: Design): ChangedItem[] {
+export function compareDesigns(before: AnyDesign, after: AnyDesign): ChangedItem[] {
   // Either side may be a whole project; only its design is compared. A design by itself is in stored form.
   // A baseline is kept as it was released, so its buses are read as those of an older folder are.
-  const [a, b] = [before, after].map((d) => { const x = designOf(asStored(d) as Project); return { ...x, buses: x.buses.map(migrateCanFd) }; });
+  const [a, b] = [before, after].map((d) => { const x = knownHere(keptDesign(d)); const buses = x.buses.map(migrateCanFd); return buses.every((b, i) => b === x.buses[i]) ? x : { ...x, buses }; });
   return groupChanges(a, b, diff(a, b), 'committed' in after ? stored(after as Project) : undefined);
 }
 
@@ -318,9 +377,17 @@ function analogNature(rest: string[]): Nature {
   return rest.some((x) => ANALOG_TIMING.has(x)) ? 'Rate and timing' : 'Encoding';
 }
 
+/** Where a value of a definition was before format 4: in the message, or in what it is sent on. */
+function asRead(path: string[]): string[] {
+  const [collection, id, list, , ...rest] = path;
+  if (collection === 'subscriptions' || collection === 'unplaced' || (collection === 'messages' && ['publisher', 'publishersToSettle', 'output'].includes(list))) return ['roles', id];
+  if (collection !== 'definitions' || list !== 'revisions') return path;
+  return rest[0] === 'encodings' ? ['realizations', id, ...rest.slice(2)] : ['messages', id, ...rest];
+}
+
 /** What kind of change this is, which decides who has to act on it. */
 export function natureOf(c: Change): Nature {
-  const [collection, , ...rest] = c.path;
+  const [collection, , ...rest] = asRead(c.path);
   if (collection === 'realizations' && rest[0] === 'channels') return rest.length < 3 ? 'Added or removed' : rest[2] === 'receivers' && rest.length < 5 ? 'Added or removed' : analogNature(rest);
   const field = rest.find((x) => DOCUMENTATION.has(x) || TIMING.has(x));
   if (field && DOCUMENTATION.has(field)) return 'Documentation';

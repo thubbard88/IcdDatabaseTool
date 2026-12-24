@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import {
   applyMessage, asSignalDraft, checkMessage, confirmMessage, isCarried, mappingOf, mappingText, messageStates, newMessage, problemsByStep, rebaseMessage, reviewMessage, takeBack, takeMade, withPlans, type MessageDraft,
@@ -10,6 +9,7 @@ import { joins } from '../src/webview/lib/ports';
 import { canTransmit, messageById, realizationsOf, signalById } from '../src/webview/lib/routing';
 import type { Project, Signal } from '../src/webview/model/types';
 import { hardware } from './addSignalFixture';
+import { fromFiles, toFiles } from './present';
 
 /* Issue #137: a message with its signals, on buses the publisher and the receivers are wired to. */
 

@@ -4,11 +4,12 @@ import manifest from '../package.json';
 import { askForDatabase, connectTo, databaseLocation, secretKey, type Questions, type Surroundings } from '../src/extension/database';
 import { labelOf, sameLocation, type DatabaseLocation } from '../src/storage/location';
 import { connect } from '../src/storage/postgresDriver';
-import { PostgresRepository, RefusedError, tablesReady, type Connection } from '../src/storage/postgresRepository';
+import { RefusedError, tablesReady, type Connection } from '../src/storage/postgresRepository';
 import { setUpScript, STEPS } from '../src/storage/postgresTables';
 import { EMPTY } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import { embedded, type Server } from './postgresServer';
+import { postgresRepository } from './present';
 
 const place: DatabaseLocation = { kind: 'postgres', host: 'db.example.com', port: 5432, database: 'icd', user: 'ann', project: 'Demo' };
 let secrets: Map<string, string>;
@@ -100,7 +101,7 @@ it('goes from nothing to a project: asks, makes the tables only when told to, an
   expect(await tables()).toBe(1);
   expect([...secrets]).toEqual([[secretKey(at), 'pw']]);
 
-  await new PostgresRepository(at.project, { connect: () => connectTo(at, around), user }).save(sampleProject(), EMPTY);
+  await postgresRepository(at.project, { connect: () => connectTo(at, around), user }).save(sampleProject(), EMPTY);
   answers = { ...answers, Password: '' };
   expect(await askForDatabase(ui, around, at)).toEqual(at);
   expect(shown).toEqual(['First', 'New project...']);

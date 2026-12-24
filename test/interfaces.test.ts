@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { beforeAnalog } from './analogFixture';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, settled } from '../src/storage/names';
 import { referenceProblems, shapeProblems } from '../src/storage/validate';
 import { openBuses, proposeAssignment } from '../src/webview/lib/autoAssign';
@@ -17,6 +16,7 @@ import { timingPaths } from '../src/webview/lib/timing';
 import { linkEnds, topology } from '../src/webview/lib/topology';
 import { sampleProject } from '../src/webview/model/sample';
 import type { DeviceType, Port, PortType, Project } from '../src/webview/model/types';
+import { fromFiles, toFiles } from './present';
 
 const MSG = 'ICD-MSG-0142';
 const MSG2 = 'ICD-MSG-0143';

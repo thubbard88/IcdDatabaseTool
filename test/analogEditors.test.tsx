@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { referenceProblems } from '../src/storage/validate';
 import { Shell } from '../src/webview/App';
@@ -16,6 +15,7 @@ import { signalById } from '../src/webview/lib/routing';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { A, analogProject, B, channelOf, editChannel, surfaceSignal, trimSignal } from './analogFixture';
+import { fromFiles, toFiles } from './present';
 
 /** The editors of signals, messages and devices know the records that name them on an analog link. */
 

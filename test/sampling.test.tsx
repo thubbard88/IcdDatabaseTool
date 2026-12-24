@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { App } from '../src/webview/App';
 import { runChecks } from '../src/webview/lib/checks';
@@ -9,6 +8,7 @@ import { STANDARD_METHODS, addSamplingMethod, methodChoice, receiverSampling, re
 import { timingPaths } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
+import { fromFiles, toFiles } from './present';
 
 const p = sampleProject();
 const fcc = (q: Project) => q.devices.find((d) => d.id === 'FCC-A');
