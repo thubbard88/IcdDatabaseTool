@@ -43,7 +43,7 @@ const backed = (r: ProjectRepository): ProjectRepository<StoredProject> => {
   const again = (e: unknown) => (e instanceof ConflictError && e.stored ? new ConflictError(kept(e.stored as Stored)) : e);
   return {
     load: async () => { const x = await r.load(); return x && kept(x); },
-    save: async (p, base, unknown) => { try { return await r.save(byHand(plainly(p)), base, unknown); } catch (e) { throw again(e); } },
+    save: async (p, base, unknown, progress) => { try { return await r.save(byHand(plainly(p)), base, unknown, progress); } catch (e) { throw again(e); } },
     ...(r.conversion && { conversion: () => r.conversion!() }),
     ...(r.others && { others: () => r.others!() }),
     ...(r.watch && { watch: (on, onError, onFine) => r.watch!((x) => on(kept(x)), onError, onFine) }),

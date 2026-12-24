@@ -85,10 +85,10 @@ export function checked(repository: ProjectRepository<StoredProject>): ProjectRe
       const stored = await repository.load();
       return stored && accept(stored);
     },
-    async save(project, base, unknown) {
+    async save(project, base, unknown, progress) {
       assertStorable(project);
       try {
-        return await repository.save(project, base, unknown);
+        return await repository.save(project, base, unknown, progress);
       } catch (e) {
         if (!(e instanceof ConflictError) || !e.stored) throw e;
         let stored: Stored<StoredProject>;
