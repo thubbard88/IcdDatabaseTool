@@ -1,0 +1,53 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import type { Finding } from '../../lib/checks';
+import { signedBy, sortFindings, tally } from '../../lib/dispositions';
+import { healthOf } from '../../lib/health';
+import { withBusTypes } from '../../lib/protocols';
+import { Go } from '../../lib/router';
+import { plural } from '../../lib/routing';
+import { checksOf, deliveriesOf } from '../../lib/shared';
+import type { Project } from '../../model/types';
+import { HealthCounts } from '../../screens/Health';
+import { Level, Panel } from '../ui';
+
+const FIRST = 10;
+
+/** Health and Checks for the candidate. Both are worked out where they always are; this only brings them together. */
+export function AssessmentStep({ base }: { base: Project }) {
+  const report = checksOf(base);
+  const health = useMemo(() => withBusTypes(base.busTypes, () => healthOf(base, report, deliveriesOf(base))), [base, report]);
+  const sorted = useMemo(() => sortFindings(report, base.dispositions), [report, base.dispositions]);
+  const { errors, warnings, reopened } = tally(sorted);
+  const earlier = new Set(sorted.stale.map((x) => x.finding.id));
+  const link = (f: Finding) => <Go to="checks" target={{ finding: f.id }} aria-label={`Open in Checks: ${f.item}, ${f.text}`}>Open in Checks</Go>;
+  return (
+    <div className="as-body">
+      <div className="as-main">
+        <p className={`callout ${errors ? 'error' : 'ok'}`} role="status">
+          {errors ? `${plural(errors, 'error')} open. An error always blocks a release.` : 'No error is open, so nothing here blocks the release.'}{warnings > 0 && ` ${plural(warnings, 'open warning')} ${warnings === 1 ? 'does' : 'do'} not block it, but ${warnings === 1 ? 'is' : 'are'} recorded in it.`}
+        </p>
+        <Panel title="What has been verified" note="Select a count to see what is in it, with its evidence"><HealthCounts health={health} /></Panel>
+        <Panel title="Open findings" note={`${plural(errors, 'error')}, ${plural(warnings, 'warning')}${reopened ? `, ${reopened} accepted before on other evidence` : ''}`}>
+          <Lines none="Nothing is open." items={sorted.open.filter((f) => f.level !== 'Info')} keyOf={(f) => f.id} line={(f) => <><Level level={f.level} /> <strong>{f.item}</strong>: {f.text}{earlier.has(f.id) && ' It was accepted before, on other evidence.'} {link(f)}</>} />
+        </Panel>
+        <Panel title="Accepted warnings" note={`${sorted.accepted.length}`}>
+          <Lines none="None." items={sorted.accepted} keyOf={(a) => a.finding.id} line={({ finding: f, decision: d }) => <><strong>{f.item}</strong>: {f.text}<div className="muted">Accepted by {signedBy(d)}: {d.reason}</div></>} />
+        </Panel>
+        <Panel title="Not assessed" note={`${report.unassessed.length}`}>
+          <Lines none="Everything could be judged." items={report.unassessed} keyOf={(u, i) => `${i}/${u.item}`} line={(u) => <><strong>{u.item}</strong>: {u.text} <Go to={u.where} param={u.param} aria-label={`Open ${u.item}`}>Open</Go></>} />
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
+function Lines<T>({ items, none, keyOf, line }: { items: T[]; none: string; keyOf: (x: T, i: number) => string; line: (x: T) => ReactNode }) {
+  const [all, setAll] = useState(false);
+  if (!items.length) return <p style={{ fontSize: 13 }}>{none}</p>;
+  return (
+    <>
+      <ul className="as-list" style={{ paddingLeft: 0, listStyle: 'none' }}>{(all ? items : items.slice(0, FIRST)).map((x, i) => <li key={keyOf(x, i)} style={{ marginBottom: 8 }}>{line(x)}</li>)}</ul>
+      {!all && items.length > FIRST && <button type="button" className="btn" onClick={() => setAll(true)}>Show all {items.length}</button>}
+    </>
+  );
+}

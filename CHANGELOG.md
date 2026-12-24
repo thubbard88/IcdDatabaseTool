@@ -2,6 +2,11 @@
 
 ## Not released yet
 
+- **Prepare a release**, on Baselines and in the Command Palette, takes you from the committed design to a stored baseline and its files in four steps: the candidate, its assessment, its approvals, and a review.
+- The candidate is one exact revision from the first step to the last. If the design changes during the review, the results no longer hold and the workflow says so. It goes on with another revision only when you tell it to.
+- Confirming saves the baseline first. Pin lists, requirements, the latency report and the C and C++ headers are then made from what was stored, and each names the same revision and checksum. A header that is not ready is skipped, with the reason.
+- Each file is reported as written, skipped or failed. The package only counts as complete when every selected file is there. What failed can be tried again from the same baseline, also after later edits.
+- The files go to one folder that you choose. A file that is there with other content is never replaced. `release-manifest.csv` lists the files with their checksums, and is written last.
 - **Health** is a new screen that shows how much of the design has been verified: signal definitions, physical assignments, encodings, latency at each receiver, bus loads and headers. Every item is counted once, as Verified, Failed, Estimated, Unassessed or N/A, under the worst that is known of it. Where there is nothing to count it says so, which is never a pass. Select a count to see what is in it, passing items too, with every reason, the evidence and a link to where it is edited. Coming back finds the same list and item. It also shows the revision, whether the results are of the project on screen, and what blocks a release. Open it from the menu, Philosophy or Checks.
 - Health says how many required deliveries have no end-to-end limit, and leads to where each is set. They are N/A and not a pass.
 - An accepted warning still counts as Failed on Health, with who accepted it and why. What blocks a release is as before.

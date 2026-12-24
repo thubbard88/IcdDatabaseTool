@@ -148,6 +148,10 @@ export class Find {
       over.map(({ bus, load }) => ({ label: bus.name, description: `${load.text}, over ${limitText(bus, load)}`, detail: bus.kind, icon: 'warning', value: `bus:${bus.id}` })), (e) => e.place);
   }
 
+  prepareRelease(): void {
+    this.desk.open({ screen: 'baselines', param: 'prepare:release', target: { show: 'new' } });
+  }
+
   async publishedBy(): Promise<void> {
     await this.device('Show Messages Published by Device', (p) => {
       const count = new Map<string, number>();

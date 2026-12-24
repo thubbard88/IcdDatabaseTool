@@ -79,6 +79,10 @@
       {
         "command": "icdWorkbench.definePhysicalInterface",
         "title": "ICD Workbench: Define Physical Interface"
+      },
+      {
+        "command": "icdWorkbench.prepareRelease",
+        "title": "ICD Workbench: Prepare Release"
       }
     ],
     "configuration": {

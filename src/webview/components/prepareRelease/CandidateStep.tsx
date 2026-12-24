@@ -1,0 +1,106 @@
+import { useMemo } from 'react';
+import { baselineDesign, candidateOf } from '../../lib/baselines';
+import { compareDesigns, kindLabel, pendingChanges, shownConflict, type Collection } from '../../lib/changes';
+import type { Conflict } from '../../lib/diff';
+import type { Problem } from '../../lib/guided/steps';
+import { moment } from '../../lib/people';
+import { movedText, unsavedEdits, type ReleaseDraft } from '../../lib/prepareRelease';
+import { Go } from '../../lib/router';
+import { list, plural } from '../../lib/routing';
+import type { Project } from '../../model/types';
+import { ComparedItems } from '../ComparedItems';
+import { controlId, Pick, problemOf, Text } from '../guided/fields';
+import { KeyValue, Panel } from '../ui';
+import { NameField, type useYourName } from '../YourName';
+
+/** Lines of a list before the rest is only counted. */
+const FIRST = 8;
+
+interface Props {
+  base: Project;
+  draft: ReleaseDraft;
+  edit: (change: (d: ReleaseDraft) => ReleaseDraft) => void;
+  problems: Problem[];
+  you: ReturnType<typeof useYourName>;
+  saved: Project;
+  dirty: boolean;
+  conflicts: Conflict[];
+  /** The latest commit, as it is called. */
+  revision: string;
+  onTake: () => void;
+}
+
+export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, conflicts, revision, onTake }: Props) {
+  const moved = movedText(base, draft);
+  const now = useMemo(() => candidateOf(base), [base]);
+  const latest = base.history[0];
+  const by = latest && [latest.author, latest.date && moment(latest.date)].filter(Boolean).join(', ');
+  const unsaved = useMemo(() => unsavedEdits(base, saved), [base, saved]);
+  const pending = useMemo(() => pendingChanges(base).length, [base]);
+  const before = useMemo(() => (draft.against ? baselineDesign(base, draft.against) : undefined), [base, draft.against]);
+  const compared = useMemo(() => before && compareDesigns(before, base), [before, base]);
+  const nameErrors = problemOf(problems, 'by');
+  return (
+    <div className="as-body">
+      <div className="as-main">
+        <Panel title="Candidate" note="The latest commit. Only that can be released">
+          {moved && (
+            <div className="callout warn" role="alert" style={{ marginBottom: 12 }}>
+              <p>{moved}</p>
+              <button id={controlId('candidate')} type="button" className="btn" style={{ marginTop: 8 }} onClick={onTake}>Review {now.revision} from the start</button>
+            </div>
+          )}
+          <KeyValue rows={[
+            ['Revision', <span className="mono">{moved ? draft.candidate.revision : revision}</span>],
+            ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{draft.candidate.checksum}</span>],
+            ...(!moved && latest ? [['Commit', latest.message] as [string, string]] : []), ...(!moved && by ? [['By', by] as [string, string]] : []),
+          ]} />
+        </Panel>
+
+        <Panel title="Label">
+          <div className="as-form">
+            <Text field="label" label="Label of the release" problems={problems} value={draft.label} onChange={(label) => edit((d) => ({ ...d, label }))} hint="It cannot be changed or used again afterwards." />
+            <div className="field">
+              <div className="row" id={controlId('by')} tabIndex={-1} style={{ alignItems: 'flex-end' }}><NameField label="Released by" you={you} style={{ flex: '1 1 140px' }} /></div>
+              {nameErrors.length > 0 && <span className="as-error">{nameErrors.join(' ')}</span>}
+            </div>
+          </div>
+        </Panel>
+
+        <Panel title="Before anything is released">
+          <h3>Someone else saved other values</h3>
+          {conflicts.length ? (
+            <>
+              <ul className="as-list error">{conflicts.slice(0, FIRST).map((c) => { const x = shownConflict(base, c); return <li key={c.path.join('/')}>{kindLabel(x.path[0] as Collection)} {x.path.slice(1).join(' › ')}</li>; })}</ul>
+              {conflicts.length > FIRST && <p className="as-hint">And {conflicts.length - FIRST} more.</p>}
+              <p className="as-hint">Choose which to keep in the bar at the top. Until then nothing can be released.</p>
+            </>
+          ) : <p style={{ fontSize: 13 }}>Nothing to settle.</p>}
+          <h3 style={{ marginTop: 14 }}>Not committed</h3>
+          {pending ? <p className="error" style={{ fontSize: 13 }}>{plural(pending, 'change')}. <Go to="changes">Commit or discard on Changes</Go></p> : <p style={{ fontSize: 13 }}>Nothing. The working copy is what is committed.</p>}
+          <h3 style={{ marginTop: 14 }}>Not saved</h3>
+          {!dirty ? <p style={{ fontSize: 13 }}>Nothing. Everything is stored.</p> : (
+            <>
+              <ul className="as-list warn">
+                {unsaved.items.slice(0, FIRST).map((i) => <li key={i.key}>{kindLabel(i.collection)} {i.kind}: {i.name}</li>)}
+                {unsaved.items.length > FIRST && <li>And {plural(unsaved.items.length - FIRST, 'more record')}</li>}
+                {unsaved.other.length > 0 && <li>{list(unsaved.other)}</li>}
+              </ul>
+              <p className="as-hint">Releasing saves these too. To store them by themselves, press Save above first.</p>
+            </>
+          )}
+        </Panel>
+
+        <Panel title="Changes since a baseline" note={compared && plural(compared.length, 'record')}>
+          <div className="as-form" style={{ marginBottom: 12 }}>
+            <Pick field="against" label="Compare with" problems={problems} value={draft.against} onChange={(against) => edit((d) => ({ ...d, against }))}>
+              <option value="">No baseline</option>
+              {base.baselines.map((b) => { const kept = !!b.snapshot || !!baselineDesign(base, b.label); return <option key={b.label} value={b.label} disabled={!kept}>{b.label}{kept ? '' : ' (content not kept)'}</option>; })}
+            </Pick>
+          </div>
+          {compared ? <ComparedItems items={compared} /> : <p className="muted">{base.baselines.length ? 'Choose a baseline to see what changed since.' : 'This is the first release, so there is nothing to compare with.'}</p>}
+        </Panel>
+      </div>
+    </div>
+  );
+}

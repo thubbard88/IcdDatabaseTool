@@ -191,6 +191,8 @@ export function activate(context: vscode.ExtensionContext): void {
       localResourceRoots: [root],
     });
     const view = panel.webview;
+    /** Folders chosen for files, by the message that asked. */
+    const exportFolders = new Map<number, vscode.Uri>();
     view.onDidReceiveMessage(async (message: ToHost) => {
       try {
         if (message.type === 'ready') {
@@ -207,8 +209,28 @@ export function activate(context: vscode.ExtensionContext): void {
           const answer = await exportFile(message, {
             choose: async (name) => vscode.window.showSaveDialog({ defaultUri: vscode.Uri.joinPath(base, name), title: 'Save ' + name }),
             write: async (target, bytes) => vscode.workspace.fs.writeFile(target, bytes),
+          }, (id) => {
+            const root = exportFolders.get(id);
+            return root && {
+              read: async (name) => {
+                try {
+                  return await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, name));
+                } catch (e) {
+                  if (e instanceof vscode.FileSystemError && e.code === 'FileNotFound') return undefined;
+                  throw e;
+                }
+              },
+              write: async (name, bytes) => vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, name), bytes),
+            };
           });
           if (answer) send(answer);
+        } else if (message.type === 'exportFolder') {
+          const picked = await vscode.window.showOpenDialog({
+            canSelectFiles: false, canSelectFolders: true, canSelectMany: false, defaultUri: vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir()),
+            openLabel: 'Put Files Here', title: 'Folder for the files of the release',
+          });
+          if (picked?.[0]) exportFolders.set(message.id, picked[0]);
+          send({ type: 'exportFolder', id: message.id, ...(picked?.[0] ? { path: picked[0].fsPath } : {}) });
         } else {
           // An edit: what was searched is out of date.
           if (message.type === 'draft') find.drop();
@@ -314,6 +336,7 @@ export function activate(context: vscode.ExtensionContext): void {
     task('generateLatencyReport', () => find.latencyReport()),
     task('compareWithBaseline', () => find.compareBaseline()),
     task('definePhysicalInterface', () => find.defineInterface()),
+    task('prepareRelease', () => find.prepareRelease()),
 
     vscode.commands.registerCommand('icdWorkbench.chooseDataFolder', async () => {
       try {
