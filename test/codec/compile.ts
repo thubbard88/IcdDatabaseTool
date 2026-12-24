@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { busNamespace } from '../../src/webview/lib/codegen';
@@ -12,12 +12,23 @@ import { vectorsOf, type Values, type Vector } from '../../src/webview/lib/codec
 
 const version = (cc: string) => { try { return execFileSync(cc, ['--version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return undefined; } };
 const found = [['cc', 'c++'], ['gcc', 'g++'], ['clang', 'clang++']].map(([c, cpp]) => ({ c, cpp, is: version(c)?.replace(/^\S+/, ''), both: version(cpp) }));
-export const compilers = found.filter((x, i) => x.is && x.both && found.findIndex((y) => y.is === x.is) === i);
+const SANITIZE = ['-fsanitize=address,undefined', '-fno-sanitize-recover=all'];
+/** Whether programs can be run with checks for memory errors and undefined behaviour. Compilers on Windows often lack the libraries. */
+function sanitizes(cc: string): boolean {
+  if (process.platform !== 'win32') return true;
+  const at = mkdtempSync(join(tmpdir(), 'icd-codec-try-'));
+  try {
+    writeFileSync(join(at, 'a.c'), 'int main(void) { return 0; }\n');
+    execFileSync(cc, [...SANITIZE, '-o', join(at, 'a.exe'), join(at, 'a.c')], { stdio: 'ignore' });
+    execFileSync(join(at, 'a.exe'), { stdio: 'ignore' });
+    return true;
+  } catch { return false; } finally { rmSync(at, { recursive: true, force: true }); }
+}
+export const compilers = found.filter((x, i) => x.is && x.both && found.findIndex((y) => y.is === x.is) === i).map((x) => ({ ...x, sanitize: sanitizes(x.c) ? SANITIZE : [] }));
 // On the build server a missing compiler must fail, not skip.
 if (!compilers.length && process.env.CI) throw new Error('There is no C and C++ compiler.');
 
 const WARNINGS = ['-Wall', '-Wextra', '-Wpedantic', '-Wconversion', '-Wshadow', '-Werror'];
-const SANITIZE = ['-fsanitize=address,undefined', '-fno-sanitize-recover=all'];
 export const LANGUAGES = [['c', '-std=c99'], ['cpp', '-std=c++11'], ['cpp', '-std=c++20']] as const;
 
 let dir: string | undefined;
@@ -37,14 +48,14 @@ export function build(codec: Codec, main: string, flags: string[] = []): string[
   const source = codec.files.find((f) => f.name.endsWith('.c'))!.name;
   writeFileSync(join(at, 'main.c'), `#include "${source.replace(/c$/, 'h')}"\n#include "${source.replace(/c$/, 'h')}"\n${main}`);
   return compilers.flatMap((cc, n) => LANGUAGES.map(([lang, std], i) => {
-    const exe = join(at, `run${n}${i}`);
+    const exe = join(at, `run${n}${i}.exe`);
     const [tool, language] = lang === 'c' ? [cc.c, ['-x', 'c', std]] : [cc.cpp, ['-x', 'c++', std]];
     const compile = (args: string[]) => execFileSync(tool, args, { stdio: 'pipe' });
-    compile([...language, '-O2', ...WARNINGS, ...SANITIZE, ...flags, '-c', '-o', `${exe}.o`, join(at, source)]);
+    compile([...language, '-O2', ...WARNINGS, ...cc.sanitize, ...flags, '-c', '-o', `${exe}.o`, join(at, source)]);
     // The runner is large, and only has to find out: without optimization it compiles in a fraction of the time.
-    compile([...language, '-O0', ...WARNINGS, '-fsanitize=address', ...flags, '-c', '-o', `${exe}m.o`, join(at, 'main.c')]);
-    compile([...SANITIZE, '-o', exe, `${exe}.o`, `${exe}m.o`]);
-    return execFileSync(exe, { encoding: 'utf8', stdio: 'pipe' });
+    compile([...language, '-O0', ...WARNINGS, ...cc.sanitize.filter((x) => x.includes('address')).map(() => '-fsanitize=address'), ...flags, '-c', '-o', `${exe}m.o`, join(at, 'main.c')]);
+    compile([...cc.sanitize, '-o', exe, `${exe}.o`, `${exe}m.o`]);
+    return execFileSync(exe, { encoding: 'utf8', stdio: 'pipe' }).replace(/\r/g, '');
   }));
 }
 
