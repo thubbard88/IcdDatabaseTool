@@ -8,8 +8,13 @@
 - **Signals, Messages, Devices and Buses have the same two buttons to add a record.** **Add signal**, **Add message**, **Add LRU** and **Add bus** lead step by step to a complete one. **Quick add: basics only** makes a bare one that you complete later. They replace New signal and Definition only, Add message step by step and New message, New device, and Add bus and connect and Add bus or link.
 - In the side bar, **Add** opens the guided steps for every kind of record, and **Quick add: basics only** the short form. Before, Add did the one for a signal and the other for the rest.
 - On Devices, Interfaces, LRU types and Combine LRUs have a row of their own.
+- **Files for simulation, SIL and HIL**: one JSON file with the LRUs, buses, messages, rates, encodings and receivers, for the whole system or one LRU. Code, a release and the command line tool make it. It depends on no simulator and lists what the ICD does not say. See [docs/simulation.md](docs/simulation.md).
 - Import DBC no longer asks for a decision about a message that is left out whatever the answer is.
 - **A form with values that are not applied asks before you leave it**, by the menu, a link, Back and Forward or the side bar: Discard the edits, or Keep editing. Before, what was typed was lost without a word. The steps of a guided workflow keep their draft as before.
+- **A project opens on the page that you left**, and the save bar says on every screen how many changed items are not committed.
+- **A signal can be found by its software variable, software requirement or simulation signal**, in the search on Signals and with Find Object. Software has a search over all LRUs.
+- **The Routing matrix shows more at one look**: a letter and a mark in each cell with a legend, and the filters in one row above it. The choice of a role is no longer cut off in the last row.
+- Rows and links on Checks, Routing and Properties name a message and its bus, with the ID beside it.
 - **An empty project offers to start with a signal**, on the first page and in the side bar. The ways to start can be hidden, and keep out of the way of a workflow that is open. Add signal lets you name the first LRU where it asks for a publisher.
 - **Ports are added, renamed and removed on the page of an LRU.** Before a port that is wired is removed, you see which messages no longer arrive. Where the ports come from an LRU type, the page says so and opens that type.
 - **The panel of a route in Routing says first why the message does not arrive**, and offers only what mends it, such as attaching the LRU to the bus that carries the message, with the form filled in.
@@ -20,6 +25,8 @@
 
 **LRUs that are there more than once**
 
+- **An LRU can be deleted in one step**, with the messages, wiring and variables that only it has. A review shows first what goes and what stays.
+- Lists of sources and receivers say which ones can be delivered, and why the others cannot. Installing an LRU can wire a free port of a receiver as well. Add LRU says what is lost without the interface of the chosen LRU type, and leads to it.
 - **Upgrade step by step** gives LRUs a new revision of a shared message in one edit: what changes, the interfaces that send and accept it, and the LRUs that move to it. Before, each of these was made on its own page, about 30 clicks for seven LRUs. One Undo takes it back, and nothing is released.
 - **An edit of a released message goes to the revision that is in work after it**, if there is one: Change 1.3, which is in work. Only what you changed goes there, and you see first which LRUs have it. A new revision is still offered, and the question says that it would not have what is new in 1.3. Before, a 1.4 without it was made without a word.
 - A new revision of a shared message lists its next steps, with links. Upgrading a sender before its receivers gives a warning that names them.
