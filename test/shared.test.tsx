@@ -164,7 +164,7 @@ describe('comparing long lists', () => {
     expect(found.map((c) => c.path)).toEqual([['signals', first.id, 'rateHz'], ['signals', second.id], ['signals', 'ICD-SIG-NEW']]);
     expect(found[1].prev).toBe(first.id);
     expect(found[2].prev).toBe(rest[rest.length - 1].id);
-    // A reordered list is compared as one value.
-    expect(diff({ signals: p.signals }, { signals: [...p.signals].reverse() }).map((c) => c.path)).toEqual([['signals']]);
+    // The order of records says nothing.
+    expect(diff({ signals: p.signals }, { signals: [...p.signals].reverse() })).toEqual([]);
   });
 });
