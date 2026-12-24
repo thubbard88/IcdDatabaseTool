@@ -102,7 +102,7 @@ describe('Signals, New signal', () => {
     expect(screen.getByRole('heading', { level: 1, name: '[Total Air Temp]' })).toBeTruthy();
     expect(screen.getByText('No required resolution.')).toBeTruthy();
     expect(screen.getByText('No update rate.')).toBeTruthy();
-    fireEvent.click(within(screen.getByRole('main')).getAllByRole('link', { name: 'Signal catalogue' })[0]);
+    fireEvent.click(screen.getByRole('link', { name: 'Signal catalogue' }));
     expect(screen.getByRole('button', { name: '[Total Air Temp]' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Undo/ }));
     expect(screen.queryByRole('button', { name: '[Total Air Temp]' })).toBeNull();

@@ -1,10 +1,13 @@
 import { useSyncExternalStore, type AnchorHTMLAttributes, type ReactNode, type Ref } from 'react';
 import type { ScreenId } from './checks';
+import { capture, type Spot } from './returnSpot';
 
 /** Hash routing: #/screen, #/screen/param or #/screen/param?frame=...&signal=.... Works in a webview and in a browser. */
 
 /** The exact record a link points at, by stable ID. Every part is optional; a screen uses those that apply to it. */
 export interface Target {
+  /** Message.id, where the address is not about a message already. */
+  message?: string;
   realization?: string;
   /** Frame.id */
   frame?: string;
@@ -31,7 +34,7 @@ export interface Target {
 }
 /** `new` and `unused` on Signals, `published` and `ports` on Devices, `report` on Timing, `compare` on Baselines. */
 export type Show = 'new' | 'unused' | 'published' | 'ports' | 'report' | 'compare';
-const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'port', 'requirement', 'show', 'type', 'finding', 'tab'] as const;
+const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'port', 'requirement', 'show', 'type', 'finding', 'tab'] as const;
 
 export interface Route {
   screen: ScreenId;
@@ -103,23 +106,79 @@ export function parseHash(hash: string): Route {
   return { screen: known ? known.id : screen ? 'messages' : 'philosophy', param: param ? decode(param) : undefined, ...(Object.keys(target).length ? { target } : {}) };
 }
 
+/** One place in the history: an address, and how the reader left it. */
+interface Entry {
+  route: Route;
+  /** What useView held for its screen, by key. */
+  views?: Map<string, unknown>;
+  spot?: Spot;
+}
+const MOST = 100;
+
 /**
  * The current route is held here, not read from the address. A VS Code webview
- * intercepts clicks on "#..." links and never changes location.hash, so links
- * switch screens through navigate(). In a browser the hash is kept in step, so
+ * intercepts clicks on "#..." links, never changes location.hash and has no
+ * history of its own, so links switch screens through navigate() and Back and
+ * Forward go through travel(). In a browser the hash is kept in step, so
  * reload, back and pasted addresses still work.
+ *
+ * Following a link adds an entry. Choosing another record on the same screen
+ * changes the entry instead, so that Back leads out of a list and not through
+ * every row that was looked at. See docs/design/inspector.md.
  */
 let lastHash = typeof window === 'undefined' ? '' : window.location.hash;
 let current: Route = parseHash(lastHash);
+let entries: Entry[] = [{ route: current }];
+let at = 0;
+/** Set by travel() until the page is drawn and the reader is put back where they were. */
+let arriving: Spot | undefined;
+/** Search, grouping and the like of each screen, as last left. */
+const views = new Map<string, unknown>();
+/** useProject().opening that the entries and views belong to. */
+let owner: object | undefined;
 const listeners = new Set<() => void>();
+const tell = () => listeners.forEach((l) => l());
 
 const inWebview = () => typeof (globalThis as { acquireVsCodeApi?: unknown }).acquireVsCodeApi === 'function';
+const addressOf = (r: Route) => href(r.screen, r.param, r.target);
+const ofScreen = (screen: ScreenId) => (key: string) => key === screen || key.startsWith(`${screen}/`);
+
+function writeHash(how: 'pushState' | 'replaceState') {
+  if (inWebview()) return;
+  window.history[how]({ at }, '', addressOf(current));
+  lastHash = window.location.hash;
+}
+
+/** Notes how the place on screen is left. Call it while that place is still drawn. */
+function leave() {
+  const mine = ofScreen(current.screen);
+  entries[at] = { ...entries[at], views: new Map([...views].filter(([k]) => mine(k))), spot: capture() };
+}
+
+function arrive(i: number) {
+  at = i;
+  current = entries[i].route;
+  arriving = entries[i].spot;
+  const mine = ofScreen(current.screen);
+  for (const k of [...views.keys()]) if (mine(k)) views.delete(k);
+  entries[i].views?.forEach((v, k) => views.set(k, v));
+}
+
+function add(route: Route) {
+  arriving = undefined;
+  current = route;
+  entries = [...entries.slice(0, at + 1), { route }].slice(-MOST);
+  at = entries.length - 1;
+}
 
 function snapshot(): Route {
   // A hash that changed underneath us (back button, typed address) wins.
   if (window.location.hash !== lastHash) {
     lastHash = window.location.hash;
-    current = parseHash(lastHash);
+    leave();
+    const known = (window.history.state as { at?: number } | null)?.at;
+    if (known !== undefined && entries[known] && addressOf(entries[known].route) === lastHash) arrive(known);
+    else add(parseHash(lastHash));
   }
   return current;
 }
@@ -139,18 +198,104 @@ export function useRoute(): Route {
   return route;
 }
 
+const routeOf = (screen: ScreenId, param?: string, target?: Target): Route => ({ screen, param, ...(query(target) ? { target } : {}) });
+
 export function navigate(screen: ScreenId, param?: string, target?: Target): void {
-  current = { screen, param, ...(query(target) ? { target } : {}) };
-  if (!inWebview()) {
-    window.location.hash = href(screen, param, target);
-    lastHash = window.location.hash;
+  // First takes in a hash that was changed by hand and not drawn yet.
+  snapshot();
+  const next = routeOf(screen, param, target);
+  // A link to the page that is open draws it afresh, but is no step to go back over.
+  if ([current, entries[at].route].some((r) => addressOf(r) === addressOf(next))) {
+    current = next;
+    entries[at] = { ...entries[at], route: next };
+  } else {
+    leave();
+    add(next);
+    writeHash('pushState');
   }
-  listeners.forEach((l) => l());
+  tell();
   window.scrollTo?.(0, 0);
 }
 
-/** A link to another screen. */
-export function Go({ to, param, target, children, onClick, ...rest }: { to: ScreenId; param?: string; target?: Target; children: ReactNode; ref?: Ref<HTMLAnchorElement> } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'target'>) {
+/** Changes which record of the open screen is meant, without adding a step or moving the page. A finding that led here stays. */
+export function select(target: Target | undefined): void {
+  const { finding } = snapshot().target ?? {};
+  current = routeOf(current.screen, current.param, { ...target, ...(finding ? { finding } : {}) });
+  entries[at] = { ...entries[at], route: current };
+  writeHash('replaceState');
+  tell();
+}
+
+/** Goes to a place in the history by its number, which useHistory gives. */
+export function travel(to: number): void {
+  snapshot();
+  if (to === at || !entries[to]) return;
+  leave();
+  arrive(to);
+  writeHash('replaceState');
+  tell();
+  if (!arriving) window.scrollTo?.(0, 0);
+}
+
+/** The way up from a record to the list it is in: back to the list as it was left, or a fresh look at it. */
+export function goUp(screen: ScreenId): void {
+  for (let i = at - 1; i >= 0; i--) if (entries[i].route.screen === screen && entries[i].route.param === undefined) return travel(i);
+  navigate(screen);
+}
+
+const positions = () => `${at}/${entries.length}`;
+/** Where Back and Forward lead. Undefined where there is nothing. */
+export function useHistory(): { back?: number; forward?: number; routeAt: (i: number) => Route } {
+  useSyncExternalStore(subscribe, positions);
+  return { back: at > 0 ? at - 1 : undefined, forward: at < entries.length - 1 ? at + 1 : undefined, routeAt: (i) => entries[i].route };
+}
+
+/** Where to put the reader back, once. Undefined unless they came by travel(). */
+export function takeArrival(): Spot | undefined {
+  const spot = arriving;
+  arriving = undefined;
+  return spot;
+}
+
+/**
+ * Has the entry of the open page go by permanent IDs, as `pin` words them, so
+ * that going back to it after a rename or a deletion cannot open whatever has
+ * the name by then. The page itself keeps the address it was opened with.
+ */
+export function pinEntry(pin: (r: Route) => Route): void {
+  const route = pin(entries[at].route);
+  if (route !== entries[at].route) entries[at] = { ...entries[at], route };
+}
+
+/** What is kept here belongs to one opening of one data folder and goes with it. */
+export function belongTo(opening: object): void {
+  if (owner === opening) return;
+  owner = opening;
+  views.clear();
+  arriving = undefined;
+  entries = [{ route: current }];
+  at = 0;
+}
+
+export const viewOf = <V,>(key: string): V | undefined => views.get(key) as V | undefined;
+export function keepView(key: string, value: unknown): void {
+  views.set(key, value);
+  tell();
+}
+export const useKept = <V,>(key: string): V | undefined => useSyncExternalStore(subscribe, () => viewOf<V>(key));
+
+/** For another data folder: the screen stays, but the record an address names is one of the last project. */
+export function forgetRecord(keepsParam: (r: Route) => boolean): void {
+  current = { screen: current.screen, ...(current.param && keepsParam(current) ? { param: current.param } : {}) };
+  entries = [{ route: current }];
+  at = 0;
+  views.clear();
+  writeHash('replaceState');
+  tell();
+}
+
+/** A link to another screen. With `up` it leads from a record to the list it is in. */
+export function Go({ to, param, target, up, children, onClick, ...rest }: { to: ScreenId; param?: string; target?: Target; up?: boolean; children: ReactNode; ref?: Ref<HTMLAnchorElement> } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'target'>) {
   return (
     <a
       href={href(to, param, target)}
@@ -160,7 +305,8 @@ export function Go({ to, param, target, children, onClick, ...rest }: { to: Scre
         // Leave modified clicks to the browser (open in new tab and so on).
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        navigate(to, param, target);
+        if (up) goUp(to);
+        else navigate(to, param, target);
       }}
     >
       {children}

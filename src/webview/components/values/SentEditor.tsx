@@ -6,6 +6,7 @@ import type { SignalForm } from '../../lib/newSignal';
 import { useProject } from '../../model/store';
 import type { Frame, Realization, Signal } from '../../model/types';
 import { Effect } from '../frame/FrameSettings';
+import { useUnfinished } from '../inspector/unfinished';
 import { VerdictText } from './ValueRows';
 
 /**
@@ -21,6 +22,7 @@ export function SentEditor({ signal: s, realization: r, frame: f, at, onClose, o
 }) {
   const { project: p, update } = useProject();
   const [typed, setTyped] = useState<Partial<SentDraft>>({});
+  useUnfinished(true);
   const uid = useId();
   const was = useMemo(() => sentOf(p, f.id, s.id), [p, f.id, s.id]);
   const shape = shapeOf(p, f.id, s.id);

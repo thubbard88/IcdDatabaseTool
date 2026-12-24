@@ -207,6 +207,14 @@ try {
   await has('ADC-1');
   await has('No unsaved changes');
   done('Rename changes the name of a device on another screen too, and Undo takes it back');
+  await click('header a, nav a', 'Signals');
+  await until('the row of the airspeed', () => ui(`const cell = d.querySelector('[data-record="ICD-SIG-0611"] td'); if (cell) cell.click(); return !!cell`));
+  await until('its properties', () => ui(`return d.querySelector('.inspector:not([hidden]) h2')?.textContent === '[Calibrated Airspeed]'`));
+  await shot('0-properties');
+  await click('.inspector a', 'ADC-1');
+  await click('button', 'Go back');
+  await until('its properties again', () => ui(`return d.querySelector('.inspector:not([hidden]) h2')?.textContent === '[Calibrated Airspeed]'`));
+  done('Selecting a signal shows its properties, and Back returns to them from a device');
   await click('header a, nav a', 'Checks');
   await click('button', 'AirData_Status on CAN-A');
   await shot('1-review');
