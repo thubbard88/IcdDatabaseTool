@@ -395,7 +395,7 @@ describe('review', () => {
     expect(r.affected).toEqual([]);
     expect(r.unmapped).toEqual(['ADC-1', 'FCC-A', 'FCC-B']);
     expect(r.evidence).toBeUndefined();
-    expect(r.items.map((i) => [i.collection, i.kind])).toEqual([['signals', 'added'], ['messages', 'added'], ['realizations', 'added'], ['roles', 'added']]);
+    expect(r.items.map((i) => [i.collection, i.kind])).toEqual([['signals', 'added'], ['definitions', 'added'], ['messages', 'added'], ['realizations', 'added'], ['subscriptions', 'added'], ['subscriptions', 'added']]);
     expect(r.existing).toBeGreaterThan(0);
   });
   it('a receiver with no rate is incomplete, never a pass', () => {

@@ -1,3 +1,4 @@
+import { byHand } from './present';
 import { addAnalogLink, addChannel, removeChannel } from '../src/webview/lib/analogEdit';
 import { reviewOf } from '../src/webview/lib/addSignalReview';
 import { busLoad } from '../src/webview/lib/busLoad';
@@ -46,7 +47,7 @@ function analogEdits(p: Project) {
   const link = addAnalogLink(p, { name: 'ANA-NEW', messageId: 'ICD-MSG-0143', quantity: 'voltage', wiring: 'differential', source: 'converter', receivers: [{ device: 'FCC-A', kind: 'converter' }] });
   const made = link.realizations.find((r) => r.bus === 'ANA-NEW')!;
   const less = removeChannel(link, made.channels![0].id);
-  const bare = { ...link, realizations: link.realizations.map((r) => (r === made ? { ...r, channels: [] } : r)) };
+  const bare = { ...byHand(link), realizations: link.realizations.map((r) => (r === made ? { ...r, channels: [] } : r)) };
   return [link, addChannel(less, made.id, made.channels![0].signalId), addChannel(bare, made.id, made.channels![0].signalId)].map((q) => [q.realizations.find((r) => r.id === made.id), q.devices.map((d) => [d.id, d.ports])]);
 }
 

@@ -155,12 +155,11 @@ const refuse = (why: string): never => { throw new EditRefused(why); };
 const replaced = <T,>(xs: T[], at: number, x: T): T[] => xs.map((y, i) => (i === at ? x : y));
 const free = (id: string, taken: ReadonlySet<string>): string => { let next = id; for (let n = 2; taken.has(next); n++) next = `${id}.${n}`; return next; };
 
-/** Puts a changed revision in the place of the one with its ID. A released one stays what it is. */
+/** Puts a changed revision in the place of the one with its ID. Also a released one, to calculate with: the store refuses it, see `releasedChange`. */
 function withRevision(d: Records, next: DefinitionRevision): Records {
   const at = d.definitions.findIndex((x) => x.revisions.some((r) => r.id === next.id));
   const owner = d.definitions[at];
   const old = owner.revisions.find((r) => r.id === next.id)!;
-  if (old.state === 'released') refuse(`${old.name} ${old.label} is released and cannot be changed. Make a new revision.`);
   // With other frames only, the messages are what they were.
   const { encodings: _was, ...content } = old;
   const now = next as unknown as Record<string, unknown>;
@@ -331,7 +330,6 @@ export function setTransmission(d: Records, at: number, wanted: Realization): Re
     const x = made(bare, wanted, extra);
     next = put(x.d, x.own);
   } else {
-    if (revision.state === 'released') refuse(`${revision.name} ${revision.label} is released and cannot be changed. Make a new revision.`);
     const taken = encodingParts(d, revision);
     const left = new Map(old.frames.map((f, i) => [i, f]));
     /** The frame it was: the one in the same place if that has the ID, as damaged data can have one twice. */
