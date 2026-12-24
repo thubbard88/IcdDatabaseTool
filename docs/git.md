@@ -1,0 +1,77 @@
+# A project in Git: who may change what, and who approved
+
+For a team that keeps the data folder in a Git repository and needs to know who approved a release, and that no old commit or release was changed.
+
+**The workbench cannot do this for a folder.** Whoever can write the files can change everything in them. A name on a commit, an approval or a release is a recorded name: it was typed, and nobody checked who typed it. The place where the repository is hosted knows its users and can refuse a change. This page says how to set that up, for GitHub as an example. Others have the like under other names.
+
+The settings below were taken from GitHub's documentation. They have not been tried with a team. Some depend on your plan.
+
+## What you get
+
+| Question | Answered by |
+|---|---|
+| Who approved this change? | The review of the pull request, by the account that gave it |
+| Could somebody approve their own change? | The rules of the branch |
+| Who made this Git commit? | Its signature. It does not say that anyone looked at it |
+| Was an old commit or release of the workbench changed? | `icd-workbench records`, as a check that has to pass |
+| What exactly was released as 2.4? | A signed tag with the checksum of the release |
+
+## Set it up
+
+You need the rights of an administrator of the repository. Agree on it with the team first: from then on nobody can push to `main`.
+
+**1. One repository for the data**, apart from the code, with the data folder in it, for instance as `icd/`.
+
+**2. Say who owns what.** In `.github/CODEOWNERS`:
+
+```
+/icd/      @your-org/icd-reviewers
+/tools/    @your-org/icd-admins
+/.github/  @your-org/icd-admins
+```
+
+The last two lines matter as much as the first: whoever can change the check can switch it off. One approval from an owner is enough, however many are named on a line. Where two groups have to approve, such as systems and safety, a rule for the branch can ask for a team for each path. That is for repositories of an organisation.
+
+**3. Add the check** from [the command line tool](cli.md#check-that-records-were-only-added) and let it run once, so that GitHub knows its name.
+
+**4. Protect `main`** with a ruleset:
+
+| Rule | Why |
+|---|---|
+| Require a pull request, with at least one approval | Nothing gets in without a review |
+| Require review from code owners | By the people who may |
+| Dismiss stale approvals when new commits are pushed | An approval is for what was looked at |
+| Require approval of the most recent reviewable push | Whoever pushed last cannot be the one who approves. It looks at the last push only |
+| Require status checks: the check of step 3. Branches have to be up to date | Commits and releases are only added |
+| Require signed commits | Each commit belongs to an account. A commit made by the merge button is signed by GitHub, not by a person |
+| Block force pushes, restrict deletions | The history stays |
+| No one on the bypass list | Otherwise the rules do not hold for them |
+
+**5. Protect the tags of releases**, for instance `icd-*`: only release managers may create them, and nobody may move or delete them.
+
+## Work with it
+
+1. Work on a branch. Commit in the workbench, save, then `git commit` and push. Open a pull request.
+2. The reviewer looks at the changes in the workbench, with the branch checked out, and approves the pull request.
+3. **For a release**, make a pull request of its own: release in the workbench, save, commit, push. The reviewer compares the checksum under **Baselines** with the one in the pull request, and writes it into the review.
+4. After the merge the release manager signs a tag on that commit:
+
+```sh
+git tag --sign icd-2.4 --message "ICD release 2.4, checksum <checksum>"
+git push origin icd-2.4
+```
+
+`git verify-tag icd-2.4` says later who signed it.
+
+Approvals on the Baselines screen can still be used as notes. Where proof is needed, the review in the pull request is what counts.
+
+## What remains open
+
+- **Administrators of the repository** can change the rules, and GitHub itself is trusted. Keep a copy of the tags and the repository elsewhere if that matters.
+- **An account can be used by somebody else.** Require a second factor for the organisation.
+- **The review is of files, not of a checksum.** The host does not know what a release is. Only the reviewer connects the two, in step 3.
+- **Two people changed the design, one pushed**: the other one can approve. Git shows who made which commit, but the rule asks only about the last push.
+- **The check compares two states.** It says nothing about what was in `main` before it was set up, and nothing about changes to signals, messages and other data, which are what people review.
+- **Copies** of the folder outside the repository are not protected.
+
+For a project in a database there is nothing like this yet. Names there are recorded names too.
