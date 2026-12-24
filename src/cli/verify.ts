@@ -12,7 +12,7 @@ import { byKey, compare, EXIT, Refusal, section, type Classes, type Result } fro
  * `release verify`: holds an exported release against its manifest, and the manifest against the baseline.
  *
  * The manifest of today names the baseline and the checksum of each file. It does not say which version of the workbench
- * wrote the files, nor what the structs in the headers hold. So a file that another version would make differently is only
+ * wrote the files, what the structs in the headers hold, nor the options of the wire codecs. So a file that another version would make differently is only
  * a warning.
  */
 
@@ -61,6 +61,10 @@ export async function verify(folder: string, o: Opened, label: string | undefine
 
   // The members of the structs are not in the manifest, so either kind is accepted.
   const made = b && !altered ? (['values', 'raw'] as const).map((mode) => new Map(releaseFiles(b, mode).map((f) => [f.path, f]))) : [];
+  // Nor are the options of the wire codecs, which are only there when they were asked for.
+  if (made.length && entries.some((e) => e.path.startsWith('codecs/'))) {
+    for (const outOfRange of ['refuse', 'clip'] as const) for (const label of ['sent', 'number'] as const) made.push(new Map(releaseFiles(b!, 'values', { outOfRange, label }).filter((f) => f.path.startsWith('codecs/')).map((f) => [f.path, f])));
+  }
   const listed = new Set<string>([MANIFEST]);
   const files = [];
   for (const e of [...entries].sort((x, y) => compare(x.path, y.path))) {

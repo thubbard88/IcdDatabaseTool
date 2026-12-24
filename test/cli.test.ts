@@ -13,7 +13,7 @@ import { reportCsv, sortFindings, tally } from '../src/webview/lib/dispositions'
 import { impactOf } from '../src/webview/lib/impact';
 import { packageFolder, releaseFiles, writeRelease } from '../src/webview/lib/releaseFiles';
 import { requirementsCsv } from '../src/webview/lib/requirements';
-import { sha256 } from '../src/webview/lib/sha256';
+import { checksum, sha256 } from '../src/webview/lib/sha256';
 import { checksOf, deliveriesOf, requirementsOf } from '../src/webview/lib/shared';
 import type { Project } from '../src/webview/model/types';
 import { fixture, folderOf, held, link, PROJECTS, put, released, scratch } from './cliFolder';
@@ -312,6 +312,28 @@ describe('release verify', () => {
     const r = await json('release', 'verify', join(out, readdirSync(out)[0]), '--project', x.folder);
     expect(r).toMatchObject({ code: EXIT.ok, out: { findings: [], summary: { omitted: expect.any(Number) } } });
     expect(r.out.files.find((f: any) => f.path === 'icd-pins-2.4.csv')).toMatchObject({ state: 'left out', reason: 'Not selected' });
+  });
+  it('makes wire codecs again with whatever options they were exported', async () => {
+    const p = released();
+    const [last, ...before] = p.baselines;
+    const snapshot = structuredClone(last.snapshot!);
+    const can = snapshot.realizations.find((r) => r.id === 'ICD-PHY-0301')!;
+    Object.assign(can.frames[0].layout!, { byteOrder: 'little', bitNumbering: 'lsb0' });
+    snapshot.realizations = snapshot.realizations.filter((r) => r.bus !== can.bus || r === can);
+    const b = { ...last, snapshot, checksum: checksum(snapshot) };
+    const folder = folderOf({ ...p, baselines: [b, ...before] });
+    for (const options of [{ outOfRange: 'refuse', label: 'sent' }, { outOfRange: 'clip', label: 'number' }] as const) {
+      const release = scratch();
+      await writeRelease(b, releaseFiles(b, 'values', options), [], {}, async (path, content) => { put(release, { [path]: content }); return { outcome: 'saved' }; }, () => {});
+      expect(existsSync(join(release, 'codecs/icd_can_a_codec.c'))).toBe(true);
+      expect(await json('release', 'verify', release, '--project', folder)).toMatchObject({ code: EXIT.ok, out: { findings: [] } });
+      const source = join(release, 'codecs/icd_can_a_codec.c');
+      const [old, other] = [readFileSync(source, 'utf8'), `${readFileSync(source, 'utf8')} `];
+      const manifest = join(release, 'release-manifest.csv');
+      writeFileSync(source, other);
+      writeFileSync(manifest, readFileSync(manifest, 'utf8').replace(sha256(old), sha256(other)));
+      expect((await json('release', 'verify', release, '--project', folder)).out.findings.map((f: any) => f.key)).toEqual(['release-not-reproduced:codecs/icd_can_a_codec.c']);
+    }
   });
   it('finds a file that was changed, is gone, or was put there', async () => {
     const x = await exported();
