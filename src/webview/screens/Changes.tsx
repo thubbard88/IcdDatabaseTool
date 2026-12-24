@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { DESIGN_KEYS } from '../../storage/validate';
 import { ImpactPanel } from '../components/ImpactPanel';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
 import {
@@ -19,7 +20,9 @@ const when = (iso: string | undefined) => (iso ? iso.slice(0, 16).replace('T', '
 
 export function Changes({ param }: ScreenProps) {
   const { project, update, review, setReview, source } = useProject();
-  const items = useMemo(() => pendingItems(project), [project]);
+  // Typing the message changes the project on every key. What was reviewed did not change, so it is not worked out again.
+  const reviewed = useMemo(() => project, [project.committed, project.history, ...DESIGN_KEYS.map((k) => project[k])]);
+  const items = useMemo(() => pendingItems(reviewed), [reviewed]);
   // Kept in the project as it is typed. It is not part of the design, so it is never a pending change itself.
   const message = project.commitDraft;
   const setMessage = (commitDraft: string) => update((p) => (p.commitDraft === commitDraft ? p : { ...p, commitDraft }));
@@ -34,6 +37,7 @@ export function Changes({ param }: ScreenProps) {
   const chosen = items.filter((i) => i.changes.some((c) => selected.includes(changeId(c))));
   const find = (key: string | undefined) => items.find((i) => i.key === key || (key && i.id === key));
   const current = find(review.view) ?? find(param) ?? items[0];
+  const shown = useMemo(() => (current ? [current] : []), [current]);
   const baseRev = project.history[0]?.rev;
 
   const include = (some: string[], on: boolean) => {
@@ -110,7 +114,7 @@ export function Changes({ param }: ScreenProps) {
                 <Panel title={`${current.name} · what changed`} note={`${baseRev ?? 'Last commit'} → working copy`}>
                   <ChangeTable changes={current.changes} before={baseRev ?? 'Last commit'} after="Working copy" selected={selected} onInclude={include} />
                 </Panel>
-                <ImpactPanel key={current.key} project={project} items={[current]} title={`Impact of ${current.name}`} />
+                <ImpactPanel key={current.key} project={reviewed} items={shown} title={`Impact of ${current.name}`} />
               </>
             ) : (
               <Panel title="Nothing to review">

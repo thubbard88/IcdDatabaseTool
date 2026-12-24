@@ -81,7 +81,7 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
           <span className="muted">{changed ? 'Not applied yet.' : Object.keys(problems).length ? 'Fix the marked fields first.' : 'Nothing changed.'}</span>
         </div>
       )}
-      <p role="status" className={done ? 'ok' : 'sr-only'}>{done ? 'Applied.' : ''}</p>
+      <p aria-live="polite" className={done ? 'ok' : 'sr-only'}>{done ? 'Applied.' : ''}</p>
     </form>
   );
 }

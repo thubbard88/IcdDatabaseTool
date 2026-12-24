@@ -150,6 +150,7 @@ input[type='text'], input[type='search'], input[type='number'], input:not([type]
 textarea { width: 100%; resize: vertical; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .field > span { font-size: 12px; color: var(--muted); }
+.field > span.error { color: var(--error); }
 .field .readonly { padding: 7px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--ground); }
 
 /* Status */
