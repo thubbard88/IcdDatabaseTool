@@ -2,6 +2,7 @@ import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Real
 import { BNR_DATA_BITS, bnrFields, sizeBnr, type BnrSize } from './bnr';
 import { busLoad, limitText } from './busLoad';
 import type { Outcome } from './endToEndDelay';
+import { frameLabel } from './frames';
 import { joins } from './ports';
 import { busByName, canTransmit, list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
 import { timingPaths } from './timing';
@@ -390,7 +391,7 @@ function buildA429(p: Project, bus: Bus, id: string, sized: Sized[], fastest: nu
   const used = new Set(
     p.realizations
       .filter((r) => r.bus === bus.name && !r.example && !replaced.includes(r.id))
-      .flatMap((r) => r.frames.flatMap((f) => (f.label ? [f.label] : []))),
+      .flatMap((r) => r.frames.flatMap((f) => { const label = frameLabel(bus, f) ?? f.label; return label ? [label] : []; })),
   );
   const numeric = sized.filter((z) => z.encoding === 'unsigned' || z.encoding === 'float32');
   const discrete = sized.filter((z) => z.encoding === 'bool' || z.encoding === 'enum');

@@ -3,7 +3,7 @@ import { referenceProblems } from '../../storage/validate';
 import { busLoad, loadAssumption } from './busLoad';
 import { coverage, deviceMessages } from './coverage';
 import { assess, boundsProblems, isCanFd } from './encoding';
-import { addressProblem, codeEntries, frameAddress, frameName, frameSignals, parseAddress } from './frames';
+import { codeEntries, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress } from './frames';
 import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
 import { portLabel } from './ports';
@@ -164,17 +164,17 @@ export function runChecks(p: Project): CheckReport {
   // Addresses
   const addressed = frames.filter((x) => !x.r.example);
   rule('Every frame ID set is valid and used once', p.buses.flatMap((b): Finding[] => {
-    const here = addressed.filter((x) => x.r.bus === b.name && frameAddress(b, x.f));
+    const here = addressed.filter((x) => x.r.bus === b.name && (frameAddress(b, x.f) || labelDoubt(b, x.f)));
     const values = here.map((x) => parseAddress(frameAddress(b, x.f)));
     return here.flatMap((x, i): Finding[] => {
-      const bad = addressProblem(b, frameAddress(b, x.f));
+      const bad = frameProblem(b, x.f);
       if (bad) return [finding('address', x.f.id, { item: x.item, level: 'Error', text: x.at + bad, where: 'messages', devices: [], targets: [toFrame(x.r, x.f)] })];
       const first = values.indexOf(values[i]);
       return first < i ? [finding('address-reused', x.f.id, { item: x.item, level: 'Error', text: `${x.at}${frameAddress(b, x.f)} is already used by ${here[first].r.id} on this bus.`, where: 'messages', devices: [], targets: [x, here[first]].map((y) => toFrame(y.r, y.f)) })] : [];
     });
   }));
   for (const b of p.buses.filter((x) => x.bitRate)) {
-    const none = addressed.filter((x) => x.r.bus === b.name && !frameAddress(b, x.f));
+    const none = addressed.filter((x) => x.r.bus === b.name && !frameAddress(b, x.f) && !labelDoubt(b, x.f));
     if (none.length) unassessed.push({ item: b.name, text: `${plural(none.length, 'frame')} of ${list([...new Set(none.map((x) => messageById(p, x.r.messageId)?.name ?? x.r.id))])} ${none.length === 1 ? 'has' : 'have'} no frame ID, so its use and priority are not checked.`, where: 'messages' });
   }
 
