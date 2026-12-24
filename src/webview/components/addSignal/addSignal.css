@@ -1,0 +1,48 @@
+/* Guided Add signal. The inspector goes below the form when there is no room beside it. */
+.as { container-type: inline-size; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.as h1:focus { outline: none; }
+.as h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.as p, .as li { line-height: 1.5; }
+.as-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.as-steps li { flex: 1 1 170px; }
+.as-steps button { width: 100%; height: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 4px; background: transparent; color: var(--text); font-size: 13px; text-align: left; }
+.as-steps button:disabled { cursor: not-allowed; color: var(--muted); border-style: dashed; }
+.as-steps button:not(:disabled):hover { border-color: var(--accent); }
+.as-steps button[aria-current] { background: var(--selected); border-color: var(--accent); color: var(--text); font-weight: 600; }
+.as-mark { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: 12px; }
+.as-state { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+.as-steps .done .as-mark, .as-steps .done .as-state { color: var(--ok); }
+.as-steps .again .as-mark, .as-steps .again .as-state { color: var(--warn); }
+
+.as-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.as-main, .as-side { min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+@container (min-width: 900px) { .as-body.two { grid-template-columns: minmax(0, 1fr) 320px; } }
+
+.as-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 14px 16px; align-items: start; }
+.as-form .wide { grid-column: 1 / -1; }
+.as .field { min-width: 0; }
+.as .field input, .as .field select, .as .field textarea { width: 100%; min-height: 36px; }
+.as [aria-invalid='true'] { border-color: var(--error); }
+.as-hint { font-size: 12px; color: var(--muted); }
+.as-error { font-size: 12px; color: var(--error); }
+.as-check { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.5; }
+.as-check input { margin-top: 4px; flex: none; }
+.as-gap { margin-top: 14px; }
+.as-list { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+.as-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 4px 16px; border: 0; margin: 0; padding: 0; }
+.as fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.as legend { padding: 0; margin-bottom: 6px; font-size: 12px; color: var(--muted); }
+.as-choices { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px; }
+.as-route { border: 1px solid var(--line-strong); border-radius: 6px; padding: 12px 14px; font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
+.as-route + .as-route { margin-top: 12px; }
+.as-route-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.as-bar { position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 -4px; padding: 12px 4px; background: var(--ground); border-top: 1px solid var(--line-strong); }
+.as-bar .spacer { flex: 1 1 0; }
+.as-counts { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13px; }
+.as-draftbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 6px 20px; background: var(--sidebar); border-bottom: 1px solid var(--accent); font-size: 13px; }
+.as summary { cursor: pointer; color: var(--accent); width: fit-content; font-size: 13px; }
+@container (max-width: 520px) {
+  .as-steps li { flex-basis: 100%; }
+  .as-steps button { padding: 5px 10px; }
+  .as-steps .as-state { display: inline; margin-left: 8px; }
+}

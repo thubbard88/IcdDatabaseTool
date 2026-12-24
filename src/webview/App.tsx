@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ComponentType } from 'react';
+import { DraftBar } from './components/addSignal/DraftBar';
 import { BackToReview, TargetGone, useGone } from './components/review/BackToReview';
 import './components/review/review.css';
 import { Header } from './components/Header';
@@ -55,6 +56,7 @@ export function Shell() {
     <div className="app">
       <Header route={route} />
       <SaveBar />
+      <DraftBar />
       {finding && <BackToReview route={route} finding={finding} />}
       {finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen param={route.param} target={route.target} />}
     </div>

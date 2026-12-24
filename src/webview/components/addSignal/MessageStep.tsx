@@ -1,0 +1,142 @@
+import { useState } from 'react';
+import { allReceivers, audienceImpact, messageIdOf, NEW_SUBSYSTEM, provisional, provisionalProblem, publisherOf, signalOf, type MessageForm } from '../../lib/addSignal';
+import { existingMessage } from '../../lib/addSignalReview';
+import { list, messageById, publishersOf, realizationsOf, signalById, subscribersOf } from '../../lib/routing';
+import { ChipGroup, KeyValue, Panel } from '../ui';
+import { Check, controlId, Pick, problemOf, Text } from './fields';
+import type { StepProps } from './SignalStep';
+
+export function MessageStep({ base, draft, edit, problems }: StepProps) {
+  const f = draft.message;
+  const set = (part: Partial<MessageForm>) => edit((d) => ({ ...d, message: { ...d.message, ...part } }));
+  const m = f.mode === 'existing' ? messageById(base, f.existing) : undefined;
+  const subs = m ? subscribersOf(base, m) : [];
+  const absent = provisional(base, draft);
+  const lrus = [...base.devices.map((d) => d.id), ...absent];
+  const publisher = publisherOf(base, draft);
+  const fixed = !!m && publishersOf(base, m).length > 0;
+  const impact = audienceImpact(base, draft);
+  const text = (field: 'name' | 'newSubsystem' | 'description' | 'requirements', label: string, more: { rows?: number; hint?: string; wide?: boolean } = {}) =>
+    <Text field={field} label={label} value={f[field]} onChange={(v) => set({ [field]: v })} problems={problems} {...more} />;
+  const separate = () => set({ mode: 'new', publisher, accepted: undefined, subsystem: f.subsystem || m?.subsystemId || '' });
+  const modeErrors = problemOf(problems, 'mode');
+
+  return (
+    <div className="as-body two">
+      <div className="as-main">
+        <Panel title="Message">
+          <div id={controlId('mode')} tabIndex={-1}>
+            <ChipGroup<MessageForm['mode']> label="Message" options={[{ value: 'new', label: 'Create a message' }, { value: 'existing', label: 'Use an existing message' }]} value={f.mode} onChange={(mode) => (mode === 'new' ? separate() : set({ mode }))} />
+          </div>
+          {modeErrors.length > 0 && <p className="as-error" style={{ marginTop: 6 }}>{modeErrors.join(' ')}</p>}
+          {f.mode === 'existing' && (
+            <div className="as-form as-gap">
+              <Pick wide field="existing" label="Existing message" value={f.existing} problems={problems} onChange={(id) => set(existingMessage(base, id))}>
+                <option value="">Choose a message</option>
+                {base.subsystems.map((s) => (
+                  <optgroup key={s.id} label={s.name}>{base.messages.filter((x) => x.subsystemId === s.id).map((x) => <option key={x.id} value={x.id}>{x.name}, {x.id}</option>)}</optgroup>
+                ))}
+              </Pick>
+            </div>
+          )}
+          {f.mode === 'new' && (
+            <div className="as-form as-gap">
+              {text('name', 'Message name')}
+              <Pick field="subsystem" label="Subsystem" value={f.subsystem} problems={problems} onChange={(subsystem) => set({ subsystem })}>
+                <option value="">Choose a subsystem</option>
+                {base.subsystems.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                <option value={NEW_SUBSYSTEM}>New subsystem</option>
+              </Pick>
+              {f.subsystem === NEW_SUBSYSTEM && text('newSubsystem', 'Name of the new subsystem')}
+              {text('description', 'Purpose of the message, optional', { rows: 2, wide: true })}
+              {text('requirements', 'Message requirements, optional', { rows: 2, wide: true, hint: 'One to a line: the ID, then its title' })}
+            </div>
+          )}
+        </Panel>
+
+        {f.mode && (f.mode === 'new' || m) && (
+          <Panel title="Publisher and receivers" note="Roles belong to the message">
+            <div className="as-form">
+              {fixed ? <div className="field"><span>Publisher</span><div className="readonly">{publisher}</div></div> : (
+                <Pick field="publisher" label="Publisher" value={f.publisher} problems={problems} onChange={(id) => set({ publisher: id, receivers: f.receivers.filter((x) => x !== id) })}>
+                  <option value="">Choose an LRU</option>
+                  {lrus.map((id) => <option key={id} value={id}>{id}{absent.includes(id) ? ', not in the project yet' : ''}</option>)}
+                </Pick>
+              )}
+            </div>
+            <fieldset className="as-gap" id={controlId('receivers')} tabIndex={-1}>
+              <legend>LRUs this signal is meant for</legend>
+              <div className="as-picks">
+                {lrus.filter((id) => id !== publisher).map((id) => (
+                  <label key={id} className="as-check">
+                    <input type="checkbox" checked={f.receivers.includes(id)} onChange={(e) => set({ receivers: e.target.checked ? [...f.receivers, id] : f.receivers.filter((x) => x !== id) })} />
+                    <span>{id}{subs.includes(id) ? <span className="muted"> receives it now</span> : absent.includes(id) ? <span className="warn"> not in the project yet</span> : null}</span>
+                  </label>
+                ))}
+              </div>
+              {problemOf(problems, 'receivers').map((x) => <p key={x} className="as-error">{x}</p>)}
+            </fieldset>
+            <Provisional onAdd={(id, role) => set(role === 'P' ? { publisher: id } : { receivers: [...f.receivers, id] })} problem={(id) => provisionalProblem(base, draft, id)} canPublish={!fixed} />
+          </Panel>
+        )}
+
+        {impact && m && (
+          <Panel title="Effect on this message">
+            <div className="stack" style={{ fontSize: 13 }}>
+              {impact.extra.length > 0 && <p><strong>{list(impact.extra)}</strong> {impact.extra.length === 1 ? 'receives' : 'receive'} {m.name} already and will receive this signal too. Nobody is removed from the message.</p>}
+              {impact.added.length > 0 && <p><strong>{list(impact.added)}</strong> will start to receive the whole message, which also carries {list(impact.carried)}.</p>}
+              <Check field="accepted" problems={problems} checked={f.accepted === impact.evidence} onChange={(on) => set({ accepted: on ? impact.evidence : undefined })}>I have reviewed this effect</Check>
+              <div><button type="button" className="btn" onClick={separate}>Create a separate message instead</button></div>
+            </div>
+          </Panel>
+        )}
+      </div>
+      <aside className="as-side" aria-label="About this message">
+        {m && (
+          <Panel title={`${m.name} now`}>
+            <KeyValue rows={[['ID', <span className="mono">{m.id}</span>], ['Published by', list(publishersOf(base, m)) || undefined], ['Received by', list(subs) || undefined], ['Signals', m.signalIds.length ? <>{m.signalIds.map((id) => <div key={id}>{signalById(base, id)?.name ?? id}</div>)}</> : 'None']]} />
+            <h3 className="as-gap">Sent on</h3>
+            {realizationsOf(base, m.id).length ? <ul className="as-list">{realizationsOf(base, m.id).map((r) => <li key={r.id}>{r.bus}, {r.frames.length === 1 ? '1 frame' : `${r.frames.length} frames`} <span className="mono muted">{r.id}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 13 }}>No bus yet.</p>}
+          </Panel>
+        )}
+        <Panel title="Publish and subscribe">
+          <div className="scroll-x">
+            <table className="t" aria-label="Publish and subscribe">
+              <thead><tr><th scope="col">LRU</th><th scope="col">{f.mode === 'existing' ? m?.name ?? 'Message' : f.name.trim() || 'New message'}</th></tr></thead>
+              <tbody>
+                {[publisher, ...allReceivers(base, draft)].filter(Boolean).map((id, i) => <tr key={id}><th scope="row">{id}</th><td>{i === 0 && publisher ? 'P, publishes' : 'S, subscribes'}</td></tr>)}
+                {!publisher && !allReceivers(base, draft).length && <tr><td colSpan={2} className="muted">Nobody yet.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <p className="as-hint as-gap">{signalOf(base, draft)?.name || 'The signal'} goes to every LRU marked S. {f.mode === 'new' && <>The message will be <span className="mono">{messageIdOf(draft)}</span>.</>}</p>
+        </Panel>
+      </aside>
+    </div>
+  );
+}
+
+/** Names an LRU the project does not have. It has to be installed in step 3 before the signal can be applied. */
+function Provisional({ onAdd, problem, canPublish }: { onAdd: (id: string, role: 'P' | 'S') => void; problem: (id: string) => string | undefined; canPublish: boolean }) {
+  const [name, setName] = useState('');
+  const [tried, setTried] = useState(false);
+  const why = tried ? problem(name) : undefined;
+  const add = (role: 'P' | 'S') => {
+    if (problem(name)) return setTried(true);
+    onAdd(name.trim(), role);
+    setName('');
+    setTried(false);
+  };
+  return (
+    <details className="as-gap">
+      <summary>An LRU is missing from the list</summary>
+      <div className="row as-gap" style={{ alignItems: 'flex-end' }}>
+        <label className="field"><span>Short name of the LRU</span><input value={name} aria-invalid={!!why || undefined} onChange={(e) => setName(e.target.value)} /></label>
+        <button type="button" className="btn" onClick={() => add('S')}>Add as receiver</button>
+        {canPublish && <button type="button" className="btn" onClick={() => add('P')}>Add as publisher</button>}
+      </div>
+      {why && <p className="as-error" role="alert">{why}</p>}
+      <p className="as-hint" style={{ marginTop: 6 }}>It is only named here. Its hardware is defined in step 3.</p>
+    </details>
+  );
+}
