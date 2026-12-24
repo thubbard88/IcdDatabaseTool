@@ -1,11 +1,13 @@
 import { NEW_TYPE, typeOfDraft } from '../../lib/addLru';
 import { typeOf } from '../../lib/ports';
 import { deviceOf, inventoryOf, withDevice, withType, withTypeCopy, type ReplaceDraft } from '../../lib/replaceLru';
+import { interfaceFit } from '../../lib/replaceInterface';
 import { list, plural } from '../../lib/routing';
 import type { Device, Project } from '../../model/types';
 import { someOf, TypeFields } from '../addLru/DeviceStep';
 import { controlId, Pick, problemOf, Text } from '../guided/fields';
 import { KeyValue, Panel } from '../ui';
+import { InterfacePanel } from './InterfacePanel';
 import type { StepProps } from './ReplaceLru';
 
 function Way({ value, title, chosen, invalid, onChoose, children }: { value: 'keep' | 'new'; title: string; chosen: string; invalid: boolean; onChoose: (value: 'keep' | 'new') => void; children: string }) {
@@ -22,6 +24,7 @@ export function ReplacementStep({ base, draft, edit, problems }: StepProps) {
   const oldType = old && typeOf(base, old);
   const isNew = draft.typeId === NEW_TYPE;
   const type = isNew ? undefined : typeOfDraft(base, draft);
+  const fit = old && interfaceFit(base, draft.old, type);
   const others = old && oldType ? inventoryOf(base, old).others : [];
   const setDevice = (part: Partial<ReplaceDraft['device']>) => edit((d) => ({ ...d, device: { ...d.device, ...part } }));
   const wrong = problemOf(problems, 'identity-keep');
@@ -37,7 +40,7 @@ export function ReplacementStep({ base, draft, edit, problems }: StepProps) {
             </Pick>
             <Pick field="typeId" label="Replacement hardware" value={draft.typeId} onChange={(typeId) => edit((d) => withType(d, typeId))} problems={problems}>
               <option value="">Choose a type</option>
-              {(base.deviceTypes ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}{t.revision ? `, revision ${t.revision}` : ''}{t.id === oldType?.id ? ' (what it is now)' : ''}</option>)}
+              {(base.deviceTypes ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}{t.revision ? `, revision ${t.revision}` : ''}{t.id === oldType?.id ? ' (what it is now)' : ''}{fit?.own.typeIds.includes(t.id) && t.id !== oldType?.id ? ` (runs ${fit.label})` : ''}</option>)}
               <option value={NEW_TYPE}>New type</option>
             </Pick>
             {isNew && <TypeFields type={draft.type} onChange={(part) => edit((d) => ({ ...d, type: { ...d.type, ...part } }))} problems={problems} />}
@@ -46,6 +49,7 @@ export function ReplacementStep({ base, draft, edit, problems }: StepProps) {
             <div className="row as-gap"><button type="button" className="btn" onClick={() => edit((d) => withTypeCopy(d, oldType))}>Start from {oldType.name}</button><span className="as-hint">Copies its ports, to change in the next step. {oldType.name} itself stays as it is.</span></div>
           )}
         </Panel>
+        {old && fit && type && <InterfacePanel fit={fit} device={old.id} />}
         {old && (
           <Panel title="Is it still the same device?">
             <fieldset aria-describedby={wrong.length ? controlId('identity-keep') + '-error' : undefined}>

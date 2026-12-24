@@ -31,7 +31,7 @@ export function deviceNameProblem(p: Project, name: string): string | undefined 
 }
 
 /** The first free place on the connectivity diagram: in line with the devices there, or else on a row under everything. */
-function freePlace(p: Project): Device['diagram'] {
+export function freePlace(p: Pick<Project, 'devices' | 'buses'>): Device['diagram'] {
   const boxes = [
     ...p.devices.map((d) => ({ ...d.diagram, w: CARD_W, h: CARD_H })),
     ...p.buses.flatMap((b) => (b.diagram.kind === 'link' ? [] : [{ x: b.diagram.x, y: b.diagram.y, w: b.diagram.w, h: BAR_H }])),
