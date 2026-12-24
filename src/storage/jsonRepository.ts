@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Dirent } from 'node:fs';
 import * as fs from 'node:fs/promises';
-import { readlinkSync } from 'node:fs';
-import { hostname } from 'node:os';
+import { readFileSync, readlinkSync } from 'node:fs';
+import { hostname, networkInterfaces } from 'node:os';
 import * as path from 'node:path';
 import type { StoredProject } from './storedProject';
 import { checkFileFormat, checkFormat, conversionOf, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, readFiles, sameFiles, toFiles, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
@@ -38,11 +38,18 @@ const AGAIN_MS = 5000;
 
 class BusyError extends Error {}
 
-/** Where the number of a process means something: this computer, and on Linux this container, as each counts its own. */
+/**
+ * Where the number of a process means something: this computer, and on Linux this container, as each counts its own.
+ * Two computers that share a folder can have one name, so the name alone would take a lock from a program that is saving.
+ * When this comes out differently on the same computer, a lock that was left behind is only believed for longer.
+ */
 const HERE = (() => {
-  let space = '';
-  try { space = readlinkSync('/proc/self/ns/pid'); } catch { /* Not on Linux. */ }
-  return createHash('sha256').update([hostname(), process.platform, space].join()).digest('hex').slice(0, 16);
+  const read = (get: () => string) => { try { return get(); } catch { return ''; /* Not on Linux. */ } };
+  const cards = read(() => [...new Set(Object.values(networkInterfaces()).flatMap((x) => x ?? []).filter((x) => !x.internal).map((x) => x.mac))].sort().join());
+  const boot = read(() => readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim());
+  // Nothing tells this computer from another of the same name, so no lock is taken for one of its own.
+  if (!cards && !boot) return randomUUID().slice(0, 16);
+  return createHash('sha256').update([hostname(), process.platform, read(() => readlinkSync('/proc/self/ns/pid')), boot, cards].join()).digest('hex').slice(0, 16);
 })();
 /** Whether a lock was left by a program of this computer that has ended, as when the editor was stopped during a save. */
 function leftBehind(lock: string): boolean {
@@ -260,7 +267,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       if (Date.now() > until) {
         this.busy = true;
         throw new BusyError('Another program is saving to this folder. Try again in a moment.');
-      };
+      }
       await sleep(25);
     }
     // Converting a long history on a slow disk may take longer than a lock is believed.
