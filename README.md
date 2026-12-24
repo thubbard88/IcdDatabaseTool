@@ -182,6 +182,15 @@ Git may also stop at `people.json`, which holds who last changed each record. Th
 people.json merge=union
 ```
 
+## On a build server
+
+The command line tool runs the same checks, delays, comparisons, headers and release files without an editor, with Node alone. It only reads the data folder, and its exit code tells a failing check from a critical path that nobody can judge. **[docs/cli.md](docs/cli.md)** has the commands, the JSON and examples for GitHub Actions and TeamCity.
+
+```sh
+npm run build:cli
+node dist/cli/icd-workbench.js validate path/to/icd
+```
+
 ## Develop it
 
 Press F5 in VS Code ("Run ICD Workbench extension") to open a window with the extension loaded. To work on the UI alone in a browser, with the sample project held in memory, run `npm run dev`.
@@ -193,6 +202,7 @@ Press F5 in VS Code ("Run ICD Workbench extension") to open a window with the ex
 | `npm run package` | Builds the `.vsix`, and fails if it holds a file that is not meant to ship |
 | `npm run notices` | Writes the licence notices of the code and fonts in the package. Build first |
 | `npm run smoke` | Installs that `.vsix` in a downloaded VS Code with a throwaway profile, and works with it. Opens a window. `npm run smoke -- minimum` uses the oldest supported version. On Linux without a display, put `xvfb-run -a` in front |
+| `npm run build:cli` | Builds the command line tool as one file, `dist/cli/icd-workbench.js`. `npm run package:cli` also packs it for npm, in `build/`. Neither publishes anything |
 | `npm run sample-data -- <folder>` | Writes the example project to a folder |
 
 CI runs all but the last on Linux, with the smoke test on both versions. On Windows and macOS it runs the tests, the package and the smoke test. A job without a database server sets `ICD_TEST_POSTGRES` to `none`.
@@ -202,6 +212,7 @@ The database tests run on an embedded PostgreSQL, through the real driver. To ru
 | Path | What it holds |
 |---|---|
 | `src/extension/` | Extension host: opens the webview, loads and saves the project |
+| `src/cli/` | Command line tool. It adds no rules of its own: results come from `src/webview/lib/`, projects through `src/storage/` |
 | `src/storage/` | Storage interface, checks shared by every backend, JSON file format, host/webview messages |
 | `src/model/` | Where storage imports the data model from; points to `src/webview/model/` for now |
 | `src/webview/model/` | Data model types, sample project, the store screens read and write |
@@ -210,7 +221,7 @@ The database tests run on an embedded PostgreSQL, through the real driver. To ru
 | `src/webview/components/`, `theme.css` | Shared components and design tokens |
 | `test/` | Vitest tests |
 | `scripts/` | Sample data, package check, smoke test, release check |
-| `docs/` | Installation, making a release, the data format, the database, design notes and screenshots |
+| `docs/` | Installation, making a release, the data format, the database, the command line tool, design notes and screenshots |
 
 [docs/releasing.md](docs/releasing.md) tells how to make a release.
 
