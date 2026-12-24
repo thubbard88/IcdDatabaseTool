@@ -140,6 +140,7 @@ describe('sampling on screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByText('Added by this project')).toBeTruthy();
     fireEvent.click(screen.getAllByRole('link', { name: 'Devices' })[0]);
+    fireEvent.click(screen.getByRole('link', { name: 'FCC-A' }));
     expect(within(screen.getByLabelText('Sampling method')).getByRole('option', { name: 'Boxcar average' })).toBeTruthy();
   });
 

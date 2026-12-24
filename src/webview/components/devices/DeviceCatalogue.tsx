@@ -1,0 +1,102 @@
+import { memo, useDeferredValue, useMemo, useState } from 'react';
+import type { Finding } from '../../lib/checks';
+import { arrangeDevices, DEFAULT_DEVICE_VIEW, deviceRows, passes, type DeviceFilter, type DeviceGroup, type DeviceRow, type DeviceSort, type DeviceView } from '../../lib/deviceCatalogue';
+import { Go } from '../../lib/router';
+import { plural } from '../../lib/routing';
+import { checksOf } from '../../lib/shared';
+import { useProject } from '../../model/store';
+import type { Message } from '../../model/types';
+import { CatalogueToolbar, GroupRows, SortHeader } from '../CatalogueControls';
+import { TypePanel, type TypeDraft } from '../interfaces/TypePanel';
+import { ChipGroup, Panel } from '../ui';
+
+const GROUPS: { value: DeviceGroup; label: string }[] = [{ value: 'none', label: 'No grouping' }, { value: 'type', label: 'LRU type' }, { value: 'bus', label: 'Bus' }];
+const FILTERS: { value: DeviceFilter; label: string }[] = [
+  { value: 'all', label: 'All' }, { value: 'problems', label: 'With problems' }, { value: 'unsampled', label: 'No sampling rate' }, { value: 'unconnected', label: 'Not connected' },
+];
+const COLUMNS: { key: DeviceSort; label: string; width: string }[] = [
+  { key: 'name', label: 'Device', width: '20%' },
+  { key: 'type', label: 'LRU type', width: '15%' },
+  { key: 'buses', label: 'Buses', width: '19%' },
+  { key: 'sends', label: 'Sends', width: '7%' },
+  { key: 'receives', label: 'Receives', width: '8%' },
+  { key: 'sampling', label: 'Sampling', width: '9%' },
+  { key: 'mapped', label: 'Software mapped', width: '11%' },
+  { key: 'problems', label: 'Problems', width: '11%' },
+];
+/** Buses named in a row. The rest are counted, so that one device does not take half the screen. */
+const NAMED = 4;
+
+/** Every device in one table, with the LRU types behind a button of the page. */
+export function DeviceCatalogue({ view, onView, showTypes }: { view: DeviceView; onView: (v: DeviceView) => void; showTypes: boolean }) {
+  const { project } = useProject();
+  const [draft, setDraft] = useState<TypeDraft>();
+  const rows = useMemo(() => deviceRows(project, checksOf(project).findings), [project]);
+  // Typing stays quick with a long list: the box follows the keys and the list catches up.
+  const search = useDeferredValue(view.search);
+  const { filter, group, sort, descending } = view;
+  const groups = useMemo(() => arrangeDevices(rows, { search, filter, group, sort, descending }, project.buses.map((b) => b.name)), [rows, search, filter, group, sort, descending, project]);
+  const shown = useMemo(() => new Set(groups.flatMap((g) => g.rows)).size, [groups]);
+  const filters = useMemo(() => FILTERS.map((f) => ({ value: f.value, label: `${f.label} ${rows.filter((r) => passes(r, f.value)).length}` })), [rows]);
+  const sortBy = (key: DeviceSort) => onView({ ...view, sort: key, descending: sort === key ? !descending : false });
+
+  return (
+    <>
+      {showTypes && <TypePanel draft={draft} onDraft={setDraft} />}
+      <Panel title="Devices" note={<span aria-live="polite">{shown === rows.length ? plural(rows.length, 'device') : `${shown} of ${plural(rows.length, 'device')}`}</span>}>
+        <CatalogueToolbar
+          search={view.search} placeholder="Name, title, type, part number, bus, message or ID" onSearch={(x) => onView({ ...view, search: x })}
+          groups={GROUPS} group={group} onGroup={(x) => onView({ ...view, group: x })}
+        >
+          <ChipGroup label="Show" options={filters} value={filter} onChange={(x) => onView({ ...view, filter: x })} />
+        </CatalogueToolbar>
+        <div className="scroll-x">
+          <table className="t" aria-label="Devices" style={{ minWidth: 960 }}>
+            <thead>
+              <tr>{COLUMNS.map((c) => <SortHeader key={c.key} label={c.label} width={c.width} active={sort === c.key} descending={descending} onSort={() => sortBy(c.key)} />)}</tr>
+            </thead>
+            <tbody>
+              {groups.length === 0 && (
+                <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No devices in this project.' : <>No devices match. <button type="button" className="sig-link" onClick={() => onView({ ...view, search: DEFAULT_DEVICE_VIEW.search, filter: DEFAULT_DEVICE_VIEW.filter })}>Clear the search and filter</button></>}</td></tr>
+              )}
+              {groups.map((g) => (
+                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => <Row key={r.device.id} row={r} />)}</GroupRows>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    </>
+  );
+}
+
+/** Memoized, so that a search draws only the rows it adds. */
+const Row = memo(function Row({ row: r }: { row: DeviceRow }) {
+  const { device: d } = r;
+  const rest = r.buses.length - NAMED;
+  return (
+    <tr>
+      <th scope="row"><Go to="devices" param={d.id}>{d.id}</Go><div className="muted" style={{ fontWeight: 400 }}>{d.title}</div></th>
+      <td>{r.type ?? <span className="muted">—</span>}{r.partNumber && <div className="mono muted">{r.partNumber}</div>}</td>
+      <td>{r.buses.length ? <span title={rest > 0 ? r.buses.join(', ') : undefined}>{r.buses.slice(0, NAMED).join(', ')}{rest > 0 && <span className="muted"> and {rest} more</span>}</span> : <span className="warn">Not connected</span>}</td>
+      <td><Count of={r.sends} /></td>
+      <td><Count of={r.receives} /></td>
+      <td>{d.sampling?.rateHz ? `${d.sampling.rateHz} Hz` : r.unsampled ? <span className="warn">Not set</span> : <span className="muted" title="It receives nothing">—</span>}</td>
+      <td>{r.signals ? <span className={r.mapped < r.signals ? 'warn' : 'ok'}>{r.mapped} of {r.signals}</span> : <span className="muted">—</span>}</td>
+      <td><Problems errors={r.errors} warnings={r.warnings} /></td>
+    </tr>
+  );
+});
+
+const Count = ({ of }: { of: Message[] }) => (of.length ? <span title={of.map((m) => m.name).join('\n')}>{of.length}</span> : <span className="muted">0</span>);
+
+function Problems({ errors, warnings }: { errors: Finding[]; warnings: Finding[] }) {
+  if (!errors.length && !warnings.length) return <span className="ok">None</span>;
+  return (
+    <span title={[...errors, ...warnings].map((f) => `${f.item}: ${f.text}`).join('\n')}>
+      {errors.length > 0 && <span className="error">{plural(errors.length, 'error')}</span>}
+      {errors.length > 0 && warnings.length > 0 && ', '}
+      {warnings.length > 0 && <span className="warn">{plural(warnings.length, 'warning')}</span>}
+    </span>
+  );
+}

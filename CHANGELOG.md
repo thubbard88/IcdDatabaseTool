@@ -2,6 +2,8 @@
 
 ## Not released yet
 
+- **Devices opens on a catalogue of every device**, made for projects with hundreds of them. One table shows the LRU type, buses, messages sent and received, sampling rate, software mapped and problems of each. Search it by name, title, type, part number, bus, message or permanent ID, sort by any column, group by LRU type or bus, and show only devices with problems, without a sampling rate, or not connected. **No sampling rate** counts devices that receive something. Select a device to open it. Search, sort and grouping are still there when you come back. LRU types have a button at the top of the catalogue. Links to a device work as before.
+- With more than 20 devices or buses, Software, Connectors and Code offer a list to choose from in place of a button for each. Long lists of devices on Messages and in New signal, and of buses on Buses, scroll in their own box.
 - **Discretes and Analog I/O are one page with two tabs.** The heading and the text under it are the same on both and stay in place when you change tab. The tabs are the only place that names Discretes and Analog I/O, and the add button is at the same spot on both. The navigation and the side bar have one entry, which is marked on either tab and opens the tab you used last. Every link and address that opened either screen works as before.
 
 ## 0.0.19

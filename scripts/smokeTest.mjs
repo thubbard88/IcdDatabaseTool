@@ -81,7 +81,7 @@ try {
     if (!(await view.run(`document.getElementById('active-frame').contentDocument.fonts.load(${JSON.stringify(font)}).then((f) => f.length > 0)`))) throw new Error('Font not loaded: ' + font);
   }
   done('style sheet and fonts load');
-  for (const s of ['Philosophy', 'Signals', 'Messages', 'Devices', 'Buses', 'Discretes', 'Connectors', 'Topology', 'Routing', 'Timing', 'Software', 'Requirements', 'Code', 'Checks', 'Changes', 'Baselines']) {
+  for (const s of ['Philosophy', 'Signals', 'Messages', 'Devices', 'Buses', 'Discretes and analog I/O', 'Connectors', 'Topology', 'Routing', 'Timing', 'Software', 'Requirements', 'Code', 'Checks', 'Changes', 'Baselines']) {
     await click('header a, nav a', s);
     await until(s + ' is current', () => ui(`return by('a[aria-current="page"]', ${JSON.stringify(s)}) && !!d.querySelector('h1')`));
   }
@@ -103,8 +103,12 @@ try {
   await shot('0-new-device');
   await click('button', 'Undo');
   await has('No unsaved changes');
-  done('New device creates a device, and Undo takes it back');
-  await click('button', 'ADC-1');
+  done('New device creates a device and opens it, and Undo takes it back');
+  await click('header a, nav a', 'Devices');
+  await until('the search box', () => ui(`return type('Search', 'air data')`));
+  await until('fewer devices', () => ui(`return !!by('main th a', 'ADC-1') && !by('main th a', 'DCU')`));
+  await shot('0-devices');
+  await click('main th a', 'ADC-1');
   await click('button', 'Rename ADC-1');
   await until('the rename form', () => ui(`return type('New name for ADC-1', 'ADC-X')`));
   await shot('0-rename');

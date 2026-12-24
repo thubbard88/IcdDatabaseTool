@@ -201,6 +201,7 @@ describe('hardware that is missing', () => {
 describe('the port table on Devices, which the setup shares', () => {
   it('takes a new port with no ID yet and says it needs one', () => {
     open(hardware(), ['devices']);
+    press('LRU types');
     press('New type');
     type('Name', 'Box');
     press('Add port');
