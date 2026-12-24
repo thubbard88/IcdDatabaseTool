@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { SIGNAL, stagedIn, takeBack } from '../../lib/addMessage';
 import { messageGuide } from '../../lib/addMessageSession';
 import { defineSignalFor } from '../../lib/addSignalSession';
+import { canSend } from '../../lib/sendDefinition';
+import { beginSend } from '../../lib/sendDefinitionSession';
 import { list, signalById } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { MessageFields } from '../addSignal/MessageFields';
@@ -16,18 +18,30 @@ const MOST = 100;
 
 export function ContentStep({ base, draft, edit, problems, staged }: StepProps & { staged: { index: number; text: string }[] }) {
   const { project, opening, source } = useProject();
+  const session = messageGuide.current();
+  const sendExisting = () => {
+    const origin = session?.origin ?? { screen: 'messages' as const };
+    messageGuide.end();
+    beginSend(project, { opening, folder: source.folder }, origin, { publisher: draft.publisher || undefined });
+  };
   const [search, setSearch] = useState('');
   const hardware = stagedIn(base, draft);
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const made = new Set(draft.staged.flatMap((e) => (e.kind === SIGNAL ? [e.signal.id] : [])));
   const found = base.signals.filter((s) => (!s.retiredBy || draft.signals.includes(s.id)) && words.every((w) => `${s.name} ${s.id} ${s.unit ?? ''} ${s.description ?? ''}`.toLowerCase().includes(w)));
   const errors = problemOf(problems, 'signals');
-  const uses = (id: string) => base.messages.filter((m) => m.signalIds.includes(id)).map((m) => m.name);
+  const uses = (id: string) => [...new Set(base.messages.filter((m) => m.signalIds.includes(id)).map((m) => m.name))];
   const toggle = (id: string, on: boolean) => edit((d) => ({ ...d, signals: on ? [...d.signals, id] : d.signals.filter((x) => x !== id) }));
   const takeOut = (id: string) => (made.has(id) ? edit((d) => takeBack(base, d, d.staged.findIndex((e) => e.kind === SIGNAL && e.signal.id === id))) : toggle(id, false));
   return (
     <div className="as-body two">
       <div className="as-main">
+        {session && !session.caller && !messageGuide.isModified(session) && canSend(base) && (
+          <div className="callout" role="note">
+            <p>Is the message defined already? Another LRU can send the same definition, with nothing to lay out.</p>
+            <button type="button" className="btn" style={{ marginTop: 8 }} onClick={sendExisting}>Send an existing definition</button>
+          </div>
+        )}
         <Panel title="Message"><div className="as-form"><MessageFields value={draft} subsystems={hardware.subsystems} problems={problems} onChange={(part) => edit((d) => ({ ...d, ...part }))} /></div></Panel>
         <Panel title="Signals from the catalogue" note="A signal can be in several messages">
           <div className="stack">

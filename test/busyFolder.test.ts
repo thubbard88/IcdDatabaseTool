@@ -4,24 +4,24 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { toFiles } from '../src/storage/jsonFiles';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import { stored } from '../src/storage/names';
 import { patiently } from '../src/storage/patiently';
 import { ConflictError } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
+import { writeFolder } from './folder';
+import { jsonRepository, toFiles } from './present';
 
 /** A data folder that others use at the same time: a second editor, a virus scanner, a Git that ends lines as Windows does. */
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-busy-')); for (const [n, t] of Object.entries(files)) writeFileSync(join(dir, n), t); });
+beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-busy-')); writeFolder(dir, files); });
 afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 20 }));
 const old = stored(sampleProject());
 const files = toFiles(old);
 
 it('two programs that save in turns, while a third reads, get every save through', async () => {
   const save = async (who: string) => {
-    const r = new JsonRepository(dir, { lockWaitMs: 20_000 });
+    const r = jsonRepository(dir, { lockWaitMs: 20_000 });
     let { project, revision } = (await r.load())!;
     for (let i = 0; i < 15; i++) {
       for (;;) {
@@ -54,7 +54,7 @@ describe.runIf(process.platform === 'win32')('on Windows', () => {
     p.once('error', failed);
   });
   it('a save waits for a program that has a file open for a moment', async () => {
-    const r = new JsonRepository(dir);
+    const r = jsonRepository(dir);
     const { revision } = (await r.load())!;
     await hold('project.json', 500);
     await r.save({ ...old, nextRelease: 'x' }, revision);
@@ -65,7 +65,7 @@ describe.runIf(process.platform === 'win32')('on Windows', () => {
 it('opens and saves files whose lines end as on Windows, and leaves those it does not change', async () => {
   const crlf = (t: string) => t.replaceAll('\n', '\r\n');
   for (const [n, t] of Object.entries(files)) writeFileSync(join(dir, n), crlf(t));
-  const r = new JsonRepository(dir);
+  const r = jsonRepository(dir);
   const { project, revision } = (await r.load())!;
   expect(project).toEqual(old);
   await r.save({ ...project, nextRelease: 'x' }, revision);

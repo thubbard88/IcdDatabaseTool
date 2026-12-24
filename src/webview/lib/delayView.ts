@@ -5,6 +5,7 @@ import { frameAddress, frameName } from './frames';
 import { sendersOf } from './connections';
 import { methodLabel } from './sampling';
 import { text } from './catalogue';
+import { sourceOf } from './sources';
 import { refKey, refOf } from './timingSelection';
 import { outcomeWords } from './verdict';
 
@@ -21,6 +22,8 @@ export interface DelayRow {
   signal: { id: string; name: string };
   message: { id: string; name: string };
   subsystem: { id: string; name: string };
+  /** Who sends it, where the signal has several sources of one kind. */
+  source?: string;
   /** Every publisher that can send on this bus. */
   publishers: string[];
   receiver: string;
@@ -57,8 +60,9 @@ function analogRows(p: Project, results: AnalogDelay[]): DelayRow[] {
     if (!signal || !message || !hasDelay(signal)) return [];
     const subsystem = p.subsystems.find((x) => x.id === message.subsystemId);
     const publisher = channel.source.device;
+    const source = sourceOf(p, message.id);
     return [{
-      key: analogKey(r), signal, message, subsystem: { id: subsystem?.id ?? '', name: subsystem?.name ?? 'No subsystem' },
+      key: analogKey(r), signal, message, subsystem: { id: subsystem?.id ?? '', name: subsystem?.name ?? 'No subsystem' }, ...(source === undefined ? {} : { source }),
       publishers: [publisher], receiver: r.receiver, bus: bus.name, frame: channel.id,
       status: r.status, late: r.late && r.status !== 'overloaded', estimated: r.byEstimate,
       delayMs: r.worstMs, marginMs: r.marginMs, limitMs: r.limitMs, knownDelayMs: r.knownDelayMs, knownMarginMs: r.knownMarginMs,
@@ -70,7 +74,7 @@ function analogRows(p: Project, results: AnalogDelay[]): DelayRow[] {
 
 export function delayRows(p: Project, results: ReceiverDelay[], analog: AnalogDelay[] = []): DelayRow[] {
   /** What the receivers of one path share. */
-  const shared = new Map<ReceiverDelay['path'], Pick<DelayRow, 'subsystem' | 'publishers' | 'frame'>>();
+  const shared = new Map<ReceiverDelay['path'], Pick<DelayRow, 'subsystem' | 'source' | 'publishers' | 'frame'>>();
   const rows = results.map((r) => {
     const { signal, message, realization, bus, frame } = r.path;
     let s = shared.get(r.path);
@@ -78,6 +82,7 @@ export function delayRows(p: Project, results: ReceiverDelay[], analog: AnalogDe
       const subsystem = p.subsystems.find((x) => x.id === message.subsystemId);
       s = {
         subsystem: { id: subsystem?.id ?? '', name: subsystem?.name ?? 'No subsystem' },
+        ...(r.path.source === undefined ? {} : { source: r.path.source }),
         publishers: sendersOf(p, realization),
         frame: [...new Set([frameName(bus, frame), frameAddress(bus, frame)])].filter(Boolean).join(' · ') || frame.id,
       };
@@ -199,7 +204,7 @@ function groupOf(r: DelayRow, by: GroupKey): { key: string; title: string } {
   switch (by) {
     case 'receiver': return same(r.receiver);
     case 'signal': return { key: r.signal.id, title: `${r.signal.name} (${r.signal.id})` };
-    case 'message': return { key: r.message.id, title: `${r.message.name} (${r.message.id})` };
+    case 'message': return { key: r.message.id, title: `${r.message.name}${r.source === undefined ? '' : ` from ${r.source}`} (${r.message.id})` };
     case 'subsystem': return { key: r.subsystem.id, title: r.subsystem.name };
     case 'publisher': return { key: r.publishers.join('|'), title: r.publishers.join(', ') || 'No publisher' };
     case 'bus': return same(r.bus);

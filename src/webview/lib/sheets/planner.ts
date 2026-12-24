@@ -5,6 +5,7 @@ import type { PreviewConflict, PreviewNote, PreviewRow, RowState } from '../guid
 import { list, plural } from '../routing';
 import { plainName } from '../newSignal';
 import { readable } from './cells';
+import { guardOf } from './beyond';
 import { sheetOf, type Column, type Ref, type SheetKey } from './columns';
 import type { FileRow } from './mapping';
 import { at, put } from './rows';
@@ -54,10 +55,12 @@ export class Planner {
   private readonly alias = new Map<string, string>();
   private readonly found = new Map<Ref, { of: unknown; ids: Map<string, string>; names: Map<string, string[]> }>();
   private readonly sheets = new Map<SheetKey, FileRow[]>();
+  private readonly guard: ReturnType<typeof guardOf>;
 
   constructor(readonly base: Project, rows: FileRow[], private readonly choices: Choices) {
     this.q = base;
     this.used = usedIds(base);
+    this.guard = guardOf(base);
     this.without = new Set(choices.without);
     for (const r of rows) {
       const so = this.sheets.get(r.sheet);
@@ -126,6 +129,8 @@ export class Planner {
     for (const r of this.sheets.get(sheet) ?? []) {
       const rec: Rec = { ...r, details: [] };
       if (this.without.has(r.key)) { this.out(rec, this.nameIn(r), 'Left out by you.'); continue; }
+      const guarded = this.guard(sheet, (key) => { const x = this.value<string | string[]>(r, key); return typeof x === 'string' ? [x] : Array.isArray(x) ? x : []; });
+      if (guarded) { this.out(rec, this.nameIn(r), guarded); continue; }
       const lost = this.lost(r);
       if (lost.length) { this.out(rec, this.nameIn(r), `${list(lost)} cannot be read.`); continue; }
       const key = keyOf(r);

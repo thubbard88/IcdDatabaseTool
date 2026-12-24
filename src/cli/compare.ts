@@ -1,5 +1,4 @@
-import { designOf } from '../storage/migrate';
-import { stored } from '../storage/names';
+import { keptDesign, readDesign } from '../storage/records';
 import { compareDesigns, fieldOf, kindLabel, natureOf, shownOf, showValue } from '../webview/lib/changes';
 import { changeId } from '../webview/lib/diff';
 import { contentOf, impactOf, impactSummary, loadChange, marginChange } from '../webview/lib/impact';
@@ -25,7 +24,7 @@ export function sides(o: Opened, from: string | undefined, to: string | undefine
   const place = against ? ` of ${against.folder}` : '';
   const baseline = (x: Opened, label: string, where: string): Side => { const { revision } = findBaseline(x, label); return { design: apart(designOfBaseline(x, label)), name: `baseline ${label}${revision ? `, ${revision}` : ''}${where}` }; };
   return {
-    before: from !== undefined ? baseline(other, from, place) : against ? { design: apart(designOf(stored(against.project))), name: `working copy ${against.revision}${place}` } : { design: apart(o.project.committed), name: `last commit${o.project.history[0] ? `, ${o.project.history[0].rev}` : ''}` },
+    before: from !== undefined ? baseline(other, from, place) : against ? { design: apart(readDesign(keptDesign(against.project))), name: `working copy ${against.revision}${place}` } : { design: apart(o.project.committed), name: `last commit${o.project.history[0] ? `, ${o.project.history[0].rev}` : ''}` },
     after: to !== undefined ? baseline(o, to, '') : { design: o.project, name: `working copy ${o.revision}` },
   };
 }

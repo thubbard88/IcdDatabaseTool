@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { labelOf } from '../lib/commits';
+import { latestLabel } from '../lib/commits';
 import { conflictId } from '../lib/diff';
-import { shownConflict, showValue } from '../lib/changes';
+import { showValue } from '../lib/changes';
 import { plural } from '../lib/routing';
 import { pendingOf } from '../lib/shared';
+import { Stopped } from './Stopped';
 import { useProject, type Source } from '../model/store';
 import './saveBar.css';
 
@@ -62,7 +63,7 @@ export function SaveBar() {
     return () => window.removeEventListener('keydown', onKey);
   }, [store, unsavable, undo]);
 
-  const revision = project.history.length ? labelOf(project.history, project.history[0]) : 'No commits yet';
+  const revision = latestLabel(project.history) ?? 'No commits yet';
   const who = source.user ?? 'not set';
   const count = plural(edits, 'unsaved edit');
   const trouble = source.trouble && (source.trouble.offline ? 'Database cannot be reached' : 'Stored data cannot be read');
@@ -115,7 +116,7 @@ export function SaveBar() {
             <dt>Project</dt><dd><Place source={source} /></dd>
             <dt>Kept in</dt><dd>{source.preview ? 'This page only. Nothing is stored' : homeless ? 'Memory only, until you save it to a folder' : source.kind === 'postgres' ? 'A database' : 'A folder of files'}</dd>
             {source.trouble && <><dt>Problem</dt><dd className="error">{trouble}. {source.trouble.message} The last version read is shown.</dd></>}
-            <dt>Last commit</dt><dd>{revision}. {plural(pendingOf(project).length, 'change')} not committed</dd>
+            <dt>Last commit</dt><dd>{revision}. <Stopped what="The number of changes" of={[project]} instead="What is not committed could not be counted"><NotCommitted /></Stopped></dd>
             <dt>Baseline</dt><dd>{project.baselineLabel}</dd>
             <dt>Unsaved edits</dt><dd>{edits}</dd>
             <dt>Conflicts</dt><dd>{conflicts.length}</dd>
@@ -128,6 +129,8 @@ export function SaveBar() {
     </>
   );
 }
+
+const NotCommitted = () => <>{plural(pendingOf(useProject().project).length, 'change')} not committed</>;
 
 /** Keeping the edits has the focus, so Enter pressed once too often loses nothing. */
 function Question({ name, count, blocked, onKeep, onDiscard }: { name: string; count: string; blocked: boolean; onKeep: () => void; onDiscard: () => void }) {
@@ -148,7 +151,7 @@ function Question({ name, count, blocked, onKeep, onDiscard }: { name: string; c
 
 /** Values changed both here and in the stored files. Each needs an answer before anything can be saved. */
 function Conflicts() {
-  const { conflicts, resolve, project } = useProject();
+  const { conflicts, resolve } = useProject();
   const [choice, setChoice] = useState<Record<string, 'local' | 'disk'>>({});
   const open = conflicts.filter((c) => !choice[conflictId(c)]).length;
   return (
@@ -161,22 +164,23 @@ function Conflicts() {
         <table className="t" style={{ minWidth: 760 }}>
           <thead><tr><th scope="col">Value</th><th scope="col">When you loaded it</th><th scope="col">Yours</th><th scope="col">Stored now</th><th scope="col">Keep</th></tr></thead>
           <tbody>
-            {conflicts.map((c) => {
+            {conflicts.flatMap((c) => {
               const id = conflictId(c);
-              const said = shownConflict(project, c);
               const cell = (v: unknown) => (v === undefined ? <span className="muted">(none)</span> : <pre className="mono" style={{ margin: 0, whiteSpace: 'pre-wrap', maxHeight: 160, overflow: 'auto' }}>{showValue(v)}</pre>);
-              return (
-                <tr key={id}>
+              return c.said.map((said, i) => (
+                <tr key={`${i}/${id}`}>
                   <th scope="row" className="mono">{said.path.join(' › ')}</th>
                   <td>{cell(said.base)}</td><td>{cell(said.local)}</td><td>{cell(said.disk)}</td>
-                  <td>
-                    <div role="radiogroup" aria-label={`Keep for ${said.path.join(' ')}`}>
-                      <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'local'} onChange={() => setChoice({ ...choice, [id]: 'local' })} /> Mine</label>
-                      <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'disk'} onChange={() => setChoice({ ...choice, [id]: 'disk' })} /> Stored</label>
-                    </div>
-                  </td>
+                  {i === 0 && (
+                    <td rowSpan={c.said.length}>
+                      <div role="radiogroup" aria-label={`Keep for ${said.path.join(' ')}${c.said.length > 1 ? ` and ${c.said.length - 1} more` : ''}`}>
+                        <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'local'} onChange={() => setChoice({ ...choice, [id]: 'local' })} /> Mine</label>
+                        <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'disk'} onChange={() => setChoice({ ...choice, [id]: 'disk' })} /> Stored</label>
+                      </div>
+                    </td>
+                  )}
                 </tr>
-              );
+              ));
             })}
           </tbody>
         </table>

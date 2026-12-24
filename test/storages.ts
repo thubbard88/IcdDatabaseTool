@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Project } from '../src/model/types';
 import { PROJECT_KEYS } from '../src/storage/checked';
-import { toFiles } from '../src/storage/jsonFiles';
-import { JsonRepository, replaceFile, type RepositoryOptions } from '../src/storage/jsonRepository';
+import { replaceFile, type RepositoryOptions } from '../src/storage/jsonRepository';
+import { readFolder, writeFolder } from './folder';
 import { ConflictError, EMPTY, type ProjectRepository, type Stored } from '../src/storage/repository';
+import { jsonRepository, toFiles } from './present';
 
 /** The same for storage that cannot answer at once. */
 export type AsyncStorage = Pick<Storage, 'path' | 'open' | 'openBroken' | 'notify'>
@@ -39,7 +40,7 @@ export interface Storage {
 export function jsonStorage(): Storage {
   const path = mkdtempSync(join(tmpdir(), 'icd-storage-'));
   const watchers = new Set<() => void>();
-  const open = (options: RepositoryOptions = {}) => new JsonRepository(path, {
+  const open = (options: RepositoryOptions = {}) => jsonRepository(path, {
     settleMs: 5, ...options,
     watchFolder: (_folder, onEvent) => { watchers.add(onEvent); return { dispose: () => watchers.delete(onEvent) }; },
   });
@@ -51,8 +52,8 @@ export function jsonStorage(): Storage {
       let writes = 0;
       return open({ replace: async (file, text) => { writes += 1; if (writes === 2) throw new Error('disk full'); await replaceFile(file, text); } });
     },
-    put: (p) => Object.entries(toFiles(p)).forEach(([n, t]) => writeFileSync(join(path, n), t)),
-    held: () => Object.fromEntries(readdirSync(path).sort().map((n) => [n, read(n)])),
+    put: (p) => writeFolder(path, toFiles(p)),
+    held: () => readFolder(path),
     label: () => JSON.parse(read('project.json')).baselineLabel,
     spoil: (collection, value) => writeFileSync(join(path, `${collection}.json`), JSON.stringify(value)),
     addUnknown: (text) => change((v) => { v.unknownThing = text; }),

@@ -1,18 +1,31 @@
 import { allRevisions, revisionSum } from './edit';
-import type { DefinitionContent, InstanceDesign } from './types';
-import { definitionRevision, deviceName, deviceOf, inputsOf, interfaceRevision, messageLabel, messageOf, notPermitted, outputOf } from './values';
+import { arrivesAt, permits, sentOn, wrongPortText } from './inputPorts';
+import type { DefinitionContent, InstalledPort, InstanceDesign, PublishedMessage } from './types';
+import { notPermitted, setHere } from './values';
 
 /**
  * The rules of section 5 of docs/design/redundancy.md. They judge what is stored, however it came there: a merge can put
  * together what no editor would. Whether an address is used twice, and whether a path delivers, stays with Checks.
  */
 export interface InstanceFinding {
-  rule: 'publisher' | 'interface' | 'required output' | 'realization' | 'sending port' | 'value' | 'revision' | 'input' | 'hardware' | 'group' | 'released' | 'reference';
+  rule: 'publisher' | 'interface' | 'required output' | 'realization' | 'sending port' | 'value' | 'revision' | 'input' | 'sources' | 'mapping' | 'hardware' | 'group' | 'released' | 'reference';
   level: 'Error' | 'Warning' | 'Information';
   /** ID of the record. */
   item: string;
   text: string;
+  /** Tells the findings of one rule apart, by IDs only, so that it stays when something is renamed. */
+  about: string;
+  /** What it rests on, where that is more than `about`. An accepted warning comes back when it changes. */
+  evidence?: string;
+  /** IDs of the LRUs it concerns, the one to look at first. */
+  devices?: string[];
+  message?: string;
+  realization?: string;
+  frame?: string;
+  /** Checks says it already, of the messages and roles that are read. */
+  known?: true;
 }
+type More = Pick<InstanceFinding, 'evidence' | 'devices' | 'message' | 'realization' | 'frame' | 'known'>;
 
 /** Why the signals of a definition are not final. */
 export const signalProblems = (d: InstanceDesign, r: DefinitionContent): string[] => r.signalIds.flatMap((id) => {
@@ -20,80 +33,152 @@ export const signalProblems = (d: InstanceDesign, r: DefinitionContent): string[
   return !s ? [`${r.name} names the signal ${id}, which does not exist.`] : s.retiredBy ? [`${r.name} names the signal ${s.name}, which is retired.`] : [];
 });
 
+/** Of two with one ID the first counts, as with find. */
+const byId = <T extends { id: string }>(xs: T[]) => new Map([...xs].reverse().map((x) => [x.id, x]));
+function grouped<T>(xs: T[], key: (x: T) => string | undefined): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const x of xs) {
+    const k = key(x);
+    if (k === undefined) continue;
+    const same = out.get(k);
+    if (same) same.push(x);
+    else out.set(k, [x]);
+  }
+  return out;
+}
+
 export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
   const out: InstanceFinding[] = [];
-  const say = (level: InstanceFinding['level'], rule: InstanceFinding['rule'], item: string, text: string) => { out.push({ rule, level, item, text }); };
+  const say = (level: InstanceFinding['level'], rule: InstanceFinding['rule'], item: string, about: string, text: string, more: More = {}) => { out.push({ rule, level, item, text, about, ...more }); };
+
+  // The checks run on every edit, so no list is gone through again for each record.
+  const devices = byId(d.devices);
+  const messages = byId(d.messages);
+  const revisions = byId(d.definitions.flatMap((x) => x.revisions));
+  const definitionOf = new Map(d.definitions.flatMap((x) => x.revisions.map((r) => [r.id, x.id] as const)));
+  const interfaces = byId(d.interfaces.flatMap((x) => x.revisions));
+  const transmissions = grouped(d.realizations, (r) => r.messageId);
+  const published = grouped(d.messages, (m) => m.publisher);
+  const heard = grouped(d.subscriptions, (s) => s.device);
+  const nameOf = (id: string) => devices.get(id)?.name ?? id;
+  const labelOf = (m: PublishedMessage) => { const name = revisions.get(m.definition)?.name ?? m.id; return m.publisher ? `${nameOf(m.publisher)}.${name}` : name; };
+  const pinOf = (device: string | undefined) => interfaces.get(devices.get(device ?? '')?.interfaceRevision ?? '');
 
   for (const r of allRevisions(d)) {
-    if (r.state === 'released' && r.released?.checksum !== revisionSum(r)) say('Error', 'released', r.id, `${r.name} ${r.label} is released, but its content is not what was released.`);
+    if (r.state === 'released' && r.released?.checksum !== revisionSum(r)) {
+      say('Error', 'released', r.id, r.id, `${r.name} ${r.label} is released, but its content is not what was released.`, { message: d.messages.find((m) => m.definition === r.id)?.id, devices: d.devices.filter((x) => x.interfaceRevision === r.id).map((x) => x.id) });
+    }
   }
 
   for (const m of d.messages) {
-    const name = messageLabel(d, m);
-    if (!definitionRevision(d, m.definition)) say('Error', 'reference', m.id, `${m.id} names the definition revision ${m.definition}, which does not exist.`);
-    if (m.publisher === undefined) say('Error', 'publisher', m.id, m.publishersToSettle?.length ? `${name} has several publishers. Choose one, or make an instance for each.` : `${name} has no publisher.`);
-    const device = deviceOf(d, m.publisher);
-    if (m.publisher !== undefined && !device) say('Error', 'reference', m.id, `${name} is published by ${m.publisher}, which does not exist.`);
-    const pin = interfaceRevision(d, device?.interfaceRevision);
-    const output = outputOf(d, m);
-    if (pin && !output) say('Error', 'interface', m.id, `${name} is not an output of ${pin.name} ${pin.label}.`);
-    if (output && output.definition !== m.definition) say('Error', 'revision', m.id, `${name} uses another definition revision than the interface of its LRU.`);
-    const sent = d.realizations.filter((r) => r.messageId === m.id);
-    if (!sent.length) say('Warning', 'realization', m.id, `${name} is not sent on any bus.`);
+    const name = labelOf(m);
+    const definition = revisions.get(m.definition);
+    const at: More = { message: m.id, devices: m.publisher === undefined ? [] : [m.publisher] };
+    if (!definition) say('Error', 'reference', m.id, `${m.id}/definition`, `${m.id} names the definition revision ${m.definition}, which does not exist.`, at);
+    if (m.publisher === undefined) say('Error', 'publisher', m.id, m.id, m.publishersToSettle?.length ? `${name} has several publishers. Choose one, or make an instance for each.` : `${name} has no publisher.`, { ...at, known: true });
+    const device = devices.get(m.publisher ?? '');
+    if (m.publisher !== undefined && !device) say('Error', 'reference', m.id, `${m.id}/publisher`, `${name} is published by ${m.publisher}, which does not exist.`, { ...at, known: true });
+    const pin = pinOf(m.publisher);
+    const output = pin?.outputs.find((x) => x.id === m.output);
+    if (pin && !output) say('Error', 'interface', m.id, m.id, `${name} is not an output of ${pin.name} ${pin.label}.`, at);
+    if (output && output.definition !== m.definition) say('Error', 'revision', m.id, m.id, `${name} uses another definition revision than the interface of its LRU.`, at);
+    const sent = transmissions.get(m.id) ?? [];
+    if (!sent.length) say('Warning', 'realization', m.id, m.id, `${name} is not sent on any bus.`, { ...at, known: true });
 
     for (const r of sent) {
-      if (r.encodingId !== undefined && !definitionRevision(d, m.definition)?.encodings.some((e) => e.id === r.encodingId)) say('Error', 'realization', r.id, `${r.id} uses an encoding that ${name} does not have.`);
-      else if (output && r.encodingId !== undefined && !output.encodings.includes(r.encodingId)) say('Error', 'realization', r.id, `${r.id} uses an encoding that the interface does not offer.`);
+      const here: More = { ...at, realization: r.id };
+      if (r.encodingId !== undefined && !definition?.encodings.some((e) => e.id === r.encodingId)) say('Error', 'realization', r.id, `${r.id}/missing`, `${r.id} uses an encoding that ${name} does not have.`, here);
+      else if (output && r.encodingId !== undefined && !output.encodings.includes(r.encodingId)) say('Error', 'realization', r.id, `${r.id}/not offered`, `${r.id} uses an encoding that the interface does not offer.`, here);
       const port = device?.ports.find((x) => x.id === r.port);
-      if (r.port !== undefined && !port) say('Error', 'sending port', r.id, `${r.id} is sent through the port ${r.port}, which ${deviceName(d, m.publisher ?? '')} does not have.`);
-      if (port && port.bus !== r.bus) say('Error', 'sending port', r.id, `${r.id} is sent through ${port.name}, which is not wired to its bus.`);
-      if (port && output && !output.ports.includes(port.portId ?? '')) say('Error', 'sending port', r.id, `${r.id} is sent through ${port.name}, which the interface does not use for it.`);
-      for (const f of r.frames) for (const s of notPermitted(d, r, f)) say('Error', 'value', f.id, `${f.id} sets its own ${s}, which is not permitted.`);
+      if (r.port !== undefined && !port) say('Error', 'sending port', r.id, `${r.id}/missing`, `${r.id} is sent through the port ${r.port}, which ${nameOf(m.publisher ?? '')} does not have.`, here);
+      if (port && port.bus !== r.bus) say('Error', 'sending port', r.id, `${r.id}/wiring`, `${r.id} is sent through ${port.name}, which is not wired to its bus.`, here);
+      if (port && output && !output.ports.includes(port.portId ?? '')) say('Error', 'sending port', r.id, `${r.id}/not offered`, `${r.id} is sent through ${port.name}, which the interface does not use for it.`, here);
+      for (const f of r.frames) if (setHere(f).length) for (const s of notPermitted(d, r, f)) say('Error', 'value', f.id, `${f.id}/${s}`, `${f.id} sets its own ${s}, which is not permitted.`, { ...here, frame: f.id });
     }
   }
 
   for (const device of d.devices) {
-    const own = interfaceRevision(d, device.interfaceRevision);
-    const name = deviceName(d, device.id);
-    if (device.interfaceRevision !== undefined && !own) say('Error', 'reference', device.id, `${name} is pinned to ${device.interfaceRevision}, which does not exist.`);
+    const own = pinOf(device.id);
+    const name = nameOf(device.id);
+    const at: More = { devices: [device.id] };
+    if (device.interfaceRevision !== undefined && !own) say('Error', 'reference', device.id, `${device.id}/interface`, `${name} is pinned to ${device.interfaceRevision}, which does not exist.`, at);
     if (!own) continue;
-    if (!own.typeIds.includes(device.typeId ?? '')) say('Error', 'hardware', device.id, `${own.name} ${own.label} does not run on the hardware of ${name}.`);
+    if (!own.typeIds.includes(device.typeId ?? '')) say('Error', 'hardware', device.id, device.id, `${own.name} ${own.label} does not run on the hardware of ${name}.`, at);
     for (const o of own.outputs) {
-      if (o.required && !d.messages.some((m) => m.publisher === device.id && m.output === o.id)) say('Error', 'required output', device.id, `${name} does not publish ${definitionRevision(d, o.definition)?.name ?? o.id}, which its interface requires.`);
+      if (o.required && !published.get(device.id)?.some((m) => m.output === o.id)) say('Error', 'required output', device.id, `${device.id}/${o.id}`, `${name} does not publish ${revisions.get(o.definition)?.name ?? o.id}, which its interface requires.`, at);
     }
     for (const i of own.inputs) {
-      const sources = d.subscriptions.filter((s) => s.device === device.id && s.input === i.id);
-      if (!sources.length) say(i.required ? 'Error' : 'Information', 'input', device.id, i.required ? `${name} needs ${i.name}, and no source is assigned.` : `${name} does not use ${i.name}.`);
-      if (sources.length > 1) say('Error', 'input', device.id, `${name} has ${sources.length} sources for ${i.name}, which takes one.`);
+      const sources = heard.get(device.id)?.filter((s) => s.input === i.id) ?? [];
+      if (!sources.length) say(i.required ? 'Error' : 'Information', 'input', device.id, `${device.id}/${i.id}`, i.required ? `${name} needs ${i.name}, and no source is assigned.` : `${name} does not use ${i.name}.`, at);
+      if (sources.length > 1) say('Error', 'input', device.id, `${device.id}/${i.id}/several`, `${name} has ${sources.length} sources for ${i.name}, which takes one.`, at);
     }
   }
 
   const pairs = new Set<string>();
   for (const s of d.subscriptions) {
-    const m = messageOf(d, s.messageId);
-    const device = deviceOf(d, s.device);
-    if (!m || !device) { say('Error', 'reference', s.id, `${s.id} names ${m ? s.device : s.messageId}, which does not exist.`); continue; }
+    const m = messages.get(s.messageId);
+    const device = devices.get(s.device);
+    const at: More = { devices: [s.device], message: s.messageId };
+    if (!m || !device) { say('Error', 'reference', s.id, s.id, `${s.id} names ${m ? s.device : s.messageId}, which does not exist.`, { ...at, known: true }); continue; }
     const pair = JSON.stringify([s.messageId, s.device]);
-    if (pairs.has(pair)) say('Error', 'input', s.id, `${deviceName(d, s.device)} subscribes to ${messageLabel(d, m)} twice.`);
+    if (pairs.has(pair)) say('Error', 'input', s.id, `${s.id}/twice`, `${nameOf(s.device)} subscribes to ${labelOf(m)} twice.`, at);
     pairs.add(pair);
-    if (interfaceRevision(d, device.interfaceRevision)) {
-      const input = inputsOf(d, s.device).find((i) => i.id === s.input);
-      if (!input) say('Error', 'input', s.id, `${deviceName(d, s.device)} reads ${messageLabel(d, m)} without an input for it.`);
-      else if (!input.accepts.includes(m.definition)) say('Error', 'input', s.id, `${deviceName(d, s.device)} does not accept this revision of ${messageLabel(d, m)} at ${input.name}.`);
+    const own = pinOf(s.device);
+    if (own) {
+      const input = own.inputs.find((i) => i.id === s.input);
+      if (!input) say('Error', 'input', s.id, `${s.id}/no input`, `${nameOf(s.device)} reads ${labelOf(m)} without an input for it.`, at);
+      else {
+        // Where the message is on a bus of this LRU, and only at ports that the input does not take. Checks says it with the routes.
+        const on = input.ports.length ? sentOn(d, s.messageId) : [];
+        const there = on.flatMap((bus) => arrivesAt(d, device, undefined, bus));
+        if (there.length && !on.some((bus) => arrivesAt(d, device, input, bus).length)) {
+          const seen = (x: InstalledPort) => ({ name: x.name, bus: d.buses.find((b) => b.id === x.bus)?.name ?? x.bus });
+          const takes = [...device.ports.filter((x) => x.portId !== undefined && input.ports.includes(x.portId)).map(seen), ...input.ports.filter((x) => !device.ports.some((y) => y.portId === x) && d.deviceTypes?.find((t) => t.id === device.typeId)?.ports.some((y) => y.id === x)).map((name) => ({ name, bus: '' }))];
+          say('Error', 'input', s.id, `${s.id}/port`, wrongPortText({ reader: nameOf(s.device), source: labelOf(m), input: input.name, named: input.ports, takes, at: there.map(seen) }), { ...at, known: true });
+        }
+      }
+      if (input && !input.accepts.includes(m.definition)) say('Error', 'input', s.id, `${s.id}/revision`, `${nameOf(s.device)} does not accept this revision of ${labelOf(m)} at ${input.name}.`, at);
     }
     for (const b of s.bindings ?? []) {
-      const r = d.realizations.find((x) => x.id === b.realizationId && x.messageId === s.messageId);
-      if (!r || !device.ports.some((x) => x.id === b.port && x.bus === r.bus)) say('Error', 'input', s.id, `${s.id} names the path ${b.realizationId} to ${b.port}, which does not work.`);
+      const r = transmissions.get(s.messageId)?.find((x) => x.id === b.realizationId);
+      const port = device.ports.find((x) => x.id === b.port && x.bus === r?.bus);
+      const input = own?.inputs.find((i) => i.id === s.input);
+      if (r && port && !permits(input, port)) say('Error', 'input', s.id, `${s.id}/${b.realizationId}/${b.port}`, `The path chosen for ${nameOf(s.device)} brings ${labelOf(m)} to ${port.name}, and ${input!.name} takes it at ${input!.ports.join(' or ')} only. Choose another path, or wire ${input!.ports.join(' or ')} to ${d.buses.find((x) => x.id === r.bus)?.name ?? r.bus}.`, at);
+      else if (!r || !port) say('Error', 'input', s.id, `${s.id}/${b.realizationId}/${b.port}`, `${s.id} names the path ${b.realizationId} to ${b.port}, which does not work.`, at);
     }
   }
-  for (const x of d.mappings) {
-    if (x.subscriptionId !== undefined && !d.subscriptions.some((s) => s.id === x.subscriptionId && s.device === x.device)) say('Error', 'reference', x.subscriptionId, `The variable ${x.variable} of ${deviceName(d, x.device)} is for a source that is gone.`);
+
+  // An LRU with an interface says which revisions it reads. Any other cannot, so somebody has to look.
+  for (const [device, all] of heard) {
+    if (!devices.has(device) || pinOf(device)) continue;
+    const read = all.flatMap((s) => messages.get(s.messageId) ?? []);
+    for (const [definition, sources] of grouped(read, (m) => definitionOf.get(m.definition))) {
+      if (new Set(sources.map((m) => m.definition)).size < 2) continue;
+      say('Warning', 'sources', device, `${device}/${definition}`, `${nameOf(device)} reads different revisions of one message: ${sources.map((m) => `${labelOf(m)} ${revisions.get(m.definition)!.label}`).join(', ')}. It has no interface that says which it can read.`,
+        { devices: [device], message: sources[0].id, evidence: sources.map((m) => `${m.id} ${m.definition}`).sort().join(', ') });
+    }
   }
 
-  const groups = new Map<string, typeof d.devices>();
-  for (const x of d.devices) if (x.redundancy) groups.set(x.redundancy.group, [...(groups.get(x.redundancy.group) ?? []), x]);
-  for (const [group, members] of groups) {
-    if (members.some((x) => x.interfaceRevision !== members[0].interfaceRevision || x.typeId !== members[0].typeId)) say('Warning', 'group', members[0].id, `The LRUs of ${group} do not all have the same interface and hardware.`);
+  const subscriptions = byId(d.subscriptions);
+  const holds = (m: PublishedMessage | undefined, signalId: string) => !!m && !!revisions.get(m.definition)?.signalIds.includes(signalId);
+  for (const x of d.mappings) {
+    const at: More = { devices: [x.device] };
+    const what = `The variable ${x.variable} of ${nameOf(x.device)}`;
+    if (x.subscriptionId !== undefined) {
+      if (subscriptions.get(x.subscriptionId)?.device !== x.device) say('Error', 'reference', x.subscriptionId, `${x.subscriptionId}/${x.signalId}`, `${what} is for a source that is gone.`, at);
+      continue;
+    }
+    // What it publishes itself takes a variable that names no source.
+    if (published.get(x.device)?.some((m) => holds(m, x.signalId))) continue;
+    const read = (heard.get(x.device) ?? []).filter((s) => holds(messages.get(s.messageId), x.signalId));
+    const unclear = [...grouped(read, (s) => definitionOf.get(messages.get(s.messageId)!.definition)).values()].filter((all) => all.length > 1).flat();
+    if (unclear.length) say('Warning', 'mapping', x.device, `${x.device}/${x.signalId}`, `${what} does not say which source it is for: ${unclear.map((s) => labelOf(messages.get(s.messageId)!)).join(' or ')}.`, { ...at, evidence: unclear.map((s) => s.id).sort().join(', ') });
+  }
+
+  for (const [group, members] of grouped(d.devices, (x) => x.redundancy?.group)) {
+    if (members.some((x) => x.interfaceRevision !== members[0].interfaceRevision || x.typeId !== members[0].typeId)) {
+      say('Warning', 'group', members[0].id, group, `The LRUs of ${group} do not all have the same interface and hardware.`, { devices: members.map((x) => x.id), evidence: members.map((x) => `${x.id} ${x.interfaceRevision ?? 'none'} ${x.typeId ?? 'none'}`).sort().join(', ') });
+    }
   }
   return out;
 }

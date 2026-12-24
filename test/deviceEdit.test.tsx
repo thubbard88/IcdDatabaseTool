@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { referenceProblems } from '../src/storage/validate';
@@ -14,6 +13,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Shell } from '../src/webview/App';
 import { navigate } from '../src/webview/lib/router';
+import { fromFiles, toFiles } from './present';
 
 const TYPE = { id: 'LRU-0001', name: 'ADC 3000', manufacturer: 'Acme', partNumber: 'P-1', ports: [{ id: 'CAN-1', protocol: 'CAN' as const }, { id: 'TX-1', protocol: 'ARINC 429' as const }] };
 /** The sample with nothing pending and one LRU type. */
@@ -91,7 +91,7 @@ describe('creating a device', () => {
     const p = named(fromFiles(toFiles(now.project)));
     const d = p.devices.at(-1)!;
     expect(endpointsOf(p, d).map((e) => [e.name, e.bus])).toEqual([['CAN-1', ''], ['TX-1', '']]);
-    expect(pendingItems(p).map((i) => [i.key, i.kind])).toEqual([['devices/ICD-DEV-0008', 'added']]);
+    expect(pendingItems(p).map((i) => [i.key, i.kind])).toEqual([['devices/ICD-DEV-100000', 'added']]);
     expect(now.edits).toBe(1);
   });
 
@@ -151,7 +151,7 @@ describe('deleting a device', () => {
     expect(q.devices.some((d) => d.id === 'SPARE')).toBe(false);
     expect(referenceProblems(q)).toEqual([]);
     expect(JSON.stringify(q.roles) + JSON.stringify(q.connectors)).not.toContain('SPARE');
-    expect(pendingItems(q).find((i) => i.key === 'devices/ICD-DEV-0008')!.kind).toBe('removed');
+    expect(pendingItems(q).find((i) => i.key === 'devices/ICD-DEV-100000')!.kind).toBe('removed');
     act(() => now.undo());
     expect(now.project.devices.some((d) => d.id === 'SPARE')).toBe(true);
     expect(screen.queryByText(/Deleted SPARE/)).toBeNull();

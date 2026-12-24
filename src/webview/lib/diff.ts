@@ -6,7 +6,8 @@
  * A path names the way down from the project: ['signals', 'ICD-SIG-0611',
  * 'rateHz']. Elements of a list are named by their key (ID, name, tag), never
  * by position. A list whose elements have no unique key, or which has been
- * reordered, is compared as one value.
+ * reordered, is compared as one value. The order of the records of a design
+ * says nothing, so those are compared one by one in any order.
  */
 
 export interface Change {
@@ -30,7 +31,8 @@ export function keyOf(list: string, el: unknown): string | undefined {
     return parts.every((x) => typeof x === 'string' && x !== '') ? parts.join('|') : undefined;
   };
   switch (list) {
-    case 'mappings': return text('device', 'signalId');
+    // One for each source, where a device receives the signal from several.
+    case 'mappings': return text('device', 'signalId', 'subscriptionId') ?? text('device', 'signalId');
     case 'connectors': return text('dev', 'ref');
     case 'discreteLinks': return text('bus');
     // Two commits can have the same label. See lib/commits.ts, which combines histories.
@@ -57,6 +59,16 @@ export function same(a: unknown, b: unknown): boolean {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => same(a[k], b[k]));
 }
 
+/**
+ * The lists of records in a design. Nobody can put them in another order, but Git can: each has a file of its own that says
+ * its place, and after a merge the committed records and those worked on can stand in another order.
+ */
+const RECORDS = new Set([
+  'signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'subscriptions', 'realizations', 'devices', 'buses', 'mappings', 'discreteLinks', 'connectors',
+  'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes',
+]);
+const isRecords = (path: string[]) => RECORDS.has(path.at(-1) ?? '') && (path.length === 1 || (path.length === 2 && path[0] === 'committed'));
+
 export function diff(before: unknown, after: unknown, path: string[] = []): Change[] {
   if (Object.is(before, after)) return [];
   if (isObj(before) && isObj(after)) {
@@ -69,7 +81,7 @@ export function diff(before: unknown, after: unknown, path: string[] = []): Chan
     if (a && b && (a.length || b.length)) {
       const inA = new Set(a);
       const inB = new Map(b.map((k, j) => [k, j]));
-      if (same(a.filter((k) => inB.has(k)), b.filter((k) => inA.has(k)))) {
+      if (isRecords(path) || same(a.filter((k) => inB.has(k)), b.filter((k) => inA.has(k)))) {
         return [
           ...a.flatMap((k, i): Change[] => {
             const j = inB.get(k);
@@ -137,6 +149,45 @@ export const invert = (c: Change): Change => ({
 export const revertChanges = <T,>(target: T, changes: Change[]): T =>
   applyChanges(target, [...changes.filter((c) => c.before === undefined), ...changes.filter((c) => c.before !== undefined)].map(invert));
 
+/** Elements that came back to a list while the one before them was not there: they stand at its end until that one comes back too. */
+export interface Waiting { list: string[]; prev: string; keys: string[] }
+
+/**
+ * `revertChanges` for several commits one after the other, of which some were made beside each other: each of two Git
+ * branches may have removed one of two neighbours. `waiting` holds what has no place yet, and is kept from one to the next.
+ */
+export function revertWaiting<T>(target: T, changes: Change[], waiting: Waiting[]): T {
+  const isIn = (t: unknown, list: string[], key: string) => { const held = valueAt(t, list); return !Array.isArray(held) || held.some((x) => keyOf(list.at(-1)!, x) === key); };
+  const back = changes.filter((c) => c.before !== undefined && c.after === undefined && c.prev);
+  let next = revertChanges(target, changes);
+  if (!back.length && !waiting.length) return next;
+  const [here, gone] = [new Set(back.map(changeId)), new Set(changes.filter((c) => c.before === undefined).map(changeId))];
+  for (const w of waiting) w.keys = w.keys.filter((k) => !gone.has([...w.list, k].join('/')));
+  for (const c of back) {
+    const [list, key] = [c.path.slice(0, -1), c.path.at(-1)!];
+    const own = waiting.find((w) => w.list.join('/') === list.join('/') && w.keys.includes(c.prev!));
+    if (waiting.some((w) => w.list.join('/') === list.join('/') && w.keys.includes(key))) continue;
+    if (own) own.keys.splice(own.keys.indexOf(c.prev!) + 1, 0, key);
+    // It was not there before, and does not come back with these.
+    else if (!here.has([...list, c.prev!].join('/')) && !isIn(target, list, c.prev!)) waiting.push({ list, prev: c.prev!, keys: [key] });
+  }
+  for (let i = 0; i < waiting.length;) {
+    const { list, prev, keys: moved } = waiting[i];
+    if (!isIn(next, list, prev)) { i += 1; continue; }
+    const name = list.at(-1)!;
+    const held = valueAt(next, list) as unknown[] | undefined;
+    if (Array.isArray(held)) {
+      const own = moved.flatMap((k): unknown[] => { const x = held.find((y) => keyOf(name, y) === k); return x === undefined ? [] : [x]; });
+      const rest = held.filter((x) => !own.includes(x));
+      const at = rest.findIndex((x) => keyOf(name, x) === prev) + 1;
+      next = setAt(next, list, [...rest.slice(0, at), ...own, ...rest.slice(at)], undefined, '') as T;
+    }
+    waiting.splice(i, 1);
+    i = 0;
+  }
+  return next;
+}
+
 export const changeId = (c: Change) => c.path.join('/');
 
 export interface Conflict {
@@ -145,6 +196,8 @@ export interface Conflict {
   base: unknown;
   local: unknown;
   disk: unknown;
+  /** What else goes along with this choice, as the variables of a source do. */
+  also?: Omit<Conflict, 'also'>[];
 }
 export const conflictId = (c: Conflict) => c.path.join('/');
 
@@ -157,20 +210,46 @@ export function valueAt(node: unknown, path: string[], list = ''): unknown {
 
 const within = (a: string[], b: string[]) => a.length <= b.length && a.every((x, i) => x === b[i]);
 
+/** Lists whose order says nothing. One that was only put in another order is no change to all of it. */
+const UNORDERED = new Set(['subscriptions', 'mappings']);
+/** A list in the order of another one, with what only it has at the end. */
+export function inOrderOf<T>(like: unknown, xs: T, list: string): T {
+  const [a, b] = [like, xs].map((x) => (Array.isArray(x) ? keys(list, x) : undefined));
+  if (!a || !b) return xs;
+  const at = new Map(a.map((k, i) => [k, i]));
+  const place = (k: string) => at.get(k) ?? a.length;
+  const order = b.map((k, i) => [k, i] as const).sort((x, y) => place(x[0]) - place(y[0]) || x[1] - y[1]).map(([, i]) => i);
+  return order.every((from, i) => from === i) ? xs : order.map((i) => (xs as unknown[])[i]) as T;
+}
+
 /**
  * Combines two sets of edits to the same base. Edits to different values are
  * both kept. Where both sides changed the same value differently, `choose`
  * decides; until every conflict has an answer the merge is not complete.
  * Two versions of a project are combined with `mergeProjects` in commits.ts,
- * which knows that commit records are all kept.
+ * which knows that commit records are all kept. `whole` names values of which nobody can take half: where both sides
+ * changed something in one, it is one conflict. Each of `units` is several values that are chosen together.
  */
-export function merge<T>(base: T, local: T, disk: T, choose: Record<string, 'local' | 'disk'> = {}): { merged: T; conflicts: Conflict[] } {
-  const mine = diff(base, local);
-  const theirs = diff(base, disk);
+export function merge<T>(base: T, own: T, stored: T, choose: Record<string, 'local' | 'disk'> = {}, whole: string[][] = [], units: string[][][] = []): { merged: T; conflicts: Conflict[] } {
+  let [local, disk] = [own, stored];
+  let [mine, theirs] = [diff(base, local), diff(base, disk)];
+  // Both changed one of these lists, and one of the two has it in another order: then it is compared by its elements.
+  const moved = [...mine, ...theirs].map((c) => c.path).filter((p) => UNORDERED.has(p.at(-1)!) && p.length <= 2 && [mine, theirs].every((cs) => cs.some((c) => within(p, c.path))));
+  if (moved.length) {
+    [local, disk] = [local, disk].map((x) => applyChanges(x, moved.map((path) => ({ path, after: inOrderOf(valueAt(base, path), valueAt(x, path), path.at(-1)!) }))));
+    [mine, theirs] = [diff(base, local), diff(base, disk)];
+  }
   const conflicts: Conflict[] = [];
   const keep: Change[] = [];
+  for (const u of units) {
+    const parts = u.map((path) => ({ path, base: valueAt(base, path), local: valueAt(local, path), disk: valueAt(disk, path) })).filter((x) => !same(x.local, x.base) || !same(x.disk, x.base));
+    const first = parts.find((x) => !same(x.local, x.disk));
+    if (first) conflicts.push({ ...first, also: parts.filter((x) => x !== first) });
+  }
   for (const m of mine) {
-    const hit = theirs.filter((t) => within(m.path, t.path) || within(t.path, m.path));
+    if (units.some((u) => u.some((w) => within(w, m.path)))) continue;
+    const unit = whole.find((w) => within(w, m.path) && theirs.some((t) => within(w, t.path)));
+    const hit = unit ? [{ path: unit }] : theirs.filter((t) => within(m.path, t.path) || within(t.path, m.path));
     if (hit.length === 0) {
       keep.push(m);
       continue;
@@ -180,6 +259,6 @@ export function merge<T>(base: T, local: T, disk: T, choose: Record<string, 'loc
     if (!same(c.local, c.disk) && !conflicts.some((x) => conflictId(x) === conflictId(c))) conflicts.push(c);
   }
   // Take the wider value whole where the local side was chosen.
-  const chosen = conflicts.filter((c) => choose[conflictId(c)] === 'local').map((c): Change => ({ path: c.path, ...(c.local === undefined ? {} : { after: c.local }) }));
+  const chosen = conflicts.filter((c) => choose[conflictId(c)] === 'local').flatMap((c) => [c, ...(c.also ?? [])]).map((c): Change => ({ path: c.path, ...(c.local === undefined ? {} : { after: c.local }) }));
   return { merged: applyChanges(disk, [...keep, ...chosen], local), conflicts };
 }

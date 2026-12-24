@@ -3,12 +3,17 @@ import { guideAt, keptText, placeDrafts, restoreDrafts, useDrafts, type Place } 
 import { Analyst } from '../lib/analyst';
 import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
-import { conflictId, diff, type Conflict } from '../lib/diff';
+import { releasedChange } from '../lib/instances/edit';
+import { withWords, type ShownConflict } from '../lib/changes';
+import { conflictId, diff } from '../lib/diff';
+import { NUMBERS } from '../lib/newNumbers';
 import { cleanName, markChanges, withMarks } from '../lib/people';
 import { setBusTypes, withBusTypes } from '../lib/protocols';
 import { ask } from '../lib/askedActions';
+import { presentIds } from '../lib/usedIds';
 import { forgetRecord, href, navigate, parseHash } from '../lib/router';
-import { named, settled, stored as inStoredForm } from '../../storage/names';
+import { named, settled } from '../../storage/names';
+import { ChangedDirectlyError, keptToShow, received, toSend } from '../../storage/records';
 import type { Kept } from '../../storage/messages';
 import { numberProblems, refusal } from '../../storage/storable';
 import { host, onHostMessage } from './host';
@@ -51,7 +56,12 @@ interface Store {
   source: Source;
   /** Changes each time a data folder is opened. Anything held outside the project belongs to one session. */
   session: number;
-  update: (change: (p: Project) => Project) => void;
+  /** Carries out an edit, as one step that Undo takes back. False when it was refused, with the reason as a notice: it would change a released revision. */
+  update: (change: (p: Project) => Project) => boolean;
+  /** The same without anything a component puts before `update`, for an edit that was confirmed already. `refused` is told the reason when the answer is false. */
+  take: (change: (p: Project) => Project, refused?: (why: string) => void) => boolean;
+  /** The working copy at this moment, also between an edit and the next drawing. */
+  current: () => Project;
   /** True when the working copy differs from what is saved. */
   dirty: boolean;
   /** Number of edits that Undo can step back through. */
@@ -71,7 +81,7 @@ interface Store {
   /** Why the last save did not succeed. The edits are still here and still unsaved. */
   failed?: string;
   /** Values changed both here and in the stored files, differently. */
-  conflicts: Conflict[];
+  conflicts: ShownConflict[];
   /** True while a conflict stands between the edits and saving. */
   blocked: boolean;
   /** Settles every conflict, by conflictId. */
@@ -91,7 +101,8 @@ export interface Review {
   unchecked: string[];
 }
 
-const Ctx = createContext<Store | null>(null);
+/** For a component that gives the screens below it another `update`. */
+export const Ctx = createContext<Store | null>(null);
 const UNDO_LIMIT = 200;
 
 interface State {
@@ -122,6 +133,8 @@ function typingIn(): Element | null {
   return text ? el : null;
 }
 
+const clashes = (saved: Project, working: Project, disk: Project): ShownConflict[] => mergeProjects(saved, working, disk).conflicts.map((c) => withWords(saved, c, [working, disk]));
+
 export function ProjectProvider({ children, initial }: { children: ReactNode; initial?: Project }) {
   const link = initial ? undefined : host();
   // The ref is the truth; the state only makes React draw it. Work with side effects, such as posting a save, reads and
@@ -142,6 +155,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   /** The opening on screen, for work that cannot wait for React to draw it. */
   const place = useRef<Place>({ opening });
   const put = useCallback((next: State) => {
+    if (next.working !== now.current?.working) NUMBERS.use(() => presentIds(next.working));
     now.current = next;
     draw(next);
   }, []);
@@ -154,12 +168,20 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       put({ ...fresh(disk, { session: s.session, base: revision }), version: s.version + 1 });
       return;
     }
-    const { merged, conflicts, notes } = mergeProjects(s.saved, s.working, disk);
+    let merge;
+    try {
+      merge = mergeProjects(s.saved, s.working, disk);
+    } catch (e) {
+      if (!(e instanceof ChangedDirectlyError)) throw e;
+      put({ ...s, saving: undefined, failed: e.message });
+      return;
+    }
+    const { merged, conflicts, notes } = merge;
     if (conflicts.length) {
       put({ ...s, saving: undefined, conflict: { disk, revision } });
       return;
     }
-    const same = diff(inStoredForm(disk), merged).length === 0;
+    const same = diff(keptToShow(disk), keptToShow(merged)).length === 0;
     // One step back leads to the stored version: older steps would undo the other person's work too.
     put({ ...s, saving: undefined, conflict: undefined, base: revision, saved: disk, working: same ? disk : named(merged), past: same ? [] : [disk], version: s.version + 1 });
     setNotice(['The stored files changed. Those changes were added to yours; nothing overlapped. Undo goes back to the stored version.', ...notes].join(' '));
@@ -181,7 +203,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         if (s && m.reason === 'external' && m.session !== s.session) return;
         setError(undefined);
         // Nothing stored yet: start empty. Files that are damaged or incomplete never get here; the host reports them instead.
-        const loaded = m.project ? named(m.project) : emptyProject();
+        const loaded = m.project ? named(received(m.project)) : emptyProject();
         setSource({ folder: m.folder, name: m.name, kind: m.kind, stored: m.project !== undefined, user: m.user });
         if (!s || m.reason === 'load') {
           setNotice(undefined);
@@ -202,11 +224,11 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         return;
       }
       if (m.type === 'restore') {
-        put({ ...s, working: named(m.project), past: [s.saved], version: s.version + 1 });
+        put({ ...s, working: named(received(m.project)), past: [s.saved], version: s.version + 1 });
         return;
       }
       if (m.type === 'savedAs') {
-        const stored = named(m.project);
+        const stored = named(received(m.project));
         // Nothing edited since, or those edits given up: what is stored is what there is.
         const same = s.version === m.version || s.working === s.saved;
         setError(undefined);
@@ -244,7 +266,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         put(next);
         if (waiting) takeIn(next, waiting.disk, waiting.revision);
       } else if (m.project) {
-        takeIn({ ...s, saving: undefined, waiting: undefined }, named(m.project), m.revision);
+        takeIn({ ...s, saving: undefined, waiting: undefined }, named(received(m.project)), m.revision);
       } else {
         put({ ...s, saving: undefined, waiting: undefined, base: m.revision, failed: 'The stored data is gone. Your version is still here; Save again to store it anew.' });
       }
@@ -258,7 +280,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const { session, version, base, working } = state ?? {};
   useEffect(() => {
     if (!link || session === undefined) return;
-    link.postMessage({ type: 'draft', session, version: version!, base: base!, ...(dirtyNow ? { project: inStoredForm(working!) } : {}) });
+    link.postMessage({ type: 'draft', session, version: version!, base: base!, ...(dirtyNow ? { project: toSend(working!) } : {}) });
   }, [link, session, version, base, working, dirtyNow]);
 
   // What a guided workflow is adding is no edit yet, so the host is given it to keep. Nothing is said until there is a
@@ -280,18 +302,24 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirtyNow]);
 
-  const update = useCallback((change: (p: Project) => Project) => {
+  const take = useCallback((change: (p: Project) => Project, refused?: (why: string) => void): boolean => {
     const typed = typingIn();
     const sameBox = typed !== null && typed === lastTyped.current;
     lastTyped.current = typed;
     const s = now.current;
-    if (!s) return;
+    if (!s) { refused?.('No project is open, so nothing was changed.'); return false; }
     const working = withBusTypes(s.working.busTypes, () => settled(change(s.working)));
-    if (working === s.working) return;
+    if (working === s.working) return true;
+    const why = releasedChange(s.saved.records, s.working.records, working.records);
+    if (why) { setNotice(why); refused?.(why); return false; }
     // Typing on in the same box extends the current undo step rather than adding one per keystroke.
     const past = sameBox && s.past.length > 0 ? s.past : [...s.past, s.working].slice(-UNDO_LIMIT);
     put({ ...s, working, past, version: s.version + 1 });
+    return true;
   }, [put]);
+  const update = useCallback((change: (p: Project) => Project) => take(change), [take]);
+
+  const current = useCallback(() => now.current!.working, []);
 
   const undo = useCallback(() => {
     lastTyped.current = null;
@@ -329,12 +357,12 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       return;
     }
     if (!link) {
-      const saved = user ? withMarks(s.working, markChanges(inStoredForm(s.saved), inStoredForm(s.working), user, new Date().toISOString()).lastChanged) : s.working;
+      const saved = user ? withMarks(s.working, markChanges(keptToShow(s.saved), keptToShow(s.working), user, new Date().toISOString()).lastChanged) : s.working;
       put({ ...s, saved, working: saved, past: [], failed: undefined });
       return;
     }
     put({ ...s, saving: { version: s.version, project: s.working }, failed: undefined });
-    link.postMessage({ type: 'save', session: s.session, version: s.version, base: s.base, project: inStoredForm(s.working) });
+    link.postMessage({ type: 'save', session: s.session, version: s.version, base: s.base, project: toSend(s.working) });
   }, [link, put, user]);
 
   const resolve = useCallback((choices: Record<string, 'local' | 'disk'>) => {
@@ -344,18 +372,18 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const { merged, conflicts, notes } = mergeProjects(s.saved, s.working, disk, choices);
     if (conflicts.some((c) => !choices[conflictId(c)])) return;
     lastTyped.current = null;
-    const same = diff(inStoredForm(disk), merged).length === 0;
+    const same = diff(keptToShow(disk), keptToShow(merged)).length === 0;
     put({ ...s, conflict: undefined, base: revision, saved: disk, working: same ? disk : named(merged), past: same ? [] : [disk], version: s.version + 1 });
     setNotice([same ? 'The stored version was kept.' : 'Combined with the stored version. Save to store the result.', ...notes].join(' '));
   }, [put]);
 
   const store = useMemo<Store | null>(
     () => (state ? {
-      project: state.working, saved: state.saved, source, session: state.session, update, undo, save, setName, discard, chooseFolder, notice, resolve, review, setReview, opening, analyst,
+      project: state.working, saved: state.saved, source, session: state.session, update, take, current, undo, save, setName, discard, chooseFolder, notice, resolve, review, setReview, opening, analyst,
       dirty: state.working !== state.saved, edits: state.past.length, saving: !!state.saving, failed: state.failed,
-      conflicts: state.conflict ? mergeProjects(state.saved, state.working, state.conflict.disk).conflicts : [], blocked: !!state.conflict,
+      conflicts: state.conflict ? clashes(state.saved, state.working, state.conflict.disk) : [], blocked: !!state.conflict,
     } : null),
-    [state, source, update, undo, save, setName, discard, chooseFolder, notice, resolve, review, opening, analyst],
+    [state, source, update, take, current, undo, save, setName, discard, chooseFolder, notice, resolve, review, opening, analyst],
   );
 
   if (!store) {

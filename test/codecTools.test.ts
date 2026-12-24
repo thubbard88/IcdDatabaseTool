@@ -10,6 +10,7 @@ import type { CodeField, Project } from '../src/webview/model/types';
 import { buildOnce, cleanup, compilers, runner } from './codec/compile';
 import { colours, design, kinds, randomDesign, words, type FieldSketch } from './codec/fixture';
 import { cantoolsDesign, cantoolsVectors, handFrames, handWords } from './codec/golden';
+import { oneDiffers, onOneBus, onThreeBuses, setHere } from './codec/sources';
 import { capture, dissectWithLua, dissectWithTshark, lua, python, randomVectors, runPython, runVectors, tshark, type Sent, type Shown } from './codec/tools';
 
 afterAll(() => { const dir = cleanup(); if (dir) rmSync(dir, { recursive: true, force: true }); });
@@ -248,6 +249,61 @@ describe(`Wireshark dissector, in tshark${tshark ? '' : ' (skipped: there is no 
     const frame = ws(cantoolsDesign(), 'CANFD-1').wire.frames[0];
     // Header with link type 227; time and sizes; ID with the bit for 29 bits, length, the flag for FD, and the data.
     expect(capture([{ frame, data: [1, 2] }]).toString('hex')).toBe('d4c3b2a1020004000000000000000000ffff0000e3000000' + '00000000000000000a0000000a000000' + '80000100' + '02040000' + '0102');
+  });
+});
+
+/* Issue #164: each LRU has a frame of its own, although the definition is one. */
+describe('one definition from several LRUs', () => {
+  const ADCS = ['L', 'C', 'R'];
+  // 250 kt, 10000 ft and valid, with the counter at 5: 4000 and 12000 counts. ADC-C has 8000 counts for the first, and the two in each other's place.
+  const usual = [0xa0, 0x0f, 0xe0, 0x2e, 0, 0, 0x10, 0x50];
+  const own = [0xe0, 0x2e, 0x40, 0x1f, 0, 0, 0x10, 0x50];
+
+  it.each(['c', 'python', 'wireshark'] as const)('has a name, a title, an ID and values for each: %s', (language) => {
+    const c = filesFor(oneDiffers(), 'CAN-A', language, DEFAULT_CODEC, 'test');
+    expect(reasons(c)).toBe('');
+    expect(c.ready).toBe(true);
+    expect(c.wire.frames.map((f) => [f.name, f.title, f.address, f.rateHz, f.fields[0].scale])).toEqual([
+      ['AirData_Status_ADC_L', 'AirData_Status from ADC-L', 0x18f, 50, 0.0625], ['AirData_Status_ADC_C', 'AirData_Status from ADC-C', 0x190, 20, 0.03125], ['AirData_Status_ADC_R', 'AirData_Status from ADC-R', 0x191, 50, 0.0625],
+    ]);
+  });
+  it.each(['python', 'wireshark'] as const)('leaves out those that share an ID on one bus, and says whose they are: %s', (language) => {
+    const c = filesFor(onOneBus(['0x18F', '0x18F', '0x191']), 'CAN-A', language, DEFAULT_CODEC, 'test');
+    expect(c.ready).toBe(false);
+    expect(c.wire.refused.map((r) => r.title)).toEqual(['AirData_Status from ADC-L', 'AirData_Status from ADC-C']);
+    expect(c.wire.frames.map((f) => f.name)).toEqual(['AirData_Status_ADC_R']);
+    expect(c.files[0].text).toContain('AirData_Status from ADC-C (');
+  });
+  it.each(['python', 'wireshark'] as const)('has the same ID on three buses in three files, each with the name of its LRU: %s', (language) => {
+    const p = onThreeBuses();
+    const made = p.buses.map((b) => filesFor(p, b.name, language, DEFAULT_CODEC, 'test'));
+    expect(made.map((c) => c.ready)).toEqual([true, true, true]);
+    expect(made.map((c) => c.wire.frames.map((f) => [f.name, f.address]))).toEqual(ADCS.map((x) => [[`AirData_Status_ADC_${x}`, 0x18f]]));
+    expect(new Set(made.map((c) => c.files[0].name)).size).toBe(3);
+  });
+  it.skipIf(!python)('encodes and decodes for each in Python', () => {
+    const said = (c: Codec, data: number[][]) => runPython(c, `
+for (name, f), data in zip(c.FRAMES.items(), ${JSON.stringify(data)}):
+    eng = getattr(c, name + "_decode")(bytes(data))
+    print(name, f.title, type(eng) is getattr(c, name + "_eng"), eng.calibrated_airspeed, eng.baro_altitude, list(getattr(c, name + "_encode")(eng)) == data)
+`).trim().split('\n');
+    const line = (x: string) => `AirData_Status_ADC_${x} AirData_Status from ADC-${x} True 250.0 10000.0 True`;
+    expect(said(py(oneDiffers(), 'CAN-A'), [usual, own, usual])).toEqual(ADCS.map(line));
+    const p = onThreeBuses();
+    expect(p.buses.flatMap((b) => said(py(p, b.name), [usual]))).toEqual(ADCS.map(line));
+    expect(runVectors(py(oneDiffers(), 'CAN-A'), codecFor(oneDiffers(), 'CAN-A', DEFAULT_CODEC, 'test').files[2].text)).toMatch(ok);
+  }, SLOW);
+  for (const [tool, there, dissect] of [['a stand-in for Wireshark', lua, dissectWithLua], ['tshark', tshark, dissectWithTshark]] as const) it.skipIf(!there)(`is shown under the name of each in ${tool}`, () => {
+    const shown = (c: Codec, data: number[][]) => dissect(c, c.wire.frames.map((frame, i) => ({ frame, data: data[i] }))).map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => /airspeed$|altitude$|status$/.test(k)).map(([k, v]) => [k, v === 'OK' ? v : Number(v)])));
+    const line = (bus: string, x: string) => { const at = `icd_can_${bus}_airdata_status_adc_${x}`.toLowerCase(); return { [`${at}.calibrated_airspeed`]: 250, [`${at}.baro_altitude`]: 10000, [`${at}.codec-status`]: 'OK' }; };
+    expect(shown(ws(oneDiffers(), 'CAN-A'), [usual, own, usual])).toEqual(ADCS.map((x) => line('A', x)));
+    const p = onThreeBuses();
+    expect(p.buses.flatMap((b) => shown(ws(p, b.name), [usual]))).toEqual(['A', 'B', 'C'].map((b, i) => line(b, ADCS[i])));
+  }, SLOW);
+  it('changes nothing for the others when one LRU sets a value', () => {
+    const frames = (p: Project) => ws(p, 'CAN-A').wire.frames;
+    const [before, after] = [frames(onOneBus()), frames(setHere(onOneBus(), 1, 'rate', { rateHz: 20 }))];
+    expect(after).toEqual(before.map((f, i) => (i === 1 ? { ...f, rateHz: 20 } : f)));
   });
 });
 

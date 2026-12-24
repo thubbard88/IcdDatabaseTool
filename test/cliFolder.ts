@@ -3,9 +3,10 @@ import { cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, s
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { candidateOf, release } from '../src/webview/lib/baselines';
-import { toFiles } from '../src/storage/jsonFiles';
 import { sampleProject } from '../src/webview/model/sample';
+import { redundantExample } from '../src/webview/model/sampleRedundant';
 import type { Project } from '../src/webview/model/types';
+import { toFiles } from './present';
 import { releasable } from './releaseFixture';
 
 /** Data folders on disk for the tests of the command line tool. */
@@ -35,6 +36,7 @@ export const link = (to: string, at: string) => symlinkSync(to, at, 'junction');
 export const PROJECTS: Record<string, () => string> = {
   sample: () => folderOf(sampleProject()),
   released: () => folderOf(released()),
+  'redundant LRUs': () => folderOf(redundantExample()),
   'sample in format 1': () => fixture('format1/sample'),
   'worked in format 1': () => fixture('format1/worked'),
   'messy in format 1': () => fixture('format1/messy'),

@@ -1,13 +1,11 @@
 // @vitest-environment node
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { FILES, fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
-import { checked } from '../src/storage/checked';
-import { JsonRepository } from '../src/storage/jsonRepository';
+import { readFolder, writeFolder } from './folder';
 import type { FolderLocation } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
 import { addBus } from '../src/webview/lib/busEdit';
@@ -17,6 +15,7 @@ import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
 import { emptyProject, isEmptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
+import { checked, fromFiles, jsonRepository, toFiles } from './present';
 
 let folder: string;
 let posts: ToWebview[];
@@ -24,7 +23,7 @@ let shown: (Project | undefined)[];
 beforeEach(() => { folder = mkdtempSync(join(tmpdir(), 'icd-empty-')); posts = []; shown = []; });
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
-const host = () => new SessionHost((at) => checked(new JsonRepository((at as FolderLocation).path)), { post: (m) => posts.push(m), ask: async () => undefined, error: () => {}, show: (p) => shown.push(p), reopen: () => {} }, { known: 'me', need: async () => 'me' });
+const host = () => new SessionHost((at) => checked(jsonRepository((at as FolderLocation).path)), { post: (m) => posts.push(m), ask: async () => undefined, error: () => {}, show: (p) => shown.push(p), reopen: () => {} }, { known: 'me', need: async () => 'me' });
 
 describe('a folder without data', () => {
   it('is announced as holding nothing, and one edit and Save write no sample data', async () => {
@@ -36,11 +35,10 @@ describe('a folder without data', () => {
     expect(readdirSync(folder)).toEqual([]);
     await h.receive({ type: 'save', session: opened.session, version: 1, base: opened.revision, project: addBus(emptyProject(), 'CAN-1', 'CAN') });
     expect(posts.at(-1)!.type).toBe('saved');
-    expect(readdirSync(folder).sort()).toEqual(Object.keys(FILES).sort());
-    const texts = Object.fromEntries(Object.keys(FILES).map((n) => [n, readFileSync(join(folder, n), 'utf8')]));
+    const texts = readFolder(folder);
+    expect(Object.keys(texts).sort()).toEqual(Object.keys(toFiles(emptyProject())).sort());
     expect(Object.values(texts).join('\n')).not.toMatch(/ICD-SIG-0611|FCC-A|r118/);
-    const changes = JSON.parse(texts['changes.json']);
-    expect([changes.history, changes.baselines, changes.committed.buses]).toEqual([[], [], []]);
+    expect([JSON.parse(texts['history/earlier.json']).commits, JSON.parse(texts['project.json']).releases, JSON.parse(texts['committed/buses.json'])]).toEqual([[], [], []]);
     expect(named(fromFiles(texts)).buses.map((b) => b.name)).toEqual(['CAN-1']);
   });
 
@@ -50,12 +48,12 @@ describe('a folder without data', () => {
     await host().start({ kind: 'folder', path: folder });
     expect(posts.map((m) => m.type)).toEqual(['error']);
     expect(posts[0]).toMatchObject({ message: expect.stringMatching(/was not loaded, and has not been changed\. .*is missing/) });
-    for (const [n, t] of Object.entries(files)) writeFileSync(join(folder, n), t);
-    writeFileSync(join(folder, 'devices.json'), '{ broken');
+    writeFolder(folder, files);
+    writeFileSync(join(folder, 'buses.json'), '{ broken');
     posts = [];
     await host().start({ kind: 'folder', path: folder });
     expect(posts.map((m) => m.type)).toEqual(['error']);
-    expect(posts[0]).toMatchObject({ message: expect.stringMatching(/devices\.json is not valid JSON/) });
+    expect(posts[0]).toMatchObject({ message: expect.stringMatching(/buses\.json is not valid JSON/) });
     expect(shown).toEqual([]);
   });
 });

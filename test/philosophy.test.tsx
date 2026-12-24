@@ -33,6 +33,12 @@ describe('Philosophy', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Signal' }), { target: { value: 'ICD-SIG-0613' } });
     expect(screen.getByRole('columnheader', { name: 'What it says about [Mach]' })).toBeTruthy();
   });
+  it('explains several LRUs of one kind in four words and one drawing', () => {
+    open();
+    const panel = screen.getByRole('heading', { name: 'Several LRUs of one kind' }).closest('section, .panel') as HTMLElement;
+    expect(within(panel).getAllByRole('rowheader').map((x) => x.textContent)).toEqual(['Message definition', 'Interface', 'Installation', 'Source']);
+    expect(within(panel).getByRole('img').getAttribute('aria-label')).toContain('FCC-2 takes Air data 1 from ADC-L and Air data 2 from ADC-C');
+  });
   it('says where to start when there are no signals', () => {
     const p = sampleProject();
     open({ ...p, signals: [], messages: [], realizations: [], mappings: [], roles: {} });

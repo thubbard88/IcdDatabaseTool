@@ -15,12 +15,16 @@ export interface Target {
   /** LayoutField.tag within that frame. */
   field?: string;
   signal?: string;
+  /** MessageDefinition.id on Messages, InterfaceDefinition.id on Devices, and which revision of it. Without one, the newest. */
+  definition?: string;
+  interface?: string;
+  revision?: string;
   /** AnalogChannel.id */
   channel?: string;
   /** Device.id of the publisher or the receiving LRU. */
   publisher?: string;
   receiver?: string;
-  /** The device selected on a screen that shows many, or the one that Replace LRU starts from: its permanent ID, or its name. */
+  /** The device selected on a screen that shows many, or the one that Replace LRU or Combine LRUs starts from: its permanent ID, or its name. */
   device?: string;
   /** The bus selected on such a screen, likewise. */
   bus?: string;
@@ -39,9 +43,9 @@ export interface Target {
   /** The tab of the Timing screen to open. */
   tab?: string;
 }
-/** `new` on a guided workflow, `unused` on Signals, `published` and `ports` on Devices, `report` on Timing, `compare` on Baselines. */
-export type Show = 'new' | 'unused' | 'published' | 'ports' | 'report' | 'compare';
-const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'device', 'bus', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
+/** `new` on a guided workflow, `unused` on Signals, `published`, `ports` and `types` on Devices, `report` on Timing, `compare` on Baselines. */
+export type Show = 'new' | 'unused' | 'published' | 'ports' | 'types' | 'report' | 'compare';
+const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'device', 'bus', 'definition', 'interface', 'revision', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
 
 export interface Route {
   screen: ScreenId;

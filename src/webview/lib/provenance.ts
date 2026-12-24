@@ -1,7 +1,7 @@
 import { GENERATOR } from './baselines';
 import type { StructMode } from './codegen';
 import type { CodecChoice } from './codec/codecFiles';
-import { BUILTIN_TEMPLATES } from './codeTemplates';
+import { BUILTIN_TEMPLATES, PAYLOAD_TEMPLATES } from './codeTemplates';
 import type { Cell } from './csv';
 import type { AlsoMake } from './releaseFiles';
 import { sha256 } from './sha256';
@@ -42,8 +42,11 @@ export function readOptions(said: Record<string, string>): { options: ReleaseOpt
         : name.startsWith('codec-') && !codecs.codecs ? [`The option ${name} needs codecs=yes.`] : [])),
   };
 }
+/** The files the templates are in would have these names. Those for shared payloads cannot be chosen, so they have none on the screen. */
+const templates = () => [...BUILTIN_TEMPLATES.map((t) => [t.name, t.text]), ['payloads_c.h.j2', PAYLOAD_TEMPLATES.c], ['payloads_cpp.hpp.j2', PAYLOAD_TEMPLATES.cpp]];
+
 export const madeWith = (o: ReleaseOptions): MadeWith => ({
-  generator: GENERATOR, commit: COMMIT || 'not known', templates: Object.fromEntries(BUILTIN_TEMPLATES.map((t) => [t.name, sha256(t.text)])), options: optionsOf(o),
+  generator: GENERATOR, commit: COMMIT || 'not known', templates: Object.fromEntries(templates().map(([name, text]) => [name, sha256(text)])), options: optionsOf(o),
 });
 
 const [VERSION, GENERATED, SOURCE, TEMPLATE, OPTION, PACKAGE] = ['# Manifest version', '# Files made by', '# Source commit', '# Template', '# Option', '# Package'];

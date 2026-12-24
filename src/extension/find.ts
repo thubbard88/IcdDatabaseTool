@@ -1,7 +1,8 @@
 import { sameLocation, type Location } from '../storage/location';
 import { busLoad, limitText } from '../webview/lib/busLoad';
 import { carriesFrames, withBusTypes } from '../webview/lib/protocols';
-import { plural, publishersOf } from '../webview/lib/routing';
+import { messageById, plural, publishersOf } from '../webview/lib/routing';
+import { calledWithSource } from '../webview/lib/sharedRecords';
 import { typeOf } from '../webview/lib/ports';
 import { requiredDeliveries } from '../webview/lib/deliveries';
 import { refKey } from '../webview/lib/timingSelection';
@@ -50,6 +51,7 @@ export interface Desk {
 
 const ICONS: Record<Kind, string> = {
   Device: 'server', Bus: 'git-commit', Message: 'mail', Signal: 'symbol-variable', Port: 'plug', Frame: 'symbol-array', Discrete: 'symbol-boolean', Requirement: 'list-ordered',
+  Definition: 'symbol-structure', Interface: 'symbol-interface',
 };
 const rowOf = (e: Entry): Row<Entry> => ({
   label: e.name, description: e.id === e.name ? e.kind : `${e.kind} · ${e.id}`, detail: e.parent, icon: ICONS[e.kind], value: e,
@@ -165,10 +167,12 @@ export class Find {
     const asked = await this.desk.shown();
     const open = (p: Project) => { const q = named(p); return unresolvedOf(requiredDeliveries(q)); };
     const { refs, elsewhere } = open(asked.project);
+    const shown = named(asked.project);
+    const messageOn = (id: string) => { const m = messageById(shown, shown.realizations.find((r) => r.id === id)?.messageId ?? ''); return m && calledWithSource(shown, m); };
     const more = elsewhere ? ` ${plural(elsewhere, 'other delivery', 'other deliveries')} without a delay over a bus ${elsewhere === 1 ? 'is' : 'are'} on Health.` : '';
     if (!refs.length) return this.offer(`No delivery over a bus is known to fail its end-to-end limit or lacks something to be judged.${more}`, 'Open Health', { screen: 'health', param: 'latency' });
     const key = await this.desk.pick('Resolve Late or Unassessed Delivery', 'Signal and receiver', among(
-      refs.map((x) => ({ label: `${x.name} to ${x.ref.receiver}`, description: x.state, detail: `${x.message} on ${x.bus} · ${x.ref.frame}`, icon: x.state === 'incomplete' ? 'question' : 'error', value: refKey(x.ref) })), 'Try part of a signal or an LRU.'));
+      refs.map((x) => ({ label: `${x.name} to ${x.ref.receiver}`, description: x.state, detail: `${messageOn(x.ref.realization) ?? x.message} on ${x.bus} · ${x.ref.frame}`, icon: x.state === 'incomplete' ? 'question' : 'error', value: refKey(x.ref) })), 'Try part of a signal or an LRU.'));
     if (key === undefined) return;
     const now = await this.stillAt(asked);
     if (!now) return this.refuse(SWITCHED);
@@ -218,6 +222,14 @@ export class Find {
   async replaceLru(): Promise<void> {
     await this.device('Replace LRU', (p) => (d) => `${typeOf(p, d)?.name ?? 'no LRU type'} · ${plural(d.ports.filter((x) => x.bus).length, 'connection')}`,
       (e) => ({ screen: 'devices', param: 'replace:lru', target: { show: 'new', device: e.id } }));
+  }
+
+  async combineLrus(): Promise<void> {
+    await this.device('Combine LRUs: LRU to start from', (p) => {
+      const count = new Map<string, number>();
+      for (const m of p.messages) for (const d of publishersOf(p, m)) count.set(d, (count.get(d) ?? 0) + 1);
+      return (d) => `publishes ${plural(count.get(d.id) ?? 0, 'message')} · ${typeOf(p, d)?.name ?? 'no LRU type'}`;
+    }, (e) => ({ screen: 'devices', param: 'combine:lrus', target: { show: 'new', device: e.id } }));
   }
 
   private async device(title: string, about: (p: Project) => (d: Project['devices'][number]) => string, place: (e: Entry) => Place): Promise<void> {

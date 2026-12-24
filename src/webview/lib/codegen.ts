@@ -3,6 +3,7 @@ import type { Bus, Frame, Project, Realization, Signal } from '../model/types';
 import { byteOrderOf, orderComment } from './byteOrder';
 import { enumClash, enumEntries, namedEnum, sameEnum } from './codeEnums';
 import { refusedName } from './codeNames';
+import { payloadEnum, sharedPayloads, type SharedPayloads } from './codePayloads';
 import { assessFrame, boundsProblems } from './encoding';
 import { addressTwins, codeEntries, frameAddress, frameName, frameProblem, frameSignals } from './frames';
 import { FILTERS } from './jinja';
@@ -11,6 +12,7 @@ import { parseAddress } from './protocols/read';
 import { addressCode, addressNormal, addressProblem, addressWords, carriesChannels, carriesFrames, withBusTypes } from './protocols';
 import { busByName } from './routing';
 import type { CodeLanguage } from './codeTemplates';
+import { fromSource } from './sources';
 
 /**
  * Builds the context a header template sees: one message per frame that is
@@ -39,17 +41,23 @@ export interface CodegenMessage {
   rate_hz: number;
   bytes: number;
   fields: CodegenField[];
+  /** The shared struct with the same fields. '' when it has one of its own. */
+  payload: string;
 }
 
 export interface CodegenEnum {
   name: string;
   values: { name: string; value: number }[];
+  /** The shared enumeration with the same values. '' when it is declared here. */
+  payload: string;
 }
 
 export interface CodegenContext {
   icd: { source: string };
   bus: { name: string; ident: string; namespace: string };
   language: CodeLanguage;
+  /** Files of shared payloads that the header needs. */
+  includes: string[];
   enums: CodegenEnum[];
   messages: CodegenMessage[];
   /** Messages on an analog link, which have channels in place of frames. Empty on a bus. */
@@ -80,7 +88,7 @@ export function busNameProblem(buses: Bus[], name: string, cpp: boolean): string
 }
 
 /** What a frame is called in code: by its own name, or by that of its message, told apart when there are several. */
-export const frameCodeName = (r: Realization, f: Frame, message: string) => f.code?.name ?? (r.frames.length > 1 ? `${message}_${busIdent(f.label ?? f.id)}` : message);
+export const frameCodeName = (r: { frames: unknown[] }, f: Frame, message: string) => f.code?.name ?? (r.frames.length > 1 ? `${message}_${busIdent(f.label ?? f.id)}` : message);
 
 export const headerFileName = (busName: string, lang: CodeLanguage) =>
   'icd_' + busNamespace(busName) + (lang === 'c' ? '.h' : '.hpp');
@@ -126,6 +134,16 @@ export interface CodegenOptions {
   examples?: boolean;
   /** What the header says it comes from, in place of the working copy. */
   source?: string;
+  /** Take the structs that installations share from headers of their own, see codePayloads.ts. */
+  shared?: boolean;
+}
+
+/** A frame as the header has it, for the shared payloads. */
+export interface HeaderPart {
+  frameId: string;
+  message: CodegenMessage;
+  /** The signals whose enumerations it uses, by the type as it is written in the header. */
+  enums: Map<string, Signal>;
 }
 
 /** Whether the header has it, right or wrong. */
@@ -137,10 +155,13 @@ const isIdentifier = (s: string, cpp: boolean) => !refusedName(s, cpp);
 export const comment = (s: string) => s.replace(/[\r\n]+/g, ' ').replace(/\*\//g, '* /').replace(/\\/g, '/');
 
 export function generateHeader(project: Project, busName: string, lang: CodeLanguage, mode: StructMode, options: CodegenOptions = {}): GeneratedHeader {
-  return withBusTypes(project.busTypes, () => headerFor(project, busName, lang, mode, options));
+  return headerWithParts(project, busName, lang, mode, options, options.shared ? sharedPayloads(project, lang, mode, options) : undefined).header;
 }
 
-function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: StructMode, options: CodegenOptions): GeneratedHeader {
+export const headerWithParts = (project: Project, busName: string, lang: CodeLanguage, mode: StructMode, options: CodegenOptions, shared?: SharedPayloads) =>
+  withBusTypes(project.busTypes, () => headerFor(project, busName, lang, mode, options, shared));
+
+function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: StructMode, options: CodegenOptions, shared?: SharedPayloads): { header: GeneratedHeader; parts: HeaderPart[] } {
   const cpp = lang === 'cpp';
   const ident = busIdent(busName);
   const bus = busByName(project, busName);
@@ -149,6 +170,8 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
   const owners = new Map<CodegenEnum, Signal>();
   const messages: CodegenMessage[] = [];
   const definitions: Definition[] = [];
+  const parts: HeaderPart[] = [];
+  const includes = new Set<string>();
   /** Symbol → what declared it, in the scope of the whole header. */
   const symbols = new Map<string, string>(cpp ? [['std', 'the C++ library']] : []);
   const problems = project.buses.filter((b) => b.name !== busName && busNamespace(b.name) === busNamespace(busName))
@@ -163,11 +186,13 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
 
   for (const r of project.realizations.filter((x) => x.bus === busName)) {
     const msgName = messageName(r);
+    // Several LRUs that send one definition each have a frame here, so what is said about one names its sender.
+    const said = msgName + fromSource(project, r.messageId);
     for (const f of r.frames) {
       const part = frameName(bus, f);
       const notes: string[] = [];
       const definition = (state: Definition['state']) => definitions.push({
-        frameId: f.id, realizationId: r.id, messageId: r.messageId, title: part ? `${msgName}, ${part}` : msgName, state, example: !!r.example, notes,
+        frameId: f.id, realizationId: r.id, messageId: r.messageId, title: part ? `${said}, ${part}` : said, state, example: !!r.example, notes,
       });
       if (r.example && !options.examples) { notes.push('Example layout, not part of the design.'); definition('omitted'); continue; }
       if (!f.layout || !f.code) {
@@ -178,12 +203,13 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
       const { layout } = f;
       const name = frameCodeName(r, f, msgName);
       const newEnums: CodegenEnum[] = [];
+      const used = new Map<string, Signal>();
       const typeName = (t: string, signalId: string | undefined, field: string): string => {
         if (INTS[t]) return (cpp ? 'std::' : '') + INTS[t];
         if (PRIMITIVE.has(t)) return t;
         const meant = namedEnum(project, t, signalId);
         if (!meant) { notes.push(`${field} has type ${t}, which is neither a basic type nor an enumeration in Signals.`); return t; }
-        const e = enums.get(t) ?? newEnums.find((x) => x.name === t) ?? { name: t, values: enumEntries(meant.signal) };
+        const e = enums.get(t) ?? newEnums.find((x) => x.name === t) ?? { name: t, values: enumEntries(meant.signal), payload: '' };
         // One name is declared once, and has to be right for every field that uses it.
         const owner = owners.get(e) ?? meant.signal;
         owners.set(e, owner);
@@ -191,7 +217,9 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
         const clash = other && enumClash(t, other, meant.signal);
         if (clash && !notes.includes(clash)) notes.push(clash);
         if (!enums.has(t) && !newEnums.includes(e)) newEnums.push(e);
-        return cpp ? t : `${ident}_${t}_t`;
+        const written = cpp ? t : `${ident}_${t}_t`;
+        used.set(written, meant.signal);
+        return written;
       };
 
       const bad = frameProblem(bus, f);
@@ -267,7 +295,16 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
       newEnums.forEach((e) => enums.set(e.name, e));
       definition(notes.length ? 'draft' : 'included');
       const address = frameAddress(bus, f)!;
-      messages.push({
+      const payload = shared?.frames.get(f.id);
+      if (payload) {
+        includes.add(payload.file);
+        for (const [t, e] of enums) {
+          const s = used.get(cpp ? t : `${ident}_${t}_t`);
+          // Two signals can have an enumeration of one name, such as one that replaces the other.
+          if (s && payload.enums.includes(s) && sameEnum(owners.get(e)!, s)) e.payload = payloadEnum(s);
+        }
+      }
+      const message: CodegenMessage = {
         name,
         // What the number leaves out, such as the cycles a slot is used in, is still said in the comment.
         icd_id: comment((f.code.icdId ?? (r.frames.length > 1 ? f.id : r.id)) + (addressCode(bus, address) === address ? '' : `, ${addressWords(bus).noun} ${address}`)),
@@ -275,7 +312,10 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
         rate_hz: f.rateHz,
         bytes: f.code.bytes,
         fields,
-      });
+        payload: payload?.struct ?? '',
+      };
+      messages.push(message);
+      parts.push({ frameId: f.id, message, enums: used });
     }
   }
 
@@ -283,11 +323,12 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
   if (analog) definitions.push(...analog.definitions);
 
   const active = definitions.filter((d) => !d.example);
-  return {
+  const header: GeneratedHeader = {
     context: {
       icd: { source: options.source === undefined ? 'working copy on baseline ' + project.baseline : comment(options.source) },
       bus: { name: busName, ident, namespace: busNamespace(busName) },
       language: lang,
+      includes: [...includes],
       enums: [...enums.values()],
       messages,
       analog: analog?.messages ?? [],
@@ -296,13 +337,14 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
     problems,
     ready: !problems.length && active.length > 0 && active.every((d) => d.state === 'included') && !definitions.some((d) => d.example && isShown(d)),
   };
+  return { header, parts };
 }
 
 export const buildContext = (project: Project, busName: string, lang: CodeLanguage, mode: StructMode, options?: CodegenOptions): CodegenContext =>
   generateHeader(project, busName, lang, mode, options).context;
 
 /** A comment to put above a header that is not fit to build against. Empty when it is. */
-export function headerBanner(h: GeneratedHeader): string {
+export function headerBanner(h: Pick<GeneratedHeader, 'definitions' | 'problems' | 'ready'>): string {
   if (h.ready) return '';
   const line = (d: Definition) => `  ${d.title} (${d.frameId}): ${d.notes.join(' ')}`;
   const out = h.definitions.filter((d) => !isShown(d) && !d.example);

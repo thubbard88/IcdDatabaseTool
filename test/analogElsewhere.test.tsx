@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { Shell } from '../src/webview/App';
@@ -23,6 +22,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { A, analogProject, surfaceSignal } from './analogFixture';
+import { fromFiles, toFiles } from './present';
 
 /** What the rest of the workbench makes of a realization that has channels and no frames. */
 
@@ -86,17 +86,17 @@ describe('IDs of analog records are never reused', () => {
   it('for a link, its realization and its channels', () => {
     const p = addAnalogLink(base, { ...link, receivers: [...link.receivers] });
     const [bus, real] = [p.buses.at(-1)!, p.realizations.at(-1)!];
-    expect([bus.id, real.id, real.channels![0].id]).toEqual(['ICD-BUS-0008', 'ICD-PHY-0310', 'ICD-PHY-0310-A1']);
+    expect([bus.id, real.id, real.channels![0].id]).toEqual(['ICD-BUS-100000', 'ICD-PHY-100000', 'ICD-PHY-100000-A1']);
     const gone = removeAnalogLink(removeChannel(p, real.channels![0].id), 'ANA-NEW');
     expect(gone.buses).toHaveLength(base.buses.length);
-    expect(addBus(gone, 'CAN-X', 'CAN').buses.at(-1)!.id).toBe('ICD-BUS-0009');
-    expect(emptyRealization(gone, M, 'CAN-A', 10).id).toBe('ICD-PHY-0311');
+    expect(addBus(gone, 'CAN-X', 'CAN').buses.at(-1)!.id).toBe('ICD-BUS-100001');
+    expect(emptyRealization(gone, M, 'CAN-A', 10).id).toBe('ICD-PHY-100001');
   });
 
   it('and nothing is changed in place', () => {
     const before = JSON.stringify(base);
     const p = addAnalogLink(base, { ...link, receivers: [...link.receivers] });
-    removeAnalogLink(removeChannel(removeChannel(p, A), 'ICD-PHY-0310-A1'), 'ANA-NEW');
+    removeAnalogLink(removeChannel(removeChannel(p, A), 'ICD-PHY-100000-A1'), 'ANA-NEW');
     remove(base, R);
     expect(JSON.stringify(base)).toBe(before);
   });

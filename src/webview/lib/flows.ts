@@ -1,5 +1,5 @@
 import type { Message, Project } from '../model/types';
-import { pathsBetween } from './connections';
+import { pathsBetween, withRecordsOf } from './connections';
 import { forReading } from './designEdits';
 import { evaluateRoute, type RouteStatus } from './interfaces';
 import { once } from './once';
@@ -36,7 +36,8 @@ export const isOpen = (f: Flow) => f.buses.length === 0;
 
 /** Why nothing delivers a flow. Judged for its own publisher: another one may well reach the subscriber. */
 export function whyOpen(p: Project, f: Flow): { status: RouteStatus; text: string } {
-  const alone = forReading(p, { roles: { ...p.roles, [f.message.id]: { [f.publisher]: 'P', [f.receiver]: 'S' } } });
+  // With the records, which say what port and what paths are chosen.
+  const alone = withRecordsOf(p, forReading(p, { roles: { ...p.roles, [f.message.id]: { [f.publisher]: 'P', [f.receiver]: 'S' } } }));
   const e = evaluateRoute(alone, f.message.id, f.receiver);
   // Many options may be ruled out. The one that counts is on a bus the message is assigned to, then any pair of ports.
   const on = realizationsOf(p, f.message.id).map((r) => ` on ${r.bus}`);
@@ -102,6 +103,9 @@ const along = ([a, b, c, d]: FlowLine['curve'], t: number): Point => {
 interface Rect { x: number; y: number; w: number; h: number }
 const meets = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
+/** Where a label is tried, along its line: near the middle first. The small steps find the room between two bars. */
+const SPOTS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88, ...Array.from({ length: 77 }, (_, i) => 0.12 + i / 100)];
+
 /** One line for each pair of devices with open flows between them, its label where it covers least. */
 export function flowLines(g: Pick<TopologyGeometry, 'cards' | 'boxes' | 'labels'>, flows: Flow[]): FlowLine[] {
   const card = new Map(g.cards.map((c) => [c.id, c]));
@@ -119,7 +123,7 @@ export function flowLines(g: Pick<TopologyGeometry, 'cards' | 'boxes' | 'labels'
   return [...pairs.values()].map((own) => {
     const { publisher: from, receiver: to } = own[0];
     const curve = curveOf(card.get(from)!, card.get(to)!);
-    const spots = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88].map((t) => {
+    const spots = SPOTS.map((t) => {
       const [x, y] = along(curve, t);
       return { x: x - FLOW_LABEL_W / 2, y: y - FLOW_LABEL_H / 2, w: FLOW_LABEL_W, h: FLOW_LABEL_H };
     });

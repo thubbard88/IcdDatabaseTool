@@ -48,7 +48,7 @@ It says where the file comes from. It does not say that the software is free of 
 2. Read the changes in the release notes. When they name a new data format, agree on a time with everyone who works on the project: older versions cannot open the project once it is saved in the new format.
 3. Install the new `.vsix` over the old one, and reload the window when the editor asks.
 
-Opening a project does not change its files. The first save writes them in the format of the new version.
+Opening a project does not change its files. The first save writes them in the format of the new version. Where the folder changes to another format, the workbench asks first.
 
 ## Go back to an older version
 
@@ -65,7 +65,8 @@ The number is `formatVersion` in `project.json`. [The data format](data-format.m
 
 | Version of ICD Workbench | Writes | Opens | A newer format |
 |---|---|---|---|
-| 0.0.19 and later | 2 | 1 and 2 | Is refused and left alone |
+| 0.0.24 and later | 4 | 1 to 4 | Is refused and left alone |
+| 0.0.19 to 0.0.23 | 2 | 1 and 2 | Is refused and left alone |
 | 0.0.16 to 0.0.18 | 1 | 1 | Is refused and left alone |
 | 0.0.15 | 1, without the number | 1 | **Is not noticed. Do not use it on a project of a later version: saving loses data** |
 | 0.0.10 to 0.0.14 | 1, without the number | 1, from before 0.0.15 | Is refused and left alone. Versions before 0.0.10 have not been tried |

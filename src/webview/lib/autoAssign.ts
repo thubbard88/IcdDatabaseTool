@@ -4,7 +4,7 @@ import { busLoad, limitText } from './busLoad';
 import { replaceTransmission, stopTransmitting, transmit } from './designEdits';
 import { worstFirst, slowText, tooSlow, type Outcome } from './endToEndDelay';
 import { frameLabel } from './frames';
-import { joins } from './ports';
+import { joinsFor } from './connections';
 import { addressWords, carriesFrames, emptyLayout, packing, payloadRule, valueOf, withBusTypes, type Packing } from './protocols';
 import { A429_DATA, A429_WORD_BYTES } from './protocols/arinc429';
 import { busByName, canTransmit, list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
@@ -530,7 +530,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
   const attached = (dev: string, bus: string) => {
     const d = p.devices.find((x) => x.id === dev);
     // Ports that could take one more message: this one, unless it is on the bus already.
-    return !!d && joins(p, publisher, d, bus, m.id).length > 0;
+    return !!d && joinsFor(p, publisher, d, bus, m.id).length > 0;
   };
 
   // Without replace, buses already carrying the message are kept, and the subscribers they reach are covered.

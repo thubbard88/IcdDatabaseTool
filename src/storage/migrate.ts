@@ -2,6 +2,7 @@ import { migrateCanFd } from '../model/protocols';
 import type { Frame, Layout, Project } from '../model/types';
 import { coded } from './names';
 import { convertOld } from './oldNames';
+import { inOrder } from './order';
 import { DESIGN_KEYS } from './validate';
 
 /** Brings a project written by an earlier version up to the current model. Input has already passed the shape checks. */
@@ -69,7 +70,7 @@ export function designOf(p: Project): NonNullable<Project['committed']> {
 export function migrate(raw: Record<string, unknown>): Project {
   // Hand-written review lists from before changes were worked out from the data.
   const { changes: _changes, compare: _compare, ...rest } = raw;
-  const p = { ...rest, buses: buses(rest.buses as Project['buses']), realizations: realizations(rest.realizations) } as unknown as Project;
+  const p = { ...rest, buses: buses(rest.buses as Project['buses']), realizations: realizations(rest.realizations), history: inOrder(rest.history as Project['history']) } as unknown as Project;
   // Always there, so that two people adding to them at once are merged record by record.
   p.removedIds ??= {};
   p.approvalRecords ??= [];

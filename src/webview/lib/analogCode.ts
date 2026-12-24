@@ -2,6 +2,7 @@ import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, Project, Signal } fro
 import { conversionOf, converterProblem, outputLimits, scalingLine, unitOf } from './analog';
 import { channelsOf } from './analogPolicy';
 import { comment, type CodegenField, type Definition, type StructMode } from './codegen';
+import { instanceCodes } from './codeInstances';
 import type { CodeLanguage } from './codeTemplates';
 import { messageById, signalById } from './routing';
 
@@ -78,9 +79,12 @@ export function analogCode(p: Project, busName: string, lang: CodeLanguage, mode
   const taken = new Map<string, string>();
   /** Name of a struct → the realization it was made for. */
   const structs = new Map<string, string>(lang === 'cpp' ? [['std', 'the C++ library']] : []);
+  const codes = instanceCodes(p);
   for (const r of p.realizations.filter((x) => x.bus === busName)) {
     const message = messageById(p, r.messageId)?.name ?? r.messageId;
-    const out: AnalogCodeMessage = { name: message, icd_id: comment(r.id), fields: [], ends: [] };
+    const suffix = codes.has(r.messageId) ? `_${codes.get(r.messageId)}` : '';
+    const struct = message + suffix;
+    const out: AnalogCodeMessage = { name: struct, icd_id: comment(r.id), fields: [], ends: [] };
     for (const c of channelsOf(p, r)) {
       const s = signalById(p, c.signalId);
       const notes: string[] = [];
@@ -97,15 +101,15 @@ export function analogCode(p: Project, busName: string, lang: CodeLanguage, mode
       if (notes.length) { define('omitted'); continue; }
 
       const base = codeName(c, s);
-      const named = ends.map(({ e, input }) => ({ e, input, name: `${base}${input && inputs.length > 1 ? `_${e.device.replace(/[^A-Za-z0-9]+/g, '_').toLowerCase()}` : ''}_${input ? 'ain' : 'aout'}` }));
+      const named = ends.map(({ e, input }) => ({ e, input, name: `${base}${input && inputs.length > 1 ? `_${e.device.replace(/[^A-Za-z0-9]+/g, '_').toLowerCase()}` : ''}_${input ? 'ain' : 'aout'}${suffix.toLowerCase()}` }));
       if (!isName(base)) notes.push(`${base || '(blank)'} cannot be used as a name in code.`);
-      if (!isName(message)) notes.push(`${message} cannot be used as a name in code.`);
+      if (!isName(struct)) notes.push(`${struct} cannot be used as a name in code.`);
       for (const { name } of named) { const by = taken.get(name.toUpperCase()); if (by) notes.push(`${name} is already declared by ${by}.`); }
       named.forEach(({ name }, i) => { if (named.slice(0, i).some((x) => x.name.toUpperCase() === name.toUpperCase())) notes.push(`Two of its converters would be named ${name}.`); });
-      const twin = structs.get(message);
-      if (twin && twin !== r.id) notes.push(`${message} is already declared by ${twin}.`);
+      const twin = structs.get(struct);
+      if (twin && twin !== r.id) notes.push(`${struct} is already declared by ${twin}.`);
       if (notes.length) { define('blocked'); continue; }
-      structs.set(message, r.id);
+      structs.set(struct, r.id);
       for (const { e, input, name } of named) {
         taken.set(name.toUpperCase(), c.id);
         const end = endOf(c, e, name, input, s!, lang);

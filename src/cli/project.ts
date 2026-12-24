@@ -1,5 +1,6 @@
 import { ProjectFileError } from '../storage/checked';
 import { markText, named, namedDesign, namesOf, stored } from '../storage/names';
+import { opened } from '../storage/records';
 import { loadReadOnly } from '../storage/readOnly';
 import { ReadOnlyError } from '../storage/repository';
 import { baselineDesign, exportProblem } from '../webview/lib/baselines';
@@ -21,7 +22,7 @@ export async function open(folder: string): Promise<Opened> {
     throw e;
   }
   if (!found) throw new Refusal(EXIT.invalid, `${folder} holds no ICD project. Name the folder that has project.json in it.`);
-  return { folder, project: named(found.project), revision: found.revision, notes: found.warning ? [found.warning] : [] };
+  return { folder, project: named(opened(found.project)), revision: found.revision, notes: found.warning ? [found.warning] : [] };
 }
 
 /** One version of a project: what is being worked on, or a baseline. */

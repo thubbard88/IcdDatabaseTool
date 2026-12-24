@@ -8,6 +8,7 @@ import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { RouteChanges } from '../interfaces/RouteChanges';
 import { KeyValue, Panel } from '../ui';
 import { StateBadge } from './ConnectionStep';
+import { InterfacePanel } from './InterfacePanel';
 
 export function ReviewStep({ draft, review: r, accepted, onAccept, onStep }: { base: Project; draft: ReplaceDraft; review: ReplaceReview; accepted?: string; onAccept: (evidence: string | undefined) => void; onStep: (s: StepId) => void }) {
   const { old, device, type, oldType, inventory: v } = r;
@@ -28,6 +29,7 @@ export function ReviewStep({ draft, review: r, accepted, onAccept, onStep }: { b
           {isNew && <p className="as-gap" style={{ fontSize: 13 }}>{old.id} leaves the working copy. Commits and releases that hold it stay as they are, and its ID is not given out again.</p>}
           {v.others.length > 0 && <p className="as-gap" style={{ fontSize: 13 }}>{someOf(v.others)} {v.others.length === 1 ? 'keeps' : 'keep'} the old hardware. {oldType?.name} is not changed.</p>}
         </Panel>
+        {r.fit && <InterfacePanel fit={r.fit} device={device.id} />}
         <Panel title="Connections" note={`${r.mappings.filter((m) => m.state === 'mapped').length} of ${r.mappings.length} mapped`}>
           <div className="scroll-x">
             <table className="t" aria-label="Old and new ports" style={{ minWidth: 640 }}>
@@ -79,7 +81,7 @@ export function ReviewStep({ draft, review: r, accepted, onAccept, onStep }: { b
 }
 
 /** Generated requirements, by ID. Long lists are folded. */
-function Requirements({ changes: c }: { changes: RequirementChanges }) {
+export function Requirements({ changes: c }: { changes: RequirementChanges }) {
   const parts = ([['added', c.added], ['removed', c.removed], ['changed in wording', c.changed]] as const).filter(([, ids]) => ids.length);
   return (
     <>

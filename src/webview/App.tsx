@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { DraftBar } from './components/guided/DraftBar';
+import { SharedGate } from './components/instances/SharedGate';
 import { BackToReview, TargetGone, useGone } from './components/review/BackToReview';
 import './components/review/review.css';
 import { Header } from './components/Header';
@@ -7,6 +8,7 @@ import { Inspector } from './components/inspector/Inspector';
 import { PlaceBar } from './components/inspector/PlaceBar';
 import { SaveBar } from './components/SaveBar';
 import { StartHere } from './components/StartHere';
+import { Stopped } from './components/Stopped';
 import type { ScreenId } from './lib/checks';
 import { currentRoute, pinnedRoute } from './lib/currentName';
 import { keepFocusInView } from './lib/focusInView';
@@ -65,6 +67,10 @@ function useNamedRoute(project: Project): Route {
 
 /** Header plus the current screen. Needs a ProjectProvider above it. */
 export function Shell() {
+  return <SharedGate><Workbench /></SharedGate>;
+}
+
+function Workbench() {
   const { opening, project } = useProject();
   belongTo(opening);
   const route = useNamedRoute(project);
@@ -89,8 +95,8 @@ export function Shell() {
       <StartHere screen={route.screen} />
       {finding && <BackToReview route={route} finding={finding} />}
       <div className="work">
-        <div className="work-main">{finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen screen={route.screen} param={route.param} target={route.target} search={search} onSearch={setSearch} />}</div>
-        <Inspector route={route} />
+        <div className="work-main"><Stopped what="This screen" of={[route, project]}>{finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen screen={route.screen} param={route.param} target={route.target} search={search} onSearch={setSearch} />}</Stopped></div>
+        <Stopped what="The properties panel" of={[route, project]}><Inspector route={route} /></Stopped>
       </div>
     </div>
   );

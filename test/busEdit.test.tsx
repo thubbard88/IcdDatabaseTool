@@ -2,13 +2,13 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addBus, attachDevice, busInUse, busNameProblem, parseBitRate, parsePercent, removeBus, setBusSetting, suggestBusName } from '../src/webview/lib/busEdit';
 import { busLoad } from '../src/webview/lib/busLoad';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { topology } from '../src/webview/lib/topology';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { Buses } from '../src/webview/screens/Buses';
+import { fromFiles, toFiles } from './present';
 
 describe('bus editing', () => {
   const p = sampleProject();
@@ -40,7 +40,7 @@ describe('bus editing', () => {
     const bus = q.buses.find((b) => b.name === 'CAN-B')!;
     expect(bus).toMatchObject({ protocol: 'CAN', bitRate: 500_000, loadLimitPct: 50, draft: true, kind: 'CAN, 500 kbit/s' });
     expect(p.buses.some((b) => b.id === bus.id)).toBe(false);
-    expect(bus.id).toMatch(/^ICD-BUS-\d{4}$/);
+    expect(bus.id).toMatch(/^ICD-BUS-\d{6}$/);
     expect(busLoad(q, bus).pct).toBe(0);
     expect(() => topology(q)).not.toThrow();
     expect(addBus(q, 'CAN-B', 'CAN')).toBe(q);

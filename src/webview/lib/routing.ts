@@ -1,5 +1,6 @@
 import type { Bus, Design, Device, Message, Project, Realization, Signal } from '../model/types';
-import { connectionsOf, isSent, pathsTo, receiversOf, sentBy } from './connections';
+import { connectionsOf, isSent, pathsNamed, pathsTo, portNamed, receiversOf, sentBy, wrongPort } from './connections';
+import { wrongPortText } from './instances/inputPorts';
 import { busByName, deviceById, devicesWith, messageById, realizationsOf, roleOf, signalById } from './lookup';
 import { screenOf } from './protocols';
 import { endpointsOf, listenersOn, sendersOn, wiringFaults } from './ports';
@@ -82,11 +83,14 @@ export interface RoutingIssue {
   detail: string;
   level: 'Error' | 'Warning';
   devices: string[];
+  /** It says what to wire already, so nothing is worked out for it from the hardware. */
+  settled?: true;
 }
 
-export function routingIssues(p: Project): RoutingIssue[] {
+/** Of all messages, or of those that are asked about. */
+export function routingIssues(p: Project, messages: readonly Message[] = p.messages): RoutingIssue[] {
   const out: RoutingIssue[] = [];
-  for (const m of p.messages) {
+  for (const m of messages) {
     const pubs = publishersOf(p, m);
     const { routes } = connectionsOf(p, m.id);
     const subs = routes.map((x) => x.receiver);
@@ -109,15 +113,23 @@ export function routingIssues(p: Project): RoutingIssue[] {
         add('publisher-off-bus', d, 'Error', `${d} cannot send it. ${faults[0]}`, `${d} publishes but cannot send it. ${faults.join(' ')}`, [d]);
         continue;
       }
-      if (near(d).length) add('publisher-off-bus', d, 'Error', `${d} can only receive on ${list(near(d))}.`, `${d} publishes but its port on ${list(near(d))} can only receive.`, [d]);
+      if (real.some((r) => portNamed(p, r) && canTransmit(p, deviceById(p, d)!, r.bus))) add('publisher-off-bus', d, 'Error', `${d} cannot send it by the port chosen for it.`, `${d} publishes but cannot send it by the port chosen for it.`, [d]);
+      else if (near(d).length) add('publisher-off-bus', d, 'Error', `${d} can only receive on ${list(near(d))}.`, `${d} publishes but its port on ${list(near(d))} can only receive.`, [d]);
       else add('publisher-off-bus', d, 'Error', `${d} is on no bus that carries this message.`, `${d} publishes but is on no bus that carries this message.`, [d]);
     }
     for (const { receiver: d, paths } of routes) {
       if (paths.length) continue;
       const others = pubs.filter((x) => x !== d);
       const receiving = near(d).filter((bus) => canReceive(p, deviceById(p, d)!, bus));
+      const wrong = wrongPort(p, m.id, d);
+      if (wrong) {
+        const text = wrongPortText({ ...wrong, reader: d, source: 'it' });
+        out.push({ kind: 'undelivered', about: d, messageId: m.id, name: m.name, level: 'Error', text: `${d} does not take it at ${wrong.at.map((x) => x.name).join(' or ')}.`, detail: text, devices: [d, ...others], settled: true });
+        continue;
+      }
       if (!near(d).length) add('undelivered', d, 'Error', `${d} is on no bus that carries this message.`, `${d} subscribes but is on no bus that carries this message.`, [d, ...others]);
       else if (!receiving.length) add('undelivered', d, 'Error', `${d} can only transmit on ${list(near(d))}.`, `${d} subscribes but its port on ${list(near(d))} can only transmit.`, [d, ...others]);
+      else if (pubs.length && pathsNamed(p, m.id, deviceById(p, d)!)) add('undelivered', d, 'Error', `No path chosen for ${d} works.`, `${d} subscribes, but none of the paths chosen for it delivers this message.`, [d, ...others]);
       else if (pubs.length) {
         add('undelivered', d, 'Error', `${d} is not reached by ${list(pubs)}.`,
           `${d} subscribes on ${list(receiving)}, but ${list(pubs)} ${sending.length ? `sends it only on ${list(sending)}` : 'cannot send it on any bus'}. No bus joins them.`, [d, ...others]);

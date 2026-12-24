@@ -1,9 +1,10 @@
 import type { ApprovalRecord, Project } from '../model/types';
 import { candidateOf, sumsOf, type Candidate } from './baselines';
-import { labelOf } from './commits';
+import { heads, labelOf } from './commits';
 import { nameProblem } from './people';
 import { rolesAsked, rolesWithout } from './releaseRule';
 import { plural } from './routing';
+import { countRows } from './changes';
 import { pendingOf } from './shared';
 
 /**
@@ -25,7 +26,7 @@ export interface ApprovalState {
   earlier: ApprovalRecord[];
 }
 
-const pendingCount = (p: Project) => pendingOf(p).reduce((n, i) => n + i.changes.length, 0);
+const pendingCount = (p: Project) => countRows(pendingOf(p));
 
 /**
  * What to call the content a record was given for. A commit can get another
@@ -35,6 +36,9 @@ const pendingCount = (p: Project) => pendingOf(p).reduce((n, i) => n + i.changes
 export function approvedRevision(p: Project, a: ApprovalRecord): string {
   const left = p.history.find((h) => h.design === a.checksum);
   if (left) return labelOf(p.history, left);
+  // Several commits together, after Git branches were merged. None of them left this by itself.
+  const now = candidateOf(p);
+  if (heads(p.history).length > 1 && now.revision === a.revision && now.checksum === a.checksum) return a.revision;
   const named = p.history.filter((h) => h.rev === a.revision);
   // A commit from before its design was recorded cannot contradict the record.
   return named.length === 1 && !named[0].design ? a.revision : `content that no commit in the history has now, called ${a.revision} then`;

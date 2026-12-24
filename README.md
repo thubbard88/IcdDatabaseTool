@@ -20,7 +20,7 @@ Where two layers disagree, there is something to fix. **Checks** and **Timing** 
 ### From an empty project to a release
 
 1. **Signals.** Press **New signal**. Five steps take you from what the value means, through the message that carries it and the LRUs that send and receive it, to its place in a frame on a bus. Messages, devices and buses that are missing are created on the way.
-2. **Buses, Devices, Discretes, Analog I/O, Connectors.** **Add LRU** on Devices takes you through a new LRU in four steps: what it is, its ports, its sampling and wiring, and a review. **Replace** on a device puts other hardware in its place and shows what that does to every connection first. **Add bus and connect** on Buses does the same as Add LRU for a bus and the ports on it. Then complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Import DBC** on Buses compares a DBC file with a CAN or CAN FD bus and takes over what you choose, and **Export DBC** on a bus writes one: [docs/dbc.md](docs/dbc.md) says what such a file can hold. **Topology** draws the result.
+2. **Buses, Devices, Discretes, Analog I/O, Connectors.** **Add LRU** on Devices takes you through a new LRU in four steps: what it is, its ports, its sampling and wiring, and a review. **Replace** on a device puts other hardware in its place and shows what that does to every connection first. **Add bus and connect** on Buses does the same as Add LRU for a bus and the ports on it. LRUs that are there more than once can share one interface: **Combine LRUs** makes it from LRUs you have, and Add LRU installs more from it. Then complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Import DBC** on Buses compares a DBC file with a CAN or CAN FD bus and takes over what you choose, and **Export DBC** on a bus writes one: [docs/dbc.md](docs/dbc.md) says what such a file can hold. **Topology** draws the result.
 3. **Messages** and **Routing.** See each message bit by bit on every bus it is on. **Auto-assign from requirements** proposes a layout from the range, resolution, rate and specified delay of its signals. Routing shows who publishes and subscribes, and whether a bus joins them. It opens in Review, where nothing changes. Switch to Edit to choose roles, for one cell or several.
 4. **Software.** For each LRU, enter the variable and software requirement for every signal it handles, or import them as CSV.
 5. **Checks** and **Timing.** Work through what does not add up. Timing adds up the end-to-end delay of each signal: the delay specified for the publisher, the wait for the bus, the transmission and one period of the receiver. Where the signal has an end-to-end limit, the delay is held against it. Give a signal its fastest change, such as 10 kt/s, and Timing also shows how far its value can be off between two samples. Each term opens to the numbers behind it and a link to change them. Try another rate in the Rate optimization tab before you apply it. **Change rate step by step**, there and on a signal, keeps the rate that a signal needs apart from the rate its frames are sent at, and compares every bus and receiver before anything changes. **Resolve step by step**, on Health, Checks and Timing, says what makes a delivery late or what is missing from it, compares what could mend it, and goes on to the next one. Fix each problem, or accept a warning with a written reason. **Health** counts what has been verified, what fails and what nobody can tell yet.
@@ -32,7 +32,7 @@ If the ICD is in a workbook already, **Import spreadsheet** on Baselines and exp
 
 **[docs/analysis.md](docs/analysis.md)** gives the equation and the limits of every figure for load, delay, encoding and error, and how it is tested. The workbench is not a qualified tool.
 
-To look around first, open an empty folder and press **Load the example project**.
+To look around first, open an empty folder and press **Load the example project**. **Load the example with redundant LRUs** opens a smaller one, in which three air data computers share one interface: **[docs/redundant-lrus.md](docs/redundant-lrus.md)** goes through it step by step. It also says what cannot be done with redundant LRUs yet.
 
 ![Checks: open problems, what each was compared with, and where to fix it](docs/screenshots/studio-review.png)
 
@@ -58,6 +58,7 @@ Then click the **ICD Workbench** icon in the activity bar on the left. Its side 
 The side bar is a tree: the screens, what you pinned and opened lately, the logical architecture (messages and their signals), the physical architecture (devices and buses) and the places to review the design. Clicking an item opens its record and opens it in the tree; the arrow closes it.
 
 - **Devices** open to their ports, then the bus each port is wired to, then the messages the device sends and receives there, then their signals. A port says which way it works, and what is missing about it: no hardware type, not in its LRU type, capabilities not defined, wiring problems. Ports wired to nothing are together under **Unconnected ports**. Messages a device handles that are on no bus are under **No bus**.
+- **Message definitions** and **Interfaces** are listed once the project has an interface, or a definition that several LRUs send. They open to their revisions, and these to the messages and LRUs that use them. Messages of one name then show who sends each.
 - **Buses** open to their messages, and these to the signals the bus carries; a discrete link shows its discretes. A bus with nothing on it says "empty".
 - **Pinned** and **Recent** are kept for each project, by where it is stored, in this workspace's storage on this computer. They are not part of the project's data and are never shown for another project. They refer to records by their permanent IDs, so a rename keeps them and a deleted record drops out. Right-click an item for **Pin** or **Unpin**; **Clear Recent** is on the Recent heading.
 - **Errors and warnings** from the checks show beside the items they are about, as words ("2 errors, 1 warning") and as a badge, and as a total on the view. The checks run a moment after the tree is shown, once for each saved revision. A finding that is about several records is counted once in the total. A finding you have accepted on Checks is not counted. **Show Findings** opens Checks, for a message on that message's findings.
@@ -73,7 +74,7 @@ The side bar shows what is stored: the project as last loaded or saved. Edits yo
 | Command | What it does |
 |---|---|
 | **ICD Workbench: Open** | Opens the workbench, or brings it forward |
-| **ICD Workbench: Find Object** | Finds a signal, message, device, bus, port, frame, discrete or requirement and opens it. See [Find anything](#find-anything) |
+| **ICD Workbench: Find Object** | Finds a signal, message, definition, interface, device, bus, port, frame, discrete or requirement and opens it. See [Find anything](#find-anything) |
 | **ICD Workbench: Choose Data Folder** | Picks the folder that holds the data, and opens it |
 | **ICD Workbench: Connect to Database** | Asks for a PostgreSQL database, the password and a project, and opens it |
 | **ICD Workbench: Copy Project** | Copies the project to an empty folder or to a database, with its history |
@@ -85,6 +86,7 @@ The side bar shows what is stored: the project as last loaded or saved. Edits yo
 | **ICD Workbench: Import DBC** | Compares a DBC file with a CAN or CAN FD bus, and takes over what you choose. See [docs/dbc.md](docs/dbc.md) |
 | **ICD Workbench: Import Spreadsheet** | Compares an Excel workbook or CSV files with the project, and takes over what you choose. See [docs/spreadsheet.md](docs/spreadsheet.md) |
 | **ICD Workbench: Replace LRU** | Asks for a device and starts the guided steps to give it other hardware |
+| **ICD Workbench: Combine LRUs** | Asks for a device and starts the guided steps to give it and others of its kind one interface |
 | **ICD Workbench: Change Signal Rate** | Asks for a signal and starts the guided steps to change its rate |
 | **ICD Workbench: Resolve Late or Unassessed Delivery** | Asks for a delivery that is over its end-to-end limit or cannot be judged, and starts the guided steps to correct it |
 | **ICD Workbench: Show Messages Published by Device** | Asks for a device and lists what it sends |
@@ -162,6 +164,7 @@ The ICD data is separate from the extension. Unless you choose otherwise, it is 
 - Without a data folder, edits are kept in memory only. Choose an empty folder to save them: the workbench then offers **Save project here**. It never saves over a project that is there already.
 - A folder without data files opens as an empty project, whatever other files are in it. A folder that holds only some of the files, or damaged ones, is reported and left alone.
 - Files changed on disk, by a script or a checkout, are loaded again. With unsaved edits open, changes that do not overlap are combined, and you choose between the rest side by side.
+- Edits that are not saved are kept on this computer, a moment after you make them. After a reload, a restart or a crash, the workbench names them the next time you open the project, and asks: **Restore** or **Discard**. [What is kept, and where](docs/operations.md#edits-that-are-not-saved).
 - A save is all or nothing. One that was interrupted is finished the next time the folder is opened.
 - A folder written by a newer version of the extension than yours is not opened, and never written to. Values your version does not know are kept.
 
@@ -177,9 +180,38 @@ If a `.icd-journal-unused-<time>.txt` stays behind, a save was interrupted and t
 
 - **Database.** Works like the same folder, below, and changes by others show within seconds.
 - **Same folder.** If someone else saved first, their work and yours are combined, and you are asked only about values you both changed. All commits are kept: theirs keep their labels, yours go on top and take the next free one (your r120 becomes r121).
-- **Git branches.** Edits to different records normally merge. When both branches hold a commit, Git stops at `changes.json`. Keep both commit records in `history`, each one whole, and keep both sides' changes in `committed`. Two commits may then have the same label; the workbench shows part of their ID to tell them apart. Do not take only one side: the other side's commit record would be lost. The workbench will not open unmerged files, and reports a history that no longer explains the committed design on loading and in Checks. [docs/design/commit-storage.md](docs/design/commit-storage.md) describes a stored form that Git could merge by itself.
+- **Git branches.** Each works in a clone, on a branch, and Git combines the files. See below.
 
-Git may also stop at `people.json`, which holds who last changed each record. There is nothing to choose there: keep both sides, or put this in the `.gitattributes` of the data repository and Git does so by itself. The workbench reads the file either way.
+### Working on Git branches
+
+Each commit of the workbench, each release, and each device, message, definition and receiver has a file of its own, so two branches that each hold commits, or each add an LRU, merge with nothing to settle, also with the merge button of GitHub. The workbench then shows the commits of both, each version as its author left it. Two commits may have the same label; part of their ID tells them apart.
+
+What a team does:
+
+1. **Update together.** This form of the folder is new (format 4). Earlier versions do not open it, and leave it alone.
+2. **Merge the open branches first**, with the version you have. Then one person opens the project, saves, and agrees to convert it. A very large project takes a minute or more for that, once, and the editor shows how far it is. Commit that in Git and push it, and let everyone pull before they go on.
+3. Work on a branch, and commit in the workbench as well as in Git. Merge often: pull the main branch into yours before you add many records.
+4. **After every merge, open the project and look at Checks.** Git combines lines and knows nothing about the design. Two branches can each be right and together be wrong: both chose one CAN ID, or one removed a signal that the other sends. Checks reports that as an error. Nothing is repaired without you.
+
+What still makes Git stop:
+
+| Both branches | Git stops at | What to do |
+|---|---|---|
+| changed the same field, or fields next to each other in one record | the file with the record, and the same file in `committed/` | Choose, and settle both files the same way |
+| **added a record at the end of the same list** (two signals, two buses) | that file, and the same file in `committed/` | Keep both records, each one whole, with a comma between them |
+| touched one record: one removed it, the other changed it | the file with the record, and the same file in `committed/`. Git leaves the changed one there | `git rm` both to remove it, `git add` both to keep it. When it is kept, the workbench names it on opening |
+| made a release | `project.json`, at `releases` and the labels above it | Keep both entries, and let one of them be `Released` |
+| added the same receiver to a message | the file in `subscriptions/`, at who did it | Take either side whole |
+| made the next revision of one definition or interface | the file of that revision, and the same file in `committed/` | Keep one, and make the other again as a further revision |
+| changed or added the same or neighbouring records of a list | `people.json` | Nothing to choose: `git add people.json`. The workbench reads it as it is |
+
+The workbench does not open a folder with an unfinished merge, and names the files. Do not use `merge=union` for any file but `people.json`: it can run two records into one. The workbench notices that, and refuses the file.
+
+New records get a random number of six digits, such as `ICD-DEV-482137`, so that two people do not draw the same one. Existing IDs stay as they are.
+
+The files of commits, releases and released revisions never change. If one is edited or gone, the workbench says so when it opens the project; put it back from Git. A clone on Windows may have other line ends: that makes no difference.
+
+To spare yourself the stops at `people.json`, which holds who last changed each record of a list, put this in the `.gitattributes` of the data repository. Git then keeps both sides by itself, though not when GitHub merges.
 
 ```gitattributes
 people.json merge=union
@@ -236,7 +268,7 @@ When you add a stored field, add it to `docs/data-format.md` as well: a test com
 
 Storage sits behind `ProjectRepository` in `src/storage/repository.ts` (`load`, `save` against a base revision, optional `watch`). There are two backends: JSON files (`jsonRepository.ts`) and PostgreSQL (`postgresRepository.ts`). To add one: write a class that implements the interface, add its kind to `src/storage/location.ts`, a case to `backend` in `src/extension/extension.ts` and a setting to choose it, and package its driver. The checks on what is read and written are put around every backend, and `test/repositoryContract.ts` tests the rules it has to keep.
 
-A new field of a record needs nothing in either backend, only its check in `validate.ts`. A new part of a project also needs an entry in `checked.ts`, and one in `FILES` of `jsonFiles.ts` for the file it goes in; the database takes it as it is. The tables are in `src/storage/postgresTables.ts`; a released form of them is never edited, only followed by another step. [docs/design/storage-backends.md](docs/design/storage-backends.md) explains the design.
+A new field of a record needs nothing in either backend, only its check in `validate.ts`. A new part of a project also needs an entry in `checked.ts`, and one in `layout.ts` for the file it goes in; the database takes it as it is. The tables are in `src/storage/postgresTables.ts`; a released form of them is never edited, only followed by another step. [docs/design/storage-backends.md](docs/design/storage-backends.md) explains the design.
 
 Requirements are in [ICD_REQUIREMENTS_DRAFT.md](ICD_REQUIREMENTS_DRAFT.md) (original notes: [ICD_GENERATION_TOOL.md](ICD_GENERATION_TOOL.md)). Changes by version are in [CHANGELOG.md](CHANGELOG.md).
 

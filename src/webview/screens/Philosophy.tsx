@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Page, PageHead, Panel } from '../components/ui';
-import { AROUND, followable, GAPS, LAYERS, linesFor } from '../lib/philosophy';
+import { SharedDrawing } from '../components/SharedDrawing';
+import { AROUND, followable, GAPS, LAYERS, linesFor, SHARED } from '../lib/philosophy';
 import { Go } from '../lib/router';
 import { useProject } from '../model/store';
 import './philosophy.css';
@@ -46,7 +47,7 @@ export function Philosophy() {
                   {LAYERS.map((l) => (
                     <tr key={l.id}>
                       <th scope="row">{l.name}<div className="muted phil-small">{l.states}</div></th>
-                      <td>{lines[l.id].map((x) => <div key={x.text} className={x.tone}>{x.text}</div>)}</td>
+                      <td>{lines[l.id].map((x, i) => <div key={i} className={x.tone}>{x.text}</div>)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -72,6 +73,17 @@ export function Philosophy() {
                 </tr>
               ))}
             </tbody>
+          </table>
+        </div>
+      </Panel>
+
+      <Panel title="Several LRUs of one kind">
+        <p className="secondary phil-lead">Three air data computers send the same message. What they have in common is written once, and what differs stands with each of them.</p>
+        <SharedDrawing />
+        <div className="scroll-x">
+          <table className="t" style={{ minWidth: 480 }}>
+            <thead><tr><th scope="col" style={{ width: '20%' }}>Word</th><th scope="col">What it is</th><th scope="col" style={{ width: '38%' }}>When to use it</th></tr></thead>
+            <tbody>{SHARED.map((x) => <tr key={x.name}><th scope="row">{x.name}</th><td>{x.is}</td><td>{x.when}</td></tr>)}</tbody>
           </table>
         </div>
       </Panel>

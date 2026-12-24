@@ -2,7 +2,7 @@
   "name": "icd-workbench",
   "displayName": "ICD Workbench",
   "description": "Define, check and review interface control data: signals, messages, buses, routing, connectors and software mapping.",
-  "version": "0.0.23",
+  "version": "0.0.24",
   "private": true,
   "publisher": "local",
   "license": "MIT",
@@ -80,6 +80,10 @@
       {
         "command": "icdWorkbench.replaceLru",
         "title": "ICD Workbench: Replace LRU"
+      },
+      {
+        "command": "icdWorkbench.combineLrus",
+        "title": "ICD Workbench: Combine LRUs"
       },
       {
         "command": "icdWorkbench.changeSignalRate",

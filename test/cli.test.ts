@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COMMANDS, HELP, run } from '../src/cli/run';
 import { EXIT } from '../src/cli/result';
+import { toFiles } from '../src/storage/jsonFiles';
 import { markText, named, namesOf, stored } from '../src/storage/names';
+import { opened } from '../src/storage/records';
 import { loadReadOnly } from '../src/storage/readOnly';
 import { baselineDesign, exportProblem } from '../src/webview/lib/baselines';
 import { compareDesigns, pendingItems } from '../src/webview/lib/changes';
@@ -21,7 +23,7 @@ import { fixture, folderOf, held, link, PROJECTS, put, released, scratch } from 
 /* Issue #183: the command line tool says what the workbench says, and leaves the data alone. */
 
 const json = async (...args: string[]) => { const r = await run([...args, '--json']); return { ...r, out: JSON.parse(r.stdout) }; };
-const projectIn = async (folder: string): Promise<Project> => named((await loadReadOnly(folder))!.project);
+const projectIn = async (folder: string): Promise<Project> => named(opened((await loadReadOnly(folder))!.project));
 const keyed = (p: Project) => { const names = namesOf(p, stored(p)); return (text: string) => markText(names, text); };
 const edit = (folder: string, name: string, how: (v: any) => void) => { const v = JSON.parse(readFileSync(join(folder, name), 'utf8')); how(v); writeFileSync(join(folder, name), JSON.stringify(v)); };
 
@@ -63,7 +65,7 @@ describe.each(Object.entries(PROJECTS))('the results for the project "%s"', (_na
     const folder = make();
     const before = (await json('validate', folder)).out;
     const p = (await loadReadOnly(folder))!.project;
-    const turned = folderOf({ ...p, messages: [...p.messages].reverse(), signals: [...p.signals].reverse(), realizations: [...p.realizations].reverse() });
+    const turned = put(scratch(), toFiles({ ...p, messages: [...p.messages].reverse(), signals: [...p.signals].reverse(), realizations: [...p.realizations].reverse() }));
     const after = (await json('validate', turned)).out;
     // The history has a finding of its own about files that were changed by hand.
     const keys = (x: any) => x.findings.map((f: any) => f.key).filter((k: string) => !k.startsWith('history:'));
@@ -78,7 +80,7 @@ describe('keys', () => {
     const keys = async () => { const { out } = await json('validate', folder); return [out.findings, out.unassessed, out.paths].map((xs) => xs.map((x: any) => x.key)); };
     const before = await keys();
     for (const list of before) expect(new Set(list).size).toBe(list.length);
-    edit(folder, 'devices.json', (v) => { v.find((d: any) => d.name === 'EICAS').name = 'CAS-9'; });
+    edit(folder, 'devices/ICD-DEV-0003.json', (v) => { v.device.name = 'CAS-9'; });
     edit(folder, 'buses.json', (v) => { v.find((b: any) => b.name === 'RS422-M1').name = 'SERIAL-7'; });
     expect(await keys()).toEqual(before);
     const { out } = await json('validate', folder);
@@ -121,7 +123,7 @@ describe('the exit code', () => {
 
   it('is that of a critical path when a signal with a limit goes to nobody', async () => {
     const p = PROJECTS.released();
-    edit(p, 'routing.json', (v) => { for (const roles of Object.values<any>(v)) for (const [d, r] of Object.entries(roles)) if (r === 'S') delete roles[d]; });
+    rmSync(join(p, 'subscriptions'), { recursive: true });
     const r = await json('timing', p);
     expect(r.code).toBe(EXIT.unassessed);
     expect(r.out.paths[0]).toMatchObject({ receiver: null, verdict: 'Unassessed' });
@@ -226,10 +228,18 @@ describe('a baseline', () => {
 });
 
 describe('another folder', () => {
+  it('with LRUs that share a definition differs only in what was changed for one of them', async () => {
+    const [base, head] = [PROJECTS['redundant LRUs'](), PROJECTS['redundant LRUs']()];
+    expect((await json('diff', head, '--against', base)).out.items).toEqual([]);
+    const [name] = readdirSync(join(head, 'messages')).sort();
+    let realization = '';
+    edit(head, `messages/${name}`, (v) => { const r = v.realizations[0].realization; realization = r.id; r.frames[0].address = '0x7A'; });
+    expect((await json('diff', head, '--against', base)).out).toMatchObject({ items: [{ id: realization, changes: [{ after: '0x7A' }] }] });
+  });
   it('is compared with, as the base branch of a pull request is', async () => {
     const [base, head] = [PROJECTS.released(), PROJECTS.released()];
     expect((await json('diff', head, '--against', base)).out.items).toEqual([]);
-    edit(head, 'devices.json', (v) => { v.find((d: any) => d.name === 'EICAS').name = 'CAS-9'; });
+    edit(head, 'devices/ICD-DEV-0003.json', (v) => { v.device.name = 'CAS-9'; });
     edit(head, 'signals.json', (v) => { v.find((s: any) => s.id === 'ICD-SIG-0612').rateHz = 10; });
     const { out } = await json('diff', head, '--against', base);
     expect(out.items.map((i: any) => i.key)).toEqual(['devices/ICD-DEV-0003', 'signals/ICD-SIG-0612']);

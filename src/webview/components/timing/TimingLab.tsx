@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReceiverDelay } from '../../lib/endToEndDelay';
 import { samplingMethods } from '../../lib/sampling';
-import { delayText, marginText, outcomeTone, type TimingPath } from '../../lib/timing';
+import { delayText, marginText, outcomeTone, signalText, type TimingPath } from '../../lib/timing';
 import { applyPreview, compare, previewOf, type Candidate, type Preview } from '../../lib/timingCandidate';
 import { refOf, type PathRef } from '../../lib/timingSelection';
 import { STANDARD_RATES_HZ, whatIfFaster } from '../../lib/timingWhatIf';
 import { useProject } from '../../model/store';
+import { useEdit } from '../instances/SharedGate';
 import type { Project } from '../../model/types';
 import { Panel } from '../ui';
 import { AffectedTable, CompareTable } from './CompareTable';
@@ -38,7 +39,8 @@ export interface Trial {
  * live here and nowhere else, so leaving or resetting has nothing to undo.
  */
 export function TimingLab({ shown = true, result: r, paths, onTrial }: { /** Its tab is open. */ shown?: boolean; result: ReceiverDelay; paths: TimingPath[]; onTrial?: (trial: Trial | undefined) => void }) {
-  const { project, update, dirty } = useProject();
+  const { project, dirty } = useProject();
+  const edit = useEdit();
   const [draft, setDraft] = useState<Draft>({});
   const [preview, setPreview] = useState<Preview>();
   /** The project as Apply left it. The message about it goes once anything else changes. */
@@ -75,12 +77,13 @@ export function TimingLab({ shown = true, result: r, paths, onTrial }: { /** Its
   const apply = () => {
     if (!preview || stale) return;
     let done = false;
-    update((p) => { const next = applyPreview(p, preview); done = next !== p; return next; });
-    // The project moved between drawing and pressing: the preview stays, and shows as out of date.
-    if (!done) return;
-    setPreview(undefined);
-    setDraft({});
-    setApplied(preview.next);
+    edit((p) => { const next = applyPreview(p, preview); done = next !== p; return next; }, () => {
+      // The project moved between drawing and pressing: the preview stays, and shows as out of date.
+      if (!done) return;
+      setPreview(undefined);
+      setDraft({});
+      setApplied(preview.next);
+    });
   };
 
   const next = cmp.candidate.result ?? r;
@@ -129,7 +132,7 @@ export function TimingLab({ shown = true, result: r, paths, onTrial }: { /** Its
           <p ref={status} role="status" tabIndex={-1} className="tl-note ok">{said ? 'Applied to the working copy as one edit. It is not saved yet. Undo takes it back.' : ''}</p>
         </div>
       </Panel>
-      <Panel title="Current and candidate" note={`${signal.name} to ${receiver}`}>
+      <Panel title="Current and candidate" note={`${signalText(path)} to ${receiver}`}>
         <div className="tl-lab">
           <DelayBars rows={[{ label: `Current, ${frame.rateHz} Hz`, result: r }, { label: `Candidate, ${next.path.frame.rateHz} Hz`, result: next }]} />
           <CompareTable cmp={cmp} />

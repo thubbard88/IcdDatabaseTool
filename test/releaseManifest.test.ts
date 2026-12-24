@@ -6,11 +6,12 @@ import { describe, expect, it } from 'vitest';
 import { sourceCommit } from '../scripts/sourceCommit.mjs';
 import { EXIT } from '../src/cli/result';
 import { run } from '../src/cli/run';
-import { BUILTIN_TEMPLATES } from '../src/webview/lib/codeTemplates';
+import { BUILTIN_TEMPLATES, PAYLOAD_TEMPLATES } from '../src/webview/lib/codeTemplates';
 import { madeWith, otherwise, provenanceRows, readProvenance } from '../src/webview/lib/provenance';
 import { MANIFEST } from '../src/webview/lib/releaseFiles';
 import { sha256 } from '../src/webview/lib/sha256';
-import { folderOf, held, put, released, scratch } from './cliFolder';
+import { jsonRepository } from './present';
+import { fixture, folderOf, held, put, released, scratch } from './cliFolder';
 
 /* Issue #192: the manifest says what made the files, and `release verify` holds them against it. */
 
@@ -111,6 +112,29 @@ describe('release verify', () => {
       expect(await check(x.at)).toMatchObject({ code: EXIT.invalid, out: { error: expect.stringContaining('knows up to 2') } });
     }
   });
+});
+
+it('names the templates of the shared payloads, so that another one is noticed', () => {
+  const now = madeWith({ mode: 'values' });
+  expect(now.templates).toMatchObject({ 'payloads_c.h.j2': sha256(PAYLOAD_TEMPLATES.c), 'payloads_cpp.hpp.j2': sha256(PAYLOAD_TEMPLATES.cpp) });
+  for (const name of ['payloads_c.h.j2', 'payloads_cpp.hpp.j2']) expect(otherwise({ ...now, templates: { ...now.templates, [name]: 'x' } }, now)).toEqual([`The template ${name} is another one.`]);
+});
+
+it('a release that the version for format 2 made still holds, before and after the project is converted', async () => {
+  // Made with the program at 474666c, before there were shared definitions: data folder and package as it wrote them.
+  const at = fixture('format2-release');
+  const [project, pack] = [join(at, 'project'), join(at, 'icd-release-2.4-r118')];
+  const verified = async () => { const x = await json('release', 'verify', pack, '--project', project); return { code: x.code, keys: x.out.findings.map((f: any) => `${f.level} ${f.key}`), included: x.out.summary.files }; };
+  // All is the same to the byte, but for the version that a file says made it. Only the templates of the shared payloads are new.
+  const holds = { code: EXIT.ok, keys: ['Warning release-generator:release'], included: 7 };
+  expect(await verified()).toEqual(holds);
+  const r = jsonRepository(project);
+  const got = (await r.load())!;
+  await r.save({ ...got.project, nextRelease: '3.0' }, got.revision);
+  expect(JSON.parse(readFileSync(join(project, 'project.json'), 'utf8')).formatVersion).toBe(4);
+  expect(await verified()).toEqual(holds);
+  rewrite(join(pack, 'icd-pins-2.4.csv'), (t) => `${t} `);
+  expect((await verified()).keys).toContain('Error release-changed:icd-pins-2.4.csv');
 });
 
 describe('an export that was interrupted', () => {

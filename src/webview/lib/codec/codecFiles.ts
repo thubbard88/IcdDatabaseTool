@@ -1,6 +1,5 @@
 import type { Project } from '../../model/types';
-import { designOf } from '../../../storage/migrate';
-import { stored } from '../../../storage/names';
+import { keptDesign } from '../../../storage/records';
 import { GENERATOR } from '../baselines';
 import { checksum } from '../sha256';
 import { cHeader, codecFileName, cSource, optionsText, withUsableNames, type CodecOptions } from './cCodec';
@@ -24,7 +23,7 @@ export interface Codec {
 }
 
 /** What a codec made from the working copy says it comes from. */
-export const workingSource = (p: Project) => `working copy on baseline ${p.baseline || 'none'}, checksum ${checksum(designOf(stored(p)))}`;
+export const workingSource = (p: Project) => `working copy on baseline ${p.baseline || 'none'}, checksum ${checksum(keptDesign(p))}`;
 
 export function codecFor(p: Project, busName: string, options: CodecOptions, source: string): Codec {
   const found = wireFrames(p, busName);

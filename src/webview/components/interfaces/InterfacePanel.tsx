@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { installType, matchPort, ratesText, removePort, routeChanges, wirePort } from '../../lib/interfaces';
 import { connectorFor } from '../../lib/pins';
 import { busVariant, directionOf, endpointsOf, gaps, protocolOf, typeOf, wiringFaults, type Endpoint } from '../../lib/ports';
@@ -21,6 +21,7 @@ function carries(p: Project, id: string, bus: string): string {
 /** The ports of one installation: what its type says they can do, and what this one is wired to. */
 export function InterfacePanel({ device, port, target, onDefine, onEdit }: { device: Device; /** Name of the port a link was about. */ port?: string; target?: Target; onDefine: () => void; onEdit: (typeId: string) => void }) {
   const { project, update } = useProject();
+  const help = useId();
   const [refused, setRefused] = useState('');
   const define = useArrival<HTMLButtonElement>(target, target?.show === 'ports');
   const linked = target?.port ?? port;
@@ -40,10 +41,10 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
 
   return (
     <Panel title={`${device.id} · ports`} note={type ? [type.name, type.partNumber, type.revision && `revision ${type.revision}`].filter(Boolean).join(', ') : 'Capabilities not defined'}>
-      <div className="row" style={{ alignItems: 'flex-end', marginBottom: 12 }}>
+      <div className="row" style={{ alignItems: 'flex-end', marginBottom: 6 }}>
         <label className="field">
           <span>LRU type</span>
-          <select value={choosing ?? type?.id ?? (device.typeId === undefined ? '' : device.typeId)} onChange={(e) => setChoosing(e.target.value === (type?.id ?? '') ? undefined : e.target.value)}>
+          <select aria-describedby={help} value={choosing ?? type?.id ?? (device.typeId === undefined ? '' : device.typeId)} onChange={(e) => setChoosing(e.target.value === (type?.id ?? '') ? undefined : e.target.value)}>
             <option value="">None</option>
             {device.typeId !== undefined && !type && <option value={device.typeId}>{device.typeId} (does not exist)</option>}
             {(project.deviceTypes ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}{t.revision ? `, revision ${t.revision}` : ''}</option>)}
@@ -51,6 +52,7 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
         </label>
         {type ? <button ref={define} type="button" className="btn" onClick={() => onEdit(type.id)}>Edit this type</button> : <button ref={define} type="button" className="btn" onClick={onDefine}>Define a type from these ports</button>}
       </div>
+      <p id={help} className="muted" style={{ fontSize: 13, marginBottom: 12 }}>The kind of hardware {device.id} is, which says what its ports can do. <Go to="devices" target={{ show: 'types' }}>All LRU types</Go></p>
       {!type && (
         <p className="secondary" style={{ fontSize: 13, marginBottom: 12 }}>
           {device.typeId === undefined ? `${device.id} has no LRU type, so what its ports can do is unknown.` : `${device.id} refers to LRU type ${device.typeId}, which does not exist.`} Routes it already has still count, marked as not confirmed.
@@ -68,11 +70,11 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
       )}
       {target?.port !== undefined && !ends.some((e) => e.name === target.port) && <p className="callout warn" role="status">{device.id} has no port {target.port}.</p>}
       <div className="scroll-x">
-        <table className="t" aria-label={`Interfaces of ${device.id}`} style={{ minWidth: 940 }}>
+        <table className="t ports" aria-label={`Interfaces of ${device.id}`} style={{ minWidth: 500 }}>
           <thead>
             <tr>
-              <th scope="col">Port</th><th scope="col">Protocol</th><th scope="col">Direction</th><th scope="col">Supported rates</th>
-              <th scope="col">Wired to</th><th scope="col">Connector</th><th scope="col">Carries</th><th scope="col">Definition</th>
+              <th scope="col">Port</th><th scope="col">Protocol, direction, rates</th>
+              <th scope="col">Wired to</th><th scope="col">Connector</th><th scope="col">Carries</th><th scope="col" style={{ width: '26%' }}>Definition</th>
             </tr>
           </thead>
           <tbody>
@@ -88,11 +90,12 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
               return (
                 <tr key={e.index ?? `type-${e.portId}`} {...(e.name === linked ? { ref: portRow, className: 'selected', tabIndex: -1 } : {})}>
                   <th scope="row">{e.name}{e.portId && e.portId !== e.name && <div className="mono muted">{e.portId}</div>}</th>
-                  <td>{protocol ?? none}{e.type?.variant && <div className="muted">{e.type.variant}</div>}</td>
-                  <td>{direction ?? none}</td>
-                  <td>{e.type?.rates?.length ? ratesText(e.type.rates) : protocol && !carriesFrames({ protocol }) ? 'None' : none}</td>
+                  <td>{protocol ?? none}{e.type?.variant && <div className="muted">{e.type.variant}</div>}
+                    <div>{direction ?? <span className="muted">Direction not defined</span>}</div>
+                    {e.type?.rates?.length ? <div>{ratesText(e.type.rates)}</div> : !(protocol && !carriesFrames({ protocol })) && <div className="muted">Rates not defined</div>}
+                  </td>
                   <td>
-                    <select aria-label={`Bus for ${e.name}`} value={e.bus} disabled={e.missing && !e.bus} onChange={(ev) => wire(e, ev.target.value)}>
+                    <select aria-label={`Bus for ${e.name}`} value={e.bus} disabled={e.missing && !e.bus} style={{ maxWidth: 130 }} onChange={(ev) => wire(e, ev.target.value)}>
                       <option value="">Not wired</option>
                       {e.bus && !buses.some((b) => b.name === e.bus) && <option value={e.bus}>{e.bus} (does not exist)</option>}
                       {buses.map((b) => <option key={b.name} value={b.name} disabled={e.missing && b.name !== e.bus}>{b.name}{b.name !== e.bus && wiringFaults(project, e, b.name).length ? ' (not possible)' : ''}</option>)}
@@ -101,7 +104,7 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
                   </td>
                   <td>{conn ? <Go to="connectors" param={device.id}>{conn}</Go> : e.bus ? <span className="warn">Not set</span> : <span className="muted">None</span>}</td>
                   <td>{e.bus ? carries(project, device.id, e.bus) : <span className="muted">Nothing</span>}</td>
-                  <td>
+                  <td style={{ overflowWrap: 'break-word' }}>
                     {faults.length > 0 && <div className="error">{faults.join(' ')}</div>}
                     {e.missing ? <div className="error">Not in the LRU type. Match it to another port or remove it.</div>
                       : !e.type && type ? <div className="warn">Not matched to a port of the LRU type.</div>
@@ -121,7 +124,7 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
                 </tr>
               );
             })}
-            {!ends.length && <tr><td colSpan={8} className="muted">No ports yet. Attach it to a bus on Buses, or give it an LRU type that has ports.</td></tr>}
+            {!ends.length && <tr><td colSpan={6} className="muted">No ports yet. Attach it to a bus on Buses, or give it an LRU type that has ports.</td></tr>}
           </tbody>
         </table>
       </div>

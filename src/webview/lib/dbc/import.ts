@@ -2,7 +2,7 @@ import type { Bus, CodeField, EnumValue, Frame, Layout, LayoutField, Message, Pr
 import { detailOf } from '../addSignalFrames';
 import { codeUnit, makeTag, pascal, SIGNAL_COLORS } from '../autoAssign';
 import { attachDevice, portProblem } from '../busEdit';
-import { addDefinition, editDefinition, editEncoding, publish, setFrame, subscribe, transmit, unsubscribe } from '../designEdits';
+import { addDefinition, editDefinition, editEncoding, publish, subscribe, transmit, unsubscribe } from '../designEdits';
 import { addDevice, deviceNameProblem, setDeviceTitle } from '../deviceEdit';
 import { addSubsystem, explicitMembership, NEW_SUBSYSTEM } from '../editMessage';
 import { fixedIn, formOf, replaceProblem, replaceSignal } from '../editSignal';
@@ -13,6 +13,12 @@ import { wirePort } from '../interfaces';
 import { bracketed, plainName } from '../newSignal';
 import { endpointsOf } from '../ports';
 import { addressChange, payloadProblem } from '../protocols';
+import { instanceCodes } from '../codeInstances';
+import { frameReach, reachProblem, setFrameFor } from '../frameReach';
+import { definitionChanges } from '../instances/sharedChange';
+import type { DefinitionRevision } from '../instances/types';
+import { canonical } from '../sha256';
+import { definitionKey, messageText } from '../sources';
 import { dataBitRate } from '../protocols/canFd';
 import { rateText } from '../protocols/read';
 import { busByName, deviceById, list, messageById, plural, publishersOf, realizationsOn, roleOf, signalById } from '../routing';
@@ -29,7 +35,7 @@ import { attribute, LONG_NAME, type Attribute, type Dbc, type DbcMessage, type D
 
 export interface Conflict {
   key: string;
-  kind: 'classic' | 'device' | 'port' | 'name' | 'moved' | 'message' | 'signal' | 'table' | 'fixed' | 'overlap' | 'publisher';
+  kind: 'classic' | 'device' | 'port' | 'name' | 'moved' | 'message' | 'signal' | 'table' | 'fixed' | 'overlap' | 'publisher' | 'shared';
   line: number;
   item: string;
   text: string;
@@ -266,6 +272,12 @@ function arrange(m: DbcMessage, was: Layout | undefined, matches: (Match & { fin
 }
 const entriesNames = (fields: LayoutField[]) => fields.flatMap((f) => (f.code ? (Array.isArray(f.code) ? f.code : [f.code]) : []).map((c) => c.name.toLowerCase()));
 
+/** Whether a revision no longer says what the file gave for a message that is sent in this encoding. Signals that joined are no contradiction. */
+function contradicts(a: DefinitionRevision, b: DefinitionRevision, encodingId: string | undefined): boolean {
+  const own = (r: DefinitionRevision) => canonical({ name: r.name, description: r.description ?? null, encoding: r.encodings.find((e) => e.id === encodingId) ?? null });
+  return own(a) !== own(b);
+}
+
 export function planImport(base: Project, busName: string, dbc: Dbc, choices: Choices): Plan {
   const bus = busByName(base, busName);
   const plan: Plan = { project: base, rows: [], conflicts: [], notes: [...dbc.notes], kept: [] };
@@ -385,6 +397,9 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     return [m, claim(here.find((x) => x.f.id === own) ?? here.find((x) => x.name === m.name) ?? here[0])] as const;
   }));
   const newNames = new Set(base.messages.map((m) => plainName(m.name)));
+  const codes = instanceCodes(base);
+  /** The name that all who send a message share, from the one the file has for that of one LRU. */
+  const commonName = (messageId: string, name: string) => { const end = `_${codes.get(messageId)}`; return codes.has(messageId) && name.endsWith(end) && name.length > end.length ? name.slice(0, -end.length) : name; };
 
   const works = good.flatMap((m): Work[] => {
     const row = rowOf.get(m)!;
@@ -399,11 +414,13 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     const work: Work = { m, row, name: m.name, matches: [], waits: false };
     let target = byId.get(m);
     if (target) {
-      if (target.name !== m.name) {
-        const { messageId } = target.r;
-        const free = !base.messages.some((x) => x.id !== messageId && plainName(x.name) === plainName(m.name));
-        const now = messageById(base, messageId)?.name ?? messageId;
-        const got = conflict('name', `${hex(m.id)} on ${bus.name} is ${now} in the project and ${m.name} in the file.`, [{ value: 'keep', label: `It is the same message. Keep the name ${now}` }, ...(free ? [{ value: 'rename', label: `It is the same message. Call it ${m.name}` }] : [])]);
+      const { messageId } = target.r;
+      const now = messageById(base, messageId)?.name ?? messageId;
+      // A file from elsewhere need not say which LRU's it is. The ID does.
+      if (target.name !== m.name && !(codes.has(messageId) && ident(now) === m.name)) {
+        const common = commonName(messageId, m.name);
+        const free = !base.messages.some((x) => definitionKey(base, x.id) !== definitionKey(base, messageId) && plainName(x.name) === plainName(common));
+        const got = conflict('name', `${hex(m.id)} on ${bus.name} is ${now} in the project and ${m.name} in the file.`, [{ value: 'keep', label: `It is the same message. Keep the name ${now}` }, ...(free ? [{ value: 'rename', label: `It is the same message. Call it ${common}` }] : [])]);
         if (got === 'rename') work.rename = true;
       }
     } else {
@@ -415,10 +432,12 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     }
     if (target) { work.target = target; work.message = messageById(base, target.r.messageId); }
     else {
-      const twin = base.messages.find((x) => plainName(x.name) === plainName(m.name));
+      const twins = base.messages.filter((x) => [x.name, `${x.name}_${codes.get(x.id) ?? ''}`].some((n) => plainName(n) === plainName(m.name)));
+      const from = m.sender === undefined ? undefined : devices.get(m.sender);
+      const twin = twins.find((x) => from !== undefined && publishersOf(base, x).includes(from)) ?? twins[0];
       if (twin) {
         const here = realizationsOn(base, bus.name).some((r) => r.messageId === twin.id);
-        const got = conflict('message', `The project has a message ${twin.name} already${here ? ` on ${bus.name}, with another ID` : ''}.`, [...(here ? [] : [{ value: 'same', label: `It is the same message. Send it on ${bus.name} too` }]), { value: 'apart', label: 'It is another message, with a name of its own' }]);
+        const got = conflict('message', `The project has a message ${messageText(base, twin)} already${here ? ` on ${bus.name}, with another ID` : ''}.`, [...(here ? [] : [{ value: 'same', label: `It is the same message. Send it on ${bus.name} too` }]), { value: 'apart', label: 'It is another message, with a name of its own' }]);
         if (got === 'same') work.message = twin;
       }
       if (!work.message) {
@@ -464,10 +483,13 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
   /** What the file said first about a signal that is in several messages. */
   const said = new Map<string, DbcSignal>();
   let subsystem = choices.subsystem;
+  /** By definition revision, the messages that the file gave its content for: two LRUs that share one cannot each have their own. */
+  const given = new Map<string, { m: DbcMessage; messageId: string; encodingId?: string }[]>();
 
   for (const work of works) {
     const { m, row, target, message } = work;
     const before = q;
+    const subsystemBefore = subsystem;
     const details: Detail[] = [];
     const notes: Note[] = [];
     let open = false;
@@ -616,12 +638,14 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
 
     const arranged = arrange(m, frame?.layout, matches, gone);
     out ??= arranged.why;
-    if (open || out) {
+    const leave = () => {
       q = before;
+      subsystem = subsystemBefore;
+      for (const n of names) taken.delete(n);
       row.state = out ? 'out' : 'conflict';
       row.details = out ? [{ line: m.line, text: out }] : [];
-      continue;
-    }
+    };
+    if (open || out) { leave(); continue; }
 
     // Everything is decided: the edits.
     const cycle = attribute(dbc, 'message', m, 'GenMsgCycleTime');
@@ -647,7 +671,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
       const more = carried.filter((x) => !has.signalIds.includes(x));
       if (more.length) q = editDefinition(explicitMembership(q, id), id, (x) => ({ ...x, signalIds: [...x.signalIds, ...more] }));
       if (text && text !== safeText(has.description ?? '').trim()) { q = editDefinition(q, id, (x) => ({ ...x, description: text })); say(m.line, 'Its description changes.'); }
-      if (work.rename && !target?.f.code?.name) { q = editDefinition(q, id, (x) => ({ ...x, name: m.name })); say(m.line, `${has.name} is called ${m.name} from now on.`); }
+      if (work.rename && !target?.f.code?.name) { const name = commonName(id, m.name); q = editDefinition(q, id, (x) => ({ ...x, name })); say(m.line, `${has.name} is called ${name} from now on.`); }
     }
 
     if (!frame) {
@@ -682,8 +706,16 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
           ...f, payloadBytes: m.bytes, ...(arranged.layout ? { layout: arranged.layout } : {}), code: { ...f.code, bytes: m.bytes, ...(renamed ? { name: m.name } : {}) }, ...(recount ? { signalIds: carries } : {}),
         })));
       }
-      if (target!.id !== m.id) { q = setFrame(q, frame.id, 'installation', addressChange(bus, frame, hex(m.id))); say(m.line, `Its ID becomes ${hex(m.id)}, from ${target!.id === undefined ? 'none' : hex(target!.id)}.`); }
-      if (ms !== undefined && !(frame.rateHz > 0 && Math.abs(1000 / frame.rateHz - ms) < 1e-6)) { q = setFrame(q, frame.id, 'installation', { rateHz: rateHz! }); say(cycle!.line, `It is sent every ${ms} ms, ${frame.rateHz > 0 ? `not at ${frame.rateHz} Hz` : 'which was not set'}.`); }
+      /** For this LRU alone where its interface permits that, and otherwise in the definition. */
+      const set = (setting: 'address' | 'rate', values: Parameters<typeof setFrameFor>[4]) => {
+        const reach = frameReach(q, frame.id, setting);
+        const only = !!reach?.permitted;
+        out ??= reachProblem(reach, only, setting);
+        q = setFrameFor(q, frame.id, setting, only, values);
+        return only && reach!.uses.installations.length > 1 ? ` This is for ${reach!.lru} only.` : '';
+      };
+      if (target!.id !== m.id) { const whose = set('address', addressChange(bus, frame, hex(m.id))); say(m.line, `Its ID becomes ${hex(m.id)}, from ${target!.id === undefined ? 'none' : hex(target!.id)}.${whose}`); }
+      if (ms !== undefined && !(frame.rateHz > 0 && Math.abs(1000 / frame.rateHz - ms) < 1e-6)) { const whose = set('rate', { rateHz: rateHz! }); say(cycle!.line, `It is sent every ${ms} ms, ${frame.rateHz > 0 ? `not at ${frame.rateHz} Hz` : 'which was not set'}.${whose}`); }
     }
 
     const mid = id;
@@ -696,6 +728,25 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     if (joining.length) { q = subscribe(q, joining.map((device) => ({ messageId: mid, device }))); say(m.line, `${list(joining)} ${joining.length === 1 ? 'receives' : 'receive'} it.`); }
     for (const d of receivers) if (roleOf(q, mid, d) === 'P') say(m.line, `${d} is also a receiver of it in the file. A device here has one role in a message.`);
     if (!publisher && !publishers.length) say(m.line, 'The file names no sender that is taken over, so its publisher stays open.');
+
+    // What the edits do to definitions that others use too.
+    const [was, is] = [before.records, q.records];
+    if (was && is && was.definitions !== is.definitions) {
+      const { released, shared } = definitionChanges(was, is);
+      const nameOf = (r: DefinitionRevision) => `${r.name} ${r.label}`;
+      const other = [...released, ...shared].flatMap((x) => (given.get(x.before.id) ?? []).filter((g) => g.messageId !== mid && contradicts(x.before, x.after, g.encodingId)).map((g) => ({ g, x })))[0];
+      if (released.length) out ??= `The file changes ${list(released.map((x) => nameOf(x.before)))}, which ${released.length === 1 ? 'is' : 'are'} released and cannot be changed. Make a new revision in Messages first.`;
+      else if (other) out ??= `The file has ${other.g.m.name} in line ${other.g.m.line} otherwise. Both are ${nameOf(other.x.before)} in the project, which all its LRUs share.`;
+      else if (shared.length) {
+        const using = new Set(shared.map((x) => x.before.id));
+        const senders = is.messages.filter((x) => using.has(x.definition)).map((x) => (x.publisher === undefined ? 'nobody yet' : q.devices.find((d) => d.uid === x.publisher)?.id ?? x.publisher));
+        decide('shared', '', m.line, m.name, `The file changes ${list(shared.map((x) => nameOf(x.before)))}, which ${senders.length > 1 ? `${list(senders)} send` : 'an interface or another revision goes by'}.`,
+          [{ value: 'all', label: senders.length > 1 ? `Change it for all ${senders.length} of them` : 'Change it' }]);
+      }
+    }
+    if (open || out) { leave(); continue; }
+    const sent = is?.messages.find((x) => x.id === mid);
+    if (sent && message) given.set(sent.definition, [...(given.get(sent.definition) ?? []), { m, messageId: mid, encodingId: is!.realizations.find((r) => r.id === target?.r.id)?.encodingId }]);
 
     row.details = details;
     row.state = !message ? 'new' : q === before ? 'same' : 'changed';

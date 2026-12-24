@@ -4,6 +4,7 @@ import { ANALOG_FORMULAS, analogRequirements, isAnalogReceiver } from './analogR
 import { toCsv, type Cell } from './csv';
 import { orderClause } from './byteOrder';
 import { forReading } from './designEdits';
+import { withRecordsOf } from './connections';
 import { codeSpan } from './encoding';
 import { addressWords } from './protocols';
 import { frameName, frameSignals, placeOf } from './frames';
@@ -11,6 +12,8 @@ import { channelsOf } from './analogPolicy';
 import { position } from './layout';
 import { deviceById, publishersOf, sourcesOf, subscribersOf } from './routing';
 import { methodOf } from './sampling';
+import { hasSeveralSources, interfaceOf, namesSource } from './interfaceNames';
+import { definitionKey, mappingFor } from './sources';
 import { scalingOf, signalTrace, type Implementation, type SignalTrace, type SoftwareUse } from './signalCatalogue';
 
 /**
@@ -49,6 +52,9 @@ import { scalingOf, signalTrace, type Implementation, type SignalTrace, type Sof
  * A signal in messages with different publishers still has one set of HLRs from
  * 020 on. Those about the publisher name every one, so an ID keeps standing for
  * the same statement and is not handed to another publisher.
+ *
+ * LRUs that publish by an interface are named by it there, so that one more or
+ * less of them changes no text. What is about one of them names that one.
  */
 
 export type Verification = 'Test' | 'Analysis' | 'Inspection' | 'Analysis, Test';
@@ -70,14 +76,36 @@ export interface SignalRequirement {
    * can be matched. Several where one requirement was split since, one for each message.
    */
   about: string[];
+  /** The message, and its realization, that it is about. Absent when it is about the signal as a whole. */
+  of?: { message: string; realization?: string };
 }
 
 const TBD = '[TBD]';
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
 /** Subject of a requirement on publishers. "Each of" several, so that every one has to meet it and not just one of them. */
 const subject = (pubs: string[]) => (pubs.length > 1 ? `Each of ${list(pubs)}` : pubs[0] ?? TBD);
+/** The interfaces by which messages are published, in the order of the project: which LRU has one plays no part. */
+function interfacesOf(p: Project, messages: Message[]): string[] {
+  const found = new Map(messages.flatMap((m) => { const x = interfaceOf(p, m.id); return x ? [[x.place, x.name] as const] : []; }));
+  return [...new Set([...found].sort(([a], [b]) => a - b).map(([, name]) => name))];
+}
+/** The publishers of a signal, as the subject and as those it is allocated to. */
+function publishing(p: Project, messages: Message[]): [subject: string, owners: string] {
+  const interfaces = interfacesOf(p, messages);
+  const lrus = sourcesOf(p, interfaces.length ? messages.filter((m) => !interfaceOf(p, m.id)) : messages);
+  if (!interfaces.length) return [subject(lrus), list(lrus) || TBD];
+  const others = `LRUs with the interface ${interfaces.join(' or ')}`;
+  return [lrus.length ? `Each of ${list([...lrus, `the ${others}`])}` : `Each LRU with the interface ${interfaces.join(' or ')}`, list([...lrus, others])];
+}
 /** From when the end-to-end limit counts. Where messages have different publishers, that depends on the message received. */
 function latencyStart(p: Project, messages: Message[]): string {
+  const interfaces = interfacesOf(p, messages);
+  if (interfaces.length) {
+    const others = messages.filter((m) => !interfaceOf(p, m.id) && publishersOf(p, m).length);
+    if (!others.length && interfaces.length === 1) return `the LRU with the interface ${interfaces[0]} that publishes it determines its value`;
+    const named = messages.flatMap((m) => { const x = interfaceOf(p, m.id); return x ? [{ place: x.place, text: `an LRU with the interface ${x.name} for ${m.name}` }] : []; }).sort((a, b) => a.place - b.place || byText(a.text, b.text));
+    return `the publisher of the logical message received determines its value: ${list([...new Set([...others.map((m) => `${list(publishersOf(p, m))} for ${m.name}`), ...named.map((x) => x.text)])])}`;
+  }
   const sent = messages.map((m) => ({ m, pubs: publishersOf(p, m) })).filter((x) => x.pubs.length);
   if (new Set(sent.map((x) => x.pubs.join())).size < 2) return `${subject(sent[0]?.pubs ?? []).replace(/^Each of/, 'each of')} determines its value`;
   return `${sent.some((x) => x.pubs.length > 1) ? 'each' : 'the'} publisher of the logical message received determines its value: ${list(sent.map((x) => `${list(x.pubs)} for ${x.m.name}`))}`;
@@ -87,6 +115,21 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** ICD-PHY-0999 before ICD-PHY-1000 before ICD-PHY-10000, the same on every machine. */
 const numeric = new Intl.Collator('en', { numeric: true });
 const byRecordId = (a: string, b: string) => (a === b ? 0 : numeric.compare(a, b) || byText(a, b));
+/** A number of six digits was drawn at random, and says nothing about when. */
+const drawn = (id: string) => /-[1-9]\d{5}$/.test(id);
+const places = new WeakMap<object, Map<string, number>>();
+/**
+ * In the order in which the records were made, so that one that is added comes
+ * after those that have their number. Records from before numbers were drawn at
+ * random counted up, and come first; the others are in the order of the list,
+ * where a new one goes to the end.
+ */
+function byAge(records: { id: string }[]): (a: string, b: string) => number {
+  // Asked for each signal, about the same list.
+  const place = places.get(records) ?? new Map(records.map((r, i) => [r.id, i]));
+  places.set(records, place);
+  return (a, b) => (drawn(a) && drawn(b) ? (place.get(a) ?? 0) - (place.get(b) ?? 0) : Number(drawn(a)) - Number(drawn(b))) || byRecordId(a, b);
+}
 const short = (id: string) => id.replace(/^ICD-/, '');
 
 /** 0142 of ICD-MSG-0142, with the digits it has. An ID of another form, or the name of a device that is not there, is given whole, in brackets, where nothing in it can be mistaken for the rest. */
@@ -131,9 +174,10 @@ type About = string[];
  * earliest message and realization choose first, so carrying the signal in a
  * later message does not change the IDs that people already trace to.
  */
-function assignIds(n: string, sections: Section[]) {
+function assignIds(p: Project, n: string, sections: Section[]) {
   const taken = new Set<string>();
-  const order = [...sections].sort(({ rank: a }, { rank: b }) => a[0] - b[0] || byRecordId(a[1], b[1]) || byRecordId(a[2], b[2]) || byText(a[3], b[3]));
+  const [byMessage, byRealization] = [byAge(p.messages), byAge(p.realizations)];
+  const order = [...sections].sort(({ rank: a }, { rank: b }) => a[0] - b[0] || byMessage(a[1], b[1]) || byRealization(a[2], b[2]) || byText(a[3], b[3]));
   for (const s of order) {
     const ids = (name: string) => s.rows.map((r) => `LLR-${n}-${name}-${r.seq}`);
     const name = s.names.find((x) => ids(x).every((id) => !taken.has(id))) ?? s.names[s.names.length - 1];
@@ -156,38 +200,45 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
   const n = signalNumber(p, s.id);
   const out: SignalRequirement[] = [];
   const hlr = (seq: string) => `HLR-${n}-${seq}`;
-  const push = (level: 'HLR' | 'LLR', id: string, allocatedTo: string, text: string, traces: string[], verification: Verification, about: About) => {
-    const requirement = { id, level, signalId: s.id, allocatedTo, text, traces: [...new Set(traces)], verification, tbd: text.includes(TBD) || allocatedTo === TBD, about };
+  const push = (level: 'HLR' | 'LLR', id: string, allocatedTo: string, text: string, traces: string[], verification: Verification, about: About, of?: SignalRequirement['of']) => {
+    const requirement: SignalRequirement = { id, level, signalId: s.id, allocatedTo, text, traces: [...new Set(traces)], verification, tbd: text.includes(TBD) || allocatedTo === TBD, about, ...(of ? { of } : {}) };
     out.push(requirement);
     return requirement;
   };
   const aboutIt = (what: string, seq: string) => [s.id, what, seq].join('|');
-  const add = (id: string, allocatedTo: string, text: string, traces: string[], verification: Verification, about = [aboutIt('', id.slice(-3))]) => push('HLR', id, allocatedTo, text, traces, verification, about);
+  const add = (id: string, allocatedTo: string, text: string, traces: string[], verification: Verification, about = [aboutIt('', id.slice(-3))], message?: string) => push('HLR', id, allocatedTo, text, traces, verification, about, message === undefined ? undefined : { message });
   /** What IDs call a device: the code it was given once, which is its first name. */
   const codeOf = (device: string) => { const d = deviceById(p, device); return fixed ? (d ? calledInIds(p, d) : numberIn(device, '')) : d?.code ?? device; };
   const idOf = (device: string) => deviceById(p, device)?.uid ?? device;
   const sections: Section[] = [];
+  /** Instances of one definition count as one, so that an LRU more changes no text about the others. */
+  const definitionsIn = (messages: Message[]) => new Set(messages.map((m) => definitionKey(p, m.id))).size;
+  /** "from ADC-C", with the message where that LRU publishes the signal in several. */
+  const fromSource = (m: Message) => {
+    const pubs = publishersOf(p, m);
+    const more = trace.messages.some((x) => x.id !== m.id && publishersOf(p, x).some((d) => pubs.includes(d)));
+    return `from ${list(pubs) || TBD}${more ? ` in logical message ${m.name}` : ''}`;
+  };
   /** Starts a section and returns what adds to it. Its IDs are filled in by assignIds, once every section is known. */
-  const section = (names: string[], rank: Section['rank'], about: About) => {
+  const section = (names: string[], rank: Section['rank'], about: About, of?: SignalRequirement['of']) => {
     const rows: Section['rows'] = [];
     sections.push({ names, rank, rows });
     return (seq: string, allocatedTo: string, text: string, traces: string[], verification: Verification) => {
-      rows.push({ seq, requirement: push('LLR', '', allocatedTo, text, traces, verification, about.map((x) => aboutIt(x, seq))) });
+      rows.push({ seq, requirement: push('LLR', '', allocatedTo, text, traces, verification, about.map((x) => aboutIt(x, seq)), of) });
     };
   };
   /** A requirement on the signal in one message. */
   const inMessage = (messageId: string | undefined, seq: string) => hlr(`${messagePart(messageId)}-${seq}`);
-  // In the old way messages are numbered by ID, not by their place in the list.
-  const numbered = trace.messages.map((m) => m.id).sort(byRecordId);
+  // In the old way messages are numbered in the order they were made in.
+  const numbered = trace.messages.map((m) => m.id).sort(byAge(p.messages));
   const provision = (messageId: string) => (fixed ? inMessage(messageId, '010') : hlr(`01${Math.max(0, numbered.indexOf(messageId))}`));
   // What a receiver does when the signal is stale or lost holds for each message by itself.
   const loss = (messageId: string | undefined, seq: '080' | '090') => (fixed ? inMessage(messageId, seq) : hlr(seq));
   const messageIds = trace.messages.length ? trace.messages.map((m) => m.id) : [undefined];
-  const several = fixed && trace.messages.length > 1;
+  const several = fixed && definitionsIn(trace.messages) > 1;
 
   const unit = s.unit ? ' ' + s.unit : '';
-  const sources = sourcesOf(p, trace.messages);
-  const [publisher, owners] = [subject(sources), list(sources) || TBD];
+  const [publisher, owners] = publishing(p, trace.messages);
   const system = [...new Set(trace.messages.flatMap((m) => m.requirements.map((r) => r.id)))];
 
   // ---- High-level requirements: the logical layer ----
@@ -196,7 +247,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     const pubs = publishersOf(p, m);
     add(provision(m.id), list(pubs) || TBD,
       `${subject(pubs)} shall provide ${s.name} to ${subs.length ? list(subs) : TBD} in logical message ${m.name}.`,
-      m.requirements.map((r) => r.id), 'Test', [aboutIt(m.id, '010')]);
+      m.requirements.map((r) => r.id), 'Test', [aboutIt(m.id, '010')], m.id);
   });
   if (trace.messages.length === 0) add(fixed ? inMessage(undefined, '010') : hlr('010'), TBD, `${TBD} shall provide ${s.name} to ${TBD} in logical message ${TBD}.`, [], 'Test', [aboutIt('no message', '010')]);
 
@@ -227,12 +278,15 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
   add(hlr('070'), owners, `${publisher} shall indicate ${s.name} as valid only when the following condition is true: ${s.validWhen ?? TBD}.`, system, 'Test');
   for (const id of fixed ? messageIds : [undefined]) {
     // Named only where there are several, so that the text of most requirements is what it was.
-    const m = several ? trace.messages.find((x) => x.id === id) : undefined;
-    const from = m ? ` in logical message ${m.name}` : '';
+    const own = trace.messages.find((x) => x.id === id);
+    const named = !!own && namesSource(p, own.id);
+    const m = several || named ? own : undefined;
+    // Each source is judged by itself. IDs in the old way have one requirement for all of them.
+    const from = named ? ` ${fromSource(own)}` : m ? ` in logical message ${m.name}` : !fixed && trace.messages.some((x) => namesSource(p, x.id)) ? ' from any one source' : '';
     const about = (seq: string) => (fixed ? [id] : messageIds).map((x) => aboutIt(x ?? 'no message', seq));
     const parents = m ? m.requirements.map((r) => r.id) : system;
-    add(loss(id, '080'), 'Each receiving LRU', `Each receiving LRU shall declare ${s.name}${from} stale when it has not been refreshed within ${s.staleAfter ?? TBD}.`, parents, 'Test', about('080'));
-    add(loss(id, '090'), 'Each receiving LRU', `When ${s.name}${from} is stale or indicated invalid, each receiving LRU shall use the following in its place: ${s.valueOnLoss ?? TBD}.`, parents, 'Test', about('090'));
+    add(loss(id, '080'), 'Each receiving LRU', `Each receiving LRU shall declare ${s.name}${from} stale when it has not been refreshed within ${s.staleAfter ?? TBD}.`, parents, 'Test', about('080'), id);
+    add(loss(id, '090'), 'Each receiving LRU', `When ${s.name}${from} is stale or indicated invalid, each receiving LRU shall use the following in its place: ${s.valueOnLoss ?? TBD}.`, parents, 'Test', about('090'), id);
   }
   if (s.type === 'float') add(hlr('100'), owners, `A positive value of ${s.name} shall denote: ${s.positiveDirection ?? TBD}.`, system, 'Inspection');
 
@@ -244,11 +298,12 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     const onBus = `${bus}.${short(i.message.id)}`;
     const inRealization = `${onBus}.${short(i.realization.id)}`;
     const about = `${i.bus.id} ${i.channel?.id ?? i.frame?.id ?? i.realization.id}`;
-    const llr = section(fixed ? [place] : [bus, onBus, inRealization], [0, i.message.id, i.realization.id, ''], [about]);
+    const of = { message: i.message.id, realization: i.realization.id };
+    const llr = section(fixed ? [place] : [bus, onBus, inRealization], [0, i.message.id, i.realization.id, ''], [about], of);
     // The last two spell the code as written: FCC-A and FCC_A shorten to the same thing.
     const receiving = (device: string) => {
       const code = codeOf(device);
-      return section(fixed ? [`${place}_${code}`] : [`${bus}-${tag(code)}`, `${onBus}-${tag(code)}`, `${onBus}-${code}`, `${inRealization}-${code}`], [1, i.message.id, i.realization.id, code], [`${about} ${idOf(device)}`]);
+      return section(fixed ? [`${place}_${code}`] : [`${bus}-${tag(code)}`, `${onBus}-${tag(code)}`, `${onBus}-${code}`, `${inRealization}-${code}`], [1, i.message.id, i.realization.id, code], [`${about} ${idOf(device)}`], of);
     };
     const pubs = i.publishers.map((e) => e.device);
     const [sender, owners] = [subject(pubs), list(pubs) || TBD];
@@ -284,28 +339,34 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
   const eachMessage = (u: SoftwareUse): SoftwareUse[] => u.messages.map((m) => ({
     ...u, messages: [m], roles: [...(publishersOf(p, m).includes(u.device) ? ['Publishes' as const] : []), ...(subscribersOf(p, m).includes(u.device) ? ['Receives' as const] : [])],
   }));
-  for (const u of fixed ? trace.software.flatMap(eachMessage) : trace.software) {
+  // In the old way both are one requirement, unless texts have to say which source they mean.
+  const handled = (device: string) => [...new Set(trace.software.flatMap((u) => (u.device === device ? u.messages : [])))];
+  const apart = (u: SoftwareUse) => { const at = handled(u.device); return fixed || (at.length > 1 && at.some((m) => namesSource(p, m.id))); };
+  for (const all of trace.software) for (const u of apart(all) ? eachMessage(all) : [all]) {
     const code = codeOf(u.device);
     const [m] = u.messages;
-    const llr = section(fixed ? [`${code}_${messagePart(m.id)}`] : [tag(code), `LRU.${code}`], [2, '', '', code], u.messages.map((x) => `${idOf(u.device)} ${x.id}`));
-    const from = fixed && trace.software.some((x) => x.device === u.device && x.messages.length > 1) ? ` in logical message ${m.name}` : '';
-    const variable = u.mapping?.variable ? `${u.mapping.variable}${u.mapping.type ? ` of type ${u.mapping.type}` : ''}` : TBD;
+    const one = u.messages.length === 1;
+    const llr = section(fixed ? [`${code}_${messagePart(m.id)}`] : [tag(code), `LRU.${code}`, ...(apart(all) ? [`LRU.${code}.${short(m.id)}`] : [])], [2, apart(all) && !fixed ? m.id : '', '', code], u.messages.map((x) => `${idOf(u.device)} ${x.id}`), one ? { message: m.id } : undefined);
+    const mapping = one ? mappingFor(p, u.device, s.id, m.id) : u.mapping;
+    const from = apart(all) && definitionsIn(handled(u.device)) > 1 ? ` in logical message ${m.name}` : '';
+    const source = one && u.roles.includes('Receives') && (namesSource(p, m.id) || mapping?.subscriptionId !== undefined) ? ` received ${fromSource(m)}` : undefined;
+    const variable = mapping?.variable ? `${mapping.variable}${mapping.type ? ` of type ${mapping.type}` : ''}` : TBD;
     const parents = u.messages.map((m) => provision(m.id));
-    const own = u.mapping?.requirement ? [u.mapping.requirement] : [];
+    const own = mapping?.requirement ? [mapping.requirement] : [];
     if (u.roles.includes('Publishes')) {
       llr('010', u.device, `${u.device} software shall source the transmitted value of ${s.name}${from} from software variable ${variable}.`, [...parents, ...own], 'Test');
     }
     if (u.roles.includes('Receives')) {
       const device = deviceById(p, u.device);
       const method = methodOf(p, device);
-      llr('020', u.device, `${u.device} software shall store the received value of ${s.name}${from} in software variable ${variable}.`, [...parents, ...own], 'Test');
+      llr('020', u.device, `${u.device} software shall store ${source ? `the value of ${s.name}${source}` : `the received value of ${s.name}${from}`} in software variable ${variable}.`, [...parents, ...own], 'Test');
       llr('030', u.device,
-        `${u.device} software shall sample ${s.name}${from} at a rate of ${device?.sampling?.rateHz ?? TBD} Hz using ${method?.label.toLowerCase().replace(/\s*\(.*\)$/, '') ?? TBD}.`, s.endToEndMs === undefined ? parents : [hlr('065')], 'Analysis, Test');
+        `${u.device} software shall sample ${s.name}${source ?? from} at a rate of ${device?.sampling?.rateHz ?? TBD} Hz using ${method?.label.toLowerCase().replace(/\s*\(.*\)$/, '') ?? TBD}.`, s.endToEndMs === undefined ? parents : [hlr('065')], 'Analysis, Test');
       llr('040', u.device, `${u.device} software shall apply the stale and invalid handling of ${loss(m.id, '080')} and ${loss(m.id, '090')} to software variable ${variable}.`, [loss(m.id, '080'), loss(m.id, '090')], 'Test');
     }
-    llr('050', 'Simulation', `The simulation shall exchange ${s.name}${from} with the ${u.device} model as simulation signal ${u.mapping?.simulation ?? TBD}.`, parents, 'Inspection');
+    llr('050', 'Simulation', `The simulation shall exchange ${s.name}${source ?? from} with the ${u.device} model as simulation signal ${mapping?.simulation ?? TBD}.`, parents, 'Inspection');
   }
-  assignIds(n, sections);
+  assignIds(p, n, sections);
   return out;
 }
 
@@ -313,7 +374,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
 export function aboutSignal(p: Project, signalId: string): Project {
   const messages = p.messages.filter((m) => m.signalIds.includes(signalId));
   const mine = new Set(messages.map((m) => m.id));
-  return forReading(p, { messages, realizations: p.realizations.filter((r) => mine.has(r.messageId)) });
+  return withRecordsOf(p, forReading(p, { messages, realizations: p.realizations.filter((r) => mine.has(r.messageId)) }));
 }
 
 export function projectRequirements(p: Project): SignalRequirement[] {
@@ -333,8 +394,14 @@ export function requirementsCsv(p: Project, reqs: SignalRequirement[], about: Ce
   const names = new Map<string, string>();
   for (const s of p.signals) if (!names.has(s.id)) names.set(s.id, s.name);
   const name = (id: string) => names.get(id) ?? id;
-  const rows: Cell[][] = [...about, ['id', 'level', 'signal_id', 'signal', 'allocated_to', 'requirement', 'traces_to', 'verification', 'status']];
-  for (const r of reqs) rows.push([r.id, r.level, r.signalId, name(r.signalId), r.allocatedTo, r.text, r.traces.join('; '), r.verification, r.tbd ? 'Incomplete (TBD)' : 'Complete']);
+  // Only where one message comes from several LRUs: the file of any other project stays as it is.
+  const bySource = hasSeveralSources(p);
+  const publishers = new Map(p.messages.map((m) => [m.id, list(publishersOf(p, m))]));
+  const rows: Cell[][] = [...about, ['id', 'level', 'signal_id', 'signal', 'allocated_to', 'requirement', 'traces_to', 'verification', 'status', ...(bySource ? ['source', 'message_id', 'realization_id'] : [])]];
+  for (const r of reqs) {
+    rows.push([r.id, r.level, r.signalId, name(r.signalId), r.allocatedTo, r.text, r.traces.join('; '), r.verification, r.tbd ? 'Incomplete (TBD)' : 'Complete',
+      ...(bySource ? [r.of ? publishers.get(r.of.message) ?? '' : '', r.of?.message ?? '', r.of?.realization ?? ''] : [])]);
+  }
   return toCsv(rows, { end: '\n' });
 }
 
@@ -352,6 +419,8 @@ export interface RequirementFormula {
   per: string;
   /** Alternatives are separated by " | ". */
   template: string;
+  /** Further alternatives, for messages that LRUs publish by an interface or that several publish. */
+  bySource?: string;
   source: string;
   verification: Verification;
 }
@@ -380,15 +449,18 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     source: 'Signal: specified delay. Ready to transmit means in the output buffer, waiting only for the bus' },
   { level: 'HLR', id: 'HLR-nnnn-065', kind: 'End-to-end limit', per: 'signal with an end-to-end limit', verification: 'Analysis, Test',
     template: '<signal> shall be available to each receiving LRU not later than <end-to-end limit> ms after <publisher> determines its value. | <signal> shall be available to each receiving LRU not later than <end-to-end limit> ms after the publisher of the logical message received determines its value: <publisher> for <message>.',
+    bySource: '<signal> shall be available to each receiving LRU not later than <end-to-end limit> ms after the LRU with the interface <interface> that publishes it determines its value.',
     source: 'Signal: end-to-end limit. The second form is for messages with different publishers' },
   { level: 'HLR', id: 'HLR-nnnn-070', kind: 'Validity', per: 'signal', verification: 'Test',
     template: '<publisher> shall indicate <signal> as valid only when the following condition is true: <valid when>.',
     source: 'Signal: valid when' },
   { level: 'HLR', id: 'HLR-nnnn-080', kind: 'Staleness', per: 'signal', verification: 'Test',
     template: 'Each receiving LRU shall declare <signal> stale when it has not been refreshed within <stale after>.',
+    bySource: 'Each receiving LRU shall declare <signal> from <publisher> stale when it has not been refreshed within <stale after>.',
     source: 'Signal: stale after' },
   { level: 'HLR', id: 'HLR-nnnn-090', kind: 'Loss of signal', per: 'signal', verification: 'Test',
     template: 'When <signal> is stale or indicated invalid, each receiving LRU shall use the following in its place: <value on loss>.',
+    bySource: 'When <signal> from <publisher> is stale or indicated invalid, each receiving LRU shall use the following in its place: <value on loss>.',
     source: 'Signal: value on loss' },
   { level: 'HLR', id: 'HLR-nnnn-100', kind: 'Sign convention', per: 'float signal', verification: 'Inspection',
     template: 'A positive value of <signal> shall denote: <positive direction>.',
@@ -411,15 +483,18 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     source: 'Software mapping of that LRU' },
   { level: 'LLR', id: 'LLR-nnnn-LRU-020', kind: 'Destination variable', per: 'receiving LRU', verification: 'Test',
     template: '<LRU> software shall store the received value of <signal> in software variable <variable> of type <type>.',
+    bySource: '<LRU> software shall store the value of <signal> received from <publisher> in software variable <variable> of type <type>.',
     source: 'Software mapping of that LRU' },
   { level: 'LLR', id: 'LLR-nnnn-LRU-030', kind: 'Sampling', per: 'receiving LRU', verification: 'Analysis, Test',
     template: '<LRU> software shall sample <signal> at a rate of <sample rate> Hz using <sampling method>.',
+    bySource: '<LRU> software shall sample <signal> received from <publisher> at a rate of <sample rate> Hz using <sampling method>.',
     source: 'Devices: the LRU\'s sample rate and sampling method' },
   { level: 'LLR', id: 'LLR-nnnn-LRU-040', kind: 'Stale and invalid handling', per: 'receiving LRU', verification: 'Test',
     template: '<LRU> software shall apply the stale and invalid handling of <HLR-080> and <HLR-090> to software variable <variable> of type <type>.',
     source: 'Software mapping of that LRU' },
   { level: 'LLR', id: 'LLR-nnnn-LRU-050', kind: 'Simulation', per: 'LRU that handles the signal', verification: 'Inspection',
     template: 'The simulation shall exchange <signal> with the <LRU> model as simulation signal <simulation signal>.',
+    bySource: 'The simulation shall exchange <signal> received from <publisher> with the <LRU> model as simulation signal <simulation signal>.',
     source: 'Software mapping of that LRU: simulation signal' },
   ...ANALOG_FORMULAS,
 ];
@@ -427,6 +502,9 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
 /** The pattern of the IDs of this formula: mmmm is the number of the message, pppp-Ff those of the realization and its frame. */
 export const patternOf = (f: RequirementFormula, p: Pick<Project, 'requirementIds'>): string => (!p.requirementIds ? f.id
   : f.id.replace('-01x', '-Mmmmm-010').replace(/^(HLR-nnnn)(-0[89]0)$/, '$1-Mmmmm$2').replace('-BUS-LRU-', '-BUS_Ppppp-Ff_LRU-').replace('-BUS-', '-BUS_Ppppp-Ff-').replace('nnnn-LRU-', 'nnnn-LRU_Mmmmm-'));
+
+/** Every way it is worded in this project. */
+export const templateOf = (f: RequirementFormula, p: Project): string => (f.bySource && p.messages.some((m) => namesSource(p, m.id)) ? `${f.template} | ${f.bySource}` : f.template);
 
 /** What one requirement of this formula is written for. */
 export const perOf = (f: RequirementFormula, p: Pick<Project, 'requirementIds'>): string => (!p.requirementIds ? f.per

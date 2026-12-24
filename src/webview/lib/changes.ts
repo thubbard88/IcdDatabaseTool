@@ -1,10 +1,13 @@
-import { designOf } from '../../storage/migrate';
-import { asStored, FORM, named, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from '../../storage/names';
-import { DESIGN_KEYS, referenceProblems } from '../../storage/validate';
+import { FORM, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from '../../storage/names';
+import { designOfStored, designRead, INSTANCE_KEYS, isKept, keptDesign, keptToShow, namesFor, readDesign, withDesign, type AnyDesign } from '../../storage/records';
+import { referenceProblems } from '../../storage/validate';
 import type { Design, Project, Revision } from '../model/types';
-import { designSum, findRevision, heads, newIdentity, nextRevision, Rewind } from './commits';
+import { asIs, told } from './changeWords';
+import { designSum, findRevision, heads, newIdentity, nextRevision, rewindTo } from './commits';
 import { applyChanges, changeId, diff, keyOf, valueAt, type Change, type Conflict } from './diff';
 import { boundsProblems } from './encoding';
+import { newlyDangling, nowhere, referencesOf } from './instances/references';
+import type { InstanceDesign } from './instances/types';
 import { standingsIn, type Standing } from './people';
 import { overlaps } from './layout';
 import { retiredInUse } from './routing';
@@ -18,10 +21,11 @@ import { migrateCanFd } from './protocols/migrateCanFd';
  *
  * Changes are between stored forms, where a device or a bus is referred to by
  * its permanent ID, so that a rename is one changed value. What is shown of
- * them has the names: see `shownOf`.
+ * them has the names: see `shownOf`. They are changes of the records as they are kept: see lib/instances/types.ts.
  */
 
-export type Collection = keyof Design;
+/** Those of a design as it is kept, and `roles`, which commits from before format 4 have. */
+export type Collection = Exclude<keyof Design, 'records'> | keyof InstanceDesign;
 
 /** The changes to one record: a signal, a message's routing, one mapping. */
 export interface ChangedItem {
@@ -34,15 +38,35 @@ export interface ChangedItem {
   label: string;
   name: string;
   kind: 'added' | 'modified' | 'removed';
+  /** The stored changes behind it. One can be behind two items, as a message that goes takes its routing with it. */
   changes: Change[];
+  /** What is shown of them. */
+  rows: ChangedRow[];
+}
+/** One value, in the words people know. */
+export interface ChangedRow {
+  key: string;
+  /** What is shown, by collection, record and field. */
+  path: string[];
+  field: string;
+  nature: Nature;
+  before?: unknown;
+  after?: unknown;
+  /** Of the stored changes behind it: see `changeId`. */
+  ids: string[];
+  /** Said for a shared record, in words that hold its values as well. */
+  shared?: boolean;
 }
 
 const KIND: Record<Collection, string> = {
   signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'Device', buses: 'Bus', realizations: 'Realization', roles: 'Routing',
   mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type', busTypes: 'Bus type', requirementIds: 'Requirement IDs',
+  definitions: 'Message definition', interfaces: 'LRU interface', subscriptions: 'Receiver', unplaced: 'Roles without a message',
 };
 /** A newer version may have recorded changes to a collection that has no name here. */
 export const kindLabel = (c: Collection) => KIND[c] ?? c;
+/** The ID to show beside the name of an item. A software mapping has none, only a key made of three others. */
+export const shownId = (i: Pick<ChangedItem, 'collection' | 'label'>): string => (i.collection === 'mappings' ? '' : i.label);
 
 /** A list by ID, of which the first record with an ID is the one it names. */
 const byId = <T extends { id: string }>(xs: readonly T[], also: (x: T) => string | undefined = () => undefined): Map<string, T> => {
@@ -54,7 +78,13 @@ const byId = <T extends { id: string }>(xs: readonly T[], also: (x: T) => string
 const later = <T,>(make: () => T): (() => T) => { let made: { it: T } | undefined; return () => (made ??= { it: make() }).it; };
 
 /** What each record of a version of the design is called. Made once for a list of records, as each of them can be one of thousands. */
-function callerOf(d: Design): (collection: Collection, id: string) => string | undefined {
+function callerOf(of: AnyDesign): (collection: Collection, id: string) => string | undefined {
+  // A project with names is asked in names.
+  const d: Design = isKept(of) ? designRead(of) : of;
+  const own = isKept(of) ? of : d.records;
+  const definitions = later(() => byId(own?.definitions ?? []));
+  const interfaces = later(() => byId(own?.interfaces ?? []));
+  const subscriptions = later(() => byId(own?.subscriptions ?? []));
   const signals = later(() => byId(d.signals));
   const messages = later(() => byId(d.messages));
   const buses = later(() => byId(d.buses));
@@ -70,6 +100,9 @@ function callerOf(d: Design): (collection: Collection, id: string) => string | u
       case 'signals': return signals().get(id)?.name;
       case 'messages': return messages().get(id)?.name;
       case 'roles': return messages().get(id)?.name;
+      case 'definitions': return definitions().get(id)?.revisions.at(-1)?.name;
+      case 'interfaces': return interfaces().get(id)?.revisions.at(-1)?.name;
+      case 'subscriptions': { const s = subscriptions().get(id); return s && `${messages().get(s.messageId)?.name ?? s.messageId} to ${deviceName(s.device)}`; }
       case 'subsystems': return d.subsystems.find((s) => s.id === id)?.name;
       case 'buses': return buses().get(id)?.name;
       case 'deviceTypes': return d.deviceTypes?.find((t) => t.id === id)?.name || undefined;
@@ -78,10 +111,12 @@ function callerOf(d: Design): (collection: Collection, id: string) => string | u
         return r && `${messages().get(r.messageId)?.name ?? r.messageId} on ${busName(r.bus)}`;
       }
       case 'mappings': {
-        const [device, signalId] = id.split('|');
-        return `${signals().get(signalId)?.name ?? signalId} in ${deviceName(device)}`;
+        const [device, signalId, subscription] = id.split('|');
+        const source = subscriptions().get(subscription ?? '')?.messageId;
+        const from = messages().has(source ?? '') ? own?.messages.find((m) => m.id === source)?.publisher : undefined;
+        return devices().has(device) ? `${signals().get(signalId)?.name ?? signalId} in ${deviceName(device)}${from === undefined ? '' : `, from ${deviceName(from)}`}` : undefined;
       }
-      case 'connectors': { const at = id.indexOf('|'); return `${deviceName(id.slice(0, at))} ${id.slice(at + 1)}`; }
+      case 'connectors': { const at = id.indexOf('|'); return devices().has(id.slice(0, at)) ? `${deviceName(id.slice(0, at))} ${id.slice(at + 1)}` : undefined; }
       default: return undefined;
     }
   };
@@ -101,38 +136,58 @@ function showWith(c: Change, was: Names, now: Names): void {
   shownAs.set(c, { ...c, path, ...(c.before === undefined ? {} : { before: shownValue(was, c.before) }), ...(c.after === undefined ? {} : { after: shownValue(now, c.after) }) });
 }
 
-export function groupChanges(before: Design, after: Design, changes: Change[], p?: Project): ChangedItem[] {
-  const [was, now] = [namesAcross(before, after, p), namesAcross(after, before, p)];
+/** `recorded` in a form from before format 4, the changes are shown as they were made then. */
+export function groupChanges(before: AnyDesign, after: AnyDesign, changes: Change[], p?: Project, recorded = 4, also: InstanceDesign[] = []): ChangedItem[] {
+  const [was, now] = [namesAcross(readDesign(before), readDesign(after), p), namesAcross(readDesign(after), readDesign(before), p)];
   const [nameAfter, nameBefore] = [callerOf(after), callerOf(before)];
   const out = new Map<string, ChangedItem>();
-  for (const c of changes) {
-    const collection = c.path[0] as Collection;
-    const id = c.path[1] ?? '';
+  const rows = recorded < 4 ? changes.map(asIs) : told(keptDesign(before), keptDesign(after), changes, also);
+  for (const x of rows) {
+    const { change: c, id } = x;
+    const collection = x.collection as Collection;
     const key = id ? `${collection}/${id}` : collection;
     let item = out.get(key);
     if (!item) {
-      const whole = c.path.length === 2;
       item = {
-        key, collection, id, label: collection === 'devices' ? id : shownKey(now, collection, id), name: (id && (nameAfter(collection, id) ?? nameBefore(collection, id))) || id || (collection === 'requirementIds' ? 'How requirement IDs are made' : `All ${kindLabel(collection).toLowerCase()} records`),
-        kind: whole && c.before === undefined ? 'added' : whole && c.after === undefined ? 'removed' : 'modified', changes: [],
+        key, collection, id, label: collection === 'devices' ? id : shownKey(now, collection, id), name: x.name ?? ((id && (nameAfter(collection, id) ?? nameBefore(collection, id))) || id || (collection === 'requirementIds' ? 'How requirement IDs are made' : `All ${kindLabel(collection).toLowerCase()} records`)),
+        kind: x.whole && c.before === undefined ? 'added' : x.whole && c.after === undefined ? 'removed' : 'modified', changes: [], rows: [],
       };
       out.set(key, item);
     }
     showWith(c, was, now);
-    item.changes.push(c);
+    const { path, before: had, after: has } = shownOf(c);
+    item.rows.push({ key: `${item.rows.length}/${changeId(c)}`, path, field: x.field ?? fieldOf(c), nature: natureOf(c), ...(had === undefined ? {} : { before: had }), ...(has === undefined ? {} : { after: has }), ids: x.from.map(changeId), ...(x.shared ? { shared: true } : {}) });
+    for (const f of x.from) if (!item.changes.includes(f)) { item.changes.push(f); showWith(f, was, now); }
   }
   return [...out.values()];
 }
+/** How many values differ, as they are shown. */
+export const countRows = (items: ChangedItem[]): number => items.reduce((n, i) => n + i.rows.length, 0);
 
 /**
  * Only of what is known here. The committed design may hold more, from a newer
  * version; the working copy never does, and that is not a removal.
  */
-export const pendingChanges = (p: Project): Change[] => { const s = stored(p); return diff(designOf(s.committed as Project), designOf(s)); };
-export const pendingItems = (p: Project): ChangedItem[] => { const s = stored(p); return groupChanges(s.committed, designOf(s), pendingChanges(p), s); };
+export const pendingChanges = (p: Project): Change[] => { const s = keptToShow(p); return diff(knownHere(s.committed), designOfStored(s)); };
+/** How many values wait to be committed, as Changes shows them. */
+export const pendingCount = (p: Project): number => (pendingChanges(p).length ? countRows(pendingItems(p)) : 0);
+export const pendingItems = (p: Project): ChangedItem[] => { const s = keptToShow(p); return groupChanges(s.committed, designOfStored(s), pendingChanges(p), stored(p)); };
+/** In one order, which is that of the changes. A committed design can hold more than is known here, from a newer version. */
+const knownHere = (d: InstanceDesign): InstanceDesign => { const had = ordered.get(d) ?? (Object.fromEntries(INSTANCE_KEYS.flatMap((k) => (d[k] === undefined ? [] : [[k, d[k]]]))) as unknown as InstanceDesign); ordered.set(d, had); return had; };
+const ordered = new WeakMap<InstanceDesign, InstanceDesign>();
 
 /** Field path within the record: "frames › ICD-PHY-0301-F1 › rateHz". */
-export const fieldOf = (c: Change) => { const { path } = shownOf(c); return channelField(path) ?? (path.slice(2).join(' › ') || 'Whole record'); };
+export const fieldOf = (c: Change) => { const { path } = shownOf(c); return channelField(path) ?? (inRevision(path).join(' › ') || 'Whole record'); };
+
+/** Within the first revision of a definition the revision goes without saying, as does the encoding that a frame belongs to. */
+function inRevision(path: string[]): string[] {
+  const [collection, , list, revision, ...rest] = path;
+  if ((collection !== 'definitions' && collection !== 'interfaces') || list !== 'revisions' || revision === undefined) return path.slice(2);
+  const [encodings, , frames, ...frame] = rest;
+  const inside = encodings === 'encodings' && frames === 'frames' && frame.length ? ['frames', ...frame] : rest;
+  const label = /-R(\d+)$/.exec(revision)?.[1];
+  return label === '1' ? inside : [`revision ${label ?? revision}`, ...inside];
+}
 
 /** A figure of an analog channel, by the end it belongs to: "ICD-PHY-0308-A1 · DCU · converter.bits". */
 function channelField([collection, , list, id, ...rest]: string[]): string | undefined {
@@ -143,10 +198,76 @@ function channelField([collection, , list, id, ...rest]: string[]): string | und
 
 /** A clash between two people's edits, in the words people know. */
 export function shownConflict(p: Project, c: Conflict): Conflict {
+  const [kind, record] = c.path;
+  if (record !== undefined && (INSTANCE_KEYS as readonly string[]).includes(kind)) {
+    // Both edits as changes of what they were made on. Its rows say them in the words of the Changes screen.
+    const d = designOfStored(keptToShow(p));
+    const old = applyChanges(d, [{ path: c.path, after: c.base }]);
+    const said = (after: unknown) => {
+      const change: Change = { path: c.path, ...(c.base === undefined ? {} : { before: c.base }), ...(after === undefined ? {} : { after }) };
+      const [item] = groupChanges(old, applyChanges(d, [change]), [change], p);
+      return item?.rows.length === 1 ? { item, row: item.rows[0] } : undefined;
+    };
+    const [local, disk] = [said(c.local), said(c.disk)];
+    const one = local ?? disk;
+    // One LRU reads a source once: two people chose it for different inputs.
+    if (local && disk && kind === 'subscriptions' && local.item.name !== disk.item.name) return { path: [kindLabel(kind), showValue(local.row.after ?? disk.row.after), 'input'], base: undefined, local: local.item.name, disk: disk.item.name };
+    if (local && disk && one?.row.shared && local.row.after !== disk.row.after) return { path: [kindLabel(one.item.collection), one.item.name, one.row.field], base: one.row.before, local: local.row.after, disk: disk.row.after };
+    if (one && one.item.collection !== kind) return { path: one.row.path, base: one.row.before, local: local ? local.row.after : one.row.before, disk: disk ? disk.row.after : one.row.before };
+  }
+  // The variable of one source, given by both: what differs is enough.
+  if (kind === 'mappings' && c.path.length === 2 && record.split('|').length === 3 && c.local && c.disk) {
+    const [a, b] = [c.local, c.disk] as Record<string, unknown>[];
+    const differ = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => showValue(a[k]) !== showValue(b[k]));
+    if (differ.length === 1) return { path: [kindLabel(kind), callerOf(keptDesign(p))(kind, record) ?? record, differ[0]], base: (c.base as Record<string, unknown> | undefined)?.[differ[0]], local: a[differ[0]], disk: b[differ[0]] };
+  }
   const names = namesOf(p, stored(p));
   const [collection, id, ...rest] = c.path;
   const say = (v: unknown) => shownValue(names, v);
-  return { path: [collection, ...(id === undefined ? [] : [shownKey(names, collection, id)]), ...rest.map((x) => shownKey(names, 'devices', x))], base: say(c.base), local: say(c.local), disk: say(c.disk) };
+  const called = id === undefined ? [] : [(collection === 'mappings' ? callerOf(keptDesign(p))(collection, id) : undefined) ?? shownKey(names, collection, id)];
+  return { path: [collection, ...called, ...rest.map((x) => shownKey(names, 'devices', x))], base: say(c.base), local: say(c.local), disk: say(c.disk) };
+}
+
+/** A clash with what is shown of it. One choice can be about several values, as of a revision that one side released. */
+export type ShownConflict = Conflict & { said: Conflict[] };
+export function withWords(base: Project, c: Conflict, others: Project[]): ShownConflict {
+  const { path } = c;
+  const early = path[0] === 'committed' && path.length > 2;
+  const [kind, record] = early ? path.slice(1) : path;
+  // A choice about several records is only told as a whole.
+  const whole = c.also ? { path, base: c.base, local: c.local, disk: c.disk } : shownConflict(base, c);
+  const plain = { ...c, said: [{ ...whole, path: [['definitions', 'interfaces', 'subscriptions'].includes(whole.path[0]) ? kindLabel(whole.path[0] as Collection) : whole.path[0], ...whole.path.slice(1)] }] };
+  if (record === undefined || !(INSTANCE_KEYS as readonly string[]).includes(kind)) return plain;
+  const s = keptToShow(base);
+  const d = early ? knownHere(s.committed) : designOfStored(s);
+  const also = others.map((p) => designOfStored(keptToShow(p)));
+  const parts = [c, ...(c.also ?? [])].map((x) => ({ ...x, path: early ? x.path.slice(1) : x.path }));
+  type Row = { path: string[]; before: unknown; after: unknown };
+  const rows = (side: 'local' | 'disk') => {
+    const made = parts.flatMap((x) => diff(x.base, x[side], x.path));
+    const out = new Map<string, Row>();
+    for (const i of groupChanges(d, applyChanges(d, made), made, base, 4, also)) for (const r of i.rows) {
+      // The variable for a signal is one row, whichever source each of the two has it from.
+      const plainName = c.also && i.collection === 'mappings' ? i.name.replace(/, from [^,]*$/, '') : i.name;
+      const key = (name: string) => `${kind === 'subscriptions' ? `${i.collection}/${name}` : i.key}/${r.field === 'Whole record' && i.collection === 'mappings' ? 'variable' : r.field}`;
+      const name = out.has(key(plainName)) ? i.name : plainName;
+      out.set(key(name), { path: [kindLabel(i.collection), name, r.field === 'Whole record' && c.also && i.collection === 'mappings' ? 'variable' : r.field], before: r.before, after: r.after });
+    }
+    return out;
+  };
+  const [local, disk] = [rows('local'), rows('disk')];
+  // Where one side took it out, what the other changed in it says more than the record as a whole.
+  const [gone, kept] = !c.also && c.local === undefined ? [local, disk] : !c.also && c.disk === undefined ? [disk, local] : [undefined, undefined];
+  const keys = [...new Set(kept?.size ? kept.keys() : [...local.keys(), ...disk.keys()])];
+  if (keys.length < 2 && !gone && whole.path[0] !== kind) return plain;
+  // A variable that comes or goes with its source is told by its name.
+  const short = (x: unknown) => (c.also && typeof x === 'object' && x !== null && 'variable' in x ? String(x.variable) : x);
+  const said = keys.map((k): Conflict => {
+    const [l, o] = [local.get(k), disk.get(k)];
+    const { path: name, before } = (l ?? o)!;
+    return { path: early ? ['Committed', ...name] : name, base: short(before), local: short(l ? l.after : local === gone ? undefined : before), disk: short(o ? o.after : disk === gone ? undefined : before) };
+  });
+  return said.length ? { ...c, said } : plain;
 }
 
 export function showValue(v: unknown): string {
@@ -157,10 +278,28 @@ export function showValue(v: unknown): string {
   return JSON.stringify(v, null, 1);
 }
 
-/** Problems a version of the design has in itself: dangling references, retired signals still in a message, and fields that collide. */
-const problemsOf = (of: Design, names: Names): Set<string> => problemsIn(namedDesign(of, names));
+/** Problems a version of the design has in itself: dangling references, retired signals still in a message, and fields that collide. By what makes each the same problem in another version, in words. */
+const problemsOf = (of: InstanceDesign, names: Names): Map<string, string> => new Map([
+  ...referencesOf(of, 'dangling').map((x) => [x.key, nowhere(x, (id) => String(shownValue(names, id)))] as const),
+  ...[...problemsIn(namedDesign(designRead(of), names)), ...apartProblems(of)].map((x) => [x, x] as const),
+]);
+/** Records that say something only together, where no reference between them leads nowhere. */
+function apartProblems(d: InstanceDesign): string[] {
+  const revisions = new Map(d.definitions.flatMap((x) => x.revisions.map((r) => [r.id, r] as const)));
+  const messages = new Map(d.messages.map((m) => [m.id, m]).reverse() as [string, InstanceDesign['messages'][number]][]);
+  const used = new Set(d.messages.map((m) => m.definition));
+  const list = (xs: (string | undefined)[]) => xs.join(' ');
+  return [
+    ...d.definitions.filter((x) => x.revisions.every((r) => r.state === 'working' && !used.has(r.id))).map((x) => `${x.id}: No message uses this definition.`),
+    ...d.realizations.flatMap((r) => {
+      if (r.encodingId === undefined) return r.frames.some((f) => f.of !== undefined) ? [`${r.id}: It does not say in which encoding it is sent.`] : [];
+      const encoding = revisions.get(messages.get(r.messageId)?.definition ?? '')?.encodings.find((e) => e.id === r.encodingId);
+      return !encoding || list(encoding.frames.map((f) => f.id)) === list(r.frames.map((f) => f.of)) ? [] : [`${r.id}: Its frames are not those of its definition.`];
+    }),
+  ];
+}
 const problemsIn = (d: Design): Set<string> => withBusTypes(d.busTypes, () => new Set([
-  ...referenceProblems(d).map((x) => `${x.item}: ${x.text}`),
+  ...referenceProblems(d, false).map((x) => `${x.item}: ${x.text}`),
   ...retiredInUse(d).map((x) => `${x.message.id}: Holds ${x.signal.name} (${x.signal.id}), which is retired.`),
   ...d.realizations.flatMap((r) => r.frames.flatMap((f) => {
     const bus = d.buses.find((b) => b.name === r.bus);
@@ -176,13 +315,14 @@ export interface Coupling {
 }
 
 /** The version that results from committing (or discarding) some of the pending changes. */
-function outcome(shown: Project, ids: Set<string>, how: 'commit' | 'discard'): Design {
-  const p = stored(shown);
-  const all = pendingChanges(p);
+function outcome(shown: Project, ids: ReadonlySet<string>, how: 'commit' | 'discard'): InstanceDesign {
+  const p = keptToShow(shown);
+  const working = designOfStored(p);
+  const all = pendingChanges(shown);
   const chosen = all.filter((c) => ids.has(changeId(c)));
-  if (how === 'commit') return applyChanges(p.committed, chosen, designOf(p));
+  if (how === 'commit') return applyChanges(p.committed, chosen, working);
   // Discarding a change leaves the committed version plus the changes that were kept.
-  return applyChanges(designOf(p.committed as Project), all.filter((c) => !ids.has(changeId(c))), designOf(p));
+  return applyChanges(knownHere(p.committed), all.filter((c) => !ids.has(changeId(c))), working);
 }
 
 /** Finds which other pending changes the selected ones cannot be separated from. */
@@ -190,21 +330,49 @@ export function coupled(p: Project, selected: string[], how: 'commit' | 'discard
   const s = stored(p);
   // Every version in the same names, so that a rename is not taken for a new problem.
   const names = namesOf(s, s);
-  const allowed = new Set([...problemsOf(s.committed, names), ...problemsOf(s, names)]);
-  const broken = (ids: Set<string>) => [...problemsOf(outcome(p, ids, how), names)].filter((x) => !allowed.has(x));
+  const allowed = new Set([keptToShow(p).committed, designOfStored(keptToShow(p))].flatMap((d) => [...problemsOf(d, names).keys()]));
+  const broken = (ids: ReadonlySet<string>) => {
+    const result = outcome(p, ids, how);
+    return { texts: [...problemsOf(result, names)].flatMap(([key, text]) => (allowed.has(key) ? [] : [text])), lost: () => referencesOf(result, 'dangling').filter((x) => !allowed.has(x.key)) };
+  };
   const ids = new Set(selected);
   let left = broken(ids);
-  const reasons = left;
-  const others = pendingItems(p).map((i) => i.changes.map(changeId)).filter((x) => x.some((id) => !ids.has(id)));
-  while (left.length) {
-    // The record whose changes mend most, taken whole.
-    const ranked = others.filter((x) => x.some((id) => !ids.has(id))).map((x) => ({ x, left: broken(new Set([...ids, ...x])) })).sort((a, b) => a.left.length - b.left.length);
-    if (!ranked.length) break;
-    ranked[0].x.forEach((id) => ids.add(id));
-    left = ranked[0].left;
+  const reasons = [...new Set(left.texts)];
+  const others = pendingItems(p).map((i) => ({ all: i.changes.map(changeId), changes: i.changes, says: JSON.stringify(i.changes) })).filter((x) => x.all.some((id) => !ids.has(id)));
+  const add = (xs: string[][]) => { xs.flat().forEach((id) => ids.add(id)); left = broken(ids); };
+  const open = () => others.map((x) => ({ ...x, x: x.all.filter((id) => !ids.has(id)) })).filter((x) => x.x.length);
+  // A reference says itself what has to go with it: to discard, the record it stands in, and to commit, the one it leads to.
+  for (let next = [selected]; next.length && left.texts.length;) {
+    const lost = left.lost();
+    const [records, targets] = [new Set(lost.map((x) => x.record.join('/'))), new Set(lost.map((x) => x.id))];
+    next = open().filter((i) => i.changes.some((c) => (how === 'discard' ? records.has(c.path.slice(0, 2).join('/')) : c.path.some((x) => targets.has(x)) || [...targets].some((id) => JSON.stringify(c.after ?? '').includes(`"id":${JSON.stringify(id)}`))))).map((i) => i.x);
+    if (next.length) add(next);
+  }
+  const taken: string[][] = [];
+  while (left.texts.length) {
+    // The record whose changes mend most, taken whole. One that a problem names is tried first, as trying all takes long.
+    const best = (from: ReturnType<typeof open>) => from.map(({ x }) => ({ x, left: broken(new Set([...ids, ...x])) })).sort((a, b) => a.left.texts.length - b.left.texts.length)[0];
+    const about = [...left.lost().flatMap((x) => [x.id, x.record[1]]), ...left.texts.flatMap((x) => x.match(/ICD-[A-Z]+-\d+/g) ?? [])].map((x) => JSON.stringify(x).slice(1, -1));
+    const near = best(open().filter((x) => about.some((id) => x.says.includes(id))));
+    const next = near && near.left.texts.length < left.texts.length ? near : best(open());
+    if (!next) break;
+    next.x.forEach((id) => ids.add(id));
+    taken.push(next.x);
+    left = next.left;
+  }
+  // One taken early, before it could mend anything, may not be needed after all. Nobody is to give up more than that.
+  if (!left.texts.length && taken.length > 1) for (const x of taken) {
+    const without = new Set([...ids].filter((id) => !x.includes(id)));
+    if (!broken(without).texts.length) x.forEach((id) => ids.delete(id));
   }
   return { extra: [...ids].filter((id) => !selected.includes(id)), reasons };
 }
+
+/**
+ * Whether some of the pending changes can be committed or discarded by themselves without a reference that leads nowhere
+ * and did not before. `coupled` says what has to go with them; this is the last look, whoever asks for it.
+ */
+const standsAlone = (p: Project, result: InstanceDesign): boolean => !newlyDangling(result, keptToShow(p).committed, designOfStored(keptToShow(p))).length;
 
 export interface CommitInfo {
   message: string;
@@ -214,7 +382,7 @@ export interface CommitInfo {
   request?: string;
 }
 
-/** Moves the selected changes into the committed design and records them. */
+/** Moves the selected changes into the committed design and records them. Gives the same project when they cannot go by themselves: see `coupled`. */
 export function commitChanges(p: Project, ids: string[], info: CommitInfo): Project {
   const chosen = new Set(ids);
   const changes = pendingChanges(p).filter((c) => chosen.has(changeId(c)));
@@ -222,35 +390,27 @@ export function commitChanges(p: Project, ids: string[], info: CommitInfo): Proj
   const request = info.request?.trim();
   const made = { format: FORM, parents: heads(p.history), message: info.message.trim(), author: info.author.trim(), date: info.date, ...(request ? { request } : {}), changes };
   const committed = outcome(p, chosen, 'commit');
+  if (!standsAlone(p, committed)) return p;
   const revision: Revision = { rev: nextRevision(p.history), id: newIdentity(made), ...made, design: designSum(committed) };
-  return { ...p, committed, history: [revision, ...p.history], commitDraft: '' };
+  return { ...p, committed: designRead(committed), history: [revision, ...p.history], commitDraft: '' };
 }
 
-/** Puts the selected values back to what was last committed. */
+/** Puts the selected values back to what was last committed. Gives the same project when they cannot go by themselves: see `coupled`. */
 export function discardChanges(p: Project, ids: string[]): Project {
   const design = outcome(p, new Set(ids), 'discard');
-  const next = { ...stored(p), ...design } as Project;
-  if (design.samplingMethods === undefined) delete next.samplingMethods;
-  if (design.deviceTypes === undefined) delete next.deviceTypes;
-  if (design.busTypes === undefined) delete next.busTypes;
-  if (design.requirementIds === undefined) delete next.requirementIds;
-  return keepRemoved(p, named(next));
+  if (!standsAlone(p, design)) return p;
+  return keepRemoved(p, withDesign(p, design));
 }
 
 /**
  * The committed design, in stored form, as it was at a revision, by ID or by a label only one
- * has. Undefined when a later revision did not record its changes.
+ * has: with what it was made on, and without what was committed beside it on another Git
+ * branch. Undefined when a later revision did not record its changes.
  */
 export function designAt(p: Project, ref: string): Design | undefined {
   const at = findRevision(p.history, ref);
-  const { committed, oldNames } = stored(p);
-  const d = new Rewind(committed, oldNames);
-  for (const [i, h] of p.history.entries()) {
-    if (i === at) return d.design;
-    if (!h.changes) return undefined;
-    d.undo(h);
-  }
-  return undefined;
+  const d = at < 0 ? undefined : rewindTo({ ...keptToShow(p), history: p.history }, at)?.design;
+  return d && designRead(d);
 }
 
 /** Everything a device or bus was ever called, by its ID. */
@@ -273,7 +433,9 @@ export function historyOf(p: Project, query: string): Revision[] {
   if (!q) return p.history;
   const names = everCalled(p);
   const known = stored(p).oldNames?.devices ?? {};
-  const [nameNow, nameThen] = [callerOf(p), callerOf(p.committed)];
+  const s = keptToShow(p);
+  const [nameNow, nameThen] = [callerOf(designOfStored(s)), callerOf(s.committed)];
+  const also = messagesBehind(designOfStored(s), s.committed);
   return p.history.filter((h) => h.changes?.some((c) => {
     const [collection, id = ''] = c.path;
     const value = (c.after ?? c.before) as { name?: unknown } | undefined;
@@ -281,19 +443,37 @@ export function historyOf(p: Project, query: string): Revision[] {
     const first = collection === 'devices' ? id : collection === 'mappings' || collection === 'connectors' ? id.slice(0, id.indexOf('|')) : collection === 'buses' || collection === 'discreteLinks' ? id : undefined;
     // A commit from before devices had IDs goes by what the device was called then.
     const own = first === undefined ? undefined : !h.format && collection !== 'buses' && Object.hasOwn(known, first) ? known[first] : first;
-    return [id, name, ...(own === undefined ? [] : [own, ...(names.get(own) ?? [])])].some((x) => x.toLowerCase().includes(q));
+    return [id, name, ...also(collection, id, value), ...(own === undefined ? [] : [own, ...(names.get(own) ?? [])])].some((x) => x.toLowerCase().includes(q));
   }));
+}
+
+/** The messages that a record says something about, so that whoever looks for one finds the changes of its definition and its receivers. */
+function messagesBehind(...designs: InstanceDesign[]): (collection: string, id: string, value: unknown) => string[] {
+  const of = new Map<string, Set<string>>();
+  const heard = new Map<string, string>();
+  for (const d of designs) {
+    const owner = new Map(d.definitions.flatMap((x) => x.revisions.map((r) => [r.id, x.id] as const)));
+    for (const m of d.messages) { const x = owner.get(m.definition); if (x !== undefined) of.set(x, (of.get(x) ?? new Set()).add(m.id)); }
+    for (const s of d.subscriptions) heard.set(s.id, s.messageId);
+  }
+  return (collection, id, value) => {
+    const said = (value as { messageId?: unknown } | undefined)?.messageId;
+    // The definition of a message that is gone had its number.
+    if (collection === 'definitions') return [...(of.get(id) ?? [id.replace('ICD-DEF-', 'ICD-MSG-')])];
+    if (collection === 'subscriptions') return [typeof said === 'string' ? said : heard.get(id) ?? ''];
+    return [];
+  };
 }
 
 /** Items found by ID or name, removed ones included, with who last saved each. */
 export function markedItems(shown: Project, savedAs: Project, query: string): { key: string; collection: Collection; name: string; standing: Standing }[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
-  const [p, saved] = [stored(shown), stored(savedAs)];
-  const names = namesOf(p, p);
-  const [nameNow, nameThen] = [callerOf(p), callerOf(p.committed)];
-  const standing = standingsIn(p, saved);
-  const ids = DESIGN_KEYS.flatMap((c): [Collection, string][] => {
+  const [p, saved] = [keptToShow(shown), keptToShow(savedAs)];
+  const names = namesFor(shown);
+  const [nameNow, nameThen] = [callerOf(designOfStored(p)), callerOf(p.committed)];
+  const standing = standingsIn(shown, savedAs);
+  const ids = INSTANCE_KEYS.flatMap((c): [Collection, string][] => {
     const held: unknown = p[c];
     return Array.isArray(held) ? held.flatMap((x) => { const k = keyOf(c, x); return k === undefined ? [] : [[c, k] as [Collection, string]]; }) : Object.keys(held ?? {}).map((k) => [c, k]);
   });
@@ -304,10 +484,10 @@ export function markedItems(shown: Project, savedAs: Project, query: string): { 
     .map(({ id, ...x }) => ({ ...x, standing: standing([x.collection, id]) }));
 }
 
-export function compareDesigns(before: Design, after: Design): ChangedItem[] {
+export function compareDesigns(before: AnyDesign, after: AnyDesign): ChangedItem[] {
   // Either side may be a whole project; only its design is compared. A design by itself is in stored form.
   // A baseline is kept as it was released, so its buses are read as those of an older folder are.
-  const [a, b] = [before, after].map((d) => { const x = designOf(asStored(d) as Project); return { ...x, buses: x.buses.map(migrateCanFd) }; });
+  const [a, b] = [before, after].map((d) => { const x = knownHere(keptDesign(d)); const buses = x.buses.map(migrateCanFd); return buses.every((b, i) => b === x.buses[i]) ? x : { ...x, buses }; });
   return groupChanges(a, b, diff(a, b), 'committed' in after ? stored(after as Project) : undefined);
 }
 
@@ -324,9 +504,17 @@ function analogNature(rest: string[]): Nature {
   return rest.some((x) => ANALOG_TIMING.has(x)) ? 'Rate and timing' : 'Encoding';
 }
 
+/** Where a value of a definition was before format 4: in the message, or in what it is sent on. */
+function asRead(path: string[]): string[] {
+  const [collection, id, list, , ...rest] = path;
+  if (collection === 'subscriptions' || collection === 'unplaced' || (collection === 'messages' && ['publisher', 'publishersToSettle', 'output'].includes(list))) return ['roles', id];
+  if (collection !== 'definitions' || list !== 'revisions') return path;
+  return rest[0] === 'encodings' ? ['realizations', id, ...rest.slice(2)] : ['messages', id, ...rest];
+}
+
 /** What kind of change this is, which decides who has to act on it. */
 export function natureOf(c: Change): Nature {
-  const [collection, , ...rest] = c.path;
+  const [collection, , ...rest] = asRead(c.path);
   if (collection === 'realizations' && rest[0] === 'channels') return rest.length < 3 ? 'Added or removed' : rest[2] === 'receivers' && rest.length < 5 ? 'Added or removed' : analogNature(rest);
   const field = rest.find((x) => DOCUMENTATION.has(x) || TIMING.has(x));
   if (field && DOCUMENTATION.has(field)) return 'Documentation';

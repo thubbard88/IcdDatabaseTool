@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import { EMPTY } from '../src/storage/repository';
 import { Shell } from '../src/webview/App';
 import { pendingItems } from '../src/webview/lib/changes';
@@ -14,6 +13,8 @@ import { Changes } from '../src/webview/screens/Changes';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { named } from '../src/storage/names';
+import { checksum } from '../src/model/keys';
+import { jsonRepository } from './present';
 
 const p = sampleProject();
 const form = (x: Partial<SignalForm> = {}): SignalForm => ({ ...emptyForm(), name: 'Total Air Temp', ...x });
@@ -37,12 +38,12 @@ describe('names', () => {
 
 describe('IDs', () => {
   const extra = (id: string) => ({ ...p.signals[0], id });
-  it('follow the highest ever used: retired, committed, baselined or removed', () => {
-    expect(nextSignalId(p)).toBe('ICD-SIG-0672');
-    expect(nextSignalId({ ...p, signals: [...p.signals, { ...extra('ICD-SIG-0700'), retiredBy: 'ICD-SIG-0611' }] })).toBe('ICD-SIG-0701');
-    expect(nextSignalId({ ...p, committed: { ...p.committed, signals: [extra('ICD-SIG-0710')] } })).toBe('ICD-SIG-0711');
-    expect(nextSignalId({ ...p, baselines: [{ label: 'X', state: 'Released', snapshot: { ...p.committed, signals: [extra('ICD-SIG-0720')] } }] })).toBe('ICD-SIG-0721');
-    expect(nextSignalId({ ...p, history: [{ rev: 'r', message: 'm', changes: [{ path: ['signals', 'ICD-SIG-0730'], before: {} }] }] })).toBe('ICD-SIG-0731');
+  it('are none ever used: retired, committed, baselined or removed', () => {
+    expect(nextSignalId(p)).toBe('ICD-SIG-100000');
+    expect(nextSignalId({ ...p, signals: [...p.signals, { ...extra('ICD-SIG-100000'), retiredBy: 'ICD-SIG-0611' }] })).toBe('ICD-SIG-100001');
+    expect(nextSignalId({ ...p, committed: { ...p.committed, signals: [extra('ICD-SIG-100000')] } })).toBe('ICD-SIG-100001');
+    expect(nextSignalId({ ...p, baselines: [{ label: 'X', state: 'Released', snapshot: { ...p.committed, signals: [extra('ICD-SIG-100000')] } }] })).toBe('ICD-SIG-100001');
+    expect(nextSignalId({ ...p, history: [{ rev: 'r', message: 'm', changes: [{ path: ['signals', 'ICD-SIG-100000'], before: {} }] }] })).toBe('ICD-SIG-100001');
   });
 });
 
@@ -97,7 +98,7 @@ describe('Signals, New signal', () => {
     type('Minimum', '-100');
     type('Maximum', '60');
     create();
-    expect(store.project.signals.at(-1)).toEqual({ id: 'ICD-SIG-0672', name: '[Total Air Temp]', type: 'float', range: '−100 to 60', min: -100, max: 60 });
+    expect(store.project.signals.at(-1)).toEqual({ id: 'ICD-SIG-100000', name: '[Total Air Temp]', type: 'float', range: '−100 to 60', min: -100, max: 60 });
     expect(store.edits).toBe(1);
     expect(screen.getByRole('heading', { level: 1, name: '[Total Air Temp]' })).toBeTruthy();
     expect(screen.getByText('No required resolution.')).toBeTruthy();
@@ -164,13 +165,13 @@ it('is still there after Save and a reload, and is listed in Changes as added', 
   const dir = mkdtempSync(join(tmpdir(), 'icd-new-signal-'));
   try {
     const q = addSignal(p, form({ type: 'enum', update: 'change', latencyMs: '40', description: 'What it is.', enumValues: [value('0', 'Off'), value('1', 'Spare', true)] }));
-    await new JsonRepository(dir).save(q, EMPTY);
-    const back = named((await new JsonRepository(dir).load())!.project);
+    await jsonRepository(dir).save(q, EMPTY);
+    const back = named((await jsonRepository(dir).load())!.project);
     expect(back.signals.at(-1)).toEqual(q.signals.at(-1));
-    const had = new Set(pendingItems(p).map((x) => JSON.stringify(x)));
-    const item = pendingItems(back).filter((x) => !had.has(JSON.stringify(x)));
+    const had = new Set(pendingItems(p).map((x) => checksum(x)));
+    const item = pendingItems(back).filter((x) => !had.has(checksum(x)));
     expect(item).toHaveLength(1);
-    expect(JSON.stringify(item[0])).toContain('ICD-SIG-0672');
+    expect(JSON.stringify(item[0])).toContain('ICD-SIG-100000');
     expect(item[0].kind).toBe('added');
     render(<ProjectProvider initial={back}><Changes /></ProjectProvider>);
     expect(screen.getAllByText(/Total Air Temp/).length).toBeGreaterThan(0);

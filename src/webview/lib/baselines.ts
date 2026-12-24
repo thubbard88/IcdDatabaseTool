@@ -1,11 +1,14 @@
 import { version } from '../../../package.json';
-import { FORM, namedSnapshot, stored as inStoredForm } from '../../storage/names';
-import { idSnapshot, toOldForm } from '../../storage/oldNames';
+import { FORM, stored as inStoredForm } from '../../storage/names';
+import { idSnapshot } from '../../storage/oldNames';
+import { keptToShow, namedSnapshot, readDesign, sumsBefore } from '../../storage/records';
 import { isEmptyDesign } from '../model/empty';
 import type { Baseline, Design, Project } from '../model/types';
+import type { InstanceDesign } from './instances/types';
 import { approvalsAt, approvalsLacking } from './approvals';
-import { designAt, pendingChanges } from './changes';
+import { designAt, pendingCount } from './changes';
 import { runChecks } from './checks';
+import { latestLabel } from './commits';
 import { checksOf } from './shared';
 import { toCsv, type Cell } from './csv';
 import { sortFindings, tally } from './dispositions';
@@ -24,21 +27,24 @@ export interface Candidate {
   checksum: string;
 }
 
-export const candidateOf = (p: Project): Candidate => ({ revision: p.history[0]?.rev ?? 'r0', checksum: checksum(inStoredForm(p).committed) });
+const summed = new WeakMap<InstanceDesign, string>();
+const sumOf = (d: InstanceDesign): string => { const had = summed.get(d) ?? checksum(d); summed.set(d, had); return had; };
+
+export const candidateOf = (p: Project): Candidate => ({ revision: latestLabel(p.history) ?? 'r0', checksum: sumOf(keptToShow(p).committed) });
 
 /**
- * The checksums that stand for the committed design as it is now. Before devices had permanent IDs the same content had
- * another one, and an approval given for that is still for this.
+ * The checksums that stand for the committed design as it is now. The same content had others in the forms of before, and
+ * an approval given for one of those is still for this.
  */
 export function sumsOf(p: Project): string[] {
-  const { committed } = inStoredForm(p);
+  const { committed } = keptToShow(p);
   const had = sums.get(committed);
   if (had) return had;
-  const now = [checksum(committed), checksum(toOldForm(committed, undefined, true).design)];
+  const now = [sumOf(committed), ...sumsBefore(committed)];
   sums.set(committed, now);
   return now;
 }
-const sums = new WeakMap<Design, string[]>();
+const sums = new WeakMap<InstanceDesign, string[]>();
 
 /**
  * What stands in the way of releasing the project as it is now. `stored` is the
@@ -49,7 +55,7 @@ export const releaseBlockers = (p: Project, stored: Project = p): string[] => bl
 export interface Blocker { kind: 'errors' | 'pending' | 'empty' | 'approvals'; text: string }
 /** The same, with what each is about. */
 export function blockersOf(p: Project, stored: Project = p): Blocker[] {
-  const pending = pendingChanges(p).length;
+  const pending = pendingCount(p);
   const { errors } = tally(sortFindings(checksOf(p), p.dispositions));
   const lacking = blocksRelease(p, stored) ? approvalsLacking(p, stored) : [];
   return [
@@ -95,7 +101,7 @@ export function release(p: Project, candidate: Candidate, label: string, actor: 
     // The decisions are copied, so withdrawing one later does not rewrite what was released.
     validation: { errors, warnings, unassessed: report.unassessed.length, accepted, reopened, decisions: sorted.accepted.map((a) => a.decision) },
     approvals: approvalsAt(p),
-    snapshot: structuredClone(inStoredForm(p).committed),
+    snapshot: structuredClone(keptToShow(p).committed),
   };
   return {
     project: {
@@ -114,11 +120,11 @@ export function withdrawRelease(p: Project, stored: Project): Project {
   if (!last || !canWithdraw(p, stored, last)) return p;
   const before = rest[0];
   const known = stored.baselines[0];
-  const kept = !!before && !!known && sameRelease(before, known);
+  const still = !!before && !!known && sameRelease(before, known);
   return {
     ...p, nextRelease: last.label, baseline: before?.label ?? '',
-    baselineLabel: kept || !before ? stored.baselineLabel : `Baseline ${before.label} + working copy`,
-    baselines: rest.map((b, i) => (i ? b : { ...b, state: kept ? known.state : 'Released' })),
+    baselineLabel: still || !before ? stored.baselineLabel : `Baseline ${before.label} + working copy`,
+    baselines: rest.map((b, i) => (i ? b : { ...b, state: still ? known.state : 'Released' })),
   };
 }
 
@@ -138,7 +144,7 @@ export const pinFileName = (label: string) => `icd-pins-${inFileName(label)}.csv
 
 /** The project as it was released. Parts of a design that may be left out do not leak in from the working copy. */
 export function baselineProject(p: Project, b: Baseline): Project | undefined {
-  const { samplingMethods: _methods, deviceTypes: _types, busTypes: _busTypes, requirementIds: _ids, ...rest } = p;
+  const { records: _records, samplingMethods: _methods, deviceTypes: _types, busTypes: _busTypes, requirementIds: _ids, ...rest } = p;
   const design = namedSnapshot(b);
   return design && ({ ...rest, ...design } as Project);
 }
@@ -157,5 +163,5 @@ export function pinCsv(b: Baseline): string {
 export function baselineDesign(p: Project, label: string): Design | undefined {
   const b = p.baselines.find((x) => x.label === label);
   if (!b?.snapshot) return b?.revision ? designAt(p, b.revision) : undefined;
-  return b.format ? b.snapshot : idSnapshot(b.snapshot, inStoredForm(p).oldNames);
+  return b.format ? readDesign(b.snapshot) : idSnapshot(b.snapshot as Design, inStoredForm(p).oldNames);
 }

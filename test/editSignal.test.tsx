@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import { designOf } from '../src/storage/migrate';
 import { EMPTY } from '../src/storage/repository';
 import { referenceProblems } from '../src/storage/validate';
@@ -22,10 +21,11 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project, Signal } from '../src/webview/model/types';
 import { stored, named } from '../src/storage/names';
+import { jsonRepository } from './present';
 
 const CAS = 'ICD-SIG-0611';
 const SAT = 'ICD-SIG-0618';
-const NEW = 'ICD-SIG-0672';
+const NEW = 'ICD-SIG-100000';
 /** The sample with everything in it committed. */
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
 const sig = (p: Project, id: string) => p.signals.find((s) => s.id === id)!;
@@ -42,8 +42,8 @@ const type = (label: string, value: string) => fireEvent.change(screen.getByLabe
 const reload = async (p: Project) => {
   const dir = mkdtempSync(join(tmpdir(), 'icd-edit-signal-'));
   try {
-    await new JsonRepository(dir).save(p, EMPTY);
-    return named((await new JsonRepository(dir).load())!.project);
+    await jsonRepository(dir).save(p, EMPTY);
+    return named((await jsonRepository(dir).load())!.project);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 };
 
@@ -196,7 +196,7 @@ describe('replacing', () => {
     expect(attention).toMatch(/SRS-FCC-0457 in FCC-A was written against ICD-SIG-0611/);
     expect(attention).toMatch(/needs 5000 m\/s but the highest it can hold/);
     expect(attention).toMatch(/slower than the 100 Hz it needs/);
-    expect(attention).toMatch(/generated requirements get new numbers, with 0672 in place of 0611/);
+    expect(attention).toMatch(/generated requirements get new numbers, with 100000 in place of 0611/);
   });
 
   it('does not report what was wrong before, and says when an accepted warning opens again', () => {
@@ -258,7 +258,7 @@ describe('a message that still holds a retired signal', () => {
     const signals = idsOf(p, [`signals/${CAS}`, `signals/${NEW}`]);
     const commit = coupled(p, signals, 'commit');
     expect(commit.reasons.join()).toContain('which is retired');
-    expect(commit.extra).toContain('messages/ICD-MSG-0142/signalIds');
+    expect(commit.extra).toContain('definitions/ICD-DEF-0142/revisions/ICD-DEF-0142-R1/signalIds');
     const done = commitChanges(p, [...signals, ...commit.extra], { message: 'm', author: 'a', date: '2026-01-01' });
     expect(retired({ ...done, ...done.committed })).toEqual([]);
 
@@ -402,7 +402,7 @@ describe('deleting', () => {
     press('Clear 1 software mapping');
     press('Confirm deletion');
     expect(sig(store.project, NEW)).toBeUndefined();
-    expect(nextSignalId(store.project)).toBe('ICD-SIG-0673');
+    expect(nextSignalId(store.project)).toBe('ICD-SIG-100001');
     expect(screen.getByRole('heading', { level: 1, name: 'Signal catalogue' })).toBeTruthy();
   });
 });

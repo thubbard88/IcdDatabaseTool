@@ -1,0 +1,47 @@
+import { recordProblems } from '../../../storage/validate';
+import type { Project } from '../../model/types';
+import type { Finding, FindingTarget } from '../checks';
+import { messageById } from '../lookup';
+import { messageText } from '../sources';
+import { instanceFindings, type InstanceFinding } from './findings';
+import type { InstanceDesign } from './types';
+
+/** Whether a design has anything that one from before format 4 cannot have: an interface, another revision, or a definition that several messages use. */
+export function usesInstances(d: Pick<InstanceDesign, 'interfaces' | 'definitions' | 'messages'>): boolean {
+  return d.interfaces.length > 0 || d.definitions.some((x) => x.revisions.length !== 1) || new Set(d.messages.map((m) => m.definition)).size < d.messages.length;
+}
+
+export type ShownFinding = Pick<Finding, 'item' | 'level' | 'text' | 'where' | 'devices'> & { rule: string; about: string; evidence?: string; targets: FindingTarget[] };
+
+/** The screen where each is put right. */
+const WHERE: Record<InstanceFinding['rule'], 'messages' | 'devices' | 'routing' | 'software'> = {
+  publisher: 'routing', interface: 'messages', 'required output': 'devices', realization: 'messages', 'sending port': 'messages', value: 'messages', revision: 'messages',
+  input: 'devices', sources: 'routing', mapping: 'software', hardware: 'devices', group: 'devices', released: 'messages', reference: 'messages',
+};
+
+/**
+ * The rules for definitions, interfaces and installations, as Checks, Health and the side bar show them. None for a
+ * design without instances: the rules of before say all there is to say. `p` is the project on screen, and `d` its design.
+ */
+export function shownFindings(p: Project, d: InstanceDesign): ShownFinding[] {
+  if (!usesInstances(d)) return [];
+  const names = new Map(p.devices.map((x) => [x.uid ?? x.id, x.id]));
+  const own = instanceFindings(d).filter((f) => !f.known).map((f): ShownFinding => {
+    const devices = (f.devices ?? []).flatMap((id) => names.get(id) ?? []);
+    const message = messageById(p, f.message ?? '');
+    // An LRU that lacks something is what to look at, and not one of the messages.
+    const where = f.rule === 'released' || f.rule === 'reference' ? (message ? 'messages' : devices.length ? (d.mappings.some((m) => m.subscriptionId === f.item) ? 'software' : 'devices') : 'messages') : WHERE[f.rule];
+    const byDevice = where === 'devices' || where === 'software';
+    const item = byDevice ? devices[0] ?? f.item : f.realization ?? (message ? messageText(p, message) : f.item);
+    const targets = byDevice ? devices.map((x): FindingTarget => ({ label: x, action: 'Open', screen: where, param: x }))
+      : [{
+        label: item, action: where === 'routing' ? 'Inspect route' : f.frame ? 'Open frame' : 'Open', screen: where, param: message?.id,
+        ...(where === 'routing' && devices[0] ? { target: { receiver: devices[0] } } : f.realization ? { target: { realization: f.realization, ...(f.frame ? { frame: f.frame } : {}) } } : {}),
+      } satisfies FindingTarget];
+    return {
+      rule: `instance-${f.rule.replace(/ /g, '-')}`, about: f.about, evidence: f.evidence ?? f.about, level: f.level === 'Information' ? 'Info' : f.level, text: f.text, where, devices,
+      item, targets: targets.length ? targets : [{ label: item, action: 'Open', screen: where }],
+    };
+  });
+  return [...own, ...recordProblems(d).map((x): ShownFinding => ({ rule: 'instance-record', about: `${x.item}/${x.text}`, level: 'Error', item: x.item, text: x.text, where: x.where, devices: [], targets: [{ label: x.item, action: 'Open', screen: x.where }] }))];
+}

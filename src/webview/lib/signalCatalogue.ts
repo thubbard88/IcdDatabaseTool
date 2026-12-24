@@ -2,7 +2,7 @@ import type { AnalogChannel, Bus, CodeField, Frame, Layout, LayoutField, Message
 import { channelsOf } from './analogPolicy';
 import type { AnalogPath } from './analogDelay';
 import { grouped, hasWords, number, text, wordsOf, type Group as Rows } from './catalogue';
-import { receiversOf } from './connections';
+import { connectionsOf, pathsTo, receiversOf } from './connections';
 import { coverage } from './coverage';
 import { assess } from './encoding';
 import { completeCount, endToEnd, isComplete, type Stage } from './endToEnd';
@@ -10,11 +10,12 @@ import { frameName, frameSignals, placeOf } from './frames';
 import { position } from './layout';
 import { carriesChannels } from './protocols';
 import { plainText } from './richText';
-import { mappingOf, messagesWith, realizationsOf, signalById } from './lookup';
+import { messagesAt, messagesWith, realizationsOf, roleOf, signalById } from './lookup';
 import { once } from './once';
 import { connectorFor } from './pins';
-import { busByName, deviceById, publishersOf, receiversOn, subscribersOf } from './routing';
+import { busByName, deviceById, list, publishersOf, receiversOn, subscribersOf } from './routing';
 import { analogOf, pathsOf } from './shared';
+import { definitionKey, isShared, mappingFor, messageTexts, severalSources, sourceOf, subscriptionOf } from './sources';
 import { hasDelay, rateForDelay } from './endToEndDelay';
 import type { TimingPath } from './timing';
 
@@ -26,8 +27,12 @@ export interface CatalogueRow {
   signal: Signal;
   status: SignalStatus;
   messages: Message[];
+  /** The messages in words, with the sources of one that several LRUs send. */
+  usedBy: string[];
   subsystems: string[];
   publishers: string[];
+  /** Who receives it from one of several sources. */
+  receivers: string[];
   buses: string[];
   /** Open problems that concern this signal, in plain words. */
   problems: string[];
@@ -46,6 +51,8 @@ export interface Endpoint {
 /** One place a signal is put on a bus. */
 export interface Implementation {
   message: Message;
+  /** Who sends it, where several LRUs send the same message definition. */
+  source?: string;
   realization: Realization;
   bus: Bus;
   frame?: Frame;
@@ -68,22 +75,35 @@ export interface Implementation {
   timing?: TimingPath | AnalogPath;
 }
 
-/** One device's software handling of a signal. */
+/** One device's software handling of a signal. A device that has it from several LRUs that send one message has one of these for each. */
 export interface SoftwareUse {
   device: string;
   /** Publishes or receives, across every message that carries the signal. */
   roles: ('Publishes' | 'Receives')[];
   messages: Message[];
   mapping?: SoftwareMapping;
+  /** Subscription.id, where the variable is for one of several sources. */
+  subscriptionId?: string;
+  /** Who that source is. */
+  source?: string;
 }
+
+/** "FCC-2", or "FCC-2 from ADC-C" where it has a variable for each source. */
+export const userOf = (u: Pick<SoftwareUse, 'device' | 'source'>) => (u.source === undefined ? u.device : `${u.device} from ${u.source}`);
+
+/** Whether what a device does with a message it reads is apart from another instance of the definition, which it reads or sends as well. */
+export const isApart = (p: Project, device: string, messageId: string) => severalSources(p, device).has(messageId)
+  || (isShared(p, messageId) && messagesAt(p, device).some((m) => m.id !== messageId && roleOf(p, m.id, device) === 'P' && definitionKey(p, m.id) === definitionKey(p, messageId)));
 
 /** Every device that publishes or receives the signal, with its software variable if it has one. */
 export function softwareFor(p: Project, signalId: string): SoftwareUse[] {
   const out: SoftwareUse[] = [];
   for (const message of messagesWith(p, signalId)) {
     const add = (device: string, role: SoftwareUse['roles'][number]) => {
-      let use = out.find((u) => u.device === device);
-      if (!use) out.push((use = { device, roles: [], messages: [], mapping: mappingOf(p, device, signalId) }));
+      const subscriptionId = role === 'Receives' && isApart(p, device, message.id) ? subscriptionOf(p, message.id, device) : undefined;
+      let use = out.find((u) => u.device === device && u.subscriptionId === subscriptionId);
+      if (!use) out.push((use = { device, roles: [], messages: [], mapping: undefined, ...(subscriptionId === undefined ? {} : { subscriptionId, source: sourceOf(p, message.id) }) }));
+      use.mapping ??= mappingFor(p, device, signalId, message.id);
       if (!use.roles.includes(role)) use.roles.push(role);
       if (!use.messages.includes(message)) use.messages.push(message);
     };
@@ -91,6 +111,12 @@ export function softwareFor(p: Project, signalId: string): SoftwareUse[] {
     subscribersOf(p, message).forEach((d) => add(d, 'Receives'));
   }
   return out;
+}
+
+/** Who handles the signal as this message brings it, or as another instance of its definition does, and has no software variable for it. */
+export function withoutVariable(p: Project, messageId: string, signalId: string): SoftwareUse[] {
+  const key = definitionKey(p, messageId);
+  return softwareFor(p, signalId).filter((u) => !u.mapping?.variable && u.messages.some((m) => definitionKey(p, m.id) === key) && deviceById(p, u.device));
 }
 
 export interface SignalTrace {
@@ -102,11 +128,11 @@ export interface SignalTrace {
   problems: string[];
 }
 
-const endpoint = (p: Project, device: string, bus: string, signalId: string): Endpoint => ({
+const endpoint = (p: Project, device: string, bus: string, signalId: string, messageId: string, port?: string): Endpoint => ({
   device,
-  port: deviceById(p, device)?.ports.find((port) => port.bus === bus)?.name,
+  port: port ?? deviceById(p, device)?.ports.find((port) => port.bus === bus)?.name,
   connector: connectorFor(p, device, bus),
-  variable: mappingOf(p, device, signalId)?.variable,
+  variable: mappingFor(p, device, signalId, messageId)?.variable,
 });
 
 /** What the trace of every signal needs from the project as a whole. Worked out per signal, it made the catalogue take seconds at a few hundred signals. */
@@ -131,6 +157,8 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
   const implementations: Implementation[] = [];
 
   for (const message of messages) {
+    const sent = sourceOf(p, message.id);
+    const source = sent === undefined ? {} : { source: sent };
     for (const realization of realizationsOf(p, message.id, true)) {
       const bus = busByName(p, realization.bus);
       if (!bus) continue;
@@ -142,28 +170,28 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
       const here = [frame ? frameName(bus, frame) : '', layout && field ? position(layout, field) : ''].filter(Boolean);
       const channel = carriesChannels(bus) ? channelsOf(p, realization).find((c) => c.signalId === signalId) : undefined;
       const timing = channel ? analogOf(p).find((x) => x.channel === channel && !!x.governing && hasDelay(signal)) : pathOf(realization.id, signalId);
-      const publishers = publishersOf(p, message).map((d) => endpoint(p, d, bus.name, signalId));
+      const publishers = publishersOf(p, message).map((d) => endpoint(p, d, bus.name, signalId, message.id));
       if (channel) {
         const ends = [channel.source, ...channel.receivers].filter((e) => e.kind === 'converter');
         const rates = [channel.source.kind === 'converter' ? channel.source.updateRateHz : undefined, ...channel.receivers.map((r) => (r.kind === 'converter' ? r.sampleRateHz : undefined))].filter((x) => x !== undefined);
         const sentHz = rates.length ? Math.min(...rates) : undefined;
         implementations.push({
-          message, realization, bus, channel, where: `channel ${channel.id}`, bits: ends.length ? Math.min(...ends.map((e) => e.converter?.bits ?? NaN)) || undefined : undefined, sentHz, ...(ends.length ? {} : { continuous: true }),
+          message, ...source, realization, bus, channel, where: `channel ${channel.id}`, bits: ends.length ? Math.min(...ends.map((e) => e.converter?.bits ?? NaN)) || undefined : undefined, sentHz, ...(ends.length ? {} : { continuous: true }),
           rateOk: sentHz !== undefined && signal.rateHz !== undefined && !signal.onChange ? sentHz >= signal.rateHz : undefined,
           publishers,
-          receivers: receiversOn(p, message, bus.name).filter((d) => channel.receivers.some((r) => r.device === d)).map((d) => endpoint(p, d, bus.name, signalId)),
+          receivers: receiversOn(p, message, bus.name).filter((d) => channel.receivers.some((r) => r.device === d)).map((d) => endpoint(p, d, bus.name, signalId, message.id)),
           timing,
         });
         continue;
       }
       implementations.push({
-        message, realization, bus, frame, layout, field, code,
+        message, ...source, realization, bus, frame, layout, field, code,
         where: here.length ? here.join(', ') : undefined,
         bits: layout && field ? field.len * (layout.unit === 'byte' ? 8 : 1) : undefined,
         sentHz: frame?.rateHz,
         rateOk: frame && signal.rateHz !== undefined && !signal.onChange ? frame.rateHz >= signal.rateHz : undefined,
         publishers,
-        receivers: realization.example ? [] : receiversOf(p, realization).map((d) => endpoint(p, d, bus.name, signalId)),
+        receivers: realization.example ? [] : receiversOf(p, realization).map((d) => endpoint(p, d, bus.name, signalId, message.id, pathsTo(p, message.id, d).find((x) => x.realization === realization)?.to[0]?.name)),
         timing,
       });
     }
@@ -171,22 +199,26 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
 
   const status: SignalStatus = signal.retiredBy ? 'Retired' : messages.length === 0 ? 'Unused' : 'Current';
   const problems: string[] = [];
+  const software = softwareFor(p, signalId);
   if (status === 'Current') {
     const real = implementations.filter((i) => !i.realization.example);
     if (real.length === 0) problems.push('Not on any bus yet.');
     for (const i of real) {
-      if (i.timing?.status === 'overloaded') problems.push(`No limit can be put on its delay on ${i.bus.name}.`);
-      else if (i.timing?.late) problems.push(`Can arrive ${(-i.timing.knownMarginMs!).toFixed(1)} ms past its ${signal.endToEndMs} ms end-to-end limit on ${i.bus.name}.`);
-      if (i.timing && 'periodMs' in i.timing && i.timing.slow) problems.push(`Sent at ${i.sentHz} Hz on ${i.bus.name}, too slow for its specified delay of ${signal.latencyMs} ms, which needs ${rateForDelay(signal.latencyMs!)} or faster.`);
-      else if (i.timing && !('periodMs' in i.timing) && i.timing.slow) problems.push(`On ${i.bus.name}: ${i.timing.slow}`);
-      if (i.rateOk === false) problems.push(`${i.channel ? 'Converted' : 'Sent'} at ${i.sentHz} Hz on ${i.bus.name}, slower than the ${signal.rateHz} Hz it needs.`);
+      const on = `on ${i.bus.name}${i.source === undefined ? '' : ` from ${i.source}`}`;
+      if (i.timing?.status === 'overloaded') problems.push(`No limit can be put on its delay ${on}.`);
+      else if (i.timing?.late) problems.push(`Can arrive ${(-i.timing.knownMarginMs!).toFixed(1)} ms past its ${signal.endToEndMs} ms end-to-end limit ${on}.`);
+      if (i.timing && 'periodMs' in i.timing && i.timing.slow) problems.push(`Sent at ${i.sentHz} Hz ${on}, too slow for its specified delay of ${signal.latencyMs} ms, which needs ${rateForDelay(signal.latencyMs!)} or faster.`);
+      else if (i.timing && !('periodMs' in i.timing) && i.timing.slow) problems.push(`O${on.slice(1)}: ${i.timing.slow}`);
+      if (i.rateOk === false) problems.push(`${i.channel ? 'Converted' : 'Sent'} at ${i.sentHz} Hz ${on}, slower than the ${signal.rateHz} Hz it needs.`);
     }
-    const devices = new Set(messages.flatMap((m) => [...publishersOf(p, m), ...subscribersOf(p, m)]));
-    for (const d of devices) {
-      if (mapping.has(d) && !mappingOf(p, d, signalId)) problems.push(`Not mapped to software in ${d}.`);
+    for (const u of software) if (mapping.has(u.device) && !u.mapping) problems.push(`Not mapped to software in ${userOf(u)}.`);
+    for (const m of messages) {
+      if (!isShared(p, m.id)) continue;
+      const lost = connectionsOf(p, m.id).routes.filter((r) => !r.paths.length).map((r) => r.receiver);
+      if (lost.length) problems.push(`Not delivered to ${list(lost)} from ${sourceOf(p, m.id)}.`);
     }
   }
-  return { signal, status, messages, implementations, software: softwareFor(p, signalId), problems };
+  return { signal, status, messages, implementations, software, problems };
 }
 
 export function catalogueRows(p: Project): CatalogueRow[] {
@@ -198,8 +230,10 @@ export function catalogueRows(p: Project): CatalogueRow[] {
       signal,
       status: trace.status,
       messages: trace.messages,
+      usedBy: messageTexts(p, trace.messages),
       subsystems: uniq(trace.messages.map((m) => p.subsystems.find((s) => s.id === m.subsystemId)?.name ?? 'No subsystem')),
       publishers: uniq(trace.messages.flatMap((m) => publishersOf(p, m))),
+      receivers: uniq(trace.messages.filter((m) => isShared(p, m.id)).flatMap((m) => subscribersOf(p, m))),
       buses: uniq(real.map((i) => i.bus.name)),
       problems: trace.problems,
       chain: endToEnd(p, trace),
@@ -246,7 +280,7 @@ export function matches(row: CatalogueRow, view: Pick<View, 'search' | 'status'>
   if (view.status === 'problems' && row.problems.length === 0) return false;
   if (view.status === 'incomplete' && !isIncomplete(row)) return false;
   // Every word must appear somewhere: name, ID, unit, type, description, message, subsystem, device or bus.
-  const hay = [row.signal.name, row.signal.id, row.signal.unit, row.signal.type, row.signal.description ? plainText(row.signal.description) : '', ...row.messages.flatMap((m) => [m.name, m.id]), ...row.subsystems, ...row.publishers, ...row.buses]
+  const hay = [row.signal.name, row.signal.id, row.signal.unit, row.signal.type, row.signal.description ? plainText(row.signal.description) : '', ...row.messages.flatMap((m) => [m.name, m.id]), ...row.subsystems, ...row.publishers, ...row.receivers, ...row.buses]
     .join(' ').toLowerCase();
   return hasWords(hay, wordsOf(view.search));
 }

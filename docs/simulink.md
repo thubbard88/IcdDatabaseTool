@@ -43,7 +43,7 @@ The description of every object names its baseline. So objects of two baselines 
 
 A `_raw` object is not a picture of the payload: Simulink decides how it lies in memory. The place of each bit is only in `wire`. `byte_order` is empty when it does not matter, and says `not recorded` when the layout leaves it open.
 
-**Names.** An object is called after its bus and frame, as in the C header: `CAN_A_AirData_Status`. On an analog link each LRU with a converter has its own raw object. Enumerations start with `ICD_`, and one that is used on several buses is one type.
+**Names.** An object is called after its bus and frame, as in the C header: `CAN_A_AirData_Status`. Where several LRUs send one message definition, each has an object of its own that ends in the name of the LRU, `CAN_A_AirData_Status_ADC_L`, and an LRU that reads several of them has the variable for each in `mappings`. On an analog link each LRU with a converter has its own raw object. Enumerations start with `ICD_`, and one that is used on several buses is one type.
 
 **Types.** `float` becomes `single` and `bool` becomes `boolean`; integers and `double` keep their size. Every element has one value, since a layout has no arrays. Analog signals are `double`.
 

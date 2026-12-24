@@ -16,24 +16,38 @@ const C_TEMPLATE = `/* {{ bus.name }} messages. Generated from {{ icd.source }}.
 
 #include <stdbool.h>
 #include <stdint.h>
+{% for f in includes %}
+#include "{{ f }}"
+{% endfor %}
 
 {% for e in enums %}
+{% if e.payload %}
+typedef {{ e.payload }}_t {{ bus.ident }}_{{ e.name }}_t;
+{% for v in e.values %}
+#define {{ bus.ident }}_{{ e.name | snake | upper }}_{{ v.name }} {{ e.payload | snake | upper }}_{{ v.name }}
+{% endfor %}
+{% else %}
 typedef enum {
 {% for v in e.values %}
     {{ bus.ident }}_{{ e.name | snake | upper }}_{{ v.name }} = {{ v.value }},
 {% endfor %}
 } {{ bus.ident }}_{{ e.name }}_t;
+{% endif %}
 
 {% endfor %}
 {% for m in messages %}
 /* {{ m.icd_id }}, {{ m.rate_hz }} Hz, {{ m.bytes }} bytes */
 #define {{ bus.ident }}_{{ m.name | upper }}_ID {{ m.id }}u
 
+{% if m.payload %}
+typedef {{ m.payload }}_t {{ bus.ident }}_{{ m.name }}_t;
+{% else %}
 typedef struct {
 {% for f in m.fields %}
     {{ f.type }} {{ f.name }}; /* {{ f.note }} */
 {% endfor %}
 } {{ bus.ident }}_{{ m.name }}_t;
+{% endif %}
 
 {% endfor %}
 {% for m in analog %}
@@ -95,20 +109,32 @@ const CPP_TEMPLATE = `// {{ bus.name }} messages. Generated from {{ icd.source }
 #pragma once
 
 #include <cstdint>
+{% for f in includes %}
+#include "{{ f }}"
+{% endfor %}
 
 namespace icd {
 namespace {{ bus.namespace }} {
 
 {% for e in enums %}
+{% if e.payload %}
+using {{ e.name }} = ::icd::payload::{{ e.payload }};
+{% else %}
 enum class {{ e.name }} : std::uint8_t {
 {% for v in e.values %}
     {{ v.name }} = {{ v.value }},
 {% endfor %}
 };
+{% endif %}
 
 {% endfor %}
 {% for m in messages %}
 // {{ m.icd_id }}, {{ m.rate_hz }} Hz, {{ m.bytes }} bytes
+{% if m.payload %}
+struct {{ m.name }} : ::icd::payload::{{ m.payload }} {
+    static constexpr std::uint32_t kId = {{ m.id }};
+};
+{% else %}
 struct {{ m.name }} {
     static constexpr std::uint32_t kId = {{ m.id }};
 
@@ -116,6 +142,7 @@ struct {{ m.name }} {
     {{ f.type }} {{ f.name }}{}; // {{ f.note }}
 {% endfor %}
 };
+{% endif %}
 
 {% endfor %}
 {% for m in analog %}
@@ -169,6 +196,83 @@ constexpr {{ e.raw }} fromEng(double value)
 } // namespace {{ bus.namespace }}
 } // namespace icd
 `;
+
+/** The headers that those of the buses include for the structs that installations share. */
+export const PAYLOAD_TEMPLATES: Record<CodeLanguage, string> = {
+  c: `/* {{ title }}. Generated from {{ icd.source }}. Do not edit.
+ * Decoded contents, not a wire image: unpack field by field. Addresses and rates are in the headers of the buses. */
+#ifndef {{ guard }}
+#define {{ guard }}
+
+#include <stdbool.h>
+#include <stdint.h>
+{% for f in includes %}
+#include "{{ f }}"
+{% endfor %}
+
+{% for e in enums %}
+{% if e.payload %}
+typedef {{ e.payload }}_t {{ e.name }}_t;
+{% for v in e.values %}
+#define {{ e.name | snake | upper }}_{{ v.name }} {{ e.payload | snake | upper }}_{{ v.name }}
+{% endfor %}
+{% else %}
+typedef enum {
+{% for v in e.values %}
+    {{ e.name | snake | upper }}_{{ v.name }} = {{ v.value }},
+{% endfor %}
+} {{ e.name }}_t;
+{% endif %}
+
+{% endfor %}
+{% for m in messages %}
+/* {{ m.icd_id }}, {{ m.bytes }} bytes */
+typedef struct {
+{% for f in m.fields %}
+    {{ f.type }} {{ f.name }}; /* {{ f.note }} */
+{% endfor %}
+} {{ m.name }}_t;
+
+{% endfor %}
+#endif
+`,
+  cpp: `// {{ title }}. Generated from {{ icd.source }}. Do not edit.
+// Decoded contents, not a wire image: unpack field by field. Addresses and rates are in the headers of the buses.
+#pragma once
+
+#include <cstdint>
+{% for f in includes %}
+#include "{{ f }}"
+{% endfor %}
+
+namespace icd {
+namespace payload {
+
+{% for e in enums %}
+{% if e.payload %}
+using {{ e.name }} = {{ e.payload }};
+{% else %}
+enum class {{ e.name }} : std::uint8_t {
+{% for v in e.values %}
+    {{ v.name }} = {{ v.value }},
+{% endfor %}
+};
+{% endif %}
+
+{% endfor %}
+{% for m in messages %}
+// {{ m.icd_id }}, {{ m.bytes }} bytes
+struct {{ m.name }} {
+{% for f in m.fields %}
+    {{ f.type }} {{ f.name }}{}; // {{ f.note }}
+{% endfor %}
+};
+
+{% endfor %}
+} // namespace payload
+} // namespace icd
+`,
+};
 
 export const BUILTIN_TEMPLATES: readonly CodeTemplate[] = [
   { id: 'c', lang: 'c', name: 'default_c.h.j2', text: C_TEMPLATE },

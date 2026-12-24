@@ -1,6 +1,7 @@
 import type { Deliveries, DeliveryRoute, DeliveryState, SignalDelivery } from './deliveries';
 import { stateOf } from './deliveries';
 import type { Outcome } from './endToEndDelay';
+import { signalText } from './timing';
 import type { PathRef } from './timingSelection';
 
 /** Deliveries over a bus that are known to be late or without a limit on their delay, or that nobody can judge yet. */
@@ -17,14 +18,14 @@ export function unresolvedRoute(d: SignalDelivery): PathRef | undefined {
   return way && refTo(d, way);
 }
 
-export interface Unresolved { ref: PathRef; name: string; message: string; bus: string; state: DeliveryState }
+export interface Unresolved { ref: PathRef; /** The signal, with its source where it has several. */ name: string; message: string; bus: string; state: DeliveryState }
 
 /** Every open way over a bus in the order of the messages, and how many open deliveries have none. */
 export function unresolvedOf(ds: Deliveries): { refs: Unresolved[]; elsewhere: number } {
   const limited = ds.signals.filter((d) => d.signal.endToEndMs !== undefined);
   const refs = limited.flatMap((d) => d.routes.flatMap((r): Unresolved[] => {
     const ref = refTo(d, r);
-    return ref && OPEN.includes(r.state) ? [{ ref, name: d.signal.name, message: d.message.name, bus: r.bus.name, state: r.state }] : [];
+    return ref && OPEN.includes(r.state) ? [{ ref, name: signalText(d), message: d.message.name, bus: r.bus.name, state: r.state }] : [];
   }));
   const elsewhere = limited.filter((d) => d.state === 'disconnected' || d.state === 'not carried' || (OPEN.includes(d.state) && !d.routes.some((r) => r.frame && OPEN.includes(r.state)))).length;
   return { refs, elsewhere };

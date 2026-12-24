@@ -1,10 +1,10 @@
 import type { Bus, Frame, Message, Project, Realization, Signal } from '../model/types';
 import { compareDesigns } from './changes';
 import type { Finding } from './checks';
-import { setFrame } from './designEdits';
 import { designImpact, movedTerms, type DesignImpact, type PathChange } from './designImpact';
 import { fixedFor, formOf, replacementOf } from './editSignal';
 import { changeMany } from './editSignals';
+import { frameReach, meantFor, reachProblem, setFrameFor, type FrameReach } from './frameReach';
 import { frameAddress, frameName, frameSignals } from './frames';
 import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState, type Verdict } from './guided/steps';
@@ -31,6 +31,8 @@ export interface RateDraft {
   requirement: boolean;
   /** Frames to send at another rate, by ID. Null follows the proposed rate. */
   frames: Record<string, string | null>;
+  /** Those of them that are changed for one LRU only, and not in the definition of the message. */
+  only?: string[];
   /** The path it was started from. */
   ref?: PathRef;
 }
@@ -56,6 +58,8 @@ export interface RatePlace {
   /** Other signals in the same frame, which get its rate too. */
   others: Signal[];
   receivers: string[];
+  /** Set where the change can be meant for several LRUs or for one. */
+  reach?: FrameReach;
 }
 
 /** Every frame that carries the signal, on every bus, and the places where no frame can be told. */
@@ -69,7 +73,7 @@ export function placesOf(p: Project, signalId: string): { places: RatePlace[]; u
       const { signalIds, ambiguous } = frameSignals(p, realization, frame);
       const at = `${message.name} on ${bus.name}, ${frameName(bus, frame) || frameAddress(bus, frame) || frame.id}`;
       if (ambiguous && message.signalIds.includes(signalId)) unclear.push(at);
-      if (signalIds.includes(signalId)) places.push({ realization, frame, message, bus, at, others: signalIds.flatMap((id) => (id === signalId ? [] : signalById(p, id) ?? [])), receivers: receiversOf(p, realization) });
+      if (signalIds.includes(signalId)) places.push({ reach: frameReach(p, frame.id, 'rate'), realization, frame, message, bus, at, others: signalIds.flatMap((id) => (id === signalId ? [] : signalById(p, id) ?? [])), receivers: receiversOf(p, realization) });
     }
   }
   return { places, unclear };
@@ -78,6 +82,12 @@ export function placesOf(p: Project, signalId: string): { places: RatePlace[]; u
 const numberOf = (text: string) => { const n = readNumber(text); return isPositive(n) ? n : undefined; };
 export const proposedHz = (d: RateDraft) => numberOf(d.rate);
 export const frameHz = (d: RateDraft, frameId: string) => (d.frames[frameId] === undefined ? undefined : numberOf(d.frames[frameId] ?? d.rate));
+export const isOnly = (d: RateDraft, frameId: string) => !!d.only?.includes(frameId);
+/** The frame through whose choice another one changes too, as both have the rate of the definition. */
+export const changedWith = (d: RateDraft, places: RatePlace[], x: RatePlace): RatePlace | undefined =>
+  (d.frames[x.frame.id] !== undefined ? undefined : places.find((y) => y !== x && d.frames[y.frame.id] !== undefined && y.reach?.frames.includes(x.frame.id) && meantFor(y.reach, isOnly(d, y.frame.id)) === 'definition'));
+/** The rate a frame would be sent at, whether it was chosen or changes with another. */
+export const nextHz = (d: RateDraft, places: RatePlace[], x: RatePlace): number | undefined => frameHz(d, (changedWith(d, places, x) ?? x).frame.id);
 /** The rate the signal would need. Undefined when it is sent on change or states none. */
 export const requiredHz = (p: Project, d: RateDraft) => { const s = signalById(p, d.signalId); return s?.onChange ? undefined : d.requirement ? proposedHz(d) : s?.rateHz; };
 /** "every 10 ms" */
@@ -107,7 +117,11 @@ export function problemsByStep(p: Project, d: RateDraft, deep = true): Record<1 
     if (d.frames[id] === undefined) continue;
     const to = frameHz(d, id);
     if (to === undefined) two.push({ field: d.frames[id] === null ? undefined : frameRateField(id), text: `Enter a rate above zero for ${x.at}.` });
+    else if (reachProblem(x.reach, isOnly(d, id), 'rate')) two.push({ field: frameField(id), text: `${x.at}: ${reachProblem(x.reach, isOnly(d, id), 'rate')}` });
     else if (to === x.frame.rateHz) two.push({ field: frameField(id), text: `${x.at} is sent at ${to} Hz already. Untick it, or give it another rate.` });
+    // Two rates for one frame of the definition cannot both be meant.
+    const other = places.find((y) => y !== x && d.frames[y.frame.id] !== undefined && y.reach?.frames.includes(id) && [x, y].every((z) => meantFor(z.reach, isOnly(d, z.frame.id)) === 'definition') && frameHz(d, y.frame.id) !== to);
+    if (other && places.indexOf(other) < places.indexOf(x)) two.push({ field: frameRateField(id), text: `${x.at} and ${other.at} have one definition, so they get one rate. Untick one of them.` });
   }
   if (!d.requirement && !places.some((x) => d.frames[x.frame.id] !== undefined)) two.push({ field: places[0] && frameField(places[0].frame.id), text: 'Nothing changes yet. Choose a frame, or go back and change the rate that the signal needs.' });
   return { 1: one, 2: two, 3: deep && !one.length && !two.length ? impactOf(p, d).blocking.map((text) => ({ text })) : [] };
@@ -116,7 +130,7 @@ export function problemsByStep(p: Project, d: RateDraft, deep = true): Record<1 
 /** The project with the frames changed, and the required rate not. */
 const withFrames = (p: Project, d: RateDraft): Project => placesOf(p, d.signalId).places.reduce((q, x) => {
   const hz = frameHz(d, x.frame.id);
-  return hz === undefined || hz === x.frame.rateHz ? q : setFrame(q, x.frame.id, 'undecided', { rateHz: hz });
+  return hz === undefined || hz === x.frame.rateHz ? q : setFrameFor(q, x.frame.id, 'rate', isOnly(d, x.frame.id), { rateHz: hz });
 }, p);
 
 /**
@@ -152,10 +166,10 @@ function inputs(p: Project, d: RateDraft, step: StepId): Record<string, string> 
   if (step >= 2) {
     out['the signal'] = d.signalId;
     out['the proposed rate'] = JSON.stringify([d.rate.trim(), d.requirement]);
-    out['the frames that carry it'] = JSON.stringify(places.map((x) => [x.frame.id, x.frame.rateHz, x.bus.name, x.others.map((o) => o.id), x.receivers]));
+    out['the frames that carry it'] = JSON.stringify(places.map((x) => [x.frame.id, x.frame.rateHz, x.bus.name, x.others.map((o) => o.id), x.receivers, ...(x.reach ? [[x.reach.definition, x.reach.released, x.reach.permitted, x.reach.set, x.reach.frames]] : [])]));
   }
   if (step >= 3) {
-    out['the frames to change'] = JSON.stringify(places.map((x) => frameHz(d, x.frame.id) ?? null));
+    out['the frames to change'] = JSON.stringify(places.map((x) => nextHz(d, places, x) ?? null));
     const { paths, loads } = impactOf(p, d);
     out['the results'] = JSON.stringify([paths.map((x) => [x.ref, ...[x.before, x.after].map((r) => [r?.status, r?.knownDelayMs, r?.limitMs, r?.error?.worst])]), loads.map((l) => [l.bus.name, l.before.pct, l.after.pct, l.bus.loadLimitPct])]);
   }
@@ -225,7 +239,7 @@ export function reviewRate(p: Project, d: RateDraft): RateReview {
     attention: swap?.attention.filter((x) => !said.has(x)) ?? [],
     changes: [
       ...(d.requirement && s ? [{ record: `${s.name} (${s.id})`, field: 'Rate it needs', before: s.rateHz === undefined ? 'Not set' : `${s.rateHz} Hz`, after: `${hz} Hz${swap ? `, in the new signal ${swap.id}` : ''}` }] : []),
-      ...placesOf(p, d.signalId).places.flatMap((x) => { const to = frameHz(d, x.frame.id); return to === undefined || to === x.frame.rateHz ? [] : [{ record: `${x.at} (${x.frame.id})`, field: 'Frame rate', before: `${x.frame.rateHz} Hz`, after: `${to} Hz` }]; }),
+      ...placesOf(p, d.signalId).places.flatMap((x, _i, places) => { const to = nextHz(d, places, x); return to === undefined || to === x.frame.rateHz ? [] : [{ record: `${x.at} (${x.frame.id})`, field: x.reach ? (meantFor(x.reach, isOnly(d, x.frame.id)) === 'installation' && !changedWith(d, places, x) ? `Frame rate, for ${x.reach.lru} only` : `Frame rate, in ${x.reach.definition}`) : 'Frame rate', before: `${x.frame.rateHz} Hz`, after: `${to} Hz` }]; }),
     ],
   };
 }
@@ -251,5 +265,5 @@ export function rebaseRate(p: Project, d: RateDraft): { draft: RateDraft; notes:
   const { places } = placesOf(p, signalId);
   const gone = Object.keys(d.frames).filter((id) => !places.some((x) => x.frame.id === id));
   if (gone.length) notes.push(`${plural(gone.length, 'frame')} that you chose no longer ${gone.length === 1 ? 'carries' : 'carry'} the signal: ${gone.join(', ')}. ${gone.length === 1 ? 'It is' : 'They are'} left out.`);
-  return { draft: { ...d, signalId, frames: Object.fromEntries(Object.entries(d.frames).filter(([id]) => !gone.includes(id))), ...(d.ref ? { ref: { ...d.ref, signal: signalId } } : {}) }, notes };
+  return { draft: { ...d, signalId, frames: Object.fromEntries(Object.entries(d.frames).filter(([id]) => !gone.includes(id))), ...(d.only ? { only: d.only.filter((id) => !gone.includes(id)) } : {}), ...(d.ref ? { ref: { ...d.ref, signal: signalId } } : {}) }, notes };
 }

@@ -1,8 +1,9 @@
+import { keptDesign } from '../storage/records';
 import { exportProblem } from '../webview/lib/baselines';
 import { identityOf, labelOf } from '../webview/lib/commits';
 import { same } from '../webview/lib/diff';
 import { plural } from '../webview/lib/routing';
-import type { Baseline } from '../webview/model/types';
+import type { Baseline, Project } from '../webview/model/types';
 import type { Opened } from './project';
 import { byKey, section, type Classes, type Result } from './result';
 
@@ -17,6 +18,8 @@ interface Finding { key: string; level: 'Error' | 'Warning'; text: string }
 
 /** All of a release but its state, which the next one changes. */
 const content = ({ state: _state, ...rest }: Baseline) => rest;
+/** The revisions of message definitions and interfaces, by the record they belong to. */
+const revisions = (p: Project) => { const d = keptDesign(p); return [...d.definitions, ...d.interfaces].flatMap((x) => x.revisions.map((r) => ({ ...r, of: x.id }))); };
 const spelled = (label: string) => label.trim().toLowerCase();
 
 export function records(now: Opened, earlier: Opened): Result {
@@ -58,6 +61,15 @@ export function records(now: Opened, earlier: Opened): Result {
   }
   const places = [...kept.values()].map((b) => p.baselines.indexOf(b));
   if (places.some((x, i) => i && x < places[i - 1])) say('release-order', 'all', 'Error', `The releases are in another order. Newest first, they were ${[...kept.keys()].map((b) => b.label).join(', ')}.`);
+
+  // One that is released is final. Working ones may change and go.
+  const present = new Map(revisions(p).map((r) => [r.id, r]));
+  for (const r of revisions(was)) {
+    if (r.state !== 'released') continue;
+    const there = present.get(r.id);
+    if (!there) say('revision-removed', r.id, 'Error', `Revision ${r.name} ${r.label} was released and is gone.`);
+    else if (!same(there, r)) say('revision-changed', r.id, 'Error', `Revision ${r.name} ${r.label} is not what was released.`);
+  }
 
   // How names in commits and releases of format 1 are read. Another meaning would change them without touching them.
   for (const kind of ['devices', 'buses'] as const) {

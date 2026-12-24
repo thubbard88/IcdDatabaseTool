@@ -1,15 +1,16 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { checked, ProjectFileError } from '../src/storage/checked';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
-import { JsonRepository } from '../src/storage/jsonRepository';
+import { ProjectFileError } from '../src/storage/checked';
 import type { ToWebview } from '../src/storage/messages';
+import { layoutOf, type FilePlace } from '../src/storage/layout';
+import { migrate } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
+import { format2, readFolder, writeFolder } from './folder';
 import { approvalStates } from '../src/webview/lib/approvals';
 import { exportProblem } from '../src/webview/lib/baselines';
 import { commitChanges, compareDesigns, designAt, pendingChanges, pendingItems } from '../src/webview/lib/changes';
@@ -19,8 +20,9 @@ import { changeId } from '../src/webview/lib/diff';
 import { rename } from '../src/webview/lib/rename';
 import { projectRequirements } from '../src/webview/lib/requirements';
 import type { Project } from '../src/webview/model/types';
+import { checked, fromFiles, jsonRepository, toFiles, byHand } from './present';
 
-/** What happens to a folder of format 1 on its way to format 2. That it says the same as before is in format1.test.ts. */
+/** What happens to a folder of format 1 on its way to the present one: references by ID come from format 2, files for commits and releases from format 3. That it says the same as before is in format1.test.ts. */
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-two-forms-')); });
@@ -29,11 +31,13 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 type Json = Record<string, any>;
 const NAMES = ['sample', 'worked', 'messy'];
 const source = (name: string) => join(__dirname, 'fixtures/format1', name);
-const readAll = (from: string) => Object.fromEntries(readdirSync(from).filter((n) => n.endsWith('.json')).sort().map((n) => [n, readFileSync(join(from, n), 'utf8')]));
+const readAll = (from: string) => Object.fromEntries(Object.entries(readFolder(from)).filter(([n]) => n.endsWith('.json')));
 const put = (name: string) => cpSync(source(name), dir, { recursive: true });
 const json = (n: string): Json => JSON.parse(readFileSync(join(dir, n), 'utf8'));
 const write = (n: string, v: unknown) => writeFileSync(join(dir, n), JSON.stringify(v, null, 2) + '\n');
-const repo = () => new JsonRepository(dir, { settleMs: 5 });
+const repo = () => jsonRepository(dir, { settleMs: 5 });
+/** A folder of format 1 or 2 as one object, as it is before any step. */
+const rawOf = (files: Record<string, string>) => Object.assign({}, ...layoutOf(2).places.map((p) => { const { file, keys } = p as FilePlace; const v = JSON.parse(files[file] ?? 'null'); return v === null ? {} : keys.length === 1 ? { [keys[0]]: v } : v; }));
 const editSignal = (p: Project, description = 'edited', i = 1): Project => ({ ...p, signals: p.signals.map((s, k) => (k === i ? { ...s, description } : s)) });
 /** All that a person sees of a design, by which two readings of it are the same. */
 const seen = (p: Project) => { const v = named(p); return { ...v, committed: undefined, history: v.history.length, baselines: v.baselines.length }; };
@@ -49,7 +53,9 @@ describe.each(NAMES)('the %s folder', (name) => {
 
   it('gets the new form with the next save, which is nobody\'s edit, and keeps commits and releases to the letter', async () => {
     put(name);
-    const old = { changes: json('changes.json'), people: name === 'worked' ? json('people.json') : {} };
+    const old = { changes: json('changes.json'), people: name === 'worked' };
+    // The marks with devices and buses by ID, before the step to format 4.
+    const was = old.people ? migrate(rawOf(readAll(dir))).lastChanged! : {};
     const st = (await repo().load())!;
     const view = named(st.project);
     const pending = pendingChanges(view).map(changeId);
@@ -63,12 +69,22 @@ describe.each(NAMES)('the %s folder', (name) => {
       expect(posts.filter((m) => m.type === 'saveFailed')).toEqual([]);
     } finally { await host.start(undefined); }
 
-    expect(json('project.json').formatVersion).toBe(2);
-    expect(json('changes.json').history).toEqual(old.changes.history);
-    expect(json('changes.json').baselines).toEqual(old.changes.baselines);
-    const people = json('people.json') as Record<string, { by: string }>;
+    expect(json('project.json').formatVersion).toBe(4);
+    const written = fromFiles(readAll(dir));
+    expect(written.history).toEqual(old.changes.history);
+    expect(written.baselines).toEqual(old.changes.baselines);
+    // To the letter: the order of the fields too.
+    expect(JSON.stringify(written.baselines)).toBe(JSON.stringify(old.changes.baselines));
+    const people = written.lastChanged ?? {};
     expect(Object.entries(people).filter(([, m]) => m.by === 'Zoe').map(([k]) => k)).toEqual([`signals/${view.signals[1].id}`]);
-    expect(Object.values(people).filter((m) => m.by !== 'Zoe').map((m) => m.by).sort()).toEqual(Object.entries(old.people as typeof people).filter(([k]) => k !== `signals/${view.signals[1].id}`).map(([, m]) => m.by).sort());
+    // The rest keep their names. Where a message and its roles are one record now, the later of the two counts.
+    for (const [k, m] of Object.entries(was)) {
+      const now = people[k.replace(/^roles\//, 'messages/')];
+      expect(now, k).toBeDefined();
+      if (now.by !== 'Zoe') expect(now.at >= m.at, k).toBe(true);
+    }
+    const said = (marks: object) => new Set(Object.values(marks as Record<string, { by: string; at: string }>).map((m) => `${m.by} ${m.at}`));
+    expect([...said(people)].filter((x) => !x.startsWith('Zoe ') && !said(was).has(x))).toEqual([]);
 
     const back = named((await repo().load())!.project);
     expect(pendingChanges(back).map(changeId).filter((x) => !pending.includes(x))).toEqual([`signals/${view.signals[1].id}/description`]);
@@ -129,7 +145,7 @@ describe('names that are hard to refer to', () => {
   it('are read the same however often they are saved, also the text of a record that refers to nothing', () => {
     const p = messy();
     const gone = p.connectors.findIndex((c) => c.dev === 'GONE');
-    const typed = { ...p, connectors: p.connectors.map((c, i) => (i === gone ? { ...c, pins: { 1: ['a', 'can-a', 'In', '22', 'FCC-A, {ICD-DEV-0008} and {{ICD-DEV-0008}'] as typeof c.pins[string] } } : c)), realizations: p.realizations.map((r, i) => (i ? r : { ...r, bus: 'NOWHERE', title: 'To {ICD-DEV-0008}' })) };
+    const typed = { ...byHand(p), connectors: p.connectors.map((c, i) => (i === gone ? { ...c, pins: { 1: ['a', 'can-a', 'In', '22', 'FCC-A, {ICD-DEV-0008} and {{ICD-DEV-0008}'] as typeof c.pins[string] } } : c)), realizations: p.realizations.map((r, i) => (i ? r : { ...r, bus: 'NOWHERE', title: 'To {ICD-DEV-0008}' })) };
     let q: Project = typed;
     for (let i = 0; i < 3; i++) {
       const files = toFiles(q);
@@ -162,8 +178,10 @@ describe('names that are hard to refer to', () => {
   });
 });
 
-describe('files of both forms together', () => {
-  const [old, now] = [readAll(source('worked')), toFiles(fromFiles(readAll(source('worked'))))];
+describe('files of format 1 and 2 together', () => {
+  const old = readAll(source('worked'));
+  // With the marks as format 2 has them, for messages and roles. Reading moves them to the records of format 4.
+  const now = format2({ ...fromFiles(old), lastChanged: migrate(rawOf(old)).lastChanged });
   const whole = seen(fromFiles(old));
   /** Reads it right, or says in plain words why not. Never anything else. */
   const outcome = (files: Record<string, string>): 'right' | string => {
@@ -192,15 +210,16 @@ describe('files of both forms together', () => {
   });
 });
 
-describe('a real Git merge', () => {
+describe('a real Git merge of branches in format 1 and 2', () => {
   const git = (...args: string[]) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { encoding: 'utf8', stdio: 'pipe' });
   const start = (name = 'sample') => { put(name); git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-qm', 'old'); };
-  const save = async (change: (p: Project) => Project) => { const st = (await repo().load())!; await repo().save(stored(change(named(st.project))), st.revision); git('add', '-A'); git('commit', '-qm', 'saved'); };
+  /** The same by version 0.0.21, which writes format 2. */
+  const save2 = async (change: (p: Project) => Project) => { const p = stored(change(named((await repo().load())!.project))); writeFolder(dir, format2(p)); git('add', '-A'); git('commit', '-qm', 'saved'); };
 
   it('of a branch in the old form and one in the new reads both right', async () => {
     start();
     git('checkout', '-qb', 'new');
-    await save((p) => editSignal(p));
+    await save2((p) => editSignal(p));
     git('checkout', '-q', 'main');
     // The older version: one signal, and one device with a new port on a bus, by name.
     const signals = json('signals.json') as unknown as Json[];
@@ -216,7 +235,7 @@ describe('a real Git merge', () => {
   it('that took a file of the old form whole, with a new reference in it, reads that too', async () => {
     start();
     git('checkout', '-qb', 'new');
-    await save((p) => editSignal(p));
+    await save2((p) => editSignal(p));
     git('checkout', '-q', 'main');
     const routing = json('routing.json');
     routing['ICD-MSG-0170'] = { ...routing['ICD-MSG-0170'], 'FCC-B': 'S' };
@@ -233,9 +252,9 @@ describe('a real Git merge', () => {
   it('of two branches that each went to the new form agrees on every ID', async () => {
     start('worked');
     git('checkout', '-qb', 'one');
-    await save((p) => editSignal(p, 'one', 1));
+    await save2((p) => editSignal(p, 'one', 1));
     git('checkout', '-q', 'main');
-    await save((p) => editSignal(p, 'two', 5));
+    await save2((p) => editSignal(p, 'two', 5));
     git('merge', '-q', 'one');
     const p = named((await repo().load())!.project);
     expect([p.signals[1].description, p.signals[5].description]).toEqual(['one', 'two']);
@@ -244,11 +263,11 @@ describe('a real Git merge', () => {
 
   it('of a rename and an edit of the same device has no conflict', async () => {
     start();
-    await save((p) => p.devices.length ? editSignal(p) : p);
+    await save2((p) => p.devices.length ? editSignal(p) : p);
     git('checkout', '-qb', 'renamed');
-    await save((p) => rename(p, 'devices', 'FCC-A', 'FLIGHT-1'));
+    await save2((p) => rename(p, 'devices', 'FCC-A', 'FLIGHT-1'));
     git('checkout', '-q', 'main');
-    await save((p) => ({ ...p, devices: p.devices.map((d) => (d.id === 'FCC-A' ? { ...d, sampling: { method: 'zoh', rateHz: 123 } } : d)), roles: { ...p.roles, 'ICD-MSG-0170': { ...p.roles['ICD-MSG-0170'], 'FCC-A': 'S' } } }));
+    await save2((p) => ({ ...p, devices: p.devices.map((d) => (d.id === 'FCC-A' ? { ...d, sampling: { method: 'zoh', rateHz: 123 } } : d)), roles: { ...p.roles, 'ICD-MSG-0170': { ...p.roles['ICD-MSG-0170'], 'FCC-A': 'S' } } }));
     git('merge', '-q', 'renamed');
     const p = named((await repo().load())!.project);
     expect(p.devices.find((d) => d.id === 'FLIGHT-1')).toMatchObject({ sampling: { rateHz: 123 }, uid: 'ICD-DEV-0004' });
@@ -257,12 +276,12 @@ describe('a real Git merge', () => {
 
   it('of two branches that each added a device with the same ID is refused, with the reason', async () => {
     start();
-    await save((p) => editSignal(p));
+    await save2((p) => editSignal(p));
     const add = (name: string) => (p: Project): Project => ({ ...p, devices: [...p.devices, { id: name, title: name, ports: [], diagram: { x: 0, y: 0 } }] });
     git('checkout', '-qb', 'one');
-    await save(add('ONE'));
+    await save2(add('ONE'));
     git('checkout', '-q', 'main');
-    await save(add('TWO'));
+    await save2(add('TWO'));
     expect(() => git('merge', '-q', 'one')).toThrow();
     // Settled by hand the way anyone would: both devices kept.
     write('devices.json', [...JSON.parse(git('show', 'main:devices.json')), JSON.parse(git('show', 'one:devices.json')).at(-1)]);

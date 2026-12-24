@@ -1,4 +1,5 @@
 import type { Bus, CodeField, EnumValue, Frame, LayoutField, Project, Realization, Signal } from '../../model/types';
+import { instanceCodes } from '../codeInstances';
 import { usableName } from '../codeNames';
 import { codeEntries } from '../frames';
 import { parseAddress } from '../protocols/read';
@@ -52,12 +53,13 @@ export interface FrameEntry {
   name: string;
   id?: number;
 }
-/** Every frame on a bus, with a name of its own. */
+/** Every frame on a bus, with a name of its own. The message of one LRU among several that send the same has the name it has in code: AirData_Status_ADC_L. */
 export function framesOn(p: Project, bus: string): FrameEntry[] {
   const taken = new Set<string>();
+  const codes = instanceCodes(p);
   return realizationsOn(p, bus).flatMap((r) => r.frames.map((f, i): FrameEntry => {
     const id = parseAddress(f.address);
-    const name = f.code?.name ?? `${messageById(p, r.messageId)?.name ?? r.messageId}${r.frames.length > 1 ? `_F${i + 1}` : ''}`;
+    const name = f.code?.name ?? `${messageById(p, r.messageId)?.name ?? r.messageId}${r.frames.length > 1 ? `_F${i + 1}` : ''}${codes.has(r.messageId) ? `_${codes.get(r.messageId)}` : ''}`;
     return { r, f, name: apart(ident(name), id === undefined ? 'no_ID' : id.toString(16).toUpperCase(), taken), ...(id === undefined ? {} : { id }) };
   }));
 }

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { audienceImpact, freshId, lookalikes, messageProblems, readCodes, signalOf, signalProblems, valueCount, withLogical, type SignalForm } from '../src/webview/lib/addSignal';
 import { assignmentProblems, buildAssignment, candidateOf, framesProblems, frameChoices, nextFrameId, proposeField, spareCodes, withProposals, type Assignment, type Draft } from '../src/webview/lib/addSignalFrames';
@@ -15,6 +14,7 @@ import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { sampleProject } from '../src/webview/model/sample';
 import type { CodeField, Project } from '../src/webview/model/types';
 import { ADC, complete, FCC, hardware, logical, wired } from './addSignalFixture';
+import { fromFiles, toFiles } from './present';
 
 const signal = (d: Draft, change: Partial<SignalForm>): Draft => ({ ...d, signal: { ...d.signal, ...change } });
 const fields = (p: Project, d: Draft) => signalProblems(p, d).map((x) => x.field);
@@ -30,7 +30,7 @@ describe('the signal', () => {
     expect(signalProblems(p, d)).toEqual([]);
     const s = signalOf(p, d)!;
     expect(valueCount(s)!.count).toBe(251);
-    expect(s).toMatchObject({ id: 'ICD-SIG-0672', min: 0, max: 25, rateHz: 20, latencyMs: 80, endToEndMs: 100, staleAfter: '150 ms', requirements: [{ id: 'AD-REQ-018', title: '' }] });
+    expect(s).toMatchObject({ id: expect.stringMatching(/^ICD-SIG-1\d{5}$/), min: 0, max: 25, rateHz: 20, latencyMs: 80, endToEndMs: 100, staleAfter: '150 ms', requirements: [{ id: 'AD-REQ-018', title: '' }] });
     expect(signalOf(p, signal(d, { bandwidthHz: '' }))).not.toHaveProperty('bandwidthHz');
     expect(signalOf(p, signal(d, { bandwidthHz: '0' }))!.bandwidthHz).toBe(0);
     expect(signalProblems(p, signal(d, { bandwidthHz: '0' }))).toEqual([]);
@@ -67,9 +67,10 @@ describe('the signal', () => {
     expect(signalProblems(p, signal(d, { reuse: 'ICD-SIG-0614' }))[0].text).toMatch(/replaced by ICD-SIG-0618/);
   });
   it('never gives out an ID that was used before, even by a record since deleted', () => {
-    const q: Project = { ...p, signals: p.signals.slice(0, 3), history: [{ rev: 'r1', message: '', changes: [{ path: ['signals', 'ICD-SIG-0900'], before: {} }] }] };
-    expect(freshId(q, 'signals')).toBe('ICD-SIG-0901');
-    expect(freshId({ ...q, history: [] }, 'signals')).toBe('ICD-SIG-0672');
+    const id = freshId(p, 'signals');
+    const q: Project = { ...p, signals: p.signals.slice(0, 3), history: [{ rev: 'r1', message: '', changes: [{ path: ['signals', id], before: {} }] }] };
+    expect(freshId(q, 'signals')).not.toBe(id);
+    expect(freshId({ ...q, history: [] }, 'signals')).toBe(id);
   });
 });
 
@@ -287,9 +288,10 @@ describe('a message with frames already', () => {
     expect(next.frames[0].layout).toBe(p.realizations[0].frames[0].layout);
   });
   it('an overlap names the field, and the field stays where it is', () => {
-    const check = checkRoutes(p, start());
-    const own = proposeField(check.project, start(), 'CAN-A', 'ICD-PHY-0301-F1')!;
-    const d = { ...start(), assignments: { 'CAN-A': { ...own, start: '55' } } };
+    const begun = start();
+    const check = checkRoutes(p, begun);
+    const own = proposeField(check.project, begun, 'CAN-A', 'ICD-PHY-0301-F1')!;
+    const d = { ...begun, assignments: { 'CAN-A': { ...own, start: '55' } } };
     expect(texts(p, d)).toMatch(/It overlaps RollingCounter \(protocol\) at bits 60–63\. RollingCounter \(protocol\) is not moved/);
   });
   it('changing the rate of a shared frame has to be accepted', () => {
@@ -317,10 +319,10 @@ describe('a message with frames already', () => {
     expect(buildAssignment(check.project, full, chosen)!.frame.layout).toMatchObject({ byteOrder: 'little', bitNumbering: 'lsb0' });
   });
   it('never gives a new frame the ID of one that was removed', () => {
-    const q: Project = { ...p, removedIds: { 'ICD-PHY-0301-F2': 'frame', 'ICD-PHY-0400': 'realization' } };
+    const q: Project = { ...p, removedIds: { 'ICD-PHY-0301-F2': 'frame', 'ICD-PHY-100000': 'realization' } };
     expect(nextFrameId(q, 'ICD-PHY-0301')).toBe('ICD-PHY-0301-F3');
-    expect(freshId(q, 'realizations')).toBe('ICD-PHY-0401');
-    expect(freshId(q, 'realizations', ['ICD-PHY-0401'])).toBe('ICD-PHY-0402');
+    expect(freshId(q, 'realizations')).toBe('ICD-PHY-100001');
+    expect(freshId(q, 'realizations', ['ICD-PHY-100001'])).toBe('ICD-PHY-100002');
   });
   it('renews a draft ID that was given out and removed again in the meantime', () => {
     const d = logical(p);
@@ -521,8 +523,7 @@ describe('apply', () => {
     const live = first.project;
     expect(applyDraft(live, p, d)).toMatchObject({ ok: false, why: 'changed' });
     const { draft, notes } = rebase(live, d);
-    expect([draft.ids.signal, draft.ids.message]).toEqual(['ICD-SIG-0673', 'ICD-MSG-0172']);
-    expect(draft.assignments['CAN-B'].realizationId).toBe('ICD-PHY-0311');
+    for (const [now, was] of [[draft.ids.signal, d.ids.signal], [draft.ids.message, d.ids.message], [draft.assignments['CAN-B'].realizationId, d.assignments['CAN-B'].realizationId]]) { expect(now).toMatch(/-\d{6}$/); expect(now).not.toBe(was); }
     expect(notes).toHaveLength(3);
     expect(draft.signal).toEqual(d.signal);
     // Same name, message and frame ID as the one just applied: each is said, none is overwritten.

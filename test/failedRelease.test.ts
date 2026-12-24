@@ -2,8 +2,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { checked } from '../src/storage/checked';
-import { fromFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { setUpTables } from '../src/storage/postgresRepository';
 import { candidateOf, exportProblem, release } from '../src/webview/lib/baselines';
@@ -11,6 +9,7 @@ import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
 import { changeId } from '../src/webview/lib/diff';
 import { embedded, postgresStorage } from './postgresServer';
 import { jsonStorage, type AsyncStorage } from './storages';
+import { checked, fromFiles } from './present';
 
 /** A release is stored by a save like any other. This follows one that fails, from the project it is made of to its export. */
 const dir = join(__dirname, 'fixtures/released/0.0.22');

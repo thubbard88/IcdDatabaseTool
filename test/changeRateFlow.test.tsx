@@ -128,10 +128,15 @@ describe('from a signal', () => {
     open(p, 'signals', CAS);
     press(START);
     type('Rate, Hz', '100'); tick(NEEDS); next(); next(); next();
-    const id = /replaced by (\S+)/.exec(screen.getByRole('heading', { name: /^The signal is replaced by/ }).textContent!)![1];
+    const said = () => /replaced by (\S+)/.exec(screen.getByRole('heading', { name: /^The signal is replaced by/ }).textContent!)![1];
+    const first = said();
     accept(); press('Apply to working copy');
+    expect(now.project.signals.some((s) => s.id === first)).toBe(true);
     press('Undo this change');
     expect(now.project).toBe(p);
+    // An ID that was in use is not given out again, and the review names the new one.
+    const id = said();
+    expect(id).not.toBe(first);
     accept(); press('Apply to working copy');
     press('Close');
     expect(place()).toMatchObject({ screen: 'signals', param: id });

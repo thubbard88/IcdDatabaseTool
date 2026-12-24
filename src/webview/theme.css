@@ -219,6 +219,7 @@ h1, h2, h3, p { margin: 0; }
 .t tbody th { font-weight: 500; color: var(--text); }
 .t tbody tr:last-child th, .t tbody tr:last-child td { border-bottom: 0; }
 .t tr.selected > * { background: var(--selected); }
+.t.ports th, .t.ports td { padding-inline: 6px; }
 .t .num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Key / value rows */

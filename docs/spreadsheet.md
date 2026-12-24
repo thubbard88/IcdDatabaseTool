@@ -497,5 +497,6 @@ One row is one figure. Figures of analog channels that come with a source: imped
 - What generated requirement IDs call an LRU or a bus.
 - A layout from an earlier version that belongs to no frame.
 - Commits, releases, approvals, accepted warnings and who changed what.
+- Message definitions that several LRUs send or that have revisions, interfaces, redundant groups, and which source or port an input is for. A project that has any of these is not exported, and the message says what it is. An import leaves such messages and LRUs as they are, and lists their rows under **Not taken over from the file**.
 
 <!-- end of columns -->

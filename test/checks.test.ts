@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { errorCount, runChecks, warningCount } from '../src/webview/lib/checks';
+import { fromFiles, toFiles } from './present';
 
 const report = runChecks(sampleProject());
 const find = (r: ReturnType<typeof runChecks>, item: string) => r.findings.filter((f) => f.item === item);

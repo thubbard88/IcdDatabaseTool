@@ -11,7 +11,7 @@ import { defaultsOf, valueOf } from '../protocols';
 import { samplingMethods, setDeviceSampling } from '../sampling';
 import { plainName } from '../newSignal';
 import { CARD_W } from '../topology';
-import { usedIds } from '../usedIds';
+import { nextId, usedIds } from '../usedIds';
 
 /**
  * Hardware defined in a guided workflow. Each edit is staged in the
@@ -156,7 +156,7 @@ export function applyEdit(p: Project, e: StagedEdit): Project {
     case 'signal': return { ...p, signals: [...p.signals, e.signal] };
     case 'device':
       if (e.uid) return settled(addDevice(p, e.id, e.title, e.typeId, { uid: e.uid, ...(e.subsystemId ? { subsystemId: e.subsystemId } : {}), ...(e.hardwarePart ? { hardwarePart: e.hardwarePart } : {}) }));
-      return installType(settled({ ...p, devices: [...p.devices, { id: e.id.trim(), title: e.title.trim(), ports: [], diagram: place(p) }] }), e.id.trim(), e.typeId);
+      return installType(settled({ ...p, devices: [...p.devices, { id: e.id.trim(), uid: nextId(p, 'devices'), title: e.title.trim(), ports: [], diagram: place(p) }] }), e.id.trim(), e.typeId);
     case 'install': return installType(p, e.device, e.typeId);
     case 'sampling': return setDeviceSampling(p, e.device, { method: e.method, rateHz: e.rateHz ?? null });
     case 'bus': return Object.entries(e.settings).reduce((q, [label, value]) => setBusSetting(q, e.name.trim(), label, value), addBus(p, e.name, e.protocol, e.uid));

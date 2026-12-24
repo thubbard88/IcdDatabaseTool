@@ -5,6 +5,7 @@ import { frameAddress } from '../frames';
 import { messagesAt, rolesOf } from '../lookup';
 import { withBusTypes } from '../protocols';
 import { carrierBuses, plural } from '../routing';
+import { messageText } from '../sources';
 import { collect, mappingsIn, type BusObject, type Element, type Part } from './collect';
 import { cells, numeral, quoted, refusedInMatlab, remark, vector } from './matlab';
 import { RUNTIME } from './runtime';
@@ -142,7 +143,7 @@ export function simulinkFiles(p: Project, baseline?: Baseline): SimulinkFile[] {
       ...buses.flatMap((name) => file('bus', name, buses, all.filter((x) => x.bus.name === name), [])),
       ...devices.flatMap((id) => {
         const missing = messagesAt(p, id).filter((m) => m.signalIds.length && !carrierBuses(p, m.id, id).length)
-          .map((m) => ({ id: m.id, title: m.name, messageId: m.id, notes: [`No bus carries it ${rolesOf(p, m.id).some(([d, role]) => d === id && role === 'P') ? 'from' : 'to'} ${id}.`] }));
+          .map((m) => ({ id: m.id, title: messageText(p, m), messageId: m.id, notes: [`No bus carries it ${rolesOf(p, m.id).some(([d, role]) => d === id && role === 'P') ? 'from' : 'to'} ${id}.`] }));
         return file('lru', id, devices, all.filter((x) => x.roles.some((r) => r.device === id)), missing);
       }),
     ];

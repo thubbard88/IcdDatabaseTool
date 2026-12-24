@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { Shell } from '../src/webview/App';
@@ -15,6 +14,8 @@ import { changeId } from '../src/webview/lib/diff';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { A, analogProject, B, channelOf, editChannel, editReceiver, surfaceSignal, trimSignal } from './analogFixture';
+import { fromFiles, toFiles } from './present';
+import { snapshotRead } from '../src/storage/records';
 
 let project: Project;
 const Grab = () => { project = useProject().project; return null; };
@@ -178,8 +179,8 @@ describe('analog content in changes', () => {
     const ready = { ...clean, committed: designOf(stored(clean)) };
     const { project: released, error } = release(ready, candidateOf(ready), '9.0', 'me', '2026-01-02');
     expect(error).toBeUndefined();
-    expect(rate(released.baselines[0].snapshot!)).toBe(500);
-    expect(rate(named(fromFiles(toFiles(released))).baselines[0].snapshot!)).toBe(500);
+    expect(rate(snapshotRead(released.baselines[0])!)).toBe(500);
+    expect(rate(snapshotRead(named(fromFiles(toFiles(released))).baselines[0])!)).toBe(500);
   });
 });
 

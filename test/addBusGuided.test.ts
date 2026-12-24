@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import { referenceProblems } from '../src/storage/validate';
 import {
@@ -17,6 +16,7 @@ import { devicesOn } from '../src/webview/lib/routing';
 import { topology } from '../src/webview/lib/topology';
 import type { DeviceType, Project } from '../src/webview/model/types';
 import { ADC, FCC, hardware, logical } from './addSignalFixture';
+import { fromFiles, toFiles, byHand } from './present';
 
 /* Issue #136: a new bus, its settings, and the free ports that are wired to it. */
 
@@ -144,7 +144,7 @@ describe('the draft', () => {
   const p = free();
   const d: BusDraft = { ...newBus(p), wires: [wire('ADC-1', 'CAN2')] };
   it('gets a new ID and name when they were taken, and says so', () => {
-    const q = addBus(p, d.name, 'CAN');
+    const q = addBus(p, d.name, 'CAN', d.id);
     expect(q.buses.at(-1)!.id).toBe(d.id);
     const { draft, notes } = rebaseBus(q, d);
     expect(notes).toHaveLength(2);
@@ -204,7 +204,7 @@ describe('a bus made for an LRU draft', () => {
 describe('what a signal asks for', () => {
   it('is the protocol and the free ports at both ends', () => {
     const p = free();
-    const none = { ...p, buses: p.buses.filter((b) => b.protocol !== 'CAN'), devices: p.devices.map((d) => ({ ...d, ports: d.ports.filter((x) => !p.buses.some((b) => b.name === x.bus && b.protocol === 'CAN')) })), realizations: [] };
+    const none = { ...byHand(p), buses: p.buses.filter((b) => b.protocol !== 'CAN'), devices: p.devices.map((d) => ({ ...d, ports: d.ports.filter((x) => !p.buses.some((b) => b.name === x.bus && b.protocol === 'CAN')) })), realizations: [] };
     const how = busWanted(checkRoutes(none, logical(none)), 'FCC-A')!;
     expect(how.protocol).toBe('CAN');
     expect(how.wires!.map((w) => w.device)).toEqual(['ADC-1', 'FCC-A', 'FCC-B']);

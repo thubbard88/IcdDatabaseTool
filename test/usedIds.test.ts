@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { applyAssignment, emptyRealization, proposeAssignment } from '../src/webview/lib/autoAssign';
@@ -11,6 +10,7 @@ import { remove } from '../src/webview/lib/removeRealization';
 import { idSource, keepRemoved, nextId, usedIds, type NumberedKind } from '../src/webview/lib/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
+import { fromFiles, toFiles } from './present';
 
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
 const reopen = (p: Project) => named(fromFiles(toFiles(p)));
@@ -18,7 +18,8 @@ const commit = (p: Project) => commitChanges(p, pendingChanges(p).map(changeId),
 const discard = (p: Project) => discardChanges(p, pendingChanges(p).map(changeId));
 
 /** How each kind of record is made and removed, with the ID it got. Signals and messages have no removal of their own yet. */
-const KINDS: { kind: NumberedKind; add: (p: Project) => Project; drop: (p: Project, id: string) => Project }[] = [
+type Shown = Exclude<NumberedKind, 'definitions' | 'interfaces'>;
+const KINDS: { kind: Shown; add: (p: Project) => Project; drop: (p: Project, id: string) => Project }[] = [
   { kind: 'signals', add: (p) => ({ ...p, signals: [...p.signals, { id: nextId(p, 'signals'), name: '[New]', type: 'float' }] }),
     drop: (p, id) => keepRemoved(p, { ...p, signals: p.signals.filter((s) => s.id !== id) }) },
   { kind: 'messages', add: (p) => ({ ...p, messages: [...p.messages, { id: nextId(p, 'messages'), name: 'New', subsystemId: 'air', signalIds: [], requirements: [] }] }),
@@ -27,7 +28,7 @@ const KINDS: { kind: NumberedKind; add: (p: Project) => Project; drop: (p: Proje
   { kind: 'realizations', add: (p) => ({ ...p, realizations: [...p.realizations, emptyRealization(p, 'ICD-MSG-0143', 'A429-TX3', 100)] }), drop: remove },
   { kind: 'deviceTypes', add: (p) => saveType(p, { id: nextTypeId(p), name: 'New', ports: [] }), drop: deleteType },
 ];
-const last = (p: Project, kind: NumberedKind) => p[kind]!.at(-1)!.id;
+const last = (p: Project, kind: Shown) => p[kind]!.at(-1)!.id;
 
 describe.each(KINDS)('IDs of $kind', ({ kind, add, drop }) => {
   it('are new after create, commit, delete, commit and create again, also through a save', () => {
@@ -67,24 +68,24 @@ describe('the allocator', () => {
   it('gives two buses different IDs when the first is deleted before the second is made', () => {
     const a = addBus(sampleProject(), 'CAN-X', 'CAN');
     const b = addBus(removeBus(a, 'CAN-X'), 'ETH-X', 'Ethernet');
-    expect([last(a, 'buses'), last(b, 'buses')]).toEqual(['ICD-BUS-0008', 'ICD-BUS-0009']);
+    expect([last(a, 'buses'), last(b, 'buses')]).toEqual(['ICD-BUS-100000', 'ICD-BUS-100001']);
   });
 
   it('gives different IDs to several records made in one edit', () => {
     const next = idSource(sampleProject(), 'messages');
-    expect([next(), next()]).toEqual(['ICD-MSG-0171', 'ICD-MSG-0172']);
+    expect([next(), next()]).toEqual(['ICD-MSG-100000', 'ICD-MSG-100001']);
   });
 
   it('passes over an ID that something still refers to, though its record is gone', () => {
     const p = sampleProject();
-    expect(nextId({ ...p, roles: { ...p.roles, 'ICD-MSG-0200': { EICAS: 'P' } } }, 'messages')).toBe('ICD-MSG-0201');
-    expect(nextId({ ...p, mappings: [...p.mappings, { device: 'DCU', signalId: 'ICD-SIG-0900', variable: 'x', type: 'float', requirement: '' }] }, 'signals')).toBe('ICD-SIG-0901');
+    expect(nextId({ ...p, roles: { ...p.roles, 'ICD-MSG-100000': { EICAS: 'P' } } }, 'messages')).toBe('ICD-MSG-100001');
+    expect(nextId({ ...p, mappings: [...p.mappings, { device: 'DCU', signalId: 'ICD-SIG-100000', variable: 'x', type: 'float', requirement: '' }] }, 'signals')).toBe('ICD-SIG-100001');
   });
 
   it('is not led astray by a requirement that looks like one of its own IDs', () => {
     const p = clean();
-    const q = commit({ ...p, messages: p.messages.map((m, i) => (i ? m : { ...m, requirements: [...m.requirements, { id: 'ICD-MSG-9000', title: 'Of another project' }] })) });
-    expect(nextId(q, 'messages')).toBe('ICD-MSG-0171');
+    const q = commit({ ...p, messages: p.messages.map((m, i) => (i ? m : { ...m, requirements: [...m.requirements, { id: 'ICD-MSG-900000', title: 'Of another project' }] })) });
+    expect(nextId(q, 'messages')).toBe('ICD-MSG-100000');
   });
 
   it('remembers the realizations and frames that auto-assign puts one realization in place of', () => {

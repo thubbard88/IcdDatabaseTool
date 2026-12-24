@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { FILES, ProjectFileError, fromFiles, sameFiles, toFiles } from '../src/storage/jsonFiles';
+import { FILES, ProjectFileError, sameFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
+import { REMOVED } from '../src/storage/removedFiles';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
+import { fromFiles, toFiles } from './present';
 
 describe('JSON file storage', () => {
   it('round-trips the whole project', () => {
@@ -11,9 +13,9 @@ describe('JSON file storage', () => {
   });
 
   it('stores every project key in exactly one file', () => {
-    const stored = Object.values(FILES).flat().sort();
-    // These are optional: the sample has none.
-    expect(stored.filter((k) => !['samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'dispositions', 'lastChanged', 'missingApprovals'].includes(k))).toEqual(Object.keys(sampleProject()).sort());
+    const stored = [...Object.values(FILES).flat(), 'history', 'baselines', 'committed', ...REMOVED.keys].sort();
+    // These are optional: the sample has none. Of the records that have files of their own, see format4.test.ts.
+    expect(stored.filter((k) => !['samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'dispositions', 'lastChanged', 'missingApprovals', 'library'].includes(k))).toEqual(Object.keys(sampleProject()).filter((k) => !['devices', 'messages', 'roles', 'realizations'].includes(k)).sort());
     expect(new Set(stored).size).toBe(stored.length);
   });
 
@@ -30,8 +32,8 @@ describe('JSON file storage', () => {
     const after: Project = { ...before, roles: { ...before.roles, 'ICD-MSG-0170': { EICAS: 'P', DCU: 'S' } } };
     const a = toFiles(before);
     const b = toFiles(after);
-    const changed = Object.keys(FILES).filter((name) => a[name] !== b[name]);
-    expect(changed).toEqual(['routing.json']);
+    const changed = Object.keys({ ...a, ...b }).filter((name) => a[name] !== b[name]);
+    expect(changed).toEqual(['subscriptions/ICD-SUB-0170-0002.json']);
   });
 
   it('names the file when one is missing or broken', () => {
@@ -39,7 +41,7 @@ describe('JSON file storage', () => {
     const { ['buses.json']: _gone, ...rest } = files;
     expect(() => fromFiles(rest)).toThrow(new ProjectFileError('buses.json is missing.'));
     expect(() => fromFiles({ ...files, 'signals.json': '[{' })).toThrow(/signals\.json is not valid JSON/);
-    expect(() => fromFiles({ ...files, 'messages.json': '{"messages": []}' })).toThrow('messages.json has no "subsystems".');
+    expect(() => fromFiles({ ...files, 'connectors.json': '{"connectors": []}' })).toThrow('connectors.json has no "connectorTypes".');
     expect(() => fromFiles({ ...files, 'project.json': '[]' })).toThrow('project.json must hold an object, but holds');
   });
 });

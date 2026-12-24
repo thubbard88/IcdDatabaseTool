@@ -3,6 +3,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { AddBus as AddBusGuided } from '../components/addBus/AddBus';
 import { BusTypes, newType, type TypeForm } from '../components/buses/BusTypes';
+import { SharedAddresses } from '../components/buses/SharedAddresses';
 import { ExportDbc } from '../components/dbc/ExportDbc';
 import { ImportDbc } from '../components/dbc/ImportDbc';
 import { Hint } from '../components/Hint';
@@ -21,10 +22,12 @@ import { currentName } from '../lib/currentName';
 import { isDbcBus } from '../lib/dbc/export';
 import { beginImport, IMPORT_DBC } from '../lib/dbc/session';
 import { HINTS, settingHint } from '../lib/hints';
+import { membersOf } from '../lib/instances/families';
 import { busProtocols, carriesChannels, carriesFrames, isKnownProtocol, singleTransmitter } from '../lib/protocols';
 import { rename } from '../lib/rename';
 import { Go } from '../lib/router';
 import { busScreen, devicesOn, plural, trafficOn } from '../lib/routing';
+import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Bus, Device, Project } from '../model/types';
 
@@ -232,6 +235,8 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
     setAttaching(false);
   };
   const load = busLoad(project, bus);
+  const instances = useInstances();
+  const members = membersOf(instances.design);
   const devices = devicesOn(project, bus.name);
 
   return (
@@ -309,7 +314,7 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
             <tbody>
               {load.rows.map((r) => (
                 <tr key={r.message.id}>
-                  <th scope="row"><Go to="messages" param={r.message.id}>{r.message.name}</Go></th>
+                  <th scope="row"><Go to="messages" param={r.message.id}>{r.message.name}</Go>{members.has(r.message.id) && <div className="mono muted" style={{ fontWeight: 400 }}>{r.message.id}</div>}</th>
                   <td>{r.publisher}</td>
                   <td>{r.rate}</td>
                   <td className="mono">{r.wire}</td>
@@ -323,6 +328,8 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
           <div className="secondary" style={{ fontSize: 13, padding: '8px 10px' }}><p>No messages are assigned to this bus yet.</p><p>Whether its capacity is enough is not known until there are.</p></div>
         )}
       </Panel>
+
+      <SharedAddresses key={bus.id} bus={bus} instances={instances} />
 
       <Panel
         title="Attached devices"

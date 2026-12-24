@@ -1,0 +1,74 @@
+/* What one LRU is connected to. --bus is the colour of the bus of a port. The lines are borders, which forced colours keep. */
+.cx-room { container-type: inline-size; font-size: 13px; }
+.cx { display: grid; grid-template-columns: minmax(0, 1fr) 128px minmax(0, 1fr); }
+.cx.one { grid-template-columns: 128px minmax(0, 1fr); }
+.cx ul, .cx-open ul { list-style: none; margin: 0; padding: 0; }
+.cx-lru { grid-column: 2; grid-row: 1; padding: 16px 8px; border: 2px solid var(--edge); border-radius: 6px; background: var(--ground); text-align: center; display: flex; flex-direction: column; justify-content: center; }
+.cx.one .cx-lru { grid-column: 1; }
+.cx-lru strong, .cx-lru span { display: block; overflow-wrap: anywhere; }
+.cx-lru strong { font-size: 16px; }
+.cx-lru span { margin-top: 2px; color: var(--text-2); }
+.cx-side { grid-row: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding-block: 12px !important; }
+.cx-side.left { grid-column: 1; }
+.cx-side.right { grid-column: 3; }
+.cx.one .cx-side.right { grid-column: 2; }
+
+.cx-port { --bus: var(--muted); display: grid; grid-template-columns: 72px 16px minmax(0, 1fr); align-items: start; }
+.cx-tab { grid-row: 1; padding: 6px; border: 1px solid var(--edge); border-left: 0; border-radius: 0 4px 4px 0; background: var(--ground); font-weight: 600; overflow-wrap: anywhere; }
+.cx-tab a { color: inherit; }
+.cx-wire { grid-row: 1; margin-top: 15px; border-top: 2px solid var(--bus); }
+.cx-body { grid-row: 1; min-width: 0; }
+.cx-side.left .cx-port { grid-template-columns: minmax(0, 1fr) 16px 72px; }
+.cx-side.left .cx-tab { grid-column: 3; border-left: 1px solid var(--edge); border-right: 0; border-radius: 4px 0 0 4px; }
+.cx-side.left .cx-wire { grid-column: 2; }
+.cx-side.left .cx-body { grid-column: 1; }
+.cx-bus { padding: 5px 10px; border: 2px solid var(--bus); border-radius: 4px; overflow-wrap: anywhere; }
+.cx-bus a { color: inherit; font-weight: 600; }
+.cx-bus span { color: var(--text-2); }
+.unwired .cx-wire, .unwired .cx-bus { border-style: dashed; }
+.unwired .cx-bus { color: var(--text-2); }
+.cx-line { margin: 6px 0 0; color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
+.cx-line.error { color: var(--error); }
+.cx-body > .btn { margin-top: 8px; min-height: 28px; padding: 3px 10px; }
+
+/* The LRUs hang from a line of the bus, on the side of the LRU in the middle. */
+ul.cx-partners { display: flex; flex-direction: column; gap: 8px; margin-left: 12px !important; padding-top: 8px !important; border-left: 2px solid var(--bus); }
+.cx-partners > li { position: relative; margin-left: 14px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 4px; }
+.cx-partners > li::before { content: ''; position: absolute; top: 14px; left: -15px; width: 14px; border-top: 2px solid var(--bus); }
+.cx-side.left .cx-partners { margin: 0 12px 0 0 !important; border-left: 0; border-right: 2px solid var(--bus); }
+.cx-side.left .cx-partners > li { margin-left: 0; margin-right: 14px; }
+.cx-side.left .cx-partners > li::before { left: auto; right: -15px; }
+.cx-partners.all { max-height: 420px; overflow-y: auto; }
+.cx-name { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; font-weight: 600; overflow-wrap: anywhere; }
+.cx-name span { font-weight: 400; color: var(--muted); }
+.cx-flow { margin-top: 3px; overflow-wrap: anywhere; }
+div.cx-flow, .cx-flow summary { display: flex; align-items: baseline; gap: 6px; }
+div.cx-flow > span { min-width: 0; }
+.cx-flow summary { cursor: pointer; }
+.cx-flow summary span { text-decoration: underline dotted; }
+.cx-flow ul { margin: 4px 0 0 24px !important; max-height: 220px; overflow-y: auto; }
+/* An arrow points away from the LRU in the middle for what it sends, whichever side it is on. */
+.cx-arrow { flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
+.cx-side.right .cx-arrow.in, .cx-side.left .cx-arrow.out { transform: scaleX(-1); }
+
+.cx-more { padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; }
+.cx-open { margin-top: 16px; padding: 10px 12px; border: 1px solid var(--error); border-radius: 4px; font-size: 13px; line-height: 1.6; }
+.cx-open h3 { font-size: 13px; font-weight: 600; }
+.cx-open li { margin-top: 6px; overflow-wrap: anywhere; }
+.cx-open .btn { margin-top: 10px; }
+.cx-note { margin-top: 12px; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+
+/* No room for two sides: the LRU above, and all its ports below it on one line. */
+@container (max-width: 640px) {
+  .cx, .cx.one { display: block; }
+  .cx-lru { padding: 10px; }
+  .cx-side, .cx-side.left { margin-left: 16px !important; padding-block: 16px 0 !important; border-left: 2px solid var(--edge); }
+  .cx-side.left .cx-port { grid-template-columns: 72px 16px minmax(0, 1fr); }
+  .cx-side.left .cx-tab { grid-column: 1; border-left: 0; border-right: 1px solid var(--edge); border-radius: 0 4px 4px 0; }
+  .cx-side.left .cx-body { grid-column: 3; }
+  .cx-side.left .cx-partners { margin: 0 0 0 12px !important; border-right: 0; border-left: 2px solid var(--bus); }
+  .cx-side.left .cx-partners > li { margin-left: 14px; margin-right: 0; }
+  .cx-side.left .cx-partners > li::before { right: auto; left: -15px; }
+  .cx-side.left .cx-arrow.out { transform: none; }
+  .cx-side.left .cx-arrow.in { transform: scaleX(-1); }
+}

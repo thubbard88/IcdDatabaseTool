@@ -1,13 +1,12 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { FILES, fromFiles, toFiles } from '../src/storage/jsonFiles';
+import { format2, readFolder, writeFolder } from './folder';
 import { named, stored } from '../src/storage/names';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import { designOf } from '../src/storage/migrate';
 import { ConflictError } from '../src/storage/repository';
 import { candidateOf, release, releaseBlockers } from '../src/webview/lib/baselines';
@@ -17,6 +16,7 @@ import { heads, historyProblems, identityOf, labelOf, mergeProjects } from '../s
 import { changeId, conflictId, diff, revertChanges } from '../src/webview/lib/diff';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Design, Project } from '../src/webview/model/types';
+import { fromFiles, jsonRepository, toFiles } from './present';
 
 const DATE = '2026-01-02T03:04:05Z';
 /** The sample with nothing pending, at r118. */
@@ -62,7 +62,7 @@ describe('two people who both commit, in one folder', () => {
   it('ends the same way through a real folder, whoever saves second', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'icd-two-'));
     try {
-      const [a, b] = [new JsonRepository(dir), new JsonRepository(dir)];
+      const [a, b] = [jsonRepository(dir), jsonRepository(dir)];
       const revision = await a.save(base, 'empty');
       await a.save(theirs, revision);
       const e = await b.save(mine, revision).catch((x) => x);
@@ -240,21 +240,20 @@ it('holds for any mixture of edits and commits on both sides', () => {
   }
 });
 
-describe('two Git branches', () => {
+describe('two Git branches of a folder in format 2, where commits are in one file', () => {
   let dir: string;
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-git-')); });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   const git = (...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...a], { cwd: dir, encoding: 'utf8', stdio: 'pipe', env: { PATH: process.env.PATH, HOME: dir, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
-  const write = (files: Record<string, string>) => Object.entries(files).forEach(([n, t]) => writeFileSync(join(dir, n), t));
   const read = (name: string) => readFileSync(join(dir, name), 'utf8');
-  const repo = () => new JsonRepository(dir);
+  const repo = () => jsonRepository(dir);
   /** Branches `a` and `main` from one start; gives the files Git could not merge. */
   const branches = (base: Project, a: Project, b: Project): string[] => {
     git('init', '-q', '-b', 'main');
-    write(toFiles(base)); git('add', '.'); git('commit', '-qm', 'base');
-    git('checkout', '-qb', 'a'); write(toFiles(a)); git('commit', '-qam', 'a');
-    git('checkout', '-q', 'main'); write(toFiles(b)); git('commit', '-qam', 'b');
+    writeFolder(dir, format2(base)); git('add', '.'); git('commit', '-qm', 'base');
+    git('checkout', '-qb', 'a'); writeFolder(dir, format2(a)); git('commit', '-qam', 'a');
+    git('checkout', '-q', 'main'); writeFolder(dir, format2(b)); git('commit', '-qam', 'b');
     try { git('merge', '-q', 'a'); } catch { /* conflicts */ }
     return git('diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean);
   };
@@ -264,17 +263,14 @@ describe('two Git branches', () => {
 
   const base = clean();
   const a = commit(describeSignal(base, 'A words'), 'A');
-  const b = commit(addBus(base), 'B');
+  const b = commit(addBus(base), 'B', '2026-01-03T03:04:05Z');
 
   it('commits on different records stop only in changes.json, which is reported by name and not written over', async () => {
     expect(branches(base, a, b)).toEqual(['changes.json']);
     await expect(repo().load()).rejects.toThrow(/^changes\.json holds a Git merge that is not finished.*keep every commit record/);
-    // Neither branch was saved by the workbench, so there is no people.json.
-    const there = Object.keys(FILES).filter((name) => existsSync(join(dir, name)));
-    expect(Object.keys(FILES).filter((name) => !there.includes(name))).toEqual(['people.json']);
-    const before = there.map(read);
+    const before = readFolder(dir);
     await expect(repo().save(b, 'anything')).rejects.toThrow(/Nothing was written.*changes\.json/);
-    expect(there.map(read)).toEqual(before);
+    expect(readFolder(dir)).toEqual(before);
   });
 
   it('with both records kept, both load, are told apart, and every version is right', async () => {
@@ -324,7 +320,7 @@ describe('two Git branches', () => {
   it('commits to the same field are reported by file, with nothing loaded until they are settled', async () => {
     const files = branches(base, a, commit(describeSignal(base, 'B words'), 'B'));
     expect(files).toEqual(['changes.json', 'signals.json']);
-    await expect(repo().load()).rejects.toThrow(/signals\.json, changes\.json hold a Git merge/);
+    await expect(repo().load()).rejects.toThrow(/changes\.json, signals\.json hold a Git merge/);
   });
 });
 

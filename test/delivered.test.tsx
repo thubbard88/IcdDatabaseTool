@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { designOf } from '../src/storage/migrate';
 import { pendingItems } from '../src/webview/lib/changes';
@@ -16,6 +15,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project, Signal } from '../src/webview/model/types';
 import { Messages } from '../src/webview/screens/Messages';
+import { fromFiles, toFiles } from './present';
 
 const RATE = 'ICD-SIG-0621';
 const CAS = 'ICD-SIG-0611';
@@ -92,13 +92,13 @@ describe('the two questions of the user, on AirData_Rates', () => {
     type('Resolution', '0.01');
     press('Review replacement');
     expect(store.edits).toBe(0);
-    press(/^Create ICD-SIG-0672/);
+    press(/^Create ICD-SIG-100000/);
     expect(store.edits).toBe(1);
-    expect(sig(store.project, RATE)).toEqual({ ...sig(p, RATE), retiredBy: 'ICD-SIG-0672' });
-    expect(sig(store.project, 'ICD-SIG-0672')).toMatchObject({ rateHz: 200, resolution: '0.01', replaces: RATE });
+    expect(sig(store.project, RATE)).toEqual({ ...sig(p, RATE), retiredBy: 'ICD-SIG-100000' });
+    expect(sig(store.project, 'ICD-SIG-100000')).toMatchObject({ rateHz: 200, resolution: '0.01', replaces: RATE });
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('AirData_Rates');
     expect(needed().getByText('200 Hz')).toBeTruthy();
-    expect(screen.getByText(/ICD-SIG-0672 now stands in for ICD-SIG-0621/)).toBeTruthy();
+    expect(screen.getByText(/ICD-SIG-100000 now stands in for ICD-SIG-0621/)).toBeTruthy();
   });
 
   it('carries a value typed for the bus over into the replacement, and applies nothing on the way', () => {
@@ -113,8 +113,8 @@ describe('the two questions of the user, on AirData_Rates', () => {
     expect((screen.getByLabelText('Update rate (Hz)') as HTMLInputElement).value).toBe('200');
     expect((screen.getByLabelText('Resolution') as HTMLInputElement).value).toBe('0.01');
     press('Review replacement');
-    press(/^Create ICD-SIG-0672/);
-    expect(sig(store.project, 'ICD-SIG-0672')).toMatchObject({ rateHz: 200, resolution: '0.01' });
+    press(/^Create ICD-SIG-100000/);
+    expect(sig(store.project, 'ICD-SIG-100000')).toMatchObject({ rateHz: 200, resolution: '0.01' });
     expect(frame(store.project, RATES_FRAME).rateHz).toBe(100);
   });
 });
@@ -140,9 +140,9 @@ describe('the message page', () => {
     press('Change 3 signals');
     expect(store.edits).toBe(1);
     const ids = store.project.messages.find((m) => m.id === 'ICD-MSG-0143')!.signalIds;
-    expect(ids).toEqual([RATE, 'ICD-SIG-0672', 'ICD-SIG-0673']);
+    expect(ids).toEqual([RATE, 'ICD-SIG-100000', 'ICD-SIG-100001']);
     expect(ids.map((id) => sig(store.project, id).rateHz)).toEqual([200, 200, 200]);
-    expect(sig(store.project, 'ICD-SIG-0622')).toMatchObject({ rateHz: 100, retiredBy: 'ICD-SIG-0672' });
+    expect(sig(store.project, 'ICD-SIG-0622')).toMatchObject({ rateHz: 100, retiredBy: 'ICD-SIG-100000' });
   });
 
   it('leaves out of a shared change what it cannot apply to, and refuses a bad value', () => {

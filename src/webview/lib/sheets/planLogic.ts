@@ -14,6 +14,7 @@ import { webAddress } from '../requirementLinks';
 import { list } from '../routing';
 import { samplingMethods } from '../sampling';
 import { CARD_H, CARD_W } from '../topology';
+import { heldSignals } from './beyond';
 import { columnOf } from './columns';
 import type { FileRow } from './mapping';
 import { idKey, type Planner, type Rec } from './planner';
@@ -107,6 +108,7 @@ export function signals(pl: Planner) {
     return { next: list === s.enumValues || !list.length ? s : { ...s, enumValues: list }, tell };
   };
 
+  const held = heldSignals(pl.base);
   const one = (r: Rec | undefined, id: string, was: Signal | undefined, rows: Rec[]) => {
     const name = was?.name ?? bracketed(pl.text(r!, 'name') ?? '');
     const f = r ? pl.fill(r, was, was ?? ({ id, name } as Signal), (c) => c.key !== 'name') : { next: was!, changed: false, missing: [] as string[] };
@@ -135,7 +137,7 @@ export function signals(pl: Planner) {
     const differ = list(spec.filter((k) => k !== 'range' || spec.length === 1).map((k) => (k === 'enumValues' ? 'values' : columnOf('signals', k).heading)));
     const where = was && spec.length ? fixedIn(pl.base, id) : undefined;
     if (was && where && (spec.includes('range') || fixedFor({ ...pl.base, signals: [was] }, id, formOf(next)))) {
-      const wrong = was.retiredBy ? `it is retired in favour of ${was.retiredBy}` : Object.values(changeProblems({ ...pl.base, signals: [was] }, was, formOf(next)))[0];
+      const wrong = was.retiredBy ? `it is retired in favour of ${was.retiredBy}` : Object.values(changeProblems({ ...pl.base, signals: [was] }, was, formOf(next)))[0] ?? (held.has(id) ? 'a message uses it that an import does not change' : undefined);
       const choice = pl.ask(about, 'fixed', `${was.name} (${id}) is fixed in ${where}, and the file differs in ${differ}${wrong ? `. It cannot be replaced by this: ${wrong}` : ''}`, [
         ...(wrong ? [] : [{ value: 'replace', label: 'Replace it with a new signal' }]), { value: 'keep', label: 'Keep the definition of the project' }, OMIT]);
       if (!choice || choice === 'omit') { if (r) pl.waiting(r, choice, name, id); return done(choice ? 'Its signal is left out, as decided.' : 'Waits for a decision about its signal.'); }
@@ -511,6 +513,7 @@ export function routing(pl: Planner) {
 export function software(pl: Planner) {
   if (!pl.has('software')) return;
   const all = new Map(pl.q.mappings.map((m) => [`${m.device}|${m.signalId}`, m]));
+  const changed = new Set<string>();
   for (const r of pl.recs('software', (x) => { const [d, s] = [pl.text(x, 'lru'), pl.text(x, 'signalId') ?? pl.text(x, 'signal')]; return d && s ? `${plainName(d)}|${plainName(s)}` : undefined; })) {
     const shown = pl.nameIn(r);
     const [d, s] = [pl.find('lru', pl.text(r, 'lru') ?? ''), pl.pick(r, 'signal', 'signalId', 'signal') ?? { problem: 'It does not say which signal it is about.' }];
@@ -520,7 +523,9 @@ export function software(pl: Planner) {
     const was = all.get(key);
     const f = pl.fill(r, was, was ?? { device: d.is, signalId: s.is, variable: '', type: '', requirement: '' });
     for (const k of ['variable', 'type', 'requirement'] as const) f.next[k] ??= '';
-    if (pl.close(r, was, f, shown)) all.set(key, f.next);
+    if (pl.close(r, was, f, shown)) { all.set(key, f.next); changed.add(key); }
   }
-  pl.q = { ...pl.q, mappings: [...all.values()] };
+  // One LRU can have several for one signal, a variable for each source. Those are none of the rows here.
+  const had = new Set(pl.q.mappings.map((m) => `${m.device}|${m.signalId}`));
+  pl.q = { ...pl.q, mappings: [...pl.q.mappings.map((m) => { const key = `${m.device}|${m.signalId}`; return changed.has(key) ? all.get(key)! : m; }), ...[...all].flatMap(([key, m]) => (had.has(key) ? [] : [m]))] };
 }

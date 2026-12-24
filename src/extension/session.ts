@@ -1,14 +1,17 @@
 import { copyProject, type Copied } from '../storage/copyProject';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
-import { stored as inStoredForm } from '../storage/names';
+import { keptToShow, received } from '../storage/records';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
 import { historyProblems } from '../webview/lib/commits';
 import { diff } from '../webview/lib/diff';
 import { withMarks } from '../webview/lib/people';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
-import { prepareSave } from './prepareSave';
+import type { Found, Unsaved } from './keptEdits';
+import { restoreQuestion, timeText } from './keptWords';
+import { lostReferences, prepareSave } from './prepareSave';
+import type { SavingNotice } from './savingNotice';
 
 /**
  * Pairs what the workbench shows with the place it came from, and keeps them
@@ -21,6 +24,8 @@ export interface Ui {
   /** Asks a question; undefined when it is dismissed. */
   ask(message: string, detail: string, ...choices: string[]): Promise<string | undefined>;
   error(message: string): void;
+  /** Asked for before each save, to show how far a long one is. */
+  saving?(converting: boolean): SavingNotice;
   /** What is stored now, for the side bar. */
   show(project: Project | undefined): void;
   /** Opens the workbench again after it was closed. */
@@ -40,6 +45,16 @@ export interface Keeper {
   set(text: string | undefined): void;
 }
 
+/** Keeps unsaved edits for longer than the window, and gives back what a window that ended left. See keptEdits.ts. */
+export interface EditKeeper {
+  /** The unsaved edits are others now, or there are none any more. */
+  hold(current: () => Unsaved | undefined): void;
+  find(at: Location | undefined): Promise<Found[]>;
+  /** False when another window took them first. */
+  adopt(f: Found): Promise<boolean>;
+  drop(f: Found): Promise<void>;
+}
+
 interface Session {
   id: number;
   at?: Location;
@@ -54,6 +69,8 @@ interface Session {
   trouble?: { offline: boolean; message: string };
   /** What was last said about its commit history, so that it is not repeated on every reload. */
   warned?: string;
+  /** The latest that was read, while a question about kept edits is open and nothing is shown yet. */
+  first?: Stored;
 }
 
 interface Draft {
@@ -66,17 +83,24 @@ interface Draft {
 const NO_FOLDER = 'No data folder is set, so there is nowhere to save. Run "ICD Workbench: Choose Data Folder" and pick an empty folder: it then offers to save this project there. Your edits are still here.';
 const NO_NAME = 'Every change is stored with the name of who made it, and no name was given. Save again to be asked again, or fill in the setting "ICD Workbench: User Name". Your edits are still here.';
 const VERSIONS_KEPT = 8;
+const SAVE_ANYWAY = 'Save anyway';
+const NOT_CONVERTED = 'Nothing was written, because this save would have brought the folder to a newer format. Your edits are still here. Save again when the others on the project are ready for it.';
 const NOTHING = emptyProject();
 const FILES_NAMED = 3;
 
 /** The same project, whoever is recorded as having changed it. */
-const sameContent = (a: Project, b: Project) => diff(withMarks(inStoredForm(a), undefined), withMarks(inStoredForm(b), undefined)).length === 0;
+const sameContent = (a: Project, b: Project) => diff(withMarks(keptToShow(a), undefined), withMarks(keptToShow(b), undefined)).length === 0;
 
 export class SessionHost {
   private active?: Session;
-  private draft?: Draft;
+  private edits: { draft?: Draft; restoring?: Draft; leaving?: Draft } = {};
+  private get draft() { return this.edits.draft; }
+  private set draft(d: Draft | undefined) { this.change('draft', d); }
   /** Edits from a workbench that was closed, until they are back on screen. */
-  private restoring?: Draft;
+  private get restoring() { return this.edits.restoring; }
+  private set restoring(d: Draft | undefined) { this.change('restoring', d); }
+  /** The same while it is asked what to do with them. */
+  private set leaving(d: Draft | undefined) { this.change('leaving', d); }
   /** The project being opened for a webview that has started. Dropped when another one opens first. */
   private starting?: { at?: Location; done: Promise<void> };
   private nextId = 1;
@@ -85,7 +109,17 @@ export class SessionHost {
   /** The webview has started and has not been given the kept signal draft yet. */
   private owed = false;
 
-  constructor(private readonly open: (at: Location) => ProjectRepository, private readonly ui: Ui, private readonly names: Names, private readonly signalDraft?: Keeper) {}
+  constructor(private readonly open: (at: Location) => ProjectRepository, private readonly ui: Ui, private readonly names: Names, private readonly signalDraft?: Keeper, private readonly keeper?: EditKeeper) {}
+
+  private change(which: 'draft' | 'restoring' | 'leaving', d: Draft | undefined) {
+    if (this.edits[which] === d) return;
+    this.edits[which] = d;
+    this.keeper?.hold(() => {
+      const { draft, restoring, leaving } = this.edits;
+      const u = draft ?? restoring ?? leaving;
+      return u && { at: u.session.at, base: u.base, stored: u.session.versions.get(u.base), project: u.project };
+    });
+  }
 
   get location(): Location | undefined {
     return this.active?.at;
@@ -147,7 +181,12 @@ export class SessionHost {
 
   private takeIn(s: Session, stored: Stored) {
     this.tell(s);
-    if (s.versions.size === 0) return this.present(s, stored);
+    if (s.versions.size === 0) {
+      const asking = !!s.first;
+      s.first = stored;
+      if (!asking) void this.putBack(s, stored, () => this.active !== s).then(() => { if (this.active === s) this.present(s, s.first); });
+      return;
+    }
     this.remember(s, stored.revision, stored.project);
     this.announce(s, stored, 'external');
   }
@@ -186,7 +225,8 @@ export class SessionHost {
     this.remember(s, first?.revision ?? EMPTY, first?.project);
     this.announce(s, first, 'load');
     if (back) {
-      this.draft = { ...back, session: s };
+      // The page tells first that nothing is unsaved in what it loaded, its version 0. That is not about these edits.
+      this.draft = { ...back, session: s, version: 1 };
       this.ui.post({ type: 'restore', session: s.id, project: back.project });
       if (stored && stored.revision !== back.base) {
         this.remember(s, stored.revision, stored.project);
@@ -194,6 +234,40 @@ export class SessionHost {
       }
     }
     this.giveSignalDraft(s);
+  }
+
+  /**
+   * Asks about edits that a window left when it ended, before the project is shown for the first time. Those to be put back
+   * go the way of edits from a workbench that was closed. Without an answer they stay, and are asked about again.
+   */
+  private async putBack(s: Session, stored: Stored | undefined, overtaken: () => boolean): Promise<void> {
+    if (!this.keeper || this.pending) return;
+    try {
+      for (const f of await this.keeper.find(s.at)) {
+        if (overtaken()) return;
+        if (!f.edits) {
+          this.ui.error(`Edits of ${s.label ?? 'a project with no folder'} from ${timeText(f.time)} were not saved, and cannot be put back. ${f.problem}`);
+          continue;
+        }
+        const { edits } = f;
+        // They were saved, and the window ended before that was noted.
+        if (stored && sameContent(stored.project, edits.project)) {
+          await this.keeper.drop(f);
+          continue;
+        }
+        const { message, detail } = restoreQuestion({ ...f, edits }, s.label, (stored?.revision ?? EMPTY) !== edits.base);
+        const choice = await this.ui.ask(message, detail, 'Restore', 'Discard');
+        if (overtaken()) return;
+        if (choice === 'Discard') await this.keeper.drop(f);
+        else if (choice !== 'Restore') return;
+        else if (await this.keeper.adopt(f)) {
+          this.restoring = { session: { ...s, versions: new Map([[edits.base, edits.stored]]) }, version: 0, base: edits.base, project: edits.project };
+          return;
+        } else this.ui.error('Another window has taken these edits.');
+      }
+    } catch (e) {
+      this.ui.error(`Edits that were kept could not be looked at. They stay where they are. ${(e as Error).message}`);
+    }
   }
 
   /** The webview has started. Opens the project, or puts back edits from a workbench that was closed. They wait until then, and nothing else opens before they are dealt with. */
@@ -227,6 +301,7 @@ export class SessionHost {
       this.ui.post({ type: 'error', message: `The data in ${s.label} was not loaded, and has not been changed. ${(e as Error).message}` });
       return;
     }
+    if (!overtaken()) await this.putBack(s, stored, overtaken);
     if (!overtaken()) this.activate(s, stored);
   }
 
@@ -297,6 +372,8 @@ export class SessionHost {
     }
     this.draft = undefined;
     this.restoring = undefined;
+    await this.putBack(s!, stored, overtaken);
+    if (overtaken()) return false;
     this.activate(s!, stored);
     return true;
   }
@@ -385,10 +462,24 @@ export class SessionHost {
     // The question for the name can stay open for long.
     if (overtaken()) throw new Error('Another place was chosen before anything was written.');
     // What these edits were made on. When the data has gone since, what it last was.
-    const stored = s.versions.get(base) ?? [...s.versions.values()].filter((p) => p !== undefined).pop() ?? emptyProject();
+    const from = s.versions.get(base) ?? [...s.versions.values()].filter((p) => p !== undefined).pop();
+    const stored = from ?? emptyProject();
     const ready = prepareSave(stored, project, name, new Date().toISOString());
     if ('refused' in ready) throw new Error(ready.refused);
-    return { revision: await s.repository!.save(ready.project, base, unknown), project: ready.project };
+    const lost = lostReferences(from, ready.project);
+    if (lost.length) {
+      const rest = lost.length > 5 ? `\nand ${lost.length - 5} more` : '';
+      const answer = await this.ui.ask('This save would leave references that lead nowhere.', `${lost.slice(0, 5).join('\n')}${rest}\n\nThey led somewhere in the version you started from. Cancel and use Undo to go back to before that: after the save Undo cannot. Checks shows them too.`, SAVE_ANYWAY);
+      if (answer !== SAVE_ANYWAY) throw new Error(`Nothing was written, because it would leave references that lead nowhere. Your edits are still here. ${lost[0]} Undo the edit that did it, or save again and choose ${SAVE_ANYWAY}.`);
+      if (overtaken()) throw new Error('Another place was chosen before anything was written.');
+    }
+    const conversion = await s.repository!.conversion?.();
+    if (conversion && (await this.ui.ask('This save changes how the project is stored.', `${s.label}\n\n${conversion}`, 'Convert and save')) === undefined) throw new Error(NOT_CONVERTED);
+    if (overtaken()) throw new Error('Another place was chosen before anything was written.');
+    const notice = this.ui.saving?.(conversion !== undefined);
+    try {
+      return { revision: await s.repository!.save(ready.project, base, unknown, notice?.report), project: ready.project };
+    } finally { notice?.end(); }
   }
 
   /**
@@ -433,17 +524,18 @@ export class SessionHost {
     else if (m.type === 'draft') {
       const s = this.active;
       if (!s || s.id !== m.session) return;
-      if (m.project) this.draft = { session: s, version: m.version, base: m.base, project: m.project };
+      if (m.project) this.draft = { session: s, version: m.version, base: m.base, project: received(m.project) };
       else if (this.draft?.session === s && this.draft.version <= m.version) this.draft = undefined;
     } else if (m.type === 'save') {
       const s = this.active;
       const answer = { session: m.session, version: m.version };
       if (!s || s.id !== m.session) return this.ui.post({ type: 'saveFailed', ...answer, message: 'Another project was opened before this was saved, so nothing was written.' });
       // Until the write succeeds these are unsaved edits, whatever becomes of the panel.
-      if (!this.draft || this.draft.version <= m.version) this.draft = { session: s, version: m.version, base: m.base, project: m.project };
+      const given = received(m.project);
+      if (!this.draft || this.draft.version <= m.version) this.draft = { session: s, version: m.version, base: m.base, project: given };
       if (!s.repository) return this.ui.post({ type: 'saveFailed', ...answer, message: NO_FOLDER });
       try {
-        const { revision, project } = await this.store(s, m.project, m.base);
+        const { revision, project } = await this.store(s, given, m.base);
         this.remember(s, revision, project);
         if (this.draft?.session === s) {
           if (this.draft.version <= m.version) this.draft = undefined;
@@ -472,17 +564,19 @@ export class SessionHost {
     this.restoring = undefined;
     this.active?.watching?.dispose();
     this.active = undefined;
+    this.leaving = draft;
     this.draft = undefined;
     if (!draft) return;
     const where = draft.session.label;
     const choice = await this.ui.ask('The ICD Workbench was closed with unsaved changes.',
-      `${where ? `Save writes them to ${where}. ` : ''}Reopen puts them back in the workbench, still unsaved. Cancel discards them.`, ...(where ? ['Save', 'Reopen'] : ['Reopen']));
+      `${where ? `Save writes them to ${where}. ` : ''}Discard gives them up. Cancel goes back to the workbench, with the edits still unsaved.`, ...(where ? ['Save', 'Discard'] : ['Discard']));
     if (choice === 'Save') {
       const failed = await this.saveDraft(draft);
-      if (!failed) return this.ui.show(draft.project);
+      if (!failed) { this.leaving = undefined; return this.ui.show(draft.project); }
       this.ui.error(`The changes were not saved, so the workbench is being reopened with them. ${failed}`);
-    } else if (choice !== 'Reopen') return;
+    } else if (choice === 'Discard') { this.leaving = undefined; return; }
     this.restoring = draft;
+    this.leaving = undefined;
     this.ui.reopen();
   }
 }

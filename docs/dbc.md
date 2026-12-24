@@ -57,6 +57,8 @@ These lines are listed and not used, and the message they belong to is taken ove
 
 By the **ID on the bus** first, since that is what a receiver goes by. Then a frame is found by its permanent ID, when the file has it and the name agrees, and then by its name. Signals are found in the message by permanent ID and then by name. Devices are found by name, where `FCC-A` and `FCC_A` count as the same.
 
+**Where several LRUs send one message definition**, each has a message of its own, and the ID on the bus says whose it is. The file may call it by the name of the message alone, or with the LRU added, as an export does. On a bus where none of them has the ID yet, it is that of the LRU that sends it in the file.
+
 So importing a file again changes nothing, and a new version of it changes only what is different. Permanent IDs stay. What the project has and the file does not stays too: an import deletes nothing.
 
 ## What you decide
@@ -74,8 +76,13 @@ The preview changes nothing. Each of these is a conflict, and the import cannot 
 | A signal needs bits of a field that is only in the project | Take that field out of the frame |
 | The project has another publisher | Change it, or keep it |
 | The device has no port on the bus, but free ones that fit | Wire one of them, add one, or leave it |
+| The file changes a message definition that other LRUs send too, or that an interface names | Change it for all of them, or leave the message out |
 | Several devices could be the node | Say which one it is |
 | Classic frames, on a CAN FD bus | Take them as CAN FD frames |
+
+**A rate or an ID that differs is set for the one LRU**, without a question, where its interface lets it have its own. The preview says so. Elsewhere it belongs to the definition.
+
+**A released definition is never changed.** A message that would change one is left out, with the reason, and the rest of the file can still be taken over. Make a new revision first. The same goes for two messages of the file that share a definition in the project and differ in the file: the first one counts, and the other is left out.
 
 In most of these you can also leave the message out. Signals of one name in several messages with nothing against it also become separate signals, named after their messages, because a DBC file cannot say that they are the same one.
 
@@ -90,7 +97,7 @@ A DBC file has no place for the needs of a signal, end-to-end limits, requiremen
 - a rate that is not a whole number of milliseconds. The message is written without a cycle time;
 - the counts that mean invalid or reserved.
 
-Names become letters, digits and underscores, and at most 32 characters; the whole name goes into the attribute. When two frames on the bus have the same name, as when several LRUs send the same message, the later ones get their ID added: `Display_Alive_402`. With several publishers the first is the sender, and all are in `BO_TX_BU_`.
+Names become letters, digits and underscores, and at most 32 characters; the whole name goes into the attribute. Where several LRUs send one message definition, each message is named after its LRU as in generated code: `AirData_Status_ADC_L`. When two frames on the bus still have the same name, the later ones get their ID added: `Display_Alive_402`. With several publishers the first is the sender, and all are in `BO_TX_BU_`.
 
 Files are written in Windows-1252, as other tools expect. Characters that it does not have become question marks, and the export says which. An import reads UTF-8 where the file is that, and otherwise Windows-1252.
 

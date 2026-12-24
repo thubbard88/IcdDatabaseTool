@@ -4,10 +4,11 @@ import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import type { Project } from '../src/model/types';
 import type { DatabaseLocation } from '../src/storage/location';
 import { connect } from '../src/storage/postgresDriver';
-import { PostgresRepository, type Connection } from '../src/storage/postgresRepository';
+import { type Connection } from '../src/storage/postgresRepository';
 import { SCHEMA, TABLES } from '../src/storage/postgresTables';
 import { EMPTY } from '../src/storage/repository';
 import type { AsyncStorage } from './storages';
+import { postgresRepository } from './present';
 
 /**
  * PostgreSQL to test against, always through the real driver over a socket.
@@ -70,7 +71,7 @@ let made = 0;
 /** One project in a database that has its tables. */
 export function postgresStorage(server: Server): AsyncStorage {
   const path = `project ${++made}`;
-  const open = (wrap: (c: Connection) => Connection = (c) => c) => new PostgresRepository(path, { connect: async () => wrap(await server.connect()), user: server.at('').user, pollMs: 10 });
+  const open = (wrap: (c: Connection) => Connection = (c) => c) => postgresRepository(path, { connect: async () => wrap(await server.connect()), user: server.at('').user, pollMs: 10 });
   const mine = `project_id = (select id from ${SCHEMA}.projects where name = $1)`;
   const setPart = (name: string, value: unknown) => server.sql(`insert into ${SCHEMA}.project_parts (project_id, name, kind, value) select id, $2, 'value', $3 from ${SCHEMA}.projects where name = $1
     on conflict (project_id, name) do update set kind = 'value', value = excluded.value`, [path, name, JSON.stringify(value)]);

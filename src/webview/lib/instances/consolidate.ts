@@ -6,7 +6,7 @@ import { toMessages } from './form';
 import { revisionUses } from './revisions';
 import { codeFor, noteReaders } from './settle';
 import type { DefinitionRevision, Edited, Encoding, EncodingFrame, FrameAssignment, InstanceDesign, NewId, Note, PublishedMessage, Setting, Transmission } from './types';
-import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, fieldsOf, messageLabel, messageOf, SETTINGS } from './values';
+import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, fieldsOf, messageLabel, messageOf, setHere, SETTINGS, sharedFrame } from './values';
 
 /**
  * Lets messages that say the same share one definition, and gives one of them a definition of its own again.
@@ -24,6 +24,8 @@ export interface Consolidation {
   messages: string[];
   /** The encoding of the shared definition for a transmission, by its ID, or KEEP_ENCODING. Needed where there is not exactly one way. */
   encodings?: Record<string, string>;
+  /** What the interface lets each of them set, where it is known which one they get. */
+  permitted?: Setting[];
 }
 
 export interface Difference {
@@ -88,11 +90,11 @@ function encodingsFor(d: InstanceDesign, bus: string, own: Frame[], to: Definiti
 }
 
 /** The name of every message, and of every frame and analog link that has one in code, by ID. With the bus, on which names in code have to differ. */
-function namesOf(design: Design): Map<string, { name: string; bus?: string }> {
+function namesOf(design: Design, d: InstanceDesign): Map<string, { name: string; bus?: string }> {
   const out = new Map<string, { name: string; bus?: string }>();
   for (const m of design.messages) if (!out.has(m.id)) out.set(m.id, { name: m.name });
-  // An analog link names its struct after the message, and has nothing of the instance in it.
-  for (const r of design.realizations) if (r.channels?.length) out.set(r.id, { name: out.get(r.messageId)?.name ?? r.messageId, bus: r.bus });
+  // An analog link names its struct after the message, and ends it in the code of the instance.
+  for (const r of design.realizations) if (r.channels?.length) { const code = messageOf(d, r.messageId)?.code; out.set(r.id, { name: (out.get(r.messageId)?.name ?? r.messageId) + (code ? `_${code}` : ''), bus: r.bus }); }
   for (const r of design.realizations) for (const f of r.frames) if (f.code) out.set(f.id, { name: frameCodeName(r, f, out.get(r.messageId)?.name ?? r.messageId), bus: r.bus });
   return out;
 }
@@ -120,6 +122,7 @@ function work(d: InstanceDesign, x: Consolidation, newId: NewId, notes: Note[]):
   const ids = [...new Set(x.messages)].filter((id) => id !== x.into);
   if (!ids.length) return { differences, names: [], problems: ['Choose at least two messages.'] };
   const before = toMessages(d);
+  const was = namesOf(before, d);
   const left: string[] = [];
 
   const share = (m: PublishedMessage, from: DefinitionRevision) => {
@@ -141,7 +144,7 @@ function work(d: InstanceDesign, x: Consolidation, newId: NewId, notes: Note[]):
     const frames = new Map(sent.map((r) => [r.id, r.frames.map((f) => effectiveFrame(d, r, f))]));
     m.definition = to.id;
     left.push(from.id);
-    const permitted = configurable(d, m);
+    const permitted = x.permitted ?? configurable(d, m);
     let renamed = from.name !== to.name;
 
     const put = (r: Transmission, now: Frame[], encoding: Encoding) => {
@@ -167,7 +170,7 @@ function work(d: InstanceDesign, x: Consolidation, newId: NewId, notes: Note[]):
           for (const k of differ) {
             const text = outcome === 'set here' ? `${f.id} keeps its own ${k}.`
               : none.length ? `${f.id} has no ${none.join(' and ')}, and ${encoding.id} has one. State it first, or keep its own encoding.`
-                : `${f.id} has its own ${s}. ${whyNot(d, device.id, s, to)}`;
+                : `${f.id} has its own ${s}. ${configurable(d, m).includes(s) ? OTHER_PERMITS : whyNot(d, device.id, s, to)}`;
             say({ record: f.id, what: k, own: valueFor(f, k), shared: valueFor(other, k), outcome, text });
           }
           // A layout is taken whole. Of the others only what differs, so that the rest goes on following the definition.
@@ -220,7 +223,7 @@ function work(d: InstanceDesign, x: Consolidation, newId: NewId, notes: Note[]):
     removeUnused(d, left);
     noteReaders(d, d.subscriptions.filter((s) => ids.includes(s.messageId)), notes);
     const after = toMessages(d);
-    const [was, is] = [namesOf(before), namesOf(after)];
+    const is = namesOf(after, d);
     for (const [record, { name }] of is) if (was.has(record) && was.get(record)!.name !== name) names.push({ record, before: was.get(record)!.name, after: name });
     const twins = (all: typeof was) => { const seen = new Map<string, string[]>(); for (const [id, n] of all) if (n.bus !== undefined) { const k = JSON.stringify([n.bus, n.name]); seen.set(k, [...(seen.get(k) ?? []), id]); } return [...seen.values()].filter((v) => v.length > 1).flat(); };
     const had = new Set(twins(was));
@@ -231,6 +234,16 @@ function work(d: InstanceDesign, x: Consolidation, newId: NewId, notes: Note[]):
   }
   return { differences, names, problems };
 }
+
+const OTHER_PERMITS = 'Another interface permits that, and the one that they are to share does not.';
+/** The values that an LRU has of its own where it follows this definition already, as one whose interface was taken off. */
+export const ownValues = (d: InstanceDesign, m: PublishedMessage, permitted: Setting[]): Difference[] => d.realizations.filter((r) => r.messageId === m.id).flatMap((r) => r.frames.flatMap((f) => setHere(f).flatMap((s) => {
+  const outcome = permitted.includes(s) ? 'set here' : 'in the way';
+  return fieldsOf(s).filter((k) => f[k] !== undefined).map((k): Difference => ({
+    message: m.id, record: f.id, what: k, own: f[k], shared: sharedFrame(d, r, f)?.[k], outcome,
+    text: outcome === 'set here' ? `${f.id} keeps its own ${k}.` : `${f.id} has its own ${s}. The interface that they are to share does not permit that.`,
+  }));
+})));
 
 /** What to do so that an LRU may set a value of its own, in words. */
 function whyNot(d: InstanceDesign, id: string, s: Setting, to: DefinitionRevision): string {

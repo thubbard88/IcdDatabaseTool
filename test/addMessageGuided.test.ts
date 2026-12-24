@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named } from '../src/storage/names';
 import {
   applyMessage, asSignalDraft, checkMessage, confirmMessage, isCarried, mappingOf, mappingText, messageStates, newMessage, problemsByStep, rebaseMessage, reviewMessage, takeBack, takeMade, withPlans, type MessageDraft,
@@ -10,6 +9,7 @@ import { joins } from '../src/webview/lib/ports';
 import { canTransmit, messageById, realizationsOf, signalById } from '../src/webview/lib/routing';
 import type { Project, Signal } from '../src/webview/model/types';
 import { hardware } from './addSignalFixture';
+import { fromFiles, toFiles } from './present';
 
 /* Issue #137: a message with its signals, on buses the publisher and the receivers are wired to. */
 
@@ -215,14 +215,14 @@ describe('what is entered first', () => {
 describe('a project that changes meanwhile', () => {
   const p = hardware();
   it('is not written to, and the draft moves to IDs that are free', () => {
-    const d = full(p, takeMade(draft(p), 'signal', { id: 'ICD-SIG-0672', edits: [{ kind: 'signal', signal: { ...NEW, id: 'ICD-SIG-0672' } }] }));
+    const d = full(p, takeMade(draft(p), 'signal', { id: 'ICD-SIG-100000', edits: [{ kind: 'signal', signal: { ...NEW, id: 'ICD-SIG-100000' } }] }));
     const live = apply(p, { ...full(p, draft(p, { name: 'First' })), id: d.id });
-    const taken: Project = { ...live, signals: [...live.signals, { id: 'ICD-SIG-0672', name: 'Someone else', type: 'bool' }] };
+    const taken: Project = { ...live, signals: [...live.signals, { id: 'ICD-SIG-100000', name: 'Someone else', type: 'bool' }] };
     expect(applyMessage(false, taken, d)).toMatchObject({ ok: false, why: 'changed' });
     const { draft: next, notes } = rebaseMessage(taken, d);
     expect(notes).toHaveLength(3);
     expect(next.id).not.toBe(d.id);
-    expect(next.signals.at(-1)).not.toBe('ICD-SIG-0672');
+    expect(next.signals.at(-1)).not.toBe('ICD-SIG-100000');
     expect(signalById(taken, next.signals.at(-1)!)).toBeUndefined();
     expect(next.plans['CAN-B'].fields.map((f) => f.start)).toEqual(d.plans['CAN-B'].fields.map((f) => f.start));
     // The IDs on the bus were given to the other message, which only a person can settle.

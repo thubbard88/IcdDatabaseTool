@@ -1,3 +1,4 @@
+import type { InstanceDesign, Records } from '../lib/instances/types';
 /**
  * The ICD data model. Three layers, as in the requirements:
  * devices (LRUs and their ports), the logical layer (signals grouped into
@@ -152,6 +153,8 @@ export interface Port {
   portId?: string;
   /** For single-transmitter links. */
   role?: 'Transmitter' | 'Receiver';
+  /** "P1": the port itself, whatever it is called. Given when the project is saved, and never used again in the device. */
+  id?: string;
 }
 
 /**
@@ -175,6 +178,10 @@ export interface Device {
   /** DeviceType.id: the hardware this is an installation of. */
   typeId?: string;
   ports: Port[];
+  /** InterfaceRevision.id it is installed from. */
+  interfaceRevision?: string;
+  /** Which of several alike it is. For people only. */
+  redundancy?: { group: string; channel: string };
   supplier?: string;
   hardwarePart?: string;
   softwarePart?: string;
@@ -476,6 +483,8 @@ export interface SoftwareMapping {
   requirement: string;
   /** Name of the signal in the simulation that stands in for this variable. */
   simulation?: string;
+  /** Subscription.id: which source the variable is for. Without one it is for the only one. */
+  subscriptionId?: string;
 }
 
 export interface Discrete {
@@ -585,12 +594,28 @@ export interface Design {
   busTypes?: BusType[];
   /** Absent on a design whose requirement IDs are numbered by order. */
   requirementIds?: RequirementIds;
+  /**
+   * What is stored of messages, roles and realizations, which are worked out from it: see lib/instances. By ID, whatever
+   * the form of the rest. Absent on a design that was put together by hand, and on one from before format 4.
+   */
+  records?: Records;
+}
+
+/** Who a project is as a supplier of library packages. */
+export interface LibrarySource {
+  /** "example-avionics-482137": comes before every ID in its packages, as two projects can both have an ICD-DEF-0142. */
+  namespace: string;
+  /** Name of the supplier: "Example Avionics". */
+  supplier: string;
 }
 
 /** A released, frozen copy of the committed design. */
 export interface Baseline {
   label: string;
-  /** Form of `snapshot`: 2 refers to devices and buses by ID. Absent on a release from before, which names them and stays as it is. */
+  /**
+   * Form of `snapshot`: 4 holds the records of format 4, and 2 messages with their content, roles and whole frames. Absent on a
+   * release from before devices and buses were referred to by ID. Each stays as it was released: see storage/oldNames.ts.
+   */
   format?: number;
   state: 'Released' | 'Superseded';
   date?: string;
@@ -610,7 +635,7 @@ export interface Baseline {
   /** Approvals that counted for this content, and roles asked for that had none. Absent on releases made before this was kept. */
   approvals?: { given: ApprovalRecord[]; missing: string[] };
   /** Absent on baselines recorded before snapshots were kept; those cannot be exported. */
-  snapshot?: Design;
+  snapshot?: Design | InstanceDesign;
 }
 
 /** A warning someone decided to live with. Applies only while the evidence is what they saw. */
@@ -677,6 +702,8 @@ export interface Project extends Design {
   lastChanged?: Record<string, LastChange>;
   /** What a missing approval does to a release. Absent on projects from before there was a choice, which warn. */
   missingApprovals?: 'warn' | 'block';
+  /** Set when the project first exports a library package. Never changed after that, or the next version would not be recognised where the last one was imported. */
+  library?: LibrarySource;
   /** Review decisions. Not part of the design, so they are not pending changes. */
   dispositions?: Disposition[];
   /**

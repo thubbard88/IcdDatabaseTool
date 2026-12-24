@@ -1,23 +1,24 @@
 // @vitest-environment node
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { checked } from '../src/storage/checked';
 import { copyProject } from '../src/storage/copyProject';
-import { toFiles } from '../src/storage/jsonFiles';
-import { JsonRepository } from '../src/storage/jsonRepository';
+import { readFolder, writeFolder } from './folder';
 import type { DatabaseLocation } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
 import { connect } from '../src/storage/postgresDriver';
-import { NotSetUpError, PostgresRepository, projectNames, RefusedError, setUpTables, tablesReady, type Connection } from '../src/storage/postgresRepository';
+import { NotSetUpError, projectNames, RefusedError, setUpTables, tablesReady, type Connection } from '../src/storage/postgresRepository';
 import { SCHEMA } from '../src/storage/postgresTables';
 import { ConflictError, EMPTY, UnreachableError } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { hasReal, real, servers, type Server } from './postgresServer';
-import { stored } from '../src/storage/names';
+import { named, stored } from '../src/storage/names';
+import { keptDesign, received, withDesign } from '../src/storage/records';
+import { redundantExample } from '../src/webview/model/sampleRedundant';
+import { checked, jsonRepository, postgresRepository, toFiles } from './present';
 
 const old = stored(sampleProject());
 const labelled = (baselineLabel: string): Project => ({ ...old, baselineLabel });
@@ -33,7 +34,7 @@ describe.each(servers)('on %s', (_name, start) => {
   afterAll(() => server?.stop());
   let n = 0;
   const fresh = () => `p${++n}`;
-  const repo = (name: string, connecting: () => Promise<Connection> = () => server.connect()) => new PostgresRepository(name, { connect: connecting, user: 'me', pollMs: 10 });
+  const repo = (name: string, connecting: () => Promise<Connection> = () => server.connect()) => postgresRepository(name, { connect: connecting, user: 'me', pollMs: 10 });
 
   it('keeps parts and fields that nobody has told it about', async () => {
     const name = fresh();
@@ -181,6 +182,23 @@ describe.each(servers)('on %s', (_name, start) => {
     expect(await r.save(old, EMPTY)).toBe((await r.load())!.revision);
   });
 
+  it('is not given a reference that leads nowhere unless somebody wants it', async () => {
+    const name = fresh();
+    await repo(name).save(stored(redundantExample()), EMPTY);
+    const posts: ToWebview[] = [];
+    let asked = 0;
+    const host = new SessionHost((at) => checked(repo((at as DatabaseLocation).project)), { post: (m) => posts.push(m), ask: async () => { asked += 1; return undefined; }, error: () => {}, show: () => {}, reopen: () => {} }, { known: 'me', need: async () => 'me' });
+    tidy.push(() => host.closed());
+    await host.start(server.at(name));
+    const { session, revision, project } = posts.find((m) => m.type === 'project')!;
+    const p = named(received(project!));
+    const lost = withDesign(p, { ...keptDesign(p), devices: keptDesign(p).devices.map((d) => (d.name === 'ADC-C' ? { ...d, interfaceRevision: 'ICD-IFC-0001-R2' } : d)) });
+    await host.receive({ type: 'save', session, version: 1, base: revision, project: lost });
+    expect(posts.at(-1)).toMatchObject({ type: 'saveFailed', message: expect.stringMatching(/lead nowhere/) });
+    expect(asked).toBe(1);
+    expect((await repo(name).load())!.revision).toBe(revision);
+  });
+
   it('shows two people who save what the other did, and loses neither', async () => {
     const name = fresh();
     await repo(name).save(old, EMPTY);
@@ -233,12 +251,11 @@ describe.each(servers)('on %s', (_name, start) => {
     const [first, second] = [folder(), folder()];
     const files = toFiles(old);
     files['project.json'] = JSON.stringify({ ...JSON.parse(files['project.json']), later: { a: 1 } }, null, 2) + '\n';
-    for (const [name, text] of Object.entries(files)) writeFileSync(join(first, name), text);
-    const [from, database, to] = [checked(new JsonRepository(first)), checked(repo(fresh())), checked(new JsonRepository(second))];
+    writeFolder(first, files);
+    const [from, database, to] = [checked(jsonRepository(first)), checked(repo(fresh())), checked(jsonRepository(second))];
     expect((await copyProject(from, database)).unknown).toEqual(['later']);
     expect((await copyProject(database, to)).unknown).toEqual(['later']);
-    expect(readdirSync(second).sort()).toEqual(Object.keys(files).sort());
-    for (const name of Object.keys(files)) expect(readFileSync(join(second, name), 'utf8')).toBe(files[name]);
+    expect(readFolder(second)).toEqual(files);
   });
 
   it('keeps bus types, who changed what and the rule on approvals, each in its place', async () => {
@@ -261,16 +278,16 @@ describe.each(servers)('on %s', (_name, start) => {
     const marks = { 'signals/ICD-SIG-0611': { by: 'Ann', at: '2026-01-02T03:04:05.000Z' } };
     // A release from before the rule, and a commit without an author, belong to the original and do not stand in the way.
     const from: Project = { ...old, missingApprovals: 'block', lastChanged: marks, history: [{ rev: 'r900', id: 'x', message: 'no author' }, ...old.history], baselines: [{ label: 'Old', id: 'old', state: 'Released' }, ...old.baselines] };
-    await checked(new JsonRepository(first)).save(from, EMPTY);
+    await checked(jsonRepository(first)).save(from, EMPTY);
     let me: string | undefined;
-    const host = new SessionHost((at) => checked(at.kind === 'folder' ? new JsonRepository(at.path) : repo(at.project)), { post: () => {}, ask: async () => undefined, error: () => {}, show: () => {}, reopen: () => {} }, { get known() { return me; }, need: async () => me });
+    const host = new SessionHost((at) => checked(at.kind === 'folder' ? jsonRepository(at.path) : repo(at.project)), { post: () => {}, ask: async () => undefined, error: () => {}, show: () => {}, reopen: () => {} }, { get known() { return me; }, need: async () => me });
     await expect(host.copy({ kind: 'folder', path: first }, server.at(name))).rejects.toThrow(/no name was given/);
     expect(await repo(name).load()).toBeUndefined();
     me = 'Copier';
     await host.copy({ kind: 'folder', path: first }, server.at(name));
     expect((await checked(repo(name)).load())!.project).toEqual(from);
     await host.copy(server.at(name), { kind: 'folder', path: second });
-    for (const file of readdirSync(first)) expect(readFileSync(join(second, file), 'utf8')).toBe(readFileSync(join(first, file), 'utf8'));
+    expect(readFolder(second)).toEqual(readFolder(first));
     await expect(host.copy(server.at(name), { kind: 'folder', path: second })).rejects.toThrow(/There is a project already/);
   });
 
@@ -293,7 +310,7 @@ describe.each(servers)('the tables, on %s', (_name, start) => {
   let c: Connection;
   beforeAll(async () => { server = await start(); c = await server.connect(); }, 60_000);
   afterAll(async () => { c?.close(); await server?.stop(); });
-  const repo = () => new PostgresRepository('p', { connect: () => server.connect(), user: 'me' });
+  const repo = () => postgresRepository('p', { connect: () => server.connect(), user: 'me' });
 
   it('are asked for when they are not there, made once, and left alone when they are newer', async () => {
     expect(await tablesReady(c)).toBe(false);
@@ -310,7 +327,7 @@ describe.each(servers)('the tables, on %s', (_name, start) => {
 
     await c.query(`update ${SCHEMA}.meta set format = 99`);
     for (const work of [() => repo().load(), () => repo().save(labelled('x'), rev), () => setUpTables(c), () => tablesReady(c)]) expect((await failure(work())).message).toMatch(/tables are in format 99, made by a newer version/);
-    await c.query(`update ${SCHEMA}.meta set format = 2`);
+    await c.query(`update ${SCHEMA}.meta set format = 3`);
     expect((await repo().load())!.revision).toBe(rev);
   });
 });
@@ -319,7 +336,7 @@ describe.skipIf(!hasReal)('what only a real server can show', () => {
   let server: Server;
   beforeAll(async () => { server = await withTables(await real()); }, 60_000);
   afterAll(() => server?.stop());
-  const repo = (name: string) => new PostgresRepository(name, { connect: () => server.connect(), user: 'me' });
+  const repo = (name: string) => postgresRepository(name, { connect: () => server.connect(), user: 'me' });
 
   it('lets one of many saves at the same moment through, for a first save and for the next', async () => {
     const race = async (base: string) => {
@@ -336,7 +353,7 @@ describe.skipIf(!hasReal)('what only a real server can show', () => {
 
   it('stores nothing of a save whose connection is cut in the middle', async () => {
     const rev = await repo('cut').save(old, EMPTY);
-    const r = new PostgresRepository('cut', { user: 'me', connect: async () => {
+    const r = postgresRepository('cut', { user: 'me', connect: async () => {
       const c = await server.connect();
       let writes = 0;
       return { close: c.close, get lost() { return c.lost; }, query: async (sql, values) => {
@@ -356,7 +373,7 @@ describe.skipIf(!hasReal)('what only a real server can show', () => {
     const [ann, bob] = [`ann${mark}`, `bob${mark}`];
     await server.sql(accounts);
     tidy.push(async () => { for (const r of [ann, bob, `icd_editors${mark}`, `icd_readers${mark}`]) { await server.sql(`drop owned by ${r}`); await server.sql(`drop role ${r}`); } });
-    const as = (user: string, password: string, name = 'Demo') => new PostgresRepository(name, { user, connect: () => connect(server.at(name, user), password, { encryption: 'auto' }) });
+    const as = (user: string, password: string, name = 'Demo') => postgresRepository(name, { user, connect: () => connect(server.at(name, user), password, { encryption: 'auto' }) });
     expect((await failure(as(bob, 'choose-another').load())).message).toMatch(/may not read the ICD Workbench tables/);
     await server.sql(rights);
 

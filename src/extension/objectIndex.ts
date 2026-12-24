@@ -3,13 +3,16 @@ import { frameAddress, frameName } from '../webview/lib/frames';
 import { endpointsOf } from '../webview/lib/ports';
 import { screenOf, withBusTypes } from '../webview/lib/protocols';
 import { formerIds } from '../webview/lib/requirementIds';
+import { plural } from '../webview/lib/routing';
 import { aboutSignal, signalNumber, signalRequirements } from '../webview/lib/requirements';
 import type { Target } from '../webview/lib/router';
+import { calledWithSource, pinOf, revisionIn, sharedOf, type Revised } from '../webview/lib/sharedRecords';
+import { sourceOf } from '../webview/lib/sources';
 import type { Bus, Message, Project, Requirement, Signal } from '../webview/model/types';
 
 /** Everything in a project that has a place in the workbench, for Find Object. Pure: knows nothing of the editor. */
 
-export type Kind = 'Device' | 'Bus' | 'Message' | 'Signal' | 'Port' | 'Frame' | 'Discrete' | 'Requirement';
+export type Kind = 'Device' | 'Bus' | 'Message' | 'Signal' | 'Port' | 'Frame' | 'Discrete' | 'Requirement' | 'Definition' | 'Interface';
 
 /** Where the workbench shows a record. */
 export interface Place {
@@ -114,14 +117,22 @@ function build(p: Project): ObjectIndex {
   const deviceNode = (name: string) => `devices/dev:${uids.get(name) ?? name}`;
   const busPlace = (b: Bus): Place => ({ screen: screenOf(b.protocol), param: b.name });
 
+  const shared = sharedOf(p);
+  const called = new Map(p.messages.map((m) => [m.id, calledWithSource(p, m)]));
+  const nameOf = (m: Message) => called.get(m.id) ?? m.name;
+
   const rows: Row[] = [];
   const add = (entry: Entry, more?: string) => void rows.push(rowOf(entry, more));
 
   for (const d of p.devices) add({ key: `device:${d.uid ?? d.id}`, kind: 'Device', name: d.id, id: d.uid ?? d.id, parent: d.title, place: { screen: 'devices', param: d.id }, node: deviceNode(d.id) });
   for (const b of p.buses) add({ key: `bus:${b.id}`, kind: 'Bus', name: b.name, id: b.id, parent: b.kind, place: busPlace(b), node: `buses/bus:${b.id}` });
-  for (const m of p.messages) add({ key: `message:${m.id}`, kind: 'Message', name: m.name, id: m.id, parent: subsystems.get(m.subsystemId) ?? 'No subsystem', place: { screen: 'messages', param: m.id }, node: messageNode(m) });
+  for (const m of p.messages) {
+    const from = sourceOf(p, m.id);
+    add({ key: `message:${m.id}`, kind: 'Message', name: m.name, id: m.id, parent: (subsystems.get(m.subsystemId) ?? 'No subsystem') + (from ? ` · published by ${from}` : ''), place: { screen: 'messages', param: m.id }, node: messageNode(m) });
+  }
+  if (shared) addShared();
   for (const s of p.signals) {
-    const on = (carriedBy.get(s.id) ?? []).map((m) => m.name);
+    const on = (carriedBy.get(s.id) ?? []).map(nameOf);
     add({ key: `signal:${s.id}`, kind: 'Signal', name: s.name, id: s.id, parent: some(on, 'In no message') + (s.retiredBy ? ' · retired' : ''), place: { screen: 'signals', param: s.id }, node: signalNode(s.id) }, on.join('\n'));
   }
   for (const l of p.discreteLinks) {
@@ -144,18 +155,33 @@ function build(p: Project): ObjectIndex {
     for (const f of r.frames) {
       const address = frameAddress(bus, f);
       add({
-        key: `frame:${f.id}`, kind: 'Frame', name: frameName(bus, f) || (address ? `Frame ${address}` : `Frame of ${m.name}`), id: f.id, parent: `${r.bus} › ${m.name}${r.example ? ' · example' : ''}`,
+        key: `frame:${f.id}`, kind: 'Frame', name: frameName(bus, f) || (address ? `Frame ${address}` : `Frame of ${m.name}`), id: f.id, parent: `${r.bus} › ${nameOf(m)}${r.example ? ' · example' : ''}`,
         place: { screen: 'messages', param: m.id, target: { realization: r.id, frame: f.id } }, node: bus && !r.example ? `buses/bus:${bus.id}/msg:${m.id}` : messageNode(m),
       }, address);
     }
   }
   const link = (r: Requirement, of: string, name: string, place: Place, node: string | undefined) => add({ key: `link:${of}:${r.id}`, kind: 'Requirement', name: r.title || r.id, id: r.id, parent: `Linked from ${name}`, place, node });
-  for (const m of p.messages) for (const r of m.requirements) link(r, m.id, m.name, { screen: 'messages', param: m.id }, messageNode(m));
+  for (const m of p.messages) for (const r of m.requirements) link(r, m.id, nameOf(m), { screen: 'messages', param: m.id }, messageNode(m));
   for (const s of p.signals) for (const r of s.requirements ?? []) link(r, s.id, s.name, { screen: 'signals', param: s.id }, signalNode(s.id));
   for (const x of p.mappings) {
     const id = x.requirement?.trim();
     const s = signals.get(x.signalId);
     if (id && s && uids.has(x.device)) add({ key: `software:${uids.get(x.device)}:${x.signalId}:${id}`, kind: 'Requirement', name: id, id, parent: `Software of ${x.device} › ${s.name}`, place: { screen: 'software', param: `${x.device}~${x.signalId}` }, node: deviceNode(x.device) });
+  }
+
+  /** Definitions and interfaces, each with its revisions. */
+  function addShared() {
+    const pinned = new Map<string, number>();
+    for (const d of p.devices) { const pin = pinOf(d); if (pin) pinned.set(pin, (pinned.get(pin) ?? 0) + 1); }
+    const kinds: { kind: Kind; key: 'definition' | 'interface'; screen: string; node: string; all: Revised[]; uses: (id: string) => string }[] = [
+      { kind: 'Definition', key: 'definition', screen: 'messages', node: 'definitions/def', all: shared!.definitions, uses: (id: string) => plural(shared!.instances.get(id)?.length ?? 0, 'instance') },
+      { kind: 'Interface', key: 'interface', screen: 'devices', node: 'interfaces/ifc', all: shared!.interfaces, uses: (id: string) => plural(pinned.get(id) ?? 0, 'LRU') },
+    ];
+    for (const { kind, key, screen, node, all, uses } of kinds) for (const x of all) {
+      const at = `${node}:${x.id}`;
+      add({ key: `${key}:${x.id}`, kind, name: revisionIn(x).name, id: x.id, parent: some(x.revisions.map((r) => `${r.label} ${r.state}`), 'No revision'), place: { screen, target: { [key]: x.id } }, node: at });
+      for (const r of x.revisions) add({ key: `revision:${r.id}`, kind, name: `${r.name} ${r.label}`, id: r.id, parent: `${r.state} · ${uses(r.id)}`, place: { screen, target: { [key]: x.id, revision: r.id } }, node: `${at}/rev:${r.id}` });
+    }
   }
 
   const byKey = new Map<string, Entry | 'shared'>();

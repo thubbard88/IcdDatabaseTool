@@ -1,6 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { designOf } from '../src/storage/migrate';
 import { named, stored, settled } from '../src/storage/names';
 import { referenceProblems } from '../src/storage/validate';
@@ -28,6 +27,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { BusType, Project } from '../src/webview/model/types';
 import { setFrame } from './setFrame';
+import { byHand, fromFiles, toFiles } from './present';
 
 /** Bus types a project defines itself (#80). */
 
@@ -54,10 +54,10 @@ const reload = (p: Project) => named(fromFiles(toFiles(p)));
 /** A bus of the type between two LRUs, and a message of two 16-bit numbers at 50 Hz on it. */
 function using(t: BusType, frames = true): Project {
   const p = addBusOf(saveBusType(sampleProject(), t), t.name);
-  const at = (id: string, role: 'Transmitter' | 'Receiver') => ({ id, title: id, diagram: { x: 0, y: 0 }, ports: [{ name: 'P1', bus: 'NEW-1', role }], ...(role === 'Receiver' ? { sampling: { method: 'zoh', rateHz: 200 } } : {}) });
+  const at = (id: string, role: 'Transmitter' | 'Receiver') => ({ id, uid: role === 'Receiver' ? 'ICD-DEV-0902' : 'ICD-DEV-0901', code: id, title: id, diagram: { x: 0, y: 0 }, ports: [{ name: 'P1', bus: 'NEW-1', role }], ...(role === 'Receiver' ? { sampling: { method: 'zoh', rateHz: 200 } } : {}) });
   const number = (n: number) => ({ id: `ICD-SIG-9${n}`, name: `[Value ${n}]`, type: 'uint' as const, min: 0, max: 65535, range: '0 to 65535', resolution: '1', rateHz: 50, latencyMs: 60 });
   const q: Project = {
-    ...p, devices: [...p.devices, at('TX-9', 'Transmitter'), at('RX-9', 'Receiver')], signals: [...p.signals, number(1), number(2)],
+    ...byHand(p), devices: [...p.devices, at('TX-9', 'Transmitter'), at('RX-9', 'Receiver')], signals: [...p.signals, number(1), number(2)],
     messages: [...p.messages, { id: M, name: 'New_Message', subsystemId: p.subsystems[0].id, signalIds: ['ICD-SIG-91', 'ICD-SIG-92'], requirements: [] }], roles: { ...p.roles, [M]: { 'TX-9': 'P', 'RX-9': 'S' } },
   };
   return frames ? applyAssignment(q, proposeAssignment(q, M)) : q;
@@ -206,7 +206,7 @@ describe('a bus of a type the project defines', () => {
     const typed: Project = { ...p, deviceTypes: [port('T-TX', 'Transmit'), port('T-RX', 'Receive')], devices: p.devices.map((d) => (d.id === 'TX-9' || d.id === 'RX-9' ? { ...d, typeId: d.id === 'TX-9' ? 'T-TX' : 'T-RX', ports: [{ ...d.ports[0], portId: 'P1' }] } : d)) };
     expect(evaluateRoute(typed, M, 'RX-9').status).toBe('Realized');
     open('#/devices/TX-9', typed);
-    press('Edit T-TX');
+    press('Edit this type');
     const choice = screen.getByLabelText('Protocol of P1') as HTMLSelectElement;
     expect(choice.value).toBe('House bus');
     expect([...choice.options].map((o) => o.value)).toEqual(protocolNames());
@@ -290,8 +290,9 @@ describe('a type nobody here knows', () => {
   /** As a newer version, or someone who left the definition out, would have written it. */
   const files = () => { const { busTypes: _gone, ...p } = using(OWN); return toFiles({ ...p, committed: { ...p.committed }, deviceTypes: [{ id: 'T', name: 'T', ports: [{ id: 'P1', protocol: 'House bus' }] }] }); };
   it('opens, is written back as it was, and is listed in Checks', () => {
-    const p = named(fromFiles(files()));
-    expect(toFiles(p)).toEqual(files());
+    const had = files();
+    const p = named(fromFiles(had));
+    expect(toFiles(p)).toEqual(had);
     expect(busOf(p)).toMatchObject({ protocol: 'House bus', kind: 'House bus, 1 Mbit/s', bitRate: 1_000_000 });
     expect(busLoad(p, busOf(p)).unassessed).toBe('House bus is an unknown bus type');
     expect(timingPaths(p).filter((t) => t.message.id === M)).toEqual([]);
@@ -388,7 +389,7 @@ describe('what is needed and sent, on such a bus', () => {
   it('asks for the byte order when a layout is started, because the type does not give one', () => {
     const p = using(OWN);
     const f = own(p).frames[0].id;
-    const bare: Project = { ...p, realizations: p.realizations.map((r) => (r.messageId !== M ? r : { ...r, frames: r.frames.map(({ layout: _l, code: _c, ...x }) => x) })) };
+    const bare: Project = { ...byHand(p), realizations: p.realizations.map((r) => (r.messageId !== M ? r : { ...r, frames: r.frames.map(({ layout: _l, code: _c, ...x }) => x) })) };
     withBusTypes(p.busTypes, () => {
       expect(shapeOf(bare, f, S)).toMatchObject({ asksOrder: true, startsLayout: true });
       const draft = { ...sentOf(bare, f, S)!, place: true };

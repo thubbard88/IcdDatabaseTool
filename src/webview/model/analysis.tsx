@@ -1,6 +1,8 @@
-import { useEffect, useSyncExternalStore } from 'react';
-import type { Analysis } from '../lib/analyst';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Analyst, type Analysis } from '../lib/analyst';
+import { outcomeOf, type Outcome } from '../lib/guided/review';
 import { useProject } from './store';
+import type { Project } from './types';
 
 /** The results of the checks for every view that shows them, and whether they are of the project on screen. See lib/analyst.ts. With `canWait` they may be pending at first, without any results. */
 export function useAnalysis(canWait = false): Analysis {
@@ -9,6 +11,22 @@ export function useAnalysis(canWait = false): Analysis {
   const now = analyst.of(project, opening, canWait);
   useEffect(() => analyst.want(project), [analyst, project]);
   return { ...now, retry: () => analyst.retry(project) };
+}
+
+function useReport(project: Project): Omit<Analysis, 'retry'> {
+  const [analyst] = useState(() => new Analyst());
+  useSyncExternalStore(analyst.watch, analyst.version);
+  const now = analyst.of(project, analyst, true);
+  useEffect(() => analyst.want(project), [analyst, project]);
+  return now;
+}
+/** What an edit that is not made yet would do to all that Checks shows, for a review. In a large project it is worked out a moment later. */
+export function useOutcome(before: Project, after: Project = before): { state: Analysis['state']; outcome?: Outcome; error?: string } {
+  const [was, now] = [useReport(before), useReport(after)];
+  const state = was.state === 'failed' || now.state === 'failed' ? 'failed' : was.state === 'pending' || now.state === 'pending' ? 'pending' : 'current';
+  const [a, b] = state === 'current' ? [was.results!.report, now.results!.report] : [];
+  const outcome = useMemo(() => a && b && outcomeOf(a, b), [a, b]);
+  return { state, outcome, error: was.error ?? now.error };
 }
 
 /** Says in words when results are not of the project on screen. Nothing while they are. */

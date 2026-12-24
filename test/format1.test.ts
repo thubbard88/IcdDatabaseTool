@@ -2,8 +2,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { toFiles } from '../src/storage/jsonFiles';
-import { formatAnswers, openFormat1 } from './formatAnswers';
+import { formatAnswers, openFormat1, sameOrder } from './formatAnswers';
+import { toFiles } from './present';
 
 /**
  * Folders as the last version of format 1 wrote them, with what it said about them. "sample" is the bundled sample,
@@ -20,14 +20,16 @@ const anyVersion = (text: string) => text.replace(/(ICD Workbench) \d+\.\d+\.\d+
 const RECEIVED = /^ICD-SIG-061[123568],/;
 const mendedSoftware = (devices: [string, string[]][]) => devices.map(([id, lines]) => [id, ['constructor', '__proto__'].includes(id) ? lines.filter((x) => !x.startsWith('ICD-SIG-') || RECEIVED.test(x)) : lines]);
 const answers = (file: string) => {
-  const was = JSON.parse(anyVersion(mended(readFileSync(file, 'utf8')))) as Record<string, unknown>;
+  const was = sameOrder(JSON.parse(anyVersion(mended(readFileSync(file, 'utf8'))))) as Record<string, unknown>;
   return { ...was, software: mendedSoftware(was.software as [string, string[]][]) };
 };
-const answersNow = (p: ReturnType<typeof openFormat1>) => JSON.parse(anyVersion(JSON.stringify(formatAnswers(p)))) as Record<string, unknown>;
+const answersNow = (p: ReturnType<typeof openFormat1>) => sameOrder(JSON.parse(anyVersion(JSON.stringify(formatAnswers(p))))) as Record<string, unknown>;
 
 /** The error in the value came from an assumption that no real signal meets (#105). No folder in format 1 says how fast a signal can change, so none has an error now. The time between two values is now a usual and a longest one (#180), and no delay here rests on it. */
 const withoutError = (answers: Record<string, unknown>) => ({
   ...answers,
+  // Each line still joins the same LRU and bus, and is drawn beside others that would have covered it (#268).
+  topology: JSON.parse(JSON.stringify(answers.topology, (k, x: unknown) => (['points', 'crosses'].includes(k) ? undefined : x))) as unknown,
   delays: JSON.parse(JSON.stringify(answers.delays, (k, x: unknown) => (['errorProblem', 'errorGap', 'errorProvisional', 'spacingMs'].includes(k) || (k === 'error' && 'worstCapped' in (x as object)) ? undefined : x))) as unknown,
 });
 

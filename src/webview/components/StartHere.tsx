@@ -5,6 +5,7 @@ import { Go } from '../lib/router';
 import { beginSheets } from '../lib/sheets/session';
 import { isEmptyDesign, isEmptyProject } from '../model/empty';
 import { exampleProject } from '../model/sample';
+import { redundantExample } from '../model/sampleRedundant';
 import { useProject } from '../model/store';
 import type { Project } from '../model/types';
 
@@ -57,9 +58,9 @@ export function StartHere({ screen }: { screen: ScreenId }) {
     heading.focus();
   }, [empty]);
   // An ordinary edit: Undo takes it back and nothing is stored until Save. Asked again of the project as it is then, so it never replaces anything.
-  const load = () => {
+  const load = (example: () => Project) => () => {
     loaded.current = true;
-    update((p) => (isEmptyProject(p) ? exampleProject() : p));
+    update((p) => (isEmptyProject(p) ? example() : p));
   };
   if (!need && !empty) return null;
   return (
@@ -70,9 +71,11 @@ export function StartHere({ screen }: { screen: ScreenId }) {
         <>
           <p className="secondary">This project is empty. To see how a finished one looks, load the example: an invented air data system with its own history and baselines. Undo removes it, and nothing is stored until you save. If you have an ICD in a workbook or in CSV files, import it.</p>
           <div className="row">
-            <button type="button" className="btn" onClick={load}>Load the example project</button>
+            <button type="button" className="btn" onClick={load(exampleProject)}>Load the example project</button>
             <button type="button" className="btn" onClick={() => beginSheets(project, { opening, folder: source.folder }, { screen })}>Import a spreadsheet</button>
           </div>
+          <p className="secondary">A second, smaller one shows LRUs of one kind: three air data computers share one interface and one message, and four flight control computers each take their air data from one or two of them. FCC-1 and FCC-4 leave their second input unused, on purpose.</p>
+          <button type="button" className="btn" onClick={load(redundantExample)}>Load the example with redundant LRUs</button>
         </>
       )}
     </section>

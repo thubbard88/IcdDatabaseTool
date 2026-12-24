@@ -1,4 +1,5 @@
 import { builtInProtocols } from '../model/protocols';
+import type { InstanceDesign } from '../model/instances';
 import type { Project } from '../model/types';
 
 /**
@@ -108,6 +109,7 @@ const COLLECTIONS: Record<string, Check> = {
   removedIds: record(str),
   lastChanged: record(obj({ by: str, at: str }, { content: str })),
   missingApprovals: oneOf('warn', 'block'),
+  library: obj({ namespace: key, supplier: str }),
   signals: list(obj({ id: key, name: str, type: oneOf('float', 'bool', 'enum', 'uint') }, {
     description: str, unit: str, range: str, resolution: str, min: num, max: num, rateHz: num, onChange: bool, latencyMs: num, endToEndMs: num, accuracy: num, bandwidthHz: num, maxRate: num,
     enumValues: list(obj({ value: num, name: str, meaning: str }, { reserved: bool })), owner: str, validWhen: str, staleAfter: str, valueOnLoss: str,
@@ -144,11 +146,58 @@ const isOptional = (k: string) => (OPTIONAL_KEYS as readonly string[]).includes(
 const design: Check = (v, path, out) =>
   obj(Object.fromEntries(DESIGN_KEYS.filter((k) => !isOptional(k)).map((k) => [k, COLLECTIONS[k]])), Object.fromEntries(OPTIONAL_KEYS.map((k) => [k, COLLECTIONS[k]])))(v, path, out);
 COLLECTIONS.committed = design;
-COLLECTIONS.baselines = list(obj({ label: key, state: oneOf('Released', 'Superseded') }, {
-  format: num, date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation: obj({ errors: num, warnings: num }, { unassessed: num, accepted: num, reopened: num, decisions: list(disposition) }), approvals: obj({ given: list(approval), missing: list(str) }), snapshot: design,
-}));
+const releaseOf = (snapshot: Check) => obj({ label: key, state: oneOf('Released', 'Superseded') }, {
+  format: num, date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation: obj({ errors: num, warnings: num }, { unassessed: num, accepted: num, reopened: num, decisions: list(disposition) }), approvals: obj({ given: list(approval), missing: list(str) }), snapshot,
+});
+/** A release keeps the form it was made in. */
+COLLECTIONS.baselines = list(either((v) => isObj(v) && typeof v.format === 'number' && v.format >= 4, releaseOf((v, path, out) => instanceDesign(v, path, out)), releaseOf(design)));
 
-/** Problems with the shape of one collection. */
+/* ---------- Format 4: shared definitions, and an instance for each LRU that publishes one ---------- */
+
+const head = { id: key, label: str, state: oneOf('working', 'released') };
+const headMore = { released: obj({ by: str, date: str, checksum: str }), basedOn: key, aside: record(any) };
+/** Without anything beside its ID and revisions, as there is no file to keep it in. */
+const revised = (revision: Check): Check => (v, path, out) => {
+  obj({ id: key, revisions: list(revision) })(v, path, out);
+  if (!isObj(v)) return;
+  if (Array.isArray(v.revisions) && !v.revisions.length) fail(out, `${path}.revisions`, 'at least one revision', v.revisions);
+  for (const k of Object.keys(v)) if (k !== 'id' && k !== 'revisions') fail(out, `${path}.${k}`, 'nothing, as this belongs to a revision', v[k]);
+};
+const ends = (required: Record<string, Check>, optional: Record<string, Check> = {}) => obj({ id: key, required: bool, ports: list(str), ...required }, optional);
+const frameValues = { label: str, address: str, payloadBytes: num, rateHz: num, signalIds: list(str), layout, priority: num, jitterMs: num, code: obj({}, { name: str, bytes: num, icdId: str }) };
+const RECORD_COLLECTIONS: Record<string, Check> = {
+  definitions: list(revised(obj({ ...head, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str }, { url: str })),
+    encodings: list(obj({ id: key, frames: list(both(frame, obj({ id: key }))) }, { name: str })) }, { ...headMore, description: str, status: str }))),
+  interfaces: list(revised(obj({ ...head, name: str, typeIds: list(str), outputs: list(ends({ definition: key, encodings: list(str), configurable: list(oneOf('address', 'rate', 'layout')) })), inputs: list(ends({ name: str, accepts: list(str) })) },
+    { ...headMore, description: str }))),
+  messages: list(obj({ id: key, definition: key }, { publisher: key, output: key, code: str, publishersToSettle: list(key) })),
+  subscriptions: list(obj({ id: key, messageId: key, device: key }, { input: key, bindings: list(obj({ realizationId: key, port: key })) })),
+  devices: both(COLLECTIONS.devices, list(obj({ ports: list(obj({ id: key }, { aside: record(any) })) }, { interfaceRevision: key, redundancy: obj({ group: str, channel: str }), aside: record(any) }))),
+  // A frame has every value itself only where it is not one of a shared definition.
+  realizations: list(obj({ id: key, messageId: str, bus: str, title: str, frames: list(either((v) => isObj(v) && v.of !== undefined, obj({ id: key, of: key }, frameValues), both(frame, obj({ id: key })))) },
+    { port: key, encodingId: key, aside: record(any), example: bool, rateNote: str, note: str, unassignedLayout: layout, channels: list(analogChannel) })),
+  mappings: both(COLLECTIONS.mappings, list(obj({}, { subscriptionId: key, aside: record(any) }))),
+  unplaced: list(obj({ messageId: str }, { device: str, role: str })),
+};
+/** The parts of a design in format 4 that hold its shared definitions and what is made of them. */
+export const RECORD_KEYS = ['definitions', 'interfaces', 'devices', 'messages', 'realizations', 'subscriptions', 'unplaced'] as const;
+/** The parts of a design in format 4. */
+export const INSTANCE_KEYS: string[] = [...DESIGN_KEYS.filter((k) => k !== 'roles'), 'definitions', 'interfaces', 'subscriptions', 'unplaced'];
+const instanceDesign: Check = (v, path, out) => {
+  const optional = (k: string) => isOptional(k) || k === 'unplaced';
+  const of = (keep: (k: string) => boolean) => Object.fromEntries(INSTANCE_KEYS.filter(keep).map((k) => [k, RECORD_COLLECTIONS[k] ?? COLLECTIONS[k]]));
+  obj(of((k) => !optional(k)), of(optional))(v, path, out);
+};
+RECORD_COLLECTIONS.committed = instanceDesign;
+
+/** Problems with the shape of one collection of a project in format 4. */
+export function instanceShapeProblems(collection: string, value: unknown): ShapeProblem[] {
+  const out: ShapeProblem[] = [];
+  (RECORD_COLLECTIONS[collection] ?? COLLECTIONS[collection])?.(value, '', out);
+  return out;
+}
+
+/** Problems with the shape of one collection, up to format 3. */
 export function shapeProblems(collection: string, value: unknown): ShapeProblem[] {
   const out: ShapeProblem[] = [];
   COLLECTIONS[collection]?.(value, '', out);
@@ -171,8 +220,8 @@ export function repeated(xs: string[]): string[] {
   return [...twice];
 }
 
-/** Duplicate IDs, references to records that do not exist, and rates that are not positive. */
-export function referenceProblems(p: Design): ReferenceProblem[] {
+/** Duplicate IDs, references to records that do not exist, and rates that are not positive. `references` is false where those are looked at by the table in lib/instances/references.ts. */
+export function referenceProblems(p: Design, references = true): ReferenceProblem[] {
   const out: ReferenceProblem[] = [];
   const dupes = (where: ReferenceProblem['where'], what: string, ids: string[]) =>
     repeated(ids).forEach((id) => out.push({ item: id, text: `More than one ${what} has this ID.`, where }));
@@ -195,7 +244,7 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
   dupes('buses', 'bus type', (p.busTypes ?? []).map((t) => t.name));
   const protocols = new Set([...builtInProtocols(), ...(p.busTypes ?? []).map((t) => t.name)]);
   const typed = (protocol: string, item: string, where: ReferenceProblem['where']) => {
-    if (!protocols.has(protocol)) out.push({ item, text: `Has the bus type ${protocol}, which this project does not define and this version does not know.`, where });
+    if (references && !protocols.has(protocol)) out.push({ item, text: `Has the bus type ${protocol}, which this project does not define and this version does not know.`, where });
   };
   for (const b of p.buses) typed(b.protocol, b.name, 'buses');
   for (const t of p.deviceTypes ?? []) for (const x of t.ports) typed(x.protocol, `${t.name} ${x.id}`, 'devices');
@@ -206,7 +255,7 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
   const devices = new Set(p.devices.map((d) => d.id));
   const subsystems = new Set(p.subsystems.map((s) => s.id));
   const need = (set: { has(id: string): boolean }, id: string, what: string, item: string, where: ReferenceProblem['where']) => {
-    if (!set.has(id)) out.push({ item, text: `Refers to ${what} ${id || '(blank)'}, which does not exist.`, where });
+    if (references && !set.has(id)) out.push({ item, text: `Refers to ${what} ${id || '(blank)'}, which does not exist.`, where });
   };
   const positive = (rate: number | undefined, item: string, where: ReferenceProblem['where']) => {
     if (rate !== undefined && !(rate > 0 && Number.isFinite(rate))) out.push({ item, text: `Has a rate of ${rate} Hz. A periodic rate must be above zero.`, where });
@@ -257,6 +306,64 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
     need(buses, l.bus, 'bus', l.bus, 'discretes');
     need(devices, l.from, 'device', l.bus, 'discretes');
     need(devices, l.to, 'device', l.bus, 'discretes');
+  }
+  return out;
+}
+
+/**
+ * The same for the records of format 4, as far as the present form does not show it and the rules in
+ * lib/instances/findings.ts do not judge it: IDs used twice, and what definitions and interfaces refer to.
+ */
+export function recordProblems(d: InstanceDesign): ReferenceProblem[] {
+  const out: ReferenceProblem[] = [];
+  const say = (where: ReferenceProblem['where'], item: string, text: string) => { out.push({ item, text, where }); };
+  const dupes = (where: ReferenceProblem['where'], what: string, ids: string[]) => repeated(ids).forEach((id) => say(where, id, `More than one ${what} has this ID.`));
+  const need = (set: { has(id: string): boolean }, id: string, what: string, item: string, where: ReferenceProblem['where']) => {
+    if (!set.has(id)) say(where, item, `Refers to ${what} ${id || '(blank)'}, which does not exist.`);
+  };
+  const [signals, subsystems, published] = [new Set(d.signals.map((x) => x.id)), new Set(d.subsystems.map((x) => x.id)), new Set(d.messages.map((m) => m.definition))];
+  const types = new Map((d.deviceTypes ?? []).map((t) => [t.id, t]));
+  const revisions = new Map(d.definitions.flatMap((x) => x.revisions).map((r) => [r.id, r]));
+
+  dupes('messages', 'definition', d.definitions.map((x) => x.id));
+  dupes('devices', 'interface', d.interfaces.map((x) => x.id));
+  dupes('messages', 'revision', d.definitions.flatMap((x) => x.revisions.map((r) => r.id)));
+  dupes('devices', 'revision', d.interfaces.flatMap((x) => x.revisions.map((r) => r.id)));
+  dupes('routing', 'subscription', d.subscriptions.map((x) => x.id));
+  for (const x of d.devices) for (const id of repeated(x.ports.map((p) => p.id))) say('devices', x.name ?? x.id, `More than one port has the ID ${id}.`);
+  for (const [where, owners] of [['messages', d.definitions], ['devices', d.interfaces]] as const) for (const x of owners) {
+    if (!x.revisions.length) say(where, x.id, 'Has no revision.');
+    const own = new Set<string>(x.revisions.map((r) => r.id));
+    for (const label of repeated(x.revisions.map((r) => r.label))) say(where, x.id, `More than one revision has the label ${label}. Give one of them another.`);
+    for (const r of x.revisions) if (r.basedOn !== undefined) need(own, r.basedOn, 'revision', r.id, where);
+  }
+  for (const r of revisions.values()) {
+    dupes('messages', `encoding of ${r.name} ${r.label}`, r.encodings.map((e) => e.id));
+    dupes('messages', `frame of ${r.name} ${r.label}`, r.encodings.flatMap((e) => e.frames.map((f) => f.id)));
+    // Of one that a message uses, the message is reported.
+    if (published.has(r.id)) continue;
+    need(subsystems, r.subsystemId, 'subsystem', r.id, 'messages');
+    for (const id of new Set(r.signalIds)) need(signals, id, 'signal', r.id, 'messages');
+  }
+  for (const r of d.interfaces.flatMap((x) => x.revisions)) {
+    const name = `${r.name} ${r.label}`;
+    dupes('devices', `output of ${name}`, r.outputs.map((o) => o.id));
+    dupes('devices', `input of ${name}`, r.inputs.map((i) => i.id));
+    for (const id of r.typeIds) need(types, id, 'LRU type', r.id, 'devices');
+    const ports = new Set(r.typeIds.flatMap((id) => types.get(id)?.ports.map((p) => p.id) ?? []));
+    for (const o of r.outputs) {
+      need(revisions, o.definition, 'definition revision', o.id, 'devices');
+      const encodings = new Set(revisions.get(o.definition)?.encodings.map((e) => e.id));
+      if (revisions.has(o.definition)) for (const id of o.encodings) need(encodings, id, 'encoding', o.id, 'devices');
+    }
+    for (const i of r.inputs) for (const id of i.accepts) need(revisions, id, 'definition revision', i.id, 'devices');
+    for (const x of [...r.outputs, ...r.inputs]) for (const id of x.ports) need(ports, id, 'port type', x.id, 'devices');
+  }
+  const messages = new Map(d.messages.map((m) => [m.id, m]));
+  for (const x of d.realizations) {
+    // Without the message or its encoding, that is what is reported.
+    const encoding = revisions.get(messages.get(x.messageId)?.definition ?? '')?.encodings.find((e) => e.id === x.encodingId);
+    if (encoding) for (const f of x.frames) if (f.of !== undefined) need(new Set(encoding.frames.map((y) => y.id)), f.of, 'frame', f.id, 'messages');
   }
   return out;
 }

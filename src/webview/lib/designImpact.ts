@@ -49,7 +49,7 @@ export function designImpact(p: Project, next: Project, keep: (r: ReceiverDelay)
     const [a, b] = [was.get(key), now.get(key)];
     const r = (b ?? a)!;
     const moved = a?.status !== b?.status || a?.knownDelayMs !== b?.knownDelayMs || a?.limitMs !== b?.limitMs;
-    return moved || frames.has(r.path.frame.id) || keep(r) ? [{ ref: refOf(r), label: pathLabel(r), before: a, after: b }] : [];
+    return moved || frames.has(r.path.frame.id) || keep(r) ? [{ ref: refOf(r), label: pathLabel(r, a), before: a, after: b }] : [];
   });
   const touched = new Set(changed.map(([, x]) => x.r.bus));
   const loads = [...new Set([...touched, ...buses])].flatMap((name) => {

@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { JsonRepository } from '../src/storage/jsonRepository';
 import { designOf } from '../src/storage/migrate';
 import { EMPTY } from '../src/storage/repository';
 import { referenceProblems } from '../src/storage/validate';
@@ -17,10 +16,11 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { stored, named } from '../src/storage/names';
+import { jsonRepository } from './present';
 
 const AIR = 'ICD-MSG-0142';
 const CREW = 'ICD-MSG-0170';
-const NEW = 'ICD-MSG-0171';
+const NEW = 'ICD-MSG-100000';
 const CAS = 'ICD-SIG-0611';
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
 const msg = (p: Project, id: string) => p.messages.find((m) => m.id === id)!;
@@ -36,8 +36,8 @@ const type = (label: string, value: string) => fireEvent.change(screen.getByLabe
 const reload = async (p: Project) => {
   const dir = mkdtempSync(join(tmpdir(), 'icd-edit-message-'));
   try {
-    await new JsonRepository(dir).save(p, EMPTY);
-    return named((await new JsonRepository(dir).load())!.project);
+    await jsonRepository(dir).save(p, EMPTY);
+    return named((await jsonRepository(dir).load())!.project);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 };
 

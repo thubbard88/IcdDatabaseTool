@@ -4,7 +4,11 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { JsonRepository } from '../storage/jsonRepository';
+import { watchPattern } from '../storage/layout';
 import { checked } from '../storage/checked';
+import { inMemory } from '../storage/inMemory';
+import { toSend } from '../storage/records';
+import type { StoredProject } from '../storage/storedProject';
 import { labelOf, sameLocation, type DatabaseLocation, type Location } from '../storage/location';
 import type { Encryption } from '../storage/postgresDriver';
 import { PostgresRepository } from '../storage/postgresRepository';
@@ -20,6 +24,8 @@ import { nameProblem } from '../webview/lib/people';
 import { exportFile } from './exportFile';
 import { workbenchPage } from './page';
 import { Places } from './places';
+import { KeptEdits } from './keptEdits';
+import { savingNotice } from './savingNotice';
 import { SessionHost } from './session';
 import { EMPTY, memoryKey, readMemory } from './explorerMemory';
 import type { Node } from './sidebarTree';
@@ -32,10 +38,14 @@ const settings = () => vscode.workspace.getConfiguration('icdWorkbench');
 const NAME_SETTING = 'userName';
 const SIGNAL_DRAFT = 'signalDraft';
 
+/** No Cancel: a project half in one form and half in another is no use, and an interrupted save is finished at the next opening. */
+const noticeOf = (what: Parameters<typeof savingNotice>[1]) => savingNotice((title, work) => void vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `ICD Workbench: ${title}`, cancellable: false },
+  (progress) => work((message, increment) => progress.report({ message, increment }))), what);
+
 /** The one place that chooses the storage backend. */
-function backend(at: Location, around: Surroundings): ProjectRepository {
+function backend(at: Location, around: Surroundings): ProjectRepository<StoredProject> {
   switch (at.kind) {
-    case 'folder': return new JsonRepository(at.path, { watchFolder });
+    case 'folder': return new JsonRepository(at.path, { watchFolder, finishing: () => noticeOf('finishing') });
     case 'postgres': return new PostgresRepository(at.project, { connect: () => connectTo(at, around), user: at.user });
   }
 }
@@ -66,7 +76,8 @@ const questions: Questions = {
 };
 
 function watchFolder(folder: string, onEvent: () => void): vscode.Disposable {
-  const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(folder), '*.json'));
+  // The folders by their own names too: one that is removed whole does not report each file in it.
+  const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(folder), watchPattern()));
   watcher.onDidChange(onEvent);
   watcher.onDidCreate(onEvent);
   watcher.onDidDelete(onEvent);
@@ -117,6 +128,8 @@ function currentLocation(): Location | undefined {
   return path === undefined ? undefined : { kind: 'folder', path };
 }
 
+let ending: (() => Promise<void>) | undefined;
+
 /** Opens the ICD Workbench webview. The UI itself is the React app in src/webview. */
 export function activate(context: vscode.ExtensionContext): void {
   let panel: vscode.WebviewPanel | undefined;
@@ -133,10 +146,11 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const around = surroundings(context.secrets);
   /** Everything the extension reads or writes goes through here, and so through the checks. */
-  const openRepository = (at: Location) => checked(backend(at, around));
+  const openRepository = (at: Location) => inMemory(checked(backend(at, around)));
   const complain = (e: unknown) => void vscode.window.showErrorMessage(`ICD Workbench: ${(e as Error).message}`);
 
-  const send = (message: ToWebview) => void panel?.webview.postMessage(message);
+  // The host works with projects as they are in memory. Between it and the workbench they go as they are kept.
+  const send = (message: ToWebview) => void panel?.webview.postMessage('project' in message && message.project ? { ...message, project: toSend(message.project as Project) } : message);
 
   const person = names();
   const sayName = () => send({ type: 'user', user: person.known });
@@ -167,10 +181,17 @@ export function activate(context: vscode.ExtensionContext): void {
   const tree = vscode.window.createTreeView('icdWorkbench.explorer', { treeDataProvider: sidebar });
   sidebar.view = tree;
 
+  // With the workspace where there is one. Never in the data folder: it is one person's unfinished work, and Git would see it.
+  const keptEdits = new KeptEdits(path.join((context.storageUri ?? context.globalStorageUri).fsPath, 'unsaved'), {
+    onError: (e) => void vscode.window.showWarningMessage(`ICD Workbench: unsaved edits cannot be kept in case the window closes, so save often. ${e.message}`),
+  });
+  ending = () => keptEdits.dispose();
+
   const host = new SessionHost(openRepository, {
     post: send,
     ask: async (message, detail, ...choices) => vscode.window.showWarningMessage(message, { modal: true, detail }, ...choices),
     error: (message) => void vscode.window.showErrorMessage(`ICD Workbench: ${message}`),
+    saving: (converting) => noticeOf(converting ? 'converting' : 'saving'),
     show: (project) => {
       find.drop();
       latest = project ?? emptyProject();
@@ -181,7 +202,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // Kept with the workspace, not in the data folder: it is one person's unfinished work, and no part of the project.
     get: () => context.workspaceState.get<string>(SIGNAL_DRAFT),
     set: (text) => void context.workspaceState.update(SIGNAL_DRAFT, text),
-  });
+  }, keptEdits);
 
   const open = (screen?: string, param?: string, target?: Record<string, string>, keepFocus = false) => {
     const route = typeof screen === 'string' ? { screen, param, target } : undefined;
@@ -372,6 +393,7 @@ export function activate(context: vscode.ExtensionContext): void {
     task('importDbc', () => find.importDbc()),
     task('importSpreadsheet', () => find.importSpreadsheet()),
     task('replaceLru', () => find.replaceLru()),
+    task('combineLrus', () => find.combineLrus()),
     task('changeSignalRate', () => find.changeRate()),
     task('resolveDelivery', () => find.resolveDelivery()),
     task('showPublishedMessages', () => find.publishedBy()),
@@ -428,4 +450,5 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 }
 
-export function deactivate(): void {}
+/** The editor may not wait for it. What was unsaved for longer than a few seconds is on disk already. */
+export const deactivate = (): Promise<void> | undefined => ending?.();

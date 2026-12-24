@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { named, stored } from '../src/storage/names';
 import { referenceProblems } from '../src/storage/validate';
 import { NEW_TYPE } from '../src/webview/lib/addLru';
@@ -14,6 +13,7 @@ import { projectRequirements } from '../src/webview/lib/requirements';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
 import type { DeviceType, PortType, Project } from '../src/webview/model/types';
 import { ADC, FCC, hardware } from './addSignalFixture';
+import { fromFiles, toFiles } from './present';
 
 /* Issue #138: other hardware in the place of an LRU, with every connection accounted for. */
 
@@ -101,7 +101,7 @@ describe('a drop-in replacement', () => {
     expect(q.devices.filter((d) => d.uid !== uid)).toEqual(p.devices.filter((d) => d.uid !== uid));
     expect(projectRequirements(q).map((r) => r.id)).toEqual(projectRequirements(p).map((r) => r.id));
     expect(reviewReplacement(p, placed(p, start(p), BOTH))).toMatchObject({ routes: [], delays: [] });
-    expect(reopened(q).devices).toEqual(named(stored(q)).devices);
+    expect(reopened(q)).toEqual({ ...named(stored(q)), committed: reopened(q).committed });
     expect(referenceProblems(reopened(q))).toEqual(referenceProblems(reopened(p)));
   });
   it('changes nothing in place', () => {

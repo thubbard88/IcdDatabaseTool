@@ -1,13 +1,14 @@
 import { freeCode } from '../../storage/requirementCodes';
 import type { Device, DeviceType, Port, PortType, Project } from '../model/types';
 import { copyOf, hasRates, keyed, NEW_TYPE, portProblems, typeOfDraft, typeProblemsOf, type LruDraft } from './addLru';
+import { interfaceFit, portsNamed, type InterfaceFit } from './replaceInterface';
 import { freshId, readNumber } from './addSignal';
 import { analogItems } from './analog';
 import { compareDesigns } from './changes';
 import type { Finding } from './checks';
 import { codegenBuses, generateHeader, headerFileName } from './codegen';
 import { deviceMessages, type DeviceMessage } from './coverage';
-import { editTransmission } from './designEdits';
+import { editTransmission, handOver } from './designEdits';
 import { deviceNameProblem, IDENTITY_FIELDS, POWER_FIELDS, setDevicePower, setDeviceText, type DeviceText, type PowerField } from './deviceEdit';
 import { readPins, sameType, wireProblem } from './guided/hardware';
 import { effectOf, type Effect } from './guided/review';
@@ -23,7 +24,7 @@ import { samplingMethods, setDeviceSampling } from './sampling';
 import { analogOf, pathsOf } from './shared';
 import { missingParts } from './targets';
 import { delayText, marginText } from './timing';
-import { keepRemoved, usedIds } from './usedIds';
+import { keepRemoved, draftId, usedIds } from './usedIds';
 
 /**
  * The draft behind Replace on a device: other hardware in the same place. Every
@@ -76,7 +77,7 @@ export interface ReplaceStart {
 
 const NO_TYPE: Pick<ReplaceDraft, 'typeId' | 'type' | 'ports'> = { typeId: '', type: { name: '', manufacturer: '', partNumber: '', revision: '' }, ports: [] };
 export const newReplacement = (p: Project, { device = '' }: ReplaceStart = {}): ReplaceDraft =>
-  ({ old: device, ids: { device: freshId(p, 'devices'), type: freshId(p, 'deviceTypes') }, identity: '', device: { name: '', title: '' }, ...NO_TYPE, map: {}, sampling: {}, facts: {} });
+  ({ old: device, ids: { device: draftId(p, 'devices'), type: draftId(p, 'deviceTypes') }, identity: '', device: { name: '', title: '' }, ...NO_TYPE, map: {}, sampling: {}, facts: {} });
 
 /** Another device: what was said about the first does not hold for it. */
 export const withDevice = (d: ReplaceDraft, old: string): ReplaceDraft => ({ ...d, old, identity: '', device: { name: '', title: '' }, map: {}, openOk: undefined, sampling: {}, facts: {}, checkedFor: undefined });
@@ -409,6 +410,7 @@ function inputs(p: Project, d: ReplaceDraft, step: StepId): Record<string, strin
     ...(step >= 2 ? { 'the LRU type': d.typeId } : {}),
     // The ports of a new type are what step 2 is for, so only those of a type that exists can change under it.
     ...(step >= 3 || (step === 2 && known) ? { 'the ports of the new hardware': JSON.stringify(type?.ports) } : {}),
+    ...(old && interfaceFit(p, d.old, type) ? { 'the interface of the device': JSON.stringify(interfaceFit(p, d.old, type)) } : {}),
     ...(step === 3 && old ? { 'the connections of the device': JSON.stringify(connectionsOf(p, old).map((c) => [c.key, c.end.type, c.end.role, c.sends, c.receives, busByName(p, c.bus)?.settings])) } : {}),
     ...(step === 4 && old ? { 'the values of the device': JSON.stringify([old.sampling, factRows(p, d).map((x) => x.was)]), 'the connections': JSON.stringify(d.map) } : {}),
   };
@@ -433,15 +435,18 @@ function apart(name: string, taken: Set<string>): string {
  * The ports of the device on the new hardware. A connection left open keeps its bus and refers to a port that the new type does not have,
  * so that nothing is sent or received through it, and Checks says so, until it is mended.
  */
-function portsAfter(p: Project, d: ReplaceDraft, type: DeviceType): { ports: Port[]; names: { was: string; bus: string; now: string }[] } {
+function portsAfter(p: Project, d: ReplaceDraft, old: Device, type: DeviceType): { ports: Port[]; names: { was: string; bus: string; now: string }[] } {
   const taken = new Set(type.ports.map((x) => x.id.toLowerCase()));
   const names: { was: string; bus: string; now: string }[] = [];
+  const byId = portsNamed(p, d.old);
   const ports = mappingsOf(p, d).flatMap(({ connection: { end, bus }, chosen, options }): Port[] => {
     if (chosen === TAKE_OFF) return [];
     const port = options.find((o) => o.key === chosen)?.port;
     const name = port?.id ?? apart(end.name, taken);
     names.push({ was: end.name, bus, now: name });
-    return [{ name, bus, portId: name, ...(end.role ? { role: end.role } : {}) }];
+    // What is sent and read there names the port by its ID, so the connection keeps it.
+    const id = end.index === undefined ? undefined : old.ports[end.index]?.id;
+    return [{ name, bus, portId: name, ...(end.role ? { role: end.role } : {}), ...(id !== undefined && byId.has(id) ? { id } : {}) }];
   });
   return { ports, names };
 }
@@ -454,7 +459,7 @@ function asNewDevice(p: Project, old: Device, uid: string, name: string, title: 
   let code = name;
   if (p.requirementIds) code = freeCode(p, 'devices')(name);
   else for (let n = 2; codes.has(code); n++) code = `${name}-${n}`;
-  return keepRemoved(p, { ...q, devices: q.devices.map((x) => (x.uid === old.uid ? { ...x, uid, code, title: title || x.title } : x)), ...(p.dispositions ? { dispositions: p.dispositions } : {}) });
+  return keepRemoved(p, { ...handOver(q, old.uid!, uid), devices: q.devices.map((x) => (x.uid === old.uid ? { ...x, uid, code, title: title || x.title } : x)), ...(p.dispositions ? { dispositions: p.dispositions } : {}) });
 }
 
 /** The project with only the identity changed. What is measured against it shows the new hardware and not the new name. */
@@ -468,7 +473,7 @@ export function replaced(p: Project, d: ReplaceDraft): Project {
   const old = deviceOf(p, d);
   const type = typeOfDraft(p, d);
   if (!old || !type) return p;
-  const { ports, names } = portsAfter(p, d, type);
+  const { ports, names } = portsAfter(p, d, old, type);
   let q = p.deviceTypes?.some((t) => t.id === type.id) ? p : saveType(p, type);
   q = { ...q, devices: q.devices.map((x) => (x === old ? { ...x, typeId: type.id, ports } : x)) };
   // An analog end names its port.
@@ -516,7 +521,7 @@ export function delayChanges(p: Project, next: Project): DelayChange[] {
 
 export interface RequirementChanges { added: string[]; removed: string[]; changed: string[]; same: number }
 
-function requirementChanges(p: Project, next: Project, signals: string[]): RequirementChanges {
+export function requirementChanges(p: Project, next: Project, signals: string[]): RequirementChanges {
   const of = (q: Project) => new Map(signals.flatMap((id) => signalRequirements(q, id)).map((r) => [r.id, JSON.stringify([r.text, r.allocatedTo])]));
   const [was, now] = [of(p), of(next)];
   const both = [...now.keys()].filter((id) => was.has(id));
@@ -525,7 +530,7 @@ function requirementChanges(p: Project, next: Project, signals: string[]): Requi
 }
 
 /** Generated headers whose content differs. */
-function headerChanges(p: Project, next: Project, buses: string[]): string[] {
+export function headerChanges(p: Project, next: Project, buses: string[]): string[] {
   const made = new Set(codegenBuses(p).map((b) => b.name));
   const text = (q: Project, bus: string) => JSON.stringify(generateHeader(q, bus, 'c', 'values').context);
   return buses.filter((bus) => made.has(bus) && text(p, bus) !== text(next, bus)).map((bus) => headerFileName(bus, 'c'));
@@ -539,6 +544,8 @@ export interface ReplaceReview extends Effect<StepId> {
   type?: DeviceType;
   oldType?: DeviceType;
   mappings: Mapping[];
+  /** For an LRU that has an interface. */
+  fit?: InterfaceFit;
   /** Ports of the new hardware that stay free. */
   free: string[];
   inventory?: Inventory;
@@ -551,7 +558,7 @@ export interface ReplaceReview extends Effect<StepId> {
   headersOf: number;
 }
 
-const STEP_OF: Record<string, StepId> = { interface: 3, transmitters: 3, 'lone-device': 3, reference: 3, 'invalid-input': 4, latency: 4 };
+const STEP_OF: Record<string, StepId> = { interface: 3, transmitters: 3, 'lone-device': 3, reference: 3, 'invalid-input': 4, latency: 4, 'instance-hardware': 1, 'instance-group': 1, 'instance-sending-port': 3 };
 
 export function reviewReplacement(p: Project, d: ReplaceDraft): ReplaceReview {
   const problems = problemsByStep(p, d);
@@ -569,7 +576,7 @@ export function reviewReplacement(p: Project, d: ReplaceDraft): ReplaceReview {
     ...effect, items: compareDesigns(p, candidate),
     // What was measured against may hold a device that is not in the project yet, and cannot be opened.
     added: effect.added.map((x) => (x.target && missingParts(p, x.target).length ? { ...x, target: undefined } : x)),
-    candidate, old, device, type, oldType: old && typeOf(p, old), mappings, inventory,
+    candidate, old, device, type, fit: old && interfaceFit(p, d.old, type), oldType: old && typeOf(p, old), mappings, inventory,
     blocking: ([1, 2, 3, 4] as const).flatMap((step) => problems[step].map((problem) => ({ step, problem }))),
     free: type ? type.ports.filter((x) => !device?.ports.some((y) => y.portId === x.id)).map((x) => x.id) : [],
     notes: recordNotes(p, d), routes: routeChanges(same, candidate), delays: delayChanges(same, candidate),

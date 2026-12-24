@@ -4,7 +4,8 @@ import { applyDraft, problemsByStep, reviewOf, stepStates, type StepId } from '.
 import { checkRoutes } from '../../lib/addSignalRoutes';
 import { definitionMade, editDraft, endDraft, patchSession, signalGuide, type Session } from '../../lib/addSignalSession';
 import { navigate, type Target } from '../../lib/router';
-import { deviceById, list, messageById, publishersOf, signalById, subscribersOf } from '../../lib/routing';
+import { list, messageById, signalById, subscribersOf } from '../../lib/routing';
+import { userOf, withoutVariable } from '../../lib/signalCatalogue';
 import { useProject } from '../../model/store';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { KeyValue, Panel } from '../ui';
@@ -78,8 +79,7 @@ function Done({ session: s }: { session: Session }) {
   const { id } = s.applied!;
   const signal = signalById(project, id);
   const message = messageById(project, messageIdOf(s.draft));
-  const users = message ? [...publishersOf(project, message), ...subscribersOf(project, message)] : [];
-  const unmapped = users.filter((d) => deviceById(project, d) && !project.mappings.some((m) => m.device === d && m.signalId === id && m.variable));
+  const unmapped = message ? withoutVariable(project, message.id, id) : [];
   const away = (screen: 'signals' | 'software' | 'changes', param?: string) => { endDraft(); navigate(screen, param); };
   const frames = Object.values(s.draft.assignments).filter((a) => project.realizations.some((r) => r.id === a.realizationId && r.frames.some((f) => f.id === a.frameId && f.signalIds?.includes(id))));
   return (
@@ -87,7 +87,7 @@ function Done({ session: s }: { session: Session }) {
       guide={signalGuide} title={`${signal?.name ?? id} is in the working copy`} undo="Undo this signal"
       actions={<>
         <button type="button" className="btn primary" onClick={() => away('signals', id)}>Open signal</button>
-        <button type="button" className="btn" onClick={() => away('software', unmapped[0])}>Map software variables</button>
+        <button type="button" className="btn" onClick={() => away('software', unmapped[0]?.device)}>Map software variables</button>
         <button type="button" className="btn" onClick={() => away('changes')}>Review changes</button>
       </>}
     >
@@ -96,7 +96,7 @@ function Done({ session: s }: { session: Session }) {
           ['Signal', <span className="mono">{id}</span>], ['Message', message?.name],
           ['Received by', message ? list(subscribersOf(project, message)) : undefined],
           ['Sent on', frames.map((a) => <div key={a.bus}>{a.bus}, {a.label ? `label ${a.label}` : a.address || 'no ID'}, {a.rateHz} Hz</div>)],
-          ['Software variables', unmapped.length ? <span className="warn">Pending in {list(unmapped)}</span> : 'Complete'],
+          ['Software variables', unmapped.length ? <span className="warn">Pending in {list(unmapped.map(userOf))}</span> : 'Complete'],
         ]} />
       </Panel>
     </Applied>

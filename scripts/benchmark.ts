@@ -1,13 +1,13 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { cpus, release, tmpdir, totalmem } from 'node:os';
 import { join, resolve } from 'node:path';
 import { embedded, hasReal, real } from '../test/postgresServer';
+import { readFolder } from '../test/folder';
 import { manyDevices } from '../test/largeProject';
-import { checked } from '../src/storage/checked';
-import { JsonRepository } from '../src/storage/jsonRepository';
+import { checked, jsonRepository, postgresRepository } from '../test/present';
 import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
-import { PostgresRepository, setUpTables } from '../src/storage/postgresRepository';
+import { setUpTables } from '../src/storage/postgresRepository';
 import { ConflictError, EMPTY, type ProjectRepository } from '../src/storage/repository';
 import { commitChanges, designAt, pendingChanges } from '../src/webview/lib/changes';
 import { runChecks } from '../src/webview/lib/checks';
@@ -113,13 +113,13 @@ async function main(): Promise<void> {
     const c = await server.connect();
     await setUpTables(c);
     c.close();
-    const folder = () => checked(new JsonRepository(join(dir, 'icd'), { lockWaitMs: 60_000 }));
-    const db = () => checked(new PostgresRepository('Large', { user: 'me', connect: () => server.connect() }));
+    const folder = () => checked(jsonRepository(join(dir, 'icd'), { lockWaitMs: 60_000 }));
+    const db = () => checked(postgresRepository('Large', { user: 'me', connect: () => server.connect() }));
     await storage('Folder', folder, inFiles);
     await together('Folder', folder);
     await storage(database, db, inFiles);
     if (hasReal) await together(database, db);
-    const files = readdirSync(join(dir, 'icd')).map((n) => statSync(join(dir, 'icd', n)).size);
+    const files = Object.values(readFolder(join(dir, 'icd'))).map((t) => Buffer.byteLength(t));
 
     const before = heap();
     const { project: opened } = (await folder().load())!;

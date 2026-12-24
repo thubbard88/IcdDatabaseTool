@@ -1,3 +1,4 @@
+import { NUMBERS } from './newNumbers';
 import { settled } from '../../storage/names';
 import type { Bus, Connector, Device, Discrete, DiscreteLink, PinDef, PortType, Project } from '../model/types';
 import { attachDevice, busNameProblem, detachDevice, diagramFor, portProblem } from './busEdit';
@@ -91,14 +92,12 @@ const inner = (name: string) => name.trim().replace(/^\[/, '').replace(/\]$/, ''
 export const bracketed = (name: string): string => (inner(name) ? `[${inner(name)}]` : '');
 const plain = (name: string) => inner(name).replace(/[\s_]+/g, ' ').toLowerCase();
 
-/** The next ID of a kind, above every one ever used: also those committed, baselined or since removed. */
-function nextId(p: Project, prefix: string): string {
+/** A new ID for a discrete, that none ever had: also none committed, baselined or since removed. */
+export function nextDiscreteId(p: Project, from = NUMBERS): string {
   const part = (d: Pick<Project, 'buses' | 'discreteLinks'>) => [d.buses.map((b) => b.id), d.discreteLinks];
   const seen = JSON.stringify([part(p), part(p.committed), p.baselines.map((b) => b.snapshot && part(b.snapshot)), p.history.map((h) => h.changes)]);
-  const top = [...seen.matchAll(new RegExp(`${prefix}(\\d+)`, 'g'))].reduce((n, m) => Math.max(n, Number(m[1])), 0);
-  return prefix + String(top + 1).padStart(4, '0');
+  return from.source('ICD-DSC-', new Set([...seen.matchAll(/ICD-DSC-\d+/g)].map((m) => m[0])))();
 }
-export const nextDiscreteId = (p: Project) => nextId(p, 'ICD-DSC-');
 
 function suggestLinkName(p: Project): string {
   const taken = new Set(p.buses.map((b) => b.name.toLowerCase()));

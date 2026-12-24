@@ -1,6 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
@@ -19,6 +18,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { formatAnswers } from './formatAnswers';
+import { fromFiles, toFiles } from './present';
 
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)), commitDraft: '' }; };
 const commit = (p: Project, author = 'me') => commitChanges(p, pendingChanges(p).map(changeId), { message: 'Why', author, date: '2026-01-02T03:04:05Z' });
@@ -225,7 +225,7 @@ describe('two people who each add one', () => {
       const { merged, conflicts } = mergeProjects(base, a, b);
       expect(conflicts).toEqual([]);
       const p = reload(merged);
-      expect(p.devices.slice(-2).map((d) => [d.id, d.uid]).sort()).toEqual([['MINE', 'ICD-DEV-0009'], ['THEIRS', 'ICD-DEV-0008']]);
+      expect(p.devices.slice(-2).map((d) => [d.id, d.uid]).sort()).toEqual([['MINE', 'ICD-DEV-100000'], ['THEIRS', 'ICD-DEV-0008']]);
       expect(p.roles['ICD-MSG-0170']).toMatchObject({ MINE: 'S', THEIRS: 'S' });
       expect(runChecks(p).findings.filter((f) => f.id.startsWith('history'))).toEqual([]);
     }
@@ -234,6 +234,6 @@ describe('two people who each add one', () => {
     const { conflicts } = mergeProjects(base, add(add(base, 'OTHER'), 'SAME'), add(base, 'SAME'));
     expect(conflicts).toEqual([]);
     const { merged } = mergeProjects(base, add(add(base, 'OTHER'), 'SAME'), add(base, 'SAME'));
-    expect(named(merged).devices.slice(-2).map((d) => [d.id, d.uid]).sort()).toEqual([['OTHER', 'ICD-DEV-0010'], ['SAME', 'ICD-DEV-0008']]);
+    expect(named(merged).devices.slice(-2).map((d) => [d.id, d.uid]).sort()).toEqual([['OTHER', 'ICD-DEV-100000'], ['SAME', 'ICD-DEV-0008']]);
   });
 });

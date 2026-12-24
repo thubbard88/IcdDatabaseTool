@@ -3,13 +3,13 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { checked, readProject } from '../src/storage/checked';
 import { labelOf, type Location } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
 import { ConflictError, UnreachableError, type ProjectRepository } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { jsonStorage, memoryStorage, type Storage } from './storages';
+import { checked, readProject } from './present';
 
 // The same tests with files and with a backend that has none, so that the session leans on nothing but the interface.
 describe.each([['in files', jsonStorage], ['in memory', memoryStorage]])('a session on a project kept %s', (_kind, make) => {
@@ -477,6 +477,28 @@ describe('closing', () => {
     expect(posts.map((m) => (m.type === 'project' ? `${m.reason} ${m.project!.baselineLabel} ${m.folder === A}` : m.type === 'restore' ? `restore ${m.project.baselineLabel}` : m.type))).toEqual(['load A true', 'restore A edited', 'external someone else true']);
     expect(h.unsaved).toBe(true);
   });
+  it('goes back to the workbench with the edits when the question is dismissed, by Cancel, Escape or its close box', async () => {
+    const { h } = await editing();
+    const before = read(A);
+    answer = () => undefined;
+    await h.closed();
+    expect(asked[0]).toEqual(['Save', 'Discard']);
+    expect(details[0]).toMatch(/Discard gives them up\. Cancel goes back to the workbench/);
+    expect(reopened).toBe(1);
+    expect(h.unsaved).toBe(true);
+    posts = [];
+    await h.start(at(A));
+    expect(last('restore').project.baselineLabel).toBe('A edited');
+    expect(read(A)).toEqual(before);
+  });
+  it('gives the edits up only when Discard is pressed', async () => {
+    const { h } = await editing();
+    const before = read(A);
+    answer = () => 'Discard';
+    await h.closed();
+    expect([reopened, h.unsaved]).toEqual([0, false]);
+    expect(read(A)).toEqual(before);
+  });
   it('asks nothing when all is saved', async () => {
     const h = host();
     await h.start(at(A));
@@ -489,7 +511,7 @@ describe('edits that wait to be put back', () => {
   /** A was closed with unsaved edits and is opening again; its load takes until it is released. */
   async function reopening() {
     const { h } = await editing();
-    answer = () => 'Reopen';
+    answer = () => undefined;
     await h.closed();
     asked = []; posts = [];
     answer = () => undefined;
@@ -563,7 +585,7 @@ describe('edits that wait to be put back', () => {
   it('can go to a first folder that is chosen before the workbench is back', async () => {
     const empty = create();
     const { h } = await homeless();
-    answer = () => 'Reopen';
+    answer = () => undefined;
     await h.closed();
     answer = () => SAVE;
     expect(await h.switchTo(at(empty))).toBe(true);
@@ -606,7 +628,7 @@ describe('the signal being added', () => {
     const { h } = await editing();
     await h.receive({ type: 'signalDraft', text: 'draft' });
     fill(A, labelled('someone else'));
-    answer = () => 'Reopen';
+    answer = () => undefined;
     await h.closed();
     posts = [];
     await h.start(at(A));

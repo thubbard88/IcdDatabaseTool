@@ -1,15 +1,17 @@
 import type { AnalogEnd, AnalogReceiverEnd, AnalogSourceEnd, Bus, CodeRange, Frame, Message, Project, Realization, Signal } from '../../model/types';
 import { conversionOf } from '../analog';
 import { codeName } from '../analogCode';
+import { instanceCodes } from '../codeInstances';
 import { channelsOf } from '../analogPolicy';
 import { byteOrderOf } from '../byteOrder';
 import { enumClash, enumEntries, namedEnum, sameEnum } from '../codeEnums';
 import { busIdent, frameCodeName, generateHeader, type Definition } from '../codegen';
 import { codeSpan } from '../encoding';
 import { codeEntries } from '../frames';
-import { mappingOf, messageById, rolesOf, signalById } from '../lookup';
+import { messageById, rolesOf, signalById } from '../lookup';
 import { carriesChannels } from '../protocols';
 import { carrierBuses, list } from '../routing';
+import { mappingFor, messageText } from '../sources';
 import { refusedInMatlab, simulinkUnit } from './matlab';
 
 /**
@@ -63,6 +65,7 @@ const signalText = (s: Signal, unit: string) => [`${s.name} (${s.id})${unit ? `,
 
 export function collect(p: Project, source: string): Part[] {
   const parts: Part[] = [];
+  const codes = instanceCodes(p);
   /** Enumerations by the name they have in a layout. */
   const known = new Map<string, { signal: Signal; parts: Set<Part>; clash?: string }>();
 
@@ -141,7 +144,8 @@ export function collect(p: Project, source: string): Part[] {
 
   const analog = (part: Part, r: Realization, ids: Set<string>) => {
     const { bus } = part;
-    const base = `${busIdent(bus.name)}_${part.message?.name ?? r.messageId}`;
+    // As in the C header, where one definition is sent by several LRUs.
+    const base = [busIdent(bus.name), part.message?.name ?? r.messageId, ...(codes.has(r.messageId) ? [codes.get(r.messageId)] : [])].join('_');
     const about = `${part.title} on ${bus.name} (${r.id}). ${source}.`;
     part.values = { name: base, text: `Engineering values of ${about}`, elements: [] };
     const taken = new Map<string, string>();
@@ -184,13 +188,13 @@ export function collect(p: Project, source: string): Part[] {
       if (carriesChannels(bus)) {
         // Without a converter at either end there is no software and nothing to define.
         if (!mine.length) continue;
-        const part = start(r.id, message?.name ?? r.messageId, mine);
+        const part = start(r.id, message ? messageText(p, message) : r.messageId, mine);
         if (!part.notes.length) { analog(part, r, new Set(mine.map((d) => d.frameId))); checkNames(part); }
         continue;
       }
       for (const f of r.frames) {
         const about = mine.filter((d) => d.frameId === f.id);
-        const part = start(f.id, about[0]?.title ?? message?.name ?? r.messageId, about);
+        const part = start(f.id, about[0]?.title ?? (message ? messageText(p, message) : r.messageId), about);
         part.frame = f;
         if (!part.notes.length) { frame(part, r, f); checkNames(part); }
       }
@@ -222,8 +226,8 @@ export function collect(p: Project, source: string): Part[] {
   return parts;
 }
 
-/** What the software of these LRUs calls the signals of a part. */
+/** What the software of these LRUs calls the signals of a part. One that reads a message definition from several LRUs has a variable for each. */
 export const mappingsIn = (p: Project, part: Part, devices: string[]) => devices.flatMap((device) => part.uses.flatMap(({ element, signal }) => {
-  const m = mappingOf(p, device, signal.id);
+  const m = mappingFor(p, device, signal.id, part.messageId);
   return m ? [{ device, element, signal, m }] : [];
 }));

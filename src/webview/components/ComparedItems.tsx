@@ -1,5 +1,7 @@
-import { fieldOf, kindLabel, type ChangedItem } from '../lib/changes';
+import { kindLabel, shownId, showValue, type ChangedItem, type ChangedRow } from '../lib/changes';
 import { Id } from './ui';
+
+const said = (r: ChangedRow) => (!r.shared ? r.field : r.before === undefined || r.after === undefined ? `${r.field}: ${showValue(r.before ?? r.after)}` : `${r.field}: ${showValue(r.before)} becomes ${showValue(r.after)}`);
 
 const CHANGE_TONE = { added: 'ok', removed: 'error', modified: 'warn' } as const;
 
@@ -12,9 +14,9 @@ export function ComparedItems({ items }: { items: ChangedItem[] }) {
         <tbody>
           {items.map((r) => (
             <tr key={r.key}>
-              <th scope="row"><div>{r.name}</div><div className="muted" style={{ fontWeight: 400 }}>{kindLabel(r.collection)} <Id>{r.label}</Id></div></th>
+              <th scope="row"><div>{r.name}</div><div className="muted" style={{ fontWeight: 400 }}>{kindLabel(r.collection)}{shownId(r) && <> <Id>{shownId(r)}</Id></>}</div></th>
               <td><span className={CHANGE_TONE[r.kind]}>{r.kind}</span></td>
-              <td>{r.changes.slice(0, 4).map(fieldOf).join(', ')}{r.changes.length > 4 ? ` and ${r.changes.length - 4} more` : ''}</td>
+              <td>{r.rows.slice(0, 4).map(said).join(r.rows.some((x) => x.shared) ? '; ' : ', ')}{r.rows.length > 4 ? ` and ${r.rows.length - 4} more` : ''}</td>
             </tr>
           ))}
           {!items.length && <tr><td colSpan={3} className="muted">No differences.</td></tr>}

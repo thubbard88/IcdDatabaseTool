@@ -26,12 +26,12 @@ Not verified, so not claimed:
 
 A newer version may store the data in a newer form, which older ones do not open: see [Data formats](install.md#data-formats). So everybody on a project upgrades at the same time.
 
-1. Have everybody save, and `git push` or close the workbench.
+1. Have everybody save, and `git push` or close the workbench. Merge the open Git branches first, with the version you have: [the data format](data-format.md#version-4) says why.
 2. [Back up](#back-up).
 3. [Install](install.md#install) the new version on every computer, and reload the window.
 4. With a database only: one person, with the account that made the tables, runs **ICD Workbench: Connect to Database** and lets it bring the tables up to date.
 5. One person opens the project, and looks at **Checks**, **Changes** and **Baselines**. Opening does not write anything.
-6. The same person makes an edit and saves. That save writes the new form. Then `git commit` and push.
+6. The same person makes an edit and saves. The workbench asks, and that save writes the new form. It takes seconds, or a minute or more for a very large project. Leave the editor open until it is done. Then `git add --all .`, `git commit` and push, as most of the files are new.
 7. Everybody else pulls, and goes on.
 
 | Written by | Format | Opened and upgraded by this version |
@@ -39,18 +39,20 @@ A newer version may store the data in a newer form, which older ones do not open
 | 0.0.10 to 0.0.14 | none | yes. Commits could not be made then, so there are none to keep |
 | 0.0.15 | none | yes, with its commits and releases |
 | 0.0.16, 0.0.18 | 1 | yes, with its commits and releases |
-| 0.0.20 to 0.0.22 | 2 | yes, this is the present form |
+| 0.0.20 to 0.0.23 | 2 | yes, with its commits and releases |
 
-Tried with folders that the code of 0.0.10, 0.0.12, 0.0.15, 0.0.16, 0.0.18, 0.0.20 and 0.0.22 wrote, and with the first save stopped at every file. The versions between them write the files with the same code as the one before. Versions before 0.0.10 have not been tried.
+Tried with folders that the code of 0.0.10, 0.0.12, 0.0.15, 0.0.16, 0.0.18, 0.0.20 and 0.0.22 wrote, and with the first save stopped at every file it writes or removes. Each time the next opening gave the whole old folder or the whole new one. The versions between them write the files with the same code as the one before. Versions before 0.0.10 have not been tried.
 
 ### What an older version does with upgraded data
 
-| Version | A folder in format 2 |
-|---|---|
-| 0.0.10 to 0.0.14 | Refuses it, and writes nothing |
-| **0.0.15** | **May open it, and damage it on save. Take this version off every computer** |
-| 0.0.16, 0.0.18 | Refuses it, names the format, and writes nothing |
-| 0.0.20 to 0.0.22 | Opens it |
+| Version | A folder in format 4, the present one | A folder in format 2 |
+|---|---|---|
+| 0.0.10 to 0.0.14 | Says that `messages.json` is missing, and writes nothing | Refuses it, and writes nothing |
+| **0.0.15** | Says that `messages.json` is missing, and writes nothing | **May open it, and damage it on save. Take this version off every computer** |
+| 0.0.16, 0.0.18 | Refuses it, names the format, and writes nothing | The same |
+| 0.0.20 to 0.0.23 | Refuses it, names the format, and writes nothing | Opens it |
+
+Versions from 0.0.15 on also write nothing when someone converts the folder while they have it open with edits. What was not saved then has to be entered again. Versions before that have not been tried in this case: close them first.
 
 ### Going back
 
@@ -87,11 +89,12 @@ A backup counts once it has been restored. Try the steps below on a copy, before
 
 ### A folder
 
-1. Close the workbench everywhere it has this folder open. Unsaved edits are not in any backup.
+1. Close the workbench everywhere it has this folder open. [Unsaved edits](#edits-that-are-not-saved) are not in any backup.
 2. Look for `.icd-journal.json` in the folder. If it is there, a save was interrupted. Move it out of the folder. Otherwise that save may be finished over what you restore.
-3. Find the commit to go back to with `git log`, and bring its files back. Here it is the last one:
+3. Find the commit to go back to with `git log`, and bring its files back. Here it is the last one. The first command is needed too: with it, the second also takes away the files that were added since. A folder with files of two formats does not open.
 
 ```sh
+git add --all .
 git restore --source=HEAD --staged --worktree .
 ```
 
@@ -123,6 +126,24 @@ pg_restore --host=db.example.com --username=postgres --create --clean --if-exist
 
 On another server, create the accounts first.
 
+## Edits that are not saved
+
+The workbench writes them to this computer about half a second after you stop, and every few seconds while you go on. With a very large project it takes a little longer. When the window is reloaded, closed with the editor, or ends in a crash, what was written is still there. What you did in the last moment may not be.
+
+The next time you open the project, you are asked:
+
+- **Restore** puts them back in the workbench, still unsaved. When the project has changed since, the two are combined, and you choose where both changed the same value.
+- **Discard** gives them up.
+- **Cancel** keeps them, and asks again the next time.
+
+Good to know:
+
+- They are in the storage that the editor has for the extension and this workspace, in a folder `unsaved`. They are never in the data folder, so Git does not see them. **They are on this computer only, and are not a backup.** Open the project in the same workspace to be asked.
+- Next to the edits is a copy of the project that they were made on, not encrypted, also when the project is in a database. The files hold no password, and no name of the server or its user. Both go when you save or discard.
+- A window does not offer what another open window is still working on.
+- A newer version of the extension may keep them in a way that an older one cannot read. The older one says so, and leaves them.
+- When they cannot be written, for example because the disk is full, the workbench says so.
+
 ## When something goes wrong
 
 | What you see | What happened | What to do |
@@ -133,34 +154,37 @@ On another server, create the accounts first.
 | "Another program is saving to this folder" | Another window or computer is saving, or one stopped while it did | Save again. A lock left behind is removed after half a minute |
 | The stored project changed since you opened it | Someone else saved first. Nothing was overwritten | Their work and yours are combined. Choose where both changed the same value, and save again |
 | "... holds a Git merge that is not finished" | Git stopped at a conflict | Settle it in the files the message names, or `git merge --abort` |
+| "project.json says that the folder is in format ..., but ... are from a later one", or files of an older format are named | Files of two formats are mixed, as after half a restore or a merge of a branch from before the upgrade | Restore with both commands above, or undo the merge and follow [the data format](data-format.md#version-4) |
 | "The data is in format ..., written by a newer version" | Someone has upgraded | Upgrade too. Nothing was written |
 | A file "is not valid JSON", or a field is not what was expected | The file is damaged, or a script wrote it wrongly | Mend the place that the message names, or restore |
-| The database cannot be reached | The network or the server is away | Your edits stay on screen. The workbench looks again by itself. Save when it is back. Do not close the window before that |
+| The database cannot be reached | The network or the server is away | Your edits stay on screen. The workbench looks again by itself. Save when it is back. If the window closes before that, they are [offered again](#edits-that-are-not-saved) |
 | "The connection was lost while the save was being confirmed" | It is not known whether it was stored | Save again. If it was stored, nothing is written twice |
 
 If none of this helps: close the workbench, copy the whole folder with its `.icd-*` files, or make a database backup, **before** trying anything else.
 
 ## Size and speed
 
-An invented project of 10,000 signals in 10,000 messages, 300 LRUs, 60 buses and 1,000 commits, 19 MB in 11 files. Each step was done 20 times on 24 December 2026. The first number is the median, the second the time that 95 % kept to.
+An invented project of 10,000 signals in 10,000 messages, 300 LRUs, 60 buses and 1,000 commits: 34 MB in 80,814 files. Each step was done 20 times on 24 December 2026, on GitHub's Linux computer (4 threads of an Intel Xeon 6975P-C, 15 GB, Node 24). The first number is the median, the second the time that 95 % kept to.
 
-| | CI: Linux, 4 threads of an AMD EPYC 9V45, 16 GB, Node 24 | Apple M4 Pro, 24 GB, Node 26, other work beside it |
+| | Median | 95 % within |
 |---|---|---|
-| Open a folder | 0.41 s, 0.43 s | 0.35 s, 0.51 s |
-| Save one edit to a folder | 0.64 s, 0.72 s | 1.1 s, 1.5 s |
-| Open from PostgreSQL 17 | 0.30 s, 0.33 s | not measured |
-| Save one edit to PostgreSQL 17 | 0.59 s, 0.65 s | not measured |
-| All checks | 0.72 s, 0.85 s | 0.52 s, 1.1 s |
-| Commit | 0.42 s, 0.47 s | 0.46 s, 0.67 s |
-| Check that the history explains the design | 4.7 s, 4.8 s | 2.5 s, 4.1 s |
-| Draft of all requirements | 0.63 s, 0.79 s | 0.57 s, 0.84 s |
-| Save while four save without a pause, folder | 2.3 s, 17 s | 3.3 s, 23 s |
-| Save while four save without a pause, PostgreSQL | 1.8 s, 22 s | not measured |
+| Open a folder | 5.1 s | 5.2 s |
+| Save one edit to a folder | 4.4 s | 4.6 s |
+| Open from PostgreSQL 17 | 0.62 s | 0.65 s |
+| Save one edit to PostgreSQL 17 | 1.2 s | 1.2 s |
+| All checks | 0.69 s | 0.89 s |
+| Commit | 0.80 s | 0.91 s |
+| Check that the history explains the design | 6.9 s | 6.9 s |
+| Draft of all requirements | 0.62 s | 0.87 s |
+| Save while four save without a pause, folder | 11 s | 117 s |
+| Save while four save without a pause, PostgreSQL | 3.9 s | 47 s |
 
-The open project took 29 MB of memory, and the program that measured used 2.5 GB at its highest.
+A folder of this size was much faster up to version 0.0.23, which kept everything in 11 files: 0.4 s to open and 0.6 s to save. Most of the time goes into looking at the many files, so a smaller project is not affected as much: one with 6,500 files opened in 0.8 to 1.5 s and saved in 0.5 to 0.7 s on an Apple M4 Pro. A project that is too slow in a folder is faster in PostgreSQL.
 
-When several people save at the very same moment, one is let through and the others start again on what that one saved. No edit was lost, but one of four that do nothing but save can wait 20 seconds. For a folder the workbench gives up after 2 seconds with "Another program is saving to this folder"; the measurement waited longer.
+The open project took 22 MB of memory, and the program that measured used 2.8 GB at its highest.
+
+When several people save at the very same moment, one is let through and the others start again on what that one saved. No edit was lost, but one of four that do nothing but save can wait two minutes at this size. For a folder the workbench gives up after 2 seconds with "Another program is saving to this folder"; the measurement waited longer.
 
 This is storage and calculation only. The time the screens need to draw, the network between a computer and its database, and projects larger than this were not measured.
 
-`npm run benchmark` repeats it. CI does so for each change, and fails when a step takes longer than its limit in `scripts/benchmark.limits.json`, which is several times what is above. A small loss of speed does not show there.
+`npm run benchmark` repeats it. CI does so for each change, and fails when a step takes longer than its limit in `scripts/benchmark.limits.json`. The three steps with a folder are over their limits now.

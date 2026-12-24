@@ -7,6 +7,7 @@ import { addressWords, payloadRule, valueOf } from '../../lib/protocols';
 import { busByName, list } from '../../lib/routing';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
+import { useEdit } from '../instances/SharedGate';
 import type { Frame, Realization } from '../../model/types';
 import './frameSettings.css';
 
@@ -18,6 +19,7 @@ const OTHERS_SHOWN = 8;
  */
 export function FrameSettings({ realization: r, frame: f }: { realization: Realization; frame: Frame }) {
   const { project, update } = useProject();
+  const make = useEdit();
   const [typed, setTyped] = useState<Partial<FrameDraft>>({});
   /** The values last applied. Undo can take them back, and then they are no longer said to be applied. */
   const [applied, setApplied] = useState<string>();
@@ -55,10 +57,11 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
       onSubmit={(e) => {
         e.preventDefault();
         if (!changed) return;
-        update((p) => editFrame(p, f.id, draft).project);
-        setTyped({});
-        const now = edit.project.realizations.flatMap((x) => x.frames).find((x) => x.id === f.id);
-        setApplied(now && JSON.stringify(draftOf(now)));
+        make((p) => editFrame(p, f.id, draft).project, () => {
+          setTyped({});
+          const now = edit.project.realizations.flatMap((x) => x.frames).find((x) => x.id === f.id);
+          setApplied(now && JSON.stringify(draftOf(now)));
+        });
       }}
     >
       <div className="frame-setting-row">

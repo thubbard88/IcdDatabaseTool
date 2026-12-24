@@ -1,5 +1,4 @@
-import { designOf } from '../../../storage/migrate';
-import { stored } from '../../../storage/names';
+import { designOfStored, keptToShow } from '../../../storage/records';
 import type { Basis, Project } from '../../model/types';
 import { analogDelays, analogPaths, columnOf, timedPaths, type AnalogDelay, type DelayColumn } from '../analogDelay';
 import { baselineProject, exportProblem, GENERATOR } from '../baselines';
@@ -11,6 +10,8 @@ import { analogKey, arrange, delayRows, filterRows, groupOrder, isAnalogDelay, i
 import { receiverDelays, slowText, type DelayStatus, type ReceiverDelay } from '../endToEndDelay';
 import { frameAddress, frameName } from '../frames';
 import { addressWords, carriesChannels, withBusTypes } from '../protocols';
+import { hasSeveralSources } from '../interfaceNames';
+import { subscriptionOf } from '../sources';
 import { busByName, deviceById, list, plural, signalById } from '../routing';
 import { methodChoice, methodLabel } from '../sampling';
 import { checksum } from '../sha256';
@@ -112,6 +113,8 @@ export interface Row extends Figures {
   id: string;
   publisher: string;
   receiver: string;
+  /** Which subscription of the receiver it serves. */
+  subscription?: string;
   message: string;
   messageId: string;
   realizationId: string;
@@ -239,6 +242,8 @@ export interface Report {
   explanations: Explanation[];
   buses: BusRow[];
   comparison?: CandidateReport;
+  /** Some message comes from several LRUs, so lists that name a message say from which. */
+  bySource?: true;
   priorities: PriorityItem[];
 }
 
@@ -303,11 +308,12 @@ function allRows(p: Project, delays: DelayRow[], after: { p: Project; results: M
     const next = after?.results.get(id);
     const { realization, bus } = isAnalogDelay(r) ? r.item : r.path;
     const signal = signalById(p, signalId)!;
+    const subscription = subscriptionOf(p, message.id, r.receiver);
     const base = {
       ...figuresFor(p, r), key: `P${String(i + 1).padStart(digits, '0')}`, id, limiting: false, receiver: r.receiver, publisher: list(publishers) || 'No publisher',
       message: message.name, messageId: message.id, realizationId: realization.id, bus: bus.name, protocol: bus.protocol,
       signal: signal.name, signalId, requiredHz: signal.onChange ? undefined : signal.rateHz,
-      ...(next ? { candidate: figuresFor(after!.p, next) } : {}),
+      ...(next ? { candidate: figuresFor(after!.p, next) } : {}), ...(subscription ? { subscription } : {}),
     };
     if (isAnalogDelay(r)) return { ...base, frameId: r.channel.id, frame: r.channel.id };
     const { frame } = r.path;
@@ -467,7 +473,7 @@ function snapshotOf({ project, source }: ReportInput): { p: Project; snapshot: R
     snapshot: {
       kind: 'working', title: `Working copy based on baseline ${project.baseline}${rev ? `, revision ${rev}` : ''}`,
       state: `Draft, not a release. ${pending ? `${plural(pending, 'record')} changed since the last commit` : 'No uncommitted changes'}${source.unsaved ? ', and it holds edits that are not saved' : ''}.`,
-      checksum: checksum(designOf(stored(project))),
+      checksum: checksum(designOfStored(keptToShow(project))),
     },
   };
 }
@@ -566,7 +572,7 @@ function reportOn(input: ReportInput, { p, snapshot }: { p: Project; snapshot: R
     subscriptions: { requested: subs.length, modelled: subs.length - omissions.length, uncovered: omissions.length, excluded: subscriptions.length - subs.length },
     receivers, rows, omissions, leftOutRoutes: subs.filter((s) => s.routesLeftOut.length),
     explanations: explain(rows, new Map(results.map((r) => [refKey(refOf(r)), r.path])), input.breakdown === 'every'),
-    buses, comparison, priorities: prioritiesOf(receivers, rows, omissions, comparison),
+    buses, comparison, ...(hasSeveralSources(p) ? { bySource: true as const } : {}), priorities: prioritiesOf(receivers, rows, omissions, comparison),
   };
   // Copied, so that nothing in the report is shared with the project it came from.
   return { report: freeze(structuredClone(report)) };

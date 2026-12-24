@@ -15,6 +15,8 @@ export const BAR_H = 40;
 export const ROUTE_RISE = 48;
 /** Arrow lines stop this short of their target; the arrowhead fills the gap. */
 export const ARROW_GAP = 5;
+/** What a line leaves free of a bar that it only crosses, or passes this close to the end of. */
+export const CROSS_GAP = 8;
 /** Link labels sit this far above their line. */
 export const LABEL_RISE = 28;
 export const LABEL_H = 16;
@@ -46,11 +48,17 @@ export interface Line {
   bus: string;
   color: string;
   points: Point[];
+  /** Tops of the bars that a drop only crosses, on the way to its own. */
+  crosses?: number[];
   arrow: boolean;
   dashed: boolean;
   /** Accessible description, or undefined for segments that repeat another line's meaning. */
   label?: string;
 }
+
+/** What `label` says of a line, for whoever looks for the one of a device. */
+export const dropLabel = (device: string, bus: string) => `${device} connects to ${bus}`;
+export const linkLabel = (from: string, to: string, bus: string) => `From ${from} to ${to} over ${bus}`;
 
 /** Text label for a link bus (no box of its own). */
 export interface LinkLabel {
@@ -108,12 +116,56 @@ export function linkEnds(p: Project, bus: Bus): { from?: Device; to?: Device } {
   return { from, to };
 }
 
-/** Vertical drop from a device card to a bar, on the card's centre line. */
-export function dropPoints(d: Device, bar: { y: number }): Point[] {
-  const x = cx(d);
+/** Vertical drop from a device card to a bar, on the card's centre line unless it has another place. */
+export function dropPoints(d: Device, bar: { y: number }, x = cx(d)): Point[] {
   return d.diagram.y + CARD_H <= bar.y
     ? [[x, d.diagram.y + CARD_H], [x, bar.y]]
     : [[x, bar.y + BAR_H], [x, d.diagram.y]];
+}
+
+/** Between two lines that leave one side of a card. */
+export const LINE_STEP = 12;
+/** How far from the middle of a card its lines can be, when it is on so many buses. */
+export const lineReach = (buses: number) => Math.min(LINE_STEP * Math.ceil(buses / 2), CARD_W / 2 - LINE_STEP) + LINE_STEP;
+
+/**
+ * Where the drops of each LRU leave its card, by the name of the bus: beside
+ * each other in the order of its ports, one of them in the middle. Works from
+ * all buses, so that nothing moves when some are not shown.
+ */
+function dropPlaces(p: Project): Map<Device, Map<string, number>> {
+  const byName = new Map(p.buses.map((b) => [b.name, b]));
+  /** Sides whose middle has the line of a link. */
+  const linked = new Set<string>();
+  const side = (d: Device, above: boolean) => `${d.id}/${above}`;
+  for (const { name, diagram: g } of p.buses) {
+    if (g.kind !== 'link') continue;
+    const ends = devicesOn(p, name);
+    for (const d of ends) for (const o of ends) if (o !== d && (g.route === 'over' || Math.abs(o.diagram.x - d.diagram.x) < CARD_W)) linked.add(side(d, g.route === 'over' || o.diagram.y < d.diagram.y));
+  }
+  const taken = new Map<number, [number, number][]>();
+  const isFree = ([[x, top], [, end]]: Point[]) => !taken.get(x)?.some(([a, b]) => top < b && a < end);
+  return new Map(p.devices.map((d) => {
+    const bars = [...new Set(d.ports.map((port) => port.bus))].flatMap((name) => { const g = byName.get(name)?.diagram; return g?.kind === 'bar' ? [{ name, g }] : []; });
+    const place = new Map<string, number>();
+    for (const above of [true, false]) {
+      const own = bars.filter(({ g }) => (d.diagram.y + CARD_H > g.y) === above);
+      const middle = linked.has(side(d, above));
+      const n = own.length + Number(middle);
+      const step = Math.min(LINE_STEP, (CARD_W - 2 * LINE_STEP) / Math.max(1, n));
+      const slots = Array.from({ length: n }, (_, i) => (i - Math.floor((n - 1) / 2)) * step).filter((at) => !middle || at !== 0);
+      const at = (by: number) => own.map(({ g }, i) => dropPoints(d, g, cx(d) + slots[i] + by));
+      // An LRU above and one under the same bars can stand in one column.
+      const lines = at([0, step / 2, -step / 2].find((by) => at(by).every(isFree)) ?? 0);
+      lines.forEach(([[x, top], [, end]], i) => { place.set(own[i].name, x); taken.set(x, [...(taken.get(x) ?? []), [top, end]]); });
+    }
+    return [d, place];
+  }));
+}
+
+function crossed(p: Project, own: Bus, [[x, top], [, end]]: Point[], shown: (bus: string) => boolean): Pick<Line, 'crosses'> {
+  const crosses = p.buses.flatMap(({ name, diagram: g }) => (name !== own.name && shown(name) && g.kind !== 'link' && x > g.x - CROSS_GAP && x < g.x + g.w + CROSS_GAP && g.y >= top && g.y + BAR_H <= end ? [g.y] : []));
+  return crosses.length ? { crosses: crosses.sort((a, b) => a - b) } : {};
 }
 
 /** Bent arrow: up from the transmitter's top, across, and down onto the receiver's top. */
@@ -168,6 +220,7 @@ export function topology(p: Project, filter: TopologyFilter = {}): TopologyGeome
   const cards: Card[] = p.devices
     .filter((d) => !filter.onlyConnected || d.ports.some((port) => port.bus !== '' && shown(port.bus)))
     .map((d) => ({ id: d.id, title: d.title, x: d.diagram.x, y: d.diagram.y }));
+  const places = dropPlaces(p);
   const boxes: BusBox[] = [];
   const lines: Line[] = [];
   const labels: LinkLabel[] = [];
@@ -181,22 +234,24 @@ export function topology(p: Project, filter: TopologyFilter = {}): TopologyGeome
     const entry: BusEntry = { bus: bus.name, kind: bus.kind, shape: g.kind, draft: !!bus.draft, devices: attached.map((d) => d.id) };
     if (g.kind === 'bar') {
       boxes.push({ ...base, kind: 'bar', x: g.x, y: g.y, w: g.w, fill: bus.fill, summary: busSummary(p, bus) });
-      for (const d of attached)
-        lines.push({ ...base, points: dropPoints(d, g), arrow: false, dashed: false, label: `${d.id} connects to ${bus.name}` });
+      for (const d of attached) {
+        const points = dropPoints(d, g, places.get(d)?.get(bus.name));
+        lines.push({ ...base, points, ...crossed(p, bus, points, shown), arrow: false, dashed: false, label: dropLabel(d.id, bus.name) });
+      }
     } else if (g.kind === 'stub') {
       boxes.push({ ...base, kind: 'stub', x: g.x, y: g.y, w: g.w, fill: bus.fill, summary: busSummary(p, bus) });
       for (const d of attached)
-        lines.push({ ...base, points: stubPoints(g, d), arrow: false, dashed: true, label: `${d.id} connects to ${bus.name}${bus.draft ? ', draft link' : ''}` });
+        lines.push({ ...base, points: stubPoints(g, d), arrow: false, dashed: true, label: `${dropLabel(d.id, bus.name)}${bus.draft ? ', draft link' : ''}` });
     } else {
       const { from, to } = linkEnds(p, bus);
       if (from && to) {
         const pts = g.route === 'over' ? overPoints(from, to) : straightPoints(from, to);
-        lines.push({ ...base, points: pts, arrow: true, dashed: false, label: `From ${from.id} to ${to.id} over ${bus.name}` });
+        lines.push({ ...base, points: pts, arrow: true, dashed: false, label: linkLabel(from.id, to.id, bus.name) });
         // One analog output can feed several inputs. Each gets its own arrow.
         if (carriesChannels(bus)) {
           for (const d of attached) {
             if (d === from || d === to) continue;
-            lines.push({ ...base, points: g.route === 'over' ? overPoints(from, d) : straightPoints(from, d), arrow: true, dashed: false, label: `From ${from.id} to ${d.id} over ${bus.name}` });
+            lines.push({ ...base, points: g.route === 'over' ? overPoints(from, d) : straightPoints(from, d), arrow: true, dashed: false, label: linkLabel(from.id, d.id, bus.name) });
           }
         }
         entry.from = from.id;
@@ -236,3 +291,11 @@ function boundsOf(cards: Card[], boxes: BusBox[], lines: Line[], labels: LinkLab
 
 /** SVG path data for a polyline. */
 export const pathD = (pts: Point[]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'} ${x} ${y}`).join(' ');
+
+/** A line on the drawing. It stops short of a bar that it only crosses, on both sides, where a line to that bar touches it. */
+export const lineD = ({ points, crosses = [] }: Pick<Line, 'points' | 'crosses'>) => {
+  if (!crosses.length) return pathD(points);
+  const [[x, top], [, end]] = points;
+  const ys = [top, ...crosses.flatMap((y) => [y - CROSS_GAP, y + BAR_H + CROSS_GAP]), end];
+  return ys.map((y, i) => `${i % 2 ? 'L' : 'M'} ${x} ${y}`).join(' ');
+};

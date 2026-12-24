@@ -12,7 +12,7 @@ import { busVariant, endpointsOf, gaps, type Endpoint } from './ports';
 import { carriesFrames, portFits, protocolNames } from './protocols';
 import { busByName, deviceById, devicesOn } from './routing';
 import { methodChoice, methodLabel, samplingMethods } from './sampling';
-import { usedIds } from './usedIds';
+import { draftId, usedIds } from './usedIds';
 
 /**
  * The draft behind Devices, Add LRU: a new device, the hardware it is, and
@@ -67,7 +67,7 @@ export interface LruStart {
 }
 
 export const newLru = (p: Project, { name = '', typeId = '' }: LruStart = {}): LruDraft => ({
-  ids: { device: freshId(p, 'devices'), type: freshId(p, 'deviceTypes') },
+  ids: { device: draftId(p, 'devices'), type: draftId(p, 'deviceTypes') },
   device: { name, title: '', subsystem: '', newSubsystem: '', hardwarePart: '' },
   typeId, type: { name: '', manufacturer: '', partNumber: '', revision: '' }, ports: [], sampling: { rateHz: '', method: '' }, wires: {}, staged: [],
 });

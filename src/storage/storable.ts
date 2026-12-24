@@ -1,6 +1,7 @@
 import { keyOf } from '../model/keys';
 import type { Project } from '../model/types';
-import { shapeProblems } from './validate';
+import type { StoredProject } from './storedProject';
+import { instanceShapeProblems, shapeProblems } from './validate';
 
 /**
  * What stands in the way of storing a project, whichever storage it goes to.
@@ -19,7 +20,7 @@ const step = (list: string, el: unknown, i: number) => keyOf(list, el) ?? `numbe
  * without a word, and so does the way from the webview to the extension, so
  * the webview asks this before it sends a project off.
  */
-export function numberProblems(project: Project): string[] {
+export function numberProblems(project: Project | StoredProject): string[] {
   const out: string[] = [];
   const walk = (v: unknown, path: string[]) => {
     if (typeof v === 'number' && !Number.isFinite(v)) out.push(`${place(path)} is ${v}, which is not a number that can be stored.`);
@@ -48,11 +49,12 @@ function named(collection: string, value: unknown, path: string): string {
 }
 
 /** Everything that makes a project impossible to store, in words that name the record. */
-export function storeProblems(project: Project): string[] {
+export function storeProblems(project: Project | StoredProject): string[] {
   const numbers = numberProblems(project);
   if (numbers.length) return numbers;
+  const shapes = 'definitions' in project ? instanceShapeProblems : shapeProblems;
   return Object.entries(project).flatMap(([collection, value]) =>
-    value === undefined ? [] : shapeProblems(collection, value).map((x) => `${named(collection, value, x.path)}: expected ${x.expected}, found ${x.actual}.`));
+    value === undefined ? [] : shapes(collection, value).map((x) => `${named(collection, value, x.path)}: expected ${x.expected}, found ${x.actual}.`));
 }
 
 const MAX_SHOWN = 3;

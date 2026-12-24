@@ -1,8 +1,10 @@
-import type { Project } from '../model/types';
-import { checkFormat, FORMAT } from './jsonFiles';
+import type { StoredProject } from './storedProject';
+import { checkFormat } from './jsonFiles';
 import { fromRows, partChanges, plain, revisionOf, rowChanges, toParts, toRows, unknownIn, unstorable, type Content, type Part, type Row, type Rows } from './postgresRows';
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT } from './postgresTables';
-import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from './repository';
+import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored as StoredAs } from './repository';
+
+type Stored = StoredAs<StoredProject>;
 
 /**
  * Keeps projects as rows in a PostgreSQL database (postgresTables.ts), any
@@ -37,6 +39,12 @@ export interface PostgresOptions {
 export class NotSetUpError extends Error {}
 /** The database does not let this account in. Trying again by itself could lock the account. */
 export class RefusedError extends UnreachableError {}
+
+/**
+ * Form of the records in a project, numbered as for the folder. There was no 3 here: that one splits files, and a
+ * database has a row for each commit and release anyway.
+ */
+const FORMAT = 4;
 
 const sqlState = (e: unknown) => (e as { code?: unknown }).code;
 const TABLE_NAMES = Object.values(TABLES).map((t) => t.table);
@@ -153,7 +161,7 @@ async function write(c: Connection, id: string, held: Pick<Held, 'parts' | 'rows
 const OVERTAKEN = new Set<unknown>(['40001', '40P01', '23505']);
 const ATTEMPTS = 5;
 
-export class PostgresRepository implements ProjectRepository {
+export class PostgresRepository implements ProjectRepository<StoredProject> {
   private connection?: Connection;
   private watching = false;
   private queue: Promise<unknown> = Promise.resolve();
@@ -202,7 +210,7 @@ export class PostgresRepository implements ProjectRepository {
   private give(held: Held): Stored {
     const unknown = unknownIn(held.content);
     // As it is, of whatever shape: `checked` looks at it.
-    return { project: held.content as unknown as Project, revision: revisionOf(held.content), ...(Object.keys(unknown).length ? { unknown } : {}) };
+    return { project: held.content as unknown as StoredProject, revision: revisionOf(held.content), ...(Object.keys(unknown).length ? { unknown } : {}) };
   }
 
   private explain(e: unknown, doing: 'read' | 'save'): unknown {
@@ -231,7 +239,7 @@ export class PostgresRepository implements ProjectRepository {
     }).catch((e) => { throw this.explain(e, 'read'); });
   }
 
-  save(project: Project, base: string, unknown?: Record<string, unknown>): Promise<string> {
+  save(project: StoredProject, base: string, unknown?: Record<string, unknown>): Promise<string> {
     // Taken now: what the caller does with the project later is not part of this save.
     const own = plain(project);
     return this.run(async (c) => {

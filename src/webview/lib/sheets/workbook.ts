@@ -2,6 +2,7 @@ import type { Baseline, Project } from '../../model/types';
 import { baselineProject, exportProblem, GENERATOR, inFileName } from '../baselines';
 import { pendingChanges } from '../changes';
 import { toCsv } from '../csv';
+import { notInSheets } from './beyond';
 import { unitsOf, writeCell } from './cells';
 import { FORMAT, FORMAT_NAME, HELP, INFO, NONE, SHEETS, type Column, type Sheet } from './columns';
 import { rowsOf, type Row } from './rows';
@@ -29,6 +30,8 @@ const pending = (p: Project) => pendingChanges(p).length > 0;
 export function sheetsOf(p: Project, baseline?: Baseline): OutSheet[] {
   const from = baseline ? baselineProject(p, baseline) : p;
   if (!from) throw new Error(exportProblem(baseline) ?? 'The baseline cannot be read.');
+  const beyond = notInSheets(from);
+  if (beyond) throw new Error(beyond);
   const rows = rowsOf(from);
   return [
     info(baseline

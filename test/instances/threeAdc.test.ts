@@ -4,7 +4,7 @@ import { generateHeader } from '../../src/webview/lib/codegen';
 import { runChecks } from '../../src/webview/lib/checks';
 import { instanceFindings } from '../../src/webview/lib/instances/findings';
 import { install, removeDevice, renameDevice, setValue, transmit, upgrade, wire } from '../../src/webview/lib/instances/installations';
-import { previewOf, reachOf } from '../../src/webview/lib/instances/preview';
+import { reachOf } from '../../src/webview/lib/instances/preview';
 import { editDefinition, editInterface, release, reviseFrom } from '../../src/webview/lib/instances/revisions';
 import { workingRevisionsInUse } from '../../src/webview/lib/instances/decisions';
 import { effective, messageLabel } from '../../src/webview/lib/instances/values';
@@ -42,7 +42,7 @@ describe('three air data computers of one kind', () => {
     const w = threeAdcs({ released: false });
     const after = editDefinition(w.d, w.definition, (c) => { c.encodings[0].frames[0].rateHz = 25; return c; }, w.newId);
     expect(rates(done(after))).toEqual([25, 25, 25]);
-    expect(previewOf(w.d, after.design, w.definition)).toMatchObject({ installations: w.adcs, comes: [], goes: [] });
+    expect(reachOf(after.design, w.definition).installations).toEqual(w.adcs);
   });
   it('are upgraded one at a time', () => {
     let d = done(reviseFrom(s.d, s.definition, '1.3', s.newId));
@@ -56,7 +56,8 @@ describe('three air data computers of one kind', () => {
     expect(rates(done(up))).toEqual([50, 100, 50]);
     expect(up.design.messages.map((m) => m.id)).toEqual(s.messages);
     expect(up.design.realizations.map((r) => [r.id, r.frames[0].id])).toEqual(d.realizations.map((r) => [r.id, r.frames[0].id]));
-    expect(instanceFindings(up.design).map((f) => f.rule)).toEqual(['group']);
+    // FCC-2 and FCC-3 now read two revisions, and have no interface to say whether they can.
+    expect(instanceFindings(up.design).map((f) => [f.rule, f.item])).toEqual([['sources', s.fccs[1]], ['sources', s.fccs[2]], ['group', s.adcs[0]]]);
     expect(workingRevisionsInUse(up.design).revisions).toEqual([next, own]);
     expect(done(release(done(release(up.design, next, 'A', '2026-12-24')), own, 'A', '2026-12-24')).interfaces[0].revisions[1].state).toBe('released');
   });

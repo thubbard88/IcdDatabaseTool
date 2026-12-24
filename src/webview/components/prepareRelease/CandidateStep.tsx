@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { baselineDesign, candidateOf } from '../../lib/baselines';
-import { compareDesigns, kindLabel, pendingChanges, shownConflict, type Collection } from '../../lib/changes';
-import type { Conflict } from '../../lib/diff';
+import { compareDesigns, kindLabel, pendingCount, type Collection, type ShownConflict } from '../../lib/changes';
 import type { Problem } from '../../lib/guided/steps';
 import { moment } from '../../lib/people';
 import { movedText, unsavedEdits, type ReleaseDraft } from '../../lib/prepareRelease';
@@ -12,6 +11,7 @@ import { ComparedItems } from '../ComparedItems';
 import { controlId, Pick, problemOf, Text } from '../guided/fields';
 import { KeyValue, Panel } from '../ui';
 import { NameField, type useYourName } from '../YourName';
+import { WorkingRevisions } from './WorkingRevisions';
 
 /** Lines of a list before the rest is only counted. */
 const FIRST = 8;
@@ -24,7 +24,7 @@ interface Props {
   you: ReturnType<typeof useYourName>;
   saved: Project;
   dirty: boolean;
-  conflicts: Conflict[];
+  conflicts: ShownConflict[];
   /** Why the storage cannot be used at the moment. */
   trouble?: string;
   /** The latest commit, as it is called. */
@@ -38,7 +38,7 @@ export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, 
   const latest = base.history[0];
   const by = latest && [latest.author, latest.date && moment(latest.date)].filter(Boolean).join(', ');
   const unsaved = useMemo(() => unsavedEdits(base, saved), [base, saved]);
-  const pending = useMemo(() => pendingChanges(base).length, [base]);
+  const pending = useMemo(() => pendingCount(base), [base]);
   const before = useMemo(() => (draft.against ? baselineDesign(base, draft.against) : undefined), [base, draft.against]);
   const compared = useMemo(() => before && compareDesigns(before, base), [before, base]);
   const nameErrors = problemOf(problems, 'by');
@@ -73,7 +73,7 @@ export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, 
           <h3>Someone else saved other values</h3>
           {conflicts.length ? (
             <>
-              <ul className="as-list error">{conflicts.slice(0, FIRST).map((c) => { const x = shownConflict(base, c); return <li key={c.path.join('/')}>{kindLabel(x.path[0] as Collection)} {x.path.slice(1).join(' › ')}</li>; })}</ul>
+              <ul className="as-list error">{conflicts.slice(0, FIRST).map((c) => { const [x, ...more] = c.said; return <li key={c.path.join('/')}>{kindLabel(x.path[0] as Collection)} {x.path.slice(1).join(' › ')}{more.length > 0 && ` and ${more.length} more`}</li>; })}</ul>
               {conflicts.length > FIRST && <p className="as-hint">And {conflicts.length - FIRST} more.</p>}
               <p className="as-hint">Choose which to keep in the bar at the top. Until then nothing can be released.</p>
             </>
@@ -93,6 +93,8 @@ export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, 
             </>
           )}
         </Panel>
+
+        <WorkingRevisions base={base} you={you} />
 
         <Panel title="Changes since a baseline" note={compared && plural(compared.length, 'record')}>
           <div className="as-form" style={{ marginBottom: 12 }}>

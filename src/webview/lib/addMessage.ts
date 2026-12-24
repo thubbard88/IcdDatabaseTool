@@ -13,7 +13,7 @@ import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed, type Problem, type Step, type StepState } from './guided/steps';
 import type { Made as HandedBack } from './guided/session';
 import { busByName, deviceById, messageById, signalById } from './routing';
-import { usedIds } from './usedIds';
+import { draftId, usedIds } from './usedIds';
 import { DELIVERY_VERDICT, worstVerdict, type Verdict } from './verdict';
 
 /**
@@ -48,7 +48,7 @@ export interface MessageStart { bus?: string; publisher?: string }
 
 export function newMessage(p: Project, { bus, publisher }: MessageStart = {}): MessageDraft {
   return {
-    id: freshId(p, 'messages'), name: '', description: '', requirements: '', subsystem: '', newSubsystem: '', signals: [],
+    id: draftId(p, 'messages'), name: '', description: '', requirements: '', subsystem: '', newSubsystem: '', signals: [],
     publisher: publisher && deviceById(p, publisher) ? publisher : '', receivers: [], staged: [], routes: {}, later: [], ...(bus ? { prefer: bus } : {}), plans: {},
   };
 }

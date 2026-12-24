@@ -1,3 +1,5 @@
+import { designOfStored, keptToShow } from '../../storage/records';
+import { shownFindings, usesInstances } from './instances/shown';
 import type { Frame, Project, Realization } from '../model/types';
 import { referenceProblems, repeated } from '../../storage/validate';
 import { analogChains, analogChecks } from './analogChecks';
@@ -21,6 +23,7 @@ import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
 import { NO_SPECIFIED_DELAY, rateForDelay, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
+import { messageText } from './sources';
 import { addressOf } from './targets';
 import type { TimingPath } from './timing';
 
@@ -146,10 +149,12 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   const routing = routingIssues(p).map((i) => explainIssue(p, i));
   findings.push(...routing.map((i) => {
     const byDevice = i.kind === 'undelivered' || i.kind === 'publisher-off-bus';
+    const about = messageById(p, i.messageId);
+    const name = about ? messageText(p, about) : i.name;
     return finding(`routing-${i.kind}`, [i.messageId, i.about].filter(Boolean).join('/'), {
-      item: i.name, level: i.level, text: i.detail, where: 'routing', devices: i.devices,
+      item: name, level: i.level, text: i.detail, where: 'routing', devices: i.devices,
       targets: [{
-        label: byDevice ? `${i.name} at ${i.about}` : i.name, action: 'Inspect route', screen: 'routing', param: i.messageId,
+        label: byDevice ? `${name} at ${i.about}` : name, action: 'Inspect route', screen: 'routing', param: i.messageId,
         target: i.kind === 'undelivered' ? { receiver: i.about } : i.kind === 'publisher-off-bus' ? { publisher: i.about } : i.kind === 'no-sender' || i.kind === 'no-reach' ? { realization: i.about } : undefined,
       }],
     });
@@ -315,7 +320,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   const waiting = new Map<string, ReceiverDelay[]>();
   for (const paths of groups.values()) {
     const { message, bus } = paths[0];
-    const item = `${message.name} on ${bus.name}`;
+    const item = `${messageText(p, message)} on ${bus.name}`;
     const lateAt = (x: TimingPath) => x.results.filter((r) => r.late);
     const devicesOf = (xs: TimingPath[]) => [...new Set(xs.flatMap(lateAt).map((r) => r.receiver))];
     // One target for each signal and receiver that is late, so a reviewer goes straight to the case that fails.
@@ -392,10 +397,11 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   // Connectors
   rule('No pin is used twice', [...new Set(duplicatePinNames(p))].map((x) => finding('pin-reused', x, { item: x, level: 'Error', text: 'Signal name is on more than one pin.', where: 'connectors', devices: [], targets: [{ label: x, action: 'Open', screen: 'connectors', ...addressOf(p, 'connectors', x) }] })));
   const open = p.devices.map((d) => ({ d: d.id, n: portsWithoutPins(p, d.id).length })).filter((x) => x.n > 0);
+  const pins = open.reduce((n, x) => n + x.n, 0);
   if (open.length) {
     findings.push(finding('ports-without-pins', 'all', {
       item: open.map((x) => x.d).join(', '), level: 'Warning', where: 'connectors', devices: open.map((x) => x.d),
-      text: `${plural(open.reduce((n, x) => n + x.n, 0), 'port')} have no connector pins yet.`,
+      text: `${plural(pins, 'port')} ${pins === 1 ? 'has' : 'have'} no connector pins yet.`,
       evidence: p.devices.flatMap((d) => portsWithoutPins(p, d.id).map((x) => `${d.id} ${x}`)).sort().join(', '),
       targets: open.map((x) => ({ label: `${x.d}, ${plural(x.n, 'port')}`, action: 'Open' as const, screen: 'connectors' as const, param: x.d })),
     }));
@@ -411,6 +417,14 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
         targets: [{ label: d.id, action: 'Open', screen: 'software', param: d.id }],
       }));
     }
+  }
+
+  // Without records it is a copy to calculate with, or as from before there were any.
+  const kept = p.records && usesInstances(p.records) ? designOfStored(keptToShow(p)) : undefined;
+  if (kept) {
+    const found = shownFindings(p, kept).map(({ rule: name, about, ...x }) => finding(name, about, x));
+    findings.push(...found);
+    if (found.every((f) => f.level === 'Info')) passing.push('Definitions, interfaces and installed LRUs agree');
   }
 
   // Commits made before their changes were recorded have nothing to compare.
