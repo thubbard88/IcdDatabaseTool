@@ -128,10 +128,8 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
   }
   pin(r: Ref): void { this.change((m) => pin(m, r)); }
   unpin(r: Ref): void { this.change((m) => unpin(m, r)); }
-  opened(r: Ref): void {
-    // The tree is not rebuilt for this: it would move what is in front of the person who just clicked.
-    this.remember.write(touch(this.remember.read(), r));
-  }
+  /** Puts the record first in Recent and draws the tree again. The item that was clicked keeps its ID, so it stays selected where it is. */
+  opened(r: Ref): void { this.change((m) => touch(m, r)); }
   clearRecent(): void { this.change(clearRecent); }
   isPinned(r: Ref): boolean { return this.remember.read().pinned.some((x) => keyOf(x) === keyOf(r)); }
 

@@ -126,9 +126,9 @@ export function activate(context: vscode.ExtensionContext): void {
   let read: (Shown & { revision: string }) | undefined;
   /** The panel has started, so it can be told what to show. */
   let started = false;
-  /** Screen to show once the panel has loaded. */
   /** What to ask of the workbench once it has loaded: a form to open. */
   let pendingAction: Asked | undefined;
+  /** Screen to show once the panel has loaded. */
   let pending: { screen: string; param?: string; target?: Record<string, string> } | undefined;
 
   const around = surroundings(context.secrets);
@@ -317,9 +317,9 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('icdWorkbench.openItem', async (id: string, screen: string, param?: string, target?: Record<string, string>) => {
       open(screen, param, target, true);
       const ref = sidebar.refOf(id);
-      if (ref) sidebar.opened(ref);
+      // An item of Recent that is clicked stays where it is: moving it to the top would take it from under the pointer.
+      if (ref && !id.startsWith('recent/')) sidebar.opened(ref);
       await sidebar.show(id);
-      if (ref) sidebar.refresh();
     }),
     vscode.window.registerFileDecorationProvider(sidebar),
     vscode.commands.registerCommand('icdWorkbench.pin', (node?: Node) => { const ref = node?.ref; if (ref) sidebar.pin(ref); }),
@@ -336,7 +336,10 @@ export function activate(context: vscode.ExtensionContext): void {
       const to = node && actionFor(action, node);
       if (!to) return;
       // The forms and the previews are the workbench's: it holds the unsaved edits. This only opens the one asked for.
-      if (panel) { panel.reveal(undefined, false); send(actionMessage(to)); } else { pendingAction = to; open(); }
+      // While the panel is still starting it would not hear it: that waits for the load, as a screen does.
+      if (panel && started) { panel.reveal(undefined, false); send(actionMessage(to)); }
+      else if (panel) { panel.reveal(undefined, false); pendingAction = to; }
+      else { pendingAction = to; open(); }
     })),
 
     task('findObject', () => find.object()),

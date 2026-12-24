@@ -87,6 +87,11 @@ describe('badges from the checks', () => {
     expect(kids(find(tree, 'Analysis and review')).find((n) => n.label === 'Checks')!.description).toBe(countText(index.total));
   });
 
+  it('lists Health with the places to review, and opens it as a screen, with no address of its own made up', () => {
+    const health = kids(find(sidebarTree(p), 'Analysis and review')).find((n) => n.label === 'Health')!;
+    expect(health.open).toEqual({ screen: 'health' });
+  });
+
   it('counts the same record the same wherever the tree shows it, and each ID once', () => {
     const tree = sidebarTree(p, { findings: index, pinned: [{ kind: 'device', id: named(p).devices[0].uid ?? named(p).devices[0].id }] });
     const every = walk(tree);

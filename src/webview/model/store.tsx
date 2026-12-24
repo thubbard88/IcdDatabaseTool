@@ -175,7 +175,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         const to = parseHash(href(m.screen as ScreenId, m.param, m.target));
         navigate(to.screen, m.param, to.target);
       }
-      if (m.type === 'action') ask(m);
+      if (m.type === 'action' && s) ask(m, s.working, setNotice);
       if (m.type === 'project') {
         if (s && m.session < s.session) return;
         if (s && m.reason === 'external' && m.session !== s.session) return;

@@ -102,7 +102,7 @@ describe('side bar provider', () => {
       expect((sidebar.getTreeItem(heading) as unknown as { contextValue: string }).contextValue).toBe(' heading kind-device ');
     });
 
-    it('pins, lists and unpins by record, and does not rebuild the tree for a recent item', async () => {
+    it('pins, lists and unpins by record, and draws the tree again for a recent item', async () => {
       const memory = stored();
       const sidebar = new Sidebar(async () => sampleProject(), memory);
       const device = await down(sidebar, 'Physical architecture', 'Devices', 'ADC-1');
@@ -110,7 +110,10 @@ describe('side bar provider', () => {
       let tree = await sidebar.getChildren();
       expect(tree.find((n) => n.id === 'pinned')!.children!().map((n) => n.label)).toEqual(['ADC-1']);
       expect((sidebar.getTreeItem(tree.find((n) => n.id === 'pinned')!.children!()[0]) as unknown as { contextValue: string }).contextValue).toContain(' pinned ');
+      const changed = vi.fn();
+      sidebar.onDidChangeTreeData(changed);
       sidebar.opened(device.ref!);
+      expect(changed).toHaveBeenCalledTimes(1);
       expect(memory.read().recent).toEqual([device.ref]);
       tree = await sidebar.getChildren();
       expect(tree.find((n) => n.id === 'recent')).toBeTruthy();

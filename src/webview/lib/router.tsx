@@ -195,6 +195,9 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** The route as it is now, for what runs later and must know it has not changed. */
+export const currentRoute = (): Route => snapshot();
+
 export function useRoute(): Route {
   const route = useSyncExternalStore(subscribe, snapshot);
   if (route.screen === 'discretes' || route.screen === 'analog') lastIo = route.screen;

@@ -1,5 +1,6 @@
 import type { ScreenId } from './checks';
-import { navigate } from './router';
+import type { Project } from '../model/types';
+import { currentRoute, navigate } from './router';
 
 /** What the side bar's menu asks for: the workbench opens the form or the question it already has for it, and the person goes on from there. */
 export interface AskedAction {
@@ -28,19 +29,48 @@ export function buttonsFor({ action, kind, param }: AskedAction): string[] {
 }
 
 const TRIES = 40;
+const LABEL: Record<AskedAction['kind'], string> = { device: 'device', bus: 'bus', message: 'message', signal: 'signal' };
 
-/** Goes to the screen and presses the button once the screen has drawn it. One that is open already is left open. */
-export function ask(a: AskedAction, doc: Document = document): void {
+/** Whether the record is in the working copy. Anything saved elsewhere or deleted here and not saved is not. */
+function has(p: Project, { kind, param }: AskedAction): boolean {
+  if (!param) return true;
+  if (kind === 'device') return p.devices.some((d) => d.id === param || d.uid === param);
+  if (kind === 'bus') return p.buses.some((b) => b.id === param);
+  if (kind === 'message') return p.messages.some((m) => m.id === param);
+  return p.signals.some((x) => x.id === param);
+}
+
+const nameOf = (b: HTMLElement) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim();
+/** Out of sight: in a hidden box, such as an editor the properties panel keeps for another record. */
+const hidden = (b: HTMLElement) => !!b.closest('[hidden], [aria-hidden="true"], [inert]');
+
+/**
+ * Goes to the page of the record and presses the button once that page has drawn it. One that is open already is left open.
+ * Only a button in the page itself is pressed, never one of the properties panel, and only while the route is still the one asked for.
+ * What cannot be done is said, through `say`.
+ */
+export function ask(a: AskedAction, project: Project, say: (text: string) => void, doc: Document = document): void {
   const names = buttonsFor(a);
   if (!names.length) return;
-  navigate(SCREEN[a.kind], a.action === 'add' ? undefined : a.param);
+  const param = a.action === 'add' ? undefined : a.param;
+  if (!has(project, a)) {
+    say(`${LABEL[a.kind]} ${a.param} is not in the working copy, so there is nothing to ${a.action}. It may have been deleted and not saved.`);
+    return;
+  }
+  const screen = SCREEN[a.kind];
+  navigate(screen, param);
+  const same = () => { const r = currentRoute(); return r.screen === screen && r.param === param; };
   let tries = 0;
   const press = () => {
-    const button = [...doc.querySelectorAll('button')].find((b) => names.includes((b.getAttribute('aria-label') ?? b.textContent ?? '').trim()) && !b.disabled);
+    if (!same()) return;
+    const found = [...(doc.querySelector('main')?.querySelectorAll('button') ?? [])].filter((b) => names.includes(nameOf(b)) && !hidden(b));
+    const button = found.find((b) => !b.disabled);
     if (button) {
       if (button.getAttribute('aria-expanded') !== 'true') button.click();
       button.focus();
-    } else if (++tries < TRIES) setTimeout(press, 50);
+    } else if (found.length) say(`${names[0]} is not available for ${a.param ?? LABEL[a.kind]} right now.`);
+    else if (++tries < TRIES) setTimeout(press, 50);
+    else say(`The button "${names[0]}" was not found on the page of ${a.param ?? LABEL[a.kind]}.`);
   };
   setTimeout(press, 0);
 }

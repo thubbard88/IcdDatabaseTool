@@ -72,7 +72,7 @@ function rolesByDevice(p: Project): Map<string, string[]> {
   return out;
 }
 
-const SPOT = ['checks', 'routing', 'timing', 'topology', 'software', 'code', 'requirements', 'changes', 'baselines'];
+const SPOT = ['health', 'checks', 'routing', 'timing', 'topology', 'software', 'code', 'requirements', 'changes', 'baselines'];
 
 const DIRECTION = { Transmit: ['sends', 'arrow-up'], Receive: ['receives', 'arrow-down'], Bidirectional: ['sends and receives', 'arrow-swap'] } as const;
 

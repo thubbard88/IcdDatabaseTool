@@ -1,8 +1,11 @@
 # Changes
 
-## 0.0.20
+## Not released yet
 
 - **The side bar shows ports, what you pinned and opened lately, and what the checks found.** A device opens to its ports (which way each works, and what is missing about it), then the bus each is wired to and what it carries; ports wired to nothing are together under "Unconnected ports", and a port with no hardware type is still listed. The tree is grouped into the logical architecture, the physical architecture, and the places to review. **Pinned** and **Recent** are kept for each project in the editor's own storage, by permanent ID, so a rename keeps them; they are never shown for another project. Errors and warnings show beside the items they are about, in words and as a badge, with a total on the view, worked out after the tree is shown and counted once for each finding. Right-click gives Pin, Show Findings, and Add, Edit and Delete, which open the form or question the workbench already has. See [the README](README.md#the-side-bar).
+
+## 0.0.20
+
 - **Find Object, in the Command Palette, finds anything in the project from any editor.** Type part of a name, an ID, or the device, bus or message something belongs to. It finds signals, messages, devices, buses, ports, frames, discretes and requirements, and shows the kind, ID and place of each, so that equal names can be told apart. Choosing one opens it, also when the workbench was closed, and selects it in the side bar. It searches what the workbench shows, unsaved edits included.
 - **Seven tasks start from the Command Palette:** Add Signal, Show Messages Published by Device, Show Overloaded Buses, Show Unassigned Signals, Generate Latency Report, Compare with Baseline and Define Physical Interface. Baselines can now compare the working copy with an older baseline, not only with the current one.
 - **Routing opens in Review, where nothing can be changed by accident.** A click, Enter and the arrow keys select a cell, highlight its row and column, and show its route. Under **Edit**, choose None, Publish or Subscribe for a cell. Pressing a cell no longer goes through the roles in turn. Escape cancels. Before an existing role is changed or a second publisher is added, Routing says what follows from it and asks.
