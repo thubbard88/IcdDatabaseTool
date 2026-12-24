@@ -131,7 +131,7 @@ export async function exportFiles(o: Opened, label: string | undefined, mode: St
     const results: Results = await writeRelease(b, all, without, {}, async (path, content) => {
       put.set(path, { state: out ? await out.put(`${folder}/${path}`, content) : 'made', bytes: content.length });
       return { outcome: 'saved' };
-    }, () => {});
+    }, () => {}, { mode });
     for (const { key, path } of [...all, { key: MANIFEST, path: MANIFEST }]) {
       const r = results[key];
       const at = put.get(path);

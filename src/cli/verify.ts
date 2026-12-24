@@ -2,6 +2,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { exportProblem, identityRows } from '../webview/lib/baselines';
 import { parseCsv } from '../webview/lib/csv';
+import { madeWith, MANIFEST_VERSION, otherwise, packageText, readProvenance } from '../webview/lib/provenance';
 import { MANIFEST, releaseFiles } from '../webview/lib/releaseFiles';
 import { plural } from '../webview/lib/routing';
 import { sha256 } from '../webview/lib/sha256';
@@ -11,23 +12,24 @@ import { byKey, compare, EXIT, Refusal, section, type Classes, type Result } fro
 /**
  * `release verify`: holds an exported release against its manifest, and the manifest against the baseline.
  *
- * The manifest of today names the baseline and the checksum of each file. It does not say which version of the workbench
- * wrote the files, nor what the structs in the headers hold. So a file that another version would make differently is only
- * a warning.
+ * The files are made again from the baseline. When the manifest names this very build, every difference is an error. When
+ * it names another one, or is from before that was recorded, a difference can have that reason and is only a warning.
  */
 
-export const VERIFY_CLASSES: Classes = { error: 'failing', warning: 'failing' };
+export const VERIFY_CLASSES: Classes = { error: 'failing', warning: 'failing', omitted: 'failing' };
 
 interface Entry { path: string; result: string; sum: string; reason: string }
 interface Problem { key: string; level: 'Error' | 'Warning'; path: string | null; text: string }
 
 const COLUMNS = ['file', 'result', 'sha256', 'reason'];
 
-function readManifest(text: string): { identity: Map<string, string>; entries: Entry[] } {
+function readManifest(text: string) {
   const rows = parseCsv(text);
   const at = rows.findIndex((r) => COLUMNS.every((c, i) => r[i] === c));
   if (at < 0) throw new Refusal(EXIT.invalid, `${MANIFEST} is not a list of release files: it has no row with ${COLUMNS.join(', ')}.`);
-  return { identity: new Map(rows.slice(0, at).map(([name, value = '']) => [name, value])), entries: rows.slice(at + 1).map(([p = '', result = '', sum = '', reason = '']) => ({ path: p, result, sum, reason })) };
+  const provenance = readProvenance(rows.slice(0, at));
+  if (!(provenance.version <= MANIFEST_VERSION)) throw new Refusal(EXIT.invalid, `${MANIFEST} is of version ${provenance.version}, and this program knows up to ${MANIFEST_VERSION}. Use the version of ICD Workbench that made it, or a later one.`);
+  return { identity: new Map(rows.slice(0, at).map(([name, value = '']) => [name, value])), provenance, entries: rows.slice(at + 1).map(([p = '', result = '', sum = '', reason = '']): Entry => ({ path: p, result, sum, reason })) };
 }
 
 /** Everything below a folder that is not a folder, with "/" between the parts. */
@@ -45,7 +47,7 @@ export async function verify(folder: string, o: Opened, label: string | undefine
   } catch (e) {
     throw new Refusal(EXIT.invalid, (e as NodeJS.ErrnoException).code === 'ENOENT' ? `${folder} has no ${MANIFEST}, so it is not a complete release: the manifest is written last. Name the folder icd-release-... itself.` : `${folder} could not be read: ${(e as Error).message}`);
   }
-  const { identity, entries } = readManifest(text);
+  const { identity, provenance, entries } = readManifest(text);
   const problems: Problem[] = [];
   const say = (rule: string, level: Problem['level'], at: string | null, words: string) => problems.push({ key: `${rule}:${at ?? 'release'}`, level, path: at, text: words });
 
@@ -59,8 +61,13 @@ export async function verify(folder: string, o: Opened, label: string | undefine
     if ((identity.get(String(name)) ?? '') !== String(value)) say('release-identity', 'Error', String(name).replace('# ', ''), `The manifest says ${identity.get(String(name)) || 'nothing'}, and the baseline ${value || 'nothing'}.`);
   }
 
-  // The members of the structs are not in the manifest, so either kind is accepted.
-  const made = b && !altered ? (['values', 'raw'] as const).map((mode) => new Map(releaseFiles(b, mode).map((f) => [f.path, f]))) : [];
+  // An older manifest does not say what the structs hold, so either kind is accepted.
+  const modes = (['values', 'raw'] as const).filter((m) => !provenance.made || m === provenance.made.options.members);
+  const other = provenance.made && otherwise(provenance.made, madeWith({ mode: modes[0] ?? 'values' }));
+  if (other?.length) say('release-generator', 'Warning', null, `Another program made these files, so that this one may make others from the same baseline. ${other.join(' ')}`);
+  const strict = other && !other.length ? 'Error' : 'Warning';
+  const why = strict === 'Error' ? 'This very program made the release, so the file and the manifest were both changed.' : 'Either another version exported it, or the file and the manifest were both changed.';
+  const made = b && !altered ? modes.map((mode) => new Map(releaseFiles(b, mode).map((f) => [f.path, f]))) : [];
   const listed = new Set<string>([MANIFEST]);
   const files = [];
   for (const e of [...entries].sort((x, y) => compare(x.path, y.path))) {
@@ -72,6 +79,7 @@ export async function verify(folder: string, o: Opened, label: string | undefine
       state = e.result;
       if (e.result !== 'skipped' && e.result !== 'left out') say('release-entry', 'Error', e.path, `The manifest says "${e.result}" of it, which means nothing here.`);
       else if (file) say('release-omitted-present', 'Error', e.path, `The manifest says it was ${e.result}, but it is there.`);
+      if (e.result === 'skipped' && made.some((m) => m.get(e.path) && !m.get(e.path)!.skip)) say('release-omission', strict, e.path, 'The manifest says it was skipped, but this program can make it from the baseline.');
     } else if (!file) {
       // Also a path that leads out of the folder: only what was found in it is ever read.
       state = 'missing';
@@ -86,25 +94,29 @@ export async function verify(folder: string, o: Opened, label: string | undefine
         say('release-changed', 'Error', e.path, `Its content is not what was exported. The manifest has sha256 ${e.sum || 'nothing'}, the file ${sum}.`);
       } else if (made.length) {
         const again = made.flatMap((m) => m.get(e.path) ?? []);
-        if (!again.some((f) => !f.skip && sha256(f.make()) === sum)) say('release-not-reproduced', 'Warning', e.path, 'It agrees with the manifest, but this version makes something else from the baseline. Either another version exported it, or the file and the manifest were both changed.');
+        if (!again.some((f) => !f.skip && sha256(f.make()) === sum)) say('release-not-reproduced', strict, e.path, `It agrees with the manifest, but this program makes something else from the baseline. ${why}`);
       }
     }
     files.push({ path: e.path, listed: e.result, state, sha256: e.sum || null, reason: e.reason || null });
   }
   for (const p of there.keys()) if (!listed.has(p)) say('release-unlisted', 'Error', p, 'It is in the folder and not in the manifest.');
-  for (const p of made[0]?.keys() ?? []) if (!listed.has(p)) say('release-not-mentioned', 'Warning', p, 'This version would make it from the baseline, and the manifest does not mention it.');
+  for (const p of made[0]?.keys() ?? []) if (!listed.has(p)) say('release-not-mentioned', strict, p, 'This program would make it from the baseline, and the manifest does not mention it.');
+  const skipped = files.filter((f) => f.listed === 'skipped').length;
+  if (skipped) say('release-incomplete', 'Warning', null, `The release is not complete: ${plural(skipped, 'file')} skipped as not ready.`);
+  if (provenance.package !== undefined && provenance.package !== packageText(skipped)) say('release-identity', 'Error', 'Package', `The manifest says the package is ${provenance.package || 'nothing'}, and its lines that it is ${packageText(skipped)}.`);
 
   problems.sort((x, y) => compare(x.level, y.level) || byKey(x, y));
   const count = (level: Problem['level']) => problems.filter((p) => p.level === level).length;
   const omitted = files.filter((f) => f.listed !== 'included');
   const lines = (level: Problem['level']) => problems.filter((p) => p.level === level).flatMap((p) => [p.key, `  ${p.text}`]);
   return {
-    data: { release: { baseline: id, label: b?.label ?? null, revision: identity.get('# Revision') ?? null, checksum: identity.get('# Checksum') ?? null }, findings: problems, files, summary: { errors: count('Error'), warnings: count('Warning'), files: files.length - omitted.length, omitted: omitted.length } },
+    data: { release: { baseline: id, label: b?.label ?? null, revision: identity.get('# Revision') ?? null, checksum: identity.get('# Checksum') ?? null, manifestVersion: provenance.version, generator: provenance.made?.generator ?? null, commit: provenance.made?.commit ?? null, templates: provenance.made?.templates ?? null, options: provenance.made?.options ?? null, complete: !skipped }, findings: problems, files, summary: { errors: count('Error'), warnings: count('Warning'), files: files.length - omitted.length, omitted: omitted.length } },
     text: [
+      '', provenance.made ? `Made by ${provenance.made.generator}, commit ${provenance.made.commit}.` : 'The manifest is from before it said what made the files.',
       ...section('Errors', lines('Error')), ...section('Warnings', lines('Warning')), ...section('Not in the release', omitted.map((f) => `${f.path}: ${f.listed}. ${f.reason ?? ''}`.trim())),
       '', `${plural(files.length - omitted.length, 'file')} in the manifest, ${omitted.length} omitted. ${plural(count('Error'), 'error')}, ${plural(count('Warning'), 'warning')}.`,
       'This compares checksums. It does not show who made the files.',
     ],
-    counts: { error: count('Error'), warning: count('Warning') },
+    counts: { error: count('Error'), warning: count('Warning'), omitted: omitted.length },
   };
 }
