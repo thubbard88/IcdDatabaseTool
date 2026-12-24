@@ -1,8 +1,9 @@
 /* Guided Add signal. The inspector goes below the form when there is no room beside it. */
 .as { container-type: inline-size; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .as h1:focus { outline: none; }
-/* What takes the focus is never left behind the bar at the bottom, or the save bar at the top. */
-.as-body :is(input, select, textarea, button, summary, section, li), .as-side li { scroll-margin-block: 70px 110px; }
+/* What takes the focus is never left behind the bar at the bottom, which wraps to two rows in a narrow editor. */
+html:has(.as-bar) { scroll-padding-bottom: 80px; }
+@media (max-width: 520px) { html:has(.as-bar) { scroll-padding-bottom: 120px; } }
 .as h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .as p, .as li { line-height: 1.5; }
 .as-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }

@@ -13,7 +13,7 @@
 .place-step[aria-disabled='true']:hover { border-color: transparent; }
 
 /* A row that can be chosen */
-.pick-row { cursor: pointer; scroll-margin: calc(var(--bars, 80px) + 8px) 0 8px; }
+.pick-row { cursor: pointer; scroll-margin-bottom: 8px; }
 .pick-row:hover > * { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .pick-row.selected > * { background: var(--selected); }
 .pick-row.selected > :first-child { box-shadow: inset 3px 0 0 var(--accent); }

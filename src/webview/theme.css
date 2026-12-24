@@ -20,6 +20,9 @@
   --spare: #3a3e47;
   --font: 'Inter', system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* The page is dark in every theme of the editor, so what the browser draws has to be too: lists that drop down, tick boxes and scroll bars. */
+  color-scheme: dark;
+  scrollbar-color: var(--muted) var(--ground);
 }
 
 /* VS Code puts these classes on the body when a high-contrast theme is chosen. The page stays dark in both. */
@@ -68,8 +71,11 @@ body.vscode-high-contrast, body.vscode-high-contrast-light {
 
 * { box-sizing: border-box; }
 html, body, #root { min-height: 100%; }
+/* What takes the focus is never left behind the bars that stay at the top. PlaceBar measures them. */
+html { scroll-padding-top: calc(var(--bars, 80px) + 8px); }
 body { margin: 0; padding: 0; background: var(--ground); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.45; }
-a { color: var(--accent); }
+/* The editor takes the line away from a link in a paragraph, which leaves only its colour. */
+a { color: var(--accent); text-decoration: underline; }
 a:hover { color: var(--accent-hover); }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
@@ -115,7 +121,7 @@ h1, h2, h3, p { margin: 0; }
 .panel > h2, h2 { font-size: 15px; font-weight: 600; }
 .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .panel-head .note { font-size: 13px; color: var(--muted); }
-.scroll-x { overflow-x: auto; }
+.scroll-x { overflow-x: auto; scroll-padding-block: 8px; }
 
 /* Table */
 .t { width: 100%; border-collapse: separate; border-spacing: 0; overflow: clip; font-size: 13px; }
@@ -142,6 +148,9 @@ h1, h2, h3, p { margin: 0; }
 .btn.danger { color: var(--error); }
 .btn:disabled, .btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
 
+/* A record in the list of changes */
+.change-pick { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+
 /* Chips: toggle buttons and pickers */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { min-height: 36px; padding: 7px 12px; border-radius: 4px; border: 1px solid var(--line-strong); background: transparent; color: var(--nav); font-size: 13px; }
@@ -150,6 +159,7 @@ h1, h2, h3, p { margin: 0; }
 
 /* Form fields */
 input[type='text'], input[type='search'], input[type='number'], input:not([type]), select, textarea { background: var(--ground); border: 1px solid var(--line-strong); border-radius: 4px; color: var(--text); padding: 7px 10px; font-size: 13px; }
+::placeholder { color: var(--muted); opacity: 1; }
 textarea { width: 100%; resize: vertical; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .field > span { font-size: 12px; color: var(--muted); }
@@ -183,6 +193,8 @@ textarea { width: 100%; resize: vertical; }
 .vscode-high-contrast .t tr.selected > *, .vscode-high-contrast-light .t tr.selected > * { border-block: 2px solid var(--accent); }
 .vscode-high-contrast :focus-visible, .vscode-high-contrast-light :focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }
 .vscode-high-contrast .btn:disabled, .vscode-high-contrast-light .btn:disabled { opacity: 1; border-style: dashed; color: var(--muted); background: transparent; }
+/* Items that fill a box which scrolls: it would cut off a ring drawn around them. */
+.fills :focus-visible { outline-offset: -3px; }
 @media (forced-colors: active) {
   [aria-pressed='true'], [aria-current] { outline: 2px solid Highlight; outline-offset: -2px; }
   .t tr.selected > * { border-block: 2px solid Highlight; }

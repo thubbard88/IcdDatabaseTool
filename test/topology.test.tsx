@@ -79,6 +79,16 @@ describe('Topology screen', () => {
     expect(alt).toContain('RS422-M1: RS-422, 115200 baud. Draft. Attached to DCU.');
     expect(screen.getByTestId('topology-canvas').style.width).toBe('1360px');
   });
+
+  it('does not stop Tab at links that nobody sees, which are in the drawing as well', () => {
+    const { container } = render(<ProjectProvider><Topology /></ProjectProvider>);
+    const hidden = [...container.querySelectorAll<HTMLElement>('.sr-only a')];
+    expect(hidden).toHaveLength(p.buses.length);
+    for (const a of hidden) {
+      expect(a.tabIndex).toBe(-1);
+      expect([...container.querySelectorAll<HTMLElement>('[data-testid="topology-canvas"] a')].some((x) => x.tabIndex === 0 && x.getAttribute('href') === a.getAttribute('href')), a.textContent!).toBe(true);
+    }
+  });
 });
 
 describe('choosing which buses to draw', () => {

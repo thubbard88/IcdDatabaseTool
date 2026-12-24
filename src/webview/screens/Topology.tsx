@@ -301,11 +301,12 @@ export function Topology({ param, target }: ScreenProps) {
         </>
       )}
 
+      {/* For a screen reader. The same links are in the drawing, so Tab does not stop here, where nobody sees it. */}
       <section className="sr-only" aria-labelledby={`${uid}-alt`}>
         <h2 id={`${uid}-alt`}>Buses and attached devices</h2>
         <ul data-testid="topology-text">
           {g.entries.map((e) => (
-            <li key={e.bus}><Go to={busScreen(project, e.bus)} param={e.bus}>{e.bus}</Go>: {describe(e)}</li>
+            <li key={e.bus}><Go to={busScreen(project, e.bus)} param={e.bus} tabIndex={-1}>{e.bus}</Go>: {describe(e)}</li>
           ))}
           {lines.map((l) => <li key={`${l.from}/${l.to}`}>{l.from} to {l.to}: {list(l.flows.map((f) => f.message.name))}, not delivered by any wiring.</li>)}
         </ul>
