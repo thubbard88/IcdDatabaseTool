@@ -6,6 +6,7 @@ import { invalidInput, limitFaults } from './inputFaults';
 import { carriesChannels } from './protocols';
 import type { Target } from './router';
 import { busByName, deviceById, messageById, receiversOn, signalById } from './routing';
+import { fromSource, messageText } from './sources';
 import { untimedReason, type TimingPath } from './timing';
 
 /** Finding the path a link points at. A link that no longer fits is explained, never swapped for another path. */
@@ -63,11 +64,11 @@ function whyNot(p: Project, w: Wanted, param: string | undefined): string {
   const message = holder && messageById(p, holder.messageId);
   if (message && bus) {
     const reached = receiversOn(p, message, bus.name);
-    if (w.receiver && !reached.includes(w.receiver)) return `${w.receiver} does not receive ${message.name} on ${bus.name}. Check the route in Routing.`;
-    if (!reached.length) return `No LRU receives ${message.name} on ${bus.name}. Check the route in Routing.`;
+    if (w.receiver && !reached.includes(w.receiver)) return `${w.receiver} does not receive ${messageText(p, message)} on ${bus.name}. Check the route in Routing.`;
+    if (!reached.length) return `No LRU receives ${messageText(p, message)} on ${bus.name}. Check the route in Routing.`;
   }
   if (!w.signal && param) return `${param} is not a signal in this project.`;
-  if (signal) return `${signal.name}${w.receiver ? ` to ${w.receiver}` : ''} has no path with a delay to show. Check that a frame carries it and that an LRU receives it.`;
+  if (signal) return `${signal.name}${holder ? fromSource(p, holder.messageId) : ''}${w.receiver ? ` to ${w.receiver}` : ''} has no path with a delay to show. Check that a frame carries it and that an LRU receives it.`;
   return 'No path fits this link.';
 }
 

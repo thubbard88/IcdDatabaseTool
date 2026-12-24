@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReceiverDelay } from '../../lib/endToEndDelay';
 import { samplingMethods } from '../../lib/sampling';
-import { delayText, marginText, outcomeTone, type TimingPath } from '../../lib/timing';
+import { delayText, marginText, outcomeTone, signalText, type TimingPath } from '../../lib/timing';
 import { applyPreview, compare, previewOf, type Candidate, type Preview } from '../../lib/timingCandidate';
 import { refOf, type PathRef } from '../../lib/timingSelection';
 import { STANDARD_RATES_HZ, whatIfFaster } from '../../lib/timingWhatIf';
@@ -129,7 +129,7 @@ export function TimingLab({ shown = true, result: r, paths, onTrial }: { /** Its
           <p ref={status} role="status" tabIndex={-1} className="tl-note ok">{said ? 'Applied to the working copy as one edit. It is not saved yet. Undo takes it back.' : ''}</p>
         </div>
       </Panel>
-      <Panel title="Current and candidate" note={`${signal.name} to ${receiver}`}>
+      <Panel title="Current and candidate" note={`${signalText(path)} to ${receiver}`}>
         <div className="tl-lab">
           <DelayBars rows={[{ label: `Current, ${frame.rateHz} Hz`, result: r }, { label: `Candidate, ${next.path.frame.rateHz} Hz`, result: next }]} />
           <CompareTable cmp={cmp} />

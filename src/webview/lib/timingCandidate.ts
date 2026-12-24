@@ -8,7 +8,8 @@ import { frameName, frameSignals } from './frames';
 import { receiversOf } from './connections';
 import { busByName, carrierBuses, deviceById, list, messageById, publishersOf, roleOf, routingIssues, signalById } from './routing';
 import { methodChoice, methodLabel, setDeviceSampling } from './sampling';
-import { marginText, outcomeText, timingPaths, type TimingPath } from './timing';
+import { fromSource } from './sources';
+import { marginText, outcomeText, signalText, timingPaths, type TimingPath } from './timing';
 import { TERMS, type DelayPart } from './delayModel';
 import { refKey, refOf, type PathRef } from './timingSelection';
 
@@ -112,9 +113,10 @@ export interface Comparison {
   cautions: string[];
 }
 
-export const pathLabel = (r: ReceiverDelay) => {
+/** `known` is the same path in another version, as one that is only calculated with does not know its sources. */
+export const pathLabel = (r: ReceiverDelay, known: ReceiverDelay = r) => {
   const frame = frameName(r.path.bus, r.path.frame);
-  return `${r.path.signal.name} to ${r.receiver} on ${r.path.bus.name}${frame ? `, ${frame}` : ''}`;
+  return `${signalText({ signal: r.path.signal, source: known.path.source ?? r.path.source })} to ${r.receiver} on ${r.path.bus.name}${frame ? `, ${frame}` : ''}`;
 };
 
 const samplingRate = (d: Device | undefined) => (d?.sampling?.rateHz ? `${d.sampling.rateHz} Hz` : 'Not configured');
@@ -127,7 +129,7 @@ export function inputChanges(p: Project, next: Project, ref: PathRef): InputChan
     return { r, f: r?.frames.find((x) => x.id === ref.frame), d: deviceById(q, ref.receiver) };
   };
   const [was, now] = [at(p), at(next)];
-  if (was.r && was.f && now.f) add(`${messageById(p, was.r.messageId)?.name ?? was.r.id}, ${frameName(busByName(p, was.r.bus), was.f) || was.f.id} on ${was.r.bus}`, 'Frame rate', `${was.f.rateHz} Hz`, `${now.f.rateHz} Hz`);
+  if (was.r && was.f && now.f) add(`${messageById(p, was.r.messageId)?.name ?? was.r.id}${fromSource(p, was.r.messageId)}, ${frameName(busByName(p, was.r.bus), was.f) || was.f.id} on ${was.r.bus}`, 'Frame rate', `${was.f.rateHz} Hz`, `${now.f.rateHz} Hz`);
   add(ref.receiver, 'Sampling rate', samplingRate(was.d), samplingRate(now.d));
   add(ref.receiver, 'Sampling method', methodLabel(methodChoice(p, was.d)), methodLabel(methodChoice(next, now.d)));
   return out;
@@ -181,7 +183,7 @@ export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPa
     const was = before.get(refKey(own));
     const touched = (frameChanged && own.frame === ref.frame) || (receiverChanged && own.receiver === ref.receiver);
     const moved = was?.status !== after.status || was?.knownDelayMs !== after.knownDelayMs;
-    return touched || moved ? [{ ref: own, label: pathLabel(after), before: was, after }] : [];
+    return touched || moved ? [{ ref: own, label: pathLabel(after, was), before: was, after }] : [];
   });
 
   const blocking: string[] = [];

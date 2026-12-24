@@ -23,6 +23,9 @@ import {
   DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace,
   type CatalogueRow, type GroupKey, type Implementation, type SignalTrace, type SortKey, type StatusFilter, type View,
 } from '../lib/signalCatalogue';
+import { carriedBy } from '../lib/signalPlaces';
+import { messageText, messageTexts } from '../lib/sources';
+import { SignalSources } from '../components/SignalSources';
 import { useView } from '../lib/useView';
 import { shade } from '../lib/shade';
 import { useProject } from '../model/store';
@@ -185,7 +188,7 @@ const SignalRow = memo(function SignalRow({ row: r, place, selected, tab }: { ro
       <td>{num(s.latencyMs, 'ms') ?? <span className="muted">—</span>}</td>
       <td>
         {r.status === 'Retired' ? <span className="warn">Retired, see {s.retiredBy!.replace(/^ICD-SIG-/, '')}</span>
-          : r.messages.length ? r.messages.map((m) => m.name).join(', ') : <span className="muted">Not used</span>}
+          : r.messages.length ? r.usedBy.join(', ') : <span className="muted">Not used</span>}
       </td>
       <td>{r.buses.length ? r.buses.join(', ') : <span className="muted">—</span>}</td>
       <td><ChainMarks stages={r.chain} /></td>
@@ -251,6 +254,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
   const delays = receiverDelays(pathsOf(project).filter((t) => t.signal.id === s.id));
   const analog = analogOf(project).filter((x) => x.signal.id === s.id).flatMap((x) => x.results);
   const reqs = signalRequirements(project, s.id, trace);
+  const sources = useMemo(() => carriedBy(project, s).filter((c) => c.source !== undefined), [project, s]);
   const spec = (x: Signal) => [x.resolution, x.unit].filter(Boolean).join(' ') || x.type;
 
   return (
@@ -263,7 +267,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
             <p className="lede">
               {trace.status === 'Retired' ? <>Retired. Replaced by <Go to="signals" param={s.retiredBy}>{s.retiredBy}</Go>.</>
                 : trace.status === 'Unused' ? 'Defined in the catalogue but not carried by any message yet.'
-                : `Carried by ${plural(trace.messages.length, 'message')} on ${plural(new Set(real.map((i) => i.bus.name)).size, 'bus', 'buses')}.`}
+                : `Carried by ${plural(messageTexts(project, trace.messages).length, 'message')}${sources.length ? ` from ${plural(sources.length, 'source')}` : ''} on ${plural(new Set(real.map((i) => i.bus.name)).size, 'bus', 'buses')}.`}
             </p>
           </div>
           <div className="row" style={{ gap: 28 }}>
@@ -296,6 +300,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
         main={
           <>
             <EndToEnd stages={endToEnd(project, trace)} />
+            {sources.length > 0 && <SignalSources signal={s} sources={sources} />}
             <Description signal={s} />
             <SoftwareVariables trace={trace} />
             {delays.length > 0 && (
@@ -360,7 +365,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
               {trace.messages.length === 0 ? <p className="muted">Not in any message.</p> : (
                 <KeyValue rows={trace.messages.map((m): [string, ReactNode] => [
                   project.subsystems.find((x) => x.id === m.subsystemId)?.name ?? 'No subsystem',
-                  <Go to="messages" param={m.id}>{m.name}</Go>,
+                  <Go to="messages" param={m.id}>{messageText(project, m)}</Go>,
                 ])} />
               )}
               {trace.messages.some((m) => m.requirements.length > 0) && (
@@ -575,6 +580,7 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
       <div className="sig-impl-head">
         <span className="dot" style={{ background: shade(bus.color) }} aria-hidden="true" />
         <h3><Go to="buses" param={bus.name}>{bus.name}</Go></h3>
+        {impl.source !== undefined && <span>from {impl.source}</span>}
         <span className="secondary">{bus.kind}</span>
         <span className="mono muted">{r.example ? 'Example layout' : r.id}</span>
       </div>

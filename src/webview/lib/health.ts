@@ -13,6 +13,7 @@ import { carriesFrames } from './framing';
 import { carriesChannels } from './protocols';
 import type { Target } from './router';
 import { busByName, list, messageById, plural } from './routing';
+import { messageText } from './sources';
 import { delayText, marginText } from './timing';
 import type { PathRef } from './timingSelection';
 import { unresolvedRoute } from './unresolved';
@@ -190,7 +191,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
       }
       const [first] = carriers;
       return itemOf({
-        key: `${m.id}/${s.id}`, name: s.name, detail: `in ${m.name}`,
+        key: `${m.id}/${s.id}`, name: s.name, detail: `in ${messageText(p, m)}`,
         evidence: carriers.length ? `Carried by ${list([...new Set(carriers.map((c) => `${c.realization.id} on ${c.bus.name}`))])}${to.length ? `, required at ${list(to.map((d) => d.receiver))}` : ''}` : 'Not carried',
         link: to.some((d) => d.state === 'disconnected')
           ? { label: 'Open route', screen: 'routing', param: m.id, target: { receiver: to.find((d) => d.state === 'disconnected')?.receiver } }
@@ -249,7 +250,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
         reasons.push(...orderGaps(bus, { ...layout!, fields: [partOf(field, id)] }).map(open));
       }
       return [itemOf({
-        key: `${f.id}/${id}`, name: s.name, detail: `${m ? `${m.name}, ` : ''}${name}`,
+        key: `${f.id}/${id}`, name: s.name, detail: `${m ? `${messageText(p, m)}, ` : ''}${name}`,
         evidence: places.length ? places.map(({ field }) => `${field.name}, ${plural(field.len, layout!.unit)}`).join('; ') : 'No field',
         link: { label: places.length ? 'Locate field' : 'Open frame', screen: 'messages', param: r.messageId, target: { realization: r.id, frame: f.id, ...(places.length ? { field: places[0].field.tag } : {}), signal: id } },
       }, reasons)];
@@ -262,7 +263,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
       const way = d.routes.find((r) => r.state === d.state) ?? d.routes[0];
       const unresolved = unresolvedRoute(d);
       const known: Known = {
-        ...(unresolved ? { unresolved } : {}), key: `${m.id}/${s.id}/${receiver}`, name: s.name, detail: `in ${m.name}, to ${receiver}`,
+        ...(unresolved ? { unresolved } : {}), key: `${m.id}/${s.id}/${receiver}`, name: s.name, detail: `in ${messageText(p, m)}, to ${receiver}`,
         evidence: d.routes.length ? d.routes.map((r) => `${r.bus.name}: ${r.result ? delayText(r.result) : 'no delay worked out'}`).join('; ') : 'No route',
         link: d.state === 'disconnected' ? { label: 'Open route', screen: 'routing', param: m.id, target: { receiver } }
           : d.state === 'not carried' || !way?.result ? { label: 'Open message', screen: 'messages', param: m.id }

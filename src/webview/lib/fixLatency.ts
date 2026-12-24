@@ -19,6 +19,7 @@ import { deliveriesOf } from './shared';
 import { timingPaths } from './timing';
 import { analogMoves, governs, inputChanges, type InputChange } from './timingCandidate';
 import { findResult, refKey, type PathRef } from './timingSelection';
+import { fromSource, messageText } from './sources';
 import { STANDARD_RATES_HZ } from './timingWhatIf';
 import { outcomeWords } from './verdict';
 
@@ -73,7 +74,7 @@ const partsOf = (p: Project, ref: PathRef) => {
 export function diagnose(p: Project, ref: PathRef): Diagnosis {
   return withBusTypes(p.busTypes, () => {
     const { frame, bus, signal, message } = partsOf(p, ref);
-    const label = `${signal?.name ?? ref.signal} to ${ref.receiver}${bus ? ` on ${bus.name}` : ''}`;
+    const label = `${signal?.name ?? ref.signal}${message ? fromSource(p, message.id) : ''} to ${ref.receiver}${bus ? ` on ${bus.name}` : ''}`;
     const way = deliveriesOf(p).signals.find((d) => d.signal.id === ref.signal && d.receiver === ref.receiver && d.message.id === message?.id)?.routes.find((r) => r.frame?.id === ref.frame && r.realization.id === ref.realization);
     if (!way || !signal || !bus || !frame) return { label, missing: [], problem: 'This path is not in the project any more. Choose another delivery.' };
     const result = way.result as ReceiverDelay | undefined;
@@ -403,7 +404,7 @@ function reviewed(p: Project, d: FixDraft): FixReview {
     blocking: [...wrong, ...problems[3].map((problem) => ({ step: 2 as StepId, problem }))],
     changes: wrong.length || !d.ref ? [] : [
       ...inputChanges(p, next, d.ref),
-      ...(d.address.trim() && frame && bus ? [{ record: `${message?.name ?? ''} on ${bus.name} (${frame.id})`, field: addressWords(bus).title, before: frameAddress(bus, frame) ?? 'Not set', after: d.address.trim() }] : []),
+      ...(d.address.trim() && frame && bus ? [{ record: `${message ? messageText(p, message) : ''} on ${bus.name} (${frame.id})`, field: addressWords(bus).title, before: frameAddress(bus, frame) ?? 'Not set', after: d.address.trim() }] : []),
     ],
   };
 }

@@ -59,8 +59,14 @@ export function sourceOf(p: Project, messageId: string): string | undefined {
 }
 /** " from ADC-L", or nothing where there is one source. */
 export const fromSource = (p: Project, messageId: string): string => { const x = sourceOf(p, messageId); return x === undefined ? '' : ` from ${x}`; };
-/** "AirData_Status from ADC-L", or the name alone. */
-export const messageText = (p: Project, m: Pick<Message, 'id' | 'name'>): string => m.name + fromSource(p, m.id);
+/** "AirData_Status from ADC-L", or the name alone. While nobody publishes it, its ID tells it apart. */
+export const messageText = (p: Project, m: Message): string => (isShared(p, m.id) && !publishersOf(p, m).length ? `${m.name} (${m.id})` : m.name + fromSource(p, m.id));
+/** One text for each definition: "AirData_Status from ADC-L, ADC-C and ADC-R". */
+export function messageTexts(p: Project, messages: Message[]): string[] {
+  const together = new Map<string, Message[]>();
+  for (const m of messages) { const key = definitionKey(p, m.id); const same = together.get(key); if (same) same.push(m); else together.set(key, [m]); }
+  return [...together.values()].map((all) => (all.length === 1 ? messageText(p, all[0]) : `${all[0].name} from ${list(all.map((m) => sourceOf(p, m.id) ?? 'nobody'))}`));
+}
 
 /** Every mapping of a device and signal, once one names its source. */
 const bySource = once((all: SoftwareMapping[]) => {
