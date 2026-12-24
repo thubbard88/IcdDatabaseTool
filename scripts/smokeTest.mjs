@@ -62,6 +62,8 @@ async function connect(t) {
 const done = (x) => console.log('ok   ' + x);
 try {
   const win = await connect(await until('window', async () => (await targets()).find((t) => t.type === 'page' && t.url.includes('workbench'))));
+  // Another window that takes the focus would close the lists of commands, and send the keys somewhere else.
+  await win.send('Emulation.setFocusEmulationEnabled', { enabled: true });
   const button = (press) => win.run(`(() => { const a = [...document.querySelectorAll('.statusbar-item a')].find((x) => x.textContent.includes('ICD Workbench')); if (!a) return false; ${press ? 'a.click();' : ''} return true; })()`);
   await until('status bar item', () => button(false));
   done('extension starts and shows its status bar button');
