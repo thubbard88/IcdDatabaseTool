@@ -3,6 +3,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { AddBus as AddBusGuided } from '../components/addBus/AddBus';
 import { BusTypes, newType, type TypeForm } from '../components/buses/BusTypes';
+import { SharedAddresses } from '../components/buses/SharedAddresses';
 import { Hint } from '../components/Hint';
 import { Rename } from '../components/Rename';
 import { Page, PageHead, Panel } from '../components/ui';
@@ -17,6 +18,8 @@ import { busLoad } from '../lib/busLoad';
 import { busTypeOf, draftForUnknown, draftOfType } from '../lib/busTypes';
 import { currentName } from '../lib/currentName';
 import { HINTS, settingHint } from '../lib/hints';
+import { membersOf } from '../lib/instances/families';
+import type { InstanceView } from '../lib/instances/view';
 import { busProtocols, carriesChannels, carriesFrames, isKnownProtocol, singleTransmitter } from '../lib/protocols';
 import { rename } from '../lib/rename';
 import { Go } from '../lib/router';
@@ -46,11 +49,11 @@ export function deviceRoleText(p: Project, d: Device, bus: Bus): string {
   return 'No messages yet';
 }
 
-export function Buses(props: ScreenProps) {
+export function Buses(props: ScreenProps & { instances?: InstanceView }) {
   return props.param === ADD_BUS ? <AddBusGuided target={props.target} /> : <BusCatalogue {...props} />;
 }
 
-function BusCatalogue({ param }: ScreenProps) {
+function BusCatalogue({ param, instances }: ScreenProps & { instances?: InstanceView }) {
   const { project, update, opening, source } = useProject();
   const buses = loadableBuses(project);
   const [adding, setAdding] = useState(false);
@@ -143,7 +146,7 @@ function BusCatalogue({ param }: ScreenProps) {
         </div>
 
         <div style={{ flex: '999 1 600px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {bus ? <BusDetail key={buses.filter((b) => b.id === bus.id).length > 1 ? bus.name : bus.id} project={project} bus={bus} onType={(form) => setTypes({ form })} onDeleted={() => setPicked(undefined)} onRenamed={() => setPicked(bus.id)} /> : analog ? <Panel><p>{analog.name} is an analog link. It has no bit rate and no load. <Go to="analog" param={analog.name}>Open it on Analog I/O</Go></p></Panel> : other ? <Panel><p>{other.name} is a link with a screen of its own. <Go to={busScreen(project, other.name)} param={other.name}>Open {other.name}</Go></p></Panel>
+          {bus ? <BusDetail key={buses.filter((b) => b.id === bus.id).length > 1 ? bus.name : bus.id} project={project} bus={bus} instances={instances} onType={(form) => setTypes({ form })} onDeleted={() => setPicked(undefined)} onRenamed={() => setPicked(bus.id)} /> : analog ? <Panel><p>{analog.name} is an analog link. It has no bit rate and no load. <Go to="analog" param={analog.name}>Open it on Analog I/O</Go></p></Panel> : other ? <Panel><p>{other.name} is a link with a screen of its own. <Go to={busScreen(project, other.name)} param={other.name}>Open {other.name}</Go></p></Panel>
             : name !== undefined ? <p className="callout warn" role="status">{name} is not a bus in this project.{buses.length > 0 && ' Choose one in the list.'}</p> : <Panel><p className="secondary">No buses are defined.</p></Panel>}
         </div>
       </div>
@@ -197,7 +200,7 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
  * The scale under the load bar. The limit is centred under its mark, but kept half its own width (about 2.7em) from
  * either end so that it never sticks out. Near an end it takes the place of the number there.
  */
-function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Project; bus: Bus; onType: (form: TypeForm) => void; onDeleted: () => void; onRenamed: () => void }) {
+function BusDetail({ project, bus, instances, onType, onDeleted, onRenamed }: { project: Project; bus: Bus; instances?: InstanceView; onType: (form: TypeForm) => void; onDeleted: () => void; onRenamed: () => void }) {
   const [renaming, setRenaming] = useState(false);
   const renameButton = useRef<HTMLButtonElement>(null);
   const [said, setSaid] = useState<{ was: string; name: string }>();
@@ -225,6 +228,7 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
     setAttaching(false);
   };
   const load = busLoad(project, bus);
+  const members = membersOf(instances?.design);
   const devices = devicesOn(project, bus.name);
 
   return (
@@ -299,7 +303,7 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
             <tbody>
               {load.rows.map((r) => (
                 <tr key={r.message.id}>
-                  <th scope="row"><Go to="messages" param={r.message.id}>{r.message.name}</Go></th>
+                  <th scope="row"><Go to="messages" param={r.message.id}>{r.message.name}</Go>{members.has(r.message.id) && <div className="mono muted" style={{ fontWeight: 400 }}>{r.message.id}</div>}</th>
                   <td>{r.publisher}</td>
                   <td>{r.rate}</td>
                   <td className="mono">{r.wire}</td>
@@ -313,6 +317,8 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
           <div className="secondary" style={{ fontSize: 13, padding: '8px 10px' }}><p>No messages are assigned to this bus yet.</p><p>Whether its capacity is enough is not known until there are.</p></div>
         )}
       </Panel>
+
+      {instances && <SharedAddresses key={bus.id} bus={bus} instances={instances} />}
 
       <Panel
         title="Attached devices"
