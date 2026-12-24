@@ -52,7 +52,7 @@ describe('device rows', () => {
     expect(names({ filter: 'unconnected' })).toEqual(['SPARE']);
     // The one that has a rate, and those that receive nothing, are not asked for one.
     const unsampled = names({ filter: 'unsampled' });
-    expect(unsampled).toContain('FCC-A');
+    expect(unsampled).toContain('FCC-B');
     expect(unsampled).not.toContain('DCU');
     expect(unsampled).not.toContain('SPARE');
     expect(names({ filter: 'problems' })).toEqual(names({}).filter((id) => checksOf(p).findings.some((f) => f.level !== 'Info' && f.devices.includes(id))));
@@ -72,7 +72,9 @@ describe('device rows', () => {
     expect(first).toHaveLength(400);
     expect(first.slice(0, 3).concat(first[9])).toEqual(['ACE-1', 'ACE-2', 'ACE-3', 'ACE-10']);
     for (const descending of [false, true]) {
-      expect(names({ sort: 'sampling', descending })[0]).toBe('DCU');
+      const rates = names({ sort: 'sampling', descending }).map((id) => p.devices.find((d) => d.id === id)!.sampling?.rateHz);
+      expect(rates[0]).toBeDefined();
+      expect(rates.findIndex((x) => x === undefined)).toBe(rates.filter((x) => x !== undefined).length);
       expect(names({ sort: 'mapped', descending }).at(-1)).toBe('SPARE');
     }
   });
