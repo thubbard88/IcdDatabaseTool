@@ -1,5 +1,13 @@
 # Changes
 
+## Not released yet
+
+- **A number that cannot be right no longer leads to a proven pass.** A negative jitter, or a sampling method with a negative delay or a worst case below its nominal, could make a delay shorter than it is, so that Checks called a late signal proven. Such a number now gives no figure. Checks, Timing, signal pages and reports say which one it is and what it must be. The same holds for the rate, payload size and priority of a frame, for bit rates, receiver rates, latency limits, the framing of a bus type, and the delays, rates and scans of analog channels.
+- On a bus that frames share, one frame with such a number leaves every frame on it without a delay, because each can hold up the others. That includes a frame with a rate of zero, where the others had an estimate before. On FlexRay only the frame itself is affected.
+- A project that holds such a number still opens. Checks lists it as an error with a link to the place where it is corrected.
+- A sampling method of the project can be changed on Timing. The LRUs that use it keep it.
+- A bus speed with a minus sign is refused. The sign was passed over before.
+
 ## 0.0.19
 
 - **Devices and buses can be renamed**, at the top of the device or bus, and for discrete and analog links on their screens. The new name shows on every screen, in reports, generated headers and CSV files. It is one change in Changes. Requirement IDs that hold the earlier name stay as they are, so what refers to them from outside does not break. File names, types and functions in generated code follow the new name, and Changes says so. Links that hold an earlier name still open the device or bus.

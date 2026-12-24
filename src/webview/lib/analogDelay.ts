@@ -2,6 +2,7 @@ import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, Basis, Bus, Message, 
 import { analogItems, type AnalogItem } from './analog';
 import { isLimit } from './analogPolicy';
 import { spare, type Outcome } from './endToEndDelay';
+import { analogEndFaults, delayFaults, invalidInput, isPositive, limitFaults, samplingFaults } from './inputFaults';
 import { deviceById, receiversOn } from './routing';
 import { errorProblem, methodChoice, methodLabel, STANDARD_METHODS, valueError, type Span, type ValueError } from './sampling';
 
@@ -85,9 +86,8 @@ export interface AnalogPath extends Outcome {
 }
 
 const figure = (n: number) => String(Number(n.toPrecision(6)));
-const good = (s: StatedSpan | undefined): s is StatedSpan => !!s && s.worst >= 0 && (s.nominal === undefined || (s.nominal >= 0 && s.nominal <= s.worst));
 const spanOf = (s: StatedSpan): Span => ({ nominal: s.nominal ?? s.worst, worst: s.worst });
-const periodOf = (hz: number | undefined) => (hz !== undefined && hz > 0 ? 1000 / hz : undefined);
+const periodOf = (hz: number | undefined) => (isPositive(hz) ? 1000 / hz : undefined);
 
 const HOLD = STANDARD_METHODS.find((m) => m.id === 'zoh')!;
 
@@ -97,10 +97,17 @@ export function analogDelay(p: Project, item: AnalogItem, end: AnalogReceiverEnd
   const terms: DelayTerm[] = [];
   const add = (key: DelayKey, side: DelayTerm['end'], label: string, t: Omit<DelayTerm, 'key' | 'end' | 'device' | 'label'>) =>
     void terms.push({ key, end: side, device: side === 'source' ? source.device : end.device, label, ...t });
-  const stated = (key: DelayKey, side: DelayTerm['end'], label: string, s: StatedSpan | undefined) => {
+  const faults = { source: analogEndFaults(source), receiver: analogEndFaults(end) };
+  /** What is wrong with a stored figure, by the field it is in. */
+  const invalid = (side: DelayTerm['end'], field: string) => {
+    const bad = faults[side].find((x) => x.field === field || x.field.startsWith(`${field}.`));
+    return bad && invalidInput(bad);
+  };
+  const stated = (key: DelayKey, side: DelayTerm['end'], label: string, field: string, s: StatedSpan | undefined) => {
     const who = side === 'source' ? source.device : end.device;
-    if (good(s)) add(key, side, label, { ms: spanOf(s), basis: s.basis, ref: s.ref });
-    else add(key, side, label, { missing: `${label.toLowerCase()} of ${who} is ${s ? 'not a valid delay' : 'not stated'}` });
+    const missing = invalid(side, field) ?? (s ? undefined : `${label.toLowerCase()} of ${who} is not stated`);
+    if (missing || !s) add(key, side, label, { missing });
+    else add(key, side, label, { ms: spanOf(s), basis: s.basis, ref: s.ref });
   };
   const wait = (key: DelayKey, side: DelayTerm['end'], label: string, hz: number | undefined, missing: string) => {
     const T = periodOf(hz);
@@ -113,23 +120,25 @@ export function analogDelay(p: Project, item: AnalogItem, end: AnalogReceiverEnd
     if (!f) return required ? missing(label.toLowerCase()) : undefined;
     if (f.response === 'none') return add(key, side, label, { ms: { nominal: 0, worst: 0 }, basis: 'derived', note: 'No filter' });
     if (f.response === 'butterworth' && f.order === 1) {
-      if (!f.cutoffHz || !(f.cutoffHz.value > 0)) return missing(`${label.toLowerCase()} cutoff`);
+      const bad = invalid(side, 'filter.cutoffHz');
+      if (bad) return add(key, side, label, { missing: bad });
+      if (!f.cutoffHz) return missing(`${label.toLowerCase()} cutoff`);
       const ms = 1000 / (2 * Math.PI * f.cutoffHz.value);
       return add(key, side, label, { ms: { nominal: ms, worst: ms }, basis: f.cutoffHz.basis, ref: f.cutoffHz.ref, note: `Low-frequency group delay, 1000 / (2π × ${f.cutoffHz.value} Hz)` });
     }
-    return stated(key, side, `${label} delay`, f.delayMs);
+    return stated(key, side, `${label} delay`, 'filter.delayMs', f.delayMs);
   };
 
   const Tu = source.kind === 'converter' ? periodOf(source.updateRateHz) : undefined;
   if (source.kind === 'converter') {
-    wait('update', 'source', 'Update wait', source.updateRateHz, `update rate of ${source.device} is not stated`);
-    stated('sourceTransfer', 'source', 'Transfer to the converter', source.transferMs);
-    stated('sourceConvert', 'source', 'Conversion', source.convertMs);
-    stated('settle', 'source', 'Settling', source.settleMs);
+    wait('update', 'source', 'Update wait', source.updateRateHz, invalid('source', 'updateRateHz') ?? `update rate of ${source.device} is not stated`);
+    stated('sourceTransfer', 'source', 'Transfer to the converter', 'transferMs', source.transferMs);
+    stated('sourceConvert', 'source', 'Conversion', 'convertMs', source.convertMs);
+    stated('settle', 'source', 'Settling', 'settleMs', source.settleMs);
     filter('sourceFilter', 'source', 'Reconstruction filter', source, true);
     add('hold', 'source', 'Zero-order hold', { ms: { nominal: 0, worst: 0 }, basis: 'derived', note: 'A hold adds no delay. Its effect is in the sampling-error estimate.' });
   } else {
-    stated('sourceResponse', 'source', 'Response', source.responseMs);
+    stated('sourceResponse', 'source', 'Response', 'responseMs', source.responseMs);
     filter('sourceFilter', 'source', 'Filter', source, false);
   }
 
@@ -138,6 +147,7 @@ export function analogDelay(p: Project, item: AnalogItem, end: AnalogReceiverEnd
   const converter = end.kind === 'converter';
   const Ts = converter ? periodOf(end.sampleRateHz) : undefined;
   const readHz = device?.sampling?.rateHz;
+  const [badRead] = samplingFaults(device);
   const free = converter && end.trigger === 'free-running';
   const Tr = free ? periodOf(readHz) : undefined;
   // Without one of the rates the slowest sampler is not known, only that it is at least this.
@@ -146,24 +156,27 @@ export function analogDelay(p: Project, item: AnalogItem, end: AnalogReceiverEnd
   if (converter) {
     filter('filter', 'receiver', 'Anti-alias filter', end, true);
     if (end.channelsInScan === 1) add('mux', 'receiver', 'Multiplexer settling', { ms: { nominal: 0, worst: 0 }, basis: 'derived', note: 'The converter is not multiplexed' });
+    else if (invalid('receiver', 'channelsInScan')) add('mux', 'receiver', 'Multiplexer settling', { missing: invalid('receiver', 'channelsInScan') });
     else if (end.channelsInScan === undefined && !end.muxMs) add('mux', 'receiver', 'Multiplexer settling', { missing: `number of channels sharing the converter of ${end.device} is not stated` });
-    else stated('mux', 'receiver', 'Multiplexer settling', end.muxMs);
-    stated('acquire', 'receiver', 'Acquisition', end.acquireMs);
-    wait('sample', 'receiver', 'Sampling wait', end.sampleRateHz, `sample rate of ${end.device} is not stated`);
-    stated('convert', 'receiver', 'Conversion', end.convertMs);
-    stated('transfer', 'receiver', 'Transfer to software', end.transferMs);
+    else stated('mux', 'receiver', 'Multiplexer settling', 'muxMs', end.muxMs);
+    stated('acquire', 'receiver', 'Acquisition', 'acquireMs', end.acquireMs);
+    wait('sample', 'receiver', 'Sampling wait', end.sampleRateHz, invalid('receiver', 'sampleRateHz') ?? `sample rate of ${end.device} is not stated`);
+    stated('convert', 'receiver', 'Conversion', 'convertMs', end.convertMs);
+    stated('transfer', 'receiver', 'Transfer to software', 'transferMs', end.transferMs);
     if (!end.trigger) add('read', 'receiver', 'Software read wait', { missing: `what starts the conversion in ${end.device} is not stated` });
-    else if (free) wait('read', 'receiver', 'Software read wait', readHz, `${end.device} sampling rate is not configured`);
+    else if (free) wait('read', 'receiver', 'Software read wait', readHz, badRead ? invalidInput(badRead) : `${end.device} sampling rate is not configured`);
     else add('read', 'receiver', 'Software read wait', { ms: { nominal: 0, worst: 0 }, basis: 'derived', note: 'Converted inside the software cycle, so the sampling wait is the only one' });
     const { method } = choice;
+    const [badDelay] = method ? delayFaults(method) : [];
     if (!method) add('method', 'receiver', 'Reconstruction', { missing: `${end.device} uses sampling method "${choice.id}", which no longer exists` });
+    else if (badDelay) add('method', 'receiver', 'Reconstruction', { missing: `${invalidInput(badDelay)}. ${end.device} uses it` });
     else {
       const zero = method.delay.worst === 0;
       if (spacingMs === undefined && !zero) add('method', 'receiver', 'Reconstruction', { missing: `sample spacing at ${end.device} is not known` });
       else add('method', 'receiver', 'Reconstruction', { ms: { nominal: method.delay.nominal * (spacingMs ?? 0), worst: method.delay.worst * (spacingMs ?? 0) }, basis: 'derived', note: `${methodLabel(choice)}${zero ? '. It adds no delay.' : `, ${figure(method.delay.worst)} × ${figure(spacingMs!)} ms at worst`}` });
     }
   } else {
-    stated('response', 'receiver', 'Response', end.responseMs);
+    stated('response', 'receiver', 'Response', 'responseMs', end.responseMs);
     filter('filter', 'receiver', 'Filter', end, false);
   }
 
@@ -181,14 +194,15 @@ export function analogDelay(p: Project, item: AnalogItem, end: AnalogReceiverEnd
   if (source.kind === 'converter') schedule('source', source.device, [['transfer', worst('sourceTransfer')], ['conversion', worst('sourceConvert')]], 1, Tu, 'update rate');
   if (converter) schedule('receiver', end.device, [['multiplexer settling', worst('mux')], ['acquisition', worst('acquire')], ['conversion', worst('convert')]], end.channelsInScan, Ts, 'sample rate');
 
-  const missing = terms.flatMap((t) => (t.missing ? [t.missing] : []));
+  const [badLimit] = signal ? limitFaults(signal) : [];
+  const missing = [...terms.flatMap((t) => (t.missing ? [t.missing] : [])), ...(badLimit ? [invalidInput(badLimit)] : [])];
   const estimates = terms.filter((t) => t.basis && t.basis !== 'derived' && !isLimit(t.basis)).map((t) => `${t.label.toLowerCase()} of ${t.device} (${t.basis})`);
   const overloaded = schedules.some((s) => s.over);
   const sum = (of: keyof Span) => terms.reduce((n, t) => n + (t.ms?.[of] ?? 0), 0);
   const knownMs = overloaded ? undefined : { nominal: sum('nominal'), worst: sum('worst') };
   const complete = !!knownMs && !missing.length;
   const limitMs = signal?.latencyMs;
-  const knownMarginMs = knownMs && limitMs !== undefined ? spare(limitMs, knownMs.worst) : undefined;
+  const knownMarginMs = knownMs && limitMs !== undefined && !badLimit ? spare(limitMs, knownMs.worst) : undefined;
   // Into a load the last sampler is the output's own hold. With no sampler at all there is no sampling error.
   const method = converter ? choice.method : HOLD;
   const problem = spacingMs === undefined ? (source.kind === 'direct' && !converter ? 'Nothing on this path samples the signal.' : 'No sample rate is stated.')

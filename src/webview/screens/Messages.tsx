@@ -160,8 +160,8 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
         </div>
         <div>
           <div className="msg-label">Latency</div>
-          <div className={late.length ? 'warn' : undefined}>
-            {pr.margins.length === 0 ? 'No signal states a latency limit' : late.length ? `${plural(late.length, 'signal')} late` : pr.margins.every((m) => m.status === 'bounded') ? 'All within limits' : 'None late so far, not proven'}
+          <div className={late.length || pr.untimed ? 'warn' : undefined}>
+            {pr.untimed ? `Not worked out: ${pr.untimed}${late.length ? `. ${plural(late.length, 'signal')} late` : ''}` : pr.margins.length === 0 ? 'No signal states a latency limit' : late.length ? `${plural(late.length, 'signal')} late` : pr.margins.every((m) => m.status === 'bounded') ? 'All within limits' : 'None late so far, not proven'}
           </div>
         </div>
       </div>

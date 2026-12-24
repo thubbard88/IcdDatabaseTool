@@ -11,9 +11,11 @@ import type { AddressRule, BusView, DelayRule, Reader, WirePart } from './types'
 
 /**
  * Reads a speed as bits per second: "500 kbit/s", "High, 100 kbit/s",
- * "12.5 kbps", "1 Mbit/s", "100BASE-TX", "115200". Undefined when it cannot.
+ * "12.5 kbps", "1 Mbit/s", "100BASE-TX", "115200". Undefined when it cannot,
+ * and for a number below zero, whose sign must not be passed over.
  */
 export function parseBitRate(text: string): number | undefined {
+  if (/(^|\s)[-−]\s*\d/.test(text)) return undefined;
   const base = /(\d+)\s*(G)?BASE/i.exec(text);
   if (base) return Number(base[1]) * (base[2] ? 1e9 : 1e6);
   const m = /(\d+(?:\.\d+)?)\s*([kMG])?(?:\s*(?:bit\/s|bits\/s|bps|baud|b\/s))?/i.exec(text.replace(/(\d)[ ,](?=\d{3}\b)/g, '$1'));

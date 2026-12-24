@@ -7,7 +7,7 @@ import { joins } from './ports';
 import { addressWords, carriesFrames, emptyLayout, packing, payloadRule, valueOf, withBusTypes, type Packing } from './protocols';
 import { A429_DATA, A429_WORD_BYTES } from './protocols/arinc429';
 import { busByName, canTransmit, list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
-import { timingPaths } from './timing';
+import { timingPaths, untimed } from './timing';
 import { idSource, keepRemoved, nextId, numberFrames } from './usedIds';
 
 /**
@@ -74,6 +74,8 @@ export interface ProposedRealization {
   bitsSpare: number;
   load: { beforePct: number; afterPct: number; beforeText: string; afterText: string; limitPct?: number; over: boolean };
   margins: SignalMargin[];
+  /** Why the delay of some or all of its signals is not worked out. */
+  untimed?: string;
 }
 
 export interface Proposal {
@@ -616,6 +618,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
   // Evaluate against the project with the proposal applied.
   const after = applyAssignment(p, out);
   const paths = timingPaths(after);
+  const skipped = untimed(after);
   for (const pr of out.realizations) {
     const bus = busByName(p, pr.realization.bus)!;
     const before = busLoad(p, bus);
@@ -631,6 +634,8 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
       if (!prev || (knownMarginMs ?? -Infinity) < (prev.knownMarginMs ?? -Infinity)) worst.set(t.signal.id, { signalId: t.signal.id, name: t.signal.name, limitMs: t.limitMs, status, byEstimate, late, marginMs, knownMarginMs });
     }
     pr.margins = signals.flatMap((s) => (worst.has(s.id) ? [worst.get(s.id)!] : []));
+    const open = skipped.find((x) => x.realization.id === pr.realization.id)?.reason;
+    if (open) pr.untimed = open;
     const stuck = pr.margins.filter((x) => x.status === 'overloaded');
     if (stuck.length) out.warnings.push(`${bus.name}: no limit can be put on the latency of ${list(stuck.map((x) => x.name))}, because the bus is overloaded.`);
     const late = pr.margins.filter((x) => x.late && x.knownMarginMs !== undefined);
