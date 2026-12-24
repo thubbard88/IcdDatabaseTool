@@ -79,7 +79,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
 
   return (
     <Page>
-      <PageHead title="Baselines and export" lede="A baseline is a frozen copy of the whole committed ICD. Exports always come from one, so every team builds from the same revision.">
+      <PageHead title="Baselines and export" lede="A baseline is a frozen copy of the whole committed ICD. The files for other teams come from one, so everybody builds from the same revision. A spreadsheet can also hold the working copy.">
         <button type="button" className="btn primary" onClick={() => beginRelease(project, { opening, folder: source.folder }, { screen: 'baselines' })}>Prepare a release</button>
         <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>
       </PageHead>

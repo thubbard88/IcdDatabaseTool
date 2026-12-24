@@ -128,6 +128,13 @@ describe('import', () => {
   });
 });
 
+it('starts from the first screen of an empty project', () => {
+  render(<ProjectProvider initial={emptyProject()}><Shell /></ProjectProvider>);
+  act(() => navigate('signals'));
+  press('Import a spreadsheet');
+  expect(title()).toBe('Choose a workbook or CSV files');
+});
+
 describe('export', () => {
   it('hands over the workbook of the working copy', async () => {
     const got: Blob[] = [];

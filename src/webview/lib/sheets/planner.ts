@@ -318,7 +318,7 @@ export class Planner {
 
   /** The usual end of a row: told as new, changed or the same. False when it is left out because something is missing. */
   close(r: Rec, was: unknown, filled: { changed: boolean; missing: string[] }, name: string, id?: string): boolean {
-    if (filled.missing.length) { this.out(r, name, `${list(filled.missing)} ${filled.missing.length === 1 ? 'is' : 'are'} missing, and a new ${sheetOf(r.sheet).row} needs ${filled.missing.length === 1 ? 'it' : 'them'}.`, id); return false; }
+    if (filled.missing.length) { this.out(r, name, `${list(filled.missing)} ${filled.missing.length === 1 ? 'is' : 'are'} missing, and a new ${sheetOf(r.sheet).row} needs ${filled.missing.length === 1 ? 'it' : 'them'}.`, was ? id : undefined); return false; }
     this.tell(r, !was ? 'new' : filled.changed ? 'changed' : 'same', name, id);
     return true;
   }

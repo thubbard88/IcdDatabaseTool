@@ -104,7 +104,7 @@ export function PreviewRows({ title, rows, without, onTake }: { title: string; r
               {pages[at].flatMap((s) => shown.slice(s.from, s.to)).map((r) => (
                 <tr key={r.key}>
                   <td><input type="checkbox" aria-label={`Take ${r.name}, ${r.place}`} checked={!out.has(r.key)} onChange={(e) => onTake(r.key, e.target.checked)} /></td>
-                  <th scope="row" style={{ overflowWrap: 'anywhere' }}>{r.name}</th><td className="mono">{r.id}</td><td>{r.place}</td><td className={TONE[r.state]}>{WORD[r.state]}</td>
+                  <th scope="row" style={{ overflowWrap: 'anywhere' }}>{r.name}</th><td className="mono" style={{ whiteSpace: 'nowrap' }}>{r.id}</td><td>{r.place}</td><td className={TONE[r.state]}>{WORD[r.state]}</td>
                   <td><Details row={r} /></td>
                 </tr>
               ))}

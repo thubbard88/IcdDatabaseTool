@@ -103,6 +103,7 @@ describe('what a cell says', () => {
     const got = await planCsv(emptyProject(), { Signals: 'Name,Type,Minimum\nA,,1\nB,BCD,1\nC,Float,"1,5"' });
     expect(got.project.signals.map((s) => s.name)).toEqual(['[C]']);
     expect(got.project.signals[0].min).toBeUndefined();
+    expect(got.rows.filter((r) => r.state === 'out').map((r) => r.id)).toEqual([undefined, undefined]);
     expect(got.notes.map((n) => n.place)).toEqual(expect.arrayContaining(['Signals, row 2', 'Signals, row 3', 'Signals, row 3, Type', 'Signals, row 4, Minimum']));
   });
 

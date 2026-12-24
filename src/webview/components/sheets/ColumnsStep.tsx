@@ -2,19 +2,20 @@ import { useState } from 'react';
 import { unitsOf } from '../../lib/sheets/cells';
 import { SHEETS, sheetOf, type SheetKey } from '../../lib/sheets/columns';
 import { filesOf, useField, withUses } from '../../lib/sheets/draft';
-import { columnName, isBlank, shown, type Grid } from '../../lib/sheets/grid';
+import { columnName, isBlank, shown, type Grid, type GridCell } from '../../lib/sheets/grid';
 import { headingsOf, infoOf, missingColumns, readAs, sourcesOf, withColumn, type Use } from '../../lib/sheets/mapping';
 import { plural } from '../../lib/routing';
 import { controlId, Pick, problemOf, Text } from '../guided/fields';
 import { Panel } from '../ui';
 import type { StepProps } from './ImportSheets';
 
+const example = (c: GridCell | undefined) => (c?.kind === 'date' ? 'A date' : shown(c));
 /** The columns of a sheet that have something in them, or a heading. */
 function columnsIn(grid: Grid, heading: number): { i: string; title: string; example: string }[] {
   const headings = headingsOf(grid, heading);
   const below = grid.rows.filter((r) => r.n > heading).slice(0, 50);
   const wide = Math.max(headings.length, ...below.map((r) => r.cells.length));
-  return Array.from({ length: wide }, (_, i) => ({ i: String(i), title: headings[i]?.trim() ?? '', example: shown(below.find((r) => !isBlank(r.cells[i]))?.cells[i]) })).filter((c) => c.title || c.example);
+  return Array.from({ length: wide }, (_, i) => ({ i: String(i), title: headings[i]?.trim() ?? '', example: example(below.find((r) => !isBlank(r.cells[i]))?.cells[i]) })).filter((c) => c.title || c.example);
 }
 
 export function ColumnsStep({ draft, edit, problems }: StepProps) {
