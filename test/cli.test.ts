@@ -310,7 +310,7 @@ describe('release verify', () => {
     const x = await exported();
     expect(await x.check()).toMatchObject({ code: EXIT.ok, keys: [] });
     const out = scratch();
-    await run(['export', x.folder, '--baseline', '2.4', '--members', 'raw', '--without', 'pins', '--out', out]);
+    await run(['export', x.folder, '--baseline', '2.4', '--option', 'members=raw', '--without', 'pins', '--out', out]);
     const r = await json('release', 'verify', join(out, readdirSync(out)[0]), '--project', x.folder);
     expect(r).toMatchObject({ code: EXIT.ok, out: { findings: [{ key: 'release-incomplete:release', level: 'Warning' }], release: { complete: false, options: { members: 'raw' } } } });
     expect(r.out.files.find((f: any) => f.path === 'icd-pins-2.4.csv')).toMatchObject({ state: 'left out', reason: 'Not selected' });

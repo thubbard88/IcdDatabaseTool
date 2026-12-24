@@ -29,7 +29,7 @@ const legacy = (t: string) => t.replace(/^# (Manifest version|Files made by|Sour
 
 describe('the manifest', () => {
   it('names the baseline, the program, the templates, the options and every omission', async () => {
-    const x = await exportTo(scratch(), '--members', 'raw', '--without', 'pins');
+    const x = await exportTo(scratch(), '--option', 'members=raw', '--without', 'pins');
     const text = readFileSync(x.manifest, 'utf8');
     const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
     for (const row of ['# Manifest version,2', `# Files made by,ICD Workbench ${version}`, `# Source commit,${'c'.repeat(40)}`, ...BUILTIN_TEMPLATES.map((t) => `# Template,${t.name},${sha256(t.text)}`), '# Option,members,raw', 'icd-pins-2.4.csv,left out,,Not selected']) expect(text).toContain(`${row}\r\n`);
@@ -75,7 +75,7 @@ describe('release verify', () => {
   });
 
   it('makes the files with the options of the manifest', async () => {
-    const raw = await exportTo(scratch(), '--members', 'raw', '--without', await skipped());
+    const raw = await exportTo(scratch(), '--option', 'members=raw', '--without', await skipped());
     expect((await check(raw.at)).keys).toEqual([]);
     rewrite(raw.manifest, (t) => t.replace('# Option,members,raw', '# Option,members,values'));
     expect((await check(raw.at)).keys).toContainEqual(expect.stringMatching(/^Error release-not-reproduced:headers\//));
@@ -132,13 +132,13 @@ describe('an export that was interrupted', () => {
     const x = await whole();
     const before = bytesOf(x.at);
     // Another choice makes other headers and another manifest. Nothing is replaced unasked.
-    expect((await exportTo(join(x.at, '..'), '--members', 'raw', '--without', await skipped())).code).toBe(EXIT.fault);
+    expect((await exportTo(join(x.at, '..'), '--option', 'members=raw', '--without', await skipped())).code).toBe(EXIT.fault);
     expect(bytesOf(x.at)).toEqual(before);
     expect((await check(x.at)).keys).toEqual([]);
     // Replaced up to the manifest, which is written last and stays the old one.
     const [aside, manifest] = [join(scratch(), 'm'), x.manifest];
     renameSync(manifest, aside);
-    await exportTo(join(x.at, '..'), '--members', 'raw', '--replace', '--without', await skipped());
+    await exportTo(join(x.at, '..'), '--option', 'members=raw', '--replace', '--without', await skipped());
     rmSync(manifest);
     renameSync(aside, manifest);
     expect((await check(x.at)).keys).toContainEqual(expect.stringMatching(/^Error release-changed:headers\//));

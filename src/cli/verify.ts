@@ -2,7 +2,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { exportProblem, identityRows } from '../webview/lib/baselines';
 import { parseCsv } from '../webview/lib/csv';
-import { madeWith, MANIFEST_VERSION, otherwise, packageText, readProvenance } from '../webview/lib/provenance';
+import { madeWith, MANIFEST_VERSION, otherwise, packageText, readOptions, readProvenance, type ReleaseOptions } from '../webview/lib/provenance';
 import { MANIFEST, releaseFiles } from '../webview/lib/releaseFiles';
 import { plural } from '../webview/lib/routing';
 import { sha256 } from '../webview/lib/sha256';
@@ -62,12 +62,12 @@ export async function verify(folder: string, o: Opened, label: string | undefine
   }
 
   // An older manifest does not say what the structs hold, so either kind is accepted.
-  const modes = (['values', 'raw'] as const).filter((m) => !provenance.made || m === provenance.made.options.members);
-  const other = provenance.made && otherwise(provenance.made, madeWith({ mode: modes[0] ?? 'values' }));
+  const choices: ReleaseOptions[] = provenance.made ? [readOptions(provenance.made.options).options] : [{ mode: 'values' }, { mode: 'raw' }];
+  const other = provenance.made && otherwise(provenance.made, madeWith(choices[0]));
   if (other?.length) say('release-generator', 'Warning', null, `Another program made these files, so that this one may make others from the same baseline. ${other.join(' ')}`);
   const strict = other && !other.length ? 'Error' : 'Warning';
   const why = strict === 'Error' ? 'This very program made the release, so the file and the manifest were both changed.' : 'Either another version exported it, or the file and the manifest were both changed.';
-  const made = b && !altered ? modes.map((mode) => new Map(releaseFiles(b, mode).map((f) => [f.path, f]))) : [];
+  const made = b && !altered ? choices.map((c) => new Map(releaseFiles(b, c.mode, c).map((f) => [f.path, f]))) : [];
   const listed = new Set<string>([MANIFEST]);
   const files = [];
   for (const e of [...entries].sort((x, y) => compare(x.path, y.path))) {

@@ -8,6 +8,7 @@ import { reportCsv } from '../webview/lib/report/reportCsv';
 import { buildReport, reportFileName, type ReportInput } from '../webview/lib/report/reportModel';
 import { reportPdf } from '../webview/lib/report/reportPdf';
 import { NO_FILTER } from '../webview/lib/report/scope';
+import type { ReleaseOptions } from '../webview/lib/provenance';
 import { requirementsCsv } from '../webview/lib/requirements';
 import { plural } from '../webview/lib/routing';
 import { sha256 } from '../webview/lib/sha256';
@@ -70,7 +71,7 @@ const releasedHeaders = (files: ReleaseFile[], { langs }: HeaderChoice) => files
 
 export async function generate(o: Opened, label: string | undefined, choice: HeaderChoice, out: Output | undefined): Promise<Result> {
   if (label !== undefined && choice.drafts) throw new Refusal(EXIT.usage, 'A header of a baseline is made only when it is ready, so --drafts goes with the working copy only.');
-  const all = label === undefined ? headersOf(o.project, choice) : releasedHeaders(filesOf(o, label, choice.mode), choice);
+  const all = label === undefined ? headersOf(o.project, choice) : releasedHeaders(filesOf(o, label, choice), choice);
   const unknown = choice.buses.filter((b) => !all.some((h) => h.bus === b));
   if (unknown.length) throw new Refusal(EXIT.usage, `There is nothing to generate for ${unknown.join(', ')}. ${all.length ? `There is for ${[...new Set(all.map((h) => h.bus))].join(', ')}.` : 'No bus carries anything that is generated.'}`);
   const headers = [];
@@ -91,11 +92,11 @@ export async function generate(o: Opened, label: string | undefined, choice: Hea
   };
 }
 
-function filesOf(o: Opened, label: string, mode: StructMode): ReleaseFile[] {
+function filesOf(o: Opened, label: string, options: ReleaseOptions): ReleaseFile[] {
   const b = findBaseline(o, label);
   const problem = exportProblem(b);
   if (problem) throw new Refusal(EXIT.invalid, problem);
-  return releaseFiles(b, mode);
+  return releaseFiles(b, options.mode, options);
 }
 
 /** What the screens export from the working copy, by the key that --without takes. */
@@ -113,7 +114,7 @@ function workingFiles(p: Project): { key: string; path: string; make: () => Uint
   ];
 }
 
-export async function exportFiles(o: Opened, label: string | undefined, mode: StructMode, without: string[], out: Output | undefined): Promise<Result> {
+export async function exportFiles(o: Opened, label: string | undefined, options: ReleaseOptions, without: string[], out: Output | undefined): Promise<Result> {
   const known = (keys: string[]) => { const odd = without.filter((k) => !keys.includes(k)); if (odd.length) throw new Refusal(EXIT.usage, `There is no file ${odd.map((k) => `"${k}"`).join(', ')} to leave out. There is ${keys.join(', ')}.`); };
   const files: (Made & { key: string })[] = [];
   let folder: string | null = null;
@@ -123,7 +124,7 @@ export async function exportFiles(o: Opened, label: string | undefined, mode: St
     for (const f of all) files.push({ key: f.key, ...(without.includes(f.key) ? { path: f.path, state: 'left out', sha256: null, bytes: null, reason: null } : await put(out, f.path, f.make)) });
   } else {
     const b = findBaseline(o, label);
-    const all = filesOf(o, label, mode);
+    const all = filesOf(o, label, options);
     known(all.map((f) => f.key));
     folder = packageFolder(b);
     await out?.check(folder);
@@ -131,7 +132,7 @@ export async function exportFiles(o: Opened, label: string | undefined, mode: St
     const results: Results = await writeRelease(b, all, without, {}, async (path, content) => {
       put.set(path, { state: out ? await out.put(`${folder}/${path}`, content) : 'made', bytes: content.length });
       return { outcome: 'saved' };
-    }, () => {}, { mode });
+    }, () => {}, options);
     for (const { key, path } of [...all, { key: MANIFEST, path: MANIFEST }]) {
       const r = results[key];
       const at = put.get(path);

@@ -1,7 +1,9 @@
 import { GENERATOR } from './baselines';
 import type { StructMode } from './codegen';
+import type { CodecOptions } from './codec/cCodec';
 import { BUILTIN_TEMPLATES } from './codeTemplates';
 import type { Cell } from './csv';
+import type { AlsoMake } from './releaseFiles';
 import { sha256 } from './sha256';
 
 /**
@@ -13,7 +15,7 @@ import { sha256 } from './sha256';
 export const MANIFEST_VERSION = 2;
 
 /** Everything besides the baseline that was chosen and changes what is in the files. */
-export interface ReleaseOptions { mode: StructMode }
+export interface ReleaseOptions extends AlsoMake { mode: StructMode }
 
 export interface MadeWith { generator: string; commit: string; templates: Record<string, string>; options: Record<string, string> }
 
@@ -21,7 +23,25 @@ export interface MadeWith { generator: string; commit: string; templates: Record
 declare const __ICD_COMMIT__: string | undefined;
 const COMMIT = typeof __ICD_COMMIT__ === 'string' ? __ICD_COMMIT__ : '';
 
-export const optionsOf = ({ mode }: ReleaseOptions): Record<string, string> => ({ members: mode });
+/** What each option is called in the manifest and by the command line tool. An option without a name here does not pass the type check, as verification would not know of it. */
+const NAMES: Record<keyof ReleaseOptions, string> = { mode: 'members', codecs: 'codecs', simulink: 'simulink' };
+const CODEC: Record<keyof CodecOptions, string> = { outOfRange: 'codec-out-of-range', label: 'codec-label' };
+/** What each can be. The first is what it is when nothing is said. */
+const OPTIONS: Record<string, string[]> = { [NAMES.mode]: ['values', 'raw'], [NAMES.codecs]: ['no', 'yes'], [CODEC.outOfRange]: ['refuse', 'clip'], [CODEC.label]: ['sent', 'number'], [NAMES.simulink]: ['no', 'yes'] };
+export const optionsOf = ({ mode, codecs, simulink }: ReleaseOptions): Record<string, string> => ({
+  [NAMES.mode]: mode, [NAMES.codecs]: codecs ? 'yes' : 'no', ...(codecs ? { [CODEC.outOfRange]: codecs.outOfRange, [CODEC.label]: codecs.label } : {}), [NAMES.simulink]: simulink ? 'yes' : 'no',
+});
+/** The other way round. `wrong` says what is not known here, or has no effect. */
+export function readOptions(said: Record<string, string>): { options: ReleaseOptions; wrong: string[] } {
+  const of = (name: string) => (Object.hasOwn(said, name) && OPTIONS[name].includes(said[name]) ? said[name] : OPTIONS[name][0]);
+  const codecs = of(NAMES.codecs) === 'yes' ? { codecs: { outOfRange: of(CODEC.outOfRange), label: of(CODEC.label) } as CodecOptions } : {};
+  return {
+    options: { mode: of(NAMES.mode) as StructMode, ...codecs, simulink: of(NAMES.simulink) === 'yes' },
+    wrong: Object.entries(said).flatMap(([name, value]) => (!Object.hasOwn(OPTIONS, name) ? [`There is no option ${name}. There is ${Object.keys(OPTIONS).join(', ')}.`]
+      : !OPTIONS[name].includes(value) ? [`The option ${name} can be ${OPTIONS[name].join(' or ')}, not "${value}".`]
+        : name.startsWith('codec-') && !codecs.codecs ? [`The option ${name} needs codecs=yes.`] : [])),
+  };
+}
 export const madeWith = (o: ReleaseOptions): MadeWith => ({
   generator: GENERATOR, commit: COMMIT || 'not known', templates: Object.fromEntries(BUILTIN_TEMPLATES.map((t) => [t.name, sha256(t.text)])), options: optionsOf(o),
 });

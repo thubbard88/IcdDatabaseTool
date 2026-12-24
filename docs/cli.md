@@ -65,12 +65,22 @@ Records are matched by their permanent IDs. A folder that was last saved by vers
 
 ```
 icd-workbench generate <folder> [--baseline <label>] [--bus <name>]... [--lang c|cpp] [--members values|raw] [--drafts] [--out <folder> [--replace]]
-icd-workbench export <folder> [--baseline <label>] [--without <file>]... [--members values|raw] [--out <folder> [--replace]]
+icd-workbench export <folder> [--baseline <label>] [--without <file>]... [--option <name>=<value>]... [--out <folder> [--replace]]
 ```
 
 `generate` makes the C and C++ headers with the built-in templates. A header that is not ready for integration is held back, with the reasons. `--drafts` makes it all the same, marked as not for integration. `--members` says what the structs hold: engineering values or raw counts.
 
-`export --baseline 2.4` makes the files that **Prepare a release** makes, manifest included, in a folder `icd-release-...` inside the one you name. Without a baseline it makes the checks report, the requirements and the latency report of the working copy. `--without` leaves files out, by the `key` in the JSON, such as `latency-pdf`.
+`export --baseline 2.4` makes the files that **Prepare a release** makes, manifest included, in a folder `icd-release-...` inside the one you name. `--option` chooses what else is made and how, by the names in the manifest:
+
+| Option | What it is |
+|---|---|
+| `members` | What the structs in the headers hold: `values` (without the option) or `raw` |
+| `codecs` | `yes` adds [wire codecs](wire-codecs.md) |
+| `codec-out-of-range` | With codecs: `refuse` (without the option) or `clip` a value out of range |
+| `codec-label` | With codecs: an ARINC 429 label as `sent` (without the option) or as a `number` |
+| `simulink` | `yes` adds [MATLAB files for Simulink](simulink.md) |
+
+Without a baseline it makes the checks report, the requirements and the latency report of the working copy. `--without` leaves files out, by the `key` in the JSON, such as `latency-pdf`.
 
 Without `--out` both only say what they would write, with checksums. A file that is there with other content stays, and the command ends with exit code 1, unless you add `--replace`.
 
@@ -112,7 +122,7 @@ Checksums show that files belong together. They do not show who made them. Someb
 | `# Files made by` | The version of the workbench or tool that made the files, which can be later than the one that released the baseline |
 | `# Source commit` | The commit it was built from. `+changes` means that the build had changes in no commit, and `not known` that it was built without Git. Such a build is never taken for the same as another |
 | `# Template` | Each template with its SHA-256 |
-| `# Option` | `members`: `values` or `raw` |
+| `# Option` | Each option of `export` that applies, with its value |
 | `# Package` | `complete`, or how many files were skipped |
 
 After that, each file is `included` with its SHA-256, `skipped` because it was not ready, or `left out` by choice. A release has every file that the baseline gives. One that is skipped makes it incomplete. One that is left out does not, but is always listed. Use `--fail-on error,omitted` where no file may be missing for either reason.
@@ -129,7 +139,7 @@ The same baseline, source commit and options give the same files, to the byte. T
 git checkout <source commit>
 npm ci
 npm run build:cli
-node dist/cli/icd-workbench.js export path/to/icd --baseline 2.4 --members values --without pins --out again
+node dist/cli/icd-workbench.js export path/to/icd --baseline 2.4 --option members=values --option simulink=yes --without pins --out again
 ```
 
 This works for releases exported with a version that writes the source commit. A build tool or Node of another version can change the program without changing its commit. Compare the result with `release verify`, and keep the exported files themselves as well.
