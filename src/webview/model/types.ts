@@ -39,6 +39,8 @@ export interface Signal {
   /** Largest allowed error at the receiver, plus or minus, in the signal's unit. */
   accuracy?: number;
   bandwidthHz?: number;
+  /** Fastest change: the most the value can change in one second, in the signal's unit. Above zero. */
+  maxRate?: number;
   enumValues?: EnumValue[];
   owner?: string;
   validWhen?: string;
@@ -181,8 +183,8 @@ export interface Device {
 
 /**
  * A way of turning received samples into the value an LRU uses.
- * Delays are in sample periods. The value error is factor · w^order · A, where
- * w = 2·pi·bandwidth·period and A is half the signal's range.
+ * Delays are in sample periods. The value error is factor · fastest change ·
+ * period for order 1, and factor · sharpest bend · period² for order 2.
  */
 export interface SamplingMethod {
   id: string;

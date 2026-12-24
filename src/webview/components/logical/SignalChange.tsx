@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { changeProblems, editSignal, fixedIn, formOf, nameIsFixed, replaceProblem, replaceSignal, replacementOf } from '../../lib/editSignal';
-import { nextSignalId, type SignalForm } from '../../lib/newSignal';
+import { canSetMaxRate, changeProblems, editSignal, fixedIn, formOf, nameIsFixed, onlyMaxRate, replaceProblem, replaceSignal, replacementOf, setMaxRate } from '../../lib/editSignal';
+import { nextSignalId, readNumber, type SignalForm } from '../../lib/newSignal';
 import { useProject } from '../../model/store';
 import type { Project, Signal } from '../../model/types';
 import { SignalDefinition } from '../NewSignal';
@@ -60,9 +60,14 @@ export function SignalChange({ signal: s, carried, onClose, onDone }: {
   return (
     <SignalDefinition
       title={`Replace ${s.name}`} note={<>The new signal will be <span className="mono">{nextSignalId(p)}</span></>} initial={initial} fixedName={s.name}
-      intro={`Change what has to change. The next step shows what will follow the new signal and what needs attention. ${s.id} stays in the catalogue as retired.`}
+      intro={`Change what has to change. The next step shows what will follow the new signal and what needs attention. ${s.id} stays in the catalogue as retired.${canSetMaxRate(p, s) ? ' If only the fastest change is filled in, it is put on this signal and nothing is replaced.' : ''}`}
       problemsOf={(f) => changeProblems(p, s, f)} submit="Review replacement" notYet="Fix the marked fields first." onCancel={onClose}
       onSubmit={(f) => {
+        if (onlyMaxRate(p, s, f)) {
+          update((q) => setMaxRate(q, s.id, readNumber(f.maxRate)));
+          onDone(s.id);
+          return;
+        }
         const no = replaceProblem(p, s.id, f);
         if (no) return no;
         setForm(f);

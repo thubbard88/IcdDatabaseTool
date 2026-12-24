@@ -1,5 +1,10 @@
 # Changes
 
+## Not released yet
+
+- **The value error in Timing now rests on how fast a signal can really change.** It used to assume a swing over the whole range at the full bandwidth, which gave 160 kt for an airspeed. A signal has a new field, **Fastest change**, such as 10 kt/s. Between two samples 10 ms apart that airspeed moves by at most 0.1 kt, and the error follows from that. Timing, the signal page and Analog I/O say so in words. The names "Nominal sampling-error estimate" and "Worst-model sampling-error estimate" are now "Average value error" and "Largest value error".
+- A signal without a fastest change shows no value error, only a link to where it is set. Its delay, checks and requirements are as before. It can be filled in on a signal that is already committed or released, without making a new one. After that it is part of the fixed specification.
+
 ## 0.0.19
 
 - **Devices and buses can be renamed**, at the top of the device or bus, and for discrete and analog links on their screens. The new name shows on every screen, in reports, generated headers and CSV files. It is one change in Changes. Requirement IDs that hold the earlier name stay as they are, so what refers to them from outside does not break. File names, types and functions in generated code follow the new name, and Changes says so. Links that hold an earlier name still open the device or bus.
