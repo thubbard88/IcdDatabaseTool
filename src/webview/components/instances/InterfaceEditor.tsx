@@ -1,0 +1,207 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { encodingLabel } from '../../lib/instances/installed';
+import { emptyInterface, interfaceDraftProblems, newInput, newOutput, portsFor, withDefinition } from '../../lib/instances/interfaceEdit';
+import { addInterface, editInterface } from '../../lib/instances/revisions';
+import type { InstanceDesign, InterfaceContent, InterfaceInput, InterfaceOutput, Setting } from '../../lib/instances/types';
+import { definitionRevision, interfaceRevision, SETTINGS } from '../../lib/instances/values';
+import type { InstanceView } from '../../lib/instances/view';
+import type { PortType } from '../../model/types';
+import { Problems } from './Revisions';
+import { SharedEdit } from './SharedEdit';
+import './installation.css';
+
+export const SETTING_NAMES: Record<Setting, string> = { address: 'ID on the bus and priority', rate: 'Rate and jitter', layout: 'Layout' };
+
+/** Makes an interface, or edits a working revision of one. With LRUs on it, what the edit does to them is shown before it is applied. */
+export function InterfaceEditor({ view, revisionId, onDone, onCancel }: {
+  view: InstanceView;
+  /** Without one, a new interface is made. */
+  revisionId?: string;
+  /** Given the revision that was made or edited. */
+  onDone: (revisionId: string, said: string) => void;
+  onCancel: () => void;
+}) {
+  const { design } = view;
+  const [{ content: first, title }] = useState(() => {
+    const old = interfaceRevision(design, revisionId);
+    if (!old) return { content: emptyInterface(), title: 'New interface' };
+    const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, ...content } = structuredClone(old);
+    return { content: content as InterfaceContent, title: `Edit ${old.name} ${old.label}` };
+  });
+  const [x, setX] = useState(first);
+  // A key for each part: a new one has no ID until it is stored.
+  const [keys, setKeys] = useState(() => ({ outputs: first.outputs.map((_, i) => i), inputs: first.inputs.map((_, i) => i), next: 1000 }));
+  const [label, setLabel] = useState('1.0');
+  const [tried, setTried] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [failed, setFailed] = useState<string[]>([]);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => form.current?.querySelector('input')?.focus(), []);
+
+  const change = (next: InterfaceContent) => { setReviewing(false); setFailed([]); setX(next); };
+  const add = (kind: 'outputs' | 'inputs') => {
+    change(kind === 'outputs' ? { ...x, outputs: [...x.outputs, newOutput()] } : { ...x, inputs: [...x.inputs, newInput()] });
+    setKeys({ ...keys, [kind]: [...keys[kind], keys.next], next: keys.next + 1 });
+  };
+  const remove = (kind: 'outputs' | 'inputs', at: number) => {
+    change({ ...x, [kind]: x[kind].filter((_, i) => i !== at) });
+    setKeys({ ...keys, [kind]: keys[kind].filter((_, i) => i !== at) });
+  };
+  const set = <K extends 'outputs' | 'inputs'>(kind: K, at: number, to: InterfaceContent[K][number]) => change({ ...x, [kind]: x[kind].map((y, i) => (i === at ? to : y)) });
+
+  const problems = [...interfaceDraftProblems(design, x), ...(revisionId === undefined && !label.trim() ? ['Give the first revision a label.'] : [])];
+  const description = x.description?.trim();
+  const { description: _old, ...rest } = x;
+  const clean: InterfaceContent = { ...rest, name: x.name.trim(), ...(description ? { description } : {}), inputs: x.inputs.map((i) => ({ ...i, name: i.name.trim() })) };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (problems.length) return;
+    if (revisionId !== undefined) return setReviewing(true);
+    const done = view.run((d, newId) => addInterface(d, structuredClone(clean), label.trim(), newId));
+    setFailed(done.problems);
+    if (!done.problems.length) onDone(done.design.interfaces.at(-1)!.revisions[0].id, `Made ${clean.name} ${label.trim()}. No LRU has it yet.`);
+  };
+
+  const types = design.deviceTypes ?? [];
+  const send = portsFor(types, x.typeIds, 'send');
+  const receive = portsFor(types, x.typeIds, 'receive');
+  return (
+    <div className="stack">
+      <form ref={form} className="callout stack" aria-label={title} noValidate onSubmit={submit}>
+        <h3>{title}</h3>
+        <div className="row" style={{ alignItems: 'flex-end' }}>
+          <label className="field" style={{ flex: '1 1 220px' }}><span>Name</span><input type="text" autoComplete="off" placeholder="ADC-500 air data" value={x.name} onChange={(e) => change({ ...x, name: e.target.value })} /></label>
+          {revisionId === undefined && <label className="field"><span>First revision</span><input type="text" autoComplete="off" value={label} onChange={(e) => setLabel(e.target.value)} /></label>}
+        </div>
+        <label className="field"><span>Description</span><textarea rows={2} value={x.description ?? ''} onChange={(e) => change({ ...x, description: e.target.value })} /></label>
+        <Ticks
+          legend="Hardware it runs on" none="No LRU types yet. Define one under LRU types first." chosen={x.typeIds} onChange={(typeIds) => change({ ...x, typeIds })}
+          options={types.map((t) => ({ value: t.id, label: `${t.name}${t.revision ? `, revision ${t.revision}` : ''}` }))}
+        />
+
+        <h4>Outputs</h4>
+        {x.outputs.length === 0 && <p className="muted">It sends nothing yet.</p>}
+        {x.outputs.map((o, i) => <OutputForm key={keys.outputs[i]} design={design} at={i + 1} value={o} ports={send} onChange={(to) => set('outputs', i, to)} onRemove={() => remove('outputs', i)} />)}
+        <div><button type="button" className="btn" onClick={() => add('outputs')}>Add output</button></div>
+
+        <h4>Inputs</h4>
+        {x.inputs.length === 0 && <p className="muted">It needs nothing yet.</p>}
+        {x.inputs.map((y, i) => <InputForm key={keys.inputs[i]} design={design} at={i + 1} value={y} ports={receive} onChange={(to) => set('inputs', i, to)} onRemove={() => remove('inputs', i)} />)}
+        <div><button type="button" className="btn" onClick={() => add('inputs')}>Add input</button></div>
+
+        <Problems title="Nothing was changed" problems={tried && problems.length ? problems : failed} />
+        <div className="row">
+          <button type="submit" className="btn primary">{revisionId === undefined ? 'Make interface' : 'Preview changes'}</button>
+          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+        </div>
+      </form>
+      {reviewing && revisionId !== undefined && (
+        <SharedEdit
+          view={view} revisionId={revisionId} edit={(d, newId) => editInterface(d, revisionId, () => structuredClone(clean), newId)}
+          onApplied={() => onDone(revisionId, `Changed ${clean.name}. Undo takes it back.`)} onCancel={() => setReviewing(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Several of a few. What is chosen and no longer on offer stays in the list, so that it can be taken out. */
+function Ticks({ legend, options, chosen, onChange, none }: { legend: string; options: { value: string; label: ReactNode }[]; chosen: string[]; onChange: (x: string[]) => void; none: string }) {
+  const all = [...options, ...chosen.filter((x) => !options.some((o) => o.value === x)).map((x) => ({ value: x, label: <>{x} <span className="error">(not on the hardware)</span></> }))];
+  return (
+    <fieldset className="inst-set">
+      <legend>{legend}</legend>
+      {all.length === 0 && <span className="muted">{none}</span>}
+      {all.map((o) => (
+        <label key={o.value} className="inst-tick">
+          <input type="checkbox" checked={chosen.includes(o.value)} onChange={(e) => onChange(e.target.checked ? [...chosen, o.value] : chosen.filter((x) => x !== o.value))} />
+          <span>{o.label}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+const portOptions = (ports: PortType[]) => ports.map((p) => ({ value: p.id, label: <>{p.id} <span className="muted">{p.protocol}</span></> }));
+
+/** Every revision of every message definition, newest first within one. */
+function RevisionOptions({ design, without = [] }: { design: InstanceDesign; without?: string[] }) {
+  return design.definitions.map((x) => (
+    <optgroup key={x.id} label={`${x.revisions.at(-1)?.name ?? x.id}, ${x.id}`}>
+      {[...x.revisions].reverse().filter((r) => !without.includes(r.id)).map((r) => <option key={r.id} value={r.id}>{r.name} {r.label}{r.state === 'working' ? ', working' : ''}</option>)}
+    </optgroup>
+  ));
+}
+
+const Required = ({ value, onChange }: { value: boolean; onChange: (on: boolean) => void }) => (
+  <label className="inst-tick"><input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /><span>Required</span></label>
+);
+
+function OutputForm({ design, at, value: o, ports, onChange, onRemove }: { design: InstanceDesign; at: number; value: InterfaceOutput; ports: PortType[]; onChange: (o: InterfaceOutput) => void; onRemove: () => void }) {
+  const r = definitionRevision(design, o.definition);
+  return (
+    <div className="inst-part" role="group" aria-label={`Output ${at}`}>
+      <div className="row" style={{ alignItems: 'flex-end' }}>
+        <label className="field" style={{ flex: '1 1 220px', minWidth: 0 }}>
+          <span>Message of output {at}</span>
+          <select value={o.definition} onChange={(e) => onChange(withDefinition(design, o, e.target.value))}>
+            {!o.definition && <option value="">Choose…</option>}
+            {o.definition && !r && <option value={o.definition}>{o.definition} (does not exist)</option>}
+            <RevisionOptions design={design} />
+          </select>
+        </label>
+        <Required value={o.required} onChange={(required) => onChange({ ...o, required })} />
+        <button type="button" className="btn" aria-label={`Remove output ${at}`} onClick={onRemove}>Remove</button>
+      </div>
+      <Ticks legend="Ports it may be sent through" none="Choose the hardware first." options={portOptions(ports)} chosen={o.ports} onChange={(x) => onChange({ ...o, ports: x })} />
+      {r && r.encodings.length > 1 && (
+        <>
+          <Ticks
+            legend="Encodings it may use" none="" options={r.encodings.map((e) => ({ value: e.id, label: encodingLabel(design, r.id, e.id) }))} chosen={o.encodings}
+            onChange={(x) => onChange({ ...o, encodings: x })}
+          />
+          {o.encodings.length > 1 && (
+            <label className="field" style={{ maxWidth: 420 }}>
+              <span>Used unless another is chosen</span>
+              <select value={o.encodings[0]} onChange={(e) => onChange({ ...o, encodings: [e.target.value, ...o.encodings.filter((y) => y !== e.target.value)] })}>
+                {r.encodings.filter((e) => o.encodings.includes(e.id)).map((e) => <option key={e.id} value={e.id}>{encodingLabel(design, r.id, e.id)}</option>)}
+              </select>
+            </label>
+          )}
+        </>
+      )}
+      <Ticks
+        legend="Each LRU may set its own" none="" options={SETTINGS.map((s) => ({ value: s, label: SETTING_NAMES[s] }))} chosen={o.configurable}
+        onChange={(x) => onChange({ ...o, configurable: SETTINGS.filter((s) => x.includes(s)) })}
+      />
+    </div>
+  );
+}
+
+function InputForm({ design, at, value: x, ports, onChange, onRemove }: { design: InstanceDesign; at: number; value: InterfaceInput; ports: PortType[]; onChange: (x: InterfaceInput) => void; onRemove: () => void }) {
+  return (
+    <div className="inst-part" role="group" aria-label={`Input ${at}`}>
+      <div className="row" style={{ alignItems: 'flex-end' }}>
+        <label className="field" style={{ flex: '1 1 220px', minWidth: 0 }}><span>Name of input {at}</span><input type="text" autoComplete="off" placeholder="Air data 1" value={x.name} onChange={(e) => onChange({ ...x, name: e.target.value })} /></label>
+        <Required value={x.required} onChange={(required) => onChange({ ...x, required })} />
+        <button type="button" className="btn" aria-label={`Remove input ${at}`} onClick={onRemove}>Remove</button>
+      </div>
+      <div className="row">
+        {x.accepts.map((id) => {
+          const r = definitionRevision(design, id);
+          const name = r ? `${r.name} ${r.label}` : id;
+          return <span key={id} className="row inst-accepts">{r ? name : <span className="error">{id} (does not exist)</span>}<button type="button" className="btn inst-small" aria-label={`Do not accept ${name} at input ${at}`} onClick={() => onChange({ ...x, accepts: x.accepts.filter((y) => y !== id) })}>Remove</button></span>;
+        })}
+        <label className="field">
+          <span>Accepts at input {at}</span>
+          <select value="" onChange={(e) => e.target.value && onChange({ ...x, accepts: [...x.accepts, e.target.value] })}>
+            <option value="">{x.accepts.length ? 'Add another revision…' : 'Choose…'}</option>
+            <RevisionOptions design={design} without={x.accepts} />
+          </select>
+        </label>
+      </div>
+      <Ticks legend="Ports it may arrive at" none="Choose the hardware first." options={portOptions(ports)} chosen={x.ports} onChange={(to) => onChange({ ...x, ports: to })} />
+    </div>
+  );
+}

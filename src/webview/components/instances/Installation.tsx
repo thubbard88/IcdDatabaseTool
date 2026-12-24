@@ -1,0 +1,277 @@
+import { useId, useRef, useState, type FormEvent } from 'react';
+import { connectionsOf } from '../../lib/connections';
+import { publishOutput, setValue } from '../../lib/instances/installations';
+import { addressTitle, inputsFor, inTurn, neededOf, sentOf, setInput, setRedundancy, shownOf, sourceLabel, sourcesFor, type Needed, type Sent } from '../../lib/instances/installed';
+import { changeSource, subscribe, unsubscribe } from '../../lib/instances/subscriptions';
+import type { InstalledDevice, Transmission } from '../../lib/instances/types';
+import { configurable, definitionRevision, deviceName, deviceOf, interfaceRevision, messageLabel, messageOf } from '../../lib/instances/values';
+import type { InstanceView } from '../../lib/instances/view';
+import { Go } from '../../lib/router';
+import { busScreen, list } from '../../lib/routing';
+import type { Project } from '../../model/types';
+import { Panel } from '../ui';
+import { Problems } from './Revisions';
+import { UpgradeReview } from './UpgradeReview';
+import './installation.css';
+
+type Run = (edit: Parameters<InstanceView['run']>[0], said: string) => boolean;
+
+/** One installed LRU that has an interface: which revision, what it sends, and what it needs. `project` is what the design comes to, for wiring and deliveries. */
+export function Installation({ view, project, device }: { view: InstanceView; project: Project; /** InstalledDevice.id */ device: string }) {
+  const { design } = view;
+  const [upgrading, setUpgrading] = useState(false);
+  const [labelling, setLabelling] = useState(false);
+  const [failed, setFailed] = useState<string[]>([]);
+  const [said, setSaid] = useState('');
+  const line = useRef<HTMLParagraphElement>(null);
+  const x = deviceOf(design, device);
+  const own = interfaceRevision(design, x?.interfaceRevision);
+  if (!x || x.interfaceRevision === undefined) return null;
+  const name = deviceName(design, device);
+  const owner = design.interfaces.find((i) => i.revisions.some((r) => r.id === own?.id));
+  const type = design.deviceTypes?.find((t) => t.id === x.typeId);
+
+  const tell = (text: string) => { setSaid(text); setFailed([]); line.current?.focus(); };
+  const run: Run = (edit, text) => {
+    const done = view.run(edit);
+    if (done.problems.length) { setSaid(''); setFailed(done.problems); return false; }
+    tell(text);
+    return true;
+  };
+
+  return (
+    <>
+      <Panel
+        title={own ? `Interface ${own.name} ${own.label}` : 'Interface'} note={type?.name}
+        actions={owner && owner.revisions.length > 1 && <button type="button" className="btn" aria-expanded={upgrading} onClick={() => setUpgrading(!upgrading)}>Upgrade…</button>}
+      >
+        <div className="stack">
+          <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
+          {!own && <p className="error">{name} has the interface revision {x.interfaceRevision}, which does not exist.</p>}
+          {own?.state === 'working' && <p className="secondary">{own.label} is a working revision. An edit of it changes every LRU that uses it.</p>}
+          <div className="row">
+            <span>{x.redundancy ? <>Redundancy group {x.redundancy.group}, channel {x.redundancy.channel}</> : <span className="muted">In no redundancy group</span>}</span>
+            <button type="button" className="btn" aria-expanded={labelling} onClick={() => setLabelling(!labelling)}>{x.redundancy ? 'Change group' : 'Set group'}</button>
+          </div>
+          {labelling && <GroupForm key={name} device={x} onCancel={() => setLabelling(false)} onSet={(to) => { if (run((d) => setRedundancy(d, device, to), 'Group changed.')) setLabelling(false); }} />}
+          <Problems title="Nothing was changed" problems={failed} />
+          {upgrading && owner && <UpgradeReview view={view} interfaceId={owner.id} devices={[device]} onCancel={() => setUpgrading(false)} onDone={(text) => { setUpgrading(false); tell(text); }} />}
+        </div>
+      </Panel>
+      <Sends view={view} project={project} device={device} run={run} />
+      <Needs view={view} project={project} device={device} run={run} />
+    </>
+  );
+}
+
+function GroupForm({ device, onSet, onCancel }: { device: InstalledDevice; onSet: (x: InstalledDevice['redundancy']) => void; onCancel: () => void }) {
+  const [group, setGroup] = useState(device.redundancy?.group ?? '');
+  const [channel, setChannel] = useState(device.redundancy?.channel ?? '');
+  const go = (e: FormEvent) => { e.preventDefault(); onSet({ group, channel }); };
+  return (
+    <form className="callout stack" aria-label="Redundancy group" onSubmit={go} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}>
+      <div className="row">
+        <label className="field"><span>Group</span><input autoFocus type="text" autoComplete="off" placeholder="ADC" value={group} onChange={(e) => setGroup(e.target.value)} /></label>
+        <label className="field"><span>Channel</span><input type="text" autoComplete="off" placeholder="L" value={channel} onChange={(e) => setChannel(e.target.value)} /></label>
+      </div>
+      <p className="muted">Labels for people. They sort and name LRUs, and connect nothing. Leave both empty to take it out of its group.</p>
+      <div className="row"><button type="submit" className="btn primary">Set</button><button type="button" className="btn" onClick={onCancel}>Cancel</button></div>
+    </form>
+  );
+}
+
+interface PartProps { view: InstanceView; project: Project; device: string; run: Run }
+
+/** Where a message goes: over this transmission, or over none at all. */
+function Receivers({ project, messageId, transmission }: { project: Project; messageId: string; transmission?: Transmission }) {
+  const { routes } = connectionsOf(project, messageId);
+  const reached = routes.filter((r) => r.paths.some((p) => p.realization.id === transmission?.id)).map((r) => r.receiver);
+  const missed = routes.filter((r) => !r.paths.length).map((r) => r.receiver);
+  if (!routes.length) return <span className="muted">Nobody</span>;
+  return <>{list(reached)}{missed.length > 0 && <div className="error">Not reached: {list(missed)}</div>}{!reached.length && !missed.length && <span className="muted">Nobody on this bus</span>}</>;
+}
+
+function Sends({ view, project, device, run }: PartProps) {
+  const { design } = view;
+  const rows = sentOf(design, device);
+  const busOf = (r: Transmission | undefined) => design.buses.find((b) => b.id === r?.bus);
+  const id = addressTitle(rows.flatMap((r) => (r.transmission ? [busOf(r.transmission)] : [])));
+  const free = rows.filter((r) => !r.message).map((r) => r.output!);
+  const ports = deviceOf(design, device)!.ports;
+  return (
+    <Panel title="Sends">
+      <div className="scroll-x">
+        <table className="t" aria-label="Sends" style={{ minWidth: 720 }}>
+          <thead><tr><th scope="col">Message</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">{id}</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
+          <tbody>
+            {rows.length === 0 && <tr><td colSpan={6} className="muted">Its interface has no outputs.</td></tr>}
+            {rows.map(({ message: m, output, transmission: r }: Sent, i) => {
+              if (!m) {
+                const what = definitionRevision(design, output!.definition)?.name ?? output!.definition;
+                return (
+                  <tr key={output!.id}>
+                    <th scope="row">{what}</th>
+                    <td colSpan={5}><div className="row"><span className={output!.required ? 'error' : 'muted'}>{output!.required ? 'Required, and not published' : 'Optional, not published'}</span>
+                      <button type="button" className="btn" aria-label={`Publish ${what}`} onClick={() => run((d, newId) => publishOutput(d, device, output!.id, newId), `Publishes ${what}. It is on no bus yet.`)}>Publish</button></div></td>
+                  </tr>
+                );
+              }
+              const what = definitionRevision(design, m.definition);
+              const again = i > 0 && rows[i - 1].message === m;
+              const bus = busOf(r);
+              const from = r?.port === undefined ? undefined : ports.find((p) => p.id === r.port)?.name ?? r.port;
+              const wired = bus ? ports.filter((p) => p.bus === bus.id).map((p) => p.name) : [];
+              return (
+                <tr key={r?.id ?? m.id}>
+                  <th scope="row">
+                    {again ? <span className="sr-only">{what?.name}</span> : <><Go to="messages" param={m.id}>{what?.name ?? m.id}</Go> <span className="muted">{what?.label}</span></>}
+                    <div className="mono muted">{r?.id ?? m.id}</div>
+                    {!output && !again && (
+                      <div className="row"><span className="error">Not an output of its interface</span>
+                        {free.filter((o) => o.definition === m.definition || design.definitions.some((x) => [o.definition, m.definition].every((y) => x.revisions.some((z) => z.id === y)))).map((o) => (
+                          <button key={o.id} type="button" className="btn" title={o.id} onClick={() => run((d, newId) => publishOutput(d, device, o.id, newId, m.id), `${what?.name} is now the output ${o.id}.`)}>Make it the output {definitionRevision(design, o.definition)?.name} {definitionRevision(design, o.definition)?.label}</button>
+                        ))}
+                      </div>
+                    )}
+                  </th>
+                  {r ? (
+                    <>
+                      <td>{from ?? (wired.length ? list(wired) : <span className="error">Not wired</span>)}{from !== undefined && !wired.includes(from) && <div className="error">Not wired to this bus</div>}</td>
+                      <td>{bus ? <Go to={busScreen(project, bus.name)} param={bus.name}>{bus.name}</Go> : <span className="error">{r.bus} (does not exist)</span>}</td>
+                      <td><Value view={view} transmission={r} setting="address" run={run} /></td>
+                      <td><Value view={view} transmission={r} setting="rate" run={run} /></td>
+                    </>
+                  ) : <td colSpan={4} className="warn">On no bus yet. <Go to="messages" param={m.id}>Put it on one</Go></td>}
+                  <td><Receivers project={project} messageId={m.id} transmission={r} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+}
+
+/** A value with where it is from. One that is set here can be taken back. */
+function Value({ view, transmission: r, setting, run }: { view: InstanceView; transmission: Transmission; setting: 'address' | 'rate'; run: Run }) {
+  const { design } = view;
+  const m = messageOf(design, r.messageId);
+  const from = m && definitionRevision(design, m.definition);
+  const allowed = configurable(design, m).includes(setting);
+  const values = shownOf(design, r, setting === 'address' ? 'address' : 'rateHz');
+  if (!values.length) return <span className="muted">None</span>;
+  return values.map((v) => (
+    <div key={v.frames[0]}>
+      {v.value === undefined ? <span className="warn">Not set</span> : <span className={setting === 'address' ? 'mono' : undefined}>{v.value}</span>}{' '}
+      {v.from === 'definition' ? <span className="muted">from {from?.label}</span> : v.inherited === undefined ? <span className="muted">set here</span> : (
+        <>
+          <span className={allowed ? undefined : 'error'}>set here{allowed ? '' : ', not permitted'}</span>
+          <div className="muted">{from?.name} {from?.label} has {v.inherited}</div>
+          <button
+            type="button" className="btn inst-small" aria-label={`Use ${v.inherited} for ${v.frames.join(', ')}`}
+            onClick={() => run((d) => inTurn(d, v.frames.map((f) => (y) => setValue(y, f, setting, undefined))), `${v.inherited} again, from ${from?.name} ${from?.label}.`)}
+          >Use {v.inherited}</button>
+        </>
+      )}
+    </div>
+  ));
+}
+
+function Needs({ view, project, device, run }: PartProps) {
+  const rows = neededOf(view.design, device);
+  return (
+    <Panel title="Needs">
+      <div className="scroll-x">
+        <table className="t" aria-label="Needs" style={{ minWidth: 640 }}>
+          <thead><tr><th scope="col">Input</th><th scope="col">Accepts</th><th scope="col">Source</th><th scope="col">Delivery</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
+          <tbody>
+            {rows.length === 0 && <tr><td colSpan={5} className="muted">Its interface has no inputs.</td></tr>}
+            {rows.map((x) => <NeedRow key={x.input?.id ?? x.sources[0].id} view={view} project={project} device={device} run={run} need={x} />)}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+}
+
+function NeedRow({ view, project, device, run, need: { input, sources } }: PartProps & { need: Needed }) {
+  const { design } = view;
+  const uid = useId();
+  /** The subscription that gets another source, or '' for an input that has none. */
+  const [choosing, setChoosing] = useState<string>();
+  const [picked, setPicked] = useState('');
+  const button = useRef<HTMLButtonElement>(null);
+  const name = deviceName(design, device);
+  const label = input?.name ?? 'No input';
+  const options = input && choosing !== undefined ? sourcesFor(design, device, input.id, choosing || undefined) : [];
+  const start = (id: string) => { setPicked(''); setChoosing(choosing === id ? undefined : id); };
+  const stop = () => { setChoosing(undefined); button.current?.focus(); };
+  const assign = () => {
+    const m = messageOf(design, picked);
+    if (!m || !input) return;
+    if (run((d) => (choosing ? changeSource(d, choosing, m.id) : subscribe(d, { messageId: m.id, device, input: input.id })), `${label} now reads ${messageLabel(design, m)}.`)) setChoosing(undefined);
+  };
+  const accepts = input?.accepts.map((id) => { const r = definitionRevision(design, id); return r ? `${r.name} ${r.label}` : id; });
+  const first = (
+    <>
+      <th scope="row" rowSpan={Math.max(1, sources.length) + (choosing === undefined ? 0 : 1)}>{input ? input.name : <span className="error">Its interface has no input for this</span>}{input && <div className={input.required ? undefined : 'muted'}>{input.required ? 'required' : 'optional'}</div>}</th>
+      <td rowSpan={Math.max(1, sources.length) + (choosing === undefined ? 0 : 1)}>{accepts ? list(accepts) || 'Nothing' : ''}</td>
+    </>
+  );
+  return (
+    <>
+      {sources.length === 0 && (
+        <tr>
+          {first}
+          <td>{input?.required ? <span className="error">No source assigned</span> : <span className="muted">Not used</span>}</td>
+          <td className="muted">None</td>
+          <td><button ref={button} type="button" className="btn" aria-label={`Assign ${label}`} aria-expanded={choosing === ''} onClick={() => start('')}>Assign</button></td>
+        </tr>
+      )}
+      {sources.map((s, i) => {
+        const m = messageOf(design, s.messageId);
+        const source = m ? messageLabel(design, m) : s.messageId;
+        const buses = [...new Set(connectionsOf(project, s.messageId).routes.find((r) => r.receiver === name)?.paths.map((p) => p.bus) ?? [])];
+        return (
+          <tr key={s.id}>
+            {i === 0 && first}
+            <td>
+              {m ? <Go to="messages" param={m.id}>{source}</Go> : <span className="error">{source} (does not exist)</span>}
+              {m && <span className="muted"> {definitionRevision(design, m.definition)?.label}</span>}
+              {m && input && !input.accepts.includes(m.definition) && <div className="error">This input does not accept this revision</div>}
+              {i > 0 && <div className="error">An input takes one source</div>}
+            </td>
+            <td>{buses.length ? <span className="ok">Delivered on {list(buses)}</span> : m ? <Go to="topology" param={m.id} target={{ receiver: name }} aria-label={`${source} is not delivered: show on Topology`}><span className="error">Not delivered</span></Go> : <span className="error">Not delivered</span>}</td>
+            <td>
+              <div className="row">
+                {input && <button ref={button} type="button" className="btn" aria-label={`Change source of ${label}`} aria-expanded={choosing === s.id} onClick={() => start(s.id)}>Change source</button>}
+                {!input && inputsFor(design, s).map((to) => <button key={to.id} type="button" className="btn" onClick={() => run((d) => setInput(d, s.id, to.id), `${to.name} now reads ${source}.`)}>Read it at {to.name}</button>)}
+                <button type="button" className="btn" aria-label={`Take ${source} off`} onClick={() => run((d) => unsubscribe(d, s.id), `${name} no longer reads ${source}.`)}>Take off</button>
+              </div>
+            </td>
+          </tr>
+        );
+      })}
+      {choosing !== undefined && (
+        <tr>
+          <td colSpan={3}>
+            {options.length === 0 ? (
+              <div className="row"><span>No {choosing ? 'other ' : ''}LRU publishes what {label} accepts.</span><button type="button" className="btn" onClick={stop}>Close</button></div>
+            ) : (
+              <div className="row" onKeyDown={(e) => { if (e.key === 'Escape') stop(); }}>
+                <label htmlFor={uid}>Source for {label}</label>
+                <select id={uid} autoFocus value={picked} onChange={(e) => setPicked(e.target.value)}>
+                  <option value="">Choose…</option>
+                  {options.map((m) => <option key={m.id} value={m.id}>{sourceLabel(design, m)}</option>)}
+                </select>
+                <button type="button" className="btn primary" disabled={!picked} onClick={assign}>Use this source</button>
+                <button type="button" className="btn" onClick={stop}>Cancel</button>
+              </div>
+            )}
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
