@@ -144,6 +144,8 @@ describe('a replaced signal in the other lists', () => {
     const rows = screen.getAllByRole('row').map((x) => x.textContent!).filter((x) => x.startsWith('[Calibrated Airspeed]Signal'));
     expect(rows).toEqual([expect.stringMatching(new RegExp(`Signal ${CAS} by ${NEW}replaced.*Update rate`))]);
     expect(comparedOf(clean.committed, p)).toEqual(pendingOf(p));
+    // In a narrow editor the rows are blocks, which are a table only by their roles.
+    expect([...screen.getByRole('table').querySelectorAll('thead, tbody, tr, th, td')].filter((x) => !x.getAttribute('role'))).toEqual([]);
   });
 
   it('is named with its ID in the review of a guided workflow', () => {

@@ -55,6 +55,8 @@ describe('a library package on Devices', () => {
     expect(screen.getByText(/does not show who made it/)).toBeTruthy();
     const rows = screen.getByRole('table', { name: 'What the package holds' });
     expect(within(rows).getByText('ADC-500 air data 1.2')).toBeTruthy();
+    // In a narrow editor the rows are blocks, which are a table only by their roles.
+    expect([...rows.querySelectorAll('thead, tbody, tr, th, td')].filter((x) => !x.getAttribute('role'))).toEqual([]);
     expect(screen.getByRole('status').textContent).toMatch(/^New: \d+$/);
     const edits = store.edits;
     press('Import');
