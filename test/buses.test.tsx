@@ -36,7 +36,7 @@ describe('busLoad on the sample project', () => {
 });
 
 describe('Buses screen', () => {
-  it('lists buses with a bit rate only', () => {
+  it('lists every bus but the discrete links', () => {
     renderAt();
     const group = screen.getByRole('group', { name: 'Buses' });
     const names = within(group).getAllByRole('button').map((b) => b.textContent);

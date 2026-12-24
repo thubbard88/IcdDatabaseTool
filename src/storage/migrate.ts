@@ -64,6 +64,8 @@ export function migrate(raw: Record<string, unknown>): Project {
   // Hand-written review lists from before changes were worked out from the data.
   const { changes: _changes, compare: _compare, ...rest } = raw;
   const p = { ...rest, realizations: realizations(rest.realizations) } as unknown as Project;
+  // Always there, so that two people removing different records at once are merged ID by ID.
+  p.removedIds ??= {};
   if (p.committed) p.committed = { ...p.committed, realizations: realizations(p.committed.realizations) as Project['realizations'] };
   // Nothing recorded as committed: what is stored becomes the starting point for review.
   else p.committed = designOf(p);

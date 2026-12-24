@@ -41,7 +41,7 @@ export function Devices({ param, target }: ScreenProps) {
   }
   // A finding about one port names it as "FCC-A CAN-1".
   const device = picked === undefined
-    ? deviceById(project, 'FCC-A') ?? project.devices[0]
+    ? project.devices[0]
     : deviceById(project, picked) ?? project.devices.find((d) => d.ports.some((port) => `${d.id} ${port.name}` === picked));
   const lede = 'Everything one LRU exposes: its ports, what it sends and receives, its power, and the hardware and software it is defined against.';
   const chips = <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={device?.id ?? ''} onChange={setPicked} />;

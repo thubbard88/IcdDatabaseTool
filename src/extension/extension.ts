@@ -5,7 +5,7 @@ import type { ToHost, ToWebview } from '../storage/messages';
 import { JsonRepository } from '../storage/jsonRepository';
 import type { ProjectRepository } from '../storage/repository';
 import { dataFolder } from './dataFolder';
-import { sampleProject } from '../webview/model/sample';
+import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
 import { exportFile } from './exportFile';
 import { SessionHost } from './session';
@@ -54,11 +54,11 @@ export function activate(context: vscode.ExtensionContext): void {
     if (latest) return latest;
     try {
       const folder = currentFolder();
-      latest = (folder ? (await openRepository(folder).load())?.project : undefined) ?? sampleProject();
+      latest = (folder ? (await openRepository(folder).load())?.project : undefined) ?? emptyProject();
       return latest;
     } catch {
-      // Not remembered, so the next refresh tries again.
-      return sampleProject();
+      // Not an empty project: there is data that cannot be read. Not remembered, so the next refresh tries again.
+      return undefined;
     }
   });
 
@@ -67,7 +67,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ask: async (message, detail, ...choices) => vscode.window.showWarningMessage(message, { modal: true, detail }, ...choices),
     error: (message) => void vscode.window.showErrorMessage(`ICD Workbench: ${message}`),
     show: (project) => {
-      latest = project ?? sampleProject();
+      latest = project ?? emptyProject();
       sidebar.refresh();
     },
     reopen: () => open(),
@@ -156,7 +156,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const folder = currentFolder();
       if (!panel || folder === host.folder) return;
       void host.switchTo(folder).then((moved) => {
-        if (!moved) void vscode.window.showWarningMessage(`ICD Workbench: still using ${host.folder ?? 'the sample'}, although the setting now names ${folder ?? 'no folder'}.`);
+        if (!moved) void vscode.window.showWarningMessage(`ICD Workbench: still using ${host.folder ?? 'no folder'}, although the setting now names ${folder ?? 'no folder'}.`);
       });
     }),
   );

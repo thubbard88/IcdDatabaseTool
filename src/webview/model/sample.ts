@@ -158,6 +158,7 @@ function workingCopy(): Omit<Project, 'committed'> {
     baselineLabel: 'Baseline 2.3 + working copy',
     baseline: '2.3',
     nextRelease: '2.4',
+    removedIds: {},
 
     signals: [
       { id: SIG.cas, name: '[Calibrated Airspeed]', description: String.raw`Airspeed corrected for instrument and position error, from impact pressure $q_c$ with sea-level standard pressure $p_0$ and speed of sound $a_0$.

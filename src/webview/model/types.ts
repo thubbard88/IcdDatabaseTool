@@ -42,6 +42,8 @@ export interface Signal {
   staleAfter?: string;
   valueOnLoss?: string;
   positiveDirection?: string;
+  /** Requirements this signal answers itself, besides those of its message. */
+  requirements?: Requirement[];
   /** Set on a retired signal: the ID of the signal that replaced it. */
   retiredBy?: string;
   /** Set on a replacement: the ID of the signal it replaced. */
@@ -54,9 +56,12 @@ export interface Subsystem {
   collapsed?: boolean;
 }
 
+/** A requirement kept in another database. */
 export interface Requirement {
   id: string;
   title: string;
+  /** Where to read it. As stored, so check it with `webAddress` before opening it. */
+  url?: string;
 }
 
 /** A named grouping of signals. It has no rate of its own. */
@@ -162,6 +167,12 @@ export interface Bus {
   diagram: BusDiagram;
 }
 
+/** Raw counts, both ends included. */
+export interface CodeRange {
+  from: number;
+  to: number;
+}
+
 /** How one field of a layout appears in generated code. */
 export interface CodeField {
   name: string;
@@ -177,6 +188,10 @@ export interface CodeField {
   bitLength?: number;
   /** The signal this entry carries, when one layout field packs several. */
   signalId?: string;
+  /** Raw counts that say the value is not valid. They decode to no engineering value. */
+  invalid?: number[];
+  /** Raw counts set aside. A sender never uses them and a receiver treats them as invalid. */
+  reserved?: CodeRange[];
 }
 
 export interface LayoutField {
@@ -202,6 +217,15 @@ export interface Layout {
   reversed: boolean;
   /** Number shown for the first unit: 0 or 1. */
   origin: number;
+  /** Order of the bytes in a value that spans more than one, whether the layout is in bits or bytes. Absent when it is not recorded. */
+  byteOrder?: 'little' | 'big';
+  /**
+   * Which end of its byte the first bit is at: the least significant (lsb0,
+   * as in Intel order) or the most significant (msb0). Absent when it is not
+   * recorded. Bit n is always in byte n / 8. Needed for a value that spans
+   * bytes without filling them; it must then go with little and big in turn.
+   */
+  bitNumbering?: 'lsb0' | 'msb0';
   colLeft: string;
   colRight: string;
   tickNote: string;
@@ -307,7 +331,14 @@ export interface FieldChange {
 
 /** A commit. Newest first in the project's history. */
 export interface Revision {
+  /** Label for people, given in order. Two people can both make an r120, so it does not identify the commit. */
   rev: string;
+  /** Tells commits apart wherever they were made. Absent on revisions recorded before this was kept. See lib/commits.ts. */
+  id?: string;
+  /** IDs of the commits it was made on: one, or several when it is the first after two lines were combined. */
+  parents?: string[];
+  /** Checksum of the whole committed design it left behind. */
+  design?: string;
   message: string;
   author?: string;
   date?: string;
@@ -376,6 +407,11 @@ export interface Disposition {
 export interface Project extends Design {
   /** Review decisions. Not part of the design, so they are not pending changes. */
   dispositions?: Disposition[];
+  /**
+   * IDs of records and frames taken out of the project, each with what it was: ICD-PHY-0308, "AirData_Rates on A429-TX3".
+   * Kept so that they are never given out again, also when they were removed before being committed.
+   */
+  removedIds?: Record<string, string>;
   baselineLabel: string;
   baseline: string;
   nextRelease: string;

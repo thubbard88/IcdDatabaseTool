@@ -94,7 +94,7 @@ export function Topology({ param }: ScreenProps) {
         </label>
       </section>
 
-      <div className="scroll-x" role="region" aria-label="Connectivity diagram, scrolls horizontally" tabIndex={0}>
+      {project.devices.length + all.length > 0 && <><div className="scroll-x" role="region" aria-label="Connectivity diagram, scrolls horizontally" tabIndex={0}>
         <div data-testid="topology-canvas" style={{ position: 'relative', width: b.w, height: b.h, fontSize: 16 }}>
           <svg
             aria-hidden="true"
@@ -176,7 +176,7 @@ export function Topology({ param }: ScreenProps) {
         </div>
       </div>
 
-      <p style={{ fontSize: 13, lineHeight: '20px', color: 'var(--muted)', margin: 0 }}>{NOTE}</p>
+      <p style={{ fontSize: 13, lineHeight: '20px', color: 'var(--muted)', margin: 0 }}>{NOTE}</p></>}
 
       <section className="sr-only" aria-labelledby={`${uid}-alt`}>
         <h2 id={`${uid}-alt`}>Buses and attached devices</h2>

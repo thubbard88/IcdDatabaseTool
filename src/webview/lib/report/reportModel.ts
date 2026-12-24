@@ -414,7 +414,7 @@ export function buildReport(input: ReportInput): { report: Report } | { problem:
     const bus = busByName(p, name)!;
     const load = busLoad(p, bus);
     return {
-      bus: name, protocol: bus.protocol, loadPct: load.pct, ceilingPct: bus.loadLimitPct, over: load.over || load.pct >= 100, assumption: loadAssumption(bus),
+      bus: name, protocol: bus.protocol, loadPct: load.pct, ceilingPct: bus.loadLimitPct, over: load.over || load.pct >= 100, assumption: [load.understated && `${load.understated}, so the load is understated.`, loadAssumption(bus)].filter(Boolean).join(' ') || undefined,
       basis: [...new Set(everyRow.filter((r) => r.bus === name).map((r) => r.busBasis))].join(' ') || 'No timed path.',
       ...(cmp && preview ? { candidatePct: busLoad(cmp.next, busByName(cmp.next, name)!).pct } : {}),
     };

@@ -1,12 +1,14 @@
 import type { Device, DeviceType, Port, PortType, Project, Protocol } from '../model/types';
 import { applyAssignment, proposeAssignment, type Proposal } from './autoAssign';
 import { addBus, BUS_PROTOCOLS, isBusProtocol, parseBitRate, setBusSetting, suggestBusName } from './busEdit';
+import { A429_RATES } from './framing';
 import { same } from './diff';
 import { connectorFor } from './pins';
 import {
   busVariant, commonRates, endpointsOf, gaps, joins, portLabel, protocolOf, rateText, receives, sends, typeOf, variantsDiffer, wiringFaults, type Endpoint,
 } from './ports';
 import { busByName, carrierBuses, deviceById, list, messageById, realizationsOf, roleOf, type RoutingIssue } from './routing';
+import { keepRemoved, nextId } from './usedIds';
 
 /**
  * Whether each subscription is delivered, how, and if not, what stands in the
@@ -318,11 +320,7 @@ export function previewConnection(p: Project, c: Connection, assign = true): Con
 
 const installationsOf = (p: Project, typeId: string) => p.devices.filter((d) => d.typeId === typeId);
 
-/** An ID no type has, now or in the last commit. */
-export function nextTypeId(p: Project): string {
-  const top = Math.max(0, ...[...(p.deviceTypes ?? []), ...(p.committed.deviceTypes ?? [])].map((t) => Number(/^ICD-LRU-(\d+)$/.exec(t.id)?.[1] ?? 0)));
-  return `ICD-LRU-${String(top + 1).padStart(4, '0')}`;
-}
+export const nextTypeId = (p: Project): string => nextId(p, 'deviceTypes');
 
 /** The part of a device that its existing ports already tell. What they do not is left out, for someone to confirm. */
 export function typeFromDevice(p: Project, d: Device): { type: DeviceType; unread: string[] } {
@@ -371,7 +369,7 @@ export function deleteType(p: Project, id: string): Project {
   if (installationsOf(p, id).length) return p;
   const { deviceTypes = [], ...rest } = p;
   const left = deviceTypes.filter((t) => t.id !== id);
-  return left.length ? { ...rest, deviceTypes: left } : rest;
+  return keepRemoved(p, left.length ? { ...rest, deviceTypes: left } : rest);
 }
 
 /** Makes a device an installation of a type. Its ports and wiring stay; a port named like one of the type's is taken to be that port. */
@@ -425,8 +423,6 @@ export function typeProblems(type: DeviceType): string[] {
   for (const id of unique(ids.filter((x, i) => x && ids.indexOf(x) !== i))) out.push(`More than one port is called ${id}.`);
   return out;
 }
-
-const A429_RATES: Record<string, number> = { high: 100_000, low: 12_500 };
 
 /**
  * Reads supported bit rates: "125, 250, 500 kbit/s", "High / low". A number
