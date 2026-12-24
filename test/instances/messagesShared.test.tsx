@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { opened } from '../../src/storage/records';
 import { named } from '../../src/storage/names';
@@ -7,6 +7,7 @@ import { Shell } from '../../src/webview/App';
 import { moveInstances, moveWith } from '../../src/webview/lib/instances/move';
 import { editDefinition, reviseFrom } from '../../src/webview/lib/instances/revisions';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
+import { ask } from '../../src/webview/lib/askedActions';
 import { currentRoute, navigate } from '../../src/webview/lib/router';
 import { emptyProject } from '../../src/webview/model/empty';
 import { useInstances } from '../../src/webview/model/instances';
@@ -69,11 +70,37 @@ describe('the page of a definition on Messages', () => {
     const s = threeAdcs();
     open(projectOf(s.d));
     go('messages', undefined, { definition: s.d.definitions[0].id });
-    press(`Open ${s.messages[1]}`);
+    press('Show below: ADC-C');
     expect(currentRoute().param).toBe(s.messages[1]);
     expect(screen.getAllByRole('heading', { level: 1 }).map((x) => x.textContent)).toEqual(['AirData_Status']);
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'ADC-C.AirData_Status' }));
     expect(screen.getByRole('heading', { name: /Physical layer/ })).toBeTruthy();
+  });
+  it('says at each button whose record it changes', () => {
+    const s = revised(threeAdcs());
+    const one = s.d.messages[2];
+    one.definition = s.to;
+    open(projectOf(s.d));
+    const bar = () => [...document.querySelectorAll('.edit-bar [role=group] button')].map((x) => x.textContent);
+    go('messages', s.d.messages[0].id);
+    expect(bar()).toEqual(['Edit message for all 2 LRUs', 'Change signals for all 2 LRUs', 'Delete message of ADC-L']);
+    expect(screen.getByText('AirData_Status 1.2 is released. A change to it goes into a new revision.')).toBeTruthy();
+    expect(screen.getByText(/^From here down: the message as ADC-L sends it/).textContent).toContain('those of AirData_Status 1.2, so a change of them is for ADC-L and ADC-C.');
+    press('Edit message for all 2 LRUs');
+    expect(screen.getByRole('form', { name: 'Edit AirData_Status 1.2 for all 2 LRUs' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Set ID or rate for ADC-C only' })).toBeTruthy();
+    // The only one on a working revision.
+    go('messages', one.id);
+    expect(bar()).toEqual(['Edit message for ADC-R', 'Change signals for ADC-R', 'Delete message of ADC-R']);
+    expect(screen.queryByText(/A change to it goes into a new revision/)).toBeNull();
+    press('Change signals for ADC-R');
+    expect(screen.getByRole('heading', { name: 'Signals in AirData_Status 1.3 for ADC-R' })).toBeTruthy();
+  });
+  it('opens the form that the side bar asks for, also with the LRUs in the name of the button', async () => {
+    const s = threeAdcs();
+    open(projectOf(s.d));
+    act(() => ask({ action: 'delete', kind: 'message', param: s.messages[1] }, store.project, () => undefined));
+    await waitFor(() => expect(screen.getByRole('heading', { name: /^ADC-C\.AirData_Status cannot be deleted/ })).toBeTruthy());
   });
   it('says so when the definition is gone', () => {
     open(projectOf(threeAdcs().d));
@@ -86,6 +113,7 @@ describe('the page of a definition on Messages', () => {
     const [m] = p.messages;
     expect(tree().getAllByRole('button', { name: m.name })).toHaveLength(1);
     expect(document.querySelector('.definition-page')).toBeNull();
+    expect([...document.querySelectorAll('.edit-bar [role=group] button')].map((x) => x.textContent)).toEqual(['Edit message', 'Change signals', 'Delete message']);
     go('messages', undefined, { definition: view.design.definitions[1].revisions[0].id.replace(/-R.*$/, '') });
     expect(document.querySelector('.definition-page')).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: p.messages[1].name })).toBeTruthy();
@@ -131,7 +159,7 @@ describe('an edit made below the page', () => {
     s.d.signals.push({ ...copy(s.d.signals[0]), id: 'ICD-SIG-7001', name: 'Extra_Signal' });
     open(projectOf(s.d));
     go('messages', s.messages[0]);
-    press('Change signals');
+    press('Change signals for all 3 LRUs');
     press('Add Extra_Signal');
     expect(screen.queryByText(/^Added Extra_Signal/)).toBeNull();
     press('Do not change', screen.getByRole('dialog'));

@@ -26,7 +26,7 @@ import { AddMessage } from '../components/addMessage/AddMessage';
 import { ADD_MESSAGE } from '../lib/addMessageSession';
 import { SendDefinition } from '../components/sendDefinition/SendDefinition';
 import { SEND_DEFINITION } from '../lib/sendDefinitionSession';
-import { MessageTools } from '../components/logical/MessageTools';
+import { MessageTools, type SharedAs } from '../components/logical/MessageTools';
 import { pendingOf } from '../lib/shared';
 import { ChannelTable } from '../components/analog/ChannelTable';
 import { frameLabel, frameSignals, layoutSignals, rateNote, realizationTitle } from '../lib/frames';
@@ -41,7 +41,8 @@ import { transmit as send } from '../lib/instances/installations';
 import { waysToSend } from '../lib/instances/sendAs';
 import { entriesOf, sharedDefinition, type Entry } from '../lib/instances/tree';
 import type { InstanceView } from '../lib/instances/view';
-import { calledWithSource } from '../lib/sources';
+import { calledWithSource, publishedBy } from '../lib/sources';
+import { deviceName } from '../lib/instances/values';
 import type { Message, Project, Realization, Signal } from '../model/types';
 import './messages/messages.css';
 
@@ -639,7 +640,7 @@ function Traceability({ message }: { message: Message }) {
   );
 }
 
-function Editor({ message, target, shared }: { message: Message; target?: Target; /** Below the page of its definition. */ shared: boolean }) {
+function Editor({ message, target, shared }: { message: Message; target?: Target; /** Below the page of its definition. */ shared?: SharedAs }) {
   const { project: p } = useProject();
   const called = calledWithSource(p, message);
   const signals = messageSignals(p, message);
@@ -672,6 +673,7 @@ function Editor({ message, target, shared }: { message: Message; target?: Target
             {subsystem?.name ?? message.subsystemId} › {message.name} · {message.id}
           </div>
           {shared ? <h2 data-instance tabIndex={-1} style={{ margin: '4px 0 6px', outline: 'none' }}>{called}</h2> : <h1 style={{ margin: '4px 0 6px' }}>{called}</h1>}
+          {shared && <p className="secondary" style={{ maxWidth: 620 }}>From here down: the message as {publishedBy(p, message) || 'nobody'} sends it. Its signals and layout are those of {shared.name}{shared.lrus.length > 1 && `, so a change of them is for ${list(shared.lrus)}`}.</p>}
           {!shared && message.description && <p style={{ color: 'var(--text-2)', maxWidth: 620, lineHeight: 1.5 }}>{message.description}</p>}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px 28px' }}>
@@ -731,6 +733,11 @@ function MessageScreen({ param, target, search = '', onSearch }: ScreenProps) {
   const named = asked ? project.realizations.find((r) => r.id === target?.realization || r.frames.some((f) => f.id === target?.frame))?.messageId : chosen;
   const message = wanted !== undefined && !only ? undefined : named || asked ? project.messages.find((m) => m.id === named) : project.messages[0];
   const definition = page ?? sharedDefinition(view.design, message?.id);
+  const revision = definition?.revisions.find((r) => r.id === view.design.messages.find((m) => m.id === message?.id)?.definition);
+  const shared = revision && {
+    name: `${revision.name} ${revision.label}`, released: revision.state !== 'working',
+    lrus: view.design.messages.filter((m) => m.definition === revision.id).map((m) => (m.publisher ? deviceName(view.design, m.publisher) : m.id)),
+  };
   const open = (id: string) => {
     setPicked({ from: param, id });
     navigate('messages', id);
@@ -749,14 +756,14 @@ function MessageScreen({ param, target, search = '', onSearch }: ScreenProps) {
     <div className="msg-shell">
       <Sidebar view={view} selected={definition?.id ?? message?.id} onPick={(x) => (x.definition ? navigate('messages', undefined, { definition: x.definition }) : open(x.id))} search={search} onSearch={onSearch} />
       <main ref={main} className="msg-main">
-        <MessageTools message={message} />
+        <MessageTools message={message} shared={shared} />
         {definition && (
           <DefinitionPage
             key={definition.id} view={view} definition={definition} messageId={message?.id} onInstance={(id) => { due.current = true; open(id); }} onGone={() => navigate('messages')}
             revisionId={wanted === undefined ? undefined : target?.revision} onRevision={(revision) => navigate('messages', undefined, { definition: definition.id, revision })}
           />
         )}
-        {message ? <Editor key={message.id} message={message} target={chosen === from ? target : undefined} shared={!!definition} />
+        {message ? <Editor key={message.id} message={message} target={chosen === from ? target : undefined} shared={shared} />
           : definition ? null
           : project.messages.length === 0 && wanted === undefined ? <p className="muted">No messages in this project yet.</p>
           : <p className="callout warn" role="alert">{wanted ?? (named || asked)} is no longer in this project. Choose a message from the project tree.</p>}

@@ -83,7 +83,7 @@ What an upgrade keeps: wiring, CAN IDs that are set for one LRU, who reads whom,
 
 There are two ways, for two different needs.
 
-**One value of one LRU**, such as its CAN ID: open its message and press **Set for ADC-C**, or press **Set values** on the page of ADC-C. The screens then show the value with the words "set here" and what the definition says, and **Use 0x18F** takes it back. Only what the interface allows can be set.
+**One value of one LRU**, such as its CAN ID: open its message and press **Set ID or rate for ADC-C only**, or press **Set values** on the page of ADC-C. The screens then show the value with the words "set here" and what the definition says, and **Use 0x18F** takes it back. Only what the interface allows can be set.
 
 **Another revision for one LRU**, such as a new software version that is tried on ADC-C first: make the new revisions as above, press **Move LRUs to it**, and take the ticks off the other two. On the page of ADC-C, **Upgrade…** does the same. The other two stay as they are. If the receivers do not accept the new revision yet, Checks reports:
 
