@@ -16,7 +16,7 @@ export type ToHost =
   /** The name to record from now on, or without one: ask for it. Answered by `user`. */
   | { type: 'name'; name?: string }
   /**
-   * The signal being added while it is only a draft, or no text once there is none. Not part of any project: the host
+   * What a guided workflow is adding while it is only a draft, or no text once there is none. Not part of any project: the host
    * keeps it, unread, until the workbench is opened again. The text says which folder it was started in.
    */
   | { type: 'signalDraft'; text?: string }
@@ -43,12 +43,12 @@ export type ToWebview =
   | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged'] }
   /**
    * The project that had no place was stored in `folder` as it was at `version`, and has its place there from now on. It is
-   * the same opening, so what was edited since, the undo steps and the signal being added stay.
+   * the same opening, so what was edited since, the undo steps and what is being added stay.
    */
   | { type: 'savedAs'; session: number; version: number; revision: string; project: Project; folder: string }
   /** The name that is recorded with every change, when it becomes known or changes. */
   | { type: 'user'; user?: string }
-  /** Put back the signal that was being added when the workbench was last closed. Comes after the project and its unsaved edits. */
+  /** Put back what was being added when the workbench was last closed. Comes after the project and its unsaved edits. */
   | { type: 'signalDraft'; session: number; text: string }
   | { type: 'saveFailed'; session: number; version: number; message: string }
   /** Not saved: storage changed first. Holds what is stored now; no project when the files are gone. */

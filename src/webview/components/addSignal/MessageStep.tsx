@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { allReceivers, audienceImpact, draftPublishers, messageIdOf, NEW_SUBSYSTEM, provisional, provisionalProblem, publisherOf, signalOf, type MessageForm } from '../../lib/addSignal';
-import { existingMessage } from '../../lib/addSignalReview';
+import { existingMessage, withSubsystems } from '../../lib/addSignalReview';
+import { unmade } from '../../lib/addSignalSession';
 import { list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from '../../lib/routing';
+import { StepByStep } from '../addLru/StepByStep';
 import { ChipGroup, KeyValue, Panel } from '../ui';
-import { Check, controlId, Pick, problemOf, Text } from './fields';
+import { Check, controlId, Pick, problemOf, Text } from '../guided/fields';
 import type { StepProps } from './SignalStep';
 
 export function MessageStep({ base, draft, edit, problems }: StepProps) {
@@ -12,6 +14,8 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
   const m = f.mode === 'existing' ? messageById(base, f.existing) : undefined;
   const subs = m ? subscribersOf(base, m) : [];
   const absent = provisional(base, draft);
+  const missing = unmade(base, draft);
+  const subsystems = withSubsystems(base, draft).subsystems;
   const lrus = [...base.devices.map((d) => d.id), ...absent];
   const publishers = draftPublishers(base, draft);
   const fixed = !!m && publishersOf(base, m).length > 0;
@@ -44,7 +48,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
               {text('name', 'Message name')}
               <Pick field="subsystem" label="Subsystem" value={f.subsystem} problems={problems} onChange={(subsystem) => set({ subsystem })}>
                 <option value="">Choose a subsystem</option>
-                {base.subsystems.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                {subsystems.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 <option value={NEW_SUBSYSTEM}>New subsystem</option>
               </Pick>
               {f.subsystem === NEW_SUBSYSTEM && text('newSubsystem', 'Name of the new subsystem')}
@@ -60,7 +64,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
               {fixed ? <div className="field"><span>{publishers.length > 1 ? 'Publishers' : 'Publisher'}</span><div className="readonly">{list(publishers)}</div></div> : (
                 <Pick field="publisher" label="Publisher" value={f.publisher} problems={problems} onChange={(id) => set({ publisher: id, receivers: f.receivers.filter((x) => x !== id) })}>
                   <option value="">Choose an LRU</option>
-                  {lrus.map((id) => <option key={id} value={id}>{id}{absent.includes(id) ? ', not in the project yet' : ''}</option>)}
+                  {lrus.map((id) => <option key={id} value={id}>{id}{missing.includes(id) ? ', not in the project yet' : absent.includes(id) ? ', defined in this draft' : ''}</option>)}
                 </Pick>
               )}
             </div>
@@ -70,12 +74,18 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
                 {lrus.filter((id) => !publishers.includes(id)).map((id) => (
                   <label key={id} className="as-check">
                     <input type="checkbox" checked={f.receivers.includes(id)} onChange={(e) => set({ receivers: e.target.checked ? [...f.receivers, id] : f.receivers.filter((x) => x !== id) })} />
-                    <span>{id}{subs.includes(id) ? <span className="muted"> receives it now</span> : absent.includes(id) ? <span className="warn"> not in the project yet</span> : null}</span>
+                    <span>{id}{subs.includes(id) ? <span className="muted"> receives it now</span> : missing.includes(id) ? <span className="warn"> not in the project yet</span> : absent.includes(id) ? <span className="muted"> defined in this draft</span> : null}</span>
                   </label>
                 ))}
               </div>
               {problemOf(problems, 'receivers').map((x) => <p key={x} className="as-error">{x}</p>)}
             </fieldset>
+            {missing.length > 0 && (
+              <div className="as-gap" style={{ fontSize: 13 }}>
+                <p>{list(missing)} {missing.length === 1 ? 'has' : 'have'} no hardware yet. Define {missing.length === 1 ? 'it' : 'them'} now, or go on and do it in step 3.</p>
+                <div className="row" style={{ marginTop: 6 }}>{missing.map((id) => <StepByStep key={id} name={id} />)}</div>
+              </div>
+            )}
             <Provisional onAdd={(id, role) => set(role === 'P' ? { publisher: id } : { receivers: [...f.receivers, id] })} problem={(id) => provisionalProblem(base, draft, id)} canPublish={!fixed} />
           </Panel>
         )}

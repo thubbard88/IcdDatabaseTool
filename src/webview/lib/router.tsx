@@ -16,10 +16,12 @@ export interface Target {
   /** Device.id of the publisher or the receiving LRU. */
   publisher?: string;
   receiver?: string;
+  /** DeviceType.id: the definition to open for editing. */
+  type?: string;
   /** Finding.id the link was followed from, so the screen can offer the way back. */
   finding?: string;
 }
-const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'finding'] as const;
+const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'type', 'finding'] as const;
 
 export interface Route {
   screen: ScreenId;

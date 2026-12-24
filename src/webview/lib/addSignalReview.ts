@@ -4,17 +4,18 @@ import { usedIds } from './usedIds';
 import { candidateOf, encodingBasis, framesProblems, nextFrameId, type Draft } from './addSignalFrames';
 import { checkRoutes, routeProblems, type RouteCheck } from './addSignalRoutes';
 import { busLoad } from './busLoad';
-import { compareDesigns, type ChangedItem } from './changes';
-import { runChecks, type Finding, type Unassessed } from './checks';
+import type { Finding } from './checks';
 import type { ReceiverDelay } from './endToEndDelay';
+import { withStaged } from './guided/hardware';
+import { effectOf, newlyOpen, routeSubject, type Effect } from './guided/review';
+import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Step, type StepState } from './guided/steps';
 import { busByName, deviceById, messageById, publishersOf, receiversOn, signalById } from './routing';
-import { missingParts } from './targets';
 import { timingPaths, untimed } from './timing';
 
 /** Step 5, and what holds the five steps together: which are done, what is stale, and the one edit at the end. */
 
 export type StepId = 1 | 2 | 3 | 4 | 5;
-export const STEPS: { id: StepId; label: string }[] = [
+export const STEPS: Step<StepId>[] = [
   { id: 1, label: 'Logical signal' }, { id: 2, label: 'Message and LRUs' }, { id: 3, label: 'Physical check' }, { id: 4, label: 'Frame assignment' }, { id: 5, label: 'Review' },
 ];
 
@@ -38,9 +39,12 @@ export function existingMessage(p: Project, id: string) {
   };
 }
 
+/** The project step 2 chooses from: with the subsystems that came with an LRU defined for this draft. */
+export const withSubsystems = (base: Project, d: Draft): Project => (d.staged.some((e) => e.kind === 'subsystem') ? { ...base, subsystems: withStaged(base, d.staged).project.subsystems } : base);
+
 /** Problems of each step, against the project given. */
 export function problemsByStep(base: Project, d: Draft, check: RouteCheck = checkRoutes(base, d)): Record<1 | 2 | 3 | 4, Problem[]> {
-  return { 1: signalProblems(base, d), 2: messageProblems(base, d), 3: routeProblems(base, d, check), 4: framesProblems(base, d, check) };
+  return { 1: signalProblems(base, d), 2: messageProblems(withSubsystems(base, d), d), 3: routeProblems(base, d, check), 4: framesProblems(base, d, check) };
 }
 
 /** What each step was decided on: a name for the reader, and the value at that moment. */
@@ -63,31 +67,11 @@ function inputs(base: Project, d: Draft, step: StepId, check: RouteCheck): Recor
   return all;
 }
 
-export type Confirmed = Partial<Record<StepId, Record<string, string>>>;
+export type Confirmed = ConfirmedSteps<StepId>;
 export const confirm = (base: Project, d: Draft, step: StepId, so: Confirmed): Confirmed => ({ ...so, [step]: inputs(base, d, step, checkRoutes(base, d)) });
 
-export interface StepState {
-  /** Finished, and nothing it rests on has changed since. */
-  done: boolean;
-  /** Every step before it is finished. */
-  open: boolean;
-  /** What changed since the step was finished. */
-  changed: string[];
-}
-
-export function stepStates(base: Project, d: Draft, so: Confirmed, check: RouteCheck = checkRoutes(base, d), problems = problemsByStep(base, d, check)): Record<StepId, StepState> {
-  const out = {} as Record<StepId, StepState>;
-  let open = true;
-  for (const { id } of STEPS) {
-    const was = so[id];
-    const now = was && inputs(base, d, id, check);
-    const changed = was ? Object.keys(now!).filter((k) => now![k] !== was[k]) : [];
-    const done: boolean = id !== 5 && open && !!was && !changed.length && !problems[id].length;
-    out[id] = { done, open, changed };
-    open = open && done;
-  }
-  return out;
-}
+export const stepStates = (base: Project, d: Draft, so: Confirmed, check: RouteCheck = checkRoutes(base, d), problems = problemsByStep(base, d, check)): Record<StepId, StepState> =>
+  statesOf(STEPS, so, (step) => inputs(base, d, step, check), problems);
 
 // ---------------------------------------------------------------------------
 // Review
@@ -99,36 +83,18 @@ export interface Affected {
   after?: ReceiverDelay;
 }
 
-export interface Followup {
-  finding: Finding;
-  /** Step of the draft where it is mended. */
-  step?: StepId;
-  /** The first record it is about that is in the project now, and so can be opened. */
-  target?: Finding['targets'][number];
-  /** The error the project had already about the same message and LRU, when this only restates it. */
-  was?: Finding;
-}
-
-export interface Review {
+export interface Review extends Effect<StepId> {
   candidate: Project;
   check: RouteCheck;
   signal?: Signal;
-  items: ChangedItem[];
   /** The draft cannot be applied while there are any. */
   blocking: { step: StepId; problem: Problem }[];
-  added: Followup[];
-  resolved: Finding[];
-  /** Findings the project had already, that this does not change. */
-  existing: number;
-  unassessed: Unassessed[];
   loads: { bus: string; before: number; after: number; limit?: number }[];
   /** The new signal at each receiver and bus. No result where the delay cannot be worked out. */
   delays: { receiver: string; bus: string; result?: ReceiverDelay; why?: string }[];
   affected: Affected[];
   /** LRUs that handle the signal and have no software variable for it. */
   unmapped: string[];
-  /** Set when errors are left that someone has to accept knowingly. */
-  evidence?: string;
 }
 
 const STEP_OF: Record<string, StepId> = {
@@ -136,23 +102,9 @@ const STEP_OF: Record<string, StepId> = {
   membership: 4, 'not-carried': 3, 'bus-load': 4, latency: 4, 'delay-unlimited': 4,
 };
 const stepOf = (f: Finding): StepId | undefined => STEP_OF[f.rule] ?? (f.rule.startsWith('routing-') ? (/publisher$|publishers$|subscriber$/.test(f.rule) ? 2 : 3) : undefined);
-/** A route keeps its subject when the reason it does not work changes, for example from not wired to not assigned. */
-const routeSubject = (f: Finding) => (f.rule.startsWith('routing-') ? f.id.slice(f.rule.length + 1) : undefined);
 const delayKey = (r: ReceiverDelay) => [r.path.realization.id, r.path.frame.id, r.path.signal.id, r.receiver].join('|');
 
-const gapOf = (u: Unassessed) => u.gap ?? `${u.item}|${u.text}`;
-/**
- * What is not judged now, but was judged or absent before. One that was open already is not new because its text now lists or counts the
- * signal being added too, or gives another figure. It is when any other signal joins it.
- */
-export function newlyOpen(was: Unassessed[], now: Unassessed[], adding: string | undefined): Unassessed[] {
-  const had = new Map<string, Set<string>>();
-  for (const u of was) had.set(gapOf(u), new Set([...(had.get(gapOf(u)) ?? []), ...(u.covers ?? [])]));
-  return now.filter((u) => {
-    const before = had.get(gapOf(u));
-    return !before || u.covers?.some((x) => x !== adding && !before.has(x));
-  });
-}
+export { newlyOpen };
 
 export function reviewOf(base: Project, d: Draft): Review {
   const check = checkRoutes(base, d);
@@ -161,15 +113,8 @@ export function reviewOf(base: Project, d: Draft): Review {
   const id = signalIdOf(d);
   const signal = signalById(candidate, id);
   const message = messageById(candidate, messageIdOf(d));
-  const [was, now] = [runChecks(base), runChecks(candidate)];
-  const known = new Map(was.findings.map((f) => [f.id, f.evidence]));
-  const left = new Set(now.findings.map((f) => f.id));
-  const added = now.findings.filter((f) => known.get(f.id) !== f.evidence).map((finding): Followup => ({
-    // The route of another message is not part of this draft, so no step mends it.
-    finding, step: routeSubject(finding) && finding.item !== message?.name ? undefined : stepOf(finding),
-    target: finding.targets.find((t) => (t.param || t.target) && !missingParts(base, t).length),
-    was: routeSubject(finding) ? was.findings.find((f) => f.level === 'Error' && routeSubject(f) === routeSubject(finding)) : undefined,
-  }));
+  // The route of another message is not part of this draft, so no step mends it.
+  const effect = effectOf(base, candidate, (f) => (routeSubject(f) && f.item !== message?.name ? undefined : stepOf(f)), signal?.name);
   const [before, after] = [base, candidate].map((p) => timingPaths(p).flatMap((x) => x.results));
   const old = new Map(before.map((r) => [delayKey(r), r]));
   const fresh = new Map(after.map((r) => [delayKey(r), r]));
@@ -189,38 +134,20 @@ export function reviewOf(base: Project, d: Draft): Review {
       return { receiver: r.receiver, bus, result, why };
     });
   });
-  const errors = added.filter((x) => x.finding.level === 'Error' && !x.was);
   const users = [...draftPublishers(base, d), ...allReceivers(base, d)];
   return {
-    candidate, check, signal, added, affected, delays,
-    items: compareDesigns(base, candidate),
+    ...effect, candidate, check, signal, affected, delays,
     blocking: ([1, 2, 3, 4] as const).flatMap((step) => problems[step].map((problem) => ({ step, problem }))),
-    resolved: was.findings.filter((f) => !left.has(f.id) && !added.some((x) => x.was === f)),
-    existing: now.findings.length - added.length,
-    unassessed: newlyOpen(was.unassessed, now.unassessed, signal?.name),
     loads: candidate.buses.filter((b) => b.bitRate && check.buses.includes(b.name)).map((b) => {
       const prior = busByName(base, b.name);
       return { bus: b.name, before: prior ? busLoad(base, prior).pct : 0, after: busLoad(candidate, b).pct, ...(b.loadLimitPct !== undefined ? { limit: b.loadLimitPct } : {}) };
     }),
     unmapped: users.filter((x) => deviceById(candidate, x) && !candidate.mappings.some((m) => m.device === x && m.signalId === id && m.variable)),
-    ...(errors.length ? { evidence: JSON.stringify(errors.map((x) => [x.finding.id, x.finding.evidence])) } : {}),
   };
 }
 
-export type Refusal = 'changed' | 'blocked' | 'unaccepted';
-export type Applied = { ok: true; project: Project } | { ok: false; why: Refusal; text: string };
-
-/**
- * The changed project, worked out again from the project as it is at this
- * moment; or why the draft cannot be applied to it. Never edits anything.
- */
-export function applyDraft(live: Project, base: Project, d: Draft, accepted?: string): Applied {
-  if (live !== base) return { ok: false, why: 'changed', text: 'The project changed after this draft was checked. Nothing was applied. Check the draft against the project as it is now.' };
-  const r = reviewOf(live, d);
-  if (r.blocking.length) return { ok: false, why: 'blocked', text: `Nothing was applied. ${r.blocking[0].problem.text}` };
-  if (r.evidence && r.evidence !== accepted) return { ok: false, why: 'unaccepted', text: 'Nothing was applied. Confirm the open errors first.' };
-  return { ok: true, project: r.candidate };
-}
+/** The changed project, or why the draft cannot be applied to the project as it is now. */
+export const applyDraft = (live: Project, base: Project, d: Draft, accepted?: string): Applied => applyReviewed(live === base, () => reviewOf(live, d), accepted);
 
 /**
  * Moves a draft to another version of the same project. What was entered stays.

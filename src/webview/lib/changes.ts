@@ -57,6 +57,7 @@ function nameOf(d: Design, collection: Collection, id: string): string | undefin
     case 'roles': return d.messages.find((m) => m.id === id)?.name;
     case 'subsystems': return d.subsystems.find((s) => s.id === id)?.name;
     case 'buses': return d.buses.find((b) => b.id === id)?.name;
+    case 'deviceTypes': return d.deviceTypes?.find((t) => t.id === id)?.name || undefined;
     case 'realizations': {
       const r = d.realizations.find((x) => x.id === id);
       return r && `${d.messages.find((m) => m.id === r.messageId)?.name ?? r.messageId} on ${busName(d, r.bus)}`;

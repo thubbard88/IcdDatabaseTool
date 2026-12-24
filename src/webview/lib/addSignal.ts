@@ -1,6 +1,7 @@
 import type { CodeRange, Message, Project, Requirement, Signal } from '../model/types';
 import { nameAdvice } from './codeNames';
 import { NEW_SUBSYSTEM, explicitMembership, subsystemId } from './editMessage';
+import type { Problem } from './guided/steps';
 import { formProblems, isNumeric, plainName, readNumber, signalOf as definitionOf, type SignalForm as DefinitionForm } from './newSignal';
 import { idSource, type NumberedKind } from './usedIds';
 import { deviceById, messageById, publishersOf, roleOf, severalPublishers, signalById, subscribersOf } from './routing';
@@ -17,12 +18,7 @@ import { deviceById, messageById, publishersOf, roleOf, severalPublishers, signa
  * signal that is to be sent needs more of it filled in, which is added here.
  */
 
-/** A reason a step is not finished. `field` is the control that mends it. */
-export interface Problem {
-  field?: string;
-  text: string;
-}
-
+export type { Problem };
 export { readNumber };
 export type { EnumRow } from './newSignal';
 
