@@ -1,5 +1,5 @@
 import type { Device, Project, Realization } from '../model/types';
-import { inputIsTaken } from './instances/decisions';
+import { inputIsTaken } from './instances/values';
 import { permits, type SeenPort } from './instances/inputPorts';
 import type { InterfaceInput, Records } from './instances/types';
 import { deviceById, devicesWith, realizationsOf, roleOf } from './lookup';
