@@ -218,7 +218,7 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
   const [tried, setTried] = useState(false);
   const chosen = free.some((d) => d.id === device) ? device : free[0]?.id ?? '';
   const single = singleTransmitter(bus.protocol);
-  const portIssue = portProblem(project, chosen, port);
+  const portIssue = portProblem(project, chosen, port, bus.name, single ? role : undefined);
   const attach = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
