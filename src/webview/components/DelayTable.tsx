@@ -6,6 +6,7 @@ import type { ValueError } from '../lib/sampling';
 import { methodLabel } from '../lib/sampling';
 import { marginText, outcomeTone } from '../lib/timing';
 import { Status } from './timing/Status';
+import { useReviewTarget } from './timing/useReviewTarget';
 import './timing/timing.css';
 
 const ms1 = (n: number) => n.toFixed(1) + ' ms';
@@ -13,17 +14,17 @@ const figure = (n: number) => (n === 0 ? '0' : n >= 100 ? n.toFixed(0) : Number(
 
 /** A link to the setting that is missing, in place of a figure that would have to be made up. */
 export function NotConfigured({ receiver, text = 'Not configured' }: { receiver: string; text?: string }) {
-  return <Go to="devices" param={receiver} className="warn" aria-label={`${text}: set the sampling of ${receiver}`}>{text}</Go>;
+  return <Go to="devices" param={receiver} target={useReviewTarget()} className="warn" aria-label={`${text}: set the sampling of ${receiver}`}>{text}</Go>;
 }
 
 /** Nominal / slowest. A known zero reads 0.0 ms, and an unknown says so. */
-function Pair({ row, part }: { row: ReceiverDelay; part: DelayPart }) {
+export function Pair({ row, part }: { row: ReceiverDelay; part: DelayPart }) {
   const v = partOf(row, part);
   if ('none' in v) return v.none === 'No limit' ? <span className="error">No limit</span> : <NotConfigured receiver={row.receiver} text={v.none} />;
   return <span className="mono">{v.atLeast ? 'at least ' : ''}{ms1(v.nominal)} / {ms1(v.worst)}</span>;
 }
 
-function ErrorCell({ row, which }: { row: ReceiverDelay; which: 'nominal' | 'worst' }) {
+export function ErrorCell({ row, which }: { row: ReceiverDelay; which: 'nominal' | 'worst' }) {
   const error: ValueError | undefined = row.error;
   if (!error) return <span className="muted">Not available. {row.errorProblem}</span>;
   const pct = which === 'nominal' ? error.nominalPct : error.worstPct;
@@ -41,6 +42,7 @@ const COLUMNS = ['send', 'access', 'frame', 'receive', 'method'] as const;
 
 /** What each column means, reached by keyboard, with a link to where its input is set. */
 export function Definitions({ id }: { id: string }) {
+  const review = useReviewTarget();
   return (
     <details className="tl-defs">
       <summary>What these columns mean</summary>
@@ -48,7 +50,7 @@ export function Definitions({ id }: { id: string }) {
         {Object.entries(TERMS).map(([key, t]) => (
           <div key={key}>
             <dt>{t.label}</dt>
-            <dd><span id={`${id}-${key}`}>{t.definition}</span> {t.input && <Go to={t.input.screen}>{t.input.label}</Go>}</dd>
+            <dd><span id={`${id}-${key}`}>{t.definition}</span> {t.input && <Go to={t.input.screen} target={review}>{t.input.label}</Go>}</dd>
           </div>
         ))}
       </dl>

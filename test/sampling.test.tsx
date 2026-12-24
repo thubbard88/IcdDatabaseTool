@@ -114,7 +114,10 @@ describe('sampling on screen', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Timing' }));
     const panel = screen.getByRole('heading', { name: 'End-to-end delay by receiver' }).closest('section')!;
-    const row = within(panel).getAllByRole('row').find((r) => /Calibrated Airspeed/.test(r.textContent!) && /FCC-A on CAN-A/.test(r.textContent!))!;
+    // The figures are in the row's detail since #22.
+    fireEvent.click(within(panel).getByRole('button', { name: /^Details of \[Calibrated Airspeed\] to FCC-A on CAN-A/ }));
+    fireEvent.click(within(panel).getByRole('button', { name: /^Details of \[Calibrated Airspeed\] to FCC-B on CAN-A/ }));
+    const row = within(panel).getAllByRole('row').find((r) => /Slowest modelled delay/.test(r.textContent!) && /Received byFCC-A/.test(r.textContent!))!;
     expect(row.textContent).toContain('First-order hold (FOH)');
     expect(row.textContent).toContain('100 Hz');
     expect(row.textContent).toContain('5.0 ms / 10.0 ms');

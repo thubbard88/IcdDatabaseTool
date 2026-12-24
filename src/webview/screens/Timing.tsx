@@ -1,14 +1,15 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
-import { DELAY_EQUATIONS, DelayTable, NotConfigured } from '../components/DelayTable';
+import { DELAY_EQUATIONS, NotConfigured } from '../components/DelayTable';
+import { ReceiverDelays } from '../components/delays/ReceiverDelays';
 import { RichText } from '../components/RichText';
 import { PathChoices } from '../components/timing/PathChoices';
 import { Status } from '../components/timing/Status';
 import { TimingLab } from '../components/timing/TimingLab';
 import { TERMS } from '../lib/delayModel';
 import { receiverDelays } from '../lib/endToEndDelay';
-import { Go, type Target } from '../lib/router';
+import type { Target } from '../lib/router';
 import { frameSignals } from '../lib/frames';
 import { list, signalById } from '../lib/routing';
 import { addSamplingMethod, DEFAULT_METHOD, methodProblem, removeSamplingMethod, samplingMethods } from '../lib/sampling';
@@ -130,12 +131,7 @@ function TimingScreen({ param, target }: ScreenProps) {
         {unlimited.length > 0 && <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>Not listed, because they have no latency limit: {list(unlimited)}.</p>}
       </Panel>
 
-      <Panel title="End-to-end delay by receiver" note="Full path, nominal / slowest">
-        <DelayTable rows={delays} />
-        <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
-          Each LRU has one sampling method and rate, set on its <Go to="devices">Devices</Go> page. Where an LRU has several tasks, that setting stands for the one that uses the signal.
-        </p>
-      </Panel>
+      <ReceiverDelays delays={delays} />
       <Methods />
       <Panel title="How it is computed">
         <RichText source={DELAY_EQUATIONS} />
