@@ -50,7 +50,7 @@ describe('the guide to redundant LRUs', () => {
     };
     const data = ['Air data 1', 'Air data 2', 'AirData_Status 1', 'ADC-500 air data', 'FCC-700 air data'];
     // What a paragraph or a bullet begins with is a heading, and no name.
-    const heads = ['One value of one LRU', 'Another revision for one LRU'];
+    const heads = ['One value of one LRU', 'Another revision for one LRU', 'The page of an LRU'];
     const said = [...guide.matchAll(/(- )?\*\*(.+?)\*\*/g)].filter((m) => !(m[1] && m[2].endsWith('.'))).map((m) => m[2]);
     const names = said.filter((x) => !x.endsWith('?') && !data.includes(x) && !heads.includes(x)).map((x) => x.replace(/\.$/, ''));
     expect(names.filter((x) => !code.includes(made[x] ?? x))).toEqual([]);
