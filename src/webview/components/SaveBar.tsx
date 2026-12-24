@@ -85,17 +85,18 @@ export function SaveBar() {
     <>
     <div ref={bar} className={'savebar' + (dirty ? ' dirty' : '')} role="region" aria-label="Project and unsaved changes">
       <div className="savebar-row">
-        <span role="status" className={dirty ? 'warn' : 'muted'}>
-          {saving ? 'Saving…' : dirty ? `Unsaved changes${edits ? ` · ${plural(edits, 'edit')}` : ''}` : 'No unsaved changes'}
-        </span>
-        {blocked && <button type="button" className="btn savebar-conflicts" onClick={toConflicts}>{plural(conflicts.length, 'conflict')} to settle</button>}
-        {trouble && <span className="error" role="status">{trouble}</span>}
-        <span className="savebar-place" aria-live="polite"><span className="sr-only">Project: </span><Place source={source} />{!source.preview && source.folder && !source.stored && <span className="muted"> (nothing stored yet)</span>}</span>
-        <span className="savebar-more muted">{revision} · {project.baselineLabel}</span>
-        <button type="button" className="btn" aria-expanded={open} aria-controls={`${id}i`} onClick={() => setOpen(!open)}>Details</button>
-        <span className="spacer" />
-        {name}
-        <span className="savebar-do">
+        <div className="savebar-info">
+          <span role="status" className={dirty ? 'warn' : 'muted'}>
+            {saving ? 'Saving…' : dirty ? `Unsaved changes${edits ? ` · ${plural(edits, 'edit')}` : ''}` : 'No unsaved changes'}
+          </span>
+          {blocked && <button type="button" className="btn savebar-conflicts" onClick={toConflicts}>{plural(conflicts.length, 'conflict')} to settle</button>}
+          {trouble && <span className="error" role="status">{trouble}</span>}
+          <span className="savebar-place" aria-live="polite"><span className="sr-only">Project: </span><Place source={source} />{!source.preview && source.folder && !source.stored && <span className="muted"> (nothing stored yet)</span>}</span>
+          <span className="savebar-more muted">{revision} · {project.baselineLabel}</span>
+        </div>
+        <div className="savebar-do">
+          {name}
+          <button type="button" className="btn" aria-expanded={open} aria-controls={`${id}i`} onClick={() => setOpen(!open)}>Details</button>
           <Action name="Undo" why={edits === 0 ? 'There is nothing to undo.' : undefined} tip="Takes back the last edit (Ctrl/Cmd+Z)" onDo={undo} />
           <span className="savebar-discard">
             <Action name="Discard changes" why={!dirty ? 'There are no unsaved edits.' : saving ? 'The save is under way.' : undefined} tip="Gives up every unsaved edit. Asks first" onDo={() => setAsking(opening)} />
@@ -103,7 +104,7 @@ export function SaveBar() {
           {homeless
             ? <Action name="Save to a folder…" primary why={unsavable} tip="Asks for the folder to save this project in (Ctrl/Cmd+S)" onDo={store} />
             : <Action name="Save" primary why={unsavable} tip={source.preview ? 'Keeps the edits in this page only (Ctrl/Cmd+S)' : `Saves to ${source.folder} (Ctrl/Cmd+S)`} onDo={store} />}
-        </span>
+        </div>
       </div>
       {failed && <p className="error" role="alert">Not saved. {failed}</p>}
       {notice && <p className="warn" role="alert">{notice}</p>}

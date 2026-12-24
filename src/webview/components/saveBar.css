@@ -1,19 +1,21 @@
 /* The project, its state, and Undo / Discard changes / Save, on every screen */
 .savebar { position: sticky; top: 0; z-index: 5; container-type: inline-size; padding: 6px 20px; background: var(--sidebar); border-bottom: 1px solid var(--line); font-size: 13px; }
 .savebar.dirty { border-bottom-color: var(--warn); }
-.savebar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.savebar .spacer { flex: 1 1 0; }
+.savebar-row, .savebar-info { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+/* A long path wraps here and leaves the buttons where they are. */
+.savebar-info { flex: 1 1 0; min-width: min(100%, 300px); }
 .savebar .btn { min-height: 30px; padding: 4px 12px; }
 .savebar-place { min-width: 0; overflow-wrap: anywhere; }
-.savebar-do { display: flex; flex-wrap: wrap; gap: 6px; }
+.savebar-do { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
 .savebar-name { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .savebar .savebar-conflicts { border-color: var(--warn); color: var(--warn); }
 .savebar-row + p, .savebar p + p { margin-top: 6px; }
 .savebar-ask { margin: 8px 0 4px; display: flex; flex-direction: column; gap: 8px; }
+.savebar-ask p { color: var(--text); }
 .savebar-ask h2 { font-size: 14px; overflow-wrap: anywhere; }
 .savebar-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: 4px 16px; max-height: 50vh; overflow-y: auto; margin: 8px 0 4px; padding-top: 8px; border-top: 1px solid var(--line); }
 .savebar-details dt { color: var(--muted); }
 .savebar-details dd { margin: 0; overflow-wrap: anywhere; }
 /* Both are in Details as well. */
-@container (max-width: 900px) { .savebar-more, .savebar-name { display: none; } }
+@container (max-width: 1150px) { .savebar-more, .savebar-name { display: none; } }
 .vscode-high-contrast .btn[aria-disabled='true'], .vscode-high-contrast-light .btn[aria-disabled='true'] { opacity: 1; border-style: dashed; color: var(--muted); background: transparent; }
