@@ -133,6 +133,7 @@ describe('a value set for one LRU', () => {
     open(working().d);
     press('Set ID or rate for ADC-L only');
     const form = within(screen.getByRole('form', { name: 'Set for ADC-L' }));
+    expect(form.getByRole('group', { name: 'AirData_Status on CAN-A' })).toBeTruthy();
     expect(form.queryByLabelText('Rate (Hz)')).toBeNull();
     expect(form.getByText(/does not let it set its own rate/)).toBeTruthy();
   });

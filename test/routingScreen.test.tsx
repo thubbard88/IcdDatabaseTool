@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JsonRepository } from '../src/storage/jsonRepository';
@@ -35,6 +35,22 @@ const checks = () => within(screen.getByRole('list', { name: 'Open checks' }));
 const cell = (re: RegExp) => screen.getByRole('button', { name: re });
 
 describe('Routing screen', () => {
+  it('has the name of its tab first', () => {
+    renderScreen();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Routing: publish / subscribe matrix');
+  });
+
+  it('announces and shows which of the two layouts are on', () => {
+    renderScreen();
+    for (const name of [/^Devices as rows$/, /^Larger cells$/]) {
+      expect(cell(name).getAttribute('aria-pressed')).toBe('false');
+      fireEvent.click(cell(name));
+      expect(cell(name).getAttribute('aria-pressed')).toBe('true');
+    }
+    const rule = readFileSync('src/webview/theme.css', 'utf8').split('\n').find((x) => x.includes(".chip[aria-pressed='true'],"))!;
+    expect(rule).toContain(".btn[aria-pressed='true']");
+  });
+
   it('shows carrier buses in full in the larger cells', () => {
     renderScreen();
     fireEvent.click(cell(/^Larger cells$/));
