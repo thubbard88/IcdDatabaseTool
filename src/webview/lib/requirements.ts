@@ -119,7 +119,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
       const method = methodOf(p, device);
       add('LLR', llr('020'), u.device, `${u.device} software shall store the received value of ${s.name} in software variable ${variable}.`, [...parents, ...own], 'Test');
       add('LLR', llr('030'), u.device,
-        `${u.device} software shall sample ${s.name} at a rate of ${device?.sampling?.rateHz ?? TBD} Hz using ${method.label.toLowerCase().replace(/\s*\(.*\)$/, '')}.`, [hlr('060')], 'Analysis, Test');
+        `${u.device} software shall sample ${s.name} at a rate of ${device?.sampling?.rateHz ?? TBD} Hz using ${method?.label.toLowerCase().replace(/\s*\(.*\)$/, '') ?? TBD}.`, [hlr('060')], 'Analysis, Test');
       add('LLR', llr('040'), u.device, `${u.device} software shall apply the stale and invalid handling of ${hlr('080')} and ${hlr('090')} to software variable ${variable}.`, [hlr('080'), hlr('090')], 'Test');
     }
     add('LLR', llr('050'), 'Simulation', `The simulation shall exchange ${s.name} with the ${u.device} model as simulation signal ${u.mapping?.simulation ?? TBD}.`, parents, 'Inspection');

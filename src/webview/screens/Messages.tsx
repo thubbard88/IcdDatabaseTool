@@ -5,7 +5,7 @@ import { deviceMessages } from '../lib/coverage';
 import { layoutRows } from '../lib/layout';
 import { Go, navigate } from '../lib/router';
 import { busByName, carrierBuses, list, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
-import { signedMs } from '../lib/timing';
+import { marginText, outcomeTone } from '../lib/timing';
 import { FrameAddress } from '../components/FrameAddress';
 import { pendingItems } from '../lib/changes';
 import { frameSignals, rateNote, realizationTitle } from '../lib/frames';
@@ -211,7 +211,7 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
   const frame = pr.frames[Math.min(frameIx, pr.frames.length - 1)];
   const layout = frame.layout;
   const tag = layout.fields.some((f) => f.tag === sel) ? sel : (layout.fields.find((f) => f.signalId) ?? layout.fields[0])?.tag ?? '';
-  const late = pr.margins.filter((m) => m.marginMs < 0);
+  const late = pr.margins.filter((m) => m.late);
   return (
     <section className="msg-prop" aria-label={`Proposed realization on ${r.bus}`}>
       <h3>
@@ -265,16 +265,16 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
         <div>
           <div className="msg-label">Latency</div>
           <div className={late.length ? 'warn' : undefined}>
-            {pr.margins.length === 0 ? 'No signal states a latency limit' : late.length ? `${plural(late.length, 'signal')} late` : 'All within limits'}
+            {pr.margins.length === 0 ? 'No signal states a latency limit' : late.length ? `${plural(late.length, 'signal')} late` : pr.margins.every((m) => m.status === 'bounded') ? 'All within limits' : 'None late so far, not proven'}
           </div>
         </div>
       </div>
       {pr.margins.length > 0 && (
         <ul className="msg-margins" aria-label={`Worst-case latency margin on ${r.bus}`}>
           {pr.margins.map((m) => (
-            <li key={m.signalId} className={m.marginMs < 0 ? 'warn' : undefined}>
-              {m.name}: <span className="mono">{signedMs(m.marginMs)}</span> against {ms(m.limitMs)}
-              {m.marginMs < 0 ? ' · late' : ' · ok'}
+            <li key={m.signalId} className={outcomeTone(m) === 'ok' ? undefined : 'warn'}>
+              {m.name}: <span className="mono">{marginText(m)}</span> against {ms(m.limitMs)}
+              {m.late ? ' · late' : m.status === 'bounded' ? ' · ok' : ' · not proven'}
             </li>
           ))}
         </ul>

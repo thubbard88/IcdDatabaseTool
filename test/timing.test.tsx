@@ -15,7 +15,7 @@ describe('timing lib on the sample', () => {
     expect(paths).toHaveLength(10);
     expect(busCycleMs(p, p.buses.find((b) => b.name === 'CAN-A')!)).toBeCloseTo(1.27, 2);
     expect(busCycleMs(p, p.buses.find((b) => b.name === 'A429-TX3')!)).toBeCloseTo(1.44, 2);
-    expect(paths[0].waitMs + paths[0].busMs).toBeCloseTo(21.27, 2);
+    expect(paths[0].waitMs + paths[0].busMs!).toBeCloseTo(21.27, 2);
   });
 
   it('what-if recomputes from a changed copy', () => {
@@ -34,14 +34,16 @@ describe('timing lib on the sample', () => {
 describe('Timing screen', () => {
   afterEach(cleanup);
 
-  it('shows paths, the breakdown and the what-if', () => {
+  it('shows paths, the breakdown and a rate to try', () => {
     setup();
     expect(screen.getByText('7 of 10 paths over their limit')).toBeTruthy();
     expect(screen.getByRole('heading', { name: '[Calibrated Airspeed] to FCC-A' })).toBeTruthy();
-    expect(screen.getByText('21.3 ms, over limit')).toBeTruthy();
-    expect(screen.getByText('Frame on the wire, 135 bits')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'If AirData_Status ran at 100 Hz' })).toBeTruthy();
-    expect(screen.getByText('9.8% to 11.2%')).toBeTruthy();
+    expect(screen.getAllByText('21.27 ms known, incomplete').length).toBe(2); // current and candidate bars
+    expect(screen.getByText('3 of 10 paths incomplete')).toBeTruthy();
+    expect(screen.getByText('1000 × 135 bits / 500000 bit/s = 0.27 ms')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try 100 Hz' }));
+    expect(screen.getByText('11.27 ms known, incomplete')).toBeTruthy();
+    expect(screen.getByRole('row', { name: /^Bus load/ }).textContent).toMatch(/9\.80%.*11\.15%/);
   });
 
   it('toggles bus transfer only', () => {
@@ -49,7 +51,7 @@ describe('Timing screen', () => {
     const chip = screen.getByRole('button', { name: 'Bus transfer only' });
     fireEvent.click(chip);
     expect(chip.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getAllByText('not counted')).toHaveLength(20); // wait to send and sampling, on 10 paths
+    expect(screen.getAllByText('not counted')).toHaveLength(20); // send wait and receiver sampling, on 10 paths
     expect(screen.getByText('10 of 10 paths within their limit by estimate only')).toBeTruthy();
   });
 
@@ -57,6 +59,6 @@ describe('Timing screen', () => {
     setup();
     fireEvent.click(screen.getAllByRole('button', { name: '[Mach]' })[1]);
     expect(screen.getByRole('heading', { name: '[Mach] to EICAS' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'If label 205 of AirData_Status ran at 50 Hz' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try 50 Hz' })).toBeTruthy();
   });
 });

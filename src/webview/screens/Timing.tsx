@@ -1,203 +1,146 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
-import { ChipGroup, Columns, KeyValue, Page, PageHead, Panel } from '../components/ui';
-import { DELAY_EQUATIONS, DelayTable } from '../components/DelayTable';
+import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
+import { DELAY_EQUATIONS, DelayTable, NotConfigured } from '../components/DelayTable';
 import { RichText } from '../components/RichText';
+import { PathChoices } from '../components/timing/PathChoices';
+import { Status } from '../components/timing/Status';
+import { TimingLab } from '../components/timing/TimingLab';
+import { TERMS } from '../lib/delayModel';
 import { receiverDelays } from '../lib/endToEndDelay';
-import { Go } from '../lib/router';
-import { addSamplingMethod, methodProblem, removeSamplingMethod, samplingMethods } from '../lib/sampling';
-import { publishersOf } from '../lib/routing';
-import { marginMs, signedMs, timingPaths, verdict, type TimingPath } from '../lib/timing';
-import { pathKey, whatIfFaster } from '../lib/timingWhatIf';
+import { Go, type Target } from '../lib/router';
+import { frameSignals } from '../lib/frames';
+import { list, signalById } from '../lib/routing';
+import { addSamplingMethod, DEFAULT_METHOD, methodProblem, removeSamplingMethod, samplingMethods } from '../lib/sampling';
+import { busOnly, marginText, outcomeTone, timingPaths, untimed, type TimingPath } from '../lib/timing';
+import { refKey, refOf, selectPath } from '../lib/timingSelection';
+import { pathKey } from '../lib/timingWhatIf';
 import { useProject } from '../model/store';
+import type { Project } from '../model/types';
 
 type Mode = 'wait' | 'bus';
 const MODES = [
-  { value: 'wait' as const, label: 'Latency includes the wait to send' },
+  { value: 'wait' as const, label: 'Full path' },
   { value: 'bus' as const, label: 'Bus transfer only' },
 ];
 
-const LEDE = 'Age of each signal when the receiver uses it, nominal and slowest case, against its latency requirement. Computed from message rates, bus settings and each LRU\'s sampling.';
-const PROCESSING_NOTE = 'Processing times are not included until both devices supply them.';
-const HOW = 'Wait to send is one full period. On the bus, where every frame has a known priority, is a proven bound: this frame, one lower-priority frame already sending, and every higher-priority frame as often as it can recur. Elsewhere it is an estimate: this frame or word plus every other one going first once, which frames that recur can exceed. Sampling is the wait for the slowest receiver\'s next sample plus the delay of its sampling method.';
+const LEDE = 'How long each signal takes from publisher to receiver, against its latency limit. Computed from frame rates, bus settings and the sampling of each LRU.';
 
 /** "20 ms", "33.3 ms": whole numbers without a decimal. */
 const ms = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1)) + ' ms';
 const ms1 = (n: number) => n.toFixed(1) + ' ms';
-const unit = (t: TimingPath) => (t.bus.protocol === 'ARINC 429' ? 'word' : 'frame');
-
-/** Signed margin with a text cue, so colour is not the only signal. */
-function Margin({ value }: { value: number }) {
-  return value < 0
-    ? <span className="error">{signedMs(value)}, over</span>
-    : <span className="ok">{signedMs(value)}</span>;
-}
-
-const BASIS = { bounded: 'Bound', unknown: 'Estimate', overload: 'No limit' } as const;
-function Basis({ path }: { path: TimingPath }) {
-  return <span className={path.bound.status === 'bounded' ? 'ok' : path.bound.status === 'overload' ? 'error' : 'warn'} title={path.bound.status === 'bounded' ? undefined : path.bound.reason}>{BASIS[path.bound.status]}</span>;
-}
-
-/** A total compared with its limit, coloured and labelled when over. */
-function Total({ value, limit }: { value: number; limit: number }) {
-  return value > limit
-    ? <span className="mono error">{ms1(value)}, over limit</span>
-    : <span className="mono ok">{ms1(value)}</span>;
-}
 
 const plainButton = { background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', fontWeight: 'inherit', textAlign: 'left' } as const;
 
-export function Timing({ param }: ScreenProps) {
+/** Signals on a bus with nothing to be judged against. */
+const withoutLimit = (p: Project) => [...new Set(p.realizations.filter((r) => !r.example).flatMap((r) => r.frames.flatMap((f) => frameSignals(p, r, f).signalIds)))]
+  .map((id) => signalById(p, id)).filter((s) => !!s && s.latencyMs === undefined).map((s) => s!.name);
+
+/** Starts afresh for each link followed and each data folder opened, so no selection or trial value outlives what it was for. */
+export function Timing({ param, target }: ScreenProps) {
+  const { session } = useProject();
+  return <TimingScreen key={JSON.stringify([session, param, target])} param={param} target={target} />;
+}
+
+function TimingScreen({ param, target }: ScreenProps) {
   const { project } = useProject();
   const [mode, setMode] = useState<Mode>('wait');
-  const includeWait = mode === 'wait';
+  const full = mode === 'wait';
   const paths = useMemo(() => timingPaths(project), [project]);
-  const delays = useMemo(() => receiverDelays(project, paths), [project, paths]);
+  const delays = useMemo(() => receiverDelays(paths), [paths]);
+  /** The path chosen here, which takes over from the link. */
+  const [picked, setPicked] = useState<Target>();
+  const selection = useMemo(() => (picked ? selectPath(project, paths, undefined, picked) : selectPath(project, paths, param, target)), [project, paths, param, target, picked]);
+  const result = selection && 'result' in selection ? selection.result : undefined;
+  const pick = (t: TimingPath) => setPicked(t.governing ? refOf(t.governing) : { realization: t.realization.id, frame: t.frame.id, signal: t.signal.id });
 
-  // Initial selection: the signal named in the URL, else the first path over its limit, else the tightest margin.
-  const [picked, setPicked] = useState<string | undefined>(() => {
-    const fromParam = param ? paths.find((t) => t.signal.id === param) : undefined;
-    const over = paths.find((t) => marginMs(t, true) < 0);
-    const tightest = [...paths].sort((a, b) => marginMs(a, true) - marginMs(b, true))[0];
-    const t = fromParam ?? over ?? tightest;
-    return t && pathKey(t);
-  });
-  const selected = paths.find((t) => pathKey(t) === picked) ?? paths[0];
-
-  const tally = (...vs: string[]) => paths.filter((t) => vs.includes(verdict(t, includeWait))).length;
-  const over = tally('late', 'estimated-late', 'overload');
-  const estimated = tally('estimated');
-  const summary = over
-    ? <span className="error">{over} of {paths.length} paths over their limit</span>
-    : estimated
-      ? <span className="warn">{estimated} of {paths.length} paths within their limit by estimate only</span>
-      : <span className="ok">All {paths.length} paths proven within their limit</span>;
+  const outcome = (t: TimingPath) => (full ? t : busOnly(t));
+  const count = (test: (t: TimingPath) => boolean) => paths.filter(test).length;
+  const over = count((t) => outcome(t).late);
+  const incomplete = count((t) => !outcome(t).late && outcome(t).status === 'incomplete');
+  const estimated = count((t) => !outcome(t).late && outcome(t).status === 'estimated');
+  const parts = [
+    over ? <span key="o" className="error">{over} of {paths.length} paths over their limit</span> : undefined,
+    incomplete ? <span key="i" className="warn">{incomplete} of {paths.length} paths incomplete</span> : undefined,
+    estimated ? <span key="e" className="warn">{estimated} of {paths.length} paths within their limit by estimate only</span> : undefined,
+    paths.length && !over && !incomplete && !estimated ? <span key="a" className={full ? 'ok' : undefined}>{full ? `All ${paths.length} paths proven within their limit` : `Bus time is within the limit on all ${paths.length} paths`}</span> : undefined,
+  ].filter((x) => !!x);
+  const skipped = untimed(project);
+  const unlimited = withoutLimit(project);
 
   return (
     <Page>
       <PageHead title="Timing and latency" lede={LEDE} />
-      <Columns
-        main={
-          <Panel title="Signal paths" note={summary}>
-            <div style={{ marginBottom: 10 }}>
-              <ChipGroup label="What latency counts" options={MODES} value={mode} onChange={setMode} />
-            </div>
-            <div className="scroll-x">
-              <table className="t" style={{ minWidth: 720 }}>
-                <thead>
-                  <tr>
-                    <th scope="col" style={{ width: '20%' }}>Signal</th>
-                    <th scope="col" style={{ width: '19%' }}>Path</th>
-                    <th scope="col" style={{ width: '12%' }}>Wait to send</th>
-                    <th scope="col" style={{ width: '11%' }}>On the bus</th>
-                    <th scope="col" style={{ width: '10%' }}>Sampling</th>
-                    <th scope="col" style={{ width: '8%' }}>Limit</th>
-                    <th scope="col" style={{ width: '13%' }}>Margin</th>
-                    <th scope="col" style={{ width: '9%' }}>Basis</th>
+      {selection && 'problem' in selection && <PathChoices problem={selection.problem} choices={selection.choices} onPick={setPicked} />}
+      {result && <TimingLab key={refKey(refOf(result))} result={result} note={selection && 'result' in selection ? selection.note : undefined} finding={target?.finding} paths={paths} onPick={setPicked} />}
+
+      <Panel title="Signal paths" note={<span className="row">{parts}</span>}>
+        <ChipGroup label="What the margin in this table counts" options={MODES} value={mode} onChange={setMode} />
+        <p className={full ? 'secondary' : 'callout warn'} style={{ margin: '10px 0', fontSize: 13 }}>
+          {full
+            ? 'Limit minus the full delay to the slowest receiver, which is named.'
+            : 'Partial comparison: limit minus bus access and transmission only. It leaves out the waits at both ends, so it says nothing about end-to-end compliance. Only this table changes. The comparison above and the receiver table below still count the full path.'}
+        </p>
+        <div className="scroll-x tl-scroll" tabIndex={0} role="region" aria-label="Signal paths">
+          <table className="t" style={{ minWidth: 920 }}>
+            <thead>
+              <tr>
+                <th scope="col">Signal</th>
+                <th scope="col">Path</th>
+                <th scope="col">{TERMS.send.label}</th>
+                <th scope="col">Bus access + transmission</th>
+                <th scope="col">Receiver sampling + reconstruction</th>
+                <th scope="col">Limit</th>
+                <th scope="col">{full ? TERMS.margin.label : 'Limit minus bus time'}</th>
+                <th scope="col">Slowest receiver</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {paths.map((t) => {
+                const isSel = !!result && pathKey(result.path) === pathKey(t);
+                const g = t.governing;
+                const s = g?.sampling;
+                const unset = t.results.find((r) => r.missing.length);
+                return (
+                  <tr key={pathKey(t)} className={isSel ? 'selected' : undefined} onClick={() => pick(t)} style={{ cursor: 'pointer' }}>
+                    <th scope="row">
+                      <button type="button" style={plainButton} aria-pressed={isSel} onClick={(e) => { e.stopPropagation(); pick(t); }}>
+                        {t.signal.name}
+                      </button>
+                    </th>
+                    <td>{t.bus.name} to {t.receivers.length ? t.receivers.join(', ') : 'no receiver'}</td>
+                    <td className="mono">{full ? ms(t.waitMs) : 'not counted'}</td>
+                    <td className="mono">{t.busMs === undefined ? <span className="error">No limit</span> : ms1(t.busMs)}</td>
+                    <td className="mono">{!full ? 'not counted' : !s ? 'No receiver' : unset ? <NotConfigured receiver={unset.receiver} text={unset.sampling.rateHz ? 'Unknown method' : 'Not configured'} /> : ms1(s.sampleMs!.worst + s.methodMs!.worst)}</td>
+                    <td className="mono">{ms(t.limitMs)}</td>
+                    <td className="mono"><span className={full ? outcomeTone(t) : busOnly(t).late ? 'error' : undefined}>{marginText(outcome(t))}</span></td>
+                    <td>{!g ? 'None' : t.busMs === undefined ? 'Not known' : <>{g.receiver}{t.status === 'incomplete' && <span className="muted"> on known figures</span>}</>}</td>
+                    <td><Status outcome={outcome(t)} partial={!full} /></td>
                   </tr>
-                </thead>
-                <tbody>
-                  {paths.map((t) => {
-                    const key = pathKey(t);
-                    const isSel = selected !== undefined && key === pathKey(selected);
-                    return (
-                      <tr key={key} className={isSel ? 'selected' : undefined} onClick={() => setPicked(key)} style={{ cursor: 'pointer' }}>
-                        <th scope="row">
-                          <button type="button" style={plainButton} aria-pressed={isSel} onClick={() => setPicked(key)}>
-                            {t.signal.name}
-                          </button>
-                        </th>
-                        <td>{t.bus.name} to {t.receivers.length ? t.receivers.join(', ') : 'no receiver'}</td>
-                        <td className="mono">{includeWait ? ms(t.waitMs) : 'not counted'}</td>
-                        <td className="mono">{t.bound.status === 'overload' ? 'no limit' : ms1(t.busMs)}</td>
-                        <td className="mono">{!includeWait ? 'not counted' : t.samplingMs ? ms1(t.samplingMs) : '—'}</td>
-                        <td className="mono">{ms(t.limitMs)}</td>
-                        <td className="mono">{t.bound.status === 'overload' ? <span className="error">No limit</span> : <Margin value={marginMs(t, includeWait)} />}</td>
-                        <td><Basis path={t} /></td>
-                      </tr>
-                    );
-                  })}
-                  {paths.length === 0 && (
-                    <tr><td colSpan={8} className="muted">No signal with a latency limit is carried on a bus.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </Panel>
-        }
-        aside={selected && <Aside path={selected} />}
-      />
-      <Panel title="End-to-end delay by receiver" note="Nominal / worst case">
+                );
+              })}
+              {paths.length === 0 && (
+                <tr><td colSpan={9} className="muted">No signal with a latency limit is carried on a bus.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        {skipped.length > 0 && <p className="warn" style={{ marginTop: 10, fontSize: 13 }}>Not timed: {[...new Set(skipped.map((x) => `${x.signal.name}, because ${x.reason}`))].join('; ')}.</p>}
+        {unlimited.length > 0 && <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>Not listed, because they have no latency limit: {list(unlimited)}.</p>}
+      </Panel>
+
+      <Panel title="End-to-end delay by receiver" note="Full path, nominal / slowest">
         <DelayTable rows={delays} />
         <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
-          Each LRU's sampling method and sample rate are set on its <Go to="devices">Devices</Go> page.
+          Each LRU has one sampling method and rate, set on its <Go to="devices">Devices</Go> page. Where an LRU has several tasks, that setting stands for the one that uses the signal.
         </p>
       </Panel>
       <Methods />
       <Panel title="How it is computed">
         <RichText source={DELAY_EQUATIONS} />
       </Panel>
-
     </Page>
-  );
-}
-
-function Aside({ path: t }: { path: TimingPath }) {
-  const { project } = useProject();
-  const publisher = publishersOf(project, t.message)[0];
-  const receiver = t.receivers[0];
-  const total = t.waitMs + t.busMs + t.samplingMs;
-  const whatIf = useMemo(() => whatIfFaster(project, t), [project, t]);
-  const what = t.frame.label ? `label ${t.frame.label} of ${t.message.name}` : t.message.name;
-
-  return (
-    <>
-      <Panel title={`${t.signal.name} to ${receiver ?? t.bus.name}`}>
-        <KeyValue
-          rows={[
-            [`${publisher ?? 'Publisher'} processing`, undefined],
-            [`Wait for next ${unit(t)}, ${t.frame.rateHz} Hz`, <span className="mono">{ms1(t.waitMs)}</span>],
-            [`Other ${t.bus.name} ${unit(t)}s ahead`, <span className="mono">{ms1(t.busMs - t.frameMs)}</span>],
-            [`${unit(t) === 'word' ? 'Word' : 'Frame'} on the wire, ${t.frameBits} bits`, <span className="mono">{ms1(t.frameMs)}</span>],
-            ['Receiver sampling, slowest receiver', <span className="mono">{ms1(t.samplingMs)}</span>],
-            [`${receiver ?? 'Receiver'} read and scale`, undefined],
-            ['Known total', <Total value={total} limit={t.limitMs} />],
-            ['Limit', <span className="mono">{ms(t.limitMs)}</span>],
-            ['Basis', <Basis path={t} />],
-          ]}
-        />
-        {t.bound.status !== 'bounded' && <p className={t.bound.status === 'overload' ? 'error' : 'warn'} style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>{t.bound.reason}{t.bound.status === 'unknown' ? ' The time on the bus is an estimate, not a limit.' : ''}</p>}
-        <p className="secondary" style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>{PROCESSING_NOTE}</p>
-      </Panel>
-
-      {whatIf ? (
-        <Panel title={`If ${what} ran at ${whatIf.rateHz} Hz`} note={whatIf.conflicts.length ? <span className="error">Not feasible</span> : <span className="ok">Feasible</span>}>
-          {whatIf.conflicts.map((c) => <p key={c} className="error" style={{ marginBottom: 8, fontSize: 13 }}>{c}</p>)}
-          <KeyValue
-            rows={[
-              ['Known total', <Total value={whatIf.totalMs} limit={whatIf.path.limitMs} />],
-              ['Left for processing', <span className={'mono' + (whatIf.leftMs < 0 ? ' error' : '')}>{whatIf.leftMs < 0 ? 'None, ' + ms1(-whatIf.leftMs) + ' over' : ms1(whatIf.leftMs)}</span>],
-              [`${t.bus.name} load`, <span className="mono">{whatIf.loadBefore} to {whatIf.loadAfter}</span>],
-            ]}
-          />
-          <p className="secondary" style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>
-            {whatIf.conflicts.length ? 'This would meet the limit on paper only. No standard rate both meets it and fits the bus.' : <Go to="messages" param={t.message.id}>Change the {t.bus.name} rate</Go>}
-          </p>
-        </Panel>
-      ) : (
-        <Panel title="Faster rate">
-          <p className="secondary" style={{ fontSize: 13, lineHeight: 1.5 }}>
-            {t.busMs > t.limitMs
-              ? <>No faster rate brings this path within its limit: the bus transfer alone is {ms1(t.busMs)} against {ms(t.limitMs)}.</>
-              : <>{t.message.name} is already at the fastest rate considered here.</>}
-          </p>
-        </Panel>
-      )}
-
-      <Panel title="How far to trust this">
-        <p className="secondary" style={{ fontSize: 13, lineHeight: 1.5 }}>{HOW} The equations are under How it is computed.</p>
-      </Panel>
-    </>
   );
 }
 
@@ -262,7 +205,7 @@ function Methods() {
           </thead>
           <tbody>
             {samplingMethods(project).map((m) => {
-              const users = project.devices.filter((d) => (d.sampling?.method ?? 'zoh') === m.id).map((d) => d.id);
+              const users = project.devices.filter((d) => (d.sampling?.method || DEFAULT_METHOD) === m.id).map((d) => d.id);
               return (
                 <tr key={m.id}>
                   <th scope="row">{m.label}{m.custom && <div className="muted">Added by this project</div>}</th>
