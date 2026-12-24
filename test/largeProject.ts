@@ -1,7 +1,7 @@
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 
-/** The sample with its signals, messages and realizations repeated under new IDs on the same devices and buses. 60 copies hold 960 signals. */
+/** The sample with its signals, messages and realizations repeated under new IDs on the same devices and buses. 60 copies hold 1080 signals. */
 export function largeProject(copies: number): Project {
   const s = sampleProject();
   const renamed = <T,>(value: T, i: number): T => (i === 0 ? value

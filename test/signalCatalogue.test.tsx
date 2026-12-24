@@ -62,7 +62,7 @@ describe('arrange', () => {
 
   it('lists a signal under every bus that carries it', () => {
     const groups = arrange(rows, { ...DEFAULT_VIEW, group: 'bus' }, groupOrder(p, 'bus'));
-    expect(groups.map((g) => g.title)).toEqual(['CAN-A', 'A429-TX3', 'Not on a bus']);
+    expect(groups.map((g) => g.title)).toEqual(['CAN-A', 'A429-TX3', 'ANA-SPL', 'ANA-TRIM', 'Not on a bus']);
     const on = (bus: string) => groups.find((g) => g.title === bus)!.rows.map((r) => r.signal.id);
     expect(on('CAN-A')).toContain('ICD-SIG-0611');
     expect(on('A429-TX3')).toContain('ICD-SIG-0611');
@@ -152,7 +152,7 @@ describe('Signals screen', () => {
   it('filters as you type and says how many are shown', () => {
     open('#/signals');
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'surface' } });
-    expect(screen.getByText('4 of 16 signals')).toBeTruthy();
+    expect(screen.getByText('5 of 18 signals')).toBeTruthy();
   });
 
   it('opens a signal, shows where it is implemented, and comes back with the view kept', () => {

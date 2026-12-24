@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import type { DelayRow } from '../../lib/delayView';
+import { isAnalogDelay, type DelayRow } from '../../lib/delayView';
 import { marginSteps, TERMS, type DelayPart } from '../../lib/delayModel';
 import { Go, type Target } from '../../lib/router';
 import { methodLabel } from '../../lib/sampling';
 import { marginText, outcomeTone } from '../../lib/timing';
 import { refOf } from '../../lib/timingSelection';
+import { AnalogDelayDetail } from '../analog/AnalogDelayDetail';
 import { ErrorCell, NotConfigured, Pair } from '../DelayTable';
 import { Status } from '../timing/Status';
 
@@ -14,6 +15,7 @@ const ms1 = (n: number) => n.toFixed(1) + ' ms';
 /** Everything the model has to say about one path. Mounted only while its row is open. */
 export function DelayDetail({ row, review }: { row: DelayRow; review?: Target }) {
   const r = row.detail;
+  if (isAnalogDelay(r)) return <AnalogDelayDetail result={r} review={review} />;
   const { bound } = r.path;
   const total = (of: 'nominal' | 'worst', whole: number | undefined) =>
     (whole !== undefined ? ms1(whole) : r.knownMs ? <>{ms1(r.knownMs[of])} <span className="warn">known part</span></> : <span className="error">{of === 'worst' ? 'No limit' : 'No figure'}</span>);

@@ -1,4 +1,5 @@
 import type { Project } from '../model/types';
+import type { AnalogDelay } from './analogDelay';
 import type { DelayStatus, ReceiverDelay } from './endToEndDelay';
 import { frameAddress, frameName } from './frames';
 import { canTransmit, deviceById, publishersOf } from './routing';
@@ -39,13 +40,36 @@ export interface DelayRow {
   knownMarginMs?: number;
   /** Everything the search looks in, in lower case. */
   words: string;
-  detail: ReceiverDelay;
+  detail: ReceiverDelay | AnalogDelay;
 }
 
-export function delayRows(p: Project, results: ReceiverDelay[]): DelayRow[] {
+export const isAnalogDelay = (r: ReceiverDelay | AnalogDelay): r is AnalogDelay => 'kind' in r;
+
+/** Made of stable IDs, as refKey() is for a path on a bus. */
+export const analogKey = (r: AnalogDelay) => `${r.item.realization.id}/${r.channel.id}/${r.receiver}`;
+
+/** A row for each receiver of an analog channel that is held against a limit. */
+function analogRows(p: Project, results: AnalogDelay[]): DelayRow[] {
+  return results.flatMap((r): DelayRow[] => {
+    const { signal, message, bus, channel } = r.item;
+    if (!signal || !message || r.limitMs === undefined) return [];
+    const subsystem = p.subsystems.find((x) => x.id === message.subsystemId);
+    const publisher = channel.source.device;
+    return [{
+      key: analogKey(r), signal, message, subsystem: { id: subsystem?.id ?? '', name: subsystem?.name ?? 'No subsystem' },
+      publishers: [publisher], receiver: r.receiver, bus: bus.name, frame: channel.id,
+      status: r.status, late: r.late && r.status !== 'overloaded', estimated: r.byEstimate,
+      delayMs: r.worstMs, marginMs: r.marginMs, limitMs: r.limitMs, knownDelayMs: r.knownMs?.worst, knownMarginMs: r.knownMarginMs,
+      words: [signal.name, signal.id, message.name, message.id, publisher, r.receiver, bus.name, channel.id, 'analog'].join(' ').toLowerCase(),
+      detail: r,
+    }];
+  });
+}
+
+export function delayRows(p: Project, results: ReceiverDelay[], analog: AnalogDelay[] = []): DelayRow[] {
   /** What the receivers of one path share. */
   const shared = new Map<ReceiverDelay['path'], Pick<DelayRow, 'subsystem' | 'publishers' | 'frame'>>();
-  return results.map((r) => {
+  const rows = results.map((r) => {
     const { signal, message, bus, frame } = r.path;
     let s = shared.get(r.path);
     if (!s) {
@@ -65,6 +89,7 @@ export function delayRows(p: Project, results: ReceiverDelay[]): DelayRow[] {
       detail: r,
     };
   });
+  return [...rows, ...analogRows(p, analog)];
 }
 
 export type GroupKey = 'receiver' | 'signal' | 'subsystem' | 'publisher' | 'message' | 'bus' | 'status' | 'none';
@@ -290,4 +315,4 @@ export function summaryParts(s: Summary): { text: string; tone?: 'warn' | 'error
 export const verdict = (r: DelayRow) =>
   (r.status === 'overloaded' ? 'Overloaded' : r.status === 'incomplete' ? (r.late ? 'Late, incomplete' : 'Incomplete') : r.late ? 'Late' : 'Within limit');
 export const basis = (r: DelayRow) =>
-  (r.status === 'overloaded' ? 'No limit on the bus time' : r.status === 'incomplete' ? (r.estimated ? 'Known part only, estimated' : 'Known part only') : r.estimated ? 'Estimated' : 'Bounded');
+  (r.status === 'overloaded' ? (isAnalogDelay(r.detail) ? 'A converter cannot keep up' : 'No limit on the bus time') : r.status === 'incomplete' ? (r.estimated ? 'Known part only, estimated' : 'Known part only') : r.estimated ? 'Estimated' : 'Bounded');

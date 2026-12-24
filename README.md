@@ -11,7 +11,7 @@ The workbench describes one system in layers, and each answers a different quest
 | Layer | States | Screens |
 |---|---|---|
 | **Logical Layer** | What must be true | Signals, Messages, Routing |
-| **Physical Layer** | What is true | Devices, Buses, Discretes, Connectors, Topology |
+| **Physical Layer** | What is true | Devices, Buses, Discretes, Analog I/O, Connectors, Topology |
 | **Requirements** | What the software team thinks is needed. This is not the Logical Layer: it can be wrong while the Logical Layer is right | Software, Requirements |
 | **Code** | What the software team thinks a requirement is, in a formal language | Code |
 
@@ -20,7 +20,7 @@ Where two layers disagree, there is something to fix. **Checks** and **Timing** 
 ### From an empty project to a release
 
 1. **Signals.** Press **New signal**. Five steps take you from what the value means, through the message that carries it and the LRUs that send and receive it, to its place in a frame on a bus. Messages, devices and buses that are missing are created on the way.
-2. **Buses, Devices, Discretes, Connectors.** Complete the hardware: bus settings, ports, single wires and pins. **Topology** draws the result.
+2. **Buses, Devices, Discretes, Analog I/O, Connectors.** Complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Topology** draws the result.
 3. **Messages** and **Routing.** See each message bit by bit on every bus it is on. **Auto-assign from requirements** proposes a layout from the range, resolution, rate and latency of its signals. Routing shows who publishes and subscribes, and whether a bus joins them.
 4. **Software.** For each LRU, enter the variable and software requirement for every signal it handles, or import them as CSV.
 5. **Checks** and **Timing.** Work through what does not add up. Try another rate in Timing before you apply it. Fix each problem, or accept a warning with a written reason.

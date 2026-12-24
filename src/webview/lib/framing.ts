@@ -12,7 +12,7 @@ import { list } from './routing';
  * a guess or by the last value that could be read.
  */
 
-type Framed = Exclude<Bus['protocol'], 'Discrete'>;
+type Framed = Exclude<Bus['protocol'], 'Discrete' | 'Analog'>;
 
 export const CLASSIC_CAN_BYTES = 8;
 export const A429_WORD_BYTES = 4;
@@ -114,12 +114,13 @@ function readTags(text: string): number | undefined {
   return /^(802\.1[qp]\b|tagged|vlan\s+(id\s+)?\d)(?:802\.1[qp]|tag(ged)?|vlan|id|priority|\d|[\s,;:=])*$/i.test(t) ? 1 : undefined;
 }
 
-const framed = (bus: Bus): bus is Bus & { protocol: Framed } => bus.protocol !== 'Discrete';
+/** Buses that carry frames, and so have a speed and a load. Discrete and analog links do not: a missing bit rate there is not a gap. */
+export const carriesFrames = (bus: Bus): bus is Bus & { protocol: Framed } => bus.protocol !== 'Discrete' && bus.protocol !== 'Analog';
 const textOf = (bus: Bus, label: string) => bus.settings.find(([k]) => k === label)?.[1];
 
 /** The value the calculations use, or undefined when the text cannot be read. */
 function value(bus: Bus, label: string): number | undefined {
-  const reader = framed(bus) ? READERS[bus.protocol][label] : undefined;
+  const reader = carriesFrames(bus) ? READERS[bus.protocol][label] : undefined;
   const text = textOf(bus, label);
   return text === undefined ? reader?.usual : reader?.read(text);
 }
@@ -135,7 +136,7 @@ const mislabelled = (bus: Bus) => {
 
 /** What is wrong with a setting the calculations read, and what to type instead. */
 export function framingProblem(bus: Bus, label: string, text: string): string | undefined {
-  const reader = framed(bus) ? READERS[bus.protocol][label] : undefined;
+  const reader = carriesFrames(bus) ? READERS[bus.protocol][label] : undefined;
   if (!reader) return undefined;
   if (reader.read(text) === undefined) return reader.hint;
   return label === 'Speed' && text === textOf(bus, label) && mislabelled(bus) ? 'This does not match the rate stored for the bus. Type the speed again.' : undefined;
@@ -143,13 +144,14 @@ export function framingProblem(bus: Bus, label: string, text: string): string | 
 
 /** Settings the calculations need and cannot read. */
 function unread(bus: Bus): string[] {
-  if (!framed(bus)) return [];
+  if (!carriesFrames(bus)) return [];
   const readers = READERS[bus.protocol];
   return bus.settings.filter(([label, text]) => label in readers && readers[label].read(text) === undefined).map(([label]) => label);
 }
 
 /** Why load and timing cannot be worked out for a bus, or undefined when they can. Reads on as "..., so its load is not judged". */
 export function notAssessed(bus: Bus): string | undefined {
+  if (!carriesFrames(bus)) return `${bus.name} carries no frames`;
   const labels = unread(bus);
   if (labels.length) return `${list(labels)} of ${bus.name} cannot be read`;
   if (!bus.bitRate) return `${bus.name} has no bit rate`;

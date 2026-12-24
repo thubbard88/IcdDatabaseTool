@@ -78,6 +78,7 @@ export function SignalStep({ base, draft, edit, problems }: StepProps) {
                   {text('min', `Lowest value${unit}`, { numeric: true })}
                   {text('max', `Highest value${unit}`, { numeric: true })}
                   {text('resolution', `Resolution${unit}`, { numeric: true, hint: 'Smallest step that matters' })}
+                  {text('accuracy', `Accuracy, plus or minus${unit}, optional`, { numeric: true, hint: 'Largest error allowed at a receiver' })}
                   {text('bandwidthHz', 'Bandwidth, Hz, optional', { numeric: true, hint: 'Blank means not stated, which is not the same as 0' })}
                   {text('positiveDirection', 'Positive direction, optional')}
                 </div>

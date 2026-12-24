@@ -28,7 +28,7 @@ export const LAYERS: Layer[] = [
     id: 'physical', name: 'Physical Layer', states: 'What is true', question: 'What do the wires and frames actually do?',
     text: 'The buses, connectors and pins, the frame that carries each signal, its bits and scale, and the rate it is really sent at. It does not say whether that is good enough. The Logical Layer decides that.',
     screens: [
-      { screen: 'devices', label: 'Devices' }, { screen: 'buses', label: 'Buses' }, { screen: 'discretes', label: 'Discretes' },
+      { screen: 'devices', label: 'Devices' }, { screen: 'buses', label: 'Buses' }, { screen: 'discretes', label: 'Discretes' }, { screen: 'analog', label: 'Analog I/O' },
       { screen: 'connectors', label: 'Connectors' }, { screen: 'topology', label: 'Topology' },
     ],
   },
@@ -91,8 +91,8 @@ export function linesFor(p: Project, signalId: string): Record<Layer['id'], Laye
   return {
     logical: must.length ? must.map((text) => ({ text: text[0].toUpperCase() + text.slice(1) })) : missing('Nothing is stated yet beyond its name.'),
     physical: real.length ? real.map((i) => ({
-      text: [`${i.bus.name}: ${i.sentHz === undefined ? 'no frame carries it' : `sent ${i.sentHz} times a second`}`, i.where, i.timing && marginText(i.timing)].filter(Boolean).join(' · '),
-      tone: i.sentHz === undefined ? 'warn' : i.rateOk === false ? 'error' : i.timing && outcomeTone(i.timing),
+      text: [`${i.bus.name}: ${i.sentHz !== undefined ? `${i.channel ? 'converted' : 'sent'} ${i.sentHz} times a second` : !i.channel ? 'no frame carries it' : i.continuous ? 'sent continuously' : 'its rate is not stated'}`, i.where, i.timing && marginText(i.timing)].filter(Boolean).join(' · '),
+      tone: i.sentHz === undefined && !i.continuous ? 'warn' : i.rateOk === false ? 'error' : i.timing && outcomeTone(i.timing),
     })) : missing('Not on any bus yet.'),
     requirements: required.length
       ? [...required.map((u): LayerLine => ({ text: `${u.device}: ${u.mapping!.requirement}` })), ...(required.length < uses.length ? missing(`${plural(uses.length - required.length, 'LRU')} without a requirement`) : [])]

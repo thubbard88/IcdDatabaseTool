@@ -1,6 +1,6 @@
 import type { Bus, Frame, Message, Project, Realization } from '../model/types';
 import { frameAddress, frameSignals, parseAddress } from './frames';
-import { isCanFd, notAssessed, unitBits, wireBits } from './framing';
+import { carriesFrames, isCanFd, notAssessed, unitBits, wireBits } from './framing';
 import { list, messageById, plural, publishersOf, realizationsOn } from './routing';
 
 export { loadAssumption } from './framing';
@@ -54,7 +54,7 @@ export interface BusLoad {
 const hz = (n: number) => `${n} Hz`;
 
 export function busLoad(p: Project, bus: Bus): BusLoad {
-  const unassessed = bus.protocol === 'Discrete' ? undefined : notAssessed(bus);
+  const unassessed = carriesFrames(bus) ? notAssessed(bus) : undefined;
   const rate = unassessed ? 0 : bus.bitRate ?? 0;
   const gaps = new Map<string, string[]>();
   const rows: LoadRow[] = [];

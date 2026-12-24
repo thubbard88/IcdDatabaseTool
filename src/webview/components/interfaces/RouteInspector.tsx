@@ -1,12 +1,16 @@
 import { useMemo, useState, type ReactNode, type RefObject } from 'react';
+import { limitedPaths, type AnalogDelay } from '../../lib/analogDelay';
+import { isAnalogDelay } from '../../lib/delayView';
+import type { ReceiverDelay } from '../../lib/endToEndDelay';
 import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Connection, type RoutePath } from '../../lib/interfaces';
 import { portLabel, rateText } from '../../lib/ports';
 import { Go } from '../../lib/router';
 import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, receiversOn, roleOf, subscribersOf } from '../../lib/routing';
-import { pathsOf } from '../../lib/shared';
+import { analogOf, pathsOf } from '../../lib/shared';
 import { marginText } from '../../lib/timing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
+import { channelTarget } from '../analog/AnalogDelayDetail';
 import { KeyValue } from '../ui';
 import { RouteChanges, StatusBadge } from './RouteChanges';
 
@@ -101,8 +105,11 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
 
 /** Rate and latency on one path. Kept apart from connectivity: a late message is still delivered. */
 function PathTiming({ project, path }: { project: Project; path: RoutePath }) {
-  const rates = [...new Set(project.realizations.filter((r) => path.realizationIds.includes(r.id)).flatMap((r) => r.frames.map((f) => f.rateHz)))];
-  const timed = pathsOf(project).filter((t) => path.realizationIds.includes(t.realization.id)).flatMap((t) => t.results.filter((r) => r.receiver === path.to.device));
+  const on = project.realizations.filter((r) => path.realizationIds.includes(r.id));
+  const rates = [...new Set(on.flatMap((r) => r.frames.map((f) => f.rateHz)))];
+  const analog = on.some((r) => r.channels?.length);
+  const mine = <T extends { receiver: string }>(paths: { realization: { id: string }; results: T[] }[]) => paths.filter((t) => path.realizationIds.includes(t.realization.id)).flatMap((t) => t.results.filter((r) => r.receiver === path.to.device));
+  const timed: (ReceiverDelay | AnalogDelay)[] = [...mine(pathsOf(project)), ...mine(limitedPaths(analogOf(project)))];
   // An overloaded frame has no figure at all, which is worse than any figure.
   const slack = (r: (typeof timed)[number]) => r.knownMarginMs ?? -Infinity;
   const worst = timed.reduce<(typeof timed)[number] | undefined>((a, r) => (!a || slack(r) < slack(a) ? r : a), undefined);
@@ -112,8 +119,8 @@ function PathTiming({ project, path }: { project: Project; path: RoutePath }) {
         : `tightest latency margin ${marginText(worst)}`;
   return (
     <div className="secondary">
-      Sent at {rates.length ? `${rates.join(', ')} Hz` : 'no rate'}; <span className={worst?.late ? 'error' : undefined}>{text}</span>.{' '}
-      {worst && <Go to="timing" param={worst.path.signal.id} target={{ realization: worst.path.realization.id, frame: worst.path.frame.id, signal: worst.path.signal.id, receiver: path.to.device }}>Timing</Go>}
+      {analog && !rates.length ? 'Carried as an analog signal' : `Sent at ${rates.length ? `${rates.join(', ')} Hz` : 'no rate'}`}; <span className={worst?.late ? 'error' : undefined}>{text}</span>.{' '}
+      {worst && (isAnalogDelay(worst) ? <Go to="analog" param={worst.item.bus.name} target={channelTarget(worst)}>Analog I/O</Go> : <Go to="timing" param={worst.path.signal.id} target={{ realization: worst.path.realization.id, frame: worst.path.frame.id, signal: worst.path.signal.id, receiver: path.to.device }}>Timing</Go>)}
     </div>
   );
 }

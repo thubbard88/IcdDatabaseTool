@@ -67,7 +67,7 @@ describe('routing inspector', () => {
     expect(device('FCC-B').ports.some((x) => x.portId === 'TX2')).toBe(false);
     act(() => store.undo());
     expect(button('Inspect FCC_ModeCmd at EICAS: Unrealized')).toBeTruthy();
-    expect(store.project.buses).toHaveLength(5);
+    expect(store.project.buses).toHaveLength(7);
   });
 
   it('wiring without the message leaves it unrealized', () => {

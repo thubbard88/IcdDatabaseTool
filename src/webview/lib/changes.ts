@@ -81,7 +81,14 @@ export const pendingChanges = (p: Project): Change[] => diff(designOf(p.committe
 export const pendingItems = (p: Project): ChangedItem[] => groupChanges(p.committed, designOf(p), pendingChanges(p));
 
 /** Field path within the record: "frames › ICD-PHY-0301-F1 › rateHz". */
-export const fieldOf = (c: Change) => c.path.slice(2).join(' › ') || 'Whole record';
+export const fieldOf = (c: Change) => channelField(c.path) ?? (c.path.slice(2).join(' › ') || 'Whole record');
+
+/** A figure of an analog channel, by the end it belongs to: "ICD-PHY-0308-A1 · DCU · converter.bits". */
+function channelField([collection, , list, id, ...rest]: string[]): string | undefined {
+  if (collection !== 'realizations' || list !== 'channels' || !id) return undefined;
+  const [end, field] = rest[0] === 'receivers' && rest[1] ? [rest[1], rest.slice(2)] : rest[0] === 'source' ? ['source', rest.slice(1)] : ['', rest];
+  return [id, end, field.join('.')].filter(Boolean).join(' · ');
+}
 
 export function showValue(v: unknown): string {
   if (v === undefined) return '';
@@ -201,9 +208,18 @@ export type Nature = 'Added or removed' | 'Routing' | 'Encoding' | 'Rate and tim
 const DOCUMENTATION = new Set(['description', 'title', 'rateNote', 'note', 'detail', 'color', 'summary', 'tickNote', 'colLeft', 'colRight', 'diagram', 'request']);
 const TIMING = new Set(['rateHz', 'latencyMs', 'onChange', 'bandwidthHz', 'sampling', 'jitterMs', 'priority', 'bitRate', 'loadLimitPct', 'settings']);
 
+/** Delay terms and rates of an analog channel. Whatever else it holds decides what a voltage or a code means. */
+const ANALOG_TIMING = new Set(['updateRateHz', 'sampleRateHz', 'transferMs', 'convertMs', 'settleMs', 'responseMs', 'muxMs', 'acquireMs', 'delayMs', 'trigger', 'channelsInScan']);
+function analogNature(rest: string[]): Nature {
+  if (rest.includes('pins') || rest.includes('port')) return 'Hardware';
+  if (rest.some((x) => x === 'description' || x === 'ref')) return 'Documentation';
+  return rest.some((x) => ANALOG_TIMING.has(x)) ? 'Rate and timing' : 'Encoding';
+}
+
 /** What kind of change this is, which decides who has to act on it. */
 export function natureOf(c: Change): Nature {
   const [collection, , ...rest] = c.path;
+  if (collection === 'realizations' && rest[0] === 'channels') return rest.length < 3 ? 'Added or removed' : rest[2] === 'receivers' && rest.length < 5 ? 'Added or removed' : analogNature(rest);
   const field = rest.find((x) => DOCUMENTATION.has(x) || TIMING.has(x));
   if (field && DOCUMENTATION.has(field)) return 'Documentation';
   if (collection === 'roles') return 'Routing';

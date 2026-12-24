@@ -1,3 +1,4 @@
+import { analogCode, type AnalogCodeMessage } from './analogCode';
 import type { Bus, LayoutField, Project, Signal } from '../model/types';
 import { byteOrderOf, orderComment } from './byteOrder';
 import { boundsProblems } from './encoding';
@@ -46,6 +47,8 @@ export interface CodegenContext {
   language: CodeLanguage;
   enums: CodegenEnum[];
   messages: CodegenMessage[];
+  /** Messages on an analog link, which have channels in place of frames. Empty on a bus. */
+  analog: AnalogCodeMessage[];
 }
 
 const INTS: Record<string, string> = {
@@ -111,7 +114,7 @@ const CPP_KEYWORDS = ['alignas', 'alignof', 'and', 'asm', 'catch', 'class', 'com
 const isIdentifier = (s: string, cpp: boolean) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(s) && !C_KEYWORDS.includes(s) && !(cpp && CPP_KEYWORDS.includes(s));
 
 /** Text that goes in a comment must not be able to end it. */
-const comment = (s: string) => s.replace(/[\r\n]+/g, ' ').replace(/\*\//g, '* /').replace(/\\/g, '/');
+export const comment = (s: string) => s.replace(/[\r\n]+/g, ' ').replace(/\*\//g, '* /').replace(/\\/g, '/');
 
 export function generateHeader(project: Project, busName: string, lang: CodeLanguage, mode: StructMode, options: CodegenOptions = {}): GeneratedHeader {
   const cpp = lang === 'cpp';
@@ -225,6 +228,9 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
     }
   }
 
+  const analog = bus?.protocol === 'Analog' ? analogCode(project, busName, lang, mode, (s) => isIdentifier(s, cpp)) : undefined;
+  if (analog) definitions.push(...analog.definitions);
+
   const active = definitions.filter((d) => !d.example);
   return {
     context: {
@@ -233,6 +239,7 @@ export function generateHeader(project: Project, busName: string, lang: CodeLang
       language: lang,
       enums: [...enums.values()],
       messages,
+      analog: analog?.messages ?? [],
     },
     definitions,
     problems,

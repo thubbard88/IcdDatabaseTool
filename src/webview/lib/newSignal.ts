@@ -24,6 +24,7 @@ export interface SignalForm {
   min: string;
   max: string;
   resolution: string;
+  accuracy: string;
   update: 'periodic' | 'change';
   rateHz: string;
   latencyMs: string;
@@ -31,7 +32,7 @@ export interface SignalForm {
   enumValues: EnumRow[];
 }
 
-export const emptyForm = (): SignalForm => ({ name: '', description: '', type: 'float', unit: '', min: '', max: '', resolution: '', update: 'periodic', rateHz: '', latencyMs: '', bandwidthHz: '', enumValues: [] });
+export const emptyForm = (): SignalForm => ({ name: '', description: '', type: 'float', unit: '', min: '', max: '', resolution: '', accuracy: '', update: 'periodic', rateHz: '', latencyMs: '', bandwidthHz: '', enumValues: [] });
 
 export const isNumeric = (t: Signal['type']) => t === 'float' || t === 'uint';
 
@@ -75,7 +76,7 @@ export function formProblems(p: Project, f: SignalForm): Problems {
   const name = nameProblem(p, f.name);
   if (name) add('name', name);
 
-  const number = (field: 'min' | 'max' | 'resolution' | 'rateHz' | 'latencyMs' | 'bandwidthHz', label: string, positive = false) => {
+  const number = (field: 'min' | 'max' | 'resolution' | 'accuracy' | 'rateHz' | 'latencyMs' | 'bandwidthHz', label: string, positive = false) => {
     const n = readNumber(f[field]);
     if (n === undefined) return undefined;
     if (Number.isNaN(n)) { add(field, `${f[field].trim()} is not a number.`); return undefined; }
@@ -87,6 +88,7 @@ export function formProblems(p: Project, f: SignalForm): Problems {
     if (number('bandwidthHz', 'The bandwidth')! < 0) add('bandwidthHz', 'The bandwidth cannot be negative. Leave it blank if it is not known.');
     const min = number('min', 'The minimum');
     const max = number('max', 'The maximum');
+    number('accuracy', 'The accuracy', true);
     const step = number('resolution', 'The resolution', true);
     if (f.type === 'uint') {
       if (min !== undefined && min < 0) add('min', 'An unsigned integer cannot be negative. Choose Float for a signed quantity.');
@@ -124,7 +126,7 @@ export function signalOf(f: SignalForm, id: string): Signal {
   const rest: Partial<Signal> = {
     description: t(f.description),
     ...(isNumeric(f.type) ? {
-      unit: t(f.unit), resolution: t(f.resolution), min: readNumber(f.min), max: readNumber(f.max), bandwidthHz: readNumber(f.bandwidthHz),
+      unit: t(f.unit), resolution: t(f.resolution), min: readNumber(f.min), max: readNumber(f.max), accuracy: readNumber(f.accuracy), bandwidthHz: readNumber(f.bandwidthHz),
       // Written from the same two entries as min and max, so the text and the numbers cannot disagree.
       range: t(f.min) && t(f.max) ? `${minus(f.min)} to ${minus(f.max)}` : '',
     } : {}),

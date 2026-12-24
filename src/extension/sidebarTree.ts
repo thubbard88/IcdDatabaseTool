@@ -14,7 +14,7 @@ export interface Node {
 const SCREENS: [id: string, label: string, icon: string][] = [
   ['philosophy', 'Philosophy', 'book'],
   ['signals', 'Signals', 'symbol-variable'], ['messages', 'Messages', 'mail'], ['devices', 'Devices', 'server'],
-  ['buses', 'Buses', 'git-commit'], ['discretes', 'Discretes', 'symbol-boolean'], ['connectors', 'Connectors', 'plug'],
+  ['buses', 'Buses', 'git-commit'], ['discretes', 'Discretes', 'symbol-boolean'], ['analog', 'Analog I/O', 'pulse'], ['connectors', 'Connectors', 'plug'],
   ['topology', 'Topology', 'type-hierarchy'], ['routing', 'Routing', 'table'], ['timing', 'Timing', 'watch'],
   ['software', 'Software', 'symbol-field'], ['requirements', 'Requirements', 'list-ordered'], ['code', 'Code', 'code'], ['checks', 'Checks', 'checklist'],
   ['changes', 'Changes', 'diff'], ['baselines', 'Baselines', 'tag'],
@@ -49,7 +49,7 @@ export function sidebarTree(p: Project | undefined): Node[] {
       label: 'Buses', description: count(p.buses.length),
       children: p.buses.map((b) => ({
         label: b.name, description: b.kind + (b.draft ? ' · draft' : ''), icon: 'git-commit',
-        open: { screen: b.protocol === 'Discrete' ? 'discretes' : 'buses', param: b.name },
+        open: { screen: b.protocol === 'Discrete' ? 'discretes' : b.protocol === 'Analog' ? 'analog' : 'buses', param: b.name },
       })),
     },
     {

@@ -68,7 +68,7 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
   const note = (field: string, help?: ReactNode) => (problems[field] || help
     ? <span id={`${uid}${field}`} className={`new-signal-note ${problems[field] ? 'error' : 'muted'}`}>{problems[field] ?? help}</span>
     : null);
-  const text = (field: 'name' | 'unit' | 'min' | 'max' | 'resolution' | 'rateHz' | 'latencyMs' | 'bandwidthHz', label: string, help?: string) => (
+  const text = (field: 'name' | 'unit' | 'min' | 'max' | 'resolution' | 'accuracy' | 'rateHz' | 'latencyMs' | 'bandwidthHz', label: string, help?: string) => (
     <div className="field">
       <label className="field">
         <span>{label}</span>
@@ -154,6 +154,7 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
           {form.update === 'periodic' && text('rateHz', 'Update rate (Hz)')}
           {text('latencyMs', 'Latency limit (ms)')}
           {isNumeric(form.type) && text('bandwidthHz', 'Bandwidth (Hz)')}
+          {isNumeric(form.type) && text('accuracy', 'Accuracy, plus or minus', 'Largest error allowed at a receiver')}
         </div>
         <label className="field">
           <span>Description</span>

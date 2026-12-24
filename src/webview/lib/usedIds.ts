@@ -1,4 +1,4 @@
-import type { Design, FieldChange, Frame, Project } from '../model/types';
+import type { AnalogChannel, Design, FieldChange, Frame, Project } from '../model/types';
 
 /**
  * The one place that gives out record IDs. An ID that went into a released
@@ -16,11 +16,11 @@ export type NumberedKind = keyof typeof PREFIX;
 const KINDS = Object.keys(PREFIX) as NumberedKind[];
 const isNumbered = (collection: string): collection is NumberedKind => (KINDS as string[]).includes(collection);
 
-/** The IDs held by a record, a list of them, or a value inside one: its own, and those of its frames. */
+/** The IDs held by a record, a list of them, or a value inside one: its own, and those of its frames and analog channels. */
 const idsOf = (value: unknown): string[] =>
   (Array.isArray(value) ? value : [value]).flatMap((x) => {
-    const r = x as { id?: string; frames?: Pick<Frame, 'id'>[] } | undefined;
-    return r?.id ? [r.id, ...(r.frames ?? []).map((f) => f.id)] : [];
+    const r = x as { id?: string; frames?: Pick<Frame, 'id'>[]; channels?: Pick<AnalogChannel, 'id'>[] } | undefined;
+    return r?.id ? [r.id, ...[...(r.frames ?? []), ...(r.channels ?? [])].map((x) => x.id)] : [];
   });
 
 const recordIds = (d: Partial<Design>): string[] => KINDS.flatMap((k) => idsOf(d[k] ?? []));
@@ -29,22 +29,22 @@ const recordIds = (d: Partial<Design>): string[] => KINDS.flatMap((k) => idsOf(d
 const referredIds = (d: Partial<Design>): string[] => [
   ...(d.signals ?? []).flatMap((s) => [s.retiredBy, s.replaces]),
   ...(d.messages ?? []).flatMap((m) => m.signalIds),
-  ...(d.realizations ?? []).flatMap((r) => [r.messageId, ...r.frames.flatMap((f) => [...(f.signalIds ?? []), ...(f.layout?.fields ?? []).map((x) => x.signalId)])]),
+  ...(d.realizations ?? []).flatMap((r) => [r.messageId, ...r.frames.flatMap((f) => [...(f.signalIds ?? []), ...(f.layout?.fields ?? []).map((x) => x.signalId)]), ...(r.channels ?? []).map((c) => c.signalId)]),
   ...Object.keys(d.roles ?? {}),
   ...(d.mappings ?? []).map((m) => m.signalId),
   ...(d.devices ?? []).map((x) => x.typeId),
 ].filter((x): x is string => !!x);
 
 function changedIds({ path, before, after }: FieldChange): string[] {
-  const [collection, record, part, frame] = path;
+  const [collection, record, part, piece] = path;
   if (!isNumbered(collection)) return [];
-  // A path names the record, and below "frames" the frame. The values hold the rest, down to a whole record or frame.
-  const inFrames = collection === 'realizations' && part === 'frames';
-  const whole = path.length <= 2 || (inFrames && path.length <= 4);
-  return [record, inFrames ? frame : undefined, ...(whole ? [...idsOf(before), ...idsOf(after)] : [])].filter((x): x is string => !!x);
+  // A path names the record, and below "frames" or "channels" the piece. The values hold the rest, down to a whole record or piece.
+  const inPieces = collection === 'realizations' && (part === 'frames' || part === 'channels');
+  const whole = path.length <= 2 || (inPieces && path.length <= 4);
+  return [record, inPieces ? piece : undefined, ...(whole ? [...idsOf(before), ...idsOf(after)] : [])].filter((x): x is string => !!x);
 }
 
-/** Every record and frame ID this project has ever given out, as far as it can tell. */
+/** Every record, frame and channel ID this project has ever given out, as far as it can tell. */
 export function usedIds(p: Project): Set<string> {
   const designs: Partial<Design>[] = [p, p.committed, ...p.baselines.flatMap((b) => (b.snapshot ? [b.snapshot] : []))];
   return new Set([
@@ -69,7 +69,7 @@ export function idSource(p: Project, kind: NumberedKind): () => string {
 /** The ID for one new record. */
 export const nextId = (p: Project, kind: NumberedKind): string => idSource(p, kind)();
 
-/** What each record and frame is, in words, by ID. */
+/** What each record, frame and channel is, in words, by ID. */
 function labels(p: Project): Map<string, string> {
   const out = new Map<string, string>();
   for (const kind of ['signals', 'messages', 'buses', 'deviceTypes'] as const) for (const x of p[kind] ?? []) out.set(x.id, x.name);
@@ -94,4 +94,14 @@ export function numberFrames(p: Project, realizationId: string, frames: Frame[])
     do n += 1; while (gone.has(`${realizationId}-F${n}`));
     f.id = `${realizationId}-F${n}`;
   }
+}
+
+/** Gives out IDs for new channels of an analog realization. As with frames, one it has had before is passed over. */
+export function channelIds(p: Project, realizationId: string): () => string {
+  const used = usedIds(p);
+  let n = 0;
+  return () => {
+    do n += 1; while (used.has(`${realizationId}-A${n}`));
+    return `${realizationId}-A${n}`;
+  };
 }

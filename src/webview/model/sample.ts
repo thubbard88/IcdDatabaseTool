@@ -1,4 +1,5 @@
 import { designOf } from '../../storage/migrate';
+import { sampleAnalog } from './sampleAnalog';
 import type { Design, Layout, Project } from './types';
 
 /**
@@ -195,6 +196,7 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
       { id: 'ICD-SIG-0661', name: '[Left Surface Valid]', type: 'bool', range: 'false, true', rateHz: 100 },
       { id: 'ICD-SIG-0662', name: '[Right Surface Position]', type: 'float', unit: 'deg', rateHz: 100 },
       { id: 'ICD-SIG-0663', name: '[Right Surface Valid]', type: 'bool', range: 'false, true', rateHz: 100 },
+      ...sampleAnalog.signals,
     ],
 
     subsystems: [
@@ -217,6 +219,7 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
         signalIds: ['ICD-SIG-0660', 'ICD-SIG-0661'], requirements: [] },
       { id: 'ICD-MSG-0162', name: 'SurfacePos_Right', subsystemId: 'flight', description: 'Right surface position from the data concentrator.',
         signalIds: ['ICD-SIG-0662', 'ICD-SIG-0663'], requirements: [] },
+      ...sampleAnalog.messages,
       { id: 'ICD-MSG-0170', name: 'Crew_Alerts', subsystemId: 'crew', description: 'Crew alerting state. For the crew alerting display.',
         signalIds: [], requirements: [] },
     ],
@@ -225,13 +228,14 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
       { id: 'ADC-1', title: 'Air data computer', diagram: { x: 160, y: 216 },
         ports: [{ name: 'CAN1', bus: 'CAN-A' }, { name: 'A429 TX3', bus: 'A429-TX3', role: 'Transmitter' }] },
       { id: 'FCC-A', title: 'Flight control, ch. A', diagram: { x: 480, y: 216 },
-        ports: [{ name: 'CAN1', bus: 'CAN-A' }, { name: 'DISC OUT', bus: 'DISC-J4' }] },
+        ports: [{ name: 'CAN1', bus: 'CAN-A' }, { name: 'DISC OUT', bus: 'DISC-J4' }, { name: 'AOUT1', bus: 'ANA-TRIM', role: 'Transmitter' }] },
       { id: 'FCC-B', title: 'Flight control, ch. B', diagram: { x: 800, y: 216 },
         ports: [{ name: 'CAN1', bus: 'CAN-A' }, { name: 'DISC IN', bus: 'DISC-J4' }] },
       { id: 'EICAS', title: 'Crew alerting', diagram: { x: 1176, y: 216 },
         ports: [{ name: 'A429 RX1', bus: 'A429-TX3', role: 'Receiver' }, { name: 'ETH2', bus: 'ETH-AV1' }] },
       { id: 'DCU', title: 'Data concentrator', diagram: { x: 480, y: 488 },
-        ports: [{ name: 'CAN2', bus: 'CAN-A' }, { name: 'ETH1', bus: 'ETH-AV1' }, { name: 'SER1', bus: 'RS422-M1' }] },
+        ports: [{ name: 'CAN2', bus: 'CAN-A' }, { name: 'ETH1', bus: 'ETH-AV1' }, { name: 'SER1', bus: 'RS422-M1' }, { name: 'AIN3', bus: 'ANA-SPL', role: 'Receiver' }], sampling: { method: 'zoh', rateHz: 200 } },
+      ...sampleAnalog.devices,
     ],
 
     buses: [
@@ -249,6 +253,7 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
         settings: [['Baud rate', '115200'], ['Data bits', '8'], ['Parity', 'None'], ['Stop bits', '1'], ['Duplex', 'Full, point to point'], ['Load limit', '70%']] },
       { name: 'DISC-J4', id: 'ICD-BUS-0005', protocol: 'Discrete', kind: 'Discrete, open / ground',
         color: C.violet, fill: '#1f2126', diagram: { kind: 'link', route: 'straight' }, settings: [] },
+      ...sampleAnalog.buses,
     ],
 
     realizations: [
@@ -271,6 +276,7 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
       { id: 'ICD-PHY-0305', messageId: 'ICD-MSG-0161', bus: 'CAN-A', frames: [{ id: 'ICD-PHY-0305-F1', rateHz: 100, payloadBytes: 8 }], title: 'CAN-A · DLC 8 · transmitted at 100 Hz · ICD-PHY-0305' },
       { id: 'ICD-PHY-0306', messageId: 'ICD-MSG-0162', bus: 'CAN-A', frames: [{ id: 'ICD-PHY-0306-F1', rateHz: 100, payloadBytes: 8 }], title: 'CAN-A · DLC 8 · transmitted at 100 Hz · ICD-PHY-0306' },
       { id: 'ICD-PHY-0307', messageId: 'ICD-MSG-0170', bus: 'ETH-AV1', frames: [{ id: 'ICD-PHY-0307-F1', rateHz: 10, payloadBytes: 64 }], title: 'ETH-AV1 · UDP · 64-byte payload · transmitted at 10 Hz · ICD-PHY-0307' },
+      ...sampleAnalog.realizations,
       { id: 'EXAMPLE-ETH', messageId: 'ICD-MSG-0142', bus: 'ETH-AV1', example: true, frames: [{ id: 'EXAMPLE-ETH-F1', address: '0x008E', rateHz: 50, payloadBytes: 24, layout: ethLayout, code: { bytes: 24, icdId: 'Example layout' } }],
         title: 'ETH-AV1 · UDP port 5142 · 24-byte payload · big-endian',
         rateNote: 'One datagram at 50 Hz carries all six signals.',
@@ -287,6 +293,7 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
       'ICD-MSG-0150': { 'FCC-A': 'P', 'FCC-B': 'S', EICAS: 'S' },
       'ICD-MSG-0161': { 'FCC-A': 'S', 'FCC-B': 'S', DCU: 'P' },
       'ICD-MSG-0162': { 'FCC-A': 'S', 'FCC-B': 'S', DCU: 'P' },
+      ...sampleAnalog.roles,
       'ICD-MSG-0170': { EICAS: 'P' },
     },
 
@@ -318,7 +325,9 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
       { dev: 'FCC-A', ref: 'J4', type: '9-35', gender: 'pin', pins: {
         '1': ['CH_A_HEALTHY', 'DISC-J4', 'Out', '', 'FCC-B J4-1'],
         '2': ['CH_A_IN_CTRL', 'DISC-J4', 'Out', '', 'FCC-B J4-2'],
-        '3': ['DISC_RTN', 'DISC-J4', 'Return', '', 'FCC-B J4-3'] } },
+        '3': ['DISC_RTN', 'DISC-J4', 'Return', '', 'FCC-B J4-3'],
+        '4': ['TRIM_CMD_H', 'ANA-TRIM', 'Out', 'Shielded twisted pair', 'PTA, high'],
+        '5': ['TRIM_CMD_L', 'ANA-TRIM', 'Return', 'Pair with pin 4', 'PTA, low'] } },
     ],
     connectorTypes: [],
 

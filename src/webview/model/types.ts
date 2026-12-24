@@ -6,7 +6,7 @@
  */
 
 export type Role = 'P' | 'S' | '';
-export type Protocol = 'CAN' | 'ARINC 429' | 'Ethernet' | 'RS-422' | 'Discrete';
+export type Protocol = 'CAN' | 'ARINC 429' | 'Ethernet' | 'RS-422' | 'Discrete' | 'Analog';
 
 export interface EnumValue {
   value: number;
@@ -35,6 +35,8 @@ export interface Signal {
   rateHz?: number;
   onChange?: boolean;
   latencyMs?: number;
+  /** Largest allowed error at the receiver, plus or minus, in the signal's unit. */
+  accuracy?: number;
   bandwidthHz?: number;
   enumValues?: EnumValue[];
   owner?: string;
@@ -253,6 +255,143 @@ export interface Frame {
   jitterMs?: number;
 }
 
+/** How a figure is known. A figure that is absent is missing, which is not the same as zero. */
+export type Basis = 'datasheet' | 'measured' | 'assumed';
+
+export interface Stated {
+  value: number;
+  basis: Basis;
+  /** Document, test report or reason. */
+  ref?: string;
+}
+
+/** A delay in ms. The nominal is taken to equal the worst when it is left out. */
+export interface StatedSpan {
+  nominal?: number;
+  worst: number;
+  basis: Basis;
+  ref?: string;
+}
+
+/** abs is in the channel's electrical unit: V for voltage, mA for current. FS is the end's own range. */
+export interface ErrorTerm extends Stated {
+  unit: 'LSB' | '%FS' | 'ppmFS' | 'abs';
+}
+export interface DriftTerm extends Stated {
+  unit: 'LSB/°C' | 'ppmFS/°C' | 'abs/°C';
+}
+
+/** Static errors of one end. Enter 0 with a note in `ref` for a term that does not apply. */
+export interface AnalogErrors {
+  offset?: ErrorTerm;
+  gain?: ErrorTerm;
+  /** Integral non-linearity of a converter; linearity of a transducer. */
+  linearity?: ErrorTerm;
+  /** Recorded and checked, not summed. */
+  dnl?: ErrorTerm;
+  reference?: ErrorTerm;
+  /** RMS. */
+  noise?: ErrorTerm;
+  offsetDrift?: DriftTerm;
+  gainDrift?: DriftTerm;
+  referenceDrift?: DriftTerm;
+  /** Operating range and the temperature the other terms are stated at. */
+  tempC?: { min: number; max: number; statedAt: number };
+  /** Effective number of bits, when a datasheet gives one. Shown, not used in a check. */
+  enob?: Stated;
+}
+
+export interface AnalogFilter {
+  /** 'butterworth' of order 1 is a single-pole RC. */
+  response: 'none' | 'butterworth' | 'other';
+  order?: number;
+  cutoffHz?: Stated;
+  /** Needed for every filter except 'none' and a butterworth of order 1. */
+  delayMs?: StatedSpan;
+  /** Attenuation the project requires at the lowest frequency that aliases, with the reason in `ref`. */
+  requiredRejectionDb?: Stated;
+}
+
+export interface AnalogConverter {
+  bits: number;
+  coding: 'unsigned' | 'twos-complement';
+  description?: string;
+}
+
+export interface AnalogEnd {
+  /** Device.id */
+  device: string;
+  /** Port.name on that device. */
+  port?: string;
+  description?: string;
+  /** 'converter' is a D/A output on a source and an A/D input on a receiver. */
+  kind: 'converter' | 'direct';
+  converter?: AnalogConverter;
+  wiring: 'single-ended' | 'differential';
+  /** Range at the connector pins, in V or mA. */
+  range?: { low: number; high: number };
+  /** Output impedance of a source, input impedance of a receiver. */
+  impedanceOhm?: Stated;
+  errors?: AnalogErrors;
+  filter?: AnalogFilter;
+  pins?: { connector: string; high: string; low?: string; shield?: string };
+  /** Response of an end with no converter. */
+  responseMs?: StatedSpan;
+}
+
+export interface AnalogSourceEnd extends AnalogEnd {
+  updateRateHz?: number;
+  transferMs?: StatedSpan;
+  convertMs?: StatedSpan;
+  settleMs?: StatedSpan;
+  /** Whether the output is limited to the signal's range. */
+  clamp?: boolean;
+  /** What the pins do with the source unpowered. */
+  unpowered?: 'zero' | 'open';
+  /** Largest voltage a current output can drive. */
+  complianceV?: Stated;
+}
+
+export interface AnalogReceiverEnd extends AnalogEnd {
+  sampleRateHz?: number;
+  /**
+   * 'free-running': converted on the converter's own schedule and read later by software.
+   * 'software': converted inside the receiving software's cycle and used in that cycle.
+   */
+  trigger?: 'free-running' | 'software';
+  /** Channels sharing the converter in one scan; 1 when it is not multiplexed. */
+  channelsInScan?: number;
+  muxMs?: StatedSpan;
+  acquireMs?: StatedSpan;
+  convertMs?: StatedSpan;
+  transferMs?: StatedSpan;
+  /** Sense resistor of a current input. Its tolerance and drift go in `errors.gain` and `errors.gainDrift`. */
+  senseOhm?: Stated;
+  /** What the input reads with the wire open. */
+  openInput?: 'low' | 'high' | 'floating';
+  /** Electrical values outside which the receiver declares the signal invalid. */
+  invalidBelow?: number;
+  invalidAbove?: number;
+  onInvalid?: string;
+}
+
+/** One signal on one wire pair, from one source to one or more receivers. */
+export interface AnalogChannel {
+  /** Unique and never reused: ICD-PHY-0308-A1. */
+  id: string;
+  signalId: string;
+  /** Plain text with LaTeX maths, as Signal.description. */
+  description?: string;
+  quantity: 'voltage' | 'current';
+  /** Two points of a straight line between engineering and electrical values. */
+  scaling?: { engLow: number; engHigh: number; elecLow: number; elecHigh: number };
+  source: AnalogSourceEnd;
+  receivers: AnalogReceiverEnd[];
+  cable?: { description?: string; resistanceOhm?: Stated };
+  /** Name in generated code. */
+  code?: { name?: string };
+}
+
 /** One physical definition of a message on one bus. */
 export interface Realization {
   id: string;
@@ -264,6 +403,8 @@ export interface Realization {
   rateNote?: string;
   note?: string;
   frames: Frame[];
+  /** On an analog link: one per signal of the message. `frames` is then empty. */
+  channels?: AnalogChannel[];
   /** A layout from an earlier version that could not be matched to a frame. */
   unassignedLayout?: Layout;
 }

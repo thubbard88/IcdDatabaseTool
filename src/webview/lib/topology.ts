@@ -191,6 +191,13 @@ export function topology(p: Project, filter: TopologyFilter = {}): TopologyGeome
       if (from && to) {
         const pts = g.route === 'over' ? overPoints(from, to) : straightPoints(from, to);
         lines.push({ ...base, points: pts, arrow: true, dashed: false, label: `From ${from.id} to ${to.id} over ${bus.name}` });
+        // One analog output can feed several inputs. Each gets its own arrow.
+        if (bus.protocol === 'Analog') {
+          for (const d of attached) {
+            if (d === from || d === to) continue;
+            lines.push({ ...base, points: g.route === 'over' ? overPoints(from, d) : straightPoints(from, d), arrow: true, dashed: false, label: `From ${from.id} to ${d.id} over ${bus.name}` });
+          }
+        }
         entry.from = from.id;
         entry.to = to.id;
         if (g.route === 'over') {

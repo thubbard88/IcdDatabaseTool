@@ -66,7 +66,7 @@ describe('the allocator', () => {
   it('gives two buses different IDs when the first is deleted before the second is made', () => {
     const a = addBus(sampleProject(), 'CAN-X', 'CAN');
     const b = addBus(removeBus(a, 'CAN-X'), 'ETH-X', 'Ethernet');
-    expect([last(a, 'buses'), last(b, 'buses')]).toEqual(['ICD-BUS-0006', 'ICD-BUS-0007']);
+    expect([last(a, 'buses'), last(b, 'buses')]).toEqual(['ICD-BUS-0008', 'ICD-BUS-0009']);
   });
 
   it('gives different IDs to several records made in one edit', () => {

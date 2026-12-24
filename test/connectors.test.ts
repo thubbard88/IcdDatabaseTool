@@ -214,7 +214,7 @@ describe('Connectors screen', () => {
   it('shows ports with no pins and adds a connector and a custom type', () => {
     view('DCU');
     expect(screen.getByText('No connectors defined for this device yet.')).toBeTruthy();
-    expect(screen.getByText('CAN-A, ETH-AV1, RS422-M1')).toBeTruthy();
+    expect(screen.getByText('CAN-A, ETH-AV1, RS422-M1, ANA-SPL')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add connector' }));
     expect(screen.getByText('J1 added as a DE-9. Choose its type below.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Micro-D 15' } });

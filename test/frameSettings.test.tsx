@@ -1,3 +1,4 @@
+import { carriesFrames } from '../src/webview/lib/framing';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
@@ -149,7 +150,7 @@ describe('the rules', () => {
 
   it('explain priority on every protocol', () => {
     const p = start();
-    const words = p.buses.filter((b) => b.protocol !== 'Discrete').map((b) => priorityMeaning(b, { id: 'x', rateHz: 1 }));
+    const words = p.buses.filter(carriesFrames).map((b) => priorityMeaning(b, { id: 'x', rateHz: 1 }));
     expect(new Set(words).size).toBe(4);
   });
 });

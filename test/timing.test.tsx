@@ -36,10 +36,10 @@ describe('Timing screen', () => {
 
   it('shows paths, the breakdown and a rate to try', () => {
     setup();
-    expect(screen.getByText('7 of 10 paths over their limit')).toBeTruthy();
+    expect(screen.getByText('7 of 12 paths over their limit')).toBeTruthy();
     expect(screen.getByRole('heading', { name: '[Calibrated Airspeed] to FCC-A' })).toBeTruthy();
     expect(screen.getAllByText('21.27 ms known, incomplete').length).toBe(2); // current and candidate bars
-    expect(screen.getByText('3 of 10 paths incomplete')).toBeTruthy();
+    expect(screen.getByText('3 of 12 paths incomplete')).toBeTruthy();
     expect(screen.getByText('1000 × 135 bits / 500000 bit/s = 0.27 ms')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try 100 Hz' }));
     expect(screen.getByText('11.27 ms known, incomplete')).toBeTruthy();

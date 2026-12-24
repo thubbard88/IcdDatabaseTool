@@ -1,4 +1,5 @@
 import type { Message, Project } from '../../model/types';
+import type { AnalogDelay } from '../analogDelay';
 import type { ReceiverDelay } from '../endToEndDelay';
 import { frameName, frameSignals } from '../frames';
 import { notAssessed } from '../framing';
@@ -41,13 +42,21 @@ function noRoute(p: Project, m: Message, receiver: string, buses: string[], issu
   return `No route. ${sentence(why)}. Route status: ${route.status.toLowerCase()}${route.missing.length ? `. To do: ${sentence(route.missing.join(' '))}` : ''}`;
 }
 
-/** The frames that bring one signal to a receiver, and what keeps them from being timed. */
-function carriers(p: Project, m: Message, signalId: string, usable: string[]): { carried: boolean; faults: string[] } {
+/** The frames or analog channels that bring one signal to a receiver, and what keeps them from being timed. */
+function carriers(p: Project, m: Message, signalId: string, receiver: string, usable: string[]): { carried: boolean; faults: string[] } {
   const faults: string[] = [];
   let carried = false;
   for (const r of realizationsOf(p, m.id).filter((x) => usable.includes(x.bus))) {
     const bus = busByName(p, r.bus);
     if (!bus) { faults.push(`${r.bus} is not in the project`); continue; }
+    if (bus.protocol === 'Analog') {
+      if (!r.channels?.length) faults.push(`${r.id} on ${r.bus} has no channels`);
+      for (const c of r.channels?.filter((x) => x.signalId === signalId) ?? []) {
+        carried = true;
+        if (!c.receivers.some((x) => x.device === receiver)) faults.push(`${c.id} on ${r.bus} has no input at ${receiver}`);
+      }
+      continue;
+    }
     if (!r.frames.length) faults.push(`${r.id} on ${r.bus} has no frames`);
     for (const f of r.frames) {
       const name = frameName(bus, f) || f.id;
@@ -63,12 +72,14 @@ function carriers(p: Project, m: Message, signalId: string, usable: string[]): {
   return { carried, faults: [...new Set(faults)] };
 }
 
-export function reconcile(p: Project, results: ReceiverDelay[]): Subscription[] {
+export function reconcile(p: Project, results: ReceiverDelay[], analog: AnalogDelay[] = []): Subscription[] {
   const modelled = new Map<string, Set<string>>();
-  for (const r of results) {
-    const key = subscriptionKey(r.path.message.id, r.path.signal.id, r.receiver);
-    modelled.set(key, (modelled.get(key) ?? new Set()).add(r.path.bus.name));
-  }
+  const note = (messageId: string, signalId: string, receiver: string, bus: string) => {
+    const key = subscriptionKey(messageId, signalId, receiver);
+    modelled.set(key, (modelled.get(key) ?? new Set()).add(bus));
+  };
+  for (const r of results) note(r.path.message.id, r.path.signal.id, r.receiver, r.path.bus.name);
+  for (const r of analog) note(r.item.realization.messageId, r.channel.signalId, r.receiver, r.item.bus.name);
   const issues = routingIssues(p);
   return p.messages.flatMap((m) => {
     const buses = [...new Set(realizationsOf(p, m.id).map((r) => r.bus))];
@@ -78,13 +89,13 @@ export function reconcile(p: Project, results: ReceiverDelay[]): Subscription[] 
       return m.signalIds.map((signalId): Subscription => {
         const signal = signalById(p, signalId);
         const on = modelled.get(subscriptionKey(m.id, signalId, receiver));
-        const { carried, faults } = carriers(p, m, signalId, usable);
+        const { carried, faults } = carriers(p, m, signalId, receiver, usable);
         const reasons: string[] = [];
         if (!on) {
           if (!signal) reasons.push(`Signal ${signalId} is not in the catalogue`);
           else if (signal.latencyMs === undefined) reasons.push('No latency limit is set');
           if (unreachable) reasons.push(unreachable);
-          else if (!carried && !faults.length) reasons.push(`No frame on ${list(usable)} carries it`);
+          else if (!carried && !faults.length) reasons.push(`No ${usable.every((b) => busByName(p, b)?.protocol === 'Analog') ? 'channel' : 'frame'} on ${list(usable)} carries it`);
           reasons.push(...faults);
           if (!reasons.length) reasons.push('The timing model gave no result for it');
         }

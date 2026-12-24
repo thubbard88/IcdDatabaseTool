@@ -11,13 +11,15 @@ export interface Target {
   /** LayoutField.tag within that frame. */
   field?: string;
   signal?: string;
+  /** AnalogChannel.id */
+  channel?: string;
   /** Device.id of the publisher or the receiving LRU. */
   publisher?: string;
   receiver?: string;
   /** Finding.id the link was followed from, so the screen can offer the way back. */
   finding?: string;
 }
-const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'publisher', 'receiver', 'finding'] as const;
+const TARGET_KEYS = ['realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'finding'] as const;
 
 export interface Route {
   screen: ScreenId;
@@ -33,6 +35,7 @@ export const SCREENS: { id: ScreenId; label: string }[] = [
   { id: 'devices', label: 'Devices' },
   { id: 'buses', label: 'Buses' },
   { id: 'discretes', label: 'Discretes' },
+  { id: 'analog', label: 'Analog I/O' },
   { id: 'connectors', label: 'Connectors' },
   { id: 'topology', label: 'Topology' },
   { id: 'routing', label: 'Routing' },

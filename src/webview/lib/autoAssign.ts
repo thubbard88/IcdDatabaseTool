@@ -3,7 +3,7 @@ import { BNR_DATA_BITS, bnrFields, sizeBnr, type BnrSize } from './bnr';
 import { busLoad, limitText } from './busLoad';
 import { INTEL } from './byteOrder';
 import type { Outcome } from './endToEndDelay';
-import { CLASSIC_CAN_BYTES, payloadLimit } from './framing';
+import { carriesFrames, CLASSIC_CAN_BYTES, payloadLimit } from './framing';
 import { frameLabel } from './frames';
 import { joins } from './ports';
 import { busByName, canTransmit, list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
@@ -466,7 +466,7 @@ function buildA429(p: Project, bus: Bus, id: string, sized: Sized[], fastest: nu
 // ---------------------------------------------------------------------------
 // Proposal
 
-const canCarry = (b: Bus) => b.protocol !== 'Discrete' && !!b.bitRate;
+const canCarry = (b: Bus) => carriesFrames(b) && !!b.bitRate;
 
 /**
  * Proposes realizations for a message. The first pass sends every frame at the

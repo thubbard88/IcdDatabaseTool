@@ -3,7 +3,7 @@ import type { DeviceType, PortType, Protocol } from '../../model/types';
 
 /** The port inventory of an LRU type, as an editable table. */
 
-const PROTOCOLS: Protocol[] = ['CAN', 'ARINC 429', 'Ethernet', 'RS-422', 'Discrete'];
+const PROTOCOLS: Protocol[] = ['CAN', 'ARINC 429', 'Ethernet', 'RS-422', 'Discrete', 'Analog'];
 const DIRECTIONS = ['Transmit', 'Receive', 'Bidirectional'] as const;
 
 /** A port as typed: rates and capacity are text until they can be read. */

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
+import { analogPaths } from '../src/webview/lib/analogDelay';
 import { busLoad } from '../src/webview/lib/busLoad';
 import { pendingItems } from '../src/webview/lib/changes';
 import { runChecks } from '../src/webview/lib/checks';
@@ -24,6 +25,10 @@ vi.mock('../src/webview/lib/timing', async (original) => {
   const real = await original<typeof import('../src/webview/lib/timing')>();
   return { ...real, timingPaths: vi.fn(real.timingPaths) };
 });
+vi.mock('../src/webview/lib/analogDelay', async (original) => {
+  const real = await original<typeof import('../src/webview/lib/analogDelay')>();
+  return { ...real, analogPaths: vi.fn(real.analogPaths) };
+});
 vi.mock('../src/webview/lib/checks', async (original) => {
   const real = await original<typeof import('../src/webview/lib/checks')>();
   return { ...real, runChecks: vi.fn(real.runChecks) };
@@ -39,12 +44,13 @@ vi.mock('../src/webview/lib/busLoad', async (original) => {
 
 beforeEach(() => void vi.clearAllMocks());
 
-describe('a project of 960 signals', () => {
+describe('a project of over a thousand signals', () => {
   it('times the project once for the whole catalogue', () => {
     const p = largeProject(60);
-    expect(p.signals).toHaveLength(960);
-    expect(catalogueRows(p)).toHaveLength(960);
+    expect(p.signals).toHaveLength(1080);
+    expect(catalogueRows(p)).toHaveLength(1080);
     expect(timingPaths).toHaveBeenCalledTimes(1);
+    expect(analogPaths).toHaveBeenCalledTimes(1);
     expect(coverage).toHaveBeenCalledTimes(p.devices.length);
   });
 
@@ -68,7 +74,8 @@ describe('a project of 960 signals', () => {
     const { rows } = impactOf(changed, pendingItems(changed));
     expect(rows.length).toBeGreaterThan(100);
     expect(timingPaths).toHaveBeenCalledTimes(2);
-    expect(busLoad).toHaveBeenCalledTimes(2 * p.buses.length);
+    // An analog link has no load to work out.
+    expect(busLoad).toHaveBeenCalledTimes(2 * p.buses.filter((b) => b.protocol !== 'Analog').length);
     expect(rows.find((r) => r.bus === 'CAN-A' && r.route === 'Retained')!.after!.loadText).toBe(busLoad(changed, changed.buses[0]).text);
   });
 });
@@ -86,7 +93,8 @@ describe('shared results are the same as working each one out', () => {
     for (const s of p.signals) {
       const trace = signalTrace(p, s.id)!;
       for (const i of trace.implementations) {
-        expect(i.timing).toEqual(paths.find((x) => x.realization.id === i.realization.id && x.signal.id === s.id));
+        const own = i.channel ? analogPaths(p).filter((x) => x.governing && x.limitMs !== undefined) : paths;
+        expect(i.timing).toEqual(own.find((x) => x.realization.id === i.realization.id && x.signal.id === s.id));
       }
       const unmapped = trace.status !== 'Current' ? [] : trace.software.filter((u) => !u.mapping && coverage(p, u.device).mapped > 0).map((u) => `Not mapped to software in ${u.device}.`);
       expect(trace.problems.filter((x) => x.startsWith('Not mapped')).sort()).toEqual(unmapped.sort());

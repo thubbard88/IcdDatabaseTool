@@ -1,4 +1,5 @@
 import type { Device, Project } from '../model/types';
+import { analogDelays, analogPaths, limitedPaths } from './analogDelay';
 import { busLoad, type BusLoad, limitText } from './busLoad';
 import type { ReceiverDelay } from './endToEndDelay';
 import { frameName, frameSignals, setFrame } from './frames';
@@ -164,6 +165,13 @@ export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPa
     }
     const open = affected.filter((a) => a.after.missing.length);
     if (open.length) cautions.push(`Analysis incomplete: ${list([...new Set(open.flatMap((a) => a.after.missing))])}.`);
+    // The sampling of an LRU also sets when it reads its analog inputs, which are not among the paths above.
+    if (receiverChanged) {
+      const analog = (x: Project) => analogDelays(limitedPaths(analogPaths(x))).filter((r) => r.receiver === ref.receiver);
+      const was = new Map(analog(p).map((r) => [r.channel.id, r]));
+      const moved = analog(next).filter((r) => r.knownMs?.worst !== was.get(r.channel.id)?.knownMs?.worst || r.status !== was.get(r.channel.id)?.status);
+      for (const r of moved) cautions.push(`${r.item.signal!.name} on ${r.item.bus.name} to ${r.receiver}, an analog path, changes as well: ${marginText(r)}${r.late && !was.get(r.channel.id)?.late ? ', which is late' : ''}.`);
+    }
     if (affected.some((a) => a.after.byEstimate)) cautions.push('The time on the bus is an estimate, so a positive margin is not proven.');
   }
   return { changed, next, changes: changed ? inputChanges(p, next, ref) : [], current, candidate, affected, blocking, cautions };

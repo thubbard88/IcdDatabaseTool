@@ -5,8 +5,8 @@ import { connectorFor, duplicatePinNames, portsWithoutPins, wiredInterfaces } fr
 const p = sampleProject();
 
 describe('wiredInterfaces', () => {
-  it('FCC-A has pins for CAN-A, DISC-J4, Shield and Power', () => {
-    expect([...wiredInterfaces(p, 'FCC-A')].sort()).toEqual(['CAN-A', 'DISC-J4', 'Power', 'Shield']);
+  it('FCC-A has pins for ANA-TRIM, CAN-A, DISC-J4, Shield and Power', () => {
+    expect([...wiredInterfaces(p, 'FCC-A')].sort()).toEqual(['ANA-TRIM', 'CAN-A', 'DISC-J4', 'Power', 'Shield']);
   });
   it('device with no connectors, or unknown', () => {
     expect(wiredInterfaces(p, 'ADC-1').size).toBe(0);
@@ -25,14 +25,14 @@ describe('portsWithoutPins', () => {
     expect(portsWithoutPins(p, 'FCC-A')).toEqual([]);
     expect(portsWithoutPins(p, 'FCC-B')).toEqual(['CAN-A', 'DISC-J4']);
     expect(portsWithoutPins(p, 'EICAS')).toEqual(['A429-TX3', 'ETH-AV1']);
-    expect(portsWithoutPins(p, 'DCU')).toEqual(['CAN-A', 'ETH-AV1', 'RS422-M1']);
+    expect(portsWithoutPins(p, 'DCU')).toEqual(['CAN-A', 'ETH-AV1', 'RS422-M1', 'ANA-SPL']);
   });
-  it('totals 9 across the project', () => {
-    expect(p.devices.reduce((n, d) => n + portsWithoutPins(p, d.id).length, 0)).toBe(9);
+  it('totals 12 across the project', () => {
+    expect(p.devices.reduce((n, d) => n + portsWithoutPins(p, d.id).length, 0)).toBe(12);
   });
   it('unknown device and empty connectors', () => {
     expect(portsWithoutPins(p, 'nope')).toEqual([]);
-    expect(portsWithoutPins({ ...sampleProject(), connectors: [] }, 'FCC-A')).toEqual(['CAN-A', 'DISC-J4']);
+    expect(portsWithoutPins({ ...sampleProject(), connectors: [] }, 'FCC-A')).toEqual(['CAN-A', 'DISC-J4', 'ANA-TRIM']);
   });
   it('a device with no ports', () => {
     const q = sampleProject();

@@ -197,8 +197,9 @@ function MessageSignals({ message: m, onClose }: { message: Message; onClose: ()
                   {f.empty && '. That leaves the frame with no signals. Remove the frame if it is not needed'}.
                 </li>
               ))}
+              {out.channels.map((at) => <li key={at}>Removes the analog channel on {at}, with every figure stated for it.</li>)}
               {out.mappings.map((x) => <li key={x.device}>{x.device} no longer handles it, so its software mapping{x.variable ? ` ${x.variable}` : ''} goes too.</li>)}
-              {!out.lose.length && !out.frames.length && !out.mappings.length && <li>No frame, LRU or software mapping is affected.</li>}
+              {!out.lose.length && !out.frames.length && !out.channels.length && !out.mappings.length && <li>No frame, channel, LRU or software mapping is affected.</li>}
             </ul>
           </Ask>
         )}
@@ -209,7 +210,7 @@ function MessageSignals({ message: m, onClose }: { message: Message; onClose: ()
         {some.length === 0 ? <p className="muted">{words.length ? 'No signal matches.' : 'Every signal in the catalogue is in this message already.'} <Go to="signals">Signal catalogue</Go></p> : (
           <div className="chips" role="group" aria-label="Signals to add">
             {some.map((s) => (
-              <button key={s.id} type="button" className="chip" title={s.id} aria-label={`Add ${s.name}`} onClick={() => { update((q) => addToMessage(q, m.id, s.id)); setRemoving(undefined); tell(`Added ${s.name}. Frames that already exist do not carry it yet.`); }}>
+              <button key={s.id} type="button" className="chip" title={s.id} aria-label={`Add ${s.name}`} onClick={() => { update((q) => addToMessage(q, m.id, s.id)); setRemoving(undefined); tell(`Added ${s.name}. Frames and analog links that already exist do not carry it yet.`); }}>
                 {s.name}{s.unit ? <span className="muted"> · {s.unit}</span> : null}
               </button>
             ))}
