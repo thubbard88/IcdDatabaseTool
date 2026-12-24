@@ -176,7 +176,7 @@ describe('the rule', () => {
   });
   it('takes a new revision made with the values of a form for applying them', () => {
     show(finished(), 'messages', ADC.d.messages[0].id);
-    press('Edit message');
+    press(/^Edit message/);
     type(/^Name/, 'AirData_Other');
     press('Apply');
     const box = within(screen.getByRole('dialog', { name: /cannot be changed$/ }));

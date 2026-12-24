@@ -5,7 +5,7 @@ import type { AnyRevision } from '../../lib/instances/edit';
 import { ownValue, sampleOf } from '../../lib/instances/sharedEdit';
 import type { DefinitionRevision, FrameAssignment, InstanceDesign, MessageDefinition, PublishedMessage, Transmission } from '../../lib/instances/types';
 import { configurable, deviceName, deviceOf, effectiveFrame, notPermitted } from '../../lib/instances/values';
-import { byInterface } from '../../lib/instances/move';
+import { byInterface, upgradeWaits } from '../../lib/instances/move';
 import type { InstanceView } from '../../lib/instances/view';
 import { Go } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
@@ -44,7 +44,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, onRevi
   if (!r) return null;
   const installed = d.messages.filter((m) => m.definition === r.id);
   const all = d.messages.filter((m) => revisions.some((x) => x.id === m.definition));
-  const held = installed.filter((m) => byInterface(d, m));
+  const behind = installed.filter((m) => upgradeWaits(d, m));
   // The revision on show if somebody can still move there, and otherwise the newest.
   const moveTo = all.some((m) => !byInterface(d, m) && m.definition !== r.id) ? r.id : revisions[revisions.length - 1].id;
   const select = (id: string) => { if (id !== r.id) (onRevision ?? setPicked)(id); setOpen(undefined); setSaid(''); };
@@ -80,7 +80,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, onRevi
         actions={revisions.length > 1 && all.some((m) => !byInterface(d, m)) && <button type="button" className="btn" aria-expanded={open?.what === 'move'} onClick={() => { setSaid(''); setOpen(open?.what === 'move' ? undefined : { what: 'move', id: r.id }); }}>Move to another revision</button>}
       >
         {open?.what === 'move' && <MoveReview view={view} definition={definition} to={moveTo} onCancel={() => setOpen(undefined)} onDone={(text, id) => { select(id); setOpen(undefined); setSaid(text); line.current?.focus(); }} />}
-        {revisions.length > 1 && held.length > 0 && <p className="muted">{list(held.map((m) => nameOf(d, m)))} {held.length === 1 ? 'has' : 'have'} the revision that {held.length === 1 ? 'its interface says. Upgrade it' : 'their interfaces say. Upgrade them'} on <Go to="devices">Devices</Go>.</p>}
+        {behind.length > 0 && <p className="muted">{list(behind.map((m) => nameOf(d, m)))} can send a newer revision, by a revision of {behind.length === 1 ? 'its interface. Upgrade it' : 'their interfaces. Upgrade them'} on <Go to="devices">Devices</Go>.</p>}
         {!installed.length ? <p className="muted">No LRU sends this revision.</p> : (
           <Installations project={view.project} d={d} revision={r} installed={installed} selected={messageId} open={open?.what === 'one' ? open.id : undefined} onInstance={onInstance} onSet={(id) => { setSaid(''); setOpen(open?.what === 'one' && open.id === id ? undefined : { what: 'one', id }); }} />
         )}

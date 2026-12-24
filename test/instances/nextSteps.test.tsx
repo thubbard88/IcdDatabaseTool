@@ -59,6 +59,19 @@ it('lists what is left for a new revision, receivers first, and each step goes o
   expect(steps(all)).toBeNull();
 });
 
+it('says of LRUs that they can be upgraded only while a revision of their interface sends a newer revision', () => {
+  const said = (d: InstanceDesign, revision: number) => { open(d, 'messages', undefined, { definition: owner.id, revision: d.definitions.find((x) => x.id === owner.id)!.revisions[revision].id }); return screen.queryByText(/can send a newer revision/)?.textContent; };
+  const [first, ...others] = lrus(received, adc.id);
+  const one = run(received, (d, n) => upgrade(d, [first], last(d, adc.id), n));
+  expect(others).toHaveLength(2);
+  expect(said(start, 0)).toBeUndefined();
+  expect(said(made, 0)).toBeUndefined();
+  expect(said(received, 0)).toBe('ADC-L, ADC-C and ADC-R can send a newer revision, by a revision of their interfaces. Upgrade them on Devices.');
+  expect(said(one, 0)).toBe('ADC-C and ADC-R can send a newer revision, by a revision of their interfaces. Upgrade them on Devices.');
+  expect(said(one, 1)).toBeUndefined();
+  expect(said(all, 1)).toBeUndefined();
+});
+
 it('gives an order without an error in Checks at any step', () => {
   const before = errors(start);
   for (const d of [made, accepts, sends, received, all]) expect(errors(d)).toEqual(before);
