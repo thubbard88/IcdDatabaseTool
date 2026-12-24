@@ -38,6 +38,7 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
   6: ['Look at the names', 'Every name that changes in the workbench and in generated code.'],
   7: ['Review and apply', 'What is shared afterwards. Everything is still sent and received as it is now.'],
 };
+const CHANGED: typeof HEAD = { ...HEAD, 7: ['Review and apply', 'What is shared afterwards. Not everything would be sent and received as it is now.'] };
 
 /** Makes LRUs that were entered one by one installations of one interface, at devices/combine:lrus. A command names the first in `target`. */
 export function Combine({ target }: { target?: Target }) {
@@ -59,7 +60,7 @@ function Workflow() {
   const review = useMemo(() => (step === 7 ? reviewCombination(base, draft) : undefined), [step, base, draft]);
   return (
     <Frame
-      guide={combineGuide} states={states} problems={plan.problems} head={HEAD} review={review}
+      guide={combineGuide} states={states} problems={plan.problems} head={review && !review.same ? CHANGED : HEAD} review={review}
       // No other draft asks for this, so there is nothing to hand back.
       apply={(live) => applyCombination(live === seen, base, draft, accepted)} made={() => ({ id: draft.model, edits: [] })}
     >

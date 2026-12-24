@@ -6,7 +6,7 @@ import { toMessages } from './form';
 import { revisionUses } from './revisions';
 import { codeFor, noteReaders } from './settle';
 import type { DefinitionRevision, Edited, Encoding, EncodingFrame, FrameAssignment, InstanceDesign, NewId, Note, PublishedMessage, Setting, Transmission } from './types';
-import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, fieldsOf, messageLabel, messageOf, SETTINGS } from './values';
+import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, fieldsOf, messageLabel, messageOf, setHere, SETTINGS, sharedFrame } from './values';
 
 /**
  * Lets messages that say the same share one definition, and gives one of them a definition of its own again.
@@ -24,6 +24,8 @@ export interface Consolidation {
   messages: string[];
   /** The encoding of the shared definition for a transmission, by its ID, or KEEP_ENCODING. Needed where there is not exactly one way. */
   encodings?: Record<string, string>;
+  /** What the interface lets each of them set, where it is known which one they get. */
+  permitted?: Setting[];
 }
 
 export interface Difference {
@@ -142,7 +144,7 @@ function work(d: InstanceDesign, x: Consolidation, newId: NewId, notes: Note[]):
     const frames = new Map(sent.map((r) => [r.id, r.frames.map((f) => effectiveFrame(d, r, f))]));
     m.definition = to.id;
     left.push(from.id);
-    const permitted = configurable(d, m);
+    const permitted = x.permitted ?? configurable(d, m);
     let renamed = from.name !== to.name;
 
     const put = (r: Transmission, now: Frame[], encoding: Encoding) => {
@@ -168,7 +170,7 @@ function work(d: InstanceDesign, x: Consolidation, newId: NewId, notes: Note[]):
           for (const k of differ) {
             const text = outcome === 'set here' ? `${f.id} keeps its own ${k}.`
               : none.length ? `${f.id} has no ${none.join(' and ')}, and ${encoding.id} has one. State it first, or keep its own encoding.`
-                : `${f.id} has its own ${s}. ${whyNot(d, device.id, s, to)}`;
+                : `${f.id} has its own ${s}. ${configurable(d, m).includes(s) ? OTHER_PERMITS : whyNot(d, device.id, s, to)}`;
             say({ record: f.id, what: k, own: valueFor(f, k), shared: valueFor(other, k), outcome, text });
           }
           // A layout is taken whole. Of the others only what differs, so that the rest goes on following the definition.
@@ -232,6 +234,16 @@ function work(d: InstanceDesign, x: Consolidation, newId: NewId, notes: Note[]):
   }
   return { differences, names, problems };
 }
+
+const OTHER_PERMITS = 'Another interface permits that, and the one that they are to share does not.';
+/** The values that an LRU has of its own where it follows this definition already, as one whose interface was taken off. */
+export const ownValues = (d: InstanceDesign, m: PublishedMessage, permitted: Setting[]): Difference[] => d.realizations.filter((r) => r.messageId === m.id).flatMap((r) => r.frames.flatMap((f) => setHere(f).flatMap((s) => {
+  const outcome = permitted.includes(s) ? 'set here' : 'in the way';
+  return fieldsOf(s).filter((k) => f[k] !== undefined).map((k): Difference => ({
+    message: m.id, record: f.id, what: k, own: f[k], shared: sharedFrame(d, r, f)?.[k], outcome,
+    text: outcome === 'set here' ? `${f.id} keeps its own ${k}.` : `${f.id} has its own ${s}. The interface that they are to share does not permit that.`,
+  }));
+})));
 
 /** What to do so that an LRU may set a value of its own, in words. */
 function whyNot(d: InstanceDesign, id: string, s: Setting, to: DefinitionRevision): string {

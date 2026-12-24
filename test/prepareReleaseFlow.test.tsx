@@ -162,6 +162,7 @@ describe('a release, step by step', () => {
     act(() => now.update((p) => p.approvals.reduce((q, role) => approve(q, candidateOf(q), role, 'someone', NOW).project, p)));
     press('Back to the draft');
     expect(title()).toBe('Check the approvals');
+    expect(within(screen.getByRole('table', { name: 'Approvals' })).getAllByText(/by someone \(recorded name, not verified\)/)).toHaveLength(now.project.approvals.length);
     expect(page()).not.toContain('Missing, blocks');
     expect(page()).toContain('Nothing blocks it.');
     press('Continue to review');

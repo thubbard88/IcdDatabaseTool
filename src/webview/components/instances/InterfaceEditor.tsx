@@ -13,13 +13,15 @@ import './installation.css';
 export const SETTING_NAMES: Record<Setting, string> = { address: 'ID on the bus and priority', rate: 'Rate and jitter', layout: 'Layout' };
 
 /** Makes an interface, or edits a working revision of one. With LRUs on it, what the edit does to them is shown before it is applied. */
-export function InterfaceEditor({ view, revisionId, onDone, onCancel }: {
+export function InterfaceEditor({ view, revisionId, onDone, onCancel, onTouched }: {
   view: InstanceView;
   /** Without one, a new interface is made. */
   revisionId?: string;
   /** Given the ID of the interface that was made or edited. */
   onDone: (id: string, said: string) => void;
   onCancel: () => void;
+  /** Told whether there are edits that would be lost. */
+  onTouched?: (touched: boolean) => void;
 }) {
   const { design } = view;
   const [{ content: first, title }] = useState(() => {
@@ -38,6 +40,8 @@ export function InterfaceEditor({ view, revisionId, onDone, onCancel }: {
   const [failed, setFailed] = useState<string[]>([]);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => form.current?.querySelector('input')?.focus(), []);
+  const touched = JSON.stringify(x) !== JSON.stringify(first);
+  useEffect(() => { onTouched?.(touched); return () => onTouched?.(false); }, [touched, onTouched]);
 
   const change = (next: InterfaceContent) => { setReview(undefined); setFailed([]); setX(next); };
   const add = (kind: 'outputs' | 'inputs') => {

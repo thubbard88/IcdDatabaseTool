@@ -108,7 +108,7 @@ const codes = (f: WireField): CodeRange[] => [...f.invalid.map((n) => ({ from: n
 interface Run { /** Byte of the payload, or 0 in a word. */ unit: number; /** Lowest bit in it. */ at: number; /** Lowest bit of the value. */ from: number; len: number }
 
 /** The pieces of a value that lie together in one unit, which is a byte or a word. */
-function runs(bits: number[], unitBits: number): Run[] {
+export function runs(bits: number[], unitBits: number): Run[] {
   const out: Run[] = [];
   bits.forEach((p, from) => {
     const unit = Math.floor(p / unitBits);
@@ -292,7 +292,7 @@ function pack(prefix: string, f: WireFrame, options: CodecOptions): string[] {
 }
 
 /** Bits 1 to 8 of the word. */
-function labelByte(f: WireFrame, options: CodecOptions): bigint {
+export function labelByte(f: WireFrame, options: CodecOptions): bigint {
   if (options.label === 'number') return BigInt(f.address);
   return f.label!.reduce((n, at, i) => n | (((BigInt(f.address) >> BigInt(i)) & 1n) << BigInt(at)), 0n);
 }

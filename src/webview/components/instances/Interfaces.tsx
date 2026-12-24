@@ -38,14 +38,29 @@ export function Interfaces({ view, selected, revision, onSelect }: {
   const line = useRef<HTMLParagraphElement>(null);
   const tell = (text: string) => { setSaid(text); line.current?.focus(); };
   const open = design.interfaces.find((x) => x.id === selected);
+  // The form for a new interface, and that of the one that is open, each with edits that are not applied.
+  const [made, setMade] = useState(false);
+  const [edited, setEdited] = useState(false);
+  const [asking, setAsking] = useState<{ go: () => void }>();
+  const leave = (touched: boolean) => (go: () => void) => { if (touched) setAsking({ go }); else go(); };
+  const leaveOpen = leave(edited);
   return (
     <Panel
       title="Interfaces" note="What an LRU sends and needs, defined once for all LRUs of a kind"
-      actions={<button type="button" className="btn" aria-expanded={making} onClick={() => { setSaid(''); setMaking(!making); }}>New interface</button>}
+      actions={<button type="button" className="btn" aria-expanded={making} onClick={() => leave(made)(() => { setSaid(''); setMaking(!making); })}>New interface</button>}
     >
       <div className="stack">
         <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
-        {making && <InterfaceEditor view={view} onCancel={() => setMaking(false)} onDone={(id, text) => { setMaking(false); onSelect(id); tell(text); }} />}
+        {asking && (
+          <div className="callout warn stack" role="alertdialog" aria-label="Discard the edits of the interface">
+            <p>The interface has edits that are not applied. They would be lost.</p>
+            <div className="row">
+              <button type="button" className="btn danger" onClick={() => { setAsking(undefined); asking.go(); }}>Discard the edits</button>
+              <button type="button" className="btn" autoFocus onClick={() => setAsking(undefined)}>Keep editing</button>
+            </div>
+          </div>
+        )}
+        {making && <InterfaceEditor view={view} onTouched={setMade} onCancel={() => setMaking(false)} onDone={(id, text) => { setMaking(false); onSelect(id); tell(text); }} />}
         {design.interfaces.length === 0 ? !making && <p className="muted">No interfaces yet. An interface says what LRUs of one kind send and need, so that several of them are kept the same.</p> : (
           <div className="scroll-x">
             <table className="t" aria-label="Interfaces" style={{ minWidth: 560 }}>
@@ -55,7 +70,7 @@ export function Interfaces({ view, selected, revision, onSelect }: {
                   const last = x.revisions.at(-1)!;
                   return (
                     <tr key={x.id} className={x === open ? 'selected' : undefined}>
-                      <th scope="row"><button type="button" className="sig-link" aria-expanded={x === open} onClick={() => { setSaid(''); onSelect(x === open ? undefined : x.id); }}>{last.name}</button><div className="mono muted">{x.id}</div></th>
+                      <th scope="row"><button type="button" className="sig-link" aria-expanded={x === open} onClick={() => leaveOpen(() => { setSaid(''); onSelect(x === open ? undefined : x.id); })}>{last.name}</button><div className="mono muted">{x.id}</div></th>
                       <td>{list(x.revisions.map((r) => r.label))}{x.revisions.some((r) => r.state === 'working') && <div className="warn">{list(x.revisions.filter((r) => r.state === 'working').map((r) => r.label))} working</div>}</td>
                       <td>{hardware(design, last)}</td>
                       <td><Lrus design={design} revisions={x.revisions.map((r) => r.id)} /></td>
@@ -67,7 +82,7 @@ export function Interfaces({ view, selected, revision, onSelect }: {
           </div>
         )}
         {selected !== undefined && !open && <p className="muted" role="status">There is no interface {selected} in this project.</p>}
-        {open && <OneInterface key={open.id} view={view} owner={open} revision={revision} onRevision={(id) => onSelect(open.id, id)} onGone={() => { onSelect(undefined); tell('Removed the interface. Undo brings it back.'); }} />}
+        {open && <OneInterface key={open.id} view={view} owner={open} revision={revision} leave={leaveOpen} onTouched={setEdited} onRevision={(id) => onSelect(open.id, id)} onGone={() => { onSelect(undefined); tell('Removed the interface. Undo brings it back.'); }} />}
       </div>
     </Panel>
   );
@@ -75,7 +90,16 @@ export function Interfaces({ view, selected, revision, onSelect }: {
 
 const hardware = (d: InstanceDesign, r: InterfaceRevision) => list(r.typeIds.map((id) => d.deviceTypes?.find((t) => t.id === id)?.name ?? id)) || 'None';
 
-function OneInterface({ view, owner, revision, onRevision, onGone }: { view: InstanceView; owner: InterfaceDefinition; revision?: string; onRevision: (id: string) => void; onGone: () => void }) {
+function OneInterface({ view, owner, revision, leave, onTouched, onRevision, onGone }: {
+  view: InstanceView;
+  owner: InterfaceDefinition;
+  revision?: string;
+  /** Does it, once it is clear that open edits may go. */
+  leave: (go: () => void) => void;
+  onTouched: (touched: boolean) => void;
+  onRevision: (id: string) => void;
+  onGone: () => void;
+}) {
   const { design } = view;
   const [doing, setDoing] = useState<{ what: 'edit' | 'upgrade'; id: string }>();
   const [said, setSaid] = useState('');
@@ -83,7 +107,8 @@ function OneInterface({ view, owner, revision, onRevision, onGone }: { view: Ins
   // It stands below the list, which can be long.
   const heading = useArrival<HTMLHeadingElement>(undefined, true);
   const r = owner.revisions.find((x) => x.id === revision) ?? owner.revisions.at(-1)!;
-  const select = (id: string) => { onRevision(id); setDoing(undefined); setSaid(''); };
+  const go = (id: string) => { onRevision(id); setDoing(undefined); setSaid(''); };
+  const select = (id: string) => leave(() => go(id));
   const done = (text: string) => { setDoing(undefined); setSaid(text); line.current?.focus(); };
   const others = (id: string) => installed(design, owner.revisions.map((x) => x.id)).filter((x) => x.interfaceRevision !== id).length;
   return (
@@ -91,9 +116,9 @@ function OneInterface({ view, owner, revision, onRevision, onGone }: { view: Ins
       <h3 ref={heading} tabIndex={-1}>{r.name}</h3>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       <Revisions
-        view={view} owner={owner} selected={r.id} onSelect={select} onEdit={(id) => { select(id); setDoing({ what: 'edit', id }); }} onGone={onGone}
+        view={view} owner={owner} selected={r.id} onSelect={select} onEdit={(id) => { if (doing?.what !== 'edit' || doing.id !== id) leave(() => { go(id); setDoing({ what: 'edit', id }); }); }} onGone={onGone}
         uses={(x) => <Lrus design={design} revisions={[x.id]} />}
-        actions={(x) => others(x.id) > 0 && <button type="button" className="btn" aria-label={`Upgrade LRUs to ${x.label}`} onClick={() => { select(x.id); setDoing({ what: 'upgrade', id: x.id }); }}>Move LRUs to it</button>}
+        actions={(x) => others(x.id) > 0 && <button type="button" className="btn" aria-label={`Move LRUs to it: ${x.label}`} onClick={() => leave(() => { go(x.id); setDoing({ what: 'upgrade', id: x.id }); })}>Move LRUs to it</button>}
         releaseWith={releaseTogether} problemsOf={releaseTogetherProblems}
         releaseNote={(x) => {
           const along = workingDefinitions(design, x.id).map((id) => { const m = definitionRevision(design, id)!; return `${m.name} ${m.label}`; });
@@ -101,7 +126,7 @@ function OneInterface({ view, owner, revision, onRevision, onGone }: { view: Ins
         }}
       />
       {doing?.what === 'upgrade' && <UpgradeReview key={doing.id} view={view} interfaceId={owner.id} to={doing.id} onCancel={() => setDoing(undefined)} onDone={done} />}
-      {doing?.what === 'edit' ? <InterfaceEditor key={doing.id} view={view} revisionId={doing.id} onCancel={() => setDoing(undefined)} onDone={(_, text) => done(text)} />
+      {doing?.what === 'edit' ? <InterfaceEditor key={doing.id} view={view} revisionId={doing.id} onTouched={onTouched} onCancel={() => setDoing(undefined)} onDone={(_, text) => done(text)} />
         : <Content design={design} revision={interfaceRevision(design, r.id)!} />}
     </section>
   );

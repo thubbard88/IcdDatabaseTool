@@ -6,9 +6,11 @@ import { mergeProjects, missingFrom } from '../lib/commits';
 import { releasedChange } from '../lib/instances/edit';
 import { withWords, type ShownConflict } from '../lib/changes';
 import { conflictId, diff } from '../lib/diff';
+import { NUMBERS } from '../lib/newNumbers';
 import { cleanName, markChanges, withMarks } from '../lib/people';
 import { setBusTypes, withBusTypes } from '../lib/protocols';
 import { ask } from '../lib/askedActions';
+import { presentIds } from '../lib/usedIds';
 import { forgetRecord, href, navigate, parseHash } from '../lib/router';
 import { named, settled } from '../../storage/names';
 import { ChangedDirectlyError, keptToShow, received, toSend } from '../../storage/records';
@@ -153,6 +155,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   /** The opening on screen, for work that cannot wait for React to draw it. */
   const place = useRef<Place>({ opening });
   const put = useCallback((next: State) => {
+    if (next.working !== now.current?.working) NUMBERS.use(() => presentIds(next.working));
     now.current = next;
     draw(next);
   }, []);

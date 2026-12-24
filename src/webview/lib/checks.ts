@@ -397,10 +397,11 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   // Connectors
   rule('No pin is used twice', [...new Set(duplicatePinNames(p))].map((x) => finding('pin-reused', x, { item: x, level: 'Error', text: 'Signal name is on more than one pin.', where: 'connectors', devices: [], targets: [{ label: x, action: 'Open', screen: 'connectors', ...addressOf(p, 'connectors', x) }] })));
   const open = p.devices.map((d) => ({ d: d.id, n: portsWithoutPins(p, d.id).length })).filter((x) => x.n > 0);
+  const pins = open.reduce((n, x) => n + x.n, 0);
   if (open.length) {
     findings.push(finding('ports-without-pins', 'all', {
       item: open.map((x) => x.d).join(', '), level: 'Warning', where: 'connectors', devices: open.map((x) => x.d),
-      text: `${plural(open.reduce((n, x) => n + x.n, 0), 'port')} have no connector pins yet.`,
+      text: `${plural(pins, 'port')} ${pins === 1 ? 'has' : 'have'} no connector pins yet.`,
       evidence: p.devices.flatMap((d) => portsWithoutPins(p, d.id).map((x) => `${d.id} ${x}`)).sort().join(', '),
       targets: open.map((x) => ({ label: `${x.d}, ${plural(x.n, 'port')}`, action: 'Open' as const, screen: 'connectors' as const, param: x.d })),
     }));

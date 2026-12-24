@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { trialIds } from '../../lib/instances/sharedEdit';
-import { findingsBetween, upgradeWith, type Picks } from '../../lib/instances/upgrade';
+import { upgradeWith, type Picks } from '../../lib/instances/upgrade';
 import { deviceName, interfaceRevision } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { plural } from '../../lib/routing';
+import { useOutcome } from '../../model/analysis';
+import { projectWith } from '../../lib/editRecords';
 import { partsOf, ReviewEnd, ReviewParts, useReviewBox } from './ReviewParts';
 import './installation.css';
 
@@ -19,7 +21,7 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
   onDone: (said: string) => void;
   onCancel: () => void;
 }) {
-  const { design } = view;
+  const { design, project } = view;
   const revisions = design.interfaces.find((x) => x.id === interfaceId)?.revisions ?? [];
   const pinned = design.devices.filter((x) => revisions.some((r) => r.id === x.interfaceRevision));
   const [target, setTarget] = useState(to ?? revisions.at(-1)?.id ?? '');
@@ -35,8 +37,9 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
     const ids = key ? key.split(' ') : [];
     if (!ids.length) return undefined;
     const done = upgradeWith(design, ids, target, picks, trialIds());
-    return { ...done, parts: partsOf(design, done, ids), ...findingsBetween(design, done.design) };
-  }, [design, key, target, picks]);
+    return { ...done, parts: partsOf(design, done, ids), project: projectWith(project, done.design) };
+  }, [design, project, key, target, picks]);
+  const outcome = useOutcome(project, trial?.project);
 
   const label = interfaceRevision(design, target)?.label ?? target;
   const name = interfaceRevision(design, target)?.name ?? interfaceId;
@@ -72,7 +75,7 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
       )}
       {trial && <ReviewParts parts={trial.parts} picks={picks} onPicks={setPicks} />}
       <ReviewEnd
-        trial={trial} failed={failed} stays="Wiring, sources that still fit and values set here stay, unless you chose otherwise above."
+        trial={trial} outcome={outcome} failed={failed} stays="Wiring, sources that still fit and values set here stay, unless you chose otherwise above."
         apply={chosen.length === 1 ? `Upgrade ${deviceName(design, chosen[0])}` : `Upgrade ${plural(chosen.length, 'LRU')}`} onApply={apply} onCancel={onCancel}
       />
     </section>

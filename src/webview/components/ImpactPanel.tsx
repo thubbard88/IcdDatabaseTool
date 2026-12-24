@@ -31,7 +31,7 @@ export function ImpactPanel({ project, items, title }: { project: Project; items
       <p role="status" className="secondary" style={{ fontSize: 13 }}>{copied}</p>
       {text && <textarea readOnly aria-label="Review summary" className="mono" rows={10} value={text} style={{ width: '100%', marginBottom: 12 }} onFocus={(e) => e.target.select()} />}
       <p style={{ margin: '8px 0 12px' }}>
-        {impact.devices.length ? <>{plural(impact.devices.length, 'LRU')}: {impact.devices.map((d, i) => <span key={d.id}>{i ? ', ' : ''}<Go to="devices" param={d.id}>{d.id}</Go> <span className={TONE[d.action]}>({LABEL[d.action].toLowerCase()})</span></span>)}</> : 'No LRU was found on any path of this change.'}
+        {impact.devices.length ? <>{plural(impact.devices.length, 'LRU')}: {impact.devices.map((d, i) => <span key={d.id}>{i ? ', ' : ''}<Go to="devices" param={d.id}>{d.id}</Go> <span className={TONE[d.action]}>({LABEL[d.action].toLowerCase()})</span></span>)}</> : impact.untraced.length ? 'Which LRUs this change reaches is not known.' : impact.unused?.join(' ') ?? 'No LRU was found on any path of this change.'}
       </p>
       {impact.untraced.map((u) => <p key={u} className="warn" style={{ marginBottom: 8 }}>Unknown: {u}</p>)}
       {groups.map((g) => (
