@@ -3,10 +3,12 @@ import { BackToReview, TargetGone, useGone } from './components/review/BackToRev
 import './components/review/review.css';
 import { Header } from './components/Header';
 import { SaveBar } from './components/SaveBar';
+import { StartHere } from './components/StartHere';
 import type { ScreenId } from './lib/checks';
 import { navigate, useRoute, type Target } from './lib/router';
 import { ProjectProvider, useProject } from './model/store';
 import { Baselines } from './screens/Baselines';
+import { Philosophy } from './screens/Philosophy';
 import { Requirements } from './screens/Requirements';
 import { Buses } from './screens/Buses';
 import { Changes } from './screens/Changes';
@@ -30,7 +32,7 @@ export interface ScreenProps {
 }
 
 const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
-  signals: Signals, messages: Messages, devices: Devices, buses: Buses, discretes: Discretes,
+  philosophy: Philosophy, signals: Signals, messages: Messages, devices: Devices, buses: Buses, discretes: Discretes,
   connectors: Connectors, topology: Topology, routing: Routing, timing: Timing, software: Software,
   code: Code, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
 };
@@ -55,6 +57,7 @@ export function Shell() {
     <div className="app">
       <Header route={route} />
       <SaveBar />
+      <StartHere screen={route.screen} />
       {finding && <BackToReview route={route} finding={finding} />}
       {finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen param={route.param} target={route.target} />}
     </div>

@@ -80,7 +80,7 @@ export function Changes({ param }: ScreenProps) {
       <Columns
         aside={
           <section className="panel" style={{ padding: 8 }}>
-            {n === 0 && <div className="muted" style={{ padding: '10px 12px' }}>Nothing pending. Your working copy matches {baseRev ?? 'the last commit'}.</div>}
+            {n === 0 && <div className="muted" style={{ padding: '10px 12px' }}>{baseRev || project.baselines.length ? <>Nothing pending. Your working copy matches {baseRev ?? 'the last commit'}.</> : 'Nothing pending, and nothing committed yet.'}</div>}
             <div role="group" aria-label="Changed items">
               {items.map((item) => {
                 const mine = item.changes.map(changeId);
@@ -199,7 +199,7 @@ function ChangeTable({ changes, before, after, selected, onInclude }: { changes:
 }
 
 const WORKING = 'working';
-const refOf = (r: Revision | undefined) => (r ? identityOf(r) : '');
+const refOf = (r: Revision | undefined) => (r ? identityOf(r) : WORKING);
 
 /** Past commits, found by item, and any two versions side by side. */
 function History() {
@@ -244,10 +244,10 @@ function History() {
             </li>
           ))}
         </ul>
-        {!shown.length && <p className="muted">No recorded commit touched {query.trim()}.</p>}
+        {!shown.length && <p className="muted">{project.history.length ? `No recorded commit touched ${query.trim()}.` : 'No commits yet.'}</p>}
         {query.trim() && project.history.some((h) => !h.changes) && <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>Some older commits did not record what they changed, so they cannot be searched.</p>}
       </Panel>
-      <Panel title="Compare versions">
+      {project.history.length > 0 && <Panel title="Compare versions">
         <div className="row" style={{ alignItems: 'flex-end' }}>
           {options('From', from, setFrom)}
           {options('To', to, setTo)}
@@ -256,7 +256,7 @@ function History() {
         {comparing && (!a || !b
           ? <p className="warn" style={{ marginTop: 12 }}>{title(!a ? from : to)} cannot be rebuilt: a later commit did not record what it changed.</p>
           : <ItemList items={compareDesigns(a, b)} before={title(from)} after={title(to)} />)}
-      </Panel>
+      </Panel>}
     </>
   );
 }

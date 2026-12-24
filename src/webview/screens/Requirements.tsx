@@ -165,7 +165,7 @@ export function Requirements({ param }: ScreenProps) {
                 ))}
               </tbody>
             ))}
-            {groups.length === 0 && <tbody><tr><td colSpan={6} className="muted">No requirement matches.</td></tr></tbody>}
+            {groups.length === 0 && <tbody><tr><td colSpan={6} className="muted">{all.length ? 'No requirement matches.' : 'No requirements yet.'}</td></tr></tbody>}
           </table>
         </div>
       </Panel>

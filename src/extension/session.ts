@@ -162,7 +162,7 @@ export class SessionHost {
       while (this.draft && this.draft.session === from) {
         asked = true;
         const at = from.folder ? ` to ${from.folder}` : '';
-        const choice = await this.ui.ask('There are unsaved changes.', `They belong to ${from.folder ?? 'the sample, which has no folder'}. Save them${at} before changing folder, discard them, or cancel and stay.`, ...(from.repository ? ['Save', 'Discard'] : ['Discard']));
+        const choice = await this.ui.ask('There are unsaved changes.', `They belong to ${from.folder ?? 'a project with no folder'}. Save them${at} before changing folder, discard them, or cancel and stay.`, ...(from.repository ? ['Save', 'Discard'] : ['Discard']));
         if (overtaken()) return false;
         if (choice === 'Discard') this.draft = undefined;
         else if (choice === 'Save') {

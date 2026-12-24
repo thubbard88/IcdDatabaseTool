@@ -3,7 +3,9 @@ import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
 import { conflictId, diff, type Conflict } from '../lib/diff';
 import { href, navigate, parseHash } from '../lib/router';
+import { numberProblems, refusal } from '../../storage/storable';
 import { host, onHostMessage } from './host';
+import { emptyProject } from './empty';
 import { sampleProject } from './sample';
 import type { Project } from './types';
 
@@ -13,15 +15,18 @@ import type { Project } from './types';
  * Every edit, on every screen, goes into a working copy. Nothing is stored
  * until `save` has been confirmed by the host; `undo` steps back one edit and `cancel` returns to what was
  * last saved. Inside the extension, saving writes through the host's
- * repository. In a browser or a test the project is the sample, in memory.
+ * repository, and a folder that holds nothing opens as an empty project. The plain
+ * browser preview has no folder to open, so it shows the sample, in memory.
  */
 
 /** Where the project on screen came from. */
 export interface Source {
   /** Data folder the extension reads and writes; absent in a browser or with no folder chosen. */
   folder?: string;
-  /** False while the built-in sample is shown and nothing has been written to the folder yet. */
+  /** False while nothing has been written to the folder yet. */
   stored: boolean;
+  /** True in a plain browser, where there is no extension to read or write files. */
+  preview?: boolean;
   /** Name of the person signed in to this computer. */
   user?: string;
 }
@@ -103,11 +108,12 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   // The ref is the truth; the state only makes React draw it. Work with side effects, such as posting a save, reads and
   // writes the ref, so nothing is ever sent from inside a state updater.
   const now = useRef<State | undefined>(undefined);
+  // Without the extension there is nothing to load, so the preview starts from the sample.
   if (now.current === undefined && (initial || !link)) now.current = fresh(initial ?? sampleProject(), { session: 0, base: '' });
   const [state, draw] = useState<State | undefined>(now.current);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
-  const [source, setSource] = useState<Source>({ stored: false });
+  const [source, setSource] = useState<Source>({ stored: false, preview: !link });
   const [review, setReview] = useState<Review>({ unchecked: [] });
   const [opening, setOpening] = useState<object>(() => ({}));
   const lastTyped = useRef<Element | null>(null);
@@ -145,8 +151,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         if (s && m.session < s.session) return;
         if (s && m.reason === 'external' && m.session !== s.session) return;
         setError(undefined);
-        // Nothing stored yet: start from the sample; it is written on the first save.
-        const loaded = m.project ?? sampleProject();
+        // Nothing stored yet: start empty. Files that are damaged or incomplete never get here; the host reports them instead.
+        const loaded = m.project ?? emptyProject();
         setSource({ folder: m.folder, stored: m.project !== undefined, user: m.user });
         if (!s || m.reason === 'load') {
           setNotice(undefined);
@@ -236,8 +242,14 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const s = now.current;
     if (!s || s.working === s.saved || s.saving || s.conflict) return;
     setNotice(undefined);
+    // Checked here as well as in storage: on the way to the host NaN would turn into null.
+    const problems = numberProblems(s.working);
+    if (problems.length) {
+      put({ ...s, failed: refusal(problems) });
+      return;
+    }
     if (!link) {
-      put({ ...s, saved: s.working, past: [] });
+      put({ ...s, saved: s.working, past: [], failed: undefined });
       return;
     }
     put({ ...s, saving: { version: s.version, project: s.working }, failed: undefined });

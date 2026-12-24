@@ -1,7 +1,9 @@
 import { version } from '../../../package.json';
+import { isEmptyDesign } from '../model/empty';
 import type { Baseline, Design, Project } from '../model/types';
 import { designAt, pendingChanges } from './changes';
 import { runChecks } from './checks';
+import { toCsv } from './csv';
 import { sortFindings, tally } from './dispositions';
 import { plural } from './routing';
 import { checksum } from './sha256';
@@ -22,7 +24,7 @@ export const candidateOf = (p: Project): Candidate => ({ revision: p.history[0]?
 export function releaseBlockers(p: Project): string[] {
   const pending = pendingChanges(p).length;
   const { errors } = tally(sortFindings(runChecks(p), p.dispositions));
-  return [...(errors ? [plural(errors, 'error')] : []), ...(pending ? [plural(pending, 'uncommitted change')] : [])];
+  return [...(errors ? [plural(errors, 'error')] : []), ...(pending ? [plural(pending, 'uncommitted change')] : isEmptyDesign(p.committed) ? ['an empty design'] : [])];
 }
 
 export function labelProblem(p: Project, label: string): string | undefined {
@@ -76,8 +78,6 @@ export function exportProblem(b: Baseline | undefined): string | undefined {
   return undefined;
 }
 
-const cell = (s: string) => (/[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-
 /** Every connector pin in a baseline. The same baseline always gives the same bytes. */
 export function pinCsv(b: Baseline): string {
   const rows = [
@@ -85,7 +85,7 @@ export function pinCsv(b: Baseline): string {
     ['device', 'connector', 'type', 'gender', 'pin', 'signal', 'interface', 'direction', 'wire', 'goes_to'],
     ...(b.snapshot?.connectors ?? []).flatMap((c) => Object.entries(c.pins).map(([pin, x]) => [c.dev, c.ref, c.type, c.gender, pin, ...x])),
   ];
-  return rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
+  return toCsv(rows);
 }
 
 /** The design a baseline stands for: its own copy, or the revision it names. */
