@@ -106,8 +106,8 @@ export function MatrixGrid({ groups, devices, selected, view, empty, describedBy
       if (r === undefined || c === undefined) return false;
       const el = box.current!;
       const [tall, wide] = [seen.height - HEAD - ROW, seen.width - names - COLUMN];
-      // What is in view already stays where it is.
-      if (el.scrollTop > starts[r] || el.scrollTop < starts[r] - tall) el.scrollTop = starts[r] - tall / 2;
+      // What is in view already stays where it is. The rest comes near the top, as the box can reach below the window.
+      if (el.scrollTop > starts[r] || el.scrollTop < starts[r] - tall) el.scrollTop = starts[r] - ROW;
       if (c >= 0 && (el.scrollLeft > c * COLUMN || el.scrollLeft < c * COLUMN - wide)) el.scrollLeft = c * COLUMN - wide / 2;
       look();
       if (focus) pending.current = 'inspect';
