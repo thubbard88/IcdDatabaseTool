@@ -1,0 +1,97 @@
+import { useMemo } from 'react';
+import { applyImport, importProblems, importStates, planOf, reviewImport, type SheetDraft, type StepId } from '../../lib/sheets/draft';
+import { sheetGuide } from '../../lib/sheets/session';
+import type { Session } from '../../lib/guided/session';
+import type { Problem } from '../../lib/guided/steps';
+import { navigate, type Target } from '../../lib/router';
+import { useProject } from '../../model/store';
+import type { Project } from '../../model/types';
+import { Applied, Frame, Guided } from '../guided/Guided';
+import { PreviewConflicts, PreviewCounts, PreviewKept, PreviewNotes, PreviewRows } from '../guided/ImportPreview';
+import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
+import { ColumnsStep } from './ColumnsStep';
+import { FilesStep } from './FilesStep';
+
+export interface StepProps {
+  base: Project;
+  draft: SheetDraft;
+  edit: (change: (d: SheetDraft) => SheetDraft) => void;
+  problems: Problem[];
+}
+
+const HEAD: Record<StepId, [title: string, lede: string]> = {
+  1: ['Choose a workbook or CSV files', 'One .xlsx workbook, or CSV files with one sheet in each. Nothing in the project changes yet.'],
+  2: ['Say what the sheets and columns are', 'Files written by ICD Workbench are known. For any other, check what each column is read as.'],
+  3: ['Compare it with the project', 'What is new, what changes, what is in conflict and what is left out, each with its row in the file.'],
+  4: ['Review and apply', 'All of it becomes one edit.'],
+};
+const CONFLICTS: Record<string, string> = {
+  twice: 'One record in several rows that differ', name: 'The same ID with another name', other: 'The same name with another ID', several: 'A name that several records have', gone: 'IDs that were used before',
+  fixed: 'Signals with a fixed definition', unit: 'Another unit', publisher: 'Another publisher',
+};
+const NONE_LEFT = 'Every cell of the file was understood and has a place.';
+
+/** Guided import of a workbook or CSV files, at baselines/import:spreadsheet. */
+export function ImportSheets({ target }: { target?: Target }) {
+  const s = sheetGuide.use();
+  return <Guided guide={sheetGuide} target={target} first={{ origin: { screen: 'baselines' } }} done={<Done />}>{s && <Workflow session={s} />}</Guided>;
+}
+
+function Workflow({ session: s }: { session: Session<SheetDraft, StepId> }) {
+  const { base, draft, step, confirmed, accepted, seen } = s;
+  const problems = useMemo(() => importProblems(base, draft), [base, draft]);
+  const states = useMemo(() => importStates(base, draft, confirmed, problems), [base, draft, confirmed, problems]);
+  const review = useMemo(() => (step === 4 ? reviewImport(base, draft) : undefined), [step, base, draft]);
+  return (
+    <Frame guide={sheetGuide} states={states} problems={problems} head={HEAD} review={review} apply={(live) => applyImport(live === seen, base, draft, accepted)} made={() => ({ id: '', edits: [] })}>
+      {(shown, go) => {
+        const props = { base, draft, edit: sheetGuide.edit, problems: shown };
+        switch (step) {
+          case 1: return <FilesStep {...props} />;
+          case 2: return <ColumnsStep {...props} />;
+          case 3: return <CompareStep {...props} />;
+          case 4: return review?.plan && (
+            <div className="as-body two">
+              <div className="as-main">
+                <PreviewCounts rows={review.plan.rows} />
+                <PreviewNotes notes={review.plan.notes} none={NONE_LEFT} />
+                <FindingsPanel review={review} accepted={accepted} onAccept={(x) => sheetGuide.patch({ accepted: x })} onStep={go} />
+              </div>
+              <aside className="as-side" aria-label="About the change"><EditsPanel items={review.items} /><OneEdit /></aside>
+            </div>
+          );
+        }
+      }}
+    </Frame>
+  );
+}
+
+function CompareStep({ base, draft, edit, problems }: StepProps) {
+  const plan = planOf(base, draft);
+  if (!plan) return null;
+  return (
+    <div className="as-main">
+      <PreviewCounts rows={plan.rows} />
+      <PreviewConflicts conflicts={plan.conflicts} kinds={CONFLICTS} problems={problems} onAnswer={(keys, value) => edit((d) => ({ ...d, answers: { ...d.answers, ...Object.fromEntries(keys.map((k) => [k, value])) } }))} />
+      <PreviewRows title="Rows of the file" rows={plan.rows} without={draft.without} onTake={(key, on) => edit((d) => ({ ...d, without: on ? d.without.filter((k) => k !== key) : [...d.without, key] }))} />
+      <PreviewKept kept={plan.kept} />
+      <PreviewNotes notes={plan.notes} none={NONE_LEFT} />
+    </div>
+  );
+}
+
+function Done() {
+  const { project, opening, source } = useProject();
+  const s = sheetGuide.use()!;
+  return (
+    <Applied
+      guide={sheetGuide} title={`${s.draft.files.map((f) => f.name).join(', ')} is in the working copy`} undo="Undo this import"
+      actions={<>
+        <button type="button" className="btn primary" onClick={() => { sheetGuide.end(); navigate('signals'); }}>Open Signals</button>
+        <button type="button" className="btn" onClick={() => sheetGuide.open(project, { opening, folder: source.folder }, { origin: s.origin })}>Import another file</button>
+      </>}
+    >
+      <p>Checks lists what is still missing. Changes shows every value that differs from the last commit.</p>
+    </Applied>
+  );
+}

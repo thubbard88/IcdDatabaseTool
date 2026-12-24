@@ -1,5 +1,5 @@
 import { keptDesign } from '../../storage/records';
-import { editRecords } from '../model/instances';
+import { editRecords } from './editRecords';
 import type { Bus, Device, DeviceType, Frame, PortType, Project } from '../model/types';
 import type { Finding } from './checks';
 import { deviceNameProblem, freePlace } from './deviceEdit';
@@ -11,6 +11,7 @@ import { inputIsTaken } from './instances/decisions';
 import { install, publishOutput, setValue, transmit, wire } from './instances/installations';
 import { subscribe } from './instances/subscriptions';
 import type { DefinitionRevision, Edited, Encoding, InstanceDesign, InterfaceInput, InterfaceOutput, InterfaceRevision, NewId, Note } from './instances/types';
+import { arrivesAt, permits } from './instances/inputPorts';
 import { definitionRevision, deviceName, inputsOf, interfaceRevision, messageLabel } from './instances/values';
 import { endpointsOf } from './ports';
 import { addressWords, carriesFrames, portFits } from './protocols';
@@ -143,7 +144,7 @@ export function wiringOf(at: Setup, x: InstallDraft, lru: LruForm): PortWiring[]
     return {
       port,
       sends: (own?.outputs ?? []).filter((o) => o.ports.includes(port.id)).map((o) => definitionRevision(d, o.definition)?.name ?? o.id),
-      reads: (own?.inputs ?? []).filter((i) => i.ports.includes(port.id)).map((i) => i.name),
+      reads: (own?.inputs ?? []).filter((i) => port.direction !== 'Transmit' && permits(i, { portId: port.id })).map((i) => i.name),
       buses: p.buses.filter((b) => carriesFrames(b) && portFits(b.protocol, port)).map((bus) => { const why = wireProblem(free, end, bus.name); return { bus, ...(why ? { why } : {}) }; }),
     };
   });
@@ -256,18 +257,18 @@ export function readersFor(at: Setup, sent: Sent[], lru: LruForm, o: InterfaceOu
 /** LRUs that could read a definition sent on these buses. */
 export function readersIn(d: InstanceDesign, definition: string, buses: ReadonlySet<string>): Choice[] {
   const out = d.devices.flatMap((dev): Choice[] => {
-    const reached = dev.ports.some((q) => buses.has(q.bus));
+    const reached = (i?: InterfaceInput) => [...buses].some((bus) => arrivesAt(d, dev, i, bus).length > 0);
     const name = deviceName(d, dev.id);
-    if (!interfaceRevision(d, dev.interfaceRevision)) return [{ key: readerKey(dev.id), label: name, reached }];
+    if (!interfaceRevision(d, dev.interfaceRevision)) return [{ key: readerKey(dev.id), label: name, reached: reached() }];
     return inputsOf(d, dev.id).filter((i) => i.accepts.includes(definition) && !inputIsTaken(d.subscriptions.filter((s) => s.device === dev.id && s.input === i.id)))
-      .map((i) => ({ key: readerKey(dev.id, i.id), label: `${name}, ${i.name}`, reached }));
+      .map((i) => ({ key: readerKey(dev.id, i.id), label: `${name}, ${i.name}`, reached: reached(i) }));
   });
   return [...out.filter((c) => c.reached), ...out.filter((c) => !c.reached)];
 }
 /** What an input of one LRU can read: messages that are there, and what the others of this draft send. */
 export function sourcesFor(at: Setup, x: InstallDraft, sent: Sent[], lru: LruForm, input: InterfaceInput): Choice[] {
   const { d, own } = at;
-  const mine = new Set(input.ports.map((id) => lru.wires[id]).filter(Boolean));
+  const mine = new Set((at.type?.ports ?? []).filter((q) => q.direction !== 'Transmit' && permits(input, { portId: q.id })).map((q) => lru.wires[q.id]).filter(Boolean));
   const on = new Map<string, string[]>();
   for (const r of d.realizations) on.set(r.messageId, [...(on.get(r.messageId) ?? []), r.bus]);
   const out = [

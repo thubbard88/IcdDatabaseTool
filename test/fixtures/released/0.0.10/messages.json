@@ -1,0 +1,103 @@
+{
+  "subsystems": [
+    {
+      "id": "air",
+      "name": "Air data"
+    },
+    {
+      "id": "flight",
+      "name": "Flight controls"
+    },
+    {
+      "id": "crew",
+      "name": "Crew alerting"
+    },
+    {
+      "id": "eec",
+      "name": "Engine control (EEC)",
+      "collapsed": true
+    }
+  ],
+  "messages": [
+    {
+      "id": "ICD-MSG-0142",
+      "name": "AirData_Status",
+      "subsystemId": "air",
+      "status": "Modified",
+      "description": "Primary air data for flight control and crew display. A logical grouping of signals: each signal carries its own rate and latency requirement, and each realization below sets the rate actually transmitted.",
+      "signalIds": [
+        "ICD-SIG-0611",
+        "ICD-SIG-0612",
+        "ICD-SIG-0613",
+        "ICD-SIG-0618",
+        "ICD-SIG-0615",
+        "ICD-SIG-0616"
+      ],
+      "requirements": [
+        {
+          "id": "SYS-REQ-2210",
+          "title": "Air data to flight control"
+        },
+        {
+          "id": "SYS-REQ-2214",
+          "title": "Air data latency budget"
+        }
+      ]
+    },
+    {
+      "id": "ICD-MSG-0143",
+      "name": "AirData_Rates",
+      "subsystemId": "air",
+      "description": "Rates of change of the primary air data.",
+      "signalIds": [
+        "ICD-SIG-0621",
+        "ICD-SIG-0622",
+        "ICD-SIG-0623"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "ICD-MSG-0150",
+      "name": "FCC_ModeCmd",
+      "subsystemId": "flight",
+      "status": "Modified",
+      "description": "Flight control mode command from the channel in control.",
+      "signalIds": [
+        "ICD-SIG-0650",
+        "ICD-SIG-0651"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "ICD-MSG-0161",
+      "name": "SurfacePos_Left",
+      "subsystemId": "flight",
+      "description": "Left surface position from the data concentrator.",
+      "signalIds": [
+        "ICD-SIG-0660",
+        "ICD-SIG-0661"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "ICD-MSG-0162",
+      "name": "SurfacePos_Right",
+      "subsystemId": "flight",
+      "description": "Right surface position from the data concentrator.",
+      "signalIds": [
+        "ICD-SIG-0662",
+        "ICD-SIG-0663"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "ICD-MSG-0170",
+      "name": "Crew_Alerts",
+      "subsystemId": "crew",
+      "status": "Added",
+      "description": "Crew alerting state. New in the working copy.",
+      "signalIds": [],
+      "requirements": []
+    }
+  ]
+}

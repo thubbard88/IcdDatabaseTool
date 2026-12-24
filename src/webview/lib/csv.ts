@@ -37,7 +37,10 @@ export function toCsv(rows: Cell[][], { end = '\r\n', quoteAll = false }: CsvSty
 }
 
 /** Reads CSV into names as they were typed. Blanks round a cell are dropped unless they are inside its quotes. */
-export function parseCsv(text: string): string[][] {
+export const parseCsv = (text: string): string[][] => csvRows(text).rows.filter((r) => r.some((v) => v.trim() !== ''));
+
+/** Every row, blank ones too, so that a place in it is the row a spreadsheet shows. `open` is the row in which a quotation mark is never closed. */
+export function csvRows(text: string, separator = ','): { rows: string[][]; open?: number } {
   const rows: string[][] = [];
   let row: string[] = [];
   let cur = '';
@@ -54,12 +57,13 @@ export function parseCsv(text: string): string[][] {
     } else if (c === '"') {
       if (!whole && cur.trim() === '') { cur = ''; whole = true; }
       inQ = true;
-    } else if (c === ',') cell();
+    } else if (c === separator) cell();
     else if (c === '\n' || c === '\r') {
       if (c === '\r' && text[i + 1] === '\n') i++;
       line();
     } else if (!whole || c.trim() !== '') cur += c;
   }
+  const open = inQ ? rows.length + 1 : undefined;
   if (cur !== '' || whole || row.length) line();
-  return rows.filter((r) => r.some((v) => v.trim() !== ''));
+  return { rows, ...(open ? { open } : {}) };
 }

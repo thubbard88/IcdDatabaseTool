@@ -1,5 +1,5 @@
 import type { Frame } from '../../model/types';
-import type { DefinitionRevision, EncodingFrame, FrameAssignment, InstanceDesign, InterfaceInput, InterfaceOutput, InterfaceRevision, PublishedMessage, Setting, Transmission } from './types';
+import type { DefinitionRevision, EncodingFrame, FrameAssignment, InstanceDesign, InterfaceInput, InterfaceOutput, InterfaceRevision, PublishedMessage, Setting, Subscription, Transmission } from './types';
 
 /** Finding the shared records behind an installation, and what a value is there and where it is from. */
 
@@ -7,6 +7,9 @@ export const definitionRevision = (d: InstanceDesign, id: string): DefinitionRev
 export const interfaceRevision = (d: InstanceDesign, id: string | undefined): InterfaceRevision | undefined => d.interfaces.flatMap((x) => x.revisions).find((r) => r.id === id);
 export const messageOf = (d: InstanceDesign, id: string): PublishedMessage | undefined => d.messages.find((m) => m.id === id);
 export const deviceOf = (d: InstanceDesign, id: string | undefined) => d.devices.find((x) => x.id === id);
+
+/** One input takes one source, so an input that has one is taken. */
+export const inputIsTaken = (sources: Subscription[]): boolean => sources.length >= 1;
 
 /** What a device is called on screen. */
 export const deviceName = (d: InstanceDesign, id: string): string => deviceOf(d, id)?.name ?? id;

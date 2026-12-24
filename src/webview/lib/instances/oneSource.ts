@@ -1,6 +1,6 @@
 import { keyOf, same } from '../diff';
-import { inputIsTaken } from './decisions';
 import type { InstanceDesign, Subscription } from './types';
+import { inputIsTaken } from './values';
 
 type Heard = Pick<InstanceDesign, 'subscriptions' | 'mappings' | 'devices' | 'messages' | 'definitions'>;
 

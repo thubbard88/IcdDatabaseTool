@@ -37,7 +37,8 @@ describe('load', () => {
     writeFileSync(join(dir, 'signals.json'), '[]');
     await expect(repo().load()).rejects.toThrow('project.json is missing.');
   });
-  it.skipIf(process.getuid?.() === 0)('reports a file it may not read, and does not call it missing', async () => {
+  // Nobody is refused by these rights on Windows, nor is root.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('reports a file it may not read, and does not call it missing', async () => {
     put(old);
     chmodSync(join(dir, 'buses.json'), 0o000);
     await expect(repo().load()).rejects.toThrow(/buses\.json could not be read/);

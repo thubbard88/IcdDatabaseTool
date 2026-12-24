@@ -184,11 +184,11 @@ export function replaceProblem(p: Project, id: string, form: SignalForm): string
   return undefined;
 }
 
-/** Retires the signal in favour of a new one with the changed specification, and hands it every reference. One edit. */
-export function replaceSignal(p: Project, id: string, form: SignalForm): Project {
+/** Retires the signal in favour of a new one with the changed specification, and hands it every reference. One edit. `given` is an ID that nothing ever had, for one who replaces many. */
+export function replaceSignal(p: Project, id: string, form: SignalForm, given?: string): Project {
   if (replaceProblem(p, id, form)) return p;
   const old = signalById(p, id)!;
-  const fresh = nextSignalId(p);
+  const fresh = given ?? nextSignalId(p);
   const { replaces: _earlier, retiredBy: _none, libraryIds: _library, ...next } = changed(p, old, form);
   const q = redirected(p, id, fresh);
   return { ...q, signals: [...q.signals.map((s) => (s === old ? { ...old, retiredBy: fresh } : s)), { ...next, id: fresh, replaces: id }] };

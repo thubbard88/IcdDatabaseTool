@@ -10,7 +10,7 @@ import { historyProblems, type HistoryProblem } from './commits';
 import { coverage, deviceMessages } from './coverage';
 import { provenInTime, requiredDeliveries, type Deliveries } from './deliveries';
 import { assessFrame, boundsProblems } from './encoding';
-import { addressTwins, frameAddress, frameName, frameProblem, frameSignals, labelDoubt } from './frames';
+import { addressTwins, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress } from './frames';
 import { carriesFrames, limitUnread } from './framing';
 import { isPositive } from './inputFaults';
 import { inputProblems } from './inputProblems';
@@ -255,6 +255,11 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
       return first ? [finding('address-reused', x.f.id, { item: x.item, level: 'Error', text: `${x.at}${frameAddress(b, x.f)} is already used by ${first.r.id} on this bus.`, where: 'messages', devices: [], targets: [x, first].map((y) => toFrame(y.r, y.f)) })] : [];
     });
   });
+  for (const x of addressed) {
+    const bus = busByName(p, x.r.bus);
+    const id = bus && valueOf(delayRule(bus.protocol))?.kind === 'priority' ? parseAddress(frameAddress(bus, x.f)) : undefined;
+    if (id !== undefined && x.f.priority !== undefined && x.f.priority !== id) findings.push(finding('priority', x.f.id, { item: x.item, level: 'Warning', text: `${x.at}Priority ${x.f.priority} is stored beside ID ${frameAddress(bus, x.f)}. The bus goes by the ID, so the priority is not used. Clear it, or correct the ID.`, where: 'messages', devices: [], targets: [toFrame(x.r, x.f)] }));
+  }
   rule('Every frame ID set is valid and used once', misaddressed.length || !unread.length ? misaddressed : false);
   for (const b of p.buses.filter((x) => carriesFrames(x) && addressProblem(x, '0').status !== 'none')) {
     const none = addressed.filter((x) => x.r.bus === b.name && !frameAddress(b, x.f) && !labelDoubt(b, x.f));

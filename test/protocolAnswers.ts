@@ -15,6 +15,8 @@ import { fixture, overloaded, prioritised } from './timingFixture';
 /**
  * What the program said about the protocols it had before the registry (#46). protocolAnswers.json was recorded from
  * that version by this same function, so it holds answers the registry had no part in.
+ * One record was wrong and has been replaced: 'jitter and priority' let a stored priority overrule the ID (#180). It now
+ * has the figures of test/reference/can.ts.
  */
 
 const FRAMED = ['CAN', 'ARINC 429', 'Ethernet', 'RS-422'] as const;

@@ -3,7 +3,8 @@ import type { BusStart } from './addBus';
 import { allReceivers, messageIdOf, publisherOf, withLogical, type Logical, type Problem } from './addSignal';
 import { evaluateRoute, type Connection, type Rejection } from './interfaces';
 import { pinFaults, portKey, withStaged, type StagedEdit } from './guided/hardware';
-import { endpointsOf, gaps, joins, portLabel, typeOf, variantAsked, type Endpoint } from './ports';
+import { joinsFor } from './connections';
+import { endpointsOf, gaps, portLabel, typeOf, variantAsked, type Endpoint } from './ports';
 import { carriesFrames } from './protocols';
 import { deviceById, list, messageById, realizationsOf, severalPublishers } from './routing';
 
@@ -85,7 +86,7 @@ function evaluate(p: Project, d: Routed, receiver: string): Omit<ReceiverRoute, 
   for (const bus of p.buses.filter(carriesFrames)) {
     const good: RouteOption[] = [];
     const here: typeof open = [];
-    for (const pair of joins(p, from, to, bus.name, messageId)) {
+    for (const pair of joinsFor(p, from, to, bus.name, messageId)) {
       const lacking = ([[pair.from, pair.to], [pair.to, pair.from]] as const).flatMap(([e, other]) => {
         const what = gaps(e, variantAsked(e, other, bus));
         return what.length ? [{ text: `${portLabel(e)}: ${list(what)} not defined.`, setup: { screen: 'lru' as const, device: e.device } }] : [];

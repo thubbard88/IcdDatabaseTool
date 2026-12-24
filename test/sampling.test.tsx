@@ -37,18 +37,18 @@ describe('sampling methods', () => {
     const r = receiverSampling(q, fcc(q), 20);
     expect(r.sampleMs).toEqual({ nominal: 5, worst: 10 });
     expect(r.methodMs).toEqual({ nominal: 0, worst: 0 });
-    expect(r.spacingMs).toBe(20);
-    // A slow LRU sets the spacing.
+    expect(r.spacingMs).toEqual({ nominal: 20, worst: 30 });
+    // A slow LRU sets the average.
     const slow = setDeviceSampling(p, 'FCC-A', { rateHz: 10 });
-    expect(receiverSampling(slow, fcc(slow), 20).spacingMs).toBe(100);
+    expect(receiverSampling(slow, fcc(slow), 20).spacingMs).toEqual({ nominal: 100, worst: 120 });
   });
 
-  it('first-order hold and interpolation add one sample of delay; predictive adds none', () => {
+  it('first-order hold and interpolation add one sample of delay, 20 ms on average and 20 + 10 at worst; predictive adds none', () => {
     const at = (method: string) => { const q = setDeviceSampling(p, 'FCC-A', { method, rateHz: 100 }); return receiverSampling(q, fcc(q), 20).methodMs; };
-    expect(at('foh')).toEqual({ nominal: 20, worst: 20 });
-    expect(at('interp')).toEqual({ nominal: 20, worst: 20 });
+    expect(at('foh')).toEqual({ nominal: 20, worst: 30 });
+    expect(at('interp')).toEqual({ nominal: 20, worst: 30 });
     expect(at('predictive-foh')).toEqual({ nominal: 0, worst: 0 });
-    expect(at('nearest')).toEqual({ nominal: 5, worst: 10 });
+    expect(at('nearest')).toEqual({ nominal: 5, worst: 15 });
   });
 
   it('adds up the end-to-end delay, nominal and worst case', () => {
@@ -57,7 +57,7 @@ describe('sampling methods', () => {
     const t = r.path;
     expect(t.specifiedMs).toBe(20);
     expect(r.nominalMs).toBeCloseTo(20 + t.frameMs + 5 + 20, 9);
-    expect(r.worstMs).toBeCloseTo(20 + t.busMs! + 10 + 20, 9);
+    expect(r.worstMs).toBeCloseTo(20 + t.busMs! + 10 + 30, 9);
     expect(r.marginMs).toBeCloseTo(t.limitMs! - r.worstMs!, 9);
     expect(r.nominalMs).toBeLessThan(r.worstMs!);
     // FCC-B has no rate, so the path stays open although FCC-A is known and governs.
@@ -110,7 +110,7 @@ describe('sampling methods', () => {
     expect(addSamplingMethod(q, { label: 'boxcar average', summary: '', delay: { nominal: 0, worst: 0 }, error: { order: 1, nominal: 0, worst: 0 } })).toBe(q);
     expect(addSamplingMethod(q, { label: 'ZOH', summary: '', delay: { nominal: 2, worst: 1 }, error: { order: 1, nominal: 0, worst: 0 } })).toBe(q);
     q = setDeviceSampling(q, 'FCC-A', { method: 'boxcar-average', rateHz: 50 });
-    expect(casOnCan(q).sampling.methodMs).toEqual({ nominal: 10, worst: 10 });
+    expect(casOnCan(q).sampling.methodMs).toEqual({ nominal: 10, worst: 20 });
     const back = named(fromFiles(JSON.parse(JSON.stringify(toFiles(q)))));
     expect(back.samplingMethods).toEqual(q.samplingMethods);
     expect(fcc(back)!.sampling).toEqual({ method: 'boxcar-average', rateHz: 50 });

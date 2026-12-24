@@ -1,6 +1,7 @@
 import { inputIsTaken } from './decisions';
 import { edit } from './edit';
 import { subscriptionId } from './form';
+import { permits } from './inputPorts';
 import type { Edited, InstanceDesign, Note, ReceiverBinding, SourceMapping, Subscription } from './types';
 import { definitionRevision, deviceName, deviceOf, inputsOf, interfaceRevision, messageLabel, messageOf } from './values';
 
@@ -118,6 +119,8 @@ export const bindPaths = (d: InstanceDesign, id: string, bindings: ReceiverBindi
   const problems = bindings.flatMap((b) => {
     const r = next.realizations.find((x) => x.id === b.realizationId && x.messageId === s.messageId);
     const port = deviceOf(next, s.device)?.ports.find((x) => x.id === b.port);
+    const input = inputsOf(next, s.device).find((i) => i.id === s.input);
+    if (r && port?.bus === r.bus && !permits(input, port)) return [`${input!.name} of ${deviceName(next, s.device)} takes it at ${input!.ports.join(' or ')} only, and not at ${port.name}.`];
     return !r ? [`${b.realizationId} does not carry this message.`] : !port || port.bus !== r.bus ? [`${b.port} of ${deviceName(next, s.device)} is not wired to the bus of ${r.id}.`] : [];
   });
   if (bindings.length) s.bindings = structuredClone(bindings);
