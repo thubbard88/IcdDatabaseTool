@@ -303,6 +303,34 @@ describe('store inside the extension', () => {
     expect(saves()[1]).toMatchObject({ base: 'r2', project: { baselineLabel: 'x!', baseline: '7', nextRelease: sampleProject().nextRelease + '+' } });
   });
 
+  it('opens the form the side bar menu asks for: Add, Edit and Delete, each on its own screen', async () => {
+    vi.resetModules();
+    const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    const { ProjectProvider } = await import('../src/webview/model/store');
+    const { Shell } = await import('../src/webview/App');
+    render(<ProjectProvider><Shell /></ProjectProvider>);
+    fromHost({ type: 'project', project: sampleProject(), folder: '/data/icd' });
+    fromHost({ type: 'action', action: 'add', kind: 'device' });
+    await settle();
+    expect(screen.getByRole('button', { name: 'Create device' })).toBeTruthy();
+    fromHost({ type: 'action', action: 'delete', kind: 'device', param: 'ADC-1' });
+    await settle();
+    expect(screen.getByRole('heading', { name: /ADC-1 cannot be deleted yet|Delete ADC-1\?/ })).toBeTruthy();
+    fromHost({ type: 'action', action: 'edit', kind: 'message', param: 'ICD-MSG-0142' });
+    await settle();
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeTruthy();
+    fromHost({ type: 'action', action: 'delete', kind: 'message', param: 'ICD-MSG-0142' });
+    await settle();
+    expect(screen.getByRole('heading', { name: /Delete AirData_Status\?|AirData_Status cannot be deleted/ })).toBeTruthy();
+    // A form that is open already stays open, and a bus has no delete to ask for.
+    fromHost({ type: 'action', action: 'delete', kind: 'message', param: 'ICD-MSG-0142' });
+    await settle();
+    expect(screen.getByRole('heading', { name: /Delete AirData_Status\?|AirData_Status cannot be deleted/ })).toBeTruthy();
+    fromHost({ type: 'action', action: 'delete', kind: 'bus', param: 'CAN-A' });
+    await settle();
+    expect(screen.getByRole('heading', { name: /Delete AirData_Status\?|AirData_Status cannot be deleted/ })).toBeTruthy();
+  });
+
   it('switches screen when the side bar asks for one', async () => {
     vi.resetModules();
     const { ProjectProvider } = await import('../src/webview/model/store');

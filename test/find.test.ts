@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { Find, type Answers, type Desk, type Row, type Shown } from '../src/extension/find';
 import type { Place } from '../src/extension/objectIndex';
 import { stored } from '../src/storage/names';
+import { PREPARE_RELEASE } from '../src/webview/lib/prepareReleaseSession';
 import { rename } from '../src/webview/lib/rename';
 import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
@@ -165,4 +166,10 @@ describe('the task commands', () => {
     await none.find.compareBaseline();
     expect(none.opened).toEqual([{ screen: 'baselines' }]);
   });
+});
+
+it('Prepare Release opens the guided release, at the address it has', () => {
+  const t = desk(p);
+  t.find.prepareRelease();
+  expect(t.opened).toEqual([{ screen: 'baselines', param: PREPARE_RELEASE, target: { show: 'new' } }]);
 });

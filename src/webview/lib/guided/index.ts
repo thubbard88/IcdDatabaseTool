@@ -4,5 +4,6 @@ import '../addLruSession';
 import '../addMessageSession';
 import '../addSignalSession';
 import '../changeRateSession';
+import '../prepareReleaseSession';
 
 export * from './session';

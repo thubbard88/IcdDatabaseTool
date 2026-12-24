@@ -1,4 +1,4 @@
-/** SHA-256 of a text as lower-case hex. Written out because the browser's own is only available asynchronously. */
+/** SHA-256 of a text or of bytes, as lower-case hex. Written out because the browser's own is only available asynchronously. */
 const primes = (n: number) => {
   const out: number[] = [];
   for (let i = 2; out.length < n; i++) if (out.every((p) => i % p)) out.push(i);
@@ -9,8 +9,8 @@ const K = primes(64).map((p) => frac(Math.cbrt(p)));
 const START = primes(8).map((p) => frac(Math.sqrt(p)));
 const rot = (x: number, n: number) => (x >>> n) | (x << (32 - n));
 
-export function sha256(text: string): string {
-  const data = new TextEncoder().encode(text);
+export function sha256(content: string | Uint8Array): string {
+  const data = typeof content === 'string' ? new TextEncoder().encode(content) : content;
   const bytes = new Uint8Array(((data.length + 8) >> 6) * 64 + 64);
   bytes.set(data);
   bytes[data.length] = 0x80;
