@@ -1,3 +1,4 @@
+import { withFreeCodes } from '../../storage/requirementCodes';
 import { designOf } from '../../storage/migrate';
 import { FORM, stored as inStoredForm } from '../../storage/names';
 import { fromOldForm, toOldForm, type OldForm } from '../../storage/oldNames';
@@ -89,7 +90,13 @@ export class Rewind {
     return (this.old ??= toOldForm(this.now, this.names)).design;
   }
   /** In the form that the record is in. */
-  sum(r: Revision): string { return designSum(this.form(r)); }
+  /** Whether this is the design that the record left. A version up to 0.0.21 does not know `requirementIds`, and works out the sum without it. */
+  left(r: Revision): boolean {
+    const d = this.form(r);
+    if (designSum(d) === r.design) return true;
+    const { requirementIds, ...rest } = d;
+    return requirementIds !== undefined && designSum(rest) === r.design;
+  }
   mismatch(r: Revision) { return mismatch(this.form(r), r); }
   undo(r: Revision): void {
     const d = revertChanges(this.form(r), r.changes ?? []);
@@ -133,7 +140,7 @@ export function historyProblems(p: Project): HistoryProblem[] {
     // Only a record made on everything below it can say what the whole design was.
     if (sums > 0 && r.design && heads(history.slice(i)).length === 1) {
       sums -= 1;
-      if (d.sum(r) !== r.design) {
+      if (!d.left(r)) {
         say('design', r, `The committed design is not what ${name(r)} left. A change came in without a commit record, or its record was lost.`);
         sums = 0;
       }
@@ -198,6 +205,12 @@ function relabel(mine: Revision[], stored: Revision[], cited: Set<string>): stri
  * gives, projects in stored form, so that a rename meets no edit of the same record.
  */
 export function mergeProjects(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'> = {}): ProjectMerge {
+  const { merged, conflicts, notes } = combined(before, ours, theirs, choose);
+  const codes = withFreeCodes(inStoredForm(before), inStoredForm(theirs), merged);
+  return { merged: codes.project, conflicts, notes: [...notes, ...codes.notes] };
+}
+
+function combined(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'>): ProjectMerge {
   const [base, given, disk] = [before, ours, theirs].map(inStoredForm);
   const { project: local, notes: moved } = withFreeIds(base, given, disk);
   const work = merge(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose);

@@ -1,3 +1,4 @@
+import { calledInIds, tag } from '../../storage/requirementCodes';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { AddBus as AddBusGuided } from '../components/addBus/AddBus';
@@ -254,7 +255,7 @@ function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Pr
       >
         <p role="status" className={said?.name === bus.name ? 'ok' : 'sr-only'}>{said?.name === bus.name ? `Renamed ${said.was} to ${said.name}.` : ''}</p>
         {renaming && <Rename kind="buses" name={bus.name} onCancel={() => { setRenaming(false); renameButton.current?.focus(); }} onRename={(name) => { update((p) => rename(p, 'buses', bus.name, name)); setRenaming(false); renameButton.current?.focus(); setSaid({ was: bus.name, name }); onRenamed(); }} />}
-        {bus.code && bus.code !== bus.name && <p className="muted" style={{ fontSize: 13 }}>IDs of requirements call it {bus.code}, its first name.</p>}
+        {bus.code && (project.requirementIds ? calledInIds(project, bus) !== tag(bus.name) : bus.code !== bus.name) && <p className="muted" style={{ fontSize: 13 }}>IDs of requirements call it {project.requirementIds ? `${calledInIds(project, bus)}. That stays, whatever its name is.` : `${bus.code}, its first name.`}</p>}
         {!known && (
           <div className="callout warn row" style={{ marginBottom: 12 }}>
             <span style={{ flex: '1 1 260px' }}>{bus.protocol} is an unknown bus type. It may come from a newer version. Everything about this bus is kept, and its settings can be changed once the type is defined.</span>

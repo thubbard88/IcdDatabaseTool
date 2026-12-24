@@ -1,3 +1,4 @@
+import { freeCode } from '../../storage/requirementCodes';
 import type { Device, DeviceType, Port, PortType, Project } from '../model/types';
 import { copyOf, hasRates, keyed, NEW_TYPE, portProblems, typeOfDraft, typeProblemsOf, type LruDraft } from './addLru';
 import { freshId, readNumber } from './addSignal';
@@ -450,7 +451,8 @@ function asNewDevice(p: Project, old: Device, uid: string, name: string, title: 
   if (q === p) return p;
   const codes = new Set([...p.devices, ...p.committed.devices].flatMap((x) => [x.code ?? x.name ?? x.id]));
   let code = name;
-  for (let n = 2; codes.has(code); n++) code = `${name}-${n}`;
+  if (p.requirementIds) code = freeCode(p, 'devices')(name);
+  else for (let n = 2; codes.has(code); n++) code = `${name}-${n}`;
   return keepRemoved(p, { ...q, devices: q.devices.map((x) => (x.uid === old.uid ? { ...x, uid, code, title: title || x.title } : x)), ...(p.dispositions ? { dispositions: p.dispositions } : {}) });
 }
 

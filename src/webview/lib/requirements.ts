@@ -1,14 +1,16 @@
+import { calledInIds, tag } from '../../storage/requirementCodes';
 import type { Message, Project, Signal } from '../model/types';
 import { ANALOG_FORMULAS, analogRequirements, isAnalogReceiver } from './analogRequirements';
 import { toCsv, type Cell } from './csv';
 import { orderClause } from './byteOrder';
 import { codeSpan } from './encoding';
 import { addressWords } from './protocols';
-import { frameName } from './frames';
+import { frameName, frameSignals, placeOf } from './frames';
+import { channelsOf } from './analogPolicy';
 import { position } from './layout';
 import { deviceById, publishersOf, sourcesOf, subscribersOf } from './routing';
 import { methodOf } from './sampling';
-import { scalingOf, signalTrace, type Implementation, type SignalTrace } from './signalCatalogue';
+import { scalingOf, signalTrace, type Implementation, type SignalTrace, type SoftwareUse } from './signalCatalogue';
 
 /**
  * Requirements for one signal, written from the database in the style used
@@ -21,11 +23,27 @@ import { scalingOf, signalTrace, type Implementation, type SignalTrace } from '.
  *   LLR  how each bus and each LRU implements it (the physical layer and the
  *        software), each traced to the HLRs it satisfies
  *
- * Identifiers are derived from the signal, bus and LRU, so they stay the same
- * when a bus or an LRU gets another name (they hold its fixed code) and each time the requirements are generated, whatever order the records are
- * listed in. Where that would give two requirements the same identifier, one
- * keeps it and the others are qualified (see `assignIds`). A value the database
- * does not hold is written [TBD] and the requirement is marked incomplete.
+ * A value the database does not hold is written [TBD] and the requirement is
+ * marked incomplete.
+ *
+ * An identifier that was given out keeps its meaning or disappears. So it is
+ * made of everything the requirement is about, all of it permanent, and never
+ * shortened because it happens to be unique today:
+ *
+ *   HLR-0611-050                       the signal
+ *   HLR-0611-M0142-010                 the signal in one message
+ *   LLR-0611-CAN-A_P0301-F1-010        in one frame, or analog channel, on a bus
+ *   LLR-0611-CAN-A_P0301-F1_FCC-B-010  there, at one receiver
+ *   LLR-0611-FCC-B_M0142-020           from one message, in the software of an LRU
+ *
+ * M0142 is ICD-MSG-0142 and P0301-F1 is ICD-PHY-0301-F1, with as many digits as
+ * they have. A bus and an LRU go by the code they were given once. An underscore
+ * comes before every record after the first, and is in no code.
+ *
+ * A design without `requirementIds` has the identifiers that every version up to
+ * 0.0.21 gave: numbered by the order of messages, and short where they can be
+ * (see `assignIds`). They can change their meaning, but a released baseline has
+ * to go on giving them.
  *
  * A signal in messages with different publishers still has one set of HLRs from
  * 020 on. Those about the publisher name every one, so an ID keeps standing for
@@ -46,6 +64,11 @@ export interface SignalRequirement {
   verification: Verification;
   /** True when the text contains a [TBD]. */
   tbd: boolean;
+  /**
+   * What it is about, by permanent IDs: the same in both ways of making identifiers, so that requirements of an old baseline
+   * can be matched. Several where one requirement was split since, one for each message.
+   */
+  about: string[];
 }
 
 const TBD = '[TBD]';
@@ -58,12 +81,37 @@ function latencyStart(p: Project, messages: Message[]): string {
   if (new Set(sent.map((x) => x.pubs.join())).size < 2) return `${subject(sent[0]?.pubs ?? []).replace(/^Each of/, 'each of')} determines its value`;
   return `${sent.some((x) => x.pubs.length > 1) ? 'each' : 'the'} publisher of the logical message received determines its value: ${list(sent.map((x) => `${list(x.pubs)} for ${x.m.name}`))}`;
 }
-const tag = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** ICD-PHY-0999 before ICD-PHY-1000 before ICD-PHY-10000, the same on every machine. */
 const byRecordId = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true }) || byText(a, b);
 const short = (id: string) => id.replace(/^ICD-/, '');
+
+/** 0142 of ICD-MSG-0142, with the digits it has. An ID of another form, or the name of a device that is not there, is given whole, in brackets, where nothing in it can be mistaken for the rest. */
+function numberIn(id: string, prefix: string): string {
+  const digits = id.startsWith(prefix) ? id.slice(prefix.length) : '';
+  return prefix && /^\d+$/.test(digits) ? digits : `(${id.replace(/[%()\s;,]/g, (c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0'))})`;
+}
+/** The number of a signal, as it is in the identifiers of this design. */
+export const signalNumber = (p: Pick<Project, 'requirementIds'>, id: string) => (p.requirementIds ? numberIn(id, 'ICD-SIG-') : id.replace(/^ICD-SIG-/, ''));
+const messagePart = (id: string | undefined) => 'M' + (id === undefined ? '' : numberIn(id, 'ICD-MSG-'));
+/** P0301-F1: the frame, or the analog channel, and the realization it is in. */
+function placePart({ realization: r, frame, channel }: Implementation): string {
+  const own = 'P' + numberIn(r.id, 'ICD-PHY-');
+  const id = channel?.id ?? frame?.id;
+  if (id === undefined) return own;
+  const rest = id.startsWith(`${r.id}-`) ? id.slice(r.id.length + 1) : '';
+  return `${own}-${/^[A-Z]\d+$/.test(rest) ? rest : numberIn(id, '')}`;
+}
+
+/** One for each frame or channel that carries the signal. The trace shows the first of them only. */
+function everyPlace(p: Project, signalId: string, i: Implementation): Implementation[] {
+  const channels = i.channel ? channelsOf(p, i.realization).filter((c) => c.signalId === signalId) : [];
+  if (channels.length > 1) return channels.map((channel) => ({ ...i, channel }));
+  const frames = i.channel || i.realization.frames.length < 2 ? [] : i.realization.frames.filter((x) => frameSignals(p, i.realization, x).signalIds.includes(signalId));
+  if (frames.length < 2) return [i];
+  return frames.map((frame) => ({ ...i, frame, layout: frame.layout, ...{ field: undefined, code: undefined, ...placeOf(frame.layout, signalId) }, sentHz: frame.rateHz }));
+}
 
 /** The LLRs of one bus, one receiver or one LRU, which share all of their ID but the last number. */
 interface Section {
@@ -73,6 +121,8 @@ interface Section {
   rank: [kind: number, messageId: string, realizationId: string, device: string];
   rows: { seq: string; requirement: SignalRequirement }[];
 }
+/** What the requirements of a section are about, besides the signal. */
+type About = string[];
 
 /**
  * Gives each section the first of its names that leaves every ID unique. The
@@ -100,29 +150,38 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
   const trace = given ?? signalTrace(p, signalId);
   if (!trace || trace.status === 'Retired') return [];
   const s: Signal = trace.signal;
-  const n = s.id.replace(/^ICD-SIG-/, '');
+  const fixed = p.requirementIds !== undefined;
+  const n = signalNumber(p, s.id);
   const out: SignalRequirement[] = [];
   const hlr = (seq: string) => `HLR-${n}-${seq}`;
-  const push = (level: 'HLR' | 'LLR', id: string, allocatedTo: string, text: string, traces: string[], verification: Verification) => {
-    const requirement = { id, level, signalId: s.id, allocatedTo, text, traces: [...new Set(traces)], verification, tbd: text.includes(TBD) || allocatedTo === TBD };
+  const push = (level: 'HLR' | 'LLR', id: string, allocatedTo: string, text: string, traces: string[], verification: Verification, about: About) => {
+    const requirement = { id, level, signalId: s.id, allocatedTo, text, traces: [...new Set(traces)], verification, tbd: text.includes(TBD) || allocatedTo === TBD, about };
     out.push(requirement);
     return requirement;
   };
-  const add = (id: string, allocatedTo: string, text: string, traces: string[], verification: Verification) => push('HLR', id, allocatedTo, text, traces, verification);
+  const aboutIt = (what: string, seq: string) => [s.id, what, seq].join('|');
+  const add = (id: string, allocatedTo: string, text: string, traces: string[], verification: Verification, about = [aboutIt('', id.slice(-3))]) => push('HLR', id, allocatedTo, text, traces, verification, about);
   /** What IDs call a device: the code it was given once, which is its first name. */
-  const codeOf = (device: string) => deviceById(p, device)?.code ?? device;
+  const codeOf = (device: string) => { const d = deviceById(p, device); return fixed ? (d ? calledInIds(p, d) : numberIn(device, '')) : d?.code ?? device; };
+  const idOf = (device: string) => deviceById(p, device)?.uid ?? device;
   const sections: Section[] = [];
   /** Starts a section and returns what adds to it. Its IDs are filled in by assignIds, once every section is known. */
-  const section = (names: string[], rank: Section['rank']) => {
+  const section = (names: string[], rank: Section['rank'], about: About) => {
     const rows: Section['rows'] = [];
     sections.push({ names, rank, rows });
     return (seq: string, allocatedTo: string, text: string, traces: string[], verification: Verification) => {
-      rows.push({ seq, requirement: push('LLR', '', allocatedTo, text, traces, verification) });
+      rows.push({ seq, requirement: push('LLR', '', allocatedTo, text, traces, verification, about.map((x) => aboutIt(x, seq))) });
     };
   };
-  // Messages are numbered by ID, not by their place in the list.
+  /** A requirement on the signal in one message. */
+  const inMessage = (messageId: string | undefined, seq: string) => hlr(`${messagePart(messageId)}-${seq}`);
+  // In the old way messages are numbered by ID, not by their place in the list.
   const numbered = trace.messages.map((m) => m.id).sort(byRecordId);
-  const provision = (messageId: string) => hlr(`01${Math.max(0, numbered.indexOf(messageId))}`);
+  const provision = (messageId: string) => (fixed ? inMessage(messageId, '010') : hlr(`01${Math.max(0, numbered.indexOf(messageId))}`));
+  // What a receiver does when the signal is stale or lost holds for each message by itself.
+  const loss = (messageId: string | undefined, seq: '080' | '090') => (fixed ? inMessage(messageId, seq) : hlr(seq));
+  const messageIds = trace.messages.length ? trace.messages.map((m) => m.id) : [undefined];
+  const several = fixed && trace.messages.length > 1;
 
   const unit = s.unit ? ' ' + s.unit : '';
   const sources = sourcesOf(p, trace.messages);
@@ -135,9 +194,9 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     const pubs = publishersOf(p, m);
     add(provision(m.id), list(pubs) || TBD,
       `${subject(pubs)} shall provide ${s.name} to ${subs.length ? list(subs) : TBD} in logical message ${m.name}.`,
-      m.requirements.map((r) => r.id), 'Test');
+      m.requirements.map((r) => r.id), 'Test', [aboutIt(m.id, '010')]);
   });
-  if (trace.messages.length === 0) add(hlr('010'), TBD, `${TBD} shall provide ${s.name} to ${TBD} in logical message ${TBD}.`, [], 'Test');
+  if (trace.messages.length === 0) add(fixed ? inMessage(undefined, '010') : hlr('010'), TBD, `${TBD} shall provide ${s.name} to ${TBD} in logical message ${TBD}.`, [], 'Test', [aboutIt('no message', '010')]);
 
   // Equations stay as LaTeX: the page typesets them, and an export keeps the source.
   const what = s.description?.trim() ? s.description.trim().replace(/\.$/, '') : TBD;
@@ -164,20 +223,30 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
       `${s.name} shall be available to each receiving LRU not later than ${s.endToEndMs} ms after ${latencyStart(p, trace.messages)}.`, system, 'Analysis, Test');
   }
   add(hlr('070'), owners, `${publisher} shall indicate ${s.name} as valid only when the following condition is true: ${s.validWhen ?? TBD}.`, system, 'Test');
-  add(hlr('080'), 'Each receiving LRU', `Each receiving LRU shall declare ${s.name} stale when it has not been refreshed within ${s.staleAfter ?? TBD}.`, system, 'Test');
-  add(hlr('090'), 'Each receiving LRU', `When ${s.name} is stale or indicated invalid, each receiving LRU shall use the following in its place: ${s.valueOnLoss ?? TBD}.`, system, 'Test');
+  for (const id of fixed ? messageIds : [undefined]) {
+    // Named only where there are several, so that the text of most requirements is what it was.
+    const m = several ? trace.messages.find((x) => x.id === id) : undefined;
+    const from = m ? ` in logical message ${m.name}` : '';
+    const about = (seq: string) => (fixed ? [id] : messageIds).map((x) => aboutIt(x ?? 'no message', seq));
+    const parents = m ? m.requirements.map((r) => r.id) : system;
+    add(loss(id, '080'), 'Each receiving LRU', `Each receiving LRU shall declare ${s.name}${from} stale when it has not been refreshed within ${s.staleAfter ?? TBD}.`, parents, 'Test', about('080'));
+    add(loss(id, '090'), 'Each receiving LRU', `When ${s.name}${from} is stale or indicated invalid, each receiving LRU shall use the following in its place: ${s.valueOnLoss ?? TBD}.`, parents, 'Test', about('090'));
+  }
   if (s.type === 'float') add(hlr('100'), owners, `A positive value of ${s.name} shall denote: ${s.positiveDirection ?? TBD}.`, system, 'Inspection');
 
   // ---- Low-level requirements: one set per bus ----
-  for (const i of trace.implementations.filter((x) => !x.realization.example)) {
-    const bus = tag(i.bus.code ?? i.bus.name);
-    const inMessage = `${bus}.${short(i.message.id)}`;
-    const inRealization = `${inMessage}.${short(i.realization.id)}`;
-    const llr = section([bus, inMessage, inRealization], [0, i.message.id, i.realization.id, '']);
+  const real = trace.implementations.filter((x) => !x.realization.example);
+  for (const i of fixed ? real.flatMap((x) => everyPlace(p, s.id, x)) : real) {
+    const bus = fixed ? calledInIds(p, i.bus) : tag(i.bus.code ?? i.bus.name);
+    const place = `${bus}_${placePart(i)}`;
+    const onBus = `${bus}.${short(i.message.id)}`;
+    const inRealization = `${onBus}.${short(i.realization.id)}`;
+    const about = `${i.bus.id} ${i.channel?.id ?? i.frame?.id ?? i.realization.id}`;
+    const llr = section(fixed ? [place] : [bus, onBus, inRealization], [0, i.message.id, i.realization.id, ''], [about]);
     // The last two spell the code as written: FCC-A and FCC_A shorten to the same thing.
     const receiving = (device: string) => {
       const code = codeOf(device);
-      return section([`${bus}-${tag(code)}`, `${inMessage}-${tag(code)}`, `${inMessage}-${code}`, `${inRealization}-${code}`], [1, i.message.id, i.realization.id, code]);
+      return section(fixed ? [`${place}_${code}`] : [`${bus}-${tag(code)}`, `${onBus}-${tag(code)}`, `${onBus}-${code}`, `${inRealization}-${code}`], [1, i.message.id, i.realization.id, code], [`${about} ${idOf(device)}`]);
     };
     const pubs = i.publishers.map((e) => e.device);
     const [sender, owners] = [subject(pubs), list(pubs) || TBD];
@@ -186,7 +255,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
       const ends = new Map<string, typeof llr>();
       for (const r of analogRequirements(s, i)) {
         if (r.device && !ends.has(r.device)) ends.set(r.device, receiving(r.device));
-        (r.device ? ends.get(r.device)! : llr)(r.tail, r.allocatedTo, r.text, [provide, ...r.parents.filter((x) => x !== '065' || s.endToEndMs !== undefined).map(hlr)], r.verification);
+        (r.device ? ends.get(r.device)! : llr)(r.tail, r.allocatedTo, r.text, [provide, ...r.parents.filter((x) => x !== '065' || s.endToEndMs !== undefined).map((x) => (x === '090' ? loss(i.message.id, x) : hlr(x)))], r.verification);
       }
       continue;
     }
@@ -209,27 +278,40 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
   }
 
   // ---- Low-level requirements: one set per LRU ----
-  for (const u of trace.software) {
+  // One LRU can receive the signal in two messages, and then does each of these things for both.
+  const eachMessage = (u: SoftwareUse): SoftwareUse[] => u.messages.map((m) => ({
+    ...u, messages: [m], roles: [...(publishersOf(p, m).includes(u.device) ? ['Publishes' as const] : []), ...(subscribersOf(p, m).includes(u.device) ? ['Receives' as const] : [])],
+  }));
+  for (const u of fixed ? trace.software.flatMap(eachMessage) : trace.software) {
     const code = codeOf(u.device);
-    const llr = section([tag(code), `LRU.${code}`], [2, '', '', code]);
+    const [m] = u.messages;
+    const llr = section(fixed ? [`${code}_${messagePart(m.id)}`] : [tag(code), `LRU.${code}`], [2, '', '', code], u.messages.map((x) => `${idOf(u.device)} ${x.id}`));
+    const from = fixed && trace.software.some((x) => x.device === u.device && x.messages.length > 1) ? ` in logical message ${m.name}` : '';
     const variable = u.mapping?.variable ? `${u.mapping.variable}${u.mapping.type ? ` of type ${u.mapping.type}` : ''}` : TBD;
     const parents = u.messages.map((m) => provision(m.id));
     const own = u.mapping?.requirement ? [u.mapping.requirement] : [];
     if (u.roles.includes('Publishes')) {
-      llr('010', u.device, `${u.device} software shall source the transmitted value of ${s.name} from software variable ${variable}.`, [...parents, ...own], 'Test');
+      llr('010', u.device, `${u.device} software shall source the transmitted value of ${s.name}${from} from software variable ${variable}.`, [...parents, ...own], 'Test');
     }
     if (u.roles.includes('Receives')) {
       const device = deviceById(p, u.device);
       const method = methodOf(p, device);
-      llr('020', u.device, `${u.device} software shall store the received value of ${s.name} in software variable ${variable}.`, [...parents, ...own], 'Test');
+      llr('020', u.device, `${u.device} software shall store the received value of ${s.name}${from} in software variable ${variable}.`, [...parents, ...own], 'Test');
       llr('030', u.device,
-        `${u.device} software shall sample ${s.name} at a rate of ${device?.sampling?.rateHz ?? TBD} Hz using ${method?.label.toLowerCase().replace(/\s*\(.*\)$/, '') ?? TBD}.`, s.endToEndMs === undefined ? parents : [hlr('065')], 'Analysis, Test');
-      llr('040', u.device, `${u.device} software shall apply the stale and invalid handling of ${hlr('080')} and ${hlr('090')} to software variable ${variable}.`, [hlr('080'), hlr('090')], 'Test');
+        `${u.device} software shall sample ${s.name}${from} at a rate of ${device?.sampling?.rateHz ?? TBD} Hz using ${method?.label.toLowerCase().replace(/\s*\(.*\)$/, '') ?? TBD}.`, s.endToEndMs === undefined ? parents : [hlr('065')], 'Analysis, Test');
+      llr('040', u.device, `${u.device} software shall apply the stale and invalid handling of ${loss(m.id, '080')} and ${loss(m.id, '090')} to software variable ${variable}.`, [loss(m.id, '080'), loss(m.id, '090')], 'Test');
     }
-    llr('050', 'Simulation', `The simulation shall exchange ${s.name} with the ${u.device} model as simulation signal ${u.mapping?.simulation ?? TBD}.`, parents, 'Inspection');
+    llr('050', 'Simulation', `The simulation shall exchange ${s.name}${from} with the ${u.device} model as simulation signal ${u.mapping?.simulation ?? TBD}.`, parents, 'Inspection');
   }
   assignIds(n, sections);
   return out;
+}
+
+/** The project with only what the requirements of one signal rest on. With all of it, the delays of the whole project would be worked out first. */
+export function aboutSignal(p: Project, signalId: string): Project {
+  const messages = p.messages.filter((m) => m.signalIds.includes(signalId));
+  const mine = new Set(messages.map((m) => m.id));
+  return { ...p, messages, realizations: p.realizations.filter((r) => mine.has(r.messageId)) };
 }
 
 export function projectRequirements(p: Project): SignalRequirement[] {
@@ -259,7 +341,7 @@ export function requirementsCsv(p: Project, reqs: SignalRequirement[], about: Ce
  */
 export interface RequirementFormula {
   level: 'HLR' | 'LLR';
-  /** ID pattern: nnnn is the signal number, BUS and LRU are the names they had first. A repeated ID is qualified, as in BUS.MSG-0143. */
+  /** ID pattern in the old way: nnnn is the signal number, BUS and LRU are the names they had first. See `patternOf` for the one of today. */
   id: string;
   kind: string;
   /** One requirement is written for each of these. */
@@ -337,6 +419,15 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     source: 'Software mapping of that LRU: simulation signal' },
   ...ANALOG_FORMULAS,
 ];
+
+/** The pattern of the IDs of this formula: mmmm is the number of the message, pppp-Ff those of the realization and its frame. */
+export const patternOf = (f: RequirementFormula, p: Pick<Project, 'requirementIds'>): string => (!p.requirementIds ? f.id
+  : f.id.replace('-01x', '-Mmmmm-010').replace(/^(HLR-nnnn)(-0[89]0)$/, '$1-Mmmmm$2').replace('-BUS-LRU-', '-BUS_Ppppp-Ff_LRU-').replace('-BUS-', '-BUS_Ppppp-Ff-').replace('nnnn-LRU-', 'nnnn-LRU_Mmmmm-'));
+
+/** What one requirement of this formula is written for. */
+export const perOf = (f: RequirementFormula, p: Pick<Project, 'requirementIds'>): string => (!p.requirementIds ? f.per
+  : /^HLR-nnnn-0[89]0$/.test(f.id) ? 'message that carries the signal' : f.id.startsWith('LLR-nnnn-LRU-') ? `${f.per}, and message`
+    : f.per.replace('message and bus the signal is on', 'frame that carries the signal').replace('message and bus', 'frame').replace('message, bus and', 'frame and'));
 
 /** The formula a generated requirement was written from. */
 export function formulaFor(r: SignalRequirement): RequirementFormula | undefined {

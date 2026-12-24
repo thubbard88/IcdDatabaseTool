@@ -3,7 +3,7 @@ import type { ScreenId } from '../lib/checks';
 import { carriesChannels } from '../lib/protocols';
 import { Go } from '../lib/router';
 import { isEmptyDesign, isEmptyProject } from '../model/empty';
-import { sampleProject } from '../model/sample';
+import { exampleProject } from '../model/sample';
 import { useProject } from '../model/store';
 import type { Project } from '../model/types';
 
@@ -58,7 +58,7 @@ export function StartHere({ screen }: { screen: ScreenId }) {
   // An ordinary edit: Undo takes it back and nothing is stored until Save. Asked again of the project as it is then, so it never replaces anything.
   const load = () => {
     loaded.current = true;
-    update((p) => (isEmptyProject(p) ? sampleProject() : p));
+    update((p) => (isEmptyProject(p) ? exampleProject() : p));
   };
   if (!need && !empty) return null;
   return (

@@ -266,7 +266,7 @@ describe('signal requirements', () => {
     render(<App />);
     const panel = screen.getByRole('heading', { name: 'How each requirement is generated' }).closest('section')!;
     expect(within(panel).getByText('HLR-nnnn-050')).toBeTruthy();
-    expect(within(panel).getByText('LLR-nnnn-BUS-020')).toBeTruthy();
+    expect(within(panel).getByText('LLR-nnnn-BUS_Ppppp-Ff-020')).toBeTruthy();
     expect(within(panel).getAllByRole('row').length).toBe(REQUIREMENT_FORMULAS.length + 3);
     expect(panel.textContent).toContain('<publisher> shall update <signal> at a rate of not less than <rate> Hz.');
   });
@@ -289,10 +289,10 @@ describe('signal requirements', () => {
     expect(screen.getByRole('heading', { name: 'Generated requirements' })).toBeTruthy();
     expect((screen.getByLabelText('Signal') as HTMLSelectElement).value).toBe('ICD-SIG-0611');
     expect(screen.getByText('HLR-0611-050')).toBeTruthy();
-    expect(screen.getByText('LLR-0611-CAN-A-010')).toBeTruthy();
+    expect(screen.getByText('LLR-0611-CAN-A_P0301-F1-010')).toBeTruthy();
     expect(screen.queryByText('HLR-0613-050')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'HLR, logical layer' }));
-    expect(screen.queryByText('LLR-0611-CAN-A-010')).toBeNull();
+    expect(screen.queryByText('LLR-0611-CAN-A_P0301-F1-010')).toBeNull();
     fireEvent.change(screen.getByLabelText('Signal'), { target: { value: 'all' } });
     expect(screen.getByText('HLR-0613-050')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'not less than 25 Hz' } });
