@@ -22,6 +22,50 @@
   --mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 
+/* VS Code puts these classes on the body when a high-contrast theme is chosen. The page stays dark in both. */
+body.vscode-high-contrast, body.vscode-high-contrast-light {
+  --ground: #000000;
+  --panel: #000000;
+  --sidebar: #000000;
+  --line: #8a909c;
+  --line-strong: #c3c7cf;
+  --text: #ffffff;
+  --text-2: #ffffff;
+  --muted: #e0e3e8;
+  --nav: #ffffff;
+  --accent: #7cc0ff;
+  --accent-hover: #b5dbff;
+  --on-accent: #000000;
+  --selected: #0a2f5c;
+  --warn: #ffb866;
+  --ok: #8bf0c0;
+  --error: #ff9a9a;
+  --violet: #e5c2ff;
+  --spare: #000000;
+}
+@media (prefers-contrast: more) {
+  :root {
+    --ground: #000000;
+    --panel: #000000;
+    --sidebar: #000000;
+    --line: #8a909c;
+    --line-strong: #c3c7cf;
+    --text: #ffffff;
+    --text-2: #ffffff;
+    --muted: #e0e3e8;
+    --nav: #ffffff;
+    --accent: #7cc0ff;
+    --accent-hover: #b5dbff;
+    --on-accent: #000000;
+    --selected: #0a2f5c;
+    --warn: #ffb866;
+    --ok: #8bf0c0;
+    --error: #ff9a9a;
+    --violet: #e5c2ff;
+    --spare: #000000;
+  }
+}
+
 * { box-sizing: border-box; }
 html, body, #root { min-height: 100%; }
 body { margin: 0; padding: 0; background: var(--ground); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.45; }
@@ -135,3 +179,14 @@ textarea { width: 100%; resize: vertical; }
 .delay-table { min-width: 1240px !important; }
 .delay-table td:nth-last-child(11) { white-space: nowrap; }
 .delay-table td:nth-last-child(10) { min-width: 170px; }
+
+/* High contrast: what is chosen is outlined, not only tinted. Forced colours drop the tint altogether. */
+.vscode-high-contrast [aria-pressed='true'], .vscode-high-contrast [aria-current], .vscode-high-contrast-light [aria-pressed='true'], .vscode-high-contrast-light [aria-current] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.vscode-high-contrast .t tr.selected > *, .vscode-high-contrast-light .t tr.selected > * { border-block: 2px solid var(--accent); }
+.vscode-high-contrast :focus-visible, .vscode-high-contrast-light :focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }
+.vscode-high-contrast .btn:disabled, .vscode-high-contrast-light .btn:disabled { opacity: 1; border-style: dashed; color: var(--muted); background: transparent; }
+@media (forced-colors: active) {
+  [aria-pressed='true'], [aria-current] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .t tr.selected > * { border-block: 2px solid Highlight; }
+  .btn:disabled { opacity: 1; border-style: dashed; }
+}

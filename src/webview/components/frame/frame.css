@@ -60,7 +60,7 @@
 .frame-values { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .frame-missing { display: flex; flex-direction: column; gap: 8px; }
 
-.vscode-high-contrast .frame-seg { border-color: var(--text); }
+.vscode-high-contrast .frame-seg, .vscode-high-contrast-light .frame-seg { border-color: var(--text); }
 @media (forced-colors: active) {
   /* Keep the field colours and patterns, and use real outlines: shadows are not drawn here. */
   .frame-seg, .frame-swatch { forced-color-adjust: none; border-color: CanvasText; }
