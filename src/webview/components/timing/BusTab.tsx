@@ -48,7 +48,7 @@ export function BusTab({ result: r }: { result: ReceiverDelay }) {
               </tbody>
             </table>
           </div>
-          <p className="tl-note secondary">{bound.status === 'bounded' ? 'A proven bound.' : `${bound.status === 'overload' ? 'No limit.' : 'An estimate.'} ${bound.reason}`} The specified delay and the receiver are left out here: End-to-end latency has them.</p>
+          <p className="tl-note secondary">{bound.status === 'bounded' ? 'A proven bound for a bus without errors.' : `${bound.status === 'overload' ? 'No limit.' : 'An estimate.'} ${bound.reason}`} The specified delay and the receiver are left out here: End-to-end latency has them.</p>
         </div>
       </Panel>
     </>
