@@ -2,7 +2,7 @@
 .dl { container-type: inline-size; min-width: 0; }
 .dl-actions { margin-bottom: 12px; font-size: 13px; }
 .dl-actions .btn { min-height: 30px; padding: 4px 12px; }
-.dl-table th, .dl-table td { overflow-wrap: anywhere; }
+.dl-table tbody th, .dl-table td { overflow-wrap: anywhere; }
 .dl-table .num { white-space: nowrap; }
 .dl-table thead .num .sig-sort { justify-content: flex-end; }
 .dl-toggle { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; display: inline-flex; align-items: baseline; gap: 8px; }
