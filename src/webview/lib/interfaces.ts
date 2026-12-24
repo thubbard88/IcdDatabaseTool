@@ -1,17 +1,18 @@
 import type { Device, DeviceType, Port, PortType, Project, Protocol } from '../model/types';
 import { applyAssignment, proposeAssignment, type Proposal } from './autoAssign';
 import { addBus, isBusProtocol, parseBitRate, setBusSetting, suggestBusName } from './busEdit';
+import { barred, pairsBetween } from './connections';
 import { same } from './diff';
 import { devicesWith } from './lookup';
 import { connectorFor } from './pins';
-import { busVariant, commonRates, endpointsOf, gaps, joins, portLabel, protocolOf, rateText, receives, sends, typeOf, variantsDiffer, wiringFaults, type Endpoint, portsDiffer, sharedProtocols, variantAsked } from './ports';
+import { busVariant, commonRates, endpointsOf, gaps, portLabel, protocolOf, rateText, receives, sends, typeOf, variantsDiffer, wiringFaults, type Endpoint, portsDiffer, sharedProtocols, variantAsked } from './ports';
 import { busProtocols, carriesChannels, carriesLevels, defaultsOf, portFits, portRule, protocolNames, valueOf, withBusTypes } from './protocols';
 import { busByName, carrierBuses, deviceById, list, messageById, realizationsOf, roleOf, type RoutingIssue } from './routing';
 import { keepRemoved, nextId } from './usedIds';
 
 /**
  * Whether each subscription is delivered, how, and if not, what stands in the
- * way. Delivery itself is decided by `joins` in ports.ts, as everywhere else;
+ * way. Delivery itself is decided by `pairsBetween` in connections.ts, as everywhere else;
  * this explains it and proposes wiring. A proposal is never delivery.
  */
 
@@ -125,10 +126,13 @@ function routeIn(p: Project, messageId: string, receiver: string): RouteEvaluati
   const listeners = inputs.filter((e) => !e.missing && receives(e));
 
   for (const pub of to ? pubs : []) {
+    // The same pairs as in connections.ts, which decides what is delivered.
+    const pairs = pairsBetween(p, messageId, [pub], to!);
     for (const bus of on) {
-      for (const pair of joins(p, pub, to!, bus)) {
+      const here = pairs.filter((x) => x.realization.bus === bus);
+      for (const pair of here.filter((x, i) => here.findIndex((y) => y.from === x.from && y.to === x.to) === i)) {
         const open = (e: Endpoint, other: Endpoint) => { const g = gaps(e, variantAsked(e, other, busByName(p, bus))); return g.length ? [undefinedText(e, g)] : []; };
-        paths.push({ publisher: pub.id, ...pair, bus, realizationIds: realizationsOf(p, messageId).filter((r) => r.bus === bus).map((r) => r.id), unconfirmed: [...open(pair.from, pair.to), ...open(pair.to, pair.from)] });
+        paths.push({ publisher: pub.id, from: pair.from, to: pair.to, bus, realizationIds: here.filter((x) => x.from === pair.from && x.to === pair.to).map((x) => x.realization.id), unconfirmed: [...open(pair.from, pair.to), ...open(pair.to, pair.from)] });
       }
     }
     unknown.push(...typeGap(p, pub));
@@ -172,6 +176,12 @@ function routeIn(p: Project, messageId: string, receiver: string): RouteEvaluati
         continue;
       }
       const assign = (bus: string) => (on.includes(bus) ? [] : [`Assign the message to ${bus}.`]);
+      const ruledOut = at ? barred(p, messageId, a, b, at) : undefined;
+      if (ruledOut) {
+        reject(option, [ruledOut.reason], a, b);
+        apart.push(`${ruledOut.reason} ${ruledOut.step}`);
+        continue;
+      }
       if (a.bus && a.bus === b.bus) {
         connections.push({ messageId, from: a, to: b, bus: a.bus, steps: assign(a.bus) });
         continue;

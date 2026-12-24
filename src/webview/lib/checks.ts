@@ -5,7 +5,7 @@ import { referenceProblems, repeated } from '../../storage/validate';
 import { analogChains, analogChecks } from './analogChecks';
 import { busLoad, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
 import { orderGaps } from './byteOrder';
-import { codeNameFaults } from './codeNameChecks';
+import { codeNameFaults, enumClashes } from './codeNameChecks';
 import { historyProblems, type HistoryProblem } from './commits';
 import { coverage, deviceMessages } from './coverage';
 import { provenInTime, requiredDeliveries, type Deliveries } from './deliveries';
@@ -23,6 +23,7 @@ import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
 import { NO_SPECIFIED_DELAY, rateForDelay, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
+import { messageText } from './sources';
 import { addressOf } from './targets';
 import type { TimingPath } from './timing';
 
@@ -148,10 +149,12 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   const routing = routingIssues(p).map((i) => explainIssue(p, i));
   findings.push(...routing.map((i) => {
     const byDevice = i.kind === 'undelivered' || i.kind === 'publisher-off-bus';
+    const about = messageById(p, i.messageId);
+    const name = about ? messageText(p, about) : i.name;
     return finding(`routing-${i.kind}`, [i.messageId, i.about].filter(Boolean).join('/'), {
-      item: i.name, level: i.level, text: i.detail, where: 'routing', devices: i.devices,
+      item: name, level: i.level, text: i.detail, where: 'routing', devices: i.devices,
       targets: [{
-        label: byDevice ? `${i.name} at ${i.about}` : i.name, action: 'Inspect route', screen: 'routing', param: i.messageId,
+        label: byDevice ? `${name} at ${i.about}` : name, action: 'Inspect route', screen: 'routing', param: i.messageId,
         target: i.kind === 'undelivered' ? { receiver: i.about } : i.kind === 'publisher-off-bus' ? { publisher: i.about } : i.kind === 'no-sender' || i.kind === 'no-reach' ? { realization: i.about } : undefined,
       }],
     });
@@ -219,7 +222,12 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   })));
 
   // An error, as no header can be built from it. A name that only C++ refuses is a warning, which a project that builds in C can accept.
-  rule('Every name can be used in code', codeNameFaults(p).map((x) => finding('code-name', x.about, x.bus ? {
+  rule('Every name can be used in code', [...enumClashes(p).map((x) => finding('code-name', `enum-clash/${x.about}`, {
+    item: `${x.type} on ${x.bus}`, level: 'Error', text: `${x.text} The headers leave out what would get the wrong values.`, evidence: x.text, where: 'messages', devices: [], targets: [
+      ...x.signals.map((s): FindingTarget => ({ label: `${s.name}, ${s.id}`, action: 'Open', screen: 'signals', param: s.id })),
+      ...x.places.map((at) => toFrame(at.realization, at.frame, at.field.tag, at.field.signalId)),
+    ],
+  })), ...codeNameFaults(p).map((x) => finding('code-name', x.about, x.bus ? {
     item: x.name, level: x.cppOnly ? 'Warning' : 'Error', text: x.text, evidence: x.name, where: screenOf(x.bus.protocol), devices: [], targets: [{ label: x.name, action: 'Open', screen: screenOf(x.bus.protocol), param: x.name }],
   } : {
     item: x.message?.name ?? x.signal?.name ?? `${x.places[0].realization.id} on ${x.places[0].realization.bus}`, level: x.cppOnly ? 'Warning' : 'Error',
@@ -230,7 +238,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
       ...(x.inRecord ? [] : x.places).flatMap((at): FindingTarget[] => (at.frame ? [toFrame(at.realization, at.frame, at.field?.tag, at.field?.signalId)]
         : at.channel ? [{ label: `${at.channel.id} on ${at.realization.bus}`, action: 'Open', screen: 'analog', param: at.realization.bus, target: { realization: at.realization.id, channel: at.channel.id } }] : [])),
     ],
-  })));
+  }))]);
 
   // Addresses
   const addressed = frames.filter((x) => !x.r.example);
@@ -307,7 +315,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   const waiting = new Map<string, ReceiverDelay[]>();
   for (const paths of groups.values()) {
     const { message, bus } = paths[0];
-    const item = `${message.name} on ${bus.name}`;
+    const item = `${messageText(p, message)} on ${bus.name}`;
     const lateAt = (x: TimingPath) => x.results.filter((r) => r.late);
     const devicesOf = (xs: TimingPath[]) => [...new Set(xs.flatMap(lateAt).map((r) => r.receiver))];
     // One target for each signal and receiver that is late, so a reviewer goes straight to the case that fails.
@@ -406,14 +414,11 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   }
 
   // Without records it is a copy to calculate with, or as from before there were any.
-  if (p.records && usesInstances(p.records)) {
-    const kept = designOfStored(keptToShow(p));
-    const nameOf = new Map([...p.devices.map((d) => [d.uid ?? d.id, d.id] as const), ...p.messages.map((m) => [m.id, m.name] as const)]);
-    rule('Definitions, interfaces and installed LRUs agree', shownFindings(kept).map((x) => {
-      const item = nameOf.get(x.item) ?? x.item;
-      const param = !nameOf.has(x.item) ? undefined : x.where === 'devices' ? item : x.item;
-      return finding(`instance-${x.rule.replace(/ /g, '-')}`, `${x.item}/${x.text}`, { item, level: x.level, text: x.text, where: x.where, devices: x.where === 'devices' && param ? [param] : [], targets: [{ label: item, action: 'Open', screen: x.where, param }] });
-    }));
+  const kept = p.records && usesInstances(p.records) ? designOfStored(keptToShow(p)) : undefined;
+  if (kept) {
+    const found = shownFindings(p, kept).map(({ rule: name, about, ...x }) => finding(name, about, x));
+    findings.push(...found);
+    if (found.every((f) => f.level === 'Info')) passing.push('Definitions, interfaces and installed LRUs agree');
   }
 
   // Commits made before their changes were recorded have nothing to compare.
