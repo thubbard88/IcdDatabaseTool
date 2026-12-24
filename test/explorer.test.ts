@@ -98,7 +98,7 @@ describe('badges from the checks', () => {
 
   it('leaves a finding that a decision accepts out', () => {
     const warning = report.findings.find((f) => f.level === 'Warning')!;
-    const accepted = { ...p, dispositions: [{ finding: warning.id, evidence: warning.evidence, reason: 'Checked', by: 'x', at: '2026-01-01' }] } as Project;
+    const accepted = { ...p, dispositions: [{ finding: warning.id, item: warning.item, text: warning.text, evidence: warning.evidence, reason: 'Checked', reviewer: 'x', date: '2026-01-01' }] };
     const after = indexFindings(named(accepted));
     expect(after.total.warnings).toBe(index.total.warnings - 1);
   });

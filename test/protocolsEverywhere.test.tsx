@@ -148,7 +148,7 @@ describe.each([
     }
     expect(errors.mock.calls).toEqual([]);
     errors.mockRestore();
-    expect(sidebarTree(p).find((n) => n.label === 'Buses')!.children!().some((n) => n.label === 'NEW-1')).toBe(true);
+    expect(sidebarTree(p).find((n) => n.id === 'physical')!.children!().find((n) => n.label === 'Buses')!.children!().some((n) => n.label === 'NEW-1')).toBe(true);
     expect(topology(p).lines.some((x) => x.bus === 'NEW-1')).toBe(true);
     expect(projectRequirements(p).some((r) => r.text.includes('NEW-1'))).toBe(true);
     expect(priorityMeaning(busOf(p), own(p).frames[0])).toContain(protocol);
