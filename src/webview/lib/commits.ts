@@ -3,6 +3,7 @@ import { FORM, stored as inStoredForm } from '../../storage/names';
 import { fromOldForm, toOldForm, type OldForm } from '../../storage/oldNames';
 import type { Design, Project, Revision } from '../model/types';
 import { conflictId, diff, merge, revertChanges, same, valueAt, type Conflict } from './diff';
+import { withFreeIds } from './newIds';
 import { checksum } from './sha256';
 
 /**
@@ -197,10 +198,11 @@ function relabel(mine: Revision[], stored: Revision[], cited: Set<string>): stri
  * gives, projects in stored form, so that a rename meets no edit of the same record.
  */
 export function mergeProjects(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'> = {}): ProjectMerge {
-  const [base, local, disk] = [before, ours, theirs].map(inStoredForm);
+  const [base, given, disk] = [before, ours, theirs].map(inStoredForm);
+  const { project: local, notes: moved } = withFreeIds(base, given, disk);
   const work = merge(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose);
   const marks = disk.lastChanged ? { lastChanged: disk.lastChanged } : {};
-  const notes: string[] = [];
+  const notes = [...moved];
   const stored = new Set(disk.history.map(identityOf));
   const known = new Set(base.history.map(identityOf));
   const gone = missingFrom(base.history, disk.history);
@@ -232,7 +234,7 @@ export function mergeProjects(before: Project, ours: Project, theirs: Project, c
     const [from, to] = [states[mine.length - 1 - i], states[mine.length - i]];
     const parents = heads(history);
     const next = rebase(from, to, committed);
-    const asMade = same(from, committed) && same(parents, mine[i].parents) && labels[i] === mine[i].rev;
+    const asMade = local === given && same(from, committed) && same(parents, mine[i].parents) && labels[i] === mine[i].rev;
     history = [asMade ? mine[i] : { ...mine[i], rev: labels[i], format: FORM, parents, changes: diff(committed, next), design: designSum(next) }, ...history];
     committed = next;
   }

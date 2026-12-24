@@ -13,6 +13,7 @@ import { findRevision, identityOf, labelOf } from '../lib/commits';
 import { changeId, type Change } from '../lib/diff';
 import { cleanName, moment, nameProblem, NOT_RECORDED, standingOf, standingText } from '../lib/people';
 import { list, plural } from '../lib/routing';
+import { renameNote } from '../lib/rename';
 import { useProject } from '../model/store';
 import type { Revision } from '../model/types';
 
@@ -126,6 +127,7 @@ export function Changes({ param }: ScreenProps) {
             {current ? (
               <>
                 <Panel title={`${current.name} · what changed`} note={`${baseRev ?? 'Last commit'} → working copy`}>
+                  {renameNote(current.changes) && <p className="callout warn" style={{ marginBottom: 12 }}>{renameNote(current.changes)}</p>}
                   <ChangeTable changes={current.changes} before={baseRev ?? 'Last commit'} after="Working copy" selected={selected} onInclude={include} />
                 </Panel>
                 <ImpactPanel key={current.key} project={reviewed} items={shown} title={`Impact of ${current.name}`} />

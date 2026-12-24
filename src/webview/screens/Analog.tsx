@@ -9,6 +9,7 @@ import { ChannelTable } from '../components/analog/ChannelTable';
 import { FieldForm, FieldGroups, NotStated, type Editing } from '../components/analog/FieldGroups';
 import { Hint } from '../components/Hint';
 import { IoTabs } from '../components/IoTabs';
+import { Rename } from '../components/Rename';
 import { ChipGroup, Level, Page, PageHead, Panel } from '../components/ui';
 import { HINTS } from '../lib/hints';
 import { endKind } from '../lib/analog';
@@ -20,6 +21,7 @@ import {
 import { setBusDraft } from '../lib/busEdit';
 import { channelsOf } from '../lib/analogPolicy';
 import { carriesChannels } from '../lib/protocols';
+import { rename } from '../lib/rename';
 import { Go, navigate } from '../lib/router';
 import { deviceById, messageById, plural, signalById } from '../lib/routing';
 import { useProject } from '../model/store';
@@ -81,17 +83,18 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
   };
   /** What the question about deleting is about: a link, or one channel on it. */
   const [asking, setAsking] = useState<{ bus: string; channel?: string }>();
+  const [renaming, setRenaming] = useState<string>();
   const opener = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
-  // After a deletion the button that asked for it is gone.
-  useEffect(() => { if (said.startsWith('Deleted')) addButton.current?.focus(); }, [said]);
+  // After a deletion or a rename the button that asked for it is gone.
+  useEffect(() => { if (/^(Deleted|Renamed)/.test(said)) addButton.current?.focus(); }, [said]);
   const found = picked ? resolveAnalog(p, picked.bus, picked.channel ? { channel: picked.channel } : undefined) : resolveAnalog(p, param, target);
   const { bus } = found;
   const realizations = bus ? p.realizations.filter((r) => r.bus === bus.name) : [];
   const realization = realizations.find((r) => channelsOf(p, r).some((c) => c.id === found.channel));
   const channel = realization && channelsOf(p, realization).find((c) => c.id === found.channel);
   /** With a field its form is opened, each time it is asked for. */
-  const pick = (name: string, id?: string, field?: string) => { setAsking(undefined); setPicked((was) => ({ bus: name, channel: id, ...(field ? { field, opens: (was?.opens ?? 0) + 1 } : {}) })); setDone(); };
+  const pick = (name: string, id?: string, field?: string) => { setAsking(undefined); setRenaming(undefined); setPicked((was) => ({ bus: name, channel: id, ...(field ? { field, opens: (was?.opens ?? 0) + 1 } : {}) })); setDone(); };
   /** After a removal the address may name what has gone, so it is left behind. */
   const leave = (name?: string) => { setPicked({ bus: name }); if (param || target) navigate('analog', name); };
 
@@ -114,6 +117,7 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
       {adding && <AddAnalogLink project={p} onCancel={() => setAdding(false)} onCreate={(x) => { setAdding(false); pick(x.name.trim()); apply((q) => addAnalogLink(q, x), `Added ${x.name.trim()} as a draft. Its electrical figures are not stated yet.`); }} />}
       <p role="status" className="secondary" style={{ fontSize: 13, margin: 0 }}>{said}</p>
       {found.problem && <p role="alert" className="callout warn">{found.problem} {found.channel ? 'The channel itself is shown.' : links.length ? 'Nothing was opened in its place. Choose a link.' : ''}</p>}
+      {renaming && renaming === bus?.name && <Rename key={renaming} kind="buses" name={renaming} onCancel={() => setRenaming(undefined)} onRename={(name) => { apply((q) => rename(q, 'buses', renaming, name), `Renamed ${renaming} to ${name}.`); setRenaming(undefined); setPicked({ bus: name, channel: channel?.id }); }} />}
       {about && <DeleteAnalog key={`${about.bus}/${about.channel}`} project={p} {...about} onDelete={confirm} onCancel={() => { setAsking(undefined); (opener.current?.isConnected ? opener.current : addButton.current)?.focus(); }} />}
       {links.length > 0 && (
         <div className="cols">
@@ -129,7 +133,7 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
           </div>
           <div className="an-main">
             {!bus ? <Panel><p className="muted">Choose a link to see its channels.</p></Panel> : (
-              <Panel title={`Channels on ${bus.name}`} actions={<span className="row"><Go to="topology" param={bus.name} aria-label={`Show ${bus.name} on Topology`} style={{ fontSize: 13 }}>Show on Topology</Go><button type="button" className="btn danger" aria-label={`Delete link ${bus.name}`} aria-expanded={!!about && !about.channel} onClick={(e) => ask(e, { bus: bus.name })}>Delete link</button></span>}>
+              <Panel title={`Channels on ${bus.name}`} actions={<span className="row"><Go to="topology" param={bus.name} aria-label={`Show ${bus.name} on Topology`} style={{ fontSize: 13 }}>Show on Topology</Go><button type="button" className="btn" aria-label={`Rename link ${bus.name}`} aria-expanded={renaming === bus.name} onClick={() => { setDone(); setRenaming(renaming === bus.name ? undefined : bus.name); }}>Rename link</button><button type="button" className="btn danger" aria-label={`Delete link ${bus.name}`} aria-expanded={!!about && !about.channel} onClick={(e) => ask(e, { bus: bus.name })}>Delete link</button></span>}>
                 {realizations.length ? <ChannelTable project={p} realizations={realizations} selected={channel?.id} onPick={(id, field) => pick(bus.name, id, field)} /> : (
                   <p className="muted">This link carries nothing.</p>
                 )}

@@ -230,7 +230,7 @@ export function designAt(p: Project, ref: string): Design | undefined {
 }
 
 /** Everything a device or bus was ever called, by its ID. */
-function everCalled(p: Project): Map<string, Set<string>> {
+export function everCalled(p: Project): Map<string, Set<string>> {
   const s = stored(p);
   const out = new Map<string, Set<string>>();
   const add = (id: string, name: unknown) => { if (typeof name === 'string') out.set(id, (out.get(id) ?? new Set()).add(name)); };

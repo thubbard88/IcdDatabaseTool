@@ -1,6 +1,7 @@
 import { settled } from '../../storage/names';
 import type { Device, Project } from '../model/types';
 import type { ScreenId } from './checks';
+import { nameTextProblem } from './rename';
 import { list, messageById, plural, signalById } from './routing';
 import { BAR_H, CARD_H, CARD_W } from './topology';
 import { keepRemoved, nextId } from './usedIds';
@@ -22,10 +23,8 @@ export const POWER_FIELDS: [PowerField, string, string][] = [
 /** Why a name cannot be given to a new device, or undefined when it can. */
 export function deviceNameProblem(p: Project, name: string): string | undefined {
   const n = name.trim();
-  if (!n) return 'Give the device a name.';
-  if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(n)) return 'Use letters, digits, hyphens and underscores only, starting with a letter or digit.';
-  // Roles are looked up by device name, so a name every object already has would be found where there is none.
-  if (n in {}) return `${n} cannot be used as a name.`;
+  const bad = nameTextProblem(n, 'devices');
+  if (bad) return bad;
   const same = p.devices.find((d) => d.id.toLowerCase() === n.toLowerCase());
   return same && `A device named ${same.id} already exists.`;
 }

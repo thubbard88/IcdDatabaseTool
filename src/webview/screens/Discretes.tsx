@@ -2,10 +2,12 @@ import { useRef, useState, type MouseEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { DeleteDiscrete, DiscreteEditor } from '../components/DiscreteEditor';
 import { IoTabs } from '../components/IoTabs';
+import { Rename } from '../components/Rename';
 import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
 import { HINTS } from '../lib/hints';
 import { readDiscrete } from '../lib/discretes';
 import { nextDiscreteId, notSet, removeDiscrete, saveDiscrete, without, type DiscreteForm } from '../lib/discreteEdit';
+import { rename } from '../lib/rename';
 import { Go } from '../lib/router';
 import { list } from '../lib/routing';
 import { useProject } from '../model/store';
@@ -27,7 +29,7 @@ export function Discretes({ param }: ScreenProps) {
   const link = named ?? (lost ? undefined : links[0]);
   const sel = link?.discretes.find((d) => d.id === selId) ?? link?.discretes[0];
   /** The form or question that is open, and the button to give the focus back to. */
-  const [open, setOpen] = useState<{ kind: 'add' | 'edit' | 'delete'; bus: string; id?: string }>();
+  const [open, setOpen] = useState<{ kind: 'add' | 'edit' | 'delete' | 'rename'; bus: string; id?: string }>();
   const opener = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const [done, setDone] = useState<{ text: string; missing: string[]; project: Project }>();
@@ -60,7 +62,18 @@ export function Discretes({ param }: ScreenProps) {
       </PageHead>
       <IoTabs active="discretes" />
       {lost && <p role="alert" className="callout warn">{param} is not a discrete or a discrete link in this project. {links.length ? 'Choose one below.' : ''}</p>}
-      {about && about.kind !== 'delete' && <DiscreteEditor key={about.id ?? 'new'} project={project} id={about.id} onCancel={close} onSave={save} />}
+      {about && about.kind !== 'delete' && about.kind !== 'rename' && <DiscreteEditor key={about.id ?? 'new'} project={project} id={about.id} onCancel={close} onSave={save} />}
+      {about?.kind === 'rename' && (
+        <Rename
+          key={about.bus} kind="buses" name={about.bus} onCancel={close}
+          onRename={(name) => {
+            apply((p) => rename(p, 'buses', about.bus, name), `Renamed ${about.bus} to ${name}.`);
+            setOpen(undefined);
+            if (selId === about.bus) setSelId(name);
+            addButton.current?.focus();
+          }}
+        />
+      )}
       {about?.kind === 'delete' && (
         <DeleteDiscrete
           key={`${about.bus}/${about.id}`} project={project} bus={about.bus} id={about.id} onCancel={close}
@@ -80,7 +93,7 @@ export function Discretes({ param }: ScreenProps) {
           <>
             {links.map((l) => (
               <Panel key={l.bus} title={`${l.bus} · ${l.from} to ${l.to}`} note={<span className="mono muted">{project.buses.find((b) => b.name === l.bus)?.id}</span>}
-                actions={<span className="row"><Go to="topology" param={l.bus} aria-label={`Show ${l.bus} on Topology`} style={{ fontSize: 13 }}>Show on Topology</Go><button type="button" className="btn danger" aria-expanded={about?.kind === 'delete' && about.bus === l.bus && !about.id} aria-label={`Delete link ${l.bus}`} onClick={(e) => show(e, { kind: 'delete', bus: l.bus })}>Delete link</button></span>}
+                actions={<span className="row"><Go to="topology" param={l.bus} aria-label={`Show ${l.bus} on Topology`} style={{ fontSize: 13 }}>Show on Topology</Go><button type="button" className="btn" aria-expanded={about?.kind === 'rename' && about.bus === l.bus} aria-label={`Rename link ${l.bus}`} onClick={(e) => show(e, { kind: 'rename', bus: l.bus })}>Rename link</button><button type="button" className="btn danger" aria-expanded={about?.kind === 'delete' && about.bus === l.bus && !about.id} aria-label={`Delete link ${l.bus}`} onClick={(e) => show(e, { kind: 'delete', bus: l.bus })}>Delete link</button></span>}
               >
                 <div className="scroll-x">
                   <table className="t" style={{ minWidth: 640 }}>

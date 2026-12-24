@@ -1,7 +1,8 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { BusTypes, newType, type TypeForm } from '../components/buses/BusTypes';
 import { Hint } from '../components/Hint';
+import { Rename } from '../components/Rename';
 import { Page, PageHead, Panel } from '../components/ui';
 import {
   addBus, attachDevice, busInUse, busNameProblem, detachDevice, portProblem, removeBus, setBusDraft, setBusSetting,
@@ -9,10 +10,12 @@ import {
 } from '../lib/busEdit';
 import { busLoad, loadAssumption, type BusLoad } from '../lib/busLoad';
 import { busTypeOf, draftForUnknown, draftOfType } from '../lib/busTypes';
+import { currentName } from '../lib/currentName';
 import { HINTS, settingHint } from '../lib/hints';
 import { busProtocols, carriesChannels, carriesFrames, isKnownProtocol, singleTransmitter } from '../lib/protocols';
+import { rename } from '../lib/rename';
 import { Go } from '../lib/router';
-import { devicesOn, plural, trafficOn } from '../lib/routing';
+import { busScreen, devicesOn, plural, trafficOn } from '../lib/routing';
 import { useProject } from '../model/store';
 import type { Bus, Device, Project } from '../model/types';
 
@@ -55,8 +58,11 @@ export function Buses({ param }: ScreenProps) {
     if (param) setPicked(param);
   }
   // An analog link has its own screen, so it is not swapped for the first bus here.
-  const analog = project.buses.find((b) => b.name === picked && carriesChannels(b));
-  const bus = analog ? undefined : buses.find((b) => b.name === picked) ?? buses[0];
+  const name = picked === undefined ? undefined : currentName(project, 'buses', picked);
+  const analog = project.buses.find((b) => b.name === name && carriesChannels(b));
+  // A bus that a link names and that is not here is not swapped for another one either.
+  const bus = analog ? undefined : name === undefined ? buses[0] : buses.find((b) => b.name === name);
+  const other = !bus && !analog && name !== undefined ? project.buses.find((b) => b.name === name) : undefined;
 
   return (
     <Page>
@@ -128,7 +134,8 @@ export function Buses({ param }: ScreenProps) {
         </div>
 
         <div style={{ flex: '999 1 600px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {bus ? <BusDetail key={bus.name} project={project} bus={bus} onType={(form) => setTypes({ form })} /> : analog ? <Panel><p>{analog.name} is an analog link. It has no bit rate and no load. <Go to="analog" param={analog.name}>Open it on Analog I/O</Go></p></Panel> : <Panel><p className="secondary">No buses are defined.</p></Panel>}
+          {bus ? <BusDetail key={buses.filter((b) => b.id === bus.id).length > 1 ? bus.name : bus.id} project={project} bus={bus} onType={(form) => setTypes({ form })} onDeleted={() => setPicked(undefined)} onRenamed={() => setPicked(bus.id)} /> : analog ? <Panel><p>{analog.name} is an analog link. It has no bit rate and no load. <Go to="analog" param={analog.name}>Open it on Analog I/O</Go></p></Panel> : other ? <Panel><p>{other.name} is a link with a screen of its own. <Go to={busScreen(project, other.name)} param={other.name}>Open {other.name}</Go></p></Panel>
+            : name !== undefined ? <p className="callout warn" role="status">{name} is not a bus in this project.{buses.length > 0 && ' Choose one in the list.'}</p> : <Panel><p className="secondary">No buses are defined.</p></Panel>}
         </div>
       </div>
     </Page>
@@ -194,7 +201,10 @@ function LoadScale({ limit }: { limit: number | undefined }) {
   );
 }
 
-function BusDetail({ project, bus, onType }: { project: Project; bus: Bus; onType: (form: TypeForm) => void }) {
+function BusDetail({ project, bus, onType, onDeleted, onRenamed }: { project: Project; bus: Bus; onType: (form: TypeForm) => void; onDeleted: () => void; onRenamed: () => void }) {
+  const [renaming, setRenaming] = useState(false);
+  const renameButton = useRef<HTMLButtonElement>(null);
+  const [said, setSaid] = useState<{ was: string; name: string }>();
   const known = isKnownProtocol(bus.protocol);
   const own = busTypeOf(project, bus.protocol);
   const { update } = useProject();
@@ -239,16 +249,20 @@ function BusDetail({ project, bus, onType }: { project: Project; bus: Bus; onTyp
               </label>
               <Hint of={HINTS.draft} />
             </span>
+            <button ref={renameButton} type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={renaming} onClick={() => { setSaid(undefined); setRenaming(!renaming); }}>Rename bus</button>
             <button
               type="button" className="btn danger" style={{ minHeight: 32, padding: '6px 12px' }}
               disabled={inUse.length > 0} title={inUse.length ? `Cannot delete: ${inUse.join(', ')}.` : 'Delete this bus'}
-              onClick={() => update((p) => removeBus(p, bus.name))}
+              onClick={() => { update((p) => removeBus(p, bus.name)); onDeleted(); }}
             >
               Delete bus
             </button>
           </span>
         }
       >
+        <p role="status" className={said?.name === bus.name ? 'ok' : 'sr-only'}>{said?.name === bus.name ? `Renamed ${said.was} to ${said.name}.` : ''}</p>
+        {renaming && <Rename kind="buses" name={bus.name} onCancel={() => { setRenaming(false); renameButton.current?.focus(); }} onRename={(name) => { update((p) => rename(p, 'buses', bus.name, name)); setRenaming(false); renameButton.current?.focus(); setSaid({ was: bus.name, name }); onRenamed(); }} />}
+        {bus.code && bus.code !== bus.name && <p className="muted" style={{ fontSize: 13 }}>IDs of requirements call it {bus.code}, its first name.</p>}
         {!known && (
           <div className="callout warn row" style={{ marginBottom: 12 }}>
             <span style={{ flex: '1 1 260px' }}>{bus.protocol} is an unknown bus type. It may come from a newer version. Everything about this bus is kept, and its settings can be changed once the type is defined.</span>
