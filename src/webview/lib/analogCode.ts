@@ -105,6 +105,7 @@ export function analogCode(p: Project, busName: string, lang: CodeLanguage, mode
       if (!isName(base)) notes.push(`${base || '(blank)'} cannot be used as a name in code.`);
       if (!isName(struct)) notes.push(`${struct} cannot be used as a name in code.`);
       for (const { name } of named) { const by = taken.get(name.toUpperCase()); if (by) notes.push(`${name} is already declared by ${by}.`); }
+      named.forEach(({ name }, i) => { if (named.slice(0, i).some((x) => x.name.toUpperCase() === name.toUpperCase())) notes.push(`Two of its converters would be named ${name}.`); });
       const twin = structs.get(struct);
       if (twin && twin !== r.id) notes.push(`${struct} is already declared by ${twin}.`);
       if (notes.length) { define('blocked'); continue; }
