@@ -1,6 +1,7 @@
 import { analogCode, type AnalogCodeMessage } from './analogCode';
-import type { Bus, Frame, LayoutField, Project, Realization, Signal } from '../model/types';
+import type { Bus, Frame, Project, Realization, Signal } from '../model/types';
 import { byteOrderOf, orderComment } from './byteOrder';
+import { enumClash, enumEntries, namedEnum, sameEnum } from './codeEnums';
 import { refusedName } from './codeNames';
 import { assessFrame, boundsProblems } from './encoding';
 import { addressTwins, codeEntries, frameAddress, frameName, frameProblem, frameSignals } from './frames';
@@ -89,14 +90,6 @@ export function codegenBuses(project: Project): Bus[] {
   return project.buses.filter((b) => project.realizations.some((r) => r.bus === b.name));
 }
 
-const squash = (name: string) => name.replace(/[^A-Za-z0-9]/g, '').toLowerCase();
-
-/** The catalogue signal whose enumeration a field type names. */
-export function enumSignal(project: Project, type: string, field: LayoutField): Signal | undefined {
-  const bySignal = project.signals.find((s) => s.id === field.signalId && s.enumValues?.length && squash(s.name) === squash(type));
-  return bySignal ?? project.signals.find((s) => s.enumValues?.length && !s.retiredBy && squash(s.name) === squash(type));
-}
-
 /** "A", "A and B", "A, B and C". */
 export function joinList(items: string[]): string {
   if (items.length <= 1) return items.join('');
@@ -152,6 +145,8 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
   const ident = busIdent(busName);
   const bus = busByName(project, busName);
   const enums = new Map<string, CodegenEnum>();
+  /** Whose values each of them has. */
+  const owners = new Map<CodegenEnum, Signal>();
   const messages: CodegenMessage[] = [];
   const definitions: Definition[] = [];
   /** Symbol → what declared it, in the scope of the whole header. */
@@ -164,10 +159,6 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
   const designed = project.realizations.filter((r) => r.bus === busName && !r.example).flatMap((r) => r.frames.map((f) => ({ r, f })));
   const messageName = (r: Realization) => project.messages.find((m) => m.id === r.messageId)?.name ?? r.messageId;
 
-  const enumFor = (t: string, f: LayoutField): CodegenEnum | undefined => {
-    const sig = enumSignal(project, t, f);
-    return sig && { name: t, values: sig.enumValues!.filter((v) => !v.reserved).map((v) => ({ name: v.name, value: v.value })) };
-  };
   const enumSymbols = (e: CodegenEnum) => (cpp ? [e.name] : [`${ident}_${e.name}_t`, ...e.values.map((v) => `${ident}_${String(FILTERS.snake(e.name)).toUpperCase()}_${v.name}`)]);
 
   for (const r of project.realizations.filter((x) => x.bus === busName)) {
@@ -187,11 +178,18 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
       const { layout } = f;
       const name = frameCodeName(r, f, msgName);
       const newEnums: CodegenEnum[] = [];
-      const typeName = (t: string, lf: LayoutField, field: string): string => {
+      const typeName = (t: string, signalId: string | undefined, field: string): string => {
         if (INTS[t]) return (cpp ? 'std::' : '') + INTS[t];
         if (PRIMITIVE.has(t)) return t;
-        const e = enums.get(t) ?? newEnums.find((x) => x.name === t) ?? enumFor(t, lf);
-        if (!e) { notes.push(`${field} has type ${t}, which is neither a basic type nor an enumeration in Signals.`); return t; }
+        const meant = namedEnum(project, t, signalId);
+        if (!meant) { notes.push(`${field} has type ${t}, which is neither a basic type nor an enumeration in Signals.`); return t; }
+        const e = enums.get(t) ?? newEnums.find((x) => x.name === t) ?? { name: t, values: enumEntries(meant.signal) };
+        // One name is declared once, and has to be right for every field that uses it.
+        const owner = owners.get(e) ?? meant.signal;
+        owners.set(e, owner);
+        const other = meant.rival ?? (sameEnum(owner, meant.signal) ? undefined : owner);
+        const clash = other && enumClash(t, other, meant.signal);
+        if (clash && !notes.includes(clash)) notes.push(clash);
         if (!enums.has(t) && !newEnums.includes(e)) newEnums.push(e);
         return cpp ? t : `${ident}_${t}_t`;
       };
@@ -227,8 +225,9 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
             .filter((x) => x)
             .join(', ');
           // Resolve the value type even for raw structs, so its enum is still declared.
-          const valueType = typeName(cf.value, lf, lf.name);
-          const type = mode === 'raw' ? typeName(cf.raw, lf, lf.name) : valueType;
+          const whose = cf.signalId ?? lf.signalId;
+          const valueType = typeName(cf.value, whose, lf.name);
+          const type = mode === 'raw' ? typeName(cf.raw, whose, lf.name) : valueType;
           return { name: cf.name, unit, start_bit: s, bit_length: len, scale, offset, type, note };
         });
       });
