@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
 import { AnalogPathRows } from '../components/analog/AnalogPathRows';
@@ -17,13 +17,14 @@ import type { Target } from '../lib/router';
 import { frameSignals } from '../lib/frames';
 import { useForgetOther } from '../lib/review';
 import { list, messageById, signalById } from '../lib/routing';
-import { addSamplingMethod, DEFAULT_METHOD, methodProblem, removeSamplingMethod, samplingMethods } from '../lib/sampling';
+import { addSamplingMethod, DEFAULT_METHOD, methodProblem, removeSamplingMethod, samplingMethods, updateSamplingMethod } from '../lib/sampling';
+import { delayFaults, errorFaults, faultSentence } from '../lib/inputFaults';
 import { analogOf, pathsOf } from '../lib/shared';
 import { busOnly, marginText, outcomeTone, untimed, type TimingPath } from '../lib/timing';
 import { refKey, refOf, selectPath } from '../lib/timingSelection';
 import { pathKey } from '../lib/timingWhatIf';
 import { useProject } from '../model/store';
-import type { Project } from '../model/types';
+import type { Project, SamplingMethod } from '../model/types';
 
 type Mode = 'wait' | 'bus';
 const MODES = [
@@ -53,7 +54,9 @@ function TimingScreen({ param, target }: ScreenProps) {
   const { project } = useProject();
   const [mode, setMode] = useState<Mode>('wait');
   const full = mode === 'wait';
-  const [reporting, setReporting] = useState(false);
+  const [reporting, setReporting] = useState(target?.show === 'report');
+  // Asked for again after it was closed.
+  useEffect(() => { if (target?.show === 'report') setReporting(true); }, [target]);
   /** What is being tried in the lab, for the report to compare. */
   const [trial, setTrial] = useState<Trial>();
   const paths = pathsOf(project);
@@ -144,7 +147,7 @@ function TimingScreen({ param, target }: ScreenProps) {
                     <td>{t.bus.name} to {t.receivers.length ? t.receivers.join(', ') : 'no receiver'}</td>
                     <td className="mono">{full ? ms(t.waitMs) : 'not counted'}</td>
                     <td className="mono">{t.busMs === undefined ? <span className="error">No limit</span> : ms1(t.busMs)}</td>
-                    <td className="mono">{!full ? 'not counted' : !s ? 'No receiver' : unset ? <NotConfigured receiver={unset.receiver} text={unset.sampling.rateHz ? 'Unknown method' : 'Not configured'} /> : ms1(s.sampleMs!.worst + s.methodMs!.worst)}</td>
+                    <td className="mono">{!full ? 'not counted' : !s ? 'No receiver' : unset ? <NotConfigured receiver={unset.receiver} text={unset.sampling.rateInvalid || (unset.sampling.choice.method && !unset.sampling.methodMs) ? 'Invalid input' : unset.sampling.rateHz ? 'Unknown method' : 'Not configured'} /> : ms1(s.sampleMs!.worst + s.methodMs!.worst)}</td>
                     <td className="mono">{ms(t.limitMs)}</td>
                     <td className="mono"><span className={full ? outcomeTone(t) : busOnly(t).late ? 'error' : undefined}>{marginText(outcome(t))}</span></td>
                     <td>{!g ? 'None' : t.busMs === undefined ? 'Not known' : <>{g.receiver}{t.status === 'incomplete' && <span className="muted"> on known figures</span>}</>}</td>
@@ -175,22 +178,31 @@ function TimingScreen({ param, target }: ScreenProps) {
 const num = (text: string) => (text.trim() === '' ? NaN : Number(text));
 const factor = (n: number) => Number(n.toPrecision(3)).toString();
 
-/** The sampling methods on offer, and a form to add one of the project's own. */
+const NEW_METHOD = { label: '', summary: '', dn: '0', dw: '0', order: '1', en: '0.5', ew: '1' };
+
+/** The sampling methods on offer, and a form to add one of the project's own or change it. */
 function Methods() {
   const { project, update } = useProject();
   const [adding, setAdding] = useState(false);
-  const [f, setF] = useState({ label: '', summary: '', dn: '0', dw: '0', order: '1', en: '0.5', ew: '1' });
+  /** The method being changed. Without one, the form adds one. */
+  const [editing, setEditing] = useState<string>();
+  const [f, setF] = useState(NEW_METHOD);
   const [tried, setTried] = useState(false);
   const draft = { label: f.label, summary: f.summary.trim(), delay: { nominal: num(f.dn), worst: num(f.dw) }, error: { order: (f.order === '2' ? 2 : 1) as 1 | 2, nominal: num(f.en), worst: num(f.ew) } };
-  const problem = methodProblem(project, draft);
+  const problem = methodProblem(project, draft, editing);
+  const close = () => { setAdding(false); setEditing(undefined); setTried(false); setF(NEW_METHOD); };
+  const change = (m: SamplingMethod) => {
+    setF({ label: m.label, summary: m.summary, dn: String(m.delay.nominal), dw: String(m.delay.worst), order: String(m.error.order), en: String(m.error.nominal), ew: String(m.error.worst) });
+    setEditing(m.id);
+    setTried(true);
+    setAdding(true);
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
     if (problem) return;
-    update((p) => addSamplingMethod(p, draft));
-    setF({ ...f, label: '', summary: '' });
-    setTried(false);
-    setAdding(false);
+    update((p) => (editing ? updateSamplingMethod(p, editing, draft) : addSamplingMethod(p, draft)));
+    close();
   };
   const box = (key: keyof typeof f, label: string, width = 110) => (
     <label className="field" style={{ flex: `0 1 ${width}px` }}>
@@ -199,9 +211,9 @@ function Methods() {
     </label>
   );
   return (
-    <Panel title="Sampling methods" actions={<button type="button" className="btn" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add method</button>}>
+    <Panel title="Sampling methods" actions={<button type="button" className="btn" aria-expanded={adding} onClick={() => (adding ? close() : setAdding(true))}>Add method</button>}>
       {adding && (
-        <form onSubmit={submit} noValidate style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid var(--line)' }}>
+        <form onSubmit={submit} noValidate aria-label={editing ? 'Change sampling method' : 'Add sampling method'} style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid var(--line)' }}>
           <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }}>
             {box('label', 'Name', 200)}
             {box('dn', 'Delay, nominal (samples)', 150)}
@@ -216,8 +228,8 @@ function Methods() {
             {box('en', 'Error factor, average', 150)}
             {box('ew', 'Error factor, largest', 150)}
             {box('summary', 'What it does', 260)}
-            <button type="submit" className="btn primary">Add</button>
-            <button type="button" className="btn" onClick={() => { setAdding(false); setTried(false); }}>Cancel</button>
+            <button type="submit" className="btn primary">{editing ? 'Save' : 'Add'}</button>
+            <button type="button" className="btn" onClick={close}>Cancel</button>
           </div>
           {tried && problem && <p className="error" role="alert" style={{ marginTop: 8, fontSize: 13 }}>{problem}</p>}
         </form>
@@ -239,10 +251,10 @@ function Methods() {
                   <th scope="row">{m.label}{m.custom && <div className="muted">Added by this project</div>}</th>
                   <td>{m.summary || <span className="muted">—</span>}</td>
                   <td className="mono">{factor(m.delay.nominal)} / {factor(m.delay.worst)}</td>
-                  <td className="mono">{factor(m.error.nominal)} / {factor(m.error.worst)}, n = {m.error.order}</td>
+                  <td className="mono">{factor(m.error.nominal)} / {factor(m.error.worst)}, n = {m.error.order}{[...delayFaults(m), ...errorFaults(m)].map((x) => <div key={x.field} className="error">{faultSentence(x)}</div>)}</td>
                   <td>
                     {users.length ? users.join(', ') : <span className="muted">None</span>}
-                    {m.custom && <div><button type="button" className="btn danger" style={{ minHeight: 26, padding: '1px 8px', marginTop: 4 }} aria-label={`Remove ${m.label}`} onClick={() => update((p) => removeSamplingMethod(p, m.id))}>Remove</button></div>}
+                    {m.custom && <div className="row" style={{ gap: 6 }}><button type="button" className="btn" style={{ minHeight: 26, padding: '1px 8px', marginTop: 4 }} aria-label={`Change ${m.label}`} onClick={() => change(m)}>Change</button><button type="button" className="btn danger" style={{ minHeight: 26, padding: '1px 8px', marginTop: 4 }} aria-label={`Remove ${m.label}`} onClick={() => { if (editing === m.id) close(); update((p) => removeSamplingMethod(p, m.id)); }}>Remove</button></div>}
                   </td>
                 </tr>
               );

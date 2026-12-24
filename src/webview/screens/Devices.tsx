@@ -1,24 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
+import { DeviceCatalogue } from '../components/devices/DeviceCatalogue';
 import { DeleteDevice } from '../components/devices/DeleteDevice';
 import { IdentityPanel, PowerPanel } from '../components/devices/DeviceFields';
 import { NewDevice } from '../components/devices/NewDevice';
 import { Rename } from '../components/Rename';
+import { useArrival } from '../components/useArrival';
 import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { TypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
-import { Columns, ChipGroup, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
+import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
 import { channelsOf } from '../lib/analogPolicy';
 import { errorCount, warningCount } from '../lib/checks';
 import { checksOf } from '../lib/shared';
 import { currentName } from '../lib/currentName';
 import { coverage, deviceMessages } from '../lib/coverage';
+import { DEFAULT_DEVICE_VIEW } from '../lib/deviceCatalogue';
 import { typeFromDevice } from '../lib/interfaces';
 import { rename } from '../lib/rename';
-import { Go } from '../lib/router';
+import { Go, navigate, type Target } from '../lib/router';
 import { busScreen, deviceById, list, plural, publishersOf, realizationsOf, receiversOn } from '../lib/routing';
+import { delayFaults, faultSentence, samplingFaults } from '../lib/inputFaults';
 import { DEFAULT_METHOD, methodChoice, samplingMethods, setDeviceSampling } from '../lib/sampling';
 import { useProject } from '../model/store';
-import type { Project } from '../model/types';
+import type { Device, Project } from '../model/types';
 
 /** Rate of a message on one bus, from its realization frames, or from how often an analog output is updated. */
 function rateOn(p: Project, messageId: string, bus: string): string {
@@ -31,54 +35,76 @@ function rateOn(p: Project, messageId: string, bus: string): string {
   return [...new Set(rates)].join(', ') || 'Not set';
 }
 
+/** What was just done to a device, said until it is undone or another page is opened. */
+interface Done { id: string; made: boolean; was?: string }
+
+/** The catalogue, or one device in detail when the address names it. */
 export function Devices({ param, target }: ScreenProps) {
-  // A link that names this LRU as a receiver is about how it samples what it receives.
-  const rate = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!target?.receiver || target.receiver !== param) return;
-    rate.current?.focus();
-    rate.current?.scrollIntoView?.({ block: 'center' });
-  }, [param, target]);
-  const { project, update } = useProject();
-  const renameButton = useRef<HTMLButtonElement>(null);
-  const [picked, setPicked] = useState<string | undefined>(param);
+  const { project } = useProject();
+  // Kept here so the search, sort and grouping survive a visit to a device and back.
+  const [view, setView] = useState(DEFAULT_DEVICE_VIEW);
+  const [adding, setAdding] = useState(false);
+  const [showTypes, setShowTypes] = useState(false);
+  const [last, setLast] = useState<Done>();
   const [lastParam, setLastParam] = useState(param);
-  const [draft, setDraft] = useState<TypeDraft>();
-  const [asking, setAsking] = useState<'new' | 'delete' | 'rename'>();
-  const [last, setLast] = useState<{ id: string; made: boolean; was?: string }>();
+  // A finding about one port names it as "FCC-A CAN-1".
+  const device = param === undefined ? undefined
+    : deviceById(project, currentName(project, 'devices', param)) ?? project.devices.find((d) => d.ports.some((port) => `${d.id} ${port.name}` === param));
   if (param !== lastParam) {
     setLastParam(param);
-    if (param) setPicked(param);
+    setAdding(false);
+    if (last && (last.made ? last.id !== device?.id : param !== undefined)) setLast(undefined);
   }
-  // A finding about one port names it as "FCC-A CAN-1".
-  const device = picked === undefined
-    ? project.devices[0]
-    : deviceById(project, currentName(project, 'devices', picked)) ?? project.devices.find((d) => d.ports.some((port) => `${d.id} ${port.name}` === picked));
-  const lede = 'Everything one LRU exposes: its ports, what it sends and receives, its power, and the hardware and software it is defined against.';
-  const chips = <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={device?.id ?? ''} onChange={(id) => { setPicked(id); setLast(undefined); if (asking !== 'new') setAsking(undefined); }} />;
-  const ask = (what: 'new' | 'delete' | 'rename') => { setLast(undefined); setAsking(asking === what ? undefined : what); };
-  const newButton = <button type="button" className="btn primary" aria-expanded={asking === 'new'} onClick={() => ask('new')}>New device</button>;
   // Undo can take back what was just said.
   const holds = last && !!deviceById(project, last.id) === last.made;
   const notice = !holds ? '' : last.was ? `Renamed ${last.was} to ${last.id}.` : last.made ? `Created ${last.id}.` : `Deleted ${last.id}. Undo brings it back until you save.`;
-  const said = (
-    <>
-      <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>
-      {asking === 'new' && <NewDevice onCancel={() => setAsking(undefined)} onCreated={(id) => { setAsking(undefined); setPicked(id); setLast({ id, made: true }); }} />}
-    </>
-  );
-  if (!device) {
+  const said = <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>;
+
+  if (device) return <DeviceDetail key={device.uid ?? device.id} device={device} target={target} said={said} onDone={setLast} />;
+  if (param !== undefined) {
     return (
       <Page>
-        <PageHead title="Devices" lede={project.devices.length ? lede : undefined}>{newButton}</PageHead>
-        {said}
-        {project.devices.length ? <p className="callout warn" role="status">{picked} is not a device in this project. Choose one below.</p> : <p className="muted">No devices in this project.</p>}
-        {project.devices.length > 0 && chips}
-        <TypePanel draft={draft} onDraft={setDraft} />
+        <p><Go to="devices">Device catalogue</Go></p>
+        <Panel title="No such device"><p className="muted" role="status">{param} is not a device in this project. Find it in the catalogue by its name, title or ID.</p></Panel>
       </Page>
     );
   }
+  return (
+    <Page>
+      <PageHead title="Device catalogue" lede="Every LRU, with the buses it is on, what it sends and receives, and what is still open. Select a device to see and edit its ports, identity, sampling and power.">
+        <button type="button" className="btn" aria-expanded={showTypes} title="Hardware, defined once and installed as often as needed" onClick={() => setShowTypes(!showTypes)}>LRU types</button>
+        <button type="button" className="btn primary" aria-expanded={adding} onClick={() => { setLast(undefined); setAdding(!adding); }}>New device</button>
+      </PageHead>
+      {said}
+      {adding && <NewDevice onCancel={() => setAdding(false)} onCreated={(id) => { setLast({ id, made: true }); navigate('devices', id); }} />}
+      <DeviceCatalogue view={view} onView={setView} showTypes={showTypes} />
+    </Page>
+  );
+}
+
+function DeviceDetail({ device, target, said, onDone }: { device: Device; target?: Target; said: ReactNode; onDone: (d: Done | undefined) => void }) {
+  const { project, update } = useProject();
   const id = device.id;
+  const messages = useArrival<HTMLDivElement>(target, target?.show === 'published');
+  const rate = useRef<HTMLInputElement>(null);
+  const renameButton = useRef<HTMLButtonElement>(null);
+  const [draft, setDraft] = useState<TypeDraft>();
+  const [asking, setAsking] = useState<'delete' | 'rename'>();
+  const ask = (what: 'delete' | 'rename') => { onDone(undefined); setAsking(asking === what ? undefined : what); };
+  // A link that names this LRU as a receiver is about how it samples what it receives.
+  useEffect(() => {
+    if (!target?.receiver || target.receiver !== id) return;
+    rate.current?.focus();
+    rate.current?.scrollIntoView?.({ block: 'center' });
+  }, [id, target]);
+  const renamed = (name: string) => {
+    update((p) => rename(p, 'devices', id, name));
+    onDone({ id: name, made: true, was: id });
+    // The permanent ID stays right when the rename is undone. The way back to a review is kept.
+    navigate('devices', device.uid ?? name, target?.finding ? { finding: target.finding } : undefined);
+    setAsking(undefined);
+    renameButton.current?.focus();
+  };
 
   const cov = coverage(project, id);
   const findings = checksOf(project).findings.filter((f) => f.devices.includes(id));
@@ -94,35 +120,41 @@ export function Devices({ param, target }: ScreenProps) {
     });
   };
 
-  const rows = deviceMessages(project, id).flatMap((dm) => {
+  // Only what it sends, when a link asked for that.
+  const sent = target?.show === 'published';
+  const rows = deviceMessages(project, id).filter((dm) => !sent || dm.role === 'P').flatMap((dm) => {
     const buses = dm.buses.length ? dm.buses : [''];
     return buses.map((bus) => ({ dm, bus }));
   });
 
   const choice = methodChoice(project, device);
+  const [badDelay] = choice.method ? delayFaults(choice.method) : [];
+  const [badRate] = samplingFaults(device);
   const standard = samplingMethods(project).find((m) => m.id === DEFAULT_METHOD)!;
 
   return (
     <Page>
-      <PageHead title="Devices" lede={lede}>
-        <button ref={renameButton} type="button" className="btn" aria-expanded={asking === 'rename'} onClick={() => ask('rename')}>Rename {id}</button>
-        <button type="button" className="btn danger" aria-expanded={asking === 'delete'} onClick={() => ask('delete')}>Delete {id}</button>
-        {newButton}
-      </PageHead>
+      <div>
+        <p className="mono muted" style={{ marginBottom: 6 }}><Go to="devices">Device catalogue</Go> › {device.uid ?? id}</p>
+        <PageHead title={id} lede={`${device.title ? `${device.title}. ` : ''}Its ports, what it sends and receives, its power, and the hardware and software it is defined against.`}>
+          <button ref={renameButton} type="button" className="btn" aria-expanded={asking === 'rename'} onClick={() => ask('rename')}>Rename {id}</button>
+          <button type="button" className="btn danger" aria-expanded={asking === 'delete'} onClick={() => ask('delete')}>Delete {id}</button>
+        </PageHead>
+      </div>
       {said}
-      {asking === 'rename' && <Rename key={id} kind="devices" name={id} onCancel={() => { setAsking(undefined); renameButton.current?.focus(); }} onRename={(name) => { update((p) => rename(p, 'devices', id, name)); setAsking(undefined); renameButton.current?.focus(); setPicked(device.uid ?? name); setLast({ id: name, made: true, was: id }); }} />}
-      {asking === 'delete' && <DeleteDevice key={id} id={id} onCancel={() => setAsking(undefined)} onDeleted={() => { setAsking(undefined); setPicked(undefined); setLast({ id, made: false }); }} />}
-      {chips}
+      {asking === 'rename' && <Rename kind="devices" name={id} onCancel={() => { setAsking(undefined); renameButton.current?.focus(); }} onRename={renamed} />}
+      {asking === 'delete' && <DeleteDevice id={id} onCancel={() => setAsking(undefined)} onDeleted={() => { onDone({ id, made: false }); navigate('devices'); }} />}
       <Columns
         main={
           <>
             <InterfacePanel
-              key={id} device={device} onDefine={define}
+              key={id} device={device} target={target} onDefine={define}
               onEdit={(typeId) => { const t = project.deviceTypes?.find((x) => x.id === typeId); if (t) setDraft({ type: t }); }}
             />
             <TypePanel draft={draft} onDraft={setDraft} />
-            <Panel title="Messages" actions={<Go to="routing" style={{ fontSize: 13 }}>Edit in routing matrix</Go>}>
-              <div style={{ overflowX: 'auto' }}>
+            <Panel title={sent ? 'Messages it publishes' : 'Messages'} actions={<Go to="routing" style={{ fontSize: 13 }}>Edit in routing matrix</Go>}>
+              {sent && <p style={{ marginBottom: 10, fontSize: 13 }}><Go to="devices" param={id}>Show those it receives too</Go></p>}
+              <div ref={messages} tabIndex={-1} style={{ overflowX: 'auto' }}>
                 <table className="t" style={{ minWidth: 640 }}>
                   <thead>
                     <tr>
@@ -181,11 +213,12 @@ export function Devices({ param, target }: ScreenProps) {
                   />
                 </label>
               </div>
+              {badDelay && <p className="error" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{faultSentence(badDelay)} Until it is corrected on <Go to="timing">Timing</Go>, delay to this LRU is incomplete.</p>}
               {choice.method
                 ? <p className="secondary" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{choice.source === 'default' ? 'No method is chosen, so the default is used. ' : ''}{choice.method.summary}</p>
                 : <p className="error" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>The method "{choice.id}" no longer exists in this project. Choose another: until then, delay to this LRU is incomplete.</p>}
-              <p className={device.sampling?.rateHz ? 'secondary' : 'warn'} style={{ marginTop: 6, fontSize: 13, lineHeight: 1.5 }}>
-                {device.sampling?.rateHz
+              <p className={badRate ? 'error' : device.sampling?.rateHz ? 'secondary' : 'warn'} style={{ marginTop: 6, fontSize: 13, lineHeight: 1.5 }}>
+                {badRate ? `${faultSentence(badRate)} Until it is, delay to this LRU is incomplete and never counted as a pass.` : device.sampling?.rateHz
                   ? `Received data waits ${(500 / device.sampling.rateHz).toFixed(1)} ms nominally and ${(1000 / device.sampling.rateHz).toFixed(1)} ms at slowest for the next sample.`
                   : 'Sample rate not configured. Until it is set, delay to this LRU is incomplete and never counted as a pass.'}
               </p>

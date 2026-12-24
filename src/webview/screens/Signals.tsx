@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
 import { AddSignal } from '../components/addSignal/AddSignal';
-import { CatalogueToolbar, SortHeader } from '../components/CatalogueControls';
+import { CatalogueToolbar, GroupRows, SortHeader } from '../components/CatalogueControls';
 import { NewSignal } from '../components/NewSignal';
 import { SignalEditor } from '../components/logical/SignalEditor';
 import { FastestChange } from '../components/logical/FastestChange';
@@ -13,7 +13,7 @@ import { ChipGroup, Columns, Id, KeyValue, Page, Panel, Stat } from '../componen
 import { HINTS } from '../lib/hints';
 import { ADD_SIGNAL, beginDraft, currentDraft } from '../lib/addSignalSession';
 import { addSignal, isNumeric, nextSignalId } from '../lib/newSignal';
-import { Go, navigate } from '../lib/router';
+import { Go, navigate, type Target } from '../lib/router';
 import { plural } from '../lib/routing';
 import {
   DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace,
@@ -25,7 +25,7 @@ import { AnalogImplementation } from '../components/analog/AnalogImplementation'
 import { AnalogTerms } from '../components/analog/AnalogDelayDetail';
 import { DelayTable } from '../components/DelayTable';
 import { receiverDelays } from '../lib/endToEndDelay';
-import { analogOf, pathsOf } from '../lib/shared';
+import { analogOf, pathsOf, untimedOf } from '../lib/shared';
 import { marginText, outcomeTone } from '../lib/timing';
 import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
@@ -56,14 +56,20 @@ const COLUMNS: { key: SortKey; label: string; width: string }[] = [
 ];
 
 /** The catalogue, or one signal in detail when the address names it. */
-export function Signals({ param }: ScreenProps) {
+export function Signals({ param, target }: ScreenProps) {
   const { project } = useProject();
   // Kept here so the sort, grouping and search survive a visit to a signal and back.
   const [view, setView] = useState<View>(() => currentDraft()?.view ?? DEFAULT_VIEW);
+  // A link to the signals in no message sets the filter, and leaves it to be changed.
+  const [followed, setFollowed] = useState<Target>();
+  if (followed !== target) {
+    setFollowed(target);
+    if (target?.show === 'unused') setView({ ...DEFAULT_VIEW, status: 'unused' });
+  }
   const rows = useMemo(() => catalogueRows(project), [project]);
   const trace = param ? signalTrace(project, param) : undefined;
 
-  if (param === ADD_SIGNAL) return <AddSignal />;
+  if (param === ADD_SIGNAL) return <AddSignal target={target} />;
   if (param) {
     return trace ? (
       <SignalDetail key={trace.signal.id} trace={trace} />
@@ -144,7 +150,7 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
                 <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No signals yet.' : <>No signals match. <button type="button" className="sig-link" onClick={() => setView({ ...view, search: '', status: 'all' })}>Clear the search and filter</button></>}</td></tr>
               )}
               {groups.map((g) => (
-                <GroupRows key={g.title || 'all'} title={g.title} rows={g.rows} />
+                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => <SignalRow key={r.signal.id} row={r} />)}</GroupRows>
               ))}
             </tbody>
           </table>
@@ -154,36 +160,25 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
   );
 }
 
-function GroupRows({ title, rows }: { title: string; rows: CatalogueRow[] }) {
+function SignalRow({ row: r }: { row: CatalogueRow }) {
+  const s = r.signal;
   return (
-    <>
-      {title && (
-        <tr className="sig-group">
-          <th scope="colgroup" colSpan={COLUMNS.length}>{title} · {rows.length}</th>
-        </tr>
-      )}
-      {rows.map((r) => {
-        const s = r.signal;
-        return (
-          <tr key={s.id}>
-            <th scope="row">
-              <button type="button" className={'sig-link' + (r.status === 'Retired' ? ' retired' : '')} onClick={() => navigate('signals', s.id)}>{s.name}</button>
-              <div><Id>{s.id}</Id></div>
-            </th>
-            <td>{s.type}{s.unit ? <span className="muted"> · {s.unit}</span> : null}</td>
-            <td>{rate(s) ?? <span className="muted">—</span>}</td>
-            <td>{num(s.latencyMs, 'ms') ?? <span className="muted">—</span>}</td>
-            <td>
-              {r.status === 'Retired' ? <span className="warn">Retired, see {s.retiredBy!.replace(/^ICD-SIG-/, '')}</span>
-                : r.messages.length ? r.messages.map((m) => m.name).join(', ') : <span className="muted">Not used</span>}
-            </td>
-            <td>{r.buses.length ? r.buses.join(', ') : <span className="muted">—</span>}</td>
-            <td><ChainMarks stages={r.chain} /></td>
-            <td>{r.problems.length ? <span className="error" title={r.problems.join('\n')}>{plural(r.problems.length, 'problem')}</span> : r.status === 'Current' ? <span className="ok">None</span> : <span className="muted">—</span>}</td>
-          </tr>
-        );
-      })}
-    </>
+    <tr>
+      <th scope="row">
+        <button type="button" className={'sig-link' + (r.status === 'Retired' ? ' retired' : '')} onClick={() => navigate('signals', s.id)}>{s.name}</button>
+        <div><Id>{s.id}</Id></div>
+      </th>
+      <td>{s.type}{s.unit ? <span className="muted"> · {s.unit}</span> : null}</td>
+      <td>{rate(s) ?? <span className="muted">—</span>}</td>
+      <td>{num(s.latencyMs, 'ms') ?? <span className="muted">—</span>}</td>
+      <td>
+        {r.status === 'Retired' ? <span className="warn">Retired, see {s.retiredBy!.replace(/^ICD-SIG-/, '')}</span>
+          : r.messages.length ? r.messages.map((m) => m.name).join(', ') : <span className="muted">Not used</span>}
+      </td>
+      <td>{r.buses.length ? r.buses.join(', ') : <span className="muted">—</span>}</td>
+      <td><ChainMarks stages={r.chain} /></td>
+      <td>{r.problems.length ? <span className="error" title={r.problems.join('\n')}>{plural(r.problems.length, 'problem')}</span> : r.status === 'Current' ? <span className="ok">None</span> : <span className="muted">—</span>}</td>
+    </tr>
   );
 }
 
@@ -556,8 +551,10 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
     : impl.rateOk === false ? <span className="error">{impl.sentHz} Hz, slower than the {signal.rateHz} Hz needed</span>
     : signal.rateHz !== undefined && impl.sentHz > signal.rateHz ? `${impl.sentHz} Hz, ${impl.sentHz / signal.rateHz}× the ${signal.rateHz} Hz needed`
     : `${impl.sentHz} Hz`;
+  const { project } = useProject();
   const t = impl.timing;
-  const latency = t && <span className={outcomeTone(t)}>{t.knownMarginMs === undefined ? '' : `${t.status === 'incomplete' ? 'Known part ' : ''}${(t.limitMs! - t.knownMarginMs).toFixed(1)} ms of ${t.limitMs} ms · `}{marginText(t)}</span>;
+  const open = t ? undefined : untimedOf(project).find((x) => x.signal.id === signal.id && x.frame.id === impl.frame?.id)?.reason;
+  const latency = open ? <span className="warn">Not worked out: {open}</span> : t && <span className={outcomeTone(t)}>{t.knownMarginMs === undefined ? '' : `${t.status === 'incomplete' ? 'Known part ' : ''}${(t.limitMs! - t.knownMarginMs).toFixed(1)} ms of ${t.limitMs} ms · `}{marginText(t)}</span>;
 
   return (
     <article className="sig-impl">

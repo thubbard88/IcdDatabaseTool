@@ -1,0 +1,14 @@
+/* The routing matrix of a large project: a box that scrolls both ways, with the devices and the messages held at its edges. */
+.matrix-box { overflow: auto; max-height: max(360px, calc(100vh - 150px)); border: 1px solid var(--line); border-radius: 4px; }
+.matrix.t { table-layout: fixed; overflow: visible; }
+.matrix.t th, .matrix.t td { padding: 6px 8px; vertical-align: middle; }
+.matrix.t thead th { position: sticky; top: 0; z-index: 2; background: var(--panel); font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--text); text-align: center; border-bottom-color: var(--line-strong); }
+.matrix.t thead th, .matrix tbody th > *, .matrix .role-buses { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.matrix.t tbody th[scope='row'] { position: sticky; left: 0; z-index: 1; background: var(--panel); border-right: 1px solid var(--line-strong); }
+.matrix.t thead th:first-child { left: 0; z-index: 3; text-align: left; border-right: 1px solid var(--line-strong); }
+.matrix.t tr.selected > th[scope='row'] { background: var(--selected); }
+.matrix .sig-group > th { padding: 6px 8px; }
+.matrix .sig-group span { position: sticky; left: 8px; }
+.matrix.t .matrix-gap { padding: 0; }
+/* These cut off what is drawn outside them, so the focus is drawn inside. */
+.matrix th:focus-visible, .matrix th a:focus-visible { outline-offset: -2px; }

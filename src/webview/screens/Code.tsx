@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
 import { Hint } from '../components/Hint';
-import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
+import { ChipGroup, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { FrameAddress } from '../components/FrameAddress';
 import { HINTS } from '../lib/hints';
 import { carriesChannels } from '../lib/protocols';
@@ -126,7 +126,7 @@ export function Code({ param }: ScreenProps) {
       <section className="panel" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 36px' }}>
         <div className="stack" style={{ gap: 6 }}>
           <div style={controlLabel}>Bus or link</div>
-          <ChipGroup label="Bus or link" options={buses.map((b) => b.name)} value={bus} onChange={(v) => { setBus(v); setLost(undefined); say(''); }} />
+          <PickOne label="Bus or link" options={buses.map((b) => b.name)} value={bus} onChange={(v) => { setBus(v); setLost(undefined); say(''); }} />
         </div>
         <div className="stack" style={{ gap: 6 }}>
           <div style={controlLabel}>Language</div>

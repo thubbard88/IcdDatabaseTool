@@ -200,7 +200,7 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
     if (!set.has(id)) out.push({ item, text: `Refers to ${what} ${id || '(blank)'}, which does not exist.`, where });
   };
   const positive = (rate: number | undefined, item: string, where: ReferenceProblem['where']) => {
-    if (rate !== undefined && !(rate > 0)) out.push({ item, text: `Has a rate of ${rate} Hz. A periodic rate must be above zero.`, where });
+    if (rate !== undefined && !(rate > 0 && Number.isFinite(rate))) out.push({ item, text: `Has a rate of ${rate} Hz. A periodic rate must be above zero.`, where });
   };
   for (const s of p.signals) {
     if (!s.onChange) positive(s.rateHz, s.id, 'signals');

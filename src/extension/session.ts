@@ -64,6 +64,7 @@ interface Draft {
 const NO_FOLDER = 'No data folder is set, so there is nowhere to save. Run "ICD Workbench: Choose Data Folder" and pick an empty folder: it then offers to save this project there. Your edits are still here.';
 const NO_NAME = 'Every change is stored with the name of who made it, and no name was given. Save again to be asked again, or fill in the setting "ICD Workbench: User Name". Your edits are still here.';
 const VERSIONS_KEPT = 8;
+const NOTHING = emptyProject();
 const FILES_NAMED = 3;
 
 /** The same project, whoever is recorded as having changed it. */
@@ -86,6 +87,13 @@ export class SessionHost {
   }
   get unsaved(): boolean {
     return !!this.draft;
+  }
+  /** What the open workbench shows, unsaved edits included. Undefined while it is closed, still loading, or could not read its data. The same object until it changes. */
+  get shown(): { at?: Location; project: Project } | undefined {
+    const s = this.active;
+    if (!s?.versions.size) return undefined;
+    const project = this.draft?.session === s ? this.draft.project : s.versions.get(s.revision);
+    return { at: s.at, project: project ?? NOTHING };
   }
 
   private remember(s: Session, revision: string, project: Project | undefined) {

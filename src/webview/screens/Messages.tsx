@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { focusHere } from '../components/useArrival';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
 import { fillNote } from '../lib/fillNote';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
@@ -55,11 +56,13 @@ function Sidebar({ selectedId, onPick, search, onSearch }: { selectedId?: string
   return (
     <nav className="msg-side" aria-label="Project tree">
       <div className="msg-grp">Devices</div>
-      {p.devices.map((d) => (
-        <Go key={d.id} to="devices" param={d.id} className="msg-tree">
-          {d.id} <span className="muted">{d.title}</span>
-        </Go>
-      ))}
+      <div className="msg-some">
+        {p.devices.map((d) => (
+          <Go key={d.id} to="devices" param={d.id} className="msg-tree">
+            {d.id} <span className="muted">{d.title}</span>
+          </Go>
+        ))}
+      </div>
       <div className="msg-grp">Logical messages</div>
       <p aria-live="polite" className={searching ? 'msg-found' : 'sr-only'}>
         {!searching ? '' : found.length ? `${found.length} of ${plural(p.messages.length, 'message')} found` : `No message matches “${search.trim()}”.`}
@@ -160,8 +163,8 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
         </div>
         <div>
           <div className="msg-label">Latency</div>
-          <div className={late.length ? 'warn' : undefined}>
-            {pr.margins.length === 0 ? 'No signal states a latency limit' : late.length ? `${plural(late.length, 'signal')} late` : pr.margins.every((m) => m.status === 'bounded') ? 'All within limits' : 'None late so far, not proven'}
+          <div className={late.length || pr.untimed ? 'warn' : undefined}>
+            {pr.untimed ? `Not worked out: ${pr.untimed}${late.length ? `. ${plural(late.length, 'signal')} late` : ''}` : pr.margins.length === 0 ? 'No signal states a latency limit' : late.length ? `${plural(late.length, 'signal')} late` : pr.margins.every((m) => m.status === 'bounded') ? 'All within limits' : 'None late so far, not proven'}
           </div>
         </div>
       </div>
@@ -357,7 +360,7 @@ function PhysicalLayer({ message, target, onChange }: { message: Message; target
     due.current = false;
     const find = (css: string) => box.current?.querySelector<HTMLElement>(css);
     const el = find('.frame-missing') ?? find('.frame-seg[aria-pressed="true"]') ?? find('.frame-name[aria-pressed="true"]') ?? find('.frame-head');
-    el?.focus();
+    focusHere(el);
     el?.scrollIntoView?.({ block: 'center' });
   });
 

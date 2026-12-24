@@ -2,7 +2,7 @@ import type { Message, Project } from '../model/types';
 import { publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
 
 /** What a message can be found by: name, ID, buses, publisher, subscribers and signals. Example realizations are left out, as in routing. */
-function searchText(p: Project, m: Message): string {
+export function searchText(p: Project, m: Message): string {
   return [
     m.name, m.id, ...realizationsOf(p, m.id).map((r) => r.bus), ...publishersOf(p, m), ...subscribersOf(p, m),
     ...m.signalIds.flatMap((id) => [id, signalById(p, id)?.name ?? '']),

@@ -164,10 +164,11 @@ describe('interfaces on Devices', () => {
     expect(device('FCC-A').ports[0].portId).toBe('CAN2');
   });
 
-  it('says when the device does not exist, and offers the others', () => {
+  it('says when the device does not exist, and leads to the others', () => {
     open(sampleProject(), 'devices', 'GONE');
     expect(screen.getByText(/GONE is not a device in this project/)).toBeTruthy();
-    press('DCU');
+    fireEvent.click(screen.getByRole('link', { name: 'Device catalogue' }));
+    fireEvent.click(screen.getByRole('link', { name: 'DCU' }));
     expect(screen.getByText('DCU · ports')).toBeTruthy();
   });
 });
