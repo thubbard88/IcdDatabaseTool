@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
 import { candidateOf, release, releaseBlockers } from '../src/webview/lib/baselines';
@@ -14,6 +13,7 @@ import { missingParts } from '../src/webview/lib/targets';
 import { sampleProject } from '../src/webview/model/sample';
 import type { CodeField, Project, Signal } from '../src/webview/model/types';
 import { A, analogProject, editChannel } from './analogFixture';
+import { fromFiles, toFiles } from './present';
 import { releasable } from './releaseFixture';
 
 /* Two signals whose enumerations have one name and different values: a header can declare only one of them. */
