@@ -84,7 +84,8 @@ function Side({ route }: { route: Route }) {
 
   // Over a narrow page it would hide what the keyboard has gone on to. An open editor is kept, out of sight.
   const onBlur = (e: FocusEvent) => {
-    if (narrow && e.relatedTarget instanceof Element && e.relatedTarget.closest('.work-main')) setDrawer(false);
+    const to = e.relatedTarget;
+    if (narrow && to instanceof Element && to.closest('.work-main') && to.getBoundingClientRect().right >= box.current!.getBoundingClientRect().left) setDrawer(false);
   };
 
   const drawn = [...held.values()].map((h) => h.of);
