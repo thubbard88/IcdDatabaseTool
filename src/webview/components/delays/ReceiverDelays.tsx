@@ -160,6 +160,7 @@ const Row = memo(function Row({ row, showReceiver, open, review, selected, onSel
   const tone = outcomeTone(r);
   const none = row.status === 'overloaded';
   const signal = row.source === undefined ? row.signal.name : `${row.signal.name} from ${row.source}`;
+  const name = <Go to="signals" param={row.signal.id} target={review} title={row.signal.id}>{row.signal.name}</Go>;
   return (
     <>
       <tr data-place={row.key} className={selected ? 'selected' : undefined}>
@@ -168,7 +169,7 @@ const Row = memo(function Row({ row, showReceiver, open, review, selected, onSel
             <button type="button" className="dl-toggle" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={`Details of ${signal} to ${row.receiver} on ${row.bus}, ${row.frame}`} onClick={() => onToggle(row.key)}>
               <span aria-hidden="true">{open ? '▾' : '▸'}</span>
             </button>
-            <div><Go to="signals" param={row.signal.id} target={review} title={row.signal.id}>{row.signal.name}</Go>{row.source !== undefined && <div className="muted">from {row.source}</div>}</div>
+            {row.source === undefined ? name : <div className="dl-from">{name}<div className="muted">from {row.source}</div></div>}
             {onSelect && !isAnalogDelay(r) && <button type="button" className="btn dl-show" aria-pressed={selected} aria-label={`Show ${signal} to ${row.receiver} on ${row.bus}, ${row.frame}`} onClick={() => onSelect(refOf(r))}>{selected ? 'Shown' : 'Show'}</button>}
           </div>
         </th>

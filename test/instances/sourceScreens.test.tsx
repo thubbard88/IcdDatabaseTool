@@ -40,7 +40,7 @@ describe('Signals', () => {
   it('shows one signal, its sources, and the receivers of each', () => {
     show(base, <Signals param={cas} />);
     expect(screen.getByText('Carried by 1 message from 3 sources on 3 buses.')).toBeTruthy();
-    expect(sources()).toEqual(s.messages.map((m, i) => `${['ADC-L', 'ADC-C', 'ADC-R'][i]}AirData_Status${m}CAN-${'ABC'[i]}FCC-${i + 1}FCC-${i + 2}`));
+    expect(sources()).toEqual(s.messages.map((m, i) => `${['ADC-L', 'ADC-C', 'ADC-R'][i]}AirData_Status${m}on CAN-${'ABC'[i]}FCC-${i + 1}FCC-${i + 2}`));
   });
   it('keeps a source that is cut off, with whom it does not reach', () => {
     show(cut, <Signals param={cas} />);
