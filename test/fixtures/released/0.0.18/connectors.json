@@ -1,0 +1,91 @@
+{
+  "connectors": [
+    {
+      "dev": "FCC-A",
+      "ref": "J1",
+      "type": "DE-9",
+      "gender": "pin",
+      "pins": {
+        "1": [
+          "CAN1_H",
+          "CAN-A",
+          "In / out",
+          "Twisted pair, 120 Ω",
+          "CAN-A stub, high"
+        ],
+        "2": [
+          "CAN1_L",
+          "CAN-A",
+          "In / out",
+          "Pair with pin 1",
+          "CAN-A stub, low"
+        ],
+        "3": [
+          "CAN1_SHLD",
+          "Shield",
+          "Shield",
+          "Overall shield",
+          ""
+        ],
+        "6": [
+          "PWR_IN",
+          "Power",
+          "In",
+          "",
+          ""
+        ],
+        "7": [
+          "PWR_RTN",
+          "Power",
+          "Return",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "dev": "FCC-A",
+      "ref": "J4",
+      "type": "9-35",
+      "gender": "pin",
+      "pins": {
+        "1": [
+          "CH_A_HEALTHY",
+          "DISC-J4",
+          "Out",
+          "",
+          "FCC-B J4-1"
+        ],
+        "2": [
+          "CH_A_IN_CTRL",
+          "DISC-J4",
+          "Out",
+          "",
+          "FCC-B J4-2"
+        ],
+        "3": [
+          "DISC_RTN",
+          "DISC-J4",
+          "Return",
+          "",
+          "FCC-B J4-3"
+        ],
+        "4": [
+          "TRIM_CMD_H",
+          "ANA-TRIM",
+          "Out",
+          "Shielded twisted pair",
+          "PTA, high"
+        ],
+        "5": [
+          "TRIM_CMD_L",
+          "ANA-TRIM",
+          "Return",
+          "Pair with pin 4",
+          "PTA, low"
+        ]
+      }
+    }
+  ],
+  "connectorTypes": []
+}
