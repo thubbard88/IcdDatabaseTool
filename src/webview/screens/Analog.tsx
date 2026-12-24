@@ -143,7 +143,7 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
         <p className="secondary" style={{ marginBottom: 12, fontSize: 13 }}>
           {signal ? <Go to="signals" param={signal.id}>Signal</Go> : <span className="error">Its signal is not in the project.</span>}{message && <> in <Go to="messages" param={message.id}>{message.name}</Go></>}. Select a value to change it.
         </p>
-        {findings.length > 0 && <ul className="an-notes" aria-label="Findings" style={{ margin: '0 0 14px', listStyle: 'none', padding: 0 }}>{findings.map((f) => <li key={f.id}><Level level={f.level} /> {f.text}{f.actual ? ` ${f.actual}${f.expected ? `, needs ${f.expected}` : ''}.` : ''}</li>)}</ul>}
+        {findings.length > 0 && <ul className="an-notes" aria-label="Findings" style={{ margin: '0 0 14px', listStyle: 'none', padding: 0 }}>{findings.map((f) => <li key={f.id}><Level level={f.level} /> {f.text}{f.actual && !f.text.includes(f.actual) ? ` ${f.actual}.` : ''}{f.expected ? ` Needs ${f.expected}.` : ''}</li>)}</ul>}
         <div className="an-ends">
           <div>
             <h3>Source: <Go to="devices" param={c.source.device}>{c.source.device}</Go></h3><p className="muted">{endKind('source', c.source)}</p>

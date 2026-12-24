@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
 import { shapeProblems } from '../src/storage/validate';
+import { openBuses, proposeAssignment } from '../src/webview/lib/autoAssign';
 import { runChecks } from '../src/webview/lib/checks';
 import { errorBudget } from '../src/webview/lib/analogBudget';
 import { accuracyFixed, addAnalogLink, addChannel, addReceiver, channelFields, endAt, endFields, fromText, linkable, linkProblem, openReceivers, openSignals, receiverSide, removeAnalogLink, removeChannel, removeReceiver, setAccuracy, setAnalogField, toText, valueOf, type AnalogField, type NewLink } from '../src/webview/lib/analogEdit';
@@ -119,5 +120,11 @@ describe('analog links', () => {
     expect(q.buses.some((b) => b.name === 'ANA-SPL')).toBe(false);
     expect(q.devices.some((d) => d.ports.some((x) => x.bus === 'ANA-SPL'))).toBe(false);
     expect(removeAnalogLink(p, 'CAN-A')).toBe(p);
+  });
+  it('auto-assign and Add realization never offer an analog link', () => {
+    for (const m of ['ICD-MSG-0163', 'ICD-MSG-0164']) {
+      expect(openBuses(p, m).every((b) => b.protocol !== 'Analog')).toBe(true);
+      expect(proposeAssignment(p, m, { replace: true }).realizations.filter((r) => /^ANA/.test(r.realization.bus))).toEqual([]);
+    }
   });
 });

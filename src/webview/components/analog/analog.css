@@ -35,3 +35,4 @@
 .an-plot .span { fill: var(--accent); opacity: 0.16; }
 .an-plot .line { stroke: var(--accent); stroke-width: 2; }
 .an-plot .limit { stroke: var(--warn); stroke-dasharray: 6 4; }
+.an-table .num, .an-table td:nth-child(2) { white-space: nowrap; }

@@ -28,7 +28,7 @@ export function AnalogTerms({ result: r, onField }: { result: AnalogDelay; onFie
   return (
     <>
       <div className="scroll-x" tabIndex={0} role="region" aria-label={`Delay terms to ${r.receiver}`}>
-        <table className="t" style={{ minWidth: 640 }}>
+        <table className="t an-table" style={{ minWidth: 640 }}>
           <thead><tr><th scope="col">Term</th><th scope="col">At</th><th scope="col" className="num">Nominal</th><th scope="col" className="num">Worst</th><th scope="col">Basis</th></tr></thead>
           <tbody>
             {r.terms.map((t) => (

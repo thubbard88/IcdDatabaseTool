@@ -49,7 +49,7 @@ export function TransferPanel({ c, r, signal, onField }: Props) {
             </div>
             {codes && conversion ? (
               <p className="secondary" style={{ fontSize: 13 }}>
-                <span className="mono">value = {digits(conversion.scale)} × code + {digits(conversion.offset)}</span>. Codes run from {String(codes.min).replace('-', '−')} to {codes.max}.
+                <span className="mono">value = {digits(conversion.scale)} × code {conversion.offset < 0 ? '−' : '+'} {digits(Math.abs(conversion.offset))}</span>. Codes run from {String(codes.min).replace('-', '−')} to {codes.max}.
                 {at(signal?.min) !== undefined && at(signal?.max) !== undefined && <> The signal uses {at(signal!.min)} to {at(signal!.max)}.</>}
                 {what === 'receiver' && [['below', r.invalidBelow], ['above', r.invalidAbove]].map(([word, v]) => (typeof v === 'number' ? <span key={word}> Invalid {word} code {String(codes.rawCode(v)).replace('-', '−')}, which is {eng(line!.toEng(v))}.</span> : null))}
               </p>
@@ -102,7 +102,7 @@ export function BudgetPanel({ c, r, signal, onField, accuracy }: Props & { accur
   return (
     <Panel title={`Error budget to ${r.device}`} note={b.complete ? undefined : <span className="warn">Incomplete</span>}>
       <Region label={`Error terms to ${r.device}`}>
-        <table className="t" style={{ minWidth: 680 }}>
+        <table className="t an-table" style={{ minWidth: 680 }}>
           <thead><tr><th scope="col">Term</th><th scope="col">At</th><th scope="col">As stated</th><th scope="col" className="num">{elec}</th><th scope="col" className="num">In the signal</th><th scope="col">Basis</th></tr></thead>
           <tbody>
             {b.terms.map((t) => {
@@ -122,7 +122,7 @@ export function BudgetPanel({ c, r, signal, onField, accuracy }: Props & { accur
           </tbody>
         </table>
       </Region>
-      <p style={{ margin: '12px 0 0' }}>Accuracy needed: {accuracy}. <span className={tone}>{text}.</span></p>
+      <p style={{ margin: '12px 0 0' }}>Accuracy needed: {accuracy}. <span className={tone}>{text}{b.result === 'over' && !b.complete ? ' of the terms stated' : ''}.</span></p>
       <ul className="an-notes">
         <li>Each term is taken at the full range of its end. The worst case adds them up and decides the result. The root sum of squares assumes the terms are independent.</li>
         {b.missing.length > 0 && <li className="warn">Not stated: {b.missing.join(', ')}.</li>}
@@ -142,7 +142,7 @@ export function FilterPanel({ c, r, signal, onField }: Props) {
     <Panel title="Anti-aliasing" note={signal?.bandwidthHz === undefined ? undefined : `Signal bandwidth ${signal.bandwidthHz} Hz`}>
       {ends.length === 0 ? <p className="muted">Nothing on this path samples the signal.</p> : (
         <Region label={`Filter attenuation to ${r.device}`}>
-          <table className="t" style={{ minWidth: 520 }}>
+          <table className="t an-table" style={{ minWidth: 520 }}>
             <thead><tr><th scope="col">Where</th><th scope="col">At</th><th scope="col" className="num">Frequency</th><th scope="col">Attenuation</th></tr></thead>
             <tbody>
               {ends.flatMap(({ side, e, what }) => filterPoints(what, e, signal?.bandwidthHz).map((x) => {
@@ -170,7 +170,7 @@ export function ReadingPanel({ c, r, signal }: Omit<Props, 'onField'>) {
   return (
     <Panel title={`What ${r.device} reads`}>
       <Region label={`What ${r.device} reads`}>
-        <table className="t" style={{ minWidth: 620 }}>
+        <table className="t an-table" style={{ minWidth: 620 }}>
           <thead><tr><th scope="col">Condition</th><th scope="col">At the input</th><th scope="col">Code</th><th scope="col">Value</th><th scope="col">Detected or read correctly?</th></tr></thead>
           <tbody>
             {readings(c, r, signal).map((x) => (

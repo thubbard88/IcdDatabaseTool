@@ -1,5 +1,5 @@
 import type { AnalogChannel, AnalogEnd, AnalogErrors, AnalogReceiverEnd, Basis, DriftTerm, ErrorTerm, Signal } from '../model/types';
-import { codesOf, converterProblem, largest, loading, scalingLine, termSize } from './analog';
+import { codesOf, converterProblem, largest, loading, scalingLine, termSize, unitOf } from './analog';
 import { isLimit, NOISE_SIGMAS, PASS_TOTAL } from './analogPolicy';
 
 /**
@@ -64,7 +64,7 @@ export const temperatureSpan = (e: Pick<AnalogErrors, 'tempC'> | undefined) => (
 const STATIC = ['offset', 'gain', 'linearity', 'reference', 'noise'] as const;
 const DRIFT = ['offsetDrift', 'gainDrift', 'referenceDrift'] as const;
 
-function endTerms(end: 'source' | 'receiver', e: AnalogEnd): BudgetTerm[] {
+function endTerms(end: 'source' | 'receiver', e: AnalogEnd, elec: string): BudgetTerm[] {
   const converter = e.kind === 'converter';
   const errors = e.errors ?? {};
   const dt = temperatureSpan(errors);
@@ -72,7 +72,7 @@ function endTerms(end: 'source' | 'receiver', e: AnalogEnd): BudgetTerm[] {
     const base = { end, device: e.device, key, label: ERROR_LABELS[key] };
     // An end with no converter has no reference to state.
     if (!t) return !converter && (key === 'reference' || key === 'referenceDrift') ? [] : [{ ...base, missing: 'Not stated' }];
-    const entered = { entered: `${t.value} ${t.unit === 'abs' ? '' : t.unit}`.trim(), basis: t.basis, ...(t.ref ? { ref: t.ref } : {}) };
+    const entered = { entered: `${t.value} ${t.unit.replace('abs', elec)}`, basis: t.basis, ...(t.ref ? { ref: t.ref } : {}) };
     const size = termSize(e, t);
     if (typeof size === 'string') return [{ ...base, ...entered, missing: size }];
     return factor === undefined ? [{ ...base, ...entered, missing: 'the operating temperature is not stated' }] : [{ ...base, ...entered, elec: size * factor }];
@@ -95,9 +95,9 @@ export function errorBudget(c: AnalogChannel, r: AnalogReceiverEnd, signal: Sign
     ...(load.fraction !== undefined && at !== undefined ? { elec: load.fraction * at } : { missing: load.missing.length ? `${load.missing.join(', ')} not stated` : 'the scaling is not stated' }),
   };
   const terms = [
-    ...endTerms('source', c.source), loadingTerm,
+    ...endTerms('source', c.source, unitOf(c)), loadingTerm,
     // A load with no converter is where the value is judged, so it adds nothing of its own.
-    ...(r.kind === 'converter' ? endTerms('receiver', r) : []),
+    ...(r.kind === 'converter' ? endTerms('receiver', r, unitOf(c)) : []),
   ].map((t) => (t.elec !== undefined && line ? { ...t, eng: t.elec / Math.abs(line.slope) } : t));
 
   const known = terms.flatMap((t) => (t.elec === undefined ? [] : [t.elec]));
