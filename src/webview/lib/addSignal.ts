@@ -1,10 +1,11 @@
 import type { CodeRange, Message, Project, Requirement, Signal } from '../model/types';
 import { nameAdvice } from './codeNames';
+import { connect } from './designEdits';
 import { NEW_SUBSYSTEM, explicitMembership, subsystemId } from './editMessage';
 import type { Problem } from './guided/steps';
 import { formProblems, isNumeric, plainName, readNumber, signalOf as definitionOf, type SignalForm as DefinitionForm } from './newSignal';
 import { idSource, type NumberedKind } from './usedIds';
-import { deviceById, messageById, publishersOf, roleOf, severalPublishers, signalById, subscribersOf } from './routing';
+import { deviceById, messageById, publishersOf, severalPublishers, signalById, subscribersOf } from './routing';
 
 /**
  * The draft behind Signals, New signal: steps 1 and 2, the logical layer.
@@ -315,11 +316,8 @@ export function withLogical(p: Project, d: Logical): Project {
     const message: Message = { id, name: f.name.trim(), subsystemId: subsystem, ...given({ description: f.description.trim() }), signalIds: [s.id], requirements: readRequirements(f.requirements) };
     next = { ...next, messages: [...next.messages, message] };
   } else return next;
-  const row = { ...next.roles[id] };
   const publisher = publisherOf(p, d);
-  if (deviceById(p, publisher) && roleOf(p, id, publisher) !== 'P') row[publisher] = 'P';
-  for (const r of allReceivers(p, d)) if (deviceById(p, r) && !row[r]) row[r] = 'S';
-  return { ...next, roles: { ...next.roles, [id]: row } };
+  return connect(next, id, deviceById(p, publisher) && publisher, allReceivers(p, d).filter((r) => deviceById(p, r)));
 }
 
 /** "251-254, 255" as ranges. Undefined when any part cannot be read. */
