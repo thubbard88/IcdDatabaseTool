@@ -304,7 +304,7 @@ const portSaid = (v: unknown) => { if (v === undefined) return undefined; const 
 /** Kinds of record in the order in which changes are listed. */
 const ORDER = ['signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'devices', 'buses', 'realizations', 'roles', 'subscriptions', 'unplaced', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds'];
 /** In the order of the screens of before: by kind, and routing in the order of the messages that have any. */
-export function inOrder(sides: Sides, rows: Told[], changes: Change[]): Told[] {
+function inOrder(sides: Sides, rows: Told[], changes: Change[]): Told[] {
   const first = new Map(changes.map((c, i) => [c, i]));
   let seats: Map<string, number> | undefined;
   const seat = (id: string) => (seats ??= new Map(sides.flatMap((d) => Object.keys(designRead(d).roles)).reverse().map((x, i, all) => [x, all.length - i]))).get(id) ?? Infinity;

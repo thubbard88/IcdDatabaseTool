@@ -1,3 +1,4 @@
+import { keptDesign } from '../src/storage/records';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -25,7 +26,7 @@ describe('release', () => {
     const { project, error } = release(p, candidateOf(p), '2.4', 'someone', NOW);
     expect(error).toBeUndefined();
     expect(project.baselines[0]).toMatchObject({ label: '2.4', state: 'Released', revision: 'r118', actor: 'someone', date: NOW, validation: { errors: 0 } });
-    expect(project.baselines[0].snapshot).toEqual(p.committed);
+    expect(project.baselines[0]).toMatchObject({ format: 4, snapshot: keptDesign(p.committed) });
     expect(project.baselines.slice(1).every((b) => b.state === 'Superseded')).toBe(true);
     expect(project.nextRelease).toBe('2.5');
   });

@@ -9,8 +9,9 @@ import { Go } from '../lib/router';
 import { busByName } from '../lib/routing';
 import { useProject } from '../model/store';
 import { codegenBuses, generateHeader, headerBanner, headerFileName, type StructMode } from '../lib/codegen';
-import { BUILTIN_TEMPLATES, defaultTemplate, isBuiltin, type CodeLanguage, type CodeTemplate } from '../lib/codeTemplates';
-import { tryRender } from '../lib/jinja';
+import { payloadBuses, sharedPayloads } from '../lib/codePayloads';
+import { BUILTIN_TEMPLATES, defaultTemplate, isBuiltin, PAYLOAD_TEMPLATES, type CodeLanguage, type CodeTemplate } from '../lib/codeTemplates';
+import { renderTemplate, tryRender } from '../lib/jinja';
 
 const MAX_UPLOAD = 256 * 1024;
 
@@ -26,8 +27,9 @@ const USES: [name: string, holds: ReactNode][] = [
   ['icd', <><span className="mono">source</span>, the revision the header comes from</>],
   ['bus', <><span className="mono">name</span>, <span className="mono">ident</span> for use in code, and <span className="mono">namespace</span>, which is <span className="mono">ident</span> in lower case. A header is not ready when C++ cannot use the namespace, or when either starts with a digit, whatever its template makes of them. Letters a template adds or changes itself are not checked</>],
   ['language', <><span className="mono">c</span> or <span className="mono">cpp</span></>],
-  ['enums', <>A list. Each has <span className="mono">name</span> and <span className="mono">values</span>, each value with <span className="mono">name</span> and <span className="mono">value</span></>],
-  ['messages', <>A list. Each has <span className="mono">name, icd_id, id, rate_hz, bytes, fields</span></>],
+  ['includes', <>A list of the shared payload headers that the structs come from. Empty unless they are chosen above</>],
+  ['enums', <>A list. Each has <span className="mono">name, values, payload</span>, each value with <span className="mono">name</span> and <span className="mono">value</span>. <span className="mono">payload</span> is the shared enumeration, or empty</>],
+  ['messages', <>A list. Each has <span className="mono">name, icd_id, id, rate_hz, bytes, fields, payload</span>. The last is the shared struct with these fields, or empty</>],
   ['fields', <>A list in each message. Each has <span className="mono">name, type, unit, start_bit, bit_length, scale, offset, note</span></>],
   ['analog', <>A list of messages on an analog link. Each has <span className="mono">name, icd_id, fields, ends</span></>],
   ['ends', <>A list in each analog message, one for each converter. Each has <span className="mono">name, icd_id, device, kind, is_input, raw, bits, code_min, code_max, scale, offset, unit, invalid_below, invalid_above, in_range, limit_min, limit_max</span></>],
@@ -54,15 +56,29 @@ export function Code({ param }: ScreenProps) {
   const locked = isBuiltin(cur.id);
 
   const [examples, setExamples] = useState(false);
-  const header = useMemo(() => generateHeader(project, bus, lang, mode, { examples }), [project, bus, lang, mode, examples]);
+  const canShare = useMemo(() => payloadBuses(project).has(bus), [project, bus]);
+  const [wanted, setShared] = useState(false);
+  const shared = wanted && canShare;
+  const header = useMemo(() => generateHeader(project, bus, lang, mode, { examples, shared }), [project, bus, lang, mode, examples, shared]);
+  /** The files that the header includes, straight or through another. */
+  const parts = useMemo(() => {
+    if (!shared) return [];
+    const all = sharedPayloads(project, lang, mode);
+    const mine = all.headers.filter((h) => header.context.includes.includes(h.file));
+    return all.types && mine.some((h) => h.context.includes.length) ? [...mine, all.types] : mine;
+  }, [project, lang, mode, shared, header]);
+  const [filePick, setFile] = useState('');
+  const part = parts.find((h) => h.file === filePick);
   const { output, error } = useMemo(() => {
+    if (part) return { output: headerBanner(part) + renderTemplate(PAYLOAD_TEMPLATES[lang], { ...part.context }), error: '' };
     const r = tryRender(cur.text, { ...header.context });
     // The banner is added here, so a custom template cannot leave it out.
     return r.error ? r : { ...r, output: headerBanner(header) + r.output };
-  }, [cur.text, header]);
+  }, [cur.text, header, part, lang]);
   const at = busByName(project, bus);
   const analog = !!at && carriesChannels(at);
-  const nothing = header.context.messages.length === 0 && header.context.analog.length === 0;
+  const ready = (part ?? header).ready;
+  const nothing = !part && header.context.messages.length === 0 && header.context.analog.length === 0;
   const hasExamples = header.definitions.some((d) => d.example);
 
   const say = (text: string, bad = false) => setMsg({ text, bad });
@@ -102,7 +118,7 @@ export function Code({ param }: ScreenProps) {
   const copy = () => {
     const no = () => say('Copy is blocked here. Select the header text instead.', true);
     try {
-      navigator.clipboard.writeText(output).then(() => say((header.ready ? 'Header copied.' : 'Draft copied. It is marked as not for integration.')), no);
+      navigator.clipboard.writeText(output).then(() => say((ready ? 'Header copied.' : 'Draft copied. It is marked as not for integration.')), no);
     } catch {
       no();
     }
@@ -146,6 +162,12 @@ export function Code({ param }: ScreenProps) {
             onChange={(v) => { setMode(v); say(''); }}
           />
         </div>
+        {canShare && (
+          <label className="msg-check" style={{ alignSelf: 'flex-end' }}>
+            <input type="checkbox" checked={wanted} onChange={(e) => { setShared(e.target.checked); say(''); }} />
+            Shared payload headers
+          </label>
+        )}
         {hasExamples && (
           <label className="msg-check" style={{ alignSelf: 'flex-end' }}>
             <input type="checkbox" checked={examples} onChange={(e) => setExamples(e.target.checked)} />
@@ -187,8 +209,12 @@ export function Code({ param }: ScreenProps) {
           </Panel>
         </div>
         <div style={{ flex: '1 1 480px', minWidth: 0 }}>
-          <Panel title="Generated header" actions={<button type="button" className={header.ready ? 'btn primary' : 'btn'} disabled={nothing || !!error} onClick={copy}>{header.ready ? 'Copy header' : 'Copy incomplete draft'}</button>}>
-            <div className="mono secondary" style={{ marginBottom: 8 }}>{headerFileName(bus, lang)}</div>
+          <Panel title="Generated header" actions={<button type="button" className={ready ? 'btn primary' : 'btn'} disabled={nothing || !!error} onClick={copy}>{ready ? 'Copy header' : 'Copy incomplete draft'}</button>}>
+            {parts.length ? (
+              <div style={{ marginBottom: 8 }}>
+                <PickOne label="File" options={[headerFileName(bus, lang), ...parts.map((h) => h.file)]} value={part?.file ?? headerFileName(bus, lang)} onChange={(v) => { setFile(v); say(''); }} />
+              </div>
+            ) : <div className="mono secondary" style={{ marginBottom: 8 }}>{headerFileName(bus, lang)}</div>}
             {error ? (
               <div role="alert" className="callout error error" style={{ lineHeight: 1.5 }}>Template error: {error}</div>
             ) : nothing ? (
@@ -196,7 +222,7 @@ export function Code({ param }: ScreenProps) {
             ) : (
               <pre tabIndex={0} aria-label="Generated header" style={{ ...codeBox, height: 556 }}>{output}</pre>
             )}
-            {!error && !nothing && !header.ready && <div className="warn" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>Not ready for integration. The header says so at the top; the reasons are listed under {analog ? 'Channels' : 'Frames'}.</div>}
+            {!error && !nothing && !ready && <div className="warn" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>Not ready for integration. The header says so at the top; the reasons are listed under {analog ? 'Channels' : 'Frames'}.</div>}
           </Panel>
         </div>
       </div>
