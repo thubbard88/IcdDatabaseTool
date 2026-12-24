@@ -10,6 +10,7 @@ import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import { commitChanges, designAt, pendingChanges } from '../src/webview/lib/changes';
+import { approvedRevision } from '../src/webview/lib/approvals';
 import { candidateOf } from '../src/webview/lib/baselines';
 import { runChecks } from '../src/webview/lib/checks';
 import { historyProblems, identityOf } from '../src/webview/lib/commits';
@@ -145,6 +146,7 @@ describe('two branches that each hold a commit', () => {
     const { project: p } = await open();
     const tops = p!.history.slice(0, 2).map((h) => `r119 (${h.id!.slice(0, 6)})`).join(' + ');
     expect(candidateOf(p!).revision).toBe(tops);
+    expect(approvedRevision(p!, { role: 'x', name: 'y', date: '', ...candidateOf(p!) })).toBe(tops);
     const old = projectRequirements(p!).map((r) => r.id).sort();
     const was = (q: Project) => [...new Set(idRows(q).filter((r) => r.was && r.when.startsWith('until')).map((r) => r.was))].sort();
     const next = fixRequirementIds(p!);
