@@ -1,5 +1,9 @@
 # Changes
 
+## Not released yet
+
+- A signal carried by messages with different publishers: its requirements, proposed software names and the headings in the PDF delay breakdown name every publisher. They named only that of the first message. The IDs of these requirements stay and stand for the same statements. For such signals the text or allocation of HLR 020 to 070 and 100 changes, so compare a stored or exported copy with the new text. Software names already filled in are kept.
+
 ## 0.0.18
 
 - A project can be kept in a PostgreSQL database instead of a folder, for several people at once and for queries with SQL. JSON files stay the default. **Copy Project** takes a project from one to the other, with its history. See [docs/database.md](docs/database.md).

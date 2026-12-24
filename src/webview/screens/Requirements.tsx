@@ -177,6 +177,7 @@ export function Requirements({ param }: ScreenProps) {
         <ul className="secondary" style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.6 }}>
           <li>One "shall" per requirement, with a named subject (an LRU, or the signal) and a measurable condition.</li>
           <li>Identifiers come from the signal, bus and LRU (HLR-0611-050, LLR-0611-CAN-A-010), so they stay the same every time the requirements are generated. Where two would be the same, the others also name their message, realization or LRU.</li>
+          <li>When messages with different publishers carry a signal, HLRs 020 to 070 and 100 are for every one of them and keep their IDs. A stored or exported ID stands for the same statement, but its text can have gained a publisher, so compare both. HLR 010, 011 and so on are one for each message, numbered in the order of the message IDs.</li>
           <li>An HLR traces up to the system requirements linked to its message. An LLR traces to the HLRs it satisfies, and to the LRU's own software requirement where one is mapped.</li>
           <li>A value the database does not hold is written [TBD] and the requirement is counted as incomplete. Fill it by completing the signal's definition, layout, software mapping or sampling.</li>
           <li>Verification is the proposed method: test, analysis or inspection.</li>

@@ -282,7 +282,9 @@ function explanation(f: Flow, e: Explanation, rows: Map<string, Row>): void {
   const limits = [...new Set(own.map((r) => r.limitMs))].sort((a, b) => a - b);
   const rates = (x: Figures) => (x.frameHz === undefined ? 'Analog' : `${short(x.frameHz)} Hz`);
   const bars = [{ label: next ? `Current, ${rates(c)}` : rates(c), f: c }, ...(next ? [{ label: `Candidate, ${rates(next)}`, f: next }] : [])];
-  f.heading(`${e.id}. ${own[0].publisher} to ${e.receiver} on ${e.bus}, ${list(e.frames)}`, { size: 11, then: 285 + bars.length * 24, anchor: e.id });
+  // Paths from different publishers can be worked out alike. Each is named with its own frames.
+  const from = [...new Set(own.map((r) => r.publisher))].map((x) => `${x} to ${e.receiver} on ${e.bus}, ${list([...new Set(own.filter((r) => r.publisher === x).map((r) => r.frame))])}`);
+  f.heading(`${e.id}. ${from.join('; ')}`, { size: 11, then: 285 + bars.length * 24, anchor: e.id });
   f.paragraph(`Applies to ${keyList(e.rows)}: ${[...new Set(own.map((r) => r.signal))].join(', ')}.`, { to: e.rows[0], size: 8.5, color: INK.link });
   delayBars(f, bars, limits);
   const columns = [{ title: next ? 'Nominal, current' : 'Nominal', width: 13, right: true }, { title: next ? 'Slowest, current' : 'Slowest', width: 13, right: true }, ...(next ? [{ title: 'Nominal, candidate', width: 13, right: true }, { title: 'Slowest, candidate', width: 13, right: true }] : [])];
