@@ -5,6 +5,7 @@ import { Decisions } from '../components/review/Decisions';
 import { FindingList } from '../components/review/FindingList';
 import { Inspector } from '../components/review/Inspector';
 import '../components/review/review.css';
+import { DeliveriesPanel } from '../components/review/DeliveriesPanel';
 import { StudioTabs } from '../components/StudioTabs';
 import { Chip, Columns, Page, PageHead, Panel } from '../components/ui';
 import { assumptions, runChecks, type Finding, type FindingTarget } from '../lib/checks';
@@ -13,6 +14,7 @@ import { commonTarget, messagesOf, nextAfter, outcomeOf, useReview, type Filter,
 import { Go } from '../lib/router';
 import { messageById, plural } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
+import { deliveriesOf } from '../lib/shared';
 import { useProject } from '../model/store';
 
 const FILTERS: { value: Filter; label: string; noun: string }[] = [
@@ -37,7 +39,8 @@ export function Checks({ param, target }: ScreenProps) {
   const [review, change] = useReview();
   const [run, setRun] = useState(0);
   // `run` is there so that Recheck really runs the rules again.
-  const report = useMemo(() => runChecks(project), [project, run]);
+  const required = deliveriesOf(project);
+  const report = useMemo(() => runChecks(project, required), [project, run]);
   const sorted = useMemo(() => sortFindings(report, project.dispositions), [report, project.dispositions]);
   const total = tally(sorted);
   const earlier = useMemo(() => new Map(sorted.stale.map((x) => [x.finding.id, x.decision])), [sorted]);
@@ -256,6 +259,7 @@ export function Checks({ param, target }: ScreenProps) {
         }
         aside={
           <>
+            <DeliveriesPanel deliveries={required} />
             <Panel title="Passing" actions={<span className="ok">{report.passing.length} rules</span>}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, lineHeight: 1.5 }}>
                 {report.passing.map((p) => <div key={p}>{p}</div>)}
