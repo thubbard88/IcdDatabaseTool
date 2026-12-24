@@ -2,6 +2,8 @@
 
 ## Not released yet
 
+- **Change rate step by step**, on a signal, on a path in Timing and as **Change Signal Rate** in the Command Palette, keeps two choices apart: the rate that the signal needs, and the rate that each frame is sent at. Changing the one never changes the other. Frames that are then too slow are named.
+- Before anything changes it compares the load of each bus, and the delay, margin, value error and status of every receiver that is touched, also for the other signals in the frame. It says when a faster frame does not shorten the delay. A schedule that a bus cannot carry is refused, and an estimate is called one. The review lists the exact records, applies them as one step for Undo, and leads back to the same path.
 - **Add LRU**, on Devices, defines an LRU step by step: its name and hardware, every physical port, how it reads its inputs, what each port is wired to, and a review. Ports can stay free. A port ID used twice, and wiring that cannot work, are refused with the reason. Nothing changes until you apply it, and then it is one step for Undo. **New device** is still there for a device with only a name.
 - An LRU of a type that exists uses the type as it is. The workflow shows which devices share the type, starts a new type from it when the hardware differs, or leads to the type itself on Devices, where an edit shows first what it does to each of them. What nobody knows, such as the read rate, is shown as not known and never counted as zero.
 - New signal can define an LRU that is missing in the same way, with **Define … step by step**, and goes on where it was. Both are applied together.

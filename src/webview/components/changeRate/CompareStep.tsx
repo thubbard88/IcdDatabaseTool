@@ -25,9 +25,9 @@ export function CompareStep({ base, draft: d, edit, review: r, go }: { base: Pro
             {!impact.loads.length && <li>No frame changes. Only the rate that the signal needs does, so every delay and load stays as it is.</li>}
             {words.map((x) => <li key={x}>{x}</li>)}
           </ul>
-          {added.length > 0 && <><h3 className="as-gap error">New findings</h3><ul className="as-list">{added.map(({ finding: f }) => <li key={f.id}>{f.level}: {f.item}. {f.text}</li>)}</ul></>}
-          {r.resolved.length > 0 && <><h3 className="as-gap">Resolved</h3><ul className="as-list">{r.resolved.map((f) => <li key={f.id}>{f.item}: {f.text}</li>)}</ul></>}
-          {impact.cautions.length > 0 && <><h3 className="as-gap warn">To weigh</h3><ul className="as-list">{impact.cautions.map((x) => <li key={x}>{x}</li>)}</ul></>}
+          {added.length > 0 && <div className="as-gap"><h3 className="error">New findings</h3><ul className="as-list">{added.map(({ finding: f }) => <li key={f.id}>{f.level}: {f.item}. {f.text}</li>)}</ul></div>}
+          {r.resolved.length > 0 && <div className="as-gap"><h3>Resolved</h3><ul className="as-list">{r.resolved.map((f) => <li key={f.id}>{f.item}: {f.text}</li>)}</ul></div>}
+          {impact.cautions.length > 0 && <div className="as-gap"><h3 className="warn">To weigh</h3><ul className="as-list">{impact.cautions.map((x) => <li key={x}>{x}</li>)}</ul></div>}
         </Panel>
         <LoadsPanel impact={impact} />
         <PathsPanel impact={impact} selected={path && refKey(path.ref)} onSelect={(ref) => edit((x) => ({ ...x, ref }))} />

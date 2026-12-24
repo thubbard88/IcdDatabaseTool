@@ -58,7 +58,7 @@ export function RateStep({ base, draft: d, edit, problems }: StepProps) {
               const device = deviceById(base, id);
               const choice = methodChoice(base, device);
               const rate = device?.sampling?.rateHz;
-              return [id, <>{rate ? `${rate} Hz` : <span className="warn">Rate not set</span>}, {methodLabel(choice)}{choice.source === 'default' ? ' by default' : ''}</>];
+              return [id, <>{rate ? `${rate} Hz` : <span className="warn">Rate not set</span>}, {methodLabel(choice)}</>];
             })} />
             <p className="as-hint as-gap">These are not changed here.</p>
           </Panel>

@@ -18,7 +18,7 @@ export function ReviewStep({ review: r, accepted, onAccept, onStep }: { review: 
         {r.newId && (
           <Panel title={`The signal is replaced by ${r.newId}`} note="Its definition is fixed, so it cannot change in place">
             <p style={{ fontSize: 13 }}>Messages, layouts and software mappings follow the new signal. The old one stays in the catalogue as retired.</p>
-            {r.attention.length > 0 && <><h3 className="as-gap warn">Needs attention afterwards</h3><ul className="as-list">{r.attention.map((x) => <li key={x}>{x}</li>)}</ul></>}
+            {r.attention.length > 0 && <div className="as-gap"><h3 className="warn">Needs attention afterwards</h3><ul className="as-list">{r.attention.map((x) => <li key={x}>{x}</li>)}</ul></div>}
           </Panel>
         )}
         <FindingsPanel review={r} accepted={accepted} onAccept={onAccept} onStep={onStep} />

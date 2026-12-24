@@ -65,7 +65,7 @@ export function placesOf(p: Project, signalId: string): { places: RatePlace[]; u
     if (!message || !bus) continue;
     for (const frame of realization.frames) {
       const { signalIds, ambiguous } = frameSignals(p, realization, frame);
-      const at = `${message.name} on ${bus.name}, ${[...new Set([frameName(bus, frame), frameAddress(bus, frame)])].filter(Boolean).join(' ') || frame.id}`;
+      const at = `${message.name} on ${bus.name}, ${frameName(bus, frame) || frameAddress(bus, frame) || frame.id}`;
       if (ambiguous && message.signalIds.includes(signalId)) unclear.push(at);
       if (signalIds.includes(signalId)) places.push({ realization, frame, message, bus, at, others: signalIds.flatMap((id) => (id === signalId ? [] : signalById(p, id) ?? [])), receivers: receiversOn(p, message, bus.name) });
     }
@@ -184,6 +184,8 @@ export function delayWords(impact: DesignImpact, d: RateDraft): string[] {
     const n = by(x);
     out.push(`The delay to ${names([x])} gets ${ms(Math.abs(n))} ${n < 0 ? 'shorter' : 'longer'}${x.after.byEstimate ? ', by estimate' : ''}: ${movedTerms(x.before, x.after).map((t) => `${t.label} ${t.ms < 0 ? '−' : '+'}${ms(Math.abs(t.ms))}`).join(', ')}.`);
   }
+  const late = own.filter((x) => x.before.late && x.after.late && x.after.status !== 'overloaded');
+  if (late.length) out.push(`The delay to ${names(late)} is over the end-to-end limit now, and stays over it.`);
   const errors = known.filter((x) => x.before.error && x.after.error);
   const steady = errors.filter((x) => x.before.sampling.spacingMs === x.after.sampling.spacingMs);
   if (steady.length) out.push(`The value error from sampling stays the same at ${names(steady)}, because the receiver reads no more often than the frame is sent.`);

@@ -56,6 +56,9 @@ describe('50 to 100 Hz', () => {
     const words = delayWords(impactOf(p, d), d).join(' ');
     expect(words).toContain('does not shorten the end-to-end delay to RX-1 on CAN-A and RX-2 on CAN-A');
     expect(words).toContain('What can shorten it is a receiver that reads more often.');
+    expect(words).not.toContain('stays over it');
+    const tight = shared({ endToEndMs: 20 });
+    expect(delayWords(impactOf(tight, d), d).join(' ')).toContain('is over the end-to-end limit now, and stays over it');
     expect(words).toContain('stays the same at RX-2 on CAN-A');
   });
 
