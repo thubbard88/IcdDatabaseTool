@@ -32,9 +32,9 @@ export interface ScreenProps {
   param?: string;
   /** The exact record to open, when the link named one. */
   target?: Target;
-  /** What is typed in the header's search box, which only Messages has. */
   /** Which of the routes a screen serves was asked for, when it serves more than one. */
   screen?: ScreenId;
+  /** What is typed in the header's search box, which only Messages has. */
   search?: string;
   onSearch?: (text: string) => void;
 }

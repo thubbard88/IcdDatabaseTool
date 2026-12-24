@@ -13,7 +13,7 @@ export function Io({ screen, ...props }: ScreenProps) {
     <Page>
       <PageHead
         title="Discretes and analog I/O"
-        lede="Signals that do not travel in a message. A discrete is a single wire that is on or off. An analog channel carries a value as a voltage or a current."
+        lede="Signals that have a wire of their own instead of a place on a bus. A discrete is a single wire that is on or off. An analog channel carries a value as a voltage or a current."
       />
       <IoTabs active={screen === 'analog' ? 'analog' : 'discretes'} />
       {screen === 'analog' ? <Analog {...props} /> : <Discretes {...props} />}
