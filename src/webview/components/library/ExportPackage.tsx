@@ -14,11 +14,13 @@ export function ExportPackage({ design, revision: r, onDone, onCancel }: { desig
   const box = useReviewBox();
   const [supplier, setSupplier] = useState('');
   const [source, setSource] = useState('');
+  const [requirements, setRequirements] = useState(false);
   const [failed, setFailed] = useState<string[]>([]);
   const [number] = useState(() => newNamespace('x').slice(-6));
   const from = useMemo(() => project.library ?? { namespace: newNamespace(supplier, () => Number(number) - 100_000), supplier: supplier.trim() }, [project.library, supplier, number]);
-  const made = useMemo(() => exportPackage(design, r.id, from, source), [design, r.id, from, source]);
+  const made = useMemo(() => exportPackage(design, r.id, from, source, requirements), [design, r.id, from, source, requirements]);
   const c = made.pack?.content;
+  const told = c ? new Set([...c.definitions.flatMap((x) => x.revisions), ...c.signals].flatMap((x) => x.requirements ?? []).map((x) => x.id)).size : 0;
   const save = async () => {
     const got = await saveBytes(made.file, new TextEncoder().encode(made.text), 'application/json');
     if (got.outcome === 'failed') { setFailed([`${made.file} was not saved. ${got.message}`]); return; }
@@ -27,7 +29,6 @@ export function ExportPackage({ design, revision: r, onDone, onCancel }: { desig
     if (!project.library && !r.origin) update((p) => (p.library ? p : { ...p, library: from }));
     onDone(`${made.file} was ${got.outcome === 'saved' ? 'saved' : 'handed to the browser'}.${!project.library && !r.origin ? ' Save the project as well, so that the next version is recognised as from the same supplier.' : ''}`);
   };
-  const people = [...new Set([...(c?.interfaces ?? []), ...(c?.definitions ?? [])].flatMap((x) => (x.revisions as { released: { by: string } }[]).map((y) => y.released.by)).filter(Boolean))];
   return (
     <section ref={box} tabIndex={-1} className="callout stack" aria-label={`Export ${r.name} ${r.label}`} onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}>
       <h3>Export {r.name} {r.label}</h3>
@@ -40,7 +41,8 @@ export function ExportPackage({ design, revision: r, onDone, onCancel }: { desig
         </>
       )}
       {c && <p>In the file: {list([plural(c.interfaces[0].revisions.length, 'interface revision'), plural(c.definitions.reduce((n, x) => n + x.revisions.length, 0), 'message definition revision'), plural(c.signals.length, 'signal'), plural(c.deviceTypes.length, 'LRU type')])}, with every revision they were made from. No LRUs, wiring or software variables.</p>}
-      {people.length > 0 && <p className="muted">It names who released them: {list(people)}. It also holds the requirement IDs and links of the messages and signals.</p>}
+      <label className="inst-tick"><input type="checkbox" checked={requirements} onChange={(e) => setRequirements(e.target.checked)} /><span>Put in the IDs, titles and links of the requirements that the messages and signals name</span></label>
+      <p className="muted">{!requirements ? 'Requirements are left out.' : told ? `${plural(told, 'requirement')} in the file, with links.` : 'The messages and signals name no requirements.'} The file says when each revision was released and by which supplier. It names no people: who released it and who owns a signal are left out. Descriptions go along as they are written.</p>
       <Problems title="It cannot be exported" problems={made.problems} />
       <Problems title="Nothing was exported" problems={failed} />
       <div className="row">

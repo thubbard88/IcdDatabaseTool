@@ -1,5 +1,5 @@
 import { packageShapeProblems } from '../../../storage/validate';
-import type { BusType, DeviceType, LibrarySource, Signal } from '../../model/types';
+import type { BusType, DeviceType, LibrarySource, Requirement, Signal } from '../../model/types';
 import { inFileName } from '../baselines';
 import type { AnyRevision } from '../instances/edit';
 import type { DefinitionContent, InstanceDesign, InterfaceContent } from '../instances/types';
@@ -15,9 +15,9 @@ export const KIND = 'icd-workbench-library';
 export const FORMAT = 1;
 export const EXTENSION = '.icdlib.json';
 
-interface PackedHead { id: string; label: string; basedOn?: string; released: { by: string; date: string } }
+interface PackedHead { id: string; label: string; basedOn?: string; /** Not by whom: the file goes to other companies. */ released: { date: string } }
 export type PackedInterface = PackedHead & InterfaceContent;
-export type PackedDefinition = PackedHead & Omit<DefinitionContent, 'subsystemId' | 'aside'> & { /** Its name, as a subsystem is a folder of one project. */ subsystem: string };
+export type PackedDefinition = PackedHead & Omit<DefinitionContent, 'subsystemId' | 'aside' | 'requirements'> & { requirements?: Requirement[]; /** Its name, as a subsystem is a folder of one project. */ subsystem: string };
 export interface Packed<R> { id: string; revisions: R[] }
 export interface LibraryPackage {
   kind: string;
@@ -49,8 +49,8 @@ export const hashOf = ({ hash: _hash, ...rest }: LibraryPackage) => checksum(res
 
 export interface Exported { problems: string[]; pack?: LibraryPackage; text: string; file: string }
 
-/** The package of a released interface revision. The same revision, supplier and source always give the same text. */
-export function exportPackage(d: InstanceDesign, revisionId: string, from: LibrarySource, source = ''): Exported {
+/** The package of a released interface revision. The same revision, supplier, source and choice always give the same text. `requirements` puts in the IDs and links of the requirements that its messages and signals name. */
+export function exportPackage(d: InstanceDesign, revisionId: string, from: LibrarySource, source = '', requirements = false): Exported {
   const problems = new Set<string>();
   const failed = (): Exported => ({ problems: [...problems], text: '', file: '' });
   const own = d.interfaces.find((x) => x.revisions.some((r) => r.id === revisionId));
@@ -82,8 +82,11 @@ export function exportPackage(d: InstanceDesign, revisionId: string, from: Libra
   const ref = (id: string) => { const r = revisions.get(id); return r ? revisionName(r) : id; };
   const head = (r: AnyRevision): PackedHead => {
     if (r.state !== 'released' || !r.released) problems.add(`${r.name} ${r.label} is not released.`);
-    return { id: revisionName(r), label: label(r), ...(r.basedOn === undefined ? {} : { basedOn: ref(r.basedOn) }), released: { by: r.released?.by ?? '', date: r.released?.date ?? '' } };
+    return { id: revisionName(r), label: label(r), ...(r.basedOn === undefined ? {} : { basedOn: ref(r.basedOn) }), released: { date: r.released?.date ?? '' } };
   };
+
+  // None and not told are the same in a file, so that one without them does not claim that there are none.
+  const cited = (xs: Requirement[] | undefined) => (requirements && xs?.length ? { requirements: xs } : {});
 
   take(d.interfaces, revisionId);
   const interfaces = owners.get(own.id)!.revisions as (AnyRevision & InterfaceContent)[];
@@ -109,9 +112,9 @@ export function exportPackage(d: InstanceDesign, revisionId: string, from: Libra
       inputs: r.inputs.map((i) => ({ ...i, id: part(i.id), accepts: i.accepts.map(ref) })),
     })) }],
     definitions: definitions.map((x) => ({ id: x.name, revisions: x.revisions.map((r): PackedDefinition => ({
-      ...head(r), name: r.name, description: r.description, subsystem: d.subsystems.find((s) => s.id === r.subsystemId)?.name ?? r.subsystemId, ...withIds(r, signal, part),
+      ...head(r), name: r.name, description: r.description, subsystem: d.subsystems.find((s) => s.id === r.subsystemId)?.name ?? r.subsystemId, ...withIds(r, signal, part), ...cited(r.requirements),
     })) })).sort(byId),
-    signals: [...used].flatMap((id) => { const s = signals.get(id); if (!s) return []; const { libraryIds: _l, retiredBy: _r, ...rest } = s; return [{ ...rest, id: nameOf(s), replaces: replaced(s) }]; }).sort(byId),
+    signals: [...used].flatMap((id) => { const s = signals.get(id); if (!s) return []; const { libraryIds: _l, retiredBy: _r, owner: _o, requirements: own, ...rest } = s; return [{ ...rest, ...cited(own), id: nameOf(s), replaces: replaced(s) }]; }).sort(byId),
     deviceTypes: types.map(({ libraryIds: _l, ...t }) => ({ ...t, id: nameOf({ id: t.id, libraryIds: _l }) })).sort(byId),
     busTypes: (d.busTypes ?? []).filter((t) => protocols.has(t.name)).sort((a, b) => (a.name < b.name ? -1 : 1)),
   };
@@ -134,16 +137,16 @@ export const contentsOf = (c: LibraryPackage['content']): { id: string; name: st
   ...[...c.signals, ...c.deviceTypes, ...c.busTypes.map((t) => ({ id: t.name, name: t.name }))].map(({ id, name }) => ({ id, name })),
 ];
 
-type Coded = Pick<DefinitionContent, 'signalIds' | 'encodings' | 'requirements'>;
+type Coded = Pick<DefinitionContent, 'signalIds' | 'encodings'>;
 /** The signals that frames and layouts name. */
 export function signalsIn(r: Pick<DefinitionContent, 'encodings'>): string[] {
   const out: string[] = [];
-  withIds({ signalIds: [], requirements: [], encodings: r.encodings }, (id) => { out.push(id); return id; }, (id) => id);
+  withIds({ signalIds: [], encodings: r.encodings }, (id) => { out.push(id); return id; }, (id) => id);
   return out;
 }
 /** The content of a definition with other IDs for its signals and for its own parts. */
 export const withIds = (r: Coded, signal: (id: string) => string, part: (id: string) => string): Coded => ({
-  signalIds: r.signalIds.map(signal), requirements: r.requirements,
+  signalIds: r.signalIds.map(signal),
   encodings: r.encodings.map((e) => ({ ...e, id: part(e.id), frames: e.frames.map((f) => ({
     ...f, id: part(f.id), ...(f.signalIds ? { signalIds: f.signalIds.map(signal) } : {}),
     ...(f.layout ? { layout: { ...f.layout, fields: f.layout.fields.map((x) => {

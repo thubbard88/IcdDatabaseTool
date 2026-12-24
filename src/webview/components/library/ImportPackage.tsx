@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { findingsBetween } from '../../lib/instances/upgrade';
 import type { InstanceView } from '../../lib/instances/view';
-import { affectedByMove } from '../../lib/library/affected';
+import { moveAll } from '../../lib/library/affected';
 import { aroundOf, importPackage, STOPS, type Row, type RowState } from '../../lib/library/import';
 import { EXTENSION, LIMITS, readPackage, type LibraryPackage } from '../../lib/library/package';
 import { plural } from '../../lib/routing';
@@ -38,7 +38,7 @@ export function ImportPackage({ view, onDone, onCancel }: { view: InstanceView; 
   const trial = useMemo(() => {
     if (!pack) return undefined;
     const done = importPackage(design, pack, aroundOf(project), instanceIds(project));
-    return { ...done, ...findingsBetween(design, done.design), move: done.revision === undefined ? undefined : affectedByMove(done.design, done.revision) };
+    return { ...done, ...findingsBetween(design, done.design), move: done.revision === undefined ? undefined : moveAll(done.design, done.revision) };
   }, [design, project, pack]);
   const added = trial?.rows.filter((r) => r.state === 'new' || r.state === 'used').length ?? 0;
   const name = pack && `${pack.package.name} ${pack.package.version}`;
@@ -62,7 +62,8 @@ export function ImportPackage({ view, onDone, onCancel }: { view: InstanceView; 
       <Problems title={`${file?.name} cannot be imported`} problems={file?.problems ?? []} />
       {pack && trial && (
         <>
-          <p><strong>{name}</strong> from {pack.package.supplier || 'a supplier without a name'}{pack.package.source && `, ${pack.package.source}`}. <span className="muted mono" title="SHA-256 of the content. It shows that the file is whole, not who made it." style={{ overflowWrap: 'anywhere' }}>{pack.hash.slice(0, 12)}</span></p>
+          <p><strong>{name}</strong> from {pack.package.supplier || 'a supplier without a name'}{pack.package.source && `, ${pack.package.source}`}. </p>
+          <p className="muted">The hash of the file fits its content (<span className="mono">{pack.hash.slice(0, 12)}</span>), so it is not damaged. That does not show who made it: the name of the supplier is what the file says. Take files only from where you trust.</p>
           <p role="status">{ORDER.flatMap((s) => { const n = trial.rows.filter((r) => r.state === s).length; return n ? [`${WORD[s]}: ${n}`] : []; }).join(' · ')}</p>
           <Rows rows={trial.rows} />
           {trial.problems.length === 0 && (
@@ -71,7 +72,7 @@ export function ImportPackage({ view, onDone, onCancel }: { view: InstanceView; 
                 <h4>Open after the import</h4>
                 {trial.comes.length === 0 ? <p>No new findings.</p> : <ul className="edit-list">{trial.comes.map((f, i) => <li key={i}><Level level={f.level === 'Information' ? 'Info' : f.level} /> {f.text}</li>)}</ul>}
               </div>
-              {trial.move?.affected ? <AffectedBy affected={trial.move.affected} title={`If the ${plural(trial.move.devices.length, 'LRU')} on another revision moved to ${pack.package.version}`} />
+              {trial.move?.design ? <AffectedBy before={trial.design} after={trial.move.design} title={`If the ${plural(trial.move.devices.length, 'LRU')} on another revision moved to ${pack.package.version}`} />
                 : <p className="muted">{trial.move?.problems.length ? `The LRUs on another revision could not move as they are: ${trial.move.problems.join(' ')}` : 'No LRU is on another revision of this interface.'}</p>}
               <p className="muted">LRUs, wiring, released revisions and baselines stay as they are. Move LRUs to the new revision afterwards, one by one or together.</p>
             </>

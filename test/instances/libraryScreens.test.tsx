@@ -52,6 +52,7 @@ describe('a library package on Devices', () => {
     expect(screen.getByRole('button', { name: 'Import' })).toHaveProperty('disabled', true);
     await choose(v2);
     expect(store.project).toBe(before);
+    expect(screen.getByText(/does not show who made it/)).toBeTruthy();
     const rows = screen.getByRole('table', { name: 'What the package holds' });
     expect(within(rows).getByText('ADC-500 air data 1.2')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toMatch(/^New: \d+$/);
@@ -95,6 +96,28 @@ describe('a library package on Devices', () => {
     expect(pins()).toEqual([old, next, old]);
   });
 
+  it('says what a move affects a moment later in a large project', async () => {
+    const { s, v2, v3 } = versions();
+    const p = bare(s.d);
+    const more = Array.from({ length: 1000 }, (_, i) => ({ id: `ICD-SIG-${300_000 + i}`, name: `[More ${i}]`, type: 'float' as const }));
+    open({ ...p, signals: more });
+    press('Import package');
+    await choose(v2);
+    press('Import');
+    let d = design();
+    d = done(install(d, { name: 'ADC-L', title: 'ADC', typeId: d.deviceTypes![0].id, interfaceRevision: d.interfaces[0].revisions[0].id, diagram: { x: 0, y: 0 } }, s.newId));
+    d = done(wire(d, d.devices.at(-1)!.id, 'P1', d.buses[0].id));
+    d = done(transmit(d, d.messages.at(-1)!.id, { bus: d.buses[0].id, port: 'P1' }, s.newId));
+    cleanup();
+    open(projectOf(d));
+    press('Import package');
+    await choose(v3);
+    expect(screen.getByText('Working it out…')).toBeTruthy();
+    expect(screen.queryByText(/^Bus load/)).toBeNull();
+    expect(await screen.findByText('Bus load: 1', undefined, { timeout: 5000 })).toBeTruthy();
+    expect(screen.queryByText('Working it out…')).toBeNull();
+  });
+
   it('is refused with the reason, before anything could be applied', async () => {
     const { s, v2 } = versions();
     const own = { ...copy(s.d.signals[0]), id: 'ICD-SIG-0001', rateHz: 1 };
@@ -132,6 +155,12 @@ describe('a library package on Devices', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ADC-500 air data' }));
     press('Export 1.2');
     expect(screen.getByRole('button', { name: 'Save file' })).toHaveProperty('disabled', true);
+    const box = screen.getByRole('checkbox', { name: /requirements/ });
+    expect(box).toHaveProperty('checked', false);
+    expect(screen.getByText(/^Requirements are left out/)).toBeTruthy();
+    fireEvent.click(box);
+    expect(screen.getByText(/name no requirements|in the file, with links/)).toBeTruthy();
+    fireEvent.click(box);
     fireEvent.change(screen.getByLabelText(/^Supplier/), { target: { value: 'Example Avionics' } });
     expect(store.project.library).toBeUndefined();
     press('Save file');

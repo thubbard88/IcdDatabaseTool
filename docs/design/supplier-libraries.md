@@ -28,9 +28,11 @@ A JSON file, `ADC-500-air-data-1.2.icdlib.json`:
 - **Version.** A package holds one interface revision, and its version is the label of that revision. Only a released one can be exported, so a version never changes its content.
 - **What goes along.** The message definitions it sends and accepts, their signals, the LRU types it runs on, and bus types the project defined itself. Of the interface and of each definition also the released revisions they were made from. So `basedOn` always leads somewhere, and a new project gets the same as one that took every version.
 - **Dependencies** are listed by ID and name. A file that lacks one can then say what is missing, by name.
-- **The hash** finds a file that was damaged or changed by hand. It is no signature, and does not prove who made the file.
-- **Reproducible.** Records are sorted by ID and keys by name, and no date of export is written. The same revision with the same supplier and source gives the same file, also from a project that imported it.
-- **Left out** are LRUs, wiring, messages as sent, subscriptions, software variables, and the reference of a retired signal to its successor. The name of who released each revision is in the file, and the export form says so.
+- **The hash** finds a file that was damaged or changed by hand. It is no signature, and does not prove who made the file: anyone can change a file and work out a new hash. The import says so beside it.
+- **Reproducible.** Records are sorted by ID and keys by name, and no date of export is written. The same revision with the same supplier, source and choice about requirements gives the same file, also from a project that imported it.
+- **Left out** are LRUs, wiring, messages as sent, subscriptions, software variables, and the reference of a retired signal to its successor.
+- **No people.** A package goes to other companies. It says when a revision was released and by which supplier, and leaves out by whom, and the owner of a signal. After an import the supplier is shown as the one who released it.
+- **Requirements** that messages and signals name, with their IDs, titles and links, are left out unless a box in the export form is ticked. The same revision with the same choice gives the same file. A package with them and one without are no conflict: what the project has stays. If both name requirements and these differ, that is a conflict, as for any other content of a released revision.
 
 A subsystem is only a folder of a project, so the file has its name and not its ID.
 

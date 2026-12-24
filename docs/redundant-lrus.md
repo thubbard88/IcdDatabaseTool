@@ -89,7 +89,7 @@ There are two ways, for two different needs.
 
 An interface can go from one project to others as a file, a *library package*. It holds one released revision, with its messages, signals and LRU types, and the revisions it was made from.
 
-To export one, open the interface under **Interfaces** on **Devices** and press **Export** at a released revision. The first time, enter the name of the supplier. Save the project afterwards: it remembers a name for its packages, by which the next version is recognised.
+To export one, open the interface under **Interfaces** on **Devices** and press **Export** at a released revision. The first time, enter the name of the supplier. Save the project afterwards: it remembers a name for its packages, by which the next version is recognised. The file names no people. The requirements that messages and signals name are left out, unless you tick the box for them.
 
 To import one, press **Import package** and choose the file. Nothing changes yet. You see what is new, what the project has already, and what stands in the way:
 
@@ -101,7 +101,7 @@ One such line stops the whole import. Otherwise press **Import**. It is one step
 
 When a newer version comes, import it in the same way. Before you do, the preview says which routes, bus loads, delays, software variables and generated files would change if the LRUs on the older revision moved. Then press **Move LRUs to it** at the new revision, and tick those that should move.
 
-The hash of a package shows that the file is whole. It does not show who made it. The design is in [supplier-libraries.md](design/supplier-libraries.md).
+The hash of a package shows whether the file was damaged. It does not show who made it, so take files only from where you trust. The design is in [supplier-libraries.md](design/supplier-libraries.md).
 
 ## When a wire is cut
 

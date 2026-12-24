@@ -1,7 +1,7 @@
 import type { Design, Frame, Message, Realization, Role } from '../../model/types';
 import { frameCodeName } from '../codegen';
 import type { DefinitionRevision, FrameAssignment, InstanceDesign, InstalledDevice, InstalledPort, MessageDefinition, PublishedMessage, SourceMapping, Subscription, Transmission, UnplacedRole } from './types';
-import { definitionRevision, effectiveFrame, messageOf } from './values';
+import { frameOver } from './values';
 
 /**
  * Turns the design of today into one with shared definitions, and back.
@@ -118,6 +118,10 @@ export function toInstances(old: Design): InstanceDesign {
 /** What the workbench of today reads. What it has no place for, such as interfaces, is left out. */
 export function toMessages(d: InstanceDesign): Design {
   const { definitions: _definitions, interfaces: _interfaces, messages, subscriptions, realizations, devices, mappings, unplaced, ...rest } = d;
+  // Looked up for each message and frame, of which there are thousands. Of two with one ID the first holds, as in `values`.
+  const first = <T extends { id: string }>(xs: T[]) => new Map(xs.map((x) => [x.id, x] as const).reverse());
+  const revisions = first(d.definitions.flatMap((x) => x.revisions));
+  const byId = first(messages);
   const rows = new Map<string, Map<string, Role>>();
   const rowOf = (id: string) => rows.get(id) ?? rows.set(id, new Map()).get(id)!;
   for (const m of messages) for (const x of m.publishersToSettle ?? (m.publisher === undefined ? [] : [m.publisher])) rowOf(m.id).set(x, 'P');
@@ -131,16 +135,18 @@ export function toMessages(d: InstanceDesign): Design {
     ...rest,
     devices: devices.map((x) => ({ ...bringBack(x, NEW.device), ports: x.ports.map((port) => bringBack(port, NEW.port)) }) as Design['devices'][number]),
     mappings: mappings.map((m) => bringBack(m, NEW.mapping) as Design['mappings'][number]),
-    messages: messages.map((m): Message => ({ name: m.id, subsystemId: '', signalIds: [], requirements: [], ...bringBack(definitionRevision(d, m.definition) ?? {}, NEW.message), id: m.id })),
+    messages: messages.map((m): Message => ({ name: m.id, subsystemId: '', signalIds: [], requirements: [], ...bringBack(revisions.get(m.definition) ?? {}, NEW.message), id: m.id })),
     // Not built by assignment: a device in old data can have a name such as "__proto__".
     roles: Object.fromEntries([...rows].map(([id, row]) => [id, Object.fromEntries(row)])),
     realizations: realizations.map((r) => {
       const { frames, ...own } = r;
-      const m = messageOf(d, r.messageId);
-      const whole = frames.flatMap((f) => { const x = f.of === undefined ? (f as Frame) : effectiveFrame(d, r, f); return x ? [x] : []; });
+      const m = byId.get(r.messageId);
+      const definition = m && revisions.get(m.definition);
+      const encoding = definition?.encodings.find((e) => e.id === r.encodingId);
+      const whole = frames.flatMap((f) => { const x = f.of === undefined ? (f as Frame) : frameOver(encoding?.frames.find((y) => y.id === f.of), f); return x ? [x] : []; });
       const back = { ...bringBack(own, NEW.realization), frames: whole } as Realization;
       if (!m?.code) return back;
-      const name = definitionRevision(d, m.definition)?.name ?? m.id;
+      const name = definition?.name ?? m.id;
       return { ...back, frames: whole.map((f) => (f.code ? { ...f, code: { ...f.code, name: `${frameCodeName(back, f, name)}_${m.code}` } } : f)) };
     }),
   };

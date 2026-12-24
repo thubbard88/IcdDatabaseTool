@@ -84,7 +84,8 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
 
   /** Library ID to the one in the project. */
   const ids = new Map<string, string>();
-  const placed = new Set<string>();
+  // An older project has definitions that were made from its messages when it was opened, and never gave out their IDs.
+  const placed = new Set<string>([d.signals, d.deviceTypes ?? [], d.definitions, d.interfaces].flatMap((xs) => xs.map((x) => x.id)));
   const numbers = new Set([...around.used].flatMap((id) => /^ICD-[A-Z]+-\d+/.exec(id)?.[0] ?? []));
   const place = (id: string, prefix: string, give: () => string): string => {
     let own = local(id);
@@ -196,7 +197,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
         const of = (id: string) => { const own = ids.get(id); if (own === undefined) lacks(id); return own ?? id; };
         const { subsystem, id: _i, label: _l, released: _r, basedOn: _b, ...content } = r;
         for (const id of signalsIn(r)) if (!r.signalIds.includes(id) && ids.has(id)) broken({ id: r.id, name: `${r.name} ${r.label}` }, `A frame carries ${id}, which is no signal of the message.`);
-        return { ...head, ...content, ...withIds(content, of, part), subsystemId: folder(next, subsystem) };
+        return { ...head, ...content, ...withIds(content, of, part), requirements: r.requirements ?? [], subsystemId: folder(next, subsystem) };
       });
     }
   }
@@ -260,10 +261,12 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
       const had = before.find((y) => calls(y) === r.id);
       if (had) {
         ids.set(r.id, had.id);
-        const now = contentOf(make(r, part, had));
-        const off = differ(now, contentOf(had), [...new Set([...Object.keys(now), ...Object.keys(contentOf(had))])]);
+        const [now, was] = [contentOf(make(r, part, had)), contentOf(had)];
+        const [told, own] = [now, was].map((y) => (y.requirements as unknown[] | undefined)?.length ?? 0);
+        // One of the two was exported without them.
+        const off = differ(now, was, [...new Set([...Object.keys(now), ...Object.keys(was)])].filter((k) => k !== 'requirements' || (told > 0 && own > 0)));
         if (off.length) say(kind, row, 'conflict', `The project has ${had.id} with the same library ID and another content. It differs in ${list(off)}. A released revision never changes, so ask the supplier for a new one.`, had.id);
-        else say(kind, row, 'same', undefined, had.id);
+        else say(kind, row, 'same', told && !own ? 'The project has it without the requirements that the file names. It stays so, as a released revision never changes.' : undefined, had.id);
         continue;
       }
       let id = to.id + (/-R\d{1,9}$/.exec(r.id)?.[0] ?? '-');
@@ -279,7 +282,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
       const made = make(r, part, { id, label, state: 'released', ...(basedOn === undefined ? {} : { basedOn }), origin });
       const clash = [...partsOf([made])].filter((y) => own.has(y));
       if (clash.length) { say(kind, row, 'conflict', `The project gave ${list(clash)} to parts of its own revision ${list(mine.map((y) => y.label))}, and here they are something else. Remove that revision, if nothing uses it.`); continue; }
-      made.released = { ...r.released, checksum: revisionSum(made) };
+      made.released = { by: pack.package.supplier, ...r.released, checksum: revisionSum(made) };
       to.revisions.push(made);
       say(kind, row, 'new', label === r.label ? undefined : `The project has a revision ${r.label} of its own, so this one is called ${label}.`, id);
     }

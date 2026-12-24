@@ -195,13 +195,13 @@ RECORD_COLLECTIONS.committed = instanceDesign;
 
 /* ---------- Library packages: docs/design/supplier-libraries.md ---------- */
 
-const packed = (required: Record<string, Check>) => list(obj({ id: key, revisions: list(obj({ id: key, label: str, name: str, released: obj({ by: str, date: str }), ...required }, { basedOn: key, description: str })) }));
+const packed = (required: Record<string, Check>, optional: Record<string, Check> = {}) => list(obj({ id: key, revisions: list(obj({ id: key, label: str, name: str, released: obj({ date: str }), ...required }, { basedOn: key, description: str, ...optional })) }));
 const framed: Check = (v, path, out) => { frame(v, path, out); if (isObj(v)) key(v.id, `${path}.id`, out); };
 const libraryPackage = obj({
   kind: str, format: num, hash: str, package: obj({ interface: key, name: str, version: str, supplier: str }, { source: str }), dependencies: list(obj({ id: key, name: str })),
   content: obj({
     interfaces: packed({ typeIds: list(str), outputs: list(ends({ definition: key, encodings: list(str), configurable: list(oneOf('address', 'rate', 'layout')) })), inputs: list(ends({ name: str, accepts: list(str) })) }),
-    definitions: packed({ subsystem: str, signalIds: list(str), requirements: list(obj({ id: str, title: str }, { url: str })), encodings: list(obj({ id: key, frames: list(framed) }, { name: str })) }),
+    definitions: packed({ subsystem: str, signalIds: list(str), encodings: list(obj({ id: key, frames: list(framed) }, { name: str })) }, { requirements: list(obj({ id: str, title: str }, { url: str })) }),
     signals: COLLECTIONS.signals, deviceTypes: COLLECTIONS.deviceTypes, busTypes: COLLECTIONS.busTypes,
   }),
 });

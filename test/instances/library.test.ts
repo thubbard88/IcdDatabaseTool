@@ -12,13 +12,13 @@ import { editDefinition, editInterface, release, reviseFrom } from '../../src/we
 import { subscribe } from '../../src/webview/lib/instances/subscriptions';
 import type { Edited, InstanceDesign, NewId } from '../../src/webview/lib/instances/types';
 import { definitionRevision, effectiveFrame } from '../../src/webview/lib/instances/values';
-import { affectedByMove } from '../../src/webview/lib/library/affected';
+import { affectedBy, moveAll } from '../../src/webview/lib/library/affected';
 import { aroundOf, importPackage, type Imported } from '../../src/webview/lib/library/import';
 import { exportPackage, hashOf, LIMITS, newNamespace, readPackage, type LibraryPackage } from '../../src/webview/lib/library/package';
 import { checksum } from '../../src/webview/lib/sha256';
 import { setMessage } from '../../src/webview/lib/instances/present';
 import { formOf, replaceSignal } from '../../src/webview/lib/editSignal';
-import { editRecords } from '../../src/webview/model/instances';
+import { editRecords } from '../../src/webview/lib/editRecords';
 import type { Project } from '../../src/webview/model/types';
 import { copy, done, threeAdcs, type Scenario } from './fixtures';
 import { projectOf } from './project';
@@ -111,6 +111,16 @@ describe('one supplier interface in two projects', () => {
     expect(instanceFindings(design(p)).filter((f) => f.level === 'Error')).toEqual([]);
   });
 
+  it('gives another number where the project has a record of that number that it never gave out itself', () => {
+    const s = supplier();
+    const p = customer();
+    const own = { ...design(p), signals: [{ ...s.d.signals[0], id: 'ICD-SIG-0002', name: '[Mine]' }], definitions: [{ id: s.d.definitions[0].id, revisions: [{ ...copy(s.d.definitions[0].revisions[0]), name: 'Mine', signalIds: [], encodings: [] }] }] };
+    let n = 700_000;
+    const { design: d, problems } = importPackage(own, read(packed(s.d, s.interface).text), { ...aroundOf(p), used: new Set() }, (kind, within) => `${within ? `${within}-R` : `ICD-${kind}-`}${++n}`);
+    expect(problems).toEqual([]);
+    expect(new Set(d.definitions.map((x) => x.id)).size).toBe(2);
+  });
+
   it('keeps apart two suppliers that use the same numbers', () => {
     const s = supplier();
     const other = forged(read(packed(s.d, s.interface, { namespace: 'other-100001', supplier: 'Other' }).text), (x) => { for (const y of x.content.signals) y.name = y.name.replace('[', '[Other '); });
@@ -151,6 +161,37 @@ describe('export and import again', () => {
     const s = supplier();
     const d = JSON.parse(JSON.stringify(s.d3).replaceAll(s.interface, 'ICD-IFC-5005-R9').replaceAll(s.r3, 'ICD-IFC-5005-R10')) as InstanceDesign;
     expect(packed(d, 'ICD-IFC-5005-R10').pack!.content.interfaces[0].revisions.map((r) => r.label)).toEqual(['1.2', '1.3']);
+  });
+
+  it('names no people, and requirements only when asked', () => {
+    const s = supplier();
+    const cite = (p: string) => [{ id: `${p}-1`, title: 'Air data', url: 'https://requirements.example/1' }];
+    const own = copy(s.d3);
+    own.signals[0] = { ...own.signals[0], owner: 'B. Owner', requirements: cite('SIG') };
+    for (const r of own.definitions[0].revisions) r.requirements = cite('MSG');
+    const [bare, full] = [false, true].map((x) => exportPackage(own, s.r3, library, '', x));
+    for (const x of [bare, full]) expect(x.text).not.toMatch(/Reviewer|Owner|"by"/);
+    expect(bare.text).not.toMatch(/requirements|SIG-1|MSG-1/);
+    expect(full.text).toMatch(/"MSG-1"[^]*requirements\.example[^]*"SIG-1"/);
+    expect(exportPackage(own, s.r3, library, '', true).text).toBe(full.text);
+    // Without any to name, the choice makes no difference.
+    const none = copy(s.d3);
+    for (const r of none.definitions[0].revisions) r.requirements = [];
+    expect(exportPackage(none, s.r3, library, '', true).text).toBe(exportPackage(none, s.r3, library).text);
+
+    for (const [first, second, says] of [[bare, full, true], [full, bare, false]] as const) {
+      const { p, result } = fits(customer(), read(first.text));
+      const revision = design(p).definitions[0].revisions[0];
+      expect(revision.released).toMatchObject({ by: 'Example Avionics', date: '2026-12-24' });
+      expect(exportPackage(design(p), result.revision!, library, '', true).text).toBe(first.text);
+      expect(exportPackage(design(p), result.revision!, library).text).toBe(bare.text);
+      const again = fits(p, read(second.text));
+      expect(states(again.result)).toEqual({ same: result.rows.length });
+      expect(design(again.p)).toEqual(design(p));
+      expect(again.result.rows.some((r) => /without the requirements/.test(r.text ?? ''))).toBe(says);
+    }
+    const other = forged(read(full.text), (x) => { x.content.definitions[0].revisions[0].requirements![0].id = 'MSG-2'; });
+    expect(taken(fits(customer(), read(full.text)).p, other).result.rows.filter((r) => r.state === 'conflict').map((r) => r.text)).toEqual([expect.stringMatching(/differs in requirements/)]);
   });
 
   it('refuses a working revision', () => {
@@ -286,21 +327,22 @@ describe('what a newer version would change', () => {
     const cas = design(p).signals[0].id;
     p = made(p, (d) => ({ design: { ...d, mappings: [{ device: d.devices.find((x) => x.name === 'FCC-1')!.id, signalId: cas, variable: 'air_cas', type: 'float', requirement: 'SW-1' }] }, problems: [], notes: [] }));
     const { p: q, result } = fits(p, read(packed(s.d3, s.r3).text));
-    const { devices, affected: a } = affectedByMove(design(q), result.revision!);
+    const { devices, design: after } = moveAll(design(q), result.revision!);
+    const a = affectedBy(design(q), after!);
     expect(devices).toHaveLength(3);
-    expect(a!.routes).toEqual(['ADC-L.AirData_Status to FCC-1 on CAN-A', 'ADC-C.AirData_Status to FCC-2 on CAN-B', 'ADC-R.AirData_Status to FCC-3 on CAN-C']);
-    expect(a!.loads).toEqual(['CAN-A', 'CAN-B', 'CAN-C'].map((b) => expect.stringMatching(new RegExp(`^${b}: .* becomes `))));
-    expect(a!.delays.map((x) => [x.signal, x.before, x.receiver])).toEqual(['FCC-1', 'FCC-2', 'FCC-3'].map((r) => ['[Total Pressure]', 'Not delivered', r]));
-    expect(a!.mappings).toContainEqual(expect.stringMatching(/^FCC-1, ADC-L\.AirData_Status: air_cas for .* stays/));
-    expect(a!.mappings).toContainEqual('FCC-1, ADC-L.AirData_Status: [Total Pressure] is new and has no variable.');
-    expect(a!.headers).toHaveLength(3);
-    expect(a!.requirements.added.length).toBeGreaterThan(0);
-    expect(a!.requirements.changed.length).toBeGreaterThan(0);
+    expect(a.routes).toEqual(['ADC-L.AirData_Status to FCC-1 on CAN-A', 'ADC-C.AirData_Status to FCC-2 on CAN-B', 'ADC-R.AirData_Status to FCC-3 on CAN-C']);
+    expect(a.loads).toEqual(['CAN-A', 'CAN-B', 'CAN-C'].map((b) => expect.stringMatching(new RegExp(`^${b}: .* becomes `))));
+    expect(a.delays.map((x) => [x.signal, x.before, x.receiver])).toEqual(['FCC-1', 'FCC-2', 'FCC-3'].map((r) => ['[Total Pressure]', 'Not delivered', r]));
+    expect(a.mappings).toContainEqual(expect.stringMatching(/^FCC-1, ADC-L\.AirData_Status: air_cas for .* stays/));
+    expect(a.mappings).toContainEqual('FCC-1, ADC-L.AirData_Status: [Total Pressure] is new and has no variable.');
+    expect(a.headers).toHaveLength(3);
+    expect(a.requirements.added.length).toBeGreaterThan(0);
+    expect(a.requirements.changed.length).toBeGreaterThan(0);
   });
   it('has nothing to say while no LRU has the interface', () => {
     const s = supplier();
     const { p, result } = fits(customer(), read(packed(s.d, s.interface).text));
-    expect(affectedByMove(design(p), result.revision!)).toEqual({ devices: [], problems: [] });
+    expect(moveAll(design(p), result.revision!)).toEqual({ devices: [], problems: [] });
   });
 });
 
