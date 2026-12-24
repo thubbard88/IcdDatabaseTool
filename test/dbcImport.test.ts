@@ -200,6 +200,13 @@ describe('conflicts', () => {
     expect(frameOf(replaced, 'Engine_Speeds').layout!.fields[0]).toMatchObject({ signalId: next.id, code: { scale: 0.02 } });
     expect(plan(replaced, other).project).toBe(replaced);
   });
+  it('gives a replacement and the new signals beside it IDs of their own', () => {
+    const fixed: Project = { ...p, committed: { ...p.committed, signals: p.signals } };
+    const other = classic.replace(' SG_ N1_Speed : 0|16@1+ (0.01,0) [0|130]', ' SG_ Before : 58|2@1+ (1,0) [0|0] "" LOGGER\n SG_ N1_Speed : 0|16@1+ (0.01,0) [0|140]').replace(' SG_ Start_Count', ' SG_ After : 60|2@1+ (1,0) [0|0] "" LOGGER\n SG_ Start_Count');
+    const q = settle(fixed, other, { fixed: 'replace' }).project;
+    expect(q.signals).toHaveLength(p.signals.length + 3);
+    expect(new Set(q.signals.map((s) => s.id)).size).toBe(q.signals.length);
+  });
   it('asks before classic frames go on a CAN FD bus, and says of a format it does not know', () => {
     const text = fd.replace('"VFrameFormat" BO_ 2566844672 15', '"VFrameFormat" BO_ 2566844672 1').replace('"VFrameFormat" BO_ 2566844928 15', '"VFrameFormat" BO_ 2566844928 3');
     const got = plan(fdBus(), text);

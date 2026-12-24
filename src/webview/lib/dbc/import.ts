@@ -458,6 +458,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
   // What changes in each
 
   const taken = new Set(base.signals.map((s) => plainName(s.name)));
+  const signalId = () => { let id = ids.signals(); while (signalById(q, id)) id = ids.signals(); return id; };
   /** What the file said first about a signal that is in several messages. */
   const said = new Map<string, DbcSignal>();
   let subsystem = choices.subsystem;
@@ -497,7 +498,9 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
           let name = own ? `${work.name} ${sg.name}` : sg.name;
           for (let n = 2; taken.has(plainName(name)) || names.includes(plainName(name)); n++) name = `${work.name} ${sg.name} ${n}`;
           names.push(plainName(name));
-          const s = newSignal(ids.signals(), bracketed(name), sg);
+          const s = newSignal(signalId(), bracketed(name), sg);
+          // At once, so that a signal that replaces another one gets a different ID.
+          q = { ...q, signals: [...q.signals, s] };
           if (several) say(sg.line, `${sg.name} is in several messages of the file or has values of its own. This one is called ${s.name}.`);
           else say(sg.line, `New signal ${s.name}, ${s.type}${s.unit ? ` in ${s.unit}` : ''}.`);
           notes.push(...signalNotes(s, sg, m));
@@ -552,8 +555,6 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
         if (how === 'replace' && !open && !out) {
           q = replaceSignal(q, s.id, form);
           final = q.signals.find((y) => y.replaces === s.id)!;
-          // The one made for a fixed signal has the next free number, so that number is no longer free.
-          while (signalNumber(ids.signals()) < signalNumber(final.id));
           say(sg.line, `${text} ${final.id} replaces ${s.id}, everywhere it is used.`);
         } else if (how === 'edit') {
           final = next;
@@ -620,7 +621,6 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     const ms = typeof cycle?.value === 'number' && cycle.value > 0 ? cycle.value : undefined;
     const rateHz = ms === undefined ? undefined : 1000 / ms;
     const added = matches.flatMap((x) => (x.unseen ? [x.final!] : []));
-    if (added.length) q = { ...q, signals: [...q.signals, ...added] };
     for (const n of names) taken.add(n);
     const carried = matches.flatMap((x) => (x.final ? [x.final.id] : []));
     const text = readable(m.comment);
@@ -699,5 +699,3 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
   plan.kept = frames.filter((x) => !claimed.has(x.f.id)).map((x) => `${messageById(base, x.r.messageId)?.name ?? x.r.messageId}${x.id === undefined ? '' : `, ${hex(x.id)}`}`);
   return plan;
 }
-
-const signalNumber = (id: string) => Number(id.replace(/^\D+/, ''));
