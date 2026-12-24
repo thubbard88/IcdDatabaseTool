@@ -2,6 +2,7 @@ import type { Device, DeviceType, Message, Project } from '../model/types';
 import { grouped, hasWords, number, text, wordsOf, type Group } from './catalogue';
 import type { Finding } from './checks';
 import { rolesOf } from './lookup';
+import { mappingFor } from './sources';
 
 /** The rows of the device catalogue, and how they are searched, filtered, grouped and sorted. */
 
@@ -34,12 +35,6 @@ export function deviceRows(p: Project, findings: Finding[]): DeviceRow[] {
   const types = new Map((p.deviceTypes ?? []).map((t) => [t.id, t]));
   const subsystems = new Map(p.subsystems.map((s) => [s.id, s.name]));
   const known = new Set(p.signals.map((s) => s.id));
-  const mapped = new Map<string, Set<string>>();
-  for (const m of p.mappings) {
-    const of = mapped.get(m.device);
-    if (of) of.add(m.signalId);
-    else mapped.set(m.device, new Set([m.signalId]));
-  }
   const rows = new Map(p.devices.map((device): [string, DeviceRow] => {
     const type = types.get(device.typeId ?? '');
     return [device.id, {
@@ -54,9 +49,8 @@ export function deviceRows(p: Project, findings: Finding[]): DeviceRow[] {
       const row = rows.get(device);
       if (!row) continue;
       (role === 'P' ? row.sends : row.receives).push(m);
-      const own = mapped.get(device);
       row.signals += signals.length;
-      if (own) row.mapped += signals.filter((id) => own.has(id)).length;
+      row.mapped += signals.filter((id) => mappingFor(p, device, id, m.id)).length;
     }
   }
   for (const f of findings) {

@@ -72,7 +72,7 @@ describe('the guide to redundant LRUs', () => {
     const clash = errors(d);
     expect(clash.some((x) => x.includes('0x18F'))).toBe(true);
     d = done(setValue(d, d.realizations.at(-1)!.frames[0].id, 'address', { address: '0x190' }));
-    expect(errors(d)).toEqual(['Published on CAN-A but no device subscribes.', '1 port have no connector pins yet.']);
+    expect(errors(d)).toEqual(['Published on CAN-A but no device subscribes.', '1 port has no connector pins yet.']);
   });
   it('the message for all, receivers first', () => {
     const newId = giver();

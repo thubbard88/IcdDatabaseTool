@@ -8,7 +8,7 @@ import { useProject } from './store';
 export function useInstances(): InstanceView {
   const { project, current, take } = useProject();
   return useMemo(() => ({
-    design: designOfStored(keptToShow(project)),
+    design: designOfStored(keptToShow(project)), project,
     run: (edit) => {
       const { project: next, result } = editRecords(current(), edit);
       let why = 'The edit was not taken, so nothing was changed.';

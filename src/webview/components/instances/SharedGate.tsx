@@ -5,6 +5,7 @@ import type { Edited, InstanceDesign, NewId } from '../../lib/instances/types';
 import { navigate } from '../../lib/router';
 import { list } from '../../lib/routing';
 import { editRecords } from '../../lib/editRecords';
+import { useOutcome } from '../../model/analysis';
 import { Ctx, useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { Problems } from './Revisions';
@@ -90,6 +91,7 @@ function Asking({ held, records, update, onRevised, onClose }: { held: Held; rec
   const refused = held.released.length > 0;
   const changes = refused ? held.released : held.shared;
   const names = list(changes.map((x) => `${x.before.name} ${x.before.label}`));
+  const outcome = useOutcome(held.from, refused ? undefined : held.to);
   const ids = useMemo(() => held.shared.map((x) => x.before.id), [held]);
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
@@ -120,12 +122,12 @@ function Asking({ held, records, update, onRevised, onClose }: { held: Held; rec
         <h3 id="shared-ask" ref={head} tabIndex={-1}>{refused ? `${names} ${changes.length === 1 ? 'is' : 'are'} released and cannot be changed` : `Change ${names} (working)`}</h3>
         {refused
           ? <p>Nothing was changed. What the edit changes in {names} can go into {changes.length === 1 ? 'a new revision' : 'new revisions'}: {list(changes.map((x) => `${x.before.name} ${labelFor(x)}`))}. Nothing else of the edit is made, and no LRU uses {changes.length === 1 ? 'the new revision' : 'the new revisions'} until it is moved there.</p>
-          : <SharedReach before={held.before} after={held.after} revisionIds={ids} />}
+          : <SharedReach before={held.before} after={held.after} revisionIds={ids} outcome={outcome} />}
         <Problems title="Nothing was changed" problems={failed} />
         <div className="row">
           {refused
             ? <button type="button" className="btn primary" onClick={revise}>{changes.length === 1 ? `Make revision ${labelFor(changes[0])} with this change` : 'Make new revisions with this change'}</button>
-            : <button type="button" className="btn primary" onClick={apply}>{changeAll(held.after, ids)}</button>}
+            : <button type="button" className="btn primary" disabled={outcome.state === 'pending'} onClick={apply}>{changeAll(held.after, ids)}</button>}
           <button type="button" className="btn" onClick={onClose}>{refused ? 'Close' : 'Do not change'}</button>
         </div>
       </div>

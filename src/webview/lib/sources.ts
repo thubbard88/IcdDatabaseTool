@@ -78,6 +78,31 @@ const bySource = once((all: SoftwareMapping[]) => {
   return out;
 });
 
+/** A variable that does not say which of several sources it is for, and the sources that have none of their own. */
+export interface OpenVariable {
+  mapping: SoftwareMapping;
+  sources: Message[];
+}
+/** The variables of a device that Checks asks about, because it reads their signal from several LRUs. */
+export function openVariables(p: Project, device: string): OpenVariable[] {
+  const several = severalSources(p, device);
+  if (!several.size) return [];
+  const all = messagesAt(p, device);
+  return p.mappings.filter((m) => m.device === device && !m.subscriptionId).flatMap((mapping) => {
+    const holding = all.filter((m) => m.signalIds.includes(mapping.signalId));
+    if (holding.some((m) => roleOf(p, m.id, device) === 'P')) return [];
+    const read = holding.filter((m) => several.has(m.id) && holding.some((x) => x !== m && definitionKey(p, x.id) === definitionKey(p, m.id)));
+    const taken = new Set(p.mappings.filter((m) => m.device === device && m.signalId === mapping.signalId).map((m) => m.subscriptionId));
+    const sources = read.filter((m) => !taken.has(subscriptionOf(p, m.id, device)));
+    return sources.length ? [{ mapping, sources }] : [];
+  });
+}
+/** The variables as those of one source. */
+export const givenSource = (p: Project, device: string, of: OpenVariable[], messageId: string): Project => {
+  const subscriptionId = subscriptionOf(p, messageId, device);
+  return { ...p, mappings: p.mappings.map((m) => (of.some((x) => x.mapping === m) ? { ...m, subscriptionId } : m)) };
+};
+
 /**
  * Whether a variable that names no source is for this one of several. It is for what the device publishes itself, or
  * else for the lowest subscription ID: the order of a list must not move it. `subscribe` writes the ID down when a

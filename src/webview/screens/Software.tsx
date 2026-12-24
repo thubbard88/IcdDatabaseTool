@@ -7,11 +7,11 @@ import { Columns, Id, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { coverage, deviceMessages } from '../lib/coverage';
 import { applyCsv, mappingsToCsv } from '../lib/softwareCsv';
 import { Go } from '../lib/router';
-import { roleOf } from '../lib/routing';
+import { list, roleOf } from '../lib/routing';
 import { isApart } from '../lib/signalCatalogue';
-import { mappingFor, messageText, subscriptionOf } from '../lib/sources';
+import { givenSource, mappingFor, messageText, openVariables, sourceOf, subscriptionOf, type OpenVariable } from '../lib/sources';
 import { useProject } from '../model/store';
-import type { SoftwareMapping } from '../model/types';
+import type { Message, SoftwareMapping } from '../model/types';
 
 type Field = 'variable' | 'type' | 'requirement' | 'simulation';
 const FIELDS: Field[] = ['variable', 'type', 'requirement', 'simulation'];
@@ -20,6 +20,7 @@ const css = `
 .sw-in{width:100%;box-sizing:border-box;font-family:var(--mono, 'JetBrains Mono', monospace);font-size:12px;padding:4px 6px}
 .sw-in.unmapped::placeholder{color:var(--warn);opacity:1;font-family:inherit;font-size:13px}
 .sw-in.req{color:var(--accent)}
+.sw-from{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:12px}
 .sw-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;}
 `;
 
@@ -63,6 +64,18 @@ export function Software({ param, target }: ScreenProps) {
     change(empty ? rest : cur ? working.map((m) => (m === cur ? next : m)) : [...rest, next]);
   };
 
+  const open = openVariables(view, device);
+  const from = (m: Message) => sourceOf(view, m.id) ?? m.id;
+  /** Sources that all of them can be from, for one button instead of one in each row. */
+  const together = open.length > 1 ? open[0].sources.filter((m) => open.every((x) => x.sources.includes(m))) : [];
+  const give = (of: OpenVariable[], m: Message) => {
+    const at = of[0].mapping.signalId;
+    update((p) => givenSource(p, device, of, m.id));
+    setStatus(`${list(of.map((x) => x.mapping.variable || 'A variable without a name'))} ${of.length === 1 ? 'is' : 'are'} from ${from(m)}. Undo takes it back.`);
+    // The button is gone, and the row can be in the table of another source now.
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-message="${m.id}"] [data-signal="${at}"] input`)?.focus());
+  };
+
   const exportCsv = () => saveFile(`software-mapping-${device}.csv`, mappingsToCsv(view, device));
 
   const importCsv = async (file: File) => {
@@ -98,6 +111,12 @@ export function Software({ param, target }: ScreenProps) {
       <Columns
         main={
           <>
+            {together.length > 0 && (
+              <section className="callout warn stack" aria-label="Variables without a source">
+                <p>{open.length} variables do not say which source they are for: {list(open.map((x) => x.mapping.variable || 'one without a name'))}.</p>
+                <div className="row">{together.map((m) => <button key={m.id} type="button" className="btn" onClick={() => give(open, m)}>All are from {from(m)}</button>)}</div>
+              </section>
+            )}
             {messages.length === 0 && <Panel>No messages are routed to {device}.</Panel>}
             {messages.map(({ message, role, buses, signals, mapped }) => (
               <Panel
@@ -146,6 +165,12 @@ export function Software({ param, target }: ScreenProps) {
                                 value={mapping?.[f] ?? ''}
                                 onChange={(e) => edit(signal.id, message.id, f, e.target.value)}
                               />
+                              {f === 'variable' && open.filter((x) => x.mapping === mapping).map((x) => (
+                                <div key="source" className="sw-from">
+                                  <span className="warn">It does not say which source it is for.</span>
+                                  {x.sources.map((m) => <button key={m.id} type="button" className="sig-link" aria-label={`It is from ${from(m)}: ${x.mapping.variable || signal.name}`} onClick={() => give([x], m)}>It is from {from(m)}</button>)}
+                                </div>
+                              ))}
                             </td>
                           ))}
                         </tr>

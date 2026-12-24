@@ -8,9 +8,11 @@ import { dropInterface, makeHardware, makeInterface, setHardware } from '../src/
 import { reachOf } from '../src/webview/lib/instances/preview';
 import { release } from '../src/webview/lib/instances/revisions';
 import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import type { Design } from '../src/webview/model/types';
+import type { Design, Project } from '../src/webview/model/types';
+import { coverage, deviceMessages } from '../src/webview/lib/coverage';
 import { checksum } from '../src/model/keys';
 import { copy, done, giver } from './instances/fixtures';
+import { inStore } from './instances/withView';
 import { ADC1, ADC2, ADC3, RATES, results, STATUS, threeCopies } from './instances/threeCopies';
 
 const start = () => toInstances(threeCopies());
@@ -47,6 +49,21 @@ describe('three ADCs that were entered one by one become three installations', (
     expect(got.names.map((n) => [n.lru, n.where, n.bus, n.before, n.after])).toEqual(expect.arrayContaining([
       ['ADC-2', 'Message', undefined, 'AirData_Status_2', 'AirData_Status'], ['ADC-2', 'In code', 'CAN-A', 'AirData_Status_2', 'AirData_Status_ADC_2'],
     ]));
+  });
+  it('keeps every variable mapped, and generates the same code but for the names that are listed', () => {
+    const old = threeCopies();
+    // A receiver with one variable for each signal, whichever of the three messages brings it.
+    const reader = Object.entries(old.roles[STATUS[0]]).find(([, role]) => role === 'S')![0];
+    old.mappings = [...old.mappings.filter((m) => m.device !== reader), ...old.messages.find((m) => m.id === STATUS[0])!.signalIds.map((signalId, i) => ({ device: reader, signalId, variable: `air.x${i}`, type: 'float32', requirement: '' }))];
+    const one = toInstances(old);
+    const made = plan(one, permitted(one));
+    expect(texts(made)).toEqual({});
+    const [p, q] = [one, made.design!].map(inStore);
+    const mapped = (y: Project) => y.devices.map((v) => [v.id, coverage(y, v.id), deviceMessages(y, v.id).flatMap((m) => m.signals.map((s) => s.mapping?.variable))]);
+    expect(mapped(p).some(([, , names]) => (names as string[]).filter((n) => n === 'air.x0').length > 1)).toBe(true);
+    expect(mapped(q)).toEqual(mapped(p));
+    expect(instanceFindings(made.design!).filter((f) => f.rule === 'mapping')).toEqual([]);
+    expect(results(made.design!, made.names)).toEqual(results(one, made.names));
   });
   it('is one edit, or none', () => {
     expect(combine(x)(d, giver()).problems).toEqual([]);
