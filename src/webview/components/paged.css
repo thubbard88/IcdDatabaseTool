@@ -1,0 +1,7 @@
+/* The pages of a long list. */
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; font-size: 13px; }
+.pager-turn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pager .btn { min-height: 30px; padding: 3px 10px; }
+.pager input { width: 64px; text-align: right; }
+.pager-note { margin: 6px 0 10px; font-size: 13px; }
+.paged > .pager:last-child { margin-top: 12px; }

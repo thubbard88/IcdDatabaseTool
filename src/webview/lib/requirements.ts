@@ -85,7 +85,8 @@ function latencyStart(p: Project, messages: Message[]): string {
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** ICD-PHY-0999 before ICD-PHY-1000 before ICD-PHY-10000, the same on every machine. */
-const byRecordId = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true }) || byText(a, b);
+const numeric = new Intl.Collator('en', { numeric: true });
+const byRecordId = (a: string, b: string) => (a === b ? 0 : numeric.compare(a, b) || byText(a, b));
 const short = (id: string) => id.replace(/^ICD-/, '');
 
 /** 0142 of ICD-MSG-0142, with the digits it has. An ID of another form, or the name of a device that is not there, is given whole, in brackets, where nothing in it can be mistaken for the rest. */
@@ -329,7 +330,9 @@ export function repeatedIds(reqs: SignalRequirement[]): string[] {
 
 /** `about` comes first: which release it is of. */
 export function requirementsCsv(p: Project, reqs: SignalRequirement[], about: Cell[][] = []): string {
-  const name = (id: string) => p.signals.find((s) => s.id === id)?.name ?? id;
+  const names = new Map<string, string>();
+  for (const s of p.signals) if (!names.has(s.id)) names.set(s.id, s.name);
+  const name = (id: string) => names.get(id) ?? id;
   const rows: Cell[][] = [...about, ['id', 'level', 'signal_id', 'signal', 'allocated_to', 'requirement', 'traces_to', 'verification', 'status']];
   for (const r of reqs) rows.push([r.id, r.level, r.signalId, name(r.signalId), r.allocatedTo, r.text, r.traces.join('; '), r.verification, r.tbd ? 'Incomplete (TBD)' : 'Complete']);
   return toCsv(rows, { end: '\n' });
