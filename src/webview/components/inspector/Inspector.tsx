@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type PointerEvent } from 'react';
 import { clampWidth, MIN_WIDTH, setPanel, useNarrow, usePanel, useWidest } from '../../lib/panel';
 import { select, type Route } from '../../lib/router';
 import { keyOf, nameOf, selectedOn, selectSignal, type Selected } from '../../lib/selection';
@@ -82,11 +82,15 @@ function Side({ route }: { route: Route }) {
     else focusRow(route.screen, selected.id, place);
   };
 
-  // Over a narrow page it would hide what the keyboard has gone on to. An open editor is kept, out of sight.
-  const onBlur = (e: FocusEvent) => {
-    const to = e.relatedTarget;
-    if (narrow && to instanceof Element && to.closest('.work-main') && to.getBoundingClientRect().right >= box.current!.getBoundingClientRect().left) setDrawer(false);
-  };
+  // Over a narrow page it would hide what the keyboard goes on to. An open editor is kept, out of sight.
+  useEffect(() => {
+    if (!narrow || !open) return;
+    const onFocus = ({ target }: globalThis.FocusEvent) => {
+      if (target instanceof Element && target.closest('.work-main') && target.getBoundingClientRect().right >= box.current!.getBoundingClientRect().left) setDrawer(false);
+    };
+    document.addEventListener('focusin', onFocus);
+    return () => document.removeEventListener('focusin', onFocus);
+  }, [narrow, open, setDrawer]);
 
   const drawn = [...held.values()].map((h) => h.of);
   if (selected && open && !held.has(key!)) drawn.push(selected);
@@ -97,7 +101,7 @@ function Side({ route }: { route: Route }) {
         <button ref={reopen} type="button" className="inspector-rail" aria-expanded={false} onClick={() => openPanel(route.screen)}><span>Properties</span></button>
       )}
       <aside
-        ref={box} className={`inspector${narrow ? ' drawer' : ''}`} aria-label="Properties" hidden={!open} onKeyDown={onKeyDown} onBlur={onBlur}
+        ref={box} className={`inspector${narrow ? ' drawer' : ''}`} aria-label="Properties" hidden={!open} onKeyDown={onKeyDown}
         {...(narrow ? { role: 'dialog' } : {})} style={{ width: narrow ? undefined : width }}
       >
         {!narrow && <Divider width={width} most={most} onCollapse={close} />}
