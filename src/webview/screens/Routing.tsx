@@ -339,7 +339,7 @@ export function Routing({ param, target }: ScreenProps) {
         </section>
 
         <aside className="aside" style={{ flexBasis: 280 }}>
-          {at && <RouteInspector at={at} notes={notes} headingRef={heading} onSelect={inspect} onClose={close} />}
+          {at && <RouteInspector at={at} notes={notes} editable={editing} headingRef={heading} onSelect={inspect} onClose={close} />}
           {/* Before a list of checks that can be long. */}
           <Panel title="Filter">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13 }}>

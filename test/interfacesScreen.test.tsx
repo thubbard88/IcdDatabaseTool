@@ -61,6 +61,9 @@ describe('routing inspector', () => {
     expect(store.dirty).toBe(false);
     expect(button('EICAS subscribes FCC_ModeCmd, pending: no wiring carries it. Unrealized')).toBeTruthy();
 
+    // Review only looks at it.
+    expect((preview.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(true);
+    press('Edit');
     fireEvent.click(preview.getByRole('button', { name: 'Apply' }));
     expect(button('EICAS subscribes FCC_ModeCmd on A429-A. Realized')).toBeTruthy();
     expect(store.edits).toBe(1);
@@ -75,6 +78,7 @@ describe('routing inspector', () => {
     press('EICAS subscribes FCC_ModeCmd, pending: no wiring carries it. Unrealized');
     press('FCC-A TX2 → EICAS RX3 over new bus A429-A');
     fireEvent.click(screen.getByLabelText(/Also assign the message/));
+    press('Edit');
     press('Apply');
     expect(button('EICAS subscribes FCC_ModeCmd, pending: no wiring carries it. Unrealized')).toBeTruthy();
     expect(screen.getByText('Assign the message to A429-A.')).toBeTruthy();
