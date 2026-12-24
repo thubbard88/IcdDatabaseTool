@@ -1,7 +1,8 @@
 import type { AnalogChannel, Frame, Message, Project, Realization } from '../model/types';
 import { channelsOf } from './analogPolicy';
+import { pathsTo, receiversOf, type Path } from './connections';
 import { frameName, frameSignals, signalsOf } from './frames';
-import { busByName, carrierBuses, messageById, realizationsOf, signalById, subscribersOf } from './routing';
+import { busByName, busesOf, messageById, realizationsOf, signalById } from './routing';
 import { keepRemoved } from './usedIds';
 
 /** Taking a message off a bus, or one frame out of a realization, and what goes with it. */
@@ -80,18 +81,16 @@ export function removalOf(p: Project, realizationId: string, frameId?: string): 
   // An example delivers nothing, so nobody loses anything with it.
   if (!message || r.example || out.problem) return out;
   const after = without(p, r, frame);
-  const carried = (q: Project, buses?: string[]) =>
-    new Set(realizationsOf(q, message.id).filter((x) => !buses || buses.includes(x.bus)).flatMap((x) => signalsOf(q, x)));
+  const carried = (q: Project, on: Realization[]) => new Set(on.flatMap((x) => signalsOf(q, x)));
   const names = (before: Set<string>, now: Set<string>) => [...before].filter((id) => !now.has(id)).map((id) => signalById(p, id)?.name ?? id);
-  out.dropped = names(carried(p), carried(after));
-  for (const device of subscribersOf(p, message)) {
-    const before = carrierBuses(p, message.id, device);
-    if (!before.includes(r.bus)) continue;
-    const now = carrierBuses(after, message.id, device);
-    const signals = names(carried(p, before), carried(after, now));
+  out.dropped = names(carried(p, realizationsOf(p, message.id)), carried(after, realizationsOf(after, message.id)));
+  const by = (paths: Path[]) => paths.map((x) => x.realization);
+  for (const device of receiversOf(p, r)) {
+    const now = pathsTo(after, message.id, device);
+    const signals = names(carried(p, by(pathsTo(p, message.id, device))), carried(after, by(now)));
     if (!now.length) out.lose.push(device);
     else if (signals.length) out.partly.push({ device, signals });
-    else out.keep.push({ device, buses: now });
+    else out.keep.push({ device, buses: busesOf(now) });
   }
   return out;
 }
