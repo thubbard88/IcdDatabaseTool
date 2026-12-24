@@ -7,8 +7,9 @@ import type { StructMode } from './codegen';
 import { diff } from './diff';
 import { sortFindings } from './dispositions';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState, type Verdict } from './guided/steps';
+import { workingRevisions } from './interfaceNames';
 import { nameProblem } from './people';
-import { plural } from './routing';
+import { list, plural } from './routing';
 import { checksum } from './sha256';
 import { checksOf } from './shared';
 
@@ -115,6 +116,12 @@ export function rebaseRelease(p: Project, d: ReleaseDraft): { draft: ReleaseDraf
   return { draft: gone ? { ...d, against: '' } : d, notes };
 }
 
+/** What the release uses that is not released itself. It holds an exact copy, so this blocks nothing. */
+export function workingWarning(p: Project): string | undefined {
+  const used = workingRevisions(p);
+  return used.length ? `This release uses ${plural(used.length, 'working revision')}: ${list(used.map((r) => `${r.name} ${r.label}`))}. The release keeps an exact copy. In the project ${used.length === 1 ? 'it' : 'they'} can still be edited.` : undefined;
+}
+
 const STEP_OF: Record<Blocker['kind'], StepId> = { errors: 2, pending: 1, empty: 1, approvals: 3 };
 const SAY: Record<Blocker['kind'], (text: string) => string> = {
   errors: (t) => `${t} open. An error always blocks a release.`, pending: (t) => `${t}.`, empty: (t) => `There is ${t}.`,
@@ -125,6 +132,8 @@ const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 export interface ReleaseReview extends Verdict<StepId> {
   /** What would be frozen. Absent while something blocks it. */
   baseline?: Baseline;
+  /** Said beside the review. It blocks nothing. */
+  warning?: string;
 }
 
 /** Freezes the candidate, or says what stands in the way and at which step. */
@@ -134,8 +143,10 @@ export function reviewRelease(p: Project, d: ReleaseDraft, at: Around, now: stri
     ...blockersOf(p, at.saved).filter((b) => STEP_OF[b.kind] !== 1).map((b) => ({ step: STEP_OF[b.kind], problem: { text: capital(SAY[b.kind](b.text)) } })),
   ];
   if (blocking.length) return { candidate: p, blocking };
+  // Nothing is pending here, so the project is the design that is committed.
+  const warning = workingWarning(p);
   const made = release(p, d.candidate, d.label, releasedBy(d, at), now, at.saved);
-  return made.error ? { candidate: p, blocking: [{ step: 1, problem: { text: made.error } }] } : { candidate: made.project, blocking: [], baseline: made.project.baselines[0] };
+  return made.error ? { candidate: p, blocking: [{ step: 1, problem: { text: made.error } }] } : { candidate: made.project, blocking: [], baseline: made.project.baselines[0], ...(warning ? { warning } : {}) };
 }
 
 export const applyRelease = (same: boolean, p: Project, d: ReleaseDraft, at: Around, now: string): Applied => applyReviewed(same, () => reviewRelease(p, d, at, now));

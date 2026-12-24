@@ -12,6 +12,7 @@ import { reportPdf } from './report/reportPdf';
 import { NO_FILTER } from './report/scope';
 import { projectRequirements, requirementsCsv } from './requirements';
 import { plural } from './routing';
+import { workingRevisions } from './interfaceNames';
 import type { SaveResult } from './saveFile';
 import { sha256 } from './sha256';
 
@@ -87,8 +88,9 @@ const there = (r: FileResult | undefined): r is Extract<FileResult, { sum: strin
 
 /** What was released with what checksum. The same choice of files gives the same text. */
 function manifest(b: Baseline, files: ReleaseFile[], off: string[], results: Results): Uint8Array {
+  const p = baselineProject({ ...emptyProject(), baselines: [b] }, b);
   return bytes(toCsv([
-    ...identityRows(b), ['file', 'result', 'sha256', 'reason'],
+    ...identityRows(b), ...(p ? workingRevisions(p) : []).map((r) => ['# Warning', `Uses the working revision ${r.name} ${r.label}`, r.id]), ['file', 'result', 'sha256', 'reason'],
     ...files.map((f) => {
       const r = results[f.key];
       if (off.includes(f.key)) return [f.path, 'left out', '', 'Not selected'];
