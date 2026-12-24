@@ -11,6 +11,7 @@ import { crumbsOf } from '../src/webview/lib/selection';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
+import { largeProject } from './largeProject';
 import { runChecks, type ScreenId } from '../src/webview/lib/checks';
 
 vi.mock('../src/webview/lib/checks', async (original) => {
@@ -158,14 +159,15 @@ describe('Routing', () => {
     fireEvent.click(cell(/^FCC-A subscribes AirData_Status/));
     expect(vi.mocked(evaluateRoute).mock.calls.length).toBeLessThanOrEqual(1);
   });
-  it('runs the project checks once, and only after a pause', async () => {
-    open('routing');
+  it('runs the checks of a large project once, and only after a pause', async () => {
+    open('routing', undefined, undefined, largeProject(60));
+    const first = (name: RegExp) => within(screen.getByRole('grid')).getAllByRole('button', { name })[0];
     vi.mocked(runChecks).mockClear();
-    for (const name of [/^FCC-A subscribes AirData_Status/, /^FCC-B subscribes AirData_Status/, /^DCU no role AirData_Status/]) fireEvent.click(cell(name));
+    for (const name of [/^FCC-A subscribes AirData_Status/, /^FCC-B subscribes AirData_Status/, /^DCU no role AirData_Status/]) fireEvent.click(first(name));
     expect(shown().getByText('Checking…')).toBeTruthy();
     expect(runChecks).not.toHaveBeenCalled();
     await waitFor(() => expect(shown().queryByText('Checking…')).toBeNull());
-    fireEvent.click(cell(/^FCC-A subscribes AirData_Status/));
+    fireEvent.click(first(/^FCC-A subscribes AirData_Status/));
     expect(shown().queryByText('Checking…')).toBeNull();
     expect(runChecks).toHaveBeenCalledTimes(1);
   });

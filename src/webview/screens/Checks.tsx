@@ -8,13 +8,16 @@ import '../components/review/review.css';
 import { DeliveriesPanel } from '../components/review/DeliveriesPanel';
 import { StudioTabs } from '../components/StudioTabs';
 import { Chip, Columns, Page, PageHead, Panel } from '../components/ui';
-import { assumptions, runChecks, type Finding, type FindingTarget } from '../lib/checks';
+import { assumptions, type Finding, type FindingTarget } from '../lib/checks';
 import { acceptWarning, reportCsv, screenLabel, sortFindings, tally, withdrawDecision } from '../lib/dispositions';
 import { commonTarget, messagesOf, nextAfter, outcomeOf, useReview, type Filter, type Outcome } from '../lib/review';
 import { Go } from '../lib/router';
 import { messageById, plural } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
-import { deliveriesOf } from '../lib/shared';
+import type { Project } from '../model/types';
+import type { Analysis, Results } from '../lib/analyst';
+import { checksOf } from '../lib/shared';
+import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useProject } from '../model/store';
 
 const FILTERS: { value: Filter; label: string; noun: string }[] = [
@@ -23,6 +26,12 @@ const FILTERS: { value: Filter; label: string; noun: string }[] = [
 ];
 
 const element = (name: string) => [...document.querySelectorAll<HTMLElement>('[data-review]')].find((x) => x.dataset.review === name);
+
+/** The report that leaves the workbench is of the project as it is, whatever is still shown. */
+function reportNow(p: Project): string {
+  const report = checksOf(p);
+  return reportCsv(report, sortFindings(report, p.dispositions));
+}
 
 /** One sentence on what became of the finding that was followed. */
 function outcomeText({ kind, finding, missing, caseFixed }: Outcome, item: string, label: string | undefined, listed: boolean): string {
@@ -34,14 +43,19 @@ function outcomeText({ kind, finding, missing, caseFixed }: Outcome, item: strin
   return `Reviewed, still open: ${item}.${fixed}${gone ? ` ${gone}` : ''}${listed ? '' : ` The list is filtered and does not show it. It is ${finding!.level === 'Error' ? 'an error' : finding!.level === 'Warning' ? 'a warning' : 'a note'}.`}`;
 }
 
-export function Checks({ param, target }: ScreenProps) {
-  const { project, update, opening } = useProject();
+const TITLE = { title: 'Checks', lede: 'Every rule, run across the whole project after each edit. Errors block a release; warnings need a fix or a written reason.' };
+
+export function Checks(props: ScreenProps) {
+  const { results, state } = useAnalysis();
+  return results ? <Report {...props} results={results} state={state} /> : <Page><PageHead {...TITLE} /><AnalysisNote /></Page>;
+}
+
+function Report({ param, target, results, state }: ScreenProps & { results: Results; state: Analysis['state'] }) {
+  const { project: current, update, opening } = useProject();
+  // Findings name records of the version they were found in.
+  const { project, report, deliveries: required } = results;
   const [review, change] = useReview();
-  const [run, setRun] = useState(0);
-  // `run` is there so that Recheck really runs the rules again.
-  const required = deliveriesOf(project);
-  const report = useMemo(() => runChecks(project, required), [project, run]);
-  const sorted = useMemo(() => sortFindings(report, project.dispositions), [report, project.dispositions]);
+  const sorted = useMemo(() => sortFindings(report, current.dispositions), [report, current.dispositions]);
   const total = tally(sorted);
   const earlier = useMemo(() => new Map(sorted.stale.map((x) => [x.finding.id, x.decision])), [sorted]);
   const [accepting, setAccepting] = useState<string | null>(null);
@@ -86,6 +100,8 @@ export function Checks({ param, target }: ScreenProps) {
   // Arriving: back from a finding, by whatever way, or by a link that names a message or a finding.
   const arrived = useRef<{ param?: string; target?: ScreenProps['target'] } | undefined>(undefined);
   useEffect(() => {
+    // What became of a finding is said once, so it waits for the project as it is now.
+    if (state !== 'current') return;
     if (arrived.current && arrived.current.param === param && arrived.current.target === target) return;
     arrived.current = { param, target };
     const { opened } = review;
@@ -135,8 +151,11 @@ export function Checks({ param, target }: ScreenProps) {
     opened: { finding: f.id, item: f.item, label: t.label, place: { screen: t.screen, param: t.param, target: t.target }, order: shown.map((x) => x.id) },
   });
   const accept = (f: Finding, reason: string, reviewer: string) => {
-    update((p) => acceptWarning(p, f, reason, reviewer, new Date().toISOString()));
+    // A decision is stored with the evidence it was made on, so that has to be the evidence there is now.
+    const now = checksOf(current).findings.find((x) => x.id === f.id);
     setAccepting(null);
+    if (now?.evidence !== f.evidence) return setNote(`Not accepted: ${f.item} changed since it was shown here. Look at it again.`);
+    update((p) => acceptWarning(p, now, reason, reviewer, new Date().toISOString()));
     const ids = shown.map((x) => x.id);
     const next = nextAfter(ids, f.id, ids.filter((x) => x !== f.id));
     change({ selected: next });
@@ -152,9 +171,9 @@ export function Checks({ param, target }: ScreenProps) {
     setNote(back ? `Decision withdrawn: ${back.item} is open${hidden ? ', but the filter hides it' : ''}.` : 'Decision removed.');
   };
   const recheck = () => {
-    setRun((n) => n + 1);
+    const now = tally(sortFindings(checksOf(current), current.dispositions));
     setOutdated(false);
-    setNote(`Checked again: ${plural(total.errors, 'open error')} and ${plural(total.warnings, 'open warning')} in the whole project.`);
+    setNote(`Checked again: ${plural(now.errors, 'open error')} and ${plural(now.warnings, 'open warning')} in the whole project.`);
     focusOn.current = { name: selected ? `row:${selected.id}` : 'heading', reveal: true };
   };
   const show = (next: { filter?: Filter; narrowed?: boolean }) => {
@@ -182,10 +201,11 @@ export function Checks({ param, target }: ScreenProps) {
           }}
         />
       )}
-      <PageHead title="Checks" lede="Every rule, run across the whole project after each edit. Errors block a release; warnings need a fix or a written reason.">
+      <PageHead {...TITLE}>
         <Go to="health">What has been verified</Go>
-        <button type="button" className="btn" onClick={() => saveFile('icd-checks-report.csv', reportCsv(report, sorted))}>Export report</button>
+        <button type="button" className="btn" disabled={state === 'failed'} onClick={() => saveFile('icd-checks-report.csv', reportNow(current))}>Export report</button>
       </PageHead>
+      <AnalysisNote />
       <dl className="review-counts" aria-label="Whole project">
         <div><dt>Open errors</dt><dd className={total.errors ? 'error' : 'ok'}>{total.errors}</dd></div>
         <div><dt>Open warnings{total.reopened > 0 ? `, ${total.reopened} reopened` : ''}</dt><dd className={total.warnings ? 'warn' : 'ok'}>{total.warnings}</dd></div>
@@ -210,7 +230,7 @@ export function Checks({ param, target }: ScreenProps) {
             {review.narrowed && !message && <p className="warn" style={{ marginBottom: 10 }}>The message this list was narrowed to is not in the project any more, so the whole project is shown.</p>}
             {shown.length > 0 ? (
               <FindingList
-                project={project} shown={shown} selected={selected?.id} earlier={earlier} isReviewed={isReviewed} onSelect={select} onLeave={leave}
+                project={current} shown={shown} selected={selected?.id} earlier={earlier} isReviewed={isReviewed} onSelect={select} onLeave={leave}
                 onChoose={(f) => { change({ selected: f.id }); focusOn.current = { name: `target:${f.id}:0`, reveal: true }; }}
                 accepting={accepting} onAccept={(id) => { change({ selected: id }); setAccepting(id); }}
                 acceptForm={(f) => (
@@ -235,7 +255,7 @@ export function Checks({ param, target }: ScreenProps) {
             )}
           </Panel>
         }
-        aside={<Inspector project={project} finding={selected} earlier={selected && earlier.get(selected.id)} reviewed={!!selected && isReviewed(selected)} onLeave={leave} onDrop={withdraw} />}
+        aside={<Inspector project={current} finding={selected} earlier={selected && earlier.get(selected.id)} reviewed={!!selected && isReviewed(selected)} onLeave={leave} onDrop={withdraw} />}
       />
       <Columns
         main={
@@ -268,7 +288,7 @@ export function Checks({ param, target }: ScreenProps) {
             </Panel>
             <Panel title="Assumptions">
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.5 }}>
-                {assumptions(project).map((a) => <li key={a}>{a}</li>)}
+                {assumptions(current).map((a) => <li key={a}>{a}</li>)}
                 <li>Delay on a bus is a bound only where the priority of every frame is known. Elsewhere it is an estimate.</li>
               </ul>
             </Panel>

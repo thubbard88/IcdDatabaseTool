@@ -1,9 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { QUIET_MS } from '../../lib/analyst';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import type { About, FindingsAbout } from '../../lib/recordFindings';
 import { drawnLate } from '../../lib/returnSpot';
 import { Go, currentRoute } from '../../lib/router';
-import { checksOf } from '../../lib/shared';
+import { AnalysisNote, useAnalysis } from '../../model/analysis';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { TargetLink } from '../review/Inspector';
@@ -13,24 +12,15 @@ import { Mark, Section } from './parts';
 /** Listed before the rest is asked for. */
 const FIRST = 10;
 
-/**
- * The checks run over the whole project, which takes a quarter of a second in a large one. They wait for a pause, so that neither going
- * through a list nor typing is held up. Findings of an earlier version are never shown meanwhile. `useAnalysis` is not for here: the first
- * view that asks it waits for the results, which would hold up the first selection.
- */
+/** In a large project the checks run in a pause, so that neither going through a list nor typing is held up. Findings of an earlier version are never shown here. */
 export function Findings({ id, what, of }: { id: string; /** Such as "signal". */ what: string; of: (p: Project, id: string) => FindingsAbout }) {
   const { project } = useProject();
   const [all, setAll] = useState(false);
   const { screen } = currentRoute();
-  const [checked, setChecked] = useState<Project>();
-  const ready = checked === project || checksOf.known(project);
-  useEffect(() => {
-    if (ready) return;
-    const timer = setTimeout(() => setChecked(project), QUIET_MS);
-    return () => clearTimeout(timer);
-  }, [ready, project, id]);
-  const found = useMemo(() => (ready ? of(project, id) : undefined), [ready, project, id, of]);
+  const { state } = useAnalysis(true);
+  const found = useMemo(() => (state === 'current' ? of(project, id) : undefined), [state, project, id, of]);
   useLayoutEffect(() => { if (found) drawnLate(); }, [found]);
+  if (state === 'failed') return <Section title="Findings"><AnalysisNote /></Section>;
   if (!found) return <Section title="Findings"><p className="muted">Checking…</p></Section>;
   const one = ({ finding: f, accepted }: About) => (
     <li key={f.id}>

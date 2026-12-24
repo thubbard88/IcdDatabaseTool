@@ -69,4 +69,27 @@ describe('results of the checks', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(last()).toMatchObject({ state: 'current', results: { project: store.project } });
   });
+  it('never hold up a view that can wait, which hears of them when they are there', () => {
+    const waits: string[] = [];
+    const Patient = () => { store = useProject(); const a = useAnalysis(true); waits.push(a.state); return null; };
+    const spy = vi.spyOn(shared, 'checksOf');
+    const draw = (both: boolean) => <ProjectProvider initial={p}><Patient />{both && <View />}</ProjectProvider>;
+    const p = largeProject(60);
+    render(draw(false));
+    expect(waits).toEqual(['pending']);
+    expect(spy).not.toHaveBeenCalled();
+    act(() => vi.runAllTimers());
+    expect(waits.at(-1)).toBe('current');
+    expect(spy).toHaveBeenCalledTimes(1);
+    title('A');
+    expect(waits.at(-1)).toBe('pending');
+    cleanup();
+    // Another view that cannot wait has them worked out, and this one is told.
+    waits.length = 0;
+    const again = render(draw(false));
+    expect(waits).toEqual(['pending']);
+    again.rerender(draw(true));
+    expect(seen[0].state).toBe('current');
+    expect(waits.at(-1)).toBe('current');
+  });
 });

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { checksOf } from '../../lib/shared';
 import { sortFindings } from '../../lib/dispositions';
-import { outcomeOf, useReview } from '../../lib/review';
+import { outcomeOf, useReview, type Outcome } from '../../lib/review';
 import { navigate, type Route } from '../../lib/router';
 import { missingParts, type MissingPart } from '../../lib/targets';
+import { AnalysisNote, useAnalysis } from '../../model/analysis';
 import { useProject } from '../../model/store';
 import { Page, PageHead } from '../ui';
 
@@ -21,8 +21,9 @@ export function BackToReview({ route, finding: id }: { route: Route; finding: st
   const { project } = useProject();
   const [review] = useReview();
   const back = useBack(id);
-  const sorted = useMemo(() => sortFindings(checksOf(project), project.dispositions), [project]);
-  const { kind, finding, missing } = outcomeOf(project, sorted, id, route);
+  const { results } = useAnalysis();
+  const sorted = useMemo(() => results && sortFindings(results.report, project.dispositions), [results, project.dispositions]);
+  const { kind, finding, missing }: Partial<Outcome> & Pick<Outcome, 'missing'> = sorted ? outcomeOf(project, sorted, id, route) : { missing: [] };
   const item = finding?.item ?? (review.opened?.finding === id ? review.opened.item : id);
 
   // The link that was followed is gone from the page. Unless the screen has put the focus on the record, start here.
@@ -40,6 +41,7 @@ export function BackToReview({ route, finding: id }: { route: Route; finding: st
         {kind === 'removed' && <><span className="warn">No longer reported:</span> <strong>{item}</strong>, because its record was removed.</>}
         {missing.length > 0 && <span className="warn"> {missing.map((m) => m.text).join(' ')}</span>}
       </p>
+      <AnalysisNote />
       <button type="button" className="btn primary" onClick={back}>Back to review</button>
     </section>
   );

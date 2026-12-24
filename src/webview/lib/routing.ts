@@ -16,7 +16,11 @@ export const retiredInUse = (d: Pick<Design, 'messages' | 'signals'>): { message
 /** The screen a bus or link is described on. Buses shows only those that carry frames. */
 export const busScreen = (p: Project, name: string) => screenOf(busByName(p, name)?.protocol ?? '');
 
-export const roleOf = (p: Project, messageId: string, device: string): Role => p.roles[messageId]?.[device] ?? '';
+/** Only what the routing itself says: every object also answers to names such as "constructor", which a device can have. */
+export const roleOf = (p: Project, messageId: string, device: string): Role => {
+  const row = p.roles[messageId];
+  return row && Object.hasOwn(row, device) ? row[device] : '';
+};
 
 export const isAttached = (d: Device, bus: string) => bus !== '' && d.ports.some((port) => port.bus === bus);
 export const devicesOn = (p: Project, bus: string) => p.devices.filter((d) => isAttached(d, bus));

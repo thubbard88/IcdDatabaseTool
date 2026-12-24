@@ -1,5 +1,5 @@
-import type { Ref } from 'react';
-import { isOpen, whyOpen, type Flow } from '../../lib/flows';
+import { memo, type Ref } from 'react';
+import { flowsWith, isOpen, whyOpen, type Flow } from '../../lib/flows';
 import { Go, select } from '../../lib/router';
 import { busScreen, deviceById, list, plural } from '../../lib/routing';
 import type { Project } from '../../model/types';
@@ -8,6 +8,29 @@ import { StatusBadge } from '../interfaces/RouteChanges';
 import { Panel } from '../ui';
 
 const idOf = (p: Project, name: string) => deviceById(p, name)?.uid ?? name;
+
+/** Memoized, so that a choice draws only the rows it changes. */
+const Row = memo(function Row({ project: p, flow: f, all, place, marked, tab }: { project: Project; flow: Flow; all: Flow[]; place: string; marked: boolean; tab: boolean }) {
+  const why = isOpen(f) ? whyOpen(p, f) : undefined;
+  const others = why ? flowsWith(all).get(f.message.id)!.filter((x) => !isOpen(x) && x.receiver === f.receiver).map((x) => x.publisher) : [];
+  return (
+    <tr {...rowProps(f.message.id, place, marked, tab)}>
+      <th scope="row"><Go to="messages" param={f.message.id}>{f.message.name}</Go></th>
+      <td>{f.publisher}</td>
+      <td>{f.receiver}</td>
+      <td>
+        {why ? <><StatusBadge status={why.status} /> <span className="secondary">{why.text}</span></> : (
+          <><span className="ok">Delivered</span> on {f.buses.map((bus, i) => <span key={bus}>{i ? ', ' : ''}<Go to={busScreen(p, bus)} param={bus}>{bus}</Go></span>)}</>
+        )}
+        {others.length > 0 && <div className="muted">{f.receiver} already gets it from {list(others)}.</div>}
+      </td>
+      <td>
+        <Go to="routing" param={f.message.id} target={{ publisher: f.publisher, receiver: f.receiver }} aria-label={`${f.message.name} at ${f.receiver} on Routing`}>Routing</Go>
+        {why && <div className="muted">Ports of <Go to="devices" param={f.publisher} aria-label={`Ports of ${f.publisher}`}>{f.publisher}</Go>, <Go to="devices" param={f.receiver} aria-label={`Ports of ${f.receiver}`}>{f.receiver}</Go></div>}
+      </td>
+    </tr>
+  );
+});
 
 /** Each flow with what stands in its way, the cell it comes from and where it gets wired. */
 export function FlowPanel({ project: p, title, flows, all, empty, marked, headingRef, onSelect, onAll }: {
@@ -45,27 +68,7 @@ export function FlowPanel({ project: p, title, flows, all, empty, marked, headin
               </tr>
             </thead>
             <tbody {...picks}>
-              {flows.map((f) => {
-                const why = isOpen(f) ? whyOpen(p, f) : undefined;
-                const others = why ? all.filter((x) => !isOpen(x) && x.message.id === f.message.id && x.receiver === f.receiver).map((x) => x.publisher) : [];
-                return (
-                  <tr key={`${f.message.id}/${f.publisher}/${f.receiver}`} {...rowProps(f.message.id, placeOf(f), !!marked?.(f), placeOf(f) === tab)}>
-                    <th scope="row"><Go to="messages" param={f.message.id}>{f.message.name}</Go></th>
-                    <td>{f.publisher}</td>
-                    <td>{f.receiver}</td>
-                    <td>
-                      {why ? <><StatusBadge status={why.status} /> <span className="secondary">{why.text}</span></> : (
-                        <><span className="ok">Delivered</span> on {f.buses.map((bus, i) => <span key={bus}>{i ? ', ' : ''}<Go to={busScreen(p, bus)} param={bus}>{bus}</Go></span>)}</>
-                      )}
-                      {others.length > 0 && <div className="muted">{f.receiver} already gets it from {list(others)}.</div>}
-                    </td>
-                    <td>
-                      <Go to="routing" param={f.message.id} target={{ publisher: f.publisher, receiver: f.receiver }} aria-label={`${f.message.name} at ${f.receiver} on Routing`}>Routing</Go>
-                      {why && <div className="muted">Ports of <Go to="devices" param={f.publisher} aria-label={`Ports of ${f.publisher}`}>{f.publisher}</Go>, <Go to="devices" param={f.receiver} aria-label={`Ports of ${f.receiver}`}>{f.receiver}</Go></div>}
-                    </td>
-                  </tr>
-                );
-              })}
+              {flows.map((f) => { const place = placeOf(f); return <Row key={place} project={p} flow={f} all={all} place={place} marked={!!marked?.(f)} tab={place === tab} />; })}
             </tbody>
           </table>
         </div>

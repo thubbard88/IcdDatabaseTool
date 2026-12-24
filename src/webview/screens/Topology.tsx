@@ -9,6 +9,7 @@ import { useProject } from '../model/store';
 import { useView } from '../lib/useView';
 import { beginBus } from '../lib/addBusSession';
 import { boundsWith, curveD, flowLines, flowsOf, isOpen, type Flow } from '../lib/flows';
+import { messagesAt } from '../lib/lookup';
 import { Go, select } from '../lib/router';
 import { busByName, busScreen, deviceById, devicesOn, list, messageById, plural, publishersOf, roleOf, subscribersOf } from '../lib/routing';
 import { BAR_H, CARD_H, CARD_W, LABEL_H, pathD, topology, type BusEntry } from '../lib/topology';
@@ -57,25 +58,26 @@ export function Topology({ param, target }: ScreenProps) {
   const setOnlyConnected = (next: boolean) => setView({ ...view, onlyConnected: next });
 
   const all = project.buses.map((x) => x.name);
-  const visible = new Set(all.filter((name) => !hidden.has(name)));
+  const visible = useMemo(() => new Set(project.buses.map((x) => x.name).filter((name) => !hidden.has(name))), [project, hidden]);
   const protocols = [...new Set(project.buses.map((x) => x.protocol))];
   const toggle = (names: string[], show: boolean) => {
     const next = new Set(hidden);
     for (const name of names) show ? next.delete(name) : next.add(name);
     setHidden(next);
   };
-  const g = topology(project, { buses: visible, onlyConnected });
+  // A choice in the drawing draws the page again, and changes nothing of what is worked out here.
+  const g = useMemo(() => topology(project, { buses: visible, onlyConnected }), [project, visible, onlyConnected]);
 
   // A link from Routing names a message, and only that one is then shown.
   const message = param !== undefined && !deviceById(project, param) && !busByName(project, param) ? messageById(project, param) : undefined;
   const unknown = param !== undefined && !message && !deviceById(project, param) && !busByName(project, param);
   const flows = useMemo(() => flowsOf(project), [project]);
-  const open = flows.filter(isOpen);
-  const about = message && flows.filter((f) => f.message.id === message.id);
+  const open = useMemo(() => flows.filter(isOpen), [flows]);
+  const about = useMemo(() => message && flows.filter((f) => f.message.id === message.id), [message, flows]);
   const carrying = new Set(about?.flatMap((f) => f.buses));
   // Room is kept for every line, so that nothing moves when they are switched on and off.
-  const b = boundsWith(g.bounds, flowLines(topology(project), flows));
-  const lines = message || showFlows ? flowLines(g, about ?? flows) : [];
+  const b = useMemo(() => boundsWith(g.bounds, flowLines(topology(project), flows)), [g, project, flows]);
+  const lines = useMemo(() => (message || showFlows ? flowLines(g, about ?? flows) : []), [message, showFlows, g, about, flows]);
   const marked = (f: Flow) => !!target && (!!target.publisher || !!target.receiver) && (!target.message || target.message === f.message.id) && (!target.publisher || f.publisher === target.publisher) && (!target.receiver || f.receiver === target.receiver);
   const picked = pair && lines.find((l) => l.from === pair.from && l.to === pair.to);
   useEffect(() => { setPair(undefined); }, [param, target]);
@@ -89,8 +91,9 @@ export function Topology({ param, target }: ScreenProps) {
     onSelect: (id) => select(id === undefined ? undefined : project.devices.some((d) => (d.uid ?? d.id) === id) ? { device: id } : { bus: id }, !!message),
   });
   const pick = (name: string) => { const id = recordOf(name); return { ...rowProps(id, id, id === selected, id === tab), className: 'topo-pick' }; };
+  const drawn = useMemo(() => project.devices.filter((d) => g.cards.some((c) => c.id === d.id)), [project, g]);
   const roles = (id: string) => {
-    const n = (role: 'P' | 'S') => project.messages.filter((m) => roleOf(project, m.id, id) === role).length;
+    const n = (role: 'P' | 'S') => messagesAt(project, id).filter((m) => roleOf(project, m.id, id) === role).length;
     return `Publishes ${n('P')}, subscribes to ${n('S')}`;
   };
 
@@ -294,7 +297,7 @@ export function Topology({ param, target }: ScreenProps) {
             onSelect={(f) => select({ message: f.message.id, publisher: f.publisher, receiver: f.receiver })}
             onAll={picked ? () => setPair(undefined) : undefined}
           />
-          <RolesPanel project={project} devices={project.devices.filter((d) => g.cards.some((c) => c.id === d.id))} buses={project.buses.filter((x) => visible.has(x.name))} flows={flows} selected={chosen} />
+          <RolesPanel project={project} devices={drawn} buses={project.buses.filter((x) => visible.has(x.name))} flows={flows} selected={chosen} />
         </>
       )}
 
