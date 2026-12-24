@@ -62,8 +62,29 @@ async function connect(t) {
 const done = (x) => console.log('ok   ' + x);
 try {
   const win = await connect(await until('window', async () => (await targets()).find((t) => t.type === 'page' && t.url.includes('workbench'))));
-  await until('status bar item', () => win.run(`(() => { const a = [...document.querySelectorAll('.statusbar-item a')].find((x) => x.textContent.includes('ICD Workbench')); if (!a) return false; a.click(); return true; })()`));
+  const button = (press) => win.run(`(() => { const a = [...document.querySelectorAll('.statusbar-item a')].find((x) => x.textContent.includes('ICD Workbench')); if (!a) return false; ${press ? 'a.click();' : ''} return true; })()`);
+  await until('status bar item', () => button(false));
   done('extension starts and shows its status bar button');
+  // By keyboard only, as from any editor.
+  const KEYS = { F1: 112, Enter: 13, Escape: 27 };
+  const key = async (name) => { for (const type of ['keyDown', 'keyUp']) await win.send('Input.dispatchKeyEvent', { type, key: name, code: name, windowsVirtualKeyCode: KEYS[name], ...(name === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) }); };
+  const rows = () => win.run(`(() => { const q = document.querySelector('.quick-input-widget'); return q && q.style.display !== 'none' ? { title: q.querySelector('.quick-input-title')?.textContent ?? '', rows: [...q.querySelectorAll('.quick-input-list .monaco-list-row')].map((r) => r.getAttribute('aria-label') ?? r.textContent) } : undefined; })()`);
+  const lists = (what, test) => until(what, async () => { const q = await rows(); return q && test(q) && q; });
+  const write = (text) => win.send('Input.insertText', { text });
+  const command = async (title) => {
+    await key('F1');
+    await lists('the Command Palette', (q) => q.rows.length > 0);
+    await write(title);
+    await lists(`the command ${title}`, (q) => q.rows[0]?.includes(`ICD Workbench: ${title}`));
+    await key('Enter');
+  };
+  const picture = async (name) => { await wait(300); const { result } = await win.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(out, name + '.png'), Buffer.from(result.data, 'base64')); };
+  await command('Find Object');
+  await lists('the list to find in', (q) => q.title.startsWith('Find Object') && q.rows.length > 1);
+  await write('mach');
+  await lists('[Mach] first', (q) => q.rows[0]?.includes('ICD-SIG-0613'));
+  await picture('0-find-object');
+  await key('Enter');
   const view = await connect(await until('webview', async () => (await targets()).find((t) => t.type === 'iframe' && t.url.startsWith('vscode-webview:'))));
   const D = `const d = document.getElementById('active-frame').contentDocument, w = d.defaultView;
     const by = (css, t) => [...d.querySelectorAll(css)].find((x) => (x.getAttribute('aria-label') ?? x.textContent).trim() === t);
@@ -73,6 +94,44 @@ try {
   const has = (t) => until('text: ' + t, () => ui(`return d.body.textContent.includes(${JSON.stringify(t)})`));
   const click = (css, t) => until(`click ${t}`, () => ui(`return click(${JSON.stringify(css)}, ${JSON.stringify(t)})`));
   const shot = async (name) => { await wait(300); const { result } = await win.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(out, name + '.png'), Buffer.from(result.data, 'base64')); };
+  await has('ICD-SIG-0613');
+  await until('the signal in the side bar', () => win.run(`!!document.querySelector('.pane-body .monaco-list-row.selected[aria-label*="Mach"]')`));
+  await picture('0-found');
+  done('Find Object opens a signal in a closed workbench, and selects it in the side bar');
+  const focused = (part) => until(`the focus on ${part}`, () => ui(`return d.hasFocus() && (d.activeElement === d.body ? '' : d.activeElement?.getAttribute('aria-label') ?? d.activeElement?.textContent ?? '').includes(${JSON.stringify(part)})`));
+  // Typed, chosen, shown, and the part of the screen that then has the focus.
+  for (const [title, choice, text, at] of [
+    ['Find Object', 'ICD-PHY-0301-F1', 'Payload map'], ['Find Object', 'HLR-0611-020', 'Generated requirements', 'HLR-0611-020'], ['Find Object', 'FCC-A CAN1', 'FCC-A · ports', 'CAN1'],
+    ['Show Messages Published by Device', 'ADC-1', 'Messages it publishes', 'AirData_Rates'], ['Define Physical Interface', 'FCC-A', 'FCC-A · ports', 'Define a type from these ports'],
+    ['Compare with Baseline', '2.2', 'Compare · 2.2 to working copy', 'Compare · 2.2'], ['Generate Latency Report', undefined, 'Whole project'], ['Add Signal', undefined, 'Define the signal'],
+  ]) {
+    await command(title);
+    if (choice) {
+      await lists(title, (q) => q.title.startsWith(title) && q.rows.length > 1);
+      await write(choice);
+      await lists(choice, (q) => q.rows[0]?.includes(choice.split(' ').pop()));
+      await key('Enter');
+    }
+    await has(text);
+    if (at) await focused(at);
+    await picture(`0-${title} ${choice ?? ''}`.trim().toLowerCase().replaceAll(' ', '-'));
+  }
+  await click('button', 'Cancel draft');
+  for (const [title, says] of [['Show Unassigned Signals', 'Every signal in use is in a message.'], ['Show Overloaded Buses', 'load limit']]) {
+    await command(title);
+    await until(says, () => win.run(`[...document.querySelectorAll('.notification-toast')].some((x) => x.textContent.includes(${JSON.stringify(says)}))`));
+  }
+  await picture('0-said');
+  done('the task commands open the view they name, with the focus on it');
+  await click('header a, nav a', 'Checks');
+  await command('Find Object');
+  await lists('the list again', (q) => q.title.startsWith('Find Object'));
+  await write('nothing like this');
+  await lists('no result', (q) => q.rows.length === 1 && q.rows[0].includes('Nothing matches'));
+  await picture('0-nothing');
+  await key('Escape');
+  await until('Checks still open', async () => !(await rows()) && ui(`return !!by('a[aria-current="page"]', 'Checks')`));
+  done('Find Object says when nothing matches, and changes nothing when dismissed');
   await has('No unsaved changes');
   if (await ui(`return d.body.textContent.includes('No data folder, not saved')`)) throw new Error('Did not open the data folder');
   done('opens the data folder');
@@ -101,9 +160,15 @@ try {
   await click('button', 'Create device');
   await has('Created SMOKE-1.');
   await shot('0-new-device');
+  await command('Find Object');
+  await lists('the list with unsaved edits', (q) => q.title.startsWith('Find Object'));
+  await write('SMOKE-1');
+  await lists('the unsaved device', (q) => q.rows[0]?.includes('SMOKE-1'));
+  await key('Escape');
+  await until('the list closed', async () => !(await rows()));
   await click('button', 'Undo');
   await has('No unsaved changes');
-  done('New device creates a device and opens it, and Undo takes it back');
+  done('New device creates a device and opens it, Find Object knows it before it is saved, and Undo takes it back');
   await click('header a, nav a', 'Devices');
   await until('the search box', () => ui(`return type('Search', 'air data')`));
   await until('fewer devices', () => ui(`return !!by('main th a', 'ADC-1') && !by('main th a', 'DCU')`));

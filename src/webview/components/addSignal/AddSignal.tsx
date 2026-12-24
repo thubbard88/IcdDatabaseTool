@@ -5,7 +5,7 @@ import { checkRoutes } from '../../lib/addSignalRoutes';
 import {
   editDraft, endDraft, finishStep, goToStep, isApplied, isElsewhere, isModified, isStale, markApplied, openDraft, patchSession, recheckDraft, useDraft, type Session,
 } from '../../lib/addSignalSession';
-import { navigate } from '../../lib/router';
+import { navigate, type Target } from '../../lib/router';
 import { deviceById, list, messageById, publishersOf, signalById, subscribersOf } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { KeyValue, Page, Panel } from '../ui';
@@ -27,12 +27,17 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
 };
 
 /** Guided Add signal, at signals/add-signal. */
-export function AddSignal() {
+export function AddSignal({ target }: { target?: Target }) {
   const { project, opening, source } = useProject();
   const s = useDraft();
   const place = { opening, folder: source.folder };
   // Reached by its address, with no draft yet.
   useEffect(() => { if (!s) openDraft(project, { opening, folder: source.folder }, { screen: 'signals' }); }, [s, project, opening, source.folder]);
+  // Asked for from the Command Palette. What is not finished is gone on with; what is, or was never begun, makes room.
+  useEffect(() => {
+    if (target?.show === 'new' && s && (isApplied(s, project) || (!isModified(s) && isStale(s, project, place)))) openDraft(project, place, { screen: 'signals' });
+    // Only when the link arrives, or a signal could never be seen to have been added.
+  }, [target]);
   if (!s) return <Page><p className="muted">Opening a draft…</p></Page>;
   if (isApplied(s, project)) return <Page><div className="as"><Done session={s} /></div></Page>;
   return <Page><div className="as">{isElsewhere(s, place) ? <Elsewhere session={s} /> : <Workflow session={s} stale={isStale(s, project, place)} />}</div></Page>;
