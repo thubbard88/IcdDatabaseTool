@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/webview/App';
-import { projectRequirements, requirementsCsv, signalRequirements } from '../src/webview/lib/requirements';
+import { REQUIREMENT_FORMULAS, formulaFor, projectRequirements, requirementsCsv, signalRequirements } from '../src/webview/lib/requirements';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { fillMappings } from '../src/webview/lib/suggestMappings';
 import { sampleProject } from '../src/webview/model/sample';
@@ -56,6 +56,41 @@ describe('signal requirements', () => {
     // A description can span lines inside its quoted cell, so count rows by their ID.
     expect(lines.filter((l) => /^(HLR|LLR)-0611-/.test(l))).toHaveLength(cas.length);
     expect(lines.find((l) => l.startsWith('HLR-0611-010'))).toContain('"ADC-1 shall provide [Calibrated Airspeed] to FCC-A, FCC-B and EICAS in logical message AirData_Status."');
+  });
+
+  it('every generated requirement follows the formula shown for its type', () => {
+    const q = setDeviceSampling(fillMappings(p), 'FCC-B', { method: 'foh', rateHz: 100 });
+    // The fixed words of the formula must appear in order. Clauses that drop out when their value does not apply are skipped.
+    const optional = [' at port ', ', connector ', ' in ', ' of type '];
+    const follows = (template: string, text: string) => {
+      let at = 0;
+      for (const part of template.split(/<[^>]+>/)) {
+        const words = optional.reduce((x, o) => (x === o || x.endsWith(o) || x.startsWith(o) ? x.replace(o, ' ') : x), part).trim();
+        if (!words) continue;
+        const found = text.indexOf(words, at);
+        if (found < 0) return false;
+        at = found + words.length;
+      }
+      return true;
+    };
+    for (const project of [p, q]) {
+      for (const r of projectRequirements(project)) {
+        const f = formulaFor(r);
+        expect(f, r.id).toBeDefined();
+        expect(r.verification, r.id).toBe(f!.verification);
+        expect(f!.template.split(' | ').some((t) => follows(t, r.text)), `${r.id}: ${r.text}`).toBe(true);
+      }
+    }
+  });
+
+  it('the page shows the formula for each type of requirement', () => {
+    window.location.hash = '#/requirements';
+    render(<App />);
+    const panel = screen.getByRole('heading', { name: 'How each requirement is generated' }).closest('section')!;
+    expect(within(panel).getByText('HLR-nnnn-050')).toBeTruthy();
+    expect(within(panel).getByText('LLR-nnnn-BUS-020')).toBeTruthy();
+    expect(within(panel).getAllByRole('row').length).toBe(REQUIREMENT_FORMULAS.length + 3);
+    expect(panel.textContent).toContain('<publisher> shall update <signal> at a rate of not less than <rate> Hz.');
   });
 
   it('has its own page, reached from a signal, with filters', () => {

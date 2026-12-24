@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { RichText } from '../components/RichText';
 import { Page, PageHead, Panel, Stat } from '../components/ui';
-import { projectRequirements, requirementsCsv, type SignalRequirement } from '../lib/requirements';
+import { REQUIREMENT_FORMULAS, projectRequirements, requirementsCsv, type RequirementFormula, type SignalRequirement } from '../lib/requirements';
 import { Go } from '../lib/router';
 import { saveFile } from '../lib/saveFile';
 import { useProject } from '../model/store';
@@ -12,6 +12,38 @@ const LEDE =
 
 type Level = 'all' | 'HLR' | 'LLR';
 type Status = 'all' | 'incomplete' | 'complete';
+
+/** A formula with its <placeholders> set apart from the fixed words. */
+function Formula({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(' | ').map((alternative, i) => (
+        <div key={i} style={i ? { marginTop: 6 } : undefined}>
+          {i > 0 && <span className="muted">or </span>}
+          {alternative.split(/(<[^>]+>)/).map((part, k) => (part.startsWith('<') ? <span key={k} className="mono" style={{ color: 'var(--accent)' }}>{part}</span> : part))}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function FormulaRows({ title, rows }: { title: string; rows: RequirementFormula[] }) {
+  return (
+    <tbody>
+      <tr className="sig-group"><th scope="colgroup" colSpan={6}>{title}</th></tr>
+      {rows.map((f) => (
+        <tr key={f.id}>
+          <th scope="row"><span className="mono" style={{ whiteSpace: 'nowrap' }}>{f.id}</span></th>
+          <td>{f.kind}</td>
+          <td><Formula text={f.template} /></td>
+          <td>{f.per}</td>
+          <td>{f.source}</td>
+          <td>{f.verification}</td>
+        </tr>
+      ))}
+    </tbody>
+  );
+}
 
 /** Every generated requirement, filtered by signal, level, completeness and text. */
 export function Requirements({ param }: ScreenProps) {
@@ -54,6 +86,25 @@ export function Requirements({ param }: ScreenProps) {
         <Stat label="Low-level" value={String(count((r) => r.level === 'LLR'))} />
         <Stat label="Incomplete" value={String(count((r) => r.tbd))} tone={count((r) => r.tbd) ? 'warn' : 'ok'} />
       </div>
+
+      <Panel title="How each requirement is generated" note="Values in <angle brackets> are read from the database">
+        <div className="scroll-x">
+          <table className="t" style={{ minWidth: 980 }}>
+            <thead>
+              <tr>
+                <th scope="col" style={{ width: '15%' }}>ID</th><th scope="col" style={{ width: '11%' }}>Type</th><th scope="col">Formula</th>
+                <th scope="col" style={{ width: '13%' }}>One for each</th><th scope="col" style={{ width: '19%' }}>Values come from</th>
+                <th scope="col" style={{ width: '9%' }}>Verification</th>
+              </tr>
+            </thead>
+            <FormulaRows title="High-level requirements (HLR): the logical layer" rows={REQUIREMENT_FORMULAS.filter((f) => f.level === 'HLR')} />
+            <FormulaRows title="Low-level requirements (LLR): the physical layer and software" rows={REQUIREMENT_FORMULAS.filter((f) => f.level === 'LLR')} />
+          </table>
+        </div>
+        <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
+          In an ID, nnnn is the signal number and BUS and LRU are their names. An optional clause is left out when its value does not apply, and a value the database does not hold is written [TBD].
+        </p>
+      </Panel>
 
       <Panel title="Requirements" note={shown.length === all.length ? `${all.length} requirements` : `${shown.length} of ${all.length} requirements`}>
         <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px', marginBottom: 14 }}>

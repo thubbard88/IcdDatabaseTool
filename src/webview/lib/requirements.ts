@@ -139,3 +139,97 @@ export function requirementsCsv(p: Project, reqs: SignalRequirement[]): string {
   for (const r of reqs) rows.push([r.id, r.level, r.signalId, name(r.signalId), r.allocatedTo, r.text, r.traces.join('; '), r.verification, r.tbd ? 'Incomplete (TBD)' : 'Complete']);
   return rows.map((r) => r.map(quote).join(',')).join('\n') + '\n';
 }
+
+/**
+ * The formula behind each kind of requirement, for display. `<angle brackets>`
+ * mark values read from the database; `source` says where each comes from.
+ * A test checks every generated requirement against its formula.
+ */
+export interface RequirementFormula {
+  level: 'HLR' | 'LLR';
+  /** ID pattern: nnnn is the signal number, BUS and LRU are names. */
+  id: string;
+  kind: string;
+  /** One requirement is written for each of these. */
+  per: string;
+  /** Alternatives are separated by " | ". */
+  template: string;
+  source: string;
+  verification: Verification;
+}
+
+export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
+  { level: 'HLR', id: 'HLR-nnnn-01x', kind: 'Provision', per: 'message that carries the signal', verification: 'Test',
+    template: '<publisher> shall provide <signal> to <subscribers> in logical message <message>.',
+    source: 'Routing: the publishing and subscribing LRUs of the message' },
+  { level: 'HLR', id: 'HLR-nnnn-020', kind: 'Definition', per: 'signal', verification: 'Inspection',
+    template: '<signal> shall represent the following quantity, expressed as <type> in <unit>: <description>.',
+    source: 'Signal: type, unit and description' },
+  { level: 'HLR', id: 'HLR-nnnn-030', kind: 'Range', per: 'numeric or enum signal', verification: 'Test',
+    template: '<publisher> shall provide <signal> over the functional range <range> <unit>. | <publisher> shall set <signal> to exactly one of the following values: <enum values>.',
+    source: 'Signal: functional range, or enum values' },
+  { level: 'HLR', id: 'HLR-nnnn-040', kind: 'Resolution', per: 'numeric signal', verification: 'Test',
+    template: '<publisher> shall provide <signal> with a resolution of <resolution> <unit> or finer.',
+    source: 'Signal: resolution' },
+  { level: 'HLR', id: 'HLR-nnnn-050', kind: 'Update rate', per: 'signal', verification: 'Test',
+    template: '<publisher> shall update <signal> at a rate of not less than <rate> Hz. | <publisher> shall provide an updated value of <signal> upon each change of its value.',
+    source: 'Signal: update rate, or on change' },
+  { level: 'HLR', id: 'HLR-nnnn-060', kind: 'Latency', per: 'signal', verification: 'Analysis, Test',
+    template: '<signal> shall be available to each receiving LRU not later than <latency> ms after <publisher> determines its value.',
+    source: 'Signal: maximum latency' },
+  { level: 'HLR', id: 'HLR-nnnn-070', kind: 'Validity', per: 'signal', verification: 'Test',
+    template: '<publisher> shall indicate <signal> as valid only when the following condition is true: <valid when>.',
+    source: 'Signal: valid when' },
+  { level: 'HLR', id: 'HLR-nnnn-080', kind: 'Staleness', per: 'signal', verification: 'Test',
+    template: 'Each receiving LRU shall declare <signal> stale when it has not been refreshed within <stale after>.',
+    source: 'Signal: stale after' },
+  { level: 'HLR', id: 'HLR-nnnn-090', kind: 'Loss of signal', per: 'signal', verification: 'Test',
+    template: 'When <signal> is stale or indicated invalid, each receiving LRU shall use the following in its place: <value on loss>.',
+    source: 'Signal: value on loss' },
+  { level: 'HLR', id: 'HLR-nnnn-100', kind: 'Sign convention', per: 'float signal', verification: 'Inspection',
+    template: 'A positive value of <signal> shall denote: <positive direction>.',
+    source: 'Signal: positive direction' },
+
+  { level: 'LLR', id: 'LLR-nnnn-BUS-010', kind: 'Transmission', per: 'bus the signal is on', verification: 'Test',
+    template: '<publisher> shall transmit <signal> on <bus> in <frame> at a rate of <frame rate> Hz.',
+    source: 'Realization: bus, frame or label, and its transmit rate' },
+  { level: 'LLR', id: 'LLR-nnnn-BUS-020', kind: 'Position', per: 'bus the signal is on', verification: 'Test',
+    template: '<publisher> shall place <signal> in <bit position> of <frame>, occupying <length> bits.',
+    source: 'Layout: the field that carries the signal' },
+  { level: 'LLR', id: 'LLR-nnnn-BUS-030', kind: 'Encoding', per: 'bus, for a numeric signal', verification: 'Test',
+    template: '<publisher> shall encode <signal> as a raw value of type <raw type> such that the engineering value equals the raw value multiplied by the scale, plus the offset, where the scaling is <scale and offset>.',
+    source: 'Layout: raw type, scale and offset of the field' },
+  { level: 'LLR', id: 'LLR-nnnn-BUS-LRU-010', kind: 'Reception', per: 'bus and receiving LRU', verification: 'Test',
+    template: '<receiver> shall receive <signal> from <frame> on <bus> at port <port>, connector <connector>.',
+    source: 'Devices and Connectors: the port attached to the bus and its connector' },
+  { level: 'LLR', id: 'LLR-nnnn-LRU-010', kind: 'Source variable', per: 'publishing LRU', verification: 'Test',
+    template: '<LRU> software shall source the transmitted value of <signal> from software variable <variable> of type <type>.',
+    source: 'Software mapping of that LRU' },
+  { level: 'LLR', id: 'LLR-nnnn-LRU-020', kind: 'Destination variable', per: 'receiving LRU', verification: 'Test',
+    template: '<LRU> software shall store the received value of <signal> in software variable <variable> of type <type>.',
+    source: 'Software mapping of that LRU' },
+  { level: 'LLR', id: 'LLR-nnnn-LRU-030', kind: 'Sampling', per: 'receiving LRU', verification: 'Analysis, Test',
+    template: '<LRU> software shall sample <signal> at a rate of <sample rate> Hz using <sampling method>.',
+    source: 'Devices: the LRU\'s sample rate and sampling method' },
+  { level: 'LLR', id: 'LLR-nnnn-LRU-040', kind: 'Stale and invalid handling', per: 'receiving LRU', verification: 'Test',
+    template: '<LRU> software shall apply the stale and invalid handling of <HLR-080> and <HLR-090> to software variable <variable> of type <type>.',
+    source: 'Software mapping of that LRU' },
+  { level: 'LLR', id: 'LLR-nnnn-LRU-050', kind: 'Simulation', per: 'LRU that handles the signal', verification: 'Inspection',
+    template: 'The simulation shall exchange <signal> with the <LRU> model as simulation signal <simulation signal>.',
+    source: 'Software mapping of that LRU: simulation signal' },
+];
+
+/** The formula a generated requirement was written from. */
+export function formulaFor(r: SignalRequirement): RequirementFormula | undefined {
+  const seq = r.id.slice(r.id.lastIndexOf('-') + 1);
+  const middle = r.id.split('-').slice(2, -1).join('-');
+  return REQUIREMENT_FORMULAS.find((f) => {
+    if (f.level !== r.level) return false;
+    if (f.level === 'HLR') return f.id.endsWith('01x') ? /^01\d$/.test(seq) : f.id.endsWith(seq);
+    if (!f.id.endsWith(seq)) return false;
+    if (f.kind === 'Reception') return r.text.includes(' shall receive ');
+    const perLru = f.id.includes('-LRU-');
+    const isLru = / software shall |^The simulation shall /.test(r.text);
+    return middle !== '' && perLru === isLru && !r.text.includes(' shall receive ');
+  });
+}
