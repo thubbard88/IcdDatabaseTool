@@ -3,7 +3,7 @@ import { saveFile } from '../lib/saveFile';
 import { useEffect, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { Hint } from '../components/Hint';
-import { Columns, Id, Page, PageHead, Panel, ChipGroup } from '../components/ui';
+import { Columns, Id, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { coverage, deviceMessages } from '../lib/coverage';
 import { applyCsv, mappingsToCsv } from '../lib/softwareCsv';
 import { Go } from '../lib/router';
@@ -78,7 +78,7 @@ export function Software({ param }: ScreenProps) {
       <Page>
         {head}
         {picked && <p className="callout warn" role="status">{picked} is not a device in this project.{project.devices.length > 0 && ' Choose one below.'}</p>}
-        {project.devices.length > 0 ? <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={setDevice} /> : <p className="muted">No devices in this project.</p>}
+        {project.devices.length > 0 ? <PickOne label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={setDevice} /> : <p className="muted">No devices in this project.</p>}
       </Page>
     );
   }
@@ -88,7 +88,7 @@ export function Software({ param }: ScreenProps) {
       <style>{css}</style>
       {head}
       <div className="sw-bar">
-        <ChipGroup label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={setDevice} />
+        <PickOne label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={setDevice} />
         {status && <span role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}
       </div>
       <Columns
