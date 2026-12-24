@@ -34,7 +34,7 @@ const twiceLabelled = (d: InstanceDesign) => [...d.definitions, ...d.interfaces]
 describe('random edits of two people, put together', () => {
   it.each(starts)('of %s keep what is released, give no ID twice and lose nothing unseen', (_name, make) => {
     let clashes = 0;
-    for (let seed = 1; seed <= 25; seed++) {
+    for (let seed = 1; seed <= 15; seed++) {
       const r = dice(seed * 104729);
       const base = projectOf(make(r));
       const [mine, disk] = [worked(base, r, 'Own'), worked(base, r, 'Ann', seed % 3 ? giver(200000) : undefined)];

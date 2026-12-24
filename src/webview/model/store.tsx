@@ -56,8 +56,8 @@ interface Store {
   session: number;
   /** Carries out an edit, as one step that Undo takes back. False when it was refused, with the reason as a notice: it would change a released revision. */
   update: (change: (p: Project) => Project) => boolean;
-  /** The same without anything a component puts before `update`, for an edit that was confirmed already. Gives the reason when it was refused. */
-  take: (change: (p: Project) => Project) => string | undefined;
+  /** The same without anything a component puts before `update`, for an edit that was confirmed already. `refused` is told the reason when the answer is false. */
+  take: (change: (p: Project) => Project, refused?: (why: string) => void) => boolean;
   /** The working copy at this moment, also between an edit and the next drawing. */
   current: () => Project;
   /** True when the working copy differs from what is saved. */
@@ -299,22 +299,22 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirtyNow]);
 
-  const take = useCallback((change: (p: Project) => Project): string | undefined => {
+  const take = useCallback((change: (p: Project) => Project, refused?: (why: string) => void): boolean => {
     const typed = typingIn();
     const sameBox = typed !== null && typed === lastTyped.current;
     lastTyped.current = typed;
     const s = now.current;
-    if (!s) return 'No project is open, so nothing was changed.';
+    if (!s) { refused?.('No project is open, so nothing was changed.'); return false; }
     const working = withBusTypes(s.working.busTypes, () => settled(change(s.working)));
-    if (working === s.working) return undefined;
-    const refused = releasedChange(s.saved.records, s.working.records, working.records);
-    if (refused) { setNotice(refused); return refused; }
+    if (working === s.working) return true;
+    const why = releasedChange(s.saved.records, s.working.records, working.records);
+    if (why) { setNotice(why); refused?.(why); return false; }
     // Typing on in the same box extends the current undo step rather than adding one per keystroke.
     const past = sameBox && s.past.length > 0 ? s.past : [...s.past, s.working].slice(-UNDO_LIMIT);
     put({ ...s, working, past, version: s.version + 1 });
-    return undefined;
+    return true;
   }, [put]);
-  const update = useCallback((change: (p: Project) => Project) => take(change) === undefined, [take]);
+  const update = useCallback((change: (p: Project) => Project) => take(change), [take]);
 
   const current = useCallback(() => now.current!.working, []);
 

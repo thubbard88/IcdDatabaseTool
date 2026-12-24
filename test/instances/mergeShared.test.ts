@@ -31,7 +31,7 @@ const content = (change: (c: DefinitionContent) => void) => (c: DefinitionConten
 const rate = (id: string, hz: number) => (d: InstanceDesign, n: NewId) => editDefinition(d, id, content((c) => { c.encodings[0].frames[0].rateHz = hz; }), n);
 const released = (id: string, by: string) => (d: InstanceDesign) => release(d, id, by, '2026-12-24');
 const rateOf = (p: Project, revision: string) => design(p).definitions.flatMap((x) => x.revisions).find((r) => r.id === revision)?.encodings[0].frames[0].rateHz;
-const errors = (p: Project) => shownFindings(design(p)).filter((f) => f.level === 'Error').map((f) => f.text);
+const errors = (p: Project) => shownFindings(p, design(p)).filter((f) => f.level === 'Error').map((f) => f.text);
 const labels = (p: Project) => design(p).definitions[0].revisions.map((r) => `${r.label} ${r.state}`);
 const both = (base: Project, mine: Project, disk: Project, pick?: 'local' | 'disk') => {
   const first = mergeProjects(base, mine, disk);

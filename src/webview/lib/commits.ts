@@ -404,17 +404,18 @@ function relabel(mine: Revision[], stored: Revision[], cited: Set<string>): stri
  * the conflicts name those.
  */
 export function mergeProjects(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'> = {}): ProjectMerge {
-  const { merged, conflicts, notes } = combined(before, ours, theirs, choose);
+  const { merged: both, conflicts, notes } = combined(before, ours, theirs, choose);
   const [base, own, disk] = [before, ours, theirs].map((p) => designOfStored(kept(p)));
-  const codes = withFreeCodes(kept(before), kept(theirs), merged);
+  const codes = withFreeCodes(kept(before), kept(theirs), both);
   // One may have taken a frame out of a definition while the other sent it once more.
   const lost: Note[] = [];
   const whole = mended(designOfStored(codes.project), lost);
   const say = inWords([whole, own, disk, base]);
   const missed = leftBehind(base, own, disk, whole).map((x) => `${x.by ?? x.message} ${x.by ? 'sends' : 'uses'} ${x.to} now, which does not have what was changed in ${x.from} at the same time.`);
-  const wrong = wrongTogether(own, disk, whole);
+  const merged = opened(whole === designOfStored(codes.project) ? codes.project : { ...codes.project, ...whole });
+  const wrong = wrongTogether([ours, own], [theirs, disk], [merged, whole]);
   const told = [...lost.map((n) => n.text), ...missed, ...(wrong.length ? [`Together the two versions do not fit yet, see Checks: ${wrong.slice(0, FIRST).join(' ')}${wrong.length > FIRST ? ` And ${wrong.length - FIRST} more.` : ''}`] : [])];
-  return { merged: opened(whole === designOfStored(codes.project) ? codes.project : { ...codes.project, ...whole }), conflicts, notes: [...notes, ...codes.notes, ...told.map(say)] };
+  return { merged, conflicts, notes: [...notes, ...codes.notes, ...told.map(say)] };
 }
 
 function combined(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'>): Omit<ProjectMerge, 'merged'> & { merged: StoredProject } {

@@ -3,6 +3,7 @@ import { revisionSum, type AnyRevision } from './edit';
 import { shownFindings } from './shown';
 import { canonical } from '../sha256';
 import type { InstanceDesign, NewId } from './types';
+import type { Project } from '../../model/types';
 
 /**
  * What two people did to the same definitions and interfaces beside each other. A merge of values alone would put an edit
@@ -118,12 +119,15 @@ export function releasedBeside(base: Shared, local: Shared, disk: Shared): strin
   }).map((r) => [kind, x.id, 'revisions', r.id])));
 }
 
+/** A project as it is read, and its design with the records. */
+export type Seen = [Project, InstanceDesign];
 /** What is wrong with the two together and with neither alone, such as a receiver of an LRU that the other removed. */
-export function wrongTogether(local: InstanceDesign, disk: InstanceDesign, merged: InstanceDesign): string[] {
-  const key = (f: { rule: string; item: string; text: string }) => `${f.rule}/${f.item}/${f.text}`;
-  const now = shownFindings(merged).filter((f) => f.level === 'Error');
+export function wrongTogether(local: Seen, disk: Seen, merged: Seen): string[] {
+  // `about` is by ID in every form of a project, where `item` can be a name.
+  const key = (f: { rule: string; about: string; text: string }) => `${f.rule}/${f.about}/${f.text}`;
+  const now = shownFindings(...merged).filter((f) => f.level === 'Error');
   if (!now.length) return [];
-  const known = new Set([local, disk].flatMap((d) => shownFindings(d).map(key)));
+  const known = new Set([local, disk].flatMap((x) => shownFindings(...x).map(key)));
   return [...new Set(now.filter((f) => !known.has(key(f))).map((f) => f.text))];
 }
 
