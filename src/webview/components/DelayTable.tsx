@@ -138,7 +138,7 @@ $T_r = 1000/f_{LRU}$ is one sample period of the receiving LRU, in ms. The last 
 
 Frame rate. A value can wait one whole frame period before it is sent, so the publisher can only meet $D$ when $T_f \le D$. That is checked by itself and not added to the delay.
 
-Time on the bus. Where the priority of every frame on a CAN bus is known, $t_{access} + t_{frame}$ is a proven bound: one lower-priority frame already sending, plus every higher-priority frame as often as it recurs during the wait, with jitter. Elsewhere it is a one-pass estimate, every other frame sent once ahead of this one, and the true slowest case can be longer. An overloaded bus has no slowest case.
+Time on the bus. Where the priority of every frame on a CAN bus is known, $t_{access} + t_{frame}$ is a proven bound: one lower-priority frame already sending, plus every higher-priority frame as often as it recurs during the wait, with jitter. It holds while the bus has no errors, every node sends its most urgent frame first, and nothing is sent that is not in the project. A frame that is sent again after an error takes longer, and that is not counted. Elsewhere it is a one-pass estimate, every other frame sent once ahead of this one, and the true slowest case can be longer. An overloaded bus has no slowest case.
 
 Analog links. $D$ lasts until the source hands the value to its converter, or until the value shows at the output of a source without one, so neither the update wait nor the response of the source is added again. The transfer, conversion, settling and filter of the output, the link, and the receiver follow.
 
