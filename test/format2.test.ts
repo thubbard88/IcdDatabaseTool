@@ -36,6 +36,8 @@ const put = (name: string) => cpSync(source(name), dir, { recursive: true });
 const json = (n: string): Json => JSON.parse(readFileSync(join(dir, n), 'utf8'));
 const write = (n: string, v: unknown) => writeFileSync(join(dir, n), JSON.stringify(v, null, 2) + '\n');
 const repo = () => jsonRepository(dir, { settleMs: 5 });
+/** A folder of format 1 or 2 as one object, as it is before any step. */
+const rawOf = (files: Record<string, string>) => Object.assign({}, ...layoutOf(2).places.map((p) => { const { file, keys } = p as FilePlace; const v = JSON.parse(files[file] ?? 'null'); return v === null ? {} : keys.length === 1 ? { [keys[0]]: v } : v; }));
 const editSignal = (p: Project, description = 'edited', i = 1): Project => ({ ...p, signals: p.signals.map((s, k) => (k === i ? { ...s, description } : s)) });
 /** All that a person sees of a design, by which two readings of it are the same. */
 const seen = (p: Project) => { const v = named(p); return { ...v, committed: undefined, history: v.history.length, baselines: v.baselines.length }; };
@@ -51,7 +53,9 @@ describe.each(NAMES)('the %s folder', (name) => {
 
   it('gets the new form with the next save, which is nobody\'s edit, and keeps commits and releases to the letter', async () => {
     put(name);
-    const old = { changes: json('changes.json'), people: name === 'worked' ? json('people.json') : {} };
+    const old = { changes: json('changes.json'), people: name === 'worked' };
+    // The marks with devices and buses by ID, before the step to format 4.
+    const was = old.people ? migrate(rawOf(readAll(dir))).lastChanged! : {};
     const st = (await repo().load())!;
     const view = named(st.project);
     const pending = pendingChanges(view).map(changeId);
@@ -73,19 +77,14 @@ describe.each(NAMES)('the %s folder', (name) => {
     expect(JSON.stringify(written.baselines)).toBe(JSON.stringify(old.changes.baselines));
     const people = written.lastChanged ?? {};
     expect(Object.entries(people).filter(([, m]) => m.by === 'Zoe').map(([k]) => k)).toEqual([`signals/${view.signals[1].id}`]);
-// The rest keep their names. Where a message and its roles are one record now, the later of the two counts.
-    for (const [k, m] of Object.entries(old.people as NonNullable<Project['lastChanged']>)) {
-      const [collection, id] = [k.slice(0, k.indexOf('/')), k.slice(k.indexOf('/') + 1)];
-      // Devices went by name in format 1.
-      const device = collection === 'devices' ? view.devices.find((x) => x.id === id)?.uid : undefined;
-      // One that was renamed since has a mark for its new name too.
-      if (collection === 'devices' && !device) continue;
-      const now = people[device ? `devices/${device}` : k.replace(/^roles\//, 'messages/')];
+    // The rest keep their names. Where a message and its roles are one record now, the later of the two counts.
+    for (const [k, m] of Object.entries(was)) {
+      const now = people[k.replace(/^roles\//, 'messages/')];
       expect(now, k).toBeDefined();
       if (now.by !== 'Zoe') expect(now.at >= m.at, k).toBe(true);
     }
     const said = (marks: object) => new Set(Object.values(marks as Record<string, { by: string; at: string }>).map((m) => `${m.by} ${m.at}`));
-    expect([...said(people)].filter((x) => !x.startsWith('Zoe ') && !said(old.people).has(x))).toEqual([]);
+    expect([...said(people)].filter((x) => !x.startsWith('Zoe ') && !said(was).has(x))).toEqual([]);
 
     const back = named((await repo().load())!.project);
     expect(pendingChanges(back).map(changeId).filter((x) => !pending.includes(x))).toEqual([`signals/${view.signals[1].id}/description`]);
@@ -182,8 +181,7 @@ describe('names that are hard to refer to', () => {
 describe('files of format 1 and 2 together', () => {
   const old = readAll(source('worked'));
   // With the marks as format 2 has them, for messages and roles. Reading moves them to the records of format 4.
-  const raw = Object.assign({}, ...layoutOf(2).places.map((p) => { const { file, keys } = p as FilePlace; const v = JSON.parse(old[file]); return keys.length === 1 ? { [keys[0]]: v } : v; }));
-  const now = format2({ ...fromFiles(old), lastChanged: migrate(raw).lastChanged });
+  const now = format2({ ...fromFiles(old), lastChanged: migrate(rawOf(old)).lastChanged });
   const whole = seen(fromFiles(old));
   /** Reads it right, or says in plain words why not. Never anything else. */
   const outcome = (files: Record<string, string>): 'right' | string => {
