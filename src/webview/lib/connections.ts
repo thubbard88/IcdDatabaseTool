@@ -1,5 +1,5 @@
 import type { Device, Project, Realization } from '../model/types';
-import { deviceById, devicesWith, realizationsOf } from './lookup';
+import { deviceById, devicesWith, realizationsOf, roleOf } from './lookup';
 import { once } from './once';
 import { fitting, listenersOn, sendersOn, type Endpoint } from './ports';
 import { busTypesInUse } from './protocols';
@@ -38,8 +38,8 @@ export interface Transmission {
   messageId: string;
   realization: Realization;
   bus: string;
-  /** The sources that can transmit there. Records and not names, because a damaged project can have a name twice. */
-  senders: Device[];
+  /** Ports of its sources that can send there. Empty: nobody can. */
+  senders: Endpoint[];
 }
 
 /** Examples are in neither list. */
@@ -75,6 +75,8 @@ function portsOf(kept: Known['senders'], d: Device, bus: string, find: () => End
   return ports;
 }
 
+const outputs = (p: Project, k: Known, d: Device, bus: string) => portsOf(k.senders, d, bus, () => sendersOn(p, d, bus));
+
 /** The realizations that bring a message from any of these sources to this receiver, whatever Routing says about them. */
 export function pathsBetween(p: Project, messageId: string, sources: Device[], receiver: Device): Path[] {
   const k = knownOf(p);
@@ -82,7 +84,7 @@ export function pathsBetween(p: Project, messageId: string, sources: Device[], r
     const { bus } = realization;
     const listeners = portsOf(k.listeners, receiver, bus, () => listenersOn(p, receiver, bus));
     if (!listeners.length) return [];
-    const pairs = sources.flatMap((d) => fitting(portsOf(k.senders, d, bus, () => sendersOn(p, d, bus)), listeners));
+    const pairs = sources.flatMap((d) => fitting(outputs(p, k, d, bus), listeners));
     return pairs.length ? [{ realization, bus, from: [...new Set(pairs.map((x) => x.from))], to: [...new Set(pairs.map((x) => x.to))] }] : [];
   });
 }
@@ -98,7 +100,7 @@ export function connectionsOf(p: Project, messageId: string): Connections {
     // Of two receivers with one name the first counts for both, as in deviceById.
     routes: devicesWith(p, messageId, 'S').map(({ id }) => ({ messageId, sources, receiver: id, paths: pathsBetween(p, messageId, from, deviceById(p, id)!) })),
     sent: realizationsOf(p, messageId).map((realization) => ({
-      messageId, realization, bus: realization.bus, senders: from.filter((d) => portsOf(k.senders, d, realization.bus, () => sendersOn(p, d, realization.bus)).length),
+      messageId, realization, bus: realization.bus, senders: from.flatMap((d) => outputs(p, k, d, realization.bus)),
     })),
   };
   k.messages.set(messageId, made);
@@ -120,13 +122,13 @@ export const receiversOf = (p: Project, r: Realization): string[] =>
 export const isSent = (p: Project, r: Realization): boolean => connectionsOf(p, r.messageId).sent.some((x) => isOf(r)(x) && x.senders.length > 0);
 
 /** Everyone who can send this realization, by name. Of two devices with one name the first counts, as in deviceById. */
-export function sendersOf(p: Project, r: Realization): string[] {
-  const senders = connectionsOf(p, r.messageId).sent.find(isOf(r))?.senders ?? [];
-  return devicesWith(p, r.messageId, 'P').map((d) => d.id).filter((id) => senders.includes(deviceById(p, id)!));
-}
+export const sendersOf = (p: Project, r: Realization): string[] =>
+  devicesWith(p, r.messageId, 'P').map((d) => d.id).filter((id) => sentBy(p, r.messageId, id).some((x) => isOf(r)({ realization: x })));
 
 /** The realizations a device sends a message with. */
-export const sentBy = (p: Project, messageId: string, device: string): Realization[] => {
+export function sentBy(p: Project, messageId: string, device: string): Realization[] {
   const d = deviceById(p, device);
-  return d ? connectionsOf(p, messageId).sent.filter((x) => x.senders.includes(d)).map((x) => x.realization) : [];
-};
+  if (!d || roleOf(p, messageId, device) !== 'P') return [];
+  const k = knownOf(p);
+  return connectionsOf(p, messageId).sent.filter((x) => outputs(p, k, d, x.bus).length).map((x) => x.realization);
+}

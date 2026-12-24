@@ -30,7 +30,7 @@ describe('connectionsOf', () => {
     expect(routes[1].paths[0].from.map(portLabel)).toEqual(['ADC P1']);
     expect(routes[1].paths[0].to.map(portLabel)).toEqual(['F2 P1', 'F2 P2']);
     // Sent once, however many listen.
-    expect(sent.map((t) => [t.realization.id, t.senders.map((d) => d.id)])).toEqual([['R1', ['ADC']]]);
+    expect(sent.map((t) => [t.realization.id, t.senders.map(portLabel)])).toEqual([['R1', ['ADC P1']]]);
   });
 
   it('keeps a receiver that nothing reaches', () => {
@@ -52,7 +52,7 @@ describe('connectionsOf', () => {
     const { routes, sent } = connectionsOf(p, STATUS);
     expect(routes.map((r) => r.sources)).toEqual([['L', 'C', 'R'], ['L', 'C', 'R']]);
     expect(routes.map((r) => r.paths.map((x) => [x.realization.id, x.from.map((e) => e.device)]))).toEqual([[['R1', ['L']], ['R2', ['C']]], [['R2', ['C']]]]);
-    expect(sent.map((t) => t.senders.map((d) => d.id))).toEqual([['L'], ['C'], ['R']]);
+    expect(sent.map((t) => t.senders.map(portLabel))).toEqual([['L P1'], ['C P1'], ['R P1']]);
   });
 
   it('names all of them on a bus they share, without choosing', () => {
