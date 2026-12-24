@@ -5,6 +5,7 @@ import '../addMessageSession';
 import '../addSignalSession';
 import '../replaceLruSession';
 import '../changeRateSession';
+import '../fixLatencySession';
 import '../prepareReleaseSession';
 
 export * from './session';

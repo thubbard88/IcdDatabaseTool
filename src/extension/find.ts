@@ -3,6 +3,9 @@ import { busLoad, limitText } from '../webview/lib/busLoad';
 import { carriesFrames, withBusTypes } from '../webview/lib/protocols';
 import { plural, publishersOf } from '../webview/lib/routing';
 import { typeOf } from '../webview/lib/ports';
+import { requiredDeliveries } from '../webview/lib/deliveries';
+import { refKey } from '../webview/lib/timingSelection';
+import { unresolvedOf } from '../webview/lib/unresolved';
 import type { Project } from '../webview/model/types';
 import { named } from '../storage/names';
 import { FIRST, objectIndex, type Entry, type Kind, type ObjectIndex, type Place } from './objectIndex';
@@ -148,6 +151,22 @@ export class Find {
     await this.choose('Change Signal Rate', 'Signal', asked,
       live.map((s) => ({ label: s.name, description: `${s.id} · ${s.onChange ? 'sent on change' : s.rateHz === undefined ? 'states no rate' : `needs ${s.rateHz} Hz`}`, icon: 'symbol-variable', value: `signal:${s.id}` })),
       (e) => ({ screen: 'signals', param: 'change:rate', target: { show: 'new', signal: e.id } }));
+  }
+
+  async resolveDelivery(): Promise<void> {
+    const asked = await this.desk.shown();
+    const open = (p: Project) => { const q = named(p); return unresolvedOf(requiredDeliveries(q)); };
+    const { refs, elsewhere } = open(asked.project);
+    const more = elsewhere ? ` ${plural(elsewhere, 'other delivery', 'other deliveries')} without a delay over a bus ${elsewhere === 1 ? 'is' : 'are'} on Health.` : '';
+    if (!refs.length) return this.offer(`No delivery over a bus is known to fail its end-to-end limit or lacks something to be judged.${more}`, 'Open Health', { screen: 'health', param: 'latency' });
+    const key = await this.desk.pick('Resolve Late or Unassessed Delivery', 'Signal and receiver', among(
+      refs.map((x) => ({ label: `${x.name} to ${x.ref.receiver}`, description: x.state, detail: `${x.message} on ${x.bus} · ${x.ref.frame}`, icon: x.state === 'incomplete' ? 'question' : 'error', value: refKey(x.ref) })), 'Try part of a signal or an LRU.'));
+    if (key === undefined) return;
+    const now = await this.stillAt(asked);
+    if (!now) return this.refuse(SWITCHED);
+    const found = open(now.project).refs.find((x) => refKey(x.ref) === key);
+    if (!found) return this.refuse('That delivery is not open any more, so nothing was opened.');
+    this.desk.open({ screen: 'timing', param: 'fix:latency', target: { show: 'new', ...found.ref } });
   }
 
   latencyReport(): void {

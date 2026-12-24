@@ -117,7 +117,7 @@ export const pathLabel = (r: ReceiverDelay) => {
 
 const samplingRate = (d: Device | undefined) => (d?.sampling?.rateHz ? `${d.sampling.rateHz} Hz` : 'Not configured');
 
-function inputChanges(p: Project, next: Project, ref: PathRef): InputChange[] {
+export function inputChanges(p: Project, next: Project, ref: PathRef): InputChange[] {
   const out: InputChange[] = [];
   const add = (record: string, field: string, before: string, after: string) => { if (before !== after) out.push({ record, field, before, after }); };
   const at = (q: Project) => {
@@ -156,6 +156,14 @@ export function rateBlocks(next: Project, realization: Realization, frame: Frame
   });
 }
 
+/** The sampling of an LRU also sets when it reads its analog inputs, which are not among the paths on a bus. */
+export function analogMoves(p: Project, next: Project, receiver: string): string[] {
+  const analog = (x: Project) => analogDelays(timedPaths(analogPaths(x))).filter((r) => r.receiver === receiver);
+  const was = new Map(analog(p).map((r) => [r.channel.id, r]));
+  return analog(next).filter((r) => r.knownMs?.worst !== was.get(r.channel.id)?.knownMs?.worst || r.status !== was.get(r.channel.id)?.status)
+    .map((r) => `${r.item.signal!.name} on ${r.item.bus.name} to ${r.receiver}, an analog path, changes as well: ${outcomeText(r)}${r.late && !was.get(r.channel.id)?.late ? ', which is late' : ''}.`);
+}
+
 /** The design against a candidate, both from the same calculation. Pure: the project given is never changed. */
 export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPath[]): Comparison | undefined {
   const next = withCandidate(p, ref, c);
@@ -187,13 +195,7 @@ export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPa
     }
     const open = affected.filter((a) => a.after.missing.length);
     if (open.length) cautions.push(`Analysis incomplete: ${list([...new Set(open.flatMap((a) => a.after.missing))])}.`);
-    // The sampling of an LRU also sets when it reads its analog inputs, which are not among the paths above.
-    if (receiverChanged) {
-      const analog = (x: Project) => analogDelays(timedPaths(analogPaths(x))).filter((r) => r.receiver === ref.receiver);
-      const was = new Map(analog(p).map((r) => [r.channel.id, r]));
-      const moved = analog(next).filter((r) => r.knownMs?.worst !== was.get(r.channel.id)?.knownMs?.worst || r.status !== was.get(r.channel.id)?.status);
-      for (const r of moved) cautions.push(`${r.item.signal!.name} on ${r.item.bus.name} to ${r.receiver}, an analog path, changes as well: ${outcomeText(r)}${r.late && !was.get(r.channel.id)?.late ? ', which is late' : ''}.`);
-    }
+    if (receiverChanged) cautions.push(...analogMoves(p, next, ref.receiver));
     if (affected.some((a) => a.after.byEstimate)) cautions.push('The time on the bus is an estimate, so the delay is not proven.');
   }
   return { changed, next, changes: changed ? inputChanges(p, next, ref) : [], current, candidate, affected, blocking, cautions };
