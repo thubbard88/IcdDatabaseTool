@@ -155,6 +155,7 @@ export function discardChanges(p: Project, ids: string[]): Project {
   const design = outcome(p, new Set(ids), 'discard');
   const next: Project = { ...p, ...design };
   if (design.samplingMethods === undefined) delete next.samplingMethods;
+  if (design.deviceTypes === undefined) delete next.deviceTypes;
   return next;
 }
 

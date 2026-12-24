@@ -52,7 +52,7 @@ export interface Impact {
 }
 
 /** A version of the design in the form the other modules read. */
-export const versionOf = (p: Project, d: Design): Project => ({ ...p, ...d, samplingMethods: d.samplingMethods });
+export const versionOf = (p: Project, d: Design): Project => ({ ...p, ...d, samplingMethods: d.samplingMethods, deviceTypes: d.deviceTypes });
 
 function pathsOf(p: Project, signalId: string): ImpactPath[] {
   const trace = signalTrace(p, signalId);

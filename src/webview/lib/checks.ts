@@ -4,7 +4,9 @@ import { busLoad, LOAD_ASSUMPTIONS } from './busLoad';
 import { coverage, deviceMessages } from './coverage';
 import { assess, boundsProblems } from './encoding';
 import { addressProblem, codeEntries, frameAddress, frameName, frameSignals, parseAddress } from './frames';
+import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
+import { portLabel } from './ports';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById } from './routing';
@@ -91,7 +93,7 @@ export function runChecks(p: Project): CheckReport {
   rule('Signal names and IDs are unique', [...dupe(active.map((s) => s.name)), ...dupe(p.signals.map((s) => s.id))].map((x) => finding('unique-signal', x, { item: x, level: 'Error', text: 'Used by more than one signal.', where: 'signals', devices: [] })));
 
   // Routing
-  const routing = routingIssues(p);
+  const routing = routingIssues(p).map((i) => explainIssue(p, i));
   findings.push(...routing.map((i) => {
     const byDevice = i.kind === 'undelivered' || i.kind === 'publisher-off-bus';
     return finding(`routing-${i.kind}`, [i.messageId, i.about].filter(Boolean).join('/'), {
@@ -102,6 +104,13 @@ export function runChecks(p: Project): CheckReport {
       }],
     });
   }));
+  // Only ports with a definition can contradict it, so a project without LRU types has nothing to report here.
+  if (p.deviceTypes?.length) {
+    rule('Every wired port fits its bus', wiringProblems(p).map(({ id, endpoint, faults }) => finding('interface', id, {
+      item: portLabel(endpoint), level: 'Error', text: faults.join(' '), where: 'devices', devices: [endpoint.device],
+      targets: [{ label: portLabel(endpoint), action: 'Open', screen: 'devices', param: endpoint.device }],
+    })));
+  }
   if (p.messages.every((m) => publishersOf(p, m).length === 1)) passing.push('Every message has exactly one publisher');
 
   // Frames and layouts

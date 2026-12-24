@@ -1,0 +1,125 @@
+import { useMemo, useState } from 'react';
+import { installType, matchPort, ratesText, removePort, routeChanges, wirePort } from '../../lib/interfaces';
+import { connectorFor } from '../../lib/pins';
+import { busVariant, directionOf, endpointsOf, gaps, protocolOf, typeOf, wiringFaults, type Endpoint } from '../../lib/ports';
+import { Go } from '../../lib/router';
+import { busByName, list, plural, trafficOn } from '../../lib/routing';
+import { useProject } from '../../model/store';
+import type { Device, Project } from '../../model/types';
+import { Panel } from '../ui';
+import { RouteChanges } from './RouteChanges';
+
+function carries(p: Project, id: string, bus: string): string {
+  const link = p.discreteLinks.find((l) => l.bus === bus && (l.from === id || l.to === id));
+  if (link) return `${plural(link.discretes.length, 'discrete')} ${link.from === id ? 'to' : 'from'} ${link.from === id ? link.to : link.from}`;
+  const t = trafficOn(p, id, bus);
+  return plural(t.published.length + t.subscribed.length, 'message');
+}
+
+/** The ports of one installation: what its type says they can do, and what this one is wired to. */
+export function InterfacePanel({ device, onDefine, onEdit }: { device: Device; onDefine: () => void; onEdit: (typeId: string) => void }) {
+  const { project, update } = useProject();
+  const [refused, setRefused] = useState('');
+  const [choosing, setChoosing] = useState<string>();
+  const type = typeOf(project, device);
+  const ends = endpointsOf(project, device);
+  const free = type?.ports.filter((x) => !device.ports.some((port) => port.portId === x.id)) ?? [];
+  const next = useMemo(() => (choosing === undefined ? undefined : installType(project, device.id, choosing || undefined)), [project, device.id, choosing]);
+  const changes = useMemo(() => (next ? routeChanges(project, next) : []), [project, next]);
+
+  const wire = (e: Endpoint, bus: string) => {
+    const faults = bus ? wiringFaults(project, e, bus) : [];
+    setRefused(faults.length ? `${e.name} was not wired to ${bus}. ${faults.join(' ')}` : '');
+    if (!faults.length) update((p) => wirePort(p, e, bus));
+  };
+
+  return (
+    <Panel title={`${device.id} · ports`} note={type ? [type.name, type.partNumber, type.revision && `revision ${type.revision}`].filter(Boolean).join(', ') : 'Capabilities not defined'}>
+      <div className="row" style={{ alignItems: 'flex-end', marginBottom: 12 }}>
+        <label className="field">
+          <span>LRU type</span>
+          <select value={choosing ?? type?.id ?? (device.typeId === undefined ? '' : device.typeId)} onChange={(e) => setChoosing(e.target.value === (type?.id ?? '') ? undefined : e.target.value)}>
+            <option value="">None</option>
+            {device.typeId !== undefined && !type && <option value={device.typeId}>{device.typeId} (does not exist)</option>}
+            {(project.deviceTypes ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}{t.revision ? `, revision ${t.revision}` : ''}</option>)}
+          </select>
+        </label>
+        {type ? <button type="button" className="btn" onClick={() => onEdit(type.id)}>Edit this type</button> : <button type="button" className="btn" onClick={onDefine}>Define a type from these ports</button>}
+      </div>
+      {!type && (
+        <p className="secondary" style={{ fontSize: 13, marginBottom: 12 }}>
+          {device.typeId === undefined ? `${device.id} has no LRU type, so what its ports can do is unknown.` : `${device.id} refers to LRU type ${device.typeId}, which does not exist.`} Routes it already has still count, marked as not confirmed.
+        </p>
+      )}
+      {next && (
+        <div className="callout" role="group" aria-label="Preview of the LRU type" style={{ marginBottom: 12 }}>
+          <p style={{ marginBottom: 6 }}>{choosing ? `Make ${device.id} an installation of ${project.deviceTypes?.find((t) => t.id === choosing)?.name}. Its wiring stays, and ports with the same name are matched.` : `Remove the LRU type from ${device.id}. Its wiring stays.`}</p>
+          <RouteChanges changes={changes} />
+          <div className="row" style={{ marginTop: 8 }}>
+            <button type="button" className="btn primary" onClick={() => { update((p) => installType(p, device.id, choosing || undefined)); setChoosing(undefined); }}>Apply</button>
+            <button type="button" className="btn" onClick={() => setChoosing(undefined)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      <div className="scroll-x">
+        <table className="t" aria-label={`Interfaces of ${device.id}`} style={{ minWidth: 940 }}>
+          <thead>
+            <tr>
+              <th scope="col">Port</th><th scope="col">Protocol</th><th scope="col">Direction</th><th scope="col">Supported rates</th>
+              <th scope="col">Wired to</th><th scope="col">Connector</th><th scope="col">Carries</th><th scope="col">Definition</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ends.map((e) => {
+              const protocol = protocolOf(project, e);
+              const conn = connectorFor(project, device.id, e.bus);
+              const faults = e.bus ? wiringFaults(project, e, e.bus) : [];
+              const open = gaps(e, busVariant(busByName(project, e.bus)));
+              const direction = directionOf(e);
+              const none = <span className="muted">Not defined</span>;
+              // Buses of another protocol are left out, except the one it is on.
+              const buses = project.buses.filter((b) => !protocol || b.protocol === protocol || b.name === e.bus);
+              return (
+                <tr key={e.index ?? `type-${e.portId}`}>
+                  <th scope="row">{e.name}{e.portId && e.portId !== e.name && <div className="mono muted">{e.portId}</div>}</th>
+                  <td>{protocol ?? none}{e.type?.variant && <div className="muted">{e.type.variant}</div>}</td>
+                  <td>{direction ?? none}</td>
+                  <td>{e.type?.rates?.length ? ratesText(e.type.rates) : protocol === 'Discrete' ? 'None' : none}</td>
+                  <td>
+                    <select aria-label={`Bus for ${e.name}`} value={e.bus} disabled={e.missing && !e.bus} onChange={(ev) => wire(e, ev.target.value)}>
+                      <option value="">Not wired</option>
+                      {e.bus && !buses.some((b) => b.name === e.bus) && <option value={e.bus}>{e.bus} (does not exist)</option>}
+                      {buses.map((b) => <option key={b.name} value={b.name} disabled={e.missing && b.name !== e.bus}>{b.name}{b.name !== e.bus && wiringFaults(project, e, b.name).length ? ' (not possible)' : ''}</option>)}
+                    </select>
+                    {e.bus && <div><Go to="buses" param={e.bus} aria-label={`Open ${e.bus}`}>{busByName(project, e.bus)?.kind ?? e.bus}</Go></div>}
+                  </td>
+                  <td>{conn ? <Go to="connectors" param={device.id}>{conn}</Go> : e.bus ? <span className="warn">Not set</span> : <span className="muted">None</span>}</td>
+                  <td>{e.bus ? carries(project, device.id, e.bus) : <span className="muted">Nothing</span>}</td>
+                  <td>
+                    {faults.length > 0 && <div className="error">{faults.join(' ')}</div>}
+                    {e.missing ? <div className="error">Not in the LRU type. Match it to another port or remove it.</div>
+                      : !e.type && type ? <div className="warn">Not matched to a port of the LRU type.</div>
+                        : open.length ? <div className="warn">Not defined: {list(open)}</div> : !faults.length && <span className="ok">Confirmed</span>}
+                    {type && !e.type && (
+                      <div className="row" style={{ marginTop: 4 }}>
+                        {free.length > 0 && (
+                          <select aria-label={`Match ${e.name} to`} value="" onChange={(ev) => update((p) => matchPort(p, e, ev.target.value))}>
+                            <option value="">Match to…</option>
+                            {free.map((x) => <option key={x.id}>{x.id}</option>)}
+                          </select>
+                        )}
+                        <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} aria-label={`Remove ${e.name}`} onClick={() => update((p) => removePort(p, e))}>Remove</button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+            {!ends.length && <tr><td colSpan={8} className="muted">No ports yet. Give it an LRU type that has some.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {refused && <p className="callout error" role="alert" style={{ marginTop: 10 }}>{refused}</p>}
+    </Panel>
+  );
+}

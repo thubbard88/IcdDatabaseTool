@@ -160,6 +160,7 @@ export function referenceProblems(p: Design): ReferenceProblem[] {
   }
   const types = new Map((p.deviceTypes ?? []).map((t) => [t.id, t]));
   dupes('devices', 'LRU type', (p.deviceTypes ?? []).map((t) => t.id));
+  for (const t of p.deviceTypes ?? []) dupes('devices', `port of ${t.name}`, t.ports.map((x) => x.id));
   for (const d of p.devices) {
     if (d.typeId !== undefined) need(new Set(types.keys()), d.typeId, 'LRU type', d.id, 'devices');
     const type = types.get(d.typeId ?? '');
