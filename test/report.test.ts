@@ -202,9 +202,9 @@ describe('evidence', () => {
     const guess = build(inputFor(roomy(fixture(fast))));
     expect(guess.tone).toBe('open');
     expect(guess.headline).toBe('None of 1 modelled path is over its limit, but every result is only an estimate');
-    expect(resultText(guess.rows[0])).toBe('Within the limit by estimate only');
+    expect(resultText(guess.rows[0])).toBe('Estimated: within the limit by estimate only');
     const proven = build(inputFor(roomy(prioritised(fixture(fast)))));
-    expect([proven.tone, resultText(proven.rows[0])]).toEqual(['good', 'Within the limit, proven']);
+    expect([proven.tone, resultText(proven.rows[0])]).toEqual(['good', 'Verified: within the limit, proven']);
     agrees(proven);
   });
   it('several routes stay apart', () => {
@@ -239,7 +239,7 @@ describe('evidence', () => {
     const at = (endToEndMs: number) => build(inputFor(withSignal(p, { endToEndMs }))).rows[0];
     expect([marginOf(at(worst - 0.0004)), at(worst - 0.0004).late]).toEqual(['−0.0004', true]);
     expect([marginOf(at(worst + 0.0004)), at(worst + 0.0004).late]).toEqual(['+0.0004', false]);
-    expect([marginOf(at(worst)), resultText(at(worst))]).toEqual(['0.00', 'Exactly at the limit, estimated']);
+    expect([marginOf(at(worst)), resultText(at(worst))]).toEqual(['0.00', 'Estimated: exactly at the limit, estimated']);
   });
 });
 

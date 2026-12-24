@@ -6,6 +6,7 @@ import { canTransmit, deviceById, publishersOf } from './routing';
 import { methodLabel } from './sampling';
 import { text } from './catalogue';
 import { refKey, refOf } from './timingSelection';
+import { outcomeWords } from './verdict';
 
 /**
  * Search, grouping, filters and sorting for the list of receiver delays.
@@ -190,7 +191,7 @@ export interface DelayGroup {
 }
 
 /** The one group a path belongs to, whatever the grouping, so that regrouping never changes the total. */
-const STATUSES = ['Late', 'Overloaded', 'Incomplete', 'Within limit by estimate', 'Within limit', 'No end-to-end limit'];
+const STATUSES = ['Failed, late', 'Failed, overloaded', 'Unassessed, incomplete', 'Estimated within limit', 'Verified within limit', 'N/A, no end-to-end limit'];
 const statusTitle = (r: DelayRow) => (r.late ? STATUSES[0] : r.status === 'overloaded' ? STATUSES[1] : r.status === 'incomplete' ? STATUSES[2] : r.limitMs === undefined ? STATUSES[5] : r.estimated ? STATUSES[3] : STATUSES[4]);
 
 function groupOf(r: DelayRow, by: GroupKey): { key: string; title: string } {
@@ -322,7 +323,6 @@ export function summaryParts(s: Summary): { text: string; tone?: 'warn' | 'error
 }
 
 /** The result in words, and separately how far it can be trusted. */
-export const verdict = (r: DelayRow) =>
-  (r.status === 'overloaded' ? 'Overloaded' : r.status === 'incomplete' ? (r.late ? 'Late, incomplete' : 'Incomplete') : r.late ? 'Late' : r.limitMs === undefined ? 'No limit set' : 'Within limit');
+export const verdict = (r: DelayRow) => outcomeWords(r);
 export const basis = (r: DelayRow) =>
   (r.status === 'overloaded' ? (isAnalogDelay(r.detail) ? 'A converter cannot keep up' : 'No limit on the bus time') : r.status === 'incomplete' ? (r.estimated ? 'Known part only, estimated' : 'Known part only') : r.estimated ? 'Estimated' : 'Bounded');

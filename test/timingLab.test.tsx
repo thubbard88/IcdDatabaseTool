@@ -172,14 +172,14 @@ describe('timing lab', () => {
     expect(cells('Slowest modelled delay')).toEqual(['No finite delay', 'No finite delay']);
     expect(container.textContent).not.toMatch(/[+−]\d+\.\d+ ms/);
     const delays = within(screen.getByRole('region', { name: 'Delay by receiver' })).getAllByRole('row').find((r) => /Calibrated Airspeed/.test(r.textContent!))!;
-    expect(delays.textContent).toMatch(/No limit.*No finite margin.*Overloaded/);
+    expect(delays.textContent).toMatch(/No limit.*No finite margin.*Failed, overloaded/);
     expect(delays.querySelector('.ok')).toBeNull();
     expect(container.querySelectorAll('.tl-track [data-part="bus"]')).toHaveLength(0);
   });
 
   it('says when the margin is proven and when it is not configured', () => {
     const { unmount } = open(prioritised(withSignal(fixture(), { endToEndMs: 500 })), REF);
-    expect(within(exact()).getAllByText('Bounded')).toHaveLength(2);
+    expect(within(exact()).getAllByText('Verified')).toHaveLength(2);
     unmount();
     open(fixture({ 'RX-1': undefined }), REF);
     expect(cells('Receiver sampling wait')).toEqual(['Not configured', 'Not configured']);
