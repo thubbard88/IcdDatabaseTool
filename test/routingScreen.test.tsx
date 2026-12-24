@@ -16,7 +16,7 @@ import { exampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Routing } from '../src/webview/screens/Routing';
-import { done, threeAdcs } from './instances/fixtures';
+import { copy, done, threeAdcs } from './instances/fixtures';
 import { withInputs } from './instances/withInputs';
 import { Holding, inStore } from './instances/withView';
 
@@ -201,6 +201,24 @@ describe('several LRUs that publish one definition', () => {
     at('topology', undefined, { bus: s.buses[0] });
     const list = within(screen.getByRole('list', { name: 'Messages on CAN-A' }));
     expect(list.getAllByRole('link').map((x) => x.textContent)).toEqual(['ADC-L.AirData_Status', 'ADC-C.AirData_Status', 'ADC-R.AirData_Status']);
+  });
+});
+
+describe('a message that has to leave by a named port', () => {
+  it('is pending in the matrix and not connected in the properties, also with another port on the bus', () => {
+    const s = threeAdcs();
+    const d = copy(s.d);
+    d.deviceTypes![0].ports.push({ id: 'CAN2', protocol: 'CAN', direction: 'Bidirectional' });
+    d.devices.find((x) => x.id === s.adcs[0])!.ports.push({ id: 'P2', name: 'CAN2', bus: s.buses[0], portId: 'CAN2' });
+    const status = (now: InstanceDesign) => {
+      cleanup();
+      act(() => navigate('routing', undefined, { message: s.messages[0], device: 'FCC-1' }));
+      render(<ProjectProvider initial={inStore(now)}><Shell /></ProjectProvider>);
+      const panel = within(screen.getByRole('region', { name: 'ADC-L.AirData_Status at FCC-1' }));
+      return [cell(/^FCC-1 subscribes ADC-L\./).getAttribute('aria-label')!.includes('pending'), !!panel.queryByText('Realized')];
+    };
+    expect(status(d)).toEqual([false, true]);
+    expect(status(done(wire(d, s.adcs[0], 'P1', s.buses[2])))).toEqual([true, false]);
   });
 });
 
