@@ -4,6 +4,7 @@ import { conflictId } from '../lib/diff';
 import { showValue } from '../lib/changes';
 import { plural } from '../lib/routing';
 import { pendingOf } from '../lib/shared';
+import { Stopped } from './Stopped';
 import { useProject, type Source } from '../model/store';
 import './saveBar.css';
 
@@ -115,7 +116,7 @@ export function SaveBar() {
             <dt>Project</dt><dd><Place source={source} /></dd>
             <dt>Kept in</dt><dd>{source.preview ? 'This page only. Nothing is stored' : homeless ? 'Memory only, until you save it to a folder' : source.kind === 'postgres' ? 'A database' : 'A folder of files'}</dd>
             {source.trouble && <><dt>Problem</dt><dd className="error">{trouble}. {source.trouble.message} The last version read is shown.</dd></>}
-            <dt>Last commit</dt><dd>{revision}. {plural(pendingOf(project).length, 'change')} not committed</dd>
+            <dt>Last commit</dt><dd>{revision}. <Stopped what="The number of changes" of={[project]} instead="What is not committed could not be counted"><NotCommitted /></Stopped></dd>
             <dt>Baseline</dt><dd>{project.baselineLabel}</dd>
             <dt>Unsaved edits</dt><dd>{edits}</dd>
             <dt>Conflicts</dt><dd>{conflicts.length}</dd>
@@ -128,6 +129,8 @@ export function SaveBar() {
     </>
   );
 }
+
+const NotCommitted = () => <>{plural(pendingOf(useProject().project).length, 'change')} not committed</>;
 
 /** Keeping the edits has the focus, so Enter pressed once too often loses nothing. */
 function Question({ name, count, blocked, onKeep, onDiscard }: { name: string; count: string; blocked: boolean; onKeep: () => void; onDiscard: () => void }) {

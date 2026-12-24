@@ -5,6 +5,8 @@ interface Props {
   what: string;
   /** When one of these is another one, such as after opening another record or Undo, it is tried again. */
   of: readonly unknown[];
+  /** What to show in its place, where the message has no room. */
+  instead?: ReactNode;
   children: ReactNode;
 }
 
@@ -18,6 +20,7 @@ export class Stopped extends Component<Props, { error?: Error }> {
   render() {
     const { error } = this.state;
     if (!error) return this.props.children;
+    if (this.props.instead !== undefined) return this.props.instead;
     return (
       <div className="callout stack" role="alert" style={{ borderColor: 'var(--error)' }}>
         <p className="error">{this.props.what} stopped because of an error in the workbench.</p>

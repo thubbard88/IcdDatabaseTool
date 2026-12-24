@@ -61,4 +61,17 @@ describe('a screen that fails', () => {
     expect(title()).toMatch(/Signal/);
     expect(now.project.baselineLabel).toBe('edited');
   });
+
+  it('leaves the header and the save bar on Messages when the changes cannot be worked out', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    open(href('messages'));
+    let broken = true;
+    const { committed } = now.project;
+    act(() => now.update((p) => Object.defineProperty({ ...p }, 'committed', { configurable: true, enumerable: true, get() { if (broken) throw new Error('broken here'); return committed; } })));
+    expect(screen.getByRole('link', { name: 'Review changes' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Details/ }));
+    expect(screen.getByText(/What is not committed could not be counted/)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(false);
+    broken = false;
+  });
 });
