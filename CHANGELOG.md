@@ -17,7 +17,6 @@
 - Proven delays now say that they hold for a bus without errors: a frame that is sent again takes longer. `docs/analysis.md` has the equation, assumptions and limits of every analysis, and how each is tested. The calculations have not been reviewed by an independent person yet.
 - **Windows:** a save no longer fails at once when another program, such as a virus scanner or a backup, has a data file open. It is tried again for two seconds.
 - **Windows:** `~\` at the start of the data folder or certificate setting means your home folder, as `~/` already did.
-- **A command line tool for build servers** checks a project, lists delays, compares versions, shows what a change reaches, and writes headers and release files. It needs Node and no editor, and never writes to the data folder. It is not published yet: build it with `npm run build:cli`. See `docs/cli.md`.
 - `docs/install.md` tells how to install, check, upgrade and go back to an older version, and what has not been tested.
 
 ## 0.0.22
