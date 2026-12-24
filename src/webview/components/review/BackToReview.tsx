@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { runChecks } from '../../lib/checks';
+import { checksOf } from '../../lib/shared';
 import { sortFindings } from '../../lib/dispositions';
 import { outcomeOf, useReview } from '../../lib/review';
 import { navigate, type Route } from '../../lib/router';
@@ -21,7 +21,7 @@ export function BackToReview({ route, finding: id }: { route: Route; finding: st
   const { project } = useProject();
   const [review] = useReview();
   const back = useBack(id);
-  const sorted = useMemo(() => sortFindings(runChecks(project), project.dispositions), [project]);
+  const sorted = useMemo(() => sortFindings(checksOf(project), project.dispositions), [project]);
   const { kind, finding, missing } = outcomeOf(project, sorted, id, route);
   const item = finding?.item ?? (review.opened?.finding === id ? review.opened.item : id);
 

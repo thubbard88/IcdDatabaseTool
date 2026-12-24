@@ -1,9 +1,11 @@
 import { designOf } from '../../storage/migrate';
 import { referenceProblems } from '../../storage/validate';
 import type { Design, Project, Revision } from '../model/types';
+import { designSum, findRevision, heads, newIdentity, nextRevision } from './commits';
 import { applyChanges, changeId, diff, revertChanges, valueAt, type Change } from './diff';
 import { boundsProblems } from './encoding';
 import { overlaps } from './layout';
+import { keepRemoved } from './usedIds';
 
 /**
  * Pending changes are the difference between the design as last committed and
@@ -27,7 +29,8 @@ const KIND: Record<Collection, string> = {
   signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'Device', buses: 'Bus', realizations: 'Realization', roles: 'Routing',
   mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type',
 };
-export const kindLabel = (c: Collection) => KIND[c];
+/** A newer version may have recorded changes to a collection that has no name here. */
+export const kindLabel = (c: Collection) => KIND[c] ?? c;
 
 function nameOf(d: Design, collection: Collection, id: string): string | undefined {
   switch (collection) {
@@ -59,7 +62,7 @@ export function groupChanges(before: Design, after: Design, changes: Change[]): 
     if (!item) {
       const whole = c.path.length === 2;
       item = {
-        key, collection, id, name: (id && (nameOf(after, collection, id) ?? nameOf(before, collection, id))) || id || `All ${KIND[collection].toLowerCase()} records`,
+        key, collection, id, name: (id && (nameOf(after, collection, id) ?? nameOf(before, collection, id))) || id || `All ${kindLabel(collection).toLowerCase()} records`,
         kind: whole && c.before === undefined ? 'added' : whole && c.after === undefined ? 'removed' : 'modified', changes: [],
       };
       out.set(key, item);
@@ -69,7 +72,11 @@ export function groupChanges(before: Design, after: Design, changes: Change[]): 
   return [...out.values()];
 }
 
-export const pendingChanges = (p: Project): Change[] => diff(p.committed, designOf(p));
+/**
+ * Only of what is known here. The committed design may hold more, from a newer
+ * version; the working copy never does, and that is not a removal.
+ */
+export const pendingChanges = (p: Project): Change[] => diff(designOf(p.committed as Project), designOf(p));
 export const pendingItems = (p: Project): ChangedItem[] => groupChanges(p.committed, designOf(p), pendingChanges(p));
 
 /** Field path within the record: "frames › ICD-PHY-0301-F1 › rateHz". */
@@ -105,7 +112,7 @@ function outcome(p: Project, ids: Set<string>, how: 'commit' | 'discard'): Desig
   const chosen = all.filter((c) => ids.has(changeId(c)));
   if (how === 'commit') return applyChanges(p.committed, chosen, designOf(p));
   // Discarding a change leaves the committed version plus the changes that were kept.
-  return applyChanges(p.committed, all.filter((c) => !ids.has(changeId(c))), designOf(p));
+  return applyChanges(designOf(p.committed as Project), all.filter((c) => !ids.has(changeId(c))), designOf(p));
 }
 
 /** Finds which other pending changes the selected ones cannot be separated from. */
@@ -126,12 +133,6 @@ export function coupled(p: Project, selected: string[], how: 'commit' | 'discard
   return { extra: [...ids].filter((id) => !selected.includes(id)), reasons };
 }
 
-/** Next revision label after the highest rNNN in history. */
-export function nextRevision(history: Revision[]): string {
-  const nums = history.map((h) => /^r(\d+)$/.exec(h.rev)).filter((m): m is RegExpExecArray => !!m).map((m) => Number(m[1]));
-  return 'r' + (nums.length ? Math.max(...nums) + 1 : 1);
-}
-
 export interface CommitInfo {
   message: string;
   author: string;
@@ -145,9 +146,11 @@ export function commitChanges(p: Project, ids: string[], info: CommitInfo): Proj
   const chosen = new Set(ids);
   const changes = pendingChanges(p).filter((c) => chosen.has(changeId(c)));
   if (!changes.length || !info.message.trim() || !info.author.trim()) return p;
-  const revision: Revision = { rev: nextRevision(p.history), message: info.message.trim(), author: info.author.trim(), date: info.date, changes };
-  if (info.request?.trim()) revision.request = info.request.trim();
-  return { ...p, committed: outcome(p, chosen, 'commit'), history: [revision, ...p.history], commitDraft: '' };
+  const request = info.request?.trim();
+  const made = { parents: heads(p.history), message: info.message.trim(), author: info.author.trim(), date: info.date, ...(request ? { request } : {}), changes };
+  const committed = outcome(p, chosen, 'commit');
+  const revision: Revision = { rev: nextRevision(p.history), id: newIdentity(made), ...made, design: designSum(committed) };
+  return { ...p, committed, history: [revision, ...p.history], commitDraft: '' };
 }
 
 /** Puts the selected values back to what was last committed. */
@@ -156,14 +159,18 @@ export function discardChanges(p: Project, ids: string[]): Project {
   const next: Project = { ...p, ...design };
   if (design.samplingMethods === undefined) delete next.samplingMethods;
   if (design.deviceTypes === undefined) delete next.deviceTypes;
-  return next;
+  return keepRemoved(p, next);
 }
 
-/** The committed design as it was at a revision, or undefined when a later revision did not record its changes. */
-export function designAt(p: Project, rev: string): Design | undefined {
+/**
+ * The committed design as it was at a revision, by ID or by a label only one
+ * has. Undefined when a later revision did not record its changes.
+ */
+export function designAt(p: Project, ref: string): Design | undefined {
+  const at = findRevision(p.history, ref);
   let d = p.committed;
-  for (const h of p.history) {
-    if (h.rev === rev) return d;
+  for (const [i, h] of p.history.entries()) {
+    if (i === at) return d;
     if (!h.changes) return undefined;
     d = revertChanges(d, h.changes);
   }
@@ -201,10 +208,11 @@ export function natureOf(c: Change): Nature {
   if (collection === 'mappings') return 'Software';
   if (collection === 'connectors' || collection === 'connectorTypes' || collection === 'discreteLinks') return 'Hardware';
   if (collection === 'samplingMethods') return 'Rate and timing';
-  if (rest.length === 0) return 'Added or removed';
+  // A frame that comes or goes is a word on the bus, not a change to how one is encoded.
+  if (rest.length === 0 || (collection === 'realizations' && rest.length === 2 && rest[0] === 'frames')) return 'Added or removed';
   if (field) return 'Rate and timing';
   switch (collection) {
-    case 'signals': return rest[0] === 'retiredBy' || rest[0] === 'replaces' ? 'Added or removed' : rest[0] === 'name' ? 'Definition' : 'Encoding';
+    case 'signals': return rest[0] === 'retiredBy' || rest[0] === 'replaces' ? 'Added or removed' : rest[0] === 'name' || rest[0] === 'requirements' ? 'Definition' : 'Encoding';
     case 'messages': return rest[0] === 'signalIds' ? 'Routing' : 'Definition';
     case 'realizations': return rest[0] === 'bus' || rest[0] === 'messageId' ? 'Routing' : 'Encoding';
     case 'devices': return rest[0] === 'ports' ? 'Routing' : 'Definition';
@@ -212,4 +220,4 @@ export function natureOf(c: Change): Nature {
   }
 }
 
-export { valueAt };
+export { nextRevision, valueAt };
