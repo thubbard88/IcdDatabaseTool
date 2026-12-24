@@ -188,7 +188,7 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
           </div>
           <div>
             <h3>Link: {bus.name}</h3><p className="muted">Between the ends</p>
-            <FieldGroups side="channel" name={c.id} node={c} groups={channelFields(c, signal?.unit ?? '')} editing={editing} />
+            <FieldGroups side="channel" name={signal?.name ?? c.id} node={c} groups={channelFields(c, signal?.unit ?? '')} editing={editing} />
             <span className="with-hint" style={{ marginTop: 8 }}><label style={{ display: 'flex', gap: 8, fontSize: 13 }}><input type="checkbox" checked={!!bus.draft} onChange={(e) => update((q) => setBusDraft(q, bus.name, e.target.checked))} /> Draft link</label><Hint of={HINTS.draft} /></span>
           </div>
           {c.receivers.map((e) => (
