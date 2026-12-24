@@ -6,6 +6,7 @@ import { extendedFrame } from '../protocols/can';
 import { dataBitRate } from '../protocols/canFd';
 import { devicesWith } from '../lookup';
 import { list, messageById } from '../routing';
+import { sendersOf } from '../connections';
 import { dbcPlace, wireBits } from './bits';
 import { entriesOf, enumText, framesOn, ident, nodesOn, OWN_ID, safeText } from './names';
 import { EXTENDED, LONG_NAME, NOBODY } from './parse';
@@ -94,8 +95,8 @@ export function exportDbc(p: Project, bus: Bus, version: string): Exported {
   for (const { r, f, m, name, item, bytes, id, extended } of frames) {
     const short = frameNames.get(name)!;
     const senders = devicesWith(p, m.id, 'P').map((d) => d.id);
-    const here = senders.filter((d) => nodes.has(d));
-    for (const d of senders) if (!nodes.has(d)) say(item, `${d} publishes it and has no port on ${bus.name}, so it is not named as a sender.`);
+    const here = sendersOf(p, r).filter((d) => nodes.has(d));
+    for (const d of senders) if (!here.includes(d)) say(item, `${d} publishes it and ${nodes.has(d) ? 'cannot send it' : 'has no port'} on ${bus.name}, so it is not named as a sender.`);
     if (!here.length) say(item, 'The file names no sender.');
     if (here.length > 1) { say(item, `It has ${here.length} publishers. ${here[0]} is named as the sender, and all of them as transmitters.`); lines.senders.push(`BO_TX_BU_ ${id} : ${here.map(nodeOf).join(',')};`); }
     const receivers = devicesWith(p, m.id, 'S').map((d) => d.id).filter((d) => nodes.has(d)).map(nodeOf).join(',') || NOBODY;

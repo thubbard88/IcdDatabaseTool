@@ -22,6 +22,7 @@
 - **Changes shows fields under the names that they have where you edit them**, and a new record field by field. **Show as stored** gives the names and values of the files. Guided workflows, comparisons, and the question when somebody else changed the same value use the same names.
 - Reports count the changed items as Changes does.
 - **An interface can go to another project as a library package**, with its messages, signals and LRU types. **Export** on a released revision on Devices writes the file, and **Import package** reads it, after showing what it would do. A new version is added beside the old one, and no LRU moves to it by itself. See [docs/design/supplier-libraries.md](docs/design/supplier-libraries.md).
+- **A frame names only the LRUs that send it on its bus.** Buses, Topology, Timing and the frame on Messages also named an LRU that publishes the same message on another bus only. The load was not affected: it counted only those that can send.
 
 **LRUs that are there more than once**
 
