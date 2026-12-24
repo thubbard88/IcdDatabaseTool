@@ -1,5 +1,5 @@
 import type { Device, Message, Project } from '../model/types';
-import type { InstanceDesign, InstalledDevice, InterfaceDefinition, MessageDefinition, PublishedMessage, RevisionHead } from './instances/types';
+import type { InterfaceDefinition, MessageDefinition, PublishedMessage, Records, RevisionHead } from './instances/types';
 import { once } from './once';
 import { publishersOf } from './routing';
 
@@ -8,9 +8,8 @@ import { publishersOf } from './routing';
  * an interface, and without a definition that two LRUs publish, has nothing to tell apart: it is shown as it always was.
  */
 
-type Kept = Pick<InstanceDesign, 'definitions' | 'interfaces' | 'messages' | 'subscriptions' | 'realizations'>;
-export const recordsOf = (p: Project): Kept | undefined => (p as Project & { records?: Kept }).records;
-export const pinOf = (d: Device): string | undefined => (d as Partial<InstalledDevice>).interfaceRevision;
+export const recordsOf = (p: Project): Records | undefined => p.records;
+export const pinOf = (d: Device): string | undefined => d.interfaceRevision;
 
 interface Shared {
   definitions: MessageDefinition[];
@@ -25,7 +24,7 @@ interface Shared {
 }
 const byId = <T extends { id: string; revisions: RevisionHead[] }>(xs: T[]) => new Map(xs.flatMap((x) => [x.id, ...x.revisions.map((r) => r.id)].map((id) => [id, x] as const)));
 
-const index = once((r: Kept): { shared?: Shared } => {
+const index = once((r: Records): { shared?: Shared } => {
   const definition = byId(r.definitions);
   const instances = new Map<string, PublishedMessage[]>();
   const count = new Map<string, number>();
