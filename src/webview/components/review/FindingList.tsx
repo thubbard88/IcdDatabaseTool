@@ -50,6 +50,7 @@ export function FindingList({ project, shown, selected, earlier, isReviewed, onS
               >
                 <th scope="row">
                   <button type="button" className="review-pick" data-review={`row:${f.id}`} aria-pressed={f.id === selected} onClick={() => onSelect(f.id, false)} onKeyDown={(e) => move(e, i)}>{f.item}</button>
+                  {f.record && <div className="mono muted" style={{ fontWeight: 400, fontSize: 12 }}>{f.record}</div>}
                   {f.id === selected && <div className="muted" style={{ fontWeight: 400 }}>Selected</div>}
                 </th>
                 <td><Level level={f.level} />{isReviewed(f) && <div className="muted">Reviewed, still open</div>}</td>

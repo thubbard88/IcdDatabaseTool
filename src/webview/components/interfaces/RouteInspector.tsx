@@ -8,6 +8,7 @@ import { causeOf, type RouteCause } from '../../lib/routeCause';
 import { portLabel, rateText, type Endpoint } from '../../lib/ports';
 import type { Inspected } from '../../lib/routeTarget';
 import { Go, currentRoute } from '../../lib/router';
+import { realizationText } from '../../lib/sources';
 import { receiversOf } from '../../lib/connections';
 import { carrierBuses, deviceById, list, messageById, plural, publishersOf, realizationsOf, roleOf, subscribersOf } from '../../lib/routing';
 import { analogOf, pathsOf, untimedOf } from '../../lib/shared';
@@ -96,7 +97,7 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
           const to = receiversOf(project, r);
           return (
             <span aria-current={r.id === at.realization ? 'true' : undefined} style={r.id === at.realization ? { fontWeight: 600 } : undefined}>
-              <Go to="messages" param={m.id} target={{ realization: r.id }}>{r.id}</Go> on {r.bus}, {to.length ? `received by ${list(to)}` : 'received by nobody'}{r.id === at.realization ? ' (the one linked to)' : ''}
+              <Go to="messages" param={m.id} target={{ realization: r.id }}>{realizationText(project, r)}</Go> <span className="mono muted">{r.id}</span>, {to.length ? `received by ${list(to)}` : 'received by nobody'}{r.id === at.realization ? ' (the one linked to)' : ''}
             </span>
           );
         })} /> : <p className="muted">Not assigned to any bus yet.</p>}

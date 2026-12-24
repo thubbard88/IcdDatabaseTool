@@ -2,7 +2,7 @@ import type { Project, Signal } from '../model/types';
 import type { ScreenId } from './checks';
 import { carriesChannels } from './protocols';
 import { publishersOf, subscribersOf } from './routing';
-import { calledWithSource, messageText, publishedBy } from './sources';
+import { calledWithSource, messageText, publishedBy, realizationText } from './sources';
 import { userOf, type Implementation, type SignalTrace } from './signalCatalogue';
 
 /**
@@ -81,7 +81,7 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
       return [
         ...impls.map((i): [boolean, string] => [
           !!i.field || !!i.channel || i.realization.frames.some((f) => f.signalIds?.includes(s.id)),
-          carriesChannels(i.bus) ? `No analog channel for it on ${at(i)}.` : `No bit position for it in ${messageText(p, m)} on ${i.bus.name}.`,
+          carriesChannels(i.bus) ? `No analog channel for it on ${at(i)}.` : `No bit position for it in ${realizationText(p, { messageId: m.id, bus: i.bus.name })}.`,
         ]),
         ...impls.filter((i) => i.rateOk === false).map((i): [boolean, string] => [false, `Sent at ${i.sentHz} Hz on ${at(i)}; it needs ${s.rateHz} Hz.`]),
         ...impls.filter((i) => i.timing?.late).map((i): [boolean, string] => [false, i.timing!.status === 'overloaded' ? `No limit can be put on its delay on ${at(i)}.` : `Misses its end-to-end limit on ${at(i)}.`]),

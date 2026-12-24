@@ -5,12 +5,15 @@ import { frameName } from './frames';
 import { stereotypeOf } from './protocols/custom';
 import type { Target } from './router';
 import { busByName } from './routing';
+import { realizationText } from './sources';
 
 /** A number in the project that nothing may be worked out from, with the place where it is put right. */
 export interface InputProblem {
   /** The record and the field, for the identity of the finding. */
   about: string;
   item: string;
+  /** ID of the realization that `item` names. */
+  record?: string;
   text: string;
   where: ScreenId;
   param?: string;
@@ -29,11 +32,11 @@ export function inputProblems(p: Project): InputProblem[] {
     for (const f of r.frames) {
       const name = bus && frameName(bus, f);
       // The rate and the payload size have rules of their own.
-      add(f.id, frameFaults(f, name ? `${name} (${f.id})` : f.id).filter((x) => x.field === 'jitterMs' || x.field === 'priority'), { item: `${r.id} on ${r.bus}`, where: 'messages', param: r.messageId, target: { realization: r.id, frame: f.id } });
+      add(f.id, frameFaults(f, name ? `${name} (${f.id})` : f.id).filter((x) => x.field === 'jitterMs' || x.field === 'priority'), { item: realizationText(p, r), record: r.id, where: 'messages', param: r.messageId, target: { realization: r.id, frame: f.id } });
     }
     for (const c of r.channels ?? []) {
       for (const [side, e] of [['source', c.source] as const, ...c.receivers.map((x) => ['receiver', x] as const)]) {
-        add(`${c.id}/${side}/${e.device}`, analogEndFaults(e), { item: `${c.id} on ${r.bus}`, where: 'analog', param: r.bus, target: { realization: r.id, channel: c.id }, devices: [e.device] });
+        add(`${c.id}/${side}/${e.device}`, analogEndFaults(e), { item: `${p.signals.find((s) => s.id === c.signalId)?.name ?? c.id} on ${r.bus}`, where: 'analog', param: r.bus, target: { realization: r.id, channel: c.id }, devices: [e.device] });
       }
     }
   }

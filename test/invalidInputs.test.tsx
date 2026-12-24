@@ -66,7 +66,7 @@ describe('the cases of the issue', () => {
     const p = alone({ jitterMs });
     expectNoPass(p, /Invalid input: the jitter of R-CAS-F1 is .*, and must be zero or more/);
     expect(timingPaths(p)).toEqual([]);
-    expect(invalid(p)).toMatchObject([{ level: 'Error', item: 'R-CAS on CAN-A', where: 'messages', targets: [{ action: 'Open frame', param: 'M-CAS', target: { realization: 'R-CAS', frame: 'R-CAS-F1' } }] }]);
+    expect(invalid(p)).toMatchObject([{ level: 'Error', item: 'AirData on CAN-A', record: 'R-CAS', where: 'messages', targets: [{ action: 'Open frame', param: 'M-CAS', target: { realization: 'R-CAS', frame: 'R-CAS-F1' } }] }]);
   });
   it.each([[{ nominal: 0, worst: -1 }, /worst delay factor of the sampling method test is −1/], [{ nominal: -1, worst: 0 }, /nominal delay factor .* is −1/], [{ nominal: NaN, worst: 1 }, /not a number/], [{ nominal: 0, worst: Infinity }, /Infinity/],
     [{ nominal: 1, worst: 0.5 }, /worst delay factor of the sampling method test, 0\.5, is below the nominal one, 1: raise the worst or lower the nominal/]])('delay factors %o are not used', (delay, why) => {

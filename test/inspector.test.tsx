@@ -189,7 +189,7 @@ describe('Back and Forward', () => {
     fireEvent.click(place(/ICD-PHY-0301-F1/));
     const box = document.querySelector<HTMLElement>('[data-scroll="signals"]')!;
     box.scrollLeft = 60;
-    const link = shown().getByRole('link', { name: 'Open in the frame layout' });
+    const link = shown().getByRole('link', { name: 'Open the frame in Messages' });
     link.focus();
     fireEvent.click(link);
     expect(address()).toMatchObject({ screen: 'messages', target: { frame: CAN, signal: CAS } });
@@ -204,7 +204,7 @@ describe('Back and Forward', () => {
     expect((main().getByLabelText('Group by') as HTMLSelectElement).value).toBe('none');
     expect(address().target).toMatchObject({ signal: CAS, frame: CAN });
     expect(document.querySelector<HTMLElement>('[data-scroll="signals"]')!.scrollLeft).toBe(60);
-    expect(document.activeElement).toBe(shown().getByRole('link', { name: 'Open in the frame layout' }));
+    expect(document.activeElement).toBe(shown().getByRole('link', { name: 'Open the frame in Messages' }));
     press('Go forward');
     press('Go forward');
     expect((main().getByLabelText('Search') as HTMLInputElement).value).toBe('left');
@@ -214,7 +214,7 @@ describe('Back and Forward', () => {
     open();
     pick(CAS);
     fireEvent.click(place(/ICD-PHY-0301-F1/));
-    fireEvent.click(shown().getByRole('link', { name: 'Open in the frame layout' }));
+    fireEvent.click(shown().getByRole('link', { name: 'Open the frame in Messages' }));
     expect(address().screen).toBe('messages');
     press('Go back');
     const found = await shown().findByRole('list', { name: 'Findings about this signal' });

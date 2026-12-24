@@ -45,7 +45,7 @@ export function AnalogImplementation({ impl, channel: c, signal }: { impl: Imple
       </div>
       <div className="sig-grid">
         <KeyValue rows={[
-          ['Channel', <Go to="analog" param={bus.name} target={{ realization: r.id, channel: c.id }}>{c.id} on Analog I/O</Go>],
+          ['Channel', <Go to="analog" param={bus.name} target={{ realization: r.id, channel: c.id }}>{signal.name} on Analog I/O</Go>],
           ['Carried as', c.quantity === 'current' ? 'Current' : 'Voltage'],
           ['Scaling', x ? `${digits(x.elecLow)} ${unitOf(c)} = ${digits(x.engLow)}${unit}, ${digits(x.elecHigh)} ${unitOf(c)} = ${digits(x.engHigh)}${unit}` : undefined],
         ]} />

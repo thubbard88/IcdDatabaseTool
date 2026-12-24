@@ -1,5 +1,5 @@
 /* Three views of one message */
-.studio-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.studio-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .studio-tabs nav { display: flex; flex-wrap: wrap; gap: 4px; }
 .studio-tabs nav > * { padding: 8px 10px; border-bottom: 2px solid transparent; margin-bottom: -1px; text-decoration: none; }
 .studio-tabs nav > a { color: var(--text-2); }

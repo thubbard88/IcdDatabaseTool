@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { Shell } from '../src/webview/App';
 import { navigate, parseHash, type Target } from '../src/webview/lib/router';
+import { SCREENS } from '../src/webview/lib/screens';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
@@ -43,7 +45,7 @@ describe('from a late signal to one edit and back', () => {
     press('AirData on CAN-A');
     fireEvent.click(screen.getAllByRole('link', { name: 'Compare rates: [Calibrated Airspeed] to RX-2' })[0]);
     expect(route()).toEqual({ screen: 'timing', param: REF.signal, target: { ...REF, receiver: 'RX-2', finding: 'latency:R-CAS' } });
-    expect(active()).toBe('Timing lab');
+    expect(active()).toBe('Timing');
 
     // What the publisher takes is stated, so sending more often is no help here. Reading more often is.
     type('Frame rate, Hz', '100');
@@ -57,7 +59,7 @@ describe('from a late signal to one edit and back', () => {
     expect([reads(), now.edits, now.dirty]).toEqual([200, 1, true]);
     expect(screen.getByRole('region', { name: 'Review' }).textContent).toMatch(/Resolved:/);
 
-    press('Back to review');
+    press('Back to Checks');
     expect(screen.getByText(/Resolved: the checks no longer find a problem with AirData on CAN-A/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Errors 0' }).getAttribute('aria-pressed')).toBe('true');
     act(() => now.undo());
@@ -107,55 +109,63 @@ describe('the three views', () => {
     open(sampleProject(), `#/messages/${MSG}?realization=${PHY.realization}&frame=${PHY.frame}&field=SAT`);
     expect(inspector().getByRole('heading', { name: '[Static Air Temp]' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Receiver'), { target: { value: 'FCC-B' } });
-    tab('Review queue');
+    tab('Checks');
     expect(route()).toMatchObject({ screen: 'checks', param: MSG, target: { ...PHY, field: 'SAT', receiver: 'FCC-B' } });
-    expect(active()).toBe('Review queue');
-    expect(document.activeElement).toBe(views().getByRole('link', { name: 'Review queue' }));
-    tab('Frame layout');
+    expect(active()).toBe('Checks');
+    expect(document.activeElement).toBe(views().getByRole('link', { name: 'Checks' }));
+    tab('Messages');
     expect(inspector().getByRole('heading', { name: '[Static Air Temp]' })).toBeTruthy();
     expect((screen.getByLabelText('Receiver') as HTMLSelectElement).value).toBe('FCC-B');
     expect([now.edits, now.dirty]).toEqual([0, false]);
+  });
+
+  it('have the names of the screens they open, and the README uses no others (#251)', () => {
+    open(sampleProject(), `#/checks/${MSG}?realization=${PHY.realization}`);
+    const names = within(views().getByRole('link', { name: 'Checks' }).parentElement!).getAllByRole('link').map((x) => x.textContent);
+    expect(names).toEqual(SCREENS.filter((x) => ['messages', 'timing', 'checks'].includes(x.id)).map((x) => x.label));
+    const readme = readFileSync('README.md', 'utf8');
+    for (const old of [/frame layout/i, /timing lab/i, /review queue/i]) { expect(readme).not.toMatch(old); expect(document.body.textContent).not.toMatch(old); }
   });
 
   it('go from the timing of one receiver to its field and back', () => {
     const at: Target = { ...PHY, signal: 'ICD-SIG-0611', receiver: 'FCC-B' };
     open(sampleProject(), '#/checks');
     act(() => navigate('timing', at.signal, at));
-    tab('Frame layout');
+    tab('Messages');
     expect(inspector().getByRole('heading', { name: '[Calibrated Airspeed]' })).toBeTruthy();
-    tab('Timing lab');
+    tab('Timing');
     expect(screen.getByRole('heading', { name: '[Calibrated Airspeed] to FCC-B' })).toBeTruthy();
   });
 
   it('from the list, open what all places of the finding have in common, and come back to the same finding', () => {
     open(two(), '#/checks');
     press('AirData on CAN-A');
-    tab('Timing lab');
+    tab('Timing');
     // Two receivers are late, so the one shown is labelled as a default.
     expect(route().target).toMatchObject({ realization: 'R-CAS', frame: 'R-CAS-F1', signal: REF.signal, finding: 'latency:R-CAS' });
     expect(route().target!.receiver).toBeUndefined();
     expect(screen.getByText(/Default selection/)).toBeTruthy();
-    tab('Review queue');
+    tab('Checks');
     expect(screen.getByRole('button', { name: 'AirData on CAN-A' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Whole project' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('a finding looked at earlier does not take over a link that names another message', () => {
     open(sampleProject(), '#/checks');
-    press('AirData_Status on CAN-A');
+    fireEvent.click(screen.getAllByRole('button', { name: 'AirData_Status on CAN-A' })[0]);
     fireEvent.click(screen.getByRole('link', { name: 'Compare rates: [Calibrated Airspeed] to FCC-A' }));
     act(() => navigate('messages', 'ICD-MSG-0150'));
-    tab('Review queue');
+    tab('Checks');
     expect(screen.getByRole('button', { name: 'Only FCC_ModeCmd' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('offer no timing where no realization is chosen, and say why', () => {
     const p = sampleProject();
     open({ ...p, realizations: p.realizations.filter((r) => r.messageId !== MSG) }, `#/messages/${MSG}`);
-    const timing = views().getByText('Timing lab');
+    const timing = views().getByText('Timing');
     expect(timing.getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText(/No realization yet, so there is no timing/)).toBeTruthy();
-    tab('Review queue');
+    tab('Checks');
     expect(route()).toEqual({ screen: 'checks', param: MSG });
   });
 
@@ -173,6 +183,6 @@ describe('a sampling rate that is not set', () => {
     fireEvent.click(screen.getAllByRole('link', { name: 'Not configured: set the sampling of FCC-B' })[0]);
     expect(route()).toEqual({ screen: 'devices', param: 'FCC-B', target: { receiver: 'FCC-B', finding: 'latency:ICD-PHY-0301' } });
     expect(document.activeElement).toBe(screen.getByLabelText('Sample rate, Hz'));
-    expect(screen.getByRole('button', { name: 'Back to review' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Back to Checks' })).toBeTruthy();
   });
 });

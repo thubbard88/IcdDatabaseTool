@@ -228,9 +228,10 @@ Lists are in a fixed order: findings by level and then by key, everything else b
 
 | Field | What it is |
 |---|---|
-| `findings` | Each with `key`, `rule`, `level` (`Error`, `Warning`, `Info`), `status` (`open`, `accepted`, or `reopened` when it was accepted on other evidence), `item`, `text`, `actual`, `expected`, and the `reason` why it was accepted |
+| `findings` | Each with `key`, `rule`, `level` (`Error`, `Warning`, `Info`), `status` (`open`, `accepted`, or `reopened` when it was accepted on other evidence), `item`, `realizations`, `text`, `actual`, `expected`, and the `reason` why it was accepted |
 | `records` | In a finding: the records it is about, each with `kind` and `id`. The kind `part` is a realization, frame or channel |
-| `unassessed` | What could not be judged or rests on an estimate: `key`, `item`, `text`, and the `screen` where it is fixed |
+| `realizations` | In a finding, and in `unassessed`: the IDs of the messages on a bus that `item` names, such as `ICD-PHY-0302` for `AirData_Status on A429-TX3`. Empty when `item` names something else. Go by these or by `key`, since names can change |
+| `unassessed` | What could not be judged or rests on an estimate: `key`, `item`, `realizations`, `text`, and the `screen` where it is fixed |
 | `passing` | Rules with nothing to report |
 | `assumptions` | What the load and timing figures take for granted |
 | `paths` | Critical paths, and in `timing` all of them: `key`, `message`, `signal` and `receiver` with `id` and `name`, `critical`, `limitMs`, `state`, `verdict`, `reasons`, `routes`. `receiver` is null when nobody subscribes |

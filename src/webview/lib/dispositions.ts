@@ -76,7 +76,7 @@ export function reportCsv(report: CheckReport, sorted: Sorted): string {
   for (const f of sorted.open) rows.push([earlier.has(f.id) ? 'Reopened' : 'Open', f.item, f.level, f.text, screenLabel(f.where), ...signed(earlier.get(f.id)), f.id]);
   for (const { finding: f, decision } of sorted.accepted) rows.push(['Accepted', f.item, f.level, f.text, screenLabel(f.where), ...signed(decision), f.id]);
   for (const d of sorted.resolved) rows.push(['Resolved', d.item, '', d.text, '', ...signed(d), d.finding]);
-  for (const u of report.unassessed) rows.push(['Unassessed or estimated', u.item, '', u.text, screenLabel(u.where), '', '', '', '']);
+  for (const u of report.unassessed) rows.push(['Unassessed or estimated', u.about && u.about !== u.item ? `${u.item} (${u.record ?? u.about})` : u.item, '', u.text, screenLabel(u.where), '', '', '', '']);
   for (const p of report.passing) rows.push(['Passing', p, '', '', '', '', '', '', '']);
   return toCsv(rows, { quoteAll: true });
 }

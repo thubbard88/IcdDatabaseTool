@@ -4,6 +4,7 @@ import { position, usage } from './layout';
 import type { Target } from './router';
 import { busByName, messageById, publishersOf, realizationsOf, signalById } from './routing';
 import { receiversOf } from './connections';
+import { realizationText } from './sources';
 
 /** What can be selected in a frame, and how a link or an earlier choice is matched to the project as it is now. */
 
@@ -68,7 +69,7 @@ const nameOf = (p: Project, id: string) => signalById(p, id)?.name ?? id;
 export function resolveSelection(p: Project, m: Message, w: Wanted): Selection {
   const all = realizationsOf(p, m.id, true);
   const keep = w.finding ? { finding: w.finding } : {};
-  const toRealization = (r: Realization): Choice => ({ label: `${r.id} on ${r.bus}`, wanted: { ...keep, realization: r.id } });
+  const toRealization = (r: Realization): Choice => ({ label: `${realizationText(p, r)} (${r.id})`, wanted: { ...keep, realization: r.id } });
   const gone = (text: string, choices: Choice[], found: Selection = {}): Selection => ({ ...found, missing: { text, choices } });
 
   let realization: Realization | undefined;
@@ -94,12 +95,12 @@ export function resolveSelection(p: Project, m: Message, w: Wanted): Selection {
   let frame: Frame | undefined;
   if (w.frame) {
     frame = r.frames.find((f) => f.id === w.frame);
-    if (!frame) return gone(`Frame ${w.frame} is no longer in ${r.id}.`, r.frames.map(toFrame), { realization });
+    if (!frame) return gone(`Frame ${w.frame} is no longer in ${realizationText(p, r)}.`, r.frames.map(toFrame), { realization });
   } else if ((w.signal || w.field || w.item) && r.frames.length > 1) {
     const having = r.frames.filter((f) => (w.signal
       ? frameSignals(p, r, f).signalIds.includes(w.signal) || layoutSignals(f.layout).includes(w.signal)
       : frameItems(f.layout).some((x) => x.key === (w.field ?? w.item))));
-    if (having.length !== 1) return gone(having.length ? 'Several frames match this link. Choose one.' : `No frame of ${r.id} carries ${w.signal ? nameOf(p, w.signal) : w.field ?? 'it'}.`, (having.length ? having : r.frames).map((f) => ({ ...toFrame(f), wanted: having.length ? { ...w, realization: r.id, frame: f.id } : toFrame(f).wanted })), { realization });
+    if (having.length !== 1) return gone(having.length ? 'Several frames match this link. Choose one.' : `No frame of ${realizationText(p, r)} carries ${w.signal ? nameOf(p, w.signal) : w.field ?? 'it'}.`, (having.length ? having : r.frames).map((f) => ({ ...toFrame(f), wanted: having.length ? { ...w, realization: r.id, frame: f.id } : toFrame(f).wanted })), { realization });
     [frame] = having;
   } else [frame] = r.frames;
   if (!frame) return { realization };

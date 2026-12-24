@@ -2,7 +2,7 @@
 
 An extension for VS Code and Positron to define, check and review interface control data: which signals a system needs, which messages carry them, over which buses and frames, how late they arrive, and which software variable each LRU keeps them in.
 
-![The frame layout of a message: which bits each signal has, and how one of them is encoded](docs/screenshots/studio-frame.png)
+![Messages: which bits each signal has, and how one of them is encoded](docs/screenshots/studio-frame.png)
 
 ## What it does
 

@@ -270,7 +270,7 @@ function Report({ param, target, results, state }: ScreenProps & { results: Resu
                     <thead><tr><th scope="col" style={{ width: '24%' }}>Item</th><th scope="col" style={{ width: '56%' }}>Why</th><th scope="col" style={{ width: '20%' }}>Complete in</th></tr></thead>
                     <tbody>
                       {report.unassessed.map((u, i) => (
-                        <tr key={i}><th scope="row">{u.item}</th><td>{u.text}</td><td><Go to={u.where} param={u.param}>{screenLabel(u.where)}</Go></td></tr>
+                        <tr key={i}><th scope="row">{u.item}{u.record && <div className="mono muted" style={{ fontWeight: 400, fontSize: 12 }}>{u.record}</div>}</th><td>{u.text}</td><td><Go to={u.where} param={u.param}>{screenLabel(u.where)}</Go></td></tr>
                       ))}
                     </tbody>
                   </table>

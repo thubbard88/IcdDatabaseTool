@@ -12,7 +12,7 @@ import { signalRequirements } from '../../lib/requirements';
 import { Go } from '../../lib/router';
 import { selectSignal } from '../../lib/selection';
 import { busByName, busScreen, list, plural, signalById } from '../../lib/routing';
-import { calledWithSource, isShared, definitionKey, messageText, messageTexts } from '../../lib/sources';
+import { calledWithSource, isShared, definitionKey, messageText, messageTexts, realizationText } from '../../lib/sources';
 import { carriedBy, chosenPlace, pathTo, reachOf, type Carried, type Chosen, type Reach } from '../../lib/signalPlaces';
 import { missingParts } from '../../lib/targets';
 import { useProject } from '../../model/store';
@@ -156,7 +156,7 @@ function Places({ signal: s, carried, chosen }: { signal: Signal; carried: Carri
                 </button>
               );
             })}
-            {c.without.map((r) => <p key={r.id} className="warn">{r.id} on {r.bus}: no frame carries this signal.</p>)}
+            {c.without.map((r) => <p key={r.id} className="warn">{realizationText(p, r)}: no frame carries this signal.</p>)}
             {!c.places.length && !c.without.length && <p className="warn">Not on a bus.</p>}
           </li>
         ))}
@@ -203,7 +203,7 @@ function Place({ signal: s, chosen, shown, receiver, onHold }: { signal: Signal;
         }))} />
         <div className="row">
           {f && item && <button type="button" className="btn" aria-expanded={!!changing} onClick={() => setChanging(changing ? undefined : {})}>Change what is sent</button>}
-          {f ? <Go to="messages" param={carried.message.id} target={{ realization: r.id, frame: f.id, ...(field ? { field } : {}), signal: s.id }}>Open in the frame layout</Go>
+          {f ? <Go to="messages" param={carried.message.id} target={{ realization: r.id, frame: f.id, ...(field ? { field } : {}), signal: s.id }}>Open the frame in Messages</Go>
             : <Go to="analog" param={r.bus} target={{ realization: r.id, channel: channel!.id }}>Open the analog channel</Go>}
           <Go to={busScreen(p, r.bus)} param={r.bus}>Open {r.bus}</Go>
         </div>

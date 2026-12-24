@@ -124,7 +124,7 @@ function TimingScreen({ param, target }: ScreenProps) {
           onLeave={(to) => { if (to === 'checks') forgetOther(finding); }}
         />
       )}
-      <PageHead title="Timing and latency" lede={LEDE}>
+      <PageHead title="Timing" lede={LEDE}>
         <button type="button" className="btn" aria-expanded={reporting} onClick={() => setReporting(!reporting)}>Generate latency report</button>
       </PageHead>
       {reporting && <ReportPanel candidate={trial} onClose={() => setReporting(false)} />}
