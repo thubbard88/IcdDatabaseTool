@@ -48,7 +48,7 @@ export function step(d: InstanceDesign, r: Dice, newId: NewId, count: number): S
       if (c.outputs.length && r.chance(0.3)) r.pick(c.outputs).configurable = SETTINGS.filter(() => r.chance(0.5));
       if (c.outputs.length && r.chance(0.2)) c.outputs.pop();
       if (c.outputs.length && r.chance(0.2)) Object.assign(r.pick(c.outputs), { definition, encodings: [] });
-      if (r.chance(0.3)) c.inputs.push({ id: '', name: `Input ${count}`, accepts: [definition], required: r.chance(0.5), ports: [] });
+      if (r.chance(0.3)) c.inputs.push({ id: '', name: `Input ${count}`, accepts: [definition], required: r.chance(0.5), ports: count % 3 ? [] : [count % 2 ? 'CAN1' : 'CAN2'] });
       if (r.chance(0.1)) c.inputs.shift();
       return c;
     }, newId)],
