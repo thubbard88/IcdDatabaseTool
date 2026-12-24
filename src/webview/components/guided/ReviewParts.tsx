@@ -6,14 +6,18 @@ import { Check } from './fields';
 
 /** Parts of the last step that are the same in every guided workflow. */
 
+/** An import can bring thousands, which no page can show at once and nobody reads one by one. */
+const MANY = 200;
+const More = ({ of }: { of: unknown[] }) => (of.length > MANY ? <li>And {of.length - MANY} more.</li> : null);
+
 export function FindingsPanel<S extends number>({ review: r, accepted, onAccept, onStep }: { review: Effect<S>; accepted?: string; onAccept: (evidence: string | undefined) => void; onStep: (s: S) => void }) {
   const errors = r.added.filter((x) => x.finding.level === 'Error' && !x.was);
   return (
     <Panel title="Findings" note="The project as it would be, against the working copy now">
       <Findings title="New" none="No new findings." items={r.added.filter((x) => !x.was)} onStep={onStep} />
       {r.added.some((x) => x.was) && <Findings title="Already there, now for another reason" items={r.added.filter((x) => x.was)} onStep={onStep} />}
-      {r.unassessed.length > 0 && <><h3 className="as-gap">Newly not judged</h3><ul className="as-list">{r.unassessed.map((u) => <li key={u.item + u.text}>{u.item}: {u.text}</li>)}</ul></>}
-      {r.resolved.length > 0 && <><h3 className="as-gap">Resolved</h3><ul className="as-list">{r.resolved.map((f) => <li key={f.id}>{f.item}: {f.text}</li>)}</ul></>}
+      {r.unassessed.length > 0 && <><h3 className="as-gap">Newly not judged</h3><ul className="as-list">{r.unassessed.slice(0, MANY).map((u) => <li key={u.item + u.text}>{u.item}: {u.text}</li>)}<More of={r.unassessed} /></ul></>}
+      {r.resolved.length > 0 && <><h3 className="as-gap">Resolved</h3><ul className="as-list">{r.resolved.slice(0, MANY).map((f) => <li key={f.id}>{f.item}: {f.text}</li>)}<More of={r.resolved} /></ul></>}
       <p className="as-hint as-gap">{r.existing} {r.existing === 1 ? 'finding was' : 'findings were'} there before and {r.existing === 1 ? 'is' : 'are'} not changed by this.</p>
       {errors.length > 0 && r.evidence && (
         <div className="callout error as-gap"><Check field="errors" checked={accepted === r.evidence} onChange={(on) => onAccept(on ? r.evidence : undefined)}>Apply with {errors.length === 1 ? 'this error' : `these ${errors.length} errors`} open. {errors.length === 1 ? 'It stays' : 'They stay'} in Checks and still {errors.length === 1 ? 'counts' : 'count'} against a release.</Check></div>
@@ -28,13 +32,14 @@ function Findings<S extends number>({ title, none, items, onStep }: { title: str
     <>
       <h3 className="as-gap">{title}</h3>
       <ul className="as-list" style={{ paddingLeft: 0, listStyle: 'none' }}>
-        {items.map(({ finding: f, step, target }) => (
+        {items.slice(0, MANY).map(({ finding: f, step, target }) => (
           <li key={f.id} style={{ marginBottom: 8 }}>
             <Level level={f.level} /> <strong>{f.item}</strong>: {f.text}{' '}
             {step && <button type="button" className="sig-link" aria-label={`Mend in step ${step}: ${f.item}`} onClick={() => onStep(step)}>Mend in step {step}</button>}
             {target && <>{step ? ' or ' : ''}<button type="button" className="sig-link" onClick={() => navigate(target.screen, target.param, target.target)}>{step ? 'open' : 'Open'} {target.label} in the project</button></>}
           </li>
         ))}
+        <More of={items} />
       </ul>
     </>
   );
@@ -44,7 +49,7 @@ export function EditsPanel({ items }: Pick<Effect<number>, 'items'>) {
   return (
     <Panel title="Proposed edits" note={`${items.length}`}>
       <ul className="as-list" style={{ paddingLeft: 0, listStyle: 'none' }}>
-        {items.map((i) => (
+        {items.slice(0, MANY).map((i) => (
           <li key={i.key} style={{ marginBottom: 6 }}>
             <details>
               <summary>{kindLabel(i.collection)} {i.kind}: {i.name}</summary>
@@ -52,6 +57,7 @@ export function EditsPanel({ items }: Pick<Effect<number>, 'items'>) {
             </details>
           </li>
         ))}
+        <More of={items} />
       </ul>
     </Panel>
   );
