@@ -85,6 +85,8 @@ export interface Rules<D, S extends number, H> {
   /** "Adding a signal" */
   doing: string;
   steps: Step<S>[];
+  /** The steps this draft goes through, where it does not need them all. The first and the last always count. */
+  stepsOf?: (d: D) => Step<S>[];
   start: (p: Project, how?: H) => D;
   /** The record it makes, and what it is called so far. */
   idOf: (d: D) => string;
@@ -139,8 +141,9 @@ export function createGuide<D, S extends number, H = undefined, X extends object
     const draft = rules.start(base, how);
     set({ opening: at.opening, folder: at.folder, draft, initial: draft, base, seen: live, step: rules.steps[0].id, confirmed: {}, origin, ...(caller ? { caller } : {}), notes: [], ...extra } as unknown as Mine);
   };
+  const stepsOf = (d: D) => rules.stepsOf?.(d) ?? rules.steps;
   const guide = {
-    rules, current, patch, isModified, isApplied, isStale, extras,
+    rules, stepsOf, current, patch, isModified, isApplied, isStale, extras,
     use: () => useSyncExternalStore(subscribe, current),
     open: begin,
     /** From a button that starts the workflow. A draft with something in it is never replaced unasked. */
@@ -196,7 +199,7 @@ export function createGuide<D, S extends number, H = undefined, X extends object
         } as unknown as Mine;
         rules.probe(base, draft, next.confirmed);
         // A draft that asked for something may have nothing in it itself.
-        if (!next.origin.screen || !rules.steps.some((x) => x.id === next.step)) return false;
+        if (!next.origin.screen || !stepsOf(draft).some((x) => x.id === next.step)) return false;
         set(next);
         return true;
       } catch {

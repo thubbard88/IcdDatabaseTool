@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { messageIdOf } from '../../lib/addSignal';
+import { messageIdOf, signalOf } from '../../lib/addSignal';
 import { applyDraft, problemsByStep, reviewOf, stepStates, type StepId } from '../../lib/addSignalReview';
 import { checkRoutes } from '../../lib/addSignalRoutes';
-import { editDraft, endDraft, patchSession, signalGuide, type Session } from '../../lib/addSignalSession';
+import { definitionMade, editDraft, endDraft, patchSession, signalGuide, type Session } from '../../lib/addSignalSession';
 import { navigate, type Target } from '../../lib/router';
 import { deviceById, list, messageById, publishersOf, signalById, subscribersOf } from '../../lib/routing';
 import { useProject } from '../../model/store';
@@ -13,7 +13,8 @@ import { MessageStep } from './MessageStep';
 import { ReviewStep } from './ReviewStep';
 import { RouteStep } from './RouteStep';
 import { Setup } from './Setup';
-import { SignalStep } from './SignalStep';
+import { Definition, SignalStep } from './SignalStep';
+import { EditsPanel, FindingsPanel } from '../guided/ReviewParts';
 
 const HEAD: Record<StepId, [title: string, lede: string]> = {
   1: ['Define the signal', 'What the value means, how finely it is known and how often it is needed. How it is sent comes later.'],
@@ -22,6 +23,9 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
   4: ['Assign it to a frame', 'Where the value sits on each bus, and how it is encoded.'],
   5: ['Review and apply', 'What changes, and what it does to delay, load and the other signals.'],
 };
+
+/** The message is somebody else's to define. */
+const ALONE: typeof HEAD = { ...HEAD, 5: ['Review the definition', 'What the signal is. Its place in a frame follows in the message it is for.'] };
 
 /** Guided Add signal, at signals/add-signal. */
 export function AddSignal({ target }: { target?: Target }) {
@@ -34,10 +38,11 @@ function Workflow({ session: s }: { session: Session }) {
   const check = useMemo(() => checkRoutes(base, draft), [base, draft]);
   const problems = useMemo(() => problemsByStep(base, draft, check), [base, draft, check]);
   const states = useMemo(() => stepStates(base, draft, s.confirmed, check, problems), [base, draft, s.confirmed, check, problems]);
+  const defined = signalOf(base, draft);
   const review = useMemo(() => (step === 5 ? reviewOf(base, draft) : undefined), [step, base, draft]);
   return (
     <Frame
-      guide={signalGuide} states={states} problems={problems} head={HEAD} review={review} apply={(live) => applyDraft(live, base, draft, s.accepted)} made={() => ({ id: messageIdOf(draft), edits: [] })}
+      guide={signalGuide} states={states} problems={problems} head={draft.alone ? ALONE : HEAD} review={review} apply={(live) => applyDraft(live, base, draft, s.accepted)} made={() => definitionMade(base, draft)}
       setup={setup && ['Complete a definition', 'Only what the route needs. The signal draft is kept as it is.']} besides={draft.staged.length ? 'and everything staged in it' : undefined}
     >
       {(shown, go) => {
@@ -53,7 +58,15 @@ function Workflow({ session: s }: { session: Session }) {
           case 2: return <MessageStep {...props} />;
           case 3: return <RouteStep {...props} check={check} onSetup={(t) => patchSession({ setup: t })} />;
           case 4: return <FrameStep draft={draft} edit={editDraft} check={check} />;
-          case 5: return review && <ReviewStep base={base} draft={draft} review={review} accepted={s.accepted} onAccept={(accepted) => patchSession({ accepted })} onStep={go} />;
+          case 5: return review && (draft.alone ? (
+            <div className="as-body two">
+              <div className="as-main">
+                {defined && <Panel title={defined.name} note={draft.signal.mode === 'new' ? 'New definition' : 'From the catalogue'}><Definition signal={defined} /></Panel>}
+                <FindingsPanel review={review} accepted={s.accepted} onAccept={(accepted) => patchSession({ accepted })} onStep={go} />
+              </div>
+              <aside className="as-side" aria-label="About the change"><EditsPanel items={review.items} /></aside>
+            </div>
+          ) : <ReviewStep base={base} draft={draft} review={review} accepted={s.accepted} onAccept={(accepted) => patchSession({ accepted })} onStep={go} />);
         }
       }}
     </Frame>

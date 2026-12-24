@@ -1,5 +1,5 @@
 import { settled } from '../../../storage/names';
-import type { Device, DeviceType, Project } from '../../model/types';
+import type { Device, DeviceType, Project, Signal } from '../../model/types';
 import { addBus, busNameProblem, isBusProtocol, setBusSetting, settingProblem } from '../busEdit';
 import { addDevice } from '../deviceEdit';
 import { subsystemProblem } from '../editMessage';
@@ -9,6 +9,7 @@ import { endpointsOf, portLabel, typeOf, wiringFaults, type Endpoint } from '../
 import { busByName, deviceById, list } from '../routing';
 import { defaultsOf, valueOf } from '../protocols';
 import { samplingMethods, setDeviceSampling } from '../sampling';
+import { plainName } from '../newSignal';
 import { CARD_W } from '../topology';
 import { usedIds } from '../usedIds';
 
@@ -22,6 +23,8 @@ export type StagedEdit =
   /** `accepted` is typeEvidence, needed when installations already use the type. */
   | { kind: 'type'; type: DeviceType; accepted?: string; /** It did not exist, so its ID must still be free. */ fresh?: true }
   | { kind: 'subsystem'; id: string; name: string }
+  /** A definition made for the draft of a message, with the permanent ID it was promised. */
+  | { kind: 'signal'; signal: Signal }
   /** `uid` is the permanent ID it was promised. */
   | { kind: 'device'; id: string; title: string; typeId: string; uid?: string; subsystemId?: string; hardwarePart?: string }
   | { kind: 'install'; device: string; typeId: string }
@@ -98,6 +101,11 @@ export function editProblem(p: Project, e: StagedEdit): string | undefined {
     }
     case 'subsystem':
       return p.subsystems.some((s) => s.id === e.id) ? `The subsystem ID ${e.id} is taken now.` : subsystemProblem(p, e.name);
+    case 'signal': {
+      if (usedIds(p).has(e.signal.id)) return `The ID ${e.signal.id} is taken now.`;
+      const twin = p.signals.find((s) => plainName(s.name) === plainName(e.signal.name));
+      return twin && `${twin.name} already exists as ${twin.id}.`;
+    }
     case 'device': {
       if (!e.id.trim()) return 'Give the LRU a short name.';
       const twin = p.devices.find((d) => d.id.toLowerCase() === e.id.trim().toLowerCase());
@@ -145,6 +153,7 @@ export function applyEdit(p: Project, e: StagedEdit): Project {
   switch (e.kind) {
     case 'type': return saveType(p, e.type);
     case 'subsystem': return { ...p, subsystems: [...p.subsystems, { id: e.id, name: e.name.trim() }] };
+    case 'signal': return { ...p, signals: [...p.signals, e.signal] };
     case 'device':
       if (e.uid) return settled(addDevice(p, e.id, e.title, e.typeId, { uid: e.uid, ...(e.subsystemId ? { subsystemId: e.subsystemId } : {}), ...(e.hardwarePart ? { hardwarePart: e.hardwarePart } : {}) }));
       return installType(settled({ ...p, devices: [...p.devices, { id: e.id.trim(), title: e.title.trim(), ports: [], diagram: place(p) }] }), e.id.trim(), e.typeId);
@@ -199,6 +208,7 @@ export function editText(p: Project, e: StagedEdit): string {
   switch (e.kind) {
     case 'type': return `LRU type ${e.type.name}${e.type.revision ? `, revision ${e.type.revision}` : ''}`;
     case 'subsystem': return `Subsystem ${e.name}`;
+    case 'signal': return `Signal ${e.signal.name}`;
     case 'device': return `Install ${e.id} as ${typeName(e.typeId)}`;
     case 'install': return `${e.device} is an installation of ${typeName(e.typeId)}`;
     case 'sampling': return `${e.device} reads ${e.rateHz ? `at ${e.rateHz} Hz` : 'at a rate not set'}`;

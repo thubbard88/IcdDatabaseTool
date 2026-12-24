@@ -58,6 +58,10 @@
         "title": "ICD Workbench: Add Signal"
       },
       {
+        "command": "icdWorkbench.addMessage",
+        "title": "ICD Workbench: Add Message"
+      },
+      {
         "command": "icdWorkbench.addLru",
         "title": "ICD Workbench: Add LRU"
       },

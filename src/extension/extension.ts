@@ -366,6 +366,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
     task('findObject', () => find.object()),
     task('addSignal', () => find.addSignal()),
+    task('addMessage', () => find.addMessage()),
     task('addLru', () => find.addLru()),
     task('addBus', () => find.addBus()),
     task('replaceLru', () => find.replaceLru()),

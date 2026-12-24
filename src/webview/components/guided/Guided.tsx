@@ -87,22 +87,24 @@ interface FrameProps<D, S extends number, H, X extends object> {
   promise?: string;
   /** "and everything staged in it", said when the draft is given up. */
   besides?: string;
-  children: (shown: Problem[], go: (to: S) => void) => ReactNode;
+  /** `tries` counts the times someone tried to go on and could not, for a step that shows one part at a time. */
+  children: (shown: Problem[], go: (to: S) => void, tries: number) => ReactNode;
 }
 
 export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', promise, besides, children }: FrameProps<D, S, H, X>) {
   const { project, update, opening, source } = useProject();
   const any = guide as unknown as AnyGuide;
   const { rules } = guide;
-  const { steps } = rules;
   const s = guide.use() as Session<D, S, H>;
   const { base, draft, step } = s;
+  const steps = guide.stepsOf(draft);
   const place = { opening, folder: source.folder };
   const stale = any.isStale(s, project, place);
   const last = lastStep(steps);
   const before = steps[steps.length - 2].id;
   const caller = callerOf(s);
   const [tried, setTried] = useState<S>();
+  const [tries, setTries] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const [refused, setRefused] = useState<string>();
   const applying = useRef(false);
@@ -125,6 +127,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
     const wrong = problems[step] ?? [];
     if (wrong.length) {
       setTried(step);
+      setTries((n) => n + 1);
       // The controls learn that they are invalid first.
       setTimeout(() => focusFirst(wrong));
       return;
@@ -156,14 +159,14 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
     <>
       <nav aria-label="Steps">
         <ol className="as-steps">
-          {steps.map(({ id, label }) => {
+          {steps.map(({ id, label }, i) => {
             const x = states[id];
             const again = x.changed.length > 0 || (!!s.confirmed[id] && !x.done && id !== last);
             const can = id <= step || x.open;
             return (
               <li key={id} className={x.done ? 'done' : again ? 'again' : ''}>
                 <button type="button" aria-current={id === step ? 'step' : undefined} disabled={!can} onClick={() => go(id)}>
-                  <span className="as-mark" aria-hidden="true">{x.done ? '✓' : again ? '!' : id}</span>
+                  <span className="as-mark" aria-hidden="true">{x.done ? '✓' : again ? '!' : i + 1}</span>
                   <span>{label}<span className="as-state">{id === step ? 'You are here' : x.done ? 'Done' : again ? 'Confirm again' : 'To do'}</span></span>
                 </button>
               </li>
@@ -202,7 +205,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
         </div>
       )}
 
-      {children(shown, go)}
+      {children(shown, go, tries)}
 
       {shown.length > 0 && !setup && (
         <div className="callout error" role="alert"><strong>{shown.length === 1 ? 'One thing to mend' : `${shown.length} things to mend`}</strong><ul className="as-list">{shown.map((x) => <li key={(x.field ?? '') + x.text}>{x.text}</li>)}</ul></div>

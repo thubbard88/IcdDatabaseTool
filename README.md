@@ -73,6 +73,7 @@ The side bar shows what is stored: the project as last loaded or saved. Edits yo
 | **ICD Workbench: Copy Project** | Copies the project to an empty folder or to a database, with its history |
 | **ICD Workbench: Refresh** | Reads the project again |
 | **ICD Workbench: Add Signal** | Starts the guided steps, or goes on with a signal that is not finished |
+| **ICD Workbench: Add Message** | The same for a message and the frames that carry it |
 | **ICD Workbench: Add LRU** | The same for a device and its ports |
 | **ICD Workbench: Add Bus** | The same for a bus and the ports on it |
 | **ICD Workbench: Replace LRU** | Asks for a device and starts the guided steps to give it other hardware |

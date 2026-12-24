@@ -15,7 +15,6 @@ import { ADD_LRU, beginLru } from '../lib/addLruSession';
 import { beginReplace, REPLACE_LRU } from '../lib/replaceLruSession';
 import { channelsOf } from '../lib/analogPolicy';
 import { errorCount, warningCount } from '../lib/checks';
-import { checksOf } from '../lib/shared';
 import { currentName } from '../lib/currentName';
 import { coverage, deviceMessages } from '../lib/coverage';
 import { DEFAULT_DEVICE_VIEW } from '../lib/deviceCatalogue';
@@ -25,6 +24,7 @@ import { Go, navigate, type Target } from '../lib/router';
 import { busScreen, deviceById, list, plural, publishersOf, realizationsOf, receiversOn } from '../lib/routing';
 import { delayFaults, faultSentence, samplingFaults } from '../lib/inputFaults';
 import { DEFAULT_METHOD, methodChoice, samplingMethods, setDeviceSampling } from '../lib/sampling';
+import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useProject } from '../model/store';
 import type { Device, Project } from '../model/types';
 
@@ -114,7 +114,10 @@ function DeviceDetail({ device, port, target, said, onDone }: { device: Device; 
   };
 
   const cov = coverage(project, id);
-  const findings = checksOf(project).findings.filter((f) => f.devices.includes(id));
+  const { results } = useAnalysis();
+  // By its permanent ID, as it may have had another name when the checks were run.
+  const was = results?.project.devices.find((d) => d.uid === device.uid)?.id ?? id;
+  const findings = results?.report.findings.filter((f) => f.devices.includes(was)) ?? [];
   const errors = errorCount({ findings });
   const warnings = warningCount({ findings });
   const checkTone = errors > 0 ? 'var(--error)' : warnings > 0 ? 'var(--warn)' : undefined;
@@ -241,11 +244,12 @@ function DeviceDetail({ device, port, target, said, onDone }: { device: Device; 
                   [
                     'Open checks',
                     <span style={checkTone ? { color: checkTone } : undefined}>
-                      {errors + warnings === 0 ? 'None' : `${plural(errors, 'error')}, ${plural(warnings, 'warning')}`}
+                      {!results ? 'Not known' : errors + warnings === 0 ? 'None' : `${plural(errors, 'error')}, ${plural(warnings, 'warning')}`}
                     </span>,
                   ],
                 ]}
               />
+              <AnalysisNote />
               <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>
                 <Go to="software" param={id}>Software mapping</Go> · <Go to="checks">Checks</Go>
               </div>
