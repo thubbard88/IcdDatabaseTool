@@ -54,6 +54,8 @@ describe('requirements of LRUs of one kind', () => {
       expect(repeatedIds(all)).toEqual([]);
       for (const r of all) expect(formulaFor(r), r.id).toBeDefined();
     }
+    // Numbered by order, there is one such requirement for all sources.
+    expect(signalRequirements(old(open(mapped)), cas).filter((r) => / stale when /.test(r.text)).map((r) => r.text)).toEqual([expect.stringMatching(/ from any one source stale when /)]);
     const p = open(mapped);
     const stale = formulaFor(projectRequirements(p).find((r) => / stale when /.test(r.text))!)!;
     expect(templateOf(stale, p)).toContain('<signal> from <publisher> stale');
@@ -101,6 +103,16 @@ describe('one LRU more or less', () => {
     const up = copy(d);
     up.devices.find((x) => x.id === s.adcs[1])!.interfaceRevision = own;
     expect(changed(open(d), open(up))).toEqual([]);
+    expect(of(up).filter((t) => /with a resolution of/.test(t))).toEqual([expect.stringMatching(/^Each LRU with the interface Air data, new shall /)]);
+  });
+  it('that another one listens to changes nothing about what that one sends', () => {
+    const d = done(subscribe(mapped, { messageId: s.messages[1], device: s.fccs[0] }));
+    // ADC-L compares its value with that of ADC-C. Its interface has no input for that, so the record is put there by hand.
+    const cross = copy(d);
+    cross.subscriptions.push({ id: 'ICD-SUB-CROSS', messageId: s.messages[1], device: s.adcs[0] });
+    const own = (x: InstanceDesign) => of(x).filter((t) => /^ADC-L software shall source/.test(t));
+    expect(own(cross)).toEqual(own(d));
+    expect(own(d)).toHaveLength(1);
   });
 });
 
