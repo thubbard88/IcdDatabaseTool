@@ -93,22 +93,30 @@ function callerOf(of: AnyDesign): (collection: Collection, id: string) => string
   /** In a version with names, or for a device that is gone, the ID stays as it is. */
   const deviceName = (id: string) => { const x = devices().get(id); return x ? x.name ?? x.id : id; };
   const busName = (ref: string) => buses().get(ref)?.name ?? ref;
+  const named = later(() => { const times = new Map<string, number>(); for (const m of d.messages) times.set(m.name, (times.get(m.name) ?? 0) + 1); return times; });
+  /** "ADC-1.AirData_Status" where another message has the name, and its ID where nobody publishes it. */
+  const messageName = (id: string) => {
+    const name = messages().get(id)?.name;
+    if (name === undefined || named().get(name)! < 2) return name;
+    const by = Object.entries(d.roles[id] ?? {}).flatMap(([device, role]) => (role === 'P' ? [deviceName(device)] : []));
+    return by.length ? `${by.join(' and ')}.${name}` : `${name} (${id})`;
+  };
   return (collection, id) => {
     switch (collection) {
       case 'devices': { const x = devices().get(id); return x && (x.name ?? x.id); }
       case 'discreteLinks': return d.discreteLinks.some((l) => l.bus === id) ? busName(id) : undefined;
       case 'signals': return signals().get(id)?.name;
-      case 'messages': return messages().get(id)?.name;
-      case 'roles': return messages().get(id)?.name;
+      case 'messages': return messageName(id);
+      case 'roles': return messageName(id);
       case 'definitions': return definitions().get(id)?.revisions.at(-1)?.name;
       case 'interfaces': return interfaces().get(id)?.revisions.at(-1)?.name;
-      case 'subscriptions': { const s = subscriptions().get(id); return s && `${messages().get(s.messageId)?.name ?? s.messageId} to ${deviceName(s.device)}`; }
+      case 'subscriptions': { const s = subscriptions().get(id); return s && `${messageName(s.messageId) ?? s.messageId} to ${deviceName(s.device)}`; }
       case 'subsystems': return d.subsystems.find((s) => s.id === id)?.name;
       case 'buses': return buses().get(id)?.name;
       case 'deviceTypes': return d.deviceTypes?.find((t) => t.id === id)?.name || undefined;
       case 'realizations': {
         const r = realizations().get(id);
-        return r && `${messages().get(r.messageId)?.name ?? r.messageId} on ${busName(r.bus)}`;
+        return r && `${messageName(r.messageId) ?? r.messageId} on ${busName(r.bus)}`;
       }
       case 'mappings': {
         const [device, signalId, subscription] = id.split('|');

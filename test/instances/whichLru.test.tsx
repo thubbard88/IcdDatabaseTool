@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { withDesign } from '../../src/storage/records';
+import { keptDesign, withDesign } from '../../src/storage/records';
 import { Shell } from '../../src/webview/App';
 import type { ScreenId } from '../../src/webview/lib/checks';
 import { wire } from '../../src/webview/lib/instances/installations';
@@ -8,7 +8,7 @@ import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { publishersOf } from '../../src/webview/lib/routing';
 import { NAV, navigate } from '../../src/webview/lib/router';
 import { findingsOfSignal } from '../../src/webview/lib/recordFindings';
-import { checksOf } from '../../src/webview/lib/shared';
+import { checksOf, pendingOf } from '../../src/webview/lib/shared';
 import { calledWithSource, messageText } from '../../src/webview/lib/sources';
 import { useInstances } from '../../src/webview/model/instances';
 import { sampleProject } from '../../src/webview/model/sample';
@@ -16,7 +16,8 @@ import { redundantExample } from '../../src/webview/model/sampleRedundant';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
 import type { Project } from '../../src/webview/model/types';
 import { toInstances } from '../../src/webview/lib/instances/form';
-import { done } from './fixtures';
+import { done, sampleDesign } from './fixtures';
+import { projectOf } from './project';
 import { threeCopies } from './threeCopies';
 import { inStore } from './withView';
 
@@ -38,6 +39,8 @@ afterEach(cleanup);
 const example = redundantExample();
 /** Three LRUs that were set up one by one: ADC-1 and ADC-3 send messages of the same names, which share no definition. */
 const copies = inStore(toInstances(threeCopies()));
+
+const sampleInstances = toInstances(sampleDesign());
 
 const RECORD = /\(?ICD-(MSG|PHY|SUB)-[\w.-]+\)?/g;
 const ROWS = 'tr, li, option, th, p, div, button, a, article';
@@ -123,6 +126,24 @@ describe('what is not delivered', () => {
     const found = findingsOfSignal(p, airspeed).inherited.map((x) => x.message);
     expect(found).toContain('AirData_Status from ADC-C');
     expect(found).not.toContain('AirData_Status');
+  });
+});
+
+describe('the Changes list', () => {
+  const names = (p: Project, to: (d: InstanceDesign) => InstanceDesign) => pendingOf(withDesign(p, to(keptDesign(p)))).map((i) => i.name).filter((x) => x.includes('AirData_Status'));
+  const separate = projectOf(toInstances(threeCopies()));
+  it.each([
+    ['a transmission that went', (d: InstanceDesign) => ({ ...d, realizations: [] })],
+    ['a subscription that went', (d: InstanceDesign) => ({ ...d, subscriptions: [] })],
+    ['a path that was chosen', (d: InstanceDesign) => ({ ...d, subscriptions: d.subscriptions.map((s) => ({ ...s, bindings: [] })) })],
+    ['a publisher that went', (d: InstanceDesign) => ({ ...d, messages: d.messages.map((m) => ({ ...m, publisher: undefined })) })],
+  ])('tells them apart: %s', (_, to) => {
+    for (const p of [example, separate]) expect(names(p, to).filter((x) => /^AirData_Status(?! \(ICD)/.test(x) && !x.startsWith('AirData_Status_2'))).toEqual([]);
+  });
+  it('names a message by the LRU that it was from, and one of its own as before', () => {
+    expect(names(example, (d) => ({ ...d, messages: d.messages.map((m) => ({ ...m, publisher: undefined })) }))).toEqual(['ADC-L.AirData_Status', 'ADC-C.AirData_Status', 'ADC-R.AirData_Status']);
+    expect(names(separate, (d) => ({ ...d, realizations: [] }))).toEqual(expect.arrayContaining(['ADC-1.AirData_Status on CAN-A', 'ADC-3.AirData_Status on CAN-C', 'AirData_Status_2 on CAN-A']));
+    expect(new Set(names(projectOf(sampleInstances), (d) => ({ ...d, realizations: [] })).map((x) => x.replace(/ on .*/, '')))).toEqual(new Set(['AirData_Status']));
   });
 });
 
