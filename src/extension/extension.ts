@@ -380,6 +380,7 @@ export function activate(context: vscode.ExtensionContext): void {
     task('addLru', () => find.addLru()),
     task('addBus', () => find.addBus()),
     task('replaceLru', () => find.replaceLru()),
+    task('combineLrus', () => find.combineLrus()),
     task('changeSignalRate', () => find.changeRate()),
     task('resolveDelivery', () => find.resolveDelivery()),
     task('showPublishedMessages', () => find.publishedBy()),

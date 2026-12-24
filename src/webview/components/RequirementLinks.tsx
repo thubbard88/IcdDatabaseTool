@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { addLink, linkProblems, oneLine, removeLink, webAddress, type LinkForm } from '../lib/requirementLinks';
-import { useProject } from '../model/store';
+import { useEdit } from './instances/SharedGate';
 import type { Message } from '../model/types';
 
 const BLANK: LinkForm = { id: '', title: '', url: '' };
@@ -10,7 +10,7 @@ const FIELDS: [key: keyof LinkForm, label: string, example: string][] = [
 
 /** The system requirements a message is linked to, with adding and removing. Give it the message's ID as key: what is typed belongs to one message. */
 export function RequirementLinks({ message }: { message: Message }) {
-  const { update } = useProject();
+  const edit = useEdit();
   const [form, setForm] = useState<LinkForm>();
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState<{ id: string; linked: boolean }>();
@@ -37,14 +37,16 @@ export function RequirementLinks({ message }: { message: Message }) {
       document.getElementById(`${uid}-${wrong[0]}`)?.focus();
       return;
     }
-    update((p) => addLink(p, message.id, form));
-    setDone({ id: oneLine(form.id), linked: true });
-    close();
+    edit((p) => addLink(p, message.id, form), () => {
+      setDone({ id: oneLine(form.id), linked: true });
+      close();
+    });
   };
   const remove = (id: string) => {
-    update((p) => removeLink(p, message.id, id));
-    setDone({ id, linked: false });
-    opener.current?.focus();
+    edit((p) => removeLink(p, message.id, id), () => {
+      setDone({ id, linked: false });
+      opener.current?.focus();
+    });
   };
 
   return (

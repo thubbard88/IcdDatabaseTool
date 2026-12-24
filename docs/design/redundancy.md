@@ -726,7 +726,7 @@ New test files are named here. Those marked * exist and are extended.
 | 0x18F on three networks accepted, on one refused | 5 | `threeAdc.test.ts`, both fixtures, in Checks and in `headerReady.test.ts`* |
 | Second publisher, wrong port, prohibited override refused | 3 and 4 (publisher), 5 | `subscriptions.test.ts`, `overrides.test.ts`: by editor, by saving and after a merge |
 | Shared edit: preview, apply, undo. Wiring survives. One installation upgraded, two stay | 6 | `revisions.test.ts`; `sharedEdit.test.tsx` for counts 3, 3, 6 |
-| Rename or remove a sibling: no other source, subscription or requirement changes | 5 | `siblings.test.ts`: IDs *and* texts, on the scenario and the sample |
+| Rename or remove a sibling: no other source, subscription or requirement changes | 5 | `siblings.test.ts`, and `requirementsBySource.test.ts` for the IDs *and* texts of requirements |
 | Fixture through save, reopen, commit, baseline and export | 4, 5 | `repositoryContract.ts`*, for both kinds of storage; `baselines.test.tsx`*; release files against stored answers |
 | Sample migrated with the same routing and timing. Ambiguous data. Old releases reproducible | 4 | `format4.test.ts`, on the pattern of `format1.test.ts`*: answers recorded before, five projects and the ambiguous cases of section 7 |
 | Two branches merge (from #53) | 4 | `gitMerge.test.ts`: the table of section 7, with real Git |

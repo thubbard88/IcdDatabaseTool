@@ -3,6 +3,7 @@ import { frameAddress, frameName } from '../lib/frames';
 import { remove, removalOf } from '../lib/removeRealization';
 import { busByName, list, plural, signalById } from '../lib/routing';
 import { useProject } from '../model/store';
+import { useEdit } from './instances/SharedGate';
 
 /** What is to be removed: a whole realization, or one of its frames. */
 export interface Removing {
@@ -12,7 +13,8 @@ export interface Removing {
 
 /** Asks before a realization or a frame is removed, and says what goes with it. */
 export function RemoveRealization({ asked, onRemoved, onCancel }: { asked: Removing; onRemoved: (text: string) => void; onCancel: () => void }) {
-  const { project: p, update } = useProject();
+  const { project: p } = useProject();
+  const edit = useEdit();
   const box = useRef<HTMLDivElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
   // The safe answer has the focus, so Enter pressed once too often removes nothing.
@@ -28,8 +30,7 @@ export function RemoveRealization({ asked, onRemoved, onCancel }: { asked: Remov
   const nameOf = (f: (typeof frames)[number]) => frameName(bus, f) || 'only frame';
   const title = frame ? `Remove ${nameOf(frame)} from ${message} on ${r.bus}?` : `Remove ${message} from ${r.bus}?`;
   const go = () => {
-    update((q) => remove(q, asked.realization, asked.frame));
-    onRemoved(`Removed ${frame ? `${nameOf(frame)} (${frame.id})` : `${r.id} on ${r.bus}`}. Undo brings it back until you save.`);
+    edit((q) => remove(q, asked.realization, asked.frame), () => onRemoved(`Removed ${frame ? `${nameOf(frame)} (${frame.id})` : `${r.id} on ${r.bus}`}. Undo brings it back until you save.`));
   };
   return (
     <div

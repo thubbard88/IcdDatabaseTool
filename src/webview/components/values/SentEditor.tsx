@@ -4,6 +4,7 @@ import { editSent, FORMATS, isFloat, sentOf, shapeOf, type Format, type SentDraf
 import { effectOf } from '../../lib/frameSettings';
 import type { SignalForm } from '../../lib/newSignal';
 import { useProject } from '../../model/store';
+import { useEdit } from '../instances/SharedGate';
 import type { Frame, Realization, Signal } from '../../model/types';
 import { Effect } from '../frame/FrameSettings';
 import { useUnfinished } from '../inspector/unfinished';
@@ -20,7 +21,8 @@ export function SentEditor({ signal: s, realization: r, frame: f, at, onClose, o
   /** Goes to the need, with values from here carried over. */
   onNeed: (carried: Partial<SignalForm>) => void;
 }) {
-  const { project: p, update } = useProject();
+  const { project: p } = useProject();
+  const make = useEdit();
   const [typed, setTyped] = useState<Partial<SentDraft>>({});
   useUnfinished(true);
   const uid = useId();
@@ -72,9 +74,10 @@ export function SentEditor({ signal: s, realization: r, frame: f, at, onClose, o
       onSubmit={(e) => {
         e.preventDefault();
         if (!changed) return;
-        update((q) => editSent(q, f.id, s.id, draft).project);
-        setTyped({});
-        onApplied();
+        make((q) => editSent(q, f.id, s.id, draft).project, () => {
+          setTyped({});
+          onApplied();
+        });
       }}
     >
       <p className="secondary">This changes the physical layer, on {at} only. What {s.name} needs stays as it is. Finer or coarser than needed is allowed, and is said below.</p>

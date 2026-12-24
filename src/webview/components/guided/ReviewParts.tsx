@@ -12,7 +12,7 @@ export function FindingsPanel<S extends number>({ review: r, accepted, onAccept,
     <Panel title="Findings" note="The project as it would be, against the working copy now">
       <Findings title="New" none="No new findings." items={r.added.filter((x) => !x.was)} onStep={onStep} />
       {r.added.some((x) => x.was) && <Findings title="Already there, now for another reason" items={r.added.filter((x) => x.was)} onStep={onStep} />}
-      {r.unassessed.length > 0 && <><h3 className="as-gap">Newly not judged</h3><ul className="as-list">{r.unassessed.map((u) => <li key={u.item + u.text}>{u.item}: {u.text}</li>)}</ul></>}
+      {r.unassessed.length > 0 && <><h3 className="as-gap">Newly not judged</h3><ul className="as-list">{r.unassessed.map((u, i) => <li key={i}>{u.item}: {u.text}</li>)}</ul></>}
       {r.resolved.length > 0 && <><h3 className="as-gap">Resolved</h3><ul className="as-list">{r.resolved.map((f) => <li key={f.id}>{f.item}: {f.text}</li>)}</ul></>}
       <p className="as-hint as-gap">{r.existing} {r.existing === 1 ? 'finding was' : 'findings were'} there before and {r.existing === 1 ? 'is' : 'are'} not changed by this.</p>
       {errors.length > 0 && r.evidence && (

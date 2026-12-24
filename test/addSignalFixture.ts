@@ -13,7 +13,7 @@ import type { DeviceType, PortType, Project } from '../src/webview/model/types';
  * and FCC-B over CAN-B, which carries nothing else.
  */
 
-const can = (id: string, change: Partial<PortType> = {}): PortType => ({ id, protocol: 'CAN', variant: 'CAN 2.0B', direction: 'Bidirectional', rates: [250_000, 500_000], ...change });
+export const can = (id: string, change: Partial<PortType> = {}): PortType => ({ id, protocol: 'CAN', variant: 'CAN 2.0B', direction: 'Bidirectional', rates: [250_000, 500_000], ...change });
 export const ADC: DeviceType = { id: 'ICD-LRU-0001', name: 'Air data computer', revision: 'A', ports: [can('CAN1'), can('CAN2'), { id: 'A429 TX3', protocol: 'ARINC 429', direction: 'Transmit', rates: [100_000] }] };
 export const FCC: DeviceType = { id: 'ICD-LRU-0002', name: 'Flight Control Computer', partNumber: 'FCC-200', revision: 'B', ports: [can('CAN1'), can('CAN2')] };
 

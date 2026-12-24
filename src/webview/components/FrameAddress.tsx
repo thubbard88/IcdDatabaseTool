@@ -22,7 +22,7 @@ export function FrameAddress({ frameId }: { frameId: string }) {
     if (problem || text.trim() === saved) return;
     // 206 typed over 0206 is the same label, so there is nothing to change.
     if (saved && addressChange(bus, f, text).address === saved) { setText(saved); return; }
-    update((p) => setFrameAddress(p, frameId, text));
+    if (!update((p) => setFrameAddress(p, frameId, text))) setText(saved);
   };
   return (
     <>

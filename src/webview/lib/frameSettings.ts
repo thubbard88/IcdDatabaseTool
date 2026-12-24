@@ -1,6 +1,7 @@
 import type { Bus, Frame, Layout, Project, Realization } from '../model/types';
 import { busBounds, type BusBound } from './busBound';
 import { busLoad } from './busLoad';
+import { withRecordsOf } from './connections';
 import { forReading, setFrame, type Reach } from './designEdits';
 import { boundsProblems, layoutBits } from './encoding';
 import { frameFaults } from './inputFaults';
@@ -148,7 +149,7 @@ export function effectOf(p: Project, next: Project, r: Realization, frameId: str
   const side = (q: Project) => {
     const bus = busByName(q, r.bus);
     // Only this bus can be affected, which keeps a large project quick.
-    const paths = timingPaths(forReading(q, { realizations: q.realizations.filter((x) => x.bus === r.bus) }));
+    const paths = timingPaths(withRecordsOf(q, forReading(q, { realizations: q.realizations.filter((x) => x.bus === r.bus) })));
     return bus && { bus, bounds: busBounds(q, bus), estimate: estimateMs(q, bus), load: busLoad(q, bus).text, paths: new Map(paths.map((t) => [pathKey(t), t])) };
   };
   const [a, b] = [side(p), side(next)];

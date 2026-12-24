@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { withDesign } from '../../src/storage/records';
+import { existingMessage, newDraft, reviewOf } from '../../src/webview/lib/addSignalReview';
 import { coverage, deviceMessages } from '../../src/webview/lib/coverage';
 import { endToEnd } from '../../src/webview/lib/endToEnd';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
-import { signalTrace, softwareFor } from '../../src/webview/lib/signalCatalogue';
+import { signalTrace, softwareFor, withoutVariable } from '../../src/webview/lib/signalCatalogue';
 import { applyCsv, CSV_HEADER, mappingsToCsv } from '../../src/webview/lib/softwareCsv';
 import { fillMappings, suggestFor } from '../../src/webview/lib/suggestMappings';
 import { sampleProject } from '../../src/webview/model/sample';
@@ -83,5 +84,23 @@ describe('the CSV file', () => {
     const only = s.d.subscriptions.find((x) => x.device === s.fccs[0])!.id;
     const named = { ...base, mappings: [{ ...map('old', only), device: 'FCC-1' }] };
     expect(applyCsv(named, 'FCC-1', `signal_id,variable\n${cas},x`).mappings).toMatchObject([{ variable: 'x', subscriptionId: only }]);
+  });
+});
+
+describe('what Add signal says is still to do', () => {
+  const lacking = (p: Project) => withoutVariable(p, s.messages[0], cas).map((u) => [u.device, u.source]);
+  it('names the source that has no variable, and not one that has', () => {
+    const fcc2 = (p: Project) => lacking(p).filter(([d]) => d === 'FCC-2');
+    expect(fcc2(withMappings())).toEqual([['FCC-2', 'ADC-L'], ['FCC-2', 'ADC-C']]);
+    expect(fcc2(withMappings(map('l', fromL)))).toEqual([['FCC-2', 'ADC-C']]);
+    expect(fcc2(withMappings(map('l', fromL), map('c', fromC)))).toEqual([]);
+    expect(fcc2(withMappings(map('', fromL), map('c', fromC)))).toEqual([['FCC-2', 'ADC-L']]);
+  });
+  it('is in the review of a signal that joins a message of several LRUs', () => {
+    const p = open(threeAdcs({ released: false }).d);
+    const d = newDraft(p, s.messages[0]);
+    const { unmapped } = reviewOf(p, { ...d, message: { ...d.message, ...existingMessage(p, s.messages[0]) }, signal: { ...d.signal, name: '[New]', type: 'float' } });
+    expect(unmapped).toEqual(expect.arrayContaining(['ADC-L', 'ADC-C', 'ADC-R', 'FCC-1', 'FCC-2 from ADC-L', 'FCC-2 from ADC-C', 'FCC-3 from ADC-C', 'FCC-3 from ADC-R', 'FCC-4']));
+    expect(unmapped).toHaveLength(9);
   });
 });
