@@ -1,13 +1,16 @@
 import type { Ref } from 'react';
 import { isOpen, whyOpen, type Flow } from '../../lib/flows';
-import { Go } from '../../lib/router';
-import { busScreen, list, plural } from '../../lib/routing';
+import { Go, select } from '../../lib/router';
+import { busScreen, deviceById, list, plural } from '../../lib/routing';
 import type { Project } from '../../model/types';
+import { rowProps, useRows } from '../inspector/rows';
 import { StatusBadge } from '../interfaces/RouteChanges';
 import { Panel } from '../ui';
 
+const idOf = (p: Project, name: string) => deviceById(p, name)?.uid ?? name;
+
 /** Each flow with what stands in its way, the cell it comes from and where it gets wired. */
-export function FlowPanel({ project: p, title, flows, all, empty, marked, headingRef, onAll }: {
+export function FlowPanel({ project: p, title, flows, all, empty, marked, headingRef, onSelect, onAll }: {
   project: Project;
   title: string;
   flows: Flow[];
@@ -16,9 +19,17 @@ export function FlowPanel({ project: p, title, flows, all, empty, marked, headin
   empty: string;
   marked?: (f: Flow) => boolean;
   headingRef?: Ref<HTMLSpanElement>;
+  /** Shows the properties of a route. */
+  onSelect: (f: Flow) => void;
   /** Given when only some flows are listed. */
   onAll?: () => void;
 }) {
+  const placeOf = (f: Flow) => `${f.message.id}/${idOf(p, f.publisher)}/${idOf(p, f.receiver)}`;
+  const { list: picks, tab } = useRows({
+    // The page is about the drawing, so a link does not go past it to a row down here.
+    screen: 'topology', places: flows.map((f) => [placeOf(f), f.message.id] as const),
+    onSelect: (_, place) => { const f = flows.find((x) => placeOf(x) === place); if (f) onSelect(f); else select(undefined); },
+  });
   return (
     <Panel
       title={<span ref={headingRef} tabIndex={-1}>{title}</span>}
@@ -33,12 +44,12 @@ export function FlowPanel({ project: p, title, flows, all, empty, marked, headin
                 <th scope="col">Message</th><th scope="col">From</th><th scope="col">To</th><th scope="col" style={{ width: '38%' }}>Delivery</th><th scope="col">Open</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody {...picks}>
               {flows.map((f) => {
                 const why = isOpen(f) ? whyOpen(p, f) : undefined;
                 const others = why ? all.filter((x) => !isOpen(x) && x.message.id === f.message.id && x.receiver === f.receiver).map((x) => x.publisher) : [];
                 return (
-                  <tr key={`${f.message.id}/${f.publisher}/${f.receiver}`} className={marked?.(f) ? 'selected' : undefined}>
+                  <tr key={`${f.message.id}/${f.publisher}/${f.receiver}`} {...rowProps(f.message.id, placeOf(f), !!marked?.(f), placeOf(f) === tab)}>
                     <th scope="row"><Go to="messages" param={f.message.id}>{f.message.name}</Go></th>
                     <td>{f.publisher}</td>
                     <td>{f.receiver}</td>

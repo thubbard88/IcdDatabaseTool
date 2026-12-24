@@ -73,6 +73,9 @@ export function missingParts(p: Project, { screen, param, target: t = {} }: Plac
     }
   }
 
+  if (t.device && !deviceById(p, t.device)) gone('device', t.device);
+  if (t.bus && !busByName(p, t.bus)) gone('bus', t.bus);
+
   const message = about ?? messageById(p, (realization ?? home)?.messageId ?? t.message ?? '');
   for (const [id, role, verb] of [[t.publisher, 'P', 'publishes'], [t.receiver, 'S', 'subscribes to']] as const) {
     if (!id) continue;

@@ -233,7 +233,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
 
   return (
     // Drawn within the same frame, or a fast scroll shows empty space.
-    <div className="matrix-box" ref={box} onScroll={() => flushSync(look)} style={{ scrollPadding: `${HEAD}px 0 0 ${names}px` }}>
+    <div className="matrix-box" data-scroll="matrix" ref={box} onScroll={() => flushSync(look)} style={{ scrollPadding: `${HEAD}px 0 0 ${names}px` }}>
       <table
         className="t matrix" role="grid" aria-label="Publish / subscribe matrix" aria-describedby={describedBy} data-compact={whole ? undefined : ''}
         aria-readonly={!editing} aria-multiselectable={editing}

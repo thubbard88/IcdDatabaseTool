@@ -52,7 +52,7 @@ describe('editing a device', () => {
     const { container } = open(start(), 'FCC-A');
     expect((screen.getByLabelText('Supplier') as HTMLInputElement).placeholder).toBe('Not set');
     expect(container.textContent).not.toMatch(/\[(SUPPLIER|PART NUMBER|DAL|VOLTAGE|WATTS|MS)\]/);
-    expect(screen.getByText(/Rename it at the top of this page/)).toBeTruthy();
+    expect(screen.getByText(/Rename it at the top of its page/)).toBeTruthy();
   });
 
   it('leaves no trace of a value that is cleared again', () => {

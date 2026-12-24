@@ -1,9 +1,10 @@
-import { Fragment, useMemo, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { timedPaths, type AnalogDelay } from '../../lib/analogDelay';
 import { isAnalogDelay } from '../../lib/delayView';
 import { worstFirst, type ReceiverDelay } from '../../lib/endToEndDelay';
 import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Connection, type RoutePath } from '../../lib/interfaces';
 import { portLabel, rateText, type Endpoint } from '../../lib/ports';
+import type { Inspected } from '../../lib/routeTarget';
 import { Go } from '../../lib/router';
 import { carrierBuses, list, messageById, plural, publishersOf, realizationsOf, receiversOn, roleOf, subscribersOf } from '../../lib/routing';
 import { analogOf, pathsOf, untimedOf } from '../../lib/shared';
@@ -13,14 +14,6 @@ import type { Project } from '../../model/types';
 import { channelTarget } from '../analog/AnalogDelayDetail';
 import { KeyValue } from '../ui';
 import { RouteChanges, StatusBadge } from './RouteChanges';
-
-/** The cell being looked at. Without a device, the message as a whole. */
-export interface Inspected {
-  messageId: string;
-  device?: string;
-  /** Realization a link pointed at, to be marked. */
-  realization?: string;
-}
 
 const FIRST = 5;
 const small = { fontSize: 13, lineHeight: 1.5 } as const;
@@ -41,32 +34,30 @@ const Lines = ({ items }: { items: ReactNode[] }) => (
   <ul style={{ margin: 0, paddingLeft: 18 }}>{items.map((x, i) => <li key={i}>{x}</li>)}</ul>
 );
 
-export function RouteInspector({ at, notes, editable, headingRef, onSelect, onClose }: {
+export function RouteInspector({ at, notes, editable, locked, onSelect }: {
   at: Inspected;
   /** Whether a proposed connection can be applied, or only looked at. */
   editable: boolean;
+  /** Where to go to apply it, when it cannot be. */
+  locked: string;
   notes: string[];
-  headingRef: RefObject<HTMLHeadingElement | null>;
   onSelect: (at: Inspected) => void;
-  onClose: () => void;
 }) {
   const { project } = useProject();
   const message = messageById(project, at.messageId);
   if (!message) return null;
   const role = at.device ? roleOf(project, message.id, at.device) : '';
   return (
-    <section className="panel" aria-labelledby="route-inspector">
-      <div className="panel-head">
-        <h2 id="route-inspector" ref={headingRef} tabIndex={-1}>{message.name}{at.device ? ` at ${at.device}` : ''}</h2>
-        <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} onClick={onClose}>Close</button>
-      </div>
+    <section aria-labelledby="route-inspector">
+      <h2 id="route-inspector" tabIndex={-1} style={{ marginBottom: 8 }}>{message.name}{at.device ? ` at ${at.device}` : ''}</h2>
       {notes.map((n) => <p key={n} className="callout warn" style={{ marginBottom: 8 }}>{n}</p>)}
       <p className="row" style={{ ...small, marginBottom: 10 }}>
+        <Go to="messages" param={message.id}>Open the message</Go>
         <Go to="topology" param={message.id} target={role === 'S' ? { receiver: at.device } : role === 'P' ? { publisher: at.device } : undefined}>Show on Topology</Go>
         {at.device && <Go to="devices" param={at.device}>Ports of {at.device}</Go>}
       </p>
       {role === 'S'
-        ? <Subscription key={`${message.id}/${at.device}`} messageId={message.id} receiver={at.device!} editable={editable} />
+        ? <Subscription key={`${message.id}/${at.device}`} messageId={message.id} receiver={at.device!} editable={editable} locked={locked} />
         : (
           <>
             {at.device && role === '' && <p className="secondary" style={small}>{at.device} has no role in this message. Set one in the matrix, under Edit.</p>}
@@ -133,7 +124,7 @@ function PathTiming({ project, path }: { project: Project; path: RoutePath }) {
   );
 }
 
-function Subscription({ messageId, receiver, editable }: { messageId: string; receiver: string; editable: boolean }) {
+function Subscription({ messageId, receiver, editable, locked }: { messageId: string; receiver: string; editable: boolean; locked: string }) {
   const { project, update } = useProject();
   const e = useMemo(() => evaluateRoute(project, messageId, receiver), [project, messageId, receiver]);
   const need = requiredOf(project, messageId);
@@ -190,7 +181,7 @@ function Subscription({ messageId, receiver, editable }: { messageId: string; re
             ))}
             {shown.length < e.connections.length && <button type="button" className="btn" onClick={() => setAll(true)}>Show all {e.connections.length}</button>}
           </div>
-          {chosen && <ConnectionPreview key={picked} connection={chosen} editable={editable} onDone={() => setPicked(undefined)} apply={(assign) => update((p) => previewConnection(p, chosen, assign).project)} />}
+          {chosen && <ConnectionPreview key={picked} connection={chosen} editable={editable} locked={locked} onDone={() => setPicked(undefined)} apply={(assign) => update((p) => previewConnection(p, chosen, assign).project)} />}
         </Part>
       )}
       {e.rejected.length > 0 && (
@@ -202,7 +193,7 @@ function Subscription({ messageId, receiver, editable }: { messageId: string; re
   );
 }
 
-function ConnectionPreview({ connection: c, editable, apply, onDone }: { connection: Connection; editable: boolean; apply: (assign: boolean) => void; onDone: () => void }) {
+function ConnectionPreview({ connection: c, editable, locked, apply, onDone }: { connection: Connection; editable: boolean; locked: string; apply: (assign: boolean) => void; onDone: () => void }) {
   const { project } = useProject();
   const [assign, setAssign] = useState(true);
   const preview = useMemo(() => previewConnection(project, c, assign), [project, c, assign]);
@@ -225,9 +216,9 @@ function ConnectionPreview({ connection: c, editable, apply, onDone }: { connect
       {preview.assignment?.warnings.map((w) => <p key={w} className="warn">{w}</p>)}
       <div style={{ marginTop: 6 }}><RouteChanges changes={preview.changes} /></div>
       <div className="row" style={{ marginTop: 8 }}>
-        <button type="button" className="btn primary" disabled={nothing || !editable} title={editable ? undefined : 'Switch the matrix to Edit to apply it'} onClick={() => { apply(assign); onDone(); }}>Apply</button>
+        <button type="button" className="btn primary" disabled={nothing || !editable} title={editable ? undefined : locked} onClick={() => { apply(assign); onDone(); }}>Apply</button>
         <button type="button" className="btn" onClick={onDone}>Cancel</button>
-        {!editable && <span className="muted">Switch the matrix to Edit to apply it.</span>}
+        {!editable && <span className="muted">{locked}</span>}
       </div>
     </div>
   );

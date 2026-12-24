@@ -1,16 +1,20 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { CatalogueToolbar } from '../components/CatalogueControls';
-import { RouteInspector, type Inspected } from '../components/interfaces/RouteInspector';
+import { EDITING } from '../components/inspector/RouteProperties';
+import { openPanel, useOwnRow } from '../components/inspector/rows';
 import { BulkRoles, ConfirmRole } from '../components/routing/EditBar';
 import { MatrixGrid, MOST_PICKED, type MatrixHandle } from '../components/routing/MatrixGrid';
 import { RoleCell, RoleChoice } from '../components/routing/RoleCell';
 import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
 import { evaluateRoute, explainIssue, type RouteEvaluation } from '../lib/interfaces';
 import { cellKey, consequences, roleLabel, setRole, type RoleCellId } from '../lib/roleEdit';
-import { Go, type Target } from '../lib/router';
-import { carrierBuses, deviceById, list, messageById, plural, publishersOf, roleOf, routingIssues } from '../lib/routing';
+import { enterPanel, NARROW } from '../lib/panel';
+import { openTarget, type Inspected } from '../lib/routeTarget';
+import { byLink, cameBack, Go, select as selectRoute } from '../lib/router';
+import { carrierBuses, deviceById, list, messageById, plural, roleOf, routingIssues } from '../lib/routing';
 import { arrangeMessages, DEFAULT_MATRIX_VIEW, deviceTexts, findDevices, isLarge, matrixRows, passesFilter, unfiltered, type MatrixView, type MessageGroup } from '../lib/routingMatrix';
+import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
 import type { Device, Message, Project, Role } from '../model/types';
 
@@ -25,29 +29,7 @@ const GROUPS: { value: MessageGroup; label: string }[] = [{ value: 'none', label
 /** Checks listed before the rest is asked for. */
 const FIRST = 20;
 
-/** What was on screen when it was last left, so that a visit to Topology loses nothing. It belongs to one opening of a project. */
-let last: { opening: object; view: MatrixView; at?: Inspected } | undefined;
-
-/** The cell a link points at, and what is no longer as the link says. */
-export function openTarget(p: Project, param: string | undefined, target: Target | undefined): { at?: Inspected; notes: string[] } {
-  if (!target || !(target.publisher || target.receiver || target.realization)) return { notes: [] };
-  const notes: string[] = [];
-  const realization = p.realizations.find((r) => r.id === target.realization);
-  if (target.realization && !realization) notes.push(`Realization ${target.realization} no longer exists.`);
-  const m = messageById(p, param ?? realization?.messageId ?? '');
-  if (!m) return { notes: [...notes, param ? `Message ${param} no longer exists. Choose another in the matrix.` : 'The message it belonged to is not known. Choose one in the matrix.'] };
-  const cell = (id: string | undefined, role: Role, verb: string) => {
-    if (!id) return undefined;
-    if (!deviceById(p, id)) notes.push(`${id} is no longer a device in this project.`);
-    else if (roleOf(p, m.id, id) !== role) notes.push(`${id} no longer ${verb} ${m.name}.`);
-    return deviceById(p, id)?.id;
-  };
-  const publisher = cell(target.publisher, 'P', 'publishes');
-  const receiver = cell(target.receiver, 'S', 'subscribes to');
-  const pubs = publishersOf(p, m);
-  const device = receiver ?? publisher ?? (!target.receiver && !target.publisher && pubs.length === 1 ? pubs[0] : undefined);
-  return { at: { messageId: m.id, ...(device ? { device } : {}), ...(realization ? { realization: realization.id } : {}) }, notes };
-}
+const keyOf = (at: Inspected | undefined) => (at ? cellKey({ messageId: at.messageId, device: at.device ?? '' }) : '');
 
 /** Says what a role just set does and does not do, with the way to the drawing and to the ports. */
 function AfterRole({ project: p, messageId, device }: { project: Project; messageId: string; device: string }) {
@@ -69,31 +51,47 @@ function AfterRole({ project: p, messageId, device }: { project: Project; messag
 const counted = (shown: number, all: number, what: string) => (shown === all ? plural(all, what) : `${shown} of ${plural(all, what)}`);
 
 export function Routing({ param, target }: ScreenProps) {
-  const { project, update, opening } = useProject();
-  const [kept] = useState(() => (!param && !target && last?.opening === opening ? last : undefined));
-  const [view, setView] = useState<MatrixView>(() => kept?.view ?? {
+  const { project, update } = useProject();
+  const [kept, setView] = useView<MatrixView>('routing', DEFAULT_MATRIX_VIEW);
+  /** A link starts with a view of its own, as a filter must not hide what it is about. Until it is kept, it is held here. */
+  const [fresh, setFresh] = useState<MatrixView | undefined>(() => ((param || target) && !cameBack() ? {
     ...DEFAULT_MATRIX_VIEW,
     bus: param && project.buses.some((b) => b.name === param) ? param : '',
     device: param && project.devices.some((d) => d.id === param) ? param : '',
-  });
-  const set = (change: Partial<MatrixView>) => setView((v) => ({ ...v, ...change }));
+  } : undefined));
+  const view = fresh ?? kept;
+  useLayoutEffect(() => {
+    if (!fresh) return;
+    setView(fresh);
+    setFresh(undefined);
+  }, [fresh, setView]);
+  const set = (change: Partial<MatrixView>) => setView({ ...view, ...change });
   // Always opens in Review: only the switch leads to Edit.
   const [mode, setMode] = useState<Mode>('review');
   const editing = mode === 'edit';
+  // The properties beside the matrix apply nothing in Review either.
+  const [told, tellEditing] = useView(EDITING, false);
+  useEffect(() => { if (told !== editing) tellEditing(editing); }, [told, editing, tellEditing]);
   const large = isLarge(project);
   const [allIssues, setAllIssues] = useState(false);
   const grid = useRef<MatrixHandle>(null);
 
-  const [opened, setOpened] = useState<{ at?: Inspected; notes: string[] }>(() => {
-    const at = kept?.at;
-    if (at) return messageById(project, at.messageId) && (!at.device || deviceById(project, at.device)) ? { at, notes: [] } : { notes: [] };
-    return openTarget(project, param, target);
-  });
-  const { at, notes } = opened;
-  const heading = useRef<HTMLHeadingElement>(null);
-  /** Where the focus goes once the cell or the inspector has been drawn. */
-  const focus = useRef<'cell' | 'inspector' | undefined>(opened.at ? 'cell' : undefined);
-  useEffect(() => { last = { opening, view, at }; }, [opening, view, at]);
+  const { at, notes } = useMemo(() => openTarget(project, param, target), [project, param, target]);
+  /** The cell chosen here, to tell it from one that a link or the properties led to. */
+  const own = useRef<string>(undefined);
+  const chosen = (next: Inspected | undefined) => {
+    own.current = keyOf(next);
+    selectRoute(next && { message: next.messageId, ...(next.device ? { device: next.device } : {}) }, false);
+  };
+  /** Kept for the way back by the navigation, whose address names no cell. */
+  const [lastAt, setLastAt] = useView<Inspected | undefined>('routing/at', undefined);
+  useEffect(() => {
+    if (at || param || target || cameBack() || !lastAt) return;
+    if (!messageById(project, lastAt.messageId) || (lastAt.device && !deviceById(project, lastAt.device))) return;
+    chosen(lastAt);
+    grid.current!.show(lastAt.messageId, lastAt.device, true);
+  }, []);
+  useEffect(() => { if (at && keyOf(at) !== keyOf(lastAt)) setLastAt(at); }, [at, lastAt, setLastAt]);
 
   /** The cell whose roles are offered, and a role that waits for a yes. */
   const [choosing, setChoosing] = useState<RoleCellId>();
@@ -111,41 +109,38 @@ export function Routing({ param, target }: ScreenProps) {
   const [followed, setFollowed] = useState({ param, target });
   if (followed.param !== param || followed.target !== target) {
     setFollowed({ param, target });
-    if (target) {
+    if (target && byLink()) {
       // A filter must not hide the cell the link is about.
-      setView(unfiltered(view));
-      setOpened(openTarget(project, param, target));
+      setFresh(unfiltered(view));
       dropEdit();
     }
   }
+  /** Puts the focus on a cell, or on the heading of a message. False when it is not in the matrix. */
+  const reach = ({ messageId, device }: Inspected) => grid.current!.show(messageId, device, true);
+  useOwnRow(() => !!at && reach(at));
   useEffect(() => {
-    if (target) focus.current = 'cell';
-  }, [param, target]);
-  // A link to a message alone brings it into view.
-  useEffect(() => {
+    // A link to a message alone brings it into view.
     if (param && !target) grid.current?.show(param, undefined, false);
+    if (!target || own.current === keyOf(at)) return;
+    const link = byLink();
+    if (at && grid.current!.show(at.messageId, at.device, link && at.device !== undefined) && at.device) return;
+    if (link) enterPanel();
   }, [param, target]);
-  /** Puts the focus on a cell. False when it is not in the matrix. */
-  const reach = ({ messageId, device }: Inspected) => grid.current!.show(messageId, device, device !== undefined) && device !== undefined;
+  const toCell = useRef(false);
   useEffect(() => {
-    if (!focus.current) return;
-    if (focus.current === 'inspector' || !at || !reach(at)) heading.current?.focus();
-    focus.current = undefined;
-  }, [opened, at]);
+    if (toCell.current && at) reach(at);
+    toCell.current = false;
+  }, [view]);
 
   const select = (next: Inspected, pressed: boolean) => {
     dropEdit();
-    if (at?.messageId !== next.messageId || at.device !== next.device) setOpened({ at: next, notes: [] });
+    if (keyOf(at) !== keyOf(next)) chosen(next);
     if (editing && pressed && next.device) setChoosing({ messageId: next.messageId, device: next.device });
+    else if (pressed && window.innerWidth < NARROW) openPanel('routing');
   };
-  const inspect = (next: Inspected) => {
-    focus.current = 'inspector';
-    setOpened({ at: next, notes: [] });
-    grid.current!.show(next.messageId, next.device, false);
-  };
-  const close = () => {
-    if (at) reach(at);
-    setOpened({ notes: [] });
+  const escape = () => {
+    if (choosing || asking || picks.size || tooMany) dropEdit();
+    else if (at) { setLastAt(undefined); chosen(undefined); }
   };
 
   /** How a subscription fares, worked out when its cell is first drawn. */
@@ -170,7 +165,7 @@ export function Routing({ param, target }: ScreenProps) {
     setDone(undefined);
     setChanged(cell);
     // What a link said about a role may no longer be so.
-    if (notes.length) setOpened({ at, notes: [] });
+    if (notes.length && at) chosen(at);
     update((p) => setRole(p, cell, role));
     grid.current!.show(cell.messageId, cell.device, true);
   };
@@ -312,13 +307,13 @@ export function Routing({ param, target }: ScreenProps) {
             <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>
               <span aria-live="polite">{counted(messages.length, project.messages.length, 'message')}, {counted(devices.length, project.devices.length, 'device')}.</span>
               {at && !inView(at) && (
-                <span className="warn"> The filters hide the selected {at.device ? 'cell' : 'message'}. <button type="button" className="sig-link" onClick={() => { focus.current = 'cell'; setView(unfiltered(view)); setOpened({ at, notes }); }}>Show it</button></span>
+                <span className="warn"> The filters hide the selected {at.device ? 'cell' : 'message'}. <button type="button" className="sig-link" onClick={() => { toCell.current = true; setView(unfiltered(view)); }}>Show it</button></span>
               )}
             </p>
             <MatrixGrid
               ref={grid} groups={groups} devices={devices} transposed={transposed} whole={!large} editing={editing} describedBy="matrix-keys" view={viewKey}
               selected={at ?? (param && messageById(project, param) ? { messageId: param } : undefined)} picked={(c) => picks.has(cellKey(c))}
-              empty={project.messages.length ? 'No messages match the filter.' : 'No messages yet.'} cell={cellOf} onSelect={select} onPick={pick} onToggle={toggle} onEscape={dropEdit}
+              empty={project.messages.length ? 'No messages match the filter.' : 'No messages yet.'} cell={cellOf} onSelect={select} onPick={pick} onToggle={toggle} onEscape={escape}
             />
             {tooMany > 0 && <p className="callout warn" role="status" style={{ marginTop: 10 }}>That would select {tooMany} cells. At most {MOST_PICKED} can be changed at once, so nothing is selected. Narrow the matrix with the filters.</p>}
             {asking && <ConfirmRole project={project} cell={asking.cell} role={asking.role} onApply={() => apply(asking.cell, asking.role)} onCancel={() => back(asking.cell)} />}
@@ -339,8 +334,6 @@ export function Routing({ param, target }: ScreenProps) {
         </section>
 
         <aside className="aside" style={{ flexBasis: 280 }}>
-          {at && <RouteInspector at={at} notes={notes} editable={editing} headingRef={heading} onSelect={inspect} onClose={close} />}
-          {/* Before a list of checks that can be long. */}
           <Panel title="Filter">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13 }}>
               {choice('Bus or link', 'bus', 'All buses', project.buses.map((b) => ({ value: b.name })))}

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { installType, saveType, wirePort } from '../src/webview/lib/interfaces';
 import { endpointsOf } from '../src/webview/lib/ports';
+import { setPanel } from '../src/webview/lib/panel';
 import { navigate, SCREENS, type Target } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
@@ -36,7 +37,7 @@ function spares(): Project {
   return p;
 }
 
-beforeEach(() => { window.scrollTo = () => {}; });
+beforeEach(() => { window.scrollTo = () => {}; setPanel({ collapsed: false }); });
 afterEach(cleanup);
 
 describe('routing inspector', () => {
@@ -46,7 +47,7 @@ describe('routing inspector', () => {
     expect(screen.getByRole('heading', { name: 'AirData_Status at FCC-A' })).toBeTruthy();
     expect(screen.getByText(/ADC-1 CAN1 → CAN-A → FCC-A CAN1, as ICD-PHY-0301/)).toBeTruthy();
     expect(store.dirty).toBe(false);
-    press('Close');
+    press('Collapse properties');
     expect(document.activeElement).toBe(button(/^FCC-A subscribes AirData_Status/));
   });
 

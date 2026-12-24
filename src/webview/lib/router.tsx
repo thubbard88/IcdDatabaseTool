@@ -19,10 +19,13 @@ export interface Target {
   /** Device.id of the publisher or the receiving LRU. */
   publisher?: string;
   receiver?: string;
+  /** A device or a bus selected on a screen that shows many: its permanent ID, or its name. */
+  device?: string;
+  bus?: string;
   /** Finding.id the link was followed from, so the screen can offer the way back. */
   finding?: string;
 }
-const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'finding'] as const;
+const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'device', 'bus', 'finding'] as const;
 
 export interface Route {
   screen: ScreenId;
@@ -120,6 +123,10 @@ let entries: Entry[] = [{ route: current }];
 let at = 0;
 /** Set by travel() until the page is drawn and the reader is put back where they were. */
 let arriving: Spot | undefined;
+/** The route that Back or Forward led to, until another is opened. */
+let returned: Route | undefined;
+/** The route that select() made, likewise. */
+let selected: Route | undefined;
 /** Search, grouping and the like of each screen, as last left. */
 const views = new Map<string, unknown>();
 /** useProject().opening that the entries and views belong to. */
@@ -145,7 +152,7 @@ function leave() {
 
 function arrive(i: number) {
   at = i;
-  current = entries[i].route;
+  current = returned = entries[i].route;
   arriving = entries[i].spot;
   const mine = ofScreen(current.screen);
   for (const k of [...views.keys()]) if (mine(k)) views.delete(k);
@@ -205,10 +212,10 @@ export function navigate(screen: ScreenId, param?: string, target?: Target): voi
   window.scrollTo?.(0, 0);
 }
 
-/** Changes which record of the open screen is meant, without adding a step or moving the page. A finding that led here stays. */
-export function select(target: Target | undefined): void {
+/** Changes which record of the open screen is meant, without adding a step or moving the page. A finding that led here stays. Without `keepParam`, the address then names no other record. */
+export function select(target: Target | undefined, keepParam = true): void {
   const { finding } = snapshot().target ?? {};
-  current = routeOf(current.screen, current.param, { ...target, ...(finding ? { finding } : {}) });
+  current = selected = routeOf(current.screen, keepParam ? current.param : undefined, { ...target, ...(finding ? { finding } : {}) });
   entries[at] = { ...entries[at], route: current };
   writeHash('replaceState');
   tell();
@@ -238,6 +245,13 @@ export function useHistory(): { back?: number; forward?: number; routeAt: (i: nu
   return { back: at > 0 ? at - 1 : undefined, forward: at < entries.length - 1 ? at + 1 : undefined, routeAt: (i) => entries[i].route };
 }
 
+/** Whether the open page was come back to. It is then shown as it was left, and not as if a link had just been followed. */
+export const cameBack = () => returned === current;
+/** Whether a link led to what is open now. A choice on the page or beside it leaves the focus and the filters alone. */
+export const byLink = () => returned !== current && selected !== current;
+/** The address of the open page, for what does not draw it. */
+export const routeNow = () => current;
+
 /** Where to put the reader back, once. Undefined unless they came by travel(). */
 export function takeArrival(): Spot | undefined {
   const spot = arriving;
@@ -264,6 +278,9 @@ export function belongTo(opening: object): void {
   entries = [{ route: current }];
   at = 0;
 }
+
+/** The address of a guided workflow, such as `add-signal` or `add:lru`. It names no record: no name or ID holds a colon. */
+export const isWorkflow = (param: string | undefined) => param === 'add-signal' || !!param?.startsWith('add:');
 
 export const viewOf = <V,>(key: string): V | undefined => views.get(key) as V | undefined;
 export function keepView(key: string, value: unknown): void {
