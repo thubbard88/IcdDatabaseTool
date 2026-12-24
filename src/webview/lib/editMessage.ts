@@ -115,6 +115,9 @@ export function messageReferences(p: Project, id: string): Reference[] {
   ];
 }
 
+/** The LRU that sends it, when nothing else does. Deleting that one takes the message along. */
+export const soleSender = (p: Project, id: string): string | undefined => { const all = rolesOf(p, id).filter(([, role]) => role === 'P'); return all.length === 1 ? all[0][0] : undefined; };
+
 export function deleteMessage(p: Project, id: string): Project {
   if (!messageById(p, id) || messageReferences(p, id).length) return p;
   return keepRemoved(p, removeMessage(p, id));

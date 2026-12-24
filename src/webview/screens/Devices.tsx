@@ -105,8 +105,9 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
   const rate = useRef<HTMLInputElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState<TypeDraft>();
-  const [asking, setAsking] = useState<'delete' | 'rename'>();
+  const [asking, setAsking] = useState<'delete' | 'rename' | undefined>(target?.show === 'delete' ? 'delete' : undefined);
   const ask = (what: 'delete' | 'rename') => { onDone(undefined); setAsking(asking === what ? undefined : what); };
+  useEffect(() => { if (target?.show === 'delete') setAsking('delete'); }, [target]);
   // A link that names this LRU as a receiver is about how it samples what it receives.
   useEffect(() => {
     if (!target?.receiver || target.receiver !== id) return;
@@ -164,7 +165,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
       </div>
       {said}
       {asking === 'rename' && <Rename kind="devices" name={id} onCancel={() => { setAsking(undefined); renameButton.current?.focus(); }} onRename={renamed} />}
-      {asking === 'delete' && <DeleteDevice id={id} onCancel={() => setAsking(undefined)} onDeleted={() => { onDone({ id, made: false }); navigate('devices'); }} />}
+      {asking === 'delete' && <DeleteDevice view={instances} device={device} onCancel={() => setAsking(undefined)} onDeleted={() => { onDone({ id, made: false }); navigate('devices'); }} />}
       <Columns
         main={
           <>

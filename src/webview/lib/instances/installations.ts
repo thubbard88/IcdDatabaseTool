@@ -1,5 +1,6 @@
 import type { Frame } from '../../model/types';
 import { edit } from './edit';
+import { definitionsWithout } from './present';
 import { codeFor, publish, settle } from './settle';
 import type { Edited, InstanceDesign, InstalledDevice, NewId, Note, Setting } from './types';
 import { configurable, definitionRevision, deviceName, deviceOf, fieldsOf, inputsOf, interfaceRevision, messageLabel, messageOf, outputOf, type SettingValues } from './values';
@@ -189,7 +190,7 @@ export const renameDevice = (d: InstanceDesign, id: string, name: string): Edite
   device.name = name.trim();
 });
 
-/** Takes an LRU out, with what it publishes and reads. What another record says of it by hand has to go first. */
+/** Takes an LRU out, with what it publishes and reads and the definitions that only it used. What another record says of it by hand has to go first. */
 export const removeDevice = (d: InstanceDesign, id: string): Edited => edit(d, (next, notes) => {
   if (!deviceOf(next, id)) return noDevice(id);
   const name = deviceName(next, id);
@@ -209,6 +210,7 @@ export const removeDevice = (d: InstanceDesign, id: string): Edited => edit(d, (
     const input = inputsOf(next, s.device).find((i) => i.id === s.input);
     notes.push({ kind: 'choose', device: s.device, record: s.id, text: `${deviceName(next, s.device)} loses its source ${name}${input ? ` for ${input.name}` : ''}.` });
   }
+  next.definitions = definitionsWithout(next, next.messages.filter((m) => gone.has(m.id)));
   next.devices = next.devices.filter((x) => x.id !== id);
   next.messages = next.messages.filter((m) => !gone.has(m.id));
   next.realizations = next.realizations.filter((r) => !gone.has(r.messageId));

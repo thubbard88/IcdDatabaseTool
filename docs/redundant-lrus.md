@@ -58,6 +58,14 @@ If the bus already has an ADC, both would send the CAN ID 0x18F. Step 3 says so 
 
 Without a bus or a reader, Checks says so: "ADC-S.AirData_Status is not sent on any bus.", "ADC-S publishes but is on no bus that carries this message." and "Published but no device subscribes."
 
+## Take one out
+
+Open the LRU on **Devices** and press **Delete ADC-S**. A review says what goes with it: its use of the interface, its wiring, its messages and where they are sent, what it receives, its software variables, and its connectors. It also names each LRU that loses a source, and what Checks will report then. **Confirm delete** does all of it in one step, which Undo takes back.
+
+The interface and the message definition stay, as the other LRUs use them. So do the variables of a receiver that lost its source. Clear those on **Software**, or give them another source.
+
+If something else still needs the LRU, such as a discrete link to another LRU, nothing is deleted. The review names it, with a link to where you settle it.
+
 ## Change the message for all
 
 In the example, `AirData_Status` 1.2 is released, so it cannot be edited. While a definition is still *working*, step 2 is enough.

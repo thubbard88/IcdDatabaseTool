@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  NEW_SUBSYSTEM, addMessage, addSubsystem, addToMessage, addable, deleteMessage, deleteSubsystem, editMessage, messageForm, messageProblems, messageReferences,
+  NEW_SUBSYSTEM, addMessage, addSubsystem, addToMessage, addable, deleteMessage, deleteSubsystem, editMessage, messageForm, messageProblems, messageReferences, soleSender,
   renameSubsystem, subsystemProblem, subsystemUses, takeOut, type MessageForm,
 } from '../../lib/editMessage';
 import { beginMessage } from '../../lib/addMessageSession';
@@ -26,6 +26,7 @@ export function MessageTools({ message: m }: { message?: Message }) {
   const asker = useRef<HTMLElement | null>(null);
   // Several LRUs can publish one of this name.
   const called = m && calledWithSource(p, m);
+  const sender = m && soleSender(p, m.id);
   // A form about one message does not stay open over another.
   const open = shown && (shown.what === 'new' || shown.what === 'subsystems' || shown.for === m?.id) ? shown.what : undefined;
   const toggle = (what: Open, from: HTMLElement) => {
@@ -84,6 +85,7 @@ export function MessageTools({ message: m }: { message?: Message }) {
             });
           }}
         >
+          {messageReferences(p, m.id).length > 0 && sender && <p>To take {sender} out of the project as well, <Go to="devices" param={p.devices.find((d) => d.id === sender)?.uid ?? sender} target={{ show: 'delete' }}>delete {sender}</Go>. Its messages, their transmissions and routes go with it in one step, after a review.</p>}
           {messageReferences(p, m.id).length === 0 && (
             <ul className="edit-list">
               <li>{m.signalIds.length ? `Its ${plural(m.signalIds.length, 'signal')} ${m.signalIds.length === 1 ? 'stays' : 'stay'} in the catalogue.` : 'It holds no signals.'}</li>

@@ -44,7 +44,7 @@ export interface Target {
   tab?: string;
 }
 /** `new` on a guided workflow, `unused` on Signals, `published`, `ports` and `types` on Devices, `report` on Timing, `compare` on Baselines. */
-export type Show = 'new' | 'unused' | 'published' | 'ports' | 'types' | 'report' | 'compare';
+export type Show = 'new' | 'unused' | 'published' | 'ports' | 'types' | 'report' | 'compare' | 'delete';
 const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'device', 'bus', 'definition', 'interface', 'revision', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
 
 export interface Route {
