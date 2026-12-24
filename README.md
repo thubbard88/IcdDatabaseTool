@@ -11,7 +11,7 @@ npm install
 npm run package
 ```
 
-This writes `icd-workbench-0.0.5.vsix`. In VS Code or Positron, run **Extensions: Install from VSIX...** and pick that file, then click **ICD Workbench** in the status bar at the bottom left, or run **ICD Workbench: Open** from the Command Palette.
+This writes `icd-workbench-0.0.6.vsix`. In VS Code or Positron, run **Extensions: Install from VSIX...** and pick that file, then click the **ICD Workbench** icon in the activity bar on the left. Its side bar lists the screens and the project's messages, devices, buses and signals; selecting one opens it. The status bar button and **ICD Workbench: Open** in the Command Palette open the workbench too.
 
 ## Develop it
 

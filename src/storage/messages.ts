@@ -9,4 +9,6 @@ export type ToHost =
 export type ToWebview =
   /** `project` is absent when nothing is stored yet; the webview then starts from the sample. */
   | { type: 'project'; project?: Project; folder?: string }
+  /** Show this screen, from the side bar. */
+  | { type: 'navigate'; screen: string; param?: string }
   | { type: 'error'; message: string };

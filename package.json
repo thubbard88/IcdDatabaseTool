@@ -2,7 +2,7 @@
   "name": "icd-workbench",
   "displayName": "ICD Workbench",
   "description": "Define, check and review interface control data: signals, messages, buses, routing, connectors and software mapping.",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "private": true,
   "publisher": "local",
   "license": "UNLICENSED",
@@ -20,11 +20,18 @@
     "commands": [
       {
         "command": "icdWorkbench.open",
-        "title": "ICD Workbench: Open"
+        "title": "ICD Workbench: Open",
+        "icon": "$(link-external)"
       },
       {
         "command": "icdWorkbench.chooseDataFolder",
-        "title": "ICD Workbench: Choose Data Folder"
+        "title": "ICD Workbench: Choose Data Folder",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "icdWorkbench.refresh",
+        "title": "ICD Workbench: Refresh",
+        "icon": "$(refresh)"
       }
     ],
     "configuration": {
@@ -37,6 +44,42 @@
           "markdownDescription": "Folder that holds the ICD data files. An absolute path (`~` is your home folder), or a path relative to the workspace folder. The data is separate from the extension and can live in its own repository."
         }
       }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "icdWorkbench",
+          "title": "ICD Workbench",
+          "icon": "media/icd.svg"
+        }
+      ]
+    },
+    "views": {
+      "icdWorkbench": [
+        {
+          "id": "icdWorkbench.explorer",
+          "name": "Project"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "icdWorkbench.open",
+          "when": "view == icdWorkbench.explorer",
+          "group": "navigation@1"
+        },
+        {
+          "command": "icdWorkbench.chooseDataFolder",
+          "when": "view == icdWorkbench.explorer",
+          "group": "navigation@2"
+        },
+        {
+          "command": "icdWorkbench.refresh",
+          "when": "view == icdWorkbench.explorer",
+          "group": "navigation@3"
+        }
+      ]
     }
   },
   "scripts": {

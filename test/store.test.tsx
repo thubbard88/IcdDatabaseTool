@@ -74,4 +74,17 @@ describe('store inside the extension', () => {
     expect(screen.getByTestId('label').textContent).toBe('changed on disk');
     expect(posted.filter((m) => m.type === 'save')).toEqual([]);
   });
+
+  it('switches screen when the side bar asks for one', async () => {
+    vi.resetModules();
+    const { ProjectProvider } = await import('../src/webview/model/store');
+    const { Shell } = await import('../src/webview/App');
+    render(<ProjectProvider><Shell /></ProjectProvider>);
+    fromHost({ type: 'project', project: sampleProject(), folder: '/data/icd' });
+    fromHost({ type: 'navigate', screen: 'buses', param: 'A429-TX3' });
+    expect(screen.getByRole('link', { name: 'Buses', current: 'page' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: /A429-TX3/ })).toBeTruthy();
+    fromHost({ type: 'navigate', screen: 'not-a-screen' });
+    expect(screen.getByRole('link', { name: 'Messages', current: 'page' })).toBeTruthy();
+  });
 });

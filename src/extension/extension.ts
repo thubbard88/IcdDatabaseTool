@@ -4,7 +4,10 @@ import * as vscode from 'vscode';
 import type { ToHost, ToWebview } from '../storage/messages';
 import type { ProjectRepository } from '../storage/repository';
 import { dataFolder } from './dataFolder';
+import { sampleProject } from '../webview/model/sample';
+import type { Project } from '../webview/model/types';
 import { JsonRepository } from './jsonRepository';
+import { Sidebar } from './sidebar';
 
 const SETTING = 'dataFolder';
 
@@ -26,27 +29,52 @@ export function activate(context: vscode.ExtensionContext): void {
   let repository: ProjectRepository | undefined;
   let watching: { dispose(): void } | undefined;
 
+  /** The project as last loaded or saved, for the side bar. */
+  let latest: Project | undefined;
+  /** Screen to show once the panel has loaded. */
+  let pending: { screen: string; param?: string } | undefined;
+
   const send = (message: ToWebview) => void panel?.webview.postMessage(message);
+
+  const sidebar = new Sidebar(async () => {
+    if (latest) return latest;
+    try {
+      const folder = currentFolder();
+      latest = (folder ? await openRepository(folder).load() : undefined) ?? sampleProject();
+    } catch {
+      latest = sampleProject();
+    }
+    return latest;
+  });
+  const show = (project: Project | undefined) => {
+    latest = project ?? sampleProject();
+    sidebar.refresh();
+  };
 
   /** Points storage at the configured folder and sends the webview what is there. */
   const connect = async () => {
     watching?.dispose();
     const folder = currentFolder();
     repository = folder ? openRepository(folder) : undefined;
-    watching = repository?.watch?.((project) => send({ type: 'project', project, folder: folder?.fsPath }));
+    watching = repository?.watch?.((project) => { show(project); send({ type: 'project', project, folder: folder?.fsPath }); });
     try {
       if (!repository) send({ type: 'error', message: 'No data folder. Run "ICD Workbench: Choose Data Folder" to save changes; until then edits are kept in memory only.' });
-      send({ type: 'project', project: await repository?.load(), folder: folder?.fsPath });
+      const project = await repository?.load();
+      show(project);
+      send({ type: 'project', project, folder: folder?.fsPath });
     } catch (e) {
       send({ type: 'error', message: (e as Error).message });
     }
   };
 
-  const open = () => {
+  const open = (screen?: string, param?: string) => {
+    const route = typeof screen === 'string' ? { screen, param } : undefined;
     if (panel) {
       panel.reveal();
+      if (route) send({ type: 'navigate', ...route });
       return;
     }
+    pending = route;
     const root = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
     panel = vscode.window.createWebviewPanel('icdWorkbench', 'ICD Workbench', vscode.ViewColumn.One, {
       enableScripts: true,
@@ -56,8 +84,14 @@ export function activate(context: vscode.ExtensionContext): void {
     const view = panel.webview;
     view.onDidReceiveMessage(async (message: ToHost) => {
       try {
-        if (message.type === 'ready') await connect();
-        else if (message.type === 'save') await repository?.save(message.project);
+        if (message.type === 'ready') {
+          await connect();
+          if (pending) send({ type: 'navigate', ...pending });
+          pending = undefined;
+        } else if (message.type === 'save') {
+          await repository?.save(message.project);
+          show(message.project);
+        }
         else if (message.type === 'export') {
           const base = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir());
           const target = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.joinPath(base, message.name), title: 'Save ' + message.name });
@@ -80,6 +114,8 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     status,
+    vscode.window.registerTreeDataProvider('icdWorkbench.explorer', sidebar),
+    vscode.commands.registerCommand('icdWorkbench.refresh', () => { latest = undefined; sidebar.refresh(); }),
     vscode.commands.registerCommand('icdWorkbench.open', open),
 
     vscode.commands.registerCommand('icdWorkbench.chooseDataFolder', async () => {
@@ -102,7 +138,10 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
 
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (panel && e.affectsConfiguration('icdWorkbench.' + SETTING)) void connect();
+      if (!e.affectsConfiguration('icdWorkbench.' + SETTING)) return;
+      latest = undefined;
+      sidebar.refresh();
+      if (panel) void connect();
     }),
   );
 }

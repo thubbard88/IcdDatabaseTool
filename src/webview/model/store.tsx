@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { ScreenId } from '../lib/checks';
+import { href, navigate, parseHash } from '../lib/router';
 import { host, onHostMessage } from './host';
 import { sampleProject } from './sample';
 import type { Project } from './types';
@@ -37,6 +39,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     if (!link) return;
     const stop = onHostMessage((m) => {
       if (m.type === 'error') setError(m.message);
+      if (m.type === 'navigate') navigate(parseHash(href(m.screen as ScreenId, m.param)).screen, m.param);
       if (m.type === 'project') {
         setError(undefined);
         // Nothing stored yet: start from the sample and save it on the first edit.
