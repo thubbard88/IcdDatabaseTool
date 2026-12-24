@@ -54,7 +54,7 @@ None of them is part of the project, so none is saved, undone or marked as a cha
 - A link may also name the message as the page, `#/routing/<message>?receiver=…`. It then says so when the device has no such role any more. A cell that was chosen, `device`, claims no role.
 - On Messages the field inspector stays beside the frame: it is about bits and the panel about the signal. Spare and protocol bits have no signal, so the panel is empty for them.
 - Roles are set in the matrix, under Edit. The panel applies a proposed connection only there. On Topology it shows it and leads to Routing.
-- Guided workflows, such as `#/devices/add%3Alru`, are pages. The path calls them by what they add. Nothing is selected in them.
+- Guided workflows, such as `#/devices/add%3Alru`, are pages. The path says what they do, such as "Adding an LRU". Nothing is selected in them.
 
 ## Keyboard
 
