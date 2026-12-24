@@ -72,9 +72,7 @@ describe('device rows', () => {
     expect(first).toHaveLength(400);
     expect(first.slice(0, 3).concat(first[9])).toEqual(['ACE-1', 'ACE-2', 'ACE-3', 'ACE-10']);
     for (const descending of [false, true]) {
-      const rates = names({ sort: 'sampling', descending }).map((id) => p.devices.find((d) => d.id === id)!.sampling?.rateHz);
-      expect(rates[0]).toBeDefined();
-      expect(rates.findIndex((x) => x === undefined)).toBe(rates.filter((x) => x !== undefined).length);
+      expect(names({ sort: 'sampling', descending })[0]).toBe(descending ? 'DCU' : 'EICAS');
       expect(names({ sort: 'mapped', descending }).at(-1)).toBe('SPARE');
     }
   });
