@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
 import { deviceMessages } from '../lib/coverage';
 import { layoutRows } from '../lib/layout';
 import { Go, navigate } from '../lib/router';
-import { carrierBuses, plural, realizationsOf, roleOf, signalById } from '../lib/routing';
+import { carrierBuses, list, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
+import { signedMs } from '../lib/timing';
 import { useProject } from '../model/store';
 import type { Layout, Message, Project, Realization, Signal } from '../model/types';
 import './messages/messages.css';
@@ -124,7 +126,7 @@ function SignalTable({ signals }: { signals: Signal[] }) {
   );
 }
 
-function LayoutGraphic({ layout, note, sel, onPick }: { layout: Layout; note?: string; sel: string; onPick: (tag: string) => void }) {
+function LayoutGraphic({ layout, note, sel, onPick, fieldsLabel = 'Fields' }: { layout: Layout; note?: string; sel: string; onPick: (tag: string) => void; fieldsLabel?: string }) {
   const rows = layoutRows(layout);
   const selected = layout.fields.find((f) => f.tag === sel) ?? layout.fields[0];
   const tickMinor = `${100 / layout.perRow}%`;
@@ -174,7 +176,7 @@ function LayoutGraphic({ layout, note, sel, onPick }: { layout: Layout; note?: s
             {note ? ' ' + note : ''}
           </div>
         </div>
-        <div role="group" aria-label="Fields" style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div role="group" aria-label={fieldsLabel} style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           {layout.fields.map((f) => (
             <button key={f.tag} type="button" className="msg-field" aria-pressed={f.tag === selected?.tag} onClick={() => onPick(f.tag)}>
               <span style={{ flex: '0 0 12px', height: 12, borderRadius: 2, background: f.color }} />
@@ -197,12 +199,236 @@ function LayoutGraphic({ layout, note, sel, onPick }: { layout: Layout; note?: s
   );
 }
 
-function PhysicalLayer({ realizations }: { realizations: Realization[] }) {
+/** One proposed realization: why this bus, its frames, a layout preview, load and latency. */
+function ProposedCard({ pr }: { pr: ProposedRealization }) {
+  const r = pr.realization;
+  const [frameIx, setFrameIx] = useState(0);
+  const [sel, setSel] = useState('');
+  const frame = pr.frames[Math.min(frameIx, pr.frames.length - 1)];
+  const layout = frame.layout;
+  const tag = layout.fields.some((f) => f.tag === sel) ? sel : (layout.fields.find((f) => f.signalId) ?? layout.fields[0])?.tag ?? '';
+  const late = pr.margins.filter((m) => m.marginMs < 0);
+  return (
+    <section className="msg-prop" aria-label={`Proposed realization on ${r.bus}`}>
+      <h3>
+        {r.bus} <span className="mono muted">{r.id}</span> {pr.replaces.length ? <span className="badge warn">Replaces</span> : <span className="badge ok">New</span>}
+      </h3>
+      <p className="secondary">{pr.reason}</p>
+      <div className="mono secondary">{r.title}</div>
+      {r.rateNote && <p>{r.rateNote}</p>}
+      <div className="scroll-x">
+        <table className="t">
+          <caption className="sr-only">Frames on {r.bus}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{r.frames.some((f) => /^[0-7]{3}$/.test(f.label ?? '')) ? 'Label' : 'Frame'}</th>
+              <th scope="col">Rate</th>
+              <th scope="col">Payload</th>
+              <th scope="col">Bits used / spare</th>
+              <th scope="col">Signals</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pr.frames.map((f, i) => (
+              <tr key={i}>
+                <th scope="row">{f.frame.label || 'Frame 1'}</th>
+                <td>{hz(f.frame.rateHz)}</td>
+                <td>{f.frame.payloadBytes !== undefined ? plural(f.frame.payloadBytes, 'byte') : '32-bit word'}</td>
+                <td className="mono">
+                  {f.bitsUsed} / {f.bitsTotal - f.bitsUsed}
+                </td>
+                <td>{f.signalIds.map((id) => f.layout.fields.find((x) => x.signalId === id)?.name ?? id).join(', ')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="msg-prop-stats">
+        <div>
+          <div className="msg-label">Bits</div>
+          <div>
+            {pr.bitsUsed} used, {pr.bitsSpare} spare
+          </div>
+        </div>
+        <div>
+          <div className="msg-label">Bus load</div>
+          <div className={pr.load.over ? 'warn' : undefined}>
+            {pr.load.beforeText} → {pr.load.afterText}
+            {pr.load.limitPct !== undefined && ` (limit ${pr.load.limitPct}%)`}
+            {pr.load.over && ' · over limit'}
+          </div>
+        </div>
+        <div>
+          <div className="msg-label">Latency</div>
+          <div className={late.length ? 'warn' : undefined}>
+            {pr.margins.length === 0 ? 'No signal states a latency limit' : late.length ? `${plural(late.length, 'signal')} late` : 'All within limits'}
+          </div>
+        </div>
+      </div>
+      {pr.margins.length > 0 && (
+        <ul className="msg-margins" aria-label={`Worst-case latency margin on ${r.bus}`}>
+          {pr.margins.map((m) => (
+            <li key={m.signalId} className={m.marginMs < 0 ? 'warn' : undefined}>
+              {m.name}: <span className="mono">{signedMs(m.marginMs)}</span> against {ms(m.limitMs)}
+              {m.marginMs < 0 ? ' · late' : ' · ok'}
+            </li>
+          ))}
+        </ul>
+      )}
+      {pr.frames.length > 1 && (
+        <div className="row" role="group" aria-label={`Preview frame on ${r.bus}`}>
+          {pr.frames.map((f, i) => (
+            <button key={i} type="button" className="msg-btn" aria-pressed={i === frameIx} onClick={() => setFrameIx(i)}>
+              {f.frame.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <LayoutGraphic layout={layout} sel={tag} onPick={setSel} fieldsLabel={`Proposed fields on ${r.bus}`} />
+      {pr.frames.length > 1 && (
+        <p className="muted" style={{ fontSize: 12 }}>
+          Only the first frame’s layout is stored on the realization; the others are written into its note.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function AutoAssignPanel({ message, onApplied, onClose }: { message: Message; onApplied: (ids: string[]) => void; onClose: () => void }) {
+  const { project: p, update } = useProject();
+  const [replace, setReplace] = useState(false);
+  const proposal: Proposal = useMemo(() => proposeAssignment(p, message.id, { replace }), [p, message.id, replace]);
+  const apply = () => {
+    update((q) => applyAssignment(q, proposeAssignment(q, message.id, { replace })));
+    onApplied(proposal.realizations.map((r) => r.realization.id));
+  };
+  const busNames = proposal.realizations.map((r) => r.realization.bus);
+  return (
+    <section className="msg-auto" aria-labelledby="msg-auto-title">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h3 id="msg-auto-title">Auto-assign preview · {message.name}</h3>
+        <label className="msg-check">
+          <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+          Replace existing realizations on these buses
+        </label>
+      </div>
+      <p className="secondary" style={{ fontSize: 13 }}>
+        Nothing changes until you apply. Buses are chosen so every subscriber is reached with as few as possible; fields are sized from each signal’s range and
+        resolution and grouped by the rate they need.
+      </p>
+      {proposal.empty ? (
+        <p className="callout">{proposal.empty}</p>
+      ) : (
+        <p>
+          <strong>
+            Proposed: {plural(proposal.realizations.length, 'realization')} on {list(busNames)}.
+          </strong>
+        </p>
+      )}
+      {proposal.skipped.length > 0 && (
+        <p className="secondary" style={{ fontSize: 13 }}>
+          Left as they are: {list(proposal.skipped.map((x) => `${x.bus} (${x.realizationIds.join(', ')})`))}. Tick “Replace existing realizations” to redo{' '}
+          {proposal.skipped.length === 1 ? 'it' : 'them'}.
+        </p>
+      )}
+      {proposal.warnings.length > 0 && (
+        <div className="callout warn">
+          <div className="msg-label warn">Warnings ({proposal.warnings.length})</div>
+          <ul className="msg-warnings">
+            {proposal.warnings.map((w) => (
+              <li key={w}>Warning: {w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {proposal.realizations.map((pr) => (
+        <ProposedCard key={pr.realization.id + pr.realization.bus} pr={pr} />
+      ))}
+      <div className="row">
+        <button type="button" className="btn primary" disabled={proposal.realizations.length === 0} onClick={apply}>
+          Apply
+        </button>
+        <button type="button" className="btn" onClick={onClose}>
+          Discard
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function AddRealizationForm({ message, onAdded, onClose }: { message: Message; onAdded: (id: string) => void; onClose: () => void }) {
+  const { project: p, update } = useProject();
+  const buses = openBuses(p, message.id);
+  const rates = messageSignals(p, message).flatMap((s) => (s.rateHz !== undefined ? [s.rateHz] : []));
+  const [bus, setBus] = useState(buses[0]?.name ?? '');
+  const [rate, setRate] = useState(String(rates.length ? Math.max(...rates) : 10));
+  const rateHz = Number(rate);
+  const valid = buses.some((b) => b.name === bus) && Number.isFinite(rateHz) && rateHz > 0;
+  const pubs = publishersOf(p, message);
+  const create = () => {
+    if (!valid) return;
+    update((q) => ({ ...q, realizations: [...q.realizations, emptyRealization(q, message.id, bus, rateHz)] }));
+    onAdded(emptyRealization(p, message.id, bus, rateHz).id);
+  };
+  return (
+    <form
+      className="msg-auto"
+      aria-labelledby="msg-add-title"
+      onSubmit={(e) => {
+        e.preventDefault();
+        create();
+      }}
+    >
+      <h3 id="msg-add-title">Add realization · {message.name}</h3>
+      {buses.length === 0 ? (
+        <p className="callout">
+          {pubs.length !== 1
+            ? `${message.name} needs exactly one publisher before it can go on a bus.`
+            : `${message.name} is already on every bus ${pubs[0]} transmits on.`}
+        </p>
+      ) : (
+        <div className="row" style={{ alignItems: 'flex-end' }}>
+          <label className="field">
+            <span>Bus</span>
+            <select value={bus} onChange={(e) => setBus(e.target.value)}>
+              {buses.map((b) => (
+                <option key={b.name} value={b.name}>
+                  {b.name} · {b.kind}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Transmit rate (Hz)</span>
+            <input type="number" min="0.1" step="any" value={rate} onChange={(e) => setRate(e.target.value)} style={{ width: 110 }} />
+          </label>
+          <button type="submit" className="btn primary" disabled={!valid}>
+            Create
+          </button>
+        </div>
+      )}
+      <p className="muted" style={{ fontSize: 12 }}>Creates one frame with no layout. Use auto-assign to size and pack the fields.</p>
+      <div className="row">
+        <button type="button" className="btn" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function PhysicalLayer({ message, realizations }: { message: Message; realizations: Realization[] }) {
   const [realId, setRealId] = useState<string>();
   const [sel, setSel] = useState<string>();
+  const [panel, setPanel] = useState<'auto' | 'add'>();
+  const [status, setStatus] = useState('');
   const real = realizations.find((r) => r.id === realId) ?? realizations[0];
   const layout = real?.layout;
   const tag = layout && (layout.fields.some((f) => f.tag === sel) ? sel! : (layout.fields.find((f) => f.signalId) ?? layout.fields[0])?.tag ?? '');
+  const open = (which: 'auto' | 'add') => {
+    setStatus('');
+    setPanel(panel === which ? undefined : which);
+  };
   return (
     <section className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
@@ -214,10 +440,43 @@ function PhysicalLayer({ realizations }: { realizations: Realization[] }) {
               {r.example ? ' (example)' : ''}
             </button>
           ))}
-          <button type="button" className="msg-btn dashed">Add realization</button>
-          <button type="button" className="msg-btn accent">Auto-assign from requirements</button>
+          <button type="button" className="msg-btn dashed" aria-expanded={panel === 'add'} onClick={() => open('add')}>
+            Add realization
+          </button>
+          <button type="button" className="msg-btn accent" aria-expanded={panel === 'auto'} onClick={() => open('auto')}>
+            Auto-assign from requirements
+          </button>
         </div>
       </div>
+      <p role="status" className={status ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>
+        {status}
+      </p>
+      {panel === 'auto' && (
+        <AutoAssignPanel
+          message={message}
+          onClose={() => {
+            setPanel(undefined);
+            setStatus('Auto-assign discarded; nothing changed.');
+          }}
+          onApplied={(ids) => {
+            setPanel(undefined);
+            setRealId(ids[0]);
+            setSel(undefined);
+            setStatus(`Applied: ${list(ids)}.`);
+          }}
+        />
+      )}
+      {panel === 'add' && (
+        <AddRealizationForm
+          message={message}
+          onClose={() => setPanel(undefined)}
+          onAdded={(id) => {
+            setPanel(undefined);
+            setRealId(id);
+            setStatus(`Added ${id}.`);
+          }}
+        />
+      )}
       {!real ? (
         <p className="muted" style={{ fontSize: 13 }}>This message has no realization yet. Add one to put it on a bus.</p>
       ) : (
@@ -338,7 +597,7 @@ function Editor({ message }: { message: Message }) {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
         <div style={{ flex: '999 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
           <SignalTable signals={signals} />
-          <PhysicalLayer key={message.id} realizations={realizationsOf(p, message.id, true)} />
+          <PhysicalLayer key={message.id} message={message} realizations={realizationsOf(p, message.id, true)} />
         </div>
         <aside style={{ flex: '1 1 280px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
           <PubSub message={message} />

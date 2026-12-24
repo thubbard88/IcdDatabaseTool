@@ -22,3 +22,12 @@
 .msg-role { flex: 0 0 38px; text-align: center; padding: 2px 0; border-radius: 3px; }
 .msg-role.pub { background: var(--accent); color: var(--on-accent); font-weight: 500; }
 .msg-role.sub { border: 1px solid var(--warn); color: var(--warn); }
+/* Auto-assign preview and add-realization form. */
+.msg-auto { border: 1px solid var(--accent); border-radius: 4px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; background: var(--ground); }
+.msg-auto h3, .msg-prop h3 { font-size: 14px; font-weight: 600; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.msg-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; min-height: 32px; }
+.msg-check input { width: 16px; height: 16px; accent-color: var(--accent); }
+.msg-prop { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.msg-prop p { margin: 0; }
+.msg-prop-stats { display: flex; flex-wrap: wrap; gap: 12px 32px; }
+.msg-margins, .msg-warnings { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
