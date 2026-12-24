@@ -7,7 +7,8 @@ import { ConfirmStep } from '../src/webview/components/prepareRelease/ConfirmSte
 import { candidateOf, release } from '../src/webview/lib/baselines';
 import { DEFAULT_CODEC } from '../src/webview/lib/codec/cCodec';
 import { newRelease, reviewRelease, type ReleaseDraft } from '../src/webview/lib/prepareRelease';
-import { releaseFiles } from '../src/webview/lib/releaseFiles';
+import { MANIFEST, releaseFiles, writeRelease } from '../src/webview/lib/releaseFiles';
+import { sha256 } from '../src/webview/lib/sha256';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Baseline, Project } from '../src/webview/model/types';
 import { Code } from '../src/webview/screens/Code';
@@ -42,6 +43,21 @@ describe('on Code', () => {
     expect(screen.getByLabelText('Generated codec').textContent).toContain('Options: values out of range are clipped');
     expect(screen.queryByRole('group', { name: 'ARINC 429 label' })).toBeNull();
   });
+  it('makes Python and a Wireshark dissector', () => {
+    setup('CAN-A', settled());
+    fireEvent.click(box());
+    fireEvent.click(screen.getByRole('button', { name: 'icd_can_a_codec.c' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Python' }));
+    expect(screen.getByLabelText('Generated codec').textContent).toMatch(/Source: working copy on baseline 2\.3, checksum [0-9a-f]{64}[\s\S]*def AirData_Status_encode/);
+    fireEvent.click(screen.getByRole('button', { name: 'Clip' }));
+    expect(screen.getByLabelText('Generated codec').textContent).toContain('_CLIP = True');
+    fireEvent.click(screen.getByRole('button', { name: 'Wireshark' }));
+    expect(screen.getByLabelText('Generated codec').textContent).toContain('proto = "icd_can_a_airdata_status"');
+    expect(screen.queryByRole('button', { name: 'Clip' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'A429-TX3' }));
+    expect(screen.getByText(/Dissectors are made for CAN and CAN FD\. A429-TX3 is ARINC 429/)).toBeTruthy();
+    expect(screen.queryByText(/No frame on A429-TX3/)).toBeNull();
+  });
   it('says why a frame has none', () => {
     setup('CAN-A');
     fireEvent.click(box());
@@ -74,6 +90,18 @@ describe('in a release', () => {
     }
     expect(more.filter((f) => f.skip).map((f) => [f.path, f.skip])[0]).toEqual(['codecs/icd_a429_tx3_codec.h', expect.stringMatching(/^Not ready for integration\. AirData_Status, label 203: No field layout yet\./)]);
   });
+  it('has Python and Wireshark files when they are asked for, with their checksums in the manifest', async () => {
+    const b = baseline(settled());
+    const c = releaseFiles(b, 'values', DEFAULT_CODEC);
+    const all = releaseFiles(b, 'values', { ...DEFAULT_CODEC, python: true, wireshark: true });
+    const more = all.filter((f) => !c.some((x) => x.key === f.key));
+    expect(more.map((f) => [f.path, !!f.skip])).toEqual([['codecs/icd_can_a_codec.py', false], ['codecs/icd_can_a_wireshark.lua', false], ['codecs/icd_a429_tx3_codec.py', true]]);
+    for (const f of c.filter((x) => !x.skip && x.path.startsWith('codecs/'))) expect(all.find((x) => x.key === f.key)!.make(), f.path).toEqual(f.make());
+    for (const f of more.filter((x) => !x.skip)) expect(text(f.make())).toContain(`baseline ${b.id}, revision ${b.revision}, checksum ${b.checksum}`);
+    const written = new Map<string, Uint8Array>();
+    await writeRelease(b, more, [], {}, async (path, content) => { written.set(path, content); return { outcome: 'saved' }; }, () => {});
+    for (const f of more.filter((x) => !x.skip)) expect(text(written.get(MANIFEST)!)).toContain(`${f.path},included,${sha256(f.make())}`);
+  });
   it('shows a bus without any codec as skipped', () => {
     const more = releaseFiles(baseline(releasable()), 'values', DEFAULT_CODEC).filter((f) => f.path.includes('can_a_codec'));
     expect(more.map((f) => [f.path, f.skip])).toEqual([['codecs/icd_can_a_codec.c', expect.stringContaining('No byte order is recorded')]]);
@@ -90,8 +118,12 @@ describe('in a release', () => {
     expect(files()).not.toContain('codecs/');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Wire codecs in C, for CAN, CAN FD and ARINC 429' }));
     expect(files()).toContain('codecs/icd_can_a_codec.c');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Also in Python' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Also Wireshark dissectors, for CAN and CAN FD' }));
     fireEvent.click(screen.getByRole('button', { name: 'Clip' }));
     expect(screen.getByRole('button', { name: 'Clip' }).getAttribute('aria-pressed')).toBe('true');
+    expect(files()).toContain('codecs/icd_can_a_codec.py');
+    expect(files()).toContain('codecs/icd_can_a_wireshark.lua');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Wire codecs in C, for CAN, CAN FD and ARINC 429' }));
     expect(files()).not.toContain('codecs/');
   });

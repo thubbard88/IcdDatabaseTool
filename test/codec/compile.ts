@@ -66,6 +66,7 @@ function literal(f: WireField, v: number | bigint | boolean): string {
     return v === -(2n ** 63n) ? '(-INT64_C(9223372036854775807) - 1)' : v < 0n ? `-INT64_C(${-v})` : `INT64_C(${v})`;
   }
   if (!Number.isFinite(v)) return Number.isNaN(v) ? 'NAN' : v < 0 ? '-INFINITY' : 'INFINITY';
+  if (Object.is(v, -0)) return '-0.0';
   return /[.e]/.test(String(v)) ? String(v) : `${v}.0`;
 }
 
