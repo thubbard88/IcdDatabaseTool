@@ -1,3 +1,4 @@
+import { duplexHelp, limitHelp, LOAD, speedHelp } from './help';
 import { bitLayout, numberAddress, oneRate, orderNotRecorded, quantity, sizeText, speed, take, within } from './read';
 import { known, none, unassessed, type BusView, type CompleteEntry, type Reader } from './types';
 
@@ -19,12 +20,30 @@ export const rs422: CompleteEntry = {
   defaults: {
     prefix: 'RS422-', bitRate: 115_200, loadLimitPct: 70, color: '#b8c0cc', fill: '#2a2d34', rateLabel: 'Baud rate',
     settings: [
-      { label: 'Baud rate', initial: '115200', reader: speed('Enter a speed, for example 115200.') },
-      { label: 'Data bits', initial: '8', reader: dataBits },
-      { label: 'Parity', initial: 'None', reader: parity },
-      { label: 'Stop bits', initial: '1', reader: stopBits },
-      { label: 'Duplex', initial: 'Full, point to point' },
-      { label: 'Load limit', initial: '70%' },
+      { label: 'Baud rate', initial: '115200', reader: speed('Enter a speed, for example 115200.'), help: speedHelp('How many bits the link sends in a second.') },
+      { label: 'Data bits', initial: '8', reader: dataBits,
+        help: {
+          text: 'How many bits of data each character carries.',
+          affects: LOAD,
+          changes: 'Load and transmission time. Every payload byte is counted as one start bit, these bits, parity and stop bits.',
+        },
+      },
+      { label: 'Parity', initial: 'None', reader: parity,
+        help: {
+          text: 'An extra bit in each character, so that a receiver can notice an error.',
+          affects: LOAD,
+          changes: 'Load and transmission time. Any choice but None adds one bit to every byte. Odd and even count the same.',
+        },
+      },
+      { label: 'Stop bits', initial: '1', reader: stopBits,
+        help: {
+          text: 'The quiet time that ends each character: 1, 1.5 or 2 bits.',
+          affects: LOAD,
+          changes: 'Load and transmission time. They are added to every byte.',
+        },
+      },
+      { label: 'Duplex', initial: 'Full, point to point', help: duplexHelp },
+      { label: 'Load limit', initial: '70%', help: limitHelp },
     ],
   },
   kind: (bus) => (bus.bitRate ? `RS-422, ${bus.bitRate} baud` : 'RS-422'),

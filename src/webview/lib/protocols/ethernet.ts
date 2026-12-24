@@ -1,4 +1,5 @@
 import type { Layout } from '../../model/types';
+import { duplexHelp, limitHelp, LOAD, speedHelp } from './help';
 import { kbit, numberAddress, oneRate, orderNotRecorded, quantity, rateText, speed, take, within } from './read';
 import { known, unassessed, type BusView, type CompleteEntry, type Reader } from './types';
 
@@ -49,12 +50,30 @@ export const ethernet: CompleteEntry = {
   defaults: {
     prefix: 'ETH-', bitRate: 100_000_000, loadLimitPct: 30, color: '#7dd3a8', fill: '#23382d', rateLabel: 'Speed',
     settings: [
-      { label: 'Speed', initial: '100BASE-TX', reader: speed('Enter a speed, for example 100 Mbit/s.') },
-      { label: 'Duplex', initial: 'Full' },
-      { label: 'Transport', initial: 'UDP over IPv4', reader: transport },
-      { label: 'VLAN', initial: 'None', reader: vlan },
-      { label: 'MTU', initial: '1500 bytes', reader: mtu },
-      { label: 'Load limit', initial: '30%' },
+      { label: 'Speed', initial: '100BASE-TX', reader: speed('Enter a speed, for example 100 Mbit/s.'), help: speedHelp('How many bits the link sends in a second. 100BASE-TX is 100 Mbit/s.') },
+      { label: 'Duplex', initial: 'Full', help: duplexHelp },
+      { label: 'Transport', initial: 'UDP over IPv4', reader: transport,
+        help: {
+          text: 'The headers around every payload: UDP over IPv4 or over IPv6.',
+          affects: [...LOAD, 'code'],
+          changes: 'Load and timing, because IPv6 headers are 20 bytes longer. It also changes the largest payload that fits. A frame that does not fit is an error, and is left out of generated code.',
+        },
+      },
+      { label: 'VLAN', initial: 'None', reader: vlan,
+        help: {
+          text: 'Tags that keep the traffic of several networks apart on one cable.',
+          affects: LOAD,
+          changes: 'Load and timing. Each tag adds 4 bytes to every frame.',
+        },
+      },
+      { label: 'MTU', initial: '1500 bytes', reader: mtu,
+        help: {
+          text: 'The largest packet the network carries, IP and UDP headers included.',
+          affects: ['checks', 'code'],
+          changes: 'The largest payload allowed. A frame above it is an error, and is left out of generated code. Load and timing do not change.',
+        },
+      },
+      { label: 'Load limit', initial: '30%', help: limitHelp },
     ],
   },
   kind: (bus) => (bus.bitRate ? `Ethernet, ${rateText(bus.bitRate)}` : 'Ethernet'),

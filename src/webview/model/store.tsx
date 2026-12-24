@@ -4,6 +4,7 @@ import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
 import { conflictId, diff, type Conflict } from '../lib/diff';
 import { cleanName, markChanges, withMarks } from '../lib/people';
+import { setBusTypes, withBusTypes } from '../lib/protocols';
 import { href, navigate, parseHash } from '../lib/router';
 import { numberProblems, refusal } from '../../storage/storable';
 import { host, onHostMessage } from './host';
@@ -115,6 +116,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   // Without the extension there is nothing to load, so the preview starts from the sample.
   if (now.current === undefined && (initial || !link)) now.current = fresh(initial ?? sampleProject(), { session: 0, base: '' });
   const [state, draw] = useState<State | undefined>(now.current);
+  // Before any screen below is drawn, so that all of them see the bus types of the project they show.
+  setBusTypes(state?.working.busTypes);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [source, setSource] = useState<Source>({ stored: false, preview: !link });
@@ -245,7 +248,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     lastTyped.current = typed;
     const s = now.current;
     if (!s) return;
-    const working = change(s.working);
+    const working = withBusTypes(s.working.busTypes, () => change(s.working));
     if (working === s.working) return;
     // Typing on in the same box extends the current undo step rather than adding one per keystroke.
     const past = sameBox && s.past.length > 0 ? s.past : [...s.past, s.working].slice(-UNDO_LIMIT);

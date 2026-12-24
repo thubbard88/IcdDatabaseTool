@@ -1,6 +1,6 @@
 import type { Bus, Frame, Message, Project, Realization } from '../model/types';
 import { frameSignals } from './frames';
-import { addressProblem, addressWords, delayRule, loadOf, loadText, notAssessed, payloadRule, valueOf, wireBits, type Load } from './protocols';
+import { addressProblem, addressWords, delayRule, loadOf, loadText, notAssessed, payloadRule, valueOf, wireBits, withBusTypes, type Load } from './protocols';
 import { list, messageById, plural, publishersOf, realizationsOn } from './routing';
 
 export { loadAssumption } from './framing';
@@ -60,6 +60,10 @@ const hz = (n: number) => `${n} Hz`;
 const NO_LOAD: Load = { pct: 0, bitsPerSecond: 0, framesPerSecond: 0 };
 
 export function busLoad(p: Project, bus: Bus): BusLoad {
+  return withBusTypes(p.busTypes, () => loadOn(p, bus));
+}
+
+function loadOn(p: Project, bus: Bus): BusLoad {
   const on = realizationsOn(p, bus.name).filter((r) => r.frames.length && messageById(p, r.messageId));
   const sent = (r: Realization) => r.frames.filter((f) => f.rateHz > 0);
   const answer = loadOf(bus, on.flatMap(sent));

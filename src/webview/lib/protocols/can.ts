@@ -1,3 +1,4 @@
+import { identifierHelp, limitHelp, LOAD, samplePointHelp, speedHelp, terminationHelp } from './help';
 import { bitLayout, kbit, numberAddress, oneRate, parseAddress, rateText, sizeText, speed, take, textOf } from './read';
 import { known, unassessed, type AddressRule, type BusView, type CompleteEntry, type FrameView, type Reader } from './types';
 
@@ -54,12 +55,18 @@ export const can: CompleteEntry = {
   defaults: {
     prefix: 'CAN-', bitRate: 500_000, loadLimitPct: 50, color: '#6cb0ff', fill: '#243a55', rateLabel: 'Bit rate',
     settings: [
-      { label: 'Bit rate', initial: '500 kbit/s', reader: speed('Enter a speed, for example 250 kbit/s.') },
-      { label: 'Identifier length', initial: '11-bit', reader: identifierLength },
-      { label: 'Variant', initial: 'Classic CAN 2.0', reader: variant },
-      { label: 'Sample point', initial: '87.5%' },
-      { label: 'Termination', initial: '120 Ω, both ends' },
-      { label: 'Load limit', initial: '50%' },
+      { label: 'Bit rate', initial: '500 kbit/s', reader: speed('Enter a speed, for example 250 kbit/s.'), help: speedHelp('How many bits the bus sends in a second.') },
+      { label: 'Identifier length', initial: '11-bit', reader: identifierLength, help: identifierHelp },
+      { label: 'Variant', initial: 'Classic CAN 2.0', reader: variant,
+        help: {
+          text: 'Which kind of CAN this is. A CAN bus here is classic CAN, with up to 8 bytes in a frame. CAN FD is a protocol of its own: add a CAN FD bus for it.',
+          affects: [...LOAD, 'code'],
+          changes: 'With anything but classic CAN here, load and timing are not assessed, and the largest payload is not known, so generated code no longer leaves out a frame for being too large. Checks compares it with the variant of every connected port.',
+        },
+      },
+      { label: 'Sample point', initial: '87.5%', help: samplePointHelp },
+      { label: 'Termination', initial: '120 Ω, both ends', help: terminationHelp },
+      { label: 'Load limit', initial: '50%', help: limitHelp },
     ],
   },
   kind: (bus) => (bus.bitRate ? `CAN, ${rateText(bus.bitRate)}` : 'CAN'),

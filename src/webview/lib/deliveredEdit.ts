@@ -1,5 +1,5 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
-import { asksOrder, codeOf, detailOf, isBnr, newLayout, orderFor, type RawType } from './addSignalFrames';
+import { asksOrder, codeOf, detailOf, isBnr, newLayout, orderFor, sendsWords, type RawType } from './addSignalFrames';
 import { makeTag, SIGNAL_COLORS } from './autoAssign';
 import { BNR_DATA_BITS, bnrFields, sizeBnr } from './bnr';
 import { busLoad } from './busLoad';
@@ -118,7 +118,7 @@ function roomFor(l: Layout, others: LayoutField[], len: number, now: number | un
   return gaps.find((g) => g.end - g.start >= len)?.start;
 }
 /** Units a value may use: all of them, or the data bits of an ARINC 429 word. */
-const dataUnits = (h: Here): [number, number] => (h.bus.protocol === 'ARINC 429' ? [10, 29] : [0, h.layout.total]);
+const dataUnits = (h: Here): [number, number] => (sendsWords(h.bus) ? [10, 29] : [0, h.layout.total]);
 
 function firstDraft(h: Here): SentDraft {
   const { s, f, layout, field, code, shape } = h;
@@ -194,7 +194,7 @@ export function editSent(p: Project, frameId: string, signalId: string, draft: S
     const made = encode(h, draft, problems, offers, notes);
     if (made && !Object.keys(problems).length) {
       const bytes = f.code?.bytes ?? f.payloadBytes ?? made.total * UNITS[made.unit] / 8;
-      const name = bus.protocol === 'ARINC 429' ? frameLabel(bus, f) && `Label_${frameLabel(bus, f)}` : r.frames.length > 1 ? `${messageById(p, r.messageId)?.name ?? r.id}_F${r.frames.indexOf(f) + 1}` : undefined;
+      const name = sendsWords(bus) ? frameLabel(bus, f) && `Label_${frameLabel(bus, f)}` : r.frames.length > 1 ? `${messageById(p, r.messageId)?.name ?? r.id}_F${r.frames.indexOf(f) + 1}` : undefined;
       const next: Frame = { ...f, layout: made, code: { ...(f.code ?? (name ? { name } : {})), bytes } };
       const before = boundsProblems(bus, f);
       const wrong = boundsProblems(bus, next).filter((x) => !before.includes(x));
@@ -330,7 +330,7 @@ function placeProblems(h: Here, l: Layout, made: LayoutField, others: LayoutFiel
 function noRoom(h: Here, others: LayoutField[], len: number): string {
   const free = Math.max(0, ...usage({ ...h.layout, fields: others }).gaps.map((g) => g.len));
   const limit = payloadLimit(h.bus);
-  const full = h.bus.protocol === 'ARINC 429' || (limit && (h.f.payloadBytes ?? 0) >= limit.bytes);
+  const full = sendsWords(h.bus) || (limit && (h.f.payloadBytes ?? 0) >= limit.bytes);
   return `No stretch of ${len} free ${h.layout.unit}s is left in this frame; the longest is ${free}. ${full ? 'Its payload cannot grow on this bus. Use a coarser resolution, or another frame.' : 'Use a coarser resolution, or a longer payload under Frame settings.'}`;
 }
 

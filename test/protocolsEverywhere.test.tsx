@@ -178,10 +178,11 @@ describe('Add Signal on the new protocols', () => {
 });
 
 describe('a made-up protocol, added to the registry and nowhere else', () => {
+  const help = { text: 'A made-up setting.', affects: [], changes: 'Nothing.' };
   /** What anybody has said about it. The rest is left out, and has to come back as not assessed. */
   const madeUp: ProtocolEntry = {
     name: 'Made-up bus', carries: 'frames',
-    defaults: { prefix: 'MU-', bitRate: 1_000_000, loadLimitPct: 50, color: '#8fd6e8', fill: '#1f3a42', rateLabel: 'Speed', settings: [{ label: 'Speed', initial: '1 Mbit/s' }, { label: 'Load limit', initial: '50%' }] },
+    defaults: { prefix: 'MU-', bitRate: 1_000_000, loadLimitPct: 50, color: '#8fd6e8', fill: '#1f3a42', rateLabel: 'Speed', settings: [{ label: 'Speed', initial: '1 Mbit/s', help }, { label: 'Load limit', initial: '50%', help }] },
     payload: { limit: () => known({ bytes: 20, why: 'a made-up frame' }) },
     wire: (bus, f) => known([{ what: 'All of it', bits: 100 + 8 * (f.payloadBytes ?? 0), bitRate: bus.bitRate }]),
     packing: { style: 'bits' }, drawing: { layout: bitLayout },
@@ -244,11 +245,15 @@ describe('a made-up protocol, added to the registry and nowhere else', () => {
     for (const rule of ['Every bus is under its load limit', 'Every frame and field fits its payload', 'Every frame ID set is valid and used once', 'Every signal with a latency limit is proven to arrive in time']) expect(passing).not.toContain(rule);
     everywhere(q);
   });
-  it('is refused, with what to do about it, once nobody registers it', () => {
+  // Refused until #80, which asks that such a project still opens and loses nothing.
+  it('is an unknown type once nobody registers it, and is kept as it was', () => {
     undo = registerProtocol(madeUp);
     const files = toFiles(addBus(sampleProject(), 'NEW-1', 'Made-up bus'));
     undo(); undo = () => {};
-    expect(() => fromFiles(files)).toThrow(/buses\.json.*protocol.*CAN FD.*FlexRay.*Update ICD Workbench.*or correct the name.*"Made-up bus"/);
+    const p = fromFiles(files);
+    expect(toFiles(p)['buses.json']).toBe(files['buses.json']);
+    expect(runChecks(p).findings.find((x) => x.item === 'NEW-1')).toMatchObject({ level: 'Error', text: expect.stringMatching(/Has the bus type Made-up bus, which this project does not define/) });
+    expect(busLoad(p, busOf(p)).unassessed).toMatch(/Made-up bus is an unknown bus type/);
   });
 });
 

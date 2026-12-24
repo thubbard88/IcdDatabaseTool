@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
+import { Hint } from '../components/Hint';
 import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
 import { FrameAddress } from '../components/FrameAddress';
+import { HINTS } from '../lib/hints';
 import { carriesChannels } from '../lib/protocols';
 import { Go } from '../lib/router';
 import { busByName } from '../lib/routing';
@@ -133,7 +135,7 @@ export function Code({ param }: ScreenProps) {
           />
         </div>
         <div className="stack" style={{ gap: 6 }}>
-          <div style={controlLabel}>Struct members</div>
+          <div className="with-hint"><div style={controlLabel}>Struct members</div><Hint of={HINTS.structMembers} /></div>
           <ChipGroup<StructMode>
             label="Struct members"
             options={[{ value: 'values', label: 'Engineering values' }, { value: 'raw', label: 'Raw counts' }]}

@@ -9,8 +9,24 @@ The rest of the program asks the registry and never compares a protocol with a n
 1. Write one file with a `CompleteEntry`. The compiler lists what is missing.
 2. Add it to the list in `index.ts`.
 3. Describe its settings in `docs/data-format.md`.
+4. Give each setting another value in `OTHER` in `test/hints.test.tsx`. The test then compares what its "?" says it changes with what it does change.
 
 Nothing else is needed. `test/protocolsEverywhere.test.tsx` does this with a made-up protocol, and takes it through every screen, a save, Checks and the generated header.
+
+## Bus types a project defines
+
+A project can hold `busTypes` (issue #80, [data format](../data-format.md#bus-type)). `custom.ts` turns each into an entry, from one of four stereotypes or from the entry of a protocol, so every question works for them too. What a type leaves out is left out of the entry, or answered as `unassessed` with the reason. `because` in an entry gives a reason of its own for a missing key.
+
+Entries are looked up by name, and two versions of a design can say different things under one name. So the registry works with the bus types of one design at a time:
+
+- `ProjectProvider` calls `setBusTypes` for the project on screen before anything below it is drawn, and runs every `update` with those types.
+- `withBusTypes(types, work)` does something with the types of another design. `busLoad`, `busBounds`, `timingPaths`, `untimed`, `runChecks`, `evaluateRoute`, `generateHeader`, `proposeAssignment`, `buildReport` and the impact of a change do this themselves with the project they are given.
+
+Code that takes a design other than the one on screen and asks the registry directly has to use `withBusTypes`.
+
+The "?" beside a setting shows the description the type gives it, or says that there is none. A stereotype gives no byte order: `orderOpen` in its drawing makes the editors ask for one, and a proposal of auto-assign says that it chose.
+
+Not worked out for these types: delays on a time-triggered bus, because its schedule is not described, and a header where IDs are text. A general shared bus has no priority; start from CAN for that.
 
 ## How it works
 
@@ -34,7 +50,7 @@ In an entry, a key that is left out is `unassessed`; a key set to `undefined` is
 |---|---|---|
 | `screen` | Where its links are edited | `screenOf` |
 | `carries` | Frames, channels or levels | `carriesFrames`, `carriesChannels`, `carriesLevels` |
-| `defaults` | Name prefix, bit rate, load limit, colours, which setting is the speed, and the settings: first text, how each is read, and what to enter when it cannot be | `defaultsOf`, `settingProblem`, `withSetting` |
+| `defaults` | Name prefix, bit rate, load limit, colours, which setting is the speed, and the settings: first text, what each means and changes, how it is read, and what to enter when it cannot be | `defaultsOf`, `settingHelp`, `settingProblem`, `withSetting` |
 | `kind` | The line next to the bus name | `kindText` |
 | `conflict` | Why settings that can each be read still cannot be calculated with | `notAssessed`, which also covers unread and missing settings |
 | `address` | Noun, heading, example, what is allowed, how it is stored, when two collide, the integer in the header | `addressWords`, `frameId`, `addressProblem`, `addressChange`, `addressesClash`, `addressCode` |

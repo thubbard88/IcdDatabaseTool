@@ -4,7 +4,7 @@ import { addBus, isBusProtocol, parseBitRate, setBusSetting, suggestBusName } fr
 import { same } from './diff';
 import { connectorFor } from './pins';
 import { busVariant, commonRates, endpointsOf, gaps, joins, portLabel, protocolOf, rateText, receives, sends, typeOf, variantsDiffer, wiringFaults, type Endpoint, portsDiffer, sharedProtocols, variantAsked } from './ports';
-import { busProtocols, carriesChannels, carriesLevels, defaultsOf, portFits, portRule, protocolNames, valueOf } from './protocols';
+import { busProtocols, carriesChannels, carriesLevels, defaultsOf, portFits, portRule, protocolNames, valueOf, withBusTypes } from './protocols';
 import { busByName, carrierBuses, deviceById, list, messageById, realizationsOf, roleOf, type RoutingIssue } from './routing';
 import { keepRemoved, nextId } from './usedIds';
 
@@ -92,10 +92,14 @@ function busesFor(p: Project, messageId: string, a: Endpoint, b: Endpoint): Pick
   const usual = protocol && valueOf(defaultsOf(protocol));
   if (!usual) return [];
   const rates = commonRates(a, b) ?? [];
-  return [{ bus: suggestBusName(p, protocol), newBus: { protocol, bitRate: rates.includes(usual.bitRate) ? usual.bitRate : Math.max(...rates), ...(usualVariant(protocol) && variant ? { variant } : {}) } }];
+  return [{ bus: suggestBusName(p, protocol), newBus: { protocol, bitRate: !rates.length || (usual.bitRate !== undefined && rates.includes(usual.bitRate)) ? usual.bitRate : Math.max(...rates), ...(usualVariant(protocol) && variant ? { variant } : {}) } }];
 }
 
 export function evaluateRoute(p: Project, messageId: string, receiver: string): RouteEvaluation {
+  return withBusTypes(p.busTypes, () => routeIn(p, messageId, receiver));
+}
+
+function routeIn(p: Project, messageId: string, receiver: string): RouteEvaluation {
   const to = deviceById(p, receiver);
   const pubs = p.devices.filter((d) => d.id !== receiver && roleOf(p, messageId, d.id) === 'P');
   const on = unique(realizationsOf(p, messageId).map((r) => r.bus));

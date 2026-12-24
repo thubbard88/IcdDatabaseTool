@@ -16,7 +16,7 @@ type Key = keyof Project;
 
 /** File name → the project keys it holds. A single key is stored bare; several as an object. A file whose only key is optional may be absent. */
 export const FILES: Record<string, Key[]> = {
-  'project.json': ['baselineLabel', 'baseline', 'nextRelease', 'approvals', 'approvalRecords', 'missingApprovals', 'commitDraft', 'samplingMethods', 'deviceTypes', 'dispositions', 'removedIds'],
+  'project.json': ['baselineLabel', 'baseline', 'nextRelease', 'approvals', 'approvalRecords', 'missingApprovals', 'commitDraft', 'samplingMethods', 'deviceTypes', 'busTypes', 'dispositions', 'removedIds'],
   'signals.json': ['signals'],
   'messages.json': ['subsystems', 'messages'],
   'devices.json': ['devices'],

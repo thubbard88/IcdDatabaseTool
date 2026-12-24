@@ -1,5 +1,6 @@
 import type { Frame } from '../../model/types';
 import type { BusBound } from '../busBound';
+import { limitHelp, LOAD } from './help';
 import { bitLayout, bytesText, parseBitRate, parseMs, rateText, take } from './read';
 import { known, unassessed, type BusView, type CompleteEntry, type Reader } from './types';
 
@@ -148,13 +149,49 @@ export const flexray: CompleteEntry = {
     // 60 slots of 50 µs fill 3 ms of the cycle. 16 words need at least 44.1 µs. A full schedule is not a late one, so the limit only keeps slots free.
     prefix: 'FR-', bitRate: 10_000_000, loadLimitPct: 80, color: '#d7a6f5', fill: '#35264a', rateLabel: 'Bit rate',
     settings: [
-      { label: 'Bit rate', initial: '10 Mbit/s', reader: bitRateReader },
-      { label: 'Cycle time', initial: '5 ms', reader: cycleReader },
-      { label: 'Static slots', initial: '60', reader: slotsReader },
-      { label: 'Static slot length', initial: '50 µs', reader: slotLengthReader },
-      { label: 'Payload length', initial: '16 words', reader: wordsReader },
-      { label: 'Channels', initial: 'A and B', reader: channelsReader },
-      { label: 'Load limit', initial: '80%' },
+      { label: 'Bit rate', initial: '10 Mbit/s', reader: bitRateReader,
+        help: {
+          text: 'How many bits each channel sends in a second: 2.5, 5 or 10 million.',
+          affects: LOAD,
+          changes: 'Whether a frame fits in its static slot. If it does not, load and timing are not assessed. If it does, neither depends on the speed, because the schedule decides both. Checks compare it with the rates each connected port supports.',
+        },
+      },
+      { label: 'Cycle time', initial: '5 ms', reader: cycleReader,
+        help: {
+          text: 'How long the schedule takes before it starts again, up to 16 ms.',
+          affects: ['timing', 'checks'],
+          changes: 'The longest delay, because a frame can wait a whole cycle or more for its slot. The load does not change, because it counts slots. If the static slots do not fit in the cycle, load and timing are not assessed.',
+        },
+      },
+      { label: 'Static slots', initial: '60', reader: slotsReader,
+        help: {
+          text: 'How many fixed places for a frame each cycle has.',
+          affects: [...LOAD, 'code'],
+          changes: 'Load, which is the share of these slots in use. It is also the last slot a frame can have. A frame in a later one is an error, and is left out of load, timing and generated code.',
+        },
+      },
+      { label: 'Static slot length', initial: '50 µs', reader: slotLengthReader,
+        help: {
+          text: 'How long each static slot lasts.',
+          affects: ['timing', 'checks'],
+          changes: 'The longest delay, which ends with the slot. If the slot is too short for the payload, or all the slots are longer than the cycle, load and timing are not assessed.',
+        },
+      },
+      { label: 'Payload length', initial: '16 words', reader: wordsReader,
+        help: {
+          text: 'How much data every static slot carries, in words of two bytes. All static slots carry the same.',
+          affects: ['checks', 'code'],
+          changes: 'The largest payload allowed. A frame above it is an error, and is left out of generated code. If the slot is too short for this payload, load and timing are not assessed.',
+        },
+      },
+      { label: 'Channels', initial: 'A and B', reader: channelsReader,
+        help: {
+          text: 'Which of the two channels this bus has: A, B, or A and B.',
+          affects: [...LOAD, 'code'],
+          changes: 'Where a frame can be sent. A frame on a channel the bus does not have is an error, and is left out of load, timing and generated code. The load is that of the busier channel.',
+        },
+      },
+      { label: 'Load limit', initial: '80%', help: limitHelp },
     ],
   },
   kind: (bus) => { const cycle = take(bus, 'Cycle time', cycleReader); return `FlexRay${bus.bitRate ? `, ${rateText(bus.bitRate)}` : ''}${cycle ? `, ${cycle} ms cycle` : ''}`; },

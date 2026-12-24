@@ -7,7 +7,7 @@ import { rangeText, rateText } from './fieldDetails';
 import { frameName, frameSignals, layoutSignals, placeOf } from './frames';
 import { isNumeric, readNumber } from './newSignal';
 import { busByName, realizationsOf } from './routing';
-import { marginText, type TimingPath } from './timing';
+import { marginText, type TimingPath, type untimed } from './timing';
 
 /**
  * What a signal needs, the logical layer, against what each bus delivers, the
@@ -146,10 +146,13 @@ function channelRows(s: Signal, c: AnalogChannel): ValueRow[] {
   return rows;
 }
 
-/** The worst delay on a frame against the limit. Undefined when the signal has none, or is not timed. */
-export function latencyRow(paths: TimingPath[], s: Signal, d: Delivery): ValueRow | undefined {
+/** The worst delay on a frame against the limit, or why it is not known. Undefined when the signal has no limit, or the frame is only an example. */
+export function latencyRow(paths: TimingPath[], s: Signal, d: Delivery, skipped: ReturnType<typeof untimed> = []): ValueRow | undefined {
   const t = paths.find((x) => x.signal.id === s.id && x.realization.id === d.realization.id && x.frame.id === d.frame?.id);
-  if (!t) return undefined;
+  if (!t) {
+    const why = skipped.find((x) => x.signal.id === s.id && x.realization.id === d.realization.id && x.frame.id === d.frame?.id)?.reason;
+    return why ? { key: 'latency', label: 'Slowest arrival', verdict: 'unknown', text: `Not worked out: ${why}.` } : undefined;
+  }
   const verdict: Verdict = t.late ? 'fails' : t.status === 'bounded' ? 'meets' : 'unknown';
   return {
     key: 'latency', label: 'Slowest arrival', verdict,

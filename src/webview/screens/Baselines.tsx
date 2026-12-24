@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { ApprovalsPanel } from '../components/ApprovalsPanel';
 import { NameField, useYourName } from '../components/YourName';
+import { Hint } from '../components/Hint';
 import { Columns, Id, Page, PageHead, Panel } from '../components/ui';
+import { HINTS } from '../lib/hints';
 import { approvalsAt } from '../lib/approvals';
 import { baselineDesign, candidateOf, canWithdraw, exportProblem, labelProblem, pinCsv, release, releaseBlockers, withdrawRelease, type Candidate } from '../lib/baselines';
 import { compareDesigns, fieldOf, kindLabel, pendingChanges } from '../lib/changes';
@@ -154,7 +156,7 @@ export function Baselines(_: ScreenProps) {
             <Panel title="Baselines">
               <dl className="kv">
                 <div>
-                  <dt>Working copy</dt>
+                  <dt className="with-hint">Working copy<Hint of={HINTS.workingCopy} /></dt>
                   <dd>{pending > 0 ? <span className="warn">{plural(pending, 'uncommitted change')}</span> : 'No uncommitted changes'}{dirty ? <div className="warn">Not saved</div> : null}</dd>
                 </div>
                 {project.baselines.map((b) => (

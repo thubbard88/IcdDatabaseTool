@@ -1,7 +1,7 @@
 import type { Bus, Frame, Project } from '../model/types';
 import { frameGap } from './busLoad';
 import { addressProblem, frameAddress, parseAddress } from './frames';
-import { delayRule, notAssessed, sendMs, wireParts } from './protocols';
+import { delayRule, notAssessed, sendMs, wireParts, withBusTypes } from './protocols';
 import { realizationsOn } from './routing';
 
 /**
@@ -69,6 +69,10 @@ export function responseTime(frames: PeriodicFrame[], id: string, bitMs: number)
 
 /** Bounds for every frame on a bus, by frame ID. */
 export function busBounds(p: Project, bus: Bus): Map<string, BusBound> {
+  return withBusTypes(p.busTypes, () => boundsOn(p, bus));
+}
+
+function boundsOn(p: Project, bus: Bus): Map<string, BusBound> {
   const on = realizationsOn(p, bus.name);
   const frames: Frame[] = on.flatMap((r) => r.frames);
   const all = (b: BusBound) => new Map(frames.map((f) => [f.id, b]));
