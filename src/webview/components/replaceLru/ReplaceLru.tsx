@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import type { Problem } from '../../lib/guided/steps';
 import { applyReplacement, problemsByStep, replaceStates, resultId, reviewReplacement, type ReplaceDraft, type StepId } from '../../lib/replaceLru';
+import { deviceOf } from '../../lib/lookup';
 import { beginReplace, replaceGuide } from '../../lib/replaceLruSession';
 import { typeOf } from '../../lib/ports';
 import { navigate, type Target } from '../../lib/router';
@@ -35,7 +36,7 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
 export function ReplaceLru({ target }: { target?: Target }) {
   const { project, opening, source } = useProject();
   useEffect(() => {
-    const device = target?.device && project.devices.find((d) => (d.uid ?? d.id) === target.device);
+    const device = target?.device && deviceOf(project, target.device);
     if (device) beginReplace(project, { opening, folder: source.folder }, device);
     // Only when the link arrives, or the draft would be begun again after each edit.
   }, [target]);

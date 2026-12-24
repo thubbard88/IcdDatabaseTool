@@ -9,7 +9,8 @@ import { analogOf, checksOf, deliveriesOf, pathsOf, untimedOf } from './shared';
  *
  * In a large project working them out takes too long to do between two key presses. It is then done once typing has
  * stopped for a moment, in steps so that a key pressed meanwhile is not held up, and until then a view has the results of an earlier version and says so. In any other project,
- * and when the first view that shows results opens, they are worked out on the spot.
+ * and when the first view that shows results opens, they are worked out on the spot. A view that has more to show than
+ * the results, such as the properties panel, asks with `canWait`: in a large project it is then never held up by them.
  *
  * Only for showing. What a save, commit, release or export relies on asks `checksOf` and the like for the project it is
  * about, which always answers for exactly that one.
@@ -50,6 +51,8 @@ export class Analyst {
   private timer?: ReturnType<typeof setTimeout>;
   private watchers = new Set<() => void>();
   private count = 0;
+  /** A view was told to wait, and is to hear when another one could not and had it done. */
+  private waiting = false;
 
   readonly version = () => this.count;
   readonly watch = (tell: () => void) => {
@@ -76,12 +79,12 @@ export class Analyst {
   }
 
   /** Asked while drawing. Two views in one drawing get the same answer. */
-  of(project: Project, opening: object): Omit<Analysis, 'retry'> {
+  of(project: Project, opening: object, canWait = false): Omit<Analysis, 'retry'> {
     // Results of the folder that was open before are nobody's earlier results.
     if (this.opening !== opening) { this.opening = opening; this.results = undefined; this.tried = undefined; }
-    if (this.tried?.project !== project && (!this.tried || !this.watchers.size || !waits(project))) this.work(project);
+    if (this.tried?.project !== project && (!waits(project) || (!canWait && (!this.tried || !this.watchers.size)))) this.work(project);
     const { results, tried } = this;
-    if (tried?.project !== project) return { state: 'pending', results };
+    if (tried?.project !== project) { this.waiting = true; return { state: 'pending', results }; }
     return tried.error === undefined ? { state: 'current', results } : { state: 'failed', results, error: tried.error };
   }
 
@@ -89,7 +92,7 @@ export class Analyst {
   want(project: Project) {
     if (this.wanted === project) return;
     this.stop();
-    if (this.tried?.project === project) return;
+    if (this.tried?.project === project) { if (this.waiting) this.tell(); return; }
     this.wanted = project;
     this.timer = setTimeout(() => this.step(project, 0), QUIET_MS);
   }
@@ -114,6 +117,7 @@ export class Analyst {
   }
 
   private tell() {
+    this.waiting = false;
     this.count++;
     for (const tell of [...this.watchers]) tell();
   }

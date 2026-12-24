@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type PointerEvent } from 'react';
 import { clampWidth, MIN_WIDTH, setPanel, useNarrow, usePanel, useWidest } from '../../lib/panel';
 import { select, type Route } from '../../lib/router';
-import { keyOf, nameOf, selectedOn, type Selected } from '../../lib/selection';
+import { keyOf, nameOf, selectedOn, selectSignal, type Selected } from '../../lib/selection';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
+import { BusInspector } from './BusInspector';
+import { DeviceInspector } from './DeviceInspector';
+import { RouteProperties } from './RouteProperties';
 import { drawerKey, focusRow, openPanel, placeKey } from './rows';
 import { SignalInspector } from './SignalInspector';
 import { Unfinished } from './unfinished';
@@ -14,7 +17,7 @@ export interface InspectorProps {
   id: string;
   path: Selected['path'];
 }
-const CONTENT: Record<Selected['kind'], ComponentType<InspectorProps>> = { signal: SignalInspector };
+const CONTENT: Record<Selected['kind'], ComponentType<InspectorProps>> = { signal: SignalInspector, device: DeviceInspector, bus: BusInspector, route: RouteProperties };
 
 /**
  * The properties of what is selected, beside the page. It stands in the shell
@@ -30,7 +33,7 @@ export function Inspector({ route }: { route: Route }) {
 
 function Side({ route }: { route: Route }) {
   const { project } = useProject();
-  const selected = useMemo(() => selectedOn(route), [route]);
+  const selected = useMemo(() => selectedOn(route, project), [route, project]);
   const narrow = useNarrow();
   const most = useWidest();
   const panel = usePanel();
@@ -69,8 +72,8 @@ function Side({ route }: { route: Route }) {
   const close = () => {
     if (narrow) setDrawer(false);
     else setPanel({ collapsed: true });
-    // The panel, which has the keyboard, goes away. Without a row to go to, the way to open it again is there.
-    setTimeout(() => { if (!selected || !focusRow(route.screen, selected.id, place)) reopen.current?.focus(); });
+    // The panel, which has the keyboard, goes away. Without a row to go to, the way to open it again is there, once it is drawn.
+    if (!selected || !focusRow(route.screen, selected.id, place)) setTimeout(() => reopen.current?.focus());
   };
   const onKeyDown = (e: KeyboardEvent) => {
     // In an open editor, Escape is about that editor.
@@ -100,7 +103,7 @@ function Side({ route }: { route: Route }) {
           {others.map(([k, h]) => (
             <div key={k} className="callout warn">
               You have an unfinished edit of <strong>{nameOf(project, h.of)}</strong>.{' '}
-              <button type="button" className="sig-link" onClick={() => select({ [h.of.kind]: h.of.id, ...h.of.path })}>Go on with it</button>
+              <button type="button" className="sig-link" onClick={() => (h.of.kind === 'signal' ? selectSignal({ signal: h.of.id, ...h.of.path }) : select({ [h.of.kind]: h.of.id }))}>Go on with it</button>
             </div>
           ))}
           {drawn.map((s) => <Held key={keyOf(s)} of={keyOf(s) === key ? selected! : s} screen={route.screen} shown={keyOf(s) === key} tell={tell} />)}

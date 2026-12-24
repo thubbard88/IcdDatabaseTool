@@ -2,11 +2,11 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { Analysis } from '../lib/analyst';
 import { useProject } from './store';
 
-/** The results of the checks for every view that shows them, and whether they are of the project on screen. See lib/analyst.ts. */
-export function useAnalysis(): Analysis {
+/** The results of the checks for every view that shows them, and whether they are of the project on screen. See lib/analyst.ts. With `canWait` they may be pending at first, without any results. */
+export function useAnalysis(canWait = false): Analysis {
   const { project, opening, analyst } = useProject();
   useSyncExternalStore(analyst.watch, analyst.version);
-  const now = analyst.of(project, opening);
+  const now = analyst.of(project, opening, canWait);
   useEffect(() => analyst.want(project), [analyst, project]);
   return { ...now, retry: () => analyst.retry(project) };
 }

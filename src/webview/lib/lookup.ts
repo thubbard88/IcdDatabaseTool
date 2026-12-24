@@ -60,6 +60,9 @@ export const signalById = (p: Project, id: string) => signals(p.signals).get(id)
 export const messageById = (p: Project, id: string) => messages(p.messages).get(id)?.[0];
 export const busByName = (p: Project, name: string) => buses(p.buses).get(name)?.[0];
 export const deviceById = (p: Project, id: string) => devices(p.devices).get(id)?.[0];
+/** By permanent ID, or else by name: an address can hold either, as currentRoute() writes the name of today. */
+export const deviceOf = (p: Project, ref: string) => p.devices.find((d) => d.uid === ref) ?? deviceById(p, ref);
+export const busOf = (p: Project, ref: string) => p.buses.find((b) => b.id === ref) ?? busByName(p, ref);
 
 /** Realizations that count: examples are left out of routing, loading and timing. */
 export const realizationsOf = (p: Project, messageId: string, withExamples = false): Realization[] =>

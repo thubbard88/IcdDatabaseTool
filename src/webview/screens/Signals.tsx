@@ -3,6 +3,7 @@ import type { ScreenProps } from '../App';
 import { AddSignal } from '../components/addSignal/AddSignal';
 import { ChangeRate } from '../components/changeRate/ChangeRate';
 import { CatalogueToolbar, GroupRows, SortHeader } from '../components/CatalogueControls';
+import { Unlisted } from '../components/inspector/parts';
 import { rowProps, useRows } from '../components/inspector/rows';
 import { NewSignal } from '../components/NewSignal';
 import { SignalEditor } from '../components/logical/SignalEditor';
@@ -146,7 +147,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
         >
           <ChipGroup label="Show" options={STATUSES.map((x) => ({ value: x.value, label: `${x.label} ${counts[x.value]}` }))} value={view.status} onChange={(status) => setView({ ...view, status })} />
         </CatalogueToolbar>
-        {selected !== undefined && !places.some(([, id]) => id === selected) && rows.some((r) => r.signal.id === selected) && <p className="secondary" style={{ marginBottom: 8 }}>The selected signal is not among those listed.</p>}
+        {selected !== undefined && <Unlisted what="signal" selected={selected} places={places} known={rows.some((r) => r.signal.id === selected)} onShow={() => setView({ ...view, search: '', status: 'all' })} />}
         <div className="scroll-x" data-scroll="signals">
           <table className="t" style={{ minWidth: 1040 }} {...list}>
             <thead>

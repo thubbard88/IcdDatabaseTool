@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { ScreenProps } from '../App';
 import { focusHere } from '../components/useArrival';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
@@ -6,7 +6,8 @@ import { fillNote } from '../lib/fillNote';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
 import { findMessages } from '../lib/messageSearch';
 import { useForgetOther } from '../lib/review';
-import { Go, navigate, type Target } from '../lib/router';
+import { byLink, Go, href, navigate, currentRoute, type Target } from '../lib/router';
+import { selectSignal } from '../lib/selection';
 import { busByName, carrierBuses, list, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
 import { delayText, outcomeTone } from '../lib/timing';
 import { FieldInspector } from '../components/frame/FieldInspector';
@@ -24,12 +25,13 @@ import { ADD_MESSAGE } from '../lib/addMessageSession';
 import { MessageTools } from '../components/logical/MessageTools';
 import { pendingItems } from '../lib/changes';
 import { ChannelTable } from '../components/analog/ChannelTable';
-import { frameLabel, frameSignals, rateNote, realizationTitle } from '../lib/frames';
+import { frameLabel, frameSignals, layoutSignals, rateNote, realizationTitle } from '../lib/frames';
 import { addressWords, carriesChannels, payloadRule, screenOf, valueOf } from '../lib/protocols';
 import { useProject } from '../model/store';
-import type { Message, Project, Signal } from '../model/types';
+import type { Message, Project, Realization, Signal } from '../model/types';
 import './messages/messages.css';
 
+const addressOf = (t?: Target) => href('messages', undefined, t);
 const hz = (n: number) => `${n} Hz`;
 const ms = (n: number) => `${n} ms`;
 
@@ -324,21 +326,30 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
   );
 }
 
-function PhysicalLayer({ message, target, onChange }: { message: Message; target?: Target; onChange: (signalId: string) => void }) {
+function PhysicalLayer({ message, target, onChange, shown }: {
+  message: Message; target?: Target; onChange: (signalId: string) => void;
+  /** Told which realization is on show. */
+  shown: RefObject<Realization | undefined>;
+}) {
   const { project: p } = useProject();
   const realizations = realizationsOf(p, message.id, true);
   const [panel, setPanel] = useState<'auto' | 'add'>();
   const [status, setStatus] = useState('');
-  // A choice made here holds until another link arrives. It is checked against the project on every draw, so it cannot outlive what it names.
-  const [picked, setPicked] = useState<{ from?: Target; wanted: Wanted }>();
-  const wanted: Wanted = picked && picked.from === target ? picked.wanted : target ?? {};
+  // A choice made here goes into the address, for Back and for the properties beside the page. What an address cannot name, such as
+  // spare bits, is held here until another link arrives. It is checked against the project on every draw, so it cannot outlive what it names.
+  const [picked, setPicked] = useState<{ from?: Target; to: string; wanted: Wanted }>();
+  const wanted: Wanted = picked && (picked.from === target || picked.to === addressOf(target)) ? picked.wanted : target ?? {};
   const { realization: real, frame, item, signal, receiver, missing } = resolveSelection(p, message, wanted);
   const finding = target?.finding;
   const [removing, setRemoving] = useState<Removing>();
   const asker = useRef<HTMLElement | null>(null);
   const want = (w: Wanted) => {
     setRemoving(undefined);
-    setPicked({ from: target, wanted: { ...w, ...(finding ? { finding } : {}) } });
+    const { item: other, ...named } = w;
+    const only = other?.startsWith('signal:') ? other.slice(7) : undefined;
+    const next: Target = { ...named, ...(currentRoute().param ? {} : { message: message.id }), ...(only ? { signal: only } : {}), ...(finding ? { finding } : {}) };
+    setPicked({ from: target, to: addressOf(next), wanted: { ...w, ...(finding ? { finding } : {}) } });
+    selectSignal(next);
   };
   const askRemove = (what: Removing, from: HTMLElement) => {
     asker.current = from;
@@ -350,7 +361,11 @@ function PhysicalLayer({ message, target, onChange }: { message: Message; target
   const note = real && rateNote(p, real);
   const carried = real && frame ? frameSignals(p, real, frame) : undefined;
   const items = frameItems(frame?.layout, carried?.signalIds);
-  const wantItem = (x: FrameItem): Wanted => ({ ...here, ...('field' in x ? { field: x.key } : { item: x.key }) });
+  const wantItem = (x: FrameItem): Wanted => {
+    const signals = itemSignals(x);
+    return { ...here, ...('field' in x ? { field: x.key, ...(signals.length === 1 ? { signal: signals[0] } : {}) } : { item: x.key }) };
+  };
+  useEffect(() => { shown.current = real; });
 
   // Following a link, or answering "no longer there", moves the focus to what was found or to the message saying it was not.
   const box = useRef<HTMLDivElement>(null);
@@ -359,7 +374,8 @@ function PhysicalLayer({ message, target, onChange }: { message: Message; target
   useEffect(() => {
     if (seen.current !== target) {
       seen.current = target;
-      due.current = !!target;
+      // Not for a choice made on this page or beside it, where the focus is right, nor on Back, which puts it where it was.
+      if (byLink()) due.current = !!target;
     }
     if (!due.current) return;
     due.current = false;
@@ -526,6 +542,15 @@ function PhysicalLayer({ message, target, onChange }: { message: Message; target
   );
 }
 
+/** Where a signal of the message is looked at: on the bus on show if that sends it in one frame, or else in the only place there is. With several, nobody has said which. */
+function placeIn(p: Project, m: Message, on: Realization | undefined, id: string): Target {
+  const framesOf = (r: Realization) => r.frames.filter((f) => frameSignals(p, r, f).signalIds.includes(id) || layoutSignals(f.layout).includes(id));
+  const places = (r: Realization) => framesOf(r).map((f): Target => ({ realization: r.id, frame: f.id, signal: id }));
+  const here = on ? places(on) : [];
+  const all = realizationsOf(p, m.id).flatMap(places);
+  return here.length === 1 ? here[0] : all.length === 1 ? all[0] : { ...(here.length ? { realization: on!.id } : {}), signal: id };
+}
+
 function PubSub({ message }: { message: Message }) {
   const { project: p } = useProject();
   const rows = (['P', 'S'] as const).flatMap((role) => p.devices.filter((d) => roleOf(p, message.id, d.id) === role).map((d) => ({ role, device: d.id })));
@@ -568,6 +593,11 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
   const show = (id?: string, note?: string) => setOpen((o) => ({ id, asked: o.asked + 1, note }));
   const shown = signals.find((s) => s.id === open.id);
   const table = useRef<HTMLDivElement>(null);
+  /** The realization on show below, which a signal chosen in the table stays on. */
+  const below = useRef<Realization>(undefined);
+  const pick = (id?: string) => {
+    selectSignal(id === undefined ? undefined : { message: message.id, ...placeIn(p, message, below.current, id) });
+  };
   const subsystem = p.subsystems.find((s) => s.id === message.subsystemId);
   const rates = signals.flatMap((s) => (s.rateHz !== undefined ? [s.rateHz] : []));
   const latencies = signals.flatMap((s) => (s.latencyMs !== undefined ? [s.latencyMs] : []));
@@ -600,7 +630,7 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
         <div ref={table} style={{ flex: '999 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
-          <SignalTable message={message} signals={signals} open={shown?.id} onOpen={show} />
+          <SignalTable message={message} signals={signals} open={shown?.id} onOpen={show} selected={target?.signal} onSelect={pick} />
         </div>
         <aside style={{ flex: '1 1 280px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
           <PubSub message={message} />
@@ -619,7 +649,7 @@ function Editor({ message, target }: { message: Message; target?: Target }) {
         />
       )}
       {/* Full width, so that the map and its inspector fit side by side. */}
-      <PhysicalLayer key={message.id} message={message} target={target} onChange={show} />
+      <PhysicalLayer key={message.id} message={message} target={target} onChange={show} shown={below} />
     </>
   );
 }
@@ -632,7 +662,7 @@ function MessageScreen({ param, target, search = '', onSearch }: ScreenProps) {
   const { project } = useProject();
   const [picked, setPicked] = useState<{ from?: string; id: string }>();
   // A new param from the URL wins over an earlier click.
-  const chosen = picked && picked.from === param ? picked.id : param;
+  const chosen = picked && picked.from === param ? picked.id : param ?? target?.message;
   // A link may name only the realization or frame; it still says which message.
   const asked = !chosen && (target?.realization || target?.frame);
   const named = asked ? project.realizations.find((r) => r.id === target?.realization || r.frames.some((f) => f.id === target?.frame))?.messageId : chosen;
@@ -646,7 +676,7 @@ function MessageScreen({ param, target, search = '', onSearch }: ScreenProps) {
       <Sidebar selectedId={message?.id} onPick={pick} search={search} onSearch={onSearch} />
       <main className="msg-main">
         <MessageTools message={message} />
-        {message ? <Editor key={message.id} message={message} target={chosen === param ? target : undefined} />
+        {message ? <Editor key={message.id} message={message} target={chosen === (param ?? target?.message) ? target : undefined} />
           : project.messages.length === 0 ? <p className="muted">No messages in this project yet.</p>
           : <p className="callout warn" role="alert">{named || asked} is no longer in this project. Choose a message from the project tree.</p>}
       </main>

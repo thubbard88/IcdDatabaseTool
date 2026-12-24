@@ -26,6 +26,10 @@ const KINDS: Partial<Record<Route['screen'], Renamable[]>> = {
   topology: ['devices', 'buses'], routing: ['devices', 'buses'],
 };
 
+/** The parts of a target that can be a name. */
+const DEVICES = ['publisher', 'receiver', 'device'] as const;
+const NAMED = [...DEVICES, 'bus'] as const;
+
 /** The route with the names that things have now. The same route when nothing in it changes. */
 export function currentRoute(p: Project, route: Route): Route {
   const resolve = (ref: string, kinds: Renamable[]) => kinds.map((k) => currentName(p, k, ref)).find((x) => x !== ref) ?? ref;
@@ -35,8 +39,9 @@ export function currentRoute(p: Project, route: Route): Route {
   const whole = route.param === undefined || kinds.some((k) => (k === 'devices' ? p.devices.some((d) => d.id === route.param) : p.buses.some((b) => b.name === route.param)));
   const param = whole || !kinds.length ? route.param : head === undefined ? resolve(route.param!, kinds) : resolve(head, kinds) + (rest ?? '');
   const target: Target | undefined = route.target && { ...route.target };
-  for (const k of ['publisher', 'receiver'] as const) if (target?.[k]) target[k] = resolve(target[k], ['devices']);
-  const same = param === route.param && target?.publisher === route.target?.publisher && target?.receiver === route.target?.receiver;
+  for (const k of DEVICES) if (target?.[k]) target[k] = resolve(target[k], ['devices']);
+  if (target?.bus) target.bus = resolve(target.bus, ['buses']);
+  const same = param === route.param && NAMED.every((k) => target?.[k] === route.target?.[k]);
   return same ? route : { ...route, param, ...(target ? { target } : {}) };
 }
 
@@ -64,7 +69,8 @@ export function pinnedRoute(p: Project, route: Route): Route {
     }
   }
   const target: Target | undefined = route.target && { ...route.target };
-  for (const k of ['publisher', 'receiver'] as const) if (target?.[k]) target[k] = device(target[k]) ?? target[k];
-  const same = param === route.param && target?.publisher === route.target?.publisher && target?.receiver === route.target?.receiver;
+  for (const k of DEVICES) if (target?.[k]) target[k] = device(target[k]) ?? target[k];
+  if (target?.bus) target.bus = idOf(target.bus, ['buses']) ?? target.bus;
+  const same = param === route.param && NAMED.every((k) => target?.[k] === route.target?.[k]);
   return same ? route : { ...route, param, ...(target ? { target } : {}) };
 }

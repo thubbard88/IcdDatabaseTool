@@ -240,6 +240,17 @@ try {
   await click('button', 'Go back');
   await until('its properties again', () => ui(`return d.querySelector('.inspector:not([hidden]) h2')?.textContent === '[Calibrated Airspeed]'`));
   done('Selecting a signal shows its properties, and Back returns to them from a device');
+  for (const [name, css, title] of [
+    ['Devices', '[data-record] td', 'ADC-1'], ['Routing', '[role=grid] button[aria-label^="FCC-A subscribes AirData_Status"]', 'AirData_Status at FCC-A'],
+    ['Topology', '[data-testid=topology-canvas] [aria-label="CAN-A"]', 'CAN-A'], ['Messages', '[data-record="ICD-SIG-0613"] td', '[Mach]'],
+  ]) {
+    await click('header a, nav a', name);
+    await until(`something to select on ${name}`, () => ui(`const x = d.querySelector('main ' + ${JSON.stringify(css)}); if (x) x.click(); return !!x`));
+    await until(`the properties of ${title}`, () => ui(`return d.querySelector('.inspector:not([hidden]) h2')?.textContent === ${JSON.stringify(title)}`));
+    await shot(`0-properties-${name.toLowerCase()}`);
+  }
+  await has('No unsaved changes');
+  done('Devices, Routing, Topology and Messages show the properties of what is selected, and change nothing');
   await click('header a, nav a', 'Checks');
   await click('button', 'AirData_Status on CAN-A');
   await shot('1-review');
