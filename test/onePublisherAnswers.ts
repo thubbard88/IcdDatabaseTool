@@ -23,6 +23,7 @@ import { inputFor } from './reportFixture';
  * What the program says about the bundled sample, where every message has exactly one publisher.
  * onePublisherAnswers.json was recorded with this function from the version before #93, which named
  * only the first of several publishers. Naming all of them must leave these answers as they were.
+ * The two paragraphs of the PDF that state how reconstruction is worked were replaced with #180, and the one on what a proven bound rests on was added.
  */
 
 const lines = (text: string) => text.split('\n');

@@ -1,0 +1,27 @@
+VERSION ""
+
+NS_ :
+
+BS_:
+
+BU_: A B
+
+BO_ 256 IntelMix: 8 A
+ SG_ i_speed : 3|13@1+ (0.0625,0) [0|0] "kt" B
+ SG_ i_temp : 16|11@1- (0.25,-10) [0|0] "degC" B
+ SG_ i_level : 27|29@1- (0.5,0) [0|0] "" B
+ SG_ i_count : 60|4@1+ (1,0) [0|0] "" B
+
+BO_ 257 MotorolaMix: 8 A
+ SG_ m_speed : 4|13@0+ (0.0625,0) [0|0] "kt" B
+ SG_ m_temp : 23|11@0- (0.25,-10) [0|0] "degC" B
+ SG_ m_level : 26|29@0- (0.5,0) [0|0] "" B
+ SG_ m_count : 59|4@0+ (1,0) [0|0] "" B
+
+BO_ 2566834689 IntelLong: 64 A
+ SG_ f_first : 0|64@1- (1,0) [0|0] "" B
+ SG_ f_real : 96|32@1- (1,0) [0|0] "" B
+ SG_ f_across : 250|37@1+ (1,0) [0|0] "" B
+ SG_ f_last : 501|11@1- (0.125,0) [0|0] "" B
+
+SIG_VALTYPE_ 2566834689 f_real : 1;

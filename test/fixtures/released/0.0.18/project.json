@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "baselineLabel": "Baseline T1 + working copy",
+  "baseline": "T1",
+  "nextRelease": "T2",
+  "approvals": [
+    "Systems approval",
+    "Flight control software approval",
+    "Air data supplier approval"
+  ],
+  "approvalRecords": [],
+  "commitDraft": "",
+  "removedIds": {}
+}

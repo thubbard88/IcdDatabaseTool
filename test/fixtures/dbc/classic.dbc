@@ -1,0 +1,60 @@
+VERSION "written for the ICD Workbench"
+
+NS_ :
+	NS_DESC_
+	CM_
+	BA_DEF_
+	BA_
+	VAL_
+	BO_TX_BU_
+
+BS_:
+
+BU_: ENGINE_1 DISPLAY_1 LOGGER
+
+VAL_TABLE_ PumpStates 0 "Off" 1 "Priming" 2 "On" 7 "Not valid" ;
+
+BO_ 256 Engine_Speeds: 8 ENGINE_1
+ SG_ N1_Speed : 0|16@1+ (0.01,0) [0|130] "%" DISPLAY_1,LOGGER
+ SG_ N2_Speed : 16|16@1+ (0.01,0) [0|130] "%" DISPLAY_1,LOGGER
+ SG_ Oil_Temp : 32|12@1- (0.25,-10) [-60|250] "degC" DISPLAY_1
+ SG_ Pump_State : 44|3@1+ (1,0) [0|0] "" DISPLAY_1
+ SG_ Speeds_Valid : 47|1@1+ (1,0) [0|1] "" DISPLAY_1
+ SG_ Start_Count : 48|10@1+ (1,0) [0|1023] "" LOGGER
+
+BO_ 512 Fuel_Data: 8 ENGINE_1
+ SG_ Fuel_Flow : 7|16@0+ (0.5,0) [0|20000] "kg/h" DISPLAY_1
+ SG_ Fuel_Temp : 19|13@0- (0.0625,0) [-60|120] "degC" DISPLAY_1
+ SG_ Pump_State : 38|2@0+ (1,0) [0|0] "" DISPLAY_1
+
+BO_ 768 Vibration: 8 ENGINE_1
+ SG_ Vib_Front : 0|32@1- (1,0) [0|0] "mm/s" LOGGER
+ SG_ Vib_Rear : 32|32@1- (1,0) [0|0] "mm/s" LOGGER
+
+BO_ 1024 Display_Alive: 1 DISPLAY_1
+ SG_ Alive_Count : 0|4@1+ (1,0) [0|15] "" Vector__XXX
+
+BO_ 1025 Orphan: 2 Vector__XXX
+ SG_ Orphan_Value : 3|12@0- (1,0) [-2048|2047] "count" LOGGER
+
+CM_ "An example written for these tests.";
+CM_ BU_ ENGINE_1 "Engine control unit";
+CM_ BO_ 256 "Speeds and state of the engine.
+On two lines.";
+CM_ SG_ 256 N1_Speed "Speed of the \"low\" spool";
+BA_DEF_ "BusType" STRING ;
+BA_DEF_ BO_ "GenMsgCycleTime" INT 0 65535;
+BA_DEF_ BO_ "GenMsgSendType" ENUM "Cyclic","OnEvent";
+BA_DEF_ SG_ "GenSigStartValue" FLOAT 0 100000;
+BA_DEF_DEF_ "BusType" "CAN";
+BA_DEF_DEF_ "GenMsgCycleTime" 100;
+BA_DEF_DEF_ "GenMsgSendType" "Cyclic";
+BA_DEF_DEF_ "GenSigStartValue" 0;
+BA_ "GenMsgCycleTime" BO_ 256 20;
+BA_ "GenMsgCycleTime" BO_ 1025 0;
+BA_ "GenMsgSendType" BO_ 1024 1;
+BA_ "GenSigStartValue" SG_ 256 Oil_Temp 40;
+VAL_ 256 Pump_State 0 "Off" 1 "Priming" 2 "On" 7 "Not valid" ;
+VAL_ 512 Pump_State 0 "Off" 1 "On" ;
+SIG_VALTYPE_ 768 Vib_Front : 1;
+SIG_VALTYPE_ 768 Vib_Rear : 1;

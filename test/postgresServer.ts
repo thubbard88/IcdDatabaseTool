@@ -29,9 +29,10 @@ export interface Server {
   stop(): Promise<void>;
 }
 
-const REAL = process.env.ICD_TEST_POSTGRES;
-/** On the build server a missing database must fail, not skip. */
-export const hasReal = !!REAL || !!process.env.CI;
+const given = process.env.ICD_TEST_POSTGRES;
+const REAL = given === 'none' ? undefined : given;
+/** On the build server a missing database must fail, not skip, unless the job says that it has none. */
+export const hasReal = !!REAL || (!!process.env.CI && given !== 'none');
 
 const OPEN = { encryption: 'auto' } as const;
 

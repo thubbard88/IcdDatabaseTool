@@ -20,13 +20,15 @@ Where two layers disagree, there is something to fix. **Checks** and **Timing** 
 ### From an empty project to a release
 
 1. **Signals.** Press **New signal**. Five steps take you from what the value means, through the message that carries it and the LRUs that send and receive it, to its place in a frame on a bus. Messages, devices and buses that are missing are created on the way.
-2. **Buses, Devices, Discretes, Analog I/O, Connectors.** **Add LRU** on Devices takes you through a new LRU in four steps: what it is, its ports, its sampling and wiring, and a review. **Replace** on a device puts other hardware in its place and shows what that does to every connection first. **Add bus and connect** on Buses does the same as Add LRU for a bus and the ports on it. Then complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Topology** draws the result.
+2. **Buses, Devices, Discretes, Analog I/O, Connectors.** **Add LRU** on Devices takes you through a new LRU in four steps: what it is, its ports, its sampling and wiring, and a review. **Replace** on a device puts other hardware in its place and shows what that does to every connection first. **Add bus and connect** on Buses does the same as Add LRU for a bus and the ports on it. Then complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Import DBC** on Buses compares a DBC file with a CAN or CAN FD bus and takes over what you choose, and **Export DBC** on a bus writes one: [docs/dbc.md](docs/dbc.md) says what such a file can hold. **Topology** draws the result.
 3. **Messages** and **Routing.** See each message bit by bit on every bus it is on. **Auto-assign from requirements** proposes a layout from the range, resolution, rate and specified delay of its signals. Routing shows who publishes and subscribes, and whether a bus joins them. It opens in Review, where nothing changes. Switch to Edit to choose roles, for one cell or several.
 4. **Software.** For each LRU, enter the variable and software requirement for every signal it handles, or import them as CSV.
 5. **Checks** and **Timing.** Work through what does not add up. Timing adds up the end-to-end delay of each signal: the delay specified for the publisher, the wait for the bus, the transmission and one period of the receiver. Where the signal has an end-to-end limit, the delay is held against it. Give a signal its fastest change, such as 10 kt/s, and Timing also shows how far its value can be off between two samples. Each term opens to the numbers behind it and a link to change them. Try another rate in the Rate optimization tab before you apply it. **Change rate step by step**, there and on a signal, keeps the rate that a signal needs apart from the rate its frames are sent at, and compares every bus and receiver before anything changes. **Resolve step by step**, on Health, Checks and Timing, says what makes a delivery late or what is missing from it, compares what could mend it, and goes on to the next one. Fix each problem, or accept a warning with a written reason. **Health** counts what has been verified, what fails and what nobody can tell yet.
 6. **Changes.** Review every value that differs from the last commit, and commit it with a message.
-7. **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project. **Prepare a release** takes you through it in four steps: what is released, what has been verified, who approved it, and a review. Then it saves the baseline and writes its files to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready. Every file names the same revision.
-8. **Requirements** and **Code.** Export requirement text, and C or C++ headers.
+7. **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project. **Prepare a release** takes you through it in four steps: what is released, what has been verified, who approved it, and a review. Then it saves the baseline and writes its files to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready. Wire codecs and MATLAB files for Simulink are added if you choose them. Every file names the same revision.
+8. **Requirements** and **Code.** Export requirement text, C or C++ headers, and [MATLAB files with Simulink bus objects](docs/simulink.md). If you choose it, Code also makes the code between values and the bytes on a CAN, CAN FD or ARINC 429 bus, with test vectors: [docs/wire-codecs.md](docs/wire-codecs.md).
+
+**[docs/analysis.md](docs/analysis.md)** gives the equation and the limits of every figure for load, delay, encoding and error, and how it is tested. The workbench is not a qualified tool.
 
 To look around first, open an empty folder and press **Load the example project**. **Load the example with redundant LRUs** opens a smaller one, in which three air data computers share one interface: **[docs/redundant-lrus.md](docs/redundant-lrus.md)** goes through it step by step.
 
@@ -36,14 +38,16 @@ To look around first, open an empty folder and press **Load the example project*
 
 ## Install it
 
-There is no published version yet. Build the package with Node 22 or later:
+Download the `.vsix` of a version from the [releases](https://github.com/thubbard88/IcdDatabaseTool/releases), run **Extensions: Install from VSIX...** and pick that file. **[docs/install.md](docs/install.md)** has the rest: checking the download, upgrading, going back to an older version, and what has not been tested.
+
+Until the first release is there, or to try the latest state, build the package with Node 22 or later:
 
 ```sh
-npm install
+npm ci
 npm run package
 ```
 
-This writes `icd-workbench-<version>.vsix`. Run **Extensions: Install from VSIX...** and pick that file.
+This writes `icd-workbench-<version>.vsix`, to be installed in the same way.
 
 Then click the **ICD Workbench** icon in the activity bar on the left. Its side bar lists the screens and the project's messages, devices, buses and signals, and selecting one opens it. The button in the status bar opens the workbench too.
 
@@ -77,6 +81,7 @@ The side bar shows what is stored: the project as last loaded or saved. Edits yo
 | **ICD Workbench: Add Message** | The same for a message and the frames that carry it |
 | **ICD Workbench: Add LRU** | The same for a device and its ports |
 | **ICD Workbench: Add Bus** | The same for a bus and the ports on it |
+| **ICD Workbench: Import DBC** | Compares a DBC file with a CAN or CAN FD bus, and takes over what you choose. See [docs/dbc.md](docs/dbc.md) |
 | **ICD Workbench: Replace LRU** | Asks for a device and starts the guided steps to give it other hardware |
 | **ICD Workbench: Combine LRUs** | Asks for a device and starts the guided steps to give it and others of its kind one interface |
 | **ICD Workbench: Change Signal Rate** | Asks for a signal and starts the guided steps to change its rate |
@@ -112,13 +117,15 @@ Open, Choose Data Folder, Connect to Database and Refresh are also buttons at th
 
 ### Tested with
 
-| Editor | Tested |
-|---|---|
-| VS Code 1.85.0, the oldest supported | Smoke test on macOS, 23 December 2026 |
-| VS Code 1.151.1 | Smoke test on macOS, 23 December 2026 |
-| Positron | Not tested yet |
+| | VS Code 1.85.0, the oldest supported | VS Code 1.151.1 |
+|---|---|---|
+| Windows (Server 2025, x64) | 24 December 2026 | 24 December 2026 |
+| macOS (Apple silicon) | 24 December 2026 | 24 December 2026 |
+| Linux (Ubuntu, x64) | 24 December 2026 | 24 December 2026 |
 
-CI is set up to run the same test on Linux, on 1.85.0 and on the current VS Code.
+Tested means that the smoke test installed the package and worked with it: commands, all screens, edits, and saving to a folder. For every change, CI runs it on these three systems, on 1.85.0 and on the VS Code that is current that day. Saving to a real PostgreSQL server is tested from Linux only.
+
+Not tested yet: Positron, Windows and Linux on ARM, a data folder on a network drive, and remote windows such as WSL and SSH.
 
 ### Limits
 
@@ -149,7 +156,7 @@ What has no name reads "Not recorded": data from before names were kept, and rec
 
 ## Where the data lives
 
-The ICD data is separate from the extension. Unless you choose otherwise, it is a folder of JSON files that you pick, and best kept in a Git repository of its own. It can also be kept in a PostgreSQL database: **[docs/database.md](docs/database.md)** tells how to set one up, connect, copy projects in and out, and back up. The rest of this section is about the folder. **[docs/data-format.md](docs/data-format.md)** describes every file and field, for scripts and other tools.
+The ICD data is separate from the extension. Unless you choose otherwise, it is a folder of JSON files that you pick, and best kept in a Git repository of its own. It can also be kept in a PostgreSQL database: **[docs/database.md](docs/database.md)** tells how to set one up, connect, copy projects in and out, and back up. **[docs/operations.md](docs/operations.md)** has the steps for an upgrade, a backup and a recovery. The rest of this section is about the folder. **[docs/data-format.md](docs/data-format.md)** describes every file and field, for scripts and other tools.
 
 - Without a data folder, edits are kept in memory only. Choose an empty folder to save them: the workbench then offers **Save project here**. It never saves over a project that is there already.
 - A folder without data files opens as an empty project, whatever other files are in it. A folder that holds only some of the files, or damaged ones, is reported and left alone.
@@ -206,6 +213,15 @@ To spare yourself the stops at `people.json`, which holds who last changed each 
 people.json merge=union
 ```
 
+## On a build server
+
+The command line tool runs the same checks, delays, comparisons, headers and release files without an editor, with Node alone. It only reads the data folder, and its exit code tells a failing check from a critical path that nobody can judge. **[docs/cli.md](docs/cli.md)** has the commands, the JSON and examples for GitHub Actions and TeamCity.
+
+```sh
+npm run build:cli
+node dist/cli/icd-workbench.js validate path/to/icd
+```
+
 ## Develop it
 
 Press F5 in VS Code ("Run ICD Workbench extension") to open a window with the extension loaded. To work on the UI alone in a browser, with the sample project held in memory, run `npm run dev`.
@@ -213,19 +229,23 @@ Press F5 in VS Code ("Run ICD Workbench extension") to open a window with the ex
 | Command | What it does |
 |---|---|
 | `npm run typecheck` | Checks types, and the extension host once more against Node 18, which VS Code 1.85 runs |
-| `npm test` | Unit and screen tests. The tests that compile the generated headers need `cc` and `c++`; without them they are skipped here, and fail in CI |
+| `npm test` | Unit and screen tests. The tests that compile the generated headers need `cc` and `c++`; without them they are skipped here, and fail in CI. The one that runs the Simulink export needs MATLAB: `ICD_MATLAB=<path of matlab> npx vitest run test/simulinkMatlab.test.ts` |
 | `npm run package` | Builds the `.vsix`, and fails if it holds a file that is not meant to ship |
 | `npm run notices` | Writes the licence notices of the code and fonts in the package. Build first |
 | `npm run smoke` | Installs that `.vsix` in a downloaded VS Code with a throwaway profile, and works with it. Opens a window. `npm run smoke -- minimum` uses the oldest supported version. On Linux without a display, put `xvfb-run -a` in front |
+| `npm run benchmark` | Times storage and calculations on 10,000 signals, 300 LRUs and 1,000 commits. `-- --check` compares with `scripts/benchmark.limits.json` |
+| `node scripts/oldVersions.mjs` | Writes data folders with the code of released versions, or has those versions open a folder |
+| `npm run build:cli` | Builds the command line tool as one file, `dist/cli/icd-workbench.js`. `npm run package:cli` also packs it for npm, in `build/`. Neither publishes anything |
 | `npm run sample-data -- <folder>` | Writes the example project to a folder |
 
-CI runs all but the last, the smoke test on both versions.
+CI runs all but the last two on Linux, with the smoke test on both versions. On Windows and macOS it runs the tests, the package and the smoke test. A job without a database server sets `ICD_TEST_POSTGRES` to `none`.
 
 The database tests run on an embedded PostgreSQL, through the real driver. To run them on a real server as well, name one in `ICD_TEST_POSTGRES`, for example `postgres://postgres:secret@localhost:5432/postgres`. The account must be allowed to create databases and roles. Each test file makes a database of its own and removes it. CI has such a server, and fails without it.
 
 | Path | What it holds |
 |---|---|
 | `src/extension/` | Extension host: opens the webview, loads and saves the project |
+| `src/cli/` | Command line tool. It adds no rules of its own: results come from `src/webview/lib/`, projects through `src/storage/` |
 | `src/storage/` | Storage interface, checks shared by every backend, JSON file format, host/webview messages |
 | `src/model/` | Where storage imports the data model from; points to `src/webview/model/` for now |
 | `src/webview/model/` | Data model types, sample project, the store screens read and write |
@@ -233,8 +253,10 @@ The database tests run on an embedded PostgreSQL, through the real driver. To ru
 | `src/webview/screens/` | One component per screen |
 | `src/webview/components/`, `theme.css` | Shared components and design tokens |
 | `test/` | Vitest tests |
-| `scripts/` | Sample data, package check, smoke test |
-| `docs/` | The data format, the database, design notes and screenshots |
+| `scripts/` | Sample data, package check, smoke test, release check |
+| `docs/` | Installation, making a release, the data format, the database, the command line tool, the wire codecs, design notes and screenshots |
+
+[docs/releasing.md](docs/releasing.md) tells how to make a release.
 
 After a change to the dependencies that ship, run `npm run build` and `npm run notices`, which writes `THIRD-PARTY-NOTICES.md` from their licence files. `npm run package` fails when it is out of date.
 

@@ -1,0 +1,150 @@
+import { exportProblem } from '../webview/lib/baselines';
+import { codegenBuses, generateHeader, headerBanner, headerFileName, type StructMode } from '../webview/lib/codegen';
+import { defaultTemplate, type CodeLanguage } from '../webview/lib/codeTemplates';
+import { reportCsv as checksCsv, sortFindings } from '../webview/lib/dispositions';
+import { tryRender } from '../webview/lib/jinja';
+import { MANIFEST, packageFolder, releaseFiles, writeRelease, type ReleaseFile, type Results } from '../webview/lib/releaseFiles';
+import { reportCsv } from '../webview/lib/report/reportCsv';
+import { buildReport, reportFileName, type ReportInput } from '../webview/lib/report/reportModel';
+import { reportPdf } from '../webview/lib/report/reportPdf';
+import { NO_FILTER } from '../webview/lib/report/scope';
+import type { ReleaseOptions } from '../webview/lib/provenance';
+import { requirementsCsv } from '../webview/lib/requirements';
+import { plural } from '../webview/lib/routing';
+import { sha256 } from '../webview/lib/sha256';
+import { checksOf, requirementsOf } from '../webview/lib/shared';
+import { withBusTypes } from '../webview/lib/protocols';
+import type { Project } from '../webview/model/types';
+import type { Output } from './output';
+import { busRef, findBaseline, type Opened } from './project';
+import { compare, EXIT, Refusal, section, type Classes, type Result } from './result';
+
+/** `generate` and `export`: the files that Code, the reports and Prepare a release make, with the same bytes. */
+
+export const GENERATE_CLASSES: Classes = { 'not-ready': 'failing' };
+export const EXPORT_CLASSES: Classes = { skipped: 'failing' };
+
+/** Written: it is in the folder now. Unchanged: it was there already. Made: nothing was to be written. */
+interface Made { path: string; state: 'written' | 'unchanged' | 'made' | 'skipped' | 'left out' | 'failed'; sha256: string | null; bytes: number | null; reason: string | null }
+
+const because = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Without an output the file is made all the same, so that what is said about it is true. */
+async function put(out: Output | undefined, path: string, make: () => Uint8Array): Promise<Made> {
+  try {
+    const content = make();
+    return { path, state: out ? await out.put(path, content) : 'made', sha256: sha256(content), bytes: content.length, reason: null };
+  } catch (e) {
+    if (e instanceof Refusal) throw e;
+    return { path, state: 'failed', sha256: null, bytes: null, reason: because(e) };
+  }
+}
+const fileLines = (files: Made[]) => files.map((f) => `${f.path}: ${f.state}${f.reason ? `. ${f.reason}` : ''}${f.sha256 ? `, sha256 ${f.sha256}` : ''}`);
+const unwritten = (out: Output | undefined) => (out ? [] : ['', 'Nothing was written. Name a folder with --out to write the files.']);
+
+export interface HeaderChoice { buses: string[]; langs: CodeLanguage[]; mode: StructMode; drafts: boolean }
+
+/** The headers of the working copy as Code shows them, whether ready or not. */
+function headersOf(p: Project, { langs, mode }: HeaderChoice) {
+  return codegenBuses(p).flatMap((bus) => langs.flatMap((lang) => {
+    const h = generateHeader(p, bus.name, lang, mode);
+    const parts = h.definitions.filter((d) => !d.example);
+    // As on Health: a bus with nothing to generate lacks nothing.
+    if (!parts.length && !h.problems.length) return [];
+    return [{
+      bus: bus.name, lang, ready: h.ready, path: headerFileName(bus.name, lang), reasons: h.ready ? [] : [...h.problems, ...parts.filter((d) => d.state !== 'included').map((d) => `${d.title} (${d.frameId}): ${d.notes.join(' ')}`)],
+      make: () => {
+        const r = tryRender(defaultTemplate(lang).text, { ...h.context });
+        if (r.error) throw new Error(r.error);
+        return new TextEncoder().encode(headerBanner(h) + r.output);
+      },
+    }];
+  }));
+}
+
+/** The headers of a baseline exactly as its release has them. */
+const releasedHeaders = (files: ReleaseFile[], { langs }: HeaderChoice) => files.flatMap((f) => {
+  const at = f.key.indexOf(':');
+  const lang = f.key.slice(0, at) as CodeLanguage;
+  return at < 0 || !langs.includes(lang) ? [] : [{ bus: f.key.slice(at + 1), lang, ready: !f.skip, path: f.path.replace(/^headers\//, ''), reasons: f.skip ? [f.skip] : [], make: f.make }];
+});
+
+export async function generate(o: Opened, label: string | undefined, choice: HeaderChoice, out: Output | undefined): Promise<Result> {
+  if (label !== undefined && choice.drafts) throw new Refusal(EXIT.usage, 'A header of a baseline is made only when it is ready, so --drafts goes with the working copy only.');
+  const all = label === undefined ? headersOf(o.project, choice) : releasedHeaders(filesOf(o, label, choice), choice);
+  const unknown = choice.buses.filter((b) => !all.some((h) => h.bus === b));
+  if (unknown.length) throw new Refusal(EXIT.usage, `There is nothing to generate for ${unknown.join(', ')}. ${all.length ? `There is for ${[...new Set(all.map((h) => h.bus))].join(', ')}.` : 'No bus carries anything that is generated.'}`);
+  const headers = [];
+  for (const h of all.filter((x) => !choice.buses.length || choice.buses.includes(x.bus)).sort((a, b) => compare(a.path, b.path))) {
+    const made: Made = h.ready || choice.drafts ? await put(out, h.path, h.make) : { path: h.path, state: 'skipped', sha256: null, bytes: null, reason: 'Not ready for integration.' };
+    const bus = busRef(o.project, h.bus);
+    headers.push({ key: `header:${bus.id}/${h.lang}`, bus, language: h.lang, ready: h.ready, reasons: h.reasons, ...made });
+  }
+  const open = headers.filter((h) => !h.ready);
+  return {
+    data: { members: choice.mode, headers, summary: { ready: headers.length - open.length, notReady: open.length } },
+    text: [
+      ...section('Headers', fileLines(headers)), ...section('Not ready for integration', open.flatMap((h) => [h.key, ...h.reasons.map((r) => `  ${r}`)])), ...unwritten(out),
+      '', `${plural(headers.length, 'header')}, ${headers.length - open.length} ready.`,
+    ],
+    counts: { 'not-ready': open.length },
+    fault: headers.some((h) => h.state === 'failed'),
+  };
+}
+
+function filesOf(o: Opened, label: string, options: ReleaseOptions): ReleaseFile[] {
+  const b = findBaseline(o, label);
+  const problem = exportProblem(b);
+  if (problem) throw new Refusal(EXIT.invalid, problem);
+  return releaseFiles(b, options.mode, options);
+}
+
+/** What the screens export from the working copy, by the key that --without takes. */
+function workingFiles(p: Project): { key: string; path: string; make: () => Uint8Array }[] {
+  const bytes = (text: string) => new TextEncoder().encode(text);
+  const input: ReportInput = { project: p, source: { kind: 'working', unsaved: false }, scope: { kind: 'project' }, filter: NO_FILTER, breakdown: 'limiting', now: new Date(), timeZone: 'UTC' };
+  const built = buildReport(input);
+  if ('problem' in built) throw new Error(built.problem);
+  const { report } = built;
+  return [
+    { key: 'checks', path: 'icd-checks-report.csv', make: () => { const r = checksOf(p); return bytes(checksCsv(r, sortFindings(r, p.dispositions))); } },
+    { key: 'requirements', path: 'generated-requirements.csv', make: () => withBusTypes(p.busTypes, () => bytes(requirementsCsv(p, requirementsOf(p)))) },
+    { key: 'latency-pdf', path: reportFileName(input, report, 'pdf'), make: () => reportPdf(report) },
+    { key: 'latency-csv', path: reportFileName(input, report, 'csv'), make: () => bytes(reportCsv(report)) },
+  ];
+}
+
+export async function exportFiles(o: Opened, label: string | undefined, options: ReleaseOptions, without: string[], out: Output | undefined): Promise<Result> {
+  const known = (keys: string[]) => { const odd = without.filter((k) => !keys.includes(k)); if (odd.length) throw new Refusal(EXIT.usage, `There is no file ${odd.map((k) => `"${k}"`).join(', ')} to leave out. There is ${keys.join(', ')}.`); };
+  const files: (Made & { key: string })[] = [];
+  let folder: string | null = null;
+  if (label === undefined) {
+    const all = workingFiles(o.project);
+    known(all.map((f) => f.key));
+    for (const f of all) files.push({ key: f.key, ...(without.includes(f.key) ? { path: f.path, state: 'left out', sha256: null, bytes: null, reason: null } : await put(out, f.path, f.make)) });
+  } else {
+    const b = findBaseline(o, label);
+    const all = filesOf(o, label, options);
+    known(all.map((f) => f.key));
+    folder = packageFolder(b);
+    await out?.check(folder);
+    const put = new Map<string, { state: Made['state']; bytes: number }>();
+    const results: Results = await writeRelease(b, all, without, {}, async (path, content) => {
+      put.set(path, { state: out ? await out.put(`${folder}/${path}`, content) : 'made', bytes: content.length });
+      return { outcome: 'saved' };
+    }, () => {}, options);
+    for (const { key, path } of [...all, { key: MANIFEST, path: MANIFEST }]) {
+      const r = results[key];
+      const at = put.get(path);
+      files.push({ key, path, state: !r ? 'left out' : 'sum' in r ? at!.state : r.state === 'skipped' ? 'skipped' : 'failed', sha256: r && 'sum' in r ? r.sum : null, bytes: r && 'sum' in r ? at!.bytes : null, reason: r && 'why' in r ? r.why : null });
+    }
+  }
+  files.sort((a, b) => compare(a.path, b.path));
+  const count = (state: Made['state']) => files.filter((f) => f.state === state).length;
+  return {
+    data: { folder, files, summary: { made: files.filter((f) => f.sha256).length, skipped: count('skipped'), leftOut: count('left out'), failed: count('failed') } },
+    text: [...section(folder ? `Files in ${folder}` : 'Files', fileLines(files)), ...unwritten(out), '', `${plural(files.filter((f) => f.sha256).length, 'file')} made, ${count('skipped')} skipped, ${count('left out')} left out, ${count('failed')} failed.`],
+    counts: { skipped: count('skipped') },
+    fault: count('failed') > 0,
+  };
+}

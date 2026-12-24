@@ -55,7 +55,7 @@ it('what the browser draws follows, and the hint inside an empty box is as stron
 });
 
 it('no screen has a colour of its own, which could not follow the theme', () => {
-  const files = readdirSync('src/webview', { recursive: true, encoding: 'utf8' }).filter((f) => /^(components|screens)\/.*\.(css|tsx)$/.test(f));
+  const files = readdirSync('src/webview', { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')).filter((f) => /^(components|screens)\/.*\.(css|tsx)$/.test(f));
   const fixed = files.flatMap((f) => [...readFileSync(`src/webview/${f}`, 'utf8').matchAll(/#[0-9a-f]{3}(?:[0-9a-f]{3})?\b|\b(?:rgb|hsl)a?\(/gi)].map((m) => `${f}: ${m[0]}`));
   // The face colour of power, which goes through shade() as that of a bus does.
   expect(fixed).toEqual(['screens/Connectors.tsx: #f28b8b']);
@@ -99,7 +99,7 @@ describe('stored colours', () => {
     expect(shade('#6CB0FF')).toBe(shade('#6cb0ff'));
     expect([shade('var(--nav)'), tint('var(--panel)')]).toEqual(['var(--nav)', 'var(--panel)']);
     // Nothing asks which theme it is, so nothing is drawn anew and no edit is lost.
-    const files = readdirSync('src/webview', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f));
+    const files = readdirSync('src/webview', { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.tsx?$/.test(f));
     expect(files.filter((f) => /vscode-(light|dark|high)/.test(readFileSync(`src/webview/${f}`, 'utf8')))).toEqual([]);
     // Nor do files that are written know of the shades.
     expect(files.filter((f) => /^(lib|model)\//.test(f) && /from '.*\/shade'/.test(readFileSync(`src/webview/${f}`, 'utf8')))).toEqual([]);

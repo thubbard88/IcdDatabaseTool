@@ -2,6 +2,7 @@ import { designOfStored, keptToShow } from '../../../storage/records';
 import type { Basis, Project } from '../../model/types';
 import { analogDelays, analogPaths, columnOf, timedPaths, type AnalogDelay, type DelayColumn } from '../analogDelay';
 import { baselineProject, exportProblem, GENERATOR } from '../baselines';
+import { estimateBasis } from '../busBound';
 import { busLoad, loadAssumption } from '../busLoad';
 import { pendingItems } from '../changes';
 import { partOf, type DelayPart } from '../delayModel';
@@ -260,7 +261,7 @@ function figures(r: ReceiverDelay): Figures {
     knownNominalMs: r.knownMs?.nominal, knownWorstMs: r.knownMs?.worst, knownMarginMs: r.knownMarginMs,
     frameHz: r.path.frame.rateHz, receiverHz: r.sampling.rateHz, method: methodLabel(r.sampling.choice), parts,
     reasons: [...(bound.status === 'overload' ? [bound.reason.replace(/\.$/, '')] : []), ...r.missing],
-    busBasis: bound.status === 'bounded' ? 'Proven bound.' : bound.status === 'overload' ? `No limit. ${bound.reason}` : `Estimate in which every other frame goes first once. ${bound.reason}`,
+    busBasis: bound.status === 'bounded' ? 'Proven bound, without bus errors.' : bound.status === 'overload' ? `No limit. ${bound.reason}` : `${estimateBasis(bound).replace('An e', 'E')} ${bound.reason}`,
   };
 }
 

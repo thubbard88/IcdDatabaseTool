@@ -40,7 +40,7 @@ export function DelayDetail({ row, review }: { row: DelayRow; review?: Target })
       <Facts title="Basis">
         <Fact label="Status"><Status outcome={r} /></Fact>
         {rateStep(r.path).map(([label, text]) => <Fact key={label} label={label}><span className={r.path.slow ? 'error' : undefined}>{text}.</span></Fact>)}
-        <Fact label="Time on the bus">{bound.status === 'bounded' ? 'A proven bound: the priority of every frame on the bus is known.' : `${bound.status === 'unknown' ? 'An estimate' : 'No limit'}. ${bound.reason}`}</Fact>
+        <Fact label="Time on the bus">{bound.status === 'bounded' ? 'A proven bound for a bus without errors: the place of every frame on it is known.' : `${bound.status === 'unknown' ? 'An estimate' : 'No limit'}. ${bound.reason}`}</Fact>
         {r.missing.length > 0 && <Fact label="Missing"><span className="warn">{r.missing.join('. ')}.</span></Fact>}
       </Facts>
       <Facts title="Value error from sampling">

@@ -1,0 +1,32 @@
+VERSION ""
+
+NS_ :
+
+BS_:
+
+BU_: NAV_1 FCC_1 FCC_2
+
+BO_ 2566844672 Position: 32 NAV_1
+ SG_ Latitude : 0|64@1- (1,0) [-90|90] "deg" FCC_1,FCC_2
+ SG_ Longitude : 64|64@1- (1,0) [-180|180] "deg" FCC_1,FCC_2
+ SG_ Altitude : 128|24@1- (0.125,0) [-1000|60000] "ft" FCC_1,FCC_2
+ SG_ Satellites : 152|5@1+ (1,0) [0|31] "" FCC_1
+ SG_ Time_Of_Week : 160|40@1+ (0.001,0) [0|604800] "s" FCC_1
+
+BO_ 2566844928 Attitude: 12 NAV_1
+ SG_ Roll : 0|20@1- (0.0005,0) [-180|180] "deg" FCC_1,FCC_2
+ SG_ Pitch : 20|20@1- (0.0005,0) [-90|90] "deg" FCC_1,FCC_2
+ SG_ Heading : 40|20@1+ (0.0005,0) [0|360] "deg" FCC_1,FCC_2
+
+BA_DEF_ "BusType" STRING ;
+BA_DEF_ BO_ "GenMsgCycleTime" INT 0 65535;
+BA_DEF_ BO_ "VFrameFormat" ENUM "StandardCAN","ExtendedCAN","reserved","J1939PG","reserved","reserved","reserved","reserved","reserved","reserved","reserved","reserved","reserved","reserved","StandardCAN_FD","ExtendedCAN_FD";
+BA_DEF_DEF_ "BusType" "CAN";
+BA_DEF_DEF_ "GenMsgCycleTime" 0;
+BA_DEF_DEF_ "VFrameFormat" "StandardCAN";
+BA_ "BusType" "CAN FD";
+BA_ "VFrameFormat" BO_ 2566844672 15;
+BA_ "VFrameFormat" BO_ 2566844928 15;
+BA_ "GenMsgCycleTime" BO_ 2566844672 50;
+SIG_VALTYPE_ 2566844672 Latitude : 2;
+SIG_VALTYPE_ 2566844672 Longitude : 2;

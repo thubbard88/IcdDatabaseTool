@@ -1,0 +1,309 @@
+# The command line tool
+
+`icd-workbench` checks and exports the data of an ICD Workbench project without an editor, for example on a build server. It gives the results of the workbench: the checks, delays, requirements, headers and release files come from the same functions.
+
+It is one JavaScript file that needs Node 22 or later and nothing else. There is no published package yet. Build it from a checkout of ICD Workbench:
+
+```sh
+npm ci
+npm run build:cli      # dist/cli/icd-workbench.js
+npm run package:cli    # build/icd-workbench-cli-<version>.tgz, to install with npm
+```
+
+Copy `icd-workbench.js` to where you need it, and run it with `node icd-workbench.js`. With the package installed, the command is `icd-workbench`.
+
+The commands, their options, the exit codes and the JSON are the interface for other programs. There is no JavaScript interface: what is inside the file can change with every version.
+
+The results are those of an evaluation tool. Verify them independently before you rely on them.
+
+## It only reads the data folder
+
+- No command writes to the data folder. It takes no lock, and brings an older folder up to date in memory only.
+- When a save to the folder was interrupted, the tool says so and stops with exit code 30. Open the folder in the workbench, which finishes the save. A save that is under way is waited for, about two seconds.
+- `generate` and `export` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
+- A folder that is missing, damaged, half merged or written by a newer version is refused. Nothing is guessed.
+
+It reads folders only. A project in a PostgreSQL database has to be copied to a folder first, with **ICD Workbench: Copy Project**. Reading a database is planned to go through the same storage interface. It needs a way to pass the password that keeps it out of logs.
+
+The output holds the names, texts and IDs of your project, and the reasons for accepted warnings, but not who accepted them. The files of `export` are those of the workbench, and do hold such names.
+
+## Commands
+
+`<label>` is the name of a baseline, such as `2.4`. Without one, a command is about the working copy: the files as they are saved, committed or not. A baseline whose content no longer matches its checksum is refused.
+
+### Check
+
+```
+icd-workbench validate <folder> [--baseline <label>]
+icd-workbench timing <folder> [--baseline <label>]
+```
+
+`validate` runs every check, as the Checks screen does. `timing` lists the delay of every signal to every LRU that subscribes to it.
+
+A **critical path** is the way of a signal that has an end-to-end limit to one LRU. Both commands give each a verdict, as Health does: `Verified`, `Failed`, `Estimated`, `Unassessed`. A path without a limit is `N/A`. A signal with a limit in a message that no LRU subscribes to is `Unassessed`.
+
+A baseline is checked with the warnings that were accepted when it was released.
+
+### Compare
+
+```
+icd-workbench diff <folder> [--from <label>] [--to <label>] [--against <folder>]
+icd-workbench impact <folder> [--from <label>] [--to <label>] [--against <folder>]
+```
+
+| You give | It compares |
+|---|---|
+| Nothing | The last commit in the workbench with the working copy |
+| `--from 2.4` | Baseline 2.4 with the working copy |
+| `--from 2.3 --to 2.4` | Two baselines |
+| `--against ../base/icd` | The working copy of another folder with this one |
+| `--against ../base/icd --from 2.4` | Baseline 2.4 of that folder with this one |
+
+`impact` says which LRUs, software and requirements the changes reach.
+
+Records are matched by their permanent IDs. A folder that was last saved by version 0.0.18 or earlier may have no permanent IDs for devices. They are then given in the order of the list each time it is read, so save both folders with a current version before you compare them.
+
+### Write files
+
+```
+icd-workbench generate <folder> [--baseline <label>] [--bus <name>]... [--lang c|cpp] [--members values|raw] [--drafts] [--out <folder> [--replace]]
+icd-workbench export <folder> [--baseline <label>] [--without <file>]... [--option <name>=<value>]... [--out <folder> [--replace]]
+```
+
+`generate` makes the C and C++ headers with the built-in templates. A header that is not ready for integration is held back, with the reasons. `--drafts` makes it all the same, marked as not for integration. `--members` says what the structs hold: engineering values or raw counts.
+
+`export --baseline 2.4` makes the files that **Prepare a release** makes, manifest included, in a folder `icd-release-...` inside the one you name. `--option` chooses what else is made and how, by the names in the manifest:
+
+| Option | What it is |
+|---|---|
+| `members` | What the structs in the headers hold: `values` (without the option) or `raw` |
+| `codecs` | `yes` adds [wire codecs](wire-codecs.md) |
+| `codec-out-of-range` | With codecs: `refuse` (without the option) or `clip` a value out of range |
+| `codec-label` | With codecs: an ARINC 429 label as `sent` (without the option) or as a `number` |
+| `simulink` | `yes` adds [MATLAB files for Simulink](simulink.md) |
+
+Without a baseline it makes the checks report, the requirements and the latency report of the working copy. `--without` leaves files out, by the `key` in the JSON, such as `latency-pdf`.
+
+Without `--out` both only say what they would write, with checksums. A file that is there with other content stays, and the command ends with exit code 1, unless you add `--replace`.
+
+### Verify a release
+
+```
+icd-workbench release verify <release folder> --project <folder> [--baseline <label>]
+```
+
+Holds the files of an exported release against `release-manifest.csv`, and the manifest against the baseline in the project.
+
+| Finding | Level | What it means |
+|---|---|---|
+| `release-changed`, `release-missing` | Error | A file is not what was exported, or is gone |
+| `release-unlisted` | Error | A file is in the folder and not in the manifest |
+| `release-link` | Error | A file is a link to another place |
+| `release-omitted-present` | Error | The manifest says a file was skipped or left out, but it is there |
+| `release-listed-twice`, `release-entry` | Error | A line of the manifest contradicts another, or cannot be understood |
+| `release-identity` | Error | The manifest names another revision, checksum, date or generator than the baseline, or its lines do not agree with what it says of the whole package |
+| `release-baseline` | Error | The project does not have the baseline, or it is not the one you named |
+| `release-baseline-altered` | Error | The baseline itself was changed since its release |
+| `release-not-reproduced` | Error or warning | The file agrees with the manifest, but this program makes another one from the baseline |
+| `release-not-mentioned` | Error or warning | This program would make a file that the manifest says nothing about |
+| `release-omission` | Error or warning | The manifest says a file was skipped, but this program can make it |
+| `release-generator` | Warning | Another program made the files: another version, commit or template |
+| `release-incomplete` | Warning | Files were skipped because they were not ready |
+
+The files are made again from the baseline, with the options in the manifest, and compared. When the manifest names the very program that verifies, a difference is an error. When it names another one, the difference can come from that and is a warning. So verify with the version that exported the release, or add `--fail-on error,warning`.
+
+Checksums show that files belong together. They do not show who made them. Somebody who changes a file, its line and the commit in the manifest gets warnings and no error.
+
+#### What the manifest says
+
+`release-manifest.csv` begins with the baseline: its ID, revision, checksum, date and the version it was released with. Then come:
+
+| Row | What it is |
+|---|---|
+| `# Manifest version` | 2. A program refuses a manifest that is newer than it knows |
+| `# Files made by` | The version of the workbench or tool that made the files, which can be later than the one that released the baseline |
+| `# Source commit` | The commit it was built from. `+changes` means that the build had changes in no commit, and `not known` that it was built without Git. Such a build is never taken for the same as another |
+| `# Template` | Each template with its SHA-256 |
+| `# Option` | Each option of `export` that applies, with its value |
+| `# Package` | `complete`, or how many files were skipped |
+
+After that, each file is `included` with its SHA-256, `skipped` because it was not ready, or `left out` by choice. A release has every file that the baseline gives. One that is skipped makes it incomplete. One that is left out does not, but is always listed. Use `--fail-on error,omitted` where no file may be missing for either reason.
+
+The manifest is written last. A folder without one is an export that did not finish: export again to the same place, and only what is missing is written.
+
+Manifests from before version 2 lack these rows. They stay valid, and every difference from what this program makes is a warning.
+
+#### Make the files of an old release again
+
+The same baseline, source commit and options give the same files, to the byte. Take them from the manifest, build the tool from that commit in a checkout of ICD Workbench, and export:
+
+```sh
+git checkout <source commit>
+npm ci
+npm run build:cli
+node dist/cli/icd-workbench.js export path/to/icd --baseline 2.4 --option members=values --option simulink=yes --without pins --out again
+```
+
+This works for releases exported with a version that writes the source commit. A build tool or Node of another version can change the program without changing its commit. Compare the result with `release verify`, and keep the exported files themselves as well.
+
+## Exit codes
+
+| Code | `outcome` | Meaning |
+|---|---|---|
+| 0 | `ok` | Nothing that `--fail-on` names was found |
+| 20 | `failing` | Something is wrong: a check fails, a critical path is over its limit, a header is not ready, a release file was changed |
+| 21 | `not assessed` | Nothing is known to be wrong, but critical paths cannot be judged |
+| 30 | `invalid` | The project, baseline or release cannot be read or used |
+| 2 | `usage` | The command is not written correctly, or names a baseline or bus that is not there |
+| 1 | `fault` | The tool itself failed, or could not write a file. Node ends with 1 too when it cannot run the tool |
+
+`--fail-on` takes a list, separated by commas, or `none`. It only decides the exit code. The output is the same.
+
+| Command | Names | Default |
+|---|---|---|
+| `validate` | `error`: an open error, or a critical path that fails. `warning`: an open warning, not one that was accepted. `unassessed`: a critical path that cannot be judged. `estimated`: one that is within its limit by estimate only. `open`: anything else that could not be assessed or is an estimate. `rule:<name>`: an open finding of one rule, such as `rule:lone-device`. A rule that does not exist is not noticed | `error,unassessed` |
+| `timing` | `error`, `unassessed`, `estimated` | `error,unassessed` |
+| `diff` | `change`: any difference | `none` |
+| `impact` | `update`: an LRU has to be updated. `unknown`: the effect is not known | `none` |
+| `generate` | `not-ready` | `not-ready` |
+| `export` | `skipped`: a file was not made because it is not ready | `none` |
+| `release verify` | `error`, `warning`, `omitted`: a file was skipped or left out | `error` |
+
+`unassessed`, `estimated`, `open` and the `unknown` of `impact` lead to 21, everything else to 20. When both apply, it is 20.
+
+## JSON
+
+`--json` prints one object in place of the text, also when the command fails. `formatVersion` goes up when a field is removed, renamed or changes its meaning. A new field does not change it, so ignore what you do not know.
+
+| Field | What it is |
+|---|---|
+| `format` | `icd-workbench-cli` |
+| `formatVersion` | 1 |
+| `tool` | Version of the tool |
+| `command` | Such as `validate`, or null |
+| `exitCode`, `outcome` | As above |
+| `error` | Why nothing was done. Then none of the fields below are there |
+| `project` | `folder` as you gave it, `revision` of the stored content, `version` that the results are of |
+| `failOn` | What was asked to fail |
+| `notes` | Things to know about how the project was read |
+| `summary` | Counts |
+
+### Keys
+
+Every result has a `key`. It is made of the rule and the permanent IDs of the records, and does not change with a rename, a reworded text or another order in the files. Devices and buses are written as in `project.json`, for example `lone-device:{ICD-BUS-0004}`. This is the same key that an accepted warning is stored under. The keys of a few rules hold more, such as the text of a reference that leads nowhere, and the key of something not assessed ends in a checksum of its reason.
+
+Lists are in a fixed order: findings by level and then by key, everything else by key or path.
+
+### `validate` and `timing`
+
+| Field | What it is |
+|---|---|
+| `findings` | Each with `key`, `rule`, `level` (`Error`, `Warning`, `Info`), `status` (`open`, `accepted`, or `reopened` when it was accepted on other evidence), `item`, `text`, `actual`, `expected`, and the `reason` why it was accepted |
+| `records` | In a finding: the records it is about, each with `kind` and `id`. The kind `part` is a realization, frame or channel |
+| `unassessed` | What could not be judged or rests on an estimate: `key`, `item`, `text`, and the `screen` where it is fixed |
+| `passing` | Rules with nothing to report |
+| `assumptions` | What the load and timing figures take for granted |
+| `paths` | Critical paths, and in `timing` all of them: `key`, `message`, `signal` and `receiver` with `id` and `name`, `critical`, `limitMs`, `state`, `verdict`, `reasons`, `routes`. `receiver` is null when nobody subscribes |
+| `routes` | Each way over a `bus`: `realization`, `frame` or `channel`, `state`. When it was timed also `delayMs`, `complete`, `marginMs`, and in words `delay` and `margin`. While `complete` is false, `delayMs` is only the part that is known, or null when there is no limit to it |
+| `summary` | `errors`, `warnings`, `accepted`, `reopened`, `unassessed`, and `paths` by verdict. In `timing`, `withoutLimit` counts the paths that have no limit |
+
+### `diff` and `impact`
+
+| Field | What it is |
+|---|---|
+| `from`, `to` | The two versions |
+| `items` | In `diff`, each changed record: `key`, `collection`, `id`, `name`, `kind` (`added`, `modified`, `removed`) |
+| `changes` | In an item: `path` of the field, `nature` of the change, `before` and `after` as stored, null where there is none |
+| `changed` | In `impact`, the keys of the changed records |
+| `devices` | Each LRU with `id`, `name` and the most it has to do as `action`: `Update`, `Unknown`, `Read only`, `None` |
+| `rows` | Each path that is reached: `key`, `action`, `route` (`Added`, `Removed`, `Retained`), `role`, `device`, `signal`, `message`, `bus`, `realization`, `variable`, `requirement`, `natures`, `margin`, `busLoad`, `why`, `unknown` |
+| `requirements` | Software requirements on these paths |
+| `untraced` | Changes whose effect is not known |
+| `summary` | `items` and `values` in `diff`; `update`, `unknown`, `readOnly`, `none` in `impact` |
+
+### `generate` and `export`
+
+| Field | What it is |
+|---|---|
+| `members` | `values` or `raw` |
+| `headers` | Each with `key`, `bus`, `language`, `ready`, `reasons` why not, and the fields of a file |
+| `folder` | Folder of the release, or null |
+| `files` | Each with `key`, `path`, `state`, `sha256`, `bytes`, `reason` |
+| `state` | `written`, `unchanged` (it was there already), `made` (nothing was to be written), `skipped`, `left out`, `failed` |
+| `summary` | `ready`, `notReady`; `made`, `skipped`, `leftOut`, `failed` |
+
+### `release verify`
+
+| Field | What it is |
+|---|---|
+| `release` | What the manifest says it is: `baseline`, `revision`, `checksum`, and the `label` in the project, or null. Also `manifestVersion`, `generator`, `commit`, `templates` by name, `options` and `complete`. For an old manifest `manifestVersion` is 1, and `generator`, `commit`, `templates` and `options` are null |
+| `findings` | Each with `key`, `level`, `path`, `text` |
+| `files` | Each line of the manifest: `path`, `listed` (what the manifest says), `state` (`ok`, `changed`, `missing`, `link`, or as listed), `sha256`, `reason` |
+| `summary` | `errors`, `warnings`, `files`, `omitted` |
+
+## GitHub Actions
+
+The examples expect the built file in the repository of the data, as `tools/icd-workbench.js`, and the data in `icd/`. They have not been run as they stand here.
+
+A check of every pull request. The base branch is checked out beside it, and the differences and what they reach go into the summary of the run:
+
+```yaml
+name: ICD
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: head, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { path: base, ref: '${{ github.event.pull_request.base.sha }}', persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: What changes
+        run: |
+          {
+            echo '```'
+            node head/tools/icd-workbench.js diff head/icd --against base/icd
+            node head/tools/icd-workbench.js impact head/icd --against base/icd
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Checks and critical paths
+        run: node head/tools/icd-workbench.js validate head/icd --fail-on error,unassessed
+      - name: Report
+        if: always()
+        run: node head/tools/icd-workbench.js validate head/icd --json --fail-on none > icd-checks.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: icd-checks, path: icd-checks.json }
+```
+
+A pull request can change the tool too when it is in the same repository. Where that matters, run the one from `base/`.
+
+To hold a build to a release, verify it and generate from the baseline and not from the working copy:
+
+```yaml
+      - run: node tools/icd-workbench.js release verify releases/icd-release-2.4-r118 --project icd --baseline 2.4
+      - run: node tools/icd-workbench.js generate icd --baseline 2.4 --lang c --out "$RUNNER_TEMP/headers"
+```
+
+## TeamCity
+
+A command line build step fails when the exit code is not 0. This one tells the cases apart in the build status:
+
+```sh
+node tools/icd-workbench.js validate icd --json > icd-checks.json
+code=$?
+case $code in
+  0)  ;;
+  20) echo "##teamcity[buildProblem description='ICD checks fail' identity='icd-failing']" ;;
+  21) echo "##teamcity[buildProblem description='ICD: critical paths are not assessed' identity='icd-unassessed']" ;;
+  30) echo "##teamcity[buildProblem description='The ICD project cannot be read' identity='icd-invalid']" ;;
+  *)  echo "##teamcity[buildProblem description='The ICD tool failed' identity='icd-fault']" ;;
+esac
+exit $code
+```
+
+Run it with **Custom script**, which does not stop at the first command that fails. Add `icd-checks.json` to the artifact paths. For a pull request, attach a second VCS root with the target branch, checked out to `base`, and add `diff icd --against base/icd`.

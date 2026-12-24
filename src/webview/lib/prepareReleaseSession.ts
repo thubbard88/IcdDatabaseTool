@@ -39,7 +39,7 @@ export async function writeFiles(b: Baseline): Promise<void> {
   const mine = () => releaseGuide.current()?.applied === applied;
   releaseGuide.patch({ writing: true });
   try {
-    await writeRelease(b, releaseFiles(b, draft.mode), draft.off, s.results ?? {}, (path, content, type) => saveBytes(`${packageFolder(b)}/${path}`, content, type, filesTo), (results) => { if (mine()) releaseGuide.patch({ results }); });
+    await writeRelease(b, releaseFiles(b, draft.mode, draft), draft.off, s.results ?? {}, (path, content, type) => saveBytes(`${packageFolder(b)}/${path}`, content, type, filesTo), (results) => { if (mine()) releaseGuide.patch({ results }); }, draft);
   } finally {
     if (mine()) releaseGuide.patch({ writing: false });
   }
