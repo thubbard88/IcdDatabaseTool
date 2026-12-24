@@ -2,8 +2,9 @@ import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, 
 import { freshId, messageIdOf, readCodes, readNumber, signalIdOf, type Problem } from './addSignal';
 import { checkRoutes, type RouteCheck, type Routed } from './addSignalRoutes';
 import { a429Layout, a429Protocol, bitLayout, byteLayout, codeUnit, makeTag, pascal, proposeAssignment, SIGNAL_COLORS, snake } from './autoAssign';
+import { BNR_DATA_BITS, bnrFields } from './bnr';
 import { assess, boundsProblems, codeSpan, payloadLimit, rangeOfCodes, validCounts } from './encoding';
-import { addressProblem, codeEntries, frameAddress, frameName, frameSignals, parseAddress, realizationTitle } from './frames';
+import { addressProblem, codeEntries, frameAddress, frameLabel, frameName, frameSignals, labelDoubt, parseAddress, parseLabel, realizationTitle } from './frames';
 import { overlaps, position, usage } from './layout';
 import { busByName, list, messageById, realizationsOf, realizationsOn, signalById } from './routing';
 
@@ -50,10 +51,15 @@ export interface Draft extends Routed {
 /** What an encoding rests on. When it changes, the encoding has to be looked at again. */
 export const encodingBasis = (s: Signal | undefined) => JSON.stringify([s?.type, s?.min, s?.max, s?.resolution, s?.unit, s?.enumValues?.map((v) => v.value)]);
 
+/** A number on ARINC 429 is a BNR value: signed, against bit 28, and alone in its word. */
+export const isBnr = (bus: Bus | undefined, s: Signal | undefined) => bus?.protocol === 'ARINC 429' && (s?.type === 'float' || s?.type === 'uint');
+/** Bit 29, the sign, counted from zero. The value ends there whatever its width. */
+const BNR_END = 29;
+
 const bitsPerUnit = (l: Pick<Layout, 'unit'>) => (l.unit === 'byte' ? 8 : 1);
-const newLayout = (bus: Bus, bytes: number, label: string): Layout => {
+const newLayout = (bus: Bus, bytes: number, label: string, numeric: boolean): Layout => {
   if (bus.protocol !== 'ARINC 429') return bus.protocol === 'Ethernet' ? byteLayout(bytes) : bitLayout(bytes * 8);
-  return { ...a429Layout(), fields: a429Protocol(label, 'sign and validity of the word') };
+  return { ...a429Layout(), fields: a429Protocol(label, numeric ? '11 = normal operation' : '00 = normal operation') };
 };
 
 export interface FrameChoice {
@@ -69,13 +75,16 @@ export interface FrameChoice {
 }
 
 /** Frames of the message on a bus. Frames of other messages are never offered, however much room they have. */
-export function frameChoices(p: Project, messageId: string, busName: string): FrameChoice[] {
+export function frameChoices(p: Project, messageId: string, busName: string, s?: Signal): FrameChoice[] {
   const bus = busByName(p, busName);
   return realizationsOf(p, messageId).filter((r) => r.bus === busName).flatMap((r) => r.frames.map((f): FrameChoice => {
     const name = [frameName(bus, f), frameAddress(bus, f) ?? 'ID not set'].filter(Boolean).join(', ');
     const at = { id: f.id, realization: r, frame: f, label: `${name || f.id} at ${f.rateHz} Hz` };
     if (!f.layout) return { ...at, blocked: 'It has no bit layout, so its free space is not known. Lay it out in Messages first, or use a new frame.' };
     if (frameSignals(p, r, f).ambiguous) return { ...at, blocked: 'The data does not say which signals it carries.' };
+    const doubt = labelDoubt(bus, f);
+    if (doubt) return { ...at, blocked: doubt };
+    if (isBnr(bus, s)) return { ...at, blocked: 'A number needs an ARINC 429 word of its own.' };
     return { ...at, free: usage(f.layout).spare * bitsPerUnit(f.layout) };
   }));
 }
@@ -110,13 +119,15 @@ export function proposeField(p: Project, d: Routed, busName: string, frameId?: s
   const here = realizationsOf(p, messageId).find((r) => r.bus === busName);
   const realizationId = here?.id ?? freshId(p, 'ICD-PHY-', taken);
   const bits = field && got ? codeSpan(got.layout, field, code!).width : 32;
+  const bnr = isBnr(bus, s);
   const rate = Math.max(s.onChange ? 0 : s.rateHz ?? 0, got?.frame.rateHz ?? 0);
   const base: Assignment = {
     bus: busName, realizationId, frameId: here ? nextFrameId(here) : `${realizationId}-F1`, newFrame: true,
     label: got?.frame.label && bus.protocol === 'ARINC 429' ? got.frame.label : '', address: '', rateHz: rate ? String(rate) : '',
     payloadBytes: String(bus.protocol === 'ARINC 429' ? 4 : got?.frame.payloadBytes ?? Math.ceil(bits / 8)),
     raw: (RAW_TYPES as readonly string[]).includes(code?.raw ?? '') ? (code!.raw as RawType) : 'u32',
-    start: String(field?.start ?? 0), width: String(field?.len ?? bits), scale: String(code?.scale ?? 1), offset: String(code?.offset ?? 0),
+    // The width of a BNR value counts its sign, which auto-assign draws as a field of its own.
+    start: String(bnr ? BNR_END - bits : field?.start ?? 0), width: String(bnr ? bits : field?.len ?? bits), scale: bnr && code?.scale === undefined ? '' : String(code?.scale ?? 1), offset: String(code?.offset ?? 0),
     invalid: '', reserved: '', byteOrder: '', basis: encodingBasis(s),
   };
   const fits = (c: FrameChoice) => {
@@ -124,7 +135,7 @@ export function proposeField(p: Project, d: Routed, busName: string, frameId?: s
     const len = Math.ceil(bits / bitsPerUnit(l));
     return usage(l).gaps.find((g) => g.len >= len && (bus.protocol !== 'ARINC 429' || (g.start >= 10 && g.start + len <= 29)));
   };
-  const choices = frameChoices(p, messageId, busName);
+  const choices = frameChoices(p, messageId, busName, s);
   const pick = frameId === '' ? undefined
     : frameId !== undefined ? choices.find((c) => c.id === frameId)
     : choices.find((c) => !c.blocked && c.frame!.rateHz >= rate && fits(c));
@@ -132,7 +143,7 @@ export function proposeField(p: Project, d: Routed, busName: string, frameId?: s
   const f = pick.frame!;
   const l = f.layout;
   return {
-    ...base, realizationId: pick.realization!.id, frameId: f.id, newFrame: false, label: f.label ?? '', address: f.address ?? '', rateHz: String(f.rateHz),
+    ...base, realizationId: pick.realization!.id, frameId: f.id, newFrame: false, label: frameLabel(bus, f) ?? '', address: f.address ?? '', rateHz: String(f.rateHz),
     payloadBytes: String(f.payloadBytes ?? (l ? Math.ceil((l.total * bitsPerUnit(l)) / 8) : '')), byteOrder: l?.byteOrder ?? '',
     start: String((l && fits(pick)?.start) ?? 0), width: String(l ? Math.ceil(bits / bitsPerUnit(l)) : bits),
   };
@@ -199,28 +210,34 @@ export function buildAssignment(p: Project, d: Logical4, a: Assignment): Built |
   const was = old?.frames.find((f) => f.id === a.frameId);
   if (a.newFrame ? !!was || (!!old && old.messageId !== m.id) : !was?.layout) return undefined;
   const a429 = bus.protocol === 'ARINC 429';
-  const before = was?.layout ?? newLayout(bus, bytes, a.label.trim());
+  const label = parseLabel(a.label) ?? a.label.trim();
+  const before = was?.layout ?? newLayout(bus, bytes, label, isBnr(bus, s));
   const units = (bytes * 8) / bitsPerUnit(before);
   // A longer payload adds spare room at the end; a shorter one is checked against the fields that are there.
   const total = !was || bytes !== was.payloadBytes ? units : before.total;
   const tags = new Set(before.fields.map((f) => f.tag));
   const names = new Set(before.fields.flatMap((f) => codeEntries(f).map((c) => c.name)));
   const color = SIGNAL_COLORS[before.fields.filter((f) => f.signalId).length % SIGNAL_COLORS.length];
+  const bnr = isBnr(bus, s);
   const layout: Layout = { ...before, total, ...(before.unit === 'byte' && a.byteOrder ? { byteOrder: a.byteOrder } : {}) };
-  const field: LayoutField = {
+  const word = bnr ? bnrFields(
+    { tag: makeTag(s.name, new Set([...tags, 'PAD', 'SGN'])), name: s.name, color, signalId: s.id },
+    codeOf(s, { ...a, invalid: '', reserved: '' }, len, names), { dataBits: len - 1, neededBits: len - 1, scale: readNumber(a.scale) || undefined }, s.unit, (s.min ?? -1) < 0,
+  ) : undefined;
+  const field: LayoutField = word?.find((f) => f.signalId) ?? {
     tag: makeTag(s.name, tags), name: s.name, start, len, color, detail: detailOf(s, layout, a, { start, len }), signalId: s.id,
     code: codeOf(s, a, len * bitsPerUnit(layout), names),
   };
-  layout.fields = [...before.fields, field].sort((x, y) => x.start - y.start);
-  const address = a429 ? '0' + a.label.trim() : a.address.trim();
+  layout.fields = [...before.fields, ...(word ?? [field])].sort((x, y) => x.start - y.start);
+  const address = a429 ? label && `0${label}` : a.address.trim();
   const second = !was && !!old?.frames.length;
   const frame: Frame = was
     ? { ...was, rateHz, ...(was.payloadBytes === undefined && a429 ? {} : { payloadBytes: bytes }), ...(address && !was.address && !a429 ? { address } : {}),
         signalIds: [...new Set([...frameSignals(p, old!, was).signalIds, s.id])], layout, ...(was.code ? { code: { ...was.code, bytes } } : { code: { bytes } }) }
     : {
-        id: a.frameId, ...(a429 ? { label: a.label.trim() } : second ? { label: `Frame ${old!.frames.length + 1}` } : {}), ...(address ? { address } : {}), rateHz,
+        id: a.frameId, ...(a429 ? { label } : second ? { label: `Frame ${old!.frames.length + 1}` } : {}), ...(address ? { address } : {}), rateHz,
         ...(a429 ? {} : { payloadBytes: bytes }), signalIds: [s.id], layout,
-        code: { ...(a429 ? { name: `Label_${a.label.trim()}` } : second ? { name: `${m.name}_F${old!.frames.length + 1}` } : {}), bytes },
+        code: { ...(a429 ? { name: `Label_${label}` } : second ? { name: `${m.name}_F${old!.frames.length + 1}` } : {}), bytes },
       };
   const shell: Realization = old ?? { id: a.realizationId, messageId: m.id, bus: bus.name, title: '', frames: [] };
   let realization: Realization = { ...shell, frames: was ? shell.frames.map((f) => (f === was ? frame : f)) : [...shell.frames, frame] };
@@ -280,6 +297,8 @@ export function assignmentProblems(p: Project, d: Draft, a: Assignment): Problem
   const a429 = bus.protocol === 'ARINC 429';
   if (a.newFrame && (was || (old && old.messageId !== messageIdOf(d)))) add('frameId', `The ID ${a.frameId} is taken now. Choose the frame again.`);
   if (!a.newFrame && !was) add('frameId', `Frame ${a.frameId} is no longer in the project. Choose another frame.`);
+  const bnr = isBnr(bus, s);
+  if (bnr && !a.newFrame) add('frameId', 'A number needs an ARINC 429 word of its own. Use a new frame.');
   if (!a.newFrame && was && !was.layout) add('frameId', 'This frame has no bit layout, so its free space is not known. Use a new frame, or lay it out in Messages first.');
 
   const read = (field: 'rateHz' | 'payloadBytes' | 'start' | 'width' | 'scale' | 'offset', label: string, whole = false) => {
@@ -294,20 +313,17 @@ export function assignmentProblems(p: Project, d: Draft, a: Assignment): Problem
   const len = read('width', 'the width', true);
   const scaled = s.type === 'float' || s.type === 'uint';
   const scale = scaled ? read('scale', 'the scale') : 1;
-  if (scaled) read('offset', 'the offset');
+  if (scaled && !bnr) read('offset', 'the offset');
   if (scale === 0) add('scale', 'A scale of zero turns every count into the same value.');
 
-  const text = a429 ? (/^[0-7]{1,3}$/.test(a.label.trim()) ? '0' + a.label.trim() : a.label.trim()) : a.address.trim();
+  const known = a429 ? parseLabel(a.label) : undefined;
+  const text = a429 ? (known ? `0${known}` : a.label.trim()) : a.address.trim();
   const where = a429 ? 'label' : 'address';
-  if (a429 && a.label.trim() && !/^[0-7]{1,3}$/.test(a.label.trim())) add('label', `${a.label.trim()} is not an octal label. Use digits 0 to 7, up to 377.`);
+  const bad = addressProblem(bus, text);
+  if (bad) add(where, bad);
   else {
-    const bad = addressProblem(bus, text);
-    if (bad) add(where, bad);
-    else {
-      const twin = realizationsOn(p, bus.name).flatMap((r) => r.frames.map((f) => ({ r, f }))).find(({ f }) => f.id !== a.frameId && parseAddress(frameAddress(bus, f)) === parseAddress(text))
-        ?? Object.values(d.assignments).find((x) => x !== a && x.bus === a.bus);
-      if (twin && 'f' in twin) add(where, `${text} is already used by ${messageById(p, twin.r.messageId)?.name ?? twin.r.id} on ${bus.name}. Choose another.`);
-    }
+    const twin = realizationsOn(p, bus.name).flatMap((r) => r.frames.map((f) => ({ r, f }))).find(({ f }) => f.id !== a.frameId && parseAddress(frameAddress(bus, f)) === parseAddress(text));
+    if (twin) add(where, `${known ? `Label ${known}` : text} is already used by ${messageById(p, twin.r.messageId)?.name ?? twin.r.id} on ${bus.name}. Choose another.`);
   }
 
   if (rate !== undefined) {
@@ -321,6 +337,11 @@ export function assignmentProblems(p: Project, d: Draft, a: Assignment): Problem
   if (bytes !== undefined && limit && bytes > limit.bytes) add('payloadBytes', `${bytes} bytes is more than ${limit.why} carries. Use ${limit.bytes} or fewer.`);
   else if (bytes !== undefined && bytes < 1) add('payloadBytes', 'The payload must be at least one byte.');
 
+  if (bnr && len !== undefined && (len < 2 || len > BNR_DATA_BITS + 1)) {
+    add('width', `An ARINC 429 number has a sign and 1 to ${BNR_DATA_BITS} data bits, so its width is 2 to ${BNR_DATA_BITS + 1}.${len > BNR_DATA_BITS ? ' Coarsen the scale, or use another bus.' : ''}`);
+    return out;
+  }
+  if (bnr && scale !== undefined && scale < 0) add('scale', 'The scale of a BNR value must be above zero.');
   const codes = ([['invalid', 'invalid codes'], ['reserved', 'reserved codes']] as const).map(([field, label]) => {
     const got = readCodes(a[field]);
     if (!got) add(field, `The ${label} are not understood. Write them like 255 or 251-254.`);
@@ -335,6 +356,11 @@ export function assignmentProblems(p: Project, d: Draft, a: Assignment): Problem
   const { layout } = made.frame;
   const l = layout!;
   const bits = len * bitsPerUnit(l);
+  if (bnr) {
+    const verdict = assess(s, l, made.field, codeEntries(made.field)[0]);
+    if (verdict.status === 'fails') for (const why of verdict.reasons) add(/steps/.test(why) ? 'scale' : 'width', `The encoding does not work: ${why}.`);
+    return out;
+  }
   if (start < 0) add('start', 'The first position cannot be negative.');
   else if (len <= 0) add('width', 'The width must be above zero.');
   else if (start + len > l.total) add('width', `The field ends at ${l.unit} ${start + len - 1 + l.origin}, past the last one, ${l.total - 1 + l.origin}. Move it, narrow it, or make the payload longer.`);

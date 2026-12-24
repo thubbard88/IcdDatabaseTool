@@ -1,5 +1,5 @@
 import type { Project } from '../model/types';
-import { busLoad } from './busLoad';
+import { busLoad, limitText } from './busLoad';
 import { busByName } from './routing';
 import { timingPaths, type TimingPath } from './timing';
 
@@ -56,7 +56,7 @@ export function whatIfFaster(p: Project, path: TimingPath): WhatIf | undefined {
     const load = busLoad(changed, busAfter);
     const conflicts: string[] = [];
     if (load.pct >= 100) conflicts.push(`${bus.name} would need ${load.text} of its capacity.`);
-    else if (load.over) conflicts.push(`${bus.name} would be at ${load.text}, over its ${bus.loadLimitPct}% load limit.`);
+    else if (load.over) conflicts.push(`${bus.name} would be at ${load.text}, over ${limitText(bus, load)}.`);
     const result: WhatIf = { rateHz, path: next, totalMs, leftMs: next.knownMarginMs, loadBefore: busLoad(p, bus).text, loadAfter: load.text, conflicts };
     if (!conflicts.length) return result;
     hypothetical ??= result;

@@ -1,5 +1,6 @@
-import type { CodeRange, EnumValue, Message, Project, Requirement, Signal } from '../model/types';
+import type { CodeRange, Message, Project, Requirement, Signal } from '../model/types';
 import { frameSignals } from './frames';
+import { formProblems, isNumeric, nextSignalId, plainName, readNumber, signalOf as definitionOf, type SignalForm as DefinitionForm } from './newSignal';
 import { deviceById, list, messageById, publishersOf, realizationsOf, roleOf, signalById, subscribersOf } from './routing';
 
 /**
@@ -9,6 +10,9 @@ import { deviceById, list, messageById, publishersOf, realizationsOf, roleOf, si
  * checked comes from a candidate project derived from the working copy and the
  * draft, so the two cannot drift apart and a changed working copy only needs
  * the draft to be derived again.
+ *
+ * Names, IDs and the rules for what is filled in are those of newSignal.ts. A
+ * signal that is to be sent needs more of it filled in, which is added here.
  */
 
 /** A reason a step is not finished. `field` is the control that mends it. */
@@ -17,28 +21,14 @@ export interface Problem {
   text: string;
 }
 
-export interface EnumRow {
-  value: string;
-  name: string;
-  meaning: string;
-  reserved: boolean;
-}
+export { readNumber };
+export type { EnumRow } from './newSignal';
 
-/** Numbers are kept as typed, so that nothing typed is lost and blank stays different from zero. */
-export interface SignalForm {
+/** The short form, with what else can be said about a signal. */
+export interface SignalForm extends DefinitionForm {
   mode: 'new' | 'reuse';
   /** The catalogue signal, when one is reused. */
   reuse: string;
-  name: string;
-  description: string;
-  type: Signal['type'];
-  unit: string;
-  min: string;
-  max: string;
-  resolution: string;
-  update: 'periodic' | 'change';
-  rateHz: string;
-  latencyMs: string;
   bandwidthHz: string;
   owner: string;
   requirements: string;
@@ -46,7 +36,6 @@ export interface SignalForm {
   validWhen: string;
   staleMs: string;
   valueOnLoss: string;
-  enumValues: EnumRow[];
   trueMeaning: string;
   falseMeaning: string;
 }
@@ -91,6 +80,7 @@ function everUsed(p: Project): Set<string> {
 
 /** The next free ID of a kind, above every one ever used: IDs are never given out twice. */
 export function freshId(p: Project, prefix: string, taken: string[] = []): string {
+  if (prefix === 'ICD-SIG-') return nextSignalId(p);
   let top = 0;
   for (const id of [...everUsed(p), ...taken]) if (id.startsWith(prefix) && /^\d+$/.test(id.slice(prefix.length))) top = Math.max(top, Number(id.slice(prefix.length)));
   return prefix + String(top + 1).padStart(4, '0');
@@ -99,14 +89,6 @@ export function freshId(p: Project, prefix: string, taken: string[] = []): strin
 // ---------------------------------------------------------------------------
 // Reading what was typed
 
-/** A number, undefined when blank, NaN when it cannot be read. */
-export function readNumber(text: string): number | undefined {
-  const t = text.trim().replace(/^−/, '-');
-  if (!t) return undefined;
-  const n = Number(t);
-  return Number.isFinite(n) ? n : NaN;
-}
-
 /** "AD-REQ-018 Probe heater monitoring", one to a line. */
 export const readRequirements = (text: string): Requirement[] =>
   text.split('\n').map((x) => x.trim()).filter(Boolean).map((line) => {
@@ -114,16 +96,11 @@ export const readRequirements = (text: string): Requirement[] =>
     return { id, title: title ?? '' };
   });
 
-/** Names that differ only in case, spacing or the brackets of a placeholder are the same name. */
-const plain = (name: string) => name.trim().replace(/^\[|\]$/g, '').replace(/[\s_]+/g, ' ').toLowerCase();
-
 export const emptySignal = (): SignalForm => ({
   mode: 'new', reuse: '', name: '', description: '', type: 'float', unit: '', min: '', max: '', resolution: '', update: 'periodic', rateHz: '', latencyMs: '',
   bandwidthHz: '', owner: '', requirements: '', positiveDirection: '', validWhen: '', staleMs: '', valueOnLoss: '', enumValues: [], trueMeaning: '', falseMeaning: '',
 });
 export const emptyMessage = (): MessageForm => ({ mode: '', existing: '', name: '', description: '', requirements: '', subsystem: '', newSubsystem: '', publisher: '', receivers: [] });
-
-const isNumeric = (t: Signal['type']) => t === 'float' || t === 'uint';
 
 /** Blank is left out, so that not stated is never stored as an empty text or a zero. */
 function given<T extends object>(x: T): T {
@@ -135,20 +112,12 @@ export function signalOf(p: Project, d: Logical): Signal | undefined {
   const f = d.signal;
   if (f.mode === 'reuse') return signalById(p, f.reuse);
   const t = (s: string) => s.trim();
-  const base = { id: d.ids.signal, name: t(f.name), type: f.type };
-  const values: EnumValue[] = f.type === 'enum'
-    ? f.enumValues.map((v) => ({ value: readNumber(v.value) ?? NaN, name: t(v.name), meaning: t(v.meaning), ...(v.reserved ? { reserved: true } : {}) }))
-    : f.type === 'bool' ? [{ value: 0, name: 'false', meaning: t(f.falseMeaning) }, { value: 1, name: 'true', meaning: t(f.trueMeaning) }] : [];
   return {
-    ...base,
+    ...definitionOf(f, d.ids.signal),
     ...given({
-      description: t(f.description),
-      unit: isNumeric(f.type) ? t(f.unit) : '',
-      range: isNumeric(f.type) ? (t(f.min) && t(f.max) ? `${t(f.min).replace(/^-/, '−')} to ${t(f.max).replace(/^-/, '−')}` : '') : f.type === 'bool' ? 'false, true' : values.filter((v) => !v.reserved).map((v) => v.name).join(', '),
-      ...(isNumeric(f.type) ? { resolution: t(f.resolution), min: readNumber(f.min), max: readNumber(f.max), bandwidthHz: readNumber(f.bandwidthHz), positiveDirection: t(f.positiveDirection) } : {}),
-      // A signal sent on change has no period, so none is made up for it.
-      ...(f.update === 'change' ? { onChange: true } : { rateHz: readNumber(f.rateHz) }),
-      latencyMs: readNumber(f.latencyMs), enumValues: values, owner: t(f.owner), requirements: readRequirements(f.requirements), validWhen: t(f.validWhen),
+      ...(isNumeric(f.type) ? { bandwidthHz: readNumber(f.bandwidthHz), positiveDirection: t(f.positiveDirection) } : {}),
+      enumValues: f.type === 'bool' ? [{ value: 0, name: 'false', meaning: t(f.falseMeaning) }, { value: 1, name: 'true', meaning: t(f.trueMeaning) }] : undefined,
+      owner: t(f.owner), requirements: readRequirements(f.requirements), validWhen: t(f.validWhen),
       staleAfter: readNumber(f.staleMs) === undefined ? '' : `${readNumber(f.staleMs)} ms`, valueOnLoss: t(f.valueOnLoss),
     }),
   };
@@ -162,11 +131,11 @@ export interface Lookalike {
 
 /** Catalogue signals that may already be what is being defined. */
 export function lookalikes(p: Project, name: string): Lookalike[] {
-  const mine = plain(name);
+  const mine = plainName(name);
   if (mine.length < 3) return [];
   const words = mine.split(' ').filter((w) => w.length > 2);
   return p.signals.flatMap((signal): Lookalike[] => {
-    const other = plain(signal.name);
+    const other = plainName(signal.name);
     if (other === mine) return [{ signal, same: true }];
     const shared = words.filter((w) => other.split(' ').includes(w)).length;
     return other.includes(mine) || mine.includes(other) || (shared && shared >= Math.ceil(words.length * 0.6)) ? [{ signal, same: false }] : [];
@@ -199,48 +168,29 @@ export function signalProblems(p: Project, d: Logical): Problem[] {
     else if (s.retiredBy) add('reuse', `${s.id} is retired and replaced by ${s.retiredBy}. Use ${s.retiredBy} instead.`);
     return out;
   }
-  if (!f.name.trim()) add('name', 'Give the signal a name.');
-  const twin = p.signals.find((s) => !s.retiredBy && plain(s.name) === plain(f.name));
-  if (f.name.trim() && twin) add('name', `${twin.name} already exists as ${twin.id}. Reuse it, or choose another name.`);
   if (signalById(p, d.ids.signal)) add('name', `The ID ${d.ids.signal} is taken now.`);
+  for (const [field, text] of Object.entries(formProblems(p, f))) out.push({ field, text });
 
-  const number = (field: 'min' | 'max' | 'resolution' | 'rateHz' | 'latencyMs' | 'bandwidthHz' | 'staleMs', label: string, need: 'needed' | 'optional', above: 'any' | 'zero' | 'positive') => {
-    const n = readNumber(f[field]);
-    if (n === undefined) { if (need === 'needed') add(field, `Enter ${label}.`); return undefined; }
-    if (Number.isNaN(n)) { add(field, `${f[field].trim()} is not a number. Enter ${label}.`); return undefined; }
-    if (above === 'positive' && !(n > 0)) { add(field, `${label[0].toUpperCase() + label.slice(1)} must be above zero.${need === 'optional' ? ' Leave it blank if there is none.' : ''}`); return undefined; }
-    if (above === 'zero' && n < 0) { add(field, `${label[0].toUpperCase() + label.slice(1)} cannot be negative.`); return undefined; }
-    return n;
+  // What a definition may leave open until later, a signal about to get a field may not.
+  const needed = (field: 'min' | 'max' | 'resolution' | 'rateHz', label: string) => {
+    if (!f[field].trim() && !out.some((x) => x.field === field)) add(field, `Enter ${label}.`);
   };
-  if (isNumeric(f.type)) {
-    const min = number('min', 'the lowest value', 'needed', 'any');
-    const max = number('max', 'the highest value', 'needed', 'any');
-    const step = number('resolution', 'the resolution', 'needed', 'positive');
-    if (min !== undefined && max !== undefined && !(max > min)) add('max', `The highest value, ${max}, must be above the lowest, ${min}.`);
-    else if (min !== undefined && max !== undefined && step !== undefined && step > max - min) add('resolution', `A step of ${step} is wider than the whole range.`);
-    if (f.type === 'uint') {
-      if (min !== undefined && min < 0) add('min', 'An unsigned integer cannot be negative. Choose Float for a signed quantity.');
-      for (const [field, n] of [['min', min], ['max', max], ['resolution', step]] as const) if (n !== undefined && !Number.isInteger(n)) add(field, 'An unsigned integer takes whole numbers only.');
-    }
-    number('bandwidthHz', 'the bandwidth', 'optional', 'zero');
-  }
-  if (f.type === 'enum') {
-    const codes = f.enumValues.map((v) => readNumber(v.value));
-    if (!f.enumValues.some((v) => !v.reserved)) add('enumValues', 'Add at least one value that is not reserved.');
-    if (codes.some((c) => c === undefined || !Number.isInteger(c))) add('enumValues', 'Give every value a whole number as its code.');
-    const twice = [...new Set(codes.filter((c, i) => c !== undefined && !Number.isNaN(c) && codes.indexOf(c) !== i))];
-    if (twice.length) add('enumValues', `Code ${twice.join(', ')} is used more than once.`);
-    const names = f.enumValues.map((v) => v.name.trim().toLowerCase());
-    if (names.some((n) => !n)) add('enumValues', 'Name every value.');
-    else if (new Set(names).size < names.length) add('enumValues', 'Two values have the same name.');
-  }
+  if (isNumeric(f.type)) { needed('min', 'the lowest value'); needed('max', 'the highest value'); needed('resolution', 'the resolution'); }
+  if (f.type === 'enum' && !f.enumValues.length) add('enumValues', 'Add at least one value.');
   if (f.type === 'bool') {
     if (!f.falseMeaning.trim()) add('falseMeaning', 'Say what false means.');
     if (!f.trueMeaning.trim()) add('trueMeaning', 'Say what true means.');
   }
-  if (f.update === 'periodic') number('rateHz', 'the minimum update rate', 'needed', 'positive');
-  number('latencyMs', 'the maximum latency', 'optional', 'positive');
-  number('staleMs', 'the stale timeout', 'optional', 'positive');
+  if (f.update === 'periodic') needed('rateHz', 'the minimum update rate');
+
+  const optional = (field: 'bandwidthHz' | 'staleMs', label: string, zero: boolean) => {
+    const n = readNumber(f[field]);
+    if (n === undefined) return;
+    if (Number.isNaN(n)) add(field, `${f[field].trim()} is not a number.`);
+    else if (n < 0 || (n === 0 && !zero)) add(field, `${label} ${zero ? 'cannot be negative' : 'must be above zero'}. Leave it blank if it is not known.`);
+  };
+  if (isNumeric(f.type)) optional('bandwidthHz', 'The bandwidth', true);
+  optional('staleMs', 'The stale timeout', false);
   const refs = readRequirements(f.requirements).map((r) => r.id);
   if (new Set(refs).size < refs.length) add('requirements', 'A requirement is listed twice.');
   return out;
@@ -251,8 +201,6 @@ export function signalNotes(p: Project, d: Logical): string[] {
   const f = d.signal;
   if (f.mode === 'reuse') return [];
   const out: string[] = [];
-  const old = p.signals.filter((s) => s.retiredBy && plain(s.name) === plain(f.name));
-  for (const s of old) out.push(`${s.id} had this name and is retired. Its ID stays retired; this signal gets its own.`);
   if (isNumeric(f.type)) {
     const [min, max, step] = [f.min, f.max, f.resolution].map(readNumber);
     if (min !== undefined && max !== undefined && step! > 0) {

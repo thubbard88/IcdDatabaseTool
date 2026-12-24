@@ -1,5 +1,6 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal, SoftwareMapping } from '../model/types';
 import { coverage } from './coverage';
+import { assess } from './encoding';
 import { completeCount, endToEnd, isComplete, type Stage } from './endToEnd';
 import { frameName, frameSignals, placeOf } from './frames';
 import { position } from './layout';
@@ -273,4 +274,18 @@ export function scaling(code: CodeField | undefined, unit: string | undefined): 
   const u = unit ? ' ' + unit : '';
   const offset = code.offset === undefined ? '' : `, offset ${String(code.offset).replace('-', '−')}${u}`;
   return `${code.scale ?? 1}${u} per count${offset}`;
+}
+
+/**
+ * The scaling of a signal where it is on a bus, or undefined when the data does
+ * not settle it. An entry stores no scale both when it is 1 and when nobody has
+ * chosen one, so a missing scale counts as 1 only when nothing else fits: the
+ * raw value is a float, the engineering value is itself an integer, or 1 per
+ * count holds the signal's range and resolution.
+ */
+export function scalingOf(s: Signal, { layout, field, code }: Pick<Implementation, 'layout' | 'field' | 'code'>): string | undefined {
+  if (!layout || !field || !code) return undefined;
+  const set = code.scale !== undefined || code.offset !== undefined;
+  const isOne = /^(float|double)$/.test(code.raw) || /^[ui]\d+$/.test(code.value) || assess(s, layout, field, code).status === 'fits';
+  return set || isOne ? scaling({ ...code, scale: code.scale ?? 1 }, s.unit) : undefined;
 }

@@ -5,6 +5,7 @@ import { assignmentProblems, candidateOf, framesProblems, frameChoices, proposeF
 import { applyDraft, confirm, existingMessage, loadText, rebase, reviewOf, stepStates } from '../src/webview/lib/addSignalReview';
 import { checkRoutes, routeProblems } from '../src/webview/lib/addSignalRoutes';
 import { typeEvidence, unstage, withStaged, readPins, type StagedEdit } from '../src/webview/lib/addSignalSetup';
+import { proposeAssignment } from '../src/webview/lib/autoAssign';
 import { setBusSetting } from '../src/webview/lib/busEdit';
 import { decodeRaw } from '../src/webview/lib/encoding';
 import { installType, saveType } from '../src/webview/lib/interfaces';
@@ -44,7 +45,7 @@ describe('the signal', () => {
   it('a list of values needs distinct codes, and a Boolean needs both meanings', () => {
     const row = (value: string, name: string, reserved = false) => ({ value, name, meaning: '', reserved });
     const d = signal(logical(p), { type: 'enum', enumValues: [row('0', 'Off'), row('0', 'On')] });
-    expect(signalProblems(p, d)[0].text).toBe('Code 0 is used more than once.');
+    expect(signalProblems(p, d)[0].text).toBe('Raw value 0 is used more than once.');
     const ok = signal(d, { enumValues: [row('0', 'Off'), row('1', 'On'), row('3', 'Spare', true)] });
     expect(signalProblems(p, ok)).toEqual([]);
     expect(valueCount(signalOf(p, ok))!.count).toBe(2);
@@ -241,7 +242,7 @@ describe('the field', () => {
     ['too few bits', { width: '7' }, /needs 25 A but the highest it can hold is 12\.7 A/],
     ['a step that is too coarse', { scale: '0.2' }, /needs steps of 0\.1 A but each count is 0\.2 A/],
     ['a field past the payload', { start: '4' }, /ends at bit 11, past the last one, 7/],
-    ['a rate that is too slow', { rateHz: '10' }, /10 Hz is slower than Probe Heater Current needs. Send at 20 Hz or faster/],
+    ['a rate that is too slow', { rateHz: '10' }, /10 Hz is slower than \[Probe Heater Current\] needs. Send at 20 Hz or faster/],
     ['an ID above 11 bits', { address: '0x800' }, /above the largest value, 0x7FF/],
     ['nine bytes on Classic CAN', { payloadBytes: '9' }, /9 bytes is more than Classic CAN carries/],
     ['an invalid code that is a value', { invalid: '250' }, /count 250 is set as invalid but also stands for a value/],
@@ -310,12 +311,24 @@ describe('other protocols', () => {
     const f = candidateOf(p, d).realizations.find((r) => r.messageId === d.ids.message)!.frames[0];
     expect(f).toMatchObject({ label: '300', address: '0300' });
     expect(f).not.toHaveProperty('payloadBytes');
-    expect(f.layout!.fields.map((x) => x.tag)).toEqual(['LBL', 'SDI', 'PHC', 'SSM', 'PAR']);
+    expect(f.layout!.fields.map((x) => x.tag)).toEqual(['LBL', 'SDI', 'PAD', 'PHC', 'SGN', 'SSM', 'PAR']);
     const a = d.assignments['A429-TX3'];
     const bad = (change: Partial<Assignment>) => texts(p, { ...d, assignments: { 'A429-TX3': { ...a, ...change } } });
-    expect(bad({ label: '389' })).toMatch(/not an octal label/);
+    expect(bad({ label: '389' })).toMatch(/389 is not a label. Labels are octal/);
     expect(bad({ label: '206' })).toMatch(/already used by AirData_Status/);
-    expect(bad({ start: '4' })).toMatch(/bits 11 to 29/);
+    expect(bad({ width: '8' })).toMatch(/needs 25 A but the highest it can hold is 12\.7 A/);
+    expect(bad({ width: '20' })).toMatch(/width is 2 to 19/);
+  });
+  it.each([['float', '-40', '60', '0.25'], ['float', '0', '25', '0.1'], ['uint', '0', '1000', '1']] as const)('a BNR %s from %s to %s has the bits, scale and sign that auto-assign gives it', (type, min, max, resolution) => {
+    let p = hardware();
+    p = installType(saveType(p, { id: 'ICD-LRU-0003', name: 'Display', ports: [{ id: 'A429 RX1', protocol: 'ARINC 429', direction: 'Receive', rates: [100_000] }] }), 'EICAS', 'ICD-LRU-0003');
+    const d0 = signal(logical(p), { type, min, max, resolution });
+    const d = withProposals(p, { ...d0, message: { ...d0.message, receivers: ['EICAS'] } });
+    const mine = candidateOf(p, d).realizations.find((r) => r.messageId === d.ids.message)!.frames[0].layout!.fields;
+    const auto = proposeAssignment(withLogical(p, d), d.ids.message, { buses: ['A429-TX3'] }).realizations[0].frames[0].layout.fields;
+    expect(mine).toEqual(auto);
+    expect(mine.some((f) => f.tag === 'SGN')).toBe(true);
+    expect(framesProblems(p, d)).toEqual([]);
   });
 });
 

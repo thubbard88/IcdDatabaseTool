@@ -60,7 +60,7 @@ export function CompareTable({ cmp }: { cmp: Comparison }) {
         <tbody>
           {row('Required update rate', (s) => verdict(s.rate.ok, s.rate.text))}
           {row('Route', (s) => verdict(s.route.ok, s.route.text))}
-          {row('Bus load', (s) => verdict(s.loadLimitPct === undefined ? undefined : !s.load.over, loadText(s)))}
+          {row('Bus load', (s) => verdict(s.loadLimitPct === undefined && !s.load.over ? undefined : !s.load.over, loadText(s)))}
         </tbody>
       </table>
     </div>

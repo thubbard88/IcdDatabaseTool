@@ -1,0 +1,96 @@
+import type { Message, Project } from '../../model/types';
+import type { ReceiverDelay } from '../endToEndDelay';
+import { frameName, frameSignals } from '../frames';
+import { evaluateRoute } from '../interfaces';
+import { busByName, carrierBuses, list, publishersOf, realizationsOf, routingIssues, signalById, subscribersOf, type RoutingIssue } from '../routing';
+
+/**
+ * Holds what was asked for against what could be modelled. Each signal of each
+ * message is one subscription for each LRU that subscribes to it. It either has
+ * a modelled path or it appears here with every reason why not.
+ */
+
+export interface Subscription {
+  signalId: string;
+  signal: string;
+  messageId: string;
+  message: string;
+  receiver: string;
+  /** Has at least one modelled path. */
+  modelled: boolean;
+  /** Buses it is modelled on, or those that carry the message when it is not modelled. */
+  buses: string[];
+  /** Why there is no modelled path. Empty when there is one. */
+  reasons: string[];
+  /** Other routes that carry it and could not be timed, although one route is modelled. */
+  routesLeftOut: string[];
+}
+
+export const subscriptionKey = (messageId: string, signalId: string, receiver: string) => [messageId, signalId, receiver].join('|');
+
+const sentence = (text: string) => text.trim().replace(/\.$/, '');
+
+/** Why the message does not reach this receiver at all, or undefined when it does. */
+function noRoute(p: Project, m: Message, receiver: string, buses: string[], issues: RoutingIssue[]): string | undefined {
+  if (!publishersOf(p, m).length) return 'No LRU publishes the message';
+  if (!buses.length) return 'The message is not put on any bus';
+  if (carrierBuses(p, m.id, receiver).length) return undefined;
+  const why = issues.find((i) => i.messageId === m.id && i.kind === 'undelivered' && i.about === receiver)?.text ?? 'the publisher cannot send to it.';
+  const route = evaluateRoute(p, m.id, receiver);
+  return `No route. ${sentence(why)}. Route status: ${route.status.toLowerCase()}${route.missing.length ? `. To do: ${sentence(route.missing.join(' '))}` : ''}`;
+}
+
+/** The frames that bring one signal to a receiver, and what keeps them from being timed. */
+function carriers(p: Project, m: Message, signalId: string, usable: string[]): { carried: boolean; faults: string[] } {
+  const faults: string[] = [];
+  let carried = false;
+  for (const r of realizationsOf(p, m.id).filter((x) => usable.includes(x.bus))) {
+    const bus = busByName(p, r.bus);
+    if (!bus) { faults.push(`${r.bus} is not in the project`); continue; }
+    if (!r.frames.length) faults.push(`${r.id} on ${r.bus} has no frames`);
+    for (const f of r.frames) {
+      const name = frameName(bus, f) || f.id;
+      const member = frameSignals(p, r, f);
+      if (member.ambiguous) { faults.push(`${name} on ${r.bus} does not say which signals it carries`); continue; }
+      if (!member.signalIds.includes(signalId)) continue;
+      carried = true;
+      if (!bus.bitRate) faults.push(`${bus.name} has no bit rate`);
+      if (!(f.rateHz > 0)) faults.push(`${name} on ${bus.name} has no valid rate`);
+    }
+  }
+  return { carried, faults: [...new Set(faults)] };
+}
+
+export function reconcile(p: Project, results: ReceiverDelay[]): Subscription[] {
+  const modelled = new Map<string, Set<string>>();
+  for (const r of results) {
+    const key = subscriptionKey(r.path.message.id, r.path.signal.id, r.receiver);
+    modelled.set(key, (modelled.get(key) ?? new Set()).add(r.path.bus.name));
+  }
+  const issues = routingIssues(p);
+  return p.messages.flatMap((m) => {
+    const buses = [...new Set(realizationsOf(p, m.id).map((r) => r.bus))];
+    return subscribersOf(p, m).flatMap((receiver) => {
+      const unreachable = noRoute(p, m, receiver, buses, issues);
+      const usable = unreachable ? [] : carrierBuses(p, m.id, receiver);
+      return m.signalIds.map((signalId): Subscription => {
+        const signal = signalById(p, signalId);
+        const on = modelled.get(subscriptionKey(m.id, signalId, receiver));
+        const { carried, faults } = carriers(p, m, signalId, usable);
+        const reasons: string[] = [];
+        if (!on) {
+          if (!signal) reasons.push(`Signal ${signalId} is not in the catalogue`);
+          else if (signal.latencyMs === undefined) reasons.push('No latency limit is set');
+          if (unreachable) reasons.push(unreachable);
+          else if (!carried && !faults.length) reasons.push(`No frame on ${list(usable)} carries it`);
+          reasons.push(...faults);
+          if (!reasons.length) reasons.push('The timing model gave no result for it');
+        }
+        return {
+          signalId, signal: signal?.name ?? signalId, messageId: m.id, message: m.name, receiver, modelled: !!on,
+          buses: on ? [...on] : usable.length ? usable : buses, reasons, routesLeftOut: on ? faults : [],
+        };
+      });
+    });
+  });
+}

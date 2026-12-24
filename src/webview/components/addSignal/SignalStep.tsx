@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { lookalikes, signalNotes, signalOf, valueCount, type EnumRow, type Problem, type SignalForm } from '../../lib/addSignal';
 import type { Draft } from '../../lib/addSignalFrames';
 import { rangeText } from '../../lib/fieldDetails';
+import { nextRow } from '../../lib/newSignal';
 import { signalById } from '../../lib/routing';
 import type { Project, Signal } from '../../model/types';
 import { ChipGroup, KeyValue, Panel } from '../ui';
@@ -48,7 +49,7 @@ export function SignalStep({ base, draft, edit, problems }: StepProps) {
           <ChipGroup label="Where the definition comes from" options={[{ value: 'new', label: 'Define a new signal' }, { value: 'reuse', label: 'Reuse one from the catalogue' }]} value={f.mode} onChange={(mode) => set({ mode })} />
           {f.mode === 'reuse' ? <Reuse {...{ base, draft, problems }} onPick={(reuse) => set({ reuse })} /> : (
             <div className="as-form as-gap">
-              {text('name', 'Name')}
+              {text('name', 'Name', { hint: 'Stored in square brackets, which are added for you' })}
               {text('owner', 'Owner, optional')}
               {text('description', 'Engineering description', { rows: 2, wide: true })}
             </div>
@@ -70,7 +71,7 @@ export function SignalStep({ base, draft, edit, problems }: StepProps) {
         {f.mode === 'new' && (
           <>
             <Panel title="Values">
-              <ChipGroup label="Logical type" options={TYPES} value={f.type} onChange={(type) => set({ type, ...(type === 'enum' && !f.enumValues.length ? { enumValues: [row('0'), row('1')] } : {}) })} />
+              <ChipGroup label="Logical type" options={TYPES} value={f.type} onChange={(type) => set({ type, ...(type === 'enum' && !f.enumValues.length ? { enumValues: [nextRow([])] } : {}) })} />
               {numeric && (
                 <div className="as-form as-gap">
                   {text('unit', 'Unit, optional')}
@@ -136,11 +137,11 @@ function Reuse({ base, draft, problems, onPick }: { base: Project; draft: Draft;
   );
 }
 
-const row = (value: string): EnumRow => ({ value, name: '', meaning: '', reserved: false });
-
 function Values({ rows, onRows, problems }: { rows: EnumRow[]; onRows: (r: EnumRow[]) => void; problems: Problem[] }) {
   const set = (i: number, part: Partial<EnumRow>) => onRows(rows.map((r, j) => (j === i ? { ...r, ...part } : r)));
   const errors = problemOf(problems, 'enumValues');
+  const cell = (field: string) => { const bad = problemOf(problems, field).length > 0; return { id: controlId(field), 'aria-invalid': bad || undefined, 'aria-describedby': bad ? controlId(field) + '-error' : undefined }; };
+  const fault = (field: string) => problemOf(problems, field).map((x) => <span key={x} id={controlId(field) + '-error'} className="as-error">{x}</span>);
   return (
     <div className="as-gap">
       <div className="scroll-x">
@@ -149,8 +150,8 @@ function Values({ rows, onRows, problems }: { rows: EnumRow[]; onRows: (r: EnumR
           <tbody>
             {rows.map((r, i) => (
               <tr key={i}>
-                <td><input id={i ? undefined : controlId('enumValues')} aria-label={`Code of value ${i + 1}`} inputMode="numeric" style={{ width: 70 }} value={r.value} onChange={(e) => set(i, { value: e.target.value })} /></td>
-                <td><input aria-label={`Name of value ${i + 1}`} style={{ width: '100%' }} value={r.name} onChange={(e) => set(i, { name: e.target.value })} /></td>
+                <td><input {...cell(`enumValues.${i}.value`)} aria-label={`Code of value ${i + 1}`} inputMode="numeric" style={{ width: 70 }} value={r.value} onChange={(e) => set(i, { value: e.target.value })} />{fault(`enumValues.${i}.value`)}</td>
+                <td><input {...cell(`enumValues.${i}.name`)} aria-label={`Name of value ${i + 1}`} style={{ width: '100%' }} value={r.name} onChange={(e) => set(i, { name: e.target.value })} />{fault(`enumValues.${i}.name`)}</td>
                 <td><input aria-label={`Meaning of value ${i + 1}`} style={{ width: '100%' }} value={r.meaning} onChange={(e) => set(i, { meaning: e.target.value })} /></td>
                 <td><input type="checkbox" aria-label={`Value ${i + 1} is reserved`} checked={r.reserved} onChange={(e) => set(i, { reserved: e.target.checked })} /></td>
                 <td><button type="button" className="btn" aria-label={`Remove value ${i + 1}`} onClick={() => onRows(rows.filter((_, j) => j !== i))}>Remove</button></td>
@@ -160,7 +161,7 @@ function Values({ rows, onRows, problems }: { rows: EnumRow[]; onRows: (r: EnumR
         </table>
       </div>
       {errors.length > 0 && <p className="as-error">{errors.join(' ')}</p>}
-      <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => onRows([...rows, row(String(Math.max(-1, ...rows.map((r) => Number(r.value) || 0)) + 1))])}>Add value</button>
+      <button type="button" id={controlId('enumValues')} className="btn" style={{ marginTop: 8 }} onClick={() => onRows([...rows, nextRow(rows)])}>Add value</button>
     </div>
   );
 }

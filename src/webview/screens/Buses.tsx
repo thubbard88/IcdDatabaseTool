@@ -172,7 +172,8 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
   };
   const load = busLoad(project, bus);
   const limit = bus.loadLimitPct;
-  const tone = load.over ? 'error' : 'ok';
+  // Green only when there is a limit to be under.
+  const tone = load.over ? 'error' : limit === undefined ? 'warn' : 'ok';
   const width = Math.min(100, Math.max(load.pct, load.pct > 0 ? 0.5 : 0));
   const devices = devicesOn(project, bus.name);
 
@@ -235,6 +236,7 @@ function BusDetail({ project, bus }: { project: Project; bus: Bus }) {
         <div className="muted" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, margin: '6px 0 14px' }}>
           <span>0%</span>
           {limit !== undefined && <span className="warn">limit {limit}%</span>}
+          {limit === undefined && <span className="warn">No limit set, so the load is not judged below 100%</span>}
           <span>100%</span>
         </div>
         <div className="scroll-x">

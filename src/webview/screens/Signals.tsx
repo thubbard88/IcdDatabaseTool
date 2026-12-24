@@ -1,11 +1,13 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
 import { AddSignal } from '../components/addSignal/AddSignal';
 import { CatalogueToolbar, SortHeader } from '../components/CatalogueControls';
+import { NewSignal } from '../components/NewSignal';
 import { RichText } from '../components/RichText';
 import { ChipGroup, Columns, Id, KeyValue, Page, Panel, Stat } from '../components/ui';
 import { layoutRows } from '../lib/layout';
 import { ADD_SIGNAL, beginDraft, currentDraft } from '../lib/addSignalSession';
+import { addSignal, nextSignalId } from '../lib/newSignal';
 import { Go, navigate } from '../lib/router';
 import { plural } from '../lib/routing';
 import {
@@ -71,6 +73,8 @@ export function Signals({ param }: ScreenProps) {
 
 function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; setView: (v: View) => void }) {
   const { project, update, opening, source } = useProject();
+  const [adding, setAdding] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
   const unnamed = missingMappings(project);
   const groups = arrange(rows, view, groupOrder(project, view.group));
   const shown = new Set(groups.flatMap((g) => g.rows.map((r) => r.signal.id))).size;
@@ -98,9 +102,21 @@ function Catalogue({ rows, view, setView }: { rows: CatalogueRow[]; view: View; 
             {unnamed === 0 ? 'Software names complete' : `Fill ${unnamed} missing software names`}
           </button>
           <Go to="requirements" className="btn">Generated requirements</Go>
+          <button ref={addButton} type="button" className="btn" aria-expanded={adding} title="Adds the definition to the catalogue without a message or a bus" onClick={() => setAdding(!adding)}>Definition only</button>
           <button type="button" className="btn primary" onClick={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'signals' }, { view })}>New signal</button>
         </div>
       </div>
+      {adding && (
+        <NewSignal
+          project={project}
+          onCancel={() => { setAdding(false); addButton.current?.focus(); }}
+          onCreate={(form) => {
+            const id = nextSignalId(project);
+            update((p) => addSignal(p, form));
+            navigate('signals', id);
+          }}
+        />
+      )}
       <Panel title="Signals" note={shown === rows.length ? plural(rows.length, 'signal') : `${shown} of ${plural(rows.length, 'signal')}`}>
         <CatalogueToolbar
           search={view.search} placeholder="Name, ID, unit, message, device or bus" onSearch={(search) => setView({ ...view, search })}

@@ -1,9 +1,9 @@
 import type { Frame, Project, Realization } from '../model/types';
 import { referenceProblems } from '../../storage/validate';
-import { busLoad, LOAD_ASSUMPTIONS } from './busLoad';
+import { busLoad, loadAssumption } from './busLoad';
 import { coverage, deviceMessages } from './coverage';
-import { assess, boundsProblems } from './encoding';
-import { addressProblem, codeEntries, frameAddress, frameName, frameSignals, parseAddress } from './frames';
+import { assess, boundsProblems, isCanFd } from './encoding';
+import { codeEntries, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress } from './frames';
 import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
 import { portLabel } from './ports';
@@ -164,17 +164,17 @@ export function runChecks(p: Project): CheckReport {
   // Addresses
   const addressed = frames.filter((x) => !x.r.example);
   rule('Every frame ID set is valid and used once', p.buses.flatMap((b): Finding[] => {
-    const here = addressed.filter((x) => x.r.bus === b.name && frameAddress(b, x.f));
+    const here = addressed.filter((x) => x.r.bus === b.name && (frameAddress(b, x.f) || labelDoubt(b, x.f)));
     const values = here.map((x) => parseAddress(frameAddress(b, x.f)));
     return here.flatMap((x, i): Finding[] => {
-      const bad = addressProblem(b, frameAddress(b, x.f));
+      const bad = frameProblem(b, x.f);
       if (bad) return [finding('address', x.f.id, { item: x.item, level: 'Error', text: x.at + bad, where: 'messages', devices: [], targets: [toFrame(x.r, x.f)] })];
       const first = values.indexOf(values[i]);
       return first < i ? [finding('address-reused', x.f.id, { item: x.item, level: 'Error', text: `${x.at}${frameAddress(b, x.f)} is already used by ${here[first].r.id} on this bus.`, where: 'messages', devices: [], targets: [x, here[first]].map((y) => toFrame(y.r, y.f)) })] : [];
     });
   }));
   for (const b of p.buses.filter((x) => x.bitRate)) {
-    const none = addressed.filter((x) => x.r.bus === b.name && !frameAddress(b, x.f));
+    const none = addressed.filter((x) => x.r.bus === b.name && !frameAddress(b, x.f) && !labelDoubt(b, x.f));
     if (none.length) unassessed.push({ item: b.name, text: `${plural(none.length, 'frame')} of ${list([...new Set(none.map((x) => messageById(p, x.r.messageId)?.name ?? x.r.id))])} ${none.length === 1 ? 'has' : 'have'} no frame ID, so its use and priority are not checked.`, where: 'messages' });
   }
 
@@ -268,10 +268,23 @@ export function runChecks(p: Project): CheckReport {
     const unsized = realizationsOn(p, b.name).filter((r) => b.protocol !== 'ARINC 429' && r.frames.some((f) => !f.payloadBytes));
     if (unsized.length) unassessed.push({ item: b.name, text: `${list(unsized.map((r) => r.id))} ${unsized.length === 1 ? 'has' : 'have'} a frame with no payload size, so the load is understated.`, where: 'messages' });
   }
-  rule('Every bus is under its load limit', loaded.flatMap((b): Finding[] => {
+  // A bus that carries frames but cannot be judged is said to be so, and keeps the rule from passing.
+  let unjudged = false;
+  for (const b of p.buses.filter((x) => x.protocol !== 'Discrete' && realizationsOn(p, x.name).some((r) => r.frames.length))) {
     const load = busLoad(p, b);
-    return load.over ? [finding('bus-load', b.name, { item: b.name, level: 'Error', text: `Load is ${load.text}, over the ${b.loadLimitPct}% limit.`, actual: load.text, expected: `${b.loadLimitPct}% or less`, where: 'buses', devices: devicesOn(p, b.name).map((d) => d.id), targets: [{ label: b.name, action: 'Open', screen: 'buses', param: b.name }] })] : [];
-  }));
+    const why = !b.bitRate ? `${b.name} has no bit rate, so its load is not judged.`
+      : load.over ? undefined
+      : b.loadLimitPct === undefined ? `${b.name} has no load limit, so its load of ${load.text} is not judged.`
+      : isCanFd(b) ? `${b.name} is CAN FD, whose frames are not modelled, so its load of ${load.text} is only an estimate.` : undefined;
+    if (!why) continue;
+    unjudged = true;
+    unassessed.push({ item: b.name, text: why, where: 'buses', param: b.name });
+  }
+  const over = loaded.flatMap((b): Finding[] => {
+    const load = busLoad(p, b);
+    return load.over ? [finding('bus-load', b.name, { item: b.name, level: 'Error', text: b.loadLimitPct === load.ceilingPct ? `Load is ${load.text}, over the ${b.loadLimitPct}% limit.` : `Load is ${load.text}, more than the bus can carry.`, actual: load.text, expected: `${load.ceilingPct}% or less`, where: 'buses', devices: devicesOn(p, b.name).map((d) => d.id), targets: [{ label: b.name, action: 'Open', screen: 'buses', param: b.name }] })] : [];
+  });
+  rule('Every bus is under its load limit', over.length || !unjudged ? over : false);
   for (const b of loaded) {
     const attached = devicesOn(p, b.name);
     if (attached.length < 2) findings.push(finding('lone-device', b.name, { item: b.name, level: 'Warning', text: 'Only one device is attached. A link needs at least two.', evidence: attached.map((d) => d.id).sort().join(', '), actual: plural(attached.length, 'device'), expected: '2 or more', where: 'buses', devices: attached.map((d) => d.id), targets: [{ label: b.name, action: 'Open', screen: 'buses', param: b.name }] }));
@@ -308,7 +321,15 @@ export function runChecks(p: Project): CheckReport {
 
 /** What the load and timing figures take for granted on the project's buses. */
 export function assumptions(p: Project): string[] {
-  return [...new Set(p.buses.filter((b) => b.bitRate).map((b) => b.protocol))].flatMap((k) => (LOAD_ASSUMPTIONS[k] ? [`${k}: ${LOAD_ASSUMPTIONS[k]}`] : []));
+  const groups = new Map<string, { protocol: string; text: string; buses: string[] }>();
+  for (const b of p.buses.filter((x) => x.bitRate)) {
+    const text = loadAssumption(b);
+    if (!text) continue;
+    const key = `${b.protocol}: ${text}`;
+    groups.set(key, { protocol: b.protocol, text, buses: [...(groups.get(key)?.buses ?? []), b.name] });
+  }
+  // CAN buses can differ, so each line names the ones it is about.
+  return [...groups.values()].map((g) => `${g.protocol}${g.protocol === 'CAN' ? ` on ${list(g.buses)}` : ''}: ${g.text}`);
 }
 
 type Findings = Pick<CheckReport, 'findings'>;

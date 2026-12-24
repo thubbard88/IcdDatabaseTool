@@ -97,7 +97,7 @@ describe('hardware that exists', () => {
     expect([now.edits, now.dirty, now.project === p]).toEqual([0, false, true]);
 
     press('Apply to working copy');
-    expect(title()).toBe('Probe Heater Current is in the working copy');
+    expect(title()).toBe('[Probe Heater Current] is in the working copy');
     expect([now.edits, now.dirty]).toEqual([1, true]);
     expect(now.project.devices).toBe(p.devices);
     expect(now.project.buses).toBe(p.buses);
@@ -111,7 +111,7 @@ describe('hardware that exists', () => {
     press('Apply to working copy');
     expect(now.edits).toBe(1);
     press('Open signal');
-    expect(title()).toBe('Probe Heater Current');
+    expect(title()).toBe('[Probe Heater Current]');
   });
 });
 
@@ -139,7 +139,7 @@ describe('hardware that is missing', () => {
     const wired = (id: string) => now.project.devices.find((d) => d.id === id)!;
     expect(wired('FCC-B').ports.map((x) => [x.name, x.bus])).toEqual([['CAN2', 'CAN-B']]);
     expect(wired('FCC-A')).toBe(p.devices.find((d) => d.id === 'FCC-A'));
-    expect(now.project.signals.find((s) => s.name === 'Probe Heater Current')).toMatchObject({ bandwidthHz: 2, staleAfter: '150 ms', valueOnLoss: 'Mark invalid' });
+    expect(now.project.signals.find((s) => s.name === '[Probe Heater Current]')).toMatchObject({ bandwidthHz: 2, staleAfter: '150 ms', valueOnLoss: 'Mark invalid' });
   });
 
   it('installs an LRU that does not exist, with a new type, then wires it; taking it back leaves nothing', () => {
@@ -282,7 +282,7 @@ describe('apply', () => {
     const button = screen.getByRole('button', { name: 'Apply to working copy' });
     act(() => { button.click(); button.click(); button.click(); });
     expect(now.edits).toBe(1);
-    expect(now.project.signals.filter((s) => s.name === 'Probe Heater Current')).toHaveLength(1);
+    expect(now.project.signals.filter((s) => s.name === '[Probe Heater Current]')).toHaveLength(1);
   });
   it('is its own undo step after unrelated unsaved edits', () => {
     open(hardware());
