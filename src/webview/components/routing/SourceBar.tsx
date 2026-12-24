@@ -1,0 +1,63 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Step } from '../../lib/instances/roles';
+import { Bar } from './EditBar';
+
+/** What has to be answered before a role can be set, or why it cannot: an input takes one source, and a message has one publisher. */
+export function SourceBar({ step, device, message, label, onInput, onOwn, onCancel }: {
+  step: Exclude<Step, { kind: 'set' }>;
+  device: string;
+  /** "AirData_Status" */
+  message: string;
+  /** "ADC-L.AirData_Status" */
+  label: string;
+  onInput: (input: string) => void;
+  onOwn: () => void;
+  onCancel: () => void;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [input, setInput] = useState('');
+  useEffect(() => heading.current!.focus({ preventScroll: true }), []);
+  const head = (text: string) => <h3 ref={heading} tabIndex={-1} aria-describedby="source-why">{text}</h3>;
+  const cancel = (text = 'Cancel') => <button type="button" className="btn" onClick={onCancel}>{text}</button>;
+  if (step.kind === 'choose') {
+    return (
+      <Bar label="Choose the input" onEscape={onCancel}>
+        {head(`Which input of ${device} reads ${label}?`)}
+        <div id="source-why" role="radiogroup" aria-label={`Inputs of ${device}`} className="row">
+          {step.inputs.map((i) => (
+            <label key={i.id} className="row" style={{ minHeight: 32 }}>
+              <input type="radio" name="source-input" value={i.id} checked={input === i.id} onChange={() => setInput(i.id)} /> {i.name}{i.required ? '' : ' (optional)'}
+            </label>
+          ))}
+        </div>
+        <div className="row">
+          <button type="button" className="btn primary" disabled={!input} title={input ? undefined : 'Choose an input first'} onClick={() => onInput(input)}>Assign</button>
+          {cancel()}
+        </div>
+      </Bar>
+    );
+  }
+  if (step.kind === 'own') {
+    return (
+      <Bar label="Publish a message of its own" onEscape={onCancel}>
+        {head(`${step.publisher} already publishes this ${message}`)}
+        <ul id="source-why">
+          <li>A published message has one publisher, so {device} is not added to it.</li>
+          <li>{device} can publish {message} as a message of its own, with the same content. It gets its own row here.</li>
+          <li>Nobody receives it, and it is on no bus, until you set that.</li>
+        </ul>
+        <div className="row">
+          <button type="button" className="btn primary" onClick={onOwn}>Add {message} from {device}</button>
+          {cancel()}
+        </div>
+      </Bar>
+    );
+  }
+  return (
+    <Bar label="The role was not set" onEscape={onCancel}>
+      {head(`The role of ${device} in ${label} was not changed`)}
+      <p id="source-why">{step.why}</p>
+      <div className="row">{cancel('Close')}</div>
+    </Bar>
+  );
+}

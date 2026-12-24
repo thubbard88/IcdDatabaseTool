@@ -70,11 +70,11 @@ export interface BulkChange {
   pending: number;
 }
 
-/** Sets one role on many cells. What would leave a message without a publisher, or with several, is refused: that is decided cell by cell, where the consequences are shown. */
-export function setRoles(p: Project, cells: RoleCellId[], role: Role): BulkChange {
+/** Sets one role on many cells. What would leave a message without a publisher, or with several, is refused: that is decided cell by cell, where the consequences are shown. `refused` holds, for each cell, why the interface of its LRU stands in the way. */
+export function setRoles(p: Project, cells: RoleCellId[], role: Role, refused: (string | undefined)[] = []): BulkChange {
   const publishing = new Map<string, number>();
   if (role === 'P') for (const c of cells) publishing.set(c.messageId, (publishing.get(c.messageId) ?? 0) + 1);
-  const rows = cells.map((c): BulkRow => {
+  const rows = cells.map((c, i): BulkRow => {
     const m = messageById(p, c.messageId);
     const before = roleOf(p, c.messageId, c.device);
     const row = { ...c, name: m?.name ?? c.messageId, before, buses: [] };
@@ -84,7 +84,7 @@ export function setRoles(p: Project, cells: RoleCellId[], role: Role): BulkChang
     if (before === 'P' && pubs.length === 1) return { ...row, why: 'It is the only publisher of this message. Change it by itself.' };
     if (role === 'P' && pubs.length) return { ...row, why: `${list(pubs)} ${pubs.length === 1 ? 'publishes' : 'publish'} this message already. A message needs exactly one publisher.` };
     if (role === 'P' && publishing.get(m.id)! > 1) return { ...row, why: `${plural(publishing.get(m.id)!, 'device')} would publish this message. Select one.` };
-    return row;
+    return refused[i] === undefined ? row : { ...row, why: refused[i] };
   });
   // Several publishers can be reduced to one, but not to none at once.
   if (role !== 'P') {

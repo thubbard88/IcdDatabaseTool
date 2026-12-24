@@ -1,6 +1,7 @@
 import type { Device, Message, Project } from '../model/types';
 import { grouped, hasWords, wordsOf, type Group } from './catalogue';
 import { deviceRows } from './deviceCatalogue';
+import type { Family, Member, Members } from './instances/families';
 import { busByName, realizationsOf } from './lookup';
 import { searchText } from './messageSearch';
 
@@ -28,9 +29,11 @@ export interface MatrixView {
   group: MessageGroup;
   /** Devices down and messages across. */
   transposed: boolean;
+  /** Family.id of the definitions whose instances are folded away. */
+  folded: string[];
 }
 const NO_FILTER = { search: '', deviceSearch: '', bus: '', protocol: '', subsystem: '', device: '', openOnly: false, withRole: false };
-export const DEFAULT_MATRIX_VIEW: MatrixView = { ...NO_FILTER, group: 'none', transposed: false };
+export const DEFAULT_MATRIX_VIEW: MatrixView = { ...NO_FILTER, group: 'none', transposed: false, folded: [] };
 /** The same arrangement with nothing hidden. */
 export const unfiltered = (view: MatrixView): MatrixView => ({ ...view, ...NO_FILTER });
 
@@ -68,6 +71,40 @@ export const deviceTexts = (p: Project) => new Map(deviceRows(p, []).map((r) => 
 export function findDevices(devices: Device[], texts: Map<string, string>, search: string): Device[] {
   const words = wordsOf(search);
   return words.length ? devices.filter((d) => hasWords(texts.get(d.id) ?? '', words)) : devices;
+}
+
+/** One message, or what stands above the instances of one definition. */
+export type MatrixEntry =
+  | { message: Message; member?: Member }
+  | { family: Family; /** Those that the filters leave. */ messages: Message[]; folded: boolean };
+export interface MatrixGroup {
+  title: string;
+  /** Messages, those that are folded away included. */
+  count: number;
+  entries: MatrixEntry[];
+}
+
+/** Puts the instances of a definition under one heading, where the first of them stands. A message that is the only one of its definition stays as it is. */
+export function withFamilies(groups: Group<Message>[], members: Members, folded: readonly string[]): MatrixGroup[] {
+  const shut = new Set(folded);
+  return groups.map(({ title, rows }) => {
+    const entries: MatrixEntry[] = [];
+    const heads = new Map<string, Message[]>();
+    for (const message of rows) {
+      const family = members.get(message.id)?.family;
+      const here = family && heads.get(family.id);
+      if (here) here.push(message);
+      else if (family) {
+        const messages = [message];
+        heads.set(family.id, messages);
+        entries.push({ family, messages, folded: shut.has(family.id) });
+      } else entries.push({ message });
+    }
+    return {
+      title, count: rows.length,
+      entries: heads.size ? entries.flatMap((e) => ('family' in e && !e.folded ? [e, ...e.messages.map((message) => ({ message, member: members.get(message.id) }))] : [e])) : entries,
+    };
+  });
 }
 
 /** One record that is drawn, or a run of records whose place is only kept free. */
