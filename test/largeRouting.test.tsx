@@ -95,7 +95,7 @@ describe('the matrix of a large project', () => {
     expect(focused()).toBe('ADC-1');
     expect(document.activeElement!.closest('[aria-rowindex]')!.getAttribute('aria-rowindex')).toBe('1');
     key('PageDown');
-    expect(focused()).toMatch(/ADC-1 no role Message_[2-9]$/);
+    expect(focused()).toMatch(/ADC-1 no role Message_(1[0-9]|2[0-9])$/);
   });
 
   it('keeps the focus on a cell that is scrolled out of view', () => {
@@ -103,7 +103,7 @@ describe('the matrix of a large project', () => {
     const cell = button(/^ADC-1 publishes Message_1 /);
     act(() => cell.focus());
     const box = grid().parentElement!;
-    box.scrollTop = 90_000;
+    box.scrollTop = 900 * 36;
     fireEvent.scroll(box);
     expect(button(/^ADC-1 no role Message_901$/)).toBeTruthy();
     expect(document.activeElement).toBe(cell);
@@ -134,7 +134,7 @@ describe('the matrix of a large project', () => {
   it('brings the row of a linked message into view without taking the focus', () => {
     open(big, 'ICD-MSG-0903');
     expect(within(grid()).getByRole('link', { name: 'Message_903' }).closest('tr')!.className).toBe('selected');
-    expect(grid().parentElement!.scrollTop).toBeGreaterThan(80_000);
+    expect(grid().parentElement!.scrollTop).toBeGreaterThan(900 * 36);
     expect(document.activeElement).toBe(document.body);
   });
 

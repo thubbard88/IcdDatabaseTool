@@ -29,11 +29,13 @@ export interface MatrixView {
   group: MessageGroup;
   /** Devices down and messages across. */
   transposed: boolean;
+  /** Buses and delivery in words in each cell, which takes more room. */
+  detailed: boolean;
   /** Family.id of the definitions whose instances are folded away. */
   folded: string[];
 }
 const NO_FILTER = { search: '', deviceSearch: '', bus: '', protocol: '', subsystem: '', device: '', openOnly: false, withRole: false };
-export const DEFAULT_MATRIX_VIEW: MatrixView = { ...NO_FILTER, group: 'none', transposed: false, folded: [] };
+export const DEFAULT_MATRIX_VIEW: MatrixView = { ...NO_FILTER, group: 'none', transposed: false, detailed: false, folded: [] };
 /** The same arrangement with nothing hidden. */
 export const unfiltered = (view: MatrixView): MatrixView => ({ ...view, ...NO_FILTER });
 
