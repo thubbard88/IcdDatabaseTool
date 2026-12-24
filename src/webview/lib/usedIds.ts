@@ -1,3 +1,4 @@
+import { CODE } from '../../storage/requirementCodes';
 import type { AnalogChannel, Design, FieldChange, Frame, Project } from '../model/types';
 
 /**
@@ -86,7 +87,10 @@ function labels(p: Project): Map<string, string> {
 export function keepRemoved(before: Project, after: Project): Project {
   const left = new Set(recordIds(after));
   const gone = [...labels(before)].filter(([id]) => !left.has(id));
-  return gone.length ? { ...after, removedIds: { ...after.removedIds, ...Object.fromEntries(gone) } } : after;
+  if (!gone.length) return after;
+  // What requirement IDs called a device or a bus is not for another one either.
+  const codes = before.requirementIds ? [...before.devices.map((d) => ({ id: d.uid, code: d.code })), ...before.buses].flatMap(({ id, code }) => (id && code && !left.has(id) ? [[CODE + id, code]] : [])) : [];
+  return { ...after, removedIds: { ...after.removedIds, ...Object.fromEntries([...gone, ...codes]) } };
 }
 
 /** Gives a realization's new frames their IDs. One it already has may stay; one it had before is passed over. */

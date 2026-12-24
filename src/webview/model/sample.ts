@@ -350,3 +350,10 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
 let made: Project | undefined;
 /** The sample as an extension has it on screen. A new copy each time, with nothing shared. */
 export const sampleProject = (): Project => structuredClone((made ??= named(oldSample())));
+
+/** The sample as a new project: its requirement IDs are made of permanent IDs from the start. */
+export function exampleProject(): Project {
+  const p = sampleProject();
+  const requirementIds = { scheme: 2 };
+  return { ...p, requirementIds, committed: { ...p.committed, requirementIds } };
+}

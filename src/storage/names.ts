@@ -1,5 +1,6 @@
 import type { Baseline, Bus, Connector, Design, Device, Project, Realization } from '../model/types';
 import { convertOld } from './oldNames';
+import { freeCode } from './requirementCodes';
 
 /**
  * Devices and buses are referred to by permanent ID in everything that is stored, so that a name can change in one
@@ -404,8 +405,22 @@ export function stored(p: Project): Project {
   return next;
 }
 
+/** Where requirement IDs are made of permanent IDs: a code that nothing else ever had, for a device or bus without one. */
+export function coded(p: Project): Project {
+  if (!p.requirementIds) return p;
+  const fill = <T extends { id: string; uid?: string; code?: string }>(kind: 'devices' | 'buses', xs: T[], nameOf: (x: T) => string): T[] => {
+    if (xs.every((x) => x.code !== undefined)) return xs;
+    const code = freeCode(p, kind);
+    // It may have been committed with one.
+    const own = new Map((p.committed?.[kind] ?? []).map((x) => [x.id, x.code]));
+    return xs.map((x) => (x.code === undefined ? { ...x, code: own.get(x.uid ?? x.id) ?? code(nameOf(x)) } : x));
+  };
+  return patch(p, { devices: fill('devices', p.devices, (d) => d.name ?? d.id), buses: fill('buses', p.buses, (b) => b.name) });
+}
+
 /** Gives a permanent ID and a code to a device made without them, and a code to such a bus. */
-export function settled(p: Project): Project {
+export function settled(given: Project): Project {
+  const p = coded(given);
   if (p.devices.every((d) => d.uid !== undefined || isStoredDevice(d)) && p.buses.every((b) => b.code !== undefined)) return p;
   const coder = (xs: { code?: string }[]) => {
     const codes = new Set(xs.flatMap((x) => (x.code === undefined ? [] : [x.code])));

@@ -58,7 +58,7 @@ export interface Impact {
 }
 
 /** A version of the design in the form the other modules read. */
-export const versionOf = (p: Project, d: Design): Project => ({ ...p, ...d, samplingMethods: d.samplingMethods, deviceTypes: d.deviceTypes, busTypes: d.busTypes });
+export const versionOf = (p: Project, d: Design): Project => ({ ...p, ...d, samplingMethods: d.samplingMethods, deviceTypes: d.deviceTypes, busTypes: d.busTypes, requirementIds: d.requirementIds });
 
 /** Load of each bus, by name. One bus carries many paths. Where two share a name the first counts, as in busByName. */
 const loadTexts = once((p: Project) => new Map([...p.buses].reverse().map((b) => [b.name, carriesChannels(b) ? 'no bus load' : busLoad(p, b).text])));
