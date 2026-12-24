@@ -178,8 +178,10 @@ describe('data that cannot be used', () => {
     put(folder, { '.icd-journal.json': JSON.stringify({ format: 1, direction: 'forward', files: { 'signals.json': { before: 'x', after: text } } }) });
     const before = held(folder);
     vi.useFakeTimers({ toFake: ['setTimeout'] });
-    const asked = json('validate', folder);
-    for (let i = 0; i < 400; i++) { await new Promise((done) => setImmediate(done)); await vi.advanceTimersByTimeAsync(100); }
+    let answered = false;
+    const asked = json('validate', folder).finally(() => { answered = true; });
+    // Until it answers and not a number of times: how long the reading takes depends on the machine.
+    while (!answered) { await new Promise((done) => setImmediate(done)); await vi.advanceTimersByTimeAsync(100); }
     expect(await asked).toMatchObject({ code: EXIT.invalid, out: { error: expect.stringContaining('interrupted') } });
     expect(held(folder)).toEqual(before);
   });
