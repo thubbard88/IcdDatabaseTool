@@ -1,0 +1,177 @@
+import type { Project } from '../webview/model/types';
+
+/**
+ * Runtime checks on what was read from storage. A shape that the screens could
+ * not handle is refused; a reference that leads nowhere, or a missing value
+ * the user can fill in, is reported by `referenceProblems` and stays editable.
+ */
+
+export interface ShapeProblem {
+  /** "[3].rateHz" */
+  path: string;
+  expected: string;
+  actual: string;
+}
+
+type Check = (value: unknown, path: string, out: ShapeProblem[]) => void;
+
+export function describe(v: unknown): string {
+  if (v === undefined) return 'nothing';
+  if (v === null) return 'null';
+  if (Array.isArray(v)) return 'a list';
+  if (typeof v === 'object') return 'an object';
+  const text = JSON.stringify(v);
+  return `${typeof v} ${text.length > 40 ? text.slice(0, 39) + '…' : text}`;
+}
+
+const fail = (out: ShapeProblem[], path: string, expected: string, v: unknown) => void out.push({ path, expected, actual: describe(v) });
+
+const str: Check = (v, path, out) => { if (typeof v !== 'string') fail(out, path, 'text', v); };
+const key: Check = (v, path, out) => { if (typeof v !== 'string' || v === '') fail(out, path, 'non-empty text', v); };
+const num: Check = (v, path, out) => { if (typeof v !== 'number' || !Number.isFinite(v)) fail(out, path, 'a number', v); };
+const bool: Check = (v, path, out) => { if (typeof v !== 'boolean') fail(out, path, 'true or false', v); };
+const any: Check = () => {};
+const oneOf = (...xs: string[]): Check => (v, path, out) => { if (typeof v !== 'string' || !xs.includes(v)) fail(out, path, `one of ${xs.map((x) => JSON.stringify(x)).join(', ')}`, v); };
+const list = (item: Check): Check => (v, path, out) => {
+  if (!Array.isArray(v)) return fail(out, path, 'a list', v);
+  v.forEach((x, i) => item(x, `${path}[${i}]`, out));
+};
+const tuple = (n: number): Check => (v, path, out) => {
+  if (!Array.isArray(v) || v.length !== n || v.some((x) => typeof x !== 'string')) fail(out, path, `a list of ${n} texts`, v);
+};
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const obj = (required: Record<string, Check>, optional: Record<string, Check> = {}): Check => (v, path, out) => {
+  if (!isObj(v)) return fail(out, path, 'an object', v);
+  const at = (k: string) => (path ? `${path}.${k}` : k);
+  for (const [k, check] of Object.entries(required)) check(v[k], at(k), out);
+  for (const [k, check] of Object.entries(optional)) if (v[k] !== undefined) check(v[k], at(k), out);
+};
+const record = (item: Check): Check => (v, path, out) => {
+  if (!isObj(v)) return fail(out, path, 'an object', v);
+  for (const [k, x] of Object.entries(v)) item(x, path ? `${path}.${k}` : k, out);
+};
+const either = (test: (v: unknown) => boolean, a: Check, b: Check): Check => (v, path, out) => (test(v) ? a : b)(v, path, out);
+
+const codeField = obj({ name: str, value: str, raw: str }, { unit: str, scale: num, offset: num, startBit: num, bitLength: num, signalId: str });
+const layout = obj(
+  { unit: oneOf('bit', 'byte'), total: num, perRow: num, major: num, reversed: bool, origin: num, colLeft: str, colRight: str, tickNote: str,
+    fields: list(obj({ tag: str, name: str, start: num, len: num, color: str, detail: str }, { signalId: str, code: either(Array.isArray, list(codeField), codeField) })) },
+  { frame: str },
+);
+const frame = obj({ rateHz: num }, { id: key, label: str, address: str, payloadBytes: num, signalIds: list(str), layout, code: obj({}, { name: str, bytes: num, icdId: str }), priority: num, jitterMs: num });
+const span = obj({ nominal: num, worst: num });
+
+const COLLECTIONS: Record<string, Check> = {
+  baselineLabel: str, baseline: str, nextRelease: str, commitDraft: str, approvals: list(str),
+  samplingMethods: list(obj({ id: key, label: str, summary: str, delay: span, error: obj({ order: num, nominal: num, worst: num }) })),
+  signals: list(obj({ id: key, name: str, type: oneOf('float', 'bool', 'enum', 'uint') }, {
+    description: str, unit: str, range: str, resolution: str, min: num, max: num, rateHz: num, onChange: bool, latencyMs: num, bandwidthHz: num,
+    enumValues: list(obj({ value: num, name: str, meaning: str }, { reserved: bool })), owner: str, validWhen: str, staleAfter: str, valueOnLoss: str,
+    positiveDirection: str, retiredBy: str, replaces: str,
+  })),
+  subsystems: list(obj({ id: key, name: str }, { collapsed: bool })),
+  messages: list(obj({ id: key, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str })) }, { description: str, status: str })),
+  devices: list(obj({ id: key, title: str, ports: list(obj({ name: str, bus: str }, { role: oneOf('Transmitter', 'Receiver') })), diagram: obj({ x: num, y: num }) }, {
+    supplier: str, hardwarePart: str, softwarePart: str, assuranceLevel: str, power: record(str), sampling: obj({ method: str }, { rateHz: num }),
+  })),
+  buses: list(obj({ name: key, id: key, protocol: oneOf('CAN', 'ARINC 429', 'Ethernet', 'RS-422', 'Discrete'), kind: str, settings: list(tuple(2)), color: str, fill: str,
+    diagram: obj({ kind: oneOf('bar', 'link', 'stub') }, { x: num, y: num, w: num, route: oneOf('over', 'straight') }) }, { bitRate: num, loadLimitPct: num, draft: bool })),
+  realizations: list(obj({ id: key, messageId: str, bus: str, title: str, frames: list(frame) }, {
+    example: bool, rateNote: str, note: str, unassignedLayout: layout,
+    // Written before each frame had its own layout; moved to the frame on load.
+    layout, code: obj({ id: str, bytes: num }, { name: str, icdId: str }),
+  })),
+  roles: record(record(oneOf('P', 'S', ''))),
+  mappings: list(obj({ device: key, signalId: key, variable: str, type: str, requirement: str }, { simulation: str })),
+  discreteLinks: list(obj({ bus: key, from: str, to: str, source: list(tuple(2)), receiver: list(tuple(2)),
+    discretes: list(obj({ id: key, name: str, type: str, activeState: oneOf('Ground', 'Open'), unpoweredSource: oneOf('Ground', 'Open'), pins: str, trueLabel: str, falseLabel: str })) })),
+  connectors: list(obj({ dev: key, ref: key, type: str, gender: oneOf('pin', 'socket'), pins: record(tuple(5)) })),
+  connectorTypes: list(obj({ id: key, label: str, family: str, standard: str, shape: oneOf('D', 'round', 'rect'), rows: list(num), labels: oneOf('numbers', 'letters', 'list') }, { list: list(str) })),
+  history: list(obj({ rev: key, message: str }, { author: str, date: str, request: str, items: list(str), changes: list(obj({ path: list(str) }, { before: any, after: any, prev: str })) })),
+  baselines: list(obj({ label: key, state: oneOf('Released', 'Superseded') }, { date: str })),
+  changes: list(any), compare: list(any),
+};
+/** The parts of a project that make up the design itself. */
+export const DESIGN_KEYS = ['signals', 'subsystems', 'messages', 'devices', 'buses', 'realizations', 'roles', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods'] as const;
+const design: Check = (v, path, out) =>
+  obj(Object.fromEntries(DESIGN_KEYS.filter((k) => k !== 'samplingMethods').map((k) => [k, COLLECTIONS[k]])), { samplingMethods: COLLECTIONS.samplingMethods })(v, path, out);
+COLLECTIONS.committed = design;
+COLLECTIONS.baselines = list(obj({ label: key, state: oneOf('Released', 'Superseded') }, {
+  date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation: obj({ errors: num, warnings: num }, { unassessed: num }), snapshot: design,
+}));
+
+/** Problems with the shape of one collection. */
+export function shapeProblems(collection: string, value: unknown): ShapeProblem[] {
+  const out: ShapeProblem[] = [];
+  COLLECTIONS[collection]?.(value, '', out);
+  return out;
+}
+
+export interface ReferenceProblem {
+  /** ID or name of the record to repair. */
+  item: string;
+  text: string;
+  where: 'signals' | 'messages' | 'devices' | 'buses' | 'routing' | 'software' | 'connectors' | 'discretes';
+}
+
+type Design = Pick<Project, (typeof DESIGN_KEYS)[number]>;
+
+/** Duplicate IDs, references to records that do not exist, and rates that are not positive. */
+export function referenceProblems(p: Design): ReferenceProblem[] {
+  const out: ReferenceProblem[] = [];
+  const dupes = (where: ReferenceProblem['where'], what: string, ids: string[]) =>
+    [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))].forEach((id) => out.push({ item: id, text: `More than one ${what} has this ID.`, where }));
+  dupes('signals', 'signal', p.signals.map((s) => s.id));
+  dupes('messages', 'message', p.messages.map((m) => m.id));
+  dupes('messages', 'subsystem', p.subsystems.map((s) => s.id));
+  dupes('messages', 'realization', p.realizations.map((r) => r.id));
+  dupes('messages', 'frame', p.realizations.flatMap((r) => r.frames.map((f) => f.id)));
+  dupes('devices', 'device', p.devices.map((d) => d.id));
+  dupes('buses', 'bus', p.buses.map((b) => b.id));
+  dupes('buses', 'bus', p.buses.map((b) => b.name));
+
+  const signals = new Set(p.signals.map((s) => s.id));
+  const messages = new Set(p.messages.map((m) => m.id));
+  const buses = new Set(p.buses.map((b) => b.name));
+  const devices = new Set(p.devices.map((d) => d.id));
+  const subsystems = new Set(p.subsystems.map((s) => s.id));
+  const need = (set: Set<string>, id: string, what: string, item: string, where: ReferenceProblem['where']) => {
+    if (!set.has(id)) out.push({ item, text: `Refers to ${what} ${id || '(blank)'}, which does not exist.`, where });
+  };
+  const positive = (rate: number | undefined, item: string, where: ReferenceProblem['where']) => {
+    if (rate !== undefined && !(rate > 0)) out.push({ item, text: `Has a rate of ${rate} Hz. A periodic rate must be above zero.`, where });
+  };
+  for (const s of p.signals) {
+    if (!s.onChange) positive(s.rateHz, s.id, 'signals');
+    if (s.retiredBy) need(signals, s.retiredBy, 'signal', s.id, 'signals');
+    if (s.replaces) need(signals, s.replaces, 'signal', s.id, 'signals');
+  }
+  for (const m of p.messages) {
+    need(subsystems, m.subsystemId, 'subsystem', m.id, 'messages');
+    for (const id of m.signalIds) need(signals, id, 'signal', m.id, 'messages');
+  }
+  for (const d of p.devices) for (const port of d.ports) need(buses, port.bus, 'bus', d.id, 'devices');
+  for (const r of p.realizations) {
+    need(messages, r.messageId, 'message', r.id, 'messages');
+    need(buses, r.bus, 'bus', r.id, 'messages');
+    for (const f of r.frames) {
+      positive(f.rateHz, f.id, 'messages');
+      for (const id of new Set([...(f.signalIds ?? []), ...(f.layout?.fields.flatMap((x) => (x.signalId ? [x.signalId] : [])) ?? [])])) need(signals, id, 'signal', f.id, 'messages');
+    }
+  }
+  for (const [id, row] of Object.entries(p.roles)) {
+    need(messages, id, 'message', `Routing of ${id}`, 'routing');
+    for (const [d, role] of Object.entries(row)) if (role) need(devices, d, 'device', `Routing of ${id}`, 'routing');
+  }
+  for (const m of p.mappings) {
+    need(devices, m.device, 'device', `Mapping ${m.device}, ${m.signalId}`, 'software');
+    need(signals, m.signalId, 'signal', `Mapping ${m.device}, ${m.signalId}`, 'software');
+  }
+  for (const c of p.connectors) need(devices, c.dev, 'device', `${c.dev} ${c.ref}`, 'connectors');
+  for (const l of p.discreteLinks) {
+    need(buses, l.bus, 'bus', l.bus, 'discretes');
+    need(devices, l.from, 'device', l.bus, 'discretes');
+    need(devices, l.to, 'device', l.bus, 'discretes');
+  }
+  return out;
+}

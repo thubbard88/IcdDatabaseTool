@@ -1,0 +1,265 @@
+import type { ToHost, ToWebview } from '../storage/messages';
+import { ConflictError, EMPTY, type ProjectRepository, type Stored } from '../storage/repository';
+import type { Project } from '../webview/model/types';
+
+/**
+ * Pairs what the workbench shows with the folder it came from, and keeps them
+ * paired: every draft and save belongs to one session, and a session belongs
+ * to one folder. Knows nothing of the editor, so it can be tested on its own.
+ */
+
+export interface Ui {
+  post(message: ToWebview): void;
+  /** Asks a question; undefined when it is dismissed. */
+  ask(message: string, detail: string, ...choices: string[]): Promise<string | undefined>;
+  error(message: string): void;
+  /** What is stored now, for the side bar. */
+  show(project: Project | undefined): void;
+  /** Opens the workbench again after it was closed. */
+  reopen(): void;
+}
+
+interface Session {
+  id: number;
+  folder?: string;
+  repository?: ProjectRepository;
+  revision: string;
+  /** Projects by revision, so unsaved edits can be put back on the version they were made on. */
+  versions: Map<string, Project | undefined>;
+  watching?: { dispose(): void };
+}
+
+interface Draft {
+  session: Session;
+  version: number;
+  base: string;
+  project: Project;
+}
+
+const NO_FOLDER = 'No data folder is set, so there is nowhere to save. Run "ICD Workbench: Choose Data Folder". Your edits are still here.';
+const VERSIONS_KEPT = 8;
+
+export class SessionHost {
+  private active?: Session;
+  private draft?: Draft;
+  private restoring?: Draft;
+  private nextId = 1;
+  /** Grows with every switch, so a slow load that has been overtaken is dropped. */
+  private switches = 0;
+
+  constructor(private readonly open: (folder: string) => ProjectRepository, private readonly ui: Ui, private readonly user?: string) {}
+
+  get folder(): string | undefined {
+    return this.active?.folder;
+  }
+  get unsaved(): boolean {
+    return !!this.draft;
+  }
+
+  private remember(s: Session, revision: string, project: Project | undefined) {
+    s.revision = revision;
+    s.versions.delete(revision);
+    s.versions.set(revision, project);
+    if (s.versions.size > VERSIONS_KEPT) s.versions.delete([...s.versions.keys()].find((k) => k !== this.draft?.base)!);
+  }
+
+  private session(folder: string | undefined, repository: ProjectRepository | undefined): Session {
+    return { id: this.nextId++, folder, repository, revision: EMPTY, versions: new Map() };
+  }
+
+  private announce(s: Session, stored: Stored | undefined, reason: 'load' | 'external') {
+    this.ui.show(stored?.project);
+    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.folder, user: this.user });
+    if (stored?.warning) this.ui.error(stored.warning);
+  }
+
+  private watch(s: Session) {
+    s.watching = s.repository?.watch?.(
+      (stored) => {
+        if (this.active !== s) return;
+        const first = s.versions.size === 0;
+        this.remember(s, stored.revision, stored.project);
+        this.announce(s, stored, first ? 'load' : 'external');
+      },
+      (e) => { if (this.active === s) this.ui.error(`The stored files changed but were not loaded; the last good version is still shown. ${e.message}`); },
+    );
+  }
+
+  private activate(s: Session, stored: Stored | undefined) {
+    this.active?.watching?.dispose();
+    this.active = s;
+    this.remember(s, stored?.revision ?? EMPTY, stored?.project);
+    this.watch(s);
+    this.announce(s, stored, 'load');
+  }
+
+  /** The webview has started. Opens the folder, or puts back edits from a workbench that was closed. */
+  async start(folder: string | undefined): Promise<void> {
+    const back = this.restoring;
+    this.restoring = undefined;
+    const target = back ? back.session.folder : folder;
+    const turn = ++this.switches;
+    this.active?.watching?.dispose();
+    this.active = undefined;
+    const repository = target ? this.open(target) : undefined;
+    const s = this.session(target, repository);
+    if (!repository) this.ui.post({ type: 'error', message: 'No data folder. Run "ICD Workbench: Choose Data Folder" to save changes; until then edits are kept in memory only.' });
+    let stored: Stored | undefined;
+    try {
+      stored = await repository?.load();
+    } catch (e) {
+      if (turn !== this.switches) return;
+      // Nothing to show, and nothing may be written over it. Keep watching: the files may be mended.
+      this.active = s;
+      this.watch(s);
+      this.ui.post({ type: 'error', message: `The data in ${target} was not loaded, and has not been changed. ${(e as Error).message}` });
+      if (back) this.restoring = back;
+      return;
+    }
+    if (turn !== this.switches) return;
+    if (!back) return this.activate(s, stored);
+    // Show the version the edits were made on, then the edits, then anything that has changed since.
+    const base = back.session.versions.get(back.base);
+    this.activate(s, base ? { project: base, revision: back.base } : undefined);
+    this.draft = { ...back, session: s };
+    this.ui.post({ type: 'restore', session: s.id, project: back.project });
+    if (stored && stored.revision !== back.base) {
+      this.remember(s, stored.revision, stored.project);
+      this.announce(s, stored, 'external');
+    }
+  }
+
+  /**
+   * Moves to another folder. The new one is read and checked first; until that
+   * succeeds, and unsaved edits have been dealt with, the current one stays.
+   * Gives false when it did.
+   */
+  async switchTo(folder: string | undefined): Promise<boolean> {
+    if (this.active && this.active.folder === folder) {
+      await this.refresh();
+      return true;
+    }
+    const turn = ++this.switches;
+    const overtaken = () => turn !== this.switches;
+    const from = this.active;
+    let s: Session;
+    let stored: Stored | undefined;
+    const read = async () => {
+      const repository = folder ? this.open(folder) : undefined;
+      s = this.session(folder, repository);
+      stored = await repository?.load();
+    };
+    try {
+      await read();
+      if (overtaken()) return false;
+      let asked = false;
+      while (this.draft && this.draft.session === from) {
+        asked = true;
+        const at = from.folder ? ` to ${from.folder}` : '';
+        const choice = await this.ui.ask('There are unsaved changes.', `They belong to ${from.folder ?? 'the sample, which has no folder'}. Save them${at} before changing folder, discard them, or cancel and stay.`, ...(from.repository ? ['Save', 'Discard'] : ['Discard']));
+        if (overtaken()) return false;
+        if (choice === 'Discard') this.draft = undefined;
+        else if (choice === 'Save') {
+          const failed = await this.saveDraft(this.draft);
+          if (overtaken()) return false;
+          if (failed) {
+            this.ui.error(`Still using ${from.folder}: the changes were not saved. ${failed}`);
+            return false;
+          }
+        } else return false;
+      }
+      if (asked) await read();
+    } catch (e) {
+      if (!overtaken()) this.ui.error(`${folder} was not opened, and has not been changed. ${(e as Error).message}`);
+      return false;
+    }
+    if (overtaken()) return false;
+    this.activate(s!, stored);
+    return true;
+  }
+
+  /** Reads the current folder again. */
+  async refresh(): Promise<void> {
+    const s = this.active;
+    if (!s?.repository) return;
+    try {
+      const stored = await s.repository.load();
+      if (this.active !== s || !stored || (stored.revision === s.revision && s.versions.size)) return;
+      const first = s.versions.size === 0;
+      this.remember(s, stored.revision, stored.project);
+      this.announce(s, stored, first ? 'load' : 'external');
+    } catch (e) {
+      if (this.active === s) this.ui.error((e as Error).message);
+    }
+  }
+
+  /** Saves a draft where it belongs. Gives the reason when it could not. */
+  private async saveDraft(d: Draft): Promise<string | undefined> {
+    if (!d.session.repository) return NO_FOLDER;
+    try {
+      const revision = await d.session.repository.save(d.project, d.base);
+      this.remember(d.session, revision, d.project);
+      if (this.draft?.session === d.session && this.draft.version <= d.version) this.draft = undefined;
+      if (this.active === d.session) {
+        this.ui.post({ type: 'saved', session: d.session.id, version: d.version, revision });
+        this.ui.show(d.project);
+      }
+      return undefined;
+    } catch (e) {
+      return (e as Error).message;
+    }
+  }
+
+  async receive(m: ToHost): Promise<void> {
+    if (m.type === 'draft') {
+      const s = this.active;
+      if (!s || s.id !== m.session) return;
+      if (m.project) this.draft = { session: s, version: m.version, base: m.base, project: m.project };
+      else if (this.draft?.session === s && this.draft.version <= m.version) this.draft = undefined;
+    } else if (m.type === 'save') {
+      const s = this.active;
+      const answer = { session: m.session, version: m.version };
+      if (!s || s.id !== m.session) return this.ui.post({ type: 'saveFailed', ...answer, message: 'The data folder changed before this was saved, so nothing was written.' });
+      if (!s.repository) return this.ui.post({ type: 'saveFailed', ...answer, message: NO_FOLDER });
+      // Until the write succeeds these are unsaved edits, whatever becomes of the panel.
+      if (!this.draft || this.draft.version <= m.version) this.draft = { session: s, version: m.version, base: m.base, project: m.project };
+      try {
+        const revision = await s.repository.save(m.project, m.base);
+        this.remember(s, revision, m.project);
+        if (this.draft?.session === s) {
+          if (this.draft.version <= m.version) this.draft = undefined;
+          // Edits made while the save was running now rest on what it stored.
+          else this.draft = { ...this.draft, base: revision };
+        }
+        if (this.active !== s) return;
+        this.ui.show(m.project);
+        this.ui.post({ type: 'saved', ...answer, revision });
+      } catch (e) {
+        if (e instanceof ConflictError) {
+          if (e.stored) this.remember(s, e.stored.revision, e.stored.project);
+          this.ui.post({ type: 'conflict', ...answer, revision: e.stored?.revision ?? EMPTY, project: e.stored?.project });
+        } else this.ui.post({ type: 'saveFailed', ...answer, message: (e as Error).message });
+      }
+    }
+  }
+
+  /** The panel has gone. It cannot be stopped from closing, so ask straight afterwards; nothing is lost until there is an answer. */
+  async closed(): Promise<void> {
+    const draft = this.draft;
+    this.switches += 1;
+    this.active?.watching?.dispose();
+    this.active = undefined;
+    this.draft = undefined;
+    if (!draft) return;
+    const where = draft.session.folder;
+    const choice = await this.ui.ask('The ICD Workbench was closed with unsaved changes.',
+      `${where ? `Save writes them to ${where}. ` : ''}Reopen puts them back in the workbench, still unsaved. Cancel discards them.`, ...(where ? ['Save', 'Reopen'] : ['Reopen']));
+    if (choice === 'Save') {
+      const failed = await this.saveDraft(draft);
+      if (!failed) return this.ui.show(draft.project);
+      this.ui.error(`The changes were not saved, so the workbench is being reopened with them. ${failed}`);
+    } else if (choice !== 'Reopen') return;
+    this.restoring = draft;
+    this.ui.reopen();
+  }
+}

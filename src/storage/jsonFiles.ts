@@ -1,4 +1,6 @@
 import type { Project } from '../webview/model/types';
+import { migrate } from './migrate';
+import { describe, shapeProblems } from './validate';
 
 /**
  * Maps a project to a set of JSON files and back. Pure: no file access here,
@@ -22,7 +24,7 @@ export const FILES: Record<string, Key[]> = {
   'software.json': ['mappings'],
   'discretes.json': ['discreteLinks'],
   'connectors.json': ['connectors', 'connectorTypes'],
-  'changes.json': ['changes', 'history', 'baselines', 'compare'],
+  'changes.json': ['history', 'baselines', 'committed'],
 };
 
 export type FileSet = Record<string, string>;
@@ -37,13 +39,20 @@ export function toFiles(project: Project): FileSet {
 }
 
 /** Added after the first release; a folder written before then does not have them. */
-const OPTIONAL = new Set<string>(['samplingMethods']);
+const OPTIONAL = new Set<string>(['samplingMethods', 'committed']);
 
 export class ProjectFileError extends Error {}
 
-/** Throws ProjectFileError naming the file when one is missing or is not valid JSON. */
+const MAX_SHOWN = 5;
+
+/**
+ * Reads a project from its files: parse, check the shape of every collection,
+ * then bring older data up to date. Throws ProjectFileError naming the file
+ * and field when the result would not be safe to show.
+ */
 export function fromFiles(files: FileSet): Project {
-  const project: Record<string, unknown> = {};
+  const raw: Record<string, unknown> = {};
+  const problems: string[] = [];
   for (const [name, keys] of Object.entries(FILES)) {
     const text = files[name];
     if (text === undefined) throw new ProjectFileError(`${name} is missing.`);
@@ -54,19 +63,31 @@ export function fromFiles(files: FileSet): Project {
       throw new ProjectFileError(`${name} is not valid JSON: ${(e as Error).message}`);
     }
     if (keys.length === 1) {
-      project[keys[0]] = value;
+      raw[keys[0]] = value;
     } else {
-      if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new ProjectFileError(`${name} must hold an object.`);
+      if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new ProjectFileError(`${name} must hold an object, but holds ${describe(value)}.`);
       for (const k of keys) {
         if (!(k in value)) {
           if (OPTIONAL.has(k)) continue;
           throw new ProjectFileError(`${name} has no "${k}".`);
         }
-        project[k] = (value as Record<string, unknown>)[k];
+        raw[k] = (value as Record<string, unknown>)[k];
       }
     }
+    for (const k of keys) {
+      if (!(k in raw)) continue;
+      const at = keys.length === 1 ? '' : k;
+      problems.push(...shapeProblems(k, raw[k]).map((x) => {
+        const path = at && x.path ? (x.path.startsWith('[') ? at + x.path : `${at}.${x.path}`) : at || x.path;
+        return `${name}${path ? ` at ${path}` : ''}: expected ${x.expected}, found ${x.actual}.`;
+      }));
+    }
   }
-  return project as unknown as Project;
+  if (problems.length) {
+    const more = problems.length - MAX_SHOWN;
+    throw new ProjectFileError(problems.slice(0, MAX_SHOWN).join(' ') + (more > 0 ? ` And ${more} more.` : ''));
+  }
+  return migrate(raw);
 }
 
 export const sameFiles = (a: FileSet, b: FileSet) => Object.keys(FILES).every((name) => a[name] === b[name]);
