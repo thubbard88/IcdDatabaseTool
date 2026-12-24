@@ -3,9 +3,10 @@ import type { ScreenProps } from '../App';
 import { ImpactPanel } from '../components/ImpactPanel';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
 import {
-  commitChanges, compareDesigns, coupled, designAt, discardChanges, fieldOf, groupChanges, historyOf, kindLabel, natureOf, nextRevision, pendingItems, showValue,
+  commitChanges, compareDesigns, coupled, designAt, discardChanges, fieldOf, groupChanges, historyOf, kindLabel, natureOf, nextRevision, showValue,
   type ChangedItem, type Coupling,
 } from '../lib/changes';
+import { pendingOf } from '../lib/shared';
 import { changeId, type Change } from '../lib/diff';
 import { plural } from '../lib/routing';
 import { useProject } from '../model/store';
@@ -19,7 +20,7 @@ const when = (iso: string | undefined) => (iso ? iso.slice(0, 16).replace('T', '
 
 export function Changes({ param }: ScreenProps) {
   const { project, update, review, setReview, source } = useProject();
-  const items = useMemo(() => pendingItems(project), [project]);
+  const items = pendingOf(project);
   const [message, setMessage] = useState(project.commitDraft);
   const [author, setAuthor] = useState(source.user ?? '');
   const [request, setRequest] = useState('');
@@ -28,10 +29,13 @@ export function Changes({ param }: ScreenProps) {
   const [notice, setNotice] = useState('');
 
   const ids = items.flatMap((i) => i.changes.map(changeId));
-  const selected = ids.filter((id) => !review.unchecked.includes(id));
-  const chosen = items.filter((i) => i.changes.some((c) => selected.includes(changeId(c))));
+  const unchecked = new Set(review.unchecked);
+  const selected = ids.filter((id) => !unchecked.has(id));
+  const chosen = items.filter((i) => i.changes.some((c) => !unchecked.has(changeId(c))));
   const find = (key: string | undefined) => items.find((i) => i.key === key || (key && i.id === key));
   const current = find(review.view) ?? find(param) ?? items[0];
+  // The impact is worked out again for each new list, so typing a commit message must not make one.
+  const shown = useMemo(() => (current ? [current] : []), [current]);
   const baseRev = project.history[0]?.rev;
 
   const include = (some: string[], on: boolean) => {
@@ -109,7 +113,7 @@ export function Changes({ param }: ScreenProps) {
                 <Panel title={`${current.name} · what changed`} note={`${baseRev ?? 'Last commit'} → working copy`}>
                   <ChangeTable changes={current.changes} before={baseRev ?? 'Last commit'} after="Working copy" selected={selected} onInclude={include} />
                 </Panel>
-                <ImpactPanel key={current.key} project={project} items={[current]} title={`Impact of ${current.name}`} />
+                <ImpactPanel key={current.key} project={project} items={shown} title={`Impact of ${current.name}`} />
               </>
             ) : (
               <Panel title="Nothing to review">

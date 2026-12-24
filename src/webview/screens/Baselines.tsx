@@ -3,7 +3,7 @@ import type { ScreenProps } from '../App';
 import { Columns, Id, Page, PageHead, Panel } from '../components/ui';
 import { baselineDesign, candidateOf, exportProblem, labelProblem, pinCsv, release, releaseBlockers, type Candidate } from '../lib/baselines';
 import { compareDesigns, fieldOf, kindLabel, pendingChanges } from '../lib/changes';
-import { runChecks } from '../lib/checks';
+import { checksOf } from '../lib/shared';
 import { signedBy, sortFindings, tally } from '../lib/dispositions';
 import { Go } from '../lib/router';
 import { plural } from '../lib/routing';
@@ -22,7 +22,7 @@ const NOT_YET = [
 
 export function Baselines(_: ScreenProps) {
   const { project, update, source, dirty } = useProject();
-  const report = useMemo(() => runChecks(project), [project]);
+  const report = checksOf(project);
   const { errors, warnings, accepted, reopened } = useMemo(() => tally(sortFindings(report, project.dispositions)), [report, project.dispositions]);
   const pending = useMemo(() => pendingChanges(project).length, [project]);
   const blockers = useMemo(() => releaseBlockers(project), [project]);

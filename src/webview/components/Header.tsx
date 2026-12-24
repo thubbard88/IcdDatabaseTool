@@ -1,7 +1,6 @@
-import { useMemo } from 'react';
 import { Go, SCREENS, type Route } from '../lib/router';
-import { pendingItems } from '../lib/changes';
 import { plural } from '../lib/routing';
+import { pendingOf } from '../lib/shared';
 import { useProject } from '../model/store';
 
 export function Header({ route }: { route: Route }) {
@@ -9,7 +8,7 @@ export function Header({ route }: { route: Route }) {
   // Say where the data comes from, so the sample is never mistaken for stored data.
   const origin = !source.folder ? 'Sample data, not saved' : source.stored ? source.folder : `Sample data, saved to ${source.folder} on first edit`;
   const onMessages = route.screen === 'messages';
-  const pending = useMemo(() => pendingItems(project).length, [project]);
+  const pending = pendingOf(project).length;
   return (
     <header className="header">
       <div className="brand">ICD Workbench</div>
