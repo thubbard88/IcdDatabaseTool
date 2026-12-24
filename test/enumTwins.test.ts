@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fromFiles, toFiles } from '../src/storage/jsonFiles';
-import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
+import { keptDesign } from '../src/storage/records';
 import { candidateOf, release, releaseBlockers } from '../src/webview/lib/baselines';
 import { runChecks } from '../src/webview/lib/checks';
 import { generateHeader, headerBanner } from '../src/webview/lib/codegen';
@@ -73,13 +73,13 @@ describe('two signals with an enumeration of one name', () => {
   it('is on Health, and keeps the header out of a release', () => {
     const p = twins(other);
     expect(JSON.stringify(healthOf(p, runChecks(p), requiredDeliveries(p)))).toContain('would stand for two enumerations');
-    const saved = named(fromFiles(toFiles(p)));
+    const saved = named(fromFiles(toFiles(stored(p))));
     expect(found(saved)).toHaveLength(1);
     expect(releaseBlockers(p).join()).toMatch(/error/);
     // A baseline released by an earlier version can have it.
     const r = releasable();
     const b = release(r, candidateOf(r), '2.4', 'someone', '2026-12-24T12:00:00Z').project.baselines[0];
-    const files = releaseFiles({ ...b, snapshot: designOf(stored(p)) }, 'values').filter((f) => f.path.includes('can_a'));
+    const files = releaseFiles({ ...b, snapshot: keptDesign(p) }, 'values').filter((f) => f.path.includes('can_a'));
     expect(files.map((f) => f.skip?.includes('would stand for two enumerations'))).toEqual([true, true]);
   });
   it('may have the same values, in any order and with other reserved ones', () => {
