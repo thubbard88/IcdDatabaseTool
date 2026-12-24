@@ -1,3 +1,5 @@
+import { designOfStored, keptToShow } from '../../storage/records';
+import { shownFindings, usesInstances } from './instances/shown';
 import type { Frame, Project, Realization } from '../model/types';
 import { referenceProblems, repeated } from '../../storage/validate';
 import { analogChains, analogChecks } from './analogChecks';
@@ -401,6 +403,16 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
         targets: [{ label: d.id, action: 'Open', screen: 'software', param: d.id }],
       }));
     }
+  }
+
+  const kept = designOfStored(keptToShow(p));
+  if (usesInstances(kept)) {
+    const nameOf = new Map([...p.devices.map((d) => [d.uid ?? d.id, d.id] as const), ...p.messages.map((m) => [m.id, m.name] as const)]);
+    rule('Definitions, interfaces and installed LRUs agree', shownFindings(kept).map((x) => {
+      const item = nameOf.get(x.item) ?? x.item;
+      const param = !nameOf.has(x.item) ? undefined : x.where === 'devices' ? item : x.item;
+      return finding(`instance-${x.rule.replace(/ /g, '-')}`, `${x.item}/${x.text}`, { item, level: x.level, text: x.text, where: x.where, devices: x.where === 'devices' && param ? [param] : [], targets: [{ label: item, action: 'Open', screen: x.where, param }] });
+    }));
   }
 
   // Commits made before their changes were recorded have nothing to compare.
