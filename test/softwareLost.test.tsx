@@ -75,6 +75,15 @@ describe('variables whose source is gone', () => {
     expect(gone()).toEqual([]);
   });
 
+  it('are still led to once the LRU is deleted', () => {
+    without();
+    const links = screen.getAllByRole('link', { name: 'Open on Software' });
+    expect(links).toHaveLength(2);
+    fireEvent.click(links[0]);
+    expect(document.activeElement).toBe(section());
+    expect(screen.queryByRole('link', { name: 'Open on Software' })).toBeNull();
+  });
+
   it('are what the preview of the delete leads to', () => {
     const p = redundantExample();
     const design = keptDesign(p);
