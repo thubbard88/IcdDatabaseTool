@@ -1,6 +1,6 @@
 # Changes
 
-## Not released yet
+## 0.0.28
 
 - **The project folder has a new form, format 5: everybody has to update.** The first save asks, and writes nothing on no. Each LRU has a file of its own for its flight software variables, so two Git branches that add variables to different LRUs merge. Merge open branches first. Commits, releases and approvals stay as they are. Versions 0.0.27 and earlier refuse the folder and leave it alone. See [the data format](docs/data-format.md#version-5) (#293).
 - **A flight software variable can have a unit of its own**, such as m/s where the ICD says kt. The connection plan converts it, and the requirements, the CSV file and the exports for simulation and Simulink name it where it differs. A project in a database asks before the first one, and is then closed to older versions (#293).
@@ -14,6 +14,7 @@
 - **The search on Signal bindings finds rows in every LRU** by signal name or ID, the path any target uses, or a requirement ID, and names the source where an LRU has several.
 - **A CSV file is shown before it changes anything**, with the rows that are refused and why. It has a row for each binding of every target, and a column that is absent clears nothing: before, a file without `type` or `requirement` cleared them.
 - **A receiver is marked R** on Routing, Messages and LRUs, where it was S or SUB.
+- **A very large project no longer stands still after it is opened while its commit history is checked.** The check is done in parts, and shorter. Until it is done the bar, Health and Checks say that they are working, and an LRU's problems are Not known. In a project of 10,000 signals the longest pause of the page went from about 3.9 to 1.6 seconds.
 
 ## 0.0.27
 

@@ -6,7 +6,7 @@ import { analogChains, analogChecks } from './analogChecks';
 import { busLoad, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
 import { orderGaps } from './byteOrder';
 import { codeNameFaults, enumClashes } from './codeNameChecks';
-import { historyProblems, type HistoryProblem } from './commits';
+import { historySteps, longHistory, type HistoryProblem } from './commits';
 import { coverage, deviceMessages } from './coverage';
 import { provenInTime, requiredDeliveries, type Deliveries } from './deliveries';
 import { assessFrame, boundsProblems } from './encoding';
@@ -114,13 +114,36 @@ function finding(rule: string, about: string, f: Loose): Finding {
 }
 
 /** The checks run on every edit, but the history only changes with a commit. */
-const histories = new WeakMap<Project['committed'], { history: Project['history']; problems: HistoryProblem[] }>();
-function checkedHistory(p: Project): HistoryProblem[] {
-  const last = histories.get(p.committed);
-  if (last?.history === p.history) return last.problems;
-  const problems = historyProblems(p);
-  histories.set(p.committed, { history: p.history, problems });
-  return problems;
+/** By both, so that two who ask in turn about different histories of one committed design do not start each other over. */
+const histories = new WeakMap<Project['committed'], WeakMap<Project['history'], { steps: ReturnType<typeof historySteps>; problems?: HistoryProblem[] }>>();
+
+/** Does the next part of checking the history. True once all of it is done. Whoever asks next goes on from there. */
+export function stepHistory(p: Project): boolean {
+  let of = histories.get(p.committed);
+  if (!of) histories.set(p.committed, of = new WeakMap());
+  let at = of.get(p.history);
+  if (!at) of.set(p.history, at = { steps: historySteps(p) });
+  if (at.problems) return true;
+  try {
+    const { done, value } = at.steps.next();
+    if (done) at.problems = value;
+  } catch (e) {
+    // What is left of it would say that nothing is wrong.
+    of.delete(p.history);
+    throw e;
+  }
+  return !!at.problems;
+}
+
+/** What is wrong with the history, all of it, worked out once for each commit. */
+export function checkedHistory(p: Project): HistoryProblem[] {
+  while (!stepHistory(p));
+  return histories.get(p.committed)!.get(p.history)!.problems!;
+}
+
+/** Whether checking the history takes long enough to be felt, and is not done yet. */
+export function historyWaits(p: Project): boolean {
+  return !histories.get(p.committed)?.get(p.history)?.problems && longHistory(p);
 }
 
 /** The deliveries are given by a caller that has them for this project already. */
