@@ -4,7 +4,7 @@ import { encodingsOf } from '../../simulation/encodings';
 import { gapText } from '../../simulation/gaps';
 import { busByName, signalById } from '../../lookup';
 import { compare, sortedBy, type Add } from './diagnostics';
-import { busId, carriersOf, lruOfName, portsOf, routeTo } from './routes';
+import { busId, carriersOf, liveRoute, lruOfName, portsOf } from './routes';
 import type { Delivery, External, Frame, Lru } from './types';
 import { keyOf, type Value } from './values';
 
@@ -44,7 +44,7 @@ export function buildPlan(p: Project, values: Value[], lrus: Map<string, Lru>, v
   for (const { device, lru, messageId } of sent.values()) {
     for (const r of sentBy(p, messageId, device.id)) {
       const reaching = connectionsOf(p, messageId).routes.filter((x) => runs(lruOfName(p, x.receiver)) !== 'off')
-        .flatMap((x) => x.paths.filter((path) => path.realization === r));
+        .flatMap((x) => x.paths.filter((path) => path.realization === r && path.from.some((e) => e.device === device.id)));
       const ports = portsOf(p, reaching.flatMap((x) => x.from), device);
       const bus = busId(p, r.bus);
       for (const c of carriersOf(p, r)) {
@@ -66,15 +66,15 @@ export function buildPlan(p: Project, values: Value[], lrus: Map<string, Lru>, v
   for (const v of values) {
     const subscription = v.subscription;
     if (subscription === undefined || runs(v.lru) === 'off') continue;
-    const route = routeTo(p, v.messages[0].id, v.device.id);
-    if (!route) continue;
+    const route = liveRoute(p, v.messages[0].id, v.device.id, (name) => runs(lruOfName(p, name)) !== 'off');
+    if (!route || (route.named.length && !route.sources.length)) continue;
     const sources = route.sources.map((name) => lruOfName(p, name));
-    if (sources.length && sources.every((x) => runs(x) === 'off')) continue;
+    const publisher = sources.length === 1 ? sources[0] : undefined;
     const hardware = runs(v.lru) === 'hardware';
     for (const path of route.paths) {
       for (const c of carriersOf(p, path.realization)) {
         if (!c.signals.includes(v.signal.id)) continue;
-        const d = delivery(p, deliveries, v, path, c.id, !!c.channel, hardware, hardware && sources.every((x) => runs(x) !== 'software'));
+        const d = delivery(p, deliveries, v, publisher, path, c.id, !!c.channel, hardware, hardware && sources.every((x) => runs(x) !== 'software'));
         const variable = variableOf(v.lru, v.signal.id, subscription);
         if (variable) d.writes.push({ signal: v.signal.id, variable });
         if (c.channel) noteAnalog(c.id, v.lru, c.channel.signalId);
@@ -108,14 +108,14 @@ function notEncoded(p: Project, frames: Map<string, { bus: string; lru: string }
   }
 }
 
-function delivery(p: Project, all: Map<string, Delivery>, v: Value, path: Path, frame: string, channel: boolean, external: boolean, physical: boolean): Delivery {
+function delivery(p: Project, all: Map<string, Delivery>, v: Value, publisher: string | undefined, path: Path, frame: string, channel: boolean, external: boolean, physical: boolean): Delivery {
   const r = path.realization;
   const key = JSON.stringify([v.subscription, r.id, r.bus, frame]);
   let own = all.get(key);
   if (!own) {
     all.set(key, (own = {
       subscription: v.subscription!, transmission: r.id, frame, ...(channel ? { channel: true as const } : {}), lru: v.lru,
-      bus: busId(p, r.bus), ports: portsOf(p, path.to, v.device), writes: [], external, physical,
+      ...(publisher ? { publisher } : {}), bus: busId(p, r.bus), ports: portsOf(p, path.to, v.device), writes: [], external, physical,
     }));
   }
   return own;

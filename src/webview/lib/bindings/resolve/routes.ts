@@ -1,6 +1,6 @@
 import { recordsBehind } from '../../../../storage/records';
 import type { AnalogChannel, Device, Frame, Project, Realization } from '../../../model/types';
-import { connectionsOf, type Route } from '../../connections';
+import { connectionsOf, pathsBetween, type Route } from '../../connections';
 import { frameSignals } from '../../frames';
 import type { Records } from '../../instances/types';
 import { busByName, deviceById } from '../../lookup';
@@ -34,6 +34,19 @@ export function routeTo(p: Project, messageId: string, receiver: string): Route 
   let own = all.get(messageId);
   if (!own) all.set(messageId, (own = new Map(connectionsOf(p, messageId).routes.map((r) => [r.receiver, r]))));
   return own.get(receiver);
+}
+
+/**
+ * A route as a configuration has it: publishers that are off are left out, with the paths that only they have. `named` is
+ * who Routing says publishes it, `sources` those of them that are on. With one of those left the route is settled.
+ */
+export function liveRoute(p: Project, messageId: string, receiver: string, on: (name: string) => boolean): (Route & { named: string[] }) | undefined {
+  const route = routeTo(p, messageId, receiver);
+  if (!route) return undefined;
+  const sources = route.sources.filter(on);
+  const paths = sources.length === route.sources.length ? route.paths
+    : pathsBetween(p, messageId, sources.flatMap((name) => deviceById(p, name) ?? []), deviceById(p, receiver)!);
+  return { ...route, named: route.sources, sources, paths };
 }
 
 export const busId = (p: Project, name: string): string => busByName(p, name)?.id ?? name;

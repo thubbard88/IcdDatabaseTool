@@ -19,6 +19,27 @@ function twoFrames(): Project {
   return { ...q, records: recordsBehind(q) };
 }
 
+describe('the preview with a second publisher that is off', () => {
+  const { records: _, ...p } = airData({ sources: 2 });
+  const q = { ...p, realizations: p.realizations.slice(0, 1), messages: p.messages.slice(0, 1), roles: { 'ICD-MSG-0001': { 'ADAHRS-L': 'P', 'ADAHRS-C': 'P', 'FCC-A': 'S' } } } as Project;
+  const project = { ...q, records: recordsBehind(q) };
+  const show = (device: string, off: string) => {
+    const configuration = { id: 'ICD-CFG-9', name: 'Test', default: 'hardware', lrus: { [off]: 'off' } };
+    const resolved = resolve(project, { configurations: [configuration] }, configuration.id);
+    const row = valueRows(project, device).find((x) => x.signal.id === CAS)!;
+    return render(<ConnectionPreview project={project} resolved={resolved} configuration={configuration} row={row} />);
+  };
+
+  it('shows the publisher that was taken', () => {
+    const { container } = show('FCC-A', ADL);
+    expect(container.querySelector('.bd-node')!.textContent).toBe('Publisher · hardwareADAHRS-C · CAN1');
+  });
+  it('shows nothing sent by the one that is off', () => {
+    show('ADAHRS-L', ADL);
+    expect(screen.getByText('Not delivered')).toBeTruthy();
+  });
+});
+
 describe('the preview of a value', () => {
   const { project, data } = reference(twoFrames());
   const resolved = resolve(project, data, DESKTOP);

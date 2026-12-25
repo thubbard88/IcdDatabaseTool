@@ -80,6 +80,8 @@ export interface Delivery {
   frame: string;
   channel?: true;
   lru: string;
+  /** The LRU it comes from. Absent where several that are on publish it, or none is named. */
+  publisher?: string;
   bus: string;
   ports: string[];
   writes: { signal: string; variable: string }[];

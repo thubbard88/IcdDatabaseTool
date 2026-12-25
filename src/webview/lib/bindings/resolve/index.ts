@@ -10,7 +10,7 @@ import { convert } from './convert';
 import { collector, sortedBy, type Add } from './diagnostics';
 import { observe } from './observers';
 import { buildPlan } from './plan';
-import { carries, lruOfName, required, routeTo } from './routes';
+import { carries, liveRoute, lruOfName, required } from './routes';
 import { setAside } from './setAside';
 import type { Lru, Resolved, Variable } from './types';
 import { valuesOf, type Value } from './values';
@@ -46,6 +46,8 @@ function resolved(p: Project, data: Integration, configurationId: string): Resol
   const uses: Use[] = [];
   const byValue = new Map<string, string>();
 
+  const on = (name: string) => lrus.get(lruOfName(p, name))?.runs !== 'off';
+
   for (const v of values) {
     const needed = routesTaken(p, v, lrus, add);
     const target = software.get(v.lru);
@@ -56,7 +58,7 @@ function resolved(p: Project, data: Integration, configurationId: string): Resol
     variables.push(variable);
     byValue.set(v.key, variable.id);
     if (!variable.path.trim()) continue;
-    const source = v.subscription === undefined ? undefined : [...(routeTo(p, v.messages[0].id, v.device.id)?.sources ?? [])].sort().join(' and ') || 'nobody';
+    const source = v.subscription === undefined ? undefined : [...(liveRoute(p, v.messages[0].id, v.device.id, on)?.sources ?? [])].sort().join(' and ') || 'nobody';
     uses.push({
       target, path: variable.path, access: variable.access, record: found.mapping ? v.signal.id : found.id, lru: v.lru, signal: v.signal.id,
       subscription: v.subscription, mapping: found.mapping, source, what: `${v.device.id}, ${v.signal.name}`,
@@ -85,18 +87,19 @@ function routesTaken(p: Project, v: Value, lrus: Map<string, Lru>, add: Add): bo
     return v.messages.some((m) => connectionsOf(p, m.id).routes.some((r) => on(r.receiver) && r.paths.some((x) => carries(p, x.realization, v.signal.id))));
   }
   const message = v.messages[0];
-  const route = routeTo(p, message.id, v.device.id);
+  const route = liveRoute(p, message.id, v.device.id, on);
   if (!route) return false;
   const level = required(p, v) ? 'error' as const : 'warning' as const;
   const cell = { record: v.subscription, lru: v.lru, signal: v.signal.id, subscription: v.subscription };
   const what = `${v.device.id} receives ${v.signal.name} in ${message.name}`;
-  if (!route.sources.length) {
+  if (!route.named.length) {
     add({ code: 'no-publisher', level, ...cell, message: `${what}, which nobody publishes. Choose its publisher in Routing.` });
     return true;
   }
-  const from = [...route.sources].sort().join(' and ');
-  if (route.sources.length > 1) add({ code: 'publisher-not-settled', level: 'error', ...cell, message: `${what}, which ${from} publish. Keep one of them in Routing.` });
-  if (!route.sources.some(on)) {
+  // Those that are on; where none is, all of them.
+  const from = [...(route.sources.length ? route.sources : route.named)].sort().join(' and ');
+  if (route.sources.length > 1) add({ code: 'publisher-not-settled', level: 'error', ...cell, message: `${what}, which ${from} publish. Keep one of them in Routing, or turn the others off in the configuration.` });
+  if (!route.sources.length) {
     add({ code: 'source-off', level, ...cell, message: `${what} from ${from}, which is off. Turn it on in the configuration, or turn ${v.device.id} off.` });
     return false;
   }

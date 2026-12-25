@@ -35,7 +35,7 @@ A plan is written also when something is wrong. Then `ready` is `false` and `dia
 | `targets` | The targets that the plan refers to, with `names`: paths are unique in each `lru`, or in the whole `target` |
 | `variables` | What the adapter reads from the software (`access` is `read`) and writes into it (`write`) |
 | `frames` | A frame, or analog channel, that software sends: once, however many receive it, with the variable that fills each field |
-| `deliveries` | One subscription by one path, with the variables to write from the decoded fields |
+| `deliveries` | One subscription by one path, with its `publisher` and the variables to write from the decoded fields |
 | `external` | A port at which real hardware sends or receives. The bench has to connect it |
 | `observations` | Empty: what observers record is not worked out yet |
 | `diagnostics` | What is wrong or unsure, each with `code`, `level` (`error`, `warning`, `note`, `not-checked`), the `record` it is about and a `message` for a person |
@@ -51,6 +51,8 @@ A variable that is read has `toIcd`: ICD value = variable × `scale` + `offset`.
 ### Frames and deliveries
 
 A field without `variable` has nothing that fills it. `writes` is empty at real hardware: `external` is true, and no variable is written. `physical` is true when the publisher is real hardware too, so the route is the wiring of the aircraft alone. A receiver with two deliveries of one subscription gets the value by two paths, and the ICD does not say which it takes.
+
+`publisher` is the LRU the value comes from. A publisher that is `off` in the configuration does not count: where Routing names several and all but one are off, the route is settled for this configuration, and `frames`, `deliveries` and `external` are those of that one. With several on, the plan has the error `publisher-not-settled` and the delivery names none.
 
 `channel` is true for an analog channel. It has no encoding in the file for simulation, and its scaling is in neither file: the warning `analog-not-encoded` says so.
 

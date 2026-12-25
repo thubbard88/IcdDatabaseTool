@@ -102,6 +102,7 @@
         "frame": {"$ref": "#/$defs/id"},
         "channel": {"const": true},
         "lru": {"$ref": "#/$defs/id"},
+        "publisher": {"$ref": "#/$defs/id"},
         "bus": {"$ref": "#/$defs/id"},
         "ports": {"$ref": "#/$defs/ports"},
         "writes": {"type": "array", "items": {"type": "object", "required": ["signal", "variable"], "properties": {"signal": {"$ref": "#/$defs/id"}, "variable": {"$ref": "#/$defs/id"}}}},

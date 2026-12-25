@@ -35,19 +35,26 @@ interface Step { delivery: Delivery; publisher?: Device }
 function stepsOf(p: Project, resolved: Resolved, row: ValueRow): Step[] {
   const value = valueOf(p, row);
   const own = p.devices.find((d) => d.id === row.device);
+  if (row.role === 'Sends' && (!own || isOff(resolved, own))) return [];
   return row.messages.flatMap((m) => {
     const route = row.role === 'Receives' ? routeTo(p, m.id, row.device) : undefined;
     const realizations = row.role === 'Sends' ? sentBy(p, m.id, row.device) : route?.paths.map((x) => x.realization) ?? [];
-    const publisher = row.role === 'Sends' ? own : p.devices.find((d) => d.id === route?.sources[0]);
     return resolved.deliveries
       // Only a frame or channel that carries the value is a path, not the others of its message.
-      .filter((d) => (row.role === 'Sends' || d.subscription === value.subscriptionId)
+      .filter((d) => (row.role === 'Sends' ? !d.publisher || d.publisher === uid(own!) : d.subscription === value.subscriptionId)
         && realizations.some((r) => r.id === d.transmission && carriersOf(p, r).some((c) => c.id === d.frame && c.signals.includes(row.signal.id))))
-      .map((delivery) => ({ delivery, publisher }));
+      .map((delivery) => ({ delivery, publisher: row.role === 'Sends' ? own : p.devices.find((d) => uid(d) === delivery.publisher) ?? sourceOfValue(p, resolved, row) }));
   });
 }
 
 const uid = (d: Device) => d.uid ?? d.id;
+const isOff = (resolved: Resolved, d: Device) => resolved.lrus.find((l) => l.id === uid(d))?.runs === 'off';
+
+/** Who a value comes from where nothing delivers it: the first publisher that is on, or with all of them off, the first. */
+function sourceOfValue(p: Project, resolved: Resolved, row: ValueRow): Device | undefined {
+  const named = (routeTo(p, row.messages[0].id, row.device)?.sources ?? []).flatMap((name) => p.devices.find((d) => d.id === name) ?? []);
+  return named.find((d) => !isOff(resolved, d)) ?? named[0];
+}
 
 function Chain({ project: p, resolved, row }: { project: Project; resolved: Resolved; row: ValueRow }) {
   const [picked, setPicked] = useState(0);
@@ -56,7 +63,7 @@ function Chain({ project: p, resolved, row }: { project: Project; resolved: Reso
   const step: Step | undefined = steps[at];
   const own = p.devices.find((d) => d.id === row.device);
   // Where nothing is delivered, the two ends as far as Routing names them.
-  const publisher = step ? step.publisher : row.role === 'Sends' ? own : p.devices.find((d) => d.id === routeTo(p, row.messages[0].id, row.device)?.sources[0]);
+  const publisher = step ? step.publisher : row.role === 'Sends' ? own : sourceOfValue(p, resolved, row);
   const receiver = step ? p.devices.find((d) => uid(d) === step.delivery.lru) : row.role === 'Receives' ? own : undefined;
   const bus = (id: string) => p.buses.find((b) => b.id === id)?.name ?? id;
 
