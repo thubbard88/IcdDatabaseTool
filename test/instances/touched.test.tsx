@@ -126,8 +126,8 @@ describe('two revisions side by side', () => {
     const { revisions, meaning, packing } = compareRevisions(d, a, b);
     expect(revisions).toEqual(['AirData 1.0 becomes AirData 1.1.']);
     expect(meaning).toEqual([]);
-    expect(packing).toContain('AirData, ARINC 429, frame 206: rate 50 Hz becomes 25 Hz.');
-    expect(packing).toContain('AirData, ARINC 429, frame 270: [Pitot Heat On] has no bits any more.');
+    expect(packing).toContain('AirData, ARINC 429, word 206: rate 50 Hz becomes 25 Hz.');
+    expect(packing).toContain('AirData, ARINC 429, word 270: [Pitot Heat On] has no bits any more.');
   });
 });
 

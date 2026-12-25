@@ -71,7 +71,7 @@ export function Compare({ project, receiver, signal, shown }: { project: Project
                   {why && (
                     <tr role="row">
                       <td role="cell" colSpan={HEADS.length} className="e2e-cmp-why">
-                        {row.reasons.length > 0 && <Why project={project} reasons={row.reasons} bus={busOf(c)} what={`the path from ${what}`} back={{ label: 'End to end' }} />}
+                        {row.reasons.length > 0 && <Why project={project} lru={receiver} reasons={row.reasons} bus={busOf(c)} what={`the path from ${what}`} back={{ label: 'End to end' }} />}
                         {row.missing.map((m) => <div key={m.text}>{m.text.replace(/\.$/, '')}. <Mend link={m.link} about={`${m.text}, ${what}`} /></div>)}
                       </td>
                     </tr>

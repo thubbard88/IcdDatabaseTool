@@ -168,7 +168,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       ) : none('Revisions'))}</div>
       {sends > 0 && complete === sends && (
         <div className="desc-next">
-          <p><strong>Next: install and connect.</strong> {sends === 1 ? 'Its message is' : sends === 2 ? 'Both messages are' : `All ${sends} messages are`} completely defined. Whether a receiver gets them depends on the aircraft, and shows on the receiver in step 3.</p>
+          <p><strong>Next: install and connect.</strong> {sends === 1 ? 'Its message is' : sends === 2 ? 'Both messages are' : `All ${sends} messages are`} completely defined. Whether a receiver gets {sends === 1 ? 'it' : 'them'} depends on the aircraft, and shows on the receiver in step 3.</p>
           <MayEdit><button type="button" className="btn primary" onClick={install}>Install it and connect its ports</button></MayEdit>
         </div>
       )}

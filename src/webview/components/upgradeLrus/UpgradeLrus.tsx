@@ -15,6 +15,7 @@ import { Check, Pick, Text } from '../guided/fields';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { partsOf, ReviewParts } from '../instances/ReviewParts';
+import { Touched } from '../instances/Touched';
 import { KeyValue, Panel } from '../ui';
 
 const HEAD: Record<StepId, [title: string, lede: string]> = {
@@ -199,6 +200,7 @@ function Review({ draft, review: r, accepted, onAccept, onStep }: { draft: Upgra
             ]} />
           </Panel>
         )}
+        {r.candidate !== p && <Touched from={p} to={r.candidate} also={moved} />}
         <Panel title="What changes"><ReviewParts parts={partsIn(r.plan).map((x) => ({ ...x, choices: [] }))} picks={{}} onPicks={() => undefined} /></Panel>
         <Panel title="Bus load">{loads.length ? <KeyValue rows={loads} /> : <p>No bus load changes.</p>}</Panel>
         <FindingsPanel review={r} accepted={accepted} onAccept={onAccept} onStep={onStep} />

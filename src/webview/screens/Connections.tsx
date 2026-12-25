@@ -8,6 +8,7 @@ import { AllConnections } from '../components/connections/AllConnections';
 import { BusDetail } from '../components/connections/BusDetail';
 import { Pins } from '../components/connections/Pins';
 import { QuickBus } from '../components/connections/QuickBus';
+import { UnsentOn } from '../components/installed/Unsent';
 import '../components/connections/connections.css';
 import { ImportDbc } from '../components/dbc/ImportDbc';
 import { Page, PageHead, Panel } from '../components/ui';
@@ -61,7 +62,16 @@ function BusPart({ param, target }: ScreenProps) {
   const { project, update, opening, source } = useProject();
   const buses = project.buses.filter(carriesFrames);
   const [adding, setAdding] = useState(false);
-  const [joining, setJoining] = useState(false);
+  // A link that asks to put a port of an LRU on the bus it names.
+  const start = target?.show === 'connect' && param && target.device ? { onto: param, from: { device: target.device, port: target.port ?? '' } } : undefined;
+  const [joining, setJoining] = useState(!!start);
+  const [asked, setAsked] = useState(target);
+  if (target !== asked) {
+    setAsked(target);
+    if (start) setJoining(true);
+  }
+  /** The bus of the connection that was just added. */
+  const [added, setAdded] = useState<string>();
   /** Bus types are on show, and perhaps the form for one. */
   const [types, setTypes] = useState<{ form?: TypeForm }>();
   /** The type just made, which a new bus then starts with. */
@@ -118,7 +128,8 @@ function BusPart({ param, target }: ScreenProps) {
         />
       )}
 
-      {joining && <AddConnection onCancel={() => setJoining(false)} onDone={(n) => { setJoining(false); pick(n); }} />}
+      {joining && <AddConnection key={`${start?.from.device} ${start?.from.port}`} start={start} onCancel={() => setJoining(false)} onDone={(n) => { setJoining(false); setAdded(n); pick(n); }} />}
+      {added && added === bus?.name && <UnsentOn bus={added} />}
 
       <AllConnections selected={bus?.name} adding={joining} onAdd={() => leaving(() => setJoining(!joining), 'connection')} onPick={(n) => { if (n !== bus?.name) leaving(() => pick(n), 'attach', 'rename'); }} />
 

@@ -242,7 +242,7 @@ describe('moving an LRU without an interface', () => {
     go('messages', undefined, { definition: d.definitions[0].id });
     press('Move to another revision');
     const review = within(screen.getByRole('region', { name: 'Move to another revision of AirData_Status' }));
-    expect(review.getAllByRole('region').map((x) => x.getAttribute('aria-label'))).toEqual(['ADC-L', 'ADC-C and ADC-R', 'ICD-MSG-9009']);
+    expect(review.getAllByRole('region').map((x) => x.getAttribute('aria-label'))).toEqual(['Installed LRUs touched', 'ADC-L', 'ADC-C and ADC-R', 'ICD-MSG-9009']);
     for (const name of ['ADC-L', 'ICD-MSG-9009']) expect(within(review.getByRole('region', { name })).getByRole('combobox').textContent).toContain('Slow');
     expect(within(review.getByRole('region', { name: 'ADC-C and ADC-R' })).queryByRole('combobox')).toBeNull();
   });

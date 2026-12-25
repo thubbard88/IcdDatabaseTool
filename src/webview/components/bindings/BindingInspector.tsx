@@ -17,6 +17,7 @@ import { TargetBinding, UNITS } from './TargetBinding';
 import { Editing } from '../readOnly/Editing';
 import { boxAt } from './useDrafts';
 import { WaitingNames, type ActOnNames } from './WaitingNames';
+import { PathMaker } from './PathMaker';
 
 interface Props {
   project: Project;
@@ -124,8 +125,7 @@ function PathOf({ project: p, row }: { project: Project; row: PathRow }) {
         <p>No path yet: nothing carries this signal {row.role === 'Sends' ? 'from' : 'to'} {row.device}. A name is for a path, so none can be entered before there is one.</p>
         {row.noPath?.missing.map((m) => <p key={`${m.frameId} ${m.port}`} className="muted">{[m.portName, m.bus].filter(Boolean).join(' · ')} would be one, but for a fault in the wiring. {m.reason}</p>)}
         <div className="row">
-          <Go to="routing" param={row.messages[0].id}>Open Routing</Go>
-          {!!row.noPath?.missing.length && <Go to="devices" param={row.device}>Open {row.device}</Go>}
+          <PathMaker row={row} />
         </div>
       </section>
     );

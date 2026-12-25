@@ -23,7 +23,7 @@ const form = () => screen.getByRole('form', { name: /^Add a (word|frame) on/ });
 const box = (label: string | RegExp, at = 0) => within(form()).getAllByLabelText(label)[at] as HTMLInputElement;
 const set = (label: string | RegExp, value: string, at = 0) => fireEvent.change(box(label, at), { target: { value } });
 const button = (name: string | RegExp) => within(form()).getByRole('button', { name });
-const save = () => fireEvent.click(button('Save'));
+const save = () => fireEvent.click(button(/^Save (word|frame)$/));
 const alerts = () => within(form()).queryAllByRole('alert').map((x) => x.textContent).join(' ');
 const comparison = () => screen.queryByRole('region', { name: /^Compare with/ });
 const names = () => store.project.signals.map((s) => s.name);

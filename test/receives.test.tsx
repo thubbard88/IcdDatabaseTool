@@ -101,7 +101,7 @@ describe('Receives', () => {
     const broken = rows().find((r) => r.textContent!.includes('CAN-A'))!;
     expect(broken.textContent).toContain('Subscribed');
     expect(broken.textContent).toContain('Unavailable on this path');
-    expect(within(broken).getByRole('link', { name: 'Connect ports: AirData from ADAHRS-L on CAN-A' }).getAttribute('href')).toBe('#/buses/CAN-A');
+    expect(within(broken).getByRole('link', { name: 'Connect ports: AirData from ADAHRS-L on CAN-A' }).getAttribute('href')).toBe('#/buses/CAN-A?device=FCC-A&port=CAN1&show=connect');
     expect(screen.getByRole('button', { name: 'Unavailable · 1' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Subscribed · 4' })).toBeTruthy();
     expect(needs().textContent).toContain('Unavailable on CAN-A');

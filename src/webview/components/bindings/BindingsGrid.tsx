@@ -11,6 +11,7 @@ import { BindingCell } from './BindingCell';
 import { DraftInput } from './DraftInput';
 import { boxAt } from './useDrafts';
 import { useDrawn, type Line } from './useDrawn';
+import { PathMaker } from './PathMaker';
 
 /** A cell of the grid: a row, and "signal", "role" or the key of a column. */
 export interface At {
@@ -140,7 +141,7 @@ export function BindingsGrid({ device, label, rows, grouped, columns, cellOf, ma
     ? <span className="bd-where mono">{row.where}</span>
     : row.path
     ? <Go to="routing" param={row.path.messageId} target={{ realization: row.path.transmission, [row.role === 'Sends' ? 'publisher' : 'receiver']: row.device }} tabIndex={-1} className="bd-where mono" title="Show its route">{row.where}</Go>
-    : <span className="bd-where"><span className="muted">No path yet</span> <Go to="routing" param={row.messages[0].id} tabIndex={-1}>Open Routing</Go></span>);
+    : <span className="bd-where"><span className="muted">No path yet</span> <PathMaker row={row} tabIndex={-1} /></span>);
   const subject = (row: GridRow) => (
     <Go to={isDiscrete(row) ? 'discretes' : 'signals'} param={subjectOf(row).id} tabIndex={-1}>{subjectOf(row).name}</Go>
   );
