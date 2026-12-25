@@ -42,7 +42,7 @@ describe('the page of an installed LRU', () => {
     expect(text).toContain('ADAHRS-C and ADAHRS-R share this revision.');
     expect(screen.getByRole('link', { name: 'View description' }).getAttribute('href')).toMatch(/^#\/descriptions\?interface=.*&revision=/);
     // Nothing is marked as usual: one line says what the mark means, and no column or field has a badge.
-    expect(text).toContain('A value marked set here is of this LRU alone. The description gives the others.');
+    expect(text).toContain('Under Sends, a value marked set here is of this LRU alone. The others come from the description.');
     for (const t of ['Interfaces of ADAHRS-L', 'Sends']) expect(within(table(t)).getAllByRole('columnheader').map((x) => x.textContent).join(' ')).not.toMatch(/Inherited|Installation only/);
     expect(document.body.textContent).not.toMatch(/Configurable here|Installation only/);
   });
@@ -80,10 +80,10 @@ describe('the page of an installed LRU', () => {
     for (const other of ['ADAHRS-C', 'ADAHRS-R']) expect(sentBy(design, other), other).toEqual(sentBy(before, other));
     const row = () => within(table('Sends')).getByRole('row', { name: /AirData/ }).textContent!;
     // Two rates are sent now, so each says which words it is of.
-    expect(row()).toContain('For label 20625 Hz set hereUse 50 Hz');
+    expect(row()).toContain('For label 20625 Hz set here Use specified 50 Hz');
     expect(row()).toContain('For label 203, label 205, label 213 and label 27050 Hz');
 
-    press(`Use 50 Hz for ${frame}`);
+    press(`Use specified 50 Hz for ${frame}`);
     expect(sentBy(design, 'ADAHRS-L')[0].frames[0]).not.toHaveProperty('rateHz');
     expect(design).toEqual(before);
     expect(row()).toContain('50 Hz');

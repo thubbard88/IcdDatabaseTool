@@ -76,6 +76,10 @@ function rowsOf(p: Project, design: InstanceDesign, c: Choice, values: ValueRow[
   return rows;
 }
 
+/** A figure in the column that holds both kinds, so each says which it is: "50 Hz specified", "25 Hz set here". */
+export const Said = ({ figure: f }: { figure: Figure }) => (f.text === undefined ? <span className="muted">{NOT_STATED}</span>
+  : <><SourcedValue figure={f} />{!f.here && <span className="muted"> {f.origin.toLowerCase()}</span>}</>);
+
 export function Characteristics({ project, design, choice, values }: { project: Project; design: InstanceDesign; choice: Choice; values: ValueRow[] }) {
   return (
     <div className="scroll-x" tabIndex={0} role="region" aria-label="Characteristics">
@@ -88,7 +92,7 @@ export function Characteristics({ project, design, choice, values }: { project: 
             <tr key={x.name}>
               <th scope="row">{x.name}</th>
               <td>{x.required ? <SourcedValue figure={x.required} /> : <span className="muted">{NOT_STATED}</span>}</td>
-              <td>{x.specified.map((f, i) => <div key={i}>{f.text === undefined ? <span className="muted">{NOT_STATED}</span> : <SourcedValue figure={f} />}</div>)}</td>
+              <td>{x.specified.map((f, i) => <div key={i}><Said figure={f} /></div>)}</td>
               <td>{x.calculated === undefined ? <span className="muted">Not known</span> : <SourcedValue figure={{ origin: 'Calculated', text: x.calculated }} />}</td>
               <td>{x.result}</td>
               <td>{x.links.map((link) => <div key={link.screen + (link.target?.field ?? link.param)}><Mend link={link} about={x.name} /></div>)}</td>

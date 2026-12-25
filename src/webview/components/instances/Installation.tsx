@@ -13,7 +13,7 @@ import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, set
 import { inTurn } from '../../lib/instances/sharedEdit';
 import { changeSource, subscribe, unsubscribe } from '../../lib/instances/subscriptions';
 import type { InstalledDevice, Transmission } from '../../lib/instances/types';
-import { sentFigure } from '../../lib/origin';
+import { describedTransmission, sentFigure } from '../../lib/origin';
 import { frameName } from '../../lib/frames';
 import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, interfaceRevision, messageLabel, messageOf, notAccepted } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
@@ -219,6 +219,7 @@ function Value({ view, transmission: r, setting, run }: { view: InstanceView; tr
   const { design } = view;
   const m = messageOf(design, r.messageId);
   const from = m && definitionRevision(design, m.definition);
+  const specified = describedTransmission(design, r);
   const allowed = configurable(design, m).includes(setting);
   const values = shownOf(design, r, setting === 'address' ? 'address' : 'rateHz');
   if (!values.length) return <span className="muted">None</span>;
@@ -241,12 +242,12 @@ function Value({ view, transmission: r, setting, run }: { view: InstanceView; tr
             {/* The addresses of several frames are told apart by themselves. A rate is not. */}
             {setting === 'rate' && values.length > 1 && <div className="muted">For {list(v.frames.map(named))}</div>}
             {/* The address is shown as stored: frames that are told apart by their label only are one row here. */}
-            <SourcedValue figure={setting === 'address' ? { ...figure, text: v.value } : figure} mono={setting === 'address'} refused={v.from === 'installation' && !allowed} />
+            <SourcedValue figure={setting === 'address' ? { ...figure, text: v.value } : figure} mono={setting === 'address'} refused={v.from === 'installation' && !allowed} />{' '}
             {v.from === 'installation' && v.inherited !== undefined && (
               <Editing><button
-                type="button" className="btn inst-small" aria-label={`Use ${v.inherited} for ${v.frames.join(', ')}`}
+                type="button" className="btn inst-small" aria-label={`Use ${specified ? 'specified' : 'shared'} ${v.inherited} for ${v.frames.join(', ')}`}
                 onClick={() => run(inTurn(v.frames.map((f) => (y) => setValue(y, f, setting, undefined))), `${v.inherited} again, from ${from?.name} ${from?.label}.`)}
-              >Use {v.inherited}</button></Editing>
+              >Use {specified ? 'specified' : 'shared'} {v.inherited}</button></Editing>
             )}
           </div>
         );

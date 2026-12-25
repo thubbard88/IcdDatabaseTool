@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { named } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
+import { Said } from '../src/webview/components/endToEnd/Characteristics';
+import type { Figure } from '../src/webview/lib/origin';
 import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
@@ -62,4 +64,23 @@ it('searches a long list of descriptions, and shows only those with the words', 
   const list = within(screen.getByRole('navigation', { name: 'LRU descriptions' }));
   fireEvent.change(list.getByRole('searchbox', { name: 'Search descriptions' }), { target: { value: 'unit p-11' } });
   expect(list.getAllByRole('listitem').map((x) => x.textContent)).toEqual([expect.stringContaining('Probe unit 11')]);
+});
+
+it('says what was created, also when the new message is opened', () => {
+  show('messages', sampleProject().messages[2].id);
+  click('Quick add: basics only');
+  type('Name', 'Probe_Msg');
+  type('Subsystem', sampleProject().subsystems[0].id);
+  click('Create message');
+  expect(screen.getByText('Created Probe_Msg. Next, use Change signals to fill it.')).toBeTruthy();
+  act(() => navigate('messages', sampleProject().messages[1].id));
+  expect(screen.queryByText(/^Created Probe_Msg/)).toBeNull();
+});
+
+it('says of each figure on End to end whether it is specified or set on the LRU', () => {
+  const spec: Figure = { origin: 'Specified', text: '50 Hz' };
+  expect(render(<Said figure={spec} />).container.textContent).toBe('50 Hz specified');
+  expect(render(<Said figure={{ origin: 'Configured', text: '25 Hz', here: true }} />).container.textContent).toBe('25 Hz set here');
+  expect(render(<Said figure={{ origin: 'Configured', text: '25 Hz', here: false }} />).container.textContent).toBe('25 Hz configured');
+  expect(render(<Said figure={{ origin: 'Specified' }} />).container.textContent).toBe('Not stated');
 });

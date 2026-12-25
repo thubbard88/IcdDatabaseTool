@@ -18,7 +18,7 @@ export function Pinned({ design, device }: { design: InstanceDesign; /** Install
         <Go to="descriptions" target={{ interface: owner.id, revision: own.id }}>View description</Go>
       </p>
       <p>{shared.length ? `${list(shared)} ${shared.length === 1 ? 'shares' : 'share'} this revision.` : 'No other installed LRU shares this revision.'}</p>
-      <p className="muted">A value marked <span className="value-here">set here</span> is of this LRU alone. The description gives the others.</p>
+      <p className="muted">Under Sends, a value marked <span className="value-here">set here</span> is of this LRU alone. The others come from the description.</p>
     </div>
   );
 }
